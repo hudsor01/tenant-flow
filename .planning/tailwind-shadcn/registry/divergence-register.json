@@ -71,6 +71,11 @@
      "what": "AlertDialogContent max-h-[calc(100dvh-2rem)] and overflow-y-auto, where upstream sets no bound: centered on a fixed position with the page's scroll locked, a dialog taller than the viewport had no way to reach its ends (at 320x900 the record receipt dialog was 917.56px, 8.78px past the top and the bottom)",
      "reason": "D-26 customization",
      "ref": "WCAG 1.4.10; 66.2-39 fix round 4 Part 8e (closure-reflow-states.tsv)"
+    },
+    {
+     "what": "AlertDialogContent returns focus to its opener (useOverlayFocusReturn) with the optional returnFocusTo fallback, as DialogContent does; Radix focuses only an AlertDialogTrigger",
+     "reason": "D-26 customization",
+     "ref": "QA 2026-11-28 C-01; WCAG 2.4.3"
     }
    ]
   },
@@ -574,6 +579,11 @@
      "what": "DialogContent max-h-[calc(100dvh-2rem)] and overflow-y-auto, where upstream sets no bound: centered on a fixed position with the page's scroll locked, a dialog taller than the viewport had no way to reach its ends (at 320x900 the record receipt dialog was 917.56px, 8.78px past the top and the bottom)",
      "reason": "D-26 customization",
      "ref": "WCAG 1.4.10; 66.2-39 fix round 4 Part 8e (closure-reflow-states.tsv)"
+    },
+    {
+     "what": "DialogContent returns focus to its opener (useOverlayFocusReturn, #hooks/use-overlay-focus-return): it records document.activeElement in onOpenAutoFocus and focuses it in onCloseAutoFocus, where Radix focuses only a DialogTrigger and a dialog opened from state dropped focus to <body>; a menu item resolves to its menu's trigger, a disconnected opener falls back to the optional returnFocusTo ref, a caller's preventDefault keeps control",
+     "reason": "D-26 customization",
+     "ref": "QA 2026-11-28 C-01; WCAG 2.4.3"
     }
    ]
   },
@@ -941,6 +951,11 @@
      "what": "class token order in SheetOverlay, SheetContent (base and all four sides), the corner close, SheetTitle and SheetDescription",
      "reason": "upstream drift not adopted (D-05)",
      "ref": "D-05"
+    },
+    {
+     "what": "SheetContent returns focus to its opener (useOverlayFocusReturn) with the optional returnFocusTo fallback, as DialogContent does; Radix focuses only a SheetTrigger",
+     "reason": "D-26 customization",
+     "ref": "QA 2026-11-28 C-01; WCAG 2.4.3"
     }
    ]
   },

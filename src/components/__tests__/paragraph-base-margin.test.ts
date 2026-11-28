@@ -112,10 +112,6 @@ const DEFERRED: Record<string, readonly [hits: number, blob: string]> = {
 		1,
 		"5b5e8a8b111d06fcbb5e168f2f96dd50cdb661ef",
 	],
-	"src/components/bulk-import/bulk-import-dialog.tsx": [
-		1,
-		"389a01a37f66ac6d13dc303737964fdb7179f102",
-	],
 	"src/components/dashboard/dashboard-activity-card.tsx": [
 		3,
 		"b19802c47ad4b87175aa27eeedd6f7e0085652f9",

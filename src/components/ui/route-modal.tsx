@@ -36,6 +36,9 @@ interface RouteModalProps {
  *
  * Used in @modal parallel route segments to display content as a modal overlay.
  * Always renders open and closes by navigating back (router.back()).
+ * DialogContent records the element that pushed the route (it keeps focus
+ * while the modal segment mounts, the page under it staying mounted) and
+ * focuses it again once router.back() unmounts the modal (QA 2026-11-28 C-01).
  *
  * @example
  * // In @modal/(.)new/page.tsx

@@ -1,9 +1,17 @@
 "use client";
 
+/**
+ * shadcn new-york-v4 registry item `sheet` (local divergences are recorded in
+ * the divergence register).
+ *
+ * QA 2026-11-28 C-01: SheetContent returns focus to the element that opened
+ * it (useOverlayFocusReturn), as DialogContent does; Radix returns focus only
+ * to a SheetTrigger, so a sheet opened from state dropped focus to <body>.
+ */
 import { XIcon } from "lucide-react";
 import { Dialog as SheetPrimitive } from "radix-ui";
-import type { ComponentProps } from "react";
-
+import type { ComponentProps, RefObject } from "react";
+import { useOverlayFocusReturn } from "#hooks/use-overlay-focus-return";
 import { cn } from "#lib/utils";
 
 function Sheet({ ...props }: ComponentProps<typeof SheetPrimitive.Root>) {
@@ -42,10 +50,20 @@ function SheetContent({
 	className,
 	children,
 	side = "right",
+	onOpenAutoFocus,
+	onCloseAutoFocus,
+	returnFocusTo,
 	...props
 }: ComponentProps<typeof SheetPrimitive.Content> & {
 	side?: "top" | "right" | "bottom" | "left";
+	/** Focus target on close when the opener is no longer in the document. */
+	returnFocusTo?: RefObject<HTMLElement | null>;
 }) {
+	const focusReturn = useOverlayFocusReturn({
+		onOpenAutoFocus,
+		onCloseAutoFocus,
+		returnFocusTo,
+	});
 	return (
 		<SheetPortal>
 			<SheetOverlay />
@@ -64,6 +82,7 @@ function SheetContent({
 					className,
 				)}
 				{...props}
+				{...focusReturn}
 			>
 				{children}
 				<SheetPrimitive.Close

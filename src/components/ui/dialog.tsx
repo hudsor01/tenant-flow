@@ -19,12 +19,21 @@
  *   bound: centered on a fixed position with the page's scroll locked, a
  *   taller dialog had no way to reach its ends (at 320x900 the record
  *   receipt dialog was 917.56px, 8.78px past the top and the bottom).
+ *
+ * QA 2026-11-28 C-01 (recorded in the divergence register):
+ * - DialogContent returns focus to the element that opened it
+ *   (useOverlayFocusReturn): Radix returns focus only to a DialogTrigger, so
+ *   a dialog opened from state (a button's onClick, a menu item, a route
+ *   push) dropped focus to <body> on close. A menu item resolves to its
+ *   menu's trigger; an opener gone from the document falls back to the
+ *   optional `returnFocusTo` ref. A caller's onCloseAutoFocus that calls
+ *   preventDefault() keeps control.
  */
 import { cva, type VariantProps } from "class-variance-authority";
 import { XIcon } from "lucide-react";
 import { Dialog as DialogPrimitive } from "radix-ui";
-import type { ComponentProps } from "react";
-
+import type { ComponentProps, RefObject } from "react";
+import { useOverlayFocusReturn } from "#hooks/use-overlay-focus-return";
 import { cn } from "#lib/utils";
 
 // Intent variants for semantic dialog styling
@@ -91,11 +100,21 @@ function DialogContent({
 	children,
 	showCloseButton = true,
 	intent,
+	onOpenAutoFocus,
+	onCloseAutoFocus,
+	returnFocusTo,
 	...props
 }: ComponentProps<typeof DialogPrimitive.Content> & {
 	showCloseButton?: boolean;
 	intent?: DialogIntent;
+	/** Focus target on close when the opener is no longer in the document. */
+	returnFocusTo?: RefObject<HTMLElement | null>;
 }) {
+	const focusReturn = useOverlayFocusReturn({
+		onOpenAutoFocus,
+		onCloseAutoFocus,
+		returnFocusTo,
+	});
 	return (
 		<DialogPortal data-slot="dialog-portal">
 			<DialogOverlay />
@@ -103,6 +122,7 @@ function DialogContent({
 				data-slot="dialog-content"
 				className={cn(dialogContentVariants({ intent }), className)}
 				{...props}
+				{...focusReturn}
 			>
 				{children}
 				{showCloseButton && (
