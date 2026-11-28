@@ -7,6 +7,7 @@
  * filter and tile; the onboarding step offered MULTI_UNIT as "Multi Unit".
  */
 import { cleanup, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { LeasesStatCards } from "#app/(owner)/leases/leases-stat-cards";
 import { getStatusConfig } from "#components/leases/detail/lease-detail-utils";
@@ -99,11 +100,32 @@ describe("one label per lease status", () => {
 			"All Statuses",
 			"Active",
 			"Expiring Soon",
+			"Draft",
 			"Pending Signature",
 			"Ended",
 			"Expired",
 			"Terminated",
 		]);
+	});
+
+	// B-11: draft leases had no filter option, so they could only be found in
+	// "All Statuses".
+	it("filters the leases list by draft", async () => {
+		const user = userEvent.setup();
+		const onStatusFilterChange = vi.fn();
+		render(
+			<LeasesTableToolbar
+				searchQuery=""
+				statusFilter="all"
+				onSearchChange={vi.fn()}
+				onStatusFilterChange={onStatusFilterChange}
+			/>,
+		);
+		await user.selectOptions(
+			screen.getByRole("combobox", { name: "Filter by status" }),
+			LEASE_STATUS_LABELS.draft,
+		);
+		expect(onStatusFilterChange).toHaveBeenCalledWith("draft");
 	});
 
 	it("titles the pending count the same on the leases and tenants pages", () => {

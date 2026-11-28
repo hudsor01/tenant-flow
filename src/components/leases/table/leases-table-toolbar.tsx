@@ -62,6 +62,7 @@ export function LeasesTableToolbar({
 						<option value="all">All Statuses</option>
 						<option value="active">{LEASE_STATUS_LABELS.active}</option>
 						<option value="expiring">{EXPIRING_LEASE_LABEL}</option>
+						<option value="draft">{LEASE_STATUS_LABELS.draft}</option>
 						<option value="pending_signature">
 							{LEASE_STATUS_LABELS.pending_signature}
 						</option>
