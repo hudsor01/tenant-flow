@@ -329,7 +329,10 @@ const QUERY_CACHE_KEY = "tenantflow-query-cache";
 // v11: rentLedgerQueries' entry rows carry `lateAfter` (the due date plus the
 // lease's grace period, from get_lease_ledger). A v10 entry has none, so no
 // charge would read as late until the refetch landed.
-const QUERY_CACHE_BUSTER = "tenantflow-cache-v11";
+// v12: maintenanceQueries.expenses' rows carry `created_at`, the time the
+// request's timeline shows an expense added at. A v11 entry has none, so its
+// expenses would show at their expense date until the refetch landed.
+const QUERY_CACHE_BUSTER = "tenantflow-cache-v12";
 const QUERY_CACHE_MAX_AGE = 1000 * 60 * 60 * 24; // 24 hours
 
 declare global {

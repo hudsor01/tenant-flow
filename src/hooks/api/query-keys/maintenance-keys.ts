@@ -36,9 +36,11 @@ import { mutationKeys } from "../mutation-keys";
 import {
 	type MaintenanceDetailRow,
 	type MaintenanceListRow,
+	type MaintenanceStatusActivity,
 	mapMaintenanceDetailRow,
 	mapMaintenanceListRow,
 	mapMaintenanceRow,
+	mapMaintenanceStatusActivityRow,
 } from "./maintenance-mappers";
 import { mapVendorRow } from "./vendor-mappers";
 
@@ -80,6 +82,16 @@ const LIST_VENDOR_COLUMNS = "name";
  * card.
  */
 const MAINTENANCE_DETAIL_SELECT = `${MAINTENANCE_SELECT_COLUMNS}, units(${UNIT_EMBED_COLUMNS}), tenant:tenant_id(${LIST_TENANT_COLUMNS}, email, phone), vendor:vendor_id(${LIST_VENDOR_COLUMNS}, trade, phone, email)`;
+
+/**
+ * The title log_maintenance_status_activity() gives the activity row it writes
+ * for a status change (20261128240002); the request's own created row has
+ * another, so the timeline reads its status changes by this one.
+ */
+const MAINTENANCE_STATUS_ACTIVITY_TITLE = "Maintenance status changed";
+
+/** The most status changes one request's timeline reads: its latest. */
+const MAINTENANCE_STATUS_HISTORY_LIMIT = 100;
 
 /**
  * Maintenance query factory
@@ -280,13 +292,43 @@ export const maintenanceQueries = {
 				const { data, error } = await supabase
 					.from("expenses")
 					.select(
-						"id, amount, description, expense_date, vendor_name, maintenance_request_id, status",
+						"id, amount, description, expense_date, vendor_name, maintenance_request_id, status, created_at",
 					)
 					.neq("status", "inactive")
 					.eq("maintenance_request_id", id);
 				if (error) handlePostgrestError(error, "expenses");
 				return (data ?? []) as ExpenseRecord[];
 			},
+			enabled: !!id,
+		}),
+
+	statusHistories: () =>
+		[...maintenanceQueries.all(), "status-history"] as const,
+
+	/**
+	 * A request's status changes, newest first: the activity rows
+	 * log_maintenance_status_activity() writes (20261128240002), the owner's own
+	 * by RLS (activity_select_own). Changes before that trigger were never
+	 * recorded, so an older request may have none.
+	 */
+	statusHistory: (id: string) =>
+		queryOptions({
+			queryKey: [...maintenanceQueries.statusHistories(), id],
+			queryFn: async (): Promise<MaintenanceStatusActivity[]> => {
+				const supabase = createClient();
+				const { data, error } = await supabase
+					.from("activity")
+					.select("id, description, created_at")
+					.eq("entity_type", "maintenance_request")
+					.eq("entity_id", id)
+					.eq("title", MAINTENANCE_STATUS_ACTIVITY_TITLE)
+					.not("created_at", "is", null)
+					.order("created_at", { ascending: false })
+					.limit(MAINTENANCE_STATUS_HISTORY_LIMIT);
+				if (error) handlePostgrestError(error, "activity");
+				return (data ?? []).map(mapMaintenanceStatusActivityRow);
+			},
+			...QUERY_CACHE_TIMES.DETAIL,
 			enabled: !!id,
 		}),
 };

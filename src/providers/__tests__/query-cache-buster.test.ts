@@ -21,7 +21,9 @@
  * year no page read (fix round 4, v8); the tenant rows gained the move-out
  * date and reason (fix round 4, v9); maintenanceQueries.list's rows gained
  * `vendorName` and maintenanceQueries.detail `vendorTrade`, `vendorPhone` and
- * `vendorEmail` (vendor assignment, v10). An entry persisted under an older
+ * `vendorEmail` (vendor assignment, v10); rentLedgerQueries' entries gained
+ * `lateAfter` (v11); maintenanceQueries.expenses' rows gained `created_at`, the
+ * time a request's timeline shows an expense added at (QA B-10, v12). An entry persisted under an older
  * buster would be read back by the new
  * pages as neither shape and drawn as an empty or $0 report until the refetch
  * landed. The buster is module-private, so this reads the source.
@@ -36,7 +38,7 @@ const SOURCE = readFileSync(
 );
 
 describe("QUERY_CACHE_BUSTER", () => {
-	it("is past v1 to v9, whose entries have the old shapes", () => {
+	it("is past v1 to v11, whose entries have the old shapes", () => {
 		const buster = /const QUERY_CACHE_BUSTER = "([^"]+)";/.exec(SOURCE)?.[1];
 		expect(buster).toBeDefined();
 		expect(buster).not.toBe("tenantflow-cache-v1");
@@ -49,6 +51,7 @@ describe("QUERY_CACHE_BUSTER", () => {
 		expect(buster).not.toBe("tenantflow-cache-v8");
 		expect(buster).not.toBe("tenantflow-cache-v9");
 		expect(buster).not.toBe("tenantflow-cache-v10");
-		expect(buster).toBe("tenantflow-cache-v11");
+		expect(buster).not.toBe("tenantflow-cache-v11");
+		expect(buster).toBe("tenantflow-cache-v12");
 	});
 });

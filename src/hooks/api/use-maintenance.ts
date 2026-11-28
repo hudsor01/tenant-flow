@@ -75,6 +75,9 @@ export function useMaintenanceRequestUpdateMutation() {
 			invalidate: [
 				maintenanceQueries.lists(),
 				maintenanceQueries.stats().queryKey,
+				// A status change writes a status-history row (the vendor trigger's
+				// too), which the request's timeline reads.
+				maintenanceQueries.statusHistories(),
 				ownerDashboardKeys.all,
 			],
 			updateDetail: (request) => ({
@@ -102,6 +105,9 @@ export function useMaintenanceVendorMutation() {
 			invalidate: [
 				maintenanceQueries.lists(),
 				maintenanceQueries.stats().queryKey,
+				// A status change writes a status-history row (the vendor trigger's
+				// too), which the request's timeline reads.
+				maintenanceQueries.statusHistories(),
 				ownerDashboardKeys.all,
 			],
 			updateDetail: (request) => ({

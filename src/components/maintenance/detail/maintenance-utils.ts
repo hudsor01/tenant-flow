@@ -8,12 +8,18 @@ import {
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { createElement } from "react";
-import { formatDate } from "#lib/formatters/date";
+import type { MaintenanceStatusActivity } from "#hooks/api/query-keys/maintenance-mappers";
+import { formatDate, parseLocalYmd } from "#lib/formatters/date";
+import { formatCurrency } from "#lib/utils/currency";
 import {
 	maintenancePrioritySchema,
 	maintenanceStatusSchema,
 } from "#lib/validation/maintenance";
-import type { MaintenancePriority, MaintenanceStatus } from "#types/core";
+import type {
+	ExpenseRecord,
+	MaintenancePriority,
+	MaintenanceStatus,
+} from "#types/core";
 import type { TimelineEvent } from "#types/sections/maintenance";
 
 // Status configuration
@@ -82,12 +88,63 @@ export const PRIORITY_CONFIG: Record<
 	},
 };
 
-export function generateTimeline(request: {
-	created_at: string | null;
-	scheduled_date: string | null;
-	completed_at: string | null;
-	status: string;
-}): TimelineEvent[] {
+/** The status a status-change row names (`<title> is now <Label>`), if any. */
+function statusNamedBy(description: string | null): MaintenanceStatus | null {
+	if (!description) return null;
+	for (const status of maintenanceStatusSchema.options) {
+		if (description.endsWith(` is now ${STATUS_CONFIG[status].label}`)) {
+			return status;
+		}
+	}
+	return null;
+}
+
+const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
+
+/** When an event happened, in ms: a date-only value at its local midnight. */
+function eventTime(timestamp: string): number {
+	if (DATE_ONLY.test(timestamp)) {
+		return parseLocalYmd(timestamp)?.getTime() ?? Number.NaN;
+	}
+	return new Date(timestamp).getTime();
+}
+
+/**
+ * A timeline event's time as the app writes dates: "Nov 28, 2026, 1:29 PM",
+ * and a date-only value (a scheduled date) as its calendar day, "Dec 3, 2026",
+ * never shifted to the evening before.
+ */
+export function formatTimelineTime(timestamp: string): string {
+	if (DATE_ONLY.test(timestamp)) return formatDate(timestamp);
+	return formatDate(timestamp, {
+		formatOptions: {
+			month: "short",
+			day: "numeric",
+			year: "numeric",
+			hour: "numeric",
+			minute: "2-digit",
+		},
+	});
+}
+
+/**
+ * A request's timeline, oldest first, from what was recorded and when: its
+ * creation, its schedule, each status change (its activity rows), each expense
+ * (when it was added) and its completion. Nothing gets a time that was not
+ * recorded: a status change before status history existed has no event.
+ */
+export function generateTimeline(
+	request: {
+		created_at: string | null;
+		scheduled_date: string | null;
+		completed_at: string | null;
+	},
+	expenses: readonly Pick<
+		ExpenseRecord,
+		"id" | "amount" | "vendor_name" | "expense_date" | "created_at"
+	>[] = [],
+	statusChanges: readonly MaintenanceStatusActivity[] = [],
+): TimelineEvent[] {
 	const events: TimelineEvent[] = [];
 
 	if (request.created_at) {
@@ -110,20 +167,46 @@ export function generateTimeline(request: {
 		});
 	}
 
-	if (request.status === "in_progress") {
+	let completionRecorded = false;
+	for (const change of statusChanges) {
+		const status = statusNamedBy(change.description);
+		if (status === "completed") completionRecorded = true;
 		events.push({
-			id: "in_progress",
-			type: "status_change",
-			title: "Work Started",
-			description: "Maintenance work has begun",
-			timestamp:
-				request.scheduled_date ??
-				request.created_at ??
-				new Date().toISOString(),
+			id: `status-${change.id}`,
+			type:
+				status === "completed"
+					? "completed"
+					: status === "assigned"
+						? "assigned"
+						: "status_change",
+			title:
+				status === null
+					? "Status Changed"
+					: `Status Changed to ${STATUS_CONFIG[status].label}`,
+			...(status === null && change.description
+				? { description: change.description }
+				: {}),
+			timestamp: change.created_at,
 		});
 	}
 
-	if (request.completed_at) {
+	for (const expense of expenses) {
+		const timestamp = expense.created_at ?? expense.expense_date;
+		if (!timestamp) continue;
+		const amount = formatCurrency(expense.amount ?? 0);
+		events.push({
+			id: `expense-${expense.id}`,
+			type: "expense_added",
+			title: "Expense Added",
+			description: expense.vendor_name
+				? `${amount}, ${expense.vendor_name}`
+				: amount,
+			timestamp,
+		});
+	}
+
+	// A completion its status history records is already an event.
+	if (request.completed_at && !completionRecorded) {
 		events.push({
 			id: "completed",
 			type: "completed",
@@ -133,9 +216,7 @@ export function generateTimeline(request: {
 		});
 	}
 
-	return events.sort(
-		(a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime(),
-	);
+	return events.sort((a, b) => eventTime(a.timestamp) - eventTime(b.timestamp));
 }
 
 /** A maintenance priority as its label; a value outside the set as written. */

@@ -20,6 +20,7 @@ import { z } from "zod";
 import { DiagnosticError } from "#lib/diagnostic-error";
 import { maintenancePrioritySchema } from "#lib/validation/maintenance";
 import type { MaintenanceRequest } from "#types/core";
+import type { Tables } from "#types/supabase";
 import { propertyReportName } from "../../../../supabase/functions/_shared/tax-year-reports";
 
 // PERSISTED maintenance status set — the FULL live DB CHECK constraint from
@@ -260,5 +261,30 @@ export function mapMaintenanceDetailRow(raw: unknown): MaintenanceDetailRow {
 			vendor === null ? null : nullableString(vendor.phone, "vendor.phone"),
 		vendorEmail:
 			vendor === null ? null : nullableString(vendor.email, "vendor.email"),
+	};
+}
+
+/**
+ * One status change of a request, as its activity row records it
+ * (log_maintenance_status_activity, 20261128240002): when it was recorded and
+ * its description, `<title> is now <Label>`.
+ */
+export type MaintenanceStatusActivity = Pick<
+	Tables<"activity">,
+	"id" | "description"
+> & { created_at: string };
+
+/**
+ * Map a status-change activity row. `created_at` is required: the query reads
+ * only rows that have one, so a row without it means the select dropped it.
+ */
+export function mapMaintenanceStatusActivityRow(
+	raw: unknown,
+): MaintenanceStatusActivity {
+	const row = isRecord(raw) ? raw : {};
+	return {
+		id: requireString(row, "id"),
+		description: nullableString(row.description, "description"),
+		created_at: requireString(row, "created_at"),
 	};
 }

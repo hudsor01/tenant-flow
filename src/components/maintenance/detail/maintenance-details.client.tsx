@@ -68,6 +68,9 @@ function MaintenanceDetailsContent({ id }: MaintenanceDetailsProps) {
 	const { data: request } = useSuspenseQuery(maintenanceQueries.detail(id));
 
 	const { data: expensesData } = useQuery(maintenanceQueries.expenses(id));
+	const { data: statusChanges } = useQuery(
+		maintenanceQueries.statusHistory(id),
+	);
 
 	const expenses = expensesData ?? [];
 
@@ -77,6 +80,9 @@ function MaintenanceDetailsContent({ id }: MaintenanceDetailsProps) {
 		});
 		queryClient.invalidateQueries({
 			queryKey: maintenanceQueries.expenses(id).queryKey,
+		});
+		queryClient.invalidateQueries({
+			queryKey: maintenanceQueries.statusHistory(id).queryKey,
 		});
 	};
 
@@ -109,7 +115,7 @@ function MaintenanceDetailsContent({ id }: MaintenanceDetailsProps) {
 		toast.success("Export downloaded");
 	};
 
-	const timeline = generateTimeline(request);
+	const timeline = generateTimeline(request, expenses, statusChanges ?? []);
 	const totalExpenses = expenses.reduce((sum, e) => sum + (e.amount ?? 0), 0);
 	// The work order lists every expense, so its total is totalExpenses; the
 	// header shows the spend to date, as the analytics count it.
