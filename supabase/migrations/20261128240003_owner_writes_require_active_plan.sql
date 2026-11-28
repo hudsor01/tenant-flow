@@ -30,9 +30,11 @@
 --      Settings. Settings and system tables (users, user_preferences,
 --      notification_settings, user_tour_progress, activity,
 --      document_categories, blogs) are not gated.
---      Under INSERT ... ON CONFLICT DO UPDATE an INSERT policy's WITH CHECK
---      applies only to a row the insert path appends, so an upsert that
---      updates an existing row (a saved document template) is not refused.
+--      An upsert (INSERT ... ON CONFLICT DO UPDATE) is checked against the
+--      INSERT policy for the row it proposes, so it is refused even where it
+--      would update an existing row (checked on a replayed stack). A plain
+--      UPDATE stays open. The one owner-table upsert in the app, the document
+--      template editor, is on a page the proxy already closes to this owner.
 --   3. storage.objects: one restrictive INSERT policy over the four owner
 --      buckets (tenant-documents, property-images, maintenance-photos,
 --      inspection-photos). avatars and bulk-imports stay open. It uses the
