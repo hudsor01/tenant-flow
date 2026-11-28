@@ -2241,3 +2241,327 @@ export function assertBlogBanlistGate(raw: string): AssertionResult {
 			"validate_blog_post rejects a banlist phrase and the persona word in the title, the excerpt and the content at in-review and at published (as service_role, which holds no EXECUTE), with the spec's semantics (no word start, case ignored, an optional plural, a word end), accepts \"property ownership\", a word character after the word, a clean post and a draft, gates an edit of a gated field on an in-review or published post (an older post's own violation included) but not an edit of an ungated field or an unpublish, gates a draft's (and a status-less row's) UPDATE to published, rejects an error-<digits> slug but not a slug that only starts with \"error\", and its privileges are production's",
 	};
 }
+
+/** The refusal `assert_owner_can_write()` raises (20261128240003). */
+const SUBSCRIPTION_INACTIVE_REFUSAL: Readonly<Record<string, string | null>> = {
+	state: "42501",
+	message: "Your plan is inactive. Choose a plan to add new records.",
+	hint: "subscription_inactive",
+};
+
+/** A statement the guard lets through. */
+const WRITE_ACCEPTED: Readonly<Record<string, string | null>> = {
+	state: "00000",
+	message: null,
+	hint: null,
+};
+
+/**
+ * What `scripts/migration-replay-subscription-write-guard.sql` must print for
+ * each statement. Owner B is canceled with its Max slug kept (as
+ * customer-subscription-deleted.ts leaves it), then past_due; the admin is
+ * canceled with no plan; owner A is active.
+ */
+const EXPECTED_WRITE_GUARD_STATEMENTS: Readonly<
+	Record<string, Readonly<Record<string, string | null>>>
+> = {
+	"a-insert-property": WRITE_ACCEPTED,
+	"b-insert-property": SUBSCRIPTION_INACTIVE_REFUSAL,
+	"b-insert-unit": SUBSCRIPTION_INACTIVE_REFUSAL,
+	"b-insert-tenant": SUBSCRIPTION_INACTIVE_REFUSAL,
+	"b-insert-lease": SUBSCRIPTION_INACTIVE_REFUSAL,
+	"b-insert-vendor": SUBSCRIPTION_INACTIVE_REFUSAL,
+	// The SECURITY DEFINER RPCs run as postgres, past RLS: each checks itself.
+	"b-bulk-import-lease": SUBSCRIPTION_INACTIVE_REFUSAL,
+	"b-create-application-link": SUBSCRIPTION_INACTIVE_REFUSAL,
+	"b-start-lease-ledger": SUBSCRIPTION_INACTIVE_REFUSAL,
+	// The storage policy is the boolean owner_can_write(): a plain RLS denial.
+	// Its message (which names the policy) is PostgreSQL's, so only the code
+	// and the absent hint are compared.
+	"b-upload-tenant-document": { state: "42501", hint: null },
+	// avatars stay open: a lapsed owner still edits their profile.
+	"b-upload-avatar": WRITE_ACCEPTED,
+	// past_due is dunning grace: the proxy admits it, so writes stay open.
+	"b-past-due-insert-tenant": WRITE_ACCEPTED,
+	// Admins bypass the gate whatever their status.
+	"admin-insert-property": WRITE_ACCEPTED,
+};
+
+/** Every other key the fixture prints, and its exact payload. */
+const EXPECTED_WRITE_GUARD_VALUES: Readonly<
+	Record<string, Readonly<Record<string, number | boolean | string | null>>>
+> = {
+	"a-can-write": { value: true },
+	"b-can-write": { value: false },
+	"admin-can-write": { value: true },
+	// Correcting and removing existing records stays open.
+	"b-update-property": { state: "00000", rows: 1 },
+	"b-delete-vendor": { state: "00000", rows: 1 },
+	// get_esign_usage_current_month (20261128240004): 25 for Growth and Max
+	// while active or trialing (Max also unlimited), 0 for everything else.
+	"b-esign-usage": { used: 0, cap: 0, unlimited: false },
+	"b-past-due-esign-usage": { used: 0, cap: 0, unlimited: false },
+	"esign-active-max": { used: 0, cap: 25, unlimited: true },
+	"esign-trialing-max-price": { used: 0, cap: 25, unlimited: true },
+	"esign-past-due-max": { used: 0, cap: 0, unlimited: false },
+	"esign-active-growth": { used: 0, cap: 25, unlimited: false },
+	"esign-trialing-growth-price": { used: 0, cap: 25, unlimited: false },
+	"esign-canceled-growth": { used: 0, cap: 0, unlimited: false },
+	"esign-active-starter": { used: 0, cap: 0, unlimited: false },
+	"esign-expired-no-plan": { used: 0, cap: 0, unlimited: false },
+	"esign-trialing-no-plan": { used: 0, cap: 0, unlimited: false },
+	"esign-no-status-growth": { used: 0, cap: 0, unlimited: false },
+	// get_user_plan_limits + get_owner_storage_limit_gb: the plan counts only
+	// while the status is one the proxy admits; admins get unlimited storage.
+	"limits-canceled-max": {
+		properties: 1,
+		units: 5,
+		is_admin: false,
+		storage_gb: 1,
+	},
+	"limits-admin": { properties: 1, units: 5, is_admin: true, storage_gb: -1 },
+	"limits-active-max": {
+		properties: -1,
+		units: -1,
+		is_admin: false,
+		storage_gb: -1,
+	},
+	"limits-trialing-max-price": {
+		properties: -1,
+		units: -1,
+		is_admin: false,
+		storage_gb: -1,
+	},
+	"limits-past-due-max": {
+		properties: -1,
+		units: -1,
+		is_admin: false,
+		storage_gb: -1,
+	},
+	"limits-active-growth": {
+		properties: 20,
+		units: 100,
+		is_admin: false,
+		storage_gb: 50,
+	},
+	"limits-trialing-growth-price": {
+		properties: 20,
+		units: 100,
+		is_admin: false,
+		storage_gb: 50,
+	},
+	"limits-canceled-growth": {
+		properties: 1,
+		units: 5,
+		is_admin: false,
+		storage_gb: 1,
+	},
+	"limits-active-starter": {
+		properties: 5,
+		units: 25,
+		is_admin: false,
+		storage_gb: 10,
+	},
+	"limits-expired-no-plan": {
+		properties: 1,
+		units: 5,
+		is_admin: false,
+		storage_gb: 1,
+	},
+	"limits-trialing-no-plan": {
+		properties: 1,
+		units: 5,
+		is_admin: false,
+		storage_gb: 1,
+	},
+	"limits-no-status-growth": {
+		properties: 1,
+		units: 5,
+		is_admin: false,
+		storage_gb: 1,
+	},
+	"privileges-owner_can_write": {
+		acl: "{postgres=X/postgres,service_role=X/postgres,authenticated=X/postgres}",
+		volatility: "s",
+		security_definer: true,
+		config: '["search_path=public"]',
+	},
+	"privileges-assert_owner_can_write": {
+		acl: "{postgres=X/postgres,service_role=X/postgres,authenticated=X/postgres}",
+		volatility: "s",
+		security_definer: true,
+		config: '["search_path=public"]',
+	},
+};
+
+/**
+ * The tables with a restrictive `<table>_insert_requires_active_plan` policy,
+ * exactly: the owner data tables (never users or the settings tables) and
+ * storage.objects.
+ */
+const GUARDED_PUBLIC_TABLES: readonly string[] = [
+	"properties",
+	"units",
+	"tenants",
+	"leases",
+	"lease_tenants",
+	"maintenance_requests",
+	"maintenance_request_photos",
+	"expenses",
+	"documents",
+	"inspections",
+	"inspection_rooms",
+	"inspection_photos",
+	"vendors",
+	"property_images",
+	"rent_charges",
+	"rent_receipts",
+	"reports",
+	"document_template_definitions",
+];
+
+const TABLE_POLICY_CHECK =
+	"( SELECT assert_owner_can_write() AS assert_owner_can_write)";
+const STORAGE_POLICY_CHECK =
+	"((bucket_id <> ALL (ARRAY['tenant-documents'::text, 'property-images'::text, 'maintenance-photos'::text, 'inspection-photos'::text])) OR ( SELECT owner_can_write() AS owner_can_write))";
+
+/** Each gated table's policy as the fixture prints it, roles stringified. */
+function expectedWriteGuardPolicies(): Record<
+	string,
+	Readonly<Record<string, boolean | string>>
+> {
+	const policy = (check: string) => ({
+		permissive: false,
+		command: "a",
+		roles: '["authenticated"]',
+		check,
+	});
+	return {
+		...Object.fromEntries(
+			GUARDED_PUBLIC_TABLES.map((table) => [
+				`public.${table}`,
+				policy(TABLE_POLICY_CHECK),
+			]),
+		),
+		"storage.objects": policy(STORAGE_POLICY_CHECK),
+	};
+}
+
+/**
+ * A lapsed non-admin owner must not add records, through PostgREST, the
+ * Storage API or the owner RPCs, and the plan limits must stop honouring an
+ * ended subscription's plan.
+ *
+ * Until 20261128240003_owner_writes_require_active_plan.sql only the proxy
+ * (src/proxy.ts step 7) knew about the subscription: a canceled owner's JWT
+ * still inserted every kind of owner record, and a canceled Max owner kept
+ * unlimited limits. This checks every statement's outcome and message, the
+ * plan limits and the e-sign meter per status and plan, every restrictive
+ * policy (and that no other table carries one), and the two functions'
+ * privileges, in the stack this workflow replayed.
+ */
+export function assertSubscriptionWriteGuard(raw: string): AssertionResult {
+	const text = raw.trim();
+	if (text === "") {
+		return {
+			ok: false,
+			message:
+				"the subscription write-guard fixture printed nothing. psql ran scripts/migration-replay-subscription-write-guard.sql without producing its one JSON line, so this is a broken fixture or query (an owner it looks up was not seeded?), NOT a guard decision.",
+		};
+	}
+	const parsed = parseJsonObject(text);
+	if (parsed === null) {
+		return {
+			ok: false,
+			message: `the subscription write-guard fixture did not print a JSON object, read ${JSON.stringify(text)}. The fixture's final select or the psql flags (-t -A -q) changed, so nothing here can compare an outcome.`,
+		};
+	}
+
+	// THE DEFECT THIS CHECK EXISTS FOR: the canceled owner inserted a record
+	// straight through PostgREST.
+	const directInserts = [
+		"b-insert-property",
+		"b-insert-unit",
+		"b-insert-tenant",
+		"b-insert-lease",
+		"b-insert-vendor",
+	];
+	if (
+		directInserts.every(
+			(label) => asJsonObject(parsed[label])?.["state"] === "00000",
+		)
+	) {
+		return {
+			ok: false,
+			message:
+				"a canceled non-admin owner inserted a property, a unit, a tenant, a lease and a vendor through PostgREST: no INSERT policy reads the subscription. 20261128240003_owner_writes_require_active_plan.sql did not apply, or a later migration dropped its restrictive policies.",
+		};
+	}
+	const canceledMax = asJsonObject(parsed["limits-canceled-max"]);
+	if (
+		canceledMax?.["properties"] === -1 &&
+		canceledMax?.["units"] === -1 &&
+		canceledMax?.["storage_gb"] === -1
+	) {
+		return {
+			ok: false,
+			message:
+				"a canceled Max owner still gets unlimited properties, units and storage: get_user_plan_limits and get_owner_storage_limit_gb read subscription_plan without the status. 20261128240003_owner_writes_require_active_plan.sql did not apply, or a later migration replaced them with production's older bodies.",
+		};
+	}
+
+	const mismatches: string[] = [];
+	for (const [label, expected] of Object.entries(
+		EXPECTED_WRITE_GUARD_STATEMENTS,
+	)) {
+		collectMismatches(label, asJsonObject(parsed[label]), expected, mismatches);
+	}
+	for (const [label, expected] of Object.entries(EXPECTED_WRITE_GUARD_VALUES)) {
+		const actual = asJsonObject(parsed[label]);
+		collectMismatches(
+			label,
+			actual !== null && label.startsWith("privileges-")
+				? { ...actual, config: JSON.stringify(actual["config"]) }
+				: actual,
+			expected,
+			mismatches,
+		);
+	}
+
+	const policies = asJsonObject(parsed["policies"]);
+	if (policies === null) {
+		mismatches.push("policies: absent or not an object");
+	} else {
+		const expectedPolicies = expectedWriteGuardPolicies();
+		for (const [table, expected] of Object.entries(expectedPolicies)) {
+			const actual = asJsonObject(policies[table]);
+			collectMismatches(
+				`policies.${table}`,
+				actual === null
+					? null
+					: { ...actual, roles: JSON.stringify(actual["roles"]) },
+				expected,
+				mismatches,
+			);
+		}
+		for (const table of Object.keys(policies)) {
+			if (!(table in expectedPolicies)) {
+				mismatches.push(
+					`policies.${table}: carries an insert_requires_active_plan policy, and only the owner data tables and storage.objects may (a settings table gated would lock a lapsed owner out of Settings)`,
+				);
+			}
+		}
+	}
+
+	if (mismatches.length > 0) {
+		return {
+			ok: false,
+			message: `the subscription write guard does not decide the fixture's statements as 20261128240003 and 20261128240004 require. EXPECTED_WRITE_GUARD_STATEMENTS and EXPECTED_WRITE_GUARD_VALUES in scripts/migration-replay-assertions.ts give each case's outcome; fix the migration (or, if the fixture changed, both files together), not this check.\n${mismatches.join("\n")}`,
+		};
+	}
+	return {
+		ok: true,
+		message:
+			"a canceled non-admin owner is refused every new record (PostgREST inserts and the three owner RPCs with the plan message, an owner-bucket upload by RLS) while it still uploads an avatar, updates and deletes its records; past_due and admins still write; the plan limits and the e-sign meter follow the status; exactly the owner data tables and storage.objects carry the restrictive policy; and both functions' privileges are as written",
+	};
+}

@@ -20,6 +20,7 @@ import {
 	assertOwnerFiguresComputed,
 	assertPropertyPerformanceRentReceived,
 	assertSeededCast,
+	assertSubscriptionWriteGuard,
 	EXPECTED_BILLING_INSIGHTS,
 	EXPECTED_BLOG_BANLIST,
 	EXPECTED_SEEDED_CAST,
@@ -2718,6 +2719,566 @@ describe("assertBlogBanlistGate", () => {
 		expect(result.ok).toBe(false);
 		expect(result.message).toContain("privileges: absent or not an object");
 		expect(result.message).toContain("trigger: absent or not an object");
+	});
+});
+
+/**
+ * What scripts/migration-replay-subscription-write-guard.sql printed on a
+ * stack replayed through 20261128240004 (2026-11-28).
+ */
+const REPLAYED_WRITE_GUARD: Record<string, unknown> = {
+	"a-can-write": {
+		value: true,
+	},
+	"a-insert-property": {
+		hint: null,
+		state: "00000",
+		message: null,
+	},
+	"admin-can-write": {
+		value: true,
+	},
+	"admin-insert-property": {
+		hint: null,
+		state: "00000",
+		message: null,
+	},
+	"b-bulk-import-lease": {
+		hint: "subscription_inactive",
+		state: "42501",
+		message: "Your plan is inactive. Choose a plan to add new records.",
+	},
+	"b-can-write": {
+		value: false,
+	},
+	"b-create-application-link": {
+		hint: "subscription_inactive",
+		state: "42501",
+		message: "Your plan is inactive. Choose a plan to add new records.",
+	},
+	"b-delete-vendor": {
+		rows: 1,
+		state: "00000",
+	},
+	"b-esign-usage": {
+		cap: 0,
+		used: 0,
+		unlimited: false,
+	},
+	"b-insert-lease": {
+		hint: "subscription_inactive",
+		state: "42501",
+		message: "Your plan is inactive. Choose a plan to add new records.",
+	},
+	"b-insert-property": {
+		hint: "subscription_inactive",
+		state: "42501",
+		message: "Your plan is inactive. Choose a plan to add new records.",
+	},
+	"b-insert-tenant": {
+		hint: "subscription_inactive",
+		state: "42501",
+		message: "Your plan is inactive. Choose a plan to add new records.",
+	},
+	"b-insert-unit": {
+		hint: "subscription_inactive",
+		state: "42501",
+		message: "Your plan is inactive. Choose a plan to add new records.",
+	},
+	"b-insert-vendor": {
+		hint: "subscription_inactive",
+		state: "42501",
+		message: "Your plan is inactive. Choose a plan to add new records.",
+	},
+	"b-past-due-esign-usage": {
+		cap: 0,
+		used: 0,
+		unlimited: false,
+	},
+	"b-past-due-insert-tenant": {
+		hint: null,
+		state: "00000",
+		message: null,
+	},
+	"b-start-lease-ledger": {
+		hint: "subscription_inactive",
+		state: "42501",
+		message: "Your plan is inactive. Choose a plan to add new records.",
+	},
+	"b-update-property": {
+		rows: 1,
+		state: "00000",
+	},
+	"b-upload-avatar": {
+		hint: null,
+		state: "00000",
+		message: null,
+	},
+	"b-upload-tenant-document": {
+		hint: null,
+		state: "42501",
+		message:
+			'new row violates row-level security policy "objects_insert_requires_active_plan" for table "objects"',
+	},
+	"esign-active-growth": {
+		cap: 25,
+		used: 0,
+		unlimited: false,
+	},
+	"esign-active-max": {
+		cap: 25,
+		used: 0,
+		unlimited: true,
+	},
+	"esign-active-starter": {
+		cap: 0,
+		used: 0,
+		unlimited: false,
+	},
+	"esign-canceled-growth": {
+		cap: 0,
+		used: 0,
+		unlimited: false,
+	},
+	"esign-expired-no-plan": {
+		cap: 0,
+		used: 0,
+		unlimited: false,
+	},
+	"esign-no-status-growth": {
+		cap: 0,
+		used: 0,
+		unlimited: false,
+	},
+	"esign-past-due-max": {
+		cap: 0,
+		used: 0,
+		unlimited: false,
+	},
+	"esign-trialing-growth-price": {
+		cap: 25,
+		used: 0,
+		unlimited: false,
+	},
+	"esign-trialing-max-price": {
+		cap: 25,
+		used: 0,
+		unlimited: true,
+	},
+	"esign-trialing-no-plan": {
+		cap: 0,
+		used: 0,
+		unlimited: false,
+	},
+	"limits-active-growth": {
+		units: 100,
+		is_admin: false,
+		properties: 20,
+		storage_gb: 50,
+	},
+	"limits-active-max": {
+		units: -1,
+		is_admin: false,
+		properties: -1,
+		storage_gb: -1,
+	},
+	"limits-active-starter": {
+		units: 25,
+		is_admin: false,
+		properties: 5,
+		storage_gb: 10,
+	},
+	"limits-admin": {
+		units: 5,
+		is_admin: true,
+		properties: 1,
+		storage_gb: -1,
+	},
+	"limits-canceled-growth": {
+		units: 5,
+		is_admin: false,
+		properties: 1,
+		storage_gb: 1,
+	},
+	"limits-canceled-max": {
+		units: 5,
+		is_admin: false,
+		properties: 1,
+		storage_gb: 1,
+	},
+	"limits-expired-no-plan": {
+		units: 5,
+		is_admin: false,
+		properties: 1,
+		storage_gb: 1,
+	},
+	"limits-no-status-growth": {
+		units: 5,
+		is_admin: false,
+		properties: 1,
+		storage_gb: 1,
+	},
+	"limits-past-due-max": {
+		units: -1,
+		is_admin: false,
+		properties: -1,
+		storage_gb: -1,
+	},
+	"limits-trialing-growth-price": {
+		units: 100,
+		is_admin: false,
+		properties: 20,
+		storage_gb: 50,
+	},
+	"limits-trialing-max-price": {
+		units: -1,
+		is_admin: false,
+		properties: -1,
+		storage_gb: -1,
+	},
+	"limits-trialing-no-plan": {
+		units: 5,
+		is_admin: false,
+		properties: 1,
+		storage_gb: 1,
+	},
+	policies: {
+		"public.units": {
+			check: "( SELECT assert_owner_can_write() AS assert_owner_can_write)",
+			roles: ["authenticated"],
+			command: "a",
+			permissive: false,
+		},
+		"public.leases": {
+			check: "( SELECT assert_owner_can_write() AS assert_owner_can_write)",
+			roles: ["authenticated"],
+			command: "a",
+			permissive: false,
+		},
+		"public.reports": {
+			check: "( SELECT assert_owner_can_write() AS assert_owner_can_write)",
+			roles: ["authenticated"],
+			command: "a",
+			permissive: false,
+		},
+		"public.tenants": {
+			check: "( SELECT assert_owner_can_write() AS assert_owner_can_write)",
+			roles: ["authenticated"],
+			command: "a",
+			permissive: false,
+		},
+		"public.vendors": {
+			check: "( SELECT assert_owner_can_write() AS assert_owner_can_write)",
+			roles: ["authenticated"],
+			command: "a",
+			permissive: false,
+		},
+		"public.expenses": {
+			check: "( SELECT assert_owner_can_write() AS assert_owner_can_write)",
+			roles: ["authenticated"],
+			command: "a",
+			permissive: false,
+		},
+		"storage.objects": {
+			check:
+				"((bucket_id <> ALL (ARRAY['tenant-documents'::text, 'property-images'::text, 'maintenance-photos'::text, 'inspection-photos'::text])) OR ( SELECT owner_can_write() AS owner_can_write))",
+			roles: ["authenticated"],
+			command: "a",
+			permissive: false,
+		},
+		"public.documents": {
+			check: "( SELECT assert_owner_can_write() AS assert_owner_can_write)",
+			roles: ["authenticated"],
+			command: "a",
+			permissive: false,
+		},
+		"public.properties": {
+			check: "( SELECT assert_owner_can_write() AS assert_owner_can_write)",
+			roles: ["authenticated"],
+			command: "a",
+			permissive: false,
+		},
+		"public.inspections": {
+			check: "( SELECT assert_owner_can_write() AS assert_owner_can_write)",
+			roles: ["authenticated"],
+			command: "a",
+			permissive: false,
+		},
+		"public.rent_charges": {
+			check: "( SELECT assert_owner_can_write() AS assert_owner_can_write)",
+			roles: ["authenticated"],
+			command: "a",
+			permissive: false,
+		},
+		"public.lease_tenants": {
+			check: "( SELECT assert_owner_can_write() AS assert_owner_can_write)",
+			roles: ["authenticated"],
+			command: "a",
+			permissive: false,
+		},
+		"public.rent_receipts": {
+			check: "( SELECT assert_owner_can_write() AS assert_owner_can_write)",
+			roles: ["authenticated"],
+			command: "a",
+			permissive: false,
+		},
+		"public.property_images": {
+			check: "( SELECT assert_owner_can_write() AS assert_owner_can_write)",
+			roles: ["authenticated"],
+			command: "a",
+			permissive: false,
+		},
+		"public.inspection_rooms": {
+			check: "( SELECT assert_owner_can_write() AS assert_owner_can_write)",
+			roles: ["authenticated"],
+			command: "a",
+			permissive: false,
+		},
+		"public.inspection_photos": {
+			check: "( SELECT assert_owner_can_write() AS assert_owner_can_write)",
+			roles: ["authenticated"],
+			command: "a",
+			permissive: false,
+		},
+		"public.maintenance_requests": {
+			check: "( SELECT assert_owner_can_write() AS assert_owner_can_write)",
+			roles: ["authenticated"],
+			command: "a",
+			permissive: false,
+		},
+		"public.maintenance_request_photos": {
+			check: "( SELECT assert_owner_can_write() AS assert_owner_can_write)",
+			roles: ["authenticated"],
+			command: "a",
+			permissive: false,
+		},
+		"public.document_template_definitions": {
+			check: "( SELECT assert_owner_can_write() AS assert_owner_can_write)",
+			roles: ["authenticated"],
+			command: "a",
+			permissive: false,
+		},
+	},
+	"privileges-assert_owner_can_write": {
+		acl: "{postgres=X/postgres,service_role=X/postgres,authenticated=X/postgres}",
+		config: ["search_path=public"],
+		volatility: "s",
+		security_definer: true,
+	},
+	"privileges-owner_can_write": {
+		acl: "{postgres=X/postgres,service_role=X/postgres,authenticated=X/postgres}",
+		config: ["search_path=public"],
+		volatility: "s",
+		security_definer: true,
+	},
+};
+
+function guardLine(patch: Record<string, unknown> = {}): string {
+	return JSON.stringify({ ...REPLAYED_WRITE_GUARD, ...patch });
+}
+
+/** What every PostgREST insert prints when no INSERT policy reads the status. */
+const UNGUARDED_INSERT = { state: "00000", message: null, hint: null };
+
+describe("assertSubscriptionWriteGuard", () => {
+	it("passes on the line the replayed stack printed", () => {
+		const result = assertSubscriptionWriteGuard(`${guardLine()}\n`);
+		expect(result.ok).toBe(true);
+		expect(result.message).toContain("a canceled non-admin owner is refused");
+	});
+
+	it("names the missing policies when every direct insert went through", () => {
+		const result = assertSubscriptionWriteGuard(
+			guardLine({
+				"b-insert-property": UNGUARDED_INSERT,
+				"b-insert-unit": UNGUARDED_INSERT,
+				"b-insert-tenant": UNGUARDED_INSERT,
+				"b-insert-lease": UNGUARDED_INSERT,
+				"b-insert-vendor": UNGUARDED_INSERT,
+			}),
+		);
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain("no INSERT policy reads the subscription");
+	});
+
+	it("names the status-blind plan limits when a canceled Max owner keeps unlimited", () => {
+		const result = assertSubscriptionWriteGuard(
+			guardLine({
+				"limits-canceled-max": {
+					properties: -1,
+					units: -1,
+					is_admin: false,
+					storage_gb: -1,
+				},
+			}),
+		);
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain(
+			"read subscription_plan without the status",
+		);
+	});
+
+	it.each([
+		"b-insert-property",
+		"b-insert-unit",
+		"b-insert-tenant",
+		"b-insert-lease",
+		"b-insert-vendor",
+		"b-bulk-import-lease",
+		"b-create-application-link",
+		"b-start-lease-ledger",
+		"b-upload-tenant-document",
+	])("fails when %s is accepted for the canceled owner", (label) => {
+		const result = assertSubscriptionWriteGuard(
+			guardLine({ [label]: UNGUARDED_INSERT }),
+		);
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain(`${label}.state: expected "42501"`);
+	});
+
+	it.each([
+		"a-insert-property",
+		"b-upload-avatar",
+		"b-past-due-insert-tenant",
+		"admin-insert-property",
+	])("fails when %s is refused", (label) => {
+		const result = assertSubscriptionWriteGuard(
+			guardLine({
+				[label]: {
+					state: "42501",
+					message: "Your plan is inactive. Choose a plan to add new records.",
+					hint: "subscription_inactive",
+				},
+			}),
+		);
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain(`${label}.state: expected "00000"`);
+	});
+
+	it("fails when a refusal carries PostgREST's RLS text instead of the plan message", () => {
+		const result = assertSubscriptionWriteGuard(
+			guardLine({
+				"b-insert-tenant": {
+					state: "42501",
+					message:
+						'new row violates row-level security policy for table "tenants"',
+					hint: null,
+				},
+			}),
+		);
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain("b-insert-tenant.message: expected");
+		expect(result.message).toContain(
+			'b-insert-tenant.hint: expected "subscription_inactive"',
+		);
+	});
+
+	it.each([
+		["b-update-property", { state: "42501", rows: null }],
+		["b-delete-vendor", { state: "00000", rows: 0 }],
+		["b-can-write", { value: true }],
+		["admin-can-write", { value: false }],
+		["esign-active-starter", { used: 0, cap: 25, unlimited: false }],
+		["esign-canceled-growth", { used: 0, cap: 25, unlimited: false }],
+		["esign-active-max", { used: 0, cap: 25, unlimited: false }],
+		[
+			"limits-admin",
+			{ properties: 1, units: 5, is_admin: true, storage_gb: 1 },
+		],
+		[
+			"limits-past-due-max",
+			{ properties: 1, units: 5, is_admin: false, storage_gb: 1 },
+		],
+	])("fails when %s reads %j", (label, payload) => {
+		const result = assertSubscriptionWriteGuard(
+			guardLine({ [label]: payload }),
+		);
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain(`${label}.`);
+	});
+
+	it("fails when a gated table lost its policy", () => {
+		const policies = {
+			...(REPLAYED_WRITE_GUARD["policies"] as Record<string, unknown>),
+		};
+		delete policies["public.rent_receipts"];
+		const result = assertSubscriptionWriteGuard(guardLine({ policies }));
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain(
+			"policies.public.rent_receipts: absent or not an object",
+		);
+	});
+
+	it("fails when a policy is permissive or checks something else", () => {
+		const policies = {
+			...(REPLAYED_WRITE_GUARD["policies"] as Record<string, unknown>),
+			"public.units": {
+				check: "( SELECT owner_can_write() AS owner_can_write)",
+				roles: ["authenticated"],
+				command: "a",
+				permissive: true,
+			},
+		};
+		const result = assertSubscriptionWriteGuard(guardLine({ policies }));
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain("policies.public.units.permissive");
+		expect(result.message).toContain("policies.public.units.check");
+	});
+
+	it("fails when a settings table is gated too", () => {
+		const policies = {
+			...(REPLAYED_WRITE_GUARD["policies"] as Record<string, unknown>),
+			"public.users": {
+				check: "( SELECT assert_owner_can_write() AS assert_owner_can_write)",
+				roles: ["authenticated"],
+				command: "a",
+				permissive: false,
+			},
+		};
+		const result = assertSubscriptionWriteGuard(guardLine({ policies }));
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain(
+			"policies.public.users: carries an insert_requires_active_plan policy",
+		);
+	});
+
+	it("fails when a function is executable by anon", () => {
+		const result = assertSubscriptionWriteGuard(
+			guardLine({
+				"privileges-owner_can_write": {
+					acl: "{postgres=X/postgres,anon=X/postgres,service_role=X/postgres,authenticated=X/postgres}",
+					config: ["search_path=public"],
+					volatility: "s",
+					security_definer: true,
+				},
+			}),
+		);
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain("privileges-owner_can_write.acl");
+	});
+
+	it.each([
+		["", "printed nothing"],
+		["   \n", "printed nothing"],
+		["not json", "did not print a JSON object"],
+		["[]", "did not print a JSON object"],
+		["null", "did not print a JSON object"],
+	])("refuses %j as a broken fixture", (raw, phrase) => {
+		const result = assertSubscriptionWriteGuard(raw);
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain(phrase);
+	});
+
+	it("fails when the catalog keys are absent", () => {
+		const line = JSON.parse(guardLine());
+		delete line.policies;
+		delete line["privileges-assert_owner_can_write"];
+		const result = assertSubscriptionWriteGuard(JSON.stringify(line));
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain("policies: absent or not an object");
+		expect(result.message).toContain(
+			"privileges-assert_owner_can_write: absent or not an object",
+		);
 	});
 });
 
