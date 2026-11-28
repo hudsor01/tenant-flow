@@ -7,6 +7,7 @@
 
 "use client";
 
+import { addMonths, startOfMonth, subDays } from "date-fns";
 import { BookOpen, FileText, RefreshCw } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -25,6 +26,7 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "#components/ui/select";
+import { formatLocalYmd } from "#lib/formatters/date";
 import { handleMutationError } from "#lib/mutation-error-handler";
 import { createClient } from "#lib/supabase/client";
 import {
@@ -127,18 +129,26 @@ export function LeaseTemplateBuilder() {
 	const [pdfPreview, setPdfPreview] = useState<string | null>(null);
 	const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
 
-	const [builderInputs, setBuilderInputs] = useState<LeaseBuilderInputs>({
-		ownerName: "Property Management LLC",
-		ownerAddress: "456 Business Ave, Suite 400, San Francisco, CA 94108",
-		tenantNames: "John Doe; Jane Doe",
-		propertyAddress: "123 Main Street, San Francisco, CA 94105",
-		rent_amount: "3500",
-		security_deposit: "3500",
-		rentDueDay: "1",
-		leasestart_date: "2024-01-01",
-		leaseEndDate: "2024-12-31",
-		late_fee_amount: "100",
-		gracePeriodDays: "5",
+	// Sample terms from today, never a fixed past year: a 12-month lease from
+	// the first of next month (QA 2026-11-28 L-24, decision D16). The sample
+	// addresses are placeholders in the default state, CA: switching the
+	// default state would change the state notes and recommended clauses the
+	// preview prints, so it stays.
+	const [builderInputs, setBuilderInputs] = useState<LeaseBuilderInputs>(() => {
+		const start = startOfMonth(addMonths(new Date(), 1));
+		return {
+			ownerName: "Property Management LLC",
+			ownerAddress: "456 Business Ave, Suite 400, Anytown, CA 90001",
+			tenantNames: "John Doe; Jane Doe",
+			propertyAddress: "123 Main St, Anytown, CA 90001",
+			rent_amount: "3500",
+			security_deposit: "3500",
+			rentDueDay: "1",
+			leasestart_date: formatLocalYmd(start),
+			leaseEndDate: formatLocalYmd(subDays(addMonths(start, 12), 1)),
+			late_fee_amount: "100",
+			gracePeriodDays: "5",
+		};
 	});
 
 	const context: LeaseTemplateContext = (() => {

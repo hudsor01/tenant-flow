@@ -1,10 +1,12 @@
 "use client";
 
 import { useForm } from "@tanstack/react-form";
+import { addDays } from "date-fns";
 import { useState } from "react";
 import { z } from "zod";
 import { Badge } from "#components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "#components/ui/card";
+import { formatLocalYmd } from "#lib/formatters/date";
 import { BrandingEditor } from "./branding-editor";
 import { CustomFieldsEditor } from "./custom-fields-editor";
 import { type DynamicField, DynamicForm } from "./dynamic-form";
@@ -41,6 +43,11 @@ function priorityLabel(value: unknown): string {
 
 export function MaintenanceRequestTemplate() {
 	const [branding, setBranding] = useState(defaultBranding);
+	// Two days from today, never a fixed past year (QA 2026-11-28 L-24,
+	// decision D16).
+	const [preferredDate] = useState(() =>
+		formatLocalYmd(addDays(new Date(), 2)),
+	);
 	const form = useForm({
 		defaultValues: {
 			propertyName: "Bayview Residences",
@@ -49,7 +56,7 @@ export function MaintenanceRequestTemplate() {
 			requesterPhone: "(510) 555-2200",
 			requesterEmail: "sam@email.com",
 			priority: "medium",
-			preferredDate: "2025-01-03",
+			preferredDate,
 			accessNotes: "Lockbox code 1200, pets in unit.",
 			description:
 				"Kitchen faucet leaking. Tenant notes water pooling under the sink.",

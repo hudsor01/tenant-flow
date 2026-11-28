@@ -30,7 +30,7 @@ export function RentalApplicationTemplate() {
 			applicantName: "Taylor Morgan",
 			email: "taylor.morgan@email.com",
 			phone: "(415) 555-1200",
-			currentAddress: "456 Pine Street, San Francisco, CA 94108",
+			currentAddress: "456 Oak Ave, Anytown, TX 75002",
 			employer: "Pacific Design Co.",
 			monthlyIncome: "6500",
 			notes: "Applicant requests move-in by February 1st.",
@@ -160,7 +160,6 @@ export function RentalApplicationTemplate() {
 		}));
 		return {
 			templateTitle: "Rental Application",
-			state: "CA",
 			branding,
 			customFields,
 			clauses,

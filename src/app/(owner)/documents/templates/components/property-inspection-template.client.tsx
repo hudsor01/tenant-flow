@@ -6,6 +6,7 @@ import { useState } from "react";
 import { z } from "zod";
 import { Badge } from "#components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "#components/ui/card";
+import { formatLocalYmd } from "#lib/formatters/date";
 import { BrandingEditor } from "./branding-editor";
 import { ClausesEditor } from "./clauses-editor";
 import { CustomFieldsEditor } from "./custom-fields-editor";
@@ -32,21 +33,24 @@ const defaultChecklist = [
 	{ label: "Smoke detectors", status: false },
 ];
 
+// Not tied to one state's statute: the sample address is a placeholder.
 const defaultClauses: ClauseItem[] = [
 	{
-		id: "ca-1",
-		text: "California Civil Code 1950.5 disclosure included.",
+		id: "clause-1",
+		text: "Tenant received a copy of this report.",
 	},
 ];
 
 export function PropertyInspectionTemplate() {
 	const [branding, setBranding] = useState(defaultBranding);
+	// Today, never a fixed past year (QA 2026-11-28 L-24, decision D16).
+	const [inspectionDate] = useState(() => formatLocalYmd(new Date()));
 	const form = useForm({
 		defaultValues: {
 			propertyName: "Sunset Villas",
-			propertyAddress: "123 Market Street, San Francisco, CA 94105",
+			propertyAddress: "123 Main St, Anytown, TX 75001",
 			inspectionType: "pre",
-			inspectionDate: "2025-01-01",
+			inspectionDate,
 			inspectorName: "Jordan Miles",
 			notes: "Utilities tested, keys handed off, move-in condition documented.",
 			checklist: defaultChecklist,
@@ -155,7 +159,6 @@ export function PropertyInspectionTemplate() {
 		}));
 		return {
 			templateTitle: "Property Inspection Report",
-			state: "CA",
 			branding,
 			customFields,
 			clauses,
