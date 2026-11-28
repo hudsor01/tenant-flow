@@ -1,5 +1,11 @@
 import { FileText } from "lucide-react";
+import { ownerPageMetadata } from "#lib/seo/owner-page-metadata";
 import { TenantNoticeTemplate } from "../components/tenant-notice-template.client";
+
+export const metadata = ownerPageMetadata(
+	"Tenant Notice",
+	"Create late rent, lease violation, or move-out notices to print and deliver.",
+);
 
 export default function TenantNoticeTemplatePage() {
 	return (

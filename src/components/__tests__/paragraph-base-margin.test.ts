@@ -84,18 +84,6 @@ const DEFERRED: Record<string, readonly [hits: number, blob: string]> = {
 		1,
 		"b6397463df22f2e9a9530afea2599fcb29c783e3",
 	],
-	"src/app/(owner)/documents/templates/maintenance-request/page.tsx": [
-		1,
-		"066a70cf0f1dec3602e442d502ec9861606d19b3",
-	],
-	"src/app/(owner)/documents/templates/property-inspection/page.tsx": [
-		1,
-		"41c061bb00b70f4ecacdb3c079d77979dac44c56",
-	],
-	"src/app/(owner)/documents/templates/rental-application/page.tsx": [
-		1,
-		"c3700d733c5d78fa8161aeba356527ba1407eb6a",
-	],
 	"src/app/(owner)/reports/generate/page.tsx": [
 		1,
 		"ac019397e2e04e01ef57bfa7a33398144c17da60",

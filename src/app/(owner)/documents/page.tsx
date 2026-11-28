@@ -33,9 +33,9 @@
  * render entirely so the recent list degrades in place (65-UI-SPEC §I-10).
  */
 
-import type { Metadata } from "next";
 import Link from "next/link";
 import { Button } from "#components/ui/button";
+import { ownerPageMetadata } from "#lib/seo/owner-page-metadata";
 import { DocumentHubTile } from "./document-hub-tile";
 import {
 	DOCUMENTS_HUB_BANDS,
@@ -50,10 +50,7 @@ import { RecentDocumentsPanel } from "./recent-documents-panel";
 const PAGE_SUBTITLE =
 	"Your document vault, the lease builder, and printable forms.";
 
-export const metadata: Metadata = {
-	title: "Documents",
-	description: PAGE_SUBTITLE,
-};
+export const metadata = ownerPageMetadata("Documents", PAGE_SUBTITLE);
 
 /**
  * An index read on `DOCUMENTS_HUB_BANDS` is `| undefined` under

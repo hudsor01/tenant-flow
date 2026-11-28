@@ -11,10 +11,10 @@ import {
 	CardHeader,
 	CardTitle,
 } from "#components/ui/card";
+import { ownerPageMetadata } from "#lib/seo/owner-page-metadata";
 
 export const metadata: Metadata = {
-	title: "Checkout Cancelled",
-	description: "Your checkout was cancelled",
+	...ownerPageMetadata("Checkout Cancelled", "Your checkout was cancelled"),
 	robots: "noindex, nofollow",
 };
 

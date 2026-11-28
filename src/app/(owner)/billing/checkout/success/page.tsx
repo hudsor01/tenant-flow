@@ -1,10 +1,13 @@
 import type { Metadata } from "next";
 
 import { CheckoutSuccessCard } from "#components/billing/checkout-success-card";
+import { ownerPageMetadata } from "#lib/seo/owner-page-metadata";
 
 export const metadata: Metadata = {
-	title: "Checkout Complete",
-	description: "Your plan's activation after Stripe Checkout",
+	...ownerPageMetadata(
+		"Checkout Complete",
+		"Your plan's activation after Stripe Checkout",
+	),
 	robots: "noindex, nofollow",
 };
 

@@ -28,8 +28,8 @@
  * card when a single query blipped.
  */
 
-import type { Metadata } from "next";
 import { ApplicationDetail } from "#components/applications/application-detail";
+import { ownerPageMetadata } from "#lib/seo/owner-page-metadata";
 
 /**
  * Deliberately generic. The applicant's name is resolved client-side under RLS
@@ -37,10 +37,10 @@ import { ApplicationDetail } from "#components/applications/application-detail";
  * database and into every screenshot of the tab strip — the same reasoning that
  * keeps applicant values out of the conversion query string.
  */
-export const metadata: Metadata = {
-	title: "Application",
-	description: "Review a rental application and record your decision.",
-};
+export const metadata = ownerPageMetadata(
+	"Application",
+	"Review a rental application and record your decision.",
+);
 
 export default async function ApplicationDetailPage({
 	params,

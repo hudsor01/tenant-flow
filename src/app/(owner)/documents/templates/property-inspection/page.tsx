@@ -1,5 +1,11 @@
 import { FileText } from "lucide-react";
+import { ownerPageMetadata } from "#lib/seo/owner-page-metadata";
 import { PropertyInspectionTemplate } from "../components/property-inspection-template.client";
+
+export const metadata = ownerPageMetadata(
+	"Property Inspection Report",
+	"Capture pre/post move-in conditions with checklists and photo uploads.",
+);
 
 export default function PropertyInspectionTemplatePage() {
 	return (
@@ -11,7 +17,7 @@ export default function PropertyInspectionTemplatePage() {
 						<h1 className="typography-h2 tracking-tight">
 							Property Inspection Report
 						</h1>
-						<p className="text-muted-foreground">
+						<p className="mb-0 text-muted-foreground">
 							Capture pre/post move-in conditions with checklists and photo
 							uploads.
 						</p>

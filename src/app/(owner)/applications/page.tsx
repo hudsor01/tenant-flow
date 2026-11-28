@@ -31,18 +31,15 @@
  * first-run owner actually needs.
  */
 
-import type { Metadata } from "next";
 import { ApplicationLinkPanel } from "#components/applications/application-link-panel";
 import { ApplicationQueue } from "#components/applications/application-queue";
+import { ownerPageMetadata } from "#lib/seo/owner-page-metadata";
 
 /** Declared once so the meta description and the visible subtitle cannot drift. */
 const PAGE_SUBTITLE =
 	"Review applicants for your vacant units and turn approvals into tenant records.";
 
-export const metadata: Metadata = {
-	title: "Applications",
-	description: PAGE_SUBTITLE,
-};
+export const metadata = ownerPageMetadata("Applications", PAGE_SUBTITLE);
 
 export default function ApplicationsPage() {
 	return (

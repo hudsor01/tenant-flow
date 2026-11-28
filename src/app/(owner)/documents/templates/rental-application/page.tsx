@@ -1,5 +1,11 @@
 import { FileText } from "lucide-react";
+import { ownerPageMetadata } from "#lib/seo/owner-page-metadata";
 import { RentalApplicationTemplate } from "../components/rental-application-template.client";
+
+export const metadata = ownerPageMetadata(
+	"Rental Application",
+	"Build a printable rental application form.",
+);
 
 export default function RentalApplicationTemplatePage() {
 	return (
@@ -9,7 +15,7 @@ export default function RentalApplicationTemplatePage() {
 					<FileText className="hidden size-10 text-primary sm:block" />
 					<div>
 						<h1 className="typography-h2 tracking-tight">Rental Application</h1>
-						<p className="text-muted-foreground">
+						<p className="mb-0 text-muted-foreground">
 							Collect tenant applications and include background check
 							authorizations.
 						</p>
