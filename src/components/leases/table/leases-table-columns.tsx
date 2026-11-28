@@ -6,6 +6,7 @@ import {
 	getVirtualRowStyle,
 	VIRTUAL_ROW_CLASS,
 } from "#components/shared/virtualized-table-row";
+import { Badge } from "#components/ui/badge";
 import { formatDate } from "#lib/formatters/date";
 import { cn } from "#lib/utils";
 import type { LeaseDisplay, SortField } from "./lease-utils";
@@ -52,13 +53,7 @@ export function SortHeader({
 
 function StatusBadge({ status }: { status: string }) {
 	const config = getStatusConfig(status);
-	return (
-		<span
-			className={`inline-flex items-center px-2.5 py-1 rounded-sm text-xs font-medium ${config.className}`}
-		>
-			{config.label}
-		</span>
-	);
+	return <Badge variant={config.variant}>{config.label}</Badge>;
 }
 
 interface LeaseRowProps {

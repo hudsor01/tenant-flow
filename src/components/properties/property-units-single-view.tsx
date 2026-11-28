@@ -4,7 +4,6 @@ import { Bath, Bed, DollarSign, Home, Pencil, Ruler } from "lucide-react";
 import { Badge } from "#components/ui/badge";
 import { Button } from "#components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "#components/ui/card";
-import { cn } from "#lib/utils";
 import type { Unit, UnitStatus } from "#types/core";
 import { AddUnitPanel } from "./add-unit-panel";
 import { EditUnitPanel } from "./edit-unit-panel";
@@ -125,13 +124,7 @@ export function SingleUnitCard({
 								? `${formatUnitCurrency(unit.rent_amount)}/mo`
 								: "Rent not set"}
 						</span>
-						<Badge
-							variant="outline"
-							className={cn(
-								"flex items-center gap-1.5 w-fit border-0",
-								config.className,
-							)}
-						>
+						<Badge variant={config.variant}>
 							<StatusIcon className="size-3" />
 							{config.label}
 						</Badge>

@@ -8,6 +8,8 @@ import {
 	Send,
 	XCircle,
 } from "lucide-react";
+import type { ComponentProps } from "react";
+import type { Badge } from "#components/ui/badge";
 import {
 	EXPIRING_LEASE_LABEL,
 	LEASE_STATUS_LABELS,
@@ -183,9 +185,13 @@ export function getTimelineColor(type: LeaseTimelineEvent["type"]) {
 	return colorMap[type] || "text-muted-foreground bg-muted";
 }
 
-/** Status badge configuration */
+/**
+ * Status badge configuration: a Badge variant, never a hand-rolled tint, so the
+ * lease list and the lease header draw the soft status chips every other
+ * domain draws (QA 2026-11-28 C-09).
+ */
 export interface StatusConfig {
-	className: string;
+	variant: NonNullable<ComponentProps<typeof Badge>["variant"]>;
 	label: string;
 }
 
@@ -193,40 +199,40 @@ export interface StatusConfig {
 export function getStatusConfig(status: string): StatusConfig {
 	const config: Record<string, StatusConfig> = {
 		draft: {
-			className: "bg-muted text-muted-foreground",
+			variant: "secondary",
 			label: LEASE_STATUS_LABELS.draft,
 		},
 		pending_signature: {
-			className: "bg-warning/10 text-warning-text",
+			variant: "warning",
 			label: LEASE_STATUS_LABELS.pending_signature,
 		},
 		active: {
-			className: "bg-success/10 text-success-text",
+			variant: "success",
 			label: LEASE_STATUS_LABELS.active,
 		},
 		ended: {
-			className: "bg-muted text-muted-foreground",
+			variant: "secondary",
 			label: LEASE_STATUS_LABELS.ended,
 		},
 		expired: {
-			className: "bg-muted text-muted-foreground",
+			variant: "secondary",
 			label: LEASE_STATUS_LABELS.expired,
 		},
 		terminated: {
-			className: "bg-destructive/10 text-destructive-text",
+			variant: "danger",
 			label: LEASE_STATUS_LABELS.terminated,
 		},
 		// Pseudo-status produced by transformLease (table/lease-utils.ts) for an
 		// active lease within 30 days of its end date. Not a stored lease_status.
 		expiring: {
-			className: "bg-warning/10 text-warning-text",
+			variant: "warning",
 			label: EXPIRING_LEASE_LABEL,
 		},
 	};
 
 	return (
 		config[status] ?? {
-			className: "bg-muted text-muted-foreground",
+			variant: "secondary",
 			label: status,
 		}
 	);

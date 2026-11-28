@@ -1,64 +1,14 @@
 "use client";
 
-import { Clock, HardHat, MapPin, User } from "lucide-react";
+import { HardHat, MapPin, User } from "lucide-react";
 import Link from "next/link";
 import type { MouseEvent } from "react";
+import {
+	MaintenanceAgingBadge,
+	MaintenancePriorityBadge,
+} from "#components/maintenance/maintenance-badges";
 import { BorderBeam } from "#components/ui/border-beam";
 import type { MaintenanceListRow } from "#hooks/api/query-keys/maintenance-mappers";
-import type { MaintenancePriority } from "#types/core";
-
-function getDaysOpen(timestamp: string | null | undefined): number {
-	if (!timestamp) return 0;
-	const date = new Date(timestamp);
-	const now = new Date();
-	const diff = now.getTime() - date.getTime();
-	return Math.floor(diff / (1000 * 60 * 60 * 24));
-}
-
-function getAgingDisplay(timestamp: string | null | undefined) {
-	const days = getDaysOpen(timestamp);
-
-	if (days <= 3) {
-		return {
-			label: days === 0 ? "Today" : days === 1 ? "1 day" : `${days} days`,
-			className: "bg-success/10 text-success-text",
-		};
-	} else if (days <= 7) {
-		return {
-			label: `${days} days`,
-			className: "bg-warning/10 text-warning-text",
-		};
-	} else if (days <= 14) {
-		return {
-			label: `${days} days`,
-			className: "bg-warning/20 text-warning-text",
-		};
-	} else {
-		return {
-			label: `${days} days`,
-			className: "bg-destructive/10 text-destructive-text",
-		};
-	}
-}
-
-function getPriorityBadge(priority: MaintenancePriority | string) {
-	const normalizedPriority = priority?.toLowerCase() as MaintenancePriority;
-	const config: Record<string, string> = {
-		low: "bg-muted text-muted-foreground",
-		medium: "bg-primary/10 text-primary-text",
-		normal: "bg-primary/10 text-primary-text",
-		high: "bg-warning/10 text-warning-text",
-		urgent: "bg-destructive/10 text-destructive-text",
-	};
-
-	return (
-		<span
-			className={`px-2 py-0.5 rounded-full text-xs font-medium capitalize ${config[normalizedPriority] ?? config.low}`}
-		>
-			{priority?.toLowerCase() ?? "low"}
-		</span>
-	);
-}
 
 interface MaintenanceCardProps {
 	request: MaintenanceListRow;
@@ -71,7 +21,6 @@ export function MaintenanceCard({
 	isDragging,
 	onView,
 }: MaintenanceCardProps) {
-	const aging = getAgingDisplay(request.created_at);
 	const isUrgent = request.priority?.toLowerCase() === "urgent";
 	const propertyName = request.propertyName ?? "Unknown Property";
 	const { unitNumber, tenantName, vendorName } = request;
@@ -116,13 +65,8 @@ export function MaintenanceCard({
 
 			{/* Card Footer - Priority and Aging */}
 			<div className="flex items-center justify-between gap-2">
-				{getPriorityBadge(request.priority)}
-				<div
-					className={`flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium ${aging.className}`}
-				>
-					<Clock className="w-3 h-3" />
-					{aging.label}
-				</div>
+				<MaintenancePriorityBadge priority={request.priority} />
+				<MaintenanceAgingBadge createdAt={request.created_at} />
 			</div>
 
 			{/* Tenant and vendor */}

@@ -146,16 +146,6 @@ const REVIEWED: readonly { file: string; expr: RegExp; reason: string }[] = [
 		reason: "vendored; its one caller (PropertyImageDropzone) passes 10",
 	},
 	{
-		file: "src/components/maintenance/cards/maintenance-card.tsx",
-		expr: /^days$/,
-		reason: "the branches past days <= 3, whose own branch writes '1 day'",
-	},
-	{
-		file: "src/components/maintenance/table/columns.tsx",
-		expr: /^days$/,
-		reason: "the branches past days <= 3, whose own branch writes '1 day'",
-	},
-	{
 		file: "src/app/blog/category/[category]/category-index.tsx",
 		expr: /^label$/,
 		reason: "a category's name in a page title ('Tax Prep Articles & Guides')",

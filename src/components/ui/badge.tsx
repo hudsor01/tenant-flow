@@ -2,11 +2,11 @@
  * shadcn new-york-v4 registry item `badge`.
  *
  * Local divergences (recorded in the divergence register):
- * - size axis (default, sm, lg, trust) carries rounded-md/rounded-full, px,
+ * - size axis (default, sm, lg, trust) carries rounded-full, px,
  *   py, text size, gap and [&>svg]:size-*; the base string has no
  *   rounded-full, px-2, py-0.5, text-xs, gap-1 or [&>svg]:size-3, and each
  *   filled variant adds border-transparent;
- * - local variants success, warning, info and trustIndicator;
+ * - local variants success, warning, info, danger and trustIndicator;
  * - destructive text uses text-destructive-foreground instead of the upstream
  *   named-white text utility;
  * - upstream ghost and link variants, outline border-border, the data-variant
@@ -26,6 +26,14 @@
  *   `ring-destructive/20` (dark `/40`);
  * - invalid focus ring `ring-destructive-text` where upstream draws
  *   `ring-destructive/20` (dark `/40`), which read 1.43:1.
+ *
+ * QA 2026-11-28 (recorded in the divergence register):
+ * - C-09: a `danger` variant, the soft destructive tint the success, warning
+ *   and info variants draw (`bg-destructive/10 text-destructive-text`), so a
+ *   status chip never mixes a solid red fill with soft tints beside it; the
+ *   solid `destructive` variant stays for emphasis;
+ * - D9: every size is rounded-full, the pill radius (default, sm and lg were
+ *   rounded-md, so chips beside avatar and trust pills drew two radii).
  */
 import { cva, type VariantProps } from "class-variance-authority";
 import { Slot } from "radix-ui";
@@ -53,14 +61,16 @@ const badgeVariants = cva(
 				warning:
 					"border-warning/20 bg-warning/10 text-warning-text [a&]:hover:bg-warning/15",
 				info: "border-info/20 bg-info/10 text-info-text [a&]:hover:bg-info/15",
+				danger:
+					"border-destructive/20 bg-destructive/10 text-destructive-text [a&]:hover:bg-destructive/15",
 				// Trust indicator variant
 				trustIndicator:
 					"rounded-full border-primary/20 bg-primary/5 text-primary-text backdrop-blur-sm",
 			},
 			size: {
-				default: "rounded-md px-2 py-0.5 text-xs [&>svg]:size-3 gap-1",
-				sm: "rounded-md px-1.5 py-0.5 text-[10px] [&>svg]:size-2.5 gap-0.5",
-				lg: "rounded-md px-3 py-1 text-sm [&>svg]:size-4 gap-1",
+				default: "rounded-full px-2 py-0.5 text-xs [&>svg]:size-3 gap-1",
+				sm: "rounded-full px-1.5 py-0.5 text-[10px] [&>svg]:size-2.5 gap-0.5",
+				lg: "rounded-full px-3 py-1 text-sm [&>svg]:size-4 gap-1",
 				// Trust indicator size
 				trust: "rounded-full px-4 py-2 text-sm gap-2 [&>svg]:size-4",
 			},

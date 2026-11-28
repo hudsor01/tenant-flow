@@ -69,13 +69,7 @@ export function UnitTableRow({ unit, onEdit, onDelete }: UnitTableRowProps) {
 				</span>
 			</TableCell>
 			<TableCell>
-				<Badge
-					variant="outline"
-					className={cn(
-						"flex items-center gap-1.5 w-fit border-0",
-						config.className,
-					)}
-				>
+				<Badge variant={config.variant}>
 					<StatusIcon className="size-3" />
 					{config.label}
 				</Badge>

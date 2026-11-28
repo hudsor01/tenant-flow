@@ -76,11 +76,11 @@ export function MaintenanceHeaderCard({
 						</span>
 					</CardTitle>
 					<div className="flex flex-wrap gap-2">
-						<Badge className={`${statusConfig.className} gap-1`}>
+						<Badge variant={statusConfig.variant}>
 							{statusConfig.icon}
 							{statusConfig.label}
 						</Badge>
-						<Badge className={priorityConfig.className}>
+						<Badge variant={priorityConfig.variant}>
 							{priorityConfig.label} Priority
 						</Badge>
 					</div>

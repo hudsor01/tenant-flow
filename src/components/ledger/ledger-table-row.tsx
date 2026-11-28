@@ -58,7 +58,7 @@ const STATE_BADGES: Record<
 	paid: { label: "Paid", variant: "success", Icon: CircleCheck },
 	partial: { label: "Partial", variant: "warning", Icon: CircleDashed },
 	unpaid: { label: "Unpaid", variant: "secondary", Icon: CircleDashed },
-	late: { label: "Late", variant: "destructive", Icon: TriangleAlert },
+	late: { label: "Late", variant: "danger", Icon: TriangleAlert },
 };
 
 /** `2026-07-01` renders as `Jul 1, 2026`; an unparseable value renders as-is. */
