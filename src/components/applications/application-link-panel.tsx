@@ -35,6 +35,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, Copy } from "lucide-react";
+import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Badge } from "#components/ui/badge";
@@ -42,6 +43,7 @@ import { Button } from "#components/ui/button";
 import { ConfirmDialog } from "#components/ui/confirm-dialog";
 import {
 	Empty,
+	EmptyContent,
 	EmptyDescription,
 	EmptyHeader,
 	EmptyTitle,
@@ -503,6 +505,12 @@ function PanelEmpty() {
 					Add a unit to a property before you can accept applications for it.
 				</EmptyDescription>
 			</EmptyHeader>
+			{/* The way out of "No units yet" (QA 2026-11-28 L-17). */}
+			<EmptyContent>
+				<Button asChild variant="outline">
+					<Link href="/properties">Add a unit first</Link>
+				</Button>
+			</EmptyContent>
 		</Empty>
 	);
 }

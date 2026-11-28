@@ -80,19 +80,39 @@ interface QueryResult {
  * property list. The root segment is the discriminator: `applicationKeys.all` is
  * `["applications"]` and `propertyQueries.lists()` starts at `"properties"`.
  */
-function mockQueries(state: QueryResult) {
+function mockQueries(
+	state: QueryResult,
+	properties: QueryResult = {
+		data: { data: [] },
+		isPending: false,
+		isLoading: false,
+		isError: false,
+		refetch: vi.fn(),
+	},
+) {
 	mockUseQuery.mockImplementation(
 		(options: { queryKey: readonly unknown[] }) =>
-			options.queryKey[0] === "applications"
-				? state
-				: {
-						data: { data: [] },
-						isPending: false,
-						isLoading: false,
-						isError: false,
-						refetch: vi.fn(),
-					},
+			options.queryKey[0] === "applications" ? state : properties,
 	);
+}
+
+/** A property list with one unit, so the queue's empty state offers a link. */
+function withOneUnit(): QueryResult {
+	return {
+		data: {
+			data: [
+				{
+					id: "prop-1",
+					name: "Pecan Street Duplex",
+					units: [{ id: "unit-a", unit_number: "A" }],
+				},
+			],
+		},
+		isPending: false,
+		isLoading: false,
+		isError: false,
+		refetch: vi.fn(),
+	};
 }
 
 let rowSeq = 0;
@@ -313,7 +333,7 @@ describe("ApplicationQueue — filters drive the query key", () => {
 
 describe("ApplicationQueue — the two empty states are not the same state", () => {
 	it("offers the action that fixes it when the owner has no applications", () => {
-		mockQueries(successState([], 0));
+		mockQueries(successState([], 0), withOneUnit());
 		render(<ApplicationQueue />);
 
 		expect(screen.getByText("No applications yet")).toBeInTheDocument();
@@ -322,6 +342,34 @@ describe("ApplicationQueue — the two empty states are not the same state", () 
 		).toBeInTheDocument();
 		expect(
 			screen.queryByText("No applications match this filter"),
+		).not.toBeInTheDocument();
+	});
+
+	// QA 2026-11-28 L-17: an owner with no units was offered a link the panel
+	// beside the queue could not create.
+	it("sends an owner with no units to add one first", () => {
+		mockQueries(successState([], 0));
+		render(<ApplicationQueue />);
+
+		expect(screen.getByText("No applications yet")).toBeInTheDocument();
+		expect(
+			screen.getByRole("link", { name: "Add a unit first" }),
+		).toHaveAttribute("href", "/properties");
+		expect(
+			screen.queryByRole("button", { name: "Create an application link" }),
+		).not.toBeInTheDocument();
+	});
+
+	it("waits for the units before choosing the action", () => {
+		mockQueries(successState([], 0), loadingState());
+		render(<ApplicationQueue />);
+
+		expect(screen.getByText("No applications yet")).toBeInTheDocument();
+		expect(
+			screen.queryByRole("button", { name: "Create an application link" }),
+		).not.toBeInTheDocument();
+		expect(
+			screen.queryByRole("link", { name: "Add a unit first" }),
 		).not.toBeInTheDocument();
 	});
 
