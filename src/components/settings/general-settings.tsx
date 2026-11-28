@@ -51,16 +51,17 @@ export function GeneralSettings() {
 	// Fetch current user profile via shared hook
 	const { data: profile, isLoading: profileLoading } = useProfile();
 
-	// FORMFIX-06: Timezone + Language live on the `user_preferences` table
-	// (NOT `users`). Load the saved values so the selects reflect reality
-	// instead of the hardcoded defaults.
+	// FORMFIX-06: Language lives on the `user_preferences` table (NOT
+	// `users`). Load the saved value so the select reflects reality instead of
+	// the hardcoded default. No timezone setting: the saved timezone was read
+	// by nothing, so offering it claimed an effect it never had (QA 2026-11-28
+	// L-19, decision D8).
 	const { data: preferences, isLoading: preferencesLoading } = useQuery(
 		userPreferencesQueries.detail(),
 	);
 
 	const [contactEmail, setContactEmail] = useState("");
 	const [phone, setPhone] = useState("");
-	const [timezone, setTimezone] = useState("America/Chicago");
 	const [language, setLanguage] = useState("en-US");
 
 	// Seed Contact Email + Phone from the users profile when it loads. The
@@ -73,10 +74,9 @@ export function GeneralSettings() {
 		setPhone(profile?.phone ?? "");
 	}, [profile]);
 
-	// Seed Timezone + Language from user_preferences when it loads.
+	// Seed Language from user_preferences when it loads.
 	useEffect(() => {
 		if (preferences) {
-			setTimezone(preferences.timezone);
 			setLanguage(preferences.language);
 		}
 	}, [preferences]);
@@ -126,19 +126,18 @@ export function GeneralSettings() {
 		},
 	});
 
-	// Update preferences mutation (Timezone + Language → `user_preferences`),
+	// Update preferences mutation (Language → `user_preferences`),
 	// upsert by user_id (onConflict "user_id") mirroring the notification
 	// settings upsert. The user_id is stamped from the auth-derived user,
 	// never from client input (T-31-06-01).
 	const updatePreferences = useMutation({
-		mutationFn: async (updates: { timezone: string; language: string }) => {
+		mutationFn: async (updates: { language: string }) => {
 			const supabase = createClient();
 			const user = await getCachedUser();
 			if (!user) throw new Error("Not authenticated");
 			const { error } = await supabase.from("user_preferences").upsert(
 				{
 					user_id: user.id,
-					timezone: updates.timezone,
 					language: updates.language,
 					updated_at: new Date().toISOString(),
 				},
@@ -183,12 +182,9 @@ export function GeneralSettings() {
 			changed = true;
 		}
 
-		// Timezone + Language → `user_preferences`.
-		if (
-			timezone !== preferences?.timezone ||
-			language !== preferences?.language
-		) {
-			updatePreferences.mutate({ timezone, language });
+		// Language → `user_preferences`.
+		if (language !== preferences?.language) {
+			updatePreferences.mutate({ language });
 			changed = true;
 		}
 
@@ -317,29 +313,6 @@ export function GeneralSettings() {
 							<p className="mb-0 text-xs text-muted-foreground">
 								Controls spacing and row heights in tables and lists
 							</p>
-						</div>
-
-						{/* Timezone */}
-						<div className="grid gap-2">
-							<label
-								htmlFor="preference-timezone"
-								className="text-sm font-medium"
-							>
-								Timezone
-							</label>
-							<select
-								id="preference-timezone"
-								value={timezone}
-								onChange={(e) => setTimezone(e.target.value)}
-								className="h-10 rounded-lg border border-input bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
-							>
-								<option value="America/Los_Angeles">
-									America/Los_Angeles (PST)
-								</option>
-								<option value="America/Denver">America/Denver (MST)</option>
-								<option value="America/Chicago">America/Chicago (CST)</option>
-								<option value="America/New_York">America/New_York (EST)</option>
-							</select>
 						</div>
 
 						{/* Language */}

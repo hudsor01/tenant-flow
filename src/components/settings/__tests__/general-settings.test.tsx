@@ -14,7 +14,6 @@ const h = vi.hoisted(() => ({
 	prefsUpsert: vi.fn(),
 	prefsRow: {
 		current: null as {
-			timezone: string | null;
 			language: string | null;
 		} | null,
 	},
@@ -111,20 +110,27 @@ describe("GeneralSettings (FORMFIX-06)", () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
 		h.profile.current = { email: "owner@example.com", phone: "555-1000" };
-		h.prefsRow.current = { timezone: "America/New_York", language: "es" };
+		h.prefsRow.current = { language: "es" };
 	});
 
-	it("loads saved timezone/language from user_preferences on mount", async () => {
+	it("loads the saved language from user_preferences on mount", async () => {
 		renderWithClient(<GeneralSettings />);
 
-		const timezone = (await screen.findByLabelText(
-			"Timezone",
+		const language = (await screen.findByLabelText(
+			"Language",
 		)) as HTMLSelectElement;
-		const language = screen.getByLabelText("Language") as HTMLSelectElement;
 
-		// Reflects the persisted values, NOT the hardcoded America/Chicago / en-US.
-		await waitFor(() => expect(timezone.value).toBe("America/New_York"));
-		expect(language.value).toBe("es");
+		// Reflects the persisted value, NOT the hardcoded en-US.
+		await waitFor(() => expect(language.value).toBe("es"));
+	});
+
+	// The saved timezone was read by nothing, so the setting claimed an effect
+	// it never had (QA 2026-11-28 L-19, decision D8).
+	it("offers no timezone setting", async () => {
+		renderWithClient(<GeneralSettings />);
+		await screen.findByLabelText("Language");
+		expect(screen.queryByLabelText("Timezone")).not.toBeInTheDocument();
+		expect(screen.queryByText("Timezone")).not.toBeInTheDocument();
 	});
 
 	it("seeds the phone from the profile (L-20)", async () => {
@@ -147,7 +153,7 @@ describe("GeneralSettings (FORMFIX-06)", () => {
 		).toBe("");
 	});
 
-	it("persists all fields: phone → users, email → Auth, timezone/language → user_preferences", async () => {
+	it("persists all fields: phone → users, email → Auth, language → user_preferences", async () => {
 		const user = userEvent.setup();
 		renderWithClient(<GeneralSettings />);
 
@@ -157,14 +163,12 @@ describe("GeneralSettings (FORMFIX-06)", () => {
 		const phoneInput = screen.getByLabelText(
 			"Phone Number",
 		) as HTMLInputElement;
-		const timezone = screen.getByLabelText("Timezone") as HTMLSelectElement;
 		const language = screen.getByLabelText("Language") as HTMLSelectElement;
 
 		await user.clear(emailInput);
 		await user.type(emailInput, "new@example.com");
 		await user.clear(phoneInput);
 		await user.type(phoneInput, "555-2000");
-		await user.selectOptions(timezone, "America/Denver");
 		await user.selectOptions(language, "fr");
 
 		await user.click(screen.getByRole("button", { name: /save changes/i }));
@@ -183,9 +187,11 @@ describe("GeneralSettings (FORMFIX-06)", () => {
 		expect(h.prefsUpsert).toHaveBeenCalledWith(
 			expect.objectContaining({
 				user_id: "user-1",
-				timezone: "America/Denver",
 				language: "fr",
 			}),
+		);
+		expect(h.prefsUpsert).not.toHaveBeenCalledWith(
+			expect.objectContaining({ timezone: expect.anything() }),
 		);
 	});
 
@@ -213,10 +219,10 @@ describe("GeneralSettings (FORMFIX-06)", () => {
 		renderWithClient(<GeneralSettings />);
 
 		// Wait for both profile + preferences to seed the form.
-		const timezone = (await screen.findByLabelText(
-			"Timezone",
+		const language = (await screen.findByLabelText(
+			"Language",
 		)) as HTMLSelectElement;
-		await waitFor(() => expect(timezone.value).toBe("America/New_York"));
+		await waitFor(() => expect(language.value).toBe("es"));
 
 		await user.click(screen.getByRole("button", { name: /save changes/i }));
 

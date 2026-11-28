@@ -347,7 +347,7 @@ describe("Settings Page", () => {
 		expect(screen.getByText("Preferences")).toBeInTheDocument();
 		expect(screen.getByText("Theme")).toBeInTheDocument();
 		expect(screen.getByText("Data Density")).toBeInTheDocument();
-		expect(screen.getByText("Timezone")).toBeInTheDocument();
+		expect(screen.queryByText("Timezone")).not.toBeInTheDocument();
 		expect(screen.getByText("Language")).toBeInTheDocument();
 	});
 
