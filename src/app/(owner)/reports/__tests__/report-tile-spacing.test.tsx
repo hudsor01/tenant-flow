@@ -129,6 +129,7 @@ describe("report tiles hold their declared spacing", () => {
 				}}
 				ledgerUnavailable={false}
 				isLoadingYearEnd={false}
+				unavailableReason={null}
 				onDownloadYearEndCsv={vi.fn()}
 				isExportingYearEnd={false}
 			/>,

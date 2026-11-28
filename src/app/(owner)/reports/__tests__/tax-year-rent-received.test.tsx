@@ -60,6 +60,7 @@ function section(props: {
 		<YearEndReportSection
 			year={2025}
 			isLoadingYearEnd={false}
+			unavailableReason={null}
 			onDownloadYearEndCsv={vi.fn()}
 			isExportingYearEnd={false}
 			{...props}

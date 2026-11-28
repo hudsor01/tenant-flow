@@ -59,7 +59,10 @@ describe("the year-end downloads", () => {
 		expect(downloadPdfMock).not.toHaveBeenCalled();
 	});
 
-	it("say why there is no PDF for a year with nothing recorded", () => {
+	// One reason, computed by the page, turns both off: the CSV stayed on and
+	// downloaded a file of $0 rows while the PDF said there was nothing to
+	// download (QA 2026-11-28 L-09).
+	it("say why there is no CSV or PDF for a year with nothing recorded", () => {
 		const { csv, pdf } = renderYear({
 			status: "ready",
 			summary: {
@@ -71,14 +74,14 @@ describe("the year-end downloads", () => {
 				expenseByCategory: [],
 			},
 		});
-		expectUnavailable(pdf, {
-			reason: `No rent received or expenses recorded for ${YEAR}.`,
-			handler: downloadPdfMock,
-		});
+		const reason = `No rent received or expenses recorded for ${YEAR}.`;
+		const createObjectURL = vi.spyOn(URL, "createObjectURL");
+		expectUnavailable(csv, { reason });
+		expectUnavailable(pdf, { reason, handler: downloadPdfMock });
+		fireEvent.click(csv);
+		expect(createObjectURL).not.toHaveBeenCalled();
 		expect(downloadPdfMock).not.toHaveBeenCalled();
-		// The CSV of an empty year still downloads.
-		expectAvailable(csv);
-		expect(csv).not.toHaveAttribute("aria-describedby");
+		createObjectURL.mockRestore();
 	});
 
 	it("download a year with figures", () => {
