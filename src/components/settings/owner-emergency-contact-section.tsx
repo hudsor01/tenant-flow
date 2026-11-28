@@ -164,8 +164,11 @@ export function OwnerEmergencyContactSection() {
 				<Field>
 					<FieldLabel htmlFor={phoneId}>
 						<div className="flex items-center gap-2">
-							<Phone className="size-4" />
-							<span>Phone Number</span>
+							<Phone className="size-4" aria-hidden="true" />
+							{/* Not "Phone Number": General settings' own phone field (the
+							    owner's users.phone) carries that label, and the two read
+							    as one value disagreeing (QA 2026-11-28 L-20). */}
+							<span>Emergency Contact Phone</span>
 						</div>
 					</FieldLabel>
 					<Input

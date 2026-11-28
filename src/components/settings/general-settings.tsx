@@ -63,14 +63,14 @@ export function GeneralSettings() {
 	const [timezone, setTimezone] = useState("America/Chicago");
 	const [language, setLanguage] = useState("en-US");
 
-	// Seed Contact Email + Phone from the users profile when it loads.
+	// Seed Contact Email + Phone from the users profile when it loads. The
+	// phone is seeded even when empty, so a cleared users.phone shows empty
+	// here as it does on the profile (QA 2026-11-28 L-20).
 	useEffect(() => {
 		if (profile?.email) {
 			setContactEmail(profile.email);
 		}
-		if (profile?.phone) {
-			setPhone(profile.phone);
-		}
+		setPhone(profile?.phone ?? "");
 	}, [profile]);
 
 	// Seed Timezone + Language from user_preferences when it loads.

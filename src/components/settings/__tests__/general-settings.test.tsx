@@ -127,6 +127,26 @@ describe("GeneralSettings (FORMFIX-06)", () => {
 		expect(language.value).toBe("es");
 	});
 
+	it("seeds the phone from the profile (L-20)", async () => {
+		renderWithClient(<GeneralSettings />);
+		const phoneInput = (await screen.findByLabelText(
+			"Phone Number",
+		)) as HTMLInputElement;
+		await waitFor(() => expect(phoneInput.value).toBe("555-1000"));
+	});
+
+	it("shows no phone for a profile with none (L-20)", async () => {
+		h.profile.current = { email: "owner@example.com", phone: null };
+		renderWithClient(<GeneralSettings />);
+		const emailInput = (await screen.findByLabelText(
+			"Contact Email",
+		)) as HTMLInputElement;
+		await waitFor(() => expect(emailInput.value).toBe("owner@example.com"));
+		expect(
+			(screen.getByLabelText("Phone Number") as HTMLInputElement).value,
+		).toBe("");
+	});
+
 	it("persists all fields: phone → users, email → Auth, timezone/language → user_preferences", async () => {
 		const user = userEvent.setup();
 		renderWithClient(<GeneralSettings />);

@@ -41,9 +41,15 @@ describe("OwnerEmergencyContactSection a11y (A11Y-01)", () => {
 		expect(screen.getByLabelText("Relationship")).toBeInTheDocument();
 		expect(screen.getByLabelText("Relationship").tagName).toBe("INPUT");
 
-		// Phone label wraps an icon + visible "Phone Number" text node.
-		expect(screen.getByLabelText("Phone Number")).toBeInTheDocument();
-		expect(screen.getByLabelText("Phone Number").tagName).toBe("INPUT");
+		// Phone label wraps an icon + visible text node. Not "Phone Number",
+		// General settings' label for the owner's own phone (L-20).
+		expect(
+			screen.getByLabelText("Emergency Contact Phone"),
+		).toBeInTheDocument();
+		expect(screen.getByLabelText("Emergency Contact Phone").tagName).toBe(
+			"INPUT",
+		);
+		expect(screen.queryByLabelText("Phone Number")).not.toBeInTheDocument();
 	});
 
 	// 66.2-39 sweep 1: the fields used a bare `input` class that no stylesheet
@@ -51,7 +57,11 @@ describe("OwnerEmergencyContactSection a11y (A11Y-01)", () => {
 	// the shadcn Input primitive now.
 	it("renders each field with the shadcn Input primitive", () => {
 		render(<OwnerEmergencyContactSection />);
-		for (const label of ["Contact Name", "Relationship", "Phone Number"]) {
+		for (const label of [
+			"Contact Name",
+			"Relationship",
+			"Emergency Contact Phone",
+		]) {
 			const input = screen.getByLabelText(label);
 			expect(input).toHaveAttribute("data-slot", "input");
 			expect(input.classList).not.toContain("input");
