@@ -547,7 +547,7 @@ export function renderLeaseHtmlBody(
 	<header class="lease-header">
 		<h1>Residential Lease Agreement</h1>
 		<p>
-		This Agreement is made between <strong>${escapeHtml(context.ownerName)}</strong> ("owner") and <strong>${escapeHtml(context.tenantNames)}</strong> ("Tenant") concerning the premises at <strong>${escapeHtml(context.propertyAddress)}</strong>.
+		This Agreement is made between <strong>${escapeHtml(context.ownerName)}</strong> ("Owner") and <strong>${escapeHtml(context.tenantNames)}</strong> ("Tenant") concerning the premises at <strong>${escapeHtml(context.propertyAddress)}</strong>.
 		</p>
 	</header>
 	${sectionHtml}

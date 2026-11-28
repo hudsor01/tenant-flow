@@ -131,7 +131,7 @@ export function NotificationSettings() {
 							<div>
 								<p className="text-sm font-medium">Maintenance Requests</p>
 								<p className="mb-0 text-xs text-muted-foreground">
-									When tenants submit new maintenance requests
+									New maintenance requests and status changes
 								</p>
 							</div>
 							<Switch

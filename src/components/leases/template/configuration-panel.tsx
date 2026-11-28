@@ -54,14 +54,14 @@ export function ConfigurationPanel({
 			</CardHeader>
 			<CardContent className="space-y-3 text-sm">
 				<LabeledInput
-					label="owner"
+					label="Owner name"
 					value={builderInputs.ownerName}
 					onChange={(event) =>
 						onChange((prev) => ({ ...prev, ownerName: event.target.value }))
 					}
 				/>
 				<LabeledInput
-					label="owner address"
+					label="Owner address"
 					value={builderInputs.ownerAddress}
 					onChange={(event) =>
 						onChange((prev) => ({ ...prev, ownerAddress: event.target.value }))

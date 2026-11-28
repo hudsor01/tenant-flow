@@ -40,6 +40,9 @@ const BANNED_PHRASES = [
 	"rent collection software",
 	"tenants can pay",
 	"pay rent through",
+	// Tenants never log in, so they submit nothing to TenantFlow: the owner
+	// records a request (QA 2026-11-28 L-22).
+	"tenants submit",
 ] as const;
 
 // Feature claims for capabilities the product does NOT ship. These are
