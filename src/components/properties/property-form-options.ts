@@ -5,7 +5,7 @@ import type { PropertyType } from "#types/core";
 
 /**
  * Required text/select fields validated on blur + submit. Extended to the full
- * form shape — the four extra fields accept their value type without
+ * form shape — the three extra fields accept their value type without
  * constraint — so the schema's input type matches the form data and it can be
  * passed to TanStack as a Standard Schema directly (no `safeParse` /
  * `z.treeifyError`). Only the six picked fields are meaningfully validated,
@@ -22,7 +22,6 @@ const validationSchema = propertyFormSchema
 	})
 	.extend({
 		address_line2: z.string(),
-		country: z.string(),
 		acquisition_cost: z.number().nullable(),
 		acquisition_date: z.string(),
 	});
@@ -42,7 +41,6 @@ export const propertyFormOptions = formOptions({
 		city: "",
 		state: "",
 		postal_code: "",
-		country: "US",
 		acquisition_cost: null as number | null,
 		acquisition_date: "",
 	},

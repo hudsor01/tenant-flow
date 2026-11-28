@@ -103,6 +103,14 @@ describe("propertyInputSchema", () => {
 		expect(r.success).toBe(true);
 		if (r.success) expect(r.data.country).toBe("US");
 	});
+	it("rejects a non-US country (B-03: US properties only)", () => {
+		const r = propertyInputSchema.safeParse({ ...v, country: "CA" });
+		expect(r.success).toBe(false);
+		if (!r.success)
+			expect(r.error.issues[0]?.message).toBe(
+				"Only US properties are supported (country US)",
+			);
+	});
 	it("defaults status to active", () => {
 		const r = propertyInputSchema.safeParse(v);
 		expect(r.success).toBe(true);

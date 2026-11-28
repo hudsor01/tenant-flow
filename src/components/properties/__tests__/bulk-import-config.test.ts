@@ -64,6 +64,20 @@ describe("propertyBulkImportConfig", () => {
 		expect(parsed?.country).toBe("US");
 	});
 
+	it("accepts a lowercase us and rejects a non-US country (B-03)", () => {
+		const csv = buildCsvTemplate(config.templateHeaders, [
+			["Sunset", "123 Main St", "", "Austin", "TX", "78701", "us", "APARTMENT"],
+			["Maple", "456 Maple Ave", "", "Toronto", "ON", "78701", "CA", "CONDO"],
+		]);
+		const result = config.parseAndValidate(csv);
+		expect(result.rows[0]?.errors).toEqual([]);
+		expect(result.rows[0]?.parsed?.country).toBe("US");
+		expect(result.rows[1]?.errors).toContainEqual({
+			field: "country",
+			message: "Only US properties are supported (country US)",
+		});
+	});
+
 	it("sample rows must align with header length", () => {
 		const headerLen = config.templateHeaders.length;
 		for (const row of config.templateSampleRows) {

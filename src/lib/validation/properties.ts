@@ -53,6 +53,12 @@ const postalCodeFieldSchema = z
 		"Please enter a valid ZIP code (12345 or 12345-6789)",
 	);
 
+// TenantFlow supports US properties only (D2, B-03): the state and ZIP rules,
+// lease templates and governing-state lists are all US-specific.
+const countryFieldSchema = z
+	.literal("US", { error: "Only US properties are supported (country US)" })
+	.default("US");
+
 // Base property input schema (matches database exactly)
 export const propertyInputSchema = z.object({
 	name: nonEmptyStringSchema
@@ -79,10 +85,7 @@ export const propertyInputSchema = z.object({
 
 	postal_code: postalCodeFieldSchema,
 
-	country: z
-		.string()
-		.max(50, "Country cannot exceed 50 characters")
-		.default("US"),
+	country: countryFieldSchema,
 
 	property_type: propertyTypeSchema,
 
@@ -148,10 +151,7 @@ export const propertyAddressSchema = z.object({
 		.max(50, "City cannot exceed 50 characters"),
 	state: stateFieldSchema,
 	postal_code: postalCodeFieldSchema,
-	country: z
-		.string()
-		.max(50, "Country cannot exceed 50 characters")
-		.default("US"),
+	country: countryFieldSchema,
 });
 
 // Property statistics schema
@@ -200,7 +200,7 @@ export const propertyFormSchema = z.object({
 	// non-empty) so "T" / "abcde" fail validation instead of saving raw.
 	state: stateFieldSchema,
 	postal_code: postalCodeFieldSchema,
-	country: z.string().optional().default("US"),
+	country: countryFieldSchema,
 	property_type: propertyTypeSchema,
 	owner_user_id: requiredString,
 	acquisition_cost: z

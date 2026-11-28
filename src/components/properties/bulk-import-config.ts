@@ -63,7 +63,7 @@ export function propertyBulkImportConfig(): BulkImportConfig<PropertyCreate> {
 		templateSampleRows: TEMPLATE_SAMPLE_ROWS,
 		requiredFields:
 			"name, address_line1, city, state, postal_code, property_type",
-		optionalFields: "address_line2, country (defaults to US)",
+		optionalFields: "address_line2, country (US only; defaults to US)",
 		parseAndValidate: (csvText) =>
 			parseCsvWithSchema(csvText, {
 				schema: propertyCreateSchema,
@@ -74,7 +74,7 @@ export function propertyBulkImportConfig(): BulkImportConfig<PropertyCreate> {
 					city: raw.city ?? "",
 					state: (raw.state ?? "").toUpperCase(),
 					postal_code: raw.postal_code ?? "",
-					country: (raw.country ?? "").trim() || "US",
+					country: (raw.country ?? "").trim().toUpperCase() || "US",
 					property_type: (raw.property_type ?? "").toUpperCase(),
 				}),
 			}),
