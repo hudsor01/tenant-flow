@@ -165,6 +165,11 @@ describe("a submit button submits the form it renders with", () => {
 			expect(mocks.update).toHaveBeenCalledWith({
 				id: TENANT_ID,
 				data: {
+					first_name: "Test",
+					last_name: "Tenant",
+					name: "Test Tenant",
+					email: "tenant@example.com",
+					phone: "(555) 123-4567",
 					emergency_contact_name: "Jordan Lee",
 					emergency_contact_phone: "(512) 555-0100",
 					emergency_contact_relationship: "Parent",

@@ -1,7 +1,7 @@
 "use client";
 
 import { useSuspenseQuery } from "@tanstack/react-query";
-import { Phone, Save, User } from "lucide-react";
+import { Mail, Phone, Save, User } from "lucide-react";
 import { useRouter } from "next/navigation";
 import type { ChangeEvent, SubmitEvent } from "react";
 import { useId } from "react";
@@ -14,7 +14,7 @@ import { useUpdateTenantMutation } from "#hooks/api/use-tenant-mutations";
 import { useIsClient } from "#hooks/use-is-client";
 import { useAppForm } from "#lib/forms/form-hook";
 import { createLogger } from "#lib/frontend-logger";
-import { tenantEmergencyContactEditSchema } from "#lib/validation/tenants";
+import { tenantEditSchema } from "#lib/validation/tenants";
 import { TenantEditFormSkeleton } from "./tenant-edit-form-skeleton";
 
 const logger = createLogger({ component: "TenantEditForm" });
@@ -41,6 +41,10 @@ function TenantEditFormContent({ id }: TenantEditFormProps) {
 
 	const form = useAppForm({
 		defaultValues: {
+			first_name: tenant?.first_name || "",
+			last_name: tenant?.last_name || "",
+			email: tenant?.email || "",
+			phone: tenant?.phone || "",
 			emergency_contact_name: tenant?.emergency_contact_name || "",
 			emergency_contact_phone: tenant?.emergency_contact_phone || "",
 			emergency_contact_relationship:
@@ -48,7 +52,16 @@ function TenantEditFormContent({ id }: TenantEditFormProps) {
 		},
 		onSubmit: async ({ value }) => {
 			try {
+				const firstName = value.first_name.trim();
+				const lastName = value.last_name.trim();
 				const updateData = {
+					first_name: firstName,
+					last_name: lastName,
+					// The display name, kept in step as the add-tenant form writes it.
+					name: `${firstName} ${lastName}`,
+					email: value.email.trim(),
+					// null clears the column; "" would be stored as a phone number.
+					phone: value.phone ? value.phone : null,
 					emergency_contact_name: value.emergency_contact_name,
 					emergency_contact_phone: value.emergency_contact_phone,
 					emergency_contact_relationship: value.emergency_contact_relationship,
@@ -64,7 +77,7 @@ function TenantEditFormContent({ id }: TenantEditFormProps) {
 				});
 			}
 		},
-		validators: { onChange: tenantEmergencyContactEditSchema },
+		validators: { onChange: tenantEditSchema },
 	});
 
 	const handleSubmit = (e: SubmitEvent) => {
@@ -94,11 +107,66 @@ function TenantEditFormContent({ id }: TenantEditFormProps) {
 
 	return (
 		<CardLayout
-			title="Edit Tenant Information"
-			description="Update emergency contact information"
+			title="Edit tenant"
+			description="Update the tenant's name, contact details and emergency contact"
 			footer={footer}
 		>
-			<form id={formId} onSubmit={handleSubmit} className="space-y-6">
+			<form
+				id={formId}
+				onSubmit={handleSubmit}
+				noValidate
+				className="space-y-6"
+			>
+				<div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+					<form.AppField name="first_name">
+						{(field) => (
+							<field.IconInputField
+								label="First Name *"
+								autoFocus
+								autoComplete="off"
+								icon={User}
+								placeholder="John"
+							/>
+						)}
+					</form.AppField>
+					<form.AppField name="last_name">
+						{(field) => (
+							<field.IconInputField
+								label="Last Name *"
+								autoComplete="off"
+								icon={User}
+								placeholder="Smith"
+							/>
+						)}
+					</form.AppField>
+				</div>
+
+				<form.AppField name="email">
+					{(field) => (
+						<field.IconInputField
+							label="Email Address *"
+							icon={Mail}
+							type="email"
+							autoComplete="off"
+							placeholder="john.smith@example.com"
+						/>
+					)}
+				</form.AppField>
+
+				<form.AppField name="phone">
+					{(field) => (
+						<field.IconInputField
+							label="Phone Number (Optional)"
+							icon={Phone}
+							type="tel"
+							autoComplete="off"
+							placeholder="(555) 123-4567"
+						/>
+					)}
+				</form.AppField>
+
+				<div className="typography-large border-t pt-6">Emergency Contact</div>
+
 				<form.AppField name="emergency_contact_name">
 					{(field) => (
 						<field.IconInputField

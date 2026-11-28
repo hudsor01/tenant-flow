@@ -82,7 +82,7 @@ export function TenantDetailSheet({
 						Close
 					</Button>
 					<Button variant="default" onClick={() => onEdit(tenant.id)}>
-						Edit Profile
+						Edit tenant
 					</Button>
 				</div>
 			</SheetContent>

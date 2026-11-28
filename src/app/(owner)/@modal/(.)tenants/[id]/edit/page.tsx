@@ -8,10 +8,11 @@ const logger = createLogger({ component: "EditTenantModal" });
 /**
  * Edit Tenant Modal (Intercepting Route)
  *
- * NOTE: Tenants use separate forms intentionally - CreateTenantForm handles
- * the onboarding workflow (tenant + lease creation), while TenantEditForm
- * handles only tenant info updates. This differs from other entities where
- * create/edit forms share the same fields.
+ * NOTE: Tenants use separate forms intentionally - the add-tenant form also
+ * hands a chosen property/unit on to lease creation, while TenantEditForm
+ * edits the tenant record alone: name, email, phone and emergency contact
+ * (L-14). This differs from other entities where create/edit forms share the
+ * same fields.
  */
 export default async function EditTenantModal({
 	params,
@@ -29,6 +30,7 @@ export default async function EditTenantModal({
 		return (
 			<RouteModal
 				intent="edit"
+				accessibleTitle="Edit tenant"
 				className="max-w-3xl max-h-[90vh] overflow-y-auto"
 			>
 				<TenantEditForm id={id.trim()} />

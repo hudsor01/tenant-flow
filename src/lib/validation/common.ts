@@ -206,7 +206,7 @@ export const phoneSchema = z
  * Optional phone field for a STRING-typed input that is always present ("" when
  * empty). `phoneSchema.optional()` would run `.min(10)` on "" (never undefined)
  * and reject it, breaking the "phone is optional" UX — accept empty OR a valid
- * phone instead. Mirrors `tenantEmergencyContactEditSchema.emergency_contact_phone`.
+ * phone instead. Mirrors `tenantEditSchema.emergency_contact_phone`.
  */
 export const optionalPhoneSchema = z.union([z.literal(""), phoneSchema]);
 

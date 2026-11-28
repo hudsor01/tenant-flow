@@ -4,8 +4,8 @@ import { CardLayout } from "#components/ui/card-layout";
 export function TenantEditFormSkeleton() {
 	return (
 		<CardLayout
-			title="Edit Tenant Information"
-			description="Update tenant contact details and emergency contact information"
+			title="Edit tenant"
+			description="Update the tenant's name, contact details and emergency contact"
 			isLoading={true}
 		>
 			<div className="space-y-6">
