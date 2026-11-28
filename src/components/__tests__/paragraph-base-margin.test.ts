@@ -108,10 +108,6 @@ const DEFERRED: Record<string, readonly [hits: number, blob: string]> = {
 		3,
 		"b19802c47ad4b87175aa27eeedd6f7e0085652f9",
 	],
-	"src/components/data-table/data-table-pagination.tsx": [
-		1,
-		"809d7bac7d8816cb5e74e9b5ead4fb99faa5fe60",
-	],
 	"src/components/error-boundary/error-fallback.tsx": [
 		1,
 		"12c1bd46cf7c736c9a3043fc5437e5c265a054dd",

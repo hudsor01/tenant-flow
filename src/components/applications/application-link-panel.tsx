@@ -48,6 +48,7 @@ import {
 	EmptyHeader,
 	EmptyTitle,
 } from "#components/ui/empty";
+import { IconButton } from "#components/ui/icon-button";
 import { Input } from "#components/ui/input";
 import { Skeleton } from "#components/ui/skeleton";
 import {
@@ -202,13 +203,12 @@ function CopyLinkButton({ url }: { url: string }) {
 	};
 
 	return (
-		<Button
+		<IconButton
 			variant="outline"
-			size="icon"
 			// `size-12` squares the button against the 48px field beside it; the
 			// primitive's own `min-h-11 min-w-11` floor survives underneath.
 			className="size-12 shrink-0"
-			aria-label={copied ? COPY_DONE_LABEL : COPY_IDLE_LABEL}
+			label={copied ? COPY_DONE_LABEL : COPY_IDLE_LABEL}
 			onClick={() => {
 				void handleCopy();
 			}}
@@ -218,7 +218,7 @@ function CopyLinkButton({ url }: { url: string }) {
 			) : (
 				<Copy className="size-4" aria-hidden="true" />
 			)}
-		</Button>
+		</IconButton>
 	);
 }
 

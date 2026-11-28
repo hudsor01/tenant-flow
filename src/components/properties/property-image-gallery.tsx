@@ -14,7 +14,7 @@ import {
 	AlertDialogTitle,
 } from "#components/ui/alert-dialog";
 import { Badge } from "#components/ui/badge";
-import { Button } from "#components/ui/button";
+import { IconButton } from "#components/ui/icon-button";
 import { Skeleton } from "#components/ui/skeleton";
 import { usePropertyImages } from "#hooks/api/use-properties";
 import { useDeletePropertyImageMutation } from "#hooks/api/use-property-mutations";
@@ -158,20 +158,19 @@ export function PropertyImageGallery({
 							    property form, where an untyped button submits it (66.2-39
 							    fix round 4, Part 8f). */}
 							{editable && (
-								<Button
+								<IconButton
 									type="button"
 									variant="destructive"
-									size="icon"
 									className="absolute top-2 right-2 z-20 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity h-8 w-8"
 									onClick={(e) => {
 										e.stopPropagation();
 										handleDeleteClick(image.id, image.image_url);
 									}}
 									disabled={deleteMutation.isPending}
-									aria-label="Delete image"
+									label="Delete image"
 								>
 									<Trash2 className="h-4 w-4" />
-								</Button>
+								</IconButton>
 							)}
 
 							{/* "+N more" overlay on 4th image if > 4 total */}

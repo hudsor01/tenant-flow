@@ -35,6 +35,7 @@ import {
 	EmptyMedia,
 	EmptyTitle,
 } from "#components/ui/empty";
+import { IconButton } from "#components/ui/icon-button";
 import { Skeleton } from "#components/ui/skeleton";
 import { type UnitListRow, unitQueries } from "#hooks/api/query-keys/unit-keys";
 import { useDeleteUnitMutation } from "#hooks/api/use-unit";
@@ -186,10 +187,12 @@ export default function UnitsPage() {
 				return (
 					<DropdownMenu>
 						<DropdownMenuTrigger asChild>
-							<Button variant="ghost" size="icon">
-								<MoreVertical className="size-4" />
-								<span className="sr-only">Open menu</span>
-							</Button>
+							<IconButton
+								variant="ghost"
+								label={`Actions for unit ${unit.unit_number}`}
+							>
+								<MoreVertical className="size-4" aria-hidden="true" />
+							</IconButton>
 						</DropdownMenuTrigger>
 						<DropdownMenuContent align="end">
 							<DropdownMenuLabel>Actions</DropdownMenuLabel>

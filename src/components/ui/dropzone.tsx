@@ -3,6 +3,7 @@
 import { CheckCircle, File, Loader2, Upload, X } from "lucide-react";
 import { createContext, type PropsWithChildren, useContext } from "react";
 import { Button } from "#components/ui/button";
+import { IconButton } from "#components/ui/icon-button";
 import { type UseSupabaseUploadReturn } from "#hooks/use-supabase-upload";
 import { formatBytes, formatSizeLimit } from "#lib/format-bytes";
 import { cn } from "#lib/utils";
@@ -152,16 +153,15 @@ const DropzoneContent = ({ className }: { className?: string }) => {
 						    an untyped button submits it: removing a file or uploading
 						    saved the form too. */}
 						{!loading && !isSuccessfullyUploaded && (
-							<Button
+							<IconButton
 								type="button"
-								size="icon"
 								variant="link"
-								aria-label={`Remove ${file.name}`}
+								label={`Remove ${file.name}`}
 								className="shrink-0 justify-self-end text-muted-foreground hover:text-foreground"
 								onClick={() => handleRemoveFile(file.name)}
 							>
 								<X />
-							</Button>
+							</IconButton>
 						)}
 					</div>
 				);

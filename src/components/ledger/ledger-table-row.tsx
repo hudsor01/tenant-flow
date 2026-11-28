@@ -26,7 +26,7 @@ import {
 } from "lucide-react";
 import type { ComponentProps } from "react";
 import { Badge } from "#components/ui/badge";
-import { Button } from "#components/ui/button";
+import { IconButton } from "#components/ui/icon-button";
 import { TableCell, TableRow } from "#components/ui/table";
 import type { LedgerEntryRow } from "#hooks/api/query-keys/rent-ledger-keys";
 import type { ChargeState } from "#lib/ledger/ledger-math";
@@ -163,15 +163,14 @@ export function LedgerTableRow({
 			</TableCell>
 			<TableCell className="text-right">
 				{onReverse ? (
-					<Button
+					<IconButton
 						type="button"
 						variant="ghost"
-						size="icon"
-						aria-label="Reverse entry"
+						label="Reverse entry"
 						onClick={onReverse}
 					>
 						<Undo2 className="size-4" aria-hidden="true" />
-					</Button>
+					</IconButton>
 				) : null}
 			</TableCell>
 		</TableRow>

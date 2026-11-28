@@ -3,7 +3,6 @@
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import Image from "next/image";
 import { useEffect } from "react";
-import { Button } from "#components/ui/button";
 import {
 	Dialog,
 	DialogClose,
@@ -11,6 +10,7 @@ import {
 	DialogDescription,
 	DialogTitle,
 } from "#components/ui/dialog";
+import { IconButton } from "#components/ui/icon-button";
 import type { Tables } from "#types/supabase";
 
 interface ImageLightboxProps {
@@ -109,26 +109,24 @@ export function ImageLightbox({
 					{images.length > 1 && (
 						<>
 							{/* Previous button */}
-							<Button
+							<IconButton
 								variant="ghost"
-								size="icon"
 								className="absolute top-1/2 -translate-y-1/2 left-4 bg-black/50 hover:bg-black/70 text-white hover:text-white dark:hover:bg-black/70 dark:hover:text-white rounded-full transition-colors"
 								onClick={handlePrevious}
-								aria-label="Previous image"
+								label="Previous image"
 							>
 								<ChevronLeft className="size-6" />
-							</Button>
+							</IconButton>
 
 							{/* Next button */}
-							<Button
+							<IconButton
 								variant="ghost"
-								size="icon"
 								className="absolute top-1/2 -translate-y-1/2 right-4 bg-black/50 hover:bg-black/70 text-white hover:text-white dark:hover:bg-black/70 dark:hover:text-white rounded-full transition-colors"
 								onClick={handleNext}
-								aria-label="Next image"
+								label="Next image"
 							>
 								<ChevronRight className="size-6" />
-							</Button>
+							</IconButton>
 
 							{/* Image counter */}
 							<div className="absolute bottom-4 left-1/2 -translate-x-1/2 bg-black/70 text-white px-3 py-1 rounded-full typography-small">

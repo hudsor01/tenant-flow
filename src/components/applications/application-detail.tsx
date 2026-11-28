@@ -70,6 +70,7 @@ import {
 	DropdownMenuItem,
 	DropdownMenuTrigger,
 } from "#components/ui/dropdown-menu";
+import { IconButton } from "#components/ui/icon-button";
 import { Label } from "#components/ui/label";
 import { Skeleton } from "#components/ui/skeleton";
 import { Textarea } from "#components/ui/textarea";
@@ -610,13 +611,9 @@ function DetailHeader({
 				<DropdownMenu>
 					<DropdownMenuTrigger asChild>
 						{/* Icon-only: `aria-label`, never `title` (CLAUDE.md). */}
-						<Button
-							variant="ghost"
-							size="icon"
-							aria-label="Application actions"
-						>
+						<IconButton variant="ghost" label="Application actions">
 							<MoreVertical className="size-4" aria-hidden="true" />
-						</Button>
+						</IconButton>
 					</DropdownMenuTrigger>
 					<DropdownMenuContent align="end">
 						<DropdownMenuItem onSelect={onDelete}>

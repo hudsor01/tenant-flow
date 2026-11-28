@@ -10,7 +10,6 @@ import {
 	Trash2,
 } from "lucide-react";
 import { Badge } from "#components/ui/badge";
-import { Button } from "#components/ui/button";
 import {
 	DropdownMenu,
 	DropdownMenuContent,
@@ -18,6 +17,7 @@ import {
 	DropdownMenuSeparator,
 	DropdownMenuTrigger,
 } from "#components/ui/dropdown-menu";
+import { IconButton } from "#components/ui/icon-button";
 import { TableCell, TableRow } from "#components/ui/table";
 import { cn } from "#lib/utils";
 import type { Unit, UnitStatus } from "#types/core";
@@ -84,14 +84,13 @@ export function UnitTableRow({ unit, onEdit, onDelete }: UnitTableRowProps) {
 			<TableCell className="text-right">
 				<DropdownMenu>
 					<DropdownMenuTrigger asChild>
-						<Button
+						<IconButton
 							variant="ghost"
-							size="icon"
 							className="size-8"
-							aria-label={`Actions for unit ${unit.unit_number}`}
+							label={`Actions for unit ${unit.unit_number}`}
 						>
 							<MoreHorizontal className="size-4" />
-						</Button>
+						</IconButton>
 					</DropdownMenuTrigger>
 					<DropdownMenuContent align="end">
 						<DropdownMenuItem onClick={() => onEdit(unit)} className="gap-2">
