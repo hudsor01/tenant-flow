@@ -23,7 +23,8 @@ export const AddTenantInfoFields = withForm({
 					>
 						{(field) => (
 							<field.IconInputField
-								label="First Name"
+								label="First Name *"
+								autoFocus
 								icon={User}
 								placeholder="John"
 							/>
@@ -36,7 +37,7 @@ export const AddTenantInfoFields = withForm({
 					>
 						{(field) => (
 							<field.IconInputField
-								label="Last Name"
+								label="Last Name *"
 								icon={User}
 								placeholder="Smith"
 							/>
@@ -50,10 +51,9 @@ export const AddTenantInfoFields = withForm({
 				>
 					{(field) => (
 						<field.IconInputField
-							label="Email Address"
+							label="Email Address *"
 							icon={Mail}
 							type="email"
-							autoFocus
 							description="Used to email the tenant leases you send for e-signature (Growth and Max)"
 							placeholder="john.smith@example.com"
 						/>

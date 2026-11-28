@@ -651,3 +651,31 @@ describe("AddTenantForm - optional phone validation (FORM-19)", () => {
 		).not.toBeInTheDocument();
 	});
 });
+
+describe("AddTenantForm - required markers and first focus (L-11, D-05, C-04)", () => {
+	function renderForm() {
+		const queryClient = new QueryClient({
+			defaultOptions: { queries: { retry: false } },
+		});
+		return render(
+			<QueryClientProvider client={queryClient}>
+				<AddTenantForm properties={[]} units={[]} />
+			</QueryClientProvider>,
+		);
+	}
+
+	it("marks the required fields with * and the phone as optional", () => {
+		renderForm();
+		expect(screen.getByLabelText("First Name *")).toBeInTheDocument();
+		expect(screen.getByLabelText("Last Name *")).toBeInTheDocument();
+		expect(screen.getByLabelText("Email Address *")).toBeInTheDocument();
+		expect(
+			screen.getByLabelText("Phone Number (Optional)"),
+		).toBeInTheDocument();
+	});
+
+	it("starts on the first field, First Name", () => {
+		renderForm();
+		expect(screen.getByLabelText("First Name *")).toHaveFocus();
+	});
+});
