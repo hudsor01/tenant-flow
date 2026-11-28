@@ -64,8 +64,11 @@ export function useDeletePropertyMutation() {
 	return useMutation({
 		...propertyMutations.delete(),
 		...createMutationCallbacks<void, string>(queryClient, {
+			// selectOptions sits outside lists(): without it the lease wizard
+			// kept offering the deleted property.
 			invalidate: [
 				propertyQueries.lists(),
+				propertyQueries.selectOptions().queryKey,
 				unitQueries.lists(),
 				ownerDashboardKeys.all,
 			],

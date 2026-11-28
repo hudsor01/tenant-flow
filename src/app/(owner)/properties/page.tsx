@@ -1,9 +1,8 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
-import { toast } from "sonner";
 import {
 	PropertyInsightsSection,
 	PropertyInsightsSkeleton,
@@ -21,10 +20,8 @@ import {
 	AlertDialogTitle,
 } from "#components/ui/alert-dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "#components/ui/tabs";
-import { ownerDashboardKeys } from "#hooks/api/query-keys/owner-dashboard-keys";
 import { propertyQueries } from "#hooks/api/query-keys/property-keys";
-import { handleMutationError } from "#lib/mutation-error-handler";
-import { createClient } from "#lib/supabase/client";
+import { useDeletePropertyMutation } from "#hooks/api/use-property-mutations";
 import { PropertiesLoadingSkeleton } from "./components/properties-loading-skeleton";
 import {
 	calculateSummary,
@@ -34,7 +31,6 @@ import {
 export default function PropertiesPage() {
 	const router = useRouter();
 	const searchParams = useSearchParams();
-	const queryClient = useQueryClient();
 	const [propertyToDelete, setPropertyToDelete] = useState<string | null>(null);
 
 	// Tab state from URL
@@ -72,24 +68,10 @@ export default function PropertiesPage() {
 		totalProperties: propertiesResponse?.total ?? properties.length,
 	};
 
-	// Delete mutation -- soft-delete: set status to 'inactive'
-	const { mutate: deleteProperty } = useMutation({
-		mutationFn: async (propertyId: string) => {
-			const supabase = createClient();
-			const { error } = await supabase
-				.from("properties")
-				.update({ status: "inactive" })
-				.eq("id", propertyId);
-			if (error) throw error;
-		},
-		onSuccess: () => {
-			toast.success("Property deleted");
-			queryClient.invalidateQueries({ queryKey: propertyQueries.all() });
-			queryClient.invalidateQueries({ queryKey: ownerDashboardKeys.all });
-		},
-		onError: (err) =>
-			handleMutationError(err, "Delete property", "Failed to delete property"),
-	});
+	// The property page's delete (A-05): one soft delete (status 'inactive')
+	// whose invalidation covers the unit lists too, which the inline copy here
+	// left stale.
+	const { mutate: deleteProperty } = useDeletePropertyMutation();
 
 	// Callbacks
 	const handleAddProperty = () => {
@@ -179,10 +161,11 @@ export default function PropertiesPage() {
 								: "Delete this property?"}
 						</AlertDialogTitle>
 						{/* A soft delete (status 'inactive'): the property leaves the
-						    list, and nothing cascades to its units or leases. */}
+						    list, and nothing cascades to its units or leases. The copy
+						    names the effect, not the stored status (A-05). */}
 						<AlertDialogDescription className="mb-0">
-							This marks the property as inactive, so it leaves your property
-							list. Its units and leases are kept.
+							It&apos;s removed from your property list. Its units and leases
+							are kept.
 						</AlertDialogDescription>
 					</AlertDialogHeader>
 					<AlertDialogFooter>

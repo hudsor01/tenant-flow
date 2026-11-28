@@ -178,8 +178,8 @@ export function PropertyDetails({ property }: PropertyDetailsProps) {
 						{/* A soft delete (status 'inactive'): it does not cascade to the
 						    units, and the app has no way to restore it. */}
 						<AlertDialogDescription className="mb-0">
-							This marks the property as inactive, so it leaves your property
-							list. Its units and leases are kept.
+							It&apos;s removed from your property list. Its units and leases
+							are kept.
 						</AlertDialogDescription>
 					</AlertDialogHeader>
 					<AlertDialogFooter>

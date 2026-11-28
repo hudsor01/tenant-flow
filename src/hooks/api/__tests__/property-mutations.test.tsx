@@ -263,6 +263,33 @@ describe("useDeletePropertyMutation", () => {
 		});
 	});
 
+	it("refreshes the property lists, the select options and the unit lists (A-05)", async () => {
+		const queryClient = new QueryClient({
+			defaultOptions: { mutations: { retry: false } },
+		});
+		const invalidate = vi.spyOn(queryClient, "invalidateQueries");
+		const { result } = renderHook(() => useDeletePropertyMutation(), {
+			wrapper: ({ children }: { children: ReactNode }) => (
+				<QueryClientProvider client={queryClient}>
+					{children}
+				</QueryClientProvider>
+			),
+		});
+
+		await result.current.mutateAsync("prop-123");
+
+		await waitFor(() => {
+			const keys = invalidate.mock.calls.map(([filters]) => filters?.queryKey);
+			expect(keys).toEqual(
+				expect.arrayContaining([
+					["properties", "list"],
+					["properties", "select-options"],
+					["units", "list"],
+				]),
+			);
+		});
+	});
+
 	it("should call handlePostgrestError on PostgREST failure", async () => {
 		const consoleError = expectConsole("error");
 		const postgrestError = {
