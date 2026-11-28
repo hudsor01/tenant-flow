@@ -753,11 +753,13 @@ test.describe("detail and edit pages, and the flows", () => {
 					.click();
 			if (href) await page.locator(`a[href="${href}"]`).first().click();
 			else
-				await page.getByRole("button", { name: "Edit", exact: true }).click();
+				await page
+					.getByRole("button", { name: "Edit unit", exact: true })
+					.click();
 			await expect(page.getByRole("dialog")).toBeVisible();
 			failures.push(
 				...reflowFailures(
-					`${path} > ${href ?? "Edit"} (modal)`,
+					`${path} > ${href ?? "Edit unit"} (modal)`,
 					await readReflow(page, "overlay"),
 				),
 			);
