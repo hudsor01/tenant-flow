@@ -15,7 +15,6 @@ import {
 	Users,
 	Wrench,
 } from "lucide-react";
-import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import type { ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
@@ -27,6 +26,7 @@ import { useTenantList } from "#hooks/api/use-tenant";
 import { useNavSectionState } from "#hooks/use-nav-section-state";
 import { generateBreadcrumbs } from "#lib/breadcrumbs";
 import { cn } from "#lib/utils";
+import { AppShellFooter } from "./app-shell-footer";
 import { AppShellHeader } from "./app-shell-header";
 import { AppShellSearch } from "./app-shell-search";
 import { AppShellSidebar } from "./app-shell-sidebar";
@@ -314,38 +314,7 @@ function AppShellFrame({
 					)}
 				>
 					<div className="p-4 lg:p-6">{children}</div>
-					{/* Minimal app-shell footer (Session 11 P2 #16): the
-					    marketing footer is too marketing-heavy for the
-					    authenticated surface; this thin row keeps Help /
-					    Support / Terms reachable without dominating the
-					    layout. */}
-					<footer className="border-t border-border/60 bg-background/40 px-4 lg:px-6 py-4">
-						<div className="flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-muted-foreground">
-							<p className="mb-0">
-								&copy; {new Date().getFullYear()} TenantFlow
-							</p>
-							<nav className="flex items-center gap-4" aria-label="App footer">
-								<Link
-									href="/help"
-									className="hover:text-foreground transition-colors"
-								>
-									Help
-								</Link>
-								<Link
-									href="/terms"
-									className="hover:text-foreground transition-colors"
-								>
-									Terms
-								</Link>
-								<Link
-									href="/privacy"
-									className="hover:text-foreground transition-colors"
-								>
-									Privacy
-								</Link>
-							</nav>
-						</div>
-					</footer>
+					<AppShellFooter />
 				</main>
 			</div>
 

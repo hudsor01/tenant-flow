@@ -55,9 +55,13 @@ export function QuickActionsDock({
 				{actions.map((action) => {
 					const Icon = action.icon;
 					return (
+						// No viewport prefetch (QA 2026-11-28 API-03, D14): the dock is on
+						// every owner page, and its targets prefetched on every load beside
+						// the sidebar's own links. A click still loads on demand.
 						<Link
 							key={action.id}
 							href={action.href}
+							prefetch={false}
 							className="group relative flex items-center justify-center w-10 h-10 rounded-full bg-muted/50 hover:bg-primary/10 hover:scale-110 transition-all duration-200 ease-out"
 							aria-label={action.label}
 							title={action.label}
