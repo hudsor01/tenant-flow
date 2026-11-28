@@ -30,6 +30,12 @@ export function handlePostgrestError(
 	error: PostgrestError,
 	domain: string,
 ): never {
+	// A `.single()` read that found nothing is the page's "not found" state,
+	// not a failure: it is thrown so the query errors and the page renders
+	// its not-found view, but it is not reported. Opening a deleted or
+	// mistyped record put four events in Sentry per visit (2026-11-28).
+	if (isPostgrestNotFound(error)) throw error;
+
 	captureException(
 		new Error(`PostgREST error in ${domain}: ${error.message}`),
 		{
@@ -43,4 +49,20 @@ export function handlePostgrestError(
 	);
 
 	throw error;
+}
+
+/**
+ * True for PostgREST's "exactly one row expected, none found" (`PGRST116`
+ * whose details say 0 rows): a `.single()` read of a record that does not
+ * exist or is not the caller's. `PGRST116` for MORE than one row is a query
+ * bug and stays false.
+ */
+export function isPostgrestNotFound(error: unknown): boolean {
+	if (typeof error !== "object" || error === null) return false;
+	const { code, details } = error as { code?: unknown; details?: unknown };
+	return (
+		code === "PGRST116" &&
+		typeof details === "string" &&
+		/\b0 rows\b/.test(details)
+	);
 }
