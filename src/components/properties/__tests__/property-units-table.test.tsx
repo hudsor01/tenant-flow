@@ -252,12 +252,13 @@ describe("PropertyUnitsTable", () => {
 	});
 
 	describe("Status Badges", () => {
-		it("should display Available badge for available units", () => {
+		it("should display a Vacant badge for available units (C-06)", () => {
 			render(
 				<PropertyUnitsTable propertyId="prop-1" propertyName="Test Property" />,
 				{ wrapper: createWrapper() },
 			);
-			expect(screen.getByText("Available")).toBeInTheDocument();
+			expect(screen.getByText("Vacant")).toBeInTheDocument();
+			expect(screen.queryByText("Available")).not.toBeInTheDocument();
 		});
 
 		it("should display Occupied badge for occupied units", () => {

@@ -270,7 +270,7 @@ describe("AddUnitPanel", () => {
 			render(<AddUnitPanel {...defaultProps} />, { wrapper: createWrapper() });
 
 			expect(
-				screen.getByText(/only available or maintenance can be set/i),
+				screen.getByText("Only Vacant or Maintenance can be set for new units"),
 			).toBeInTheDocument();
 		});
 	});

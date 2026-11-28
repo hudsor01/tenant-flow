@@ -1,4 +1,5 @@
 import { Home, User, Wrench } from "lucide-react";
+import { UNIT_STATUS_LABELS } from "#lib/constants/status-types";
 import { formatCurrency } from "#lib/utils/currency";
 import type { UnitStatus } from "#types/core";
 
@@ -8,22 +9,22 @@ export const statusConfig: Record<
 	{ label: string; className: string; icon: typeof Home }
 > = {
 	occupied: {
-		label: "Occupied",
+		label: UNIT_STATUS_LABELS.occupied,
 		className: "bg-info/10 text-info-text",
 		icon: User,
 	},
 	available: {
-		label: "Available",
+		label: UNIT_STATUS_LABELS.available,
 		className: "bg-success/10 text-success-text",
 		icon: Home,
 	},
 	maintenance: {
-		label: "Maintenance",
+		label: UNIT_STATUS_LABELS.maintenance,
 		className: "bg-warning/10 text-warning-text",
 		icon: Wrench,
 	},
 	reserved: {
-		label: "Reserved",
+		label: UNIT_STATUS_LABELS.reserved,
 		className: "bg-primary/10 text-primary-text",
 		icon: Home,
 	},

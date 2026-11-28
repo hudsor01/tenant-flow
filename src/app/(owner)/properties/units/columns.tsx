@@ -9,6 +9,7 @@ import type { ColumnDef } from "@tanstack/react-table";
 import { Bath, Bed, MapPin, Maximize2 } from "lucide-react";
 import { DataTableColumnHeader } from "#components/data-table/data-table-column-header";
 import type { UnitListRow } from "#hooks/api/query-keys/unit-keys";
+import { UNIT_STATUS_LABELS } from "#lib/constants/status-types";
 import { formatCurrency } from "#lib/utils/currency";
 import type { UnitStatus } from "#types/core";
 import { UnitActions } from "./components/unit-actions";
@@ -151,12 +152,9 @@ export const unitColumns: ColumnDef<UnitListRow>[] = [
 		meta: {
 			label: "Status",
 			variant: "select",
-			options: [
-				{ label: "Occupied", value: "occupied" },
-				{ label: "Vacant", value: "available" },
-				{ label: "Maintenance", value: "maintenance" },
-				{ label: "Reserved", value: "reserved" },
-			],
+			options: (
+				["occupied", "available", "maintenance", "reserved"] as const
+			).map((value) => ({ label: UNIT_STATUS_LABELS[value], value })),
 		},
 		enableColumnFilter: true,
 		cell: ({ row }) => {

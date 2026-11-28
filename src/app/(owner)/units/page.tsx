@@ -39,6 +39,10 @@ import { Skeleton } from "#components/ui/skeleton";
 import { type UnitListRow, unitQueries } from "#hooks/api/query-keys/unit-keys";
 import { useDeleteUnitMutation } from "#hooks/api/use-unit";
 import { useClientDataTable } from "#hooks/use-client-data-table";
+import {
+	UNIT_STATUS_LABELS,
+	unitStatusLabel,
+} from "#lib/constants/status-types";
 import { formatCurrency } from "#lib/utils/currency";
 import type { Unit } from "#types/core";
 
@@ -83,14 +87,7 @@ export default function UnitsPage() {
 			reserved: "outline",
 		};
 
-		const labels: Record<Unit["status"], string> = {
-			available: "Available",
-			occupied: "Occupied",
-			maintenance: "Maintenance",
-			reserved: "Reserved",
-		};
-
-		return <Badge variant={variants[status]}>{labels[status]}</Badge>;
+		return <Badge variant={variants[status]}>{unitStatusLabel(status)}</Badge>;
 	};
 
 	const columns: ColumnDef<UnitListRow>[] = [
@@ -175,12 +172,9 @@ export default function UnitsPage() {
 			meta: {
 				label: "Status",
 				variant: "select",
-				options: [
-					{ label: "Available", value: "available" },
-					{ label: "Occupied", value: "occupied" },
-					{ label: "Maintenance", value: "maintenance" },
-					{ label: "Reserved", value: "reserved" },
-				],
+				options: (
+					["available", "occupied", "maintenance", "reserved"] as const
+				).map((value) => ({ label: UNIT_STATUS_LABELS[value], value })),
 			},
 			enableColumnFilter: true,
 			cell: ({ row }) => getStatusBadge(row.original.status),

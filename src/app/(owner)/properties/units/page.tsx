@@ -35,6 +35,7 @@ import { ownerDashboardKeys } from "#hooks/api/query-keys/owner-dashboard-keys";
 import { propertyQueries } from "#hooks/api/query-keys/property-keys";
 import { unitQueries } from "#hooks/api/query-keys/unit-keys";
 import { useCreateUnitMutation } from "#hooks/api/use-unit";
+import { UNIT_STATUS_LABELS } from "#lib/constants/status-types";
 import { createLogger } from "#lib/frontend-logger";
 import type { UnitInput } from "#lib/validation/units";
 import { unitColumns } from "./columns";
@@ -131,7 +132,9 @@ export default function UnitsPage() {
 
 					<div className="p-4 rounded-lg border bg-card shadow-sm">
 						<div className="flex-between gap-2 mb-2">
-							<h3 className="text-muted-foreground font-medium">Vacant</h3>
+							<h3 className="text-muted-foreground font-medium">
+								{UNIT_STATUS_LABELS.available}
+							</h3>
 							<div className="size-2 shrink-0 rounded-full bg-primary-text" />
 						</div>
 						<div className="whitespace-nowrap typography-h3">{vacantCount}</div>

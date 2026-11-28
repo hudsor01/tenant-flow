@@ -5,6 +5,7 @@ import { Input } from "#components/ui/input";
 import {
 	PROPERTY_TYPE_OPTIONS,
 	toPropertyType,
+	UNIT_STATUS_LABELS,
 } from "#lib/constants/status-types";
 import { cn } from "#lib/utils";
 import type { PropertyTypeFilter } from "#stores/properties-store";
@@ -63,7 +64,7 @@ export function PropertyToolbar({
 			>
 				<option value="all">All Statuses</option>
 				<option value="occupied">Fully Occupied</option>
-				<option value="available">Has Available</option>
+				<option value="available">{`Has ${UNIT_STATUS_LABELS.available}`}</option>
 				<option value="maintenance">Has Maintenance</option>
 			</select>
 

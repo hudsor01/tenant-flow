@@ -3,6 +3,7 @@
 import { DollarSign } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { Button } from "#components/ui/button";
+import { UNIT_STATUS_LABELS } from "#lib/constants/status-types";
 import { withForm } from "#lib/forms/form-hook";
 import { cn } from "#lib/utils";
 import { unitFormFieldSchemas } from "#lib/validation/units";
@@ -11,12 +12,9 @@ import { unitFormOptions } from "./unit-form-options";
 
 type Property = Pick<SharedProperty, "id" | "name">;
 
-const STATUS_OPTIONS = [
-	{ value: "available", label: "Vacant" },
-	{ value: "occupied", label: "Occupied" },
-	{ value: "maintenance", label: "Maintenance" },
-	{ value: "reserved", label: "Reserved" },
-];
+const STATUS_OPTIONS = (
+	["available", "occupied", "maintenance", "reserved"] as const
+).map((value) => ({ value, label: UNIT_STATUS_LABELS[value] }));
 
 export const UnitFormFields = withForm({
 	...unitFormOptions,

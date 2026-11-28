@@ -1,8 +1,8 @@
 import { AlertTriangle, Calendar, Home, Users } from "lucide-react";
 import type { ComponentType } from "react";
 import { Badge } from "#components/ui/badge";
+import { UNIT_STATUS_LABELS } from "#lib/constants/status-types";
 import { cn } from "#lib/utils";
-import { unitStatusSchema } from "#lib/validation/units";
 import type { UnitStatus } from "#types/core";
 
 /**
@@ -21,7 +21,7 @@ export const statusConfig: Record<
 > = {
 	occupied: {
 		variant: "default",
-		label: "Occupied",
+		label: UNIT_STATUS_LABELS.occupied,
 		icon: Users,
 		className:
 			"bg-accent/10 text-success-text border-accent/20 dark:bg-accent/20 dark:border-accent/80",
@@ -29,7 +29,7 @@ export const statusConfig: Record<
 	},
 	available: {
 		variant: "secondary",
-		label: "Available",
+		label: UNIT_STATUS_LABELS.available,
 		icon: Home,
 		className:
 			"bg-primary/10 text-primary-text border-primary/20 dark:bg-primary/20 dark:border-primary/80",
@@ -37,7 +37,7 @@ export const statusConfig: Record<
 	},
 	maintenance: {
 		variant: "destructive",
-		label: "Maintenance",
+		label: UNIT_STATUS_LABELS.maintenance,
 		icon: AlertTriangle,
 		className:
 			"bg-destructive/10 text-destructive-text border-destructive/20 dark:bg-destructive/20 dark:border-destructive/80",
@@ -45,19 +45,13 @@ export const statusConfig: Record<
 	},
 	reserved: {
 		variant: "outline",
-		label: "Reserved",
+		label: UNIT_STATUS_LABELS.reserved,
 		icon: Calendar,
 		className:
 			"bg-muted text-muted-foreground border-border dark:bg-muted/20 dark:border-muted/80",
 		priority: 3,
 	},
 };
-
-/** A unit status as its label; a value outside the set as written. */
-export function unitStatusLabel(status: string): string {
-	const parsed = unitStatusSchema.safeParse(status);
-	return parsed.success ? statusConfig[parsed.data].label : status;
-}
 
 interface UnitStatusBadgeProps {
 	status: UnitStatus;

@@ -272,7 +272,7 @@ describe("the property performance page's query", () => {
 		expect(data.unitStats).toEqual([
 			{ label: "Units", value: 5 },
 			{ label: "Occupied", value: 2 },
-			{ label: "Available", value: 1 },
+			{ label: "Vacant", value: 1 },
 			{ label: "Reserved", value: 1 },
 			{ label: "Maintenance", value: 1 },
 		]);

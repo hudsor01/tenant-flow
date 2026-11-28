@@ -10,7 +10,7 @@
  * and for those columns.
  */
 
-import type { LeaseStatus, PropertyStatus } from "#types/core";
+import type { LeaseStatus, PropertyStatus, UnitStatus } from "#types/core";
 import type { VendorTrade } from "#types/domain";
 
 /**
@@ -133,6 +133,28 @@ function isPropertyStatus(value: string): value is PropertyStatus {
 /** A property status as its label; a value outside the set as written. */
 export function propertyStatusLabel(value: string): string {
 	return isPropertyStatus(value) ? PROPERTY_STATUS_LABELS[value] : value;
+}
+
+/**
+ * The name the owner sees for each unit status (units.status), everywhere a
+ * unit's status is shown or chosen (C-06, D3). The stored value stays
+ * `available`; it reads "Vacant", as the dashboard, the occupancy donut and the
+ * unit forms said while the unit badges and KPIs said "Available".
+ */
+export const UNIT_STATUS_LABELS: Readonly<Record<UnitStatus, string>> = {
+	available: "Vacant",
+	occupied: "Occupied",
+	maintenance: "Maintenance",
+	reserved: "Reserved",
+};
+
+function isUnitStatus(value: string): value is UnitStatus {
+	return Object.hasOwn(UNIT_STATUS_LABELS, value);
+}
+
+/** A unit status as its label; a value outside the set as written. */
+export function unitStatusLabel(value: string): string {
+	return isUnitStatus(value) ? UNIT_STATUS_LABELS[value] : value;
 }
 
 /**

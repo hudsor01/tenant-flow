@@ -21,6 +21,7 @@ import {
 } from "#components/ui/sheet";
 import { useCreateUnitMutation } from "#hooks/api/use-unit";
 import { useCurrentUser } from "#hooks/use-current-user";
+import { UNIT_STATUS_LABELS } from "#lib/constants/status-types";
 import { useAppForm } from "#lib/forms/form-hook";
 import { cn } from "#lib/utils";
 import { unitFormFieldSchemas } from "#lib/validation/units";
@@ -199,12 +200,17 @@ export function AddUnitPanel({
 										<SelectValue />
 									</SelectTrigger>
 									<SelectContent>
-										<SelectItem value="available">Vacant</SelectItem>
-										<SelectItem value="maintenance">Maintenance</SelectItem>
+										<SelectItem value="available">
+											{UNIT_STATUS_LABELS.available}
+										</SelectItem>
+										<SelectItem value="maintenance">
+											{UNIT_STATUS_LABELS.maintenance}
+										</SelectItem>
 									</SelectContent>
 								</Select>
 								<p className="mb-0 text-xs text-muted-foreground mt-1">
-									Only Available or Maintenance can be set for new units
+									Only {UNIT_STATUS_LABELS.available} or{" "}
+									{UNIT_STATUS_LABELS.maintenance} can be set for new units
 								</p>
 							</Field>
 						)}

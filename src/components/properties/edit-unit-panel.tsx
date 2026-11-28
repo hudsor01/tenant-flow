@@ -12,6 +12,7 @@ import {
 	SheetTitle,
 } from "#components/ui/sheet";
 import { useUpdateUnitMutation } from "#hooks/api/use-unit";
+import { UNIT_STATUS_LABELS } from "#lib/constants/status-types";
 import { useAppForm } from "#lib/forms/form-hook";
 import { unitFormFieldSchemas } from "#lib/validation/units";
 import type { Unit } from "#types/core";
@@ -24,12 +25,9 @@ interface EditUnitPanelProps {
 	onSuccess?: () => void;
 }
 
-const STATUS_OPTIONS = [
-	{ value: "available", label: "Vacant" },
-	{ value: "occupied", label: "Occupied" },
-	{ value: "maintenance", label: "Maintenance" },
-	{ value: "reserved", label: "Reserved" },
-];
+const STATUS_OPTIONS = (
+	["available", "occupied", "maintenance", "reserved"] as const
+).map((value) => ({ value, label: UNIT_STATUS_LABELS[value] }));
 
 export function EditUnitPanel({
 	unit,

@@ -1,4 +1,5 @@
 import { Building2, DollarSign, Home, Users } from "lucide-react";
+import { UNIT_STATUS_LABELS } from "#lib/constants/status-types";
 import { formatCurrency } from "#lib/utils/currency";
 import type { PropertiesSummary } from "./types";
 
@@ -47,10 +48,12 @@ export function PropertyStatsSection({ summary }: PropertyStatsSectionProps) {
 					</p>
 				</div>
 
-				{/* Available Units */}
+				{/* Vacant units (units.status available, C-06) */}
 				<div className="bg-card border border-border rounded-sm p-4">
 					<div className="flex items-center justify-between gap-2 mb-2">
-						<p className="mb-0 text-sm text-muted-foreground">Available</p>
+						<p className="mb-0 text-sm text-muted-foreground">
+							{UNIT_STATUS_LABELS.available}
+						</p>
 						<div className="w-9 h-9 shrink-0 rounded-sm bg-primary/10 flex items-center justify-center">
 							<Home className="w-4 h-4 text-primary" />
 						</div>

@@ -6,7 +6,7 @@
  */
 
 import { queryOptions } from "@tanstack/react-query";
-import { unitStatusLabel } from "#app/(owner)/properties/units/components/unit-status-badge";
+import { unitStatusLabel } from "#lib/constants/status-types";
 import { handlePostgrestError } from "#lib/postgrest-error-handler";
 import { jsonArrayOrEmpty, jsonObjectOrEmpty } from "#lib/rpc-shape";
 import { createClient } from "#lib/supabase/client";

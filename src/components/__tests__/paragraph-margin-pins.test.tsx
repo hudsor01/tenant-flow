@@ -125,7 +125,7 @@ describe("the cycle-3 base-margin findings hold their declared spacing", () => {
 				}}
 			/>,
 		);
-		const labels = ["Properties", "Occupancy", "Available", "Occupied Rent"];
+		const labels = ["Properties", "Occupancy", "Vacant", "Occupied Rent"];
 		expectNoBaseMargin(
 			labels.map((label) => paragraphOf(label)),
 			4,
