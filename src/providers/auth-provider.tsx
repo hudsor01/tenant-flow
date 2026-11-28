@@ -10,11 +10,11 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { createContext, useContext, useEffect, useRef } from "react";
 import { authKeys } from "#hooks/api/use-auth";
-import { createLogger } from "#lib/frontend-logger";
 import { createClient } from "#lib/supabase/client";
-import { setQueryClientRef } from "#lib/supabase/get-cached-user";
-
-const logger = createLogger({ component: "AuthProvider" });
+import {
+	authUserQueryOptions,
+	setQueryClientRef,
+} from "#lib/supabase/get-cached-user";
 
 // Lazy singleton - only created when first accessed at runtime (not during SSG)
 let supabaseClient: SupabaseClient | null = null;
@@ -40,10 +40,12 @@ export const AuthStoreProvider = ({ children }: { children: ReactNode }) => {
 	// Prevent duplicate listeners in React Strict Mode
 	const listenerSetupRef = useRef(false);
 
-	// Register QueryClient ref for getCachedUser() in non-React contexts
-	useEffect(() => {
-		setQueryClientRef(queryClient);
-	}, [queryClient]);
+	// Register the QueryClient for getCachedUser() in non-React contexts WHILE
+	// rendering, not in an effect: children's queries start in their own
+	// effects, which run before this component's, so a ref set in an effect
+	// missed the first wave of queryFns and each sent its own getUser()
+	// (QA 2026-11-28 API-02). Idempotent, so a re-render repeats it harmlessly.
+	setQueryClientRef(queryClient);
 
 	// Official Supabase onAuthStateChange pattern with React Query integration
 	useEffect(() => {
@@ -80,23 +82,11 @@ export const AuthStoreProvider = ({ children }: { children: ReactNode }) => {
 	}, [queryClient]);
 
 	// Server-validated user fetch (AUTH-03: getUser() instead of getSession())
-	const { data: user, isLoading: isUserLoading } = useQuery({
-		queryKey: authKeys.user(),
-		queryFn: async () => {
-			const {
-				data: { user },
-				error,
-			} = await getSupabaseClient().auth.getUser();
-			if (error) {
-				logger.debug("No authenticated user", { error: error.message });
-				return null;
-			}
-			return user;
-		},
-		staleTime: 5 * 60 * 1000,
-		refetchOnWindowFocus: false,
-		retry: 1,
-	});
+	// The same query getCachedUser() fetches through, so a cache miss is one
+	// getUser() call for the provider and every queryFn together.
+	const { data: user, isLoading: isUserLoading } = useQuery(
+		authUserQueryOptions(),
+	);
 
 	// Set Sentry user context for error tracking: the id only. Sentry counts
 	// affected users by id; the email would send the owner's PII to a third

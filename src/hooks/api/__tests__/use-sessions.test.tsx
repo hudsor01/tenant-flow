@@ -379,7 +379,9 @@ describe("useRevokeSessionMutation - non-current RPC path", () => {
 		expect(mockSignOut).not.toHaveBeenCalled();
 	});
 
-	it("rejects when getUser returns an error", async () => {
+	it("rejects as not authenticated when getUser returns an error", async () => {
+		// getCachedUser (QA 2026-11-28 API-02) answers a failed lookup with no
+		// user; the RPC never runs either way.
 		mockGetSession.mockResolvedValue(makeSession());
 		mockDecodeSessionId.mockReturnValue("current-session-id");
 		mockGetUser.mockResolvedValue({
@@ -395,7 +397,7 @@ describe("useRevokeSessionMutation - non-current RPC path", () => {
 		await expect(
 			result.current.mutateAsync({ id: "session-B", isCurrent: false }),
 		).rejects.toMatchObject({
-			message: expect.stringContaining("getUser failed"),
+			message: expect.stringContaining("Not authenticated"),
 		});
 		expect(mockRpc).not.toHaveBeenCalled();
 	});

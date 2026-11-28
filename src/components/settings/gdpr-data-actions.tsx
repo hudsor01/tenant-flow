@@ -17,6 +17,7 @@ import {
 	userFacingErrorMessage,
 } from "#lib/mutation-error-handler";
 import { createClient } from "#lib/supabase/client";
+import { getCachedUser } from "#lib/supabase/get-cached-user";
 
 interface GdprDataActionsProps {
 	variant?: "standalone" | "inline";
@@ -32,9 +33,7 @@ export function GdprDataActions({
 		queryKey: authKeys.deletionStatus(),
 		queryFn: async () => {
 			const supabase = createClient();
-			const {
-				data: { user },
-			} = await supabase.auth.getUser();
+			const user = await getCachedUser();
 			if (!user) throw new Error("Not authenticated");
 			const { data, error } = await supabase
 				.from("users")

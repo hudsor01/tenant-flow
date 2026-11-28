@@ -13,6 +13,7 @@ import { BlurFade } from "#components/ui/blur-fade";
 import { authKeys } from "#hooks/api/use-auth";
 import { userFacingErrorMessage } from "#lib/mutation-error-handler";
 import { createClient } from "#lib/supabase/client";
+import { getCachedUser } from "#lib/supabase/get-cached-user";
 
 export function AccountDataSection() {
 	const [confirmText, setConfirmText] = useState("");
@@ -22,9 +23,7 @@ export function AccountDataSection() {
 		queryKey: authKeys.deletionStatus(),
 		queryFn: async () => {
 			const supabase = createClient();
-			const {
-				data: { user },
-			} = await supabase.auth.getUser();
+			const user = await getCachedUser();
 			if (!user) throw new Error("Not authenticated");
 			const { data, error } = await supabase
 				.from("users")

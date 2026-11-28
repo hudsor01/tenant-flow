@@ -10,6 +10,7 @@ import {
 	handleMutationSuccess,
 } from "#lib/mutation-error-handler";
 import { createClient } from "#lib/supabase/client";
+import { getCachedUser } from "#lib/supabase/get-cached-user";
 import { mutationKeys } from "./mutation-keys";
 import {
 	decodeSessionIdFromAccessToken,
@@ -88,11 +89,8 @@ const sessionMutationFactories = {
 				// Non-current sessions: SECURITY DEFINER RPC validates auth.uid() ==
 				// session.user_id and deletes the row from auth.sessions. The user's
 				// other device will fail its next token refresh.
-				const {
-					data: { user },
-					error: userError,
-				} = await supabase.auth.getUser();
-				if (userError) throw userError;
+				// The id only addresses the RPC; it authorizes nothing.
+				const user = await getCachedUser();
 				if (!user) throw new Error("Not authenticated");
 
 				const { error } = await supabase.rpc("revoke_user_session", {

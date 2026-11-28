@@ -2,6 +2,7 @@ import { mutationOptions } from "@tanstack/react-query";
 import { omitUndefined } from "#lib/db-insert";
 import { handlePostgrestError } from "#lib/postgrest-error-handler";
 import { createClient } from "#lib/supabase/client";
+import { getCachedUser } from "#lib/supabase/get-cached-user";
 import type { TenantCreate, TenantUpdateInput } from "#lib/validation/tenants";
 import type { Tenant, TenantWithLeaseInfo } from "#types/core";
 import { mutationKeys } from "../mutation-keys";
@@ -22,11 +23,7 @@ export const tenantMutations = {
 				// Resolve the current session's user id and stamp it on the insert.
 				let owner_user_id = data.owner_user_id;
 				if (!owner_user_id) {
-					const {
-						data: { user },
-						error: userErr,
-					} = await supabase.auth.getUser();
-					if (userErr) throw userErr;
+					const user = await getCachedUser();
 					if (!user) throw new Error("Not authenticated");
 					owner_user_id = user.id;
 				}
