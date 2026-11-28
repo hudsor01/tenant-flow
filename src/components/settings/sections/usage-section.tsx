@@ -100,6 +100,25 @@ function EsignUsageWidget() {
 		);
 	}
 
+	// No allowance (no plan, Starter, or a Growth/Max subscription that is not
+	// active or trialing): get_esign_usage_current_month returns cap 0, and a
+	// "0 of 0" bar would claim a meter the plan does not have (QA B-02).
+	if (data.cap <= 0) {
+		return (
+			<WidgetShell icon={FileSignature} title="Lease e-signs">
+				<p className="mb-0 text-sm text-muted-foreground">
+					Lease e-sign is included with an active Growth or Max plan.{" "}
+					<Link
+						href={ESIGN_UPGRADE_HREF}
+						className="font-medium text-primary-text hover:underline underline-offset-4"
+					>
+						See plans
+					</Link>
+				</p>
+			</WidgetShell>
+		);
+	}
+
 	const ratio = usageRatio(data.used, data.cap);
 	const nearCap = ratio >= NEAR_CAP_THRESHOLD;
 

@@ -73,10 +73,19 @@ describe("usageQueries.esign", () => {
 		expect(result?.unlimited).toBe(true);
 	});
 
-	it("coerces a missing row to a safe zero shape", async () => {
+	it("coerces a missing row to a safe zero shape that claims no allowance", async () => {
 		mockRpc.mockResolvedValue({ data: [], error: null });
 		const result = await usageQueries.esign().queryFn?.({} as never);
-		expect(result).toEqual({ used: 0, cap: 25, unlimited: false });
+		expect(result).toEqual({ used: 0, cap: 0, unlimited: false });
+	});
+
+	it("keeps the RPC's cap 0 for an owner with no e-sign allowance", async () => {
+		mockRpc.mockResolvedValue({
+			data: [{ used: 0, cap: 0, unlimited: false }],
+			error: null,
+		});
+		const result = await usageQueries.esign().queryFn?.({} as never);
+		expect(result).toEqual({ used: 0, cap: 0, unlimited: false });
 	});
 
 	it("throws when the RPC errors", async () => {
