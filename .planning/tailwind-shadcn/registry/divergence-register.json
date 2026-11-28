@@ -361,9 +361,9 @@
    "plan": "66.2-20",
    "divergences": [
     {
-     "what": "Card uses cardVariants (default, elevated, interactive, pricing, pricingPopular, stat) with rounded-md instead of the upstream rounded-xl gap-6 py-6 shadow-sm string, and the file also exports cardVariants",
+     "what": "Card uses cardVariants (default, elevated, interactive, pricing, pricingPopular, stat) with rounded-lg (12px, the surface radius Stat and DialogContent draw; rounded-md until QA 2026-11-28 S-05) instead of the upstream rounded-xl gap-6 py-6 shadow-sm string, and the file also exports cardVariants",
      "reason": "D-26 customization",
-     "ref": "D-26"
+     "ref": "D-26; QA 2026-11-28 S-05 (D9)"
     },
     {
      "what": "CardHeader gap-1.5 instead of upstream gap-2",
@@ -1027,6 +1027,16 @@
      "what": "V13: SidebarRail adds aria-hidden=\"true\" (pointer-only, tabIndex -1), so the accessibility tree no longer holds a second \"Toggle navigation menu\" button beside SidebarTrigger; its aria-label and title stay",
      "reason": "D-26 customization",
      "ref": "QA 2026-11-28 C-05 (V13)"
+    },
+    {
+     "what": "V14: SidebarMenuButton (sidebarMenuButtonVariants base) and SidebarMenuSubButton draw focus-visible:ring-[3px] where upstream draws focus-visible:ring-2, the one focus ring width the Button and Input primitives draw",
+     "reason": "D-26 customization",
+     "ref": "QA 2026-11-28 S-06, D10 (V14)"
+    },
+    {
+     "what": "V15: SidebarRail shows cursor-pointer where upstream shows in-data-[side=left]:cursor-w-resize / in-data-[side=right]:cursor-e-resize and the collapsed-state flips: the rail toggles the sidebar on click and never resizes it",
+     "reason": "D-26 customization",
+     "ref": "QA 2026-11-28 S-08 (V15)"
     },
     {
      "what": "D-34: useCollapsedInert() puts inert on SidebarHeader, SidebarContent and SidebarFooter when !isMobile && state === \"collapsed\", and is exported so the owner shell puts the same inert on its nav; the container stays non-inert so the SidebarRail child keeps re-expanding the rail; before a desktop collapse, setOpen moves focus held in the desktop sidebar to the wrapper's [data-slot=\"sidebar-trigger\"]",
