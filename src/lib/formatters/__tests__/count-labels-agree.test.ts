@@ -131,6 +131,16 @@ const REVIEWED: readonly { file: string; expr: RegExp; reason: string }[] = [
 			"a logger message above the bulk-download warning size, and the 500 cap",
 	},
 	{
+		file: "src/components/properties/sections/property-images-create-section.tsx",
+		expr: /^PROPERTY_IMAGE_LIMITS\.maxFiles$/,
+		reason: "the constant is 10",
+	},
+	{
+		file: "src/components/properties/use-property-image-dropzone.ts",
+		expr: /^PROPERTY_IMAGE_LIMITS\.maxFiles$/,
+		reason: "the constant is 10",
+	},
+	{
 		file: "src/components/ui/dropzone.tsx",
 		expr: /^maxFiles$/,
 		reason: "vendored; its one caller (PropertyImageDropzone) passes 10",

@@ -24,6 +24,7 @@ import {
 import { propertyQueries } from "#hooks/api/query-keys/property-keys";
 import { useSupabaseUpload } from "#hooks/use-supabase-upload";
 import { createLogger } from "#lib/frontend-logger";
+import { PROPERTY_IMAGE_LIMITS } from "./property-image-limits";
 
 const logger = createLogger({ component: "PropertyImageDropzone" });
 
@@ -35,28 +36,12 @@ const ALLOWED_MIME_TYPES = [
 	"image/gif",
 ];
 
-// Default upload configuration
-const DEFAULT_MAX_FILES = 10;
-const DEFAULT_MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
-
 interface PropertyImageDropzoneProps {
 	/**
 	 * ID of the property to upload images for.
 	 * Used as the folder path in storage: property-images/{propertyId}/
 	 */
 	propertyId: string;
-
-	/**
-	 * Maximum number of files that can be uploaded at once.
-	 * @default 10
-	 */
-	maxFiles?: number;
-
-	/**
-	 * Maximum file size in bytes.
-	 * @default 10485760 (10MB)
-	 */
-	maxFileSize?: number;
 
 	/**
 	 * Callback fired when upload completes successfully.
@@ -72,8 +57,6 @@ interface PropertyImageDropzoneProps {
 
 export function PropertyImageDropzone({
 	propertyId,
-	maxFiles = DEFAULT_MAX_FILES,
-	maxFileSize = DEFAULT_MAX_FILE_SIZE,
 	onUploadSuccess,
 	className,
 }: PropertyImageDropzoneProps) {
@@ -84,8 +67,8 @@ export function PropertyImageDropzone({
 		bucketName: "property-images",
 		path: propertyId, // Files stored as property-images/{propertyId}/{filename}
 		allowedMimeTypes: ALLOWED_MIME_TYPES,
-		maxFileSize,
-		maxFiles,
+		maxFileSize: PROPERTY_IMAGE_LIMITS.maxFileSizeBytes,
+		maxFiles: PROPERTY_IMAGE_LIMITS.maxFiles,
 		cacheControl: 31536000, // 1 year cache (images rarely change)
 		upsert: true, // Allow overwriting if same filename (UUID names make this rare)
 		autoUpload: true, // Upload immediately after file selection

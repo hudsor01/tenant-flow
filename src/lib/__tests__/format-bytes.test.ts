@@ -8,7 +8,7 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { formatBytes } from "../format-bytes";
+import { formatBytes, formatSizeLimit } from "../format-bytes";
 
 const KB = 1024;
 const MB = KB * KB;
@@ -54,5 +54,18 @@ describe("formatBytes — GB branch (METER-03)", () => {
 		expect(rendered).toBe("2.0 GB");
 		expect(rendered).toMatch(/GB$/);
 		expect(rendered).not.toMatch(/MB$/);
+	});
+});
+
+describe("formatSizeLimit (L-15)", () => {
+	it("writes a whole number of MB or KB without a decimal", () => {
+		expect(formatSizeLimit(10 * MB)).toBe("10 MB");
+		expect(formatSizeLimit(10_485_760)).toBe("10 MB");
+		expect(formatSizeLimit(512 * KB)).toBe("512 KB");
+	});
+
+	it("falls back to formatBytes for any other size", () => {
+		expect(formatSizeLimit(1.5 * MB)).toBe("1.5 MB");
+		expect(formatSizeLimit(700)).toBe("700 B");
 	});
 });
