@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { SelectionStep } from "../selection-step";
 
@@ -310,5 +311,73 @@ describe("SelectionStep - validation error rendering (FORM-09 regression)", () =
 			</QueryClientProvider>,
 		);
 		expect(screen.queryByText(/is required/)).not.toBeInTheDocument();
+	});
+});
+
+// E-01: the unit and tenant lists open when their input takes focus (a click
+// or Tab), not only from the chevron. The property list does not, because its
+// input autofocuses on load and would pop open unasked.
+describe("SelectionStep - comboboxes open on focus (E-01)", () => {
+	beforeEach(() => {
+		vi.clearAllMocks();
+		mockFrom.mockImplementation((table: string) => {
+			if (table === "properties")
+				return createChainMock([
+					{
+						id: "prop-123",
+						name: "Sunset Apartments",
+						address_line1: "123 Main St",
+						city: "Los Angeles",
+						state: "CA",
+					},
+				]);
+			if (table === "units")
+				return createChainMock([
+					{ id: "unit-1", unit_number: "101", property_id: "prop-123" },
+				]);
+			if (table === "tenants")
+				return createChainMock([
+					{
+						id: "tenant-1",
+						first_name: "John",
+						last_name: "Doe",
+						email: "john@example.com",
+					},
+				]);
+			return createChainMock([]);
+		});
+	});
+
+	function renderStep() {
+		const queryClient = new QueryClient({
+			defaultOptions: { queries: { retry: false, gcTime: 0 } },
+		});
+		render(
+			<QueryClientProvider client={queryClient}>
+				<SelectionStep data={{ property_id: "prop-123" }} onChange={vi.fn()} />
+			</QueryClientProvider>,
+		);
+	}
+
+	it("opens the unit and tenant lists on focus, not the property list", async () => {
+		const user = userEvent.setup();
+		renderStep();
+		const unit = await screen.findByRole("combobox", { name: "Unit *" });
+		const tenant = await screen.findByRole("combobox", {
+			name: "Primary Tenant *",
+		});
+		const property = screen.getByRole("combobox", { name: "Property *" });
+
+		expect(property).toHaveFocus();
+		expect(property).toHaveAttribute("aria-expanded", "false");
+
+		await user.click(unit);
+		await waitFor(() => expect(unit).toHaveAttribute("aria-expanded", "true"));
+
+		await user.keyboard("{Escape}");
+		await user.click(tenant);
+		await waitFor(() =>
+			expect(tenant).toHaveAttribute("aria-expanded", "true"),
+		);
 	});
 });
