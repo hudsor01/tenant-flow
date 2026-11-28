@@ -107,6 +107,34 @@ describe("the scheduled rent and expenses chart", () => {
 		},
 	);
 
+	// get_revenue_trends_optimized returns a zero row per month: all zero is
+	// the empty state, not five "$0k" ticks (QA 2026-11-28 L-06).
+	it("shows the empty state for a zero-filled series", () => {
+		chartState.current = {
+			data: [
+				{ date: "2026-09", revenue: 0, collected: 0, expenses: 0, profit: 0 },
+				{ date: "2026-10", revenue: 0, collected: 0, expenses: 0, profit: 0 },
+			],
+			isLoading: false,
+			error: null,
+		};
+		render(<ChartAreaInteractive />);
+		expect(screen.getByText("No data available")).toBeInTheDocument();
+		expect(screen.queryByTestId("y-axis")).not.toBeInTheDocument();
+	});
+
+	it("states its axis in compact dollars", async () => {
+		setRechartsProbe({ yTicks: [0, 750, 2000] });
+		render(<ChartAreaInteractive />);
+		const [axis] = await screen.findAllByTestId("y-axis");
+		if (!axis) throw new Error("no axis");
+		expect(
+			within(axis)
+				.queryAllByTestId("y-tick")
+				.map((tick) => tick.textContent),
+		).toEqual(["$0", "$750", "$2K"]);
+	});
+
 	it("names its series and totals scheduled", () => {
 		render(<ChartAreaInteractive />);
 		expect(screen.getByText("Scheduled Rent & Expenses")).toBeInTheDocument();

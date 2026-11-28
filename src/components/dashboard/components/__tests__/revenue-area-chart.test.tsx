@@ -163,6 +163,39 @@ describe("RevenueAreaChart", () => {
 		expect(screen.getByText("No scheduled rent yet")).toBeInTheDocument();
 	});
 
+	// The RPC zero-fills both windows: a $0 row per day or month is no
+	// scheduled rent, not a flat line over five "$0k" ticks (QA 2026-11-28 L-06).
+	it("renders empty-state when both windows are zero-filled", async () => {
+		const user = userEvent.setup();
+		render(
+			<RevenueAreaChart
+				monthlyRevenue={daily30d.map((p) => ({ ...p, value: 0 }))}
+				monthlyRevenue6mo={monthly6mo.map((p) => ({ ...p, value: 0 }))}
+			/>,
+		);
+		expect(screen.getByText("No scheduled rent yet")).toBeInTheDocument();
+		expect(screen.queryByTestId("area-chart")).toBeNull();
+		await user.click(screen.getByRole("radio", { name: "6mo" }));
+		expect(screen.getByText("No scheduled rent yet")).toBeInTheDocument();
+	});
+
+	it("states its axis in compact dollars, never $0k", async () => {
+		setRechartsProbe({ yTicks: [0, 500, 15000] });
+		render(
+			<RevenueAreaChart
+				monthlyRevenue={daily30d}
+				monthlyRevenue6mo={monthly6mo}
+			/>,
+		);
+		const [axis] = await screen.findAllByTestId("y-axis");
+		if (!axis) throw new Error("no axis");
+		expect(
+			within(axis)
+				.queryAllByTestId("y-tick")
+				.map((tick) => tick.textContent),
+		).toEqual(["$0", "$500", "$15K"]);
+	});
+
 	it("renders empty-state in 6mo window when 30d has data but 6mo is empty (D-08 edge)", async () => {
 		const user = userEvent.setup();
 		render(

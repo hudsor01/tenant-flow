@@ -5,6 +5,8 @@ import { useEffect, useState } from "react";
 import { Area, AreaChart, CartesianGrid, XAxis, YAxis } from "recharts";
 import {
 	chartLineKey,
+	isAllZero,
+	moneyAxisTick,
 	moneyTooltipFormatter,
 	SECOND_SERIES_DASH,
 } from "#components/shared/chart-series";
@@ -240,7 +242,7 @@ export function ChartAreaInteractive({
 					</div>
 				) : !chartData ||
 					!Array.isArray(chartData) ||
-					chartData.length === 0 ? (
+					isAllZero(chartData, ["revenue", "expenses"]) ? (
 					<Empty className="h-75 flex-center">
 						<EmptyTitle>No data available</EmptyTitle>
 						<EmptyDescription className="mb-0">
@@ -291,9 +293,7 @@ export function ChartAreaInteractive({
 								tickLine={false}
 								axisLine={false}
 								tickMargin={8}
-								tickFormatter={(value) =>
-									`${formatCurrency(value / 1000, WHOLE_DOLLARS)}k`
-								}
+								tickFormatter={moneyAxisTick}
 							/>
 							<ChartTooltip
 								cursor={false}

@@ -3,6 +3,7 @@
 import { TrendingUp } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts";
 import {
+	isAllZero,
 	moneyAxisTick,
 	moneyTooltipFormatter,
 } from "#components/shared/chart-series";
@@ -30,7 +31,9 @@ type NetOperatingIncomeChartProps = { data: NetOperatingIncomeByProperty[] };
 export function NetOperatingIncomeChart({
 	data,
 }: NetOperatingIncomeChartProps) {
-	if (!data || data.length === 0) {
+	// A property with no rent and no expenses reports a zero net: all zero is
+	// no data, not a flat bar chart on a $0 axis.
+	if (!data || isAllZero(data, ["noi"])) {
 		return (
 			<Empty className="py-12">
 				<EmptyHeader>

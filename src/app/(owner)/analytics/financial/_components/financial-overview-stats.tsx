@@ -64,12 +64,15 @@ export function FinancialOverviewStats({
 	metrics,
 }: FinancialOverviewStatsProps) {
 	// The columns step on the row's own width, never the viewport's (66.2-39
-	// fix round 4, Part 8c): one until two tiles hold -$1,234,567 (its longest
-	// figure), four from where four do. Two columns at 390 gave each tile
-	// 113px, and owner A's $90,000 (121.17px) ran past it.
+	// fix round 4, Part 8c): one until two tiles hold -$1,234,567.00 (its
+	// longest figure: Collected and Scheduled Net show cents, QA 2026-11-28
+	// D-01 / D13, as cash flow's row does from 33rem), four from where four
+	// do. Two columns at 390 gave each tile 113px, and owner A's $90,000
+	// (121.17px) ran past it. Scheduled is a year of whole-dollar lease rent,
+	// so it keeps whole dollars.
 	return (
 		<div className="@container/financial-stats mb-8">
-			<div className="grid grid-cols-1 @min-[29rem]/financial-stats:grid-cols-2 @min-[58rem]/financial-stats:grid-cols-4 gap-4">
+			<div className="grid grid-cols-1 @min-[33rem]/financial-stats:grid-cols-2 @min-[66rem]/financial-stats:grid-cols-4 gap-4">
 				<BlurFade delay={0.2} className="h-full">
 					<Stat className="relative h-full content-start overflow-hidden">
 						<BorderBeam
@@ -107,6 +110,7 @@ export function FinancialOverviewStats({
 							<NumberTicker
 								value={metrics.totalCollected}
 								duration={1500}
+								decimalPlaces={2}
 								currency
 								symbolClassName="text-lg mr-0.5"
 							/>
@@ -127,6 +131,7 @@ export function FinancialOverviewStats({
 							<NumberTicker
 								value={metrics.netIncome}
 								duration={1500}
+								decimalPlaces={2}
 								currency
 								symbolClassName="text-lg mr-0.5"
 							/>

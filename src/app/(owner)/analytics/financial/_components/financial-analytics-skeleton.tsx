@@ -15,7 +15,7 @@ export function FinancialAnalyticsSkeleton() {
 			</div>
 			{/* The stat row's columns (66.2-39 fix round 4, Part 8c), so the loaded row does not reflow (FinancialOverviewStats). */}
 			<div className="@container/financial-stats mb-8">
-				<div className="grid grid-cols-1 @min-[29rem]/financial-stats:grid-cols-2 @min-[58rem]/financial-stats:grid-cols-4 gap-4">
+				<div className="grid grid-cols-1 @min-[33rem]/financial-stats:grid-cols-2 @min-[66rem]/financial-stats:grid-cols-4 gap-4">
 					{Array.from({ length: 4 }).map((_, i) => (
 						<div key={i} className="rounded-sm border bg-card p-4 shadow-sm">
 							<Skeleton className="h-4 w-24 mb-2" />

@@ -27,10 +27,12 @@ export function PerformanceStatCards({ metrics }: PerformanceStatCardsProps) {
 	// one-line "Rent received" from 1056 to 1200px, where a release at lg put
 	// the figures 20px apart (fix round 4, K1). Four columns fit the longest
 	// label from 54.1rem. The columns step on the row's width too (Part 8c):
-	// one until two tiles hold its longest figure, four from where four do.
+	// one until two tiles hold its longest figure, $1,234,567.00 (rent received
+	// comes from ledger receipts, so it shows cents: QA 2026-11-28 D-01 / D13;
+	// expense stats hold the same figure from 31rem), four from where four do.
 	return (
 		<div className="@container/performance-stats mb-8">
-			<div className="grid grid-cols-1 @min-[27rem]/performance-stats:grid-cols-2 @min-[54.5rem]/performance-stats:grid-cols-4 gap-4">
+			<div className="grid grid-cols-1 @min-[31rem]/performance-stats:grid-cols-2 @min-[63rem]/performance-stats:grid-cols-4 gap-4">
 				<BlurFade delay={0.2} className="h-full">
 					<Stat className="relative h-full content-start overflow-hidden">
 						<BorderBeam
@@ -112,6 +114,7 @@ export function PerformanceStatCards({ metrics }: PerformanceStatCardsProps) {
 								<NumberTicker
 									value={metrics.rentReceived}
 									duration={1500}
+									decimalPlaces={2}
 									currency
 									symbolClassName="text-lg mr-0.5"
 								/>

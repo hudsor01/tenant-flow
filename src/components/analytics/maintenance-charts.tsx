@@ -10,6 +10,7 @@ import {
 } from "recharts";
 import {
 	chartLineKey,
+	isAllZero,
 	moneyAxisTick,
 	moneyTooltipFormatter,
 	SECOND_SERIES_DASH,
@@ -111,7 +112,7 @@ export function MaintenanceTrendChart({ points }: MaintenanceTrendChartProps) {
 	// Both series leave out cancelled requests, and a completed request with
 	// no completion date (20261110123122), so all zeros means none completed
 	// or open, not none at all: the status table can still list a cancelled one.
-	if (points.every((point) => point.completed === 0 && point.pending === 0)) {
+	if (isAllZero(points, ["completed", "pending"])) {
 		return (
 			<ChartEmpty badge="No data">
 				No requests completed or open in the last 12 months.
@@ -129,11 +130,16 @@ export function MaintenanceTrendChart({ points }: MaintenanceTrendChartProps) {
 		<ChartContainer className="aspect-auto h-75 w-full" config={trendConfig}>
 			<LineChart data={chartData}>
 				<CartesianGrid strokeDasharray="3 3" />
+				{/* recharts' default interval ("preserveEnd") drops whichever label
+				    collides, so 12 months read "... Sep, Nov" with October missing
+				    (QA 2026-11-28 L-07). equidistantPreserveStart shows every month
+				    where they fit and an even step (every 2nd, 3rd...) where not. */}
 				<XAxis
 					dataKey="period"
 					tickLine={false}
 					axisLine={false}
 					tickFormatter={monthTick}
+					interval="equidistantPreserveStart"
 				/>
 				<YAxis tickLine={false} axisLine={false} allowDecimals={false} />
 				<Tooltip
