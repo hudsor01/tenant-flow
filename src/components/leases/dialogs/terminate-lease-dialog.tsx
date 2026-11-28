@@ -50,7 +50,7 @@ export function TerminateLeaseDialog({
 
 	return (
 		<AlertDialog open={open} onOpenChange={onOpenChange}>
-			<AlertDialogContent className="sm:max-w-125">
+			<AlertDialogContent>
 				<AlertDialogHeader>
 					<AlertDialogTitle>Terminate this lease?</AlertDialogTitle>
 					{/* lease_status 'terminated' and end_date today; the lease's edit page

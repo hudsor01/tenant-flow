@@ -240,7 +240,7 @@ export function PhotosCard({ requestId }: PhotosCardProps) {
 											)}
 										</button>
 									</DialogTrigger>
-									<DialogContent className="max-w-3xl p-2">
+									<DialogContent size="wide" className="p-2">
 										<DialogTitle className="sr-only">
 											{photo.file_name}
 										</DialogTitle>

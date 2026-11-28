@@ -130,7 +130,7 @@ export function UpgradeDialog({
 
 	return (
 		<Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-			<DialogContent className="sm:max-w-md">
+			<DialogContent>
 				<DialogHeader>
 					<DialogTitle className="flex items-center gap-2">
 						{isUpgrade ? (

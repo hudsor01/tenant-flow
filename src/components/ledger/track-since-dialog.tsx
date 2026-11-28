@@ -107,7 +107,7 @@ export function TrackSinceDialog({
 
 	return (
 		<Dialog open={open} onOpenChange={handleOpenChange}>
-			<DialogContent intent="create" className="sm:max-w-125">
+			<DialogContent intent="create">
 				<form
 					onSubmit={(event) => {
 						event.preventDefault();
@@ -117,7 +117,7 @@ export function TrackSinceDialog({
 				>
 					<DialogHeader>
 						<DialogTitle>Start tracking rent for this lease</DialogTitle>
-						<DialogDescription>
+						<DialogDescription className="mb-0">
 							Pick the date to start the ledger from and the balance owed on
 							that date. History before this date isn&apos;t rebuilt.
 						</DialogDescription>
@@ -144,7 +144,7 @@ export function TrackSinceDialog({
 							</p>
 							<div className="flex gap-2 rounded-md border bg-muted/40 p-3 text-sm text-muted-foreground">
 								<Info aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-								<p>
+								<p className="mb-0">
 									Rent for the month you start tracking is added automatically.
 									Size your opening balance accordingly.
 								</p>

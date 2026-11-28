@@ -20,6 +20,15 @@
  *   taller dialog had no way to reach its ends (at 320x900 the record
  *   receipt dialog was 917.56px, 8.78px past the top and the bottom).
  *
+ * QA 2026-11-28 C-03 (recorded in the divergence register):
+ * - DialogContent takes a `size`: `default` (sm:max-w-lg, 512px) for forms and
+ *   confirms, `wide` (sm:max-w-3xl, 768px) for tables, wizards and media.
+ *   Callers pick a size instead of a max-w class: a bare `max-w-3xl` replaced
+ *   the mobile `max-w-[calc(100%-2rem)]` margin (tailwind-merge) and lost to
+ *   the base `sm:max-w-lg` from 640px, so eight route modals meant 768px drew
+ *   512px, and one-off widths (400, 448, 480, 500px) set dialogs side by side
+ *   at different sizes.
+ *
  * QA 2026-11-28 C-01 (recorded in the divergence register):
  * - DialogContent returns focus to the element that opened it
  *   (useOverlayFocusReturn): Radix returns focus only to a DialogTrigger, so
@@ -38,9 +47,13 @@ import { cn } from "#lib/utils";
 
 // Intent variants for semantic dialog styling
 const dialogContentVariants = cva(
-	"bg-background data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 fixed top-[50%] left-[50%] z-50 grid max-h-[calc(100dvh-2rem)] w-full max-w-[calc(100%-2rem)] grid-cols-1 translate-x-[-50%] translate-y-[-50%] gap-4 overflow-y-auto rounded-lg border p-6 shadow-lg duration-200 sm:max-w-lg",
+	"bg-background data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 fixed top-[50%] left-[50%] z-50 grid max-h-[calc(100dvh-2rem)] w-full max-w-[calc(100%-2rem)] grid-cols-1 translate-x-[-50%] translate-y-[-50%] gap-4 overflow-y-auto rounded-lg border p-6 shadow-lg duration-200",
 	{
 		variants: {
+			size: {
+				default: "sm:max-w-lg",
+				wide: "sm:max-w-3xl",
+			},
 			intent: {
 				default: "",
 				create: "border-l-4 border-l-success",
@@ -50,12 +63,14 @@ const dialogContentVariants = cva(
 			},
 		},
 		defaultVariants: {
+			size: "default",
 			intent: "default",
 		},
 	},
 );
 
 export type DialogIntent = VariantProps<typeof dialogContentVariants>["intent"];
+export type DialogSize = VariantProps<typeof dialogContentVariants>["size"];
 
 function Dialog({ ...props }: ComponentProps<typeof DialogPrimitive.Root>) {
 	return <DialogPrimitive.Root data-slot="dialog" {...props} />;
@@ -100,6 +115,7 @@ function DialogContent({
 	children,
 	showCloseButton = true,
 	intent,
+	size,
 	onOpenAutoFocus,
 	onCloseAutoFocus,
 	returnFocusTo,
@@ -107,6 +123,8 @@ function DialogContent({
 }: ComponentProps<typeof DialogPrimitive.Content> & {
 	showCloseButton?: boolean;
 	intent?: DialogIntent;
+	/** `default` (512px from sm) for forms and confirms; `wide` (768px) for tables, wizards and media. */
+	size?: DialogSize;
 	/** Focus target on close when the opener is no longer in the document. */
 	returnFocusTo?: RefObject<HTMLElement | null>;
 }) {
@@ -120,7 +138,7 @@ function DialogContent({
 			<DialogOverlay />
 			<DialogPrimitive.Content
 				data-slot="dialog-content"
-				className={cn(dialogContentVariants({ intent }), className)}
+				className={cn(dialogContentVariants({ intent, size }), className)}
 				{...props}
 				{...focusReturn}
 			>

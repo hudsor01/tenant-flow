@@ -98,7 +98,8 @@ export function DocumentRow({
 					) : null}
 				</div>
 				<DialogContent
-					className="max-w-4xl p-2"
+					size="wide"
+					className="p-2"
 					onInteractOutside={(e) => {
 						if (isDeleting) e.preventDefault();
 					}}

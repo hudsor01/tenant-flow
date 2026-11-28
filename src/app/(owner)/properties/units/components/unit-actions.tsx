@@ -139,9 +139,7 @@ export function UnitActions({ unit }: UnitActionsProps) {
 			<UnitEditDialog unit={unit} open={editOpen} onOpenChange={setEditOpen} />
 
 			<AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
-				<AlertDialogContent
-					className={cn(cardVariants({ variant: "elevated" }), "max-w-md")}
-				>
+				<AlertDialogContent>
 					<AlertDialogHeader className="space-y-4">
 						<div className="mx-auto flex size-12 items-center justify-center rounded-full bg-destructive/10">
 							<TrashIcon className="size-6 text-destructive" />

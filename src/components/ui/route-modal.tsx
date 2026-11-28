@@ -10,6 +10,7 @@ import {
 	DialogContent,
 	DialogDescription,
 	type DialogIntent,
+	type DialogSize,
 	DialogTitle,
 } from "#components/ui/dialog";
 import { cn } from "#lib/utils";
@@ -18,6 +19,8 @@ interface RouteModalProps {
 	children: ReactNode;
 	className?: string;
 	intent?: DialogIntent;
+	/** DialogContent size: `default` (512px) or `wide` (768px) from sm. */
+	size?: DialogSize;
 	/** Accessible title for screen readers (visually hidden) */
 	accessibleTitle?: string;
 	/**
@@ -54,6 +57,7 @@ export function RouteModal({
 	children,
 	className,
 	intent,
+	size,
 	accessibleTitle,
 	accessibleDescription,
 }: RouteModalProps) {
@@ -85,6 +89,7 @@ export function RouteModal({
 		<Dialog open onOpenChange={handleOpenChange}>
 			<DialogContent
 				intent={intent}
+				size={size}
 				className={cn("max-h-[90vh] overflow-y-auto", className)}
 				aria-describedby={describedById}
 			>

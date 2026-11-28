@@ -27,7 +27,7 @@ export function UnitViewDialog({
 }: UnitViewDialogProps) {
 	return (
 		<Dialog open={open} onOpenChange={onOpenChange}>
-			<DialogContent className="sm:max-w-2xl">
+			<DialogContent size="wide">
 				<DialogHeader>
 					<DialogTitle>Unit {unit.unit_number} Details</DialogTitle>
 				</DialogHeader>
@@ -91,7 +91,7 @@ export function UnitEditDialog({
 }: UnitEditDialogProps) {
 	return (
 		<Dialog open={open} onOpenChange={onOpenChange}>
-			<DialogContent className="sm:max-w-lg">
+			<DialogContent>
 				<DialogHeader>
 					<DialogTitle>Unit {unit.unit_number}</DialogTitle>
 					<DialogDescription className="mb-0">

@@ -43,13 +43,14 @@ export default function EditLeaseModal({
 
 	return (
 		<RouteModal
+			size="wide"
 			intent="edit"
-			className="max-w-3xl max-h-[90vh] overflow-y-auto"
+			className="max-h-[90vh] overflow-y-auto"
 		>
 			<div className="space-y-6">
-				<div className="space-y-2">
+				<div className="flex flex-col gap-2">
 					<h2 className="typography-h3">Edit Lease</h2>
-					<p className="text-muted-foreground">Update lease details</p>
+					<p className="mb-0 text-muted-foreground">Update lease details</p>
 				</div>
 				{isLoading || termsLocked ? (
 					<Skeleton className="h-96 w-full rounded-xl" />

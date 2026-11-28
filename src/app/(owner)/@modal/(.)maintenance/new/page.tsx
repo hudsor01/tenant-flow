@@ -17,8 +17,9 @@ export default function NewMaintenanceModal() {
 
 	return (
 		<RouteModal
+			size="wide"
 			intent="create"
-			className="max-w-3xl max-h-[90vh] overflow-y-auto"
+			className="max-h-[90vh] overflow-y-auto"
 		>
 			<div className="space-y-6">
 				<div className="space-y-2">

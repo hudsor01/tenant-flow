@@ -21,8 +21,9 @@ export default function EditUnitModal({
 
 	return (
 		<RouteModal
+			size="wide"
 			intent="edit"
-			className="max-w-3xl max-h-[90vh] overflow-y-auto"
+			className="max-h-[90vh] overflow-y-auto"
 		>
 			<div className="space-y-6">
 				<div className="space-y-2">

@@ -33,15 +33,16 @@ export default function EditMaintenanceModal({
 
 	return (
 		<RouteModal
+			size="wide"
 			intent="edit"
-			className="max-w-3xl max-h-[90vh] overflow-y-auto"
+			className="max-h-[90vh] overflow-y-auto"
 		>
 			<div className="space-y-6">
-				<div className="space-y-2">
+				<div className="flex flex-col gap-2">
 					<h2 className="typography-h3 tracking-tight">
 						Edit maintenance request
 					</h2>
-					<p className="text-muted-foreground">
+					<p className="mb-0 text-muted-foreground">
 						Update request details and keep the record current.
 					</p>
 				</div>

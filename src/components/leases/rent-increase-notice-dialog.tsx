@@ -212,7 +212,7 @@ export function RentIncreaseNoticeDialog({
 					Rent increase notice
 				</Button>
 			</DialogTrigger>
-			<DialogContent className="sm:max-w-md">
+			<DialogContent>
 				<DialogHeader>
 					<DialogTitle>Generate rent-increase notice</DialogTitle>
 					<DialogDescription className="mb-0">

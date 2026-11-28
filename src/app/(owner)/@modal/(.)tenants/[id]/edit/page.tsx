@@ -29,9 +29,10 @@ export default async function EditTenantModal({
 
 		return (
 			<RouteModal
+				size="wide"
 				intent="edit"
 				accessibleTitle="Edit tenant"
-				className="max-w-3xl max-h-[90vh] overflow-y-auto"
+				className="max-h-[90vh] overflow-y-auto"
 			>
 				<TenantEditForm id={id.trim()} />
 			</RouteModal>

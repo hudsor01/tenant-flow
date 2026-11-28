@@ -7,6 +7,11 @@
  * QA 2026-11-28 C-01: SheetContent returns focus to the element that opened
  * it (useOverlayFocusReturn), as DialogContent does; Radix returns focus only
  * to a SheetTrigger, so a sheet opened from state dropped focus to <body>.
+ *
+ * QA 2026-11-28 C-03: SheetFooter lays out like DialogFooter (a reversed
+ * column, then a right-aligned row from sm), where upstream always stacks its
+ * buttons full width: a drawer's Cancel / Save sat stacked while every
+ * dialog's sat side by side.
  */
 import { XIcon } from "lucide-react";
 import { Dialog as SheetPrimitive } from "radix-ui";
@@ -110,7 +115,10 @@ function SheetFooter({ className, ...props }: ComponentProps<"div">) {
 	return (
 		<div
 			data-slot="sheet-footer"
-			className={cn("mt-auto flex flex-col gap-2 p-4", className)}
+			className={cn(
+				"mt-auto flex flex-col-reverse gap-2 p-4 sm:flex-row sm:justify-end",
+				className,
+			)}
 			{...props}
 		/>
 	);

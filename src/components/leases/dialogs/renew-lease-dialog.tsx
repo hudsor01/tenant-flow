@@ -133,7 +133,7 @@ export function RenewLeaseDialog({
 
 	return (
 		<Dialog open={open} onOpenChange={handleDialogChange}>
-			<DialogContent intent="edit" className="sm:max-w-125">
+			<DialogContent intent="edit">
 				<form onSubmit={handleSubmit}>
 					<DialogHeader>
 						<DialogTitle>Renew Lease</DialogTitle>

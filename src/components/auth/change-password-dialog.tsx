@@ -171,7 +171,7 @@ export function ChangePasswordDialog({
 
 	return (
 		<Dialog open={open} onOpenChange={onOpenChange}>
-			<DialogContent className="sm:max-w-125" intent="edit">
+			<DialogContent intent="edit">
 				<DialogHeader>
 					<DialogTitle className="flex items-center gap-2">
 						<Lock className="size-5" />

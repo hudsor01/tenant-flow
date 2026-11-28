@@ -253,7 +253,7 @@ function NewUnitButton({ properties }: NewUnitButtonProps) {
 					Add Unit
 				</Button>
 			</DialogTrigger>
-			<DialogContent className="sm:max-w-lg">
+			<DialogContent>
 				<DialogHeader>
 					<DialogTitle className="text-foreground">Add New Unit</DialogTitle>
 				</DialogHeader>

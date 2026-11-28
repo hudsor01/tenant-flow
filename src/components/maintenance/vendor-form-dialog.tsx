@@ -134,7 +134,7 @@ export function VendorFormDialog({ vendor, onSuccess }: VendorFormDialogProps) {
 					</Button>
 				)}
 			</DialogTrigger>
-			<DialogContent className="max-w-lg">
+			<DialogContent>
 				<DialogHeader>
 					<DialogTitle>{isEditing ? "Edit Vendor" : "Add Vendor"}</DialogTitle>
 					<DialogDescription className="mb-0">

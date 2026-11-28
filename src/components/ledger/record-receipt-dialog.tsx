@@ -168,7 +168,7 @@ export function RecordReceiptDialog({
 
 	return (
 		<Dialog open={open} onOpenChange={handleOpenChange}>
-			<DialogContent intent="create" className="sm:max-w-125">
+			<DialogContent intent="create">
 				<form
 					onSubmit={(event) => {
 						event.preventDefault();

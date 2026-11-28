@@ -584,6 +584,11 @@
      "what": "DialogContent returns focus to its opener (useOverlayFocusReturn, #hooks/use-overlay-focus-return): it records document.activeElement in onOpenAutoFocus and focuses it in onCloseAutoFocus, where Radix focuses only a DialogTrigger and a dialog opened from state dropped focus to <body>; a menu item resolves to its menu's trigger, a disconnected opener falls back to the optional returnFocusTo ref, a caller's preventDefault keeps control",
      "reason": "D-26 customization",
      "ref": "QA 2026-11-28 C-01; WCAG 2.4.3"
+    },
+    {
+     "what": "DialogContent size variant (default: sm:max-w-lg; wide: sm:max-w-3xl) and the exported DialogSize type; the base string no longer carries sm:max-w-lg. Callers pick a size instead of a max-w class: a bare max-w-3xl replaced the mobile max-w-[calc(100%-2rem)] margin through tailwind-merge and lost to sm:max-w-lg from 640px, so route modals meant 768px drew 512px",
+     "reason": "D-26 customization",
+     "ref": "QA 2026-11-28 C-03"
     }
    ]
   },
@@ -956,6 +961,11 @@
      "what": "SheetContent returns focus to its opener (useOverlayFocusReturn) with the optional returnFocusTo fallback, as DialogContent does; Radix focuses only a SheetTrigger",
      "reason": "D-26 customization",
      "ref": "QA 2026-11-28 C-01; WCAG 2.4.3"
+    },
+    {
+     "what": "SheetFooter flex-col-reverse gap-2 sm:flex-row sm:justify-end (DialogFooter's layout) where upstream draws flex flex-col gap-2: a drawer stacked Cancel and Save full width while every dialog set them side by side",
+     "reason": "D-26 customization",
+     "ref": "QA 2026-11-28 C-03"
     }
    ]
   },

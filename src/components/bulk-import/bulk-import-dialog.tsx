@@ -66,7 +66,8 @@ export function BulkImportDialog<T>({
 				</Button>
 			</DialogTrigger>
 			<DialogContent
-				className="sm:max-w-3xl max-h-[90vh] overflow-y-auto"
+				size="wide"
+				className="max-h-[90vh] overflow-y-auto"
 				onInteractOutside={handleInteractOutside}
 				onEscapeKeyDown={(e) => {
 					if (importPending) e.preventDefault();
