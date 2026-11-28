@@ -172,10 +172,6 @@ const DEFERRED: Record<string, readonly [hits: number, blob: string]> = {
 		1,
 		"d6aeb42d7128e2466b74ec4de65829b223d1e5dc",
 	],
-	"src/components/properties/property-units-single-view.tsx": [
-		1,
-		"e794cbdcd9e16fc1b271db4be58596f23f499157",
-	],
 	"src/components/settings/category-create-dialog.tsx": [
 		2,
 		"d6bc4d7202d01814a4b7cbd75f85e1530d986212",

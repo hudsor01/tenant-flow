@@ -242,14 +242,17 @@ describe("SidebarTrigger", () => {
 });
 
 describe("SidebarRail", () => {
-	it("is named, untabbable and toggles", () => {
-		render(<Shell />);
-		const rails = screen
-			.getAllByRole("button", { name: "Toggle navigation menu" })
-			.filter((b) => b.getAttribute("data-slot") === "sidebar-rail");
-		expect(rails).toHaveLength(1);
-		const railEl = rails[0];
-		if (!railEl) throw new Error("no rail");
+	it("is titled, untabbable, hidden from assistive tech and toggles", () => {
+		const { container } = render(<Shell />);
+		// V13 (C-05): the pointer-only rail is aria-hidden, so the trigger is the
+		// one "Toggle navigation menu" button in the accessibility tree.
+		expect(
+			screen
+				.getAllByRole("button", { name: "Toggle navigation menu" })
+				.filter((b) => b.getAttribute("data-slot") === "sidebar-rail"),
+		).toHaveLength(0);
+		const railEl = getSlot(container, "sidebar-rail");
+		expect(railEl).toHaveAttribute("aria-hidden", "true");
 		expect(railEl).toHaveAttribute("title", "Toggle navigation menu");
 		expect(railEl.tabIndex).toBe(-1);
 		fireEvent.click(railEl);

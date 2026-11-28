@@ -65,6 +65,10 @@
  *       SidebarGroupLabel, SidebarGroupAction, SidebarGroupContent,
  *       SidebarMenuAction, SidebarMenuBadge and SidebarMenuSkeleton, with the
  *       Input and Skeleton imports they needed.
+ *   V13 SidebarRail is `aria-hidden="true"`: it is pointer-only (tabIndex -1)
+ *       and duplicated SidebarTrigger's "Toggle navigation menu" name, so the
+ *       accessibility tree held two buttons for one action (QA 2026-11-28,
+ *       C-05). Its aria-label and title stay for the pointer (title tooltip).
  *
  * PHASE ADDITIONS.
  *   D-34 When the desktop sidebar is collapsed, SidebarHeader, SidebarContent
@@ -433,6 +437,7 @@ function SidebarRail({ className, ...props }: ComponentProps<"button">) {
 			data-sidebar="rail"
 			data-slot="sidebar-rail"
 			aria-label="Toggle navigation menu"
+			aria-hidden="true"
 			tabIndex={-1}
 			onClick={toggleSidebar}
 			title="Toggle navigation menu"

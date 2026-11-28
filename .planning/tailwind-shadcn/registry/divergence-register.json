@@ -1009,6 +1009,11 @@
      "ref": "D-32 (V12)"
     },
     {
+     "what": "V13: SidebarRail adds aria-hidden=\"true\" (pointer-only, tabIndex -1), so the accessibility tree no longer holds a second \"Toggle navigation menu\" button beside SidebarTrigger; its aria-label and title stay",
+     "reason": "D-26 customization",
+     "ref": "QA 2026-11-28 C-05 (V13)"
+    },
+    {
      "what": "D-34: useCollapsedInert() puts inert on SidebarHeader, SidebarContent and SidebarFooter when !isMobile && state === \"collapsed\", and is exported so the owner shell puts the same inert on its nav; the container stays non-inert so the SidebarRail child keeps re-expanding the rail; before a desktop collapse, setOpen moves focus held in the desktop sidebar to the wrapper's [data-slot=\"sidebar-trigger\"]",
      "reason": "D-26 customization",
      "ref": "D-34; S12; UI-SPEC S-5"

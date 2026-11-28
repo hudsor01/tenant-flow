@@ -129,8 +129,8 @@ export function PropertyDetails({ property }: PropertyDetailsProps) {
 				<ButtonGroup>
 					<Button asChild variant="outline" size="sm" className="min-h-11">
 						<Link href={`/properties/${property.id}/edit`}>
-							<Edit className="size-4 mr-2" />
-							Edit
+							<Edit className="size-4 mr-2" aria-hidden="true" />
+							Edit property
 						</Link>
 					</Button>
 					<Button

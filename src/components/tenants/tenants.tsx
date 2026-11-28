@@ -241,7 +241,6 @@ export function Tenants({
 			/>
 
 			<TenantQuickActions
-				onAdd={handleAddClick}
 				onExport={handleExportShown}
 				exportDisabled={filteredTenants.length === 0}
 			/>

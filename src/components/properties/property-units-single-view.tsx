@@ -36,7 +36,7 @@ export function SingleUnitNoData({
 					</CardTitle>
 				</CardHeader>
 				<CardContent>
-					<p className="text-sm text-muted-foreground">
+					<p className="mb-0 text-sm text-muted-foreground">
 						No unit configured yet.{" "}
 						<button
 							type="button"
@@ -81,18 +81,26 @@ export function SingleUnitCard({
 		<>
 			<Card>
 				<CardHeader className="flex flex-row items-center justify-between">
+					{/* L-13: the card names its unit, as the unit table's rows do. */}
 					<CardTitle className="flex items-center gap-2">
-						<Home className="size-5" />
+						<Home className="size-5" aria-hidden="true" />
 						Unit Details
+						{unit.unit_number ? (
+							<span className="font-normal text-muted-foreground">
+								<span aria-hidden="true">·</span> {unit.unit_number}
+							</span>
+						) : null}
 					</CardTitle>
+					{/* C-05: "Edit unit", not a bare "Edit" beside the header's
+					    "Edit property". */}
 					<Button
 						variant="outline"
 						size="sm"
 						className="gap-2 min-h-11"
 						onClick={() => onEditUnit(unit)}
 					>
-						<Pencil className="size-4" />
-						Edit
+						<Pencil className="size-4" aria-hidden="true" />
+						Edit unit
 					</Button>
 				</CardHeader>
 				<CardContent>
