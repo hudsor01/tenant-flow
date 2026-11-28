@@ -297,7 +297,10 @@ const QUERY_CACHE_KEY = "tenantflow-query-cache";
 // v12: maintenanceQueries.expenses' rows carry `created_at`, the time the
 // request's timeline shows an expense added at. A v11 entry has none, so its
 // expenses would show at their expense date until the refetch landed.
-const QUERY_CACHE_BUSTER = "tenantflow-cache-v12";
+// v13: leaseQueries.list's rows are LeaseListRow, the ten columns its readers
+// use plus the tenant and unit embeds, not every leases column (QA API-05). A
+// v12 entry carries the full row the list no longer selects.
+const QUERY_CACHE_BUSTER = "tenantflow-cache-v13";
 const QUERY_CACHE_MAX_AGE = 1000 * 60 * 60 * 24; // 24 hours
 
 declare global {
