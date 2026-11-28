@@ -37,15 +37,17 @@ export const propertyTypeSchema = z.enum([
 
 // Strict US-state (2 uppercase letters) + ZIP field schemas. Shared across the
 // input, address, and FORM schemas so the create/edit form validators enforce
-// the same rules as the API path (FORM-16) instead of merely non-empty.
+// the same rules as the API path (FORM-16) instead of merely non-empty. The
+// required check aborts so an empty field shows one message, not the required
+// message stacked on the format message (L-12).
 const stateFieldSchema = z
 	.string()
-	.min(2, "State is required")
-	.max(2, "State must be 2 characters")
-	.regex(/^[A-Z]{2}$/, "State must be 2 uppercase letters");
+	.min(1, { error: "State is required", abort: true })
+	.regex(/^[A-Z]{2}$/, "Use the 2-letter state code (e.g. TX)");
 
 const postalCodeFieldSchema = z
 	.string()
+	.min(1, { error: "ZIP code is required", abort: true })
 	.regex(
 		/^\d{5}(-\d{4})?$/,
 		"Please enter a valid ZIP code (12345 or 12345-6789)",

@@ -35,6 +35,16 @@ export const uuidSchema = z.uuid({ error: "Invalid UUID format" }).meta({
 });
 
 /**
+ * Required picker value (a Select/Combobox storing a row id, "" when nothing is
+ * chosen). An empty value fails with `message` and stops there, so the user
+ * never sees the raw uuid rule (B-07); a non-empty value must still be a UUID.
+ * @example requiredUuidSelectionSchema("Select a unit").parse(unitId)
+ */
+export function requiredUuidSelectionSchema(message: string) {
+	return z.string().min(1, { error: message, abort: true }).pipe(uuidSchema);
+}
+
+/**
  * URL validation schema with security checks
  * Only allows http/https protocols, blocks localhost in production
  */
@@ -52,11 +62,16 @@ export const urlSchema = z
 /** Required non-empty string schema */
 export const requiredString = z.string().min(1, "This field is required");
 
-/** Non-empty string schema with trimming */
+/**
+ * Non-empty string schema with trimming. The emptiness check aborts (L-12,
+ * B-07): zod 4 runs every check by default, so without `abort` an empty value
+ * also fails any `.min(N)` chained on by a caller and the field shows two
+ * stacked errors.
+ */
 export const nonEmptyStringSchema = z
 	.string()
 	.trim()
-	.min(1, "This field cannot be empty");
+	.min(1, { error: "This field cannot be empty", abort: true });
 
 /** Required title schema (1-200 characters) */
 export const requiredTitle = z
@@ -111,12 +126,13 @@ export const nonNegativeWholeDollarSchema = z
  * Optional whole-dollar amount for a STRING-typed input (empty stays valid).
  * For fields whose form value is always a string ("" when empty) that must map
  * to an integer money column — rejects decimals and negatives, accepts empty.
+ * The message names no field (B-08) so any whole-dollar input can reuse it.
  */
 export const optionalWholeDollarStringSchema = z
 	.string()
 	.refine(
 		(v) => v.trim() === "" || (/^\d+$/.test(v.trim()) && Number(v) > 0),
-		"Estimated cost must be a whole dollar amount greater than 0",
+		"Enter whole dollars greater than 0, like 250 (no cents)",
 	);
 
 /**
@@ -125,9 +141,14 @@ export const optionalWholeDollarStringSchema = z
  */
 export const safeIntegerSchema = z.int({ error: "Must be a valid integer" });
 
-/** Phone number validation schema */
+/**
+ * Phone number validation schema. An empty value fails with a required-field
+ * message and stops there (L-16) instead of reporting the character rule.
+ */
 export const phoneSchema = z
 	.string()
+	.trim()
+	.min(1, { error: "Enter a phone number", abort: true })
 	.regex(
 		/^[\d+()-\s]+$/,
 		"Phone number can only contain digits, +, (), -, and spaces",
