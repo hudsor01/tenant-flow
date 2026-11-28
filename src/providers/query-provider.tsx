@@ -9,9 +9,7 @@ import {
 	keepPreviousData,
 	onlineManager,
 	QueryClient,
-	QueryClientProvider,
 } from "@tanstack/react-query";
-import type { Persister } from "@tanstack/react-query-persist-client";
 import { PersistQueryClientProvider } from "@tanstack/react-query-persist-client";
 import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
@@ -47,8 +45,11 @@ export function QueryProvider({
 	children,
 	dehydratedState,
 }: QueryProviderProps) {
-	const [persister, setPersister] = useState<Persister | null>(null);
-	const [isPersistenceReady, setIsPersistenceReady] = useState(false);
+	// Created once, synchronously: the provider renders the same root
+	// component type from its first render (L-01; see createIdbPersister).
+	const [persister] = useState(() =>
+		createIdbPersister(logger, QUERY_CACHE_KEY),
+	);
 	const [queryClient] = useState(
 		() =>
 			new QueryClient({
@@ -137,33 +138,6 @@ export function QueryProvider({
 	}, []);
 
 	useEffect(() => {
-		if (typeof window === "undefined") {
-			return;
-		}
-
-		let cancelled = false;
-
-		const initializePersister = async () => {
-			const idbPersister = await createIdbPersister(logger, QUERY_CACHE_KEY);
-			if (cancelled) return;
-
-			if (idbPersister) {
-				setPersister(idbPersister);
-				setIsPersistenceReady(true);
-				return;
-			}
-
-			setIsPersistenceReady(false);
-		};
-
-		void initializePersister();
-
-		return () => {
-			cancelled = true;
-		};
-	}, []);
-
-	useEffect(() => {
 		if (
 			typeof window === "undefined" ||
 			process.env.NODE_ENV === "production"
@@ -241,26 +215,17 @@ export function QueryProvider({
 		<HydrationBoundary state={dehydratedState}>{children}</HydrationBoundary>
 	);
 
-	if (persister && isPersistenceReady) {
-		return (
-			<PersistQueryClientProvider
-				client={queryClient}
-				persistOptions={buildPersistOptions({
-					persister,
-					maxAge: QUERY_CACHE_MAX_AGE,
-					buster: QUERY_CACHE_BUSTER,
-				})}
-			>
-				{hydrateContent}
-			</PersistQueryClientProvider>
-		);
-	}
-
-	// Conditional rendering based on persister availability
 	return (
-		<QueryClientProvider client={queryClient}>
+		<PersistQueryClientProvider
+			client={queryClient}
+			persistOptions={buildPersistOptions({
+				persister,
+				maxAge: QUERY_CACHE_MAX_AGE,
+				buster: QUERY_CACHE_BUSTER,
+			})}
+		>
 			{hydrateContent}
-		</QueryClientProvider>
+		</PersistQueryClientProvider>
 	);
 }
 

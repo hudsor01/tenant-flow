@@ -1,0 +1,115 @@
+/**
+ * QA 2026-11-28 L-01: the provider rendered QueryClientProvider until the
+ * idb-keyval import resolved and then PersistQueryClientProvider, a different
+ * root component type, so the whole account subtree mounted twice and every
+ * query started twice. The persister is now created synchronously (idb-keyval
+ * loads on its first call) and the provider renders one root type throughout.
+ */
+import { useQuery } from "@tanstack/react-query";
+import { render, screen, waitFor } from "@testing-library/react";
+import { useEffect } from "react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const { idbGet, idbSet, idbDel } = vi.hoisted(() => ({
+	idbGet: vi.fn(),
+	idbSet: vi.fn(),
+	idbDel: vi.fn(),
+}));
+
+vi.mock("idb-keyval", () => ({ get: idbGet, set: idbSet, del: idbDel }));
+
+import { createIdbPersister } from "../query-persistence";
+import { QueryProvider } from "../query-provider";
+
+const logger: Parameters<typeof createIdbPersister>[0] = {
+	error: vi.fn(),
+	info: vi.fn(),
+	warn: vi.fn(),
+	debug: vi.fn(),
+};
+
+beforeEach(() => {
+	vi.clearAllMocks();
+	idbGet.mockResolvedValue(undefined);
+	idbSet.mockResolvedValue(undefined);
+	idbDel.mockResolvedValue(undefined);
+});
+
+describe("createIdbPersister", () => {
+	it("returns the persister synchronously, touching IndexedDB only when called", async () => {
+		const persister = createIdbPersister(logger, "cache-key");
+		expect(typeof persister.restoreClient).toBe("function");
+		expect(idbGet).not.toHaveBeenCalled();
+
+		idbGet.mockResolvedValue({ clientState: {} });
+		await expect(persister.restoreClient()).resolves.toEqual({
+			clientState: {},
+		});
+		expect(idbGet).toHaveBeenCalledWith("cache-key");
+
+		await persister.persistClient({
+			timestamp: 1,
+			buster: "b",
+			clientState: { queries: [], mutations: [] },
+		});
+		expect(idbSet).toHaveBeenCalledWith(
+			"cache-key",
+			expect.objectContaining({ buster: "b" }),
+		);
+
+		await persister.removeClient();
+		expect(idbDel).toHaveBeenCalledWith("cache-key");
+	});
+
+	it("treats a failed restore as a cache miss and logs it", async () => {
+		idbGet.mockRejectedValue(new Error("IDB blocked"));
+		const persister = createIdbPersister(logger, "cache-key");
+		await expect(persister.restoreClient()).resolves.toBeUndefined();
+		expect(logger.error).toHaveBeenCalledWith(
+			"IndexedDB restore failed - treating as cache miss",
+			expect.objectContaining({ action: "restore_client_error" }),
+		);
+	});
+
+	it("skips a failed save without throwing", async () => {
+		idbSet.mockRejectedValue(new Error("quota"));
+		const persister = createIdbPersister(logger, "cache-key");
+		await expect(
+			persister.persistClient({
+				timestamp: 1,
+				buster: "b",
+				clientState: { queries: [], mutations: [] },
+			}),
+		).resolves.toBeUndefined();
+		expect(logger.error).toHaveBeenCalledWith(
+			"IndexedDB persist failed - cache not saved",
+			expect.objectContaining({ action: "persist_client_error" }),
+		);
+	});
+});
+
+describe("QueryProvider renders one root type (L-01)", () => {
+	it("mounts its children once and runs their query once", async () => {
+		const mounts = vi.fn();
+		const queryFn = vi.fn().mockResolvedValue("value");
+
+		function Child() {
+			useEffect(() => {
+				mounts();
+			}, []);
+			const { data } = useQuery({ queryKey: ["l01-probe"], queryFn });
+			return <p>{data ?? "loading"}</p>;
+		}
+
+		render(
+			<QueryProvider>
+				<Child />
+			</QueryProvider>,
+		);
+
+		expect(await screen.findByText("value")).toBeInTheDocument();
+		await waitFor(() => expect(idbGet).toHaveBeenCalled());
+		expect(mounts).toHaveBeenCalledOnce();
+		expect(queryFn).toHaveBeenCalledOnce();
+	});
+});
