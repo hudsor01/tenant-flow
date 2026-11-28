@@ -27,7 +27,7 @@ describe("generateBreadcrumbs", () => {
 			const result = generateBreadcrumbs("/properties/new");
 			expect(result).toEqual([
 				{ href: "/properties", label: "Properties" },
-				{ href: "/properties/new", label: "Create New" },
+				{ href: "/properties/new", label: "New Property" },
 			]);
 		});
 	});
@@ -126,7 +126,7 @@ describe("generateBreadcrumbs", () => {
 
 		// /analytics/financial stays live under full separation, so BOTH segments
 		// must keep resolving to real labels rather than falling through to the
-		// record fallback ("Analytics Details").
+		// record fallback ("Details").
 		it("should still map the live /analytics/financial route", () => {
 			expect(generateBreadcrumbs("/analytics/financial")).toEqual([
 				{ href: "/analytics", label: "Analytics" },
@@ -143,7 +143,7 @@ describe("generateBreadcrumbs", () => {
 			const crumbs = generateBreadcrumbs(`/tenants/${sentence}/edit`);
 			expect(crumbs).toEqual([
 				{ href: "/tenants", label: "Tenants" },
-				{ href: `/tenants/${sentence}`, label: "Tenants Details" },
+				{ href: `/tenants/${sentence}`, label: "Tenant Details" },
 				{ href: `/tenants/${sentence}/edit`, label: "Edit" },
 			]);
 			expect(generateBreadcrumbs(`/${sentence}`)).toEqual([
@@ -156,7 +156,7 @@ describe("generateBreadcrumbs", () => {
 
 		// Every crumb's label is the map's, the non-routable constant's or the
 		// "Details" fallback, so each static segment of an owner page needs an
-		// entry, or its crumb would read "<previous> Details".
+		// entry, or its crumb would read "<Singular> Details" or "Details".
 		it("names every static segment of an owner page", () => {
 			const pages = readdirSync(join(process.cwd(), "src/app/(owner)"), {
 				recursive: true,
@@ -178,13 +178,75 @@ describe("generateBreadcrumbs", () => {
 		});
 	});
 
+	// D-03 / D-06: a record crumb names ONE record of its collection, and a
+	// create page reads "New <record>": they read "Properties Details", "Tenant
+	// Details" from other surfaces, and "Create New" beside "Add" and "New".
+	describe("record and create crumbs (D-03, D-06)", () => {
+		const uuid = "550e8400-e29b-41d4-a716-446655440000";
+		it.each([
+			["properties", "Property"],
+			["tenants", "Tenant"],
+			["units", "Unit"],
+			["leases", "Lease"],
+			["maintenance", "Maintenance Request"],
+			["inspections", "Inspection"],
+			["applications", "Application"],
+			["vendors", "Vendor"],
+		])("names a /%s record and create page by its singular", (segment, one) => {
+			expect(generateBreadcrumbs(`/${segment}/${uuid}`)[1]?.label).toBe(
+				`${one} Details`,
+			);
+			expect(generateBreadcrumbs(`/${segment}/new`)[1]).toEqual({
+				href: `/${segment}/new`,
+				label: `New ${one}`,
+			});
+		});
+
+		it("falls back to Details and New under a segment with no singular", () => {
+			expect(generateBreadcrumbs(`/reports/${uuid}`)[1]?.label).toBe("Details");
+			expect(generateBreadcrumbs("/reports/new")[1]?.label).toBe("New");
+			expect(generateBreadcrumbs("/new")).toEqual([
+				{ href: "/new", label: "New" },
+			]);
+		});
+
+		it("never writes a plural record crumb or Create New for an owner page", () => {
+			const pages = readdirSync(join(process.cwd(), "src/app/(owner)"), {
+				recursive: true,
+				encoding: "utf8",
+			}).filter((path) => /(^|\/)page\.tsx$/.test(path));
+			const routes = pages
+				.map((page) =>
+					page
+						.split("/")
+						.slice(0, -1)
+						.filter((segment) => !/^[(@]/.test(segment))
+						.map((segment) => (segment.startsWith("[") ? uuid : segment)),
+				)
+				.filter((segments) => segments.length > 0);
+			expect(routes.length).toBeGreaterThan(50);
+			for (const segments of routes) {
+				for (const crumb of generateBreadcrumbs(`/${segments.join("/")}`)) {
+					expect(crumb.label).not.toMatch(/s Details$|^Create New$/);
+				}
+			}
+		});
+
+		it("reads no singular off the prototype chain", () => {
+			expect(generateBreadcrumbs(`/constructor/${uuid}`)[1]?.label).toBe(
+				"Details",
+			);
+			expect(generateBreadcrumbs("/__proto__/new")[1]?.label).toBe("New");
+		});
+	});
+
 	describe("UUID handling", () => {
 		it('should detect UUID segments and use "Details" label', () => {
 			const uuid = "550e8400-e29b-41d4-a716-446655440000";
 			const result = generateBreadcrumbs(`/properties/${uuid}`);
 			expect(result).toEqual([
 				{ href: "/properties", label: "Properties" },
-				{ href: `/properties/${uuid}`, label: "Properties Details" },
+				{ href: `/properties/${uuid}`, label: "Property Details" },
 			]);
 		});
 
@@ -193,7 +255,7 @@ describe("generateBreadcrumbs", () => {
 			const result = generateBreadcrumbs(`/tenants/${uuid}/edit`);
 			expect(result).toEqual([
 				{ href: "/tenants", label: "Tenants" },
-				{ href: `/tenants/${uuid}`, label: "Tenants Details" },
+				{ href: `/tenants/${uuid}`, label: "Tenant Details" },
 				{ href: `/tenants/${uuid}/edit`, label: "Edit" },
 			]);
 		});
@@ -201,18 +263,18 @@ describe("generateBreadcrumbs", () => {
 		it("should detect lowercase UUIDs", () => {
 			const uuid = "a1b2c3d4-e5f6-7890-abcd-ef1234567890";
 			const result = generateBreadcrumbs(`/leases/${uuid}`);
-			expect(result[1]?.label).toBe("Leases Details");
+			expect(result[1]?.label).toBe("Lease Details");
 		});
 
 		it("should detect uppercase UUIDs", () => {
 			const uuid = "A1B2C3D4-E5F6-7890-ABCD-EF1234567890";
 			const result = generateBreadcrumbs(`/leases/${uuid}`);
-			expect(result[1]?.label).toBe("Leases Details");
+			expect(result[1]?.label).toBe("Lease Details");
 		});
 
 		it("should not treat non-UUID strings as UUIDs", () => {
 			const result = generateBreadcrumbs("/properties/new");
-			expect(result[1]?.label).toBe("Create New");
+			expect(result[1]?.label).toBe("New Property");
 		});
 	});
 

@@ -21,7 +21,6 @@ const LABEL_MAP: Record<string, string> = {
 	financial: "Financial",
 	reports: "Reports",
 	settings: "Settings",
-	new: "Create New",
 	edit: "Edit",
 	inspections: "Inspections",
 	notifications: "Notifications",
@@ -74,6 +73,29 @@ const LABEL_MAP: Record<string, string> = {
 	search: "Search",
 };
 
+// One record of each collection segment, for the crumbs that name a record
+// (D-03, D-06): `/tenants/<id>` reads "Tenant Details" and `/tenants/new`
+// "New Tenant", where they read "Tenants Details" and "Create New". A
+// segment absent here gives the bare "Details" / "New".
+const SINGULAR_LABELS: Readonly<Record<string, string>> = {
+	properties: "Property",
+	tenants: "Tenant",
+	units: "Unit",
+	leases: "Lease",
+	maintenance: "Maintenance Request",
+	inspections: "Inspection",
+	applications: "Application",
+	vendors: "Vendor",
+	expenses: "Expense",
+	documents: "Document",
+};
+
+function singularOf(segment: string | undefined): string | undefined {
+	return segment !== undefined && Object.hasOwn(SINGULAR_LABELS, segment)
+		? SINGULAR_LABELS[segment]
+		: undefined;
+}
+
 // Segments that are real URL path components but have no page.tsx behind them.
 // Each is labelled by capitalizing it: a constant here, not text from the URL.
 //
@@ -95,7 +117,7 @@ const NON_ROUTABLE_SEGMENTS = new Set(["templates"]);
  * @example
  * generateBreadcrumbs('/properties/123/edit')
  * // [{ href: '/properties', label: 'Properties' },
- * //  { href: '/properties/123', label: 'Properties Details' },
+ * //  { href: '/properties/123', label: 'Property Details' },
  * //  { href: '/properties/123/edit', label: 'Edit' }]
  */
 export function generateBreadcrumbs(pathname: string): BreadcrumbItem[] {
@@ -118,7 +140,15 @@ export function generateBreadcrumbs(pathname: string): BreadcrumbItem[] {
 		const mapped = Object.hasOwn(LABEL_MAP, segment)
 			? LABEL_MAP[segment]
 			: undefined;
-		if (mapped !== undefined) {
+		const singular = singularOf(segments[index - 1]);
+		if (segment === "new") {
+			// A create page: "New Tenant", or "New" under a segment with no
+			// singular.
+			breadcrumbs.push({
+				href: currentPath,
+				label: singular ? `New ${singular}` : "New",
+			});
+		} else if (mapped !== undefined) {
 			breadcrumbs.push({ href: currentPath, label: mapped });
 		} else if (NON_ROUTABLE_SEGMENTS.has(segment)) {
 			breadcrumbs.push({
@@ -127,11 +157,11 @@ export function generateBreadcrumbs(pathname: string): BreadcrumbItem[] {
 			});
 		} else {
 			// A record id (a UUID, or whatever text a link put in a `[id]` segment):
-			// the previous crumb's label + "Details", never the segment itself.
-			const previousLabel = breadcrumbs[index - 1]?.label;
+			// one record of the collection before it + "Details", never the
+			// segment itself.
 			breadcrumbs.push({
 				href: currentPath,
-				label: previousLabel ? `${previousLabel} Details` : "Details",
+				label: singular ? `${singular} Details` : "Details",
 			});
 		}
 	});
