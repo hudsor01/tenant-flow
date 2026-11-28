@@ -22,6 +22,7 @@ import { SecuritySection } from "#components/profiles/owner/security-section";
 import { BlurFade } from "#components/ui/blur-fade";
 import { Button } from "#components/ui/button";
 import { useSignOutMutation } from "#hooks/api/use-auth-mutations";
+import { useSubscriptionStatus } from "#hooks/api/use-billing";
 import { useProfile } from "#hooks/api/use-profile";
 import {
 	useRemoveAvatarMutation,
@@ -45,6 +46,9 @@ export default function OwnerProfilePage() {
 
 	// Queries
 	const { data: profile, isLoading, error } = useProfile();
+	const subscription = useSubscriptionStatus({
+		enabled: profile !== undefined && !profile.is_admin,
+	});
 
 	// Mutations
 	const updateProfile = useUpdateProfileMutation();
@@ -222,8 +226,13 @@ export default function OwnerProfilePage() {
 							email: profile.email,
 							phone: profile.phone,
 							full_name: profile.full_name,
-							status: profile.status,
+							is_admin: profile.is_admin,
 						}}
+						subscriptionStatus={
+							subscription.isPending
+								? undefined
+								: (subscription.data?.subscriptionStatus ?? null)
+						}
 						isEditing={isEditing}
 						isPending={isPending}
 						formData={formData}

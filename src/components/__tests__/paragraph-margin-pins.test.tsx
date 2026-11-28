@@ -140,8 +140,9 @@ describe("the cycle-3 base-margin findings hold their declared spacing", () => {
 					email: "owner@example.com",
 					phone: "(555) 123-4567",
 					full_name: "Jane Doe",
-					status: "active",
+					is_admin: false,
 				}}
+				subscriptionStatus="active"
 				isEditing={false}
 				isPending={false}
 				formData={{ first_name: "Jane", last_name: "Doe", phone: "" }}
