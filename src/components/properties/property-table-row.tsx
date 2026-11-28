@@ -3,6 +3,7 @@
 import type { VirtualItem } from "@tanstack/react-virtual";
 import { Building2, Eye, MapPin, Pencil, Trash2, Wrench } from "lucide-react";
 import Image from "next/image";
+import { OccupancyBadge } from "#components/dashboard/components/occupancy-badge";
 import {
 	getVirtualRowStyle,
 	VIRTUAL_ROW_CLASS,
@@ -15,7 +16,10 @@ import {
 	TooltipContent,
 	TooltipTrigger,
 } from "#components/ui/tooltip";
-import { propertyTypeLabel } from "#lib/constants/status-types";
+import {
+	portfolioOccupancy,
+	propertyTypeLabel,
+} from "#lib/constants/status-types";
 import { cn } from "#lib/utils";
 import { formatCurrency } from "#lib/utils/currency";
 import type { ColumnId } from "./property-table-types";
@@ -137,7 +141,8 @@ export function PropertyTableRow({
 							<div
 								className={cn(
 									"h-full rounded-full",
-									property.occupancyRate === 100
+									property.totalUnits > 0 &&
+										property.occupiedUnits >= property.totalUnits
 										? "bg-success-text"
 										: property.occupancyRate >= 80
 											? "bg-info-text"
@@ -157,24 +162,23 @@ export function PropertyTableRow({
 					className={cn(PROPERTY_COLUMN_CLASS.status, "px-4 py-3")}
 					role="cell"
 				>
+					{/* B-04: occupancy from occupied/total units, the dashboard's
+					    badge. "Full" showed whenever no unit was available or in
+					    maintenance: at zero units, or with a reserved one. */}
 					<div className="flex items-center gap-1">
-						{property.availableUnits > 0 && (
-							<Badge variant="success" className="border-0">
-								{property.availableUnits} available
-							</Badge>
-						)}
+						<OccupancyBadge
+							occupancy={portfolioOccupancy(
+								property.occupiedUnits,
+								property.totalUnits,
+							)}
+						/>
 						{property.maintenanceUnits > 0 && (
 							<Badge variant="warning" className="border-0">
-								<Wrench className="w-3 h-3 mr-1" />
+								<Wrench className="w-3 h-3 mr-1" aria-hidden="true" />
 								{property.maintenanceUnits}
+								<span className="sr-only"> in maintenance</span>
 							</Badge>
 						)}
-						{property.availableUnits === 0 &&
-							property.maintenanceUnits === 0 && (
-								<Badge variant="info" className="border-0">
-									Full
-								</Badge>
-							)}
 					</div>
 				</td>
 			)}

@@ -21,8 +21,8 @@ export const TABLE_COLUMNS: ColumnConfig[] = [
 	{ id: "property", label: "Property", alwaysVisible: true },
 	{ id: "address", label: "Address", defaultVisible: true },
 	{ id: "units", label: "Units", defaultVisible: true },
-	{ id: "occupancy", label: "Occupancy", defaultVisible: true },
-	{ id: "status", label: "Status", defaultVisible: true },
+	{ id: "occupancy", label: "Occupied", defaultVisible: true },
+	{ id: "status", label: "Occupancy", defaultVisible: true },
 	{ id: "revenue", label: "Occupied Rent", defaultVisible: true },
 ];
 
