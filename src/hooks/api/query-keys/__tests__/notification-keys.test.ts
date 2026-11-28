@@ -134,10 +134,11 @@ describe("notificationKeys", () => {
 });
 
 describe("notificationQueries.unreadCount", () => {
-	it("polls at 60s (refetchInterval === 60000) and is always stale", () => {
+	it("polls at 60s (refetchInterval === 60000) and stays fresh for 30s (API-05)", () => {
 		const opts = notificationQueries.unreadCount();
 		expect(opts.refetchInterval).toBe(60_000);
-		expect(opts.staleTime).toBe(0);
+		// Not 0: every navigation that remounted the bell sent another HEAD.
+		expect(opts.staleTime).toBe(30_000);
 	});
 
 	it("issues a HEAD count:exact query scoped to the user + is_read=false", async () => {
@@ -153,7 +154,8 @@ describe("notificationQueries.unreadCount", () => {
 			.queryFn?.({} as never);
 
 		expect(mockFrom).toHaveBeenCalledWith("notifications");
-		expect(mockSelect).toHaveBeenCalledWith("*", {
+		// A HEAD count transfers no rows: it names one column rather than `*`.
+		expect(mockSelect).toHaveBeenCalledWith("id", {
 			count: "exact",
 			head: true,
 		});

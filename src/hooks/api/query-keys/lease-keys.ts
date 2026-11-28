@@ -72,6 +72,44 @@ function mapLeaseDetailRow({
 	return { ...lease, tenant: tenants, unit: { ...unit, property: properties } };
 }
 
+/**
+ * The leases list's select (QA 2026-11-28 API-05: it was `*`, all 47 columns,
+ * for up to 1,000 rows). Every column a list reader uses: the table's
+ * transformLease (id, status, dates, rent), the renew and terminate dialogs
+ * (id, end_date, rent_amount, and lease_status + tenant_signed_at for
+ * isLeaseTermsLocked), the new-inspection form (id and the unit embed), and
+ * the ids the filters match. A reader that needs another column adds it here
+ * and to LeaseListRow, or reads leaseQueries.detail.
+ */
+const LEASE_LIST_SELECT =
+	"id, unit_id, primary_tenant_id, owner_user_id, lease_status, start_date, end_date, rent_amount, tenant_signed_at, created_at, tenant:primary_tenant_id(id, name, first_name, last_name), unit:units(id, unit_number, bedrooms, bathrooms, square_feet, property:properties(id, name, address_line1))" as const;
+
+/** A lease as the list selects it (LEASE_LIST_SELECT). */
+export interface LeaseListRow
+	extends Pick<
+		Lease,
+		| "id"
+		| "unit_id"
+		| "primary_tenant_id"
+		| "owner_user_id"
+		| "lease_status"
+		| "start_date"
+		| "end_date"
+		| "rent_amount"
+		| "tenant_signed_at"
+		| "created_at"
+	> {
+	tenant: Pick<Tenant, "id" | "name" | "first_name" | "last_name"> | null;
+	unit:
+		| (Pick<
+				Unit,
+				"id" | "unit_number" | "bedrooms" | "bathrooms" | "square_feet"
+		  > & {
+				property: Pick<Property, "id" | "name" | "address_line1"> | null;
+		  })
+		| null;
+}
+
 export interface LeaseFilters {
 	unit_id?: string;
 	tenant_id?: string;
@@ -99,16 +137,13 @@ export const leaseQueries = {
 	list: (filters?: LeaseFilters) =>
 		queryOptions({
 			queryKey: [...leaseQueries.lists(), filters ?? {}],
-			queryFn: async (): Promise<PaginatedResponse<Lease>> => {
+			queryFn: async (): Promise<PaginatedResponse<LeaseListRow>> => {
 				const supabase = createClient();
 				const limit = filters?.limit ?? 50;
 				const offset = filters?.offset ?? 0;
 				let q = supabase
 					.from("leases")
-					.select(
-						"*, tenant:primary_tenant_id(id, name, first_name, last_name), unit:units(id, unit_number, bedrooms, bathrooms, square_feet, property:properties(id, name, address_line1))",
-						{ count: "exact" },
-					)
+					.select(LEASE_LIST_SELECT, { count: "exact" })
 					.order("created_at", { ascending: false });
 				if (filters?.status) {
 					q = q.eq("lease_status", filters.status);
@@ -122,8 +157,9 @@ export const leaseQueries = {
 				const { data, error, count } = await q;
 				if (error) handlePostgrestError(error, "leases");
 				const total = count ?? 0;
+				const rows: LeaseListRow[] = data ?? [];
 				return {
-					data: (data as Lease[]) ?? [],
+					data: rows,
 					total,
 					pagination: {
 						page: Math.floor(offset / limit) + 1,

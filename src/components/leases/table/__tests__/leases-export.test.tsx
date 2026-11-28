@@ -7,7 +7,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import Papa from "papaparse";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Lease } from "#types/core";
 import type { LeaseDisplay } from "../lease-utils";
 import {
 	buildLeasesCsv,
@@ -36,7 +35,20 @@ function lease(
 		startDate: "2026-01-01",
 		endDate: "2026-12-31",
 		rentAmount: 1500,
-		original: { id } as Lease,
+		original: {
+			id: id,
+			unit_id: "unit-1",
+			primary_tenant_id: "tenant-1",
+			owner_user_id: "owner-1",
+			lease_status: "active",
+			start_date: "2026-01-01",
+			end_date: "2026-12-31",
+			rent_amount: 1500,
+			tenant_signed_at: null,
+			created_at: null,
+			tenant: null,
+			unit: null,
+		},
 		...overrides,
 	};
 }

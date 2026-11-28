@@ -20,7 +20,8 @@ const logger = createLogger({ component: "TerminateLeaseDialog" });
 interface TerminateLeaseDialogProps {
 	open: boolean;
 	onOpenChange: (open: boolean) => void;
-	lease: Lease;
+	/** Only the id: the leases list passes its narrow row (LeaseListRow). */
+	lease: Pick<Lease, "id">;
 	onSuccess?: () => void;
 }
 

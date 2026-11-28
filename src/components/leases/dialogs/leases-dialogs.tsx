@@ -1,9 +1,9 @@
-import type { Lease } from "#types/core";
+import type { LeaseListRow } from "#hooks/api/query-keys/lease-keys";
 import { RenewLeaseDialog } from "./renew-lease-dialog";
 import { TerminateLeaseDialog } from "./terminate-lease-dialog";
 
 interface LeasesDialogsProps {
-	selectedLease: Lease | null;
+	selectedLease: LeaseListRow | null;
 	showRenewDialog: boolean;
 	showTerminateDialog: boolean;
 	onRenewOpenChange: (open: boolean) => void;

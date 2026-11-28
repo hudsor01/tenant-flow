@@ -36,7 +36,11 @@ const logger = createLogger({ component: "RenewLeaseDialog" });
 interface RenewLeaseDialogProps {
 	open: boolean;
 	onOpenChange: (open: boolean) => void;
-	lease: Lease;
+	/** The columns it reads: the leases list passes its narrow row (LeaseListRow). */
+	lease: Pick<
+		Lease,
+		"id" | "end_date" | "rent_amount" | "lease_status" | "tenant_signed_at"
+	>;
 	onSuccess?: () => void;
 }
 

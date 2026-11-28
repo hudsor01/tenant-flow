@@ -102,7 +102,6 @@ export interface Pagination {
 	hasMore?: boolean;
 }
 
-export type User = Tables<"users">;
 export type Property = Tables<"properties">;
 export type Unit = Tables<"units">;
 export type Tenant = Tables<"tenants">;

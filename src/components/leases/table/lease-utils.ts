@@ -1,30 +1,6 @@
 import { differenceInCalendarDays } from "date-fns";
+import type { LeaseListRow } from "#hooks/api/query-keys/lease-keys";
 import { parseLocalYmd } from "#lib/formatters/date";
-import type { Lease, Property, Tenant, Unit, User } from "#types/core";
-
-/** Extended user type that may include computed fields from API response */
-export interface UserWithExtras extends User {
-	name?: string;
-}
-
-/** Extended tenant type that may include nested user info from API response */
-export interface TenantWithUser extends Tenant {
-	user?: UserWithExtras;
-	User?: UserWithExtras;
-}
-
-/** Extended unit type with an OPTIONAL property relation (lease-table API shape).
- * Distinct from the canonical `UnitWithProperty` in relations.ts, which requires
- * `property` and carries `leases`. */
-export interface UnitWithOptionalProperty extends Unit {
-	property?: Property;
-}
-
-/** Lease type with relations as returned by the API */
-export interface LeaseWithNestedRelations extends Lease {
-	tenant?: TenantWithUser;
-	unit?: UnitWithOptionalProperty;
-}
 
 export type SortField =
 	| "tenant"
@@ -45,23 +21,19 @@ export interface LeaseDisplay {
 	startDate: string;
 	endDate: string;
 	rentAmount: number;
-	original: Lease;
+	original: LeaseListRow;
 }
 
-export function transformLease(lease: LeaseWithNestedRelations): LeaseDisplay {
+export function transformLease(lease: LeaseListRow): LeaseDisplay {
 	const tenant = lease.tenant;
 	const unit = lease.unit;
 
-	const tenantUser = tenant?.user ?? tenant?.User;
+	// Tenants are records with their own name columns, never auth users, so
+	// there is no linked user to fall back to.
 	const tenantName =
 		tenant?.name ||
 		(tenant?.first_name || tenant?.last_name
 			? `${tenant?.first_name ?? ""} ${tenant?.last_name ?? ""}`.trim()
-			: null) ||
-		tenantUser?.full_name ||
-		tenantUser?.name ||
-		(tenantUser?.first_name || tenantUser?.last_name
-			? `${tenantUser?.first_name ?? ""} ${tenantUser?.last_name ?? ""}`.trim()
 			: null) ||
 		"Unassigned";
 

@@ -10,7 +10,7 @@
  */
 
 import type { MaintenanceListRow } from "#hooks/api/query-keys/maintenance-mappers";
-import type { Lease, Property, Tenant, User } from "#types/core";
+import type { Lease, Property, Tenant } from "#types/core";
 
 /**
  * Default Tenant - Use with spread operator for overrides
@@ -46,41 +46,6 @@ export const DEFAULT_TENANT: Tenant = {
 	move_out_reason: null,
 	created_at: "2024-01-01T00:00:00Z",
 	updated_at: "2024-01-01T00:00:00Z",
-};
-
-export const DEFAULT_USER: User = {
-	id: "user-1",
-	email: "user@example.com",
-	full_name: "Test User",
-	first_name: "Test",
-	last_name: "User",
-	phone: "(555) 123-4567",
-	is_admin: false,
-	stripe_customer_id: "cus_test123",
-	status: "active",
-	avatar_url: null,
-	emergency_contact_name: null,
-	emergency_contact_phone: null,
-	emergency_contact_relationship: null,
-	created_at: "2024-01-01T00:00:00Z",
-	updated_at: "2024-01-01T00:00:00Z",
-	identity_verified_at: null,
-	identity_verification_status: null,
-	identity_verification_session_id: null,
-	identity_verification_data: null,
-	identity_verification_error: null,
-	onboarding_completed_at: null,
-	onboarding_status: "not_started",
-	deletion_requested_at: null,
-	subscription_id: null,
-	subscription_plan: null,
-	subscription_status: null,
-	subscription_cancel_at_period_end: null,
-	subscription_current_period_end: null,
-	subscription_updated_at: null,
-	subscription_source: null,
-	trial_ends_at: null,
-	storage_grandfathered_at: null,
 };
 
 /**

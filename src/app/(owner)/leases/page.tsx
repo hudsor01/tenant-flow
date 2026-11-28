@@ -21,7 +21,6 @@ import { LeasesDialogs } from "#components/leases/dialogs/leases-dialogs";
 
 import {
 	type LeaseDisplay,
-	type LeaseWithNestedRelations,
 	transformLease,
 } from "#components/leases/table/lease-utils";
 import { LeasesPageSkeleton } from "#components/leases/table/leases-page-skeleton";
@@ -107,9 +106,7 @@ export default function LeasesPage() {
 	const rawLeases = leasesResponse?.data ?? [];
 
 	const leases: LeaseDisplay[] = (() => {
-		return rawLeases.map((lease) =>
-			transformLease(lease as LeaseWithNestedRelations),
-		);
+		return rawLeases.map((lease) => transformLease(lease));
 	})();
 
 	// True total from the PostgREST count (accurate even when the fetch is
