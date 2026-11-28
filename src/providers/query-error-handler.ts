@@ -5,7 +5,8 @@
  * TanStack Query v5 patterns with intelligent retry decisions.
  *
  * Retry Strategy:
- * - NEVER retry: Aborted requests, client errors (4xx)
+ * - NEVER retry: Aborted requests, client errors (4xx), PostgREST
+ *   request/schema/JWT errors (PGRST1xx-3xx, e.g. PGRST116 no row)
  * - RETRY: Server errors (5xx), network errors
  * - MAX 3 attempts with exponential backoff (capped at 4s)
  */
@@ -61,7 +62,8 @@ function isAbortError(error: unknown): boolean {
  * Decision tree:
  * 1. Max 3 attempts (failureCount >= 3 → stop)
  * 2. Aborted requests → never retry
- * 3. PostgrestError: 4xx client codes → never retry; 5xx server codes → retry
+ * 3. PostgrestError: PostgREST request/schema/JWT codes (PGRST1xx-3xx) and
+ *    4xx client codes → never retry; 5xx server codes and PGRST0xx → retry
  * 4. Network errors → retry (transient)
  * 5. Unknown errors → retry (assume transient)
  */
@@ -80,6 +82,12 @@ function shouldRetryQuery(failureCount: number, error: unknown): boolean {
 	// HTTP error codes like '500', '502', '503' = server errors (retry)
 	if (isPostgrestError(error)) {
 		const code = error.code ?? "";
+		// PostgREST's own codes: PGRST0xx is a connection failure (its 503),
+		// worth a retry; PGRST1xx request, PGRST2xx schema-cache and PGRST3xx
+		// JWT errors give the same answer every time. PGRST116 (no row for
+		// `.single()`) read as a 'P' server code and was retried three times,
+		// holding a deleted record's page on its skeleton for ~7s (2026-11-28).
+		if (/^PGRST[1-9]/.test(code)) return false;
 		// HTTP-style 4xx codes → client error, don't retry
 		if (/^4\d{2}$/.test(code)) return false;
 		// Postgres client-error class codes (class 0–4) → don't retry
