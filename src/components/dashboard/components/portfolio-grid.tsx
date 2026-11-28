@@ -26,7 +26,9 @@ export function PortfolioGrid({ data }: PortfolioGridProps) {
 							</div>
 						</div>
 						<div>
-							<div className="text-muted-foreground text-xs">Rent</div>
+							<div className="text-muted-foreground text-xs">
+								Scheduled Rent
+							</div>
 							<div className="tabular-nums">
 								{formatCurrency(row.rent, {
 									minimumFractionDigits: 0,

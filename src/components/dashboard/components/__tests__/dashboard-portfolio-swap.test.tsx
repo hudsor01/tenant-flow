@@ -440,7 +440,7 @@ describe("dashboard portfolio swap", () => {
 			"Property",
 			"Units",
 			"Occupancy",
-			"Monthly Rent",
+			"Scheduled Rent",
 			"Maintenance",
 		]) {
 			expect(
