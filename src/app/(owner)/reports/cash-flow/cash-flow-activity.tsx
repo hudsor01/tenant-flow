@@ -25,9 +25,9 @@ export function CashFlowActivity({
 	return (
 		<BlurFade delay={0.4}>
 			<div className="@container/cash-flow-activity bg-card border border-border rounded-lg p-6">
-				<h3 className="font-medium text-foreground mb-4">
+				<h2 className="font-medium text-foreground mb-4 text-title-3 tracking-normal">
 					Cash Flow by Activity
-				</h3>
+				</h2>
 				<div className="grid grid-cols-1 @min-[22.5rem]/cash-flow-activity:grid-cols-2 gap-4">
 					<div className="@container/activity-tile text-center p-4 bg-success/10 rounded-lg">
 						<p className="mb-0 whitespace-nowrap text-xl @min-[12.5rem]/activity-tile:text-2xl font-semibold text-success-text tabular-nums">

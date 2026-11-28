@@ -167,7 +167,9 @@ function MaintenanceInsightsSectionContent() {
 					<div className="h-full bg-card border border-border rounded-lg p-6">
 						<div className="flex items-center justify-between mb-6">
 							<div>
-								<h3 className="font-medium text-foreground">Request trends</h3>
+								<h2 className="font-medium text-foreground text-title-3 tracking-normal">
+									Request trends
+								</h2>
 								<p className="mb-0 text-sm text-muted-foreground">
 									Completed each month, and open at month end
 								</p>
@@ -182,7 +184,9 @@ function MaintenanceInsightsSectionContent() {
 					<div className="h-full bg-card border border-border rounded-lg p-6">
 						<div className="flex items-center justify-between mb-6">
 							<div>
-								<h3 className="font-medium text-foreground">Spend by vendor</h3>
+								<h2 className="font-medium text-foreground text-title-3 tracking-normal">
+									Spend by vendor
+								</h2>
 								<p className="mb-0 text-sm text-muted-foreground">
 									{costSummaryLine(costs)}
 								</p>
@@ -202,9 +206,9 @@ function MaintenanceInsightsSectionContent() {
 				<div className="bg-card border border-border rounded-lg p-6">
 					<div className="flex items-center justify-between mb-6">
 						<div>
-							<h3 className="font-medium text-foreground">
+							<h2 className="font-medium text-foreground text-title-3 tracking-normal">
 								Requests by status
-							</h3>
+							</h2>
 							<p className="mb-0 text-sm text-muted-foreground">
 								Request counts by status
 							</p>

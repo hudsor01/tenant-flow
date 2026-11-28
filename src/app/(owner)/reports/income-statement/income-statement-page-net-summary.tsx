@@ -15,7 +15,9 @@ export function IncomeStatementPageNetSummary({
 	return (
 		<BlurFade delay={0.4}>
 			<div className="bg-card border border-border rounded-lg p-6">
-				<h3 className="font-medium text-foreground mb-4">Net Income Summary</h3>
+				<h2 className="font-medium text-foreground mb-4 text-title-3 tracking-normal">
+					Net Income Summary
+				</h2>
 				<div className="space-y-3">
 					<div className="flex justify-between py-2 border-b border-border">
 						<span className="text-sm text-foreground">Total Revenue</span>

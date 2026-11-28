@@ -22,10 +22,10 @@ export function IncomeStatementPageBreakdowns({
 			{/* Revenue Breakdown */}
 			<BlurFade delay={0.3}>
 				<div className="bg-card border border-border rounded-lg p-6">
-					<h3 className="font-medium text-foreground mb-4 flex items-center gap-2">
+					<h2 className="font-medium text-foreground mb-4 flex items-center gap-2 text-title-3 tracking-normal">
 						<ArrowUpRight className="w-4 h-4 text-success-text" />
 						Revenue Breakdown
-					</h3>
+					</h2>
 					<div className="space-y-3">
 						{revenueItems.map((item) => {
 							return (
@@ -65,10 +65,10 @@ export function IncomeStatementPageBreakdowns({
 			{/* Expense Breakdown */}
 			<BlurFade delay={0.35}>
 				<div className="bg-card border border-border rounded-lg p-6">
-					<h3 className="font-medium text-foreground mb-4 flex items-center gap-2">
+					<h2 className="font-medium text-foreground mb-4 flex items-center gap-2 text-title-3 tracking-normal">
 						<ArrowDownRight className="w-4 h-4 text-destructive-text" />
 						Expense Breakdown
-					</h3>
+					</h2>
 					<div className="space-y-3">
 						{expenseItems.map((item) => {
 							return (

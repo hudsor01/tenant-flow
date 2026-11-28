@@ -225,7 +225,7 @@ async function exportedRows(): Promise<string[][]> {
 
 /** The text of the card headed `title` (Assets, Liabilities, Equity). */
 function cardText(title: string): string {
-	const heading = screen.getByRole("heading", { name: title, level: 3 });
+	const heading = screen.getByRole("heading", { name: title, level: 2 });
 	const card = heading.closest("div.bg-card");
 	if (!(card instanceof HTMLElement)) throw new Error(`no ${title} card`);
 	return card.textContent ?? "";
@@ -237,7 +237,7 @@ describe("the balance sheet file holds the figures on screen", () => {
 		// The groups render collapsed; open each so its lines are on screen.
 		for (const title of ["Assets", "Liabilities"]) {
 			const card = screen
-				.getByRole("heading", { name: title, level: 3 })
+				.getByRole("heading", { name: title, level: 2 })
 				.closest("div.bg-card");
 			if (!(card instanceof HTMLElement)) throw new Error(`no ${title} card`);
 			for (const group of within(card).getAllByRole("button")) {

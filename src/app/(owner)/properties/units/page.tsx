@@ -97,6 +97,17 @@ export default function UnitsPage() {
 
 	return (
 		<div className="flex flex-col gap-4 py-4 md:gap-6 md:py-6">
+			{/* The page title first, then the figures: the tiles' labels are its
+			    h2 sections, so the outline runs h1 > h2 (QA 2026-11-28 X-01; the
+			    title sat under the tiles' headings). The column's gap spaces it
+			    from the tiles, so the subtitle keeps no base margin below. */}
+			<div className="px-4 lg:px-6">
+				<h1 className="typography-h2 text-foreground mb-2">Unit Management</h1>
+				<p className="mb-0 text-muted-foreground">
+					Manage individual units across all properties
+				</p>
+			</div>
+
 			{/* Units Metrics Cards. The columns step on the row's own width, never
 			    the viewport's (the rail changes it): one column until two tiles
 			    are 10.5rem wide, four from where four are (66.2-39 fix round 4,
@@ -108,7 +119,9 @@ export default function UnitsPage() {
 				<div className="grid grid-cols-1 @min-[22rem]/unit-stats:grid-cols-2 @min-[45rem]/unit-stats:grid-cols-4 gap-4">
 					<div className="p-4 rounded-lg border bg-card shadow-sm">
 						<div className="flex-between gap-2 mb-2">
-							<h3 className="text-muted-foreground font-medium">Total Units</h3>
+							<h2 className="text-muted-foreground font-medium text-title-3 tracking-normal">
+								Total Units
+							</h2>
 							<div className="size-2 shrink-0 rounded-full bg-muted-foreground" />
 						</div>
 						<div className="whitespace-nowrap typography-h3">{totalUnits}</div>
@@ -119,7 +132,9 @@ export default function UnitsPage() {
 
 					<div className="p-4 rounded-lg border bg-card shadow-sm">
 						<div className="flex-between gap-2 mb-2">
-							<h3 className="text-muted-foreground font-medium">Occupied</h3>
+							<h2 className="text-muted-foreground font-medium text-title-3 tracking-normal">
+								Occupied
+							</h2>
 							<div className="size-2 shrink-0 rounded-full bg-success-text" />
 						</div>
 						<div className="whitespace-nowrap typography-h3">
@@ -132,9 +147,9 @@ export default function UnitsPage() {
 
 					<div className="p-4 rounded-lg border bg-card shadow-sm">
 						<div className="flex-between gap-2 mb-2">
-							<h3 className="text-muted-foreground font-medium">
+							<h2 className="text-muted-foreground font-medium text-title-3 tracking-normal">
 								{UNIT_STATUS_LABELS.available}
-							</h3>
+							</h2>
 							<div className="size-2 shrink-0 rounded-full bg-primary-text" />
 						</div>
 						<div className="whitespace-nowrap typography-h3">{vacantCount}</div>
@@ -145,7 +160,9 @@ export default function UnitsPage() {
 
 					<div className="p-4 rounded-lg border bg-card shadow-sm">
 						<div className="flex-between gap-2 mb-2">
-							<h3 className="text-muted-foreground font-medium">Maintenance</h3>
+							<h2 className="text-muted-foreground font-medium text-title-3 tracking-normal">
+								Maintenance
+							</h2>
 							<div className="size-2 shrink-0 rounded-full bg-destructive-text" />
 						</div>
 						<div className="whitespace-nowrap typography-h3">
@@ -160,15 +177,6 @@ export default function UnitsPage() {
 
 			{/* Units Content */}
 			<div className="px-4 lg:px-6">
-				<div className="mb-6">
-					<h1 className="typography-h2 text-foreground mb-2">
-						Unit Management
-					</h1>
-					<p className="text-muted-foreground">
-						Manage individual units across all properties
-					</p>
-				</div>
-
 				{/* Interactive Chart */}
 				<ChartAreaInteractive className="mb-6" />
 

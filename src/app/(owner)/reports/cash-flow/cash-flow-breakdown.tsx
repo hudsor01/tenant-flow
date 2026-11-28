@@ -21,10 +21,10 @@ export function CashFlowBreakdown({
 			<div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
 				{/* Cash Inflows */}
 				<div className="bg-card border border-border rounded-lg p-6">
-					<h3 className="font-medium text-foreground mb-4 flex items-center gap-2">
+					<h2 className="font-medium text-foreground mb-4 flex items-center gap-2 text-title-3 tracking-normal">
 						<ArrowUpCircle className="w-4 h-4 text-success-text" />
 						Cash Inflows
-					</h3>
+					</h2>
 					<div className="space-y-4">
 						{inflowItems.map((item) => (
 							<div key={item.category}>
@@ -72,10 +72,10 @@ export function CashFlowBreakdown({
 
 				{/* Cash Outflows */}
 				<div className="bg-card border border-border rounded-lg p-6">
-					<h3 className="font-medium text-foreground mb-4 flex items-center gap-2">
+					<h2 className="font-medium text-foreground mb-4 flex items-center gap-2 text-title-3 tracking-normal">
 						<ArrowDownCircle className="w-4 h-4 text-destructive-text" />
 						Cash Outflows
-					</h3>
+					</h2>
 					<div className="space-y-4">
 						{outflowItems.map((item) => (
 							<div key={item.category}>

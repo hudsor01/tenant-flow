@@ -119,9 +119,9 @@ export default function PropertyPerformancePage() {
 					<div className="bg-card border border-border rounded-lg p-6">
 						<div className="flex items-center justify-between mb-6">
 							<div>
-								<h3 className="font-medium text-foreground">
+								<h2 className="font-medium text-foreground text-title-3 tracking-normal">
 									Occupancy & rent received by property
-								</h3>
+								</h2>
 								<p className="mb-0 text-sm text-muted-foreground">
 									Compare current performance across the portfolio
 								</p>
@@ -135,7 +135,9 @@ export default function PropertyPerformancePage() {
 					<div className="bg-card border border-border rounded-lg p-6">
 						<div className="flex items-center justify-between mb-6">
 							<div>
-								<h3 className="font-medium text-foreground">Portfolio KPIs</h3>
+								<h2 className="font-medium text-foreground text-title-3 tracking-normal">
+									Portfolio KPIs
+								</h2>
 								<p className="mb-0 text-sm text-muted-foreground">
 									Highlights from unit-level statistics
 								</p>
@@ -154,7 +156,9 @@ export default function PropertyPerformancePage() {
 					<div className="bg-card border border-border rounded-lg p-6">
 						<div className="flex items-center justify-between mb-6">
 							<div>
-								<h3 className="font-medium text-foreground">Top properties</h3>
+								<h2 className="font-medium text-foreground text-title-3 tracking-normal">
+									Top properties
+								</h2>
 								<p className="mb-0 text-sm text-muted-foreground">
 									Key metrics for high-performing assets
 								</p>
@@ -170,7 +174,9 @@ export default function PropertyPerformancePage() {
 				<div className="bg-card border border-border rounded-lg p-6">
 					<div className="flex items-center justify-between mb-6">
 						<div>
-							<h3 className="font-medium text-foreground">Active units</h3>
+							<h2 className="font-medium text-foreground text-title-3 tracking-normal">
+								Active units
+							</h2>
 							<p className="mb-0 text-sm text-muted-foreground">
 								Recently updated unit information
 							</p>

@@ -36,7 +36,9 @@ export function BalanceSection({
 				className={`p-4 border-b border-border flex items-center gap-3 ${colorClass}`}
 			>
 				<Icon className="w-5 h-5" />
-				<h3 className="font-medium text-foreground">{title}</h3>
+				<h2 className="font-medium text-foreground text-title-3 tracking-normal">
+					{title}
+				</h2>
 			</div>
 			<div className="divide-y divide-border">
 				{items.map((section) => (
