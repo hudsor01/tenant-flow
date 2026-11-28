@@ -36,7 +36,8 @@ export function useMaintenanceRequestCreateMutation() {
 				maintenanceQueries.stats().queryKey,
 				ownerDashboardKeys.all,
 			],
-			successMessage: "Maintenance request created successfully",
+			// No successMessage: MaintenanceForm raises the one success toast,
+			// with a View action when it was created in the modal.
 			errorContext: "Create maintenance request",
 		}),
 	});

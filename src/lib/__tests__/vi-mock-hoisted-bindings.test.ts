@@ -163,7 +163,6 @@ function unhoistedMockBindings(path: string, source: string): string[] {
 const RATCHET = `
 src/app/(owner)/@modal/(.)leases/[id]/edit/page.test.tsx leaseFormProps mockBack mockReplace useQueryMock
 src/app/(owner)/@modal/(.)maintenance/[id]/edit/page.test.tsx maintenanceFormProps mockBack useQueryMock
-src/app/(owner)/@modal/(.)maintenance/new/page.test.tsx maintenanceFormProps
 src/app/(owner)/@modal/(.)properties/[id]/edit/page.test.tsx propertyFormProps useQueryMock
 src/app/(owner)/@modal/(.)properties/new/page.test.tsx mockBack propertyFormProps
 src/app/(owner)/@modal/(.)tenants/new/page.test.tsx mockUseQuery scenario
