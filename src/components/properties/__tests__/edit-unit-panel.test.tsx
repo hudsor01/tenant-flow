@@ -103,19 +103,33 @@ describe("EditUnitPanel — PROP-05 clearing an optional field persists", () => 
 		});
 	});
 
-	it("uses a whole-dollar rent input and guards against cents (FORM-03)", async () => {
-		const { readFileSync } = await import("node:fs");
-		const { resolve } = await import("node:path");
+	it("uses a whole-dollar rent input and rejects cents inline (FORM-03)", async () => {
+		const { toast } = await import("sonner");
 		render(<EditUnitPanel {...defaultProps} />, { wrapper: createWrapper() });
 
 		expect(screen.getByLabelText(/monthly rent/i)).toHaveAttribute("step", "1");
-		const src = readFileSync(
-			resolve(__dirname, "..", "edit-unit-panel.tsx"),
-			"utf8",
-		);
-		expect(src).toMatch(/!Number\.isInteger\(rent_amount\)/);
-		expect(src).toContain(
-			"Monthly rent must be a whole dollar amount (no cents)",
-		);
+		fireEvent.change(screen.getByLabelText(/monthly rent/i), {
+			target: { value: "1500.50" },
+		});
+		fireEvent.click(screen.getByRole("button", { name: /save changes/i }));
+
+		// L-13, A-04: inline under the field, not a toast; the save never runs.
+		expect(
+			await screen.findByText("Enter whole dollars, like 1500 (no cents)"),
+		).toBeInTheDocument();
+		expect(mockMutateAsync).not.toHaveBeenCalled();
+		expect(toast.error).not.toHaveBeenCalled();
+	});
+
+	it("shows a cleared unit number's error inline", async () => {
+		render(<EditUnitPanel {...defaultProps} />, { wrapper: createWrapper() });
+
+		fireEvent.change(screen.getByLabelText(/unit number/i), {
+			target: { value: "" },
+		});
+
+		expect(
+			await screen.findByText("Unit number is required"),
+		).toBeInTheDocument();
 	});
 });

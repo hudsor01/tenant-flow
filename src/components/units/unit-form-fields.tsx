@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Button } from "#components/ui/button";
 import { withForm } from "#lib/forms/form-hook";
 import { cn } from "#lib/utils";
+import { unitFormFieldSchemas } from "#lib/validation/units";
 import type { Property as SharedProperty } from "#types/core";
 import { unitFormOptions } from "./unit-form-options";
 
@@ -41,7 +42,10 @@ export const UnitFormFields = withForm({
 		return (
 			<>
 				<div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-					<form.AppField name="property_id">
+					<form.AppField
+						name="property_id"
+						validators={{ onChange: unitFormFieldSchemas.property_id }}
+					>
 						{(field) => (
 							<field.SelectField
 								label="Property *"
@@ -51,7 +55,10 @@ export const UnitFormFields = withForm({
 						)}
 					</form.AppField>
 
-					<form.AppField name="unit_number">
+					<form.AppField
+						name="unit_number"
+						validators={{ onChange: unitFormFieldSchemas.unit_number }}
+					>
 						{(field) => (
 							<field.TextField
 								label="Unit Number *"
@@ -63,13 +70,19 @@ export const UnitFormFields = withForm({
 				</div>
 
 				<div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-					<form.AppField name="bedrooms">
+					<form.AppField
+						name="bedrooms"
+						validators={{ onChange: unitFormFieldSchemas.bedrooms }}
+					>
 						{(field) => (
 							<field.TextField label="Bedrooms *" type="number" min="0" />
 						)}
 					</form.AppField>
 
-					<form.AppField name="bathrooms">
+					<form.AppField
+						name="bathrooms"
+						validators={{ onChange: unitFormFieldSchemas.bathrooms }}
+					>
 						{(field) => (
 							<field.TextField
 								label="Bathrooms *"
@@ -80,20 +93,26 @@ export const UnitFormFields = withForm({
 						)}
 					</form.AppField>
 
-					<form.AppField name="square_feet">
+					<form.AppField
+						name="square_feet"
+						validators={{ onChange: unitFormFieldSchemas.square_feet }}
+					>
 						{(field) => (
 							<field.TextField
-								label="Square Feet"
+								label="Square Feet (Optional)"
 								type="number"
 								min="0"
-								placeholder="Optional"
+								placeholder="e.g., 850"
 							/>
 						)}
 					</form.AppField>
 				</div>
 
 				<div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-					<form.AppField name="rent_amount">
+					<form.AppField
+						name="rent_amount"
+						validators={{ onChange: unitFormFieldSchemas.rent_amount }}
+					>
 						{(field) => (
 							<field.IconInputField
 								label="Monthly Rent *"

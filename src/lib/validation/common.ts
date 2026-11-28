@@ -135,6 +135,44 @@ export const optionalWholeDollarStringSchema = z
 		"Enter whole dollars greater than 0, like 250 (no cents)",
 	);
 
+/** Dollars with optional cents, as typed: "12", "12.5", "12.34". */
+const DOLLARS_AND_CENTS = /^\d+(\.\d{1,2})?$/;
+/** The largest value a numeric(10,2) money column holds. */
+const NUMERIC_10_2_MAX = 99_999_999.99;
+const DOLLARS_AND_CENTS_MESSAGE = "Enter dollars and cents, like 12.34";
+
+/**
+ * Required dollars-and-cents amount for a STRING-typed input, for numeric(10,2)
+ * money columns (`expenses.amount`). Empty fails with `requiredMessage` and
+ * stops there; otherwise the amount must be above $0 with at most two
+ * decimals.
+ */
+export function requiredCentsAmountStringSchema(requiredMessage: string) {
+	return z
+		.string()
+		.trim()
+		.min(1, { error: requiredMessage, abort: true })
+		.regex(DOLLARS_AND_CENTS, { error: DOLLARS_AND_CENTS_MESSAGE, abort: true })
+		.refine((v) => Number(v) > 0, "Enter an amount greater than $0")
+		.refine((v) => Number(v) <= NUMERIC_10_2_MAX, "Amount seems unrealistic");
+}
+
+/**
+ * Optional dollars-and-cents amount for a STRING-typed input ("" when empty),
+ * for nullable numeric(10,2) money columns (`vendors.hourly_rate`).
+ */
+export const optionalCentsAmountStringSchema = z
+	.string()
+	.trim()
+	.refine((v) => v === "" || DOLLARS_AND_CENTS.test(v), {
+		error: DOLLARS_AND_CENTS_MESSAGE,
+		abort: true,
+	})
+	.refine(
+		(v) => v === "" || Number(v) <= NUMERIC_10_2_MAX,
+		"Amount seems unrealistic",
+	);
+
 /**
  * Safe integer schema (Zod 4)
  * Validates integers within JavaScript's safe integer range

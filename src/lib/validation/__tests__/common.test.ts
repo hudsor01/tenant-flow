@@ -7,11 +7,13 @@ import {
 	nonEmptyStringSchema,
 	nonNegativeNumberSchema,
 	nonNegativeWholeDollarSchema,
+	optionalCentsAmountStringSchema,
 	optionalPhoneSchema,
 	optionalWholeDollarStringSchema,
 	phoneSchema,
 	positiveNumberSchema,
 	positiveWholeDollarSchema,
+	requiredCentsAmountStringSchema,
 	requiredDescription,
 	requiredString,
 	requiredTitle,
@@ -266,6 +268,40 @@ describe("optionalWholeDollarStringSchema", () => {
 		expect(r.error?.issues.map((issue) => issue.message)).toEqual([
 			"Enter whole dollars greater than 0, like 250 (no cents)",
 		]);
+	});
+});
+describe("requiredCentsAmountStringSchema", () => {
+	const schema = requiredCentsAmountStringSchema("Enter the amount");
+	const messages = (v: string) =>
+		schema.safeParse(v).error?.issues.map((issue) => issue.message) ?? [];
+	it("accepts dollars with up to two decimals", () => {
+		expect(messages("12")).toEqual([]);
+		expect(messages("12.3")).toEqual([]);
+		expect(messages("12.34")).toEqual([]);
+	});
+	it("reports one message per failure", () => {
+		expect(messages("")).toEqual(["Enter the amount"]);
+		expect(messages("12.345")).toEqual(["Enter dollars and cents, like 12.34"]);
+		expect(messages("-5")).toEqual(["Enter dollars and cents, like 12.34"]);
+		expect(messages("0.00")).toEqual(["Enter an amount greater than $0"]);
+		expect(messages("100000000")).toEqual(["Amount seems unrealistic"]);
+	});
+});
+describe("optionalCentsAmountStringSchema", () => {
+	it("accepts empty and dollars-and-cents", () => {
+		expect(optionalCentsAmountStringSchema.safeParse("").success).toBe(true);
+		expect(optionalCentsAmountStringSchema.safeParse("0").success).toBe(true);
+		expect(optionalCentsAmountStringSchema.safeParse("85.00").success).toBe(
+			true,
+		);
+	});
+	it("rejects sub-cent and out-of-range values", () => {
+		expect(optionalCentsAmountStringSchema.safeParse("85.555").success).toBe(
+			false,
+		);
+		expect(optionalCentsAmountStringSchema.safeParse("100000000").success).toBe(
+			false,
+		);
 	});
 });
 describe("optionalPhoneSchema", () => {

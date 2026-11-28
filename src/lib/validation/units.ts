@@ -125,6 +125,87 @@ export type UnitInput = z.infer<typeof unitInputSchema>;
 export type UnitUpdateInput = z.infer<typeof unitUpdateSchema>;
 export type UnitQuery = z.infer<typeof unitQuerySchema>;
 
+/**
+ * A required number typed into a string-backed input: empty fails with
+ * `requiredMessage` and stops there, anything else must read as a number
+ * before `schema` checks it.
+ */
+function requiredNumberString(requiredMessage: string, schema: z.ZodNumber) {
+	return z
+		.string()
+		.trim()
+		.min(1, { error: requiredMessage, abort: true })
+		.pipe(z.coerce.number({ error: "Enter a number" }))
+		.pipe(schema);
+}
+
+/**
+ * Per-field validators for the string-backed unit forms (the property page's
+ * add/edit unit panels and UnitForm), attached as each field's
+ * `validators.onChange` so a rule renders inline under its field (L-13, A-04)
+ * instead of as a toast. The rules mirror the columns: rent is whole dollars
+ * above $0 (`units.rent_amount` is integer), bedrooms a whole number from 0 (a
+ * studio), bathrooms from 0 in any step, square feet optional.
+ */
+export const unitFormFieldSchemas = {
+	// A pick from the loaded property list, so presence is the whole rule.
+	property_id: z.string().min(1, "Property is required"),
+	unit_number: z
+		.string()
+		.trim()
+		.min(1, { error: "Unit number is required", abort: true })
+		.max(
+			VALIDATION_LIMITS.UNIT_NUMBER_MAX_LENGTH,
+			`Unit number cannot exceed ${VALIDATION_LIMITS.UNIT_NUMBER_MAX_LENGTH} characters`,
+		),
+	bedrooms: requiredNumberString(
+		"Bedrooms is required",
+		z
+			.number()
+			.int("Bedrooms must be a whole number")
+			.min(0, "Bedrooms can't be negative (use 0 for a studio)")
+			.max(
+				VALIDATION_LIMITS.UNIT_MAX_BEDROOMS,
+				`Maximum ${VALIDATION_LIMITS.UNIT_MAX_BEDROOMS} bedrooms allowed`,
+			),
+	),
+	bathrooms: requiredNumberString(
+		"Bathrooms is required",
+		z
+			.number()
+			.min(0, "Bathrooms can't be negative")
+			.max(
+				VALIDATION_LIMITS.UNIT_MAX_BATHROOMS,
+				`Maximum ${VALIDATION_LIMITS.UNIT_MAX_BATHROOMS} bathrooms allowed`,
+			),
+	),
+	square_feet: z.union([
+		z.literal(""),
+		requiredNumberString(
+			"Square feet is required",
+			z
+				.number()
+				.int("Square feet must be a whole number")
+				.min(0, "Square feet can't be negative")
+				.max(
+					VALIDATION_LIMITS.UNIT_MAX_SQUARE_FEET,
+					"Square feet seems unrealistic",
+				),
+		),
+	]),
+	rent_amount: requiredNumberString(
+		"Monthly rent is required",
+		z
+			.number()
+			.int("Enter whole dollars, like 1500 (no cents)")
+			.positive("Monthly rent must be more than $0")
+			.max(
+				VALIDATION_LIMITS.UNIT_RENT_MAXIMUM,
+				"Rent amount seems unrealistic",
+			),
+	),
+};
+
 // Frontend-specific form schema (handles string inputs from HTML forms) - matches database exactly
 const unitFormSchema = z.object({
 	property_id: requiredString,

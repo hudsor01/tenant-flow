@@ -2,7 +2,6 @@
 
 import { DollarSign, Loader2 } from "lucide-react";
 import { useEffect, useState } from "react";
-import { toast } from "sonner";
 import { Button } from "#components/ui/button";
 import {
 	Sheet,
@@ -14,6 +13,7 @@ import {
 } from "#components/ui/sheet";
 import { useUpdateUnitMutation } from "#hooks/api/use-unit";
 import { useAppForm } from "#lib/forms/form-hook";
+import { unitFormFieldSchemas } from "#lib/validation/units";
 import type { Unit } from "#types/core";
 
 interface EditUnitPanelProps {
@@ -57,43 +57,14 @@ export function EditUnitPanel({
 		onSubmit: async ({ value }) => {
 			setIsSubmitting(true);
 			try {
-				if (!value.unit_number?.trim()) {
-					toast.error("Unit number is required");
-					setIsSubmitting(false);
-					return;
-				}
-				if (!value.rent_amount?.trim()) {
-					toast.error("Monthly rent is required");
-					setIsSubmitting(false);
-					return;
-				}
+				// The field validators (unitFormFieldSchemas) have already passed, so
+				// every number below parses (L-13: rules render inline, not as toasts).
 				const bedrooms = Number.parseInt(value.bedrooms, 10);
 				const bathrooms = Number.parseFloat(value.bathrooms);
-				const rent_amount = Number.parseFloat(value.rent_amount);
-				const square_feet = value.square_feet
+				const rent_amount = Number.parseInt(value.rent_amount, 10);
+				const square_feet = value.square_feet.trim()
 					? Number.parseInt(value.square_feet, 10)
 					: null;
-				if (!Number.isFinite(bedrooms) || bedrooms < 0) {
-					toast.error("Bedrooms must be a valid positive number");
-					setIsSubmitting(false);
-					return;
-				}
-				if (!Number.isFinite(bathrooms) || bathrooms < 0) {
-					toast.error("Bathrooms must be a valid positive number");
-					setIsSubmitting(false);
-					return;
-				}
-				if (!Number.isFinite(rent_amount) || rent_amount <= 0) {
-					toast.error("Rent must be a valid positive number");
-					setIsSubmitting(false);
-					return;
-				}
-				if (!Number.isInteger(rent_amount)) {
-					// units.rent_amount is an integer column — reject cents, never round.
-					toast.error("Monthly rent must be a whole dollar amount (no cents)");
-					setIsSubmitting(false);
-					return;
-				}
 				await updateUnitMutation.mutateAsync({
 					id: unit.id,
 					data: {
@@ -139,19 +110,25 @@ export function EditUnitPanel({
 			<SheetContent side="right" className="w-full sm:max-w-md overflow-y-auto">
 				<SheetHeader>
 					<SheetTitle>Edit Unit {unit.unit_number}</SheetTitle>
-					<SheetDescription>
+					<SheetDescription className="mb-0">
 						Update unit details for {propertyName}
 					</SheetDescription>
 				</SheetHeader>
 
+				{/* noValidate: the browser's own bubbles (min, step) would pre-empt
+				    the inline field messages. */}
 				<form
 					onSubmit={(e) => {
 						e.preventDefault();
 						form.handleSubmit();
 					}}
 					className="flex flex-col gap-6 p-4"
+					noValidate
 				>
-					<form.AppField name="unit_number">
+					<form.AppField
+						name="unit_number"
+						validators={{ onChange: unitFormFieldSchemas.unit_number }}
+					>
 						{(field) => (
 							<field.TextField
 								label="Unit Number/Identifier *"
@@ -161,13 +138,19 @@ export function EditUnitPanel({
 					</form.AppField>
 
 					<div className="grid grid-cols-2 gap-4">
-						<form.AppField name="bedrooms">
+						<form.AppField
+							name="bedrooms"
+							validators={{ onChange: unitFormFieldSchemas.bedrooms }}
+						>
 							{(field) => (
 								<field.TextField label="Bedrooms *" type="number" min="0" />
 							)}
 						</form.AppField>
 
-						<form.AppField name="bathrooms">
+						<form.AppField
+							name="bathrooms"
+							validators={{ onChange: unitFormFieldSchemas.bathrooms }}
+						>
 							{(field) => (
 								<field.TextField
 									label="Bathrooms *"
@@ -179,7 +162,10 @@ export function EditUnitPanel({
 						</form.AppField>
 					</div>
 
-					<form.AppField name="square_feet">
+					<form.AppField
+						name="square_feet"
+						validators={{ onChange: unitFormFieldSchemas.square_feet }}
+					>
 						{(field) => (
 							<field.TextField
 								label="Square Feet (Optional)"
@@ -190,7 +176,10 @@ export function EditUnitPanel({
 						)}
 					</form.AppField>
 
-					<form.AppField name="rent_amount">
+					<form.AppField
+						name="rent_amount"
+						validators={{ onChange: unitFormFieldSchemas.rent_amount }}
+					>
 						{(field) => (
 							<field.IconInputField
 								label="Monthly Rent *"

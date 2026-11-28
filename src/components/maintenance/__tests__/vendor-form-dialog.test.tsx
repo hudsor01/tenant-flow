@@ -180,4 +180,50 @@ describe("VendorFormDialog", () => {
 			expect(mockUpdateMutate).not.toHaveBeenCalled();
 		});
 	});
+
+	// A-04: the submit used to sit disabled with no message while the name was
+	// empty; now it submits and every rule shows inline under its field.
+	describe("A-04: validation shows inline", () => {
+		async function openAddDialog() {
+			const user = userEvent.setup();
+			render(<VendorFormDialog />);
+			await user.click(screen.getByRole("button", { name: /add vendor/i }));
+			const submit = screen
+				.getAllByRole("button", { name: /add vendor/i })
+				.find((b) => (b as HTMLButtonElement).type === "submit");
+			if (!submit) throw new Error("no submit button");
+			return { user, submit };
+		}
+
+		test("an empty name says it is required instead of disabling the submit", async () => {
+			const { user, submit } = await openAddDialog();
+			expect(submit).toBeEnabled();
+
+			await user.click(submit);
+
+			expect(
+				await screen.findByText("Vendor name is required"),
+			).toBeInTheDocument();
+			expect(mockCreateMutate).not.toHaveBeenCalled();
+		});
+
+		test("a malformed email, phone or rate shows its own message", async () => {
+			const { user, submit } = await openAddDialog();
+			await user.type(screen.getByLabelText(/^name/i), "New Vendor");
+			await user.type(screen.getByLabelText(/email/i), "not-an-email");
+			await user.type(screen.getByLabelText(/phone/i), "abc");
+			await user.type(screen.getByLabelText(/hourly rate/i), "85.555");
+
+			await user.click(submit);
+
+			expect(
+				await screen.findByText("Please enter a valid email address"),
+			).toBeInTheDocument();
+			expect(screen.getByText(/can only contain digits/i)).toBeInTheDocument();
+			expect(
+				screen.getByText("Enter dollars and cents, like 12.34"),
+			).toBeInTheDocument();
+			expect(mockCreateMutate).not.toHaveBeenCalled();
+		});
+	});
 });

@@ -86,58 +86,15 @@ export function UnitForm({
 		},
 		onSubmit: async ({ value }) => {
 			try {
-				// Validate required fields first
-				if (!value.property_id?.trim()) {
-					toast.error("Property is required");
-					return;
-				}
-
-				if (!value.unit_number?.trim()) {
-					toast.error("Unit number is required");
-					return;
-				}
-
-				if (!value.rent_amount?.trim()) {
-					toast.error("Rent is required");
-					return;
-				}
-
-				// Validate required numeric fields
+				// The field validators (unitFormFieldSchemas, in UnitFormFields) have
+				// already passed, so every number below parses (L-13: rules render
+				// inline under their fields, not as toasts).
 				const bedrooms = Number.parseInt(value.bedrooms, 10);
 				const bathrooms = Number.parseFloat(value.bathrooms);
-				const rent_amount = Number.parseFloat(value.rent_amount);
-				const square_feet = value.square_feet
+				const rent_amount = Number.parseInt(value.rent_amount, 10);
+				const square_feet = value.square_feet.trim()
 					? Number.parseInt(value.square_feet, 10)
 					: null;
-
-				if (!Number.isFinite(bedrooms) || bedrooms < 0) {
-					toast.error("Bedrooms must be a valid positive number");
-					return;
-				}
-
-				if (!Number.isFinite(bathrooms) || bathrooms < 0) {
-					toast.error("Bathrooms must be a valid positive number");
-					return;
-				}
-
-				if (!Number.isFinite(rent_amount) || rent_amount <= 0) {
-					toast.error("Rent must be a valid positive number greater than zero");
-					return;
-				}
-
-				if (!Number.isInteger(rent_amount)) {
-					// units.rent_amount is an integer column — reject cents, never round.
-					toast.error("Monthly rent must be a whole dollar amount (no cents)");
-					return;
-				}
-
-				if (
-					value.square_feet &&
-					(!Number.isFinite(square_feet) || square_feet! < 0)
-				) {
-					toast.error("Square feet must be a valid positive number");
-					return;
-				}
 
 				const unitData = {
 					property_id: value.property_id,
@@ -221,12 +178,15 @@ export function UnitForm({
 			: updateUnitMutation.isPending;
 
 	return (
+		// noValidate: the browser's own bubbles (min, step) would pre-empt the
+		// inline field messages.
 		<form
 			onSubmit={(e) => {
 				e.preventDefault();
 				form.handleSubmit();
 			}}
 			className="space-y-6"
+			noValidate
 		>
 			<UnitFormFields
 				form={form}

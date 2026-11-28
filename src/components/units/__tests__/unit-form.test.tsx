@@ -174,24 +174,41 @@ describe("UnitForm", () => {
 			);
 		});
 
-		test("uses a whole-dollar rent input and guards against cents (FORM-15)", async () => {
-			const { readFileSync } = await import("node:fs");
-			const { resolve } = await import("node:path");
+		test("uses a whole-dollar rent input and rejects cents inline (FORM-15)", async () => {
+			const { toast } = await import("sonner");
+			const user = userEvent.setup();
 			renderWithQueryClient(<UnitForm mode="edit" unit={DEFAULT_UNIT} />);
 
-			expect(screen.getByLabelText(/monthly rent/i)).toHaveAttribute(
-				"step",
-				"1",
-			);
-			// The imperative whole-dollar guard must not be dropped.
-			const src = readFileSync(
-				resolve(__dirname, "..", "unit-form.client.tsx"),
-				"utf8",
-			);
-			expect(src).toMatch(/!Number\.isInteger\(rent_amount\)/);
-			expect(src).toContain(
-				"Monthly rent must be a whole dollar amount (no cents)",
-			);
+			const rent = screen.getByLabelText(/monthly rent/i);
+			expect(rent).toHaveAttribute("step", "1");
+			await user.clear(rent);
+			await user.type(rent, "1500.50");
+			await user.click(screen.getByRole("button", { name: /save changes/i }));
+
+			// L-13, A-04: inline under the field, not a toast; the save never runs.
+			expect(
+				await screen.findByText("Enter whole dollars, like 1500 (no cents)"),
+			).toBeInTheDocument();
+			expect(mockUpdateUnit).not.toHaveBeenCalled();
+			expect(toast.error).not.toHaveBeenCalled();
+		});
+	});
+
+	describe("Create Mode (L-13, A-04)", () => {
+		test("shows each missing required field inline and does not create", async () => {
+			const { toast } = await import("sonner");
+			const user = userEvent.setup();
+			renderWithQueryClient(<UnitForm mode="create" />);
+
+			await user.click(screen.getByRole("button", { name: /create unit/i }));
+
+			expect(
+				await screen.findByText("Property is required"),
+			).toBeInTheDocument();
+			expect(screen.getByText("Unit number is required")).toBeInTheDocument();
+			expect(screen.getByText("Monthly rent is required")).toBeInTheDocument();
+			expect(mockCreateUnit).not.toHaveBeenCalled();
+			expect(toast.error).not.toHaveBeenCalled();
 		});
 	});
 });

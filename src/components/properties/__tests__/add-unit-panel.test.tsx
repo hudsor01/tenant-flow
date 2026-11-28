@@ -91,6 +91,8 @@ describe("AddUnitPanel", () => {
 	});
 
 	describe("Form Validation", () => {
+		// L-13, A-04: the rules render inline under their fields (they were
+		// toasts that covered the drawer's title), and block the mutation.
 		it("should require unit number", async () => {
 			const { toast } = await import("sonner");
 			render(<AddUnitPanel {...defaultProps} />, { wrapper: createWrapper() });
@@ -102,9 +104,11 @@ describe("AddUnitPanel", () => {
 
 			fireEvent.click(screen.getByRole("button", { name: /create unit/i }));
 
-			await waitFor(() => {
-				expect(toast.error).toHaveBeenCalledWith("Unit number is required");
-			});
+			expect(
+				await screen.findByText("Unit number is required"),
+			).toBeInTheDocument();
+			expect(mockMutateAsync).not.toHaveBeenCalled();
+			expect(toast.error).not.toHaveBeenCalled();
 		});
 
 		it("should require rent amount", async () => {
@@ -118,14 +122,35 @@ describe("AddUnitPanel", () => {
 
 			fireEvent.click(screen.getByRole("button", { name: /create unit/i }));
 
+			expect(
+				await screen.findByText("Monthly rent is required"),
+			).toBeInTheDocument();
+			expect(mockMutateAsync).not.toHaveBeenCalled();
+			expect(toast.error).not.toHaveBeenCalled();
+		});
+
+		it("accepts a studio (0 bedrooms)", async () => {
+			render(<AddUnitPanel {...defaultProps} />, { wrapper: createWrapper() });
+
+			fireEvent.change(screen.getByLabelText(/unit number/i), {
+				target: { value: "S1" },
+			});
+			fireEvent.change(screen.getByLabelText(/bedrooms/i), {
+				target: { value: "0" },
+			});
+			fireEvent.change(screen.getByLabelText(/monthly rent/i), {
+				target: { value: "900" },
+			});
+			fireEvent.click(screen.getByRole("button", { name: /create unit/i }));
+
 			await waitFor(() => {
-				expect(toast.error).toHaveBeenCalledWith("Monthly rent is required");
+				expect(mockMutateAsync).toHaveBeenCalledWith(
+					expect.objectContaining({ bedrooms: 0, rent_amount: 900 }),
+				);
 			});
 		});
 
-		it("uses a whole-dollar rent input and guards against cents (FORM-12)", async () => {
-			const { readFileSync } = await import("node:fs");
-			const { resolve } = await import("node:path");
+		it("uses a whole-dollar rent input and rejects cents inline (FORM-12)", async () => {
 			render(<AddUnitPanel {...defaultProps} />, { wrapper: createWrapper() });
 
 			// Input no longer invites cents.
@@ -133,17 +158,19 @@ describe("AddUnitPanel", () => {
 				"step",
 				"1",
 			);
-			// The imperative whole-dollar guard (the sole runtime enforcement on
-			// this panel) must not be dropped — a removed guard would let a pasted
-			// cents value reach the integer column and 22P02.
-			const src = readFileSync(
-				resolve(__dirname, "..", "add-unit-panel.tsx"),
-				"utf8",
-			);
-			expect(src).toMatch(/!Number\.isInteger\(rent_amount\)/);
-			expect(src).toContain(
-				"Monthly rent must be a whole dollar amount (no cents)",
-			);
+			// A pasted cents value must never reach the integer column (22P02).
+			fireEvent.change(screen.getByLabelText(/unit number/i), {
+				target: { value: "101" },
+			});
+			fireEvent.change(screen.getByLabelText(/monthly rent/i), {
+				target: { value: "1500.50" },
+			});
+			fireEvent.click(screen.getByRole("button", { name: /create unit/i }));
+
+			expect(
+				await screen.findByText("Enter whole dollars, like 1500 (no cents)"),
+			).toBeInTheDocument();
+			expect(mockMutateAsync).not.toHaveBeenCalled();
 		});
 	});
 
