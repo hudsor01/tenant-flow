@@ -1,6 +1,6 @@
 /**
  * @vitest-environment jsdom
- * QA 2026-11-28 S-06 (D10): one focus style. The dialog and sheet close
+ * QA 2026-11-28 S-06 (D10): one focus style. The dialog, sheet and tour close
  * buttons kept upstream's 2px ring offset 2px on any focus; they draw the
  * primitives' 3px ring-ring ring on focus-visible, as Button and Input do.
  */
@@ -19,6 +19,14 @@ import {
 	SheetDescription,
 	SheetTitle,
 } from "#components/ui/sheet";
+import {
+	Tour,
+	TourClose,
+	TourHeader,
+	TourPortal,
+	TourStep,
+	TourTitle,
+} from "#components/ui/tour";
 
 function expectPrimitiveRing(button: HTMLElement) {
 	expect(button).toHaveClass(
@@ -52,5 +60,25 @@ describe("overlay close buttons", () => {
 			</Sheet>,
 		);
 		expectPrimitiveRing(screen.getByRole("button", { name: "Close" }));
+	});
+
+	it("the tour's close draws the 3px ring-ring focus ring", () => {
+		const target = document.createElement("div");
+		target.id = "tour-close-target";
+		document.body.append(target);
+		render(
+			<Tour open value={0} onValueChange={() => {}}>
+				<TourPortal>
+					<TourStep target="#tour-close-target">
+						<TourClose />
+						<TourHeader>
+							<TourTitle>Step</TourTitle>
+						</TourHeader>
+					</TourStep>
+				</TourPortal>
+			</Tour>,
+		);
+		expectPrimitiveRing(screen.getByRole("button", { name: "Close tour" }));
+		target.remove();
 	});
 });

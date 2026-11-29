@@ -39,7 +39,7 @@ export function AppShellSidebar({
 					<Link
 						href="/dashboard"
 						onClick={closeMobile}
-						className="flex items-center gap-3 rounded-lg focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none hover:opacity-80 transition-opacity no-underline"
+						className="flex items-center gap-3 rounded-lg focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:outline-none hover:opacity-80 transition-opacity no-underline"
 					>
 						<div className="flex items-center justify-center w-8 h-8 rounded-lg bg-sidebar-primary">
 							<Sparkles className="w-4 h-4 text-sidebar-primary-foreground" />

@@ -69,7 +69,7 @@ export function PropertyActionBar({
 					<IconButton
 						variant="ghost"
 						onClick={onClear}
-						className="size-8 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1"
+						className="size-8"
 						label="Clear selection"
 					>
 						<X className="w-4 h-4" />

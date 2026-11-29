@@ -3,6 +3,7 @@
 import { Download, Trash2, X } from "lucide-react";
 import { createPortal } from "react-dom";
 import { Button } from "#components/ui/button";
+import { IconButton } from "#components/ui/icon-button";
 
 interface TenantActionBarProps {
 	selectedCount: number;
@@ -63,14 +64,9 @@ export function TenantActionBar({
 			<div className="h-6 w-px bg-border" aria-hidden="true" />
 
 			{/* Close */}
-			<button
-				type="button"
-				onClick={onClose}
-				aria-label="Deselect all"
-				className="rounded-xs opacity-70 outline-none hover:opacity-100 focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none p-1"
-			>
-				<X className="h-3.5 w-3.5" />
-			</button>
+			<IconButton variant="ghost" onClick={onClose} label="Deselect all">
+				<X className="size-4" aria-hidden="true" />
+			</IconButton>
 		</div>,
 		document.body,
 	);

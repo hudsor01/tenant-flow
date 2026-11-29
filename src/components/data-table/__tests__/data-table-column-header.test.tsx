@@ -3,7 +3,8 @@
  *
  * - `getAriaSort(column)` maps `column.getIsSorted()` → none|ascending|descending.
  * - The sort trigger is a focusable <button> reachable by Tab; Enter/Space toggle sort.
- * - The trigger carries the UI-SPEC focus ring (focus-visible:outline-2 outline-offset-2 outline-ring).
+ * - The trigger carries the primitives' one focus ring (QA 2026-11-28 S-06, D10:
+ *   focus-visible:ring-[3px] ring-ring), not the UI-SPEC's 2px outline offset 2px.
  * - The button does NOT carry aria-sort (B-1: aria-sort lives on the <th role=columnheader>, not the button).
  * - A non-sortable, non-hideable column renders a plain label (no button, no aria-sort).
  * - W-1 smoke: the existing units-table 2nd consumer still renders + sorts with no console.error.
@@ -147,12 +148,15 @@ describe("DataTableColumnHeader keyboard sort", () => {
 		expect(th.getAttribute("aria-sort")).toBe("descending");
 	});
 
-	it("carries the UI-SPEC focus ring classes on the trigger", () => {
+	it("carries the primitives' 3px ring-ring focus ring on the trigger", () => {
 		render(<Harness columns={COLUMNS} />);
 		const button = screen.getByRole("button", { name: /name/i });
-		expect(button.className).toContain("focus-visible:outline-2");
-		expect(button.className).toContain("outline-offset-2");
-		expect(button.className).toContain("outline-ring");
+		expect(button).toHaveClass(
+			"outline-none",
+			"focus-visible:ring-[3px]",
+			"focus-visible:ring-ring",
+		);
+		expect(button.className).not.toMatch(/outline-offset|outline-2/);
 	});
 
 	it("does NOT set aria-sort on the button (B-1)", () => {
