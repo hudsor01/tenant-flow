@@ -1,10 +1,6 @@
 import { cva, type VariantProps } from "class-variance-authority";
 import { Loader2Icon } from "lucide-react";
-import type {
-	ButtonHTMLAttributes,
-	ComponentProps,
-	HTMLAttributes,
-} from "react";
+import type { ComponentProps, HTMLAttributes } from "react";
 
 import { Button } from "#components/ui/button";
 import { cn } from "#lib/utils";
@@ -121,35 +117,6 @@ function PageLoader({
 	);
 }
 
-// Button loading state
-function ButtonLoader({
-	size = "sm",
-	text,
-	className,
-	disabled,
-	variant,
-	...props
-}: LoadingSpinnerProps &
-	ButtonHTMLAttributes<HTMLButtonElement> & {
-		disabled?: boolean;
-	}) {
-	return (
-		<Button
-			disabled={disabled}
-			variant="ghost"
-			className={cn("gap-2 pointer-events-none", className)}
-			{...props}
-		>
-			<LoadingSpinner
-				size={size}
-				{...(variant ? { variant } : {})}
-				className="text-current"
-			/>
-			{text && <span>{text}</span>}
-		</Button>
-	);
-}
-
 // CVA for loading dots
 const dotsVariants = cva("rounded-full animate-bounce bg-current", {
 	variants: {
@@ -231,4 +198,4 @@ function LoadingDots({
 	return <div className={className}>{dots}</div>;
 }
 
-export { ButtonLoader, LoadingDots, LoadingSpinner, PageLoader, Spinner };
+export { LoadingDots, LoadingSpinner, PageLoader, Spinner };
