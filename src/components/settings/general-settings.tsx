@@ -1,32 +1,27 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Loader2, Mail, Smartphone } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { BlurFade } from "#components/ui/blur-fade";
+import { Button } from "#components/ui/button";
+import { Input } from "#components/ui/input";
+import { NativeSelect } from "#components/ui/native-select";
 import { Skeleton } from "#components/ui/skeleton";
-import {
-	userPreferencesKeys,
-	userPreferencesQueries,
-} from "#hooks/api/query-keys/user-preferences-keys";
 import { profileKeys, useProfile } from "#hooks/api/use-profile";
 import { handleMutationError } from "#lib/mutation-error-handler";
 import { createClient } from "#lib/supabase/client";
 import { getCachedUser } from "#lib/supabase/get-cached-user";
-import {
-	useDataDensity,
-	usePreferencesStore,
-} from "#providers/preferences-provider";
-import type { DataDensity, ThemeMode } from "#types/domain";
+import { usePreferencesStore } from "#providers/preferences-provider";
+import type { ThemeMode } from "#types/domain";
 import { OwnerEmergencyContactSection } from "./owner-emergency-contact-section";
 
 export function GeneralSettings() {
 	const router = useRouter();
 	const themeMode = usePreferencesStore((state) => state.themeMode);
 	const setThemeMode = usePreferencesStore((state) => state.setThemeMode);
-	const { dataDensity, setDataDensity } = useDataDensity();
 
 	// AUTH-01: the email-change confirmation link lands here as
 	// /settings?email_change=confirmed|failed. Surface a toast and strip the
@@ -51,35 +46,25 @@ export function GeneralSettings() {
 	// Fetch current user profile via shared hook
 	const { data: profile, isLoading: profileLoading } = useProfile();
 
-	// FORMFIX-06: Timezone + Language live on the `user_preferences` table
-	// (NOT `users`). Load the saved values so the selects reflect reality
-	// instead of the hardcoded defaults.
-	const { data: preferences, isLoading: preferencesLoading } = useQuery(
-		userPreferencesQueries.detail(),
-	);
+	// No timezone or language setting: both were saved to user_preferences
+	// and read by nothing (the app renders English and formats dates and money
+	// one way), so offering them claimed an effect they never had (QA
+	// 2026-11-28 L-19, decision D8). The columns stay in the database. Data
+	// Density went for the same reason: it was saved to localStorage and no
+	// table or list read it.
 
 	const [contactEmail, setContactEmail] = useState("");
 	const [phone, setPhone] = useState("");
-	const [timezone, setTimezone] = useState("America/Chicago");
-	const [language, setLanguage] = useState("en-US");
 
-	// Seed Contact Email + Phone from the users profile when it loads.
+	// Seed Contact Email + Phone from the users profile when it loads. The
+	// phone is seeded even when empty, so a cleared users.phone shows empty
+	// here as it does on the profile (QA 2026-11-28 L-20).
 	useEffect(() => {
 		if (profile?.email) {
 			setContactEmail(profile.email);
 		}
-		if (profile?.phone) {
-			setPhone(profile.phone);
-		}
+		setPhone(profile?.phone ?? "");
 	}, [profile]);
-
-	// Seed Timezone + Language from user_preferences when it loads.
-	useEffect(() => {
-		if (preferences) {
-			setTimezone(preferences.timezone);
-			setLanguage(preferences.language);
-		}
-	}, [preferences]);
 
 	const queryClient = useQueryClient();
 
@@ -126,41 +111,8 @@ export function GeneralSettings() {
 		},
 	});
 
-	// Update preferences mutation (Timezone + Language → `user_preferences`),
-	// upsert by user_id (onConflict "user_id") mirroring the notification
-	// settings upsert. The user_id is stamped from the auth-derived user,
-	// never from client input (T-31-06-01).
-	const updatePreferences = useMutation({
-		mutationFn: async (updates: { timezone: string; language: string }) => {
-			const supabase = createClient();
-			const user = await getCachedUser();
-			if (!user) throw new Error("Not authenticated");
-			const { error } = await supabase.from("user_preferences").upsert(
-				{
-					user_id: user.id,
-					timezone: updates.timezone,
-					language: updates.language,
-					updated_at: new Date().toISOString(),
-				},
-				{ onConflict: "user_id" },
-			);
-			if (error) throw error;
-		},
-		onSuccess: () => {
-			queryClient.invalidateQueries({ queryKey: userPreferencesKeys.all });
-			toast.success("Preferences updated successfully");
-		},
-		onError: (error) => {
-			handleMutationError(error, "Update preferences");
-		},
-	});
-
 	const handleThemeChange = (value: string) => {
 		setThemeMode(value as ThemeMode);
-	};
-
-	const handleDensityChange = (value: string) => {
-		setDataDensity(value as DataDensity);
 	};
 
 	const handleSaveChanges = () => {
@@ -183,25 +135,13 @@ export function GeneralSettings() {
 			changed = true;
 		}
 
-		// Timezone + Language → `user_preferences`.
-		if (
-			timezone !== preferences?.timezone ||
-			language !== preferences?.language
-		) {
-			updatePreferences.mutate({ timezone, language });
-			changed = true;
-		}
-
 		if (!changed) {
 			toast.info("No changes to save");
 		}
 	};
 
-	const isLoading = profileLoading || preferencesLoading;
-	const isSaving =
-		updateProfile.isPending ||
-		updatePreferences.isPending ||
-		updateEmail.isPending;
+	const isLoading = profileLoading;
+	const isSaving = updateProfile.isPending || updateEmail.isPending;
 
 	if (isLoading) {
 		return (
@@ -237,14 +177,17 @@ export function GeneralSettings() {
 								Contact Email
 							</label>
 							<div className="flex items-center gap-2">
-								<Mail className="h-4 w-4 text-muted-foreground" />
-								<input
+								<Mail
+									className="size-4 shrink-0 text-muted-foreground"
+									aria-hidden="true"
+								/>
+								<Input
 									id="contactEmail"
 									type="email"
 									value={contactEmail}
 									onChange={(e) => setContactEmail(e.target.value)}
 									placeholder="contact@example.com"
-									className="h-10 flex-1 rounded-lg border border-input bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
+									className="flex-1"
 								/>
 							</div>
 						</div>
@@ -254,14 +197,17 @@ export function GeneralSettings() {
 								Phone Number
 							</label>
 							<div className="flex items-center gap-2">
-								<Smartphone className="h-4 w-4 text-muted-foreground" />
-								<input
+								<Smartphone
+									className="size-4 shrink-0 text-muted-foreground"
+									aria-hidden="true"
+								/>
+								<Input
 									id="phone"
 									type="tel"
 									value={phone}
 									onChange={(e) => setPhone(e.target.value)}
 									placeholder="(555) 123-4567"
-									className="h-10 flex-1 rounded-lg border border-input bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
+									className="flex-1"
 								/>
 							</div>
 						</div>
@@ -284,82 +230,16 @@ export function GeneralSettings() {
 							<label htmlFor="preference-theme" className="text-sm font-medium">
 								Theme
 							</label>
-							<select
+							<NativeSelect
 								id="preference-theme"
 								value={themeMode}
 								onChange={(e) => handleThemeChange(e.target.value)}
-								className="h-10 rounded-lg border border-input bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
+								wrapperClassName="w-full"
 							>
 								<option value="system">System</option>
 								<option value="light">Light</option>
 								<option value="dark">Dark</option>
-							</select>
-						</div>
-
-						{/* Data Density */}
-						<div className="grid gap-2">
-							<label
-								htmlFor="preference-density"
-								className="text-sm font-medium"
-							>
-								Data Density
-							</label>
-							<select
-								id="preference-density"
-								value={dataDensity}
-								onChange={(e) => handleDensityChange(e.target.value)}
-								className="h-10 rounded-lg border border-input bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
-							>
-								<option value="compact">Compact</option>
-								<option value="comfortable">Comfortable</option>
-								<option value="spacious">Spacious</option>
-							</select>
-							<p className="mb-0 text-xs text-muted-foreground">
-								Controls spacing and row heights in tables and lists
-							</p>
-						</div>
-
-						{/* Timezone */}
-						<div className="grid gap-2">
-							<label
-								htmlFor="preference-timezone"
-								className="text-sm font-medium"
-							>
-								Timezone
-							</label>
-							<select
-								id="preference-timezone"
-								value={timezone}
-								onChange={(e) => setTimezone(e.target.value)}
-								className="h-10 rounded-lg border border-input bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
-							>
-								<option value="America/Los_Angeles">
-									America/Los_Angeles (PST)
-								</option>
-								<option value="America/Denver">America/Denver (MST)</option>
-								<option value="America/Chicago">America/Chicago (CST)</option>
-								<option value="America/New_York">America/New_York (EST)</option>
-							</select>
-						</div>
-
-						{/* Language */}
-						<div className="grid gap-2">
-							<label
-								htmlFor="preference-language"
-								className="text-sm font-medium"
-							>
-								Language
-							</label>
-							<select
-								id="preference-language"
-								value={language}
-								onChange={(e) => setLanguage(e.target.value)}
-								className="h-10 rounded-lg border border-input bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
-							>
-								<option value="en-US">English (US)</option>
-								<option value="es">Spanish (ES)</option>
-								<option value="fr">French (FR)</option>
-							</select>
+							</NativeSelect>
 						</div>
 					</div>
 				</section>
@@ -368,20 +248,16 @@ export function GeneralSettings() {
 			{/* Save Button */}
 			<BlurFade delay={0.35}>
 				<div className="flex justify-end">
-					<button
-						onClick={handleSaveChanges}
-						disabled={isSaving}
-						className="rounded-lg bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground hover:bg-primary-text dark:hover:bg-primary/90 transition-colors disabled:opacity-50 disabled:pointer-events-none"
-					>
+					<Button onClick={handleSaveChanges} disabled={isSaving} type="button">
 						{isSaving ? (
 							<span className="flex items-center gap-2">
-								<Loader2 className="h-4 w-4 animate-spin" />
+								<Loader2 className="size-4 animate-spin" aria-hidden="true" />
 								Saving...
 							</span>
 						) : (
 							"Save Changes"
 						)}
-					</button>
+					</Button>
 				</div>
 			</BlurFade>
 

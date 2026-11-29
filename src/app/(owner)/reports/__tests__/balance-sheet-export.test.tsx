@@ -111,9 +111,40 @@ afterEach(() => {
 });
 
 describe("balance sheet Export", () => {
-	it("asks for the sheet as of the last day of the selected month", () => {
+	// February is still running on the 10th: the sheet is as of today, not a
+	// future February 28 (QA 2026-11-28 L-08).
+	it("asks for the sheet as of today while the selected month runs", () => {
 		render(<BalanceSheetPage />);
-		expect(useBalanceSheetMock).toHaveBeenLastCalledWith("2026-02-28");
+		expect(useBalanceSheetMock).toHaveBeenLastCalledWith("2026-02-10");
+		expect(screen.getByText("As of February 10, 2026")).toBeInTheDocument();
+	});
+
+	it("asks for a past month's sheet as of that month's last day", () => {
+		render(<BalanceSheetPage />);
+		fireEvent.click(screen.getByRole("combobox", { name: /\(month\)$/ }));
+		fireEvent.click(screen.getByRole("option", { name: "January" }));
+		expect(useBalanceSheetMock).toHaveBeenLastCalledWith("2026-01-31");
+		expect(screen.getByText("As of January 31, 2026")).toBeInTheDocument();
+	});
+
+	it("lands on the current month when the year returns to this one", () => {
+		render(<BalanceSheetPage />);
+		fireEvent.click(screen.getByRole("combobox", { name: /\(year\)$/ }));
+		fireEvent.click(screen.getByRole("option", { name: "2025" }));
+		fireEvent.click(screen.getByRole("combobox", { name: /\(month\)$/ }));
+		fireEvent.click(screen.getByRole("option", { name: "December" }));
+		expect(useBalanceSheetMock).toHaveBeenLastCalledWith("2025-12-31");
+		fireEvent.click(screen.getByRole("combobox", { name: /\(year\)$/ }));
+		fireEvent.click(screen.getByRole("option", { name: "2026" }));
+		expect(useBalanceSheetMock).toHaveBeenLastCalledWith("2026-02-10");
+	});
+
+	it("lists no month after the current one in the current year", () => {
+		render(<BalanceSheetPage />);
+		fireEvent.click(screen.getByRole("combobox", { name: /\(month\)$/ }));
+		expect(
+			screen.getAllByRole("option").map((option) => option.textContent),
+		).toEqual(["January", "February"]);
 	});
 
 	it("is a named button whose name holds its visible text", () => {
@@ -132,13 +163,13 @@ describe("balance sheet Export", () => {
 		const blob = createdBlobs[0];
 		expect(blob?.type).toBe("text/csv;charset=utf-8");
 		expect(clickedDownloads).toEqual([
-			"tenantflow-balance-sheet-2026-02-28.csv",
+			"tenantflow-balance-sheet-2026-02-10.csv",
 		]);
 		const text = (await blob?.text()) ?? "";
 		const [header, firstRow] = text.split("\r\n");
 		expect(header).toBe("As Of Date,Currency,Section,Group,Line Item,Amount");
-		expect(firstRow).toBe("2026-02-28,USD,Totals,,Total Assets,55250.50");
-		expect(text).toContain("2026-02-28,USD,Equity,,Total Equity,54500.50");
+		expect(firstRow).toBe("2026-02-10,USD,Totals,,Total Assets,55250.50");
+		expect(text).toContain("2026-02-10,USD,Equity,,Total Equity,54500.50");
 		expect(handleMutationErrorMock).not.toHaveBeenCalled();
 	});
 
@@ -194,7 +225,7 @@ async function exportedRows(): Promise<string[][]> {
 
 /** The text of the card headed `title` (Assets, Liabilities, Equity). */
 function cardText(title: string): string {
-	const heading = screen.getByRole("heading", { name: title, level: 3 });
+	const heading = screen.getByRole("heading", { name: title, level: 2 });
 	const card = heading.closest("div.bg-card");
 	if (!(card instanceof HTMLElement)) throw new Error(`no ${title} card`);
 	return card.textContent ?? "";
@@ -206,7 +237,7 @@ describe("the balance sheet file holds the figures on screen", () => {
 		// The groups render collapsed; open each so its lines are on screen.
 		for (const title of ["Assets", "Liabilities"]) {
 			const card = screen
-				.getByRole("heading", { name: title, level: 3 })
+				.getByRole("heading", { name: title, level: 2 })
 				.closest("div.bg-card");
 			if (!(card instanceof HTMLElement)) throw new Error(`no ${title} card`);
 			for (const group of within(card).getAllByRole("button")) {
@@ -255,9 +286,9 @@ describe("the balance sheet file holds the figures on screen", () => {
 		// The ledger figures reached the file, not only the screen.
 		expect(rows).toEqual(
 			expect.arrayContaining([
-				["2026-02-28", "USD", "Assets", "Current Assets", "Cash", "54000.00"],
+				["2026-02-10", "USD", "Assets", "Current Assets", "Cash", "54000.00"],
 				[
-					"2026-02-28",
+					"2026-02-10",
 					"USD",
 					"Assets",
 					"Current Assets",
@@ -265,14 +296,14 @@ describe("the balance sheet file holds the figures on screen", () => {
 					"1250.50",
 				],
 				[
-					"2026-02-28",
+					"2026-02-10",
 					"USD",
 					"Liabilities",
 					"Current Liabilities",
 					"Tenant Credit Balances",
 					"750.00",
 				],
-				["2026-02-28", "USD", "Equity", "", "Year-to-Date Income", "11200.50"],
+				["2026-02-10", "USD", "Equity", "", "Year-to-Date Income", "11200.50"],
 			]),
 		);
 	});
@@ -292,7 +323,7 @@ describe("when the server returns no rent-ledger totals", () => {
 		expect(screen.queryByText("Cash")).not.toBeInTheDocument();
 		expect(document.body.textContent).not.toContain("$0.00");
 		// The as-of date and the selectors stay, so another month can be picked.
-		expect(screen.getByText("As of February 28, 2026")).toBeInTheDocument();
+		expect(screen.getByText("As of February 10, 2026")).toBeInTheDocument();
 	});
 
 	it("keeps Export unavailable and says why", () => {

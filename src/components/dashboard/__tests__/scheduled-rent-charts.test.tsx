@@ -50,7 +50,7 @@ describe("the scheduled rent and expenses chart", () => {
 	// 16px more between the error lines (8px above centre). The G2 sweep.
 	it("holds its figures and error lines to the spacing they declare", () => {
 		const { unmount } = render(<ChartAreaInteractive />);
-		for (const figure of ["$2,000", "$500", "$1,500", "75.0%"]) {
+		for (const figure of ["$2,000.00", "$500.00", "$1,500.00", "75.0%"]) {
 			const { neutralized, baseline } = computeParagraphCascade(
 				screen.getByText(figure).closest("p") as Element,
 			);
@@ -73,15 +73,16 @@ describe("the scheduled rent and expenses chart", () => {
 		}
 	});
 
-	// fcfbdacbd printed the net with its sign in whole dollars while its color
-	// and arrow kept the unrounded sign: $2,000 of rent against $2,000.40 of
-	// expenses read "-$0" in the warning color (cycle 3, the I2 sweep). The
-	// printed dollars decide all three; half a dollar rounds away from zero,
-	// as formatCurrency rounds.
+	// fcfbdacbd printed the net with its sign while its color and arrow kept
+	// the unrounded sign: a net a hair under zero read "-$0" in the warning
+	// color (cycle 3, the I2 sweep). The printed cents decide all three (QA
+	// 2026-11-28 D13: totals show cents, an expense of $0.40 is not $0); half a
+	// cent rounds away from zero, as formatCurrency rounds.
 	it.each([
-		[2000.4, "$0", "text-success-text", "lucide-trending-up"],
-		[1999.6, "$0", "text-success-text", "lucide-trending-up"],
-		[2000.5, "-$1", "text-warning-text", "lucide-trending-down"],
+		[2000.4, "-$0.40", "text-warning-text", "lucide-trending-down"],
+		[1999.6, "$0.40", "text-success-text", "lucide-trending-up"],
+		[2000.004, "$0.00", "text-success-text", "lucide-trending-up"],
+		[2000.006, "-$0.01", "text-warning-text", "lucide-trending-down"],
 	])(
 		"prints and colors a net of 2000 less %s as %s",
 		(expenses, text, color, arrow) => {
@@ -106,6 +107,34 @@ describe("the scheduled rent and expenses chart", () => {
 			expect(figure.querySelector("svg")).toHaveClass(arrow);
 		},
 	);
+
+	// get_revenue_trends_optimized returns a zero row per month: all zero is
+	// the empty state, not five "$0k" ticks (QA 2026-11-28 L-06).
+	it("shows the empty state for a zero-filled series", () => {
+		chartState.current = {
+			data: [
+				{ date: "2026-09", revenue: 0, collected: 0, expenses: 0, profit: 0 },
+				{ date: "2026-10", revenue: 0, collected: 0, expenses: 0, profit: 0 },
+			],
+			isLoading: false,
+			error: null,
+		};
+		render(<ChartAreaInteractive />);
+		expect(screen.getByText("No data available")).toBeInTheDocument();
+		expect(screen.queryByTestId("y-axis")).not.toBeInTheDocument();
+	});
+
+	it("states its axis in compact dollars", async () => {
+		setRechartsProbe({ yTicks: [0, 750, 2000] });
+		render(<ChartAreaInteractive />);
+		const [axis] = await screen.findAllByTestId("y-axis");
+		if (!axis) throw new Error("no axis");
+		expect(
+			within(axis)
+				.queryAllByTestId("y-tick")
+				.map((tick) => tick.textContent),
+		).toEqual(["$0", "$750", "$2K"]);
+	});
 
 	it("names its series and totals scheduled", () => {
 		render(<ChartAreaInteractive />);
@@ -157,8 +186,8 @@ describe("the scheduled rent and expenses chart", () => {
 		render(<ChartAreaInteractive />);
 		const tooltip = await screen.findByTestId("tooltip");
 		for (const [label, value] of [
-			["Expenses", "$500"],
-			["Scheduled Rent", "$2,000"],
+			["Expenses", "$500.00"],
+			["Scheduled Rent", "$2,000.00"],
 		] as const) {
 			const name = within(tooltip).getByText(label);
 			expect(name.nextElementSibling?.textContent).toBe(value);

@@ -75,7 +75,7 @@ export function BrandingEditor({ branding, onChange }: BrandingEditorProps) {
 									primaryColor: event.target.value,
 								})
 							}
-							className="h-10 w-16 p-1"
+							className="w-16 p-1"
 						/>
 						<span className="text-sm text-muted-foreground">
 							Used for headers and callouts
@@ -97,7 +97,7 @@ export function BrandingEditor({ branding, onChange }: BrandingEditorProps) {
 							className="h-16 w-auto rounded border"
 						/>
 					) : (
-						<p className="text-sm text-muted-foreground">
+						<p className="mb-0 text-sm text-muted-foreground">
 							Upload a logo to embed in the PDF header.
 						</p>
 					)}

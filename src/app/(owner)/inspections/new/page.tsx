@@ -1,10 +1,10 @@
-import type { Metadata } from "next";
 import { NewInspectionForm } from "#components/inspections/new-inspection-form.client";
+import { ownerPageMetadata } from "#lib/seo/owner-page-metadata";
 
-export const metadata: Metadata = {
-	title: "New Inspection",
-	description: "Create a new move-in or move-out property inspection",
-};
+export const metadata = ownerPageMetadata(
+	"New Inspection",
+	"Create a new move-in or move-out property inspection",
+);
 
 export default function NewInspectionPage() {
 	return (

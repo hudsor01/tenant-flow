@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
+import { useQueryState } from "nuqs";
 import { useState } from "react";
 import { BlurFade } from "#components/ui/blur-fade";
 import { BorderBeam } from "#components/ui/border-beam";
@@ -35,6 +36,7 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "#components/ui/tabs";
 import { maintenanceQueries } from "#hooks/api/query-keys/maintenance-keys";
 import { unitQueries } from "#hooks/api/query-keys/unit-keys";
+import { pageTabParser, toPageTab } from "#lib/routes/page-tab-param";
 import { usePreferencesStore } from "#providers/preferences-provider";
 import {
 	MaintenanceInsightsTab,
@@ -52,8 +54,8 @@ export function MaintenanceViewClient() {
 	);
 	const currentView = (viewPreferences?.maintenance ?? "kanban") as ViewType;
 
-	const tabFromUrl = searchParams.get("tab") || "overview";
-	const [activeTab, setActiveTab] = useState(tabFromUrl);
+	// Tab state in the URL, shallow (QA 2026-11-28 C-08)
+	const [activeTab, setActiveTab] = useQueryState("tab", pageTabParser);
 
 	// DASH-18: URL-driven unit scope. The lease detail's "Maintenance Requests"
 	// quick action links `/maintenance?unit_id=…`; the query factory already
@@ -65,14 +67,7 @@ export function MaintenanceViewClient() {
 	});
 
 	const handleTabChange = (value: string) => {
-		setActiveTab(value);
-		const url = new URL(window.location.href);
-		if (value === "overview") {
-			url.searchParams.delete("tab");
-		} else {
-			url.searchParams.set("tab", value);
-		}
-		router.replace(url.pathname + url.search, { scroll: false });
+		void setActiveTab(toPageTab(value));
 	};
 
 	const [searchQuery, setSearchQuery] = useState("");
@@ -219,13 +214,12 @@ export function MaintenanceViewClient() {
 							Track and manage maintenance requests
 						</p>
 					</div>
-					<Link
-						href="/maintenance/new"
-						className="inline-flex items-center gap-2 px-4 py-2.5 bg-primary hover:bg-primary-text dark:hover:bg-primary/90 text-primary-foreground font-medium rounded-md transition-colors"
-					>
-						<Plus className="w-4 h-4" />
-						New Request
-					</Link>
+					<Button asChild className="shrink-0">
+						<Link href="/maintenance/new">
+							<Plus className="size-4" aria-hidden="true" />
+							New Request
+						</Link>
+					</Button>
 				</div>
 			</BlurFade>
 

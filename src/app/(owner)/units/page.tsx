@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import type { ColumnDef } from "@tanstack/react-table";
 import { Edit, Home, MoreVertical, Trash2 } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { DataTable } from "#components/data-table/data-table";
 import { DataTableToolbar } from "#components/data-table/data-table-toolbar";
 import { OwnerErrorBox } from "#components/shared/owner-error-box";
@@ -35,16 +35,26 @@ import {
 	EmptyMedia,
 	EmptyTitle,
 } from "#components/ui/empty";
+import { IconButton } from "#components/ui/icon-button";
 import { Skeleton } from "#components/ui/skeleton";
 import { type UnitListRow, unitQueries } from "#hooks/api/query-keys/unit-keys";
 import { useDeleteUnitMutation } from "#hooks/api/use-unit";
 import { useClientDataTable } from "#hooks/use-client-data-table";
+import { useDeleteFocusReturn } from "#hooks/use-delete-focus-return";
+import {
+	UNIT_STATUS_LABELS,
+	unitStatusLabel,
+} from "#lib/constants/status-types";
 import { formatCurrency } from "#lib/utils/currency";
 import type { Unit } from "#types/core";
 
 export default function UnitsPage() {
 	const [deleteunit_id, setDeleteunit_id] = useState<string | null>(null);
 	const deleteUnitMutation = useDeleteUnitMutation();
+	// C-01: the deleted row's actions menu leaves with the row, so a confirmed
+	// delete sends focus to the unit list region.
+	const listRegionRef = useRef<HTMLDivElement>(null);
+	const deleteFocus = useDeleteFocusReturn(listRegionRef);
 
 	// Fetch all units (filtering handled by DataTable)
 	const {
@@ -64,6 +74,7 @@ export default function UnitsPage() {
 
 	const handleDeleteConfirm = () => {
 		if (deleteunit_id) {
+			deleteFocus.markConfirmed();
 			deleteUnitMutation.mutate(deleteunit_id, {
 				onSuccess: () => {
 					setDeleteunit_id(null);
@@ -83,14 +94,7 @@ export default function UnitsPage() {
 			reserved: "outline",
 		};
 
-		const labels: Record<Unit["status"], string> = {
-			available: "Available",
-			occupied: "Occupied",
-			maintenance: "Maintenance",
-			reserved: "Reserved",
-		};
-
-		return <Badge variant={variants[status]}>{labels[status]}</Badge>;
+		return <Badge variant={variants[status]}>{unitStatusLabel(status)}</Badge>;
 	};
 
 	const columns: ColumnDef<UnitListRow>[] = [
@@ -175,12 +179,9 @@ export default function UnitsPage() {
 			meta: {
 				label: "Status",
 				variant: "select",
-				options: [
-					{ label: "Available", value: "available" },
-					{ label: "Occupied", value: "occupied" },
-					{ label: "Maintenance", value: "maintenance" },
-					{ label: "Reserved", value: "reserved" },
-				],
+				options: (
+					["available", "occupied", "maintenance", "reserved"] as const
+				).map((value) => ({ label: UNIT_STATUS_LABELS[value], value })),
 			},
 			enableColumnFilter: true,
 			cell: ({ row }) => getStatusBadge(row.original.status),
@@ -192,10 +193,12 @@ export default function UnitsPage() {
 				return (
 					<DropdownMenu>
 						<DropdownMenuTrigger asChild>
-							<Button variant="ghost" size="icon">
-								<MoreVertical className="size-4" />
-								<span className="sr-only">Open menu</span>
-							</Button>
+							<IconButton
+								variant="ghost"
+								label={`Actions for unit ${unit.unit_number}`}
+							>
+								<MoreVertical className="size-4" aria-hidden="true" />
+							</IconButton>
 						</DropdownMenuTrigger>
 						<DropdownMenuContent align="end">
 							<DropdownMenuLabel>Actions</DropdownMenuLabel>
@@ -279,31 +282,40 @@ export default function UnitsPage() {
 				</Button>
 			</div>
 
-			{/* DataTable with Toolbar */}
-			{units.length === 0 ? (
-				<Empty>
-					<EmptyHeader>
-						<EmptyMedia variant="icon">
-							<Home />
-						</EmptyMedia>
-						<EmptyTitle>No units found</EmptyTitle>
-						<EmptyDescription className="mb-0">
-							Get started by creating your first unit
-						</EmptyDescription>
-					</EmptyHeader>
-				</Empty>
-			) : (
-				<DataTable table={table}>
-					<DataTableToolbar table={table} />
-				</DataTable>
-			)}
+			{/* DataTable with Toolbar. tabIndex -1: where focus lands after a
+			    confirmed delete (C-01). */}
+			<div
+				ref={listRegionRef}
+				role="region"
+				aria-label="Unit list"
+				tabIndex={-1}
+				className="outline-none"
+			>
+				{units.length === 0 ? (
+					<Empty>
+						<EmptyHeader>
+							<EmptyMedia variant="icon">
+								<Home />
+							</EmptyMedia>
+							<EmptyTitle>No units found</EmptyTitle>
+							<EmptyDescription className="mb-0">
+								Get started by creating your first unit
+							</EmptyDescription>
+						</EmptyHeader>
+					</Empty>
+				) : (
+					<DataTable table={table}>
+						<DataTableToolbar table={table} />
+					</DataTable>
+				)}
+			</div>
 
 			{/* Delete Confirmation Dialog */}
 			<AlertDialog
 				open={!!deleteunit_id}
 				onOpenChange={() => setDeleteunit_id(null)}
 			>
-				<AlertDialogContent>
+				<AlertDialogContent {...deleteFocus.contentProps}>
 					<AlertDialogHeader>
 						<AlertDialogTitle>
 							{unitToDeleteNumber

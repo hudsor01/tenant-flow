@@ -132,7 +132,7 @@ export function DataTableSliderFilter<TData>({
 						type="button"
 						aria-label={`Clear ${title} filter`}
 						onClick={onReset}
-						className="absolute left-2 top-1/2 z-10 -translate-y-1/2 rounded-sm opacity-70 transition-opacity hover:opacity-100 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+						className="absolute left-2 top-1/2 z-10 -translate-y-1/2 rounded-sm opacity-70 transition-opacity hover:opacity-100 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
 					>
 						<XCircle className="size-4" />
 					</button>
@@ -184,7 +184,7 @@ export function DataTableSliderFilter<TData>({
 								max={max}
 								value={range[0]?.toString()}
 								onChange={onFromInputChange}
-								className={cn("h-8 w-24", unit && "pr-8")}
+								className={cn("w-24", unit && "pr-8")}
 							/>
 							{unit && (
 								<span className="absolute top-0 right-0 bottom-0 flex items-center rounded-r-md bg-muted px-2 text-muted-foreground text-sm">
@@ -208,7 +208,7 @@ export function DataTableSliderFilter<TData>({
 								max={max}
 								value={range[1]?.toString()}
 								onChange={onToInputChange}
-								className={cn("h-8 w-24", unit && "pr-8")}
+								className={cn("w-24", unit && "pr-8")}
 							/>
 							{unit && (
 								<span className="absolute top-0 right-0 bottom-0 flex items-center rounded-r-md bg-muted px-2 text-muted-foreground text-sm">

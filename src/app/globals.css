@@ -334,11 +334,13 @@
 		outline: none;
 	}
 
+	/* One focus style (QA 2026-11-28 S-06, D10): the primitives' 3px opaque
+	   ring-ring, flush with the border, drawn as an outline so an element's
+	   own shadow utilities cannot replace it. It was a 2px outline offset 2px
+	   inside a 4px ring/20 halo, beside the primitives' 3px ring. */
 	*:focus-visible {
-		outline: 2px solid var(--color-ring);
-		outline-offset: 2px;
-		box-shadow: 0 0 0 4px
-			color-mix(in oklch, var(--color-ring) 20%, transparent);
+		outline: 3px solid var(--color-ring);
+		outline-offset: 0;
 	}
 
 	::selection {

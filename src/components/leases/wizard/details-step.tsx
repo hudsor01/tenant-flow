@@ -41,15 +41,30 @@ export function DetailsStep({ data, onChange, errors }: DetailsStepProps) {
 		onChange({ ...data, [field]: value });
 	};
 
+	// B-06: a utility is either included in rent or the tenant's, never both.
+	// Checking it in one list removes it from the other (the schema rejects an
+	// overlap too, for data that reaches it any other way).
 	const toggleUtility = (
 		field: "utilities_included" | "tenant_responsible_utilities",
 		utility: string,
 	) => {
+		const other =
+			field === "utilities_included"
+				? "tenant_responsible_utilities"
+				: "utilities_included";
 		const current = data[field] || [];
-		const updated = current.includes(utility)
-			? current.filter((u) => u !== utility)
-			: [...current, utility];
-		handleChange(field, updated);
+		if (current.includes(utility)) {
+			handleChange(
+				field,
+				current.filter((u) => u !== utility),
+			);
+			return;
+		}
+		onChange({
+			...data,
+			[field]: [...current, utility],
+			[other]: (data[other] || []).filter((u) => u !== utility),
+		});
 	};
 
 	const dollarsToDisplay = (value: number | undefined) =>
@@ -230,6 +245,9 @@ export function DetailsStep({ data, onChange, errors }: DetailsStepProps) {
 								</div>
 							))}
 						</div>
+						{errors?.tenant_responsible_utilities ? (
+							<FieldError>{errors.tenant_responsible_utilities}</FieldError>
+						) : null}
 					</div>
 				</div>
 			</div>

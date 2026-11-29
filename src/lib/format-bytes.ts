@@ -29,3 +29,14 @@ export function formatBytes(bytes: number | null | undefined): string {
 	if (roundedMb < KB) return `${(bytes / MB).toFixed(1)} MB`;
 	return `${(bytes / GB).toFixed(1)} GB`;
 }
+
+/**
+ * A size LIMIT as the owner reads it: a whole number of MB or KB without a
+ * decimal ("10 MB", not "10.0 MB" or the decimal-unit "10.49 MB" the dropzone
+ * showed for 10 MiB, L-15); any other size as `formatBytes` writes it.
+ */
+export function formatSizeLimit(bytes: number): string {
+	if (bytes >= MB && bytes % MB === 0) return `${bytes / MB} MB`;
+	if (bytes >= KB && bytes < MB && bytes % KB === 0) return `${bytes / KB} KB`;
+	return formatBytes(bytes);
+}

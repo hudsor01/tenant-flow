@@ -1,11 +1,11 @@
 "use client";
 
 import type { ColumnDef } from "@tanstack/react-table";
-import { unitStatusLabel } from "#app/(owner)/properties/units/components/unit-status-badge";
 import { DataTable } from "#components/data-table/data-table";
 import { DataTableToolbar } from "#components/data-table/data-table-toolbar";
 import { Badge } from "#components/ui/badge";
 import { useClientDataTable } from "#hooks/use-client-data-table";
+import { unitStatusLabel } from "#lib/constants/status-types";
 import { formatCurrency, formatNumber } from "#lib/utils/currency";
 import type { PropertyUnitDetail } from "#types/analytics";
 

@@ -40,8 +40,8 @@ export function useUpdatePropertyMutation() {
 				propertyQueries.lists(),
 				unitQueries.lists(),
 				// PROP-02: the dashboard queries ownerDashboardKeys.analytics
-				// .pageData(); analytics.stats() is never queried, so a rename
-				// never refreshed it. Use the broad prefix like create/delete.
+				// .pageData(); the never-queried stats key this once named left a
+				// rename unrefreshed. Use the broad prefix like create/delete.
 				ownerDashboardKeys.all,
 			],
 			updateDetail: (property) => ({
@@ -64,8 +64,11 @@ export function useDeletePropertyMutation() {
 	return useMutation({
 		...propertyMutations.delete(),
 		...createMutationCallbacks<void, string>(queryClient, {
+			// selectOptions sits outside lists(): without it the lease wizard
+			// kept offering the deleted property.
 			invalidate: [
 				propertyQueries.lists(),
+				propertyQueries.selectOptions().queryKey,
 				unitQueries.lists(),
 				ownerDashboardKeys.all,
 			],

@@ -447,13 +447,13 @@ test.describe("Statement exports (66.2-39 VD-58)", () => {
 			"Total Liabilities": "420.00",
 			"Total Equity": "4240.50",
 		});
-		// The default selection is the current month, so the sheet is as of its
-		// last day, read in the browser's own time zone.
+		// The default selection is the current month, which is still running,
+		// so the sheet is as of today (never its future last day, QA 2026-11-28
+		// L-08), read in the browser's own time zone.
 		const expectedAsOf = await page.evaluate(() => {
 			const now = new Date();
-			const last = new Date(now.getFullYear(), now.getMonth() + 1, 0);
 			const pad = (n: number) => String(n).padStart(2, "0");
-			return `${last.getFullYear()}-${pad(last.getMonth() + 1)}-${pad(last.getDate())}`;
+			return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 		});
 
 		const { name, header, body } = await downloadCsv(page, exportButton);

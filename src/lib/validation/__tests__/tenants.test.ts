@@ -4,7 +4,7 @@ import {
 	addTenantSchema,
 	bulkDeleteTenantsSchema,
 	emergencyContactSchema,
-	tenantEmergencyContactEditSchema,
+	tenantEditSchema,
 	tenantFormSchema,
 	tenantInputSchema,
 	tenantQuerySchema,
@@ -219,10 +219,17 @@ describe("emergencyContactSchema", () => {
 		).toBe(false);
 	});
 });
-describe("tenantEmergencyContactEditSchema (TEN-05)", () => {
+const CONTACT = {
+	first_name: "Jane",
+	last_name: "Doe",
+	email: "jane@example.com",
+	phone: "",
+};
+describe("tenantEditSchema (TEN-05, L-14)", () => {
 	it("accepts all-empty values (owner clears every field)", () => {
 		expect(
-			tenantEmergencyContactEditSchema.safeParse({
+			tenantEditSchema.safeParse({
+				...CONTACT,
 				emergency_contact_name: "",
 				emergency_contact_phone: "",
 				emergency_contact_relationship: "",
@@ -231,7 +238,8 @@ describe("tenantEmergencyContactEditSchema (TEN-05)", () => {
 	});
 	it("accepts a name-only edit (phone + relationship empty)", () => {
 		expect(
-			tenantEmergencyContactEditSchema.safeParse({
+			tenantEditSchema.safeParse({
+				...CONTACT,
 				emergency_contact_name: "Jane",
 				emergency_contact_phone: "",
 				emergency_contact_relationship: "",
@@ -240,7 +248,8 @@ describe("tenantEmergencyContactEditSchema (TEN-05)", () => {
 	});
 	it("accepts a valid non-empty phone", () => {
 		expect(
-			tenantEmergencyContactEditSchema.safeParse({
+			tenantEditSchema.safeParse({
+				...CONTACT,
 				emergency_contact_name: "Jane",
 				emergency_contact_phone: "555-123-4567",
 				emergency_contact_relationship: "Spouse",
@@ -249,7 +258,8 @@ describe("tenantEmergencyContactEditSchema (TEN-05)", () => {
 	});
 	it("rejects a non-empty phone that is too short", () => {
 		expect(
-			tenantEmergencyContactEditSchema.safeParse({
+			tenantEditSchema.safeParse({
+				...CONTACT,
 				emergency_contact_name: "",
 				emergency_contact_phone: "123",
 				emergency_contact_relationship: "",
@@ -258,16 +268,64 @@ describe("tenantEmergencyContactEditSchema (TEN-05)", () => {
 	});
 	it("rejects a name over 100 chars", () => {
 		expect(
-			tenantEmergencyContactEditSchema.safeParse({
+			tenantEditSchema.safeParse({
+				...CONTACT,
 				emergency_contact_name: "x".repeat(101),
 				emergency_contact_phone: "",
 				emergency_contact_relationship: "",
 			}).success,
 		).toBe(false);
 	});
+	it("requires the tenant's first name, last name and email (L-14)", () => {
+		const empty = {
+			emergency_contact_name: "",
+			emergency_contact_phone: "",
+			emergency_contact_relationship: "",
+		};
+		const r = tenantEditSchema.safeParse({
+			...empty,
+			first_name: " ",
+			last_name: "",
+			email: "not-an-email",
+			phone: "",
+		});
+		expect(r.success).toBe(false);
+		if (!r.success)
+			expect(
+				Object.fromEntries(
+					r.error.issues.map((i) => [i.path.join("."), i.message]),
+				),
+			).toEqual({
+				first_name: "First name is required",
+				last_name: "Last name is required",
+				email: "Valid email is required",
+			});
+	});
+	it("accepts an empty phone or a valid one, never a short one (L-14)", () => {
+		const empty = {
+			emergency_contact_name: "",
+			emergency_contact_phone: "",
+			emergency_contact_relationship: "",
+		};
+		expect(tenantEditSchema.safeParse({ ...CONTACT, ...empty }).success).toBe(
+			true,
+		);
+		expect(
+			tenantEditSchema.safeParse({
+				...CONTACT,
+				...empty,
+				phone: "555-123-4567",
+			}).success,
+		).toBe(true);
+		expect(
+			tenantEditSchema.safeParse({ ...CONTACT, ...empty, phone: "123" })
+				.success,
+		).toBe(false);
+	});
 	it("rejects a relationship over 50 chars", () => {
 		expect(
-			tenantEmergencyContactEditSchema.safeParse({
+			tenantEditSchema.safeParse({
+				...CONTACT,
 				emergency_contact_name: "",
 				emergency_contact_phone: "",
 				emergency_contact_relationship: "x".repeat(51),

@@ -168,7 +168,7 @@ export function Dashboard({
 							<button
 								type="button"
 								key={action.action}
-								className="flex h-auto items-center gap-3 p-3 text-left border border-border rounded-lg hover:bg-muted/50 transition-colors"
+								className="flex h-auto items-center gap-3 p-3 text-left border border-border rounded-lg outline-none hover:bg-muted/50 transition-colors focus-visible:ring-[3px] focus-visible:ring-ring"
 								onClick={() => handleAction(action.action)}
 							>
 								<div className="flex size-9 shrink-0 items-center justify-center rounded-md bg-muted">

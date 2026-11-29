@@ -330,6 +330,10 @@ export function MaintenanceKanban({ initialRequests }: MaintenanceKanbanProps) {
 					queryClient.invalidateQueries({
 						queryKey: maintenanceQueries.stats().queryKey,
 					}),
+					// The move wrote a status-history row for the request's timeline.
+					queryClient.invalidateQueries({
+						queryKey: maintenanceQueries.statusHistories(),
+					}),
 					queryClient.invalidateQueries({ queryKey: ownerDashboardKeys.all }),
 				]);
 				clearStatusOverride(requestId);

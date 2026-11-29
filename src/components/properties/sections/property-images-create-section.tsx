@@ -2,7 +2,11 @@
 
 import { CheckCircle, Loader2, Upload, X } from "lucide-react";
 import type { DropzoneInputProps, DropzoneRootProps } from "react-dropzone";
+import { formatSizeLimit } from "#lib/format-bytes";
 import { cn } from "#lib/utils";
+import { PROPERTY_IMAGE_LIMITS } from "../property-image-limits";
+
+const MAX_SIZE_LABEL = formatSizeLimit(PROPERTY_IMAGE_LIMITS.maxFileSizeBytes);
 
 export type FileUploadStatus = "pending" | "uploading" | "success" | "error";
 
@@ -35,7 +39,8 @@ export function PropertyImagesCreateSection({
 			<h3 className="typography-large">Property Images (Optional)</h3>
 			<p className="text-sm text-muted-foreground">
 				Add photos to showcase your property. Images will be uploaded after
-				property creation. (Max 10 files, 10MB each)
+				property creation. (Up to {PROPERTY_IMAGE_LIMITS.maxFiles} files,{" "}
+				{MAX_SIZE_LABEL} each)
 			</p>
 
 			<div
@@ -58,7 +63,7 @@ export function PropertyImagesCreateSection({
 								: "Drag & drop images here, or click to browse"}
 						</p>
 						<p className="mb-0 text-xs text-muted-foreground">
-							JPG, PNG, WebP, or GIF (max 10MB each)
+							JPG, PNG, WebP, or GIF (max {MAX_SIZE_LABEL} each)
 						</p>
 					</div>
 				) : (

@@ -10,6 +10,7 @@ import {
 	AlertDialogHeader,
 	AlertDialogTitle,
 } from "#components/ui/alert-dialog";
+import type { useDeleteFocusReturn } from "#hooks/use-delete-focus-return";
 import type { Unit } from "#types/core";
 
 interface UnitDeleteDialogProps {
@@ -17,6 +18,8 @@ interface UnitDeleteDialogProps {
 	isPending: boolean;
 	onConfirm: () => void;
 	onCancel: () => void;
+	/** Where focus goes on close (C-01): the units card after a delete. */
+	focusReturn?: ReturnType<typeof useDeleteFocusReturn>["contentProps"];
 }
 
 export function UnitDeleteDialog({
@@ -24,6 +27,7 @@ export function UnitDeleteDialog({
 	isPending,
 	onConfirm,
 	onCancel,
+	focusReturn,
 }: UnitDeleteDialogProps) {
 	return (
 		<AlertDialog
@@ -32,7 +36,7 @@ export function UnitDeleteDialog({
 				if (!open) onCancel();
 			}}
 		>
-			<AlertDialogContent>
+			<AlertDialogContent {...focusReturn}>
 				<AlertDialogHeader>
 					<AlertDialogTitle>
 						{deletingUnit?.unit_number

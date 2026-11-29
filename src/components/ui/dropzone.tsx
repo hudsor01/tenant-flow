@@ -3,26 +3,10 @@
 import { CheckCircle, File, Loader2, Upload, X } from "lucide-react";
 import { createContext, type PropsWithChildren, useContext } from "react";
 import { Button } from "#components/ui/button";
+import { IconButton } from "#components/ui/icon-button";
 import { type UseSupabaseUploadReturn } from "#hooks/use-supabase-upload";
+import { formatBytes, formatSizeLimit } from "#lib/format-bytes";
 import { cn } from "#lib/utils";
-
-const formatBytes = (
-	bytes: number,
-	decimals = 2,
-	size?: "bytes" | "KB" | "MB" | "GB" | "TB" | "PB" | "EB" | "ZB" | "YB",
-) => {
-	const k = 1000;
-	const dm = decimals < 0 ? 0 : decimals;
-	const sizes = ["bytes", "KB", "MB", "GB", "TB", "PB", "EB", "ZB", "YB"];
-
-	if (bytes === 0 || bytes === undefined)
-		return size !== undefined ? `0 ${size}` : "0 bytes";
-	const i =
-		size !== undefined
-			? sizes.indexOf(size)
-			: Math.floor(Math.log(bytes) / Math.log(k));
-	return parseFloat((bytes / Math.pow(k, i)).toFixed(dm)) + " " + sizes[i];
-};
 
 type DropzoneContextType = Omit<
 	UseSupabaseUploadReturn,
@@ -139,7 +123,7 @@ const DropzoneContent = ({ className }: { className?: string }) => {
 									{file.errors
 										.map((e) =>
 											e.message.startsWith("File is larger than")
-												? `File is larger than ${formatBytes(maxFileSize, 2)} (Size: ${formatBytes(file.size, 2)})`
+												? `File is larger than ${formatSizeLimit(maxFileSize)} (Size: ${formatBytes(file.size)})`
 												: e.message,
 										)
 										.join(", ")}
@@ -158,7 +142,7 @@ const DropzoneContent = ({ className }: { className?: string }) => {
 								</p>
 							) : (
 								<p className="mb-0 text-caption text-muted-foreground">
-									{formatBytes(file.size, 2)}
+									{formatBytes(file.size)}
 								</p>
 							)}
 						</div>
@@ -169,16 +153,15 @@ const DropzoneContent = ({ className }: { className?: string }) => {
 						    an untyped button submits it: removing a file or uploading
 						    saved the form too. */}
 						{!loading && !isSuccessfullyUploaded && (
-							<Button
+							<IconButton
 								type="button"
-								size="icon"
 								variant="link"
-								aria-label={`Remove ${file.name}`}
+								label={`Remove ${file.name}`}
 								className="shrink-0 justify-self-end text-muted-foreground hover:text-foreground"
 								onClick={() => handleRemoveFile(file.name)}
 							>
 								<X />
-							</Button>
+							</IconButton>
 						)}
 					</div>
 				);
@@ -224,8 +207,15 @@ const DropzoneEmptyState = ({ className }: { className?: string }) => {
 		<div className={cn("flex flex-col items-center gap-y-2", className)}>
 			<Upload size={20} className="text-muted-foreground" />
 			<p className="mb-0 text-sm">
-				Upload{maxFiles && maxFiles > 1 ? ` ${maxFiles}` : ""} file
-				{!maxFiles || maxFiles > 1 ? "s" : ""}
+				{/* L-15: a limit, not a count ("Upload 10 files" read as a
+				    requirement). File sizes and the size limit are binary units
+				    (#lib/format-bytes): the decimal-unit copy this file kept read
+				    10 MiB as "10.49 MB". */}
+				{maxFiles === 1
+					? "Upload a file"
+					: maxFiles && maxFiles > 1
+						? `Upload up to ${maxFiles} files`
+						: "Upload files"}
 			</p>
 			<div className="flex flex-col items-center gap-y-1">
 				<p className="mb-0 text-caption text-muted-foreground">
@@ -250,7 +240,7 @@ const DropzoneEmptyState = ({ className }: { className?: string }) => {
 				</p>
 				{maxFileSize !== Number.POSITIVE_INFINITY && (
 					<p className="mb-0 text-caption text-muted-foreground">
-						Maximum file size: {formatBytes(maxFileSize, 2)}
+						Maximum file size: {formatSizeLimit(maxFileSize)}
 					</p>
 				)}
 			</div>

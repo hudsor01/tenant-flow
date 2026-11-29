@@ -3,7 +3,6 @@
 import { Calendar } from "lucide-react";
 import type { SubmitEvent } from "react";
 import { useState } from "react";
-import { toast } from "sonner";
 import { Button } from "#components/ui/button";
 import {
 	Dialog,
@@ -14,11 +13,11 @@ import {
 	DialogTitle,
 	DialogTrigger,
 } from "#components/ui/dialog";
-import { Field, FieldLabel } from "#components/ui/field";
-import { Input } from "#components/ui/input";
 import { useMaintenanceRequestUpdateMutation } from "#hooks/api/use-maintenance";
 import { formatLocalYmd } from "#lib/formatters/date";
+import { useAppForm } from "#lib/forms/form-hook";
 import { createLogger } from "#lib/frontend-logger";
+import { scheduledDateFieldSchema } from "#lib/validation/maintenance";
 
 const logger = createLogger({ component: "ScheduleDialog" });
 
@@ -35,27 +34,31 @@ export function ScheduleDialog({
 }: ScheduleDialogProps) {
 	const [open, setOpen] = useState(false);
 	const updateMutation = useMaintenanceRequestUpdateMutation();
-	const [scheduledDate, setScheduledDate] = useState(
-		currentDate ? new Date(currentDate).toISOString().split("T")[0] : "",
-	);
+	const form = useAppForm({
+		defaultValues: {
+			scheduled_date: currentDate
+				? (new Date(currentDate).toISOString().split("T")[0] ?? "")
+				: "",
+		},
+		// The field validator has passed by the time this runs: a missing or past
+		// date shows inline under the field (A-04) instead of as a toast.
+		onSubmit: async ({ value }) => {
+			try {
+				await updateMutation.mutateAsync({
+					id: maintenanceId,
+					data: { scheduled_date: value.scheduled_date },
+				});
+				setOpen(false);
+				onSuccess();
+			} catch (error) {
+				logger.error("Failed to schedule work", { error });
+			}
+		},
+	});
 
-	const handleSubmit = async (e: SubmitEvent) => {
+	const handleSubmit = (e: SubmitEvent) => {
 		e.preventDefault();
-		if (!scheduledDate) {
-			toast.error("Please select a date");
-			return;
-		}
-
-		try {
-			await updateMutation.mutateAsync({
-				id: maintenanceId,
-				data: { scheduled_date: scheduledDate },
-			});
-			setOpen(false);
-			onSuccess();
-		} catch (error) {
-			logger.error("Failed to schedule work", { error });
-		}
+		form.handleSubmit();
 	};
 
 	return (
@@ -73,18 +76,22 @@ export function ScheduleDialog({
 						Select a date to schedule this maintenance work.
 					</DialogDescription>
 				</DialogHeader>
-				<form onSubmit={handleSubmit} className="space-y-4">
-					<Field>
-						<FieldLabel htmlFor="schedule_date">Date *</FieldLabel>
-						<Input
-							id="schedule_date"
-							type="date"
-							value={scheduledDate}
-							onChange={(e) => setScheduledDate(e.target.value)}
-							min={formatLocalYmd(new Date())}
-							required
-						/>
-					</Field>
+				{/* noValidate: the browser's own bubble would pre-empt the inline
+				    field message. */}
+				<form onSubmit={handleSubmit} className="space-y-4" noValidate>
+					<form.AppField
+						name="scheduled_date"
+						validators={{ onChange: scheduledDateFieldSchema }}
+					>
+						{(field) => (
+							<field.TextField
+								id="schedule_date"
+								label="Date *"
+								type="date"
+								min={formatLocalYmd(new Date())}
+							/>
+						)}
+					</form.AppField>
 					<DialogFooter>
 						<Button
 							type="button"

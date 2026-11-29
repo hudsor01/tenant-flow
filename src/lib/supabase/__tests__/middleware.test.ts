@@ -139,6 +139,34 @@ describe("updateSession", () => {
 		expect(options.cookies.remove).toBeUndefined();
 	});
 
+	it("forwards the browser's user agent to GoTrue (L-21)", async () => {
+		const request = new RealNextRequest(
+			new URL("/dashboard", "http://localhost:3050"),
+			{ headers: { "user-agent": "Mozilla/5.0 (Macintosh) Chrome/131.0" } },
+		);
+		await updateSession(request);
+
+		const [, , options] = mockCreateServerClient.mock.calls[0] as [
+			string,
+			string,
+			{ global?: { headers?: Record<string, string> } },
+		];
+		expect(options.global?.headers).toEqual({
+			"user-agent": "Mozilla/5.0 (Macintosh) Chrome/131.0",
+		});
+	});
+
+	it("forwards an empty user agent when the request has none", async () => {
+		await updateSession(buildRequest("/dashboard"));
+
+		const [, , options] = mockCreateServerClient.mock.calls[0] as [
+			string,
+			string,
+			{ global?: { headers?: Record<string, string> } },
+		];
+		expect(options.global?.headers).toEqual({ "user-agent": "" });
+	});
+
 	it("setAll callback updates both request.cookies AND response (cookie sync)", async () => {
 		const request = buildRequest("/dashboard");
 		await updateSession(request);

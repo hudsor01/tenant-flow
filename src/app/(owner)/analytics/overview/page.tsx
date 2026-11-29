@@ -169,9 +169,9 @@ export default function AnalyticsPage() {
 					<div className="bg-card border border-border rounded-lg p-6">
 						<div className="flex items-center justify-between mb-6">
 							<div>
-								<h3 className="font-medium text-foreground">
+								<h2 className="font-medium text-foreground text-title-3 tracking-normal">
 									Top Performing Properties
-								</h3>
+								</h2>
 								<p className="mb-0 text-sm text-muted-foreground">
 									Ranked by scheduled monthly rent
 								</p>

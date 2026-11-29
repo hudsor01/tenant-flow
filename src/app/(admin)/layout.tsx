@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AccountProviders } from "#components/account-providers";
+import { AfterCacheRestore } from "#components/after-cache-restore";
 import { createClient } from "#lib/supabase/server";
+import AdminLoading from "./loading";
 
 // Auth-walled, admin-only. Block search engines from indexing admin pages.
 export const metadata: Metadata = {
@@ -57,7 +59,11 @@ export default async function AdminLayout({
 				</div>
 			</header>
 			<main id="main-content">
-				<AccountProviders>{children}</AccountProviders>
+				<AccountProviders>
+					<AfterCacheRestore fallback={<AdminLoading />}>
+						{children}
+					</AfterCacheRestore>
+				</AccountProviders>
 			</main>
 		</div>
 	);

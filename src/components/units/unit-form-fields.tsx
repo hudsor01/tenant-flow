@@ -3,19 +3,24 @@
 import { DollarSign } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { Button } from "#components/ui/button";
+import { UNIT_STATUS_LABELS } from "#lib/constants/status-types";
 import { withForm } from "#lib/forms/form-hook";
 import { cn } from "#lib/utils";
+import { unitFormFieldSchemas } from "#lib/validation/units";
 import type { Property as SharedProperty } from "#types/core";
 import { unitFormOptions } from "./unit-form-options";
 
 type Property = Pick<SharedProperty, "id" | "name">;
 
-const STATUS_OPTIONS = [
-	{ value: "available", label: "Vacant" },
-	{ value: "occupied", label: "Occupied" },
-	{ value: "maintenance", label: "Maintenance" },
-	{ value: "reserved", label: "Reserved" },
-];
+const STATUS_OPTIONS = (
+	["available", "occupied", "maintenance", "reserved"] as const
+).map((value) => ({ value, label: UNIT_STATUS_LABELS[value] }));
+
+// A new unit starts Vacant or under Maintenance, the rule the property detail's
+// add-unit drawer held before it routed here (C-02).
+const CREATE_STATUS_OPTIONS = STATUS_OPTIONS.filter(
+	(option) => option.value === "available" || option.value === "maintenance",
+);
 
 export const UnitFormFields = withForm({
 	...unitFormOptions,
@@ -41,7 +46,10 @@ export const UnitFormFields = withForm({
 		return (
 			<>
 				<div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-					<form.AppField name="property_id">
+					<form.AppField
+						name="property_id"
+						validators={{ onChange: unitFormFieldSchemas.property_id }}
+					>
 						{(field) => (
 							<field.SelectField
 								label="Property *"
@@ -51,7 +59,10 @@ export const UnitFormFields = withForm({
 						)}
 					</form.AppField>
 
-					<form.AppField name="unit_number">
+					<form.AppField
+						name="unit_number"
+						validators={{ onChange: unitFormFieldSchemas.unit_number }}
+					>
 						{(field) => (
 							<field.TextField
 								label="Unit Number *"
@@ -63,13 +74,19 @@ export const UnitFormFields = withForm({
 				</div>
 
 				<div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-					<form.AppField name="bedrooms">
+					<form.AppField
+						name="bedrooms"
+						validators={{ onChange: unitFormFieldSchemas.bedrooms }}
+					>
 						{(field) => (
 							<field.TextField label="Bedrooms *" type="number" min="0" />
 						)}
 					</form.AppField>
 
-					<form.AppField name="bathrooms">
+					<form.AppField
+						name="bathrooms"
+						validators={{ onChange: unitFormFieldSchemas.bathrooms }}
+					>
 						{(field) => (
 							<field.TextField
 								label="Bathrooms *"
@@ -80,20 +97,26 @@ export const UnitFormFields = withForm({
 						)}
 					</form.AppField>
 
-					<form.AppField name="square_feet">
+					<form.AppField
+						name="square_feet"
+						validators={{ onChange: unitFormFieldSchemas.square_feet }}
+					>
 						{(field) => (
 							<field.TextField
-								label="Square Feet"
+								label="Square Feet (Optional)"
 								type="number"
 								min="0"
-								placeholder="Optional"
+								placeholder="e.g., 850"
 							/>
 						)}
 					</form.AppField>
 				</div>
 
 				<div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-					<form.AppField name="rent_amount">
+					<form.AppField
+						name="rent_amount"
+						validators={{ onChange: unitFormFieldSchemas.rent_amount }}
+					>
 						{(field) => (
 							<field.IconInputField
 								label="Monthly Rent *"
@@ -107,9 +130,17 @@ export const UnitFormFields = withForm({
 					</form.AppField>
 
 					<form.AppField name="status">
-						{(field) => (
-							<field.SelectField label="Status *" options={STATUS_OPTIONS} />
-						)}
+						{(field) =>
+							mode === "create" ? (
+								<field.SelectField
+									label="Status *"
+									options={CREATE_STATUS_OPTIONS}
+									description={`Only ${UNIT_STATUS_LABELS.available} or ${UNIT_STATUS_LABELS.maintenance} can be set for new units`}
+								/>
+							) : (
+								<field.SelectField label="Status *" options={STATUS_OPTIONS} />
+							)
+						}
 					</form.AppField>
 				</div>
 

@@ -45,6 +45,9 @@ interface AxisProps {
 	dataKey?: string;
 	yAxisId?: string;
 	tickFormatter?: (value: number, index: number) => string;
+	interval?: number | string;
+	domain?: readonly unknown[];
+	allowDecimals?: boolean;
 }
 
 interface TooltipProps {
@@ -100,12 +103,30 @@ export const Bar = ({ dataKey, fill, stroke, name }: BarProps) => (
 	/>
 );
 
-export const XAxis = ({ dataKey }: AxisProps) => (
-	<g data-testid="x-axis" data-key={dataKey} />
+export const XAxis = ({ dataKey, interval }: AxisProps) => (
+	<g
+		data-testid="x-axis"
+		data-key={dataKey}
+		data-interval={interval === undefined ? undefined : String(interval)}
+	/>
 );
 
-export const YAxis = ({ dataKey, yAxisId, tickFormatter }: AxisProps) => (
-	<g data-testid="y-axis" data-key={dataKey} data-axis-id={yAxisId}>
+export const YAxis = ({
+	dataKey,
+	yAxisId,
+	tickFormatter,
+	domain,
+	allowDecimals,
+}: AxisProps) => (
+	<g
+		data-testid="y-axis"
+		data-key={dataKey}
+		data-axis-id={yAxisId}
+		data-domain={domain === undefined ? undefined : JSON.stringify(domain)}
+		data-allow-decimals={
+			allowDecimals === undefined ? undefined : String(allowDecimals)
+		}
+	>
 		{probe.yTicks?.map((tick, index) => (
 			<text key={tick} data-testid="y-tick">
 				{tickFormatter ? tickFormatter(tick, index) : String(tick)}

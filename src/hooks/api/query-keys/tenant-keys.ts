@@ -53,9 +53,10 @@ export interface TenantEmailMatch {
 
 // Landlord-managed tenants are records, never auth users, so the dead
 // tenants.user_id FK embed was removed (LEGACY-TENANT-06). Display fields come
-// from the tenant's own first_name/last_name/email/phone columns.
-const TENANT_WITH_LEASE_SELECT =
-	"*, lease_tenants(lease_id, is_primary, leases(id, lease_status, start_date, end_date, rent_amount, security_deposit, unit_id, primary_tenant_id, owner_user_id, units(id, unit_number, bedrooms, bathrooms, square_feet, rent_amount, property_id, properties(id, name, address_line1, address_line2, city, state, postal_code))))";
+// from the tenant's own first_name/last_name/email/phone columns. The tenant's
+// own columns are TENANT_BASE_SELECT, exactly what TenantPostgrestRow and
+// mapTenantRow read, not `*` (QA 2026-11-28 API-05).
+const TENANT_WITH_LEASE_SELECT = `${TENANT_BASE_SELECT}, lease_tenants(lease_id, is_primary, leases(id, lease_status, start_date, end_date, rent_amount, security_deposit, unit_id, primary_tenant_id, owner_user_id, units(id, unit_number, bedrooms, bathrooms, square_feet, rent_amount, property_id, properties(id, name, address_line1, address_line2, city, state, postal_code))))`;
 
 /**
  * Tenant query factory

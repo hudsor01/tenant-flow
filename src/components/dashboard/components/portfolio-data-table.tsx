@@ -101,7 +101,7 @@ export function PortfolioDataTable({
 
 	return (
 		<BlurFade delay={0.4}>
-			<div className="overflow-hidden rounded-md border border-border bg-card">
+			<div className="overflow-hidden rounded-lg border border-border bg-card">
 				<PortfolioDataTableToolbar
 					table={table}
 					viewMode={viewMode}

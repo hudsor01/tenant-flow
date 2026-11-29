@@ -13,10 +13,22 @@ import { Textarea } from "#components/ui/textarea";
 import { useAllTenants } from "#hooks/api/use-tenant";
 import type { useMaintenanceForm } from "#hooks/use-maintenance-form";
 import { MAINTENANCE_PRIORITY_OPTIONS } from "#lib/constants/status-types";
-import { optionalWholeDollarStringSchema } from "#lib/validation/common";
+import {
+	optionalWholeDollarStringSchema,
+	requiredUuidSelectionSchema,
+} from "#lib/validation/common";
 import { maintenanceRequestCreateSchema } from "#lib/validation/maintenance";
 import type { MaintenancePriority, Property, Unit } from "#types/core";
 import { VendorSelect } from "./vendor-select";
+
+// B-07: the form stores "" until a unit/tenant is picked, so the create
+// schema's bare uuid rule ("Invalid UUID format") would be the empty-field
+// message. Both stay required: maintenance_requests.unit_id/tenant_id are
+// NOT NULL.
+const unitSelectionSchema = requiredUuidSelectionSchema("Select a unit");
+const tenantSelectionSchema = requiredUuidSelectionSchema(
+	"Select the tenant who reported this",
+);
 
 interface MaintenanceFormFieldsProps {
 	form: ReturnType<typeof useMaintenanceForm>;
@@ -65,15 +77,15 @@ export function MaintenanceFormFields({
 	return (
 		<>
 			{/* Unit Selection */}
-			{/* FORMFIX-05: required-field validators derived from the create schema
-			    so empty/invalid unit/title/description surface FIELD errors before
-			    the mutation (no raw PostgREST uuid error). Field-level only — the
-			    whole schema must not validate the string-typed estimated_cost. */}
+			{/* FORMFIX-05: required-field validators so empty/invalid
+			    unit/title/description surface FIELD errors before the mutation (no
+			    raw PostgREST uuid error). Field-level only — the whole schema must
+			    not validate the string-typed estimated_cost. */}
 			<form.Field
 				name="unit_id"
 				validators={{
-					onChange: maintenanceRequestCreateSchema.shape.unit_id,
-					onSubmit: maintenanceRequestCreateSchema.shape.unit_id,
+					onChange: unitSelectionSchema,
+					onSubmit: unitSelectionSchema,
 				}}
 			>
 				{(field) => (
@@ -123,8 +135,8 @@ export function MaintenanceFormFields({
 			<form.Field
 				name="tenant_id"
 				validators={{
-					onChange: maintenanceRequestCreateSchema.shape.tenant_id,
-					onSubmit: maintenanceRequestCreateSchema.shape.tenant_id,
+					onChange: tenantSelectionSchema,
+					onSubmit: tenantSelectionSchema,
 				}}
 			>
 				{(field) => (

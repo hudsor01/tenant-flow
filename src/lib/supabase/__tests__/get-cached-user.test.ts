@@ -26,7 +26,12 @@ vi.mock("#env", () => ({
 }));
 
 import { QueryClient } from "@tanstack/react-query";
-import { getCachedUser, setQueryClientRef } from "../get-cached-user";
+import { authKeys } from "#hooks/api/use-auth";
+import {
+	authUserQueryOptions,
+	getCachedUser,
+	setQueryClientRef,
+} from "../get-cached-user";
 
 // ── Tests ──────────────────────────────────────────────────
 
@@ -123,6 +128,74 @@ describe("getCachedUser", () => {
 		const user = await getCachedUser();
 
 		expect(user).toEqual(mockUser);
+		expect(mockGetUser).toHaveBeenCalledOnce();
+	});
+});
+
+describe("getCachedUser shares one getUser() per miss (QA 2026-11-28 API-02)", () => {
+	const user = { id: "user-9", email: "nine@example.com" };
+
+	beforeEach(() => {
+		vi.clearAllMocks();
+		setQueryClientRef(null);
+		mockGetUser.mockResolvedValue({ data: { user }, error: null });
+	});
+
+	it("keys the shared query on authKeys.user()", () => {
+		expect(authUserQueryOptions().queryKey).toEqual(authKeys.user());
+	});
+
+	it("sends one request for concurrent callers with no QueryClient", async () => {
+		const results = await Promise.all([
+			getCachedUser(),
+			getCachedUser(),
+			getCachedUser(),
+			getCachedUser(),
+		]);
+		expect(results).toEqual([user, user, user, user]);
+		expect(mockGetUser).toHaveBeenCalledOnce();
+
+		// Settled: the next miss asks again rather than replaying a stale answer.
+		await getCachedUser();
+		expect(mockGetUser).toHaveBeenCalledTimes(2);
+	});
+
+	it("sends one request for concurrent callers on an empty cache, and caches it", async () => {
+		const queryClient = new QueryClient();
+		setQueryClientRef(queryClient);
+
+		const results = await Promise.all([
+			getCachedUser(),
+			getCachedUser(),
+			getCachedUser(),
+			getCachedUser(),
+		]);
+		expect(results).toEqual([user, user, user, user]);
+		expect(mockGetUser).toHaveBeenCalledOnce();
+		expect(queryClient.getQueryData(authKeys.user())).toEqual(user);
+
+		await getCachedUser();
+		expect(mockGetUser).toHaveBeenCalledOnce();
+	});
+
+	it("joins the provider's own in-flight user query instead of sending another", async () => {
+		const queryClient = new QueryClient();
+		setQueryClientRef(queryClient);
+
+		const providerFetch = queryClient.query(authUserQueryOptions());
+		const user1 = await getCachedUser();
+		await providerFetch;
+
+		expect(user1).toEqual(user);
+		expect(mockGetUser).toHaveBeenCalledOnce();
+	});
+
+	it("re-checks a cached sign-out rather than trusting it", async () => {
+		const queryClient = new QueryClient();
+		queryClient.setQueryData(authKeys.user(), null);
+		setQueryClientRef(queryClient);
+
+		expect(await getCachedUser()).toEqual(user);
 		expect(mockGetUser).toHaveBeenCalledOnce();
 	});
 });

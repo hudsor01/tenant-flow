@@ -15,9 +15,6 @@ import { Input } from "#components/ui/input";
 import type { CreateDocumentCategoryInput } from "#hooks/api/query-keys/document-category-keys";
 import { cn } from "#lib/utils";
 
-const SLUG_INPUT_HINT =
-	"lowercase letters, numbers, and underscores only (1-50 chars)";
-const SLUG_FORMAT_RE = /^[a-z0-9_]+$/;
 const LABEL_MAX = 80;
 const SLUG_MAX = 50;
 
@@ -29,6 +26,23 @@ function asciiSlugify(label: string): string {
 		.slice(0, SLUG_MAX);
 }
 
+/**
+ * The stored key for a new category, derived from its name and never shown:
+ * owners see labels only (the key is an internal id the documents' category
+ * column holds). A name with no ASCII letters or digits gets "category"; a
+ * key another category holds ("Tax-return" beside "Tax return") gets the
+ * first free `_2`, `_3`, ... suffix, kept within the 50-character limit.
+ */
+function uniqueSlug(label: string, taken: ReadonlySet<string>): string {
+	const base = asciiSlugify(label) || "category";
+	if (!taken.has(base)) return base;
+	for (let n = 2; ; n++) {
+		const suffix = `_${n}`;
+		const candidate = `${base.slice(0, SLUG_MAX - suffix.length).replace(/_+$/, "")}${suffix}`;
+		if (!taken.has(candidate)) return candidate;
+	}
+}
+
 interface CategoryCreateDialogProps {
 	open: boolean;
 	onOpenChange: (open: boolean) => void;
@@ -37,10 +51,9 @@ interface CategoryCreateDialogProps {
 	/** Used to compute the new row's sort_order — defaults to max+10 to
 	 * append at the end of the list. */
 	defaultSortOrder: number;
-	/** Existing slugs in the user's taxonomy. Used for client-side
-	 * dedup so the user gets a friendly inline error before the RPC
-	 * round-trip surfaces a raw 23505 from the unique constraint. */
-	existingSlugs: ReadonlyArray<string>;
+	/** The owner's categories: their names, so a repeated name is refused
+	 * inline before the RPC, and their keys, so the new key is unique. */
+	existing: ReadonlyArray<{ slug: string; label: string }>;
 }
 
 export function CategoryCreateDialog({
@@ -49,120 +62,62 @@ export function CategoryCreateDialog({
 	onSubmit,
 	isPending,
 	defaultSortOrder,
-	existingSlugs,
+	existing,
 }: CategoryCreateDialogProps) {
 	const [label, setLabel] = useState("");
-	const [slug, setSlug] = useState("");
-	const [slugTouched, setSlugTouched] = useState(false);
 
-	// Reset form state whenever the dialog closes — single side effect so
-	// the cleanup path lives in one place rather than being duplicated
-	// across onOpenChange + Cancel-button handlers.
+	// Reset the name whenever the dialog closes.
 	useEffect(() => {
-		if (!open) {
-			setLabel("");
-			setSlug("");
-			setSlugTouched(false);
-		}
+		if (!open) setLabel("");
 	}, [open]);
 
-	function handleLabelChange(next: string) {
-		setLabel(next);
-		// Auto-derive slug from label until the user explicitly edits it.
-		// If they then clear the slug field, restore the auto-fill so
-		// they're not stuck with stale state (cycle-1 M-10).
-		if (!slugTouched) {
-			setSlug(asciiSlugify(next));
-		}
-	}
-
-	function handleSlugChange(next: string) {
-		if (next.length === 0) {
-			// Reset the touched flag so the auto-fill re-engages on the
-			// next label edit.
-			setSlugTouched(false);
-		} else {
-			setSlugTouched(true);
-		}
-		setSlug(next);
-	}
-
 	const trimmedLabel = label.trim();
-	// Client-side validation surfaces issues inline BEFORE the RPC round-
-	// trip, so users don't see a raw "duplicate key value violates
-	// unique constraint" toast for an obvious dupe (cycle-5 M-1) or a
-	// post-submit Zod rejection for a malformed slug (cycle-5 M-2).
-	const slugFormatValid = slug.length === 0 || SLUG_FORMAT_RE.test(slug);
-	const slugTooLong = slug.length > SLUG_MAX;
-	const slugDuplicate = slug.length > 0 && existingSlugs.includes(slug);
-	const slugError = !slugFormatValid
-		? `Slug must match ${SLUG_INPUT_HINT}.`
-		: slugTooLong
-			? `Slug must be 1-${SLUG_MAX} characters.`
-			: slugDuplicate
-				? "A category with this slug already exists."
-				: null;
-	const canSubmit =
-		!isPending &&
+	const nameTaken =
 		trimmedLabel.length > 0 &&
-		slug.length > 0 &&
-		slugFormatValid &&
-		!slugTooLong &&
-		!slugDuplicate;
+		existing.some(
+			(c) => c.label.trim().toLowerCase() === trimmedLabel.toLowerCase(),
+		);
+	const nameError = nameTaken
+		? "A category with this name already exists."
+		: null;
+	const canSubmit = !isPending && trimmedLabel.length > 0 && !nameTaken;
 
 	return (
 		<Dialog open={open} onOpenChange={onOpenChange}>
 			<DialogContent>
 				<DialogHeader>
 					<DialogTitle>New category</DialogTitle>
-					<DialogDescription>
-						Categories are private to your account. Slugs cannot be changed
-						after creation.
+					<DialogDescription className="mb-0">
+						Categories are private to your account. You can rename one at any
+						time.
 					</DialogDescription>
 				</DialogHeader>
-				<div className="space-y-4">
-					<div className="space-y-1">
-						<label htmlFor="new-cat-label" className="text-sm font-medium">
-							Label
-						</label>
-						<Input
-							id="new-cat-label"
-							value={label}
-							maxLength={LABEL_MAX}
-							onChange={(e) => handleLabelChange(e.target.value)}
-							placeholder="Warranty"
-							autoFocus
-						/>
-					</div>
-					<div className="space-y-1">
-						<label htmlFor="new-cat-slug" className="text-sm font-medium">
-							Slug
-						</label>
-						<Input
-							id="new-cat-slug"
-							value={slug}
-							maxLength={SLUG_MAX}
-							onChange={(e) => handleSlugChange(e.target.value)}
-							placeholder="warranty"
-							aria-describedby="new-cat-slug-hint"
-							aria-invalid={slugError !== null}
-							className={cn(
-								slugError !== null &&
-									"border-destructive focus-visible:ring-destructive",
-							)}
-						/>
+				<div className="space-y-1">
+					<label htmlFor="new-cat-label" className="text-sm font-medium">
+						Name
+					</label>
+					<Input
+						id="new-cat-label"
+						value={label}
+						maxLength={LABEL_MAX}
+						onChange={(e) => setLabel(e.target.value)}
+						placeholder="Warranty"
+						aria-describedby={nameError ? "new-cat-label-error" : undefined}
+						aria-invalid={nameError !== null}
+						className={cn(
+							nameError !== null &&
+								"border-destructive focus-visible:ring-destructive",
+						)}
+						autoFocus
+					/>
+					{nameError && (
 						<p
-							id="new-cat-slug-hint"
-							className={cn(
-								"text-xs",
-								slugError !== null
-									? "text-destructive-text"
-									: "text-muted-foreground",
-							)}
+							id="new-cat-label-error"
+							className="mb-0 text-xs text-destructive-text"
 						>
-							{slugError ?? SLUG_INPUT_HINT}
+							{nameError}
 						</p>
-					</div>
+					)}
 				</div>
 				<DialogFooter>
 					<Button variant="ghost" onClick={() => onOpenChange(false)}>
@@ -171,7 +126,10 @@ export function CategoryCreateDialog({
 					<Button
 						onClick={() =>
 							onSubmit({
-								slug,
+								slug: uniqueSlug(
+									trimmedLabel,
+									new Set(existing.map((c) => c.slug)),
+								),
 								label: trimmedLabel,
 								sort_order: defaultSortOrder,
 							})

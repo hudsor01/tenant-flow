@@ -163,9 +163,12 @@ export function SelectionStep({
 							No available units for this property
 						</div>
 					) : (
+						// E-01: open the list when the input takes focus, not only from the
+						// chevron. The property combobox does not: it autofocuses on load.
 						<Combobox
 							value={data.unit_id ?? ""}
 							onValueChange={handleUnitChange}
+							openOnFocus
 						>
 							<ComboboxAnchor>
 								<ComboboxInput
@@ -231,6 +234,7 @@ export function SelectionStep({
 						<Combobox
 							value={data.primary_tenant_id ?? ""}
 							onValueChange={handleTenantChange}
+							openOnFocus
 						>
 							<ComboboxAnchor>
 								<ComboboxInput

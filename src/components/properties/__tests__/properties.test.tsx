@@ -19,6 +19,7 @@ import {
 	within,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import type { RefObject } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { usePropertiesStore } from "#stores/properties-store";
 import type { PropertiesProps, PropertyItem } from "../types";
@@ -49,7 +50,15 @@ vi.mock("../property-toolbar", () => ({ PropertyToolbar: () => null }));
 vi.mock("../properties-header", () => ({ PropertiesHeader: () => null }));
 vi.mock("../properties-filters", async (orig) => ({
 	...(await orig()),
-	EmptyProperties: () => null,
+	EmptyProperties: ({
+		actionRef,
+	}: {
+		actionRef?: RefObject<HTMLButtonElement | null>;
+	}) => (
+		<button ref={actionRef} type="button">
+			Add Your First Property
+		</button>
+	),
 }));
 
 function property(id: string): PropertyItem {
@@ -143,6 +152,48 @@ describe("Properties state wiring (STATE-05)", () => {
 		expect(targeted).toEqual(["p1", "p2"]);
 		await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
 		expect(usePropertiesStore.getState().selectedRows.size).toBe(0);
+	});
+
+	// C-01: the action bar that opened the confirmation goes once the selection
+	// clears, so a confirmed delete sends focus to the property list region.
+	it("sends focus to the property list after a confirmed delete", async () => {
+		usePropertiesStore.setState({ selectedRows: new Set(["p1", "p2"]) });
+		await renderProperties([property("p1"), property("p2")]);
+		const dialog = await pressBulkDelete();
+		await userEvent.click(
+			within(dialog).getByRole("button", { name: "Delete" }),
+		);
+		await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+		await waitFor(() =>
+			expect(document.activeElement).toBe(
+				screen.getByRole("region", { name: "Property list" }),
+			),
+		);
+	});
+
+	// The last property's delete swaps the list for the empty state, and the
+	// region leaves with focus in it: focus moves to the empty state's action.
+	it("sends focus to the empty state's action after deleting every property", async () => {
+		usePropertiesStore.setState({ selectedRows: new Set(["p1"]) });
+		const { Properties } = await import("../properties");
+		const props = {
+			summary: {} as PropertiesProps["summary"],
+			onAddProperty: vi.fn(),
+		};
+		const { rerender } = render(
+			<Properties {...props} properties={[property("p1")]} />,
+		);
+		const dialog = await pressBulkDelete();
+		await userEvent.click(
+			within(dialog).getByRole("button", { name: "Delete" }),
+		);
+		await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+		rerender(<Properties {...props} properties={[]} />);
+		await waitFor(() =>
+			expect(document.activeElement).toBe(
+				screen.getByRole("button", { name: "Add Your First Property" }),
+			),
+		);
 	});
 
 	it("deletes nothing on Cancel, and keeps the selection", async () => {

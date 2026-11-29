@@ -1,8 +1,9 @@
 "use client";
 
 import { ChevronDown, ChevronsUpDown, ChevronUp } from "lucide-react";
+import type { ComponentProps } from "react";
+import { Badge } from "#components/ui/badge";
 import { LEASE_STATUS_LABELS } from "#lib/constants/status-types";
-import { cn } from "#lib/utils";
 import type { LeaseStatus } from "#types/core";
 
 export type SortDirection = "asc" | "desc" | null;
@@ -30,13 +31,16 @@ export const TENANT_COLUMN_CLASS = {
 	actions: "flex w-28 shrink-0 items-center justify-end",
 } as const;
 
-const STATUS_CHIP: Record<LeaseStatus, string> = {
-	draft: "status-pending",
-	pending_signature: "status-pending",
-	active: "status-active",
-	ended: "status-inactive",
-	terminated: "status-inactive",
-	expired: "status-inactive",
+const STATUS_CHIP: Record<
+	LeaseStatus,
+	NonNullable<ComponentProps<typeof Badge>["variant"]>
+> = {
+	draft: "warning",
+	pending_signature: "warning",
+	active: "success",
+	ended: "secondary",
+	terminated: "secondary",
+	expired: "secondary",
 };
 
 /**
@@ -64,15 +68,10 @@ export function TenantLeaseStatusBadge({
 	}
 
 	return (
-		<span
-			className={cn(
-				"inline-flex items-center rounded border px-2 py-0.5 font-medium text-xs",
-				STATUS_CHIP[status],
-			)}
-		>
+		<Badge variant={STATUS_CHIP[status]}>
 			{ariaLabel ? <span className="sr-only">{`${ariaLabel}: `}</span> : null}
 			{LEASE_STATUS_LABELS[status]}
-		</span>
+		</Badge>
 	);
 }
 

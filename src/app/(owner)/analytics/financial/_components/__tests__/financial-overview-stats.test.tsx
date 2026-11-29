@@ -154,7 +154,8 @@ describe("FinancialOverviewStats", () => {
 			);
 			return stat?.querySelector("[data-slot=stat-value]")?.textContent;
 		};
-		await waitFor(() => expect(value("Scheduled Net")).toBe("-$250"));
+		// Scheduled Net carries expenses' cents (QA 2026-11-28 D-01 / D13).
+		await waitFor(() => expect(value("Scheduled Net")).toBe("-$250.00"));
 		expect(container.textContent).not.toContain("$-");
 		vi.unstubAllGlobals();
 	});

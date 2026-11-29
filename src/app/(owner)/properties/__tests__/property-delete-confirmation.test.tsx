@@ -32,8 +32,13 @@ vi.mock("#components/properties/property-performance-section", () => ({
 vi.mock("#components/properties/property-units-table", () => ({
 	PropertyUnitsTable: () => null,
 }));
+const mockDeleteMutate = vi.hoisted(() => vi.fn());
 vi.mock("#hooks/api/use-property-mutations", () => ({
-	useDeletePropertyMutation: () => ({ mutateAsync: vi.fn(), isPending: false }),
+	useDeletePropertyMutation: () => ({
+		mutate: mockDeleteMutate,
+		mutateAsync: vi.fn(),
+		isPending: false,
+	}),
 }));
 vi.mock("#components/properties/properties", () => ({
 	Properties: ({
@@ -63,8 +68,10 @@ vi.mock("@tanstack/react-query", async (importOriginal) => {
 	};
 });
 
+// A-05: the copy names the effect ("removed from your property list"), not the
+// stored status the owner never sees ("marks the property as inactive").
 const SAYS =
-	"This marks the property as inactive, so it leaves your property list. Its units and leases are kept.";
+	"It's removed from your property list. Its units and leases are kept.";
 
 describe("a property's delete confirmation", () => {
 	it("on the property's page names it and claims no cascade or permanence", async () => {
@@ -80,7 +87,7 @@ describe("a property's delete confirmation", () => {
 		});
 		expect(within(dialog).getByText(SAYS)).toBeInTheDocument();
 		expect(dialog.textContent).not.toMatch(
-			/delete all units|cannot be undone/i,
+			/delete all units|cannot be undone|inactive/i,
 		);
 	});
 
@@ -92,6 +99,15 @@ describe("a property's delete confirmation", () => {
 			name: 'Delete property "Maple Court"?',
 		});
 		expect(within(dialog).getByText(SAYS)).toBeInTheDocument();
-		expect(dialog.textContent).not.toMatch(/cannot be undone/i);
+		expect(dialog.textContent).not.toMatch(/cannot be undone|inactive/i);
+	});
+
+	it("on the properties list deletes through the shared delete mutation (A-05)", async () => {
+		const user = userEvent.setup();
+		render(<PropertiesPage />);
+		await user.click(screen.getByRole("button", { name: "delete p1" }));
+		const dialog = await screen.findByRole("alertdialog");
+		await user.click(within(dialog).getByRole("button", { name: "Delete" }));
+		expect(mockDeleteMutate).toHaveBeenCalledExactlyOnceWith("p1");
 	});
 });

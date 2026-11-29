@@ -4,6 +4,7 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 import { ChevronLeft, ChevronRight, Search } from "lucide-react";
 import { useRef } from "react";
 import { BlurFade } from "#components/ui/blur-fade";
+import { Checkbox } from "#components/ui/checkbox";
 import { handleMutationError } from "#lib/mutation-error-handler";
 import { CSV_MIME_TYPE } from "#lib/reports/csv";
 import { downloadBlob } from "#lib/reports/download-blob";
@@ -168,14 +169,12 @@ export function LeasesTable({
 									className={cn(LEASE_COLUMN_CLASS.checkbox, "px-4 py-3")}
 									role="columnheader"
 								>
-									<input
-										type="checkbox"
+									<Checkbox
 										checked={
 											selectedRows.size === leases.length && leases.length > 0
 										}
-										onChange={onToggleSelectAll}
+										onCheckedChange={() => onToggleSelectAll()}
 										aria-label="Select all leases"
-										className="w-4 h-4 rounded border-border text-primary focus:ring-primary focus:ring-offset-0"
 									/>
 								</th>
 								<th

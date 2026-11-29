@@ -71,6 +71,11 @@
      "what": "AlertDialogContent max-h-[calc(100dvh-2rem)] and overflow-y-auto, where upstream sets no bound: centered on a fixed position with the page's scroll locked, a dialog taller than the viewport had no way to reach its ends (at 320x900 the record receipt dialog was 917.56px, 8.78px past the top and the bottom)",
      "reason": "D-26 customization",
      "ref": "WCAG 1.4.10; 66.2-39 fix round 4 Part 8e (closure-reflow-states.tsv)"
+    },
+    {
+     "what": "AlertDialogContent returns focus to its opener (useOverlayFocusReturn) with the optional returnFocusTo fallback, as DialogContent does; Radix focuses only an AlertDialogTrigger",
+     "reason": "D-26 customization",
+     "ref": "QA 2026-11-28 C-01; WCAG 2.4.3"
     }
    ]
   },
@@ -116,12 +121,12 @@
    "plan": "66.2-20",
    "divergences": [
     {
-     "what": "size axis (default, sm, lg, trust) carries rounded-md/rounded-full, px, py, text size, gap and [&>svg]:size-*; the base string has no rounded-full, px-2, py-0.5, text-xs, gap-1 or [&>svg]:size-3, and each filled variant adds border-transparent",
+     "what": "size axis (default, sm, lg, trust) carries rounded-full (rounded-md on default, sm and lg until QA 2026-11-28 D9), px, py, text size, gap and [&>svg]:size-*; the base string has no rounded-full, px-2, py-0.5, text-xs, gap-1 or [&>svg]:size-3, and each filled variant adds border-transparent",
      "reason": "D-26 customization",
      "ref": "D-26"
     },
     {
-     "what": "local variants success, warning, info and trustIndicator",
+     "what": "local variants success, warning, info, danger and trustIndicator",
      "reason": "D-26 customization",
      "ref": "D-26"
     },
@@ -169,6 +174,16 @@
      "what": "invalid focus ring ring-destructive-text where upstream draws ring-destructive/20 (dark /40): 1.43:1 light, 1.08-1.33:1 dark",
      "reason": "D-26 customization",
      "ref": "WCAG 1.4.11 / 1.4.3; 66.2-39 fix round 4 Part 5b (F1 rendered sweep)"
+    },
+    {
+     "what": "local danger variant (border-destructive/20 bg-destructive/10 text-destructive-text, [a&]:hover:bg-destructive/15), the soft destructive tint the success, warning and info variants draw, so a status chip never sets a solid red fill beside soft tints; the solid destructive variant stays",
+     "reason": "D-26 customization",
+     "ref": "QA 2026-11-28 C-09"
+    },
+    {
+     "what": "the default, sm and lg sizes are rounded-full (were rounded-md): every badge is a pill",
+     "reason": "D-26 customization",
+     "ref": "QA 2026-11-28 D9 (S-02/C-09)"
     }
    ]
   },
@@ -356,9 +371,9 @@
    "plan": "66.2-20",
    "divergences": [
     {
-     "what": "Card uses cardVariants (default, elevated, interactive, pricing, pricingPopular, stat) with rounded-md instead of the upstream rounded-xl gap-6 py-6 shadow-sm string, and the file also exports cardVariants",
+     "what": "Card uses cardVariants (default, elevated, interactive, pricing, pricingPopular, stat) with rounded-lg (12px, the surface radius Stat and DialogContent draw; rounded-md until QA 2026-11-28 S-05) instead of the upstream rounded-xl gap-6 py-6 shadow-sm string, and the file also exports cardVariants",
      "reason": "D-26 customization",
-     "ref": "D-26"
+     "ref": "D-26; QA 2026-11-28 S-05 (D9)"
     },
     {
      "what": "CardHeader gap-1.5 instead of upstream gap-2",
@@ -528,6 +543,11 @@
      "what": "CommandDialog takes a label and hands it to its Command, where upstream passes none: cmdk names the input by the Command's visually hidden label (aria-labelledby), which was empty, so the palette's input had only its placeholder for a name",
      "reason": "D-26 customization",
      "ref": "WCAG 4.1.2 / 3.3.2; 66.2-39 fix round 4 Part 8h (static control-name sweep)"
+    },
+    {
+     "what": "CommandDialog takes a filter and hands it to its Command, where upstream passes none: the command palette scores the rows its server search returned as matches (they matched on columns the row does not show, a maintenance request's description) and every other row with cmdk's defaultFilter",
+     "reason": "D-26 customization",
+     "ref": "QA 2026-11-28 L-25 / E-02 (D17)"
     }
    ]
   },
@@ -574,6 +594,21 @@
      "what": "DialogContent max-h-[calc(100dvh-2rem)] and overflow-y-auto, where upstream sets no bound: centered on a fixed position with the page's scroll locked, a dialog taller than the viewport had no way to reach its ends (at 320x900 the record receipt dialog was 917.56px, 8.78px past the top and the bottom)",
      "reason": "D-26 customization",
      "ref": "WCAG 1.4.10; 66.2-39 fix round 4 Part 8e (closure-reflow-states.tsv)"
+    },
+    {
+     "what": "DialogContent returns focus to its opener (useOverlayFocusReturn, #hooks/use-overlay-focus-return): it records document.activeElement in onOpenAutoFocus and focuses it in onCloseAutoFocus, where Radix focuses only a DialogTrigger and a dialog opened from state dropped focus to <body>; a menu item resolves to its menu's trigger, a disconnected opener falls back to the optional returnFocusTo ref, a caller's preventDefault keeps control",
+     "reason": "D-26 customization",
+     "ref": "QA 2026-11-28 C-01; WCAG 2.4.3"
+    },
+    {
+     "what": "DialogContent size variant (default: sm:max-w-lg; wide: sm:max-w-3xl) and the exported DialogSize type; the base string no longer carries sm:max-w-lg. Callers pick a size instead of a max-w class: a bare max-w-3xl replaced the mobile max-w-[calc(100%-2rem)] margin through tailwind-merge and lost to sm:max-w-lg from 640px, so route modals meant 768px drew 512px",
+     "reason": "D-26 customization",
+     "ref": "QA 2026-11-28 C-03"
+    },
+    {
+     "what": "the DialogContent close button draws the primitives' one focus style, outline-none with focus-visible:ring-ring focus-visible:ring-[3px], where upstream draws ring-offset-background focus:ring-2 focus:ring-offset-2 focus:outline-hidden (a 2px ring, offset 2px, on any focus, a pointer press included)",
+     "reason": "D-26 customization",
+     "ref": "QA 2026-11-28 S-06 (D10)"
     }
    ]
   },
@@ -799,6 +834,42 @@
     }
    ]
   },
+  "src/components/ui/native-select.tsx": {
+   "item": "native-select",
+   "plan": "QA 2026-11-28 S-01",
+   "divergences": [
+    {
+     "what": "the select is h-11 (44px), the control height Input and SelectTrigger draw, where upstream draws h-9 and data-[size=sm]:h-8; the size prop and sm size are not adopted",
+     "reason": "D-26 customization",
+     "ref": "QA 2026-11-28 S-01 (D9)"
+    },
+    {
+     "what": "focus ring ring-ring (opaque) where upstream draws ring-ring/50, as on Input",
+     "reason": "D-26 customization",
+     "ref": "WCAG 1.4.11; QA 2026-11-28 S-01"
+    },
+    {
+     "what": "aria-invalid ring ring-destructive-text where upstream draws ring-destructive/20 (dark /40)",
+     "reason": "D-26 customization",
+     "ref": "WCAG 1.4.11; 66.2-39 fix round 4 Part 5b"
+    },
+    {
+     "what": "NativeSelectOption and NativeSelectOptGroup are not exported: callers write plain option elements (upstream's parts only add a data-slot)",
+     "reason": "upstream drift not adopted (D-05)",
+     "ref": "D-05"
+    },
+    {
+     "what": "`#` subpath imports, named React imports, aria-hidden on the chevron and Biome formatting",
+     "reason": "D-26 customization",
+     "ref": "D-04"
+    },
+    {
+     "what": "NativeSelect takes a wrapperClassName for its wrapper, which upstream fixes at w-fit: a form field's select fills its column with w-full (the settings Theme select and the property bulk-edit Status and Property type selects, which were hand-styled 40px and 36px selects with a focus:ring-primary/20 ring under 3:1)",
+     "reason": "D-26 customization",
+     "ref": "QA 2026-11-28 S-02 (D9); WCAG 1.4.11"
+    }
+   ]
+  },
   "src/components/ui/popover.tsx": {
    "item": "popover",
    "plan": "66.2-21",
@@ -941,6 +1012,21 @@
      "what": "class token order in SheetOverlay, SheetContent (base and all four sides), the corner close, SheetTitle and SheetDescription",
      "reason": "upstream drift not adopted (D-05)",
      "ref": "D-05"
+    },
+    {
+     "what": "SheetContent returns focus to its opener (useOverlayFocusReturn) with the optional returnFocusTo fallback, as DialogContent does; Radix focuses only a SheetTrigger",
+     "reason": "D-26 customization",
+     "ref": "QA 2026-11-28 C-01; WCAG 2.4.3"
+    },
+    {
+     "what": "SheetFooter flex-col-reverse gap-2 sm:flex-row sm:justify-end (DialogFooter's layout) where upstream draws flex flex-col gap-2: a drawer stacked Cancel and Save full width while every dialog set them side by side",
+     "reason": "D-26 customization",
+     "ref": "QA 2026-11-28 C-03"
+    },
+    {
+     "what": "the SheetContent close button draws the primitives' one focus style, outline-none with focus-visible:ring-ring focus-visible:ring-[3px], where upstream draws ring-offset-background focus:ring-2 focus:ring-offset-2 focus:outline-hidden (a 2px ring, offset 2px, on any focus, a pointer press included)",
+     "reason": "D-26 customization",
+     "ref": "QA 2026-11-28 S-06 (D10)"
     }
    ]
   },
@@ -1007,6 +1093,21 @@
      "what": "V12: the file exports the 16 upstream parts it keeps, plus the D-34 useCollapsedInert hook; the trimmed upstream parts are listed one per entry below, and the Input and Skeleton imports are gone with them",
      "reason": "upstream drift not adopted (D-05)",
      "ref": "D-32 (V12)"
+    },
+    {
+     "what": "V13: SidebarRail adds aria-hidden=\"true\" (pointer-only, tabIndex -1), so the accessibility tree no longer holds a second \"Toggle navigation menu\" button beside SidebarTrigger; its aria-label and title stay",
+     "reason": "D-26 customization",
+     "ref": "QA 2026-11-28 C-05 (V13)"
+    },
+    {
+     "what": "V14: SidebarMenuButton (sidebarMenuButtonVariants base) and SidebarMenuSubButton draw focus-visible:ring-[3px] where upstream draws focus-visible:ring-2, the one focus ring width the Button and Input primitives draw",
+     "reason": "D-26 customization",
+     "ref": "QA 2026-11-28 S-06, D10 (V14)"
+    },
+    {
+     "what": "V15: SidebarRail shows cursor-pointer where upstream shows in-data-[side=left]:cursor-w-resize / in-data-[side=right]:cursor-e-resize and the collapsed-state flips: the rail toggles the sidebar on click and never resizes it",
+     "reason": "D-26 customization",
+     "ref": "QA 2026-11-28 S-08 (V15)"
     },
     {
      "what": "D-34: useCollapsedInert() puts inert on SidebarHeader, SidebarContent and SidebarFooter when !isMobile && state === \"collapsed\", and is exported so the owner shell puts the same inert on its nav; the container stays non-inert so the SidebarRail child keeps re-expanding the rail; before a desktop collapse, setOpen moves focus held in the desktop sidebar to the wrapper's [data-slot=\"sidebar-trigger\"]",
@@ -1089,6 +1190,11 @@
      "what": "focus ring ring-ring (opaque) where upstream draws ring-ring/50: the half-alpha ring read 2.17-2.58:1 on the page, card and popover in both themes, under WCAG 1.4.11's 3:1 (66.2-39 fix round 4, Part 5b)",
      "reason": "D-26 customization",
      "ref": "WCAG 1.4.11 / 1.4.3; 66.2-39 fix round 4 Part 5b (F1 rendered sweep)"
+    },
+    {
+     "what": "the thumb's hover and focus-visible ring is ring-[3px], the primitives' one focus style, where upstream draws hover:ring-4 focus-visible:ring-4",
+     "reason": "D-26 customization",
+     "ref": "QA 2026-11-28 S-06 (D10)"
     }
    ]
   },
@@ -1203,6 +1309,11 @@
      "what": "TabsContent draws a focus-visible ring (ring-[3px] ring-ring, rounded-md): upstream's outline-none tab panel, a tab stop, showed only the base 4px ring/20 halo (1.32:1)",
      "reason": "D-26 customization",
      "ref": "WCAG 1.4.11 / 2.4.7; 66.2-39 fix round 4 Part 5b (F1 rendered sweep)"
+    },
+    {
+     "what": "TabsTrigger draws the primitives' one focus style, outline-none with focus-visible:ring-[3px] focus-visible:ring-ring, where upstream adds focus-visible:outline-1 focus-visible:outline-ring (a 1px outline inside the ring)",
+     "reason": "D-26 customization",
+     "ref": "QA 2026-11-28 S-06 (D10)"
     }
    ]
   },
@@ -1282,6 +1393,17 @@
      "what": "TooltipPrimitive.Arrow carries aria-hidden=\"true\", where upstream leaves the arrow svg exposed: Chrome reads it as an unnamed image inside the tooltip",
      "reason": "D-26 customization",
      "ref": "WCAG 1.1.1; 66.2-39 fix round 4 Part 5c (F1 gaps sweep)"
+    }
+   ]
+  },
+  "src/components/ui/tour.tsx": {
+   "item": "@diceui/tour",
+   "plan": "QA 2026-11-28 S-06",
+   "divergences": [
+    {
+     "what": "TourClose draws the primitives' one focus style, outline-none with focus-visible:ring-ring focus-visible:ring-[3px], where DiceUI draws ring-offset-background focus:ring-2 focus:ring-ring focus:ring-offset-2 focus:outline-hidden (a 2px ring, offset 2px, on any focus, a pointer press included). The file's 66.2-39 DiceUI divergences are recorded inline beside each change",
+     "reason": "D-26 customization",
+     "ref": "QA 2026-11-28 S-06 (D10)"
     }
    ]
   }

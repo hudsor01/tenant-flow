@@ -100,7 +100,7 @@ export function OnboardingWizard() {
 
 	return (
 		<Dialog open={isOpen} onOpenChange={handleOpenChange}>
-			<DialogContent className="sm:max-w-md" showCloseButton={true}>
+			<DialogContent showCloseButton={true}>
 				<DialogHeader>
 					<div className="flex items-center justify-between gap-4">
 						<DialogTitle className="text-base">

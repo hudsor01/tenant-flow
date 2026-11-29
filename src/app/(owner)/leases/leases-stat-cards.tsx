@@ -1,4 +1,5 @@
 import { AlertTriangle, Check, Clock, FileText } from "lucide-react";
+import { Stat, StatIndicator, StatLabel, StatValue } from "#components/ui/stat";
 import {
 	EXPIRING_LEASE_LABEL,
 	LEASE_STATUS_LABELS,
@@ -18,45 +19,55 @@ export function LeasesStatCards({
 	pendingLeases,
 }: LeasesStatCardsProps) {
 	const cards = [
-		{ label: "Total Leases", value: totalLeases, icon: FileText },
-		{ label: LEASE_STATUS_LABELS.active, value: activeLeases, icon: Check },
+		{
+			label: "Total Leases",
+			value: totalLeases,
+			icon: FileText,
+			color: "primary",
+		},
+		{
+			label: LEASE_STATUS_LABELS.active,
+			value: activeLeases,
+			icon: Check,
+			color: "success",
+		},
 		{
 			label: EXPIRING_LEASE_LABEL,
 			value: expiringLeases,
 			icon: AlertTriangle,
+			color: "warning",
 		},
 		{
 			label: LEASE_STATUS_LABELS.pending_signature,
 			value: pendingLeases,
 			icon: Clock,
+			color: "primary",
 		},
-	];
+	] as const;
 
+	// The tiles are the Stat primitive (QA 2026-11-28 S-03): its 32px
+	// typography-stat figure, where these drew text-2xl (24px). Each wrapper
+	// fills its grid cell and each tile its wrapper, rows held to the top, and
+	// every label keeps two lines' height (min-h-10) until the row is 56rem
+	// wide, so "Pending Signature", which wraps at 390, leaves the figures in
+	// its row on one line (66.2-39 VD-111, part Q), as the tenants row does.
 	// The columns step on the row's own width, never the viewport's (the rail
 	// changes it): one column until two tiles are 10rem wide, four from where
-	// four are (66.2-39 fix round 4, Part 8c). A tile's icon sits beside its
-	// label, so the figure has the tile's whole width.
+	// four are (66.2-39 fix round 4, Part 8c).
 	return (
 		<div className="@container/lease-stats mb-6">
-			<div className="grid grid-cols-1 @min-[21rem]/lease-stats:grid-cols-2 @min-[43rem]/lease-stats:grid-cols-4 gap-4">
+			<div className="grid grid-cols-1 @min-[21rem]/lease-stats:grid-cols-2 @min-[42.5rem]/lease-stats:grid-cols-4 gap-4">
 				{cards.map((card) => (
-					// A column, its figure at the foot: the grid stretches a row's tiles
-					// to one height, so a label that wraps (Pending Signature) leaves
-					// every figure in the row on one line (66.2-39 VD-111), and every
-					// icon at its tile's top.
-					<div
-						key={card.label}
-						className="flex flex-col bg-card border border-border rounded-sm p-4"
-					>
-						<div className="flex items-start justify-between gap-2 mb-2">
-							<p className="mb-0 text-sm text-muted-foreground">{card.label}</p>
-							<div className="w-9 h-9 shrink-0 rounded-sm bg-primary/10 flex items-center justify-center">
-								<card.icon className="w-4 h-4 text-primary" />
-							</div>
-						</div>
-						<p className="mt-auto mb-0 whitespace-nowrap text-2xl font-bold text-foreground">
-							{card.value}
-						</p>
+					<div key={card.label} className="h-full">
+						<Stat className="h-full content-start">
+							<StatLabel className="min-h-10 @4xl/lease-stats:min-h-0">
+								{card.label}
+							</StatLabel>
+							<StatIndicator variant="icon" color={card.color}>
+								<card.icon />
+							</StatIndicator>
+							<StatValue>{card.value}</StatValue>
+						</Stat>
 					</div>
 				))}
 			</div>

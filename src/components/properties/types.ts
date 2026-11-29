@@ -1,3 +1,4 @@
+import type { RefObject } from "react";
 import type { PropertyStatus } from "#types/core";
 
 export interface PortfolioSummary {
@@ -48,21 +49,14 @@ export interface PropertiesProps {
 	onFilterChange?: (
 		filter: "all" | "occupied" | "available" | "maintenance",
 	) => void;
-}
-
-export interface AddUnitPanelProps {
-	isOpen: boolean;
-	propertyId: string;
-	isSubmitting?: boolean;
-	onClose: () => void;
-	onSubmit: (data: UnitFormData) => void;
-}
-
-export interface UnitFormData {
-	unitNumber: string;
-	bedrooms: number;
-	bathrooms: number;
-	sqft: number;
-	rentAmount: number;
-	status: "available" | "maintenance";
+	/**
+	 * The list region, where focus goes after a confirmed delete (C-01): the
+	 * page's single delete shares it with the bulk delete here.
+	 */
+	listRegionRef?: RefObject<HTMLElement | null>;
+	/**
+	 * The empty state's Add Your First Property button, where focus goes when
+	 * a confirmed delete empties the list and the region leaves with it.
+	 */
+	emptyStateActionRef?: RefObject<HTMLButtonElement | null>;
 }

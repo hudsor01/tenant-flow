@@ -1,9 +1,9 @@
 /**
  * UnitForm create-push guard tests
  *
- * DASH-04: the create path prefers `onSuccess` over its default
- * `router.push("/units")` — inside a modal `onSuccess` closes in place; only the
- * full /units/new page (no onSuccess) navigates to the list.
+ * DASH-04, C-02: a save prefers `onSuccess` over navigating — inside a modal
+ * `onSuccess` closes in place; only the full page (no onSuccess) navigates: to
+ * the `?property=` property it was opened from, else to the units list.
  *
  * @vitest-environment jsdom
  */
@@ -75,7 +75,7 @@ describe("UnitForm create-push guard", () => {
 		vi.clearAllMocks();
 	});
 
-	it("calls onSuccess and does NOT push to /units when onSuccess is provided", async () => {
+	it("calls onSuccess and does NOT navigate when onSuccess is provided", async () => {
 		const onSuccess = vi.fn();
 		render(<UnitForm mode="create" unit={validUnit} onSuccess={onSuccess} />);
 
@@ -86,12 +86,44 @@ describe("UnitForm create-push guard", () => {
 		expect(mockPush).not.toHaveBeenCalled();
 	});
 
-	it("pushes to /units when no onSuccess is provided (full page)", async () => {
+	it("pushes to the units list when no onSuccess is provided (full page)", async () => {
 		render(<UnitForm mode="create" unit={validUnit} />);
 
 		await userEvent.click(screen.getByText("submit-unit-form"));
 
-		await waitFor(() => expect(mockPush).toHaveBeenCalledWith("/units"));
+		await waitFor(() =>
+			expect(mockPush).toHaveBeenCalledWith("/properties/units"),
+		);
 		expect(mockCreate).toHaveBeenCalledTimes(1);
+	});
+
+	it("pushes to the ?property= property when the full page came from one", async () => {
+		const propertyId = "22222222-2222-4222-8222-222222222222";
+		render(<UnitForm mode="create" unit={validUnit} propertyId={propertyId} />);
+
+		await userEvent.click(screen.getByText("submit-unit-form"));
+
+		await waitFor(() =>
+			expect(mockPush).toHaveBeenCalledWith(`/properties/${propertyId}`),
+		);
+	});
+
+	it("the full edit page navigates after a save too", async () => {
+		render(<UnitForm mode="edit" unit={validUnit} />);
+
+		await userEvent.click(screen.getByText("submit-unit-form"));
+
+		await waitFor(() => expect(mockUpdate).toHaveBeenCalledTimes(1));
+		expect(mockPush).toHaveBeenCalledWith("/properties/units");
+	});
+
+	it("the edit modal closes in place instead", async () => {
+		const onSuccess = vi.fn();
+		render(<UnitForm mode="edit" unit={validUnit} onSuccess={onSuccess} />);
+
+		await userEvent.click(screen.getByText("submit-unit-form"));
+
+		await waitFor(() => expect(onSuccess).toHaveBeenCalledTimes(1));
+		expect(mockPush).not.toHaveBeenCalled();
 	});
 });

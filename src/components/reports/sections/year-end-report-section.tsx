@@ -23,10 +23,7 @@ import {
 import { cn } from "#lib/utils";
 import { formatCurrency } from "#lib/utils/currency";
 import type { YearEndSummary } from "#types/reports";
-import {
-	sortExpenseCategoriesDesc,
-	yearEndUnavailableReason,
-} from "./year-end-report-section-utils";
+import { sortExpenseCategoriesDesc } from "./year-end-report-section-utils";
 
 interface YearEndReportSectionProps {
 	year: number;
@@ -34,6 +31,11 @@ interface YearEndReportSectionProps {
 	/** The server cannot report the year's rent received yet. */
 	ledgerUnavailable: boolean;
 	isLoadingYearEnd: boolean;
+	/**
+	 * Why Download CSV is off (yearEndUnavailableReason), computed once by the
+	 * page so its Download PDF says the same; null when the year has figures.
+	 */
+	unavailableReason: string | null;
 	onDownloadYearEndCsv: () => void;
 	isExportingYearEnd: boolean;
 }
@@ -98,17 +100,16 @@ export function YearEndReportSection({
 	yearEndData,
 	ledgerUnavailable,
 	isLoadingYearEnd,
+	unavailableReason: csvUnavailableReason,
 	onDownloadYearEndCsv,
 	isExportingYearEnd,
 }: YearEndReportSectionProps) {
-	// The click is ignored while Download CSV is off or exporting.
-	const csvUnavailableReason = yearEndUnavailableReason({
-		year,
-		yearEndData,
-		ledgerUnavailable,
-		isLoadingYearEnd,
-	});
-	const csvBlocked = isExportingYearEnd || !yearEndData;
+	// The click is ignored while Download CSV is off, loading or exporting.
+	const csvBlocked =
+		isExportingYearEnd ||
+		isLoadingYearEnd ||
+		!yearEndData ||
+		csvUnavailableReason !== null;
 	const csvReasonId = useId();
 	return (
 		<section className="flex flex-col gap-6">

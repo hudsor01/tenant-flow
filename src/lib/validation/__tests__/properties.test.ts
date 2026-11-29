@@ -103,6 +103,14 @@ describe("propertyInputSchema", () => {
 		expect(r.success).toBe(true);
 		if (r.success) expect(r.data.country).toBe("US");
 	});
+	it("rejects a non-US country (B-03: US properties only)", () => {
+		const r = propertyInputSchema.safeParse({ ...v, country: "CA" });
+		expect(r.success).toBe(false);
+		if (!r.success)
+			expect(r.error.issues[0]?.message).toBe(
+				"Only US properties are supported (country US)",
+			);
+	});
 	it("defaults status to active", () => {
 		const r = propertyInputSchema.safeParse(v);
 		expect(r.success).toBe(true);
@@ -158,6 +166,54 @@ describe("propertyFormSchema", () => {
 		expect(
 			propertyFormSchema.safeParse({ ...v, postal_code: "75201-1234" }).success,
 		).toBe(true);
+	});
+	// L-12: zod 4 runs every check, so an empty required field used to report
+	// its required message AND its format/length message at once.
+	it("reports one message per empty required field, not stacked errors", () => {
+		const r = propertyFormSchema.safeParse({
+			...v,
+			name: "",
+			address_line1: "",
+			city: "",
+			state: "",
+			postal_code: "",
+		});
+		expect(r.success).toBe(false);
+		const byField = (field: string) =>
+			r.error?.issues
+				.filter((issue) => issue.path[0] === field)
+				.map((issue) => issue.message);
+		expect(byField("state")).toEqual(["State is required"]);
+		expect(byField("postal_code")).toEqual(["ZIP code is required"]);
+		for (const field of ["name", "address_line1", "city"]) {
+			expect(byField(field)).toHaveLength(1);
+		}
+	});
+	it("reports one message per empty field on the API input schema too", () => {
+		const r = propertyInputSchema.safeParse({
+			name: "",
+			address_line1: "",
+			city: "",
+			state: "",
+			postal_code: "",
+			property_type: "SINGLE_FAMILY",
+			owner_user_id: VALID_UUID,
+		});
+		expect(r.success).toBe(false);
+		const fields = r.error?.issues.map((issue) => String(issue.path[0]));
+		expect(fields).toEqual([
+			"name",
+			"address_line1",
+			"city",
+			"state",
+			"postal_code",
+		]);
+	});
+	it("names the 2-letter state rule in plain words", () => {
+		const r = propertyFormSchema.safeParse({ ...v, state: "Texas" });
+		expect(r.error?.issues.map((issue) => issue.message)).toEqual([
+			"Use the 2-letter state code (e.g. TX)",
+		]);
 	});
 	it("accepts null acquisition_cost", () => {
 		expect(

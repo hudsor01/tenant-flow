@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Area, AreaChart, CartesianGrid, XAxis, YAxis } from "recharts";
 import {
 	chartLineKey,
+	isAllZero,
 	moneyAxisTick,
 	moneyTooltipFormatter,
 	SECOND_SERIES_DASH,
@@ -77,7 +78,9 @@ export function RevenueExpenseChart({ data }: RevenueExpenseChartProps) {
 		return chartData.slice(-months);
 	})();
 
-	if (!data || data.length === 0) {
+	// A month with no rent and no expenses comes back as zeros: all zero is
+	// no data, not a flat line on a $0-$4 axis.
+	if (!data || isAllZero(data, ["revenue", "expenses"])) {
 		return (
 			<Empty className="py-12">
 				<EmptyHeader>

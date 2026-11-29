@@ -16,6 +16,7 @@
  * - Breadcrumbs
  */
 
+import { IsRestoringProvider } from "@tanstack/react-query";
 import {
 	act,
 	fireEvent,
@@ -284,6 +285,31 @@ describe("AppShell", () => {
 				</AppShell>,
 			);
 
+			expect(screen.getByTestId("child-content")).toBeInTheDocument();
+		});
+
+		it("holds the page content behind the owner skeleton while the cache restores, and keeps the shell", () => {
+			// S-10: the page renders only once the restored cache is in place, so
+			// it never hydrates against server HTML that had none of its data.
+			const { rerender } = render(
+				<IsRestoringProvider value={true}>
+					<AppShell>
+						<div data-testid="child-content">Child Content</div>
+					</AppShell>
+				</IsRestoringProvider>,
+			);
+			expect(screen.queryByTestId("child-content")).not.toBeInTheDocument();
+			expect(screen.getByTestId("main-nav")).toBeInTheDocument();
+			const main = document.querySelector("main#main-content");
+			expect(main?.querySelector('[data-slot="skeleton"]')).not.toBeNull();
+
+			rerender(
+				<IsRestoringProvider value={false}>
+					<AppShell>
+						<div data-testid="child-content">Child Content</div>
+					</AppShell>
+				</IsRestoringProvider>,
+			);
 			expect(screen.getByTestId("child-content")).toBeInTheDocument();
 		});
 
@@ -821,7 +847,7 @@ describe("AppShell", () => {
 			expect(screen.getAllByText("Documents")).toHaveLength(1);
 		});
 
-		it("should show recent properties in command palette", async () => {
+		it("should show recent properties under a plain Properties heading (L-25)", async () => {
 			const user = userEvent.setup();
 			render(<AppShell>Content</AppShell>);
 
@@ -829,12 +855,14 @@ describe("AppShell", () => {
 			const searchButton = screen.getByText("Search pages and actions…");
 			await user.click(searchButton);
 
-			expect(screen.getByText("Recent Properties")).toBeInTheDocument();
+			expect(
+				screen.getByRole("group", { name: "Properties" }),
+			).toBeInTheDocument();
 			expect(screen.getByText("Sunset Apartments")).toBeInTheDocument();
 			expect(screen.getByText("Ocean View")).toBeInTheDocument();
 		});
 
-		it("should show recent tenants in command palette", async () => {
+		it("should show recent tenants under a plain Tenants heading (L-25)", async () => {
 			const user = userEvent.setup();
 			render(<AppShell>Content</AppShell>);
 
@@ -842,7 +870,9 @@ describe("AppShell", () => {
 			const searchButton = screen.getByText("Search pages and actions…");
 			await user.click(searchButton);
 
-			expect(screen.getByText("Recent Tenants")).toBeInTheDocument();
+			expect(
+				screen.getByRole("group", { name: "Tenants" }),
+			).toBeInTheDocument();
 			expect(screen.getByText("John Doe")).toBeInTheDocument();
 			expect(screen.getByText("Sarah Wilson")).toBeInTheDocument();
 		});

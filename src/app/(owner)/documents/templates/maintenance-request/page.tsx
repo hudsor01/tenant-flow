@@ -1,5 +1,11 @@
 import { FileText } from "lucide-react";
+import { ownerPageMetadata } from "#lib/seo/owner-page-metadata";
 import { MaintenanceRequestTemplate } from "../components/maintenance-request-template.client";
+
+export const metadata = ownerPageMetadata(
+	"Maintenance Request Form",
+	"Generate printable work order forms for vendors and tenants.",
+);
 
 export default function MaintenanceRequestTemplatePage() {
 	return (
@@ -11,7 +17,7 @@ export default function MaintenanceRequestTemplatePage() {
 						<h1 className="typography-h2 tracking-tight">
 							Maintenance Request Form
 						</h1>
-						<p className="text-muted-foreground">
+						<p className="mb-0 text-muted-foreground">
 							Generate printable work order forms for vendors and tenants.
 						</p>
 					</div>

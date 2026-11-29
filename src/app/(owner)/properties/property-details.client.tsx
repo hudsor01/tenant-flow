@@ -129,8 +129,8 @@ export function PropertyDetails({ property }: PropertyDetailsProps) {
 				<ButtonGroup>
 					<Button asChild variant="outline" size="sm" className="min-h-11">
 						<Link href={`/properties/${property.id}/edit`}>
-							<Edit className="size-4 mr-2" />
-							Edit
+							<Edit className="size-4 mr-2" aria-hidden="true" />
+							Edit property
 						</Link>
 					</Button>
 					<Button
@@ -151,7 +151,6 @@ export function PropertyDetails({ property }: PropertyDetailsProps) {
 			{/* Units Section */}
 			<PropertyUnitsTable
 				propertyId={property.id}
-				propertyName={property.name}
 				propertyType={property.property_type ?? ""}
 			/>
 
@@ -178,8 +177,8 @@ export function PropertyDetails({ property }: PropertyDetailsProps) {
 						{/* A soft delete (status 'inactive'): it does not cascade to the
 						    units, and the app has no way to restore it. */}
 						<AlertDialogDescription className="mb-0">
-							This marks the property as inactive, so it leaves your property
-							list. Its units and leases are kept.
+							It&apos;s removed from your property list. Its units and leases
+							are kept.
 						</AlertDialogDescription>
 					</AlertDialogHeader>
 					<AlertDialogFooter>

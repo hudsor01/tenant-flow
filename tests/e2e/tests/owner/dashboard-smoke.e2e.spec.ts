@@ -231,17 +231,17 @@ test.describe("Dashboard smoke (POLISH-09)", () => {
 		}
 		await ensureTableView(page);
 
-		// Mouse sort on "Monthly Rent" (unsorted by default — Property is the
+		// Mouse sort on "Scheduled Rent" (unsorted by default — Property is the
 		// default sort). The header is a DropdownMenuTrigger: a mouse click OPENS
 		// the asc/desc/reset menu (only keyboard Enter/Space fast-sorts directly),
 		// so sort the explicit, contract-correct way — open the menu, pick "Desc".
-		const rentHeader = columnHeader(page, "Monthly Rent");
+		const rentHeader = columnHeader(page, "Scheduled Rent");
 		await expect(rentHeader).toHaveAttribute("aria-sort", "none");
-		await rentHeader.getByRole("button", { name: "Monthly Rent" }).click();
+		await rentHeader.getByRole("button", { name: "Scheduled Rent" }).click();
 		await page.getByRole("menuitemcheckbox", { name: "Desc" }).click();
 		await expect(rentHeader).toHaveAttribute("aria-sort", "descending");
 
-		// Keyboard sort on "Property". The mouse sort above made "Monthly Rent" the
+		// Keyboard sort on "Property". The mouse sort above made "Scheduled Rent" the
 		// single active sort, so "Property" is now unsorted ("none"). Exercise the
 		// header trigger's onKeyDown fast-sort path: Enter on an unsorted column
 		// sorts ascending (none -> asc, via toggleSorting(false)), and a second

@@ -176,7 +176,7 @@ export function DataTableDateFilter<TData>({
 						type="button"
 						aria-label={`Clear ${title} filter`}
 						onClick={onReset}
-						className="absolute left-2 top-1/2 z-10 -translate-y-1/2 rounded-sm opacity-70 transition-opacity hover:opacity-100 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+						className="absolute left-2 top-1/2 z-10 -translate-y-1/2 rounded-sm opacity-70 transition-opacity hover:opacity-100 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
 					>
 						<XCircle className="size-4" />
 					</button>

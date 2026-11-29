@@ -128,7 +128,7 @@ export function OwnerSubscribeDialog({
 
 	return (
 		<Dialog open={open} onOpenChange={onOpenChange}>
-			<DialogContent className="max-w-lg" intent="create">
+			<DialogContent intent="create">
 				<DialogHeader>
 					<DialogTitle>
 						Join TenantFlow {planName ? `· ${planName}` : ""}

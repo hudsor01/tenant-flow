@@ -118,6 +118,13 @@ describe("MainNav", () => {
 		mockPathname.mockReturnValue("/dashboard");
 	});
 
+	// QA 2026-11-28 E-05: the sidebar is a named landmark ("Main"), one jump
+	// past its links for a screen reader's landmark navigation.
+	it("names its navigation landmark Main", () => {
+		render(<NavHarness />);
+		expect(screen.getByRole("navigation", { name: "Main" })).toBeTruthy();
+	});
+
 	describe("core navigation items", () => {
 		it("renders the seven core links in order with their hrefs", () => {
 			render(<NavHarness />);

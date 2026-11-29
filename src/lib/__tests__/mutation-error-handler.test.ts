@@ -351,6 +351,118 @@ describe("handleMutationError — storage plan-limit (StorageApiError message pr
 	});
 });
 
+describe("handleMutationError — a lapsed plan (QA 2026-11-28 B-01)", () => {
+	// public.assert_owner_can_write() (20261129032703) refuses a new record for
+	// an owner whose subscription the proxy no longer admits: 42501 with hint
+	// subscription_inactive, through a restrictive INSERT policy or an owner RPC.
+	const COPY = "Your plan is inactive. Choose a plan to add new records.";
+	const originalLocation = window.location;
+	const assign = vi.fn();
+
+	function navigatedTo(): string {
+		const target = assign.mock.calls.at(-1)?.[0] as URL | undefined;
+		return target ? `${target.pathname}${target.search}` : "";
+	}
+
+	beforeEach(() => {
+		vi.mocked(toast.error).mockClear();
+		assign.mockClear();
+		Object.defineProperty(window, "location", {
+			configurable: true,
+			value: { origin: "https://tenantflow.app", assign },
+		});
+	});
+
+	afterEach(() => {
+		Object.defineProperty(window, "location", {
+			configurable: true,
+			value: originalLocation,
+		});
+	});
+
+	it("shows the plan copy with a Choose a plan action to /billing/plans", () => {
+		const consoleError = expectConsole("error");
+		const error = {
+			message: COPY,
+			code: "42501",
+			hint: "subscription_inactive",
+			details: null,
+		};
+
+		handleMutationError(error, "Create property");
+		expectLogged(consoleError, "Create property", COPY);
+
+		const [title, opts] = lastToastErrorCall();
+		expect(title).toBe("Plan inactive");
+		expect(opts?.description).toBe(COPY);
+		// One toast for a batch (an import refused row after row).
+		expect(opts?.id).toBe("subscription-inactive");
+		const action = opts?.action as
+			| { label?: string; onClick?: () => void }
+			| undefined;
+		expect(action?.label).toBe("Choose a plan");
+		action?.onClick?.();
+		expect(navigatedTo()).toBe("/billing/plans?source=subscription_inactive");
+	});
+
+	it("recognises the refusal by its message when the hint is gone", () => {
+		const consoleError = expectConsole("error");
+		handleMutationError(new Error(COPY), "Import tenants");
+		expectLogged(consoleError, "Import tenants", COPY);
+
+		const [title, opts] = lastToastErrorCall();
+		expect(title).toBe("Plan inactive");
+		expect(opts?.description).toBe(COPY);
+	});
+
+	it("keeps a caller's copy in the description", () => {
+		const consoleError = expectConsole("error");
+		handleMutationError(
+			{ message: COPY, code: "42501", hint: "subscription_inactive" },
+			"Create lease",
+			"Could not create the lease.",
+		);
+		expectLogged(consoleError, "Create lease", COPY);
+
+		const [title, opts] = lastToastErrorCall();
+		expect(title).toBe("Plan inactive");
+		expect(opts?.description).toBe("Could not create the lease.");
+	});
+
+	it("leaves an ordinary 42501 refusal on the generic path", () => {
+		const consoleError = expectConsole("error");
+		const error = {
+			message: 'new row violates row-level security policy for table "units"',
+			code: "42501",
+			hint: null,
+		};
+		handleMutationError(error, "Create unit");
+		expectLogged(consoleError, "Create unit", error.message);
+
+		const [title, opts] = lastToastErrorCall();
+		expect(title).toBe("You don't have permission to perform this action.");
+		expect(opts).toBeUndefined();
+	});
+
+	it("is what userFacingErrorMessage says for it", () => {
+		expect(
+			userFacingErrorMessage({
+				message: COPY,
+				code: "42501",
+				hint: "subscription_inactive",
+			}),
+		).toBe(COPY);
+		// The hint alone is enough: the copy never depends on the message text.
+		expect(
+			userFacingErrorMessage({
+				message: "",
+				code: "42501",
+				hint: "subscription_inactive",
+			}),
+		).toBe(COPY);
+	});
+});
+
 describe("handleMutationError — leaky SQLSTATE → friendly copy (UIX-04)", () => {
 	beforeEach(() => {
 		vi.mocked(toast.error).mockClear();

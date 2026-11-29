@@ -3,8 +3,17 @@ import type { ComponentProps } from "react";
 
 import { cn } from "#lib/utils";
 
+/**
+ * shadcn new-york-v4 registry item `card` (local divergences are recorded in
+ * the divergence register).
+ *
+ * QA 2026-11-28 S-05 (D9): Card is rounded-lg (12px), the surface radius
+ * Stat and DialogContent draw, where it was rounded-md (8px) and a dashboard
+ * mixed 8px and 12px surfaces side by side. Controls stay rounded-md.
+ */
+
 const cardVariants = cva(
-	"bg-card text-card-foreground flex flex-col rounded-md border",
+	"bg-card text-card-foreground flex flex-col rounded-lg border",
 	{
 		variants: {
 			variant: {

@@ -1,9 +1,26 @@
 "use client";
 
+/**
+ * shadcn new-york-v4 registry item `sheet` (local divergences are recorded in
+ * the divergence register).
+ *
+ * QA 2026-11-28 C-01: SheetContent returns focus to the element that opened
+ * it (useOverlayFocusReturn), as DialogContent does; Radix returns focus only
+ * to a SheetTrigger, so a sheet opened from state dropped focus to <body>.
+ *
+ * QA 2026-11-28 S-06 (D10): the close button draws the primitives' one focus
+ * style, a 3px ring-ring ring on focus-visible, where upstream draws a 2px
+ * ring offset 2px on any focus.
+ *
+ * QA 2026-11-28 C-03: SheetFooter lays out like DialogFooter (a reversed
+ * column, then a right-aligned row from sm), where upstream always stacks its
+ * buttons full width: a drawer's Cancel / Save sat stacked while every
+ * dialog's sat side by side.
+ */
 import { XIcon } from "lucide-react";
 import { Dialog as SheetPrimitive } from "radix-ui";
-import type { ComponentProps } from "react";
-
+import type { ComponentProps, RefObject } from "react";
+import { useOverlayFocusReturn } from "#hooks/use-overlay-focus-return";
 import { cn } from "#lib/utils";
 
 function Sheet({ ...props }: ComponentProps<typeof SheetPrimitive.Root>) {
@@ -42,10 +59,20 @@ function SheetContent({
 	className,
 	children,
 	side = "right",
+	onOpenAutoFocus,
+	onCloseAutoFocus,
+	returnFocusTo,
 	...props
 }: ComponentProps<typeof SheetPrimitive.Content> & {
 	side?: "top" | "right" | "bottom" | "left";
+	/** Focus target on close when the opener is no longer in the document. */
+	returnFocusTo?: RefObject<HTMLElement | null>;
 }) {
+	const focusReturn = useOverlayFocusReturn({
+		onOpenAutoFocus,
+		onCloseAutoFocus,
+		returnFocusTo,
+	});
 	return (
 		<SheetPortal>
 			<SheetOverlay />
@@ -64,11 +91,12 @@ function SheetContent({
 					className,
 				)}
 				{...props}
+				{...focusReturn}
 			>
 				{children}
 				<SheetPrimitive.Close
 					aria-label="Close"
-					className="ring-offset-background focus:ring-ring data-[state=open]:bg-secondary absolute top-4 right-4 inline-flex items-center justify-center min-h-11 min-w-11 rounded-xs opacity-70 transition-opacity hover:opacity-100 focus:ring-2 focus:ring-offset-2 focus:outline-hidden disabled:pointer-events-none"
+					className="data-[state=open]:bg-secondary absolute top-4 right-4 inline-flex items-center justify-center min-h-11 min-w-11 rounded-xs opacity-70 transition-opacity outline-none hover:opacity-100 focus-visible:ring-ring focus-visible:ring-[3px] disabled:pointer-events-none"
 				>
 					<XIcon className="size-4" />
 				</SheetPrimitive.Close>
@@ -91,7 +119,10 @@ function SheetFooter({ className, ...props }: ComponentProps<"div">) {
 	return (
 		<div
 			data-slot="sheet-footer"
-			className={cn("mt-auto flex flex-col gap-2 p-4", className)}
+			className={cn(
+				"mt-auto flex flex-col-reverse gap-2 p-4 sm:flex-row sm:justify-end",
+				className,
+			)}
 			{...props}
 		/>
 	);

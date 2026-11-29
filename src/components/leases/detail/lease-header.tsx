@@ -23,7 +23,6 @@ import { Badge } from "#components/ui/badge";
 import { Button } from "#components/ui/button";
 import { formatCount } from "#lib/formatters/count";
 import { createLogger } from "#lib/frontend-logger";
-import { cn } from "#lib/utils";
 import type { Lease } from "#types/core";
 import { isLeaseTermsLocked } from "../lease-terms-lock";
 import { getDaysUntilExpiry, getStatusConfig } from "./lease-detail-utils";
@@ -130,14 +129,7 @@ export function LeaseHeader({
 				<h2 className="text-lg font-semibold">
 					{leaseHeading(propertyName, unitName)}
 				</h2>
-				<span
-					className={cn(
-						"inline-flex items-center px-2.5 py-1 rounded-sm text-xs font-medium",
-						statusConfig.className,
-					)}
-				>
-					{statusConfig.label}
-				</span>
+				<Badge variant={statusConfig.variant}>{statusConfig.label}</Badge>
 				{isExpiringSoon && (
 					<Badge variant="warning">
 						<AlertTriangle className="w-3 h-3 mr-1" />

@@ -16,6 +16,7 @@ import type { ChartConfig } from "#components/ui/chart";
 import type { ChartTooltipContent } from "#components/ui/chart-tooltip";
 import {
 	type CurrencyFormatOptions,
+	formatCompactCurrency,
 	formatCurrency,
 } from "#lib/utils/currency";
 
@@ -118,14 +119,26 @@ export function chartBarKey(color: string, hatched = false): ComponentType {
 }
 
 /**
- * A money axis' tick: the figure in whole dollars ("$4,000", "-$500"). The
- * tooltip states the exact figure.
+ * A money axis' tick, compact ("$4K", "$12.5K", "-$500", "$2.5"): a whole
+ * dollar tick rounded the $0-$4 axis of a few cents' data to repeated "$0" and
+ * "$1" labels, and a thousands tick read "$0k" under $1,000 (QA 2026-11-28
+ * L-06, decision D13). The tooltip states the exact figure.
  */
 export function moneyAxisTick(value: number): string {
-	return formatCurrency(value, {
-		minimumFractionDigits: 0,
-		maximumFractionDigits: 0,
-	});
+	return formatCompactCurrency(value);
+}
+
+/**
+ * True when no point holds a non-zero value under any of `keys`. The chart
+ * RPCs return zero-filled series (a month per bucket whether or not anything
+ * happened), so `length === 0` never shows a chart's empty state; an empty
+ * series is all zero too (QA 2026-11-28 L-06).
+ */
+export function isAllZero<K extends PropertyKey>(
+	points: readonly Readonly<Record<K, number | null | undefined>>[],
+	keys: readonly K[],
+): boolean {
+	return points.every((point) => keys.every((key) => !point[key]));
 }
 
 type TooltipFormatter = NonNullable<

@@ -24,7 +24,7 @@ export default function NewPropertyModal() {
 	const router = useRouter();
 
 	return (
-		<RouteModal intent="create" className="max-w-3xl">
+		<RouteModal size="wide" intent="create">
 			<PropertyForm
 				mode="create"
 				showSuccessState={false}

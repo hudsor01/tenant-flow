@@ -23,9 +23,9 @@ export function ExpenseCategoryBreakdown({
 	return (
 		<BlurFade delay={0.35}>
 			<div className="bg-card border border-border rounded-lg p-4 mb-6">
-				<h3 className="text-sm font-medium text-foreground mb-3">
+				<h2 className="text-sm font-medium text-foreground mb-3 tracking-normal">
 					Expenses by Vendor, Year to Date
-				</h3>
+				</h2>
 				<div className="flex flex-wrap gap-4">
 					{categories.map((vendor) => (
 						<div key={vendor.category} className="flex items-center gap-3">

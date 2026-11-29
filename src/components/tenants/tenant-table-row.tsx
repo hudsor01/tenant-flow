@@ -8,6 +8,11 @@ import {
 } from "#components/shared/virtualized-table-row";
 import { Button } from "#components/ui/button";
 import { Checkbox } from "#components/ui/checkbox";
+import {
+	Tooltip,
+	TooltipContent,
+	TooltipTrigger,
+} from "#components/ui/tooltip";
 import { cn } from "#lib/utils";
 import type { TenantItem } from "#types/sections/tenants";
 import {
@@ -112,25 +117,38 @@ export function TenantTableRow({
 				)}
 			</td>
 			<td className={cn(TENANT_COLUMN_CLASS.actions, "px-4 py-2")} role="cell">
+				{/* A-05: each icon button names its tenant ("Edit Jane Doe", not
+				    one "Edit" per row) and shows its action on hover, as the
+				    properties table's row actions do. */}
 				<div className="flex items-center justify-end gap-1">
-					<Button
-						variant="ghost"
-						size="icon"
-						className="h-8 w-8 min-h-8 min-w-8"
-						onClick={() => onEdit(tenant.id)}
-					>
-						<Pencil className="h-4 w-4" />
-						<span className="sr-only">Edit</span>
-					</Button>
-					<Button
-						variant="ghost"
-						size="icon"
-						className="h-8 w-8 min-h-8 min-w-8 text-destructive-text hover:text-destructive-text hover:bg-destructive/10 dark:hover:bg-destructive/10 dark:hover:text-destructive-text"
-						onClick={() => onDelete(tenant.id)}
-					>
-						<Trash2 className="h-4 w-4" />
-						<span className="sr-only">Delete</span>
-					</Button>
+					<Tooltip>
+						<TooltipTrigger asChild>
+							<Button
+								variant="ghost"
+								size="icon"
+								className="h-8 w-8 min-h-8 min-w-8"
+								onClick={() => onEdit(tenant.id)}
+								aria-label={`Edit ${tenant.fullName}`}
+							>
+								<Pencil className="h-4 w-4" aria-hidden="true" />
+							</Button>
+						</TooltipTrigger>
+						<TooltipContent>Edit</TooltipContent>
+					</Tooltip>
+					<Tooltip>
+						<TooltipTrigger asChild>
+							<Button
+								variant="ghost"
+								size="icon"
+								className="h-8 w-8 min-h-8 min-w-8 text-destructive-text hover:text-destructive-text hover:bg-destructive/10 dark:hover:bg-destructive/10 dark:hover:text-destructive-text"
+								onClick={() => onDelete(tenant.id)}
+								aria-label={`Delete ${tenant.fullName}`}
+							>
+								<Trash2 className="h-4 w-4" aria-hidden="true" />
+							</Button>
+						</TooltipTrigger>
+						<TooltipContent>Delete</TooltipContent>
+					</Tooltip>
 				</div>
 			</td>
 		</tr>

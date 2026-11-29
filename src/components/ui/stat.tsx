@@ -12,13 +12,18 @@ import { cn } from "#lib/utils";
  * expanded). A row of stats keeps every tile at least as wide as its longest
  * value: its columns step on the row's own width (a named container), never
  * the viewport's.
+ *
+ * Its rows pack at the top (content-start). A grid row stretches each tile to
+ * the tallest in the row, and the default align-content spread that height
+ * across the tile's own rows, so a tile without a description dropped its
+ * value 10px below a neighbour's that had one (QA 2026-11-28, /properties).
  */
 function Stat({ className, ...props }: ComponentProps<"div">) {
 	return (
 		<div
 			data-slot="stat"
 			className={cn(
-				"grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-1 rounded-lg border bg-card p-4 text-card-foreground shadow-sm",
+				"grid grid-cols-[minmax(0,1fr)_auto] content-start gap-x-4 gap-y-1 rounded-lg border bg-card p-4 text-card-foreground shadow-sm",
 				"**:data-[slot=stat-label]:col-span-1 **:data-[slot=stat-value]:col-span-2",
 				"**:data-[slot=stat-indicator]:col-start-2 **:data-[slot=stat-indicator]:row-start-1 **:data-[slot=stat-indicator]:self-start",
 				"**:data-[slot=stat-description]:col-span-2 **:data-[slot=stat-separator]:col-span-2 **:data-[slot=stat-trend]:col-span-2",

@@ -1,10 +1,12 @@
 "use client";
 
 import { useForm } from "@tanstack/react-form";
+import { addDays } from "date-fns";
 import { useState } from "react";
 import { z } from "zod";
 import { Badge } from "#components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "#components/ui/card";
+import { formatLocalYmd } from "#lib/formatters/date";
 import { formatTypedAmount } from "#lib/utils/currency";
 import { BrandingEditor } from "./branding-editor";
 import { ClausesEditor } from "./clauses-editor";
@@ -31,13 +33,22 @@ const noticeTypes = [
 
 export function TenantNoticeTemplate() {
 	const [branding, setBranding] = useState(defaultBranding);
+	// Sample dates from today, never a fixed past year (QA 2026-11-28 L-24,
+	// decision D16): issued today, due four days later.
+	const [sampleDates] = useState(() => {
+		const today = new Date();
+		return {
+			issueDate: formatLocalYmd(today),
+			dueDate: formatLocalYmd(addDays(today, 4)),
+		};
+	});
 	const form = useForm({
 		defaultValues: {
 			noticeType: "late-rent",
 			tenantName: "Jordan Lee",
-			propertyAddress: "789 Mission Street, Unit 12, San Francisco, CA 94103",
-			issueDate: "2025-01-01",
-			dueDate: "2025-01-05",
+			propertyAddress: "123 Main St, Unit 4, Anytown, TX 75001",
+			issueDate: sampleDates.issueDate,
+			dueDate: sampleDates.dueDate,
 			amountDue: "1850",
 			details:
 				"Payment has not been received. Please remit immediately to avoid further action.",
@@ -142,7 +153,6 @@ export function TenantNoticeTemplate() {
 		}));
 		return {
 			templateTitle: "Tenant Notice",
-			state: "CA",
 			branding,
 			customFields,
 			clauses,

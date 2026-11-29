@@ -11,6 +11,7 @@ import {
 	DialogHeader,
 	DialogTitle,
 } from "#components/ui/dialog";
+import { NativeSelect } from "#components/ui/native-select";
 import {
 	PROPERTY_STATUS_LABELS,
 	PROPERTY_TYPE_OPTIONS,
@@ -78,14 +79,14 @@ export function PropertyBulkEditDialog({
 								>
 									Status
 								</label>
-								<select
+								<NativeSelect
 									id="bulk-status"
 									disabled={!applyBulkStatus}
 									value={bulkEditStatus}
 									onChange={(e) =>
 										onStatusChange(e.target.value as PropertyStatus)
 									}
-									className="w-full appearance-none px-3 py-2 text-sm bg-background border border-input rounded-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary cursor-pointer transition-all h-9 disabled:opacity-50 disabled:cursor-not-allowed"
+									wrapperClassName="w-full"
 								>
 									{Object.entries(PROPERTY_STATUS_LABELS).map(
 										([value, label]) => (
@@ -94,7 +95,7 @@ export function PropertyBulkEditDialog({
 											</option>
 										),
 									)}
-								</select>
+								</NativeSelect>
 							</div>
 						</div>
 
@@ -113,7 +114,7 @@ export function PropertyBulkEditDialog({
 								>
 									Property type
 								</label>
-								<select
+								<NativeSelect
 									id="bulk-type"
 									disabled={!applyBulkType}
 									value={bulkEditType ?? ""}
@@ -121,7 +122,7 @@ export function PropertyBulkEditDialog({
 										const type = toPropertyType(e.target.value);
 										if (type !== null) onTypeChange(type);
 									}}
-									className="w-full appearance-none px-3 py-2 text-sm bg-background border border-input rounded-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary cursor-pointer transition-all h-9 disabled:opacity-50 disabled:cursor-not-allowed"
+									wrapperClassName="w-full"
 								>
 									{bulkEditType === null && (
 										<option value="" disabled>
@@ -133,7 +134,7 @@ export function PropertyBulkEditDialog({
 											{option.label}
 										</option>
 									))}
-								</select>
+								</NativeSelect>
 							</div>
 						</div>
 					</div>

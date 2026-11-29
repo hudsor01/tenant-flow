@@ -227,6 +227,7 @@ export function userFacingErrorMessage(
 	// A plan-limit trigger's MESSAGE is a machine prefix; say what it means.
 	const planLimit = readPlanLimit(error);
 	if (planLimit) return planLimitCopy(planLimit.resource, planLimit.limit);
+	if (isSubscriptionInactive(error)) return SUBSCRIPTION_INACTIVE_COPY;
 	// supabase-js's own Edge Function errors carry library text, not copy.
 	const name = error instanceof Error ? error.name : undefined;
 	if (name === "FunctionsFetchError") return NETWORK_ERROR_MESSAGE;
@@ -259,19 +260,28 @@ export function userFacingErrorMessage(
 const STORAGE_QUOTA_TOAST_ID = "storage-quota-upgrade";
 
 /**
- * Render the shared 'Plan limit reached' Upgrade toast. When `toastId` is
+ * Render an error toast whose action opens the plans page. When `toastId` is
  * provided the toast dedupes against prior renders under the same id (storage
- * quota); the PostgREST hint path passes no id, preserving prior behaviour.
+ * quota, a lapsed plan); the PostgREST plan-limit path passes no id,
+ * preserving prior behaviour.
  */
-function showPlanLimitUpgradeToast(
-	description: string,
-	upgradeSource: string,
-	toastId?: string,
-): void {
+function showPlansToast({
+	title,
+	description,
+	actionLabel,
+	upgradeSource,
+	toastId,
+}: {
+	title: string;
+	description: string;
+	actionLabel: string;
+	upgradeSource: string;
+	toastId?: string | undefined;
+}): void {
 	const options = {
 		description,
 		action: {
-			label: "Upgrade",
+			label: actionLabel,
 			onClick: () => {
 				// Always the same-origin plans page. The source is attribution text
 				// from the database trigger; only a slug is passed on.
@@ -286,9 +296,42 @@ function showPlanLimitUpgradeToast(
 			},
 		},
 	};
-	toast.error(
-		"Plan limit reached",
-		toastId ? { ...options, id: toastId } : options,
+	toast.error(title, toastId ? { ...options, id: toastId } : options);
+}
+
+/** The shared 'Plan limit reached' Upgrade toast. */
+function showPlanLimitUpgradeToast(
+	description: string,
+	upgradeSource: string,
+	toastId?: string,
+): void {
+	showPlansToast({
+		title: "Plan limit reached",
+		description,
+		actionLabel: "Upgrade",
+		upgradeSource,
+		toastId,
+	});
+}
+
+/**
+ * The refusal `public.assert_owner_can_write()` raises when an owner whose
+ * subscription the proxy no longer admits adds a record (42501, hint
+ * `subscription_inactive`; 20261129032703_owner_writes_require_active_plan.sql,
+ * QA 2026-11-28 B-01). The message is matched too, for a path that keeps the
+ * message and drops the hint. Not the Edge Function tier gate's
+ * `subscription_inactive` reason, which arrives as a 402 `PaywallError`.
+ */
+const SUBSCRIPTION_INACTIVE_HINT = "subscription_inactive";
+const SUBSCRIPTION_INACTIVE_COPY =
+	"Your plan is inactive. Choose a plan to add new records.";
+const SUBSCRIPTION_INACTIVE_TOAST_ID = "subscription-inactive";
+
+function isSubscriptionInactive(error: unknown): boolean {
+	const errObj = error as Record<string, unknown> | null;
+	return (
+		errObj?.hint === SUBSCRIPTION_INACTIVE_HINT ||
+		rawErrorMessage(error) === SUBSCRIPTION_INACTIVE_COPY
 	);
 }
 
@@ -472,6 +515,15 @@ export function handleMutationError(
 			description: displayMessage(
 				"This item already exists or has been modified",
 			),
+		});
+	} else if (isSubscriptionInactive(error)) {
+		// One toast however many rows a batch was refused for.
+		showPlansToast({
+			title: "Plan inactive",
+			description: customMessage || SUBSCRIPTION_INACTIVE_COPY,
+			actionLabel: "Choose a plan",
+			upgradeSource: "subscription_inactive",
+			toastId: SUBSCRIPTION_INACTIVE_TOAST_ID,
 		});
 	} else if (planLimit) {
 		showPlanLimitUpgradeToast(

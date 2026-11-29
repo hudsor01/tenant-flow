@@ -97,7 +97,9 @@ export const notificationQueries = {
 	 * Unread badge source (NOTIF-02, D-11). HEAD `count: 'exact'` — the count
 	 * comes back in the response header with zero rows transferred. Polled at
 	 * 60s (explicit override; the shared REALTIME preset polls at 30s, twice
-	 * as often as this phase wants).
+	 * as often as this phase wants). Fresh for 30s, so a navigation that
+	 * remounts the bell reuses it instead of sending another HEAD each time
+	 * (QA 2026-11-28 API-05); a notification mutation still invalidates it.
 	 */
 	unreadCount: () =>
 		queryOptions({
@@ -109,14 +111,14 @@ export const notificationQueries = {
 
 				const { count, error } = await supabase
 					.from("notifications")
-					.select("*", { count: "exact", head: true })
+					.select("id", { count: "exact", head: true })
 					.eq("user_id", user.id)
 					.eq("is_read", false);
 
 				if (error) handlePostgrestError(error, "notifications");
 				return count ?? 0;
 			},
-			staleTime: 0,
+			staleTime: 30_000,
 			refetchInterval: 60_000,
 			gcTime: 5 * 60 * 1000,
 		}),

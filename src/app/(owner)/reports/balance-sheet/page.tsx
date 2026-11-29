@@ -19,7 +19,7 @@ import {
 	StatValue,
 } from "#components/ui/stat";
 import { useBalanceSheet } from "#hooks/api/use-financials";
-import { formatDate, formatLocalYmd } from "#lib/formatters/date";
+import { formatDate } from "#lib/formatters/date";
 import { handleMutationError } from "#lib/mutation-error-handler";
 import { CSV_MIME_TYPE } from "#lib/reports/csv";
 import { downloadBlob } from "#lib/reports/download-blob";
@@ -29,6 +29,10 @@ import { ReportExportButton } from "../report-export-button";
 import { StatementBasisNote } from "../statement-basis-note";
 import { BalanceEquationCheck } from "./balance-equation-check";
 import { BalanceSection } from "./balance-section";
+import {
+	balanceSheetAsOfDate,
+	balanceSheetMonths,
+} from "./balance-sheet-as-of";
 import {
 	balanceSheetCsvFilename,
 	buildBalanceSheetCsv,
@@ -50,6 +54,17 @@ export default function BalanceSheetPage() {
 	const [month, setMonth] = useState(
 		String(now.getMonth() + 1).padStart(2, "0"),
 	);
+	// The current year lists no month after this one; switching to it from a
+	// past year's later month lands on this month.
+	const months = balanceSheetMonths(parseInt(year, 10), now);
+	const handleYearChange = (nextYear: string) => {
+		setYear(nextYear);
+		const allowed = balanceSheetMonths(parseInt(nextYear, 10), now);
+		const last = allowed[allowed.length - 1] ?? 1;
+		if (parseInt(month, 10) > last) {
+			setMonth(String(last).padStart(2, "0"));
+		}
+	};
 
 	// Each Select trigger's name starts with the value it shows, then says what
 	// it picks (WCAG 2.5.3 label in name; a bare trigger had no name at all).
@@ -58,10 +73,11 @@ export default function BalanceSheetPage() {
 		{ month: "long" },
 	);
 
-	// The last day of the selected month, as local YYYY-MM-DD (day 0 of the
-	// following month).
-	const asOfDate = formatLocalYmd(
-		new Date(parseInt(year, 10), parseInt(month, 10), 0),
+	// The selected month's last day, or today while that month is running.
+	const asOfDate = balanceSheetAsOfDate(
+		parseInt(year, 10),
+		parseInt(month, 10),
+		now,
 	);
 	const { data, isLoading, isPlaceholderData, error, refetch } =
 		useBalanceSheet(asOfDate);
@@ -122,7 +138,7 @@ export default function BalanceSheetPage() {
 					{/* Below sm the header stacks and this row spans it: the controls wrap
 				    rather than shrink, since a shrunk select clips its value. */}
 					<div className="flex flex-wrap gap-2 sm:flex-nowrap">
-						<Select value={year} onValueChange={setYear}>
+						<Select value={year} onValueChange={handleYearChange}>
 							<SelectTrigger className="w-25" aria-label={`${year} (year)`}>
 								<SelectValue />
 							</SelectTrigger>
@@ -144,18 +160,13 @@ export default function BalanceSheetPage() {
 								<SelectValue />
 							</SelectTrigger>
 							<SelectContent>
-								<SelectItem value="01">January</SelectItem>
-								<SelectItem value="02">February</SelectItem>
-								<SelectItem value="03">March</SelectItem>
-								<SelectItem value="04">April</SelectItem>
-								<SelectItem value="05">May</SelectItem>
-								<SelectItem value="06">June</SelectItem>
-								<SelectItem value="07">July</SelectItem>
-								<SelectItem value="08">August</SelectItem>
-								<SelectItem value="09">September</SelectItem>
-								<SelectItem value="10">October</SelectItem>
-								<SelectItem value="11">November</SelectItem>
-								<SelectItem value="12">December</SelectItem>
+								{months.map((m) => (
+									<SelectItem key={m} value={String(m).padStart(2, "0")}>
+										{new Date(2000, m - 1, 1).toLocaleString("en-US", {
+											month: "long",
+										})}
+									</SelectItem>
+								))}
 							</SelectContent>
 						</Select>
 						<ReportExportButton

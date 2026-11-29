@@ -1,7 +1,7 @@
 import type { ComponentProps, ReactNode, Ref } from "react";
 
 import { Button } from "#components/ui/button";
-import { ButtonLoader } from "#components/ui/loading-spinner";
+import { Spinner } from "#components/ui/loading-spinner";
 import { cn } from "#lib/utils";
 
 interface GoogleButtonProps extends ComponentProps<typeof Button> {
@@ -50,7 +50,9 @@ export function GoogleButton({
 			>
 				<div className="flex-center gap-3 relative z-10">
 					{isLoading ? (
-						<ButtonLoader />
+						// The button's own text says what is loading; a nested Button
+						// here put a <button> inside this one (invalid HTML).
+						<Spinner aria-hidden="true" className="size-4.5 shrink-0" />
 					) : (
 						<div className="transform group-hover:scale-110 transition-transform duration-200">
 							<HighResGoogleIcon />

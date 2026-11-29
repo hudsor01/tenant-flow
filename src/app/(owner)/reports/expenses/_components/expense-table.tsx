@@ -55,13 +55,16 @@ export function ExpenseTable({
 				{/* Toolbar */}
 				<div className="px-4 py-3 border-b border-border flex flex-col sm:flex-row items-start sm:items-center gap-3">
 					<div className="relative w-full sm:w-64">
-						<Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+						<Search
+							aria-hidden="true"
+							className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+						/>
 						<Input
 							placeholder="Search expenses..."
 							aria-label="Search expenses"
 							value={searchQuery}
 							onChange={(e) => onSearchChange(e.target.value)}
-							className="pl-9 h-9"
+							className="pl-9"
 						/>
 					</div>
 

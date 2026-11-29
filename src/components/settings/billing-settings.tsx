@@ -10,11 +10,13 @@ import { SubscriptionCancelSection } from "#components/settings/sections/subscri
 import { UsageSection } from "#components/settings/sections/usage-section";
 import { BlurFade } from "#components/ui/blur-fade";
 import { BorderBeam } from "#components/ui/border-beam";
+import { Button } from "#components/ui/button";
 import { Skeleton } from "#components/ui/skeleton";
 import { getAllPricingPlans, type PricingConfig } from "#config/pricing";
 import { useUser } from "#hooks/api/use-auth";
 import { useSubscriptionStatus } from "#hooks/api/use-billing";
 import { useBillingPortalMutation } from "#hooks/api/use-billing-mutations";
+import { getSubscriptionStatusVariant } from "#lib/billing/subscription-status-display";
 import { formatCurrency } from "#lib/utils/currency";
 
 // Resolve a plan from the `subscription_plan` column. The Stripe webhook
@@ -87,61 +89,8 @@ function resolvePlanTitle(
 	return "Your subscription";
 }
 
-const STATUS_BADGE_VARIANTS = {
-	active: {
-		label: "Active",
-		className: "bg-success/10 text-success-text",
-	},
-	trialing: {
-		label: "Trial",
-		className: "bg-info/10 text-info-text",
-	},
-	past_due: {
-		label: "Past Due",
-		className: "bg-warning/10 text-warning-text",
-	},
-	unpaid: {
-		label: "Unpaid",
-		className: "bg-warning/10 text-warning-text",
-	},
-	canceled: {
-		label: "Canceled",
-		className: "bg-destructive/10 text-destructive-text",
-	},
-	incomplete: {
-		label: "Incomplete",
-		className: "bg-muted text-muted-foreground",
-	},
-	incomplete_expired: {
-		label: "Expired",
-		className: "bg-destructive/10 text-destructive-text",
-	},
-	paused: { label: "Paused", className: "bg-muted text-muted-foreground" },
-	// Written by `expire_trials()` when a DB-managed trial lapses — the cohort
-	// that most needs the resubscribe treatment (BILL-11).
-	expired: {
-		label: "Trial Expired",
-		className: "bg-destructive/10 text-destructive-text",
-	},
-} as const satisfies Record<string, { label: string; className: string }>;
-
-const NO_SUBSCRIPTION_VARIANT = {
-	label: "No Subscription",
-	className: "bg-muted text-muted-foreground",
-} as const;
-
-function getStatusVariant(status: string | null): {
-	label: string;
-	className: string;
-} {
-	if (status && status in STATUS_BADGE_VARIANTS) {
-		return STATUS_BADGE_VARIANTS[status as keyof typeof STATUS_BADGE_VARIANTS];
-	}
-	return NO_SUBSCRIPTION_VARIANT;
-}
-
 function StatusBadge({ status }: { status: string | null }) {
-	const variant = getStatusVariant(status);
+	const variant = getSubscriptionStatusVariant(status);
 	return (
 		<span className={`text-xs ${variant.className} px-2 py-0.5 rounded-full`}>
 			{variant.label}
@@ -194,7 +143,7 @@ export function BillingSettings() {
 	const isResubscribeState =
 		status !== null && RESUBSCRIBE_STATUSES.has(status);
 	const hasStripeCustomer = Boolean(user?.stripe_customer_id);
-	const statusVariant = getStatusVariant(status);
+	const statusVariant = getSubscriptionStatusVariant(status);
 
 	useEffect(() => {
 		if (hasUnknownPlanIdentifier) {
@@ -446,21 +395,23 @@ export function BillingSettings() {
 							)}
 						</div>
 						<div className="flex flex-col gap-2">
-							<button
+							<Button
 								type="button"
 								onClick={handlePrimaryAction}
 								disabled={createPortalSession.isPending}
-								className="px-4 py-2 text-sm font-medium bg-primary text-primary-foreground rounded-lg hover:bg-primary-text dark:hover:bg-primary/90 transition-colors disabled:opacity-50"
 							>
 								{createPortalSession.isPending ? (
 									<span className="flex items-center gap-2">
-										<Loader2 className="h-4 w-4 animate-spin" />
+										<Loader2
+											className="size-4 animate-spin"
+											aria-hidden="true"
+										/>
 										Loading...
 									</span>
 								) : (
 									primaryActionLabel
 								)}
-							</button>
+							</Button>
 							<Link
 								href="/billing/plans"
 								className="px-4 py-2 text-sm font-medium text-muted-foreground hover:text-foreground transition-colors text-center"

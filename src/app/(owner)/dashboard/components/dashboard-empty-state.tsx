@@ -1,5 +1,6 @@
 import { Home } from "lucide-react";
 import Link from "next/link";
+import { Button } from "#components/ui/button";
 import {
 	Empty,
 	EmptyContent,
@@ -26,13 +27,12 @@ export function DashboardEmptyState() {
 					leases to begin tracking your portfolio.
 				</EmptyDescription>
 				<EmptyContent>
-					<Link
-						href="/properties/new"
-						className="inline-flex items-center gap-2 px-6 py-3 bg-primary hover:bg-primary-text dark:hover:bg-primary/90 text-primary-foreground font-medium rounded-lg transition-colors"
-					>
-						<Home className="w-5 h-5" />
-						Add Your First Property
-					</Link>
+					<Button asChild>
+						<Link href="/properties/new">
+							<Home className="size-4" aria-hidden="true" />
+							Add Your First Property
+						</Link>
+					</Button>
 					<Link
 						href={`/blog/${TRIAL_SETUP_POST_SLUG}`}
 						className="text-sm font-medium text-primary-text underline-offset-4 hover:underline"

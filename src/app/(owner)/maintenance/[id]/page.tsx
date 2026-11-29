@@ -1,6 +1,12 @@
 import { Suspense } from "react";
 import { MaintenanceDetails } from "#components/maintenance/detail/maintenance-details.client";
 import { Skeleton } from "#components/ui/skeleton";
+import { ownerPageMetadata } from "#lib/seo/owner-page-metadata";
+
+export const metadata = ownerPageMetadata(
+	"Maintenance Request",
+	"Review request details, contact information, and work status.",
+);
 
 async function MaintenanceDetailsWrapper({
 	params,

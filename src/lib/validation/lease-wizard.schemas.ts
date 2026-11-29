@@ -160,6 +160,23 @@ export const termsStepSchema = z
 export type TermsStepData = z.infer<typeof termsStepSchema>;
 
 /**
+ * B-06: a utility is either included in rent or the tenant's responsibility,
+ * never both. Shared by the details step and the combined wizard schema.
+ */
+function utilitiesDoNotOverlap(data: {
+	utilities_included: string[];
+	tenant_responsible_utilities: string[];
+}): boolean {
+	const included = new Set(data.utilities_included);
+	return !data.tenant_responsible_utilities.some((u) => included.has(u));
+}
+
+const UTILITIES_OVERLAP_ERROR = {
+	error: "A utility is either included in rent or the tenant's, not both",
+	path: ["tenant_responsible_utilities"],
+};
+
+/**
  * Step 3: Lease Details (occupancy, pets, utilities, disclosures)
  * Validates: Requirements 4.1, 4.2, 4.3, 4.4
  */
@@ -228,7 +245,8 @@ export const leaseDetailsStepSchema = z
 				"Lead paint disclosure acknowledgment is required for properties built before 1978",
 			path: ["lead_paint_disclosure_acknowledged"],
 		},
-	);
+	)
+	.refine(utilitiesDoNotOverlap, UTILITIES_OVERLAP_ERROR);
 
 export type LeaseDetailsStepData = z.infer<typeof leaseDetailsStepSchema>;
 
@@ -301,7 +319,8 @@ const leaseWizardSchema = leaseWizardBaseSchema
 				"Lead paint disclosure acknowledgment is required for properties built before 1978",
 			path: ["lead_paint_disclosure_acknowledged"],
 		},
-	);
+	)
+	.refine(utilitiesDoNotOverlap, UTILITIES_OVERLAP_ERROR);
 
 export type LeaseWizardData = z.infer<typeof leaseWizardSchema>;
 

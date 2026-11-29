@@ -13,7 +13,7 @@
 
 import { z } from "zod";
 import { VALIDATION_LIMITS } from "#lib/constants/billing";
-import { phoneSchema, uuidSchema } from "./common";
+import { optionalPhoneSchema, phoneSchema, uuidSchema } from "./common";
 
 // Tenant status enum validation
 export const tenantStatusSchema = z.enum([
@@ -83,9 +83,11 @@ export const tenantInputSchema = z.object({
 		.optional(),
 });
 
-// Tenant update schema (partial input)
+// Tenant update schema (partial input). `phone` is nullable: the edit form
+// clears it with null (an empty string would be stored as a phone number).
 export const tenantUpdateSchema = tenantInputSchema.partial().extend({
 	id: uuidSchema.optional(),
+	phone: phoneSchema.nullable().optional(),
 });
 
 // Tenant query schema (for search/filtering)
@@ -122,16 +124,25 @@ export const emergencyContactSchema = z.object({
 		.max(50, "Emergency contact relationship cannot exceed 50 characters"),
 });
 
-// Empty-safe emergency-contact schema for the tenant EDIT form (TEN-05).
-// The form always submits present strings ("" when cleared, never undefined),
-// so the fields must accept the empty string rather than require presence — an
-// owner must be able to clear a field or save a name-only edit. Name and
-// relationship are only max-bounded (empty passes); phone accepts "" OR a
-// valid phone (a bare `.optional()` would NOT work because phoneSchema's
-// `.min(10)` rejects "", and the value is never undefined). Do NOT `.required()`
-// or `.partial()` this. Distinct from `emergencyContactSchema`, which validates
-// a REQUIRED contact elsewhere.
-export const tenantEmergencyContactEditSchema = z.object({
+// The tenant EDIT form's schema (L-14, D4): the tenant's name, email and
+// phone, which every create path requires (first/last/email) or offers
+// (phone), and the emergency contact. "Edit Profile" opened a form that edited
+// the emergency contact only.
+//
+// The form always submits present strings ("" when cleared, never undefined).
+// First name, last name and email are required, as on the add-tenant form;
+// phone accepts "" OR a valid phone (optionalPhoneSchema). The emergency
+// fields stay empty-safe (TEN-05): an owner must be able to clear one or save
+// a name-only contact, so name and relationship are only max-bounded and the
+// phone accepts "" OR a valid phone (a bare `.optional()` would NOT work:
+// phoneSchema's `.min(10)` rejects "", and the value is never undefined). Do
+// NOT `.required()` or `.partial()` this. Distinct from
+// `emergencyContactSchema`, which validates a REQUIRED contact elsewhere.
+export const tenantEditSchema = z.object({
+	first_name: z.string().trim().min(1, "First name is required").max(100),
+	last_name: z.string().trim().min(1, "Last name is required").max(100),
+	email: z.email({ error: "Valid email is required" }),
+	phone: optionalPhoneSchema,
 	emergency_contact_name: z
 		.string()
 		.max(100, "Emergency contact name cannot exceed 100 characters"),

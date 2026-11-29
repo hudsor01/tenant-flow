@@ -36,7 +36,8 @@ export function useMaintenanceRequestCreateMutation() {
 				maintenanceQueries.stats().queryKey,
 				ownerDashboardKeys.all,
 			],
-			successMessage: "Maintenance request created successfully",
+			// No successMessage: MaintenanceForm raises the one success toast,
+			// with a View action when it was created in the modal.
 			errorContext: "Create maintenance request",
 		}),
 	});
@@ -74,6 +75,9 @@ export function useMaintenanceRequestUpdateMutation() {
 			invalidate: [
 				maintenanceQueries.lists(),
 				maintenanceQueries.stats().queryKey,
+				// A status change writes a status-history row (the vendor trigger's
+				// too), which the request's timeline reads.
+				maintenanceQueries.statusHistories(),
 				ownerDashboardKeys.all,
 			],
 			updateDetail: (request) => ({
@@ -101,6 +105,9 @@ export function useMaintenanceVendorMutation() {
 			invalidate: [
 				maintenanceQueries.lists(),
 				maintenanceQueries.stats().queryKey,
+				// A status change writes a status-history row (the vendor trigger's
+				// too), which the request's timeline reads.
+				maintenanceQueries.statusHistories(),
 				ownerDashboardKeys.all,
 			],
 			updateDetail: (request) => ({

@@ -6,6 +6,7 @@
 import { queryOptions } from "@tanstack/react-query";
 import { QUERY_CACHE_TIMES } from "#lib/constants/query-config";
 import { handlePostgrestError } from "#lib/postgrest-error-handler";
+import { escapeOrValue, normalizeSearchInput } from "#lib/sanitize-search";
 import { requireSafeStorageObjectPath } from "#lib/storage-path";
 import { createClient } from "#lib/supabase/client";
 import type { PaginatedResponse } from "#types/api-contracts";
@@ -72,12 +73,98 @@ function mapLeaseDetailRow({
 	return { ...lease, tenant: tenants, unit: { ...unit, property: properties } };
 }
 
+/**
+ * The leases list's select (QA 2026-11-28 API-05: it was `*`, all 47 columns,
+ * for up to 1,000 rows). Every column a list reader uses: the table's
+ * transformLease (id, status, dates, rent), the renew and terminate dialogs
+ * (id, end_date, rent_amount, and lease_status + tenant_signed_at for
+ * isLeaseTermsLocked), the new-inspection form (id and the unit embed), and
+ * the ids the filters match. A reader that needs another column adds it here
+ * and to LeaseListRow, or reads leaseQueries.detail.
+ */
+const LEASE_LIST_SELECT =
+	"id, unit_id, primary_tenant_id, owner_user_id, lease_status, start_date, end_date, rent_amount, tenant_signed_at, created_at, tenant:primary_tenant_id(id, name, first_name, last_name), unit:units(id, unit_number, bedrooms, bathrooms, square_feet, property:properties(id, name, address_line1))" as const;
+
+/** A lease as the list selects it (LEASE_LIST_SELECT). */
+export interface LeaseListRow
+	extends Pick<
+		Lease,
+		| "id"
+		| "unit_id"
+		| "primary_tenant_id"
+		| "owner_user_id"
+		| "lease_status"
+		| "start_date"
+		| "end_date"
+		| "rent_amount"
+		| "tenant_signed_at"
+		| "created_at"
+	> {
+	tenant: Pick<Tenant, "id" | "name" | "first_name" | "last_name"> | null;
+	unit:
+		| (Pick<
+				Unit,
+				"id" | "unit_number" | "bedrooms" | "bathrooms" | "square_feet"
+		  > & {
+				property: Pick<Property, "id" | "name" | "address_line1"> | null;
+		  })
+		| null;
+}
+
 export interface LeaseFilters {
 	unit_id?: string;
 	tenant_id?: string;
 	status?: string;
 	limit?: number;
 	offset?: number;
+}
+
+/**
+ * The command palette's lease search (E-02): a lease by its primary tenant's
+ * name or its unit's number, embedded through the lease's own foreign keys.
+ */
+const LEASE_SEARCH_SELECT =
+	"id, lease_status, tenant:primary_tenant_id(name, first_name, last_name), unit:units(unit_number, property:properties(name))" as const;
+
+/** The most leases one palette search shows. */
+const LEASE_SEARCH_LIMIT = 5;
+
+/** The most tenants and units whose leases one palette search reads. */
+const LEASE_SEARCH_MATCH_LIMIT = 25;
+
+/** A lease as the command palette names it. */
+export interface LeaseSearchRow {
+	id: string;
+	lease_status: Lease["lease_status"];
+	/** The tenant's name, else first and last; null with neither or no row. */
+	tenantName: string | null;
+	unitNumber: string | null;
+	propertyName: string | null;
+}
+
+interface LeaseSearchSelectRow {
+	id: string;
+	lease_status: Lease["lease_status"];
+	tenant: Pick<Tenant, "name" | "first_name" | "last_name"> | null;
+	unit:
+		| (Pick<Unit, "unit_number"> & {
+				property: Pick<Property, "name"> | null;
+		  })
+		| null;
+}
+
+function mapLeaseSearchRow(row: LeaseSearchSelectRow): LeaseSearchRow {
+	const fullName = [row.tenant?.first_name, row.tenant?.last_name]
+		.filter((part): part is string => !!part)
+		.join(" ")
+		.trim();
+	return {
+		id: row.id,
+		lease_status: row.lease_status,
+		tenantName: row.tenant?.name || fullName || null,
+		unitNumber: row.unit?.unit_number ?? null,
+		propertyName: row.unit?.property?.name ?? null,
+	};
 }
 
 /** Signature status derived from DB columns: owner_signed_at, tenant_signed_at, sent_for_signature_at */
@@ -99,16 +186,13 @@ export const leaseQueries = {
 	list: (filters?: LeaseFilters) =>
 		queryOptions({
 			queryKey: [...leaseQueries.lists(), filters ?? {}],
-			queryFn: async (): Promise<PaginatedResponse<Lease>> => {
+			queryFn: async (): Promise<PaginatedResponse<LeaseListRow>> => {
 				const supabase = createClient();
 				const limit = filters?.limit ?? 50;
 				const offset = filters?.offset ?? 0;
 				let q = supabase
 					.from("leases")
-					.select(
-						"*, tenant:primary_tenant_id(id, name, first_name, last_name), unit:units(id, unit_number, bedrooms, bathrooms, square_feet, property:properties(id, name, address_line1))",
-						{ count: "exact" },
-					)
+					.select(LEASE_LIST_SELECT, { count: "exact" })
 					.order("created_at", { ascending: false });
 				if (filters?.status) {
 					q = q.eq("lease_status", filters.status);
@@ -122,8 +206,9 @@ export const leaseQueries = {
 				const { data, error, count } = await q;
 				if (error) handlePostgrestError(error, "leases");
 				const total = count ?? 0;
+				const rows: LeaseListRow[] = data ?? [];
 				return {
-					data: (data as Lease[]) ?? [],
+					data: rows,
 					total,
 					pagination: {
 						page: Math.floor(offset / limit) + 1,
@@ -132,6 +217,63 @@ export const leaseQueries = {
 						totalPages: Math.ceil(total / limit),
 					},
 				};
+			},
+			...QUERY_CACHE_TIMES.LIST,
+		}),
+
+	/**
+	 * Leases whose primary tenant's name or unit's number contains `term`
+	 * (E-02). PostgREST cannot OR across two embeds, so the tenants and units
+	 * that match are read first (deleted ones excluded), then their leases.
+	 */
+	search: (term: string) =>
+		queryOptions({
+			queryKey: [...leaseQueries.all(), "search", term],
+			queryFn: async (): Promise<LeaseSearchRow[]> => {
+				const safe = escapeOrValue(term);
+				const unitTerm = normalizeSearchInput(term);
+				if (!safe || !unitTerm) return [];
+				const supabase = createClient();
+				const [tenants, units] = await Promise.all([
+					supabase
+						.from("tenants")
+						.select("id")
+						.neq("status", "inactive")
+						.or(
+							`name.ilike."%${safe}%",first_name.ilike."%${safe}%",last_name.ilike."%${safe}%"`,
+						)
+						.limit(LEASE_SEARCH_MATCH_LIMIT),
+					supabase
+						.from("units")
+						.select("id")
+						.neq("status", "inactive")
+						.ilike("unit_number", `%${unitTerm}%`)
+						.limit(LEASE_SEARCH_MATCH_LIMIT),
+				]);
+				if (tenants.error) handlePostgrestError(tenants.error, "tenants");
+				if (units.error) handlePostgrestError(units.error, "units");
+				// Row ids from the database, so the in-lists need no escaping.
+				const matches = [
+					...(tenants.data?.length
+						? [
+								`primary_tenant_id.in.(${tenants.data.map((row) => row.id).join(",")})`,
+							]
+						: []),
+					...(units.data?.length
+						? [`unit_id.in.(${units.data.map((row) => row.id).join(",")})`]
+						: []),
+				];
+				if (matches.length === 0) return [];
+				const { data, error } = await supabase
+					.from("leases")
+					.select(LEASE_SEARCH_SELECT)
+					.neq("lease_status", "inactive")
+					.or(matches.join(","))
+					.order("created_at", { ascending: false })
+					.limit(LEASE_SEARCH_LIMIT);
+				if (error) handlePostgrestError(error, "leases");
+				const rows: LeaseSearchSelectRow[] = data ?? [];
+				return rows.map(mapLeaseSearchRow);
 			},
 			...QUERY_CACHE_TIMES.LIST,
 		}),

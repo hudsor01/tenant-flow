@@ -90,7 +90,7 @@ function renderSettings() {
 async function rename(label: string) {
 	const user = userEvent.setup();
 	await user.click(screen.getByRole("button", { name: /rename warranty/i }));
-	const input = await screen.findByLabelText("Label");
+	const input = await screen.findByLabelText("Name");
 	await user.clear(input);
 	await user.type(input, label);
 	await user.click(screen.getByRole("button", { name: /^save$/i }));

@@ -9,6 +9,7 @@ import type { ColumnDef } from "@tanstack/react-table";
 import { Bath, Bed, MapPin, Maximize2 } from "lucide-react";
 import { DataTableColumnHeader } from "#components/data-table/data-table-column-header";
 import type { UnitListRow } from "#hooks/api/query-keys/unit-keys";
+import { UNIT_STATUS_LABELS } from "#lib/constants/status-types";
 import { formatCurrency } from "#lib/utils/currency";
 import type { UnitStatus } from "#types/core";
 import { UnitActions } from "./components/unit-actions";
@@ -18,7 +19,9 @@ import { statusConfig, UnitStatusBadge } from "./components/unit-status-badge";
 /**
  * Column definitions for the units data table, over the rows
  * `unitQueries.list` returns (each with its property's name).
- * Uses TanStack Table with DiceUI DataTable enhancements
+ * Uses TanStack Table with DiceUI DataTable enhancements. The actions cell
+ * opens the page's one delete confirmation through the table's
+ * `meta.onRowDelete` (C-01).
  */
 export const unitColumns: ColumnDef<UnitListRow>[] = [
 	{
@@ -151,12 +154,9 @@ export const unitColumns: ColumnDef<UnitListRow>[] = [
 		meta: {
 			label: "Status",
 			variant: "select",
-			options: [
-				{ label: "Occupied", value: "occupied" },
-				{ label: "Vacant", value: "available" },
-				{ label: "Maintenance", value: "maintenance" },
-				{ label: "Reserved", value: "reserved" },
-			],
+			options: (
+				["occupied", "available", "maintenance", "reserved"] as const
+			).map((value) => ({ label: UNIT_STATUS_LABELS[value], value })),
 		},
 		enableColumnFilter: true,
 		cell: ({ row }) => {
@@ -185,7 +185,12 @@ export const unitColumns: ColumnDef<UnitListRow>[] = [
 				Actions
 			</div>
 		),
-		cell: ({ row }) => <UnitActions unit={row.original} />,
+		cell: ({ row, table }) => (
+			<UnitActions
+				unit={row.original}
+				onDelete={(unit) => table.options.meta?.onRowDelete?.(unit)}
+			/>
+		),
 		enableSorting: false,
 		enableHiding: false,
 		size: 80,

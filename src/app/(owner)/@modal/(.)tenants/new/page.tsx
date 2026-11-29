@@ -32,7 +32,7 @@ import { unitQueries } from "#hooks/api/query-keys/unit-keys";
  */
 export default function AddTenantModal() {
 	return (
-		<RouteModal intent="create" className="max-w-lg">
+		<RouteModal intent="create">
 			<div className="flex flex-col gap-4">
 				<div>
 					<DialogTitle>Add Tenant</DialogTitle>

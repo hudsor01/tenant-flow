@@ -13,10 +13,12 @@
 
 import { z } from "zod";
 import { VALIDATION_LIMITS } from "#lib/constants/billing";
+import { formatLocalYmd } from "#lib/formatters/date";
 import {
 	nonEmptyStringSchema,
 	nonNegativeNumberSchema,
 	positiveNumberSchema,
+	requiredCentsAmountStringSchema,
 	requiredString,
 	uuidSchema,
 } from "./common";
@@ -276,3 +278,22 @@ export type MaintenanceAssignmentFormData = z.infer<
 export type TransformedMaintenanceRequestData = ReturnType<
 	typeof transformMaintenanceRequestFormData
 >;
+
+/**
+ * Per-field validators for the request page's Add Expense dialog, attached as
+ * each field's `validators.onChange` so a rule renders inline (A-04).
+ * `expenses.amount` is numeric(10,2) dollars, so cents are allowed.
+ */
+export const expenseFormFieldSchemas = {
+	amount: requiredCentsAmountStringSchema("Enter the amount"),
+	expense_date: z.string().min(1, "Select the date of the expense"),
+};
+
+/**
+ * The Schedule Work dialog's date: required, today or later (the owner's local
+ * calendar day, matching the date input's `min`).
+ */
+export const scheduledDateFieldSchema = z
+	.string()
+	.min(1, { error: "Select a date", abort: true })
+	.refine((v) => v >= formatLocalYmd(new Date()), "Pick today or a later date");

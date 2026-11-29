@@ -19,10 +19,18 @@
  *   bound: centered on a fixed position with the page's scroll locked, a
  *   taller dialog had no way to reach its ends (at 320x900 the record
  *   receipt dialog was 917.56px, 8.78px past the top and the bottom).
+ *
+ * QA 2026-11-28 C-01 (recorded in the divergence register):
+ * - AlertDialogContent returns focus to the element that opened it
+ *   (useOverlayFocusReturn), as DialogContent does: Radix returns focus only
+ *   to an AlertDialogTrigger, so a confirm opened from state (a row action,
+ *   a menu item) dropped focus to <body> on close. A deleted row's opener
+ *   falls back to the optional `returnFocusTo` ref.
  */
 import { AlertDialog as AlertDialogPrimitive } from "radix-ui";
-import type { ComponentProps } from "react";
+import type { ComponentProps, RefObject } from "react";
 import { Button } from "#components/ui/button";
+import { useOverlayFocusReturn } from "#hooks/use-overlay-focus-return";
 import { cn } from "#lib/utils";
 
 function AlertDialog({
@@ -65,8 +73,19 @@ function AlertDialogOverlay({
 
 function AlertDialogContent({
 	className,
+	onOpenAutoFocus,
+	onCloseAutoFocus,
+	returnFocusTo,
 	...props
-}: ComponentProps<typeof AlertDialogPrimitive.Content>) {
+}: ComponentProps<typeof AlertDialogPrimitive.Content> & {
+	/** Focus target on close when the opener is no longer in the document. */
+	returnFocusTo?: RefObject<HTMLElement | null>;
+}) {
+	const focusReturn = useOverlayFocusReturn({
+		onOpenAutoFocus,
+		onCloseAutoFocus,
+		returnFocusTo,
+	});
 	return (
 		<AlertDialogPortal>
 			<AlertDialogOverlay />
@@ -77,6 +96,7 @@ function AlertDialogContent({
 					className,
 				)}
 				{...props}
+				{...focusReturn}
 			/>
 		</AlertDialogPortal>
 	);

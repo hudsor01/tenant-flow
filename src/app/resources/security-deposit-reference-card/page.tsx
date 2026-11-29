@@ -97,7 +97,7 @@ export default function SecurityDepositReferenceCardPage() {
 								<a
 									href={`#${stateAnchor(s.state)}`}
 									aria-label={`${s.state} (${s.abbr})`}
-									className="inline-flex min-h-8 min-w-10 items-center justify-center rounded-md border border-border px-2 text-sm text-muted-foreground transition-colors hover:border-primary/50 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+									className="inline-flex min-h-8 min-w-10 items-center justify-center rounded-md border border-border px-2 text-sm text-muted-foreground transition-colors hover:border-primary/50 hover:text-foreground focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
 								>
 									{s.abbr}
 								</a>

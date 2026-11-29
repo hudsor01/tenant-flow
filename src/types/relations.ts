@@ -143,34 +143,6 @@ export interface UnitWithProperty extends Unit {
 	>;
 }
 
-export interface LeaseWithRelations extends Lease {
-	unit: Unit & {
-		property: Property;
-	};
-	tenant: Tenant;
-	documents: Document[];
-	reminders: Array<{
-		id: string;
-		type:
-			| "RENT_REMINDER"
-			| "LEASE_EXPIRATION"
-			| "MAINTENANCE_DUE"
-			| "PAYMENT_OVERDUE";
-		status: "pending" | "SENT" | "FAILED" | "DELIVERED" | "OPENED";
-		recipientEmail: string;
-		recipientName: string | null;
-		subject: string | null;
-		content: string | null;
-		sentAt: string | null;
-		deliveredAt: string | null;
-		openedAt: string | null;
-		errorMessage: string | null;
-		retryCount: number;
-		created_at: string;
-		updated_at: string;
-	}>;
-}
-
 export interface MaintenanceRequestWithRelations extends MaintenanceRequest {
 	unit: Unit & {
 		property: Property;

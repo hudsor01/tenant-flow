@@ -9,6 +9,7 @@ import {
 	DialogDescription,
 	DialogHeader,
 	DialogTitle,
+	DialogTrigger,
 } from "#components/ui/dialog";
 import type { ImportStep } from "#types/api-contracts";
 import { BulkImportStepper } from "./bulk-import-stepper";
@@ -53,42 +54,41 @@ export function BulkImportDialog<T>({
 	const handleComplete = useCallback(() => setOpen(false), []);
 
 	return (
-		<>
-			<Button
-				variant="outline"
-				size="default"
-				className="min-h-11 transition-all duration-200 hover:shadow-md hover:scale-[1.02] hover:border-primary/40"
-				onClick={() => setOpen(true)}
-			>
-				<FileUp className="size-4 mr-2" />
-				{triggerLabel}
-			</Button>
-
-			<Dialog open={open} onOpenChange={handleOpenChange}>
-				<DialogContent
-					className="sm:max-w-3xl max-h-[90vh] overflow-y-auto"
-					onInteractOutside={handleInteractOutside}
-					onEscapeKeyDown={(e) => {
-						if (importPending) e.preventDefault();
-					}}
+		<Dialog open={open} onOpenChange={handleOpenChange}>
+			<DialogTrigger asChild>
+				<Button
+					variant="outline"
+					size="default"
+					className="min-h-11 transition-all duration-200 hover:shadow-md hover:scale-[1.02] hover:border-primary/40"
 				>
-					<DialogHeader>
-						<DialogTitle>Import {config.entityLabel.plural}</DialogTitle>
-						<DialogDescription>
-							Upload a CSV file to add multiple{" "}
-							{config.entityLabel.plural.toLowerCase()} at once.
-						</DialogDescription>
-					</DialogHeader>
+					<FileUp className="size-4 mr-2" />
+					{triggerLabel}
+				</Button>
+			</DialogTrigger>
+			<DialogContent
+				size="wide"
+				className="max-h-[90vh] overflow-y-auto"
+				onInteractOutside={handleInteractOutside}
+				onEscapeKeyDown={(e) => {
+					if (importPending) e.preventDefault();
+				}}
+			>
+				<DialogHeader>
+					<DialogTitle>Import {config.entityLabel.plural}</DialogTitle>
+					<DialogDescription className="mb-0">
+						Upload a CSV file to add multiple{" "}
+						{config.entityLabel.plural.toLowerCase()} at once.
+					</DialogDescription>
+				</DialogHeader>
 
-					<BulkImportStepper
-						config={config}
-						currentStep={currentStep}
-						onStepChange={setCurrentStep}
-						onComplete={handleComplete}
-						onPendingChange={setImportPending}
-					/>
-				</DialogContent>
-			</Dialog>
-		</>
+				<BulkImportStepper
+					config={config}
+					currentStep={currentStep}
+					onStepChange={setCurrentStep}
+					onComplete={handleComplete}
+					onPendingChange={setImportPending}
+				/>
+			</DialogContent>
+		</Dialog>
 	);
 }

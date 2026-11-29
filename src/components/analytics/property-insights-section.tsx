@@ -48,7 +48,9 @@ function PropertyInsightsSectionContent() {
 				<div className="bg-card border border-border rounded-lg p-6">
 					<div className="flex items-center justify-between mb-6">
 						<div>
-							<h3 className="font-medium text-foreground">Occupancy trends</h3>
+							<h2 className="font-medium text-foreground text-title-3 tracking-normal">
+								Occupancy trends
+							</h2>
 							<p className="mb-0 text-sm text-muted-foreground">
 								Portfolio occupancy rate over time
 							</p>

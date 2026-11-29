@@ -22,6 +22,7 @@ const NetOperatingIncomeChart = dynamic(
 	{ ssr: false, loading: () => <ChartLoadingSkeleton /> },
 );
 
+import { Button } from "#components/ui/button";
 import { BreakdownList } from "./_components/breakdown-list";
 import { FinancialAnalyticsSkeleton } from "./_components/financial-analytics-skeleton";
 import { FinancialOverviewStats } from "./_components/financial-overview-stats";
@@ -48,13 +49,9 @@ export default function FinancialAnalyticsPage() {
 					<p className="text-sm text-muted-foreground mb-4">
 						There was a problem loading your financial data. Please try again.
 					</p>
-					<button
-						type="button"
-						onClick={() => window.location.reload()}
-						className="inline-flex items-center gap-2 px-4 py-2 min-h-11 bg-primary hover:bg-primary-text dark:hover:bg-primary/90 text-primary-foreground font-medium rounded-lg transition-colors"
-					>
+					<Button type="button" onClick={() => window.location.reload()}>
 						Refresh Page
-					</button>
+					</Button>
 				</div>
 			</div>
 		);
@@ -112,9 +109,9 @@ export default function FinancialAnalyticsPage() {
 						<div className="bg-card border border-border rounded-lg p-6">
 							<div className="flex items-center justify-between mb-6">
 								<div>
-									<h3 className="font-medium text-foreground">
+									<h2 className="font-medium text-foreground text-title-3 tracking-normal">
 										Scheduled Rent & Expenses
-									</h3>
+									</h2>
 									<p className="mb-0 text-sm text-muted-foreground">
 										Each month&apos;s scheduled rent (not received) and expenses
 									</p>
@@ -129,9 +126,9 @@ export default function FinancialAnalyticsPage() {
 						<div className="bg-card border border-border rounded-lg p-6">
 							<div className="flex items-center justify-between mb-4">
 								<div>
-									<h3 className="font-medium text-foreground">
+									<h2 className="font-medium text-foreground text-title-3 tracking-normal">
 										Expense Breakdown
-									</h3>
+									</h2>
 									{/* get_expense_summary's categories are vendor names, over
 									    its default period: January 1 through today. */}
 									<p className="mb-0 text-sm text-muted-foreground">
@@ -155,7 +152,9 @@ export default function FinancialAnalyticsPage() {
 						<div className="bg-card border border-border rounded-lg p-6">
 							<div className="flex items-center justify-between mb-6">
 								<div>
-									<h3 className="font-medium text-foreground">Scheduled Net</h3>
+									<h2 className="font-medium text-foreground text-title-3 tracking-normal">
+										Scheduled Net
+									</h2>
 									<p className="mb-0 text-sm text-muted-foreground">
 										Scheduled rent less expenses, by month
 									</p>
@@ -170,9 +169,9 @@ export default function FinancialAnalyticsPage() {
 						<div className="bg-card border border-border rounded-lg p-6">
 							<div className="flex items-center justify-between mb-6">
 								<div>
-									<h3 className="font-medium text-foreground">
+									<h2 className="font-medium text-foreground text-title-3 tracking-normal">
 										Lease Profitability
-									</h3>
+									</h2>
 									<p className="mb-0 text-sm text-muted-foreground">
 										Each lease&apos;s rent received less its expenses
 									</p>

@@ -40,9 +40,8 @@ export function CategoryRow({ category, onEdit, onDelete }: CategoryRowProps) {
 	return (
 		// The actions wrap onto a line of their own when the label column
 		// would get less than 7rem beside them: below 48rem each control is a
-		// 44px touch target, and at 320px the three left the label and slug
-		// no width at all. The slug breaks anywhere, so a long one wraps
-		// rather than running past the row (and the page) at 320px.
+		// 44px touch target, and at 320px the three left the label no width
+		// at all. The stored key (slug) is internal and never shown.
 		<li
 			ref={setNodeRef}
 			style={style}
@@ -66,9 +65,6 @@ export function CategoryRow({ category, onEdit, onDelete }: CategoryRowProps) {
 						</span>
 					)}
 				</div>
-				<code className="text-xs text-muted-foreground wrap-anywhere">
-					{category.slug}
-				</code>
 			</div>
 			<div className="ml-auto flex items-center gap-3">
 				<Button

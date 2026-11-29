@@ -20,7 +20,8 @@ const logger = createLogger({ component: "TerminateLeaseDialog" });
 interface TerminateLeaseDialogProps {
 	open: boolean;
 	onOpenChange: (open: boolean) => void;
-	lease: Lease;
+	/** Only the id: the leases list passes its narrow row (LeaseListRow). */
+	lease: Pick<Lease, "id">;
 	onSuccess?: () => void;
 }
 
@@ -49,7 +50,7 @@ export function TerminateLeaseDialog({
 
 	return (
 		<AlertDialog open={open} onOpenChange={onOpenChange}>
-			<AlertDialogContent className="sm:max-w-125">
+			<AlertDialogContent>
 				<AlertDialogHeader>
 					<AlertDialogTitle>Terminate this lease?</AlertDialogTitle>
 					{/* lease_status 'terminated' and end_date today; the lease's edit page

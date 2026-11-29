@@ -9,7 +9,8 @@
 
 import { FileText, Plus } from "lucide-react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
+import { useQueryState } from "nuqs";
 import { Suspense, useEffect } from "react";
 import {
 	LeaseInsightsSection,
@@ -18,16 +19,15 @@ import {
 import { BulkImportDialog } from "#components/bulk-import/bulk-import-dialog";
 import { leaseBulkImportConfig } from "#components/leases/bulk-import-config";
 import { LeasesDialogs } from "#components/leases/dialogs/leases-dialogs";
-
 import {
 	type LeaseDisplay,
-	type LeaseWithNestedRelations,
 	transformLease,
 } from "#components/leases/table/lease-utils";
 import { LeasesPageSkeleton } from "#components/leases/table/leases-page-skeleton";
 import { LeasesTable } from "#components/leases/table/leases-table";
 import { OwnerErrorBox } from "#components/shared/owner-error-box";
 import { BlurFade } from "#components/ui/blur-fade";
+import { Button } from "#components/ui/button";
 import {
 	Empty,
 	EmptyDescription,
@@ -37,6 +37,7 @@ import {
 } from "#components/ui/empty";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "#components/ui/tabs";
 import { useLeaseList } from "#hooks/api/use-lease";
+import { pageTabParser, toPageTab } from "#lib/routes/page-tab-param";
 import { useLeasesStore } from "#stores/leases-store";
 import { LeasesStatCards } from "./leases-stat-cards";
 
@@ -51,13 +52,11 @@ const LEASES_FETCH_CAP = 1000;
 
 export default function LeasesPage() {
 	const router = useRouter();
-	const searchParams = useSearchParams();
-	const tabFromUrl = searchParams.get("tab") ?? "overview";
+	// Tab state in the URL, shallow (QA 2026-11-28 C-08)
+	const [activeTab, setActiveTab] = useQueryState("tab", pageTabParser);
 
 	// Get state and actions from Zustand store
 	const {
-		activeTab,
-		setActiveTab,
 		searchQuery,
 		setSearchQuery,
 		statusFilter,
@@ -83,20 +82,8 @@ export default function LeasesPage() {
 		pruneSelection,
 	} = useLeasesStore();
 
-	// Sync URL tab with store when URL changes
-	useEffect(() => {
-		setActiveTab(tabFromUrl);
-	}, [tabFromUrl, setActiveTab]);
-
 	const handleTabChange = (value: string) => {
-		setActiveTab(value);
-		const params = new URLSearchParams(searchParams.toString());
-		if (value === "overview") params.delete("tab");
-		else params.set("tab", value);
-		router.replace(
-			`/leases${params.toString() ? `?${params.toString()}` : ""}`,
-			{ scroll: false },
-		);
+		void setActiveTab(toPageTab(value));
 	};
 
 	const {
@@ -107,9 +94,7 @@ export default function LeasesPage() {
 	const rawLeases = leasesResponse?.data ?? [];
 
 	const leases: LeaseDisplay[] = (() => {
-		return rawLeases.map((lease) =>
-			transformLease(lease as LeaseWithNestedRelations),
-		);
+		return rawLeases.map((lease) => transformLease(lease));
 	})();
 
 	// True total from the PostgREST count (accurate even when the fetch is
@@ -241,13 +226,12 @@ export default function LeasesPage() {
 							config={leaseBulkImportConfig()}
 							triggerLabel="Import Leases"
 						/>
-						<Link
-							href="/leases/new"
-							className="inline-flex items-center gap-2 px-4 py-2.5 bg-primary hover:bg-primary-text dark:hover:bg-primary/90 text-primary-foreground font-medium rounded-md transition-colors"
-						>
-							<Plus className="size-5" />
-							Create First Lease
-						</Link>
+						<Button asChild>
+							<Link href="/leases/new">
+								<Plus className="size-4" aria-hidden="true" />
+								Create First Lease
+							</Link>
+						</Button>
 					</div>
 				</Empty>
 			</BlurFade>
@@ -263,18 +247,20 @@ export default function LeasesPage() {
 							Manage lease agreements and renewals
 						</p>
 					</div>
-					<div className="flex items-center gap-2">
+					{/* Wraps at 320px, as on properties and tenants: the Button
+					    primitive keeps each label on one line (no-wrap), so the two
+					    no longer fit one row there. */}
+					<div className="flex flex-wrap items-center gap-2">
 						<BulkImportDialog
 							config={leaseBulkImportConfig()}
 							triggerLabel="Import Leases"
 						/>
-						<Link
-							href="/leases/new"
-							className="inline-flex items-center gap-2 px-4 py-2.5 bg-primary hover:bg-primary-text dark:hover:bg-primary/90 text-primary-foreground font-medium rounded-md transition-colors"
-						>
-							<Plus className="w-4 h-4" />
-							New Lease
-						</Link>
+						<Button asChild>
+							<Link href="/leases/new">
+								<Plus className="size-4" aria-hidden="true" />
+								New Lease
+							</Link>
+						</Button>
 					</div>
 				</div>
 			</BlurFade>

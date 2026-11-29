@@ -124,7 +124,7 @@ export function AddLineDialog({
 
 	return (
 		<Dialog open={open} onOpenChange={handleOpenChange}>
-			<DialogContent intent="create" className="sm:max-w-125">
+			<DialogContent intent="create">
 				<form
 					onSubmit={(event) => {
 						event.preventDefault();
@@ -134,7 +134,7 @@ export function AddLineDialog({
 				>
 					<DialogHeader>
 						<DialogTitle>Add a charge or credit</DialogTitle>
-						<DialogDescription>
+						<DialogDescription className="mb-0">
 							Post a one-off line to this ledger. Rent charges are generated for
 							you; everything else is added here, by you.
 						</DialogDescription>

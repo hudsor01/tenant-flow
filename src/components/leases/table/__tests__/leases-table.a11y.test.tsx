@@ -9,7 +9,6 @@
 
 import { render, screen } from "@testing-library/react";
 import { describe, expect, test, vi } from "vitest";
-import type { Lease } from "#types/core";
 import type { LeaseDisplay } from "../lease-utils";
 import { LeasesTable } from "../leases-table";
 
@@ -22,7 +21,20 @@ const stubLease: LeaseDisplay = {
 	startDate: "2026-01-01",
 	endDate: "2026-12-31",
 	rentAmount: 1500,
-	original: { id: "lease-1" } as Lease,
+	original: {
+		id: "lease-1",
+		unit_id: "unit-1",
+		primary_tenant_id: "tenant-1",
+		owner_user_id: "owner-1",
+		lease_status: "active",
+		start_date: "2026-01-01",
+		end_date: "2026-12-31",
+		rent_amount: 1500,
+		tenant_signed_at: null,
+		created_at: null,
+		tenant: null,
+		unit: null,
+	},
 };
 
 describe("LeasesTable a11y (A11Y-02)", () => {

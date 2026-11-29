@@ -3,6 +3,7 @@
 import { Pencil, Trash2, X } from "lucide-react";
 import { createPortal } from "react-dom";
 import { Button } from "#components/ui/button";
+import { IconButton } from "#components/ui/icon-button";
 
 export interface PropertyActionBarProps {
 	selectedCount: number;
@@ -65,15 +66,14 @@ export function PropertyActionBar({
 						<Trash2 className="w-4 h-4" />
 						Delete
 					</Button>
-					<Button
+					<IconButton
 						variant="ghost"
-						size="icon"
 						onClick={onClear}
-						className="size-8 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1"
-						aria-label="Clear selection"
+						className="size-8"
+						label="Clear selection"
 					>
 						<X className="w-4 h-4" />
-					</Button>
+					</IconButton>
 				</div>
 			</div>
 		</div>,

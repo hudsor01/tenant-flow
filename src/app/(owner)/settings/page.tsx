@@ -9,9 +9,9 @@ import {
 	FolderTree,
 	Shield,
 } from "lucide-react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { createParser, useQueryState } from "nuqs";
 import type { KeyboardEvent, ReactNode } from "react";
-import { useEffect, useRef, useState } from "react";
+import { useRef } from "react";
 import { AccountDataSection } from "#components/settings/account-data-section";
 import { BillingSettings } from "#components/settings/billing-settings";
 import { CategoriesSettings } from "#components/settings/categories-settings";
@@ -55,6 +55,21 @@ function resolveTabParam(value: string | null): SettingsTab | null {
 	return aliased ?? null;
 }
 
+/**
+ * `?tab=` through nuqs (QA 2026-11-28 C-08, API-06): a tab switch updates the
+ * URL shallowly, with no server round trip. `router.push` here ran a full
+ * dynamic navigation of the force-dynamic owner segment per click, which
+ * sometimes failed ("Failed to fetch RSC payload") and fell back to a full
+ * page load. The parser keeps the aliases; each switch is a history entry, as
+ * the push was.
+ */
+const settingsTabParser = createParser<SettingsTab>({
+	parse: resolveTabParam,
+	serialize: (value) => value,
+})
+	.withDefault("general")
+	.withOptions({ history: "push", scroll: false });
+
 interface SettingsSection {
 	id: SettingsTab;
 	label: string;
@@ -95,25 +110,11 @@ const sections: SettingsSection[] = [
 ];
 
 export default function SettingsPage() {
-	const searchParams = useSearchParams();
-	const router = useRouter();
-	const tabParam = resolveTabParam(searchParams.get("tab"));
-	const [activeTab, setActiveTab] = useState<SettingsTab>(
-		tabParam ?? "general",
-	);
+	const [activeTab, setActiveTab] = useQueryState("tab", settingsTabParser);
 	const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
-	// Update tab when URL changes
-	useEffect(() => {
-		if (tabParam) {
-			setActiveTab(tabParam);
-		}
-	}, [tabParam]);
-
-	// Update URL when tab changes
 	const handleTabChange = (tab: SettingsTab) => {
-		setActiveTab(tab);
-		router.push(`/settings?tab=${tab}`, { scroll: false });
+		void setActiveTab(tab);
 	};
 
 	// WAI-ARIA Tabs keyboard pattern: ArrowUp/ArrowDown rotate focus
@@ -173,7 +174,7 @@ export default function SettingsPage() {
 			{/* Header */}
 			<BlurFade delay={0.1}>
 				<div className="mb-6">
-					<h1 className="text-2xl font-bold">Settings</h1>
+					<h1 className="typography-h1">Settings</h1>
 					<p className="text-sm text-muted-foreground">
 						Manage your account and application preferences
 					</p>
@@ -214,7 +215,7 @@ export default function SettingsPage() {
 									tabIndex={isActive ? 0 : -1}
 									onClick={() => handleTabChange(section.id)}
 									onKeyDown={(e) => handleTabKeyDown(e, index)}
-									className={`flex w-full min-h-11 items-center justify-between gap-3 rounded-lg px-3 py-2.5 text-sm transition-colors ${
+									className={`flex w-full min-h-11 items-center justify-between gap-3 rounded-md px-3 py-2.5 text-sm transition-colors ${
 										isActive
 											? "bg-primary text-primary-foreground"
 											: "text-muted-foreground hover:bg-muted hover:text-foreground"

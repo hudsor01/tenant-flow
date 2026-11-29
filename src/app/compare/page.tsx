@@ -159,7 +159,7 @@ export default function ComparePage() {
 								{/* The link is the heading, so its name is just "TenantFlow vs
 								    X" (SEO audit C3); its ::after covers the card, so the
 								    whole card stays clickable. */}
-								<article className="group relative flex h-full flex-col rounded-lg border bg-card p-6 transition-all hover:border-primary/50 hover:shadow-lg has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-ring">
+								<article className="group relative flex h-full flex-col rounded-lg border bg-card p-6 transition-all hover:border-primary/50 hover:shadow-lg has-[a:focus-visible]:ring-[3px] has-[a:focus-visible]:ring-ring">
 									<h2 className="text-lg font-semibold">
 										<Link
 											href={`/compare/${competitor.slug}`}

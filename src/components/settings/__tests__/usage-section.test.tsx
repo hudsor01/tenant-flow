@@ -80,6 +80,37 @@ describe("UsageSection — e-sign near-cap (METER-02)", () => {
 	});
 });
 
+describe("UsageSection — no e-sign allowance (QA B-02)", () => {
+	it("offers the plans page instead of a 0-of-0 bar", () => {
+		esignResult.mockReturnValue({
+			data: { used: 0, cap: 0, unlimited: false },
+			isLoading: false,
+			isError: false,
+		});
+		storageResult.mockReturnValue({
+			data: { usedBytes: 0, limitGb: -1, unlimited: true },
+			isLoading: false,
+			isError: false,
+		});
+
+		render(<UsageSection />);
+
+		expect(
+			screen.getByText(
+				/lease e-sign is included with an active growth or max plan/i,
+			),
+		).toBeInTheDocument();
+		expect(screen.queryByText(/lease e-signs used/i)).not.toBeInTheDocument();
+		expect(
+			screen.queryByRole("progressbar", { name: /e-sign usage/i }),
+		).not.toBeInTheDocument();
+		expect(screen.getByRole("link", { name: /see plans/i })).toHaveAttribute(
+			"href",
+			"/billing/plans?source=esign_quota",
+		);
+	});
+});
+
 describe("UsageSection — Max unlimited", () => {
 	it("shows Unlimited for both widgets with no Progress bar", () => {
 		esignResult.mockReturnValue({

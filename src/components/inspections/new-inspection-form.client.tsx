@@ -12,13 +12,13 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "#components/ui/select";
+import type { LeaseListRow } from "#hooks/api/query-keys/lease-keys";
 import { useCreateInspection } from "#hooks/api/use-inspection-mutations";
 import { useLeaseList } from "#hooks/api/use-lease";
 import { useCurrentUser } from "#hooks/use-current-user";
 import { createLogger } from "#lib/frontend-logger";
 import { cn } from "#lib/utils";
 import type { CreateInspectionInput } from "#lib/validation/inspections";
-import type { LeaseWithRelations } from "#types/relations";
 
 const logger = createLogger({ component: "NewInspectionForm" });
 
@@ -31,7 +31,7 @@ export function NewInspectionForm() {
 		limit: 100,
 	});
 
-	const leases = (leasesResponse?.data ?? []) as LeaseWithRelations[];
+	const leases = leasesResponse?.data ?? [];
 
 	const [leaseId, setLeaseId] = useState("");
 	const [inspectionType, setInspectionType] = useState<"move_in" | "move_out">(
@@ -75,7 +75,7 @@ export function NewInspectionForm() {
 		}
 	}
 
-	function getLeaseLabel(lease: LeaseWithRelations): string {
+	function getLeaseLabel(lease: LeaseListRow): string {
 		const propertyName = lease.unit?.property?.name ?? "Property";
 		const unitNumber = lease.unit?.unit_number;
 		return unitNumber ? `${propertyName} — Unit ${unitNumber}` : propertyName;

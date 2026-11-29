@@ -67,7 +67,7 @@ export default function HelpPage() {
 						{HELP_ARTICLES.map((article) => (
 							<li
 								key={article.slug}
-								className="group relative flex flex-col rounded-xl border border-border/50 bg-card p-6 shadow-sm transition-all hover:border-primary/40 hover:shadow-md has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-ring"
+								className="group relative flex flex-col rounded-xl border border-border/50 bg-card p-6 shadow-sm transition-all hover:border-primary/40 hover:shadow-md has-[a:focus-visible]:ring-[3px] has-[a:focus-visible]:ring-ring"
 							>
 								<h3 className="mb-2 text-lg font-semibold text-foreground">
 									<Link

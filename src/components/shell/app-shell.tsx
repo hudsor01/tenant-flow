@@ -15,18 +15,21 @@ import {
 	Users,
 	Wrench,
 } from "lucide-react";
-import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import type { ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
+import OwnerLoading from "#app/(owner)/loading";
+import { AfterCacheRestore } from "#components/after-cache-restore";
 import { SidebarProvider, useSidebar } from "#components/ui/sidebar";
 import { useSupabaseUser } from "#hooks/api/use-auth";
 import { useSignOutMutation } from "#hooks/api/use-auth-mutations";
+import { commandTenantLabel } from "#hooks/api/use-command-search";
 import { usePropertyList } from "#hooks/api/use-properties";
 import { useTenantList } from "#hooks/api/use-tenant";
 import { useNavSectionState } from "#hooks/use-nav-section-state";
 import { generateBreadcrumbs } from "#lib/breadcrumbs";
 import { cn } from "#lib/utils";
+import { AppShellFooter } from "./app-shell-footer";
 import { AppShellHeader } from "./app-shell-header";
 import { AppShellSearch } from "./app-shell-search";
 import { AppShellSidebar } from "./app-shell-sidebar";
@@ -96,19 +99,12 @@ function AppShellFrame({
 
 	const tenantItems = (() => {
 		const tenants = tenantsResponse?.data ?? [];
-		return tenants.map((tenant) => {
-			const fullName =
-				tenant.name ||
-				(tenant.first_name && tenant.last_name
-					? `${tenant.first_name} ${tenant.last_name}`.trim()
-					: tenant.first_name || tenant.last_name || "Unknown");
-			return {
-				id: tenant.id,
-				label: fullName,
-				subtitle: tenant.email ?? "",
-				href: `/tenants/${tenant.id}`,
-			};
-		});
+		return tenants.map((tenant) => ({
+			id: tenant.id,
+			label: commandTenantLabel(tenant),
+			subtitle: tenant.email ?? "",
+			href: `/tenants/${tenant.id}`,
+		}));
 	})();
 
 	const propertyItems = (properties ?? []).map((property) => ({
@@ -313,39 +309,12 @@ function AppShellFrame({
 						dockVisible && "lg:pb-(--dock-clearance)",
 					)}
 				>
-					<div className="p-4 lg:p-6">{children}</div>
-					{/* Minimal app-shell footer (Session 11 P2 #16): the
-					    marketing footer is too marketing-heavy for the
-					    authenticated surface; this thin row keeps Help /
-					    Support / Terms reachable without dominating the
-					    layout. */}
-					<footer className="border-t border-border/60 bg-background/40 px-4 lg:px-6 py-4">
-						<div className="flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-muted-foreground">
-							<p className="mb-0">
-								&copy; {new Date().getFullYear()} TenantFlow
-							</p>
-							<nav className="flex items-center gap-4" aria-label="App footer">
-								<Link
-									href="/help"
-									className="hover:text-foreground transition-colors"
-								>
-									Help
-								</Link>
-								<Link
-									href="/terms"
-									className="hover:text-foreground transition-colors"
-								>
-									Terms
-								</Link>
-								<Link
-									href="/privacy"
-									className="hover:text-foreground transition-colors"
-								>
-									Privacy
-								</Link>
-							</nav>
-						</div>
-					</footer>
+					<div className="p-4 lg:p-6">
+						<AfterCacheRestore fallback={<OwnerLoading />}>
+							{children}
+						</AfterCacheRestore>
+					</div>
+					<AppShellFooter />
 				</main>
 			</div>
 

@@ -1,67 +1,8 @@
 /**
  * MaintenanceDetails Logic Tests
- * Tests timeline generation, expense calculations, status management, and export data
+ * Tests expense calculations, status management, and export data (the
+ * timeline: detail/__tests__/maintenance-timeline.test.tsx)
  */
-
-describe("MaintenanceDetails Timeline", () => {
-	describe("Timeline Generation", () => {
-		test("generates created event from created_at timestamp", () => {
-			// This is a unit test for the timeline generation logic
-			const mockRequest = {
-				created_at: "2024-01-15T10:00:00Z",
-				scheduled_date: null,
-				completed_at: null,
-				status: "open" as const,
-			};
-
-			// The generateTimeline function should create an event for creation
-			// Testing the logic that would be inside the component
-			const hasCreatedAt = mockRequest.created_at !== null;
-			expect(hasCreatedAt).toBe(true);
-		});
-
-		test("generates scheduled event when scheduled_date is present", () => {
-			const mockRequest = {
-				created_at: "2024-01-15T10:00:00Z",
-				scheduled_date: "2024-01-20T14:00:00Z",
-				completed_at: null,
-				status: "in_progress" as const,
-			};
-
-			const hasScheduledDate = mockRequest.scheduled_date !== null;
-			expect(hasScheduledDate).toBe(true);
-		});
-
-		test("generates completed event when completed_at is present", () => {
-			const mockRequest = {
-				created_at: "2024-01-15T10:00:00Z",
-				scheduled_date: "2024-01-20T14:00:00Z",
-				completed_at: "2024-01-21T16:00:00Z",
-				status: "completed" as const,
-			};
-
-			const hasCompletedAt = mockRequest.completed_at !== null;
-			expect(hasCompletedAt).toBe(true);
-		});
-
-		test("sorts timeline events chronologically", () => {
-			const events = [
-				{ timestamp: "2024-01-21T16:00:00Z", type: "completed" },
-				{ timestamp: "2024-01-15T10:00:00Z", type: "created" },
-				{ timestamp: "2024-01-20T14:00:00Z", type: "scheduled" },
-			];
-
-			const sorted = events.sort(
-				(a, b) =>
-					new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime(),
-			);
-
-			expect(sorted[0]!.type).toBe("created");
-			expect(sorted[1]!.type).toBe("scheduled");
-			expect(sorted[2]!.type).toBe("completed");
-		});
-	});
-});
 
 describe("MaintenanceDetails Expenses", () => {
 	describe("Expense Display", () => {

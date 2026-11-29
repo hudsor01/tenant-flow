@@ -13,7 +13,9 @@ export function transformToPropertyItem(
 	imageUrl: string | undefined,
 ): PropertyItem {
 	const safeUnits = Array.isArray(units) ? units : [];
-	const totalUnits = safeUnits.length || 1;
+	// B-04: a property with no units has 0 of them (it read "0/1" before any
+	// unit existed, while the detail page said none was configured).
+	const totalUnits = safeUnits.length;
 	const occupiedUnits = safeUnits.filter((u) => u.status === "occupied").length;
 	const availableUnits = safeUnits.filter(
 		(u) => u.status === "available",
@@ -21,7 +23,9 @@ export function transformToPropertyItem(
 	const maintenanceUnits = safeUnits.filter(
 		(u) => u.status === "maintenance",
 	).length;
-	const occupancyRate = totalUnits > 0 ? (occupiedUnits / totalUnits) * 100 : 0;
+	// Whole percent, as calculateSummary rounds it (1 of 3 read "33.333…%").
+	const occupancyRate =
+		totalUnits > 0 ? Math.round((occupiedUnits / totalUnits) * 100) : 0;
 	// units.rent_amount is stored in whole dollars; monthlyRevenue is rendered
 	// with formatCurrency/formatCompactCurrency (both dollar-valued), so keep it
 	// in dollars — the prior `* 100` overstated the figure 100x.

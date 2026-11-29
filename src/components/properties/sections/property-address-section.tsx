@@ -1,14 +1,14 @@
 "use client";
 
-import { Field, FieldError, FieldLabel } from "#components/ui/field";
+import {
+	Field,
+	FieldDescription,
+	FieldError,
+	FieldLabel,
+} from "#components/ui/field";
 import { Input } from "#components/ui/input";
 import { withForm } from "#lib/forms/form-hook";
 import { propertyFormOptions } from "../property-form-options";
-
-const COUNTRY_OPTIONS = [
-	{ value: "US", label: "United States" },
-	{ value: "CA", label: "Canada" },
-];
 
 export const PropertyAddressSection = withForm({
 	...propertyFormOptions,
@@ -45,10 +45,9 @@ export const PropertyAddressSection = withForm({
 						)}
 					</form.AppField>
 
-					{/* State uppercases as you type + caps at 2 chars — the form schema
-					    only requires non-empty, so this input is the sole enforcer of
-					    the 2-letter code. Kept inline (TanStack validators don't write
-					    back a normalized value). */}
+					{/* State uppercases as you type + caps at 2 chars so the schema's
+					    2-letter-code rule passes on what was typed. Kept inline
+					    (TanStack validators don't write back a normalized value). */}
 					<form.AppField name="state">
 						{(field) => (
 							<Field>
@@ -84,15 +83,21 @@ export const PropertyAddressSection = withForm({
 					</form.AppField>
 				</div>
 
-				<form.AppField name="country">
-					{(field) => (
-						<field.SelectField
-							label="Country *"
-							placeholder="Select country"
-							options={COUNTRY_OPTIONS}
-						/>
-					)}
-				</form.AppField>
+				{/* US only (D2, B-03): every property saves with country "US", so
+				    the country is shown, not chosen. */}
+				<Field>
+					<FieldLabel htmlFor="country">Country</FieldLabel>
+					<Input
+						id="country"
+						name="country"
+						value="United States"
+						readOnly
+						aria-describedby="country-description"
+					/>
+					<FieldDescription id="country-description" className="mb-0">
+						TenantFlow supports properties in the United States.
+					</FieldDescription>
+				</Field>
 			</>
 		);
 	},

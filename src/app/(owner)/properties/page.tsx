@@ -1,9 +1,9 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useState } from "react";
-import { toast } from "sonner";
+import { useQuery } from "@tanstack/react-query";
+import { useRouter } from "next/navigation";
+import { useQueryState } from "nuqs";
+import { Suspense, useRef, useState } from "react";
 import {
 	PropertyInsightsSection,
 	PropertyInsightsSkeleton,
@@ -21,10 +21,10 @@ import {
 	AlertDialogTitle,
 } from "#components/ui/alert-dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "#components/ui/tabs";
-import { ownerDashboardKeys } from "#hooks/api/query-keys/owner-dashboard-keys";
 import { propertyQueries } from "#hooks/api/query-keys/property-keys";
-import { handleMutationError } from "#lib/mutation-error-handler";
-import { createClient } from "#lib/supabase/client";
+import { useDeletePropertyMutation } from "#hooks/api/use-property-mutations";
+import { useDeleteFocusReturn } from "#hooks/use-delete-focus-return";
+import { pageTabParser, toPageTab } from "#lib/routes/page-tab-param";
 import { PropertiesLoadingSkeleton } from "./components/properties-loading-skeleton";
 import {
 	calculateSummary,
@@ -33,23 +33,19 @@ import {
 
 export default function PropertiesPage() {
 	const router = useRouter();
-	const searchParams = useSearchParams();
-	const queryClient = useQueryClient();
 	const [propertyToDelete, setPropertyToDelete] = useState<string | null>(null);
+	// C-01: the deleted row's actions menu leaves with the row, so a confirmed
+	// delete sends focus to the property list region, or to the empty state's
+	// action when it deleted the last property.
+	const listRegionRef = useRef<HTMLElement>(null);
+	const emptyStateActionRef = useRef<HTMLButtonElement>(null);
+	const deleteFocus = useDeleteFocusReturn(listRegionRef, emptyStateActionRef);
 
-	// Tab state from URL
-	const tabFromUrl = searchParams.get("tab") || "overview";
-	const [activeTab, setActiveTab] = useState(tabFromUrl);
+	// Tab state in the URL, shallow (QA 2026-11-28 C-08)
+	const [activeTab, setActiveTab] = useQueryState("tab", pageTabParser);
 
 	const handleTabChange = (value: string) => {
-		setActiveTab(value);
-		const url = new URL(window.location.href);
-		if (value === "overview") {
-			url.searchParams.delete("tab");
-		} else {
-			url.searchParams.set("tab", value);
-		}
-		router.replace(url.pathname + url.search, { scroll: false });
+		void setActiveTab(toPageTab(value));
 	};
 
 	// SEO-01: single consolidated query replaces the prior 1+2N fan-out.
@@ -72,24 +68,10 @@ export default function PropertiesPage() {
 		totalProperties: propertiesResponse?.total ?? properties.length,
 	};
 
-	// Delete mutation -- soft-delete: set status to 'inactive'
-	const { mutate: deleteProperty } = useMutation({
-		mutationFn: async (propertyId: string) => {
-			const supabase = createClient();
-			const { error } = await supabase
-				.from("properties")
-				.update({ status: "inactive" })
-				.eq("id", propertyId);
-			if (error) throw error;
-		},
-		onSuccess: () => {
-			toast.success("Property deleted");
-			queryClient.invalidateQueries({ queryKey: propertyQueries.all() });
-			queryClient.invalidateQueries({ queryKey: ownerDashboardKeys.all });
-		},
-		onError: (err) =>
-			handleMutationError(err, "Delete property", "Failed to delete property"),
-	});
+	// The property page's delete (A-05): one soft delete (status 'inactive')
+	// whose invalidation covers the unit lists too, which the inline copy here
+	// left stale.
+	const { mutate: deleteProperty } = useDeletePropertyMutation();
 
 	// Callbacks
 	const handleAddProperty = () => {
@@ -114,6 +96,7 @@ export default function PropertiesPage() {
 
 	const confirmDelete = () => {
 		if (propertyToDelete) {
+			deleteFocus.markConfirmed();
 			deleteProperty(propertyToDelete);
 			setPropertyToDelete(null);
 		}
@@ -155,6 +138,8 @@ export default function PropertiesPage() {
 							onPropertyEdit={handlePropertyEdit}
 							onPropertyDelete={handlePropertyDelete}
 							onAddProperty={handleAddProperty}
+							listRegionRef={listRegionRef}
+							emptyStateActionRef={emptyStateActionRef}
 						/>
 					</TabsContent>
 
@@ -171,7 +156,7 @@ export default function PropertiesPage() {
 				open={!!propertyToDelete}
 				onOpenChange={(open) => !open && setPropertyToDelete(null)}
 			>
-				<AlertDialogContent>
+				<AlertDialogContent {...deleteFocus.contentProps}>
 					<AlertDialogHeader>
 						<AlertDialogTitle>
 							{propertyToDeleteName
@@ -179,10 +164,11 @@ export default function PropertiesPage() {
 								: "Delete this property?"}
 						</AlertDialogTitle>
 						{/* A soft delete (status 'inactive'): the property leaves the
-						    list, and nothing cascades to its units or leases. */}
+						    list, and nothing cascades to its units or leases. The copy
+						    names the effect, not the stored status (A-05). */}
 						<AlertDialogDescription className="mb-0">
-							This marks the property as inactive, so it leaves your property
-							list. Its units and leases are kept.
+							It&apos;s removed from your property list. Its units and leases
+							are kept.
 						</AlertDialogDescription>
 					</AlertDialogHeader>
 					<AlertDialogFooter>

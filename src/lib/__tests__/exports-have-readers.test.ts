@@ -399,7 +399,6 @@ src/components/leases/lease-form-options.ts validationSchema
 src/components/notifications/notification-item.tsx resolveHref
 src/components/pricing/owner-subscribe-dialog.tsx default
 src/components/properties/property-card-skeleton.tsx PropertyCardSkeleton PropertyGridSkeleton
-src/components/properties/types.ts AddUnitPanelProps UnitFormData
 src/components/sections/comparison-table.tsx default
 src/components/sections/home-faq.tsx default homeFaqs
 src/components/sections/how-it-works.tsx default
@@ -453,7 +452,7 @@ src/lib/utils/api-error.ts logErrorInDev
 src/lib/utils/currency.ts formatCurrencyChange formatPercentageChange getDashboardCurrency getDashboardPercentage getIntervalSuffix
 src/lib/utils/optimistic-locking.ts withVersion
 src/lib/validation/auth.ts registerZodSchema
-src/lib/validation/common.ts isValidEmail isValidUUID isValidUrl requiredDescription requiredTitle safeIntegerSchema stringBoolSchema urlSchema
+src/lib/validation/common.ts isValidEmail isValidUrl requiredDescription requiredTitle safeIntegerSchema stringBoolSchema urlSchema
 src/lib/validation/documents.ts makeCategorySchema
 src/lib/validation/inspections.ts CreateInspectionPhotoInput
 src/lib/validation/lease-wizard.schemas.ts CreateLeaseWizardRequest WizardFormState
@@ -465,12 +464,11 @@ src/lib/validation/tenants.ts AddTenant AddTenantRequest BulkDeleteTenants BulkU
 src/lib/validation/units.ts TransformedUnitData UnitFormData UnitQuery
 src/stores/dashboard-presets-store.ts DASHBOARD_PRESETS_STORAGE_KEY DashboardPreset
 src/stores/dashboard-store.ts DashboardViewMode
-src/stores/preferences-store.ts DATA_DENSITY_STORAGE_KEY DEFAULT_DATA_DENSITY VIEW_PREFERENCES_STORAGE_KEY persistDataDensity persistViewPreferences
+src/stores/preferences-store.ts VIEW_PREFERENCES_STORAGE_KEY persistViewPreferences
 src/test/mocks/msw/handlers/supabase-auth.ts DEFAULT_USER_EMAIL DEFAULT_USER_ID
 src/test/mocks/msw/utils.ts postgrestEmpty postgrestError
 src/test/mocks/supabase-query-mock.ts createSupabaseClientMock
 src/test/unit-setup.ts createMockResponse
-src/test/utils/test-data.ts DEFAULT_USER
 src/test/utils/test-render.tsx createTestQueryClient
 src/types/activity.ts Activity ActivityMetadata ActivityStatus
 src/types/analytics.ts AggregationOptions AnalyticsBreakdown AnalyticsBreakdownRow AnalyticsDataPoint AnalyticsEvent AnalyticsFilterOptions AnalyticsPageResponse AnalyticsPaginatedResponse AnalyticsSummary ChartDataPoint ComparisonMetric MetricSummary TimeSeriesResponse

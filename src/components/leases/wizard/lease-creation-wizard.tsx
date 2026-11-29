@@ -7,8 +7,9 @@ import { useRouter, useSearchParams } from "next/navigation";
  * Lease Creation Wizard
  * Unified multi-step wizard for creating lease agreements
  */
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
+import type { ZodType } from "zod";
 import { Button } from "#components/ui/button";
 import { Card, CardContent } from "#components/ui/card";
 import { mutationKeys } from "#hooks/api/mutation-keys";
@@ -82,15 +83,12 @@ export function LeaseCreationWizard({ onSuccess }: LeaseCreationWizardProps) {
 	});
 	const [selectedDuration, setSelectedDuration] =
 		useState<DurationPreset>(null);
-	const rentAutoFilled = useRef(false);
+	// Prefill only the rent from the unit. The deposit keeps its $0 default
+	// (D5, B-06): copying the rent into it contradicted the field's
+	// "defaults to $0" hint.
 	const handleUnitSelected = (rentAmount: number | null) => {
 		if (rentAmount && rentAmount > 0) {
-			setTermsData((prev) => ({
-				...prev,
-				rent_amount: rentAmount,
-				security_deposit: rentAmount,
-			}));
-			rentAutoFilled.current = true;
+			setTermsData((prev) => ({ ...prev, rent_amount: rentAmount }));
 		}
 	};
 	const [detailsData, setDetailsData] = useState<Partial<LeaseDetailsStepData>>(
@@ -151,6 +149,10 @@ export function LeaseCreationWizard({ onSuccess }: LeaseCreationWizardProps) {
 				...selection,
 				...termsData,
 				...detailsData,
+				// B-06: an unset occupancy limit is saved as null. Omitting it let the
+				// column default (2) fill in, so the lease showed a limit the owner
+				// never chose while the review step said "Not specified".
+				max_occupants: detailsData.max_occupants ?? null,
 				owner_user_id: ownerId,
 				lease_status: "draft",
 				rent_currency: "USD",
@@ -220,6 +222,27 @@ export function LeaseCreationWizard({ onSuccess }: LeaseCreationWizardProps) {
 	const isFirstStep = currentStepIndex === 0;
 	const isLastStep = currentStepIndex === WIZARD_STEPS.length - 1;
 
+	// B-05: errors from a failed advance used to stay up until the next advance,
+	// even after the field was filled. While a step shows errors, re-check it on
+	// every edit so each message clears as soon as its field is valid.
+	const refreshStepErrors = (schema: ZodType, data: unknown) => {
+		if (Object.keys(stepErrors).length === 0) return;
+		const result = schema.safeParse(data);
+		setStepErrors(result.success ? {} : mapStepErrors(result.error));
+	};
+	const handleSelectionChange = (data: Partial<SelectionStepData>) => {
+		setSelectionData(data);
+		refreshStepErrors(selectionStepSchema, data);
+	};
+	const handleTermsChange = (data: Partial<TermsStepData>) => {
+		setTermsData(data);
+		refreshStepErrors(termsStepSchema, data);
+	};
+	const handleDetailsChange = (data: Partial<LeaseDetailsStepData>) => {
+		setDetailsData(data);
+		refreshStepErrors(leaseDetailsStepSchema, data);
+	};
+
 	const advanceTo = (step: WizardStep) => {
 		setStepErrors({});
 		setCurrentStep(step);
@@ -271,7 +294,7 @@ export function LeaseCreationWizard({ onSuccess }: LeaseCreationWizardProps) {
 						{currentStep === "selection" && (
 							<SelectionStep
 								data={selectionData}
-								onChange={setSelectionData}
+								onChange={handleSelectionChange}
 								onUnitSelected={handleUnitSelected}
 								errors={stepErrors}
 							/>
@@ -279,7 +302,7 @@ export function LeaseCreationWizard({ onSuccess }: LeaseCreationWizardProps) {
 						{currentStep === "terms" && (
 							<TermsStep
 								data={termsData}
-								onChange={setTermsData}
+								onChange={handleTermsChange}
 								selectedDuration={selectedDuration}
 								onDurationChange={setSelectedDuration}
 								errors={stepErrors}
@@ -288,7 +311,7 @@ export function LeaseCreationWizard({ onSuccess }: LeaseCreationWizardProps) {
 						{currentStep === "details" && (
 							<DetailsStep
 								data={detailsData}
-								onChange={setDetailsData}
+								onChange={handleDetailsChange}
 								errors={stepErrors}
 							/>
 						)}

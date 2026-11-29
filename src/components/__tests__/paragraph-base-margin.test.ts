@@ -64,41 +64,13 @@ const DEFERRED: Record<string, readonly [hits: number, blob: string]> = {
 		1,
 		"1b436ec887f6dc09f2ac34555988092dfd922189",
 	],
-	"src/app/(owner)/@modal/(.)leases/[id]/edit/page.tsx": [
-		1,
-		"f1c01563e06c97e5169546609321e7722139434e",
-	],
-	"src/app/(owner)/@modal/(.)maintenance/[id]/edit/page.tsx": [
-		1,
-		"376fecd8f6b2c31b0a89c076fd24f804481fd848",
-	],
 	"src/app/(owner)/analytics/financial/_components/breakdown-list.tsx": [
 		1,
 		"de07c434f7013af650f679bfaab94de8a9f8172b",
 	],
-	"src/app/(owner)/documents/templates/components/branding-editor.tsx": [
-		1,
-		"ab640343b60d1ff9e084f3aa96452ef318d4e1eb",
-	],
 	"src/app/(owner)/documents/templates/components/clauses-editor.tsx": [
 		1,
 		"b6397463df22f2e9a9530afea2599fcb29c783e3",
-	],
-	"src/app/(owner)/documents/templates/maintenance-request/page.tsx": [
-		1,
-		"066a70cf0f1dec3602e442d502ec9861606d19b3",
-	],
-	"src/app/(owner)/documents/templates/property-inspection/page.tsx": [
-		1,
-		"41c061bb00b70f4ecacdb3c079d77979dac44c56",
-	],
-	"src/app/(owner)/documents/templates/rental-application/page.tsx": [
-		1,
-		"c3700d733c5d78fa8161aeba356527ba1407eb6a",
-	],
-	"src/app/(owner)/reports/generate/page.tsx": [
-		1,
-		"ac019397e2e04e01ef57bfa7a33398144c17da60",
 	],
 	"src/app/(owner)/reports/report-hub-tile.tsx": [
 		1,
@@ -124,25 +96,13 @@ const DEFERRED: Record<string, readonly [hits: number, blob: string]> = {
 		1,
 		"5b5e8a8b111d06fcbb5e168f2f96dd50cdb661ef",
 	],
-	"src/components/bulk-import/bulk-import-dialog.tsx": [
-		1,
-		"389a01a37f66ac6d13dc303737964fdb7179f102",
-	],
 	"src/components/dashboard/dashboard-activity-card.tsx": [
 		3,
 		"b19802c47ad4b87175aa27eeedd6f7e0085652f9",
 	],
-	"src/components/data-table/data-table-pagination.tsx": [
-		1,
-		"809d7bac7d8816cb5e74e9b5ead4fb99faa5fe60",
-	],
 	"src/components/error-boundary/error-fallback.tsx": [
 		1,
 		"12c1bd46cf7c736c9a3043fc5437e5c265a054dd",
-	],
-	"src/components/ledger/add-line-dialog.tsx": [
-		1,
-		"4ea9d26da0a7c3d8d6d9110053c7fed0731efdd9",
 	],
 	"src/components/ledger/ledger-date-field.tsx": [
 		1,
@@ -151,10 +111,6 @@ const DEFERRED: Record<string, readonly [hits: number, blob: string]> = {
 	"src/components/ledger/ledger-table.tsx": [
 		2,
 		"3ba77b5ee6f7f252347042fd4643a781dbf8f095",
-	],
-	"src/components/ledger/track-since-dialog.tsx": [
-		2,
-		"020a436558ff1ec2e8d0699b97a819a3f2f81836",
 	],
 	"src/components/notifications/notification-popover-list.tsx": [
 		1,
@@ -171,26 +127,6 @@ const DEFERRED: Record<string, readonly [hits: number, blob: string]> = {
 	"src/components/onboarding/onboarding-step-welcome.tsx": [
 		1,
 		"d6aeb42d7128e2466b74ec4de65829b223d1e5dc",
-	],
-	"src/components/properties/add-unit-panel.tsx": [
-		2,
-		"e4e649fd0bfd1bb4966a2b407347e95ea8c7c5e2",
-	],
-	"src/components/properties/edit-unit-panel.tsx": [
-		1,
-		"3f925aa01cdbaa7caeffb145bf9fad98f6ad7f70",
-	],
-	"src/components/properties/property-units-single-view.tsx": [
-		1,
-		"e794cbdcd9e16fc1b271db4be58596f23f499157",
-	],
-	"src/components/settings/category-create-dialog.tsx": [
-		2,
-		"d6bc4d7202d01814a4b7cbd75f85e1530d986212",
-	],
-	"src/components/settings/category-rename-dialog.tsx": [
-		1,
-		"1aad9f874a7ce692b5a7da63a5c788da7e73686a",
 	],
 	"src/components/tenants/add-tenant-property-fields.tsx": [
 		1,

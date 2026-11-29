@@ -26,7 +26,7 @@ import {
 } from "lucide-react";
 import type { ComponentProps } from "react";
 import { Badge } from "#components/ui/badge";
-import { Button } from "#components/ui/button";
+import { IconButton } from "#components/ui/icon-button";
 import { TableCell, TableRow } from "#components/ui/table";
 import type { LedgerEntryRow } from "#hooks/api/query-keys/rent-ledger-keys";
 import type { ChargeState } from "#lib/ledger/ledger-math";
@@ -58,7 +58,7 @@ const STATE_BADGES: Record<
 	paid: { label: "Paid", variant: "success", Icon: CircleCheck },
 	partial: { label: "Partial", variant: "warning", Icon: CircleDashed },
 	unpaid: { label: "Unpaid", variant: "secondary", Icon: CircleDashed },
-	late: { label: "Late", variant: "destructive", Icon: TriangleAlert },
+	late: { label: "Late", variant: "danger", Icon: TriangleAlert },
 };
 
 /** `2026-07-01` renders as `Jul 1, 2026`; an unparseable value renders as-is. */
@@ -163,15 +163,14 @@ export function LedgerTableRow({
 			</TableCell>
 			<TableCell className="text-right">
 				{onReverse ? (
-					<Button
+					<IconButton
 						type="button"
 						variant="ghost"
-						size="icon"
-						aria-label="Reverse entry"
+						label="Reverse entry"
 						onClick={onReverse}
 					>
 						<Undo2 className="size-4" aria-hidden="true" />
-					</Button>
+					</IconButton>
 				) : null}
 			</TableCell>
 		</TableRow>

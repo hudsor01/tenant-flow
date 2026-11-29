@@ -114,6 +114,12 @@ export async function GET(request: NextRequest) {
 					}
 				},
 			},
+			// The session this route creates (verifyOtp, the code exchange)
+			// records the user agent of the request GoTrue receives: forward the
+			// browser's, not this runtime's (QA 2026-11-28 L-21).
+			global: {
+				headers: { "user-agent": request.headers.get("user-agent") ?? "" },
+			},
 		},
 	);
 

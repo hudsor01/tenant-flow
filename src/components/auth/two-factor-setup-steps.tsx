@@ -7,6 +7,7 @@ import {
 	DialogHeader,
 	DialogTitle,
 } from "#components/ui/dialog";
+import { IconButton } from "#components/ui/icon-button";
 import {
 	InputOTP,
 	InputOTPGroup,
@@ -77,15 +78,14 @@ export function QrStep({
 								<code className="flex-1 rounded-md bg-muted px-3 py-2 font-mono text-sm break-all">
 									{enrollmentData.secret}
 								</code>
-								<Button
+								<IconButton
 									type="button"
 									variant="outline"
-									size="icon"
 									onClick={onCopySecret}
-									aria-label="Copy secret to clipboard"
+									label="Copy secret to clipboard"
 								>
 									<Copy className="size-4" />
-								</Button>
+								</IconButton>
 							</div>
 						</div>
 					</>

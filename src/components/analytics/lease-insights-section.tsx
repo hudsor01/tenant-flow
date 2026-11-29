@@ -46,9 +46,9 @@ function LeaseInsightsSectionContent() {
 				<div className="bg-card border border-border rounded-lg p-6">
 					<div className="flex items-center justify-between mb-6">
 						<div>
-							<h3 className="font-medium text-foreground">
+							<h2 className="font-medium text-foreground text-title-3 tracking-normal">
 								Lease profitability
-							</h3>
+							</h2>
 							<p className="mb-0 text-sm text-muted-foreground">
 								Each lease&apos;s rent received less its expenses
 							</p>

@@ -14,12 +14,11 @@ import {
 	DialogTitle,
 	DialogTrigger,
 } from "#components/ui/dialog";
-import { Field, FieldLabel } from "#components/ui/field";
-import { Input } from "#components/ui/input";
-import { Textarea } from "#components/ui/textarea";
 import { formatLocalYmd } from "#lib/formatters/date";
+import { useAppForm } from "#lib/forms/form-hook";
 import { createLogger } from "#lib/frontend-logger";
 import { createClient } from "#lib/supabase/client";
+import { expenseFormFieldSchemas } from "#lib/validation/maintenance";
 
 const logger = createLogger({ component: "AddExpenseDialog" });
 
@@ -33,46 +32,48 @@ export function AddExpenseDialog({
 	onSuccess,
 }: AddExpenseDialogProps) {
 	const [open, setOpen] = useState(false);
-	const [isSubmitting, setIsSubmitting] = useState(false);
-	const [vendorName, setVendorName] = useState("");
-	const [amount, setAmount] = useState("");
-	// Default to today in the owner's local zone so the date input matches the
-	// calendar day they're looking at (not the UTC day).
-	const [expenseDate, setExpenseDate] = useState(() =>
-		formatLocalYmd(new Date()),
-	);
-	const [description, setDescription] = useState("");
+	const form = useAppForm({
+		defaultValues: {
+			vendor_name: "",
+			amount: "",
+			// Default to today in the owner's local zone so the date input matches
+			// the calendar day they're looking at (not the UTC day).
+			expense_date: formatLocalYmd(new Date()),
+			description: "",
+		},
+		// The field validators (expenseFormFieldSchemas) have passed by the time
+		// this runs, so a missing or malformed amount shows inline under the
+		// field (A-04) instead of as a toast.
+		onSubmit: async ({ value }) => {
+			try {
+				const supabase = createClient();
+				const { error } = await supabase.from("expenses").insert({
+					maintenance_request_id: maintenanceId,
+					vendor_name: value.vendor_name.trim() || null,
+					amount: Number.parseFloat(value.amount),
+					expense_date: value.expense_date,
+					description: value.description.trim() || null,
+				});
+				if (error) throw error;
+				toast.success("Expense added successfully");
+				setOpen(false);
+				form.reset({
+					...form.state.values,
+					vendor_name: "",
+					amount: "",
+					description: "",
+				});
+				onSuccess();
+			} catch (error) {
+				logger.error("Failed to add expense", { error });
+				toast.error("Failed to add expense");
+			}
+		},
+	});
 
-	const handleSubmit = async (e: SubmitEvent) => {
+	const handleSubmit = (e: SubmitEvent) => {
 		e.preventDefault();
-		if (!amount || parseFloat(amount) <= 0) {
-			toast.error("Please enter a valid amount");
-			return;
-		}
-
-		setIsSubmitting(true);
-		try {
-			const supabase = createClient();
-			const { error } = await supabase.from("expenses").insert({
-				maintenance_request_id: maintenanceId,
-				vendor_name: vendorName || null,
-				amount: parseFloat(amount),
-				expense_date: expenseDate,
-				description: description || null,
-			});
-			if (error) throw error;
-			toast.success("Expense added successfully");
-			setOpen(false);
-			setVendorName("");
-			setAmount("");
-			setDescription("");
-			onSuccess();
-		} catch (error) {
-			logger.error("Failed to add expense", { error });
-			toast.error("Failed to add expense");
-		} finally {
-			setIsSubmitting(false);
-		}
+		form.handleSubmit();
 	};
 
 	return (
@@ -90,53 +91,48 @@ export function AddExpenseDialog({
 						Record an expense for this maintenance request.
 					</DialogDescription>
 				</DialogHeader>
-				<form onSubmit={handleSubmit} className="space-y-4">
-					<Field>
-						<FieldLabel htmlFor="vendor">Vendor Name</FieldLabel>
-						<Input
-							id="vendor"
-							placeholder="e.g., ABC Plumbing"
-							value={vendorName}
-							onChange={(e) => setVendorName(e.target.value)}
-						/>
-					</Field>
-					<Field>
-						<FieldLabel htmlFor="amount">Amount *</FieldLabel>
-						<div className="relative">
-							<DollarSign className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
-							<Input
-								id="amount"
+				{/* noValidate: the browser's own bubbles would pre-empt the inline
+				    field messages. */}
+				<form onSubmit={handleSubmit} className="space-y-4" noValidate>
+					<form.AppField name="vendor_name">
+						{(field) => (
+							<field.TextField
+								id="vendor"
+								label="Vendor Name"
+								placeholder="e.g., ABC Plumbing"
+							/>
+						)}
+					</form.AppField>
+					<form.AppField
+						name="amount"
+						validators={{ onChange: expenseFormFieldSchemas.amount }}
+					>
+						{(field) => (
+							<field.IconInputField
+								label="Amount *"
+								icon={DollarSign}
 								type="number"
 								min="0"
 								step="0.01"
 								placeholder="0.00"
-								className="pl-9"
-								value={amount}
-								onChange={(e) => setAmount(e.target.value)}
-								required
 							/>
-						</div>
-					</Field>
-					<Field>
-						<FieldLabel htmlFor="expense_date">Date *</FieldLabel>
-						<Input
-							id="expense_date"
-							type="date"
-							value={expenseDate}
-							onChange={(e) => setExpenseDate(e.target.value)}
-							required
-						/>
-					</Field>
-					<Field>
-						<FieldLabel htmlFor="description">Description</FieldLabel>
-						<Textarea
-							id="description"
-							placeholder="Brief description of the expense"
-							rows={2}
-							value={description}
-							onChange={(e) => setDescription(e.target.value)}
-						/>
-					</Field>
+						)}
+					</form.AppField>
+					<form.AppField
+						name="expense_date"
+						validators={{ onChange: expenseFormFieldSchemas.expense_date }}
+					>
+						{(field) => <field.TextField label="Date *" type="date" />}
+					</form.AppField>
+					<form.AppField name="description">
+						{(field) => (
+							<field.TextareaField
+								label="Description"
+								placeholder="Brief description of the expense"
+								rows={2}
+							/>
+						)}
+					</form.AppField>
 					<DialogFooter>
 						<Button
 							type="button"
@@ -145,9 +141,13 @@ export function AddExpenseDialog({
 						>
 							Cancel
 						</Button>
-						<Button type="submit" disabled={isSubmitting}>
-							{isSubmitting ? "Adding..." : "Add Expense"}
-						</Button>
+						<form.Subscribe selector={(state) => state.isSubmitting}>
+							{(isSubmitting) => (
+								<Button type="submit" disabled={isSubmitting}>
+									{isSubmitting ? "Adding..." : "Add Expense"}
+								</Button>
+							)}
+						</form.Subscribe>
 					</DialogFooter>
 				</form>
 			</DialogContent>

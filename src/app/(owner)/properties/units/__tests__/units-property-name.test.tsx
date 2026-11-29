@@ -59,17 +59,7 @@ vi.mock("#hooks/api/query-keys/unit-keys", () => ({
 			}),
 	},
 }));
-vi.mock("#hooks/api/query-keys/property-keys", () => ({
-	propertyQueries: {
-		list: () =>
-			queryOptions({
-				queryKey: ["test", "properties"],
-				queryFn: async () => ({ data: [] }),
-			}),
-	},
-}));
 vi.mock("#hooks/api/use-unit", () => ({
-	useCreateUnitMutation: () => ({ mutateAsync: vi.fn(), isPending: false }),
 	useDeleteUnitMutation: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
 

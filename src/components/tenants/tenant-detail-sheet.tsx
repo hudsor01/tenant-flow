@@ -5,6 +5,7 @@ import {
 	Sheet,
 	SheetContent,
 	SheetDescription,
+	SheetFooter,
 	SheetTitle,
 } from "#components/ui/sheet";
 import type { TenantSectionDetail } from "#types/sections/tenants";
@@ -76,15 +77,15 @@ export function TenantDetailSheet({
 					<LeaseHistorySection tenant={tenant} onViewLease={onViewLease} />
 					<AccountInfoSection tenant={tenant} />
 				</div>
-				{/* Footer - Sticky */}
-				<div className="isolate mt-auto flex flex-col-reverse justify-end gap-3 p-6 pt-4 sm:flex-row">
+				{/* Footer - Sticky, laid out by the primitive like a dialog's */}
+				<SheetFooter className="isolate gap-3 p-6 pt-4">
 					<Button variant="outline" onClick={() => onOpenChange(false)}>
 						Close
 					</Button>
 					<Button variant="default" onClick={() => onEdit(tenant.id)}>
-						Edit Profile
+						Edit tenant
 					</Button>
-				</div>
+				</SheetFooter>
 			</SheetContent>
 		</Sheet>
 	);

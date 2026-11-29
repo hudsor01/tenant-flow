@@ -113,7 +113,6 @@ export function PropertyForm({
 			city: property?.city ?? "",
 			state: property?.state ?? "",
 			postal_code: property?.postal_code ?? "",
-			country: property?.country ?? "US",
 			acquisition_cost: (property?.acquisition_cost !== null &&
 			property?.acquisition_cost !== undefined
 				? Number(property.acquisition_cost)
@@ -164,7 +163,7 @@ export function PropertyForm({
 			city: value.city,
 			state: value.state,
 			postal_code: value.postal_code,
-			country: value.country,
+			country: "US" as const,
 			property_type: value.property_type,
 			status: "active" as const,
 			...(value.address_line2 ? { address_line2: value.address_line2 } : {}),
@@ -216,7 +215,7 @@ export function PropertyForm({
 			city: value.city,
 			state: value.state,
 			postal_code: value.postal_code,
-			country: value.country,
+			country: "US" as const,
 			property_type: value.property_type,
 			...(value.address_line2
 				? { address_line2: value.address_line2 }

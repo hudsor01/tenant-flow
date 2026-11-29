@@ -51,6 +51,44 @@ export function mapSubscriptionStatus(
 	return null;
 }
 
+/** The caller's users columns the status is read from. */
+const SUBSCRIPTION_STATUS_COLUMNS =
+	"stripe_customer_id, trial_ends_at, subscription_status, subscription_plan, subscription_current_period_end, subscription_cancel_at_period_end";
+
+interface SubscriptionStatusRow {
+	stripe_customer_id: string | null;
+	trial_ends_at: string | null;
+	subscription_status: string | null;
+	subscription_plan: string | null;
+	subscription_current_period_end: string | null;
+	subscription_cancel_at_period_end: boolean | null;
+}
+
+/**
+ * The response for the caller's users row. The plan, period end and
+ * cancel flag describe a Stripe subscription, so they are read only once a
+ * Stripe customer exists (as the RPC this replaced was only called then);
+ * without one the status is the DB-managed trial's or none.
+ */
+function mapSubscriptionStatusRow(
+	row: SubscriptionStatusRow | null,
+): SubscriptionStatusResponse {
+	const stripeCustomerId = row?.stripe_customer_id ?? null;
+	const hasCustomer = stripeCustomerId !== null;
+	return {
+		subscriptionStatus: mapSubscriptionStatus(row?.subscription_status),
+		stripeCustomerId,
+		stripePriceId: hasCustomer ? (row?.subscription_plan ?? null) : null,
+		currentPeriodEnd: hasCustomer
+			? (row?.subscription_current_period_end ?? null)
+			: null,
+		cancelAtPeriodEnd: hasCustomer
+			? (row?.subscription_cancel_at_period_end ?? false)
+			: false,
+		trialEndsAt: row?.trial_ends_at ?? null,
+	};
+}
+
 /**
  * Subscription status key lives here (colocated with its query factory).
  * Exported so mutation hooks (cancel/reactivate) can write/invalidate the same cache entry.
@@ -72,78 +110,19 @@ export const subscriptionStatusQuery = {
 					throw new Error("Not authenticated");
 				}
 
-				// Get stripe_customer_id + trial_ends_at + subscription_status from users table
-				const { data: userData, error: userError } = await supabase
+				// One read of the caller's own row (QA 2026-11-28 API-01). The
+				// get_subscription_status RPC this used to call next re-read the
+				// same row's subscription_* columns (the canonical subscription
+				// state the webhooks write), so every load cost two round trips.
+				const { data: row, error } = await supabase
 					.from("users")
-					.select("stripe_customer_id, trial_ends_at, subscription_status")
+					.select(SUBSCRIPTION_STATUS_COLUMNS)
 					.eq("id", user.id)
 					.single();
 
-				if (userError) handlePostgrestError(userError, "users");
+				if (error) handlePostgrestError(error, "users");
 
-				const stripeCustomerId = userData?.stripe_customer_id ?? null;
-				const trialEndsAt = userData?.trial_ends_at ?? null;
-				const localStatus = userData?.subscription_status ?? null;
-
-				if (!stripeCustomerId) {
-					logger.debug("No stripe_customer_id, returning local status");
-					return {
-						subscriptionStatus: mapSubscriptionStatus(localStatus),
-						stripeCustomerId: null,
-						stripePriceId: null,
-						currentPeriodEnd: null,
-						cancelAtPeriodEnd: false,
-						trialEndsAt,
-					} satisfies SubscriptionStatusResponse;
-				}
-
-				// get_subscription_status reads the denormalized subscription_*
-				// columns from public.users (canonical source of subscription
-				// state -- webhooks land in public.stripe_webhook_events and
-				// fan out to public.users via the webhook handler).
-				const { data: subData, error: subError } = await supabase.rpc(
-					"get_subscription_status",
-					{ p_customer_id: stripeCustomerId },
-				);
-
-				if (subError) {
-					logger.debug(
-						"get_subscription_status RPC failed, falling back to local status",
-						{
-							error: subError.message,
-						},
-					);
-					return {
-						subscriptionStatus: mapSubscriptionStatus(localStatus),
-						stripeCustomerId,
-						stripePriceId: null,
-						currentPeriodEnd: null,
-						cancelAtPeriodEnd: false,
-						trialEndsAt,
-					} satisfies SubscriptionStatusResponse;
-				}
-
-				const subRaw = Array.isArray(subData) ? subData[0] : subData;
-				const sub: Record<string, unknown> | null =
-					subRaw !== null &&
-					typeof subRaw === "object" &&
-					!Array.isArray(subRaw)
-						? (subRaw as Record<string, unknown>)
-						: null;
-
-				const status = mapSubscriptionStatus(sub?.status ?? localStatus);
-				logger.debug("Subscription status from get_subscription_status", {
-					status,
-				});
-
-				return {
-					subscriptionStatus: status,
-					stripeCustomerId,
-					stripePriceId: (sub?.price_id as string) ?? null,
-					currentPeriodEnd: (sub?.current_period_end as string) ?? null,
-					cancelAtPeriodEnd: (sub?.cancel_at_period_end as boolean) ?? false,
-					trialEndsAt,
-				} satisfies SubscriptionStatusResponse;
+				return mapSubscriptionStatusRow(row);
 			},
 			staleTime: 5 * 60 * 1000,
 			gcTime: 10 * 60 * 1000,

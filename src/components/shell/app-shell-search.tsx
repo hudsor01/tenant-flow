@@ -1,6 +1,8 @@
 import type { User } from "@supabase/supabase-js";
+import { defaultFilter } from "cmdk";
 import type { LucideIcon } from "lucide-react";
 import { Building2, LogOut, Users } from "lucide-react";
+import { useEffect, useState } from "react";
 import {
 	CommandDialog,
 	CommandEmpty,
@@ -11,12 +13,31 @@ import {
 	CommandSeparator,
 	CommandShortcut,
 } from "#components/ui/command";
+import {
+	COMMAND_SEARCH_MIN_LENGTH,
+	type CommandSearchItem,
+} from "#hooks/api/use-command-search";
+import {
+	AppShellSearchResults,
+	RECORD_VALUE_PREFIX,
+} from "./app-shell-search-results";
 
-interface SearchItem {
-	id: string;
-	label: string;
-	subtitle: string;
-	href: string;
+/** How long typing pauses before the palette searches the server. */
+const COMMAND_SEARCH_DEBOUNCE_MS = 250;
+
+/**
+ * cmdk's own scoring for pages, actions and the recent records; a server
+ * result already matched the query on the server, so it always counts (and
+ * keeps "No results found." away while it shows).
+ */
+function paletteFilter(
+	value: string,
+	search: string,
+	keywords?: string[],
+): number {
+	return value.startsWith(RECORD_VALUE_PREFIX)
+		? 1
+		: defaultFilter(value, search, keywords);
 }
 
 interface CommandGroupData {
@@ -33,8 +54,8 @@ interface CommandAction {
 interface AppShellSearchProps {
 	open: boolean;
 	onOpenChange: (open: boolean) => void;
-	propertyItems: SearchItem[];
-	tenantItems: SearchItem[];
+	propertyItems: CommandSearchItem[];
+	tenantItems: CommandSearchItem[];
 	commandGroups: CommandGroupData[];
 	commandActions: CommandAction[];
 	user: User | null | undefined;
@@ -53,18 +74,53 @@ export function AppShellSearch({
 	onSelect,
 	onSignOut,
 }: AppShellSearchProps) {
+	const [search, setSearch] = useState("");
+	// The query the server search runs: the input, trimmed, once typing pauses.
+	const [term, setTerm] = useState("");
+	useEffect(() => {
+		const next = search.trim();
+		const timer = window.setTimeout(
+			() => setTerm(next),
+			COMMAND_SEARCH_DEBOUNCE_MS,
+		);
+		return () => window.clearTimeout(timer);
+	}, [search]);
+	// Both must be long enough: clearing the input hides the records at once
+	// instead of a debounce later.
+	const serverSearch =
+		term.length >= COMMAND_SEARCH_MIN_LENGTH &&
+		search.trim().length >= COMMAND_SEARCH_MIN_LENGTH;
+
+	// A closed palette opens empty next time, however it closed (Escape, a
+	// chosen row, sign out).
+	useEffect(() => {
+		if (!open) {
+			setSearch("");
+			setTerm("");
+		}
+	}, [open]);
+
 	return (
 		<CommandDialog
 			open={open}
 			onOpenChange={onOpenChange}
 			className="max-w-xl"
 			label="Search pages and actions"
+			filter={paletteFilter}
 		>
-			<CommandInput placeholder="Search pages and actions..." />
+			<CommandInput
+				placeholder="Search pages and actions..."
+				value={search}
+				onValueChange={setSearch}
+			/>
 			<CommandList>
-				<CommandEmpty>No results found.</CommandEmpty>
-				{propertyItems.length > 0 && (
-					<CommandGroup heading="Recent Properties">
+				{serverSearch ? (
+					<AppShellSearchResults term={term} onSelect={onSelect} />
+				) : (
+					<CommandEmpty>No results found.</CommandEmpty>
+				)}
+				{!serverSearch && propertyItems.length > 0 && (
+					<CommandGroup heading="Properties">
 						{propertyItems.map((item) => (
 							<CommandItem
 								key={item.id}
@@ -82,8 +138,8 @@ export function AppShellSearch({
 						))}
 					</CommandGroup>
 				)}
-				{tenantItems.length > 0 && (
-					<CommandGroup heading="Recent Tenants">
+				{!serverSearch && tenantItems.length > 0 && (
+					<CommandGroup heading="Tenants">
 						{tenantItems.map((item) => (
 							<CommandItem
 								key={item.id}

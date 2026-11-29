@@ -96,6 +96,13 @@ export async function updateSession(
 					);
 				},
 			},
+			// A token refresh from here is the server calling GoTrue, so GoTrue
+			// records this runtime's user agent on the session unless the
+			// browser's is forwarded; Settings > Security then listed every
+			// session as "Unknown Browser on Unknown OS" (QA 2026-11-28 L-21).
+			global: {
+				headers: { "user-agent": request.headers.get("user-agent") ?? "" },
+			},
 		},
 	);
 

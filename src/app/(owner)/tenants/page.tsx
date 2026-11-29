@@ -17,6 +17,7 @@ import {
 } from "#components/ui/alert-dialog";
 import { tenantQueries } from "#hooks/api/query-keys/tenant-keys";
 import { useDeleteTenantMutation } from "#hooks/api/use-tenant-mutations";
+import { useDeleteFocusReturn } from "#hooks/use-delete-focus-return";
 import {
 	transformToTenantItem,
 	transformToTenantSectionDetail,
@@ -31,6 +32,12 @@ export default function TenantsPage() {
 	// Clears the tenants-list selection — invoked ONLY when a bulk delete is
 	// confirmed (not on cancel), so a cancelled confirm keeps the selection.
 	const bulkClearRef = useRef<(() => void) | null>(null);
+	// C-01: a deleted tenant's row (its actions menu) and the bulk action bar
+	// leave with the delete, so a confirmed delete sends focus to the list, or
+	// to the empty state's action when it deleted the last tenant.
+	const listRegionRef = useRef<HTMLDivElement>(null);
+	const emptyStateActionRef = useRef<HTMLButtonElement>(null);
+	const deleteFocus = useDeleteFocusReturn(listRegionRef, emptyStateActionRef);
 
 	// Fetch tenants list
 	const {
@@ -72,6 +79,7 @@ export default function TenantsPage() {
 
 	const confirmDeleteTenant = () => {
 		if (tenantToDelete) {
+			deleteFocus.markConfirmed();
 			deleteTenant(tenantToDelete);
 			setTenantToDelete(null);
 		}
@@ -82,6 +90,7 @@ export default function TenantsPage() {
 	// tenants surface an error toast while the rest delete — do NOT swallow.
 	const confirmBulkDelete = () => {
 		if (bulkDeleteIds) {
+			deleteFocus.markConfirmed();
 			bulkDeleteIds.forEach((id) => deleteTenant(id));
 			bulkClearRef.current?.();
 			bulkClearRef.current = null;
@@ -133,13 +142,15 @@ export default function TenantsPage() {
 					setBulkDeleteIds(ids);
 					bulkClearRef.current = onConfirmed;
 				}}
+				listRegionRef={listRegionRef}
+				emptyStateActionRef={emptyStateActionRef}
 			/>
 
 			<AlertDialog
 				open={tenantToDelete !== null}
 				onOpenChange={(open) => !open && setTenantToDelete(null)}
 			>
-				<AlertDialogContent>
+				<AlertDialogContent {...deleteFocus.contentProps}>
 					<AlertDialogHeader>
 						<AlertDialogTitle>
 							{tenantToDeleteName
@@ -177,7 +188,7 @@ export default function TenantsPage() {
 					}
 				}}
 			>
-				<AlertDialogContent>
+				<AlertDialogContent {...deleteFocus.contentProps}>
 					<AlertDialogHeader>
 						<AlertDialogTitle>
 							Delete {bulkDeleteIds?.length ?? 0} tenant

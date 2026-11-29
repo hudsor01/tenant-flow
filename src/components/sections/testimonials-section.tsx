@@ -3,7 +3,7 @@
 import { ChevronLeft, ChevronRight, Quote } from "lucide-react";
 import { useEffect, useState } from "react";
 import { BlurFade } from "#components/ui/blur-fade";
-import { Button } from "#components/ui/button";
+import { IconButton } from "#components/ui/icon-button";
 import { cn } from "#lib/utils";
 import type { Testimonial } from "#types/sections/marketing";
 
@@ -154,18 +154,17 @@ export function TestimonialsSection({
 						</div>
 
 						<div className="flex items-center justify-center gap-4 mt-8">
-							<Button
+							<IconButton
 								variant="outline"
-								size="icon"
 								onClick={() => {
 									goToPrev();
 									setIsAutoRotating(false);
 								}}
 								className="rounded-full"
-								aria-label="Previous testimonial"
+								label="Previous testimonial"
 							>
 								<ChevronLeft className="size-5" />
-							</Button>
+							</IconButton>
 
 							<div className="flex gap-2">
 								{testimonials.map((_, index) => (
@@ -184,18 +183,17 @@ export function TestimonialsSection({
 								))}
 							</div>
 
-							<Button
+							<IconButton
 								variant="outline"
-								size="icon"
 								onClick={() => {
 									goToNext();
 									setIsAutoRotating(false);
 								}}
 								className="rounded-full"
-								aria-label="Next testimonial"
+								label="Next testimonial"
 							>
 								<ChevronRight className="size-5" />
-							</Button>
+							</IconButton>
 						</div>
 					</div>
 				</BlurFade>

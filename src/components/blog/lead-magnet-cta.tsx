@@ -5,6 +5,7 @@ import { type SubmitEvent, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "#components/ui/button";
+import { Input } from "#components/ui/input";
 import { createClient } from "#lib/supabase/client";
 
 type ResourceType = "checklist" | "guide" | "spreadsheet";
@@ -81,13 +82,13 @@ export function LeadMagnetCta({
 						className="mt-2 flex gap-2"
 						aria-label="Download resource"
 					>
-						<input
+						<Input
 							ref={inputRef}
 							type="email"
 							placeholder="your@email.com"
 							aria-label="Email address"
 							required
-							className="flex-1 rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+							className="flex-1"
 						/>
 						<Button type="submit">Get Free Download</Button>
 					</form>

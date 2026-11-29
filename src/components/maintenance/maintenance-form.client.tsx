@@ -2,6 +2,7 @@
 
 import { Wrench } from "lucide-react";
 import { useRouter } from "next/navigation";
+import { toast } from "sonner";
 
 import { Button } from "#components/ui/button";
 import {
@@ -23,6 +24,7 @@ import { useMaintenanceForm } from "#hooks/use-maintenance-form";
 import { cn } from "#lib/utils";
 import type {
 	MaintenancePriority,
+	MaintenanceRequest,
 	MaintenanceRequestWithExtras,
 	Unit,
 } from "#types/core";
@@ -32,9 +34,22 @@ interface MaintenanceFormProps {
 	mode: "create" | "edit";
 	/** The request being edited; its vendorName names an inactive vendor. */
 	request?: MaintenanceRequestWithExtras & { vendorName?: string | null };
+	/**
+	 * Create only: runs with the new request instead of opening it. The
+	 * intercepting modal passes one that closes it (`router.back()`); pushing
+	 * from inside the modal would leave it open over the new page. The success
+	 * toast then offers the request through its View action.
+	 */
+	onSuccess?: (created: MaintenanceRequest) => void;
 }
 
-export function MaintenanceForm({ mode, request }: MaintenanceFormProps) {
+const CREATED_TOAST = "Maintenance request created";
+
+export function MaintenanceForm({
+	mode,
+	request,
+	onSuccess,
+}: MaintenanceFormProps) {
 	const router = useRouter();
 	const { isLoading: isAuthLoading } = useCurrentUser();
 	const createRequest = useMaintenanceRequestCreateMutation();
@@ -62,8 +77,23 @@ export function MaintenanceForm({ mode, request }: MaintenanceFormProps) {
 		updateMutation: updateRequest,
 		...(request?.id && { requestId: request.id }),
 		...(request?.version !== undefined && { version: request.version }),
-		onSuccess: () => {
-			router.back();
+		onSuccess: (saved) => {
+			if (mode === "edit") {
+				router.back();
+				return;
+			}
+			if (onSuccess) {
+				toast.success(CREATED_TOAST, {
+					action: {
+						label: "View",
+						onClick: () => router.push(`/maintenance/${saved.id}`),
+					},
+				});
+				onSuccess(saved);
+				return;
+			}
+			toast.success(CREATED_TOAST);
+			router.push(`/maintenance/${saved.id}`);
 		},
 	});
 

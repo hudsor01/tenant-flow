@@ -224,7 +224,7 @@ export function PropertyTable({
 										"px-4 py-3 text-xs font-medium text-muted-foreground uppercase tracking-wider",
 									)}
 								>
-									<SortHeader field="occupancy">Occupancy</SortHeader>
+									<SortHeader field="occupancy">Occupied</SortHeader>
 								</th>
 							)}
 							{isColumnVisible("status") && (
@@ -235,7 +235,7 @@ export function PropertyTable({
 										"px-4 py-3 text-xs font-medium text-muted-foreground uppercase tracking-wider",
 									)}
 								>
-									Status
+									Occupancy
 								</th>
 							)}
 							{isColumnVisible("revenue") && (

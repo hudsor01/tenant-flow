@@ -112,11 +112,15 @@ describe("no raw error text on screen", () => {
 		]),
 	);
 
+	// A liveness floor, not a count to hold: the scan must still find the app's
+	// toasts. It sits below the live count (146 after the unit, expense and
+	// schedule forms moved their validation inline, QA 2026-11-28 A-04) so
+	// removing a toast doesn't fail it, while a scan that finds none does.
 	it("scans the toasts", () => {
 		let toasts = 0;
 		for (const source of files.values())
 			toasts += toastArguments(source).length;
-		expect(toasts).toBeGreaterThan(150);
+		expect(toasts).toBeGreaterThan(120);
 	});
 
 	it("flags each shape, and passes sanitized and logged text", () => {

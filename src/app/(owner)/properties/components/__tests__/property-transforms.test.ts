@@ -89,3 +89,41 @@ describe("calculateSummary totalMonthlyRevenue", () => {
 		expect(calculateSummary([a, b]).totalMonthlyRevenue).toBe(4000);
 	});
 });
+
+describe("transformToPropertyItem unit counts (B-04)", () => {
+	it("counts zero units as zero, not one", () => {
+		const item = transformToPropertyItem(property, [], undefined);
+		expect(item.totalUnits).toBe(0);
+		expect(item.occupancyRate).toBe(0);
+		expect(
+			transformToPropertyItem(property, undefined, undefined).totalUnits,
+		).toBe(0);
+	});
+
+	it("rounds the occupancy rate to a whole percent", () => {
+		const item = transformToPropertyItem(
+			property,
+			[
+				unit({ id: "u1", status: "occupied" }),
+				unit({ id: "u2", status: "available" }),
+				unit({ id: "u3", status: "reserved" }),
+			],
+			undefined,
+		);
+		expect(item.totalUnits).toBe(3);
+		expect(item.occupiedUnits).toBe(1);
+		expect(item.occupancyRate).toBe(33);
+	});
+
+	it("leaves a property with no units out of the summary's unit total", () => {
+		const empty = transformToPropertyItem(property, [], undefined);
+		const one = transformToPropertyItem(
+			{ ...property, id: "prop-2" },
+			[unit({ id: "b1", status: "occupied" })],
+			undefined,
+		);
+		const summary = calculateSummary([empty, one]);
+		expect(summary.totalUnits).toBe(1);
+		expect(summary.overallOccupancyRate).toBe(100);
+	});
+});

@@ -215,7 +215,7 @@ export function PortfolioPresetMenu() {
 					if (!open) setName("");
 				}}
 			>
-				<DialogContent className="sm:max-w-sm">
+				<DialogContent>
 					<DialogHeader>
 						<DialogTitle>Save current view</DialogTitle>
 						<DialogDescription className="mb-0">

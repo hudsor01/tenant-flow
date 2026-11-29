@@ -661,7 +661,7 @@ describe("MaintenanceForm", () => {
 	});
 
 	// FORMFIX-05b: empty/invalid required fields must surface FIELD errors
-	// (from maintenanceRequestCreateSchema) before the mutation — never a raw
+	// before the mutation — never a raw
 	// PostgREST uuid error.
 	describe("FORMFIX-05b: required-field validators block the mutation", () => {
 		test("empty unit/title/description surface field errors and do not call create", async () => {
@@ -679,13 +679,20 @@ describe("MaintenanceForm", () => {
 			await user.click(screen.getByRole("button", { name: /create request/i }));
 
 			// Field-level messages surface (client-side), not a raw PostgREST uuid
-			// error, and the mutation is never called.
+			// error, and the mutation is never called. B-07: the empty pickers say
+			// what to do (never "Invalid UUID format"), and an empty title or
+			// description shows only the required message, not the length rule too.
 			await waitFor(() => {
-				expect(
-					screen.getAllByText(/invalid uuid format/i).length,
-				).toBeGreaterThan(0);
+				expect(screen.getByText("Select a unit")).toBeInTheDocument();
 			});
+			expect(
+				screen.getByText("Select the tenant who reported this"),
+			).toBeInTheDocument();
+			expect(
+				screen.queryByText(/invalid uuid format/i),
+			).not.toBeInTheDocument();
 			expect(screen.getAllByText(/cannot be empty/i).length).toBeGreaterThan(0);
+			expect(screen.queryByText(/must be at least/i)).not.toBeInTheDocument();
 			expect(mockCreateMutateAsync).not.toHaveBeenCalled();
 		});
 	});

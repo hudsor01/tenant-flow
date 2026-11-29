@@ -5,6 +5,11 @@
  * the column (send explicit `square_feet: null`) instead of omitting it, while
  * NOT-NULL columns (rent_amount, unit_number, ...) are never sent as null.
  *
+ * C-02: the property detail's add-unit drawer and the Unit Management list's
+ * Add Unit dialog are gone; their create rules (the preselected property,
+ * studios, whole dollars, the new-unit statuses, Cancel) are pinned here on
+ * the route form they now open.
+ *
  * @vitest-environment jsdom
  */
 
@@ -52,7 +57,12 @@ vi.mock("#hooks/api/query-keys/property-keys", async (importOriginal) => {
 				queryKey: ["properties", "list"],
 				queryFn: () =>
 					Promise.resolve({
-						data: [{ id: "property-1", name: "Sunset Apartments" }],
+						data: [
+							{
+								id: "11111111-1111-4111-8111-111111111111",
+								name: "Sunset Apartments",
+							},
+						],
 						count: 1,
 					}),
 			}),
@@ -174,24 +184,165 @@ describe("UnitForm", () => {
 			);
 		});
 
-		test("uses a whole-dollar rent input and guards against cents (FORM-15)", async () => {
-			const { readFileSync } = await import("node:fs");
-			const { resolve } = await import("node:path");
+		test("uses a whole-dollar rent input and rejects cents inline (FORM-15)", async () => {
+			const { toast } = await import("sonner");
+			const user = userEvent.setup();
 			renderWithQueryClient(<UnitForm mode="edit" unit={DEFAULT_UNIT} />);
 
-			expect(screen.getByLabelText(/monthly rent/i)).toHaveAttribute(
-				"step",
-				"1",
+			const rent = screen.getByLabelText(/monthly rent/i);
+			expect(rent).toHaveAttribute("step", "1");
+			await user.clear(rent);
+			await user.type(rent, "1500.50");
+			await user.click(screen.getByRole("button", { name: /save changes/i }));
+
+			// L-13, A-04: inline under the field, not a toast; the save never runs.
+			expect(
+				await screen.findByText("Enter whole dollars, like 1500 (no cents)"),
+			).toBeInTheDocument();
+			expect(mockUpdateUnit).not.toHaveBeenCalled();
+			expect(toast.error).not.toHaveBeenCalled();
+		});
+	});
+
+	describe("Edit Mode inline rules (L-13)", () => {
+		test("shows a cleared unit number's error inline and does not save", async () => {
+			const user = userEvent.setup();
+			renderWithQueryClient(<UnitForm mode="edit" unit={DEFAULT_UNIT} />);
+
+			await user.clear(screen.getByLabelText(/unit number/i));
+			await user.click(screen.getByRole("button", { name: /save changes/i }));
+
+			expect(
+				await screen.findByText("Unit number is required"),
+			).toBeInTheDocument();
+			expect(mockUpdateUnit).not.toHaveBeenCalled();
+		});
+	});
+
+	describe("Create Mode (L-13, A-04)", () => {
+		test("shows each missing required field inline and does not create", async () => {
+			const { toast } = await import("sonner");
+			const user = userEvent.setup();
+			renderWithQueryClient(<UnitForm mode="create" />);
+
+			await user.click(screen.getByRole("button", { name: /create unit/i }));
+
+			expect(
+				await screen.findByText("Property is required"),
+			).toBeInTheDocument();
+			expect(screen.getByText("Unit number is required")).toBeInTheDocument();
+			expect(screen.getByText("Monthly rent is required")).toBeInTheDocument();
+			expect(mockCreateUnit).not.toHaveBeenCalled();
+			expect(toast.error).not.toHaveBeenCalled();
+		});
+
+		// C-02: the Unit Management list's Add Unit dialog is gone; its Cancel
+		// (a dead button once, then a DialogClose) is the route form's Cancel,
+		// which leaves the modal or the full page without saving.
+		test("Cancel goes back without creating", async () => {
+			const user = userEvent.setup();
+			renderWithQueryClient(<UnitForm mode="create" />);
+
+			await user.type(screen.getByLabelText(/unit number/i), "101");
+			await user.click(screen.getByRole("button", { name: "Cancel" }));
+
+			expect(mockRouterBack).toHaveBeenCalledTimes(1);
+			expect(mockCreateUnit).not.toHaveBeenCalled();
+			expect(mockRouterPush).not.toHaveBeenCalled();
+		});
+	});
+
+	describe("Create Mode from a property (C-02)", () => {
+		const PROPERTY_ID = "11111111-1111-4111-8111-111111111111";
+
+		async function fillRequired(
+			user: ReturnType<typeof userEvent.setup>,
+			unitNumber: string,
+			rent: string,
+		) {
+			await user.type(screen.getByLabelText(/unit number/i), unitNumber);
+			await user.type(screen.getByLabelText(/monthly rent/i), rent);
+		}
+
+		test("creates the unit on the ?property= property with the typed values", async () => {
+			const user = userEvent.setup();
+			renderWithQueryClient(
+				<UnitForm mode="create" propertyId={PROPERTY_ID} />,
 			);
-			// The imperative whole-dollar guard must not be dropped.
-			const src = readFileSync(
-				resolve(__dirname, "..", "unit-form.client.tsx"),
-				"utf8",
+
+			await fillRequired(user, "101", "1500");
+			const bedrooms = screen.getByLabelText(/bedrooms/i);
+			await user.clear(bedrooms);
+			await user.type(bedrooms, "0");
+			const bathrooms = screen.getByLabelText(/bathrooms/i);
+			await user.clear(bathrooms);
+			await user.type(bathrooms, "1.5");
+			await user.type(screen.getByLabelText(/square feet/i), "850");
+			await user.click(screen.getByRole("button", { name: /create unit/i }));
+
+			await waitFor(() => expect(mockCreateUnit).toHaveBeenCalledTimes(1));
+			expect(mockCreateUnit).toHaveBeenCalledWith(
+				expect.objectContaining({
+					property_id: PROPERTY_ID,
+					unit_number: "101",
+					bedrooms: 0,
+					bathrooms: 1.5,
+					square_feet: 850,
+					rent_amount: 1500,
+					status: "available",
+				}),
 			);
-			expect(src).toMatch(/!Number\.isInteger\(rent_amount\)/);
-			expect(src).toContain(
-				"Monthly rent must be a whole dollar amount (no cents)",
+			// The full page returns to the property it was opened from.
+			expect(mockRouterPush).toHaveBeenCalledWith(`/properties/${PROPERTY_ID}`);
+		});
+
+		test("ignores a ?property= that is not an id", async () => {
+			const user = userEvent.setup();
+			renderWithQueryClient(<UnitForm mode="create" propertyId="../billing" />);
+
+			await fillRequired(user, "101", "1500");
+			await user.click(screen.getByRole("button", { name: /create unit/i }));
+
+			expect(
+				await screen.findByText("Property is required"),
+			).toBeInTheDocument();
+			expect(mockCreateUnit).not.toHaveBeenCalled();
+		});
+
+		test("rejects cents inline before creating (FORM-12)", async () => {
+			const user = userEvent.setup();
+			renderWithQueryClient(
+				<UnitForm mode="create" propertyId={PROPERTY_ID} />,
 			);
+
+			await fillRequired(user, "101", "1500.50");
+			await user.click(screen.getByRole("button", { name: /create unit/i }));
+
+			expect(
+				await screen.findByText("Enter whole dollars, like 1500 (no cents)"),
+			).toBeInTheDocument();
+			expect(mockCreateUnit).not.toHaveBeenCalled();
+		});
+
+		test("starts Vacant and says which statuses a new unit can take", () => {
+			renderWithQueryClient(
+				<UnitForm mode="create" propertyId={PROPERTY_ID} />,
+			);
+
+			expect(screen.getAllByText("Vacant").length).toBeGreaterThan(0);
+			expect(
+				screen.getByText("Only Vacant or Maintenance can be set for new units"),
+			).toBeInTheDocument();
+		});
+
+		test("the edit form offers every status and no new-unit note", () => {
+			renderWithQueryClient(<UnitForm mode="edit" unit={DEFAULT_UNIT} />);
+
+			expect(
+				screen.queryByText(
+					"Only Vacant or Maintenance can be set for new units",
+				),
+			).not.toBeInTheDocument();
 		});
 	});
 });

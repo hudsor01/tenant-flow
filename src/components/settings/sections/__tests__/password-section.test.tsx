@@ -82,6 +82,42 @@ describe("PasswordSection (cycle-2 P3-3)", () => {
 		expect(submit).not.toBeDisabled();
 	});
 
+	// S-01/S-06 (D9, D10): the three inputs were hand-styled 40px controls
+	// with a focus:ring-primary/20 ring under WCAG 1.4.11's 3:1, and the show
+	// password toggle a bare button with no focus style.
+	it("draws the three inputs as the 44px Input, opaque ring", () => {
+		renderWithProviders();
+		for (const name of [
+			"Current Password",
+			"New Password",
+			"Confirm New Password",
+		]) {
+			const input = screen.getByLabelText(name);
+			expect(input).toHaveAttribute("data-slot", "input");
+			expect(input).toHaveClass("h-11", "focus-visible:ring-ring");
+			expect(input.className).not.toContain("ring-primary/20");
+		}
+	});
+
+	it("shows the current password through a labelled 44px toggle", async () => {
+		const user = userEvent.setup();
+		renderWithProviders();
+		const current = screen.getByLabelText("Current Password");
+		const toggle = screen.getByRole("button", { name: "Show password" });
+		expect(toggle).toHaveClass(
+			"min-h-11",
+			"min-w-11",
+			"focus-visible:ring-[3px]",
+			"focus-visible:ring-ring",
+		);
+		expect(current).toHaveAttribute("type", "password");
+		await user.click(toggle);
+		expect(current).toHaveAttribute("type", "text");
+		expect(
+			screen.getByRole("button", { name: "Hide password" }),
+		).toBeInTheDocument();
+	});
+
 	it("new-password input has autoComplete='new-password' for password managers", () => {
 		renderWithProviders();
 		const newPassword = screen.getByLabelText("New Password");

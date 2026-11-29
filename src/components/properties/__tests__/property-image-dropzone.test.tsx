@@ -20,6 +20,7 @@ import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "#test/utils/test-render";
 import { PropertyImageDropzone } from "../property-image-dropzone";
+import { PROPERTY_IMAGE_LIMITS } from "../property-image-limits";
 import "@testing-library/jest-dom/vitest";
 
 // Mock the useSupabaseUpload hook
@@ -50,14 +51,26 @@ const createMockUploadReturn = (overrides = {}) => ({
 });
 
 let mockUploadReturn = createMockUploadReturn();
-let capturedOptions: { bucketName: string; path?: string } | null = null;
+let capturedOptions: {
+	bucketName: string;
+	path?: string;
+	maxFiles?: number;
+	maxFileSize?: number;
+} | null = null;
 
 vi.mock("#hooks/use-supabase-upload", () => ({
-	useSupabaseUpload: vi.fn((options: { bucketName: string; path?: string }) => {
-		// Capture the options for verification
-		capturedOptions = options;
-		return mockUploadReturn;
-	}),
+	useSupabaseUpload: vi.fn(
+		(options: {
+			bucketName: string;
+			path?: string;
+			maxFiles?: number;
+			maxFileSize?: number;
+		}) => {
+			// Capture the options for verification
+			capturedOptions = options;
+			return mockUploadReturn;
+		},
+	),
 }));
 
 // Mock the query client for invalidation testing
@@ -116,13 +129,26 @@ describe("PropertyImageDropzone Component", () => {
 			expect(capturedOptions?.path).toBe(testPropertyId);
 		});
 
-		it("shows file size limit info", () => {
+		it("states the limits as limits, in binary units (L-15)", () => {
 			render(<PropertyImageDropzone propertyId={testPropertyId} />, {
 				wrapper: createWrapper(),
 			});
 
-			// Should display max file size (formatBytes uses 1000 divisor)
-			expect(screen.getByText(/maximum file size/i)).toBeInTheDocument();
+			// 10 MiB read "10.49 MB" under the dropzone's decimal-unit copy, and
+			// "Upload 10 files" read as a count to upload.
+			expect(screen.getByText("Maximum file size: 10 MB")).toBeInTheDocument();
+			expect(screen.getByText("Upload up to 10 files")).toBeInTheDocument();
+		});
+
+		it("configures the upload with the shared property image limits (L-15)", () => {
+			render(<PropertyImageDropzone propertyId={testPropertyId} />, {
+				wrapper: createWrapper(),
+			});
+
+			expect(capturedOptions).toMatchObject({
+				maxFiles: PROPERTY_IMAGE_LIMITS.maxFiles,
+				maxFileSize: PROPERTY_IMAGE_LIMITS.maxFileSizeBytes,
+			});
 		});
 	});
 

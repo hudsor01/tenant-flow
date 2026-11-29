@@ -111,7 +111,7 @@ describe("the cycle-3 base-margin findings hold their declared spacing", () => {
 		expectNoBaseMargin(subtitles, subtitles.length);
 	});
 
-	it("G23: the properties tiles' labels and figures, flex items of their rows", () => {
+	it("G23: the properties tiles hold no paragraph (Stat parts are divs)", () => {
 		render(
 			<PropertyStatsSection
 				summary={{
@@ -125,12 +125,13 @@ describe("the cycle-3 base-margin findings hold their declared spacing", () => {
 				}}
 			/>,
 		);
-		const labels = ["Properties", "Occupancy", "Available", "Occupied Rent"];
-		expectNoBaseMargin(
-			labels.map((label) => paragraphOf(label)),
-			4,
-		);
-		expectNoBaseMargin([...document.querySelectorAll("p.text-2xl")], 4);
+		// Since QA 2026-11-28 S-03 the tiles are the Stat primitive: its label,
+		// value and description are divs, so no paragraph (and no base margin)
+		// sits in the row's tiles.
+		const tiles = [...document.querySelectorAll("[data-slot=stat]")];
+		expect(tiles).toHaveLength(4);
+		for (const tile of tiles)
+			expect(tile.querySelectorAll("p")).toHaveLength(0);
 	});
 
 	it("G24: the profile's four read-only values, flex items beside their icons", () => {
@@ -140,8 +141,9 @@ describe("the cycle-3 base-margin findings hold their declared spacing", () => {
 					email: "owner@example.com",
 					phone: "(555) 123-4567",
 					full_name: "Jane Doe",
-					status: "active",
+					is_admin: false,
 				}}
+				subscriptionStatus="active"
 				isEditing={false}
 				isPending={false}
 				formData={{ first_name: "Jane", last_name: "Doe", phone: "" }}

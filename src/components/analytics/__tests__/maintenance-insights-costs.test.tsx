@@ -182,4 +182,22 @@ describe("the trend chart", () => {
 			screen.getByText("No requests completed or open in the last 12 months."),
 		).toBeInTheDocument();
 	});
+
+	// recharts' default "preserveEnd" interval dropped October from 12 months
+	// (QA 2026-11-28 L-07): the axis keeps an even step instead.
+	it("labels the month axis at an even step from its start", async () => {
+		render(
+			<MaintenanceTrendChart
+				points={["2026-09", "2026-10"].map((period) => ({
+					period,
+					completed: 1,
+					pending: 0,
+				}))}
+			/>,
+		);
+		expect(await screen.findByTestId("x-axis")).toHaveAttribute(
+			"data-interval",
+			"equidistantPreserveStart",
+		);
+	});
 });

@@ -25,7 +25,6 @@
  */
 
 import { Label, Pie, PieChart } from "recharts";
-
 import {
 	Card,
 	CardContent,
@@ -35,6 +34,7 @@ import {
 } from "#components/ui/card";
 import { type ChartConfig, ChartContainer } from "#components/ui/chart";
 import { useReducedMotion } from "#hooks/use-reduced-motion";
+import { UNIT_STATUS_LABELS } from "#lib/constants/status-types";
 import { formatCount } from "#lib/formatters/count";
 
 interface OccupancyDonutChartProps {
@@ -50,8 +50,14 @@ interface OccupancyDonutChartProps {
 // (1.34:1 light), so each is outlined in the card color to keep the boundary
 // visible.
 const donutConfig = {
-	occupied: { label: "Occupied", color: "var(--color-success-text)" },
-	vacant: { label: "Vacant", color: "var(--color-primary-text)" },
+	occupied: {
+		label: UNIT_STATUS_LABELS.occupied,
+		color: "var(--color-success-text)",
+	},
+	vacant: {
+		label: UNIT_STATUS_LABELS.available,
+		color: "var(--color-primary-text)",
+	},
 } as const satisfies ChartConfig;
 
 export function OccupancyDonutChart({ units }: OccupancyDonutChartProps) {
@@ -81,12 +87,12 @@ export function OccupancyDonutChart({ units }: OccupancyDonutChartProps) {
 	const ariaLabel = `Occupancy donut: ${occupancyPercent} percent occupied (${units.occupied} of ${formatCount(units.total, "unit")})`;
 	const pieData = [
 		{
-			name: "Occupied",
+			name: UNIT_STATUS_LABELS.occupied,
 			value: units.occupied,
 			fill: "var(--color-success-text)",
 		},
 		{
-			name: "Vacant",
+			name: UNIT_STATUS_LABELS.available,
 			value: units.vacant,
 			fill: "var(--color-primary-text)",
 		},
@@ -157,7 +163,9 @@ export function OccupancyDonutChart({ units }: OccupancyDonutChartProps) {
 							aria-hidden="true"
 							className="inline-block size-2.5 rounded-full bg-success-text"
 						/>
-						<span className="text-muted-foreground">Occupied</span>
+						<span className="text-muted-foreground">
+							{UNIT_STATUS_LABELS.occupied}
+						</span>
 						<span className="font-semibold tabular-nums text-foreground">
 							{units.occupied}
 						</span>
@@ -167,7 +175,9 @@ export function OccupancyDonutChart({ units }: OccupancyDonutChartProps) {
 							aria-hidden="true"
 							className="inline-block size-2.5 rounded-full bg-primary-text"
 						/>
-						<span className="text-muted-foreground">Vacant</span>
+						<span className="text-muted-foreground">
+							{UNIT_STATUS_LABELS.available}
+						</span>
 						<span className="font-semibold tabular-nums text-foreground">
 							{units.vacant}
 						</span>

@@ -161,8 +161,14 @@ const REVIEWED: Record<string, { reads: number; reason: string }> = {
 		reason: "?application= is an id whose row prefills the form",
 	},
 	"src/app/(owner)/@modal/(.)units/[id]/edit/page.tsx": {
+		reads: 2,
+		reason:
+			"record id for the query; ?property= (UUID-checked) is where the full page returns",
+	},
+	"src/app/(owner)/@modal/(.)units/new/page.tsx": {
 		reads: 1,
-		reason: "record id for the query",
+		reason:
+			"?property= (UUID-checked) preselects the property select and is where the full page returns",
 	},
 	"src/app/(owner)/applications/[id]/page.tsx": {
 		reads: 1,
@@ -190,7 +196,7 @@ const REVIEWED: Record<string, { reads: number; reason: string }> = {
 	},
 	"src/app/(owner)/leases/page.tsx": {
 		reads: 1,
-		reason: "?tab= selects a tab by value; labels are fixed",
+		reason: "?tab= (nuqs, a fixed literal set) selects a tab; labels are fixed",
 	},
 	"src/app/(owner)/maintenance/[id]/edit/page.tsx": {
 		reads: 1,
@@ -210,11 +216,11 @@ const REVIEWED: Record<string, { reads: number; reason: string }> = {
 	},
 	"src/app/(owner)/properties/page.tsx": {
 		reads: 1,
-		reason: "?tab= selects a tab by value; labels are fixed",
+		reason: "?tab= (nuqs, a fixed literal set) selects a tab; labels are fixed",
 	},
 	"src/app/(owner)/settings/page.tsx": {
 		reads: 1,
-		reason: "?tab= resolved against the fixed tab list",
+		reason: "?tab= (nuqs) resolved against the fixed tab list and its aliases",
 	},
 	"src/app/(owner)/tenants/[id]/edit/page.tsx": {
 		reads: 1,
@@ -229,8 +235,14 @@ const REVIEWED: Record<string, { reads: number; reason: string }> = {
 		reason: "?application= is an id whose row prefills the form",
 	},
 	"src/app/(owner)/units/[id]/edit/page.tsx": {
+		reads: 2,
+		reason:
+			"record id for the query; ?property= (UUID-checked) is where a save returns",
+	},
+	"src/app/(owner)/units/new/page.tsx": {
 		reads: 1,
-		reason: "record id for the query",
+		reason:
+			"?property= (UUID-checked) preselects the property select and is where a save returns",
 	},
 	"src/app/api/og/[page]/route.tsx": {
 		reads: 1,
@@ -341,9 +353,9 @@ const REVIEWED: Record<string, { reads: number; reason: string }> = {
 		reason: "property, unit and tenant ids preselect options",
 	},
 	"src/components/maintenance/maintenance-view.client.tsx": {
-		reads: 1,
+		reads: 2,
 		reason:
-			"?tab= selects a tab; ?unit_id= is an id (the chip shows the unit's stored number)",
+			"?tab= (nuqs, a fixed literal set) selects a tab; ?unit_id= is an id (the chip shows the unit's stored number)",
 	},
 	"src/components/maintenance/table/maintenance-table.client.tsx": {
 		reads: 2,

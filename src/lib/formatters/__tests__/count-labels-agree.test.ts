@@ -85,11 +85,6 @@ const REVIEWED: readonly { file: string; expr: RegExp; reason: string }[] = [
 		reason: "a server error message; the constant is 3 there",
 	},
 	{
-		file: "src/components/settings/category-create-dialog.tsx",
-		expr: /^SLUG_MAX$/,
-		reason: "the constant is 50",
-	},
-	{
 		file: "src/components/auth/password-strength.tsx",
 		expr: /^minLength$/,
 		reason: "the prop defaults to 8 and no caller passes another",
@@ -131,19 +126,19 @@ const REVIEWED: readonly { file: string; expr: RegExp; reason: string }[] = [
 			"a logger message above the bulk-download warning size, and the 500 cap",
 	},
 	{
+		file: "src/components/properties/sections/property-images-create-section.tsx",
+		expr: /^PROPERTY_IMAGE_LIMITS\.maxFiles$/,
+		reason: "the constant is 10",
+	},
+	{
+		file: "src/components/properties/use-property-image-dropzone.ts",
+		expr: /^PROPERTY_IMAGE_LIMITS\.maxFiles$/,
+		reason: "the constant is 10",
+	},
+	{
 		file: "src/components/ui/dropzone.tsx",
 		expr: /^maxFiles$/,
 		reason: "vendored; its one caller (PropertyImageDropzone) passes 10",
-	},
-	{
-		file: "src/components/maintenance/cards/maintenance-card.tsx",
-		expr: /^days$/,
-		reason: "the branches past days <= 3, whose own branch writes '1 day'",
-	},
-	{
-		file: "src/components/maintenance/table/columns.tsx",
-		expr: /^days$/,
-		reason: "the branches past days <= 3, whose own branch writes '1 day'",
 	},
 	{
 		file: "src/app/blog/category/[category]/category-index.tsx",

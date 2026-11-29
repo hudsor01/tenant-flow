@@ -1,6 +1,22 @@
-import { Calendar, CheckCircle, Clock } from "lucide-react";
+import { Calendar, CheckCircle, Clock, Receipt, UserCheck } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "#components/ui/card";
 import type { TimelineEvent } from "#types/sections/maintenance";
+import { formatTimelineTime } from "./maintenance-utils";
+
+function TimelineIcon({ type }: { type: TimelineEvent["type"] }) {
+	switch (type) {
+		case "completed":
+			return <CheckCircle className="size-3.5" aria-hidden="true" />;
+		case "scheduled":
+			return <Calendar className="size-3.5" aria-hidden="true" />;
+		case "assigned":
+			return <UserCheck className="size-3.5" aria-hidden="true" />;
+		case "expense_added":
+			return <Receipt className="size-3.5" aria-hidden="true" />;
+		default:
+			return <Clock className="size-3.5" aria-hidden="true" />;
+	}
+}
 
 interface TimelineCardProps {
 	timeline: TimelineEvent[];
@@ -28,13 +44,7 @@ export function TimelineCard({ timeline }: TimelineCardProps) {
 												: "bg-primary/10 text-primary-text"
 										}`}
 									>
-										{event.type === "completed" ? (
-											<CheckCircle className="size-3.5" />
-										) : event.type === "scheduled" ? (
-											<Calendar className="size-3.5" />
-										) : (
-											<Clock className="size-3.5" />
-										)}
+										<TimelineIcon type={event.type} />
 									</div>
 									<div>
 										<p className="mb-0 font-medium text-sm">{event.title}</p>
@@ -44,7 +54,9 @@ export function TimelineCard({ timeline }: TimelineCardProps) {
 											</p>
 										)}
 										<p className="text-xs text-muted-foreground mt-1 mb-0">
-											{new Date(event.timestamp).toLocaleString()}
+											<time dateTime={event.timestamp}>
+												{formatTimelineTime(event.timestamp)}
+											</time>
 										</p>
 									</div>
 								</div>

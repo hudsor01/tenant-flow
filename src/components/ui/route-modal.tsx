@@ -10,6 +10,7 @@ import {
 	DialogContent,
 	DialogDescription,
 	type DialogIntent,
+	type DialogSize,
 	DialogTitle,
 } from "#components/ui/dialog";
 import { cn } from "#lib/utils";
@@ -18,6 +19,8 @@ interface RouteModalProps {
 	children: ReactNode;
 	className?: string;
 	intent?: DialogIntent;
+	/** DialogContent size: `default` (512px) or `wide` (768px) from sm. */
+	size?: DialogSize;
 	/** Accessible title for screen readers (visually hidden) */
 	accessibleTitle?: string;
 	/**
@@ -36,6 +39,9 @@ interface RouteModalProps {
  *
  * Used in @modal parallel route segments to display content as a modal overlay.
  * Always renders open and closes by navigating back (router.back()).
+ * DialogContent records the element that pushed the route (it keeps focus
+ * while the modal segment mounts, the page under it staying mounted) and
+ * focuses it again once router.back() unmounts the modal (QA 2026-11-28 C-01).
  *
  * @example
  * // In @modal/(.)new/page.tsx
@@ -51,6 +57,7 @@ export function RouteModal({
 	children,
 	className,
 	intent,
+	size,
 	accessibleTitle,
 	accessibleDescription,
 }: RouteModalProps) {
@@ -82,6 +89,7 @@ export function RouteModal({
 		<Dialog open onOpenChange={handleOpenChange}>
 			<DialogContent
 				intent={intent}
+				size={size}
 				className={cn("max-h-[90vh] overflow-y-auto", className)}
 				aria-describedby={describedById}
 			>

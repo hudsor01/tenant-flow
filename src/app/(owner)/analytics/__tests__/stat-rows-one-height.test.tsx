@@ -85,9 +85,9 @@ describe("stat rows", () => {
 
 	// "Pending Signature" (66.2-39 part P, one label per lease status) wraps to
 	// two lines at 390, measured on the production build: 113 x 40 beside a
-	// 20-high "Expiring Soon". The grid row already stretches the tiles to one
-	// height; each tile is a column with its figure row at the foot, so the two
-	// figures in the row stay on one line.
+	// 20-high "Expiring Soon". Since QA 2026-11-28 S-03 the tiles are the Stat
+	// primitive, held as the tenants row is: each label keeps two lines' height
+	// until the row is 56rem wide, so the figures in a row stay on one line.
 	it("keep the leases tiles' figures on one line when a label wraps", () => {
 		render(
 			<LeasesStatCards
@@ -97,17 +97,8 @@ describe("stat rows", () => {
 				pendingLeases={1}
 			/>,
 		);
-		const label = [...document.querySelectorAll("p")].find(
-			(p) => p.textContent === "Pending Signature",
-		);
-		const tiles = [
-			...(label?.closest(".grid")?.querySelectorAll(":scope > div") ?? []),
-		];
-		expect(tiles).toHaveLength(4);
-		for (const tile of tiles) {
-			expect(tile.className).toContain("flex-col");
-			expect(tile.lastElementChild?.className ?? "").toContain("mt-auto");
-		}
+		expect(document.querySelectorAll("[data-slot=stat]")).toHaveLength(4);
+		expectTwoLineLabels("lease-stats");
 	});
 
 	// "Open Maintenance" wraps beside one-line labels (measured: its figure 20
@@ -201,23 +192,24 @@ describe("stat rows", () => {
 				}}
 			/>,
 		);
-		const label = [...document.querySelectorAll("p")].find(
-			(p) => p.textContent === "Occupied Rent",
-		);
-		const grid = label?.closest(".grid");
+		// The tiles are the Stat primitive (QA 2026-11-28 S-03): its indicator
+		// shares the label's row and never shrinks, and its value spans the tile
+		// on one line (stat-rows-hold-their-figures.test.tsx pins the primitive).
+		const tiles = [...document.querySelectorAll("[data-slot=stat]")];
+		expect(tiles).toHaveLength(4);
+		const grid = tiles[0]?.parentElement;
+		expect(grid?.className.split(/\s+/)).toContain("grid");
 		expect(grid?.parentElement?.className.split(/\s+/)).toContain(
 			"@container/property-stats",
 		);
-		const tiles = [...(grid?.querySelectorAll(":scope > div") ?? [])];
-		expect(tiles).toHaveLength(4);
 		for (const tile of tiles) {
-			const labelRow = tile.firstElementChild;
-			const [tileLabel, chip] = [...(labelRow?.children ?? [])];
-			expect(tileLabel?.className ?? "").not.toContain("min-h-10");
+			const label = tile.querySelector("[data-slot=stat-label]");
+			expect(label?.className ?? "").not.toContain("min-h-10");
+			const chip = tile.querySelector("[data-slot=stat-indicator]");
 			expect(chip?.className.split(/\s+/) ?? []).toContain("shrink-0");
-			const figure = tile.querySelector("p.text-2xl");
-			expect(figure?.className.split(/\s+/) ?? []).toContain(
-				"whitespace-nowrap",
+			const figure = tile.querySelector("[data-slot=stat-value]");
+			expect(figure?.className.split(/\s+/) ?? []).toEqual(
+				expect.arrayContaining(["typography-stat", "whitespace-nowrap"]),
 			);
 		}
 	});

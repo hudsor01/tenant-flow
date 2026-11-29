@@ -11,6 +11,10 @@
  * - focus ring `ring-ring`, opaque, where upstream draws `ring-ring/50`: the
  *   half-alpha ring read 2.17-2.58:1 on the page, card and popover, under
  *   WCAG 1.4.11's 3:1.
+ *
+ * QA 2026-11-28 S-06 (D10; recorded in the divergence register): the thumb's
+ * hover and focus ring is 3px (ring-[3px]), the primitives' one focus style,
+ * where upstream draws ring-4.
  */
 import { Slider as SliderPrimitive } from "radix-ui";
 import { type ComponentProps, useMemo } from "react";
@@ -65,7 +69,7 @@ function Slider({
 				<SliderPrimitive.Thumb
 					data-slot="slider-thumb"
 					key={index}
-					className="block size-4 shrink-0 rounded-full border border-primary bg-background shadow-sm ring-ring transition-[color,box-shadow] hover:ring-4 focus-visible:ring-4 focus-visible:outline-hidden disabled:pointer-events-none disabled:opacity-50"
+					className="block size-4 shrink-0 rounded-full border border-primary bg-background shadow-sm ring-ring transition-[color,box-shadow] hover:ring-[3px] focus-visible:ring-[3px] focus-visible:outline-hidden disabled:pointer-events-none disabled:opacity-50"
 				/>
 			))}
 		</SliderPrimitive.Root>

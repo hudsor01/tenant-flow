@@ -7,6 +7,12 @@ import {
 	CardHeader,
 	CardTitle,
 } from "#components/ui/card";
+import { ownerPageMetadata } from "#lib/seo/owner-page-metadata";
+
+export const metadata = ownerPageMetadata(
+	"Lease Agreement Builder",
+	"Choose built-in clauses, check state notes, and preview a lease agreement you can download as a PDF.",
+);
 
 export default function LeaseTemplatePage() {
 	return (

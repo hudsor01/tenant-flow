@@ -8,6 +8,8 @@ import {
 	MaintenanceInsightsSkeleton,
 } from "#components/analytics/maintenance-insights-section";
 import { BlurFade } from "#components/ui/blur-fade";
+import { Input } from "#components/ui/input";
+import { ToggleGroup, ToggleGroupItem } from "#components/ui/toggle-group";
 import type { MaintenanceListRow } from "#hooks/api/query-keys/maintenance-mappers";
 import { MaintenanceKanban } from "./kanban/maintenance-kanban.client";
 import { columns } from "./table/columns";
@@ -70,14 +72,17 @@ export function MaintenanceOverviewTab({
 					<div className="px-4 py-3 border-b border-border flex items-center gap-3">
 						{/* LEFT: Search */}
 						<div className="relative w-64">
-							<Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none" />
-							<input
+							<Search
+								aria-hidden="true"
+								className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground pointer-events-none"
+							/>
+							<Input
 								type="text"
 								placeholder="Search requests..."
 								aria-label="Search maintenance requests"
 								value={searchQuery}
 								onChange={(e) => onSearchChange(e.target.value)}
-								className="w-full pl-9 pr-3 py-2 text-sm bg-background border border-input rounded-lg text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all h-9"
+								className="pl-9"
 							/>
 						</div>
 
@@ -92,30 +97,32 @@ export function MaintenanceOverviewTab({
 								</button>
 							)}
 
-							<div className="flex items-center gap-1 p-1 bg-muted rounded-lg">
-								<button
-									onClick={() => onViewChange("kanban")}
-									className={`flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium rounded-md transition-colors ${
-										currentView === "kanban"
-											? "bg-background text-foreground shadow-sm"
-											: "text-muted-foreground hover:text-foreground"
-									}`}
+							{/* One view switch (QA 2026-11-28 C-08): the ToggleGroup
+							    primitive, a single-choice radio group named View mode,
+							    as on properties, where two bare buttons told no one
+							    which view was on. */}
+							<ToggleGroup
+								type="single"
+								variant="outline"
+								value={currentView}
+								onValueChange={(value) => {
+									if (value === "kanban" || value === "table")
+										onViewChange(value);
+								}}
+								aria-label="View mode"
+							>
+								<ToggleGroupItem
+									value="kanban"
+									className="gap-1.5 px-3 text-sm"
 								>
-									<LayoutGrid className="w-4 h-4" />
+									<LayoutGrid aria-hidden="true" className="size-4" />
 									Kanban
-								</button>
-								<button
-									onClick={() => onViewChange("table")}
-									className={`flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium rounded-md transition-colors ${
-										currentView === "table"
-											? "bg-background text-foreground shadow-sm"
-											: "text-muted-foreground hover:text-foreground"
-									}`}
-								>
-									<List className="w-4 h-4" />
+								</ToggleGroupItem>
+								<ToggleGroupItem value="table" className="gap-1.5 px-3 text-sm">
+									<List aria-hidden="true" className="size-4" />
 									List
-								</button>
-							</div>
+								</ToggleGroupItem>
+							</ToggleGroup>
 						</div>
 					</div>
 				</div>

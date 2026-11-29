@@ -12,12 +12,6 @@ const h = vi.hoisted(() => ({
 	usersUpdate: vi.fn(),
 	authUpdateUser: vi.fn(),
 	prefsUpsert: vi.fn(),
-	prefsRow: {
-		current: null as {
-			timezone: string | null;
-			language: string | null;
-		} | null,
-	},
 	profile: {
 		current: null as { email: string; phone: string | null } | null,
 	},
@@ -47,12 +41,6 @@ vi.mock("#lib/supabase/client", () => ({
 			}
 			if (table === "user_preferences") {
 				return {
-					select: () => ({
-						eq: () => ({
-							maybeSingle: () =>
-								Promise.resolve({ data: h.prefsRow.current, error: null }),
-						}),
-					}),
 					upsert: (payload: unknown) => {
 						h.prefsUpsert(payload);
 						return Promise.resolve({ error: null });
@@ -76,10 +64,6 @@ vi.mock("#hooks/api/use-profile", () => ({
 vi.mock("#providers/preferences-provider", () => ({
 	usePreferencesStore: (selector: (state: unknown) => unknown) =>
 		selector({ themeMode: "system", setThemeMode: vi.fn() }),
-	useDataDensity: () => ({
-		dataDensity: "comfortable",
-		setDataDensity: vi.fn(),
-	}),
 }));
 
 vi.mock("../owner-emergency-contact-section", () => ({
@@ -111,23 +95,77 @@ describe("GeneralSettings (FORMFIX-06)", () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
 		h.profile.current = { email: "owner@example.com", phone: "555-1000" };
-		h.prefsRow.current = { timezone: "America/New_York", language: "es" };
 	});
 
-	it("loads saved timezone/language from user_preferences on mount", async () => {
+	// The saved timezone and language were read by nothing, so the settings
+	// claimed an effect they never had (QA 2026-11-28 L-19, decision D8).
+	it("offers no timezone or language setting, and writes no preferences row", async () => {
+		const user = userEvent.setup();
 		renderWithClient(<GeneralSettings />);
-
-		const timezone = (await screen.findByLabelText(
-			"Timezone",
-		)) as HTMLSelectElement;
-		const language = screen.getByLabelText("Language") as HTMLSelectElement;
-
-		// Reflects the persisted values, NOT the hardcoded America/Chicago / en-US.
-		await waitFor(() => expect(timezone.value).toBe("America/New_York"));
-		expect(language.value).toBe("es");
+		await screen.findByLabelText("Theme");
+		for (const name of ["Timezone", "Language"]) {
+			expect(screen.queryByLabelText(name)).not.toBeInTheDocument();
+			expect(screen.queryByText(name)).not.toBeInTheDocument();
+		}
+		await user.click(screen.getByRole("button", { name: /save changes/i }));
+		await waitFor(() =>
+			expect(h.toastInfo).toHaveBeenCalledWith("No changes to save"),
+		);
+		expect(h.prefsUpsert).not.toHaveBeenCalled();
 	});
 
-	it("persists all fields: phone → users, email → Auth, timezone/language → user_preferences", async () => {
+	// D8: Data Density was saved to localStorage and no table or list read it.
+	it("offers no Data Density setting", async () => {
+		renderWithClient(<GeneralSettings />);
+		await screen.findByLabelText("Theme");
+		expect(screen.queryByText("Data Density")).not.toBeInTheDocument();
+		expect(screen.queryByLabelText(/density/i)).not.toBeInTheDocument();
+	});
+
+	// S-02: the Theme select was a hand-styled 40px control whose
+	// focus:ring-primary/20 ring read under WCAG 1.4.11's 3:1.
+	it("draws Theme as the 44px NativeSelect, full width, opaque ring", async () => {
+		renderWithClient(<GeneralSettings />);
+		const theme = await screen.findByLabelText("Theme");
+		expect(theme).toHaveAttribute("data-slot", "native-select");
+		expect(theme).toHaveClass("h-11", "focus-visible:ring-ring");
+		expect(theme.className).not.toContain("ring-primary/20");
+		expect(theme.parentElement).toHaveClass("w-full");
+	});
+
+	// S-01/S-06 (D9, D10): Contact Email and Phone were hand-styled 40px
+	// inputs with the same focus:ring-primary/20 ring.
+	it("draws Contact Email and Phone as the 44px Input, opaque ring", async () => {
+		renderWithClient(<GeneralSettings />);
+		for (const name of ["Contact Email", "Phone Number"]) {
+			const input = await screen.findByLabelText(name);
+			expect(input).toHaveAttribute("data-slot", "input");
+			expect(input).toHaveClass("h-11", "focus-visible:ring-ring");
+			expect(input.className).not.toContain("ring-primary/20");
+		}
+	});
+
+	it("seeds the phone from the profile (L-20)", async () => {
+		renderWithClient(<GeneralSettings />);
+		const phoneInput = (await screen.findByLabelText(
+			"Phone Number",
+		)) as HTMLInputElement;
+		await waitFor(() => expect(phoneInput.value).toBe("555-1000"));
+	});
+
+	it("shows no phone for a profile with none (L-20)", async () => {
+		h.profile.current = { email: "owner@example.com", phone: null };
+		renderWithClient(<GeneralSettings />);
+		const emailInput = (await screen.findByLabelText(
+			"Contact Email",
+		)) as HTMLInputElement;
+		await waitFor(() => expect(emailInput.value).toBe("owner@example.com"));
+		expect(
+			(screen.getByLabelText("Phone Number") as HTMLInputElement).value,
+		).toBe("");
+	});
+
+	it("persists all fields: phone → users, email → Auth", async () => {
 		const user = userEvent.setup();
 		renderWithClient(<GeneralSettings />);
 
@@ -137,15 +175,10 @@ describe("GeneralSettings (FORMFIX-06)", () => {
 		const phoneInput = screen.getByLabelText(
 			"Phone Number",
 		) as HTMLInputElement;
-		const timezone = screen.getByLabelText("Timezone") as HTMLSelectElement;
-		const language = screen.getByLabelText("Language") as HTMLSelectElement;
-
 		await user.clear(emailInput);
 		await user.type(emailInput, "new@example.com");
 		await user.clear(phoneInput);
 		await user.type(phoneInput, "555-2000");
-		await user.selectOptions(timezone, "America/Denver");
-		await user.selectOptions(language, "fr");
 
 		await user.click(screen.getByRole("button", { name: /save changes/i }));
 
@@ -160,13 +193,7 @@ describe("GeneralSettings (FORMFIX-06)", () => {
 		// Email → Supabase Auth (confirmation flow), NOT the users table.
 		expect(h.authUpdateUser).toHaveBeenCalledWith({ email: "new@example.com" });
 
-		expect(h.prefsUpsert).toHaveBeenCalledWith(
-			expect.objectContaining({
-				user_id: "user-1",
-				timezone: "America/Denver",
-				language: "fr",
-			}),
-		);
+		expect(h.prefsUpsert).not.toHaveBeenCalled();
 	});
 
 	it("does not wipe email with a blank value (T-31-06-02)", async () => {
@@ -192,11 +219,11 @@ describe("GeneralSettings (FORMFIX-06)", () => {
 		const user = userEvent.setup();
 		renderWithClient(<GeneralSettings />);
 
-		// Wait for both profile + preferences to seed the form.
-		const timezone = (await screen.findByLabelText(
-			"Timezone",
-		)) as HTMLSelectElement;
-		await waitFor(() => expect(timezone.value).toBe("America/New_York"));
+		// Wait for the profile to seed the form.
+		const emailInput = (await screen.findByLabelText(
+			"Contact Email",
+		)) as HTMLInputElement;
+		await waitFor(() => expect(emailInput.value).toBe("owner@example.com"));
 
 		await user.click(screen.getByRole("button", { name: /save changes/i }));
 

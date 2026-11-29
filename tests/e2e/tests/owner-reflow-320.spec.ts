@@ -739,8 +739,11 @@ test.describe("detail and edit pages, and the flows", () => {
 		const failures: string[] = [];
 		for (const [path, href, menu] of [
 			["/units", "/units/new", null],
-			["/units", `/units/${unit}/edit`, "Open (actions )?menu"],
+			["/units", `/units/${unit}/edit`, "Actions for unit "],
 			["/maintenance", "/maintenance/new", null],
+			// Owner A's property has one unit: its single-unit card opens the
+			// unit's edit route, a modal over the property, from an "Edit unit"
+			// link (QA 2026-11-28 C-02; it was a button opening a panel).
 			[`/properties/${property}`, null, null],
 			[`/tenants/${tenant}`, `/tenants/${tenant}/edit`, null],
 		] as const) {
@@ -753,11 +756,13 @@ test.describe("detail and edit pages, and the flows", () => {
 					.click();
 			if (href) await page.locator(`a[href="${href}"]`).first().click();
 			else
-				await page.getByRole("button", { name: "Edit", exact: true }).click();
+				await page
+					.getByRole("link", { name: "Edit unit", exact: true })
+					.click();
 			await expect(page.getByRole("dialog")).toBeVisible();
 			failures.push(
 				...reflowFailures(
-					`${path} > ${href ?? "Edit"} (modal)`,
+					`${path} > ${href ?? "Edit unit"} (modal)`,
 					await readReflow(page, "overlay"),
 				),
 			);

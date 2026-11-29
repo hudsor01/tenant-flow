@@ -9,8 +9,8 @@ import {
 	Ruler,
 	Trash2,
 } from "lucide-react";
+import Link from "next/link";
 import { Badge } from "#components/ui/badge";
-import { Button } from "#components/ui/button";
 import {
 	DropdownMenu,
 	DropdownMenuContent,
@@ -18,6 +18,7 @@ import {
 	DropdownMenuSeparator,
 	DropdownMenuTrigger,
 } from "#components/ui/dropdown-menu";
+import { IconButton } from "#components/ui/icon-button";
 import { TableCell, TableRow } from "#components/ui/table";
 import { cn } from "#lib/utils";
 import type { Unit, UnitStatus } from "#types/core";
@@ -28,11 +29,10 @@ import {
 
 interface UnitTableRowProps {
 	unit: Unit;
-	onEdit: (unit: Unit) => void;
 	onDelete: (unit: Unit) => void;
 }
 
-export function UnitTableRow({ unit, onEdit, onDelete }: UnitTableRowProps) {
+export function UnitTableRow({ unit, onDelete }: UnitTableRowProps) {
 	const status = (unit.status as UnitStatus) || "available";
 	const config = statusConfig[status];
 	const StatusIcon = config.icon;
@@ -69,13 +69,7 @@ export function UnitTableRow({ unit, onEdit, onDelete }: UnitTableRowProps) {
 				</span>
 			</TableCell>
 			<TableCell>
-				<Badge
-					variant="outline"
-					className={cn(
-						"flex items-center gap-1.5 w-fit border-0",
-						config.className,
-					)}
-				>
+				<Badge variant={config.variant}>
 					<StatusIcon className="size-3" />
 					{config.label}
 				</Badge>
@@ -90,19 +84,23 @@ export function UnitTableRow({ unit, onEdit, onDelete }: UnitTableRowProps) {
 			<TableCell className="text-right">
 				<DropdownMenu>
 					<DropdownMenuTrigger asChild>
-						<Button
+						<IconButton
 							variant="ghost"
-							size="icon"
 							className="size-8"
-							aria-label={`Actions for unit ${unit.unit_number}`}
+							label={`Actions for unit ${unit.unit_number}`}
 						>
 							<MoreHorizontal className="size-4" />
-						</Button>
+						</IconButton>
 					</DropdownMenuTrigger>
 					<DropdownMenuContent align="end">
-						<DropdownMenuItem onClick={() => onEdit(unit)} className="gap-2">
-							<Pencil className="size-4" />
-							Edit
+						{/* C-02: the unit's edit route, a modal over the property. */}
+						<DropdownMenuItem asChild className="gap-2">
+							<Link
+								href={`/units/${unit.id}/edit?property=${encodeURIComponent(unit.property_id)}`}
+							>
+								<Pencil className="size-4" />
+								Edit
+							</Link>
 						</DropdownMenuItem>
 						<DropdownMenuSeparator />
 						<DropdownMenuItem

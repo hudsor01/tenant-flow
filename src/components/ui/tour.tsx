@@ -1334,8 +1334,8 @@ function TourStep(props: TourStepProps) {
 				// floor (globals.css, D-08), so TourClose (absolute, top-4 right-4)
 				// is a 44px box over the content's first 44px, where it covered the
 				// first line of the description (and, at 320, the title);
-				// max-md:pt-16 (16 + 44 + its 4px focus ring) starts the content
-				// below the button and its ring.
+				// max-md:pt-16 (16 + 44 + its 3px focus ring, within 64) starts the
+				// content below the button and its ring.
 				className={cn(
 					"fixed z-50 flex max-h-(--tour-available-height) w-80 max-w-(--tour-available-width) flex-col gap-4 rounded-lg border bg-popover p-4 text-popover-foreground shadow-md outline-none max-md:pt-16",
 					className,
@@ -1613,12 +1613,18 @@ function TourClose(props: TourCloseProps) {
 
 	const ClosePrimitive = asChild ? Slot.Slot : "button";
 
+	// QA 2026-11-28 divergence from DiceUI (S-06, D10): the close button draws
+	// the primitives' one focus style, outline-none with focus-visible:ring-ring
+	// focus-visible:ring-[3px], where DiceUI draws ring-offset-background
+	// focus:ring-2 focus:ring-ring focus:ring-offset-2 focus:outline-hidden (a
+	// 2px ring, offset 2px, on any focus, a pointer press included), as the
+	// dialog and sheet close buttons do.
 	return (
 		<ClosePrimitive
 			type="button"
 			aria-label="Close tour"
 			className={cn(
-				"absolute top-4 right-4 rounded-xs opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:outline-hidden focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none [&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0",
+				"absolute top-4 right-4 rounded-xs opacity-70 transition-opacity outline-none hover:opacity-100 focus-visible:ring-ring focus-visible:ring-[3px] disabled:pointer-events-none [&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0",
 				className,
 			)}
 			onClick={onClick}

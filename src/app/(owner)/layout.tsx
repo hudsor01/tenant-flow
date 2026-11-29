@@ -20,16 +20,16 @@ import { OwnerDashboardLayout } from "./owner-dashboard-layout";
 //
 // The ROOT app/layout (generateSiteMetadata) still has
 // `title.template = "%s | TenantFlow"` for the document <title> tag,
-// which is used by /pricing, /blog, /compare/*, etc. — most owner
-// routes use ownerPageMetadata which writes `title.absolute` to opt
-// out of that root template (the suffix is already baked in).
+// which is used by /pricing, /blog, /compare/*, etc. — every owner
+// route uses ownerPageMetadata, which writes `title.absolute` to opt
+// out of that root template (the suffix is already baked in). A plain
+// `metadata: { title: "..." }` below a layout that already wrote
+// `title.absolute` gets no template at all, so
+// src/app/__tests__/owner-page-titles.test.ts rejects plain titles and
+// requires every owner page to reach an ownerPageMetadata call.
 //
-// The `"TenantFlow Dashboard"` strings below are fallbacks for the
-// theoretical case of an owner route that doesn't set its own
-// metadata. Most routes call ownerPageMetadata; a few set
-// `metadata: { title: "..." }` directly with a plain string and
-// inherit the root title.template — those routes correctly receive
-// the suffix via the root, not via the (owner) layer.
+// The `"TenantFlow Dashboard"` strings below are share-preview
+// fallbacks only; the document title always comes from a route.
 export const metadata: Metadata = {
 	robots: { index: false, follow: false },
 	openGraph: {

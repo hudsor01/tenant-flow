@@ -50,7 +50,7 @@ describe("GlobalSyncIndicator", () => {
 	it("names a focusable button trigger 'Saved' and keeps the text in a status region", async () => {
 		renderIndicator();
 
-		const trigger = screen.getByRole("button", { name: "Saved" });
+		const trigger = screen.getByRole("button", { name: "Sync status: Saved" });
 		expect(trigger).toHaveAttribute("type", "button");
 		expect(trigger).not.toBeDisabled();
 		// Focus opens the tooltip, which positions itself a microtask later.
@@ -83,7 +83,7 @@ describe("GlobalSyncIndicator", () => {
 		expect(screen.getByRole("status")).toBe(status);
 		expect(status).toHaveTextContent("Syncing (2)");
 		expect(
-			screen.getByRole("button", { name: "Syncing (2)" }),
+			screen.getByRole("button", { name: "Sync status: Syncing (2)" }),
 		).not.toBeDisabled();
 	});
 
@@ -92,13 +92,15 @@ describe("GlobalSyncIndicator", () => {
 		renderIndicator();
 
 		expect(screen.getByRole("status")).toHaveTextContent("Syncing...");
-		expect(screen.getByRole("button", { name: "Syncing..." })).toBeVisible();
+		expect(
+			screen.getByRole("button", { name: "Sync status: Syncing..." }),
+		).toBeVisible();
 	});
 
 	it("keeps an sr-only name in compact mode", () => {
 		renderIndicator(true);
 
-		const trigger = screen.getByRole("button", { name: "Saved" });
+		const trigger = screen.getByRole("button", { name: "Sync status: Saved" });
 		expect(trigger.querySelector("span")).toHaveClass("sr-only");
 		expect(trigger.querySelector("span")).toHaveTextContent("Saved");
 	});
@@ -106,7 +108,7 @@ describe("GlobalSyncIndicator", () => {
 	it("opens the tooltip on keyboard focus, with no p inside it", async () => {
 		renderIndicator();
 
-		const trigger = screen.getByRole("button", { name: "Saved" });
+		const trigger = screen.getByRole("button", { name: "Sync status: Saved" });
 		await act(async () => {
 			fireEvent.focus(trigger);
 		});
@@ -131,7 +133,9 @@ describe("GlobalSyncIndicator", () => {
 		async (_key, press) => {
 			const user = userEvent.setup();
 			renderIndicator();
-			const trigger = screen.getByRole("button", { name: "Saved" });
+			const trigger = screen.getByRole("button", {
+				name: "Sync status: Saved",
+			});
 
 			await user.tab();
 			expect(document.activeElement).toBe(trigger);

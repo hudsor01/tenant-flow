@@ -24,15 +24,19 @@
  *
  * Color flows through `var(--color-chart-1)` (token defined in `globals.css`
  * for both light and dark themes — 04-CONTEXT.md D-09). Entrance animation
- * gates on `useReducedMotion()` (Phase 3 canonical hook). The Y-axis tick
- * formatter states thousands through `formatCurrency` (value / 1000, then
- * "k"), so a negative reads "-$15k", never "$-15k" (VD-73).
+ * gates on `useReducedMotion()` (Phase 3 canonical hook). The Y-axis ticks
+ * are `moneyAxisTick` (compact currency), so a negative reads "-$15K", never
+ * "$-15k" (VD-73), and a tick under $1,000 reads "$500", not "$1k" or "$0k".
  */
 
 import { useState } from "react";
 import { Area, AreaChart, CartesianGrid, XAxis, YAxis } from "recharts";
 
-import { moneyTooltipFormatter } from "#components/shared/chart-series";
+import {
+	isAllZero,
+	moneyAxisTick,
+	moneyTooltipFormatter,
+} from "#components/shared/chart-series";
 import {
 	Card,
 	CardContent,
@@ -48,7 +52,6 @@ import {
 import { ToggleGroup, ToggleGroupItem } from "#components/ui/toggle-group";
 import { useReducedMotion } from "#hooks/use-reduced-motion";
 import { parseLocalYmd } from "#lib/formatters/date";
-import { formatCurrency } from "#lib/utils/currency";
 import type {
 	MonthlyRevenuePoint,
 	TimeSeriesDataPoint,
@@ -113,10 +116,6 @@ function format6moTick(yyyymm: string): string {
 	});
 }
 
-function formatYAxisThousands(value: number): string {
-	return `${formatCurrency(value / 1000, { minimumFractionDigits: 0, maximumFractionDigits: 0 })}k`;
-}
-
 // Recharts widens the `tickFormatter` parameter to `unknown` through its
 // generic axis types — coerce at the boundary so the per-window pure helpers
 // stay strictly typed.
@@ -152,7 +151,9 @@ export function RevenueAreaChart({
 		monthlyRevenue,
 		monthlyRevenue6mo,
 	);
-	const isEmpty = data.length === 0;
+	// The RPC zero-fills both windows, so an owner with no lease rent gets a
+	// row per day or month of $0: all zero is empty (QA 2026-11-28 L-06).
+	const isEmpty = isAllZero(data, ["value"]);
 
 	return (
 		<Card className="@4xl/dashboard:col-span-2" data-tour="charts-section">
@@ -219,7 +220,7 @@ export function RevenueAreaChart({
 								tickLine={false}
 								axisLine={false}
 								tickMargin={8}
-								tickFormatter={formatYAxisThousands}
+								tickFormatter={moneyAxisTick}
 							/>
 							<ChartTooltip
 								cursor={false}

@@ -862,6 +862,16 @@ describe("ApplicationLinkPanel — the owner has no units", () => {
 		expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
 		expect(panelText(container)).not.toContain(UNIT_LABEL);
 	});
+
+	// QA 2026-11-28 L-17: the empty state names the way out.
+	it("links to the properties page to add a unit first", () => {
+		mockQueries(linksState([]), propertiesState([]));
+		render(<ApplicationLinkPanel />);
+
+		expect(
+			screen.getByRole("link", { name: "Add a unit first" }),
+		).toHaveAttribute("href", "/properties");
+	});
 });
 
 describe("ApplicationLinkPanel — loading and failure", () => {

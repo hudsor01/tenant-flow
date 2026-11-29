@@ -1,6 +1,12 @@
 import { Suspense } from "react";
 import { InspectionDetailClient } from "#components/inspections/inspection-detail.client";
 import { Skeleton } from "#components/ui/skeleton";
+import { ownerPageMetadata } from "#lib/seo/owner-page-metadata";
+
+export const metadata = ownerPageMetadata(
+	"Inspection",
+	"Review an inspection's rooms, condition notes, and photos.",
+);
 
 async function InspectionDetailWrapper({
 	params,

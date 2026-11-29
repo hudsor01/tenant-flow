@@ -39,7 +39,7 @@ function MaintenanceCell({ openCount }: { openCount: number }) {
 /**
  * The 6-column portfolio table model (DT-03).
  *
- * - Property/Units/Occupancy/Monthly Rent are sortable; Maintenance/Actions
+ * - Property/Units/Occupancy/Scheduled Rent are sortable; Maintenance/Actions
  *   are not.
  * - Units shows each property's occupied and total units. There is no tenants
  *   column: it repeated the occupied units as "N tenants" ("1 tenants") under
@@ -138,11 +138,13 @@ export const portfolioColumns: ColumnDef<PortfolioRow>[] = [
 	{
 		id: "rent",
 		accessorKey: "rent",
-		size: 120,
+		// L-10 (D15): the active leases' rent, named as the KPI tile names it;
+		// the basis grows by the two characters the longer name adds.
+		size: 140,
 		header: ({ column }) => (
-			<DataTableColumnHeader column={column} label="Monthly Rent" />
+			<DataTableColumnHeader column={column} label="Scheduled Rent" />
 		),
-		meta: { label: "Monthly Rent", align: "right" },
+		meta: { label: "Scheduled Rent", align: "right" },
 		enableSorting: true,
 		cell: ({ row }) => (
 			<div className="text-right tabular-nums">

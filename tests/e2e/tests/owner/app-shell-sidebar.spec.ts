@@ -949,7 +949,8 @@ test.describe("desktop rail at 1280px", () => {
 		const shadow = await dashboardRow.evaluate(
 			(node) => getComputedStyle(node).boxShadow,
 		);
-		expect(shadow).toContain("0px 0px 0px 2px");
+		// The primitives' one focus ring, 3px (QA 2026-11-28 S-06, D10).
+		expect(shadow).toContain("0px 0px 0px 3px");
 		expect(shadow).toContain(ring);
 
 		expect(errors).toEqual([]);
@@ -1121,14 +1122,15 @@ test.describe("desktop rail at 1280px", () => {
 			expandedWalk.filter((stop) => stop.inSidebar).length,
 			"Tab stops inside the expanded rail",
 		).toBeGreaterThanOrEqual(1);
-		// The rail's one unnamed `nav` (S-1) is exposed while expanded: this is the
-		// positive control for the collapsed read below.
+		// The rail's `nav`, named "Main" (S-1; QA 2026-11-28 E-05), is exposed
+		// while expanded: this is the positive control for the collapsed read
+		// below.
 		await expect
 			.poll(
 				async () =>
-					(await exposedNavigationNames(page)).filter((name) => name === "")
+					(await exposedNavigationNames(page)).filter((name) => name === "Main")
 						.length,
-				{ message: "unnamed navigation landmarks, rail expanded" },
+				{ message: '"Main" navigation landmarks, rail expanded' },
 			)
 			.toBe(1);
 
@@ -1148,9 +1150,9 @@ test.describe("desktop rail at 1280px", () => {
 		await expect
 			.poll(
 				async () =>
-					(await exposedNavigationNames(page)).filter((name) => name === "")
+					(await exposedNavigationNames(page)).filter((name) => name === "Main")
 						.length,
-				{ message: "unnamed navigation landmarks, rail collapsed" },
+				{ message: '"Main" navigation landmarks, rail collapsed' },
 			)
 			.toBe(0);
 		expect(
@@ -1259,7 +1261,8 @@ test.describe("desktop rail at 1280px", () => {
 			const paint = await ringPaintOf(page, row);
 			record(`ring paint ${label}`, paint);
 			expect(paint.boxShadow, `${label}: ring color`).toContain(ring);
-			expect(paint.spread, `${label}: ring width`).toBe(2);
+			// 3px, the primitives' one focus ring (QA 2026-11-28 S-06, D10).
+			expect(paint.spread, `${label}: ring width`).toBe(3);
 			expect(
 				paint.ring.left,
 				`${label}: ring left vs ${paint.clipSlot}`,
@@ -2335,6 +2338,14 @@ async function fulfillLongPropertyFigures(
 	return traffic;
 }
 
+/**
+ * The /properties tiles are the Stat primitive (QA 2026-11-28 S-03): its
+ * figure and its icon chip. The evaluateAll callback below repeats both as
+ * literals, since it runs in the page.
+ */
+const FIGURE = '[data-slot="stat-value"]';
+const ICON_CHIP = '[data-slot="stat-indicator"]';
+
 interface TileFacts {
 	insetLeft: number;
 	insetRight: number;
@@ -2372,22 +2383,20 @@ test.describe("/properties stat row at every rail state", () => {
 			await expect(tiles).toHaveCount(4);
 			// Controls: the long read reached the tiles, and the sub-line, the
 			// one content that can lift a figure (Part 8b), is there.
-			await expect(tiles.nth(3).locator("p.text-2xl")).toHaveText(
-				LONG_OCCUPIED_RENT,
-			);
-			await expect(tiles.nth(0).locator("p.text-2xl")).toHaveText(
-				String(LONG_COUNT),
-			);
+			await expect(tiles.nth(3).locator(FIGURE)).toHaveText(LONG_OCCUPIED_RENT);
+			await expect(tiles.nth(0).locator(FIGURE)).toHaveText(String(LONG_COUNT));
 			await expect(tiles.nth(3).getByText("/unit avg")).toBeVisible();
-			const icon = tiles.locator("div.rounded-sm.flex");
+			const icon = tiles.locator(ICON_CHIP);
 			const tileBoxes = await boxesOf(tiles, { min: 4 });
-			const figures = await boxesOf(tiles.locator("p.text-2xl"), { min: 4 });
+			const figures = await boxesOf(tiles.locator(FIGURE), { min: 4 });
 			const icons = await boxesOf(icon, { min: 4 });
 			const facts: TileFacts[] = await tiles.evaluateAll((nodes) =>
 				nodes.map((tile) => {
 					const style = getComputedStyle(tile);
-					const figure = tile.querySelector("p.text-2xl") as HTMLElement;
-					const chip = tile.querySelector("div.rounded-sm.flex");
+					const figure = tile.querySelector(
+						'[data-slot="stat-value"]',
+					) as HTMLElement;
+					const chip = tile.querySelector('[data-slot="stat-indicator"]');
 					const declared = (axis: "w" | "h"): number | null => {
 						for (const token of (chip?.getAttribute("class") ?? "").split(
 							/\s+/,

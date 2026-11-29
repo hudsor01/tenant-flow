@@ -28,10 +28,10 @@ export interface StorageUsage {
 	unlimited: boolean;
 }
 
-// Metered (Growth) e-sign cap. Max is unlimited (`unlimited: true`), and the
-// RPC also returns the authoritative cap — the fallback only guards a missing
-// row so a transient empty response degrades to the known plan cap, not 0.
-const ESIGN_CAP_FALLBACK = 25;
+// The RPC returns the authoritative cap: 25 for Growth and Max while active or
+// trialing (Max also `unlimited: true`), 0 for every other plan or status
+// (20261129032710). A missing row claims no allowance: 0, never Growth's 25.
+const ESIGN_CAP_FALLBACK = 0;
 
 interface EsignUsageRow {
 	used?: number | null;

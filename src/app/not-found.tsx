@@ -13,11 +13,12 @@ export const metadata: Metadata = {
 // Public 404: renders the marketing navbar + footer so a signed-out
 // visitor who mistypes a URL can recover into Features / Pricing /
 // Compare / Sign In instead of being stranded with one "Back to Home"
-// button.
+// button. A signed-in owner (auth cookie present) gets "Back to Dashboard"
+// from a client island, so the page itself stays static (QA L-05, D7).
 export default function NotFound() {
 	return (
 		<PageLayout>
-			<NotFoundPage dashboardHref="/" />
+			<NotFoundPage dashboardHref="/" signedInHref="/dashboard" />
 		</PageLayout>
 	);
 }

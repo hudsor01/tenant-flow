@@ -428,9 +428,11 @@ describe("PropertyForm", () => {
 			expect(screen.getByLabelText(/city/i)).toBeInTheDocument();
 			expect(screen.getByLabelText(/state/i)).toBeInTheDocument();
 			expect(screen.getByLabelText(/zip code/i)).toBeInTheDocument();
-			// Country is a select field and may not have a standard label query
-			// Verify country label exists via text query instead
-			expect(screen.getByText(/country \*/i)).toBeInTheDocument();
+			// US only (B-03): the country is shown read-only, never a choice.
+			const country = screen.getByLabelText(/^country$/i);
+			expect(country).toHaveValue("United States");
+			expect(country).toHaveAttribute("readonly");
+			expect(screen.queryByText(/canada/i)).not.toBeInTheDocument();
 
 			// Verify property type label exists (accessibility)
 			expect(screen.getByText(/property type \*/i)).toBeInTheDocument();

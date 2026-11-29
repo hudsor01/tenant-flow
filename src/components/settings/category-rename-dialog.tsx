@@ -52,14 +52,13 @@ export function CategoryRenameDialog({
 			<DialogContent>
 				<DialogHeader>
 					<DialogTitle>Rename category</DialogTitle>
-					<DialogDescription>
-						Slug stays as <code>{target?.slug}</code>. Labels can be edited
-						freely.
+					<DialogDescription className="mb-0">
+						Documents in this category keep it under the new name.
 					</DialogDescription>
 				</DialogHeader>
 				<div className="space-y-1">
 					<label htmlFor="rename-label" className="text-sm font-medium">
-						Label
+						Name
 					</label>
 					<Input
 						id="rename-label"

@@ -53,33 +53,24 @@ export default function YearEndReportsPage() {
 
 	const downloadPdfMutation = useDownloadYearEndPdf();
 
-	const hasData =
-		yearEndResponse &&
-		(yearEndResponse.rentReceived !== 0 ||
-			yearEndResponse.operatingExpenses > 0 ||
-			yearEndResponse.byProperty.length > 0);
-
-	// Why Download PDF is off: the year's reason, or a year with nothing
-	// recorded (OD-12). The click is ignored while it is off, while the year
-	// loads, and while a PDF generates.
-	const pdfUnavailableReason =
-		yearEndUnavailableReason({
-			year: selectedYear,
-			yearEndData: yearEndResponse,
-			ledgerUnavailable: yearEndResult?.status === "ledger-unavailable",
-			isLoadingYearEnd,
-		}) ??
-		(!isLoadingYearEnd && !hasData
-			? `No rent received or expenses recorded for ${selectedYear}.`
-			: null);
+	// Why both downloads are off, computed once so Download PDF and the
+	// section's Download CSV cannot disagree (OD-12, QA 2026-11-28 L-09). The
+	// PDF click is ignored while it is off, while the year loads, and while a
+	// PDF generates.
+	const downloadUnavailableReason = yearEndUnavailableReason({
+		year: selectedYear,
+		yearEndData: yearEndResponse,
+		ledgerUnavailable: yearEndResult?.status === "ledger-unavailable",
+		isLoadingYearEnd,
+	});
 	const pdfBlocked =
 		isLoadingYearEnd ||
 		downloadPdfMutation.isPending ||
-		pdfUnavailableReason !== null;
+		downloadUnavailableReason !== null;
 	const pdfReasonId = useId();
 
 	const handleDownloadYearEndCsv = () => {
-		if (!yearEndResponse) return;
+		if (!yearEndResponse || downloadUnavailableReason !== null) return;
 		setIsExportingYearEnd(true);
 		try {
 			downloadCsv(
@@ -113,7 +104,7 @@ export default function YearEndReportsPage() {
 						</Link>
 					</Button>
 					<div>
-						<h1 className="text-2xl font-semibold flex items-center gap-2">
+						<h1 className="typography-h1 flex items-center gap-2">
 							<FileText className="size-6 text-primary" />
 							Year-End Reports
 						</h1>
@@ -157,7 +148,7 @@ export default function YearEndReportsPage() {
 						}
 						aria-disabled={pdfBlocked || undefined}
 						aria-describedby={
-							pdfUnavailableReason !== null ? pdfReasonId : undefined
+							downloadUnavailableReason !== null ? pdfReasonId : undefined
 						}
 						aria-label={
 							downloadPdfMutation.isPending
@@ -172,9 +163,9 @@ export default function YearEndReportsPage() {
 						)}
 						{downloadPdfMutation.isPending ? "Generating..." : "Download PDF"}
 					</Button>
-					{pdfUnavailableReason !== null ? (
+					{downloadUnavailableReason !== null ? (
 						<span id={pdfReasonId} className="sr-only">
-							{pdfUnavailableReason}
+							{downloadUnavailableReason}
 						</span>
 					) : null}
 				</div>
@@ -186,6 +177,7 @@ export default function YearEndReportsPage() {
 					yearEndData={yearEndResponse}
 					ledgerUnavailable={yearEndResult?.status === "ledger-unavailable"}
 					isLoadingYearEnd={isLoadingYearEnd}
+					unavailableReason={downloadUnavailableReason}
 					onDownloadYearEndCsv={handleDownloadYearEndCsv}
 					isExportingYearEnd={isExportingYearEnd}
 				/>

@@ -163,12 +163,9 @@ function unhoistedMockBindings(path: string, source: string): string[] {
 const RATCHET = `
 src/app/(owner)/@modal/(.)leases/[id]/edit/page.test.tsx leaseFormProps mockBack mockReplace useQueryMock
 src/app/(owner)/@modal/(.)maintenance/[id]/edit/page.test.tsx maintenanceFormProps mockBack useQueryMock
-src/app/(owner)/@modal/(.)maintenance/new/page.test.tsx maintenanceFormProps
 src/app/(owner)/@modal/(.)properties/[id]/edit/page.test.tsx propertyFormProps useQueryMock
 src/app/(owner)/@modal/(.)properties/new/page.test.tsx mockBack propertyFormProps
 src/app/(owner)/@modal/(.)tenants/new/page.test.tsx mockUseQuery scenario
-src/app/(owner)/@modal/(.)units/[id]/edit/page.test.tsx mockBack unitFormProps
-src/app/(owner)/@modal/(.)units/new/page.test.tsx mockBack unitFormProps
 src/app/(owner)/documents/__tests__/recent-documents-panel.test.tsx mockUseDocumentCategories mockUseQuery
 src/app/(owner)/documents/templates/components/template-definition.test.ts mockInvalidateQueries mockToastError mockToastSuccess
 src/app/(owner)/leases/page.test.tsx lastTableProps pushMock useLeaseListMock
@@ -188,8 +185,6 @@ src/components/leases/dialogs/__tests__/renew-lease-dialog.test.tsx mockRenewLea
 src/components/leases/wizard/__tests__/selection-step-filtering.property.test.tsx mockFrom
 src/components/maintenance/maintenance-view.client.test.tsx mockReplace searchParamsString useQueryMock
 src/components/marketing/__tests__/lead-capture-modal.test.tsx invokeMock
-src/components/properties/__tests__/add-unit-panel.test.tsx mockMutateAsync
-src/components/properties/__tests__/edit-unit-panel.test.tsx mockMutateAsync
 src/components/properties/__tests__/properties.test.tsx actionBarProps deleteMutateAsync updateMutateAsync
 src/components/properties/__tests__/property-image-dropzone.test.tsx capturedOptions mockUploadReturn
 src/components/properties/__tests__/property-units-table.test.tsx mockUseMutation mockUseQuery

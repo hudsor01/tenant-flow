@@ -54,6 +54,8 @@ export function Tenants({
 	onViewLease,
 	onDeleteTenant,
 	onBulkDelete,
+	listRegionRef,
+	emptyStateActionRef,
 }: TenantsProps) {
 	const router = useRouter();
 
@@ -191,7 +193,7 @@ export function Tenants({
 									config={tenantBulkImportConfig()}
 									triggerLabel="Import Tenants"
 								/>
-								<Button onClick={handleAddClick}>
+								<Button ref={emptyStateActionRef} onClick={handleAddClick}>
 									<UserPlus className="size-5 mr-2" />
 									Add Your First Tenant
 								</Button>
@@ -222,13 +224,10 @@ export function Tenants({
 							config={tenantBulkImportConfig()}
 							triggerLabel="Import Tenants"
 						/>
-						<button
-							onClick={handleAddClick}
-							className="inline-flex shrink-0 items-center gap-2 px-4 py-2.5 bg-primary hover:bg-primary-text dark:hover:bg-primary/90 text-primary-foreground font-medium rounded-md transition-colors"
-						>
-							<UserPlus className="w-4 h-4" />
+						<Button onClick={handleAddClick} type="button" className="shrink-0">
+							<UserPlus className="size-4" aria-hidden="true" />
 							Add Tenant
-						</button>
+						</Button>
 					</div>
 				</div>
 			</BlurFade>
@@ -241,14 +240,20 @@ export function Tenants({
 			/>
 
 			<TenantQuickActions
-				onAdd={handleAddClick}
 				onExport={handleExportShown}
 				exportDisabled={filteredTenants.length === 0}
 			/>
 
-			{/* View Toggle & Filters */}
+			{/* View Toggle & Filters. tabIndex -1: where focus lands after a
+			    confirmed delete (C-01). */}
 			<BlurFade delay={0.6}>
-				<div className="bg-card border border-border rounded-lg overflow-hidden">
+				<div
+					ref={listRegionRef}
+					role="region"
+					aria-label="Tenant list"
+					tabIndex={-1}
+					className="bg-card border border-border rounded-lg overflow-hidden outline-none"
+				>
 					<TenantToolbar
 						searchQuery={searchQuery}
 						onSearchChange={setSearchQuery}

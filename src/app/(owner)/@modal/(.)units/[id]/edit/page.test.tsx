@@ -24,16 +24,20 @@ function resolvedParams<T>(value: T): Promise<T> {
 	return p;
 }
 
-const mockBack = vi.fn();
+const { mockBack, searchParams, unitFormProps } = vi.hoisted(() => ({
+	mockBack: vi.fn(),
+	unitFormProps: vi.fn(),
+	searchParams: { current: new URLSearchParams() },
+}));
 vi.mock("next/navigation", () => ({
 	useRouter: () => ({ back: mockBack }),
+	useSearchParams: () => searchParams.current,
 }));
 
 vi.mock("#components/ui/route-modal", () => ({
 	RouteModal: ({ children }: { children: ReactNode }) => <div>{children}</div>,
 }));
 
-const unitFormProps = vi.fn();
 vi.mock("#components/units/unit-form.client", () => ({
 	UnitForm: (props: { mode: string; id?: string; onSuccess?: () => void }) => {
 		unitFormProps(props);
@@ -47,7 +51,8 @@ vi.mock("#components/units/unit-form.client", () => ({
 
 import EditUnitModal from "./page";
 
-function renderModal(id: string) {
+function renderModal(id: string, property?: string) {
+	searchParams.current = new URLSearchParams(property ? { property } : {});
 	return render(<EditUnitModal params={resolvedParams({ id })} />);
 }
 
@@ -61,6 +66,14 @@ describe("EditUnitModal", () => {
 		expect(await screen.findByText("submit-unit")).toBeInTheDocument();
 		expect(unitFormProps).toHaveBeenCalledWith(
 			expect.objectContaining({ mode: "edit", id: "unit-1" }),
+		);
+	});
+
+	it("hands UnitForm the ?property= it was opened with (C-02)", async () => {
+		renderModal("unit-1", "prop-1");
+		expect(await screen.findByText("submit-unit")).toBeInTheDocument();
+		expect(unitFormProps).toHaveBeenCalledWith(
+			expect.objectContaining({ mode: "edit", propertyId: "prop-1" }),
 		);
 	});
 

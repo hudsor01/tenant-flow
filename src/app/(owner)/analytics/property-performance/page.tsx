@@ -25,6 +25,7 @@ const PropertyOccupancyChart = dynamic(
 );
 
 import { BarChart3, Building2, Home, TrendingUp } from "lucide-react";
+import { Button } from "#components/ui/button";
 import { ActiveUnitsTable } from "./active-units-table";
 import { PerformanceStatCards } from "./performance-stat-cards";
 import { PortfolioKPIs } from "./portfolio-kpis";
@@ -49,13 +50,9 @@ export default function PropertyPerformancePage() {
 						There was a problem loading your property analytics. Please try
 						again.
 					</p>
-					<button
-						type="button"
-						onClick={() => window.location.reload()}
-						className="inline-flex items-center gap-2 px-4 py-2 min-h-11 bg-primary hover:bg-primary-text dark:hover:bg-primary/90 text-primary-foreground font-medium rounded-lg transition-colors"
-					>
+					<Button type="button" onClick={() => window.location.reload()}>
 						Refresh Page
-					</button>
+					</Button>
 				</div>
 			</div>
 		);
@@ -119,9 +116,9 @@ export default function PropertyPerformancePage() {
 					<div className="bg-card border border-border rounded-lg p-6">
 						<div className="flex items-center justify-between mb-6">
 							<div>
-								<h3 className="font-medium text-foreground">
+								<h2 className="font-medium text-foreground text-title-3 tracking-normal">
 									Occupancy & rent received by property
-								</h3>
+								</h2>
 								<p className="mb-0 text-sm text-muted-foreground">
 									Compare current performance across the portfolio
 								</p>
@@ -135,7 +132,9 @@ export default function PropertyPerformancePage() {
 					<div className="bg-card border border-border rounded-lg p-6">
 						<div className="flex items-center justify-between mb-6">
 							<div>
-								<h3 className="font-medium text-foreground">Portfolio KPIs</h3>
+								<h2 className="font-medium text-foreground text-title-3 tracking-normal">
+									Portfolio KPIs
+								</h2>
 								<p className="mb-0 text-sm text-muted-foreground">
 									Highlights from unit-level statistics
 								</p>
@@ -154,7 +153,9 @@ export default function PropertyPerformancePage() {
 					<div className="bg-card border border-border rounded-lg p-6">
 						<div className="flex items-center justify-between mb-6">
 							<div>
-								<h3 className="font-medium text-foreground">Top properties</h3>
+								<h2 className="font-medium text-foreground text-title-3 tracking-normal">
+									Top properties
+								</h2>
 								<p className="mb-0 text-sm text-muted-foreground">
 									Key metrics for high-performing assets
 								</p>
@@ -170,7 +171,9 @@ export default function PropertyPerformancePage() {
 				<div className="bg-card border border-border rounded-lg p-6">
 					<div className="flex items-center justify-between mb-6">
 						<div>
-							<h3 className="font-medium text-foreground">Active units</h3>
+							<h2 className="font-medium text-foreground text-title-3 tracking-normal">
+								Active units
+							</h2>
 							<p className="mb-0 text-sm text-muted-foreground">
 								Recently updated unit information
 							</p>

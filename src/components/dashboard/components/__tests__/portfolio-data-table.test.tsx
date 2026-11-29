@@ -232,7 +232,7 @@ describe("PortfolioDataTableToolbar", () => {
 		expectLabelInName(viewOptions);
 		await user.click(viewOptions);
 		// meta.label values appear in the view-options popover.
-		expect(await screen.findByText("Monthly Rent")).toBeInTheDocument();
+		expect(await screen.findByText("Scheduled Rent")).toBeInTheDocument();
 		expect(screen.getByText("Maintenance")).toBeInTheDocument();
 	});
 
@@ -362,7 +362,7 @@ describe("PortfolioDataTable", () => {
 				"1 1 240px",
 				"1 1 90px",
 				"1 1 120px",
-				"1 1 120px",
+				"1 1 140px",
 				"1 1 110px",
 				"1 1 80px",
 			]);
@@ -637,10 +637,10 @@ describe("PortfolioDataTable", () => {
 		).toBeInTheDocument();
 
 		// Toggling visibility via the view-options menu fires the PARENT handler.
-		// "Monthly Rent" also renders as a <th>, so target the popover option role.
+		// "Scheduled Rent" also renders as a <th>, so target the popover option role.
 		await user.click(screen.getByRole("combobox", { name: /^view columns$/i }));
 		await user.click(
-			await screen.findByRole("option", { name: /monthly rent/i }),
+			await screen.findByRole("option", { name: /scheduled rent/i }),
 		);
 		expect(onVisibilityChange).toHaveBeenCalled();
 	});
@@ -674,6 +674,20 @@ describe("PortfolioDataTable", () => {
 		});
 		expect(screen.getByText("Active One")).toBeInTheDocument();
 		expect(screen.queryByText("Vacant Two")).toBeNull();
+	});
+
+	it("names the grid card's rent Scheduled Rent, as the table and KPI do (L-10)", async () => {
+		await act(async () => {
+			render(
+				<ControlledHarness
+					data={[makeRow({ id: "s", property: "Scheduled One" })]}
+					initialView="grid"
+				/>,
+				{ wrapper: Wrapper },
+			);
+		});
+		expect(screen.getByText("Scheduled Rent")).toBeInTheDocument();
+		expect(screen.queryByText(/^Rent$/)).toBeNull();
 	});
 
 	it("forces the grid view below lg (<=1023px) regardless of viewMode (W-4)", async () => {

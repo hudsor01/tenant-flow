@@ -14,7 +14,6 @@ import {
 	DialogTrigger,
 } from "#components/ui/dialog";
 import { Field, FieldLabel } from "#components/ui/field";
-import { Input } from "#components/ui/input";
 import {
 	Select,
 	SelectContent,
@@ -22,14 +21,15 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "#components/ui/select";
-import { Textarea } from "#components/ui/textarea";
 import {
 	useCreateVendorMutation,
 	useUpdateVendorMutation,
 } from "#hooks/api/use-vendor";
 import { useCurrentUser } from "#hooks/use-current-user";
 import { VENDOR_TRADE_OPTIONS } from "#lib/constants/status-types";
+import { useAppForm } from "#lib/forms/form-hook";
 import { cn } from "#lib/utils";
+import { vendorFormFieldSchemas } from "#lib/validation/vendors";
 import type {
 	Vendor,
 	VendorCreateInput,
@@ -49,68 +49,74 @@ export function VendorFormDialog({ vendor, onSuccess }: VendorFormDialogProps) {
 	const createMutation = useCreateVendorMutation();
 	const updateMutation = useUpdateVendorMutation();
 
-	const [name, setName] = useState(vendor?.name ?? "");
-	const [email, setEmail] = useState(vendor?.email ?? "");
-	const [phone, setPhone] = useState(vendor?.phone ?? "");
-	const [trade, setTrade] = useState<VendorCreateInput["trade"]>(
-		vendor?.trade ?? "general",
-	);
-	const [hourlyRate, setHourlyRate] = useState(
-		vendor?.hourly_rate ? String(vendor.hourly_rate) : "",
-	);
-	const [notes, setNotes] = useState(vendor?.notes ?? "");
+	const form = useAppForm({
+		defaultValues: {
+			name: vendor?.name ?? "",
+			email: vendor?.email ?? "",
+			phone: vendor?.phone ?? "",
+			trade: (vendor?.trade ?? "general") as VendorCreateInput["trade"],
+			hourly_rate: vendor?.hourly_rate ? String(vendor.hourly_rate) : "",
+			notes: vendor?.notes ?? "",
+		},
+		// The field validators (vendorFormFieldSchemas) have passed by the time
+		// this runs: a missing name or a bad email, phone or rate shows inline
+		// under its field (A-04) instead of silently disabling the submit.
+		onSubmit: ({ value }) => {
+			const name = value.name.trim();
+			const email = value.email.trim();
+			const phone = value.phone.trim();
+			const hourlyRate = value.hourly_rate.trim();
+			const notes = value.notes.trim();
 
-	const isSubmitting = createMutation.isPending || updateMutation.isPending;
-
-	const handleSubmit = async (e: SubmitEvent) => {
-		e.preventDefault();
-		if (!name.trim()) return;
-
-		const data: VendorCreateInput = {
-			name: name.trim(),
-			trade,
-			...(email.trim() ? { email: email.trim() } : {}),
-			...(phone.trim() ? { phone: phone.trim() } : {}),
-			...(hourlyRate ? { hourly_rate: parseFloat(hourlyRate) } : {}),
-			...(notes.trim() ? { notes: notes.trim() } : {}),
-		};
-
-		if (isEditing && vendor) {
-			// PROP-05: on edit, send explicit null when an optional field is cleared
-			// so the column is nulled (the create branch keeps omit-on-empty so a new
-			// row never force-writes null). name/trade are NOT-NULL and stay non-null;
-			// hourly_rate is nullable, so a cleared value nulls it too.
-			const updateData: VendorUpdateInput = {
-				name: name.trim(),
-				trade,
-				email: email.trim() || null,
-				phone: phone.trim() || null,
-				notes: notes.trim() || null,
-				hourly_rate: hourlyRate ? parseFloat(hourlyRate) : null,
-			};
-			updateMutation.mutate(
-				{ id: vendor.id, data: updateData },
-				{
-					onSuccess: () => {
-						setOpen(false);
-						onSuccess?.();
+			if (isEditing && vendor) {
+				// PROP-05: on edit, send explicit null when an optional field is
+				// cleared so the column is nulled (the create branch keeps
+				// omit-on-empty so a new row never force-writes null). name/trade are
+				// NOT-NULL and stay non-null; hourly_rate is nullable, so a cleared
+				// value nulls it too.
+				const updateData: VendorUpdateInput = {
+					name,
+					trade: value.trade,
+					email: email || null,
+					phone: phone || null,
+					notes: notes || null,
+					hourly_rate: hourlyRate ? Number.parseFloat(hourlyRate) : null,
+				};
+				updateMutation.mutate(
+					{ id: vendor.id, data: updateData },
+					{
+						onSuccess: () => {
+							setOpen(false);
+							onSuccess?.();
+						},
 					},
-				},
-			);
-		} else {
+				);
+				return;
+			}
+
+			const data: VendorCreateInput = {
+				name,
+				trade: value.trade,
+				...(email ? { email } : {}),
+				...(phone ? { phone } : {}),
+				...(hourlyRate ? { hourly_rate: Number.parseFloat(hourlyRate) } : {}),
+				...(notes ? { notes } : {}),
+			};
 			createMutation.mutate(data, {
 				onSuccess: () => {
 					setOpen(false);
-					setName("");
-					setEmail("");
-					setPhone("");
-					setTrade("general");
-					setHourlyRate("");
-					setNotes("");
+					form.reset();
 					onSuccess?.();
 				},
 			});
-		}
+		},
+	});
+
+	const isSubmitting = createMutation.isPending || updateMutation.isPending;
+
+	const handleSubmit = (e: SubmitEvent) => {
+		e.preventDefault();
+		form.handleSubmit();
 	};
 
 	return (
@@ -128,7 +134,7 @@ export function VendorFormDialog({ vendor, onSuccess }: VendorFormDialogProps) {
 					</Button>
 				)}
 			</DialogTrigger>
-			<DialogContent className="max-w-lg">
+			<DialogContent>
 				<DialogHeader>
 					<DialogTitle>{isEditing ? "Edit Vendor" : "Add Vendor"}</DialogTitle>
 					<DialogDescription className="mb-0">
@@ -137,85 +143,107 @@ export function VendorFormDialog({ vendor, onSuccess }: VendorFormDialogProps) {
 							: "Add a new contractor or vendor to your roster."}
 					</DialogDescription>
 				</DialogHeader>
-				<form onSubmit={handleSubmit} className="space-y-4">
-					<Field>
-						<FieldLabel htmlFor="vendor-name">Name *</FieldLabel>
-						<Input
-							id="vendor-name"
-							value={name}
-							onChange={(e) => setName(e.target.value)}
-							placeholder="Acme Plumbing"
-							required
-							className="h-11"
-						/>
-					</Field>
+				{/* noValidate: the browser's own bubbles would pre-empt the inline
+				    field messages. */}
+				<form onSubmit={handleSubmit} className="space-y-4" noValidate>
+					<form.AppField
+						name="name"
+						validators={{ onChange: vendorFormFieldSchemas.name }}
+					>
+						{(field) => (
+							<field.TextField
+								id="vendor-name"
+								label="Name *"
+								placeholder="Acme Plumbing"
+								className="h-11"
+							/>
+						)}
+					</form.AppField>
 					<div className="grid grid-cols-2 gap-4">
-						<Field>
-							<FieldLabel htmlFor="vendor-email">Email</FieldLabel>
-							<Input
-								id="vendor-email"
-								type="email"
-								value={email}
-								onChange={(e) => setEmail(e.target.value)}
-								placeholder="vendor@example.com"
-								className="h-11"
-							/>
-						</Field>
-						<Field>
-							<FieldLabel htmlFor="vendor-phone">Phone</FieldLabel>
-							<Input
-								id="vendor-phone"
-								type="tel"
-								value={phone}
-								onChange={(e) => setPhone(e.target.value)}
-								placeholder="(555) 000-0000"
-								className="h-11"
-							/>
-						</Field>
+						<form.AppField
+							name="email"
+							validators={{ onChange: vendorFormFieldSchemas.email }}
+						>
+							{(field) => (
+								<field.TextField
+									id="vendor-email"
+									label="Email"
+									type="email"
+									placeholder="vendor@example.com"
+									className="h-11"
+								/>
+							)}
+						</form.AppField>
+						<form.AppField
+							name="phone"
+							validators={{ onChange: vendorFormFieldSchemas.phone }}
+						>
+							{(field) => (
+								<field.TextField
+									id="vendor-phone"
+									label="Phone"
+									type="tel"
+									placeholder="(555) 000-0000"
+									className="h-11"
+								/>
+							)}
+						</form.AppField>
 					</div>
 					<div className="grid grid-cols-2 gap-4">
-						<Field>
-							<FieldLabel htmlFor="vendor-trade">Trade *</FieldLabel>
-							<Select
-								value={trade}
-								onValueChange={(v) => setTrade(v as VendorCreateInput["trade"])}
-							>
-								<SelectTrigger id="vendor-trade" className="h-11">
-									<SelectValue placeholder="Select trade" />
-								</SelectTrigger>
-								<SelectContent>
-									{VENDOR_TRADE_OPTIONS.map((t) => (
-										<SelectItem key={t.value} value={t.value}>
-											{t.label}
-										</SelectItem>
-									))}
-								</SelectContent>
-							</Select>
-						</Field>
-						<Field>
-							<FieldLabel htmlFor="vendor-rate">Hourly Rate ($)</FieldLabel>
-							<Input
-								id="vendor-rate"
-								type="number"
-								min="0"
-								step="0.01"
-								value={hourlyRate}
-								onChange={(e) => setHourlyRate(e.target.value)}
-								placeholder="85.00"
-								className="h-11"
-							/>
-						</Field>
+						<form.Field name="trade">
+							{(field) => (
+								<Field>
+									<FieldLabel htmlFor="vendor-trade">Trade *</FieldLabel>
+									<Select
+										value={field.state.value}
+										onValueChange={(v) => {
+											const option = VENDOR_TRADE_OPTIONS.find(
+												(t) => t.value === v,
+											);
+											if (option) field.handleChange(option.value);
+										}}
+									>
+										<SelectTrigger id="vendor-trade" className="h-11">
+											<SelectValue placeholder="Select trade" />
+										</SelectTrigger>
+										<SelectContent>
+											{VENDOR_TRADE_OPTIONS.map((t) => (
+												<SelectItem key={t.value} value={t.value}>
+													{t.label}
+												</SelectItem>
+											))}
+										</SelectContent>
+									</Select>
+								</Field>
+							)}
+						</form.Field>
+						<form.AppField
+							name="hourly_rate"
+							validators={{ onChange: vendorFormFieldSchemas.hourly_rate }}
+						>
+							{(field) => (
+								<field.TextField
+									id="vendor-rate"
+									label="Hourly Rate ($)"
+									type="number"
+									min="0"
+									step="0.01"
+									placeholder="85.00"
+									className="h-11"
+								/>
+							)}
+						</form.AppField>
 					</div>
-					<Field>
-						<FieldLabel htmlFor="vendor-notes">Notes</FieldLabel>
-						<Textarea
-							id="vendor-notes"
-							value={notes}
-							onChange={(e) => setNotes(e.target.value)}
-							placeholder="Specializations, availability, or other notes..."
-							rows={3}
-						/>
-					</Field>
+					<form.AppField name="notes">
+						{(field) => (
+							<field.TextareaField
+								id="vendor-notes"
+								label="Notes"
+								placeholder="Specializations, availability, or other notes..."
+								rows={3}
+							/>
+						)}
+					</form.AppField>
 					<DialogFooter>
 						<Button
 							type="button"
@@ -226,7 +254,7 @@ export function VendorFormDialog({ vendor, onSuccess }: VendorFormDialogProps) {
 						</Button>
 						<Button
 							type="submit"
-							disabled={isSubmitting || !name.trim() || isAuthLoading}
+							disabled={isSubmitting || isAuthLoading}
 							className={cn(isAuthLoading && "animate-pulse")}
 						>
 							{isSubmitting

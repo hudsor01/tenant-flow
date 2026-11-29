@@ -87,6 +87,7 @@ describe("the year-end report's vendors", () => {
 				yearEndData={SUMMARY}
 				ledgerUnavailable={false}
 				isLoadingYearEnd={false}
+				unavailableReason={null}
 				onDownloadYearEndCsv={vi.fn()}
 				isExportingYearEnd={false}
 			/>,

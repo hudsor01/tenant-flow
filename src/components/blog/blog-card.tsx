@@ -16,7 +16,7 @@ export function BlogCard({ post, className }: BlogCardProps) {
 		// clickable. The cover is decorative: the link already names the post.
 		<article
 			className={cn(
-				"group relative flex flex-col overflow-hidden rounded-lg border bg-card transition-all duration-200 hover:-translate-y-1 hover:shadow-lg has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-ring",
+				"group relative flex flex-col overflow-hidden rounded-lg border bg-card transition-all duration-200 hover:-translate-y-1 hover:shadow-lg has-[a:focus-visible]:ring-[3px] has-[a:focus-visible]:ring-ring",
 				className,
 			)}
 		>

@@ -157,9 +157,10 @@ describe("a property's type on the properties list", () => {
 				usePropertiesStore.setState({ typeFilter: type });
 			});
 			rerender(<Properties {...props} />);
-			const toolbar = screen.getByLabelText(
-				"Filter by property type",
-			).parentElement;
+			// The select sits in NativeSelect's wrapper; the toolbar holds that.
+			const toolbar = screen
+				.getByLabelText("Filter by property type")
+				.closest('[data-slot="native-select-wrapper"]')?.parentElement;
 			expect(toolbar).not.toBeNull();
 			expect(
 				within(toolbar as HTMLElement).getByText(expected),

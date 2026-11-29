@@ -1,4 +1,5 @@
 import { Building2, Plus, Search } from "lucide-react";
+import type { RefObject } from "react";
 import { BulkImportDialog } from "#components/bulk-import/bulk-import-dialog";
 import { Button } from "#components/ui/button";
 import {
@@ -15,9 +16,14 @@ import { propertyBulkImportConfig } from "./bulk-import-config";
 
 export interface EmptyPropertiesProps {
 	onAddProperty?: (() => void) | undefined;
+	/** Where focus goes when a delete empties the list (C-01). */
+	actionRef?: RefObject<HTMLButtonElement | null> | undefined;
 }
 
-export function EmptyProperties({ onAddProperty }: EmptyPropertiesProps) {
+export function EmptyProperties({
+	onAddProperty,
+	actionRef,
+}: EmptyPropertiesProps) {
 	return (
 		<Empty>
 			<EmptyMedia className="bg-primary/10 text-primary size-16 rounded-sm mb-6 [&_svg]:size-8">
@@ -29,9 +35,10 @@ export function EmptyProperties({ onAddProperty }: EmptyPropertiesProps) {
 					Add your first property to start managing your portfolio.
 				</EmptyDescription>
 			</EmptyHeader>
-			<div className="flex items-center gap-3 mt-2">
+			<div className="flex flex-wrap items-center justify-center gap-3 mt-2">
 				<BulkImportDialog config={propertyBulkImportConfig()} />
 				<Button
+					ref={actionRef}
 					onClick={onAddProperty}
 					className="gap-2"
 					aria-label="Add your first property to the portfolio"

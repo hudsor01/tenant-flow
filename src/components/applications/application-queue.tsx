@@ -175,9 +175,13 @@ function QueueError({ onRetry }: { onRetry: () => void }) {
 
 /**
  * The owner genuinely has no applications. This is the ONLY empty branch that
- * carries a call to action, and the action is the one that fixes the situation.
+ * carries a call to action, and the action is the one that fixes the situation:
+ * an application link for an owner with units, a unit first for one without
+ * (QA 2026-11-28 L-17: an owner with "No units yet" was offered a link the
+ * panel beside it could not create). `hasUnits` is undefined until the units
+ * load, and then the action waits rather than flipping between the two.
  */
-function QueueEmpty() {
+function QueueEmpty({ hasUnits }: { hasUnits: boolean | undefined }) {
 	return (
 		<Empty>
 			<EmptyHeader>
@@ -194,25 +198,34 @@ function QueueEmpty() {
 				 * carries 16px of dead space it never declared.
 				 */}
 				<EmptyDescription className="mb-0">
-					Create an application link for a vacant unit and share it on your
-					listing.
+					{hasUnits === false
+						? "Add a unit to a property, then create an application link for it and share it on your listing."
+						: "Create an application link for a vacant unit and share it on your listing."}
 				</EmptyDescription>
 			</EmptyHeader>
-			<EmptyContent>
-				<Button
-					onClick={() => {
-						// The band is plan 66-14's. Guarded rather than assumed: until
-						// that plan lands the element does not exist, and a missing
-						// scroll target must be a no-op, not a thrown render error.
-						const band = document.getElementById(LINKS_BAND_ID);
-						if (!band) return;
-						band.scrollIntoView({ behavior: "smooth", block: "start" });
-						band.focus({ preventScroll: true });
-					}}
-				>
-					Create an application link
-				</Button>
-			</EmptyContent>
+			{hasUnits === undefined ? null : (
+				<EmptyContent>
+					{hasUnits ? (
+						<Button
+							onClick={() => {
+								// The band is plan 66-14's. Guarded rather than assumed: until
+								// that plan lands the element does not exist, and a missing
+								// scroll target must be a no-op, not a thrown render error.
+								const band = document.getElementById(LINKS_BAND_ID);
+								if (!band) return;
+								band.scrollIntoView({ behavior: "smooth", block: "start" });
+								band.focus({ preventScroll: true });
+							}}
+						>
+							Create an application link
+						</Button>
+					) : (
+						<Button asChild>
+							<Link href="/properties">Add a unit first</Link>
+						</Button>
+					)}
+				</EmptyContent>
+			)}
 		</Empty>
 	);
 }
@@ -434,7 +447,9 @@ export function ApplicationQueue() {
 	const { data, isPending, isError, refetch } = useQuery(
 		applicationQueries.list(filters),
 	);
-	const { data: properties } = useQuery(propertyQueries.listWithDetails());
+	const { data: properties, isError: propertiesError } = useQuery(
+		propertyQueries.listWithDetails(),
+	);
 
 	const unitOptions = useMemo(
 		() =>
@@ -448,6 +463,13 @@ export function ApplicationQueue() {
 	);
 
 	const total = data?.total ?? 0;
+	// Unknown until the units load. A failed read offers the link, as before:
+	// the link panel beside the queue reports its own failure.
+	const hasUnits = propertiesError
+		? true
+		: properties === undefined
+			? undefined
+			: unitOptions.length > 0;
 
 	return (
 		<Tabs
@@ -572,7 +594,7 @@ export function ApplicationQueue() {
 					hasFilters ? (
 						<QueueFilteredEmpty />
 					) : (
-						<QueueEmpty />
+						<QueueEmpty hasUnits={hasUnits} />
 					)
 				) : (
 					<QueueRows rows={data?.rows ?? []} />

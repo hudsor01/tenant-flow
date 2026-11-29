@@ -72,7 +72,8 @@ describe("the analytics money charts", () => {
 		if (!occupancy || !rentReceived) throw new Error("an axis is missing");
 		// The occupancy axis keeps its plain ticks (recharts adds its `unit`).
 		expect(axisTicks(occupancy)).toEqual(["0", "4000"]);
-		expect(axisTicks(rentReceived)).toEqual(["$0", "$4,000"]);
+		// Compact money ticks (QA 2026-11-28 D-01 / D13).
+		expect(axisTicks(rentReceived)).toEqual(["$0", "$4K"]);
 		expect(screen.getByTestId("tooltip")).toHaveTextContent(
 			/^Maple CourtOccupancy %92\.5Rent received\$1,250\.50$/,
 		);
@@ -102,7 +103,7 @@ describe("the analytics money charts", () => {
 		);
 		const [axis] = await screen.findAllByTestId("y-axis");
 		if (!axis) throw new Error("no axis");
-		expect(axisTicks(axis)).toEqual(["-$500", "$0", "$1,500"]);
+		expect(axisTicks(axis)).toEqual(["-$500", "$0", "$1.5K"]);
 		expect(screen.getByTestId("tooltip")).toHaveTextContent(
 			/^Scheduled Net\$1,239\.50$/,
 		);
@@ -153,9 +154,37 @@ describe("the analytics money charts", () => {
 		);
 		const [axis] = await screen.findAllByTestId("y-axis");
 		if (!axis) throw new Error("no axis");
-		expect(axisTicks(axis)).toEqual(["$0", "$12,000"]);
+		expect(axisTicks(axis)).toEqual(["$0", "$12K"]);
 		expect(screen.getByTestId("tooltip")).toHaveTextContent(
 			/^2026-10Scheduled Rent\$12,000\.00Expenses\$760\.50Scheduled Net\$11,239\.50$/,
 		);
+	});
+
+	it("shows the empty state for zero-filled series, not a $0 axis", () => {
+		render(
+			<RevenueExpenseChart
+				data={[
+					{ month: "2026-09", revenue: 0, expenses: 0, netIncome: 0 },
+					{ month: "2026-10", revenue: 0, expenses: 0, netIncome: 0 },
+				]}
+			/>,
+		);
+		expect(
+			screen.getByText("No scheduled rent or expenses"),
+		).toBeInTheDocument();
+		expect(screen.queryByTestId("y-axis")).not.toBeInTheDocument();
+	});
+
+	it("shows the Scheduled Net empty state when every property nets zero", () => {
+		render(
+			<NetOperatingIncomeChart
+				data={[
+					{ propertyName: "Maple Court", noi: 0 },
+					{ propertyName: "Oak Row", noi: 0 },
+				]}
+			/>,
+		);
+		expect(screen.getByText("No financial data")).toBeInTheDocument();
+		expect(screen.queryByTestId("y-axis")).not.toBeInTheDocument();
 	});
 });

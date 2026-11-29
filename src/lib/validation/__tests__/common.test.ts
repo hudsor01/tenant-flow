@@ -7,14 +7,17 @@ import {
 	nonEmptyStringSchema,
 	nonNegativeNumberSchema,
 	nonNegativeWholeDollarSchema,
+	optionalCentsAmountStringSchema,
 	optionalPhoneSchema,
 	optionalWholeDollarStringSchema,
 	phoneSchema,
 	positiveNumberSchema,
 	positiveWholeDollarSchema,
+	requiredCentsAmountStringSchema,
 	requiredDescription,
 	requiredString,
 	requiredTitle,
+	requiredUuidSelectionSchema,
 	safeIntegerSchema,
 	stringBoolSchema,
 	urlSchema,
@@ -140,6 +143,35 @@ describe("nonEmptyStringSchema", () => {
 	it("rejects whitespace-only string", () => {
 		expect(nonEmptyStringSchema.safeParse("   ").success).toBe(false);
 	});
+	it("stops at the empty check so a chained length rule does not stack (B-07)", () => {
+		const r = nonEmptyStringSchema.min(10, "too short").safeParse("");
+		expect(r.error?.issues.map((issue) => issue.message)).toEqual([
+			"This field cannot be empty",
+		]);
+	});
+	it("still reports a chained rule for a non-empty value", () => {
+		const r = nonEmptyStringSchema.min(10, "too short").safeParse("abc");
+		expect(r.error?.issues.map((issue) => issue.message)).toEqual([
+			"too short",
+		]);
+	});
+});
+describe("requiredUuidSelectionSchema", () => {
+	const schema = requiredUuidSelectionSchema("Select a unit");
+	it("reports the given message for an empty pick, never the uuid rule", () => {
+		const r = schema.safeParse("");
+		expect(r.error?.issues.map((issue) => issue.message)).toEqual([
+			"Select a unit",
+		]);
+	});
+	it("accepts a UUID", () => {
+		expect(
+			schema.safeParse("550e8400-e29b-41d4-a716-446655440000").success,
+		).toBe(true);
+	});
+	it("rejects a non-empty non-UUID", () => {
+		expect(schema.safeParse("unit-1").success).toBe(false);
+	});
 });
 describe("requiredTitle", () => {
 	it("accepts valid title", () => {
@@ -231,6 +263,46 @@ describe("optionalWholeDollarStringSchema", () => {
 		);
 		expect(optionalWholeDollarStringSchema.safeParse("0").success).toBe(false);
 	});
+	it("names no particular field in its message (B-08)", () => {
+		const r = optionalWholeDollarStringSchema.safeParse("12.34");
+		expect(r.error?.issues.map((issue) => issue.message)).toEqual([
+			"Enter whole dollars greater than 0, like 250 (no cents)",
+		]);
+	});
+});
+describe("requiredCentsAmountStringSchema", () => {
+	const schema = requiredCentsAmountStringSchema("Enter the amount");
+	const messages = (v: string) =>
+		schema.safeParse(v).error?.issues.map((issue) => issue.message) ?? [];
+	it("accepts dollars with up to two decimals", () => {
+		expect(messages("12")).toEqual([]);
+		expect(messages("12.3")).toEqual([]);
+		expect(messages("12.34")).toEqual([]);
+	});
+	it("reports one message per failure", () => {
+		expect(messages("")).toEqual(["Enter the amount"]);
+		expect(messages("12.345")).toEqual(["Enter dollars and cents, like 12.34"]);
+		expect(messages("-5")).toEqual(["Enter dollars and cents, like 12.34"]);
+		expect(messages("0.00")).toEqual(["Enter an amount greater than $0"]);
+		expect(messages("100000000")).toEqual(["Amount seems unrealistic"]);
+	});
+});
+describe("optionalCentsAmountStringSchema", () => {
+	it("accepts empty and dollars-and-cents", () => {
+		expect(optionalCentsAmountStringSchema.safeParse("").success).toBe(true);
+		expect(optionalCentsAmountStringSchema.safeParse("0").success).toBe(true);
+		expect(optionalCentsAmountStringSchema.safeParse("85.00").success).toBe(
+			true,
+		);
+	});
+	it("rejects sub-cent and out-of-range values", () => {
+		expect(optionalCentsAmountStringSchema.safeParse("85.555").success).toBe(
+			false,
+		);
+		expect(optionalCentsAmountStringSchema.safeParse("100000000").success).toBe(
+			false,
+		);
+	});
 });
 describe("optionalPhoneSchema", () => {
 	it("accepts an empty string (optional)", () => {
@@ -268,6 +340,14 @@ describe("phoneSchema", () => {
 	});
 	it("rejects phone exceeding 20 characters", () => {
 		expect(phoneSchema.safeParse("1".repeat(21)).success).toBe(false);
+	});
+	it("reports an empty phone as required, not as a character rule (L-16)", () => {
+		for (const value of ["", "   "]) {
+			const r = phoneSchema.safeParse(value);
+			expect(r.error?.issues.map((issue) => issue.message)).toEqual([
+				"Enter a phone number",
+			]);
+		}
 	});
 });
 describe("stringBoolSchema", () => {

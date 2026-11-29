@@ -19,10 +19,12 @@ export function sortExpenseCategoriesDesc(
 }
 
 /**
- * Why the year's downloads are off, or null while the year loads or once its
- * summary is in. The year-end page's Download PDF and its section's Download
- * CSV keep their tab stops (aria-disabled, not disabled) and say it through
- * aria-describedby, as the statements' Export does (OD-12).
+ * Why the year's downloads are off, or null while the year loads or once it
+ * has figures to download. The year-end page computes it once and its
+ * Download PDF and the section's Download CSV share it, so a year with nothing
+ * recorded turns both off (QA 2026-11-28 L-09: the CSV stayed on and
+ * downloaded all $0). Both keep their tab stops (aria-disabled, not disabled)
+ * and say it through aria-describedby, as the statements' Export does (OD-12).
  */
 export function yearEndUnavailableReason({
 	year,
@@ -41,6 +43,13 @@ export function yearEndUnavailableReason({
 	}
 	if (yearEndData === undefined) {
 		return `The figures for ${year} aren't available.`;
+	}
+	const hasData =
+		yearEndData.rentReceived !== 0 ||
+		yearEndData.operatingExpenses > 0 ||
+		yearEndData.byProperty.length > 0;
+	if (!hasData) {
+		return `No rent received or expenses recorded for ${year}.`;
 	}
 	return null;
 }

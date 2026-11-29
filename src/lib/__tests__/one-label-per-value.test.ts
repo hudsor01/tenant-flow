@@ -18,7 +18,11 @@
  *    "pending_signature", label: "Pending" }`) or an `<option>` with text;
  *  - the "Multi Unit" label, in any case or with a hyphen;
  *  - the pseudo-status `expiring` paired with a written label on the leases
- *    page's surfaces (src/components/leases, src/app/(owner)/leases).
+ *    page's surfaces (src/components/leases, src/app/(owner)/leases);
+ *  - the unit status `available` paired with a written label (C-06, D3): it
+ *    read "Vacant" in the unit forms and on the dashboard and "Available" on
+ *    the unit badges, the units pages and the properties KPI; each now reads
+ *    UNIT_STATUS_LABELS.
  * Wholly comment lines are skipped. Failures list `file:line → snippet`.
  */
 
@@ -33,6 +37,8 @@ import {
 	PROPERTY_STATUS_LABELS,
 	PROPERTY_TYPE_LABELS,
 	propertyStatusLabel,
+	UNIT_STATUS_LABELS,
+	unitStatusLabel,
 } from "#lib/constants/status-types";
 import { escapeRegExp } from "#test/utils/regexp-source";
 import {
@@ -96,12 +102,15 @@ function pairedWithWrittenLabel(value: string): RegExp {
 			String.raw`value:\s*["']${v}["']\s*,\s*label:\s*["']`,
 			// an option element with text: <option value="pending_signature">Pending
 			String.raw`value=["']${v}["']\s*>\s*[A-Za-z]`,
+			// an option object, label first: { label: "Pending", value: "pending_signature" }
+			String.raw`label:\s*["'][^"']*["']\s*,\s*value:\s*["']${v}["']`,
 		].join("|"),
 	);
 }
 
 const PENDING_LABEL_WRITTEN = pairedWithWrittenLabel("pending_signature");
 const EXPIRING_LABEL_WRITTEN = pairedWithWrittenLabel("expiring");
+const AVAILABLE_LABEL_WRITTEN = pairedWithWrittenLabel("available");
 const MULTI_UNIT_LABEL = /Multi[ -]Unit/i;
 
 describe("one label per lease status and property type", () => {
@@ -131,6 +140,18 @@ describe("one label per lease status and property type", () => {
 		});
 		expect(propertyStatusLabel("sold")).toBe("Sold");
 		expect(propertyStatusLabel("archived")).toBe("archived");
+		expect(UNIT_STATUS_LABELS).toEqual({
+			available: "Vacant",
+			occupied: "Occupied",
+			maintenance: "Maintenance",
+			reserved: "Reserved",
+		});
+		expect(unitStatusLabel("available")).toBe("Vacant");
+		expect(unitStatusLabel("archived")).toBe("archived");
+	});
+
+	it("writes no other label for the available unit status", () => {
+		expect(hits(SOURCES, AVAILABLE_LABEL_WRITTEN)).toEqual([]);
 	});
 
 	it("writes no other label for pending_signature", () => {
@@ -177,6 +198,20 @@ describe("one label per lease status and property type", () => {
 			MULTI_UNIT_LABEL.test('{ value: "MULTI_UNIT", label: "Multi Unit" }'),
 		).toBe(true);
 		expect(MULTI_UNIT_LABEL.test("MULTI_UNIT")).toBe(false);
+		expect(AVAILABLE_LABEL_WRITTEN.test('\t\tavailable: "Available",')).toBe(
+			true,
+		);
+		expect(
+			AVAILABLE_LABEL_WRITTEN.test('{ label: "Vacant", value: "available" },'),
+		).toBe(true);
+		expect(
+			AVAILABLE_LABEL_WRITTEN.test(
+				'<SelectItem value="available">Vacant</SelectItem>',
+			),
+		).toBe(true);
+		expect(
+			AVAILABLE_LABEL_WRITTEN.test("\tlabel: UNIT_STATUS_LABELS.available,"),
+		).toBe(false);
 	});
 });
 

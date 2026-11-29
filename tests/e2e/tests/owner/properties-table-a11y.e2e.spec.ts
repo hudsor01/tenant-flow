@@ -38,7 +38,7 @@ for (const width of [320, 1280]) {
 		await answerReadsLong(context);
 		await loginAsOwner(page);
 		await page.goto("/properties");
-		await page.getByRole("tab", { name: "Switch to table view" }).click();
+		await page.getByRole("radio", { name: "Table" }).click();
 		// The rows are in: the table's body holds its checkboxes.
 		await expect(
 			page.locator("main tbody [role=checkbox]").first(),

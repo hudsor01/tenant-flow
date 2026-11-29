@@ -181,7 +181,7 @@ export default function ResourcesPage() {
 							// (SEO audit RS3); its ::after covers the card.
 							<article
 								key={resource.title}
-								className="group relative flex flex-col rounded-2xl border border-border bg-card p-6 hover:shadow-lg hover:border-primary/50 transition-all duration-300 has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-ring"
+								className="group relative flex flex-col rounded-2xl border border-border bg-card p-6 hover:shadow-lg hover:border-primary/50 transition-all duration-300 has-[a:focus-visible]:ring-[3px] has-[a:focus-visible]:ring-ring"
 							>
 								<div className="flex items-center gap-3 mb-4">
 									<div className="size-10 rounded-xl bg-primary/10 flex-center text-primary">
@@ -265,7 +265,7 @@ export default function ResourcesPage() {
 						{mainResources.map((resource) => (
 							<article
 								key={resource.title}
-								className={`group relative ${resource.color} rounded-3xl p-8 border hover:shadow-2xl hover:shadow-primary/10 transition-all duration-500 hover:scale-[1.02] has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-ring`}
+								className={`group relative ${resource.color} rounded-3xl p-8 border hover:shadow-2xl hover:shadow-primary/10 transition-all duration-500 hover:scale-[1.02] has-[a:focus-visible]:ring-[3px] has-[a:focus-visible]:ring-ring`}
 							>
 								<div className="flex items-start gap-6">
 									<div

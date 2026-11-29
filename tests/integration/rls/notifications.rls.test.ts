@@ -274,13 +274,17 @@ describe("Notifications RLS — event trigger insertion (NOTIF-04)", () => {
 
 		const { data, error, count } = await clientA
 			.from("notifications")
-			.select("id, title", { count: "exact" })
+			.select("id, title, message", { count: "exact" })
 			.eq("notification_type", "maintenance_status")
 			.eq("entity_id", maintenanceA!.id);
 
 		expect(error).toBeNull();
 		expect(count).toBe(1);
 		expect(data?.[0]?.title).toBe("Maintenance status changed");
+		// QA B-10 (M3): the status as the app labels it, not the raw value.
+		expect(data?.[0]?.message).toBe(
+			"Trigger test — leaky faucet is now In Progress",
+		);
 	});
 
 	it("the property and maintenance INSERTs wrote owner-scoped activity audit rows (ACT-01 write path)", async () => {
@@ -296,14 +300,27 @@ describe("Notifications RLS — event trigger insertion (NOTIF-04)", () => {
 		expect(propActivity?.length).toBe(1);
 		expect(propActivity?.[0]?.title).toBe("Property added");
 
+		// The create's row, then (QA B-10, M4) one per status change: the status
+		// UPDATE above moved the request to in_progress.
 		const { data: maintActivity, error: maintError } = await clientA
 			.from("activity")
-			.select("title, activity_type")
+			.select("title, activity_type, description")
 			.eq("entity_id", maintenanceA!.id)
-			.eq("entity_type", "maintenance_request");
+			.eq("entity_type", "maintenance_request")
+			.order("created_at", { ascending: true });
 		expect(maintError).toBeNull();
-		expect(maintActivity?.length).toBe(1);
-		expect(maintActivity?.[0]?.title).toBe("Maintenance request created");
+		expect(maintActivity).toEqual([
+			{
+				title: "Maintenance request created",
+				activity_type: "maintenance",
+				description: "Trigger test — leaky faucet",
+			},
+			{
+				title: "Maintenance status changed",
+				activity_type: "maintenance",
+				description: "Trigger test — leaky faucet is now In Progress",
+			},
+		]);
 
 		// Cross-owner isolation on the audit surface.
 		const { data: crossOwner, error: crossError } = await clientB

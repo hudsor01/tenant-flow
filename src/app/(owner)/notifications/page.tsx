@@ -1,11 +1,10 @@
-import type { Metadata } from "next";
 import { NotificationsInboxClient } from "#components/notifications/notifications-inbox.client";
+import { ownerPageMetadata } from "#lib/seo/owner-page-metadata";
 
-export const metadata: Metadata = {
-	title: "Notifications",
-	description:
-		"Review every lease, maintenance, and account notification across your portfolio",
-};
+export const metadata = ownerPageMetadata(
+	"Notifications",
+	"Review every lease, maintenance, and account notification across your portfolio",
+);
 
 // Plain owner route (NOTIF-01/03). Auth is enforced by the (owner) app shell +
 // proxy middleware, so there is no per-page guard. Intentionally a plain route

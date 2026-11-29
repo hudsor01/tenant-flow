@@ -110,7 +110,9 @@ describe("MaintenanceCard", () => {
 			render(<MaintenanceCard request={emergencyRequest} />);
 
 			// Assert
-			expect(screen.getByText("urgent")).toBeInTheDocument();
+			const badge = screen.getByText("Urgent");
+			expect(badge.dataset.slot).toBe("badge");
+			expect(badge).toHaveClass("bg-destructive/10", "text-destructive-text");
 		});
 
 		test("displays high priority", () => {
@@ -124,7 +126,7 @@ describe("MaintenanceCard", () => {
 			render(<MaintenanceCard request={highPriorityRequest} />);
 
 			// Assert
-			expect(screen.getByText("high")).toBeInTheDocument();
+			expect(screen.getByText("High")).toBeInTheDocument();
 		});
 
 		test("displays medium priority", () => {
@@ -132,7 +134,7 @@ describe("MaintenanceCard", () => {
 			render(<MaintenanceCard request={defaultRequest} />);
 
 			// Assert
-			expect(screen.getByText("medium")).toBeInTheDocument();
+			expect(screen.getByText("Medium")).toBeInTheDocument();
 		});
 
 		test("displays low priority", () => {
@@ -146,7 +148,7 @@ describe("MaintenanceCard", () => {
 			render(<MaintenanceCard request={lowPriorityRequest} />);
 
 			// Assert
-			expect(screen.getByText("low")).toBeInTheDocument();
+			expect(screen.getByText("Low")).toBeInTheDocument();
 		});
 	});
 
