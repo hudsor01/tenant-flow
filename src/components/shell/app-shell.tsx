@@ -21,6 +21,7 @@ import { useEffect, useRef, useState } from "react";
 import { SidebarProvider, useSidebar } from "#components/ui/sidebar";
 import { useSupabaseUser } from "#hooks/api/use-auth";
 import { useSignOutMutation } from "#hooks/api/use-auth-mutations";
+import { commandTenantLabel } from "#hooks/api/use-command-search";
 import { usePropertyList } from "#hooks/api/use-properties";
 import { useTenantList } from "#hooks/api/use-tenant";
 import { useNavSectionState } from "#hooks/use-nav-section-state";
@@ -96,19 +97,12 @@ function AppShellFrame({
 
 	const tenantItems = (() => {
 		const tenants = tenantsResponse?.data ?? [];
-		return tenants.map((tenant) => {
-			const fullName =
-				tenant.name ||
-				(tenant.first_name && tenant.last_name
-					? `${tenant.first_name} ${tenant.last_name}`.trim()
-					: tenant.first_name || tenant.last_name || "Unknown");
-			return {
-				id: tenant.id,
-				label: fullName,
-				subtitle: tenant.email ?? "",
-				href: `/tenants/${tenant.id}`,
-			};
-		});
+		return tenants.map((tenant) => ({
+			id: tenant.id,
+			label: commandTenantLabel(tenant),
+			subtitle: tenant.email ?? "",
+			href: `/tenants/${tenant.id}`,
+		}));
 	})();
 
 	const propertyItems = (properties ?? []).map((property) => ({

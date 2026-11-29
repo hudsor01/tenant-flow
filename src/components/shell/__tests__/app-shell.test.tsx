@@ -821,7 +821,7 @@ describe("AppShell", () => {
 			expect(screen.getAllByText("Documents")).toHaveLength(1);
 		});
 
-		it("should show recent properties in command palette", async () => {
+		it("should show recent properties under a plain Properties heading (L-25)", async () => {
 			const user = userEvent.setup();
 			render(<AppShell>Content</AppShell>);
 
@@ -829,12 +829,14 @@ describe("AppShell", () => {
 			const searchButton = screen.getByText("Search pages and actions…");
 			await user.click(searchButton);
 
-			expect(screen.getByText("Recent Properties")).toBeInTheDocument();
+			expect(
+				screen.getByRole("group", { name: "Properties" }),
+			).toBeInTheDocument();
 			expect(screen.getByText("Sunset Apartments")).toBeInTheDocument();
 			expect(screen.getByText("Ocean View")).toBeInTheDocument();
 		});
 
-		it("should show recent tenants in command palette", async () => {
+		it("should show recent tenants under a plain Tenants heading (L-25)", async () => {
 			const user = userEvent.setup();
 			render(<AppShell>Content</AppShell>);
 
@@ -842,7 +844,9 @@ describe("AppShell", () => {
 			const searchButton = screen.getByText("Search pages and actions…");
 			await user.click(searchButton);
 
-			expect(screen.getByText("Recent Tenants")).toBeInTheDocument();
+			expect(
+				screen.getByRole("group", { name: "Tenants" }),
+			).toBeInTheDocument();
 			expect(screen.getByText("John Doe")).toBeInTheDocument();
 			expect(screen.getByText("Sarah Wilson")).toBeInTheDocument();
 		});

@@ -14,6 +14,7 @@ import { QUERY_CACHE_TIMES } from "#lib/constants/query-config";
 import { omitUndefined } from "#lib/db-insert";
 import { handlePostgrestError } from "#lib/postgrest-error-handler";
 import { requireOwnerUserId } from "#lib/require-owner-user-id";
+import { escapeOrValue } from "#lib/sanitize-search";
 import {
 	isSafeStorageObjectPath,
 	requireSafeStorageObjectPath,
@@ -52,6 +53,8 @@ export interface MaintenanceFilters {
 	property_id?: string;
 	priority?: string;
 	status?: string;
+	/** Matches the title or the description (the command palette, E-02). */
+	search?: string;
 	limit?: number;
 	offset?: number;
 }
@@ -130,6 +133,12 @@ export const maintenanceQueries = {
 				if (filters?.unit_id) q = q.eq("unit_id", filters.unit_id);
 				if (filters?.priority) q = q.eq("priority", filters.priority);
 				if (filters?.status) q = q.eq("status", filters.status);
+				if (filters?.search) {
+					const safe = escapeOrValue(filters.search);
+					if (safe) {
+						q = q.or(`title.ilike."%${safe}%",description.ilike."%${safe}%"`);
+					}
+				}
 
 				q = q.range(offset, offset + limit - 1);
 

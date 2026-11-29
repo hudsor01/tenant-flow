@@ -23,7 +23,11 @@
  * - CommandDialog takes a `label`, which it hands to its Command: cmdk names
  *   the input by the Command's visually hidden label (aria-labelledby), and
  *   with none that label was empty, so the palette's input had only its
- *   placeholder for a name (66.2-39 fix round 4, Part 8h).
+ *   placeholder for a name (66.2-39 fix round 4, Part 8h);
+ * - CommandDialog takes a `filter`, which it hands to its Command: the
+ *   palette scores the rows its server search returned as matches (they
+ *   matched on columns the row does not show), and every other row with
+ *   cmdk's defaultFilter (QA 2026-11-28 E-02).
  */
 import { Command as CommandPrimitive } from "cmdk";
 import { SearchIcon } from "lucide-react";
@@ -58,6 +62,7 @@ function CommandDialog({
 	title = "Command Palette",
 	description = "Search for a command to run...",
 	label,
+	filter,
 	children,
 	className,
 	showCloseButton = true,
@@ -67,6 +72,8 @@ function CommandDialog({
 	description?: string;
 	/** The input's name (cmdk labels the input by the Command's label). */
 	label?: string;
+	/** The Command's item scoring (cmdk's defaultFilter when absent). */
+	filter?: ComponentProps<typeof CommandPrimitive>["filter"];
 	className?: string;
 	showCloseButton?: boolean;
 }) {
@@ -82,6 +89,7 @@ function CommandDialog({
 			>
 				<Command
 					{...(label === undefined ? {} : { label })}
+					{...(filter === undefined ? {} : { filter })}
 					className="**:data-[slot=command-input-wrapper]:h-12 [&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-muted-foreground [&_[cmdk-group]]:px-2 [&_[cmdk-group]:not([hidden])_~[cmdk-group]]:pt-0 [&_[cmdk-input-wrapper]_svg]:h-5 [&_[cmdk-input-wrapper]_svg]:w-5 [&_[cmdk-input]]:h-12 [&_[cmdk-item]]:px-2 [&_[cmdk-item]]:py-3 [&_[cmdk-item]_svg]:h-5 [&_[cmdk-item]_svg]:w-5"
 				>
 					{children}

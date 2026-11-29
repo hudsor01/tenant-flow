@@ -543,6 +543,11 @@
      "what": "CommandDialog takes a label and hands it to its Command, where upstream passes none: cmdk names the input by the Command's visually hidden label (aria-labelledby), which was empty, so the palette's input had only its placeholder for a name",
      "reason": "D-26 customization",
      "ref": "WCAG 4.1.2 / 3.3.2; 66.2-39 fix round 4 Part 8h (static control-name sweep)"
+    },
+    {
+     "what": "CommandDialog takes a filter and hands it to its Command, where upstream passes none: the command palette scores the rows its server search returned as matches (they matched on columns the row does not show, a maintenance request's description) and every other row with cmdk's defaultFilter",
+     "reason": "D-26 customization",
+     "ref": "QA 2026-11-28 L-25 / E-02 (D17)"
     }
    ]
   },
