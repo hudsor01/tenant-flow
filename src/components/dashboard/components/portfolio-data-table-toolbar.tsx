@@ -9,6 +9,7 @@ import { DataTableFacetedFilter } from "#components/data-table/data-table-facete
 import { DataTableViewOptions } from "#components/data-table/data-table-view-options";
 import { Button } from "#components/ui/button";
 import { Input } from "#components/ui/input";
+import { ToggleGroup, ToggleGroupItem } from "#components/ui/toggle-group";
 import type { Option } from "#types/data-table";
 
 type ViewMode = "table" | "grid";
@@ -103,40 +104,27 @@ export function PortfolioDataTableToolbar<TData>({
 			<div className="ml-auto flex items-center gap-3">
 				<DataTableViewOptions table={table} align="end" />
 
-				<div
-					className="flex items-center gap-1 rounded-lg bg-muted p-1"
-					role="radiogroup"
+				{/* One view switch (QA 2026-11-28 C-08): the ToggleGroup primitive,
+				    as on properties, tenants and maintenance, where hand-built
+				    role="radio" buttons drew their own selected state. */}
+				<ToggleGroup
+					type="single"
+					variant="outline"
+					value={viewMode}
+					onValueChange={(value) => {
+						if (value === "grid" || value === "table") onViewModeChange(value);
+					}}
 					aria-label="View mode"
 				>
-					<button
-						type="button"
-						role="radio"
-						onClick={() => onViewModeChange("grid")}
-						aria-checked={viewMode === "grid"}
-						className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 font-medium text-sm transition-colors ${
-							viewMode === "grid"
-								? "bg-background text-foreground shadow-sm"
-								: "text-muted-foreground hover:text-foreground"
-						}`}
-					>
+					<ToggleGroupItem value="grid" className="gap-1.5 px-3 text-sm">
 						<LayoutGrid aria-hidden="true" className="size-4" />
 						Grid
-					</button>
-					<button
-						type="button"
-						role="radio"
-						onClick={() => onViewModeChange("table")}
-						aria-checked={viewMode === "table"}
-						className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 font-medium text-sm transition-colors ${
-							viewMode === "table"
-								? "bg-background text-foreground shadow-sm"
-								: "text-muted-foreground hover:text-foreground"
-						}`}
-					>
+					</ToggleGroupItem>
+					<ToggleGroupItem value="table" className="gap-1.5 px-3 text-sm">
 						<List aria-hidden="true" className="size-4" />
 						Table
-					</button>
-				</div>
+					</ToggleGroupItem>
+				</ToggleGroup>
 			</div>
 		</div>
 	);

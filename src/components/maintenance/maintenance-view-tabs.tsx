@@ -9,6 +9,7 @@ import {
 } from "#components/analytics/maintenance-insights-section";
 import { BlurFade } from "#components/ui/blur-fade";
 import { Input } from "#components/ui/input";
+import { ToggleGroup, ToggleGroupItem } from "#components/ui/toggle-group";
 import type { MaintenanceListRow } from "#hooks/api/query-keys/maintenance-mappers";
 import { MaintenanceKanban } from "./kanban/maintenance-kanban.client";
 import { columns } from "./table/columns";
@@ -96,30 +97,32 @@ export function MaintenanceOverviewTab({
 								</button>
 							)}
 
-							<div className="flex items-center gap-1 p-1 bg-muted rounded-lg">
-								<button
-									onClick={() => onViewChange("kanban")}
-									className={`flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium rounded-md transition-colors ${
-										currentView === "kanban"
-											? "bg-background text-foreground shadow-sm"
-											: "text-muted-foreground hover:text-foreground"
-									}`}
+							{/* One view switch (QA 2026-11-28 C-08): the ToggleGroup
+							    primitive, a single-choice radio group named View mode,
+							    as on properties, where two bare buttons told no one
+							    which view was on. */}
+							<ToggleGroup
+								type="single"
+								variant="outline"
+								value={currentView}
+								onValueChange={(value) => {
+									if (value === "kanban" || value === "table")
+										onViewChange(value);
+								}}
+								aria-label="View mode"
+							>
+								<ToggleGroupItem
+									value="kanban"
+									className="gap-1.5 px-3 text-sm"
 								>
-									<LayoutGrid className="w-4 h-4" />
+									<LayoutGrid aria-hidden="true" className="size-4" />
 									Kanban
-								</button>
-								<button
-									onClick={() => onViewChange("table")}
-									className={`flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium rounded-md transition-colors ${
-										currentView === "table"
-											? "bg-background text-foreground shadow-sm"
-											: "text-muted-foreground hover:text-foreground"
-									}`}
-								>
-									<List className="w-4 h-4" />
+								</ToggleGroupItem>
+								<ToggleGroupItem value="table" className="gap-1.5 px-3 text-sm">
+									<List aria-hidden="true" className="size-4" />
 									List
-								</button>
-							</div>
+								</ToggleGroupItem>
+							</ToggleGroup>
 						</div>
 					</div>
 				</div>

@@ -3,6 +3,7 @@
 import { LayoutGrid, List, Search } from "lucide-react";
 import { Input } from "#components/ui/input";
 import { NativeSelect } from "#components/ui/native-select";
+import { ToggleGroup, ToggleGroupItem } from "#components/ui/toggle-group";
 import { LEASE_STATUS_LABELS } from "#lib/constants/status-types";
 import type { TenantStatusFilter } from "#stores/tenants-store";
 
@@ -70,30 +71,27 @@ export function TenantToolbar({
 					{filteredCount} {filteredCount === 1 ? "tenant" : "tenants"}
 				</span>
 
-				<div className="flex items-center gap-1 p-1 bg-muted rounded-lg">
-					<button
-						onClick={() => onViewModeChange("table")}
-						className={`flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium rounded-md transition-colors ${
-							viewMode === "table"
-								? "bg-background text-foreground shadow-sm"
-								: "text-muted-foreground hover:text-foreground"
-						}`}
-					>
-						<List className="w-4 h-4" />
+				{/* One view switch (QA 2026-11-28 C-08): the ToggleGroup primitive,
+				    a single-choice radio group named View mode, as on properties,
+				    where two bare buttons told no one which view was on. */}
+				<ToggleGroup
+					type="single"
+					variant="outline"
+					value={viewMode}
+					onValueChange={(value) => {
+						if (value === "table" || value === "grid") onViewModeChange(value);
+					}}
+					aria-label="View mode"
+				>
+					<ToggleGroupItem value="table" className="gap-1.5 px-3 text-sm">
+						<List aria-hidden="true" className="size-4" />
 						Table
-					</button>
-					<button
-						onClick={() => onViewModeChange("grid")}
-						className={`flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium rounded-md transition-colors ${
-							viewMode === "grid"
-								? "bg-background text-foreground shadow-sm"
-								: "text-muted-foreground hover:text-foreground"
-						}`}
-					>
-						<LayoutGrid className="w-4 h-4" />
+					</ToggleGroupItem>
+					<ToggleGroupItem value="grid" className="gap-1.5 px-3 text-sm">
+						<LayoutGrid aria-hidden="true" className="size-4" />
 						Grid
-					</button>
-				</div>
+					</ToggleGroupItem>
+				</ToggleGroup>
 			</div>
 		</div>
 	);
