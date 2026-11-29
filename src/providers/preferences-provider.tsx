@@ -11,7 +11,6 @@ import {
 import type { PreferencesState } from "#stores/preferences-store";
 import {
 	createPreferencesStore,
-	getStoredDataDensity,
 	getStoredViewPreferences,
 } from "#stores/preferences-store";
 import type { ThemeMode } from "#types/domain";
@@ -63,12 +62,6 @@ export const PreferencesStoreProvider = ({
 		const storedPreference = getStoredThemeMode();
 		if (storedPreference && storedPreference !== initialTheme) {
 			store.getState().setThemeMode(storedPreference);
-		}
-
-		// Handle data density initialization from localStorage
-		const storedDensity = getStoredDataDensity();
-		if (storedDensity) {
-			store.getState().setDataDensity(storedDensity);
 		}
 
 		// Handle view preferences initialization from localStorage (STATE-11)
@@ -126,14 +119,4 @@ export function usePreferencesStore<T>(
 	}
 
 	return useStore(store, selector);
-}
-
-/**
- * Hook to access data density preference
- * Uses separate selectors to avoid object reference instability
- */
-export function useDataDensity() {
-	const dataDensity = usePreferencesStore((state) => state.dataDensity);
-	const setDataDensity = usePreferencesStore((state) => state.setDataDensity);
-	return { dataDensity, setDataDensity };
 }

@@ -64,10 +64,6 @@ vi.mock("#hooks/api/use-profile", () => ({
 vi.mock("#providers/preferences-provider", () => ({
 	usePreferencesStore: (selector: (state: unknown) => unknown) =>
 		selector({ themeMode: "system", setThemeMode: vi.fn() }),
-	useDataDensity: () => ({
-		dataDensity: "comfortable",
-		setDataDensity: vi.fn(),
-	}),
 }));
 
 vi.mock("../owner-emergency-contact-section", () => ({
@@ -116,6 +112,25 @@ describe("GeneralSettings (FORMFIX-06)", () => {
 			expect(h.toastInfo).toHaveBeenCalledWith("No changes to save"),
 		);
 		expect(h.prefsUpsert).not.toHaveBeenCalled();
+	});
+
+	// D8: Data Density was saved to localStorage and no table or list read it.
+	it("offers no Data Density setting", async () => {
+		renderWithClient(<GeneralSettings />);
+		await screen.findByLabelText("Theme");
+		expect(screen.queryByText("Data Density")).not.toBeInTheDocument();
+		expect(screen.queryByLabelText(/density/i)).not.toBeInTheDocument();
+	});
+
+	// S-02: the Theme select was a hand-styled 40px control whose
+	// focus:ring-primary/20 ring read under WCAG 1.4.11's 3:1.
+	it("draws Theme as the 44px NativeSelect, full width, opaque ring", async () => {
+		renderWithClient(<GeneralSettings />);
+		const theme = await screen.findByLabelText("Theme");
+		expect(theme).toHaveAttribute("data-slot", "native-select");
+		expect(theme).toHaveClass("h-11", "focus-visible:ring-ring");
+		expect(theme.className).not.toContain("ring-primary/20");
+		expect(theme.parentElement).toHaveClass("w-full");
 	});
 
 	it("seeds the phone from the profile (L-20)", async () => {

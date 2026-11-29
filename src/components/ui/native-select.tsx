@@ -10,6 +10,10 @@
  *   half-alpha ring fails WCAG 1.4.11's 3:1, as on Input);
  * - aria-invalid ring `ring-destructive-text` where upstream draws
  *   `ring-destructive/20`;
+ * - a `wrapperClassName` prop for the wrapper, which upstream fixes at
+ *   w-fit: a form field's select fills its column with `w-full` there (the
+ *   settings Theme select and the property bulk-edit selects, QA 2026-11-28
+ *   S-02);
  * - `#` subpath imports and named React imports; NativeSelectOption and
  *   NativeSelectOptGroup are not adopted (callers write plain option elements,
  *   which upstream's parts only tag with a data-slot).
@@ -23,10 +27,20 @@ import type { ComponentProps } from "react";
 
 import { cn } from "#lib/utils";
 
-function NativeSelect({ className, ...props }: ComponentProps<"select">) {
+function NativeSelect({
+	className,
+	wrapperClassName,
+	...props
+}: ComponentProps<"select"> & {
+	/** Classes for the wrapper (w-fit by default; `w-full` fills a field). */
+	wrapperClassName?: string;
+}) {
 	return (
 		<div
-			className="group/native-select relative w-fit has-[select:disabled]:opacity-50"
+			className={cn(
+				"group/native-select relative w-fit has-[select:disabled]:opacity-50",
+				wrapperClassName,
+			)}
 			data-slot="native-select-wrapper"
 		>
 			<select

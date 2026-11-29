@@ -464,7 +464,7 @@ src/lib/validation/tenants.ts AddTenant AddTenantRequest BulkDeleteTenants BulkU
 src/lib/validation/units.ts TransformedUnitData UnitFormData UnitQuery
 src/stores/dashboard-presets-store.ts DASHBOARD_PRESETS_STORAGE_KEY DashboardPreset
 src/stores/dashboard-store.ts DashboardViewMode
-src/stores/preferences-store.ts DATA_DENSITY_STORAGE_KEY DEFAULT_DATA_DENSITY VIEW_PREFERENCES_STORAGE_KEY persistDataDensity persistViewPreferences
+src/stores/preferences-store.ts VIEW_PREFERENCES_STORAGE_KEY persistViewPreferences
 src/test/mocks/msw/handlers/supabase-auth.ts DEFAULT_USER_EMAIL DEFAULT_USER_ID
 src/test/mocks/msw/utils.ts postgrestEmpty postgrestError
 src/test/mocks/supabase-query-mock.ts createSupabaseClientMock

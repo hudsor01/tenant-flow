@@ -122,14 +122,6 @@ export type StorageFileType = "document" | "image" | "avatar";
 
 export type ThemeMode = "light" | "dark" | "system";
 
-/**
- * Data Density modes for UI spacing and information density
- * - compact: Tighter spacing, smaller rows (h-8), more data visible
- * - comfortable: Default spacing (h-12), balanced view
- * - spacious: Generous spacing (h-16), easier scanning
- */
-export type DataDensity = "compact" | "comfortable" | "spacious";
-
 export type SemanticColorToken =
 	| "background"
 	| "foreground"

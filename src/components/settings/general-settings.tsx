@@ -7,23 +7,20 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { BlurFade } from "#components/ui/blur-fade";
 import { Button } from "#components/ui/button";
+import { NativeSelect } from "#components/ui/native-select";
 import { Skeleton } from "#components/ui/skeleton";
 import { profileKeys, useProfile } from "#hooks/api/use-profile";
 import { handleMutationError } from "#lib/mutation-error-handler";
 import { createClient } from "#lib/supabase/client";
 import { getCachedUser } from "#lib/supabase/get-cached-user";
-import {
-	useDataDensity,
-	usePreferencesStore,
-} from "#providers/preferences-provider";
-import type { DataDensity, ThemeMode } from "#types/domain";
+import { usePreferencesStore } from "#providers/preferences-provider";
+import type { ThemeMode } from "#types/domain";
 import { OwnerEmergencyContactSection } from "./owner-emergency-contact-section";
 
 export function GeneralSettings() {
 	const router = useRouter();
 	const themeMode = usePreferencesStore((state) => state.themeMode);
 	const setThemeMode = usePreferencesStore((state) => state.setThemeMode);
-	const { dataDensity, setDataDensity } = useDataDensity();
 
 	// AUTH-01: the email-change confirmation link lands here as
 	// /settings?email_change=confirmed|failed. Surface a toast and strip the
@@ -51,7 +48,9 @@ export function GeneralSettings() {
 	// No timezone or language setting: both were saved to user_preferences
 	// and read by nothing (the app renders English and formats dates and money
 	// one way), so offering them claimed an effect they never had (QA
-	// 2026-11-28 L-19, decision D8). The columns stay in the database.
+	// 2026-11-28 L-19, decision D8). The columns stay in the database. Data
+	// Density went for the same reason: it was saved to localStorage and no
+	// table or list read it.
 
 	const [contactEmail, setContactEmail] = useState("");
 	const [phone, setPhone] = useState("");
@@ -113,10 +112,6 @@ export function GeneralSettings() {
 
 	const handleThemeChange = (value: string) => {
 		setThemeMode(value as ThemeMode);
-	};
-
-	const handleDensityChange = (value: string) => {
-		setDataDensity(value as DataDensity);
 	};
 
 	const handleSaveChanges = () => {
@@ -228,39 +223,16 @@ export function GeneralSettings() {
 							<label htmlFor="preference-theme" className="text-sm font-medium">
 								Theme
 							</label>
-							<select
+							<NativeSelect
 								id="preference-theme"
 								value={themeMode}
 								onChange={(e) => handleThemeChange(e.target.value)}
-								className="h-10 rounded-lg border border-input bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
+								wrapperClassName="w-full"
 							>
 								<option value="system">System</option>
 								<option value="light">Light</option>
 								<option value="dark">Dark</option>
-							</select>
-						</div>
-
-						{/* Data Density */}
-						<div className="grid gap-2">
-							<label
-								htmlFor="preference-density"
-								className="text-sm font-medium"
-							>
-								Data Density
-							</label>
-							<select
-								id="preference-density"
-								value={dataDensity}
-								onChange={(e) => handleDensityChange(e.target.value)}
-								className="h-10 rounded-lg border border-input bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
-							>
-								<option value="compact">Compact</option>
-								<option value="comfortable">Comfortable</option>
-								<option value="spacious">Spacious</option>
-							</select>
-							<p className="mb-0 text-xs text-muted-foreground">
-								Controls spacing and row heights in tables and lists
-							</p>
+							</NativeSelect>
 						</div>
 					</div>
 				</section>

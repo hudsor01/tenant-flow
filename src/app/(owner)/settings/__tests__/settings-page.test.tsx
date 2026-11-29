@@ -79,10 +79,6 @@ vi.mock("#providers/preferences-provider", () => ({
 		};
 		return selector(state);
 	}),
-	useDataDensity: () => ({
-		dataDensity: "comfortable" as const,
-		setDataDensity: vi.fn(),
-	}),
 }));
 
 // Mock billing hooks (subscription status and billing history). The
@@ -416,7 +412,8 @@ describe("Settings Page", () => {
 		// Check for Preferences section
 		expect(screen.getByText("Preferences")).toBeInTheDocument();
 		expect(screen.getByText("Theme")).toBeInTheDocument();
-		expect(screen.getByText("Data Density")).toBeInTheDocument();
+		// D8: Data Density was saved to localStorage and read by nothing.
+		expect(screen.queryByText("Data Density")).not.toBeInTheDocument();
 		expect(screen.queryByText("Timezone")).not.toBeInTheDocument();
 		expect(screen.queryByText("Language")).not.toBeInTheDocument();
 	});

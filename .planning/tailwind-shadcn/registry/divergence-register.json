@@ -857,6 +857,11 @@
      "what": "`#` subpath imports, named React imports, aria-hidden on the chevron and Biome formatting",
      "reason": "D-26 customization",
      "ref": "D-04"
+    },
+    {
+     "what": "NativeSelect takes a wrapperClassName for its wrapper, which upstream fixes at w-fit: a form field's select fills its column with w-full (the settings Theme select and the property bulk-edit Status and Property type selects, which were hand-styled 40px and 36px selects with a focus:ring-primary/20 ring under 3:1)",
+     "reason": "D-26 customization",
+     "ref": "QA 2026-11-28 S-02 (D9); WCAG 1.4.11"
     }
    ]
   },
