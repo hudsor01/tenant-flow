@@ -216,7 +216,7 @@ describe("CategoriesSettings", () => {
 		expect(screen.getByText(/document categories/i)).toBeInTheDocument();
 	});
 
-	it("renders every category as a row with slug + label visible", () => {
+	it("renders every category as a row by its name, never its stored key", () => {
 		mockUseDocumentCategories.mockReturnValue({
 			categories: WITH_CUSTOM,
 			isLoading: false,
@@ -230,6 +230,10 @@ describe("CategoriesSettings", () => {
 		const warrantyRow = screen.getByText("Warranty").closest("li");
 		expect(warrantyRow).toBeTruthy();
 		expect(warrantyRow!.textContent).not.toMatch(/Default/);
+		// The stored keys (tax_return, inspection_report, ...) are internal.
+		const list = screen.getByRole("list", { name: "Document categories" });
+		expect(list.textContent).not.toMatch(/_/);
+		expect(screen.queryByText("tax_return")).not.toBeInTheDocument();
 	});
 
 	// globals.css' `ul, ol { margin: 1rem 0; padding-left: 1.5rem }` cost
@@ -327,21 +331,55 @@ describe("CategoriesSettings", () => {
 		).toBeInTheDocument();
 	});
 
-	it("opens the create dialog and submits with auto-derived slug", async () => {
+	it("creates a category from its name alone, deriving a hidden key", async () => {
 		const user = userEvent.setup();
 		renderSettings();
 		await user.click(screen.getByRole("button", { name: /add category/i }));
-		const labelInput = await screen.findByLabelText("Label");
-		await user.type(labelInput, "Home Office");
-		// Slug should auto-fill from the label.
-		const slugInput = screen.getByLabelText("Slug") as HTMLInputElement;
-		expect(slugInput.value).toBe("home_office");
+		const nameInput = await screen.findByLabelText("Name");
+		await user.type(nameInput, "Home Office");
+		expect(screen.queryByLabelText(/slug/i)).not.toBeInTheDocument();
+		expect(screen.getByRole("dialog").textContent).not.toMatch(/slug/i);
 		await user.click(screen.getByRole("button", { name: /^create$/i }));
 		expect(mockCreate).toHaveBeenCalledWith(
 			expect.objectContaining({
 				slug: "home_office",
 				label: "Home Office",
 			}),
+		);
+	});
+
+	it("refuses a name another category already has", async () => {
+		const user = userEvent.setup();
+		renderSettings();
+		await user.click(screen.getByRole("button", { name: /add category/i }));
+		const nameInput = await screen.findByLabelText("Name");
+		await user.type(nameInput, " tax RETURN ");
+		expect(
+			screen.getByText("A category with this name already exists."),
+		).toBeInTheDocument();
+		expect(nameInput).toHaveAttribute("aria-invalid", "true");
+		expect(screen.getByRole("button", { name: /^create$/i })).toBeDisabled();
+	});
+
+	it("gives a new name whose key is taken the first free suffix", async () => {
+		const user = userEvent.setup();
+		renderSettings();
+		await user.click(screen.getByRole("button", { name: /add category/i }));
+		await user.type(await screen.findByLabelText("Name"), "Tax-return");
+		await user.click(screen.getByRole("button", { name: /^create$/i }));
+		expect(mockCreate).toHaveBeenCalledWith(
+			expect.objectContaining({ slug: "tax_return_2", label: "Tax-return" }),
+		);
+	});
+
+	it("keys a name with no ASCII letters or digits as category", async () => {
+		const user = userEvent.setup();
+		renderSettings();
+		await user.click(screen.getByRole("button", { name: /add category/i }));
+		await user.type(await screen.findByLabelText("Name"), "\u4fdd\u8a3c");
+		await user.click(screen.getByRole("button", { name: /^create$/i }));
+		expect(mockCreate).toHaveBeenCalledWith(
+			expect.objectContaining({ slug: "category" }),
 		);
 	});
 
@@ -354,7 +392,7 @@ describe("CategoriesSettings", () => {
 		});
 		renderSettings();
 		await user.click(screen.getByRole("button", { name: /rename warranty/i }));
-		const labelInput = await screen.findByLabelText("Label");
+		const labelInput = await screen.findByLabelText("Name");
 		await user.clear(labelInput);
 		await user.type(labelInput, "Home Warranty");
 		await user.click(screen.getByRole("button", { name: /^save$/i }));
