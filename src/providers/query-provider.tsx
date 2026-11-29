@@ -16,6 +16,7 @@ import { PersistQueryClientProvider } from "@tanstack/react-query-persist-client
 import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
 import { createLogger } from "#lib/frontend-logger";
+import { isPostgrestNotFound } from "#lib/postgrest-error-handler";
 import { createQueryErrorHandlers } from "./query-error-handler";
 
 function isClientError(error: unknown): boolean {
@@ -191,8 +192,9 @@ export function QueryProvider({
 		const queryUnsubscribe = queryClient.getQueryCache().subscribe((event) => {
 			if (event.type === "updated" && event.query.state.status === "error") {
 				const error = event.query.state.error;
-				// 4xx errors are expected (auth errors, validation, not found) - not bugs
-				if (isClientError(error)) return;
+				// 4xx errors are expected (auth errors, validation) - not bugs, and
+				// neither is a `.single()` read that found no row (not found).
+				if (isClientError(error) || isPostgrestNotFound(error)) return;
 				Sentry.captureException(error, {
 					tags: { source: "react-query" },
 					contexts: {
