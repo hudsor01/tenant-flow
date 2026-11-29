@@ -43,6 +43,7 @@ function summary(
 		averageOccupancy: 75,
 		rentReceived: 2670.75,
 		rentReceivedWindow: { start_date: "2026-10-03", end_date: "2026-11-02" },
+		bestPerformer: null,
 		...overrides,
 	};
 }

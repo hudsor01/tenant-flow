@@ -350,7 +350,8 @@ export interface PropertyPerformanceSummary {
 	rentReceived: number | null;
 	/** The window rent received covers; null when it is unavailable. */
 	rentReceivedWindow: DateWindow | null;
-	bestPerformer?: string;
+	/** The highest-occupancy property with units; null when none is occupied. */
+	bestPerformer: string | null;
 }
 
 export interface PropertyUnitDetail {

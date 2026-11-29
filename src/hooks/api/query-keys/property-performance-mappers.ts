@@ -162,6 +162,35 @@ export function unitCountsByProperty(
 	return counts;
 }
 
+/**
+ * The property with the highest occupancy among those with units, by name;
+ * rent received breaks a tie. None when no property has an occupied unit: a
+ * property with no units has no occupancy to lead with (QA 2026-11-29 F48,
+ * where the metric was never filled and always read "-").
+ */
+export function bestPerformerName(
+	performance: ReadonlyArray<{
+		propertyName: string;
+		occupancyRate: number;
+		rentReceived: number | null;
+		totalUnits: number;
+	}>,
+): string | null {
+	let best: (typeof performance)[number] | undefined;
+	for (const entry of performance) {
+		if (entry.totalUnits === 0 || entry.occupancyRate <= 0) continue;
+		if (
+			!best ||
+			entry.occupancyRate > best.occupancyRate ||
+			(entry.occupancyRate === best.occupancyRate &&
+				(entry.rentReceived ?? 0) > (best.rentReceived ?? 0))
+		) {
+			best = entry;
+		}
+	}
+	return best?.propertyName ?? null;
+}
+
 /** p_timeframe for an inclusive calendar range, both days included. */
 export function propertyPerformanceRange(
 	start_date: string,

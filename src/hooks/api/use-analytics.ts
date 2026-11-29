@@ -31,6 +31,7 @@ import {
 	mapOccupancyAnalytics,
 } from "./query-keys/analytics-mappers";
 import {
+	bestPerformerName,
 	fetchCountedUnits,
 	fetchEveryPropertyPerformanceRow,
 	mapPropertyPerformance,
@@ -211,10 +212,6 @@ export const analyticsQueries = {
 				const result = mapPropertyPerformance(performanceRows.data);
 				const occupancy =
 					result.status === "ready" ? result.properties : result.occupancy;
-				const totalOccupancy = occupancy.reduce(
-					(sum, r) => sum + r.occupancyRate,
-					0,
-				);
 				const received =
 					result.status === "ready"
 						? new Map(
@@ -223,31 +220,39 @@ export const analyticsQueries = {
 						: null;
 				const statusCount = (status: string) =>
 					units.filter((u) => u.status === status).length;
+				const performance = occupancy.map((r): PropertyPerformanceEntry => {
+					const counts = byProperty.get(r.propertyId);
+					return {
+						property_id: r.propertyId,
+						propertyName: r.propertyName,
+						occupancyRate: r.occupancyRate,
+						rentReceived: received?.get(r.propertyId) ?? null,
+						totalUnits: counts?.total ?? 0,
+						occupiedUnits: counts?.occupied ?? 0,
+					};
+				});
+				const occupiedUnits = statusCount("occupied");
 				return {
 					metrics: {
 						totalProperties: occupancy.length,
 						totalUnits: units.length,
-						occupiedUnits: statusCount("occupied"),
+						occupiedUnits,
+						// The portfolio's occupied share of its units, the figure its
+						// "N of M occupied" line and the dashboard show (QA 2026-11-29
+						// F47): a mean of per-property rates counted a property with
+						// no units as 0% and weighted a 1-unit house like a 40-unit
+						// building.
 						averageOccupancy:
-							occupancy.length > 0 ? totalOccupancy / occupancy.length : 0,
+							units.length > 0 ? (occupiedUnits / units.length) * 100 : 0,
 						rentReceived:
 							result.status === "ready"
 								? result.properties.reduce((sum, p) => sum + p.rentReceived, 0)
 								: null,
 						rentReceivedWindow:
 							result.status === "ready" ? result.window : null,
+						bestPerformer: bestPerformerName(performance),
 					},
-					performance: occupancy.map((r): PropertyPerformanceEntry => {
-						const counts = byProperty.get(r.propertyId);
-						return {
-							property_id: r.propertyId,
-							propertyName: r.propertyName,
-							occupancyRate: r.occupancyRate,
-							rentReceived: received?.get(r.propertyId) ?? null,
-							totalUnits: counts?.total ?? 0,
-							occupiedUnits: counts?.occupied ?? 0,
-						};
-					}),
+					performance,
 					units: units.map((u) => ({
 						property_id: u.property_id,
 						unit_number: u.unit_number,
