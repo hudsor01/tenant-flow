@@ -317,7 +317,7 @@ function showPlanLimitUpgradeToast(
 /**
  * The refusal `public.assert_owner_can_write()` raises when an owner whose
  * subscription the proxy no longer admits adds a record (42501, hint
- * `subscription_inactive`; 20261128240003_owner_writes_require_active_plan.sql,
+ * `subscription_inactive`; 20261129032703_owner_writes_require_active_plan.sql,
  * QA 2026-11-28 B-01). The message is matched too, for a path that keeps the
  * message and drops the hint. Not the Edge Function tier gate's
  * `subscription_inactive` reason, which arrives as a 402 `PaywallError`.

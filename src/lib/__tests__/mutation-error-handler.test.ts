@@ -352,7 +352,7 @@ describe("handleMutationError — storage plan-limit (StorageApiError message pr
 });
 
 describe("handleMutationError — a lapsed plan (QA 2026-11-28 B-01)", () => {
-	// public.assert_owner_can_write() (20261128240003) refuses a new record for
+	// public.assert_owner_can_write() (20261129032703) refuses a new record for
 	// an owner whose subscription the proxy no longer admits: 42501 with hint
 	// subscription_inactive, through a restrictive INSERT policy or an owner RPC.
 	const COPY = "Your plan is inactive. Choose a plan to add new records.";

@@ -2242,7 +2242,7 @@ export function assertBlogBanlistGate(raw: string): AssertionResult {
 	};
 }
 
-/** The refusal `assert_owner_can_write()` raises (20261128240003). */
+/** The refusal `assert_owner_can_write()` raises (20261129032703). */
 const SUBSCRIPTION_INACTIVE_REFUSAL: Readonly<Record<string, string | null>> = {
 	state: "42501",
 	message: "Your plan is inactive. Choose a plan to add new records.",
@@ -2297,7 +2297,7 @@ const EXPECTED_WRITE_GUARD_VALUES: Readonly<
 	// Correcting and removing existing records stays open.
 	"b-update-property": { state: "00000", rows: 1 },
 	"b-delete-vendor": { state: "00000", rows: 1 },
-	// get_esign_usage_current_month (20261128240004): 25 for Growth and Max
+	// get_esign_usage_current_month (20261129032710): 25 for Growth and Max
 	// while active or trialing (Max also unlimited), 0 for everything else.
 	"b-esign-usage": { used: 0, cap: 0, unlimited: false },
 	"b-past-due-esign-usage": { used: 0, cap: 0, unlimited: false },
@@ -2452,7 +2452,7 @@ function expectedWriteGuardPolicies(): Record<
  * Storage API or the owner RPCs, and the plan limits must stop honouring an
  * ended subscription's plan.
  *
- * Until 20261128240003_owner_writes_require_active_plan.sql only the proxy
+ * Until 20261129032703_owner_writes_require_active_plan.sql only the proxy
  * (src/proxy.ts step 7) knew about the subscription: a canceled owner's JWT
  * still inserted every kind of owner record, and a canceled Max owner kept
  * unlimited limits. This checks every statement's outcome and message, the
@@ -2494,7 +2494,7 @@ export function assertSubscriptionWriteGuard(raw: string): AssertionResult {
 		return {
 			ok: false,
 			message:
-				"a canceled non-admin owner inserted a property, a unit, a tenant, a lease and a vendor through PostgREST: no INSERT policy reads the subscription. 20261128240003_owner_writes_require_active_plan.sql did not apply, or a later migration dropped its restrictive policies.",
+				"a canceled non-admin owner inserted a property, a unit, a tenant, a lease and a vendor through PostgREST: no INSERT policy reads the subscription. 20261129032703_owner_writes_require_active_plan.sql did not apply, or a later migration dropped its restrictive policies.",
 		};
 	}
 	const canceledMax = asJsonObject(parsed["limits-canceled-max"]);
@@ -2506,7 +2506,7 @@ export function assertSubscriptionWriteGuard(raw: string): AssertionResult {
 		return {
 			ok: false,
 			message:
-				"a canceled Max owner still gets unlimited properties, units and storage: get_user_plan_limits and get_owner_storage_limit_gb read subscription_plan without the status. 20261128240003_owner_writes_require_active_plan.sql did not apply, or a later migration replaced them with production's older bodies.",
+				"a canceled Max owner still gets unlimited properties, units and storage: get_user_plan_limits and get_owner_storage_limit_gb read subscription_plan without the status. 20261129032703_owner_writes_require_active_plan.sql did not apply, or a later migration replaced them with production's older bodies.",
 		};
 	}
 
@@ -2556,7 +2556,7 @@ export function assertSubscriptionWriteGuard(raw: string): AssertionResult {
 	if (mismatches.length > 0) {
 		return {
 			ok: false,
-			message: `the subscription write guard does not decide the fixture's statements as 20261128240003 and 20261128240004 require. EXPECTED_WRITE_GUARD_STATEMENTS and EXPECTED_WRITE_GUARD_VALUES in scripts/migration-replay-assertions.ts give each case's outcome; fix the migration (or, if the fixture changed, both files together), not this check.\n${mismatches.join("\n")}`,
+			message: `the subscription write guard does not decide the fixture's statements as 20261129032703 and 20261129032710 require. EXPECTED_WRITE_GUARD_STATEMENTS and EXPECTED_WRITE_GUARD_VALUES in scripts/migration-replay-assertions.ts give each case's outcome; fix the migration (or, if the fixture changed, both files together), not this check.\n${mismatches.join("\n")}`,
 		};
 	}
 	return {

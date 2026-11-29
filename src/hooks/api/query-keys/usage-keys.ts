@@ -30,7 +30,7 @@ export interface StorageUsage {
 
 // The RPC returns the authoritative cap: 25 for Growth and Max while active or
 // trialing (Max also `unlimited: true`), 0 for every other plan or status
-// (20261128240004). A missing row claims no allowance: 0, never Growth's 25.
+// (20261129032710). A missing row claims no allowance: 0, never Growth's 25.
 const ESIGN_CAP_FALLBACK = 0;
 
 interface EsignUsageRow {

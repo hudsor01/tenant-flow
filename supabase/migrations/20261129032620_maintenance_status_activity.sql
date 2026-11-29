@@ -9,7 +9,7 @@
 --
 --   activity_type 'maintenance', entity 'maintenance_request' / the request,
 --   title 'Maintenance status changed',
---   description '<title> is now <Label>' (maintenance_status_label, 20261128240001).
+--   description '<title> is now <Label>' (maintenance_status_label, 20261129030742).
 --
 -- The request's timeline reads these rows by entity (maintenanceQueries
 -- .statusHistory) and the dashboard's recent activity lists them with the other

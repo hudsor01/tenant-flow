@@ -278,7 +278,7 @@ jobs:
       - name: Assert a lapsed owner cannot add records and plan limits follow the status
         run: |
           set -euo pipefail
-          # Until 20261128240003 only the proxy read subscription_status: a
+          # Until 20261129032703 only the proxy read subscription_status: a
           # canceled owner's JWT still inserted every kind of owner record
           # through PostgREST, the Storage API and the owner RPCs, and a
           # canceled Max owner kept unlimited limits. The fixture lapses the

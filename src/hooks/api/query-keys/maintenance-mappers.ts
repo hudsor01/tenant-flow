@@ -266,7 +266,7 @@ export function mapMaintenanceDetailRow(raw: unknown): MaintenanceDetailRow {
 
 /**
  * One status change of a request, as its activity row records it
- * (log_maintenance_status_activity, 20261128240002): when it was recorded and
+ * (log_maintenance_status_activity, 20261129032620): when it was recorded and
  * its description, `<title> is now <Label>`.
  */
 export type MaintenanceStatusActivity = Pick<

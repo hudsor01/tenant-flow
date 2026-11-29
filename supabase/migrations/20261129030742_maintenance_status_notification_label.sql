@@ -10,7 +10,7 @@
 -- maintenance_status_label(text) holds the one CASE from each value of
 -- maintenance_requests_status_check (20260221120000) to its label, so the
 -- notification and the status-history activity row
--- (20261128240002_maintenance_status_activity.sql) say a status the same way.
+-- (20261129032620_maintenance_status_activity.sql) say a status the same way.
 -- A value outside the set reads as written. The labels are checked against
 -- STATUS_CONFIG by src/components/maintenance/detail/__tests__/
 -- maintenance-status-label-parity.test.ts, which reads this file.

@@ -2724,7 +2724,7 @@ describe("assertBlogBanlistGate", () => {
 
 /**
  * What scripts/migration-replay-subscription-write-guard.sql printed on a
- * stack replayed through 20261128240004 (2026-11-28).
+ * stack replayed through 20261129032710 (2026-11-28).
  */
 const REPLAYED_WRITE_GUARD: Record<string, unknown> = {
 	"a-can-write": {

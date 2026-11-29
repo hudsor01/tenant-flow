@@ -6,7 +6,7 @@
 --   docker exec -i supabase_db_tenant-flow psql -U postgres -X -q -t -A \
 --     -v ON_ERROR_STOP=1 < scripts/migration-replay-subscription-write-guard.sql
 --
--- 20261128240003_owner_writes_require_active_plan.sql refuses new owner records
+-- 20261129032703_owner_writes_require_active_plan.sql refuses new owner records
 -- to a non-admin whose subscription_status the proxy does not admit (QA
 -- 2026-11-28 B-01). This fixture, inside one transaction it rolls back:
 --   - lapses owner B to a canceled Max subscription (status canceled, plan slug

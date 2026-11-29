@@ -88,7 +88,7 @@ const MAINTENANCE_DETAIL_SELECT = `${MAINTENANCE_SELECT_COLUMNS}, units(${UNIT_E
 
 /**
  * The title log_maintenance_status_activity() gives the activity row it writes
- * for a status change (20261128240002); the request's own created row has
+ * for a status change (20261129032620); the request's own created row has
  * another, so the timeline reads its status changes by this one.
  */
 const MAINTENANCE_STATUS_ACTIVITY_TITLE = "Maintenance status changed";
@@ -316,7 +316,7 @@ export const maintenanceQueries = {
 
 	/**
 	 * A request's status changes, newest first: the activity rows
-	 * log_maintenance_status_activity() writes (20261128240002), the owner's own
+	 * log_maintenance_status_activity() writes (20261129032620), the owner's own
 	 * by RLS (activity_select_own). Changes before that trigger were never
 	 * recorded, so an older request may have none.
 	 */
