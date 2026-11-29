@@ -42,9 +42,6 @@ import { useMediaQuery } from "#hooks/use-media-query";
 import { cn } from "#lib/utils";
 import { formatCurrency } from "#lib/utils/currency";
 
-/** The chart's figures are whole dollars, as its axis and tooltip read. */
-const WHOLE_DOLLARS = { minimumFractionDigits: 0, maximumFractionDigits: 0 };
-
 /**
  * get_revenue_trends_optimized's revenue is each month's lease rent: scheduled
  * rent, not money received (as the financial analytics page's month charts
@@ -90,10 +87,13 @@ export function ChartAreaInteractive({
 	const totalExpenses =
 		chartData?.reduce((sum, item) => sum + item.expenses, 0) || 0;
 	const netProfit = totalRevenue - totalExpenses;
-	// Scheduled Net prints whole dollars, which formatCurrency rounds half away
-	// from zero, so its color and arrow read the dollars it prints: a net
-	// within half a dollar of zero is "$0", -0 folded, colored as a gain.
-	const shownNet = Math.sign(netProfit) * Math.round(Math.abs(netProfit)) + 0;
+	// The totals print dollars and cents (QA 2026-11-28 D-01, D13): expenses
+	// are numeric(10,2), so a whole-dollar total read -$12 for an expense of
+	// $12.34. Scheduled Net's color and arrow read the cents it prints, which
+	// formatCurrency rounds half away from zero: a net of -$0.004 prints and
+	// colors as $0.00, never a "-$0.00" in the warning color.
+	const shownNet =
+		(Math.sign(netProfit) * Math.round(Math.abs(netProfit) * 100)) / 100 + 0;
 	const profitMargin = totalRevenue > 0 ? (netProfit / totalRevenue) * 100 : 0;
 
 	return (
@@ -184,13 +184,13 @@ export function ChartAreaInteractive({
 				<div className="space-y-1">
 					<p className="text-muted-foreground">Scheduled Rent</p>
 					<p className="mb-0 whitespace-nowrap typography-large text-success-text">
-						{formatCurrency(totalRevenue, WHOLE_DOLLARS)}
+						{formatCurrency(totalRevenue)}
 					</p>
 				</div>
 				<div className="space-y-1">
 					<p className="text-muted-foreground">Total Expenses</p>
 					<p className="mb-0 whitespace-nowrap typography-large text-warning-text">
-						{formatCurrency(totalExpenses, WHOLE_DOLLARS)}
+						{formatCurrency(totalExpenses)}
 					</p>
 				</div>
 				<div className="space-y-1">
@@ -206,7 +206,7 @@ export function ChartAreaInteractive({
 						) : (
 							<TrendingDown className="size-4 shrink-0" />
 						)}
-						{formatCurrency(shownNet, WHOLE_DOLLARS)}
+						{formatCurrency(shownNet)}
 					</p>
 				</div>
 				<div className="space-y-1">
@@ -300,10 +300,7 @@ export function ChartAreaInteractive({
 								content={
 									<ChartTooltipContent
 										labelFormatter={(value) => value}
-										formatter={moneyTooltipFormatter(
-											chartConfig,
-											WHOLE_DOLLARS,
-										)}
+										formatter={moneyTooltipFormatter(chartConfig)}
 										indicator="dot"
 									/>
 								}
