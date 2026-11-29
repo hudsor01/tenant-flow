@@ -8,6 +8,10 @@
  * it (useOverlayFocusReturn), as DialogContent does; Radix returns focus only
  * to a SheetTrigger, so a sheet opened from state dropped focus to <body>.
  *
+ * QA 2026-11-28 S-06 (D10): the close button draws the primitives' one focus
+ * style, a 3px ring-ring ring on focus-visible, where upstream draws a 2px
+ * ring offset 2px on any focus.
+ *
  * QA 2026-11-28 C-03: SheetFooter lays out like DialogFooter (a reversed
  * column, then a right-aligned row from sm), where upstream always stacks its
  * buttons full width: a drawer's Cancel / Save sat stacked while every
@@ -92,7 +96,7 @@ function SheetContent({
 				{children}
 				<SheetPrimitive.Close
 					aria-label="Close"
-					className="ring-offset-background focus:ring-ring data-[state=open]:bg-secondary absolute top-4 right-4 inline-flex items-center justify-center min-h-11 min-w-11 rounded-xs opacity-70 transition-opacity hover:opacity-100 focus:ring-2 focus:ring-offset-2 focus:outline-hidden disabled:pointer-events-none"
+					className="data-[state=open]:bg-secondary absolute top-4 right-4 inline-flex items-center justify-center min-h-11 min-w-11 rounded-xs opacity-70 transition-opacity outline-none hover:opacity-100 focus-visible:ring-ring focus-visible:ring-[3px] disabled:pointer-events-none"
 				>
 					<XIcon className="size-4" />
 				</SheetPrimitive.Close>

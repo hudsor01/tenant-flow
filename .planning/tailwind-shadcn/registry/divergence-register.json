@@ -604,6 +604,11 @@
      "what": "DialogContent size variant (default: sm:max-w-lg; wide: sm:max-w-3xl) and the exported DialogSize type; the base string no longer carries sm:max-w-lg. Callers pick a size instead of a max-w class: a bare max-w-3xl replaced the mobile max-w-[calc(100%-2rem)] margin through tailwind-merge and lost to sm:max-w-lg from 640px, so route modals meant 768px drew 512px",
      "reason": "D-26 customization",
      "ref": "QA 2026-11-28 C-03"
+    },
+    {
+     "what": "the DialogContent close button draws the primitives' one focus style, outline-none with focus-visible:ring-ring focus-visible:ring-[3px], where upstream draws ring-offset-background focus:ring-2 focus:ring-offset-2 focus:outline-hidden (a 2px ring, offset 2px, on any focus, a pointer press included)",
+     "reason": "D-26 customization",
+     "ref": "QA 2026-11-28 S-06 (D10)"
     }
    ]
   },
@@ -1017,6 +1022,11 @@
      "what": "SheetFooter flex-col-reverse gap-2 sm:flex-row sm:justify-end (DialogFooter's layout) where upstream draws flex flex-col gap-2: a drawer stacked Cancel and Save full width while every dialog set them side by side",
      "reason": "D-26 customization",
      "ref": "QA 2026-11-28 C-03"
+    },
+    {
+     "what": "the SheetContent close button draws the primitives' one focus style, outline-none with focus-visible:ring-ring focus-visible:ring-[3px], where upstream draws ring-offset-background focus:ring-2 focus:ring-offset-2 focus:outline-hidden (a 2px ring, offset 2px, on any focus, a pointer press included)",
+     "reason": "D-26 customization",
+     "ref": "QA 2026-11-28 S-06 (D10)"
     }
    ]
   },
