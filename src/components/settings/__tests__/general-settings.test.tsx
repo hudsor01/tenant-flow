@@ -12,11 +12,6 @@ const h = vi.hoisted(() => ({
 	usersUpdate: vi.fn(),
 	authUpdateUser: vi.fn(),
 	prefsUpsert: vi.fn(),
-	prefsRow: {
-		current: null as {
-			language: string | null;
-		} | null,
-	},
 	profile: {
 		current: null as { email: string; phone: string | null } | null,
 	},
@@ -46,12 +41,6 @@ vi.mock("#lib/supabase/client", () => ({
 			}
 			if (table === "user_preferences") {
 				return {
-					select: () => ({
-						eq: () => ({
-							maybeSingle: () =>
-								Promise.resolve({ data: h.prefsRow.current, error: null }),
-						}),
-					}),
 					upsert: (payload: unknown) => {
 						h.prefsUpsert(payload);
 						return Promise.resolve({ error: null });
@@ -110,27 +99,23 @@ describe("GeneralSettings (FORMFIX-06)", () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
 		h.profile.current = { email: "owner@example.com", phone: "555-1000" };
-		h.prefsRow.current = { language: "es" };
 	});
 
-	it("loads the saved language from user_preferences on mount", async () => {
+	// The saved timezone and language were read by nothing, so the settings
+	// claimed an effect they never had (QA 2026-11-28 L-19, decision D8).
+	it("offers no timezone or language setting, and writes no preferences row", async () => {
+		const user = userEvent.setup();
 		renderWithClient(<GeneralSettings />);
-
-		const language = (await screen.findByLabelText(
-			"Language",
-		)) as HTMLSelectElement;
-
-		// Reflects the persisted value, NOT the hardcoded en-US.
-		await waitFor(() => expect(language.value).toBe("es"));
-	});
-
-	// The saved timezone was read by nothing, so the setting claimed an effect
-	// it never had (QA 2026-11-28 L-19, decision D8).
-	it("offers no timezone setting", async () => {
-		renderWithClient(<GeneralSettings />);
-		await screen.findByLabelText("Language");
-		expect(screen.queryByLabelText("Timezone")).not.toBeInTheDocument();
-		expect(screen.queryByText("Timezone")).not.toBeInTheDocument();
+		await screen.findByLabelText("Theme");
+		for (const name of ["Timezone", "Language"]) {
+			expect(screen.queryByLabelText(name)).not.toBeInTheDocument();
+			expect(screen.queryByText(name)).not.toBeInTheDocument();
+		}
+		await user.click(screen.getByRole("button", { name: /save changes/i }));
+		await waitFor(() =>
+			expect(h.toastInfo).toHaveBeenCalledWith("No changes to save"),
+		);
+		expect(h.prefsUpsert).not.toHaveBeenCalled();
 	});
 
 	it("seeds the phone from the profile (L-20)", async () => {
@@ -153,7 +138,7 @@ describe("GeneralSettings (FORMFIX-06)", () => {
 		).toBe("");
 	});
 
-	it("persists all fields: phone → users, email → Auth, language → user_preferences", async () => {
+	it("persists all fields: phone → users, email → Auth", async () => {
 		const user = userEvent.setup();
 		renderWithClient(<GeneralSettings />);
 
@@ -163,13 +148,10 @@ describe("GeneralSettings (FORMFIX-06)", () => {
 		const phoneInput = screen.getByLabelText(
 			"Phone Number",
 		) as HTMLInputElement;
-		const language = screen.getByLabelText("Language") as HTMLSelectElement;
-
 		await user.clear(emailInput);
 		await user.type(emailInput, "new@example.com");
 		await user.clear(phoneInput);
 		await user.type(phoneInput, "555-2000");
-		await user.selectOptions(language, "fr");
 
 		await user.click(screen.getByRole("button", { name: /save changes/i }));
 
@@ -184,15 +166,7 @@ describe("GeneralSettings (FORMFIX-06)", () => {
 		// Email → Supabase Auth (confirmation flow), NOT the users table.
 		expect(h.authUpdateUser).toHaveBeenCalledWith({ email: "new@example.com" });
 
-		expect(h.prefsUpsert).toHaveBeenCalledWith(
-			expect.objectContaining({
-				user_id: "user-1",
-				language: "fr",
-			}),
-		);
-		expect(h.prefsUpsert).not.toHaveBeenCalledWith(
-			expect.objectContaining({ timezone: expect.anything() }),
-		);
+		expect(h.prefsUpsert).not.toHaveBeenCalled();
 	});
 
 	it("does not wipe email with a blank value (T-31-06-02)", async () => {
@@ -218,11 +192,11 @@ describe("GeneralSettings (FORMFIX-06)", () => {
 		const user = userEvent.setup();
 		renderWithClient(<GeneralSettings />);
 
-		// Wait for both profile + preferences to seed the form.
-		const language = (await screen.findByLabelText(
-			"Language",
-		)) as HTMLSelectElement;
-		await waitFor(() => expect(language.value).toBe("es"));
+		// Wait for the profile to seed the form.
+		const emailInput = (await screen.findByLabelText(
+			"Contact Email",
+		)) as HTMLInputElement;
+		await waitFor(() => expect(emailInput.value).toBe("owner@example.com"));
 
 		await user.click(screen.getByRole("button", { name: /save changes/i }));
 

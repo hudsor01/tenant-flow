@@ -1,6 +1,6 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Loader2, Mail, Smartphone } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -8,10 +8,6 @@ import { toast } from "sonner";
 import { BlurFade } from "#components/ui/blur-fade";
 import { Button } from "#components/ui/button";
 import { Skeleton } from "#components/ui/skeleton";
-import {
-	userPreferencesKeys,
-	userPreferencesQueries,
-} from "#hooks/api/query-keys/user-preferences-keys";
 import { profileKeys, useProfile } from "#hooks/api/use-profile";
 import { handleMutationError } from "#lib/mutation-error-handler";
 import { createClient } from "#lib/supabase/client";
@@ -52,18 +48,13 @@ export function GeneralSettings() {
 	// Fetch current user profile via shared hook
 	const { data: profile, isLoading: profileLoading } = useProfile();
 
-	// FORMFIX-06: Language lives on the `user_preferences` table (NOT
-	// `users`). Load the saved value so the select reflects reality instead of
-	// the hardcoded default. No timezone setting: the saved timezone was read
-	// by nothing, so offering it claimed an effect it never had (QA 2026-11-28
-	// L-19, decision D8).
-	const { data: preferences, isLoading: preferencesLoading } = useQuery(
-		userPreferencesQueries.detail(),
-	);
+	// No timezone or language setting: both were saved to user_preferences
+	// and read by nothing (the app renders English and formats dates and money
+	// one way), so offering them claimed an effect they never had (QA
+	// 2026-11-28 L-19, decision D8). The columns stay in the database.
 
 	const [contactEmail, setContactEmail] = useState("");
 	const [phone, setPhone] = useState("");
-	const [language, setLanguage] = useState("en-US");
 
 	// Seed Contact Email + Phone from the users profile when it loads. The
 	// phone is seeded even when empty, so a cleared users.phone shows empty
@@ -74,13 +65,6 @@ export function GeneralSettings() {
 		}
 		setPhone(profile?.phone ?? "");
 	}, [profile]);
-
-	// Seed Language from user_preferences when it loads.
-	useEffect(() => {
-		if (preferences) {
-			setLanguage(preferences.language);
-		}
-	}, [preferences]);
 
 	const queryClient = useQueryClient();
 
@@ -127,34 +111,6 @@ export function GeneralSettings() {
 		},
 	});
 
-	// Update preferences mutation (Language → `user_preferences`),
-	// upsert by user_id (onConflict "user_id") mirroring the notification
-	// settings upsert. The user_id is stamped from the auth-derived user,
-	// never from client input (T-31-06-01).
-	const updatePreferences = useMutation({
-		mutationFn: async (updates: { language: string }) => {
-			const supabase = createClient();
-			const user = await getCachedUser();
-			if (!user) throw new Error("Not authenticated");
-			const { error } = await supabase.from("user_preferences").upsert(
-				{
-					user_id: user.id,
-					language: updates.language,
-					updated_at: new Date().toISOString(),
-				},
-				{ onConflict: "user_id" },
-			);
-			if (error) throw error;
-		},
-		onSuccess: () => {
-			queryClient.invalidateQueries({ queryKey: userPreferencesKeys.all });
-			toast.success("Preferences updated successfully");
-		},
-		onError: (error) => {
-			handleMutationError(error, "Update preferences");
-		},
-	});
-
 	const handleThemeChange = (value: string) => {
 		setThemeMode(value as ThemeMode);
 	};
@@ -183,22 +139,13 @@ export function GeneralSettings() {
 			changed = true;
 		}
 
-		// Language → `user_preferences`.
-		if (language !== preferences?.language) {
-			updatePreferences.mutate({ language });
-			changed = true;
-		}
-
 		if (!changed) {
 			toast.info("No changes to save");
 		}
 	};
 
-	const isLoading = profileLoading || preferencesLoading;
-	const isSaving =
-		updateProfile.isPending ||
-		updatePreferences.isPending ||
-		updateEmail.isPending;
+	const isLoading = profileLoading;
+	const isSaving = updateProfile.isPending || updateEmail.isPending;
 
 	if (isLoading) {
 		return (
@@ -314,26 +261,6 @@ export function GeneralSettings() {
 							<p className="mb-0 text-xs text-muted-foreground">
 								Controls spacing and row heights in tables and lists
 							</p>
-						</div>
-
-						{/* Language */}
-						<div className="grid gap-2">
-							<label
-								htmlFor="preference-language"
-								className="text-sm font-medium"
-							>
-								Language
-							</label>
-							<select
-								id="preference-language"
-								value={language}
-								onChange={(e) => setLanguage(e.target.value)}
-								className="h-10 rounded-lg border border-input bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
-							>
-								<option value="en-US">English (US)</option>
-								<option value="es">Spanish (ES)</option>
-								<option value="fr">French (FR)</option>
-							</select>
 						</div>
 					</div>
 				</section>

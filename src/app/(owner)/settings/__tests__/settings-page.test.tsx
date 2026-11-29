@@ -418,7 +418,7 @@ describe("Settings Page", () => {
 		expect(screen.getByText("Theme")).toBeInTheDocument();
 		expect(screen.getByText("Data Density")).toBeInTheDocument();
 		expect(screen.queryByText("Timezone")).not.toBeInTheDocument();
-		expect(screen.getByText("Language")).toBeInTheDocument();
+		expect(screen.queryByText("Language")).not.toBeInTheDocument();
 	});
 
 	it("switches to Notifications tab when clicked", async () => {
