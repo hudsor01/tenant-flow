@@ -741,7 +741,9 @@ test.describe("detail and edit pages, and the flows", () => {
 			["/units", "/units/new", null],
 			["/units", `/units/${unit}/edit`, "Actions for unit "],
 			["/maintenance", "/maintenance/new", null],
-			[`/properties/${property}`, null, null],
+			// The property's units table opens a unit's edit route (a modal over
+			// the property) from its row menu (QA 2026-11-28 C-02).
+			[`/properties/${property}`, null, "Actions for unit "],
 			[`/tenants/${tenant}`, `/tenants/${tenant}/edit`, null],
 		] as const) {
 			await page.goto(path);
@@ -753,13 +755,11 @@ test.describe("detail and edit pages, and the flows", () => {
 					.click();
 			if (href) await page.locator(`a[href="${href}"]`).first().click();
 			else
-				await page
-					.getByRole("button", { name: "Edit unit", exact: true })
-					.click();
+				await page.getByRole("menuitem", { name: "Edit", exact: true }).click();
 			await expect(page.getByRole("dialog")).toBeVisible();
 			failures.push(
 				...reflowFailures(
-					`${path} > ${href ?? "Edit unit"} (modal)`,
+					`${path} > ${href ?? "unit menu > Edit"} (modal)`,
 					await readReflow(page, "overlay"),
 				),
 			);
