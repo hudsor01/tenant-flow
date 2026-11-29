@@ -173,7 +173,7 @@ export default function SettingsPage() {
 			{/* Header */}
 			<BlurFade delay={0.1}>
 				<div className="mb-6">
-					<h1 className="text-2xl font-bold">Settings</h1>
+					<h1 className="typography-h1">Settings</h1>
 					<p className="text-sm text-muted-foreground">
 						Manage your account and application preferences
 					</p>

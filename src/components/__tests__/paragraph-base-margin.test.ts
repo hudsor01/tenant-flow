@@ -76,10 +76,6 @@ const DEFERRED: Record<string, readonly [hits: number, blob: string]> = {
 		1,
 		"b6397463df22f2e9a9530afea2599fcb29c783e3",
 	],
-	"src/app/(owner)/reports/generate/page.tsx": [
-		1,
-		"ac019397e2e04e01ef57bfa7a33398144c17da60",
-	],
 	"src/app/(owner)/reports/report-hub-tile.tsx": [
 		1,
 		"74de3ec2156c1275f875684e57cb3000bca0d05e",

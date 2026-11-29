@@ -108,9 +108,7 @@ export function InspectionListClient() {
 			{/* Header */}
 			<div className="flex items-start justify-between gap-4">
 				<div>
-					<h1 className="text-2xl font-semibold text-foreground">
-						Inspections
-					</h1>
+					<h1 className="typography-h1">Inspections</h1>
 					<p className="mb-0 text-muted-foreground text-sm mt-1">
 						Move-in and move-out inspection reports
 					</p>

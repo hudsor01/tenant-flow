@@ -203,9 +203,7 @@ export default function BillingPlansPage() {
 
 				<div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
 					<div>
-						<h1 className="text-2xl font-bold text-foreground">
-							Subscription Plans
-						</h1>
+						<h1 className="typography-h1">Subscription Plans</h1>
 						{/* A known plan is named with its status beside it: past_due,
 						    unpaid, paused and incomplete read "You are currently on the
 						    Growth plan" as an active one did (main session, 66.2-39 fix

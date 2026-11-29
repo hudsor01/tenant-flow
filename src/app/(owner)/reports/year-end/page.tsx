@@ -104,7 +104,7 @@ export default function YearEndReportsPage() {
 						</Link>
 					</Button>
 					<div>
-						<h1 className="text-2xl font-semibold flex items-center gap-2">
+						<h1 className="typography-h1 flex items-center gap-2">
 							<FileText className="size-6 text-primary" />
 							Year-End Reports
 						</h1>

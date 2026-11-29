@@ -683,10 +683,6 @@ const VIVID_TEXT_REVIEWED: Record<
 		reason:
 			"a native checkbox: with no forms plugin its text color paints nothing",
 	},
-	"src/app/(owner)/leases/leases-stat-cards.tsx": {
-		kinds: ["leaf"],
-		reason: "<card.icon>, a lucide component held in the card data",
-	},
 	"src/components/maintenance/maintenance-view.client.tsx": {
 		kinds: ["text"],
 		tokens: ["text-destructive"],
