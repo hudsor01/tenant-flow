@@ -145,3 +145,57 @@ describe("which queries persist", () => {
 		expect(shouldDehydrateQuery(settled(["auth", "user"], {}))).toBe(false);
 	});
 });
+
+describe("a reload revalidates the restored cache", () => {
+	it("paints the restored value, then refetches it once", async () => {
+		const firstFn = vi.fn().mockResolvedValue("cached");
+		function First() {
+			const { data } = useQuery({
+				queryKey: ["reload-probe"],
+				queryFn: firstFn,
+			});
+			return <p>{data ?? "loading"}</p>;
+		}
+		const first = render(
+			<QueryProvider>
+				<First />
+			</QueryProvider>,
+		);
+		expect(await screen.findByText("cached")).toBeInTheDocument();
+		// The persister saves (throttled); keep what it stored for the reload.
+		await waitFor(() => expect(idbSet).toHaveBeenCalled(), { timeout: 3000 });
+		const stored: unknown = idbSet.mock.calls.at(-1)?.[1];
+		first.unmount();
+
+		idbGet.mockResolvedValue(stored);
+		let release: (value: string) => void = () => {};
+		const secondFn = vi.fn(
+			() =>
+				new Promise<string>((resolve) => {
+					release = resolve;
+				}),
+		);
+		const seen: string[] = [];
+		function Second() {
+			const { data } = useQuery({
+				queryKey: ["reload-probe"],
+				queryFn: secondFn,
+			});
+			seen.push(data ?? "loading");
+			return <p>{data ?? "loading"}</p>;
+		}
+		render(
+			<QueryProvider>
+				<Second />
+			</QueryProvider>,
+		);
+
+		// The restored value shows while the revalidation is in flight.
+		expect(await screen.findByText("cached")).toBeInTheDocument();
+		await waitFor(() => expect(secondFn).toHaveBeenCalledOnce());
+		release("fresh");
+		expect(await screen.findByText("fresh")).toBeInTheDocument();
+		// Once the restored value painted, the refetch never blanked it.
+		expect(seen.slice(seen.indexOf("cached"))).not.toContain("loading");
+	});
+});

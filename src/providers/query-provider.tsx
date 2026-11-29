@@ -225,6 +225,14 @@ export function QueryProvider({
 				maxAge: QUERY_CACHE_MAX_AGE,
 				buster: QUERY_CACHE_BUSTER,
 			})}
+			// Restored rows paint at once, then every query revalidates: a
+			// reload shows what changed since it was cached (another tab, a
+			// webhook, a signature) instead of waiting out the 5-minute
+			// staleTime. TanStack's documented restore pattern; the queries
+			// are not mounted yet, so each refetches when it subscribes.
+			onSuccess={() => {
+				void queryClient.invalidateQueries();
+			}}
 		>
 			{hydrateContent}
 		</PersistQueryClientProvider>
