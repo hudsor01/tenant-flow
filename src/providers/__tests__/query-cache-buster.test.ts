@@ -55,6 +55,7 @@ describe("QUERY_CACHE_BUSTER", () => {
 		expect(buster).not.toBe("tenantflow-cache-v10");
 		expect(buster).not.toBe("tenantflow-cache-v11");
 		expect(buster).not.toBe("tenantflow-cache-v12");
-		expect(buster).toBe("tenantflow-cache-v13");
+		expect(buster).not.toBe("tenantflow-cache-v13");
+		expect(buster).toBe("tenantflow-cache-v14");
 	});
 });

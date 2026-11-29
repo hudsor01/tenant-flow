@@ -153,7 +153,8 @@ export interface Inspection {
 	updated_at: string;
 	rooms?: InspectionRoom[];
 	property?: { name: string; address_line1: string } | null;
-	unit?: { name: string } | null;
+	/** NULL unit_number when the owner gave the unit none. */
+	unit?: { unit_number: string | null } | null;
 }
 
 export interface InspectionListItem {

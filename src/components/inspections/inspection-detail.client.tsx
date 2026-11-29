@@ -113,16 +113,13 @@ function InspectionDetailClientContent({ id }: { id: string }) {
 						</Badge>
 					</div>
 					<div className="flex items-center gap-2 mt-1 text-sm text-muted-foreground flex-wrap">
-						<span>
-							{(inspection as { property?: { name?: string } }).property
-								?.name ?? "Property"}
-						</span>
-						{(inspection as { unit?: { name?: string } }).unit?.name && (
+						{inspection.property?.name && (
+							<span>{inspection.property.name}</span>
+						)}
+						{inspection.unit?.unit_number && (
 							<>
-								<span>·</span>
-								<span>
-									Unit {(inspection as { unit?: { name?: string } }).unit?.name}
-								</span>
+								<span aria-hidden="true">·</span>
+								<span>Unit {inspection.unit.unit_number}</span>
 							</>
 						)}
 						{inspection.scheduled_date && (

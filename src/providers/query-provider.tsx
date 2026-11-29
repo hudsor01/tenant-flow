@@ -310,7 +310,10 @@ const QUERY_CACHE_KEY = "tenantflow-query-cache";
 // v13: leaseQueries.list's rows are LeaseListRow, the ten columns its readers
 // use plus the tenant and unit embeds, not every leases column (QA API-05). A
 // v12 entry carries the full row the list no longer selects.
-const QUERY_CACHE_BUSTER = "tenantflow-cache-v13";
+// v14: inspectionQueries.detailQuery carries `property` and `unit` (the
+// header names both), and the property performance metrics carry
+// `bestPerformer` and a unit-weighted occupancy. A v13 entry has neither.
+const QUERY_CACHE_BUSTER = "tenantflow-cache-v14";
 const QUERY_CACHE_MAX_AGE = 1000 * 60 * 60 * 24; // 24 hours
 
 declare global {
