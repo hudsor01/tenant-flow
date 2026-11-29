@@ -247,7 +247,10 @@ export default function LeasesPage() {
 							Manage lease agreements and renewals
 						</p>
 					</div>
-					<div className="flex items-center gap-2">
+					{/* Wraps at 320px, as on properties and tenants: the Button
+					    primitive keeps each label on one line (no-wrap), so the two
+					    no longer fit one row there. */}
+					<div className="flex flex-wrap items-center gap-2">
 						<BulkImportDialog
 							config={leaseBulkImportConfig()}
 							triggerLabel="Import Leases"

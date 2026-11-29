@@ -35,7 +35,7 @@ export function EmptyProperties({
 					Add your first property to start managing your portfolio.
 				</EmptyDescription>
 			</EmptyHeader>
-			<div className="flex items-center gap-3 mt-2">
+			<div className="flex flex-wrap items-center justify-center gap-3 mt-2">
 				<BulkImportDialog config={propertyBulkImportConfig()} />
 				<Button
 					ref={actionRef}
