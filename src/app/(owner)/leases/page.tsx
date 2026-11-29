@@ -27,6 +27,7 @@ import { LeasesPageSkeleton } from "#components/leases/table/leases-page-skeleto
 import { LeasesTable } from "#components/leases/table/leases-table";
 import { OwnerErrorBox } from "#components/shared/owner-error-box";
 import { BlurFade } from "#components/ui/blur-fade";
+import { Button } from "#components/ui/button";
 import {
 	Empty,
 	EmptyDescription,
@@ -238,13 +239,12 @@ export default function LeasesPage() {
 							config={leaseBulkImportConfig()}
 							triggerLabel="Import Leases"
 						/>
-						<Link
-							href="/leases/new"
-							className="inline-flex items-center gap-2 px-4 py-2.5 bg-primary hover:bg-primary-text dark:hover:bg-primary/90 text-primary-foreground font-medium rounded-md transition-colors"
-						>
-							<Plus className="size-5" />
-							Create First Lease
-						</Link>
+						<Button asChild>
+							<Link href="/leases/new">
+								<Plus className="size-4" aria-hidden="true" />
+								Create First Lease
+							</Link>
+						</Button>
 					</div>
 				</Empty>
 			</BlurFade>
@@ -265,13 +265,12 @@ export default function LeasesPage() {
 							config={leaseBulkImportConfig()}
 							triggerLabel="Import Leases"
 						/>
-						<Link
-							href="/leases/new"
-							className="inline-flex items-center gap-2 px-4 py-2.5 bg-primary hover:bg-primary-text dark:hover:bg-primary/90 text-primary-foreground font-medium rounded-md transition-colors"
-						>
-							<Plus className="w-4 h-4" />
-							New Lease
-						</Link>
+						<Button asChild>
+							<Link href="/leases/new">
+								<Plus className="size-4" aria-hidden="true" />
+								New Lease
+							</Link>
+						</Button>
 					</div>
 				</div>
 			</BlurFade>

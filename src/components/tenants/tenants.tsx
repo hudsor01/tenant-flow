@@ -222,13 +222,10 @@ export function Tenants({
 							config={tenantBulkImportConfig()}
 							triggerLabel="Import Tenants"
 						/>
-						<button
-							onClick={handleAddClick}
-							className="inline-flex shrink-0 items-center gap-2 px-4 py-2.5 bg-primary hover:bg-primary-text dark:hover:bg-primary/90 text-primary-foreground font-medium rounded-md transition-colors"
-						>
-							<UserPlus className="w-4 h-4" />
+						<Button onClick={handleAddClick} type="button" className="shrink-0">
+							<UserPlus className="size-4" aria-hidden="true" />
 							Add Tenant
-						</button>
+						</Button>
 					</div>
 				</div>
 			</BlurFade>

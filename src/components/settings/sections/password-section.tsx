@@ -6,6 +6,7 @@ import type { SubmitEvent } from "react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { BlurFade } from "#components/ui/blur-fade";
+import { Button } from "#components/ui/button";
 import { VALIDATION_LIMITS } from "#lib/constants/billing";
 import { handleMutationError } from "#lib/mutation-error-handler";
 import { createClient } from "#lib/supabase/client";
@@ -158,7 +159,7 @@ export function PasswordSection() {
 					</div>
 
 					<div className="flex justify-end">
-						<button
+						<Button
 							type="submit"
 							disabled={
 								updatePassword.isPending ||
@@ -169,17 +170,16 @@ export function PasswordSection() {
 								newPassword.length < VALIDATION_LIMITS.PASSWORD_MIN_LENGTH ||
 								!PASSWORD_COMPLEXITY_RE.test(newPassword)
 							}
-							className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary-text dark:hover:bg-primary/90 transition-colors disabled:opacity-50 disabled:pointer-events-none"
 						>
 							{updatePassword.isPending ? (
 								<span className="flex items-center gap-2">
-									<Loader2 className="h-4 w-4 animate-spin" />
+									<Loader2 className="size-4 animate-spin" aria-hidden="true" />
 									Updating...
 								</span>
 							) : (
 								"Update Password"
 							)}
-						</button>
+						</Button>
 					</div>
 				</form>
 			</section>

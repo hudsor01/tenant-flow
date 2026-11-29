@@ -1,4 +1,5 @@
 import { ArrowDownCircle } from "lucide-react";
+import { Button } from "#components/ui/button";
 
 interface CashFlowErrorProps {
 	onRetry: () => void;
@@ -15,12 +16,9 @@ export function CashFlowError({ onRetry }: CashFlowErrorProps) {
 					Failed to Load Cash Flow
 				</h2>
 				<p className="text-muted-foreground mb-6">An error occurred</p>
-				<button
-					onClick={onRetry}
-					className="inline-flex items-center gap-2 px-6 py-3 bg-primary hover:bg-primary-text dark:hover:bg-primary/90 text-primary-foreground font-medium rounded-md transition-colors"
-				>
+				<Button onClick={onRetry} type="button">
 					Try Again
-				</button>
+				</Button>
 			</div>
 		</div>
 	);

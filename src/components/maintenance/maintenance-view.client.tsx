@@ -219,13 +219,12 @@ export function MaintenanceViewClient() {
 							Track and manage maintenance requests
 						</p>
 					</div>
-					<Link
-						href="/maintenance/new"
-						className="inline-flex items-center gap-2 px-4 py-2.5 bg-primary hover:bg-primary-text dark:hover:bg-primary/90 text-primary-foreground font-medium rounded-md transition-colors"
-					>
-						<Plus className="w-4 h-4" />
-						New Request
-					</Link>
+					<Button asChild className="shrink-0">
+						<Link href="/maintenance/new">
+							<Plus className="size-4" aria-hidden="true" />
+							New Request
+						</Link>
+					</Button>
 				</div>
 			</BlurFade>
 

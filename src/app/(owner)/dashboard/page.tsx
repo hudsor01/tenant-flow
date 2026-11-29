@@ -10,6 +10,7 @@ import { ExpiringLeasesWidget } from "#components/dashboard/expiring-leases-widg
 import { ErrorBoundary } from "#components/error-boundary/error-boundary";
 import { OnboardingWizard } from "#components/onboarding/onboarding-wizard";
 import { OwnerOnboardingTour } from "#components/tours/owner-onboarding-tour";
+import { Button } from "#components/ui/button";
 import {
 	useDashboardCharts,
 	useDashboardStats,
@@ -110,13 +111,9 @@ function DashboardContent() {
 					<p className="text-sm text-muted-foreground mb-4">
 						There was a problem loading your dashboard. Please try again.
 					</p>
-					<button
-						type="button"
-						onClick={() => window.location.reload()}
-						className="inline-flex items-center gap-2 px-4 py-2 min-h-11 bg-primary hover:bg-primary-text dark:hover:bg-primary/90 text-primary-foreground font-medium rounded-lg transition-colors"
-					>
+					<Button type="button" onClick={() => window.location.reload()}>
 						Refresh Page
-					</button>
+					</Button>
 				</div>
 			</div>
 		);

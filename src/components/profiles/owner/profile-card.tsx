@@ -5,6 +5,7 @@ import type { ChangeEvent, RefObject } from "react";
 import { Avatar, AvatarFallback, AvatarImage } from "#components/ui/avatar";
 import { BlurFade } from "#components/ui/blur-fade";
 import { BorderBeam } from "#components/ui/border-beam";
+import { IconButton } from "#components/ui/icon-button";
 import { NumberTicker } from "#components/ui/number-ticker";
 import { Stat, StatDescription, StatValue } from "#components/ui/stat";
 import { getInitials } from "#lib/formatters/text";
@@ -79,19 +80,18 @@ export function ProfileCard({
 								{initials}
 							</AvatarFallback>
 						</Avatar>
-						<button
-							type="button"
+						<IconButton
 							onClick={onAvatarClick}
 							disabled={isPending}
-							className="absolute bottom-0 right-0 flex h-8 w-8 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg hover:bg-primary-text dark:hover:bg-primary/90 transition-colors disabled:opacity-50"
-							aria-label="Upload new avatar"
+							className="absolute -right-1 -bottom-1 rounded-full shadow-lg"
+							label="Upload new avatar"
 						>
 							{isUploadingAvatar ? (
-								<Loader2 className="h-4 w-4 animate-spin" />
+								<Loader2 className="size-4 animate-spin" aria-hidden="true" />
 							) : (
-								<Camera className="h-4 w-4" />
+								<Camera className="size-4" aria-hidden="true" />
 							)}
-						</button>
+						</IconButton>
 						<input
 							ref={fileInputRef}
 							type="file"

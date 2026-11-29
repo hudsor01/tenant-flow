@@ -22,6 +22,7 @@ const NetOperatingIncomeChart = dynamic(
 	{ ssr: false, loading: () => <ChartLoadingSkeleton /> },
 );
 
+import { Button } from "#components/ui/button";
 import { BreakdownList } from "./_components/breakdown-list";
 import { FinancialAnalyticsSkeleton } from "./_components/financial-analytics-skeleton";
 import { FinancialOverviewStats } from "./_components/financial-overview-stats";
@@ -48,13 +49,9 @@ export default function FinancialAnalyticsPage() {
 					<p className="text-sm text-muted-foreground mb-4">
 						There was a problem loading your financial data. Please try again.
 					</p>
-					<button
-						type="button"
-						onClick={() => window.location.reload()}
-						className="inline-flex items-center gap-2 px-4 py-2 min-h-11 bg-primary hover:bg-primary-text dark:hover:bg-primary/90 text-primary-foreground font-medium rounded-lg transition-colors"
-					>
+					<Button type="button" onClick={() => window.location.reload()}>
 						Refresh Page
-					</button>
+					</Button>
 				</div>
 			</div>
 		);

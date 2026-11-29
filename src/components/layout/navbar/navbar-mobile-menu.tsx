@@ -3,6 +3,7 @@
 import { ArrowRight, ChevronDown } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
+import { Button } from "#components/ui/button";
 import {
 	Sheet,
 	SheetContent,
@@ -128,14 +129,12 @@ export function NavbarMobileMenu({
 								>
 									Settings
 								</Link>
-								<Link
-									href="/dashboard"
-									onClick={() => onClose()}
-									className="flex items-center justify-center w-full px-6 py-3 mt-2 bg-primary text-primary-foreground font-medium text-sm rounded-md hover:bg-primary-text dark:hover:bg-primary/90 transition-colors duration-fast"
-								>
-									Dashboard
-									<ArrowRight className="ml-2 size-4" />
-								</Link>
+								<Button asChild size="lg" className="mt-2 w-full">
+									<Link href="/dashboard" onClick={() => onClose()}>
+										Dashboard
+										<ArrowRight className="size-4" aria-hidden="true" />
+									</Link>
+								</Button>
 							</>
 						) : (
 							<>
@@ -146,15 +145,16 @@ export function NavbarMobileMenu({
 								>
 									Sign In
 								</Link>
-								<Link
-									href={ctaHref}
-									{...ctaTrackAttributes("navbar-mobile")}
-									onClick={() => onClose()}
-									className="flex items-center justify-center w-full px-6 py-3 mt-2 bg-primary text-primary-foreground font-medium text-sm rounded-md hover:bg-primary-text dark:hover:bg-primary/90 transition-colors duration-fast"
-								>
-									{ctaText}
-									<ArrowRight className="ml-2 size-4" />
-								</Link>
+								<Button asChild size="lg" className="mt-2 w-full">
+									<Link
+										href={ctaHref}
+										{...ctaTrackAttributes("navbar-mobile")}
+										onClick={() => onClose()}
+									>
+										{ctaText}
+										<ArrowRight className="size-4" aria-hidden="true" />
+									</Link>
+								</Button>
 							</>
 						)}
 					</nav>

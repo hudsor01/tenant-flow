@@ -120,12 +120,9 @@ export default function ExpensesPage() {
 						Failed to Load Expenses
 					</h2>
 					<p className="text-muted-foreground mb-6">An error occurred</p>
-					<button
-						onClick={() => void refetch()}
-						className="inline-flex items-center gap-2 px-6 py-3 bg-primary hover:bg-primary-text dark:hover:bg-primary/90 text-primary-foreground font-medium rounded-md transition-colors"
-					>
+					<Button onClick={() => void refetch()} type="button">
 						Try Again
-					</button>
+					</Button>
 				</div>
 			</div>
 		);

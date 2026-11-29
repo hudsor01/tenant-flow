@@ -25,6 +25,7 @@ const PropertyOccupancyChart = dynamic(
 );
 
 import { BarChart3, Building2, Home, TrendingUp } from "lucide-react";
+import { Button } from "#components/ui/button";
 import { ActiveUnitsTable } from "./active-units-table";
 import { PerformanceStatCards } from "./performance-stat-cards";
 import { PortfolioKPIs } from "./portfolio-kpis";
@@ -49,13 +50,9 @@ export default function PropertyPerformancePage() {
 						There was a problem loading your property analytics. Please try
 						again.
 					</p>
-					<button
-						type="button"
-						onClick={() => window.location.reload()}
-						className="inline-flex items-center gap-2 px-4 py-2 min-h-11 bg-primary hover:bg-primary-text dark:hover:bg-primary/90 text-primary-foreground font-medium rounded-lg transition-colors"
-					>
+					<Button type="button" onClick={() => window.location.reload()}>
 						Refresh Page
-					</button>
+					</Button>
 				</div>
 			</div>
 		);

@@ -10,6 +10,7 @@ import { SubscriptionCancelSection } from "#components/settings/sections/subscri
 import { UsageSection } from "#components/settings/sections/usage-section";
 import { BlurFade } from "#components/ui/blur-fade";
 import { BorderBeam } from "#components/ui/border-beam";
+import { Button } from "#components/ui/button";
 import { Skeleton } from "#components/ui/skeleton";
 import { getAllPricingPlans, type PricingConfig } from "#config/pricing";
 import { useUser } from "#hooks/api/use-auth";
@@ -394,21 +395,23 @@ export function BillingSettings() {
 							)}
 						</div>
 						<div className="flex flex-col gap-2">
-							<button
+							<Button
 								type="button"
 								onClick={handlePrimaryAction}
 								disabled={createPortalSession.isPending}
-								className="px-4 py-2 text-sm font-medium bg-primary text-primary-foreground rounded-lg hover:bg-primary-text dark:hover:bg-primary/90 transition-colors disabled:opacity-50"
 							>
 								{createPortalSession.isPending ? (
 									<span className="flex items-center gap-2">
-										<Loader2 className="h-4 w-4 animate-spin" />
+										<Loader2
+											className="size-4 animate-spin"
+											aria-hidden="true"
+										/>
 										Loading...
 									</span>
 								) : (
 									primaryActionLabel
 								)}
-							</button>
+							</Button>
 							<Link
 								href="/billing/plans"
 								className="px-4 py-2 text-sm font-medium text-muted-foreground hover:text-foreground transition-colors text-center"

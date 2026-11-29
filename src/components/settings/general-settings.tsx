@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { BlurFade } from "#components/ui/blur-fade";
+import { Button } from "#components/ui/button";
 import { Skeleton } from "#components/ui/skeleton";
 import {
 	userPreferencesKeys,
@@ -341,20 +342,16 @@ export function GeneralSettings() {
 			{/* Save Button */}
 			<BlurFade delay={0.35}>
 				<div className="flex justify-end">
-					<button
-						onClick={handleSaveChanges}
-						disabled={isSaving}
-						className="rounded-lg bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground hover:bg-primary-text dark:hover:bg-primary/90 transition-colors disabled:opacity-50 disabled:pointer-events-none"
-					>
+					<Button onClick={handleSaveChanges} disabled={isSaving} type="button">
 						{isSaving ? (
 							<span className="flex items-center gap-2">
-								<Loader2 className="h-4 w-4 animate-spin" />
+								<Loader2 className="size-4 animate-spin" aria-hidden="true" />
 								Saving...
 							</span>
 						) : (
 							"Save Changes"
 						)}
-					</button>
+					</Button>
 				</div>
 			</BlurFade>
 
