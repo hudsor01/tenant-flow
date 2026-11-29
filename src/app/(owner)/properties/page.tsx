@@ -35,9 +35,11 @@ export default function PropertiesPage() {
 	const router = useRouter();
 	const [propertyToDelete, setPropertyToDelete] = useState<string | null>(null);
 	// C-01: the deleted row's actions menu leaves with the row, so a confirmed
-	// delete sends focus to the property list region.
+	// delete sends focus to the property list region, or to the empty state's
+	// action when it deleted the last property.
 	const listRegionRef = useRef<HTMLElement>(null);
-	const deleteFocus = useDeleteFocusReturn(listRegionRef);
+	const emptyStateActionRef = useRef<HTMLButtonElement>(null);
+	const deleteFocus = useDeleteFocusReturn(listRegionRef, emptyStateActionRef);
 
 	// Tab state in the URL, shallow (QA 2026-11-28 C-08)
 	const [activeTab, setActiveTab] = useQueryState("tab", pageTabParser);
@@ -137,6 +139,7 @@ export default function PropertiesPage() {
 							onPropertyDelete={handlePropertyDelete}
 							onAddProperty={handleAddProperty}
 							listRegionRef={listRegionRef}
+							emptyStateActionRef={emptyStateActionRef}
 						/>
 					</TabsContent>
 

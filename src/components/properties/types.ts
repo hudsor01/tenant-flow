@@ -54,4 +54,9 @@ export interface PropertiesProps {
 	 * page's single delete shares it with the bulk delete here.
 	 */
 	listRegionRef?: RefObject<HTMLElement | null>;
+	/**
+	 * The empty state's Add Your First Property button, where focus goes when
+	 * a confirmed delete empties the list and the region leaves with it.
+	 */
+	emptyStateActionRef?: RefObject<HTMLButtonElement | null>;
 }

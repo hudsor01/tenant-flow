@@ -4,7 +4,8 @@
  * still-listed ids to onBulkDelete. Heavy children are mocked; TenantActionBar
  * is mocked to expose its onDelete so the guard can be invoked directly.
  */
-import { cleanup, render, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { createRef } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { useTenantsStore } from "#stores/tenants-store";
 import type { TenantItem } from "#types/sections/tenants";
@@ -80,5 +81,27 @@ describe("Tenants state wiring (STATE-12)", () => {
 			"t1",
 			"t2",
 		]);
+	});
+
+	// C-01: deleting the last tenant swaps the list region for the empty state,
+	// so the page's delete focus falls back to the empty state's action.
+	it("hands the empty state's Add Your First Tenant button to the page", async () => {
+		const { Tenants } = await import("../tenants");
+		const emptyStateActionRef = createRef<HTMLButtonElement>();
+		render(
+			<Tenants
+				tenants={[]}
+				onViewTenant={vi.fn()}
+				onEditTenant={vi.fn()}
+				onContactTenant={vi.fn()}
+				onViewLease={vi.fn()}
+				onDeleteTenant={vi.fn()}
+				onBulkDelete={vi.fn()}
+				emptyStateActionRef={emptyStateActionRef}
+			/>,
+		);
+		expect(emptyStateActionRef.current).toBe(
+			screen.getByRole("button", { name: /Add Your First Tenant/ }),
+		);
 	});
 });

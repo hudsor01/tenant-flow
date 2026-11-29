@@ -33,9 +33,11 @@ export default function TenantsPage() {
 	// confirmed (not on cancel), so a cancelled confirm keeps the selection.
 	const bulkClearRef = useRef<(() => void) | null>(null);
 	// C-01: a deleted tenant's row (its actions menu) and the bulk action bar
-	// leave with the delete, so a confirmed delete sends focus to the list.
+	// leave with the delete, so a confirmed delete sends focus to the list, or
+	// to the empty state's action when it deleted the last tenant.
 	const listRegionRef = useRef<HTMLDivElement>(null);
-	const deleteFocus = useDeleteFocusReturn(listRegionRef);
+	const emptyStateActionRef = useRef<HTMLButtonElement>(null);
+	const deleteFocus = useDeleteFocusReturn(listRegionRef, emptyStateActionRef);
 
 	// Fetch tenants list
 	const {
@@ -141,6 +143,7 @@ export default function TenantsPage() {
 					bulkClearRef.current = onConfirmed;
 				}}
 				listRegionRef={listRegionRef}
+				emptyStateActionRef={emptyStateActionRef}
 			/>
 
 			<AlertDialog

@@ -55,6 +55,7 @@ export function Tenants({
 	onDeleteTenant,
 	onBulkDelete,
 	listRegionRef,
+	emptyStateActionRef,
 }: TenantsProps) {
 	const router = useRouter();
 
@@ -192,7 +193,7 @@ export function Tenants({
 									config={tenantBulkImportConfig()}
 									triggerLabel="Import Tenants"
 								/>
-								<Button onClick={handleAddClick}>
+								<Button ref={emptyStateActionRef} onClick={handleAddClick}>
 									<UserPlus className="size-5 mr-2" />
 									Add Your First Tenant
 								</Button>

@@ -44,11 +44,19 @@ export function Properties({
 	onAddProperty,
 	onFilterChange,
 	listRegionRef: listRegionRefProp,
+	emptyStateActionRef: emptyStateActionRefProp,
 }: PropertiesProps) {
 	const localListRegionRef = useRef<HTMLElement>(null);
 	const listRegionRef = listRegionRefProp ?? localListRegionRef;
-	// C-01: a confirmed bulk delete takes its opener (the action bar) away.
-	const bulkDeleteFocus = useDeleteFocusReturn(listRegionRef);
+	const localEmptyStateActionRef = useRef<HTMLButtonElement>(null);
+	const emptyStateActionRef =
+		emptyStateActionRefProp ?? localEmptyStateActionRef;
+	// C-01: a confirmed bulk delete takes its opener (the action bar) away;
+	// deleting every property takes the list region too.
+	const bulkDeleteFocus = useDeleteFocusReturn(
+		listRegionRef,
+		emptyStateActionRef,
+	);
 	const {
 		viewMode,
 		setViewMode,
@@ -179,7 +187,12 @@ export function Properties({
 	};
 
 	if (properties.length === 0 && !isLoading) {
-		return <EmptyProperties onAddProperty={onAddProperty} />;
+		return (
+			<EmptyProperties
+				onAddProperty={onAddProperty}
+				actionRef={emptyStateActionRef}
+			/>
+		);
 	}
 
 	// No padding of its own: the page's wrapper pads it (p-6 lg:p-8), as every
