@@ -27,10 +27,11 @@ export function PropertyStatsSection({ summary }: PropertyStatsSectionProps) {
 			    these tiles drew text-2xl (24px). The indicator sits beside the
 			    label, so a figure has the tile's whole width, and the columns step
 			    on the row's own width (the rail changes it), never the viewport's:
-			    one column until a tile holds $1,234,567.00 at 32px (about 209px)
-			    in two, four from where it does in four, the financial row's steps
-			    (66.2-39 fix round 4, Part 8c, VD-171). */}
-			<div className="grid grid-cols-1 @min-[33rem]/property-stats:grid-cols-2 @min-[66rem]/property-stats:grid-cols-4 gap-4">
+			    one column until a tile holds $1,234,567.00 in two, four from where
+			    it does in four (66.2-39 fix round 4, Part 8c, VD-171). Measured in
+			    Chrome with the compiled tiles: a 31rem row in two columns, a
+			    62.5rem row in four. */}
+			<div className="grid grid-cols-1 @min-[31rem]/property-stats:grid-cols-2 @min-[62.5rem]/property-stats:grid-cols-4 gap-4">
 				<Stat>
 					<StatLabel>Properties</StatLabel>
 					<StatIndicator variant="icon" color="primary">

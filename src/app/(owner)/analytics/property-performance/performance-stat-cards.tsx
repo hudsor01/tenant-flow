@@ -28,11 +28,12 @@ export function PerformanceStatCards({ metrics }: PerformanceStatCardsProps) {
 	// the figures 20px apart (fix round 4, K1). Four columns fit the longest
 	// label from 54.1rem. The columns step on the row's width too (Part 8c):
 	// one until two tiles hold its longest figure, $1,234,567.00 (rent received
-	// comes from ledger receipts, so it shows cents: QA 2026-11-28 D-01 / D13;
-	// expense stats hold the same figure from 31rem), four from where four do.
+	// comes from ledger receipts, so it shows cents: QA 2026-11-28 D-01 / D13),
+	// four from where four do. Measured in Chrome with the compiled tiles, that
+	// figure needs a 33rem row in two columns and a 67rem row in four.
 	return (
 		<div className="@container/performance-stats mb-8">
-			<div className="grid grid-cols-1 @min-[31rem]/performance-stats:grid-cols-2 @min-[63rem]/performance-stats:grid-cols-4 gap-4">
+			<div className="grid grid-cols-1 @min-[33rem]/performance-stats:grid-cols-2 @min-[67rem]/performance-stats:grid-cols-4 gap-4">
 				<BlurFade delay={0.2} className="h-full">
 					<Stat className="relative h-full content-start overflow-hidden">
 						<BorderBeam
