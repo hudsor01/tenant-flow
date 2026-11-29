@@ -13,7 +13,10 @@ import { UnitForm } from "#components/units/unit-form.client";
 export default async function EditUnitPage({
 	params,
 	searchParams,
-}: PageProps<"/units/[id]/edit">) {
+}: {
+	params: Promise<{ id: string }>;
+	searchParams: Promise<{ property?: string | string[] }>;
+}) {
 	const { id } = await params;
 	const { property } = await searchParams;
 

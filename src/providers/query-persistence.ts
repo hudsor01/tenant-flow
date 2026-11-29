@@ -20,14 +20,27 @@ const NON_PERSISTED_QUERY_NAMESPACES: ReadonlySet<string> = new Set([
 	"supabase-auth",
 ]);
 
-// Narrow auth-adjacent keys under the broader `["user", ...]` namespace
-// that ALSO hold per-identity data (email, stripe_customer_id, active
-// sessions). Excluding only these — not all of `["user", ...]` — keeps
-// other user-scoped caches (e.g. tenant lists, dashboards) persistable.
-const NON_PERSISTED_USER_SUBKEYS: ReadonlySet<string> = new Set([
-	"me", // authKeys.me() — UserWithStripe { id, email, stripe_customer_id }
-	"sessions", // sessionKeys.all — user's auth.sessions list
-]);
+// Narrow keys under a broader namespace that must not outlive the page,
+// by namespace. Excluding only these keeps the namespace's other caches
+// persistable.
+const NON_PERSISTED_SUBKEYS: ReadonlyMap<string, ReadonlySet<string>> = new Map(
+	[
+		// Auth-adjacent keys under `["user", ...]` that ALSO hold per-identity data
+		// (email, stripe_customer_id, active sessions); tenant lists, dashboards
+		// and the other user-scoped caches persist.
+		[
+			"user",
+			new Set([
+				"me", // authKeys.me() — UserWithStripe { id, email, stripe_customer_id }
+				"sessions", // sessionKeys.all — user's auth.sessions list
+			]),
+		],
+		// notificationKeys.unreadCount(): fresh for 30s so a navigation reuses it,
+		// but a page load counts again. Restored from IndexedDB it would be fresh
+		// for up to 30s more, and the bell would show a stale count after a reload.
+		["notifications", new Set(["unread-count"])],
+	],
+);
 
 const isSerializable = (data: unknown) => {
 	try {
@@ -56,11 +69,13 @@ const shouldDehydrateQuery = (query: Query) => {
 	if (queryKey && NON_PERSISTED_QUERY_NAMESPACES.has(queryKey)) {
 		return false;
 	}
-	if (queryKey === "user") {
-		const subKey = query.queryKey[1] as string | undefined;
-		if (subKey && NON_PERSISTED_USER_SUBKEYS.has(subKey)) {
-			return false;
-		}
+	const subKey = query.queryKey[1];
+	if (
+		queryKey &&
+		typeof subKey === "string" &&
+		NON_PERSISTED_SUBKEYS.get(queryKey)?.has(subKey)
+	) {
+		return false;
 	}
 
 	if (queryState.data && !isSerializable(queryState.data)) {

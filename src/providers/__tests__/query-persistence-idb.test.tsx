@@ -5,7 +5,7 @@
  * query started twice. The persister is now created synchronously (idb-keyval
  * loads on its first call) and the provider renders one root type throughout.
  */
-import { useQuery } from "@tanstack/react-query";
+import { QueryClient, useQuery } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react";
 import { useEffect } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -18,7 +18,7 @@ const { idbGet, idbSet, idbDel } = vi.hoisted(() => ({
 
 vi.mock("idb-keyval", () => ({ get: idbGet, set: idbSet, del: idbDel }));
 
-import { createIdbPersister } from "../query-persistence";
+import { buildPersistOptions, createIdbPersister } from "../query-persistence";
 import { QueryProvider } from "../query-provider";
 
 const logger: Parameters<typeof createIdbPersister>[0] = {
@@ -111,5 +111,37 @@ describe("QueryProvider renders one root type (L-01)", () => {
 		await waitFor(() => expect(idbGet).toHaveBeenCalled());
 		expect(mounts).toHaveBeenCalledOnce();
 		expect(queryFn).toHaveBeenCalledOnce();
+	});
+});
+
+describe("which queries persist", () => {
+	const { shouldDehydrateQuery } = buildPersistOptions({
+		persister: createIdbPersister(logger, "cache-key"),
+		maxAge: 1,
+		buster: "b",
+	}).dehydrateOptions;
+	const client = new QueryClient();
+	/** A real cached query holding `data`, as setQueryData leaves it. */
+	const settled = (queryKey: readonly unknown[], data: unknown = 1) => {
+		client.setQueryData(queryKey, data);
+		const query = client.getQueryCache().find({ queryKey, exact: true });
+		if (!query) throw new Error(`no query cached for ${String(queryKey)}`);
+		return query;
+	};
+
+	it("keeps the unread count to the page: a reload counts again", () => {
+		expect(
+			shouldDehydrateQuery(settled(["notifications", "unread-count"], 3)),
+		).toBe(false);
+		expect(
+			shouldDehydrateQuery(settled(["notifications", "list", {}], [])),
+		).toBe(true);
+	});
+
+	it("still keeps per-identity user keys out, and other user caches in", () => {
+		expect(shouldDehydrateQuery(settled(["user", "me"], {}))).toBe(false);
+		expect(shouldDehydrateQuery(settled(["user", "sessions"], []))).toBe(false);
+		expect(shouldDehydrateQuery(settled(["user", "dashboard"], {}))).toBe(true);
+		expect(shouldDehydrateQuery(settled(["auth", "user"], {}))).toBe(false);
 	});
 });

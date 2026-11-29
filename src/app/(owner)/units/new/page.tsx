@@ -12,7 +12,9 @@ import { UnitForm } from "#components/units/unit-form.client";
  */
 export default async function NewUnitPage({
 	searchParams,
-}: PageProps<"/units/new">) {
+}: {
+	searchParams: Promise<{ property?: string | string[] }>;
+}) {
 	const { property } = await searchParams;
 
 	return (
