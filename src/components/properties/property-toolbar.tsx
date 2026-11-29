@@ -3,12 +3,12 @@
 import { LayoutGrid, List, Search } from "lucide-react";
 import { Input } from "#components/ui/input";
 import { NativeSelect } from "#components/ui/native-select";
+import { ToggleGroup, ToggleGroupItem } from "#components/ui/toggle-group";
 import {
 	PROPERTY_TYPE_OPTIONS,
 	toPropertyType,
 	UNIT_STATUS_LABELS,
 } from "#lib/constants/status-types";
-import { cn } from "#lib/utils";
 import type { PropertyTypeFilter } from "#stores/properties-store";
 
 type StatusFilter = "all" | "occupied" | "available" | "maintenance";
@@ -92,42 +92,27 @@ export function PropertyToolbar({
 					{filteredCount} {filteredCount === 1 ? "property" : "properties"}
 				</span>
 
-				<div
-					className="flex items-center gap-1 p-1 bg-muted"
-					role="tablist"
+				{/* One view switch (QA 2026-11-28 C-08): the ToggleGroup primitive,
+				    a single-choice radio group, as the dashboard's range switch is,
+				    where two bare buttons declared role="tab" with no tabpanel. */}
+				<ToggleGroup
+					type="single"
+					variant="outline"
+					value={viewMode}
+					onValueChange={(value) => {
+						if (value === "table" || value === "grid") onViewModeChange(value);
+					}}
 					aria-label="View mode"
 				>
-					<button
-						onClick={() => onViewModeChange("table")}
-						className={cn(
-							"flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium transition-colors min-h-9",
-							viewMode === "table"
-								? "bg-background text-foreground shadow-sm"
-								: "text-muted-foreground hover:text-foreground",
-						)}
-						role="tab"
-						aria-selected={viewMode === "table"}
-						aria-label="Switch to table view"
-					>
-						<List className="w-4 h-4" />
+					<ToggleGroupItem value="table" className="gap-1.5 px-3 text-sm">
+						<List aria-hidden="true" className="size-4" />
 						Table
-					</button>
-					<button
-						onClick={() => onViewModeChange("grid")}
-						className={cn(
-							"flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium transition-colors min-h-9",
-							viewMode === "grid"
-								? "bg-background text-foreground shadow-sm"
-								: "text-muted-foreground hover:text-foreground",
-						)}
-						role="tab"
-						aria-selected={viewMode === "grid"}
-						aria-label="Switch to grid view"
-					>
-						<LayoutGrid className="w-4 h-4" />
+					</ToggleGroupItem>
+					<ToggleGroupItem value="grid" className="gap-1.5 px-3 text-sm">
+						<LayoutGrid aria-hidden="true" className="size-4" />
 						Grid
-					</button>
-				</div>
+					</ToggleGroupItem>
+				</ToggleGroup>
 			</div>
 		</div>
 	);

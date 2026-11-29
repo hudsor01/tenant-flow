@@ -163,12 +163,19 @@ vi.mock("next/navigation", () => ({
 }));
 
 // Mock nuqs hooks to avoid Next.js app router dependency in tests
-// Returns test-friendly values without requiring Next.js app router context
+// Returns test-friendly values without requiring Next.js app router context:
+// an empty URL, so a parser with `.withDefault()` reads its default (as nuqs
+// does with no param) and any other reads null; writes are swallowed.
 vi.mock("nuqs", async () => {
 	const actual = await vi.importActual<typeof import("nuqs")>("nuqs");
 	return {
 		...actual,
-		useQueryState: () => [null, vi.fn()],
+		useQueryState: (_key: string, parser?: unknown) => [
+			typeof parser === "object" && parser !== null && "defaultValue" in parser
+				? parser.defaultValue
+				: null,
+			vi.fn(),
+		],
 		useQueryStates: (keys: Record<string, unknown>) => {
 			const state = Object.keys(keys).reduce(
 				(acc, key) => ({ ...acc, [key]: null }),

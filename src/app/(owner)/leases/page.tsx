@@ -9,7 +9,8 @@
 
 import { FileText, Plus } from "lucide-react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
+import { useQueryState } from "nuqs";
 import { Suspense, useEffect } from "react";
 import {
 	LeaseInsightsSection,
@@ -18,7 +19,6 @@ import {
 import { BulkImportDialog } from "#components/bulk-import/bulk-import-dialog";
 import { leaseBulkImportConfig } from "#components/leases/bulk-import-config";
 import { LeasesDialogs } from "#components/leases/dialogs/leases-dialogs";
-
 import {
 	type LeaseDisplay,
 	transformLease,
@@ -37,6 +37,7 @@ import {
 } from "#components/ui/empty";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "#components/ui/tabs";
 import { useLeaseList } from "#hooks/api/use-lease";
+import { pageTabParser, toPageTab } from "#lib/routes/page-tab-param";
 import { useLeasesStore } from "#stores/leases-store";
 import { LeasesStatCards } from "./leases-stat-cards";
 
@@ -51,13 +52,11 @@ const LEASES_FETCH_CAP = 1000;
 
 export default function LeasesPage() {
 	const router = useRouter();
-	const searchParams = useSearchParams();
-	const tabFromUrl = searchParams.get("tab") ?? "overview";
+	// Tab state in the URL, shallow (QA 2026-11-28 C-08)
+	const [activeTab, setActiveTab] = useQueryState("tab", pageTabParser);
 
 	// Get state and actions from Zustand store
 	const {
-		activeTab,
-		setActiveTab,
 		searchQuery,
 		setSearchQuery,
 		statusFilter,
@@ -83,20 +82,8 @@ export default function LeasesPage() {
 		pruneSelection,
 	} = useLeasesStore();
 
-	// Sync URL tab with store when URL changes
-	useEffect(() => {
-		setActiveTab(tabFromUrl);
-	}, [tabFromUrl, setActiveTab]);
-
 	const handleTabChange = (value: string) => {
-		setActiveTab(value);
-		const params = new URLSearchParams(searchParams.toString());
-		if (value === "overview") params.delete("tab");
-		else params.set("tab", value);
-		router.replace(
-			`/leases${params.toString() ? `?${params.toString()}` : ""}`,
-			{ scroll: false },
-		);
+		void setActiveTab(toPageTab(value));
 	};
 
 	const {

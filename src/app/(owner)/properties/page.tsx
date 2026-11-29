@@ -1,7 +1,8 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
+import { useQueryState } from "nuqs";
 import { Suspense, useState } from "react";
 import {
 	PropertyInsightsSection,
@@ -22,6 +23,7 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "#components/ui/tabs";
 import { propertyQueries } from "#hooks/api/query-keys/property-keys";
 import { useDeletePropertyMutation } from "#hooks/api/use-property-mutations";
+import { pageTabParser, toPageTab } from "#lib/routes/page-tab-param";
 import { PropertiesLoadingSkeleton } from "./components/properties-loading-skeleton";
 import {
 	calculateSummary,
@@ -30,22 +32,13 @@ import {
 
 export default function PropertiesPage() {
 	const router = useRouter();
-	const searchParams = useSearchParams();
 	const [propertyToDelete, setPropertyToDelete] = useState<string | null>(null);
 
-	// Tab state from URL
-	const tabFromUrl = searchParams.get("tab") || "overview";
-	const [activeTab, setActiveTab] = useState(tabFromUrl);
+	// Tab state in the URL, shallow (QA 2026-11-28 C-08)
+	const [activeTab, setActiveTab] = useQueryState("tab", pageTabParser);
 
 	const handleTabChange = (value: string) => {
-		setActiveTab(value);
-		const url = new URL(window.location.href);
-		if (value === "overview") {
-			url.searchParams.delete("tab");
-		} else {
-			url.searchParams.set("tab", value);
-		}
-		router.replace(url.pathname + url.search, { scroll: false });
+		void setActiveTab(toPageTab(value));
 	};
 
 	// SEO-01: single consolidated query replaces the prior 1+2N fan-out.

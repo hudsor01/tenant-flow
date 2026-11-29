@@ -6,8 +6,14 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { NuqsTestingAdapter, type UrlUpdateEvent } from "nuqs/adapters/testing";
 import type { ChangeEvent, ReactElement } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+
+// The global unit-setup mocks nuqs (reads -> null, writes swallowed). The tabs
+// are a nuqs `?tab=` round trip (QA 2026-11-28 C-08), so restore the real
+// implementation and host it under nuqs's own testing adapter.
+vi.unmock("nuqs");
 
 // Mock next/navigation
 vi.mock("next/navigation", () => ({
@@ -229,11 +235,28 @@ function createTestQueryClient() {
 	});
 }
 
-function renderWithProviders(component: ReactElement) {
+function renderWithProviders(
+	component: ReactElement,
+	{
+		searchParams = "",
+		onUrlUpdate,
+	}: {
+		searchParams?: string;
+		onUrlUpdate?: (event: UrlUpdateEvent) => void;
+	} = {},
+) {
 	const queryClient = createTestQueryClient();
 
 	return render(
-		<QueryClientProvider client={queryClient}>{component}</QueryClientProvider>,
+		<NuqsTestingAdapter
+			searchParams={searchParams}
+			hasMemory
+			{...(onUrlUpdate ? { onUrlUpdate } : {})}
+		>
+			<QueryClientProvider client={queryClient}>
+				{component}
+			</QueryClientProvider>
+		</NuqsTestingAdapter>,
 	);
 }
 
@@ -259,6 +282,53 @@ describe("Settings Page", () => {
 		).toBeInTheDocument();
 		expect(screen.getByRole("tab", { name: /Security/i })).toBeInTheDocument();
 		expect(screen.getByRole("tab", { name: /Billing/i })).toBeInTheDocument();
+	});
+
+	// QA 2026-11-28 C-08 / API-06: a tab switch is a shallow `?tab=` update (no
+	// server navigation, which sometimes failed to fetch the RSC payload), one
+	// history entry per switch, and an aliased deep link opens its tab.
+	describe("tab state in the URL (C-08)", () => {
+		it("writes ?tab= shallowly, as a history entry, on a tab click", async () => {
+			const SettingsPage = (await import("../page")).default;
+			const user = userEvent.setup();
+			const onUrlUpdate = vi.fn<(event: UrlUpdateEvent) => void>();
+			renderWithProviders(<SettingsPage />, { onUrlUpdate });
+
+			await user.click(screen.getByRole("tab", { name: /Security/i }));
+
+			await waitFor(() => expect(onUrlUpdate).toHaveBeenCalled());
+			const event = onUrlUpdate.mock.calls.at(-1)?.[0];
+			expect(event?.searchParams.get("tab")).toBe("security");
+			expect(event?.options.shallow).not.toBe(false);
+			expect(event?.options.history).toBe("push");
+			expect(
+				screen
+					.getByRole("tab", { name: /Security/i })
+					.getAttribute("aria-selected"),
+			).toBe("true");
+		});
+
+		it("opens the tab a deep link names, aliases included", async () => {
+			const SettingsPage = (await import("../page")).default;
+			renderWithProviders(<SettingsPage />, { searchParams: "?tab=my-data" });
+
+			expect(
+				screen
+					.getByRole("tab", { name: /My Data/i })
+					.getAttribute("aria-selected"),
+			).toBe("true");
+		});
+
+		it("falls back to General on an unknown tab", async () => {
+			const SettingsPage = (await import("../page")).default;
+			renderWithProviders(<SettingsPage />, { searchParams: "?tab=nope" });
+
+			expect(
+				screen
+					.getByRole("tab", { name: /General/i })
+					.getAttribute("aria-selected"),
+			).toBe("true");
+		});
 	});
 
 	// Cycle-2 review P3-1: pin the WAI-ARIA tablist keyboard contract so

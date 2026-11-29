@@ -29,9 +29,6 @@ export type StatusFilter =
 	| "draft";
 
 export interface LeasesState {
-	// Tab state (note: synced with URL in component)
-	activeTab: string;
-
 	// Filter state
 	searchQuery: string;
 	statusFilter: StatusFilter;
@@ -54,9 +51,6 @@ export interface LeasesState {
 }
 
 export interface LeasesActions {
-	// Tab actions
-	setActiveTab: (tab: string) => void;
-
 	// Filter actions
 	setSearchQuery: (query: string) => void;
 	setStatusFilter: (filter: StatusFilter) => void;
@@ -95,7 +89,6 @@ export interface LeasesActions {
 }
 
 const initialState: LeasesState = {
-	activeTab: "overview",
 	searchQuery: "",
 	statusFilter: "all",
 	sortField: "endDate",
@@ -111,9 +104,6 @@ const initialState: LeasesState = {
 export const useLeasesStore = create<LeasesState & LeasesActions>(
 	(set, get) => ({
 		...initialState,
-
-		// Tab actions
-		setActiveTab: (tab) => set({ activeTab: tab }),
 
 		// Filter actions
 		setSearchQuery: (query) => {
