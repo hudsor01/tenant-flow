@@ -17,6 +17,7 @@ import {
 	handleConflictError,
 	isConflictError,
 } from "#lib/utils/optimistic-locking";
+import { isValidUUID } from "#lib/validation/common";
 import type { Unit } from "#types/core";
 import { UnitFormFields } from "./unit-form-fields";
 import { unitFormOptions } from "./unit-form-options";
@@ -25,7 +26,22 @@ interface UnitFormProps {
 	mode: "create" | "edit";
 	unit?: Unit;
 	id?: string; // For edit mode - will fetch unit if provided
+	/**
+	 * The `?property=` the route was opened with (the property detail's Add and
+	 * Edit unit links). Create preselects it, and the full page returns to that
+	 * property after a save. Ignored unless it is a UUID.
+	 */
+	propertyId?: string | undefined;
 	onSuccess?: () => void;
+}
+
+/**
+ * Where the full page goes after a save (C-02): back to the property detail it
+ * was opened from, else the units list. A modal passes `onSuccess` instead and
+ * closes in place.
+ */
+function unitFormReturnPath(propertyId: string | null): string {
+	return propertyId ? `/properties/${propertyId}` : "/properties/units";
 }
 
 /**
@@ -38,6 +54,7 @@ export function UnitForm({
 	mode,
 	unit: unitProp,
 	id,
+	propertyId,
 	onSuccess,
 }: UnitFormProps) {
 	const router = useRouter();
@@ -50,6 +67,8 @@ export function UnitForm({
 	const createUnitMutation = useCreateUnitMutation();
 	const updateUnitMutation = useUpdateUnitMutation();
 	const logger = createLogger({ component: "UnitForm" });
+	const openedFromProperty =
+		propertyId && isValidUUID(propertyId) ? propertyId : null;
 
 	// Fetch unit if id provided (for client-side edit mode)
 	// Only fetch if we don't have a unit prop and we're in edit mode
@@ -72,7 +91,7 @@ export function UnitForm({
 	const form = useAppForm({
 		...unitFormOptions,
 		defaultValues: {
-			property_id: unit?.property_id ?? "",
+			property_id: unit?.property_id ?? openedFromProperty ?? "",
 			unit_number: unit?.unit_number ?? "",
 			bedrooms: unit?.bedrooms?.toString() ?? "1",
 			bathrooms: unit?.bathrooms?.toString() ?? "1",
@@ -112,11 +131,6 @@ export function UnitForm({
 					await createUnitMutation.mutateAsync(unitData);
 					// FORMFIX-08: the create mutation's createMutationCallbacks fires the
 					// single success toast; no form-level duplicate.
-					// DASH-04: inside a modal, `onSuccess` closes in place (router.back);
-					// only the full /units/new page (no onSuccess) navigates to the list.
-					if (!onSuccess) {
-						router.push("/units");
-					}
 				} else {
 					if (!unit?.id) {
 						toast.error("Unit ID is missing");
@@ -133,7 +147,13 @@ export function UnitForm({
 					// single success toast; no form-level duplicate.
 				}
 
-				onSuccess?.();
+				// DASH-04, C-02: inside a modal, `onSuccess` closes in place
+				// (router.back); the full page (no onSuccess) goes to a defined place.
+				if (onSuccess) {
+					onSuccess();
+				} else {
+					router.push(unitFormReturnPath(openedFromProperty));
+				}
 			} catch (error) {
 				// FORMFIX-08: the mutation's onError (createMutationCallbacks ->
 				// handleMutationError) surfaces the single error toast, including the

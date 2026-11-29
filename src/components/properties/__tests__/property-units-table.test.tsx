@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Unit } from "#types/core";
@@ -83,12 +84,6 @@ vi.mock("#hooks/api/use-unit", () => ({
 		mutateAsync: vi.fn(),
 		isPending: false,
 	}),
-	useCreateUnitMutation: () => ({
-		mutateAsync: vi
-			.fn()
-			.mockResolvedValue({ id: "new-unit", unit_number: "104" }),
-		isPending: false,
-	}),
 }));
 
 vi.mock("sonner", () => ({
@@ -139,14 +134,9 @@ describe("PropertyUnitsTable", () => {
 				isLoading: false,
 				isError: false,
 			});
-			render(
-				<PropertyUnitsTable
-					propertyId="prop-1"
-					propertyName="Test Property"
-					propertyType={stored}
-				/>,
-				{ wrapper: createWrapper() },
-			);
+			render(<PropertyUnitsTable propertyId="prop-1" propertyType={stored} />, {
+				wrapper: createWrapper(),
+			});
 			expect(screen.queryByText("Unit Details") !== null).toBe(single);
 			expect(screen.queryByText(/Units \(1\)/) !== null).toBe(!single);
 		});
@@ -154,28 +144,16 @@ describe("PropertyUnitsTable", () => {
 
 	describe("Basic Rendering", () => {
 		it("should render units count in header", () => {
-			render(
-				<PropertyUnitsTable propertyId="prop-1" propertyName="Test Property" />,
-				{ wrapper: createWrapper() },
-			);
+			render(<PropertyUnitsTable propertyId="prop-1" />, {
+				wrapper: createWrapper(),
+			});
 			expect(screen.getByText(/Units \(3\)/)).toBeInTheDocument();
 		});
 
-		it("should render Add Unit button", () => {
-			render(
-				<PropertyUnitsTable propertyId="prop-1" propertyName="Test Property" />,
-				{ wrapper: createWrapper() },
-			);
-			expect(
-				screen.getByRole("button", { name: /add unit/i }),
-			).toBeInTheDocument();
-		});
-
 		it("should render unit numbers in the table", () => {
-			render(
-				<PropertyUnitsTable propertyId="prop-1" propertyName="Test Property" />,
-				{ wrapper: createWrapper() },
-			);
+			render(<PropertyUnitsTable propertyId="prop-1" />, {
+				wrapper: createWrapper(),
+			});
 			expect(screen.getByText("101")).toBeInTheDocument();
 			expect(screen.getByText("102")).toBeInTheDocument();
 			expect(screen.getByText("103")).toBeInTheDocument();
@@ -190,10 +168,9 @@ describe("PropertyUnitsTable", () => {
 				isError: false,
 			});
 
-			render(
-				<PropertyUnitsTable propertyId="prop-1" propertyName="Test Property" />,
-				{ wrapper: createWrapper() },
-			);
+			render(<PropertyUnitsTable propertyId="prop-1" />, {
+				wrapper: createWrapper(),
+			});
 			// Should show skeleton placeholders
 			expect(screen.getByText("Unit Details")).toBeInTheDocument();
 		});
@@ -207,10 +184,9 @@ describe("PropertyUnitsTable", () => {
 				isError: true,
 			});
 
-			render(
-				<PropertyUnitsTable propertyId="prop-1" propertyName="Test Property" />,
-				{ wrapper: createWrapper() },
-			);
+			render(<PropertyUnitsTable propertyId="prop-1" />, {
+				wrapper: createWrapper(),
+			});
 			expect(
 				screen.getByText(/failed to load unit details/i),
 			).toBeInTheDocument();
@@ -225,65 +201,44 @@ describe("PropertyUnitsTable", () => {
 				isError: false,
 			});
 
-			render(
-				<PropertyUnitsTable propertyId="prop-1" propertyName="Test Property" />,
-				{ wrapper: createWrapper() },
-			);
+			render(<PropertyUnitsTable propertyId="prop-1" />, {
+				wrapper: createWrapper(),
+			});
 			expect(
 				screen.getByText(/no units added to this property/i),
-			).toBeInTheDocument();
-		});
-
-		it("should show Add Your First Unit button in empty state", () => {
-			mockUseQuery.mockReturnValue({
-				data: [],
-				isLoading: false,
-				isError: false,
-			});
-
-			render(
-				<PropertyUnitsTable propertyId="prop-1" propertyName="Test Property" />,
-				{ wrapper: createWrapper() },
-			);
-			expect(
-				screen.getByRole("button", { name: /add your first unit/i }),
 			).toBeInTheDocument();
 		});
 	});
 
 	describe("Status Badges", () => {
 		it("should display a Vacant badge for available units (C-06)", () => {
-			render(
-				<PropertyUnitsTable propertyId="prop-1" propertyName="Test Property" />,
-				{ wrapper: createWrapper() },
-			);
+			render(<PropertyUnitsTable propertyId="prop-1" />, {
+				wrapper: createWrapper(),
+			});
 			expect(screen.getByText("Vacant")).toBeInTheDocument();
 			expect(screen.queryByText("Available")).not.toBeInTheDocument();
 		});
 
 		it("should display Occupied badge for occupied units", () => {
-			render(
-				<PropertyUnitsTable propertyId="prop-1" propertyName="Test Property" />,
-				{ wrapper: createWrapper() },
-			);
+			render(<PropertyUnitsTable propertyId="prop-1" />, {
+				wrapper: createWrapper(),
+			});
 			expect(screen.getByText("Occupied")).toBeInTheDocument();
 		});
 
 		it("should display Maintenance badge for maintenance units", () => {
-			render(
-				<PropertyUnitsTable propertyId="prop-1" propertyName="Test Property" />,
-				{ wrapper: createWrapper() },
-			);
+			render(<PropertyUnitsTable propertyId="prop-1" />, {
+				wrapper: createWrapper(),
+			});
 			expect(screen.getByText("Maintenance")).toBeInTheDocument();
 		});
 	});
 
 	describe("Currency Formatting", () => {
 		it("should format rent amounts correctly", () => {
-			render(
-				<PropertyUnitsTable propertyId="prop-1" propertyName="Test Property" />,
-				{ wrapper: createWrapper() },
-			);
+			render(<PropertyUnitsTable propertyId="prop-1" />, {
+				wrapper: createWrapper(),
+			});
 			// $1,500 for unit 101
 			expect(screen.getByText("$1,500")).toBeInTheDocument();
 			// $2,000 for unit 102
@@ -293,28 +248,87 @@ describe("PropertyUnitsTable", () => {
 		});
 	});
 
-	describe("Add Unit Panel", () => {
-		it("should open add unit panel when Add Unit button is clicked", async () => {
-			render(
-				<PropertyUnitsTable propertyId="prop-1" propertyName="Test Property" />,
-				{ wrapper: createWrapper() },
+	// C-02: Add and Edit open the unit routes (modals over this page), not
+	// drawers of their own.
+	describe("Add and Edit open the unit routes", () => {
+		it("links Add Unit to the create route with this property", () => {
+			render(<PropertyUnitsTable propertyId="prop-1" />, {
+				wrapper: createWrapper(),
+			});
+
+			expect(screen.getByRole("link", { name: /add unit/i })).toHaveAttribute(
+				"href",
+				"/units/new?property=prop-1",
+			);
+		});
+
+		it("links the empty state's first unit to the same route", () => {
+			mockUseQuery.mockReturnValue({
+				data: [],
+				isLoading: false,
+				isError: false,
+			});
+			render(<PropertyUnitsTable propertyId="prop-1" />, {
+				wrapper: createWrapper(),
+			});
+
+			expect(
+				screen.getByRole("link", { name: /add your first unit/i }),
+			).toHaveAttribute("href", "/units/new?property=prop-1");
+		});
+
+		it("links a row's Edit to that unit's edit route", async () => {
+			const user = userEvent.setup();
+			render(<PropertyUnitsTable propertyId="prop-1" />, {
+				wrapper: createWrapper(),
+			});
+
+			await user.click(
+				screen.getByRole("button", { name: "Actions for unit 101" }),
 			);
 
-			const addButton = screen.getByRole("button", { name: /add unit/i });
-			fireEvent.click(addButton);
+			expect(
+				await screen.findByRole("menuitem", { name: /edit/i }),
+			).toHaveAttribute("href", "/units/unit-1/edit?property=prop-1");
+		});
 
-			await waitFor(() => {
-				expect(screen.getByText(/add a new unit/i)).toBeInTheDocument();
+		it("links the single-unit card's Edit unit to its edit route", () => {
+			mockUseQuery.mockReturnValue({
+				data: mockUnits.slice(0, 1),
+				isLoading: false,
+				isError: false,
 			});
+			render(<PropertyUnitsTable propertyId="prop-1" propertyType="CONDO" />, {
+				wrapper: createWrapper(),
+			});
+
+			expect(screen.getByRole("link", { name: /edit unit/i })).toHaveAttribute(
+				"href",
+				"/units/unit-1/edit?property=prop-1",
+			);
+		});
+
+		it("links a single-unit property with no unit to the create route", () => {
+			mockUseQuery.mockReturnValue({
+				data: [],
+				isLoading: false,
+				isError: false,
+			});
+			render(<PropertyUnitsTable propertyId="prop-1" propertyType="CONDO" />, {
+				wrapper: createWrapper(),
+			});
+
+			expect(
+				screen.getByRole("link", { name: /set up unit details/i }),
+			).toHaveAttribute("href", "/units/new?property=prop-1");
 		});
 	});
 
 	describe("Table Structure", () => {
 		it("should have correct column headers", () => {
-			render(
-				<PropertyUnitsTable propertyId="prop-1" propertyName="Test Property" />,
-				{ wrapper: createWrapper() },
-			);
+			render(<PropertyUnitsTable propertyId="prop-1" />, {
+				wrapper: createWrapper(),
+			});
 
 			expect(
 				screen.getByRole("columnheader", { name: /unit #/i }),
@@ -334,19 +348,17 @@ describe("PropertyUnitsTable", () => {
 
 	describe("Accessibility", () => {
 		it("should have proper table semantics", () => {
-			render(
-				<PropertyUnitsTable propertyId="prop-1" propertyName="Test Property" />,
-				{ wrapper: createWrapper() },
-			);
+			render(<PropertyUnitsTable propertyId="prop-1" />, {
+				wrapper: createWrapper(),
+			});
 
 			expect(screen.getByRole("table")).toBeInTheDocument();
 		});
 
 		it("should have action buttons with aria-labels", () => {
-			render(
-				<PropertyUnitsTable propertyId="prop-1" propertyName="Test Property" />,
-				{ wrapper: createWrapper() },
-			);
+			render(<PropertyUnitsTable propertyId="prop-1" />, {
+				wrapper: createWrapper(),
+			});
 
 			// Check for action menu buttons
 			const actionButtons = screen.getAllByRole("button", {

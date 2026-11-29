@@ -2,6 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { Home, Plus } from "lucide-react";
+import Link from "next/link";
 import { useState } from "react";
 import { BulkImportDialog } from "#components/bulk-import/bulk-import-dialog";
 import { Button } from "#components/ui/button";
@@ -23,8 +24,6 @@ import {
 } from "#lib/constants/status-types";
 import { createLogger } from "#lib/frontend-logger";
 import type { Unit } from "#types/core";
-import { AddUnitPanel } from "./add-unit-panel";
-import { EditUnitPanel } from "./edit-unit-panel";
 import { UnitDeleteDialog } from "./property-units-delete-dialog";
 import { SingleUnitCard, SingleUnitNoData } from "./property-units-single-view";
 import { UnitTableRow } from "./property-units-table-row";
@@ -33,7 +32,6 @@ const logger = createLogger({ component: "PropertyUnitsTable" });
 
 interface PropertyUnitsTableProps {
 	propertyId: string;
-	propertyName: string;
 	propertyType?: string;
 }
 
@@ -45,14 +43,14 @@ interface PropertyUnitsTableProps {
  *
  * For multi-unit property types:
  *   Shows full table with add/edit/delete actions
+ *
+ * Add and Edit open the unit routes (C-02): `/units/new?property=<id>` and
+ * `/units/<id>/edit?property=<id>`, intercepted as modals over this page.
  */
 export function PropertyUnitsTable({
 	propertyId,
-	propertyName,
 	propertyType,
 }: PropertyUnitsTableProps) {
-	const [addUnitOpen, setAddUnitOpen] = useState(false);
-	const [editingUnit, setEditingUnit] = useState<Unit | null>(null);
 	const [deletingUnit, setDeletingUnit] = useState<Unit | null>(null);
 
 	const {
@@ -88,6 +86,7 @@ export function PropertyUnitsTable({
 	const isSingleUnit =
 		storedType !== null && SINGLE_UNIT_PROPERTY_TYPES.includes(storedType);
 	const unitList = units ?? [];
+	const addUnitHref = `/units/new?property=${encodeURIComponent(propertyId)}`;
 
 	// Loading skeleton
 	if (isLoading) {
@@ -131,25 +130,10 @@ export function PropertyUnitsTable({
 
 		if (!unit) {
 			// Legacy data: single-unit property without auto-created unit
-			return (
-				<SingleUnitNoData
-					propertyId={propertyId}
-					propertyName={propertyName}
-					addUnitOpen={addUnitOpen}
-					onAddUnitOpenChange={setAddUnitOpen}
-				/>
-			);
+			return <SingleUnitNoData addUnitHref={addUnitHref} />;
 		}
 
-		return (
-			<SingleUnitCard
-				unit={unit}
-				propertyName={propertyName}
-				editingUnit={editingUnit}
-				onEditUnit={setEditingUnit}
-				onEditUnitClose={() => setEditingUnit(null)}
-			/>
-		);
+		return <SingleUnitCard unit={unit} />;
 	}
 
 	// Multi-unit property type: full table view
@@ -166,12 +150,11 @@ export function PropertyUnitsTable({
 							config={unitBulkImportConfig(propertyId)}
 							triggerLabel="Import Units"
 						/>
-						<Button
-							onClick={() => setAddUnitOpen(true)}
-							className="gap-2 min-h-11"
-						>
-							<Plus className="size-4" />
-							Add Unit
+						<Button asChild className="gap-2 min-h-11">
+							<Link href={addUnitHref}>
+								<Plus className="size-4" aria-hidden="true" />
+								Add Unit
+							</Link>
 						</Button>
 					</div>
 				</CardHeader>
@@ -181,13 +164,11 @@ export function PropertyUnitsTable({
 							<p className="text-muted-foreground mb-4">
 								No units added to this property yet.
 							</p>
-							<Button
-								variant="outline"
-								onClick={() => setAddUnitOpen(true)}
-								className="gap-2 min-h-11"
-							>
-								<Plus className="size-4" />
-								Add Your First Unit
+							<Button asChild variant="outline" className="gap-2 min-h-11">
+								<Link href={addUnitHref}>
+									<Plus className="size-4" aria-hidden="true" />
+									Add Your First Unit
+								</Link>
 							</Button>
 						</div>
 					) : (
@@ -213,7 +194,6 @@ export function PropertyUnitsTable({
 										<UnitTableRow
 											key={unit.id}
 											unit={unit}
-											onEdit={setEditingUnit}
 											onDelete={setDeletingUnit}
 										/>
 									))}
@@ -223,26 +203,6 @@ export function PropertyUnitsTable({
 					)}
 				</CardContent>
 			</Card>
-
-			{/* Add Unit Panel */}
-			<AddUnitPanel
-				propertyId={propertyId}
-				propertyName={propertyName}
-				open={addUnitOpen}
-				onOpenChange={setAddUnitOpen}
-			/>
-
-			{/* Edit Unit Panel */}
-			{editingUnit && (
-				<EditUnitPanel
-					unit={editingUnit}
-					propertyName={propertyName}
-					open={!!editingUnit}
-					onOpenChange={(open) => {
-						if (!open) setEditingUnit(null);
-					}}
-				/>
-			)}
 
 			{/* Delete Confirmation Dialog */}
 			<UnitDeleteDialog

@@ -49,20 +49,3 @@ export interface PropertiesProps {
 		filter: "all" | "occupied" | "available" | "maintenance",
 	) => void;
 }
-
-export interface AddUnitPanelProps {
-	isOpen: boolean;
-	propertyId: string;
-	isSubmitting?: boolean;
-	onClose: () => void;
-	onSubmit: (data: UnitFormData) => void;
-}
-
-export interface UnitFormData {
-	unitNumber: string;
-	bedrooms: number;
-	bathrooms: number;
-	sqft: number;
-	rentAmount: number;
-	status: "available" | "maintenance";
-}

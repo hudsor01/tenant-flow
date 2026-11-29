@@ -161,8 +161,14 @@ const REVIEWED: Record<string, { reads: number; reason: string }> = {
 		reason: "?application= is an id whose row prefills the form",
 	},
 	"src/app/(owner)/@modal/(.)units/[id]/edit/page.tsx": {
+		reads: 2,
+		reason:
+			"record id for the query; ?property= (UUID-checked) is where the full page returns",
+	},
+	"src/app/(owner)/@modal/(.)units/new/page.tsx": {
 		reads: 1,
-		reason: "record id for the query",
+		reason:
+			"?property= (UUID-checked) preselects the property select and is where the full page returns",
 	},
 	"src/app/(owner)/applications/[id]/page.tsx": {
 		reads: 1,
@@ -229,8 +235,14 @@ const REVIEWED: Record<string, { reads: number; reason: string }> = {
 		reason: "?application= is an id whose row prefills the form",
 	},
 	"src/app/(owner)/units/[id]/edit/page.tsx": {
+		reads: 2,
+		reason:
+			"record id for the query; ?property= (UUID-checked) is where a save returns",
+	},
+	"src/app/(owner)/units/new/page.tsx": {
 		reads: 1,
-		reason: "record id for the query",
+		reason:
+			"?property= (UUID-checked) preselects the property select and is where a save returns",
 	},
 	"src/app/api/og/[page]/route.tsx": {
 		reads: 1,

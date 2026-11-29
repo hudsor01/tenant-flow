@@ -16,6 +16,12 @@ const STATUS_OPTIONS = (
 	["available", "occupied", "maintenance", "reserved"] as const
 ).map((value) => ({ value, label: UNIT_STATUS_LABELS[value] }));
 
+// A new unit starts Vacant or under Maintenance, the rule the property detail's
+// add-unit drawer held before it routed here (C-02).
+const CREATE_STATUS_OPTIONS = STATUS_OPTIONS.filter(
+	(option) => option.value === "available" || option.value === "maintenance",
+);
+
 export const UnitFormFields = withForm({
 	...unitFormOptions,
 	props: {
@@ -124,9 +130,17 @@ export const UnitFormFields = withForm({
 					</form.AppField>
 
 					<form.AppField name="status">
-						{(field) => (
-							<field.SelectField label="Status *" options={STATUS_OPTIONS} />
-						)}
+						{(field) =>
+							mode === "create" ? (
+								<field.SelectField
+									label="Status *"
+									options={CREATE_STATUS_OPTIONS}
+									description={`Only ${UNIT_STATUS_LABELS.available} or ${UNIT_STATUS_LABELS.maintenance} can be set for new units`}
+								/>
+							) : (
+								<field.SelectField label="Status *" options={STATUS_OPTIONS} />
+							)
+						}
 					</form.AppField>
 				</div>
 

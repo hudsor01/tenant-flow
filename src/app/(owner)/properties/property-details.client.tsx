@@ -151,7 +151,6 @@ export function PropertyDetails({ property }: PropertyDetailsProps) {
 			{/* Units Section */}
 			<PropertyUnitsTable
 				propertyId={property.id}
-				propertyName={property.name}
 				propertyType={property.property_type ?? ""}
 			/>
 

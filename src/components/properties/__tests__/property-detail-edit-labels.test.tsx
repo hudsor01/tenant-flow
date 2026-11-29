@@ -3,8 +3,8 @@
  * names its unit (QA 2026-11-28, C-05 and L-13).
  *
  * The header's "Edit" opened the property form and the Unit Details card's
- * "Edit" opened the unit panel: two "Edit" controls doing different things on
- * one page. They read "Edit property" and "Edit unit". The card never showed
+ * "Edit" opened the unit's edit form: two "Edit" controls doing different
+ * things on one page. They read "Edit property" and "Edit unit". The card never showed
  * the unit's number; its title now carries it.
  */
 import { render as rtlRender, screen } from "@testing-library/react";
@@ -59,22 +59,16 @@ describe("the property page's edit controls", () => {
 	});
 
 	it('names the unit card\'s control "Edit unit" and the card its unit', () => {
-		const onEditUnit = vi.fn();
-		rtlRender(
-			<SingleUnitCard
-				unit={UNIT}
-				propertyName="Maple Court"
-				editingUnit={null}
-				onEditUnit={onEditUnit}
-				onEditUnitClose={vi.fn()}
-			/>,
-		);
+		rtlRender(<SingleUnitCard unit={UNIT} />);
 		expect(screen.getByText("QA-1")).toBeInTheDocument();
 		expect(screen.getByText(/Unit Details/).textContent).toBe(
 			"Unit Details· QA-1",
 		);
-		screen.getByRole("button", { name: "Edit unit" }).click();
-		expect(onEditUnit).toHaveBeenCalledWith(UNIT);
+		// C-02: the unit's edit route, a modal over the property page.
+		expect(screen.getByRole("link", { name: "Edit unit" })).toHaveAttribute(
+			"href",
+			"/units/unit-1/edit?property=property-1",
+		);
 		expect(screen.getByText("Vacant")).toBeInTheDocument();
 	});
 });

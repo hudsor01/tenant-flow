@@ -399,7 +399,6 @@ src/components/leases/lease-form-options.ts validationSchema
 src/components/notifications/notification-item.tsx resolveHref
 src/components/pricing/owner-subscribe-dialog.tsx default
 src/components/properties/property-card-skeleton.tsx PropertyCardSkeleton PropertyGridSkeleton
-src/components/properties/types.ts AddUnitPanelProps UnitFormData
 src/components/sections/comparison-table.tsx default
 src/components/sections/home-faq.tsx default homeFaqs
 src/components/sections/how-it-works.tsx default
@@ -453,7 +452,7 @@ src/lib/utils/api-error.ts logErrorInDev
 src/lib/utils/currency.ts formatCurrencyChange formatPercentageChange getDashboardCurrency getDashboardPercentage getIntervalSuffix
 src/lib/utils/optimistic-locking.ts withVersion
 src/lib/validation/auth.ts registerZodSchema
-src/lib/validation/common.ts isValidEmail isValidUUID isValidUrl requiredDescription requiredTitle safeIntegerSchema stringBoolSchema urlSchema
+src/lib/validation/common.ts isValidEmail isValidUrl requiredDescription requiredTitle safeIntegerSchema stringBoolSchema urlSchema
 src/lib/validation/documents.ts makeCategorySchema
 src/lib/validation/inspections.ts CreateInspectionPhotoInput
 src/lib/validation/lease-wizard.schemas.ts CreateLeaseWizardRequest WizardFormState

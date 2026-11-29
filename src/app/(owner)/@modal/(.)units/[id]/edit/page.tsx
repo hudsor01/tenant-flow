@@ -1,6 +1,6 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { use } from "react";
 import { RouteModal } from "#components/ui/route-modal";
 import { UnitForm } from "#components/units/unit-form.client";
@@ -8,8 +8,8 @@ import { UnitForm } from "#components/units/unit-form.client";
 /**
  * Edit Unit Modal (Intercepting Route)
  *
- * UnitForm's edit path performs no navigation of its own, so the modal supplies
- * `onSuccess={() => router.back()}` to dismiss itself on a successful save.
+ * UnitForm prefers `onSuccess` over its full-page navigation, so the modal
+ * supplies `onSuccess={() => router.back()}` to dismiss itself on a save.
  */
 export default function EditUnitModal({
 	params,
@@ -18,6 +18,7 @@ export default function EditUnitModal({
 }) {
 	const router = useRouter();
 	const { id } = use(params);
+	const property = useSearchParams().get("property");
 
 	return (
 		<RouteModal
@@ -30,7 +31,12 @@ export default function EditUnitModal({
 					<h2 className="typography-h3">Edit Unit</h2>
 					<p className="text-muted-foreground">Update unit details</p>
 				</div>
-				<UnitForm mode="edit" id={id} onSuccess={() => router.back()} />
+				<UnitForm
+					mode="edit"
+					id={id}
+					propertyId={property ?? undefined}
+					onSuccess={() => router.back()}
+				/>
 			</div>
 		</RouteModal>
 	);

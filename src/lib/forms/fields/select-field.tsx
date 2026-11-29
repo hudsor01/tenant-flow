@@ -1,6 +1,11 @@
 "use client";
 
-import { Field, FieldError, FieldLabel } from "#components/ui/field";
+import {
+	Field,
+	FieldDescription,
+	FieldError,
+	FieldLabel,
+} from "#components/ui/field";
 import {
 	Select,
 	SelectContent,
@@ -14,6 +19,7 @@ type SelectFieldProps = {
 	label: string;
 	options: ReadonlyArray<{ value: string; label: string; disabled?: boolean }>;
 	placeholder?: string;
+	description?: string;
 	id?: string;
 	disabled?: boolean;
 };
@@ -27,6 +33,7 @@ export function SelectField({
 	label,
 	options,
 	placeholder,
+	description,
 	id,
 	disabled,
 }: SelectFieldProps) {
@@ -58,6 +65,9 @@ export function SelectField({
 					))}
 				</SelectContent>
 			</Select>
+			{description ? (
+				<FieldDescription className="mb-0">{description}</FieldDescription>
+			) : null}
 			<FieldError
 				errors={field.state.meta.isTouched ? field.state.meta.errors : []}
 			/>
