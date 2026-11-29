@@ -18,6 +18,8 @@ import {
 import { usePathname, useRouter } from "next/navigation";
 import type { ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
+import OwnerLoading from "#app/(owner)/loading";
+import { AfterCacheRestore } from "#components/after-cache-restore";
 import { SidebarProvider, useSidebar } from "#components/ui/sidebar";
 import { useSupabaseUser } from "#hooks/api/use-auth";
 import { useSignOutMutation } from "#hooks/api/use-auth-mutations";
@@ -307,7 +309,11 @@ function AppShellFrame({
 						dockVisible && "lg:pb-(--dock-clearance)",
 					)}
 				>
-					<div className="p-4 lg:p-6">{children}</div>
+					<div className="p-4 lg:p-6">
+						<AfterCacheRestore fallback={<OwnerLoading />}>
+							{children}
+						</AfterCacheRestore>
+					</div>
 					<AppShellFooter />
 				</main>
 			</div>

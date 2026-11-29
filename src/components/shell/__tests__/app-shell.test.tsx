@@ -16,6 +16,7 @@
  * - Breadcrumbs
  */
 
+import { IsRestoringProvider } from "@tanstack/react-query";
 import {
 	act,
 	fireEvent,
@@ -284,6 +285,31 @@ describe("AppShell", () => {
 				</AppShell>,
 			);
 
+			expect(screen.getByTestId("child-content")).toBeInTheDocument();
+		});
+
+		it("holds the page content behind the owner skeleton while the cache restores, and keeps the shell", () => {
+			// S-10: the page renders only once the restored cache is in place, so
+			// it never hydrates against server HTML that had none of its data.
+			const { rerender } = render(
+				<IsRestoringProvider value={true}>
+					<AppShell>
+						<div data-testid="child-content">Child Content</div>
+					</AppShell>
+				</IsRestoringProvider>,
+			);
+			expect(screen.queryByTestId("child-content")).not.toBeInTheDocument();
+			expect(screen.getByTestId("main-nav")).toBeInTheDocument();
+			const main = document.querySelector("main#main-content");
+			expect(main?.querySelector('[data-slot="skeleton"]')).not.toBeNull();
+
+			rerender(
+				<IsRestoringProvider value={false}>
+					<AppShell>
+						<div data-testid="child-content">Child Content</div>
+					</AppShell>
+				</IsRestoringProvider>,
+			);
 			expect(screen.getByTestId("child-content")).toBeInTheDocument();
 		});
 

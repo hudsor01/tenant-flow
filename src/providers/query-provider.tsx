@@ -47,6 +47,8 @@ export function QueryProvider({
 }: QueryProviderProps) {
 	// Created once, synchronously: the provider renders the same root
 	// component type from its first render (L-01; see createIdbPersister).
+	// Page content waits for the restore it starts (AfterCacheRestore), so no
+	// page hydrates against server HTML the restored cache disagrees with.
 	const [persister] = useState(() =>
 		createIdbPersister(logger, QUERY_CACHE_KEY),
 	);
