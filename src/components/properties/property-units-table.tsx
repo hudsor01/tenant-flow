@@ -3,7 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Home, Plus } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useId, useRef, useState } from "react";
 import { BulkImportDialog } from "#components/bulk-import/bulk-import-dialog";
 import { Button } from "#components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "#components/ui/card";
@@ -18,6 +18,7 @@ import {
 import { unitBulkImportConfig } from "#components/units/bulk-import-config";
 import { unitQueries } from "#hooks/api/query-keys/unit-keys";
 import { useDeleteUnitMutation } from "#hooks/api/use-unit";
+import { useDeleteFocusReturn } from "#hooks/use-delete-focus-return";
 import {
 	SINGLE_UNIT_PROPERTY_TYPES,
 	toPropertyType,
@@ -52,6 +53,11 @@ export function PropertyUnitsTable({
 	propertyType,
 }: PropertyUnitsTableProps) {
 	const [deletingUnit, setDeletingUnit] = useState<Unit | null>(null);
+	// C-01: the deleted row's actions menu leaves with the row, so a confirmed
+	// delete sends focus to the units card.
+	const unitsCardRef = useRef<HTMLDivElement>(null);
+	const unitsTitleId = useId();
+	const deleteFocus = useDeleteFocusReturn(unitsCardRef);
 
 	const {
 		data: units,
@@ -66,6 +72,7 @@ export function PropertyUnitsTable({
 
 	const handleDeleteUnit = async () => {
 		if (!deletingUnit) return;
+		deleteFocus.markConfirmed();
 
 		try {
 			await deleteUnitMutation.mutateAsync(deletingUnit.id);
@@ -139,9 +146,16 @@ export function PropertyUnitsTable({
 	// Multi-unit property type: full table view
 	return (
 		<>
-			<Card>
+			{/* tabIndex -1: where focus lands after a confirmed delete (C-01). */}
+			<Card
+				ref={unitsCardRef}
+				role="region"
+				aria-labelledby={unitsTitleId}
+				tabIndex={-1}
+				className="outline-none"
+			>
 				<CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3">
-					<CardTitle className="flex items-center gap-2">
+					<CardTitle id={unitsTitleId} className="flex items-center gap-2">
 						<Home className="size-5" />
 						Units ({unitList.length})
 					</CardTitle>
@@ -210,6 +224,7 @@ export function PropertyUnitsTable({
 				isPending={deleteUnitMutation.isPending}
 				onConfirm={handleDeleteUnit}
 				onCancel={() => setDeletingUnit(null)}
+				focusReturn={deleteFocus.contentProps}
 			/>
 		</>
 	);

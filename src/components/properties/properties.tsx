@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ConfirmDialog } from "#components/ui/confirm-dialog";
 import {
 	useDeletePropertyMutation,
 	useUpdatePropertyMutation,
 } from "#hooks/api/use-property-mutations";
+import { useDeleteFocusReturn } from "#hooks/use-delete-focus-return";
 import { toPropertyType } from "#lib/constants/status-types";
 import { formatCount } from "#lib/formatters/count";
 import { intersectSelection } from "#lib/intersect-selection";
@@ -42,7 +43,12 @@ export function Properties({
 	onPropertyDelete,
 	onAddProperty,
 	onFilterChange,
+	listRegionRef: listRegionRefProp,
 }: PropertiesProps) {
+	const localListRegionRef = useRef<HTMLElement>(null);
+	const listRegionRef = listRegionRefProp ?? localListRegionRef;
+	// C-01: a confirmed bulk delete takes its opener (the action bar) away.
+	const bulkDeleteFocus = useDeleteFocusReturn(listRegionRef);
 	const {
 		viewMode,
 		setViewMode,
@@ -184,7 +190,13 @@ export function Properties({
 		<>
 			<PropertiesHeader onAddProperty={onAddProperty} />
 			<PropertyStatsSection summary={summary} />
-			<section className="bg-card border border-border rounded-sm overflow-hidden">
+			{/* tabIndex -1: where focus lands after a confirmed delete (C-01). */}
+			<section
+				ref={listRegionRef}
+				tabIndex={-1}
+				aria-label="Property list"
+				className="bg-card border border-border rounded-sm overflow-hidden outline-none"
+			>
 				<PropertyToolbar
 					searchQuery={searchQuery}
 					statusFilter={statusFilter}
@@ -239,6 +251,7 @@ export function Properties({
 				open={bulkDeleteOpen}
 				// Cancel keeps the selection: nothing was deleted.
 				onOpenChange={setBulkDeleteOpen}
+				{...bulkDeleteFocus.contentProps}
 				title={`Delete ${formatCount(bulkDeleteCount, "property", "properties")}?`}
 				description={`This marks ${
 					bulkDelete.name
@@ -252,6 +265,7 @@ export function Properties({
 				confirmText="Delete"
 				loading={deletePropertyMutation.isPending}
 				onConfirm={() => {
+					bulkDeleteFocus.markConfirmed();
 					setBulkDeleteOpen(false);
 					void handleBulkDelete(bulkDelete.ids);
 				}}

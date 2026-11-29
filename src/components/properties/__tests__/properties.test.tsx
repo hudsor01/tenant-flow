@@ -145,6 +145,23 @@ describe("Properties state wiring (STATE-05)", () => {
 		expect(usePropertiesStore.getState().selectedRows.size).toBe(0);
 	});
 
+	// C-01: the action bar that opened the confirmation goes once the selection
+	// clears, so a confirmed delete sends focus to the property list region.
+	it("sends focus to the property list after a confirmed delete", async () => {
+		usePropertiesStore.setState({ selectedRows: new Set(["p1", "p2"]) });
+		await renderProperties([property("p1"), property("p2")]);
+		const dialog = await pressBulkDelete();
+		await userEvent.click(
+			within(dialog).getByRole("button", { name: "Delete" }),
+		);
+		await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+		await waitFor(() =>
+			expect(document.activeElement).toBe(
+				screen.getByRole("region", { name: "Property list" }),
+			),
+		);
+	});
+
 	it("deletes nothing on Cancel, and keeps the selection", async () => {
 		usePropertiesStore.setState({ selectedRows: new Set(["p1", "p2"]) });
 		await renderProperties([property("p1"), property("p2")]);

@@ -54,6 +54,7 @@ export function Tenants({
 	onViewLease,
 	onDeleteTenant,
 	onBulkDelete,
+	listRegionRef,
 }: TenantsProps) {
 	const router = useRouter();
 
@@ -242,9 +243,16 @@ export function Tenants({
 				exportDisabled={filteredTenants.length === 0}
 			/>
 
-			{/* View Toggle & Filters */}
+			{/* View Toggle & Filters. tabIndex -1: where focus lands after a
+			    confirmed delete (C-01). */}
 			<BlurFade delay={0.6}>
-				<div className="bg-card border border-border rounded-lg overflow-hidden">
+				<div
+					ref={listRegionRef}
+					role="region"
+					aria-label="Tenant list"
+					tabIndex={-1}
+					className="bg-card border border-border rounded-lg overflow-hidden outline-none"
+				>
 					<TenantToolbar
 						searchQuery={searchQuery}
 						onSearchChange={setSearchQuery}

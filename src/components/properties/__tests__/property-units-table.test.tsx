@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -365,6 +365,53 @@ describe("PropertyUnitsTable", () => {
 				name: /actions for unit/i,
 			});
 			expect(actionButtons.length).toBe(3); // One per unit
+		});
+	});
+
+	// C-01: the deleted unit's row (and its actions menu, the opener) leaves
+	// the table when it refetches, so a confirmed delete sends focus to the
+	// units card; Cancel returns it to the row's actions menu.
+	describe("Focus after the delete confirmation closes", () => {
+		async function openDelete(user: ReturnType<typeof userEvent.setup>) {
+			render(<PropertyUnitsTable propertyId="prop-1" />, {
+				wrapper: createWrapper(),
+			});
+			await user.click(
+				screen.getByRole("button", { name: "Actions for unit 101" }),
+			);
+			await user.click(
+				await screen.findByRole("menuitem", { name: /delete/i }),
+			);
+			return screen.findByRole("alertdialog");
+		}
+
+		it("sends focus to the units card after a confirmed delete", async () => {
+			const user = userEvent.setup();
+			const dialog = await openDelete(user);
+
+			await user.click(within(dialog).getByRole("button", { name: "Delete" }));
+
+			await waitFor(() =>
+				expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument(),
+			);
+			await waitFor(() =>
+				expect(document.activeElement).toBe(
+					screen.getByRole("region", { name: /Units \(3\)/ }),
+				),
+			);
+		});
+
+		it("returns focus to the row's actions menu on Cancel", async () => {
+			const user = userEvent.setup();
+			const dialog = await openDelete(user);
+
+			await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+
+			await waitFor(() =>
+				expect(document.activeElement).toBe(
+					screen.getByRole("button", { name: "Actions for unit 101" }),
+				),
+			);
 		});
 	});
 });

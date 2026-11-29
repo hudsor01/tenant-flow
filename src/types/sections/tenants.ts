@@ -1,4 +1,5 @@
 // Tenants Section Types
+import type { RefObject } from "react";
 import type { LeaseStatus } from "../core";
 
 export interface TenantsProps {
@@ -12,6 +13,8 @@ export interface TenantsProps {
 	onViewLease: (leaseId: string) => void;
 	onDeleteTenant: (tenantId: string) => void;
 	onBulkDelete: (tenantIds: string[], onConfirmed: () => void) => void;
+	/** The list region, where focus goes after a confirmed delete (C-01). */
+	listRegionRef?: RefObject<HTMLDivElement | null>;
 }
 
 export interface TenantItem {

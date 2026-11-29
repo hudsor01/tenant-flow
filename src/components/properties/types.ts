@@ -1,3 +1,4 @@
+import type { RefObject } from "react";
 import type { PropertyStatus } from "#types/core";
 
 export interface PortfolioSummary {
@@ -48,4 +49,9 @@ export interface PropertiesProps {
 	onFilterChange?: (
 		filter: "all" | "occupied" | "available" | "maintenance",
 	) => void;
+	/**
+	 * The list region, where focus goes after a confirmed delete (C-01): the
+	 * page's single delete shares it with the bulk delete here.
+	 */
+	listRegionRef?: RefObject<HTMLElement | null>;
 }

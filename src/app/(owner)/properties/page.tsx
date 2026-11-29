@@ -3,7 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useQueryState } from "nuqs";
-import { Suspense, useState } from "react";
+import { Suspense, useRef, useState } from "react";
 import {
 	PropertyInsightsSection,
 	PropertyInsightsSkeleton,
@@ -23,6 +23,7 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "#components/ui/tabs";
 import { propertyQueries } from "#hooks/api/query-keys/property-keys";
 import { useDeletePropertyMutation } from "#hooks/api/use-property-mutations";
+import { useDeleteFocusReturn } from "#hooks/use-delete-focus-return";
 import { pageTabParser, toPageTab } from "#lib/routes/page-tab-param";
 import { PropertiesLoadingSkeleton } from "./components/properties-loading-skeleton";
 import {
@@ -33,6 +34,10 @@ import {
 export default function PropertiesPage() {
 	const router = useRouter();
 	const [propertyToDelete, setPropertyToDelete] = useState<string | null>(null);
+	// C-01: the deleted row's actions menu leaves with the row, so a confirmed
+	// delete sends focus to the property list region.
+	const listRegionRef = useRef<HTMLElement>(null);
+	const deleteFocus = useDeleteFocusReturn(listRegionRef);
 
 	// Tab state in the URL, shallow (QA 2026-11-28 C-08)
 	const [activeTab, setActiveTab] = useQueryState("tab", pageTabParser);
@@ -89,6 +94,7 @@ export default function PropertiesPage() {
 
 	const confirmDelete = () => {
 		if (propertyToDelete) {
+			deleteFocus.markConfirmed();
 			deleteProperty(propertyToDelete);
 			setPropertyToDelete(null);
 		}
@@ -130,6 +136,7 @@ export default function PropertiesPage() {
 							onPropertyEdit={handlePropertyEdit}
 							onPropertyDelete={handlePropertyDelete}
 							onAddProperty={handleAddProperty}
+							listRegionRef={listRegionRef}
 						/>
 					</TabsContent>
 
@@ -146,7 +153,7 @@ export default function PropertiesPage() {
 				open={!!propertyToDelete}
 				onOpenChange={(open) => !open && setPropertyToDelete(null)}
 			>
-				<AlertDialogContent>
+				<AlertDialogContent {...deleteFocus.contentProps}>
 					<AlertDialogHeader>
 						<AlertDialogTitle>
 							{propertyToDeleteName

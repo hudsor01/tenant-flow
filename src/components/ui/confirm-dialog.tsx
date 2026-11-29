@@ -1,5 +1,6 @@
 "use client";
 
+import type { RefObject } from "react";
 import {
 	AlertDialog,
 	AlertDialogAction,
@@ -20,6 +21,11 @@ interface ConfirmDialogProps {
 	confirmVariant?: "default" | "destructive";
 	onConfirm: () => void;
 	loading?: boolean;
+	/** Focus target on close when the opener is no longer in the document. */
+	returnFocusTo?: RefObject<HTMLElement | null>;
+	onOpenAutoFocus?: (event: Event) => void;
+	/** Runs before the focus return; preventDefault() keeps control. */
+	onCloseAutoFocus?: (event: Event) => void;
 }
 
 export function ConfirmDialog({
@@ -31,10 +37,17 @@ export function ConfirmDialog({
 	confirmVariant = "destructive",
 	onConfirm,
 	loading = false,
+	returnFocusTo,
+	onOpenAutoFocus,
+	onCloseAutoFocus,
 }: ConfirmDialogProps) {
 	return (
 		<AlertDialog open={open} onOpenChange={onOpenChange}>
-			<AlertDialogContent>
+			<AlertDialogContent
+				{...(returnFocusTo ? { returnFocusTo } : {})}
+				{...(onOpenAutoFocus ? { onOpenAutoFocus } : {})}
+				{...(onCloseAutoFocus ? { onCloseAutoFocus } : {})}
+			>
 				<AlertDialogHeader>
 					<AlertDialogTitle>{title}</AlertDialogTitle>
 					<AlertDialogDescription className="mb-0">
