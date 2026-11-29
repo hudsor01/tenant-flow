@@ -21,8 +21,8 @@ import { type RefObject, useEffect, useRef } from "react";
  * that renders the empty state in place of the region, and the region leaves
  * the document with focus in it. `emptyStateRef` names the control that
  * survives that swap (the empty state's primary action): when the region
- * leaves the document while it still holds focus, focus moves there as soon
- * as it is in the document. The watch ends when focus moves anywhere else.
+ * goes while it still holds focus, focus moves there as soon as it is in the
+ * document. The watch ends when focus moves anywhere else.
  *
  * Pass the container's ref, spread `contentProps` on the AlertDialogContent
  * (or ConfirmDialog) and call `markConfirmed()` from the confirm handler.
@@ -48,12 +48,16 @@ export function useDeleteFocusReturn(
 	);
 
 	// Follows focus from `region` to the empty state's action when the region
-	// leaves the document holding focus (the last row was deleted).
+	// goes while holding focus (the last row was deleted). It goes either by
+	// leaving the document or, when React reuses its element for the empty
+	// state (the same tag in the same place), by `regionRef` letting go of it.
 	const watchRegion = (
 		region: HTMLElement,
 		fallbackRef: RefObject<HTMLElement | null>,
 	) => {
 		stopWatch();
+		const regionGone = () =>
+			!region.isConnected || regionRef.current !== region;
 		const focusLeftRegion = () => {
 			const active = document.activeElement;
 			return (
@@ -65,7 +69,7 @@ export function useDeleteFocusReturn(
 				stopWatch();
 				return;
 			}
-			if (region.isConnected) return;
+			if (!regionGone()) return;
 			const fallback = fallbackRef.current;
 			if (!fallback?.isConnected) return;
 			stopWatch();
@@ -79,6 +83,8 @@ export function useDeleteFocusReturn(
 		};
 		const observer = new MutationObserver(onMutation);
 		observer.observe(document.body, { childList: true, subtree: true });
+		// A reused element can change only its own attributes (role, tabIndex).
+		observer.observe(region, { attributes: true });
 		document.addEventListener("focusin", onFocusIn);
 		stopWatchRef.current = () => {
 			observer.disconnect();

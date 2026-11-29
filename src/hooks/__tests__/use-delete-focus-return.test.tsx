@@ -3,9 +3,15 @@
  *
  * A confirmed delete focuses the list region; Cancel returns to the opener.
  * Deleting the list's last row swaps the region for the empty state on pages
- * that render the empty state in its place, so the region leaves the document
- * holding focus: focus then moves to the empty state's primary action instead
- * of dropping to <body>.
+ * that render the empty state in its place, so the region goes while it holds
+ * focus: focus then moves to the empty state's primary action instead of
+ * dropping to <body>. The region goes in two ways, both covered: its element
+ * leaves the document (a different tag in its place), or React reuses the
+ * element for the empty state (the same tag in the same place) and the ref
+ * lets go of it while focus stays on the now plain element.
+ *
+ * The list's refetch is the test's rerender, after the confirmation has
+ * closed and focus has reached the region, as it lands in the app.
  */
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -23,14 +29,18 @@ import {
 } from "#components/ui/alert-dialog";
 import { useDeleteFocusReturn } from "../use-delete-focus-return";
 
-function DeleteList({
-	initial,
-	withEmptyState = true,
-}: {
-	initial: string[];
+interface DeleteListProps {
+	rows: string[];
 	withEmptyState?: boolean;
-}) {
-	const [rows, setRows] = useState(initial);
+	/** The empty state's wrapper: "div" reuses the region's element. */
+	emptyAs?: "div" | "section";
+}
+
+function DeleteList({
+	rows,
+	withEmptyState = true,
+	emptyAs = "section",
+}: DeleteListProps) {
 	const [toDelete, setToDelete] = useState<string | null>(null);
 	const regionRef = useRef<HTMLDivElement>(null);
 	const emptyActionRef = useRef<HTMLButtonElement>(null);
@@ -38,24 +48,17 @@ function DeleteList({
 		regionRef,
 		withEmptyState ? emptyActionRef : undefined,
 	);
-
-	const confirm = () => {
-		const id = toDelete;
-		deleteFocus.markConfirmed();
-		setToDelete(null);
-		// The list refetches after the confirmation has closed.
-		setTimeout(() => setRows((current) => current.filter((r) => r !== id)), 0);
-	};
+	const EmptyWrapper = emptyAs;
 
 	return (
 		<>
 			{rows.length === 0 ? (
-				<div>
+				<EmptyWrapper>
 					<p>No rows yet</p>
 					<button ref={emptyActionRef} type="button">
 						Add your first row
 					</button>
-				</div>
+				</EmptyWrapper>
 			) : (
 				<div ref={regionRef} role="region" aria-label="Rows" tabIndex={-1}>
 					{rows.map((row) => (
@@ -76,7 +79,14 @@ function DeleteList({
 					</AlertDialogHeader>
 					<AlertDialogFooter>
 						<AlertDialogCancel>Cancel</AlertDialogCancel>
-						<AlertDialogAction onClick={confirm}>Delete</AlertDialogAction>
+						<AlertDialogAction
+							onClick={() => {
+								deleteFocus.markConfirmed();
+								setToDelete(null);
+							}}
+						>
+							Delete
+						</AlertDialogAction>
 					</AlertDialogFooter>
 				</AlertDialogContent>
 			</AlertDialog>
@@ -84,7 +94,7 @@ function DeleteList({
 	);
 }
 
-async function deleteRow(
+async function answer(
 	user: ReturnType<typeof userEvent.setup>,
 	row: string,
 	choice: "Delete" | "Cancel",
@@ -95,23 +105,28 @@ async function deleteRow(
 	await waitFor(() => expect(dialog).not.toBeInTheDocument());
 }
 
+async function confirmedFocusOnRegion() {
+	await waitFor(() =>
+		expect(document.activeElement).toBe(
+			screen.getByRole("region", { name: "Rows" }),
+		),
+	);
+}
+
 describe("useDeleteFocusReturn", () => {
 	it("focuses the list region after a confirmed delete that leaves rows", async () => {
 		const user = userEvent.setup();
-		render(<DeleteList initial={["a", "b"]} />);
-		await deleteRow(user, "a", "Delete");
-		await waitFor(() =>
-			expect(screen.queryByRole("button", { name: "Delete a" })).toBeNull(),
-		);
-		expect(document.activeElement).toBe(
-			screen.getByRole("region", { name: "Rows" }),
-		);
+		const { rerender } = render(<DeleteList rows={["a", "b"]} />);
+		await answer(user, "a", "Delete");
+		await confirmedFocusOnRegion();
+		rerender(<DeleteList rows={["b"]} />);
+		await confirmedFocusOnRegion();
 	});
 
 	it("returns focus to the opener on Cancel", async () => {
 		const user = userEvent.setup();
-		render(<DeleteList initial={["a", "b"]} />);
-		await deleteRow(user, "a", "Cancel");
+		render(<DeleteList rows={["a", "b"]} />);
+		await answer(user, "a", "Cancel");
 		await waitFor(() =>
 			expect(document.activeElement).toBe(
 				screen.getByRole("button", { name: "Delete a" }),
@@ -119,44 +134,70 @@ describe("useDeleteFocusReturn", () => {
 		);
 	});
 
-	it("moves focus to the empty state's action when the last row is deleted", async () => {
+	it.each([
+		["leaves the document", "section"],
+		["is reused for the empty state", "div"],
+	] as const)(
+		"moves focus to the empty state's action when the last row's region %s",
+		async (_, emptyAs) => {
+			const user = userEvent.setup();
+			const { rerender } = render(
+				<DeleteList rows={["a"]} emptyAs={emptyAs} />,
+			);
+			await answer(user, "a", "Delete");
+			await confirmedFocusOnRegion();
+			rerender(<DeleteList rows={[]} emptyAs={emptyAs} />);
+			await waitFor(() =>
+				expect(document.activeElement).toBe(
+					screen.getByRole("button", { name: "Add your first row" }),
+				),
+			);
+		},
+	);
+
+	it("focuses the empty state's action when the list emptied before the close", async () => {
 		const user = userEvent.setup();
-		render(<DeleteList initial={["a"]} />);
-		await deleteRow(user, "a", "Delete");
-		const action = await screen.findByRole("button", {
-			name: "Add your first row",
-		});
-		await waitFor(() => expect(document.activeElement).toBe(action));
+		const { rerender } = render(<DeleteList rows={["a"]} />);
+		await user.click(screen.getByRole("button", { name: "Delete a" }));
+		await screen.findByRole("alertdialog");
+		rerender(<DeleteList rows={[]} />);
+		await user.click(screen.getByRole("button", { name: "Delete" }));
+		await waitFor(() =>
+			expect(document.activeElement).toBe(
+				screen.getByRole("button", { name: "Add your first row" }),
+			),
+		);
 	});
 
 	it("leaves focus alone once the user has moved it elsewhere", async () => {
 		const user = userEvent.setup();
-		render(
+		const page = (rows: string[]) => (
 			<>
-				<DeleteList initial={["a"]} />
+				<DeleteList rows={rows} />
 				<button type="button">Elsewhere</button>
-			</>,
+			</>
 		);
-		await user.click(screen.getByRole("button", { name: "Delete a" }));
-		await screen.findByRole("alertdialog");
-		await user.click(screen.getByRole("button", { name: "Delete" }));
-		// Focus moves on before the list refetches.
-		screen.getByRole("button", { name: "Elsewhere" }).focus();
+		const { rerender } = render(page(["a"]));
+		await answer(user, "a", "Delete");
+		await confirmedFocusOnRegion();
+		const elsewhere = screen.getByRole("button", { name: "Elsewhere" });
+		elsewhere.focus();
+		rerender(page([]));
 		await screen.findByRole("button", { name: "Add your first row" });
-		expect(document.activeElement).toBe(
-			screen.getByRole("button", { name: "Elsewhere" }),
-		);
+		expect(document.activeElement).toBe(elsewhere);
 	});
 
-	it("without an empty-state target, keeps the region behaviour", async () => {
+	it("without an empty-state target, leaves the last row's delete to the primitive", async () => {
 		const user = userEvent.setup();
-		render(<DeleteList initial={["a", "b"]} withEmptyState={false} />);
-		await deleteRow(user, "b", "Delete");
-		await waitFor(() =>
-			expect(screen.queryByRole("button", { name: "Delete b" })).toBeNull(),
+		const { rerender } = render(
+			<DeleteList rows={["a"]} withEmptyState={false} />,
 		);
-		expect(document.activeElement).toBe(
-			screen.getByRole("region", { name: "Rows" }),
+		await answer(user, "a", "Delete");
+		await confirmedFocusOnRegion();
+		rerender(<DeleteList rows={[]} withEmptyState={false} />);
+		await screen.findByRole("button", { name: "Add your first row" });
+		expect(document.activeElement).not.toBe(
+			screen.getByRole("button", { name: "Add your first row" }),
 		);
 	});
 });
