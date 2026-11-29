@@ -10,6 +10,7 @@ import {
 } from "#components/settings/deletion-scheduled-notice";
 import { downloadAccountData } from "#components/settings/download-account-data";
 import { BlurFade } from "#components/ui/blur-fade";
+import { Input } from "#components/ui/input";
 import { authKeys } from "#hooks/api/use-auth";
 import { userFacingErrorMessage } from "#lib/mutation-error-handler";
 import { createClient } from "#lib/supabase/client";
@@ -180,13 +181,13 @@ export function AccountDataSection() {
 											Type <span className="font-mono font-bold">DELETE</span>{" "}
 											to confirm
 										</label>
-										<input
+										<Input
 											id="deleteConfirm"
 											type="text"
 											value={confirmText}
 											onChange={(e) => setConfirmText(e.target.value)}
 											placeholder="DELETE"
-											className="w-full max-w-sm px-3 py-2 h-11 text-sm rounded-lg border border-input bg-background focus:outline-none focus:ring-2 focus:ring-destructive/20 focus:border-destructive transition-all"
+											className="max-w-sm"
 										/>
 									</div>
 									{/* The two buttons wrap: at 320-360px "Cancel" shrank under its

@@ -133,6 +133,18 @@ describe("GeneralSettings (FORMFIX-06)", () => {
 		expect(theme.parentElement).toHaveClass("w-full");
 	});
 
+	// S-01/S-06 (D9, D10): Contact Email and Phone were hand-styled 40px
+	// inputs with the same focus:ring-primary/20 ring.
+	it("draws Contact Email and Phone as the 44px Input, opaque ring", async () => {
+		renderWithClient(<GeneralSettings />);
+		for (const name of ["Contact Email", "Phone Number"]) {
+			const input = await screen.findByLabelText(name);
+			expect(input).toHaveAttribute("data-slot", "input");
+			expect(input).toHaveClass("h-11", "focus-visible:ring-ring");
+			expect(input.className).not.toContain("ring-primary/20");
+		}
+	});
+
 	it("seeds the phone from the profile (L-20)", async () => {
 		renderWithClient(<GeneralSettings />);
 		const phoneInput = (await screen.findByLabelText(

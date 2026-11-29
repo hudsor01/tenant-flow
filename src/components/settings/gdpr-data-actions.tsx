@@ -11,6 +11,7 @@ import {
 } from "#components/settings/deletion-scheduled-notice";
 import { downloadAccountData } from "#components/settings/download-account-data";
 import { BlurFade } from "#components/ui/blur-fade";
+import { Input } from "#components/ui/input";
 import { authKeys } from "#hooks/api/use-auth";
 import {
 	handleMutationError,
@@ -196,13 +197,12 @@ export function GdprDataActions({
 									Type <span className="font-mono font-bold">DELETE</span> to
 									confirm
 								</label>
-								<input
+								<Input
 									id="dangerDeleteConfirm"
 									type="text"
 									value={deleteConfirmText}
 									onChange={(e) => setDeleteConfirmText(e.target.value)}
 									placeholder="DELETE"
-									className="h-10 rounded-lg border border-input bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-destructive/20 focus:border-destructive transition-all"
 								/>
 							</div>
 							{/* The two buttons wrap: at 320-360px "Cancel" shrank under its

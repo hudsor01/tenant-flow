@@ -668,21 +668,6 @@ const VIVID_TEXT_REVIEWED: Record<
 		kinds: ["config"],
 		reason: "iconColor tints each resource card's icon, beside its title",
 	},
-	"src/components/leases/table/leases-table-columns.tsx": {
-		kinds: ["leaf"],
-		reason:
-			"a native checkbox: with no forms plugin its text color paints nothing",
-	},
-	"src/components/leases/table/leases-table.tsx": {
-		kinds: ["leaf"],
-		reason:
-			"a native checkbox: with no forms plugin its text color paints nothing",
-	},
-	"src/components/tenants/tenant-grid.tsx": {
-		kinds: ["leaf"],
-		reason:
-			"a native checkbox: with no forms plugin its text color paints nothing",
-	},
 	"src/components/maintenance/maintenance-view.client.tsx": {
 		kinds: ["text"],
 		tokens: ["text-destructive"],

@@ -68,10 +68,6 @@ const DEFERRED: Record<string, readonly [hits: number, blob: string]> = {
 		1,
 		"de07c434f7013af650f679bfaab94de8a9f8172b",
 	],
-	"src/app/(owner)/documents/templates/components/branding-editor.tsx": [
-		1,
-		"ab640343b60d1ff9e084f3aa96452ef318d4e1eb",
-	],
 	"src/app/(owner)/documents/templates/components/clauses-editor.tsx": [
 		1,
 		"b6397463df22f2e9a9530afea2599fcb29c783e3",

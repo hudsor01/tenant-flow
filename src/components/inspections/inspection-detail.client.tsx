@@ -7,6 +7,7 @@ import { useState } from "react";
 import { DocumentsSection } from "#components/documents/documents-section";
 import { Badge } from "#components/ui/badge";
 import { Button } from "#components/ui/button";
+import { Input } from "#components/ui/input";
 import { Label } from "#components/ui/label";
 import { Skeleton } from "#components/ui/skeleton";
 import { Textarea } from "#components/ui/textarea";
@@ -183,7 +184,7 @@ function InspectionDetailClientContent({ id }: { id: string }) {
 				<div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
 					<div className="space-y-2">
 						<Label htmlFor="overall-condition">Overall condition</Label>
-						<input
+						<Input
 							id="overall-condition"
 							type="text"
 							value={overallCondition}
@@ -191,7 +192,6 @@ function InspectionDetailClientContent({ id }: { id: string }) {
 							onBlur={handleNotesBlur}
 							placeholder="e.g. Good overall condition"
 							disabled={isFinalized}
-							className="h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:opacity-50 disabled:cursor-not-allowed"
 						/>
 					</div>
 				</div>

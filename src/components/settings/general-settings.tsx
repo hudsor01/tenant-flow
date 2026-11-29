@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { BlurFade } from "#components/ui/blur-fade";
 import { Button } from "#components/ui/button";
+import { Input } from "#components/ui/input";
 import { NativeSelect } from "#components/ui/native-select";
 import { Skeleton } from "#components/ui/skeleton";
 import { profileKeys, useProfile } from "#hooks/api/use-profile";
@@ -176,14 +177,17 @@ export function GeneralSettings() {
 								Contact Email
 							</label>
 							<div className="flex items-center gap-2">
-								<Mail className="h-4 w-4 text-muted-foreground" />
-								<input
+								<Mail
+									className="size-4 shrink-0 text-muted-foreground"
+									aria-hidden="true"
+								/>
+								<Input
 									id="contactEmail"
 									type="email"
 									value={contactEmail}
 									onChange={(e) => setContactEmail(e.target.value)}
 									placeholder="contact@example.com"
-									className="h-10 flex-1 rounded-lg border border-input bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
+									className="flex-1"
 								/>
 							</div>
 						</div>
@@ -193,14 +197,17 @@ export function GeneralSettings() {
 								Phone Number
 							</label>
 							<div className="flex items-center gap-2">
-								<Smartphone className="h-4 w-4 text-muted-foreground" />
-								<input
+								<Smartphone
+									className="size-4 shrink-0 text-muted-foreground"
+									aria-hidden="true"
+								/>
+								<Input
 									id="phone"
 									type="tel"
 									value={phone}
 									onChange={(e) => setPhone(e.target.value)}
 									placeholder="(555) 123-4567"
-									className="h-10 flex-1 rounded-lg border border-input bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
+									className="flex-1"
 								/>
 							</div>
 						</div>

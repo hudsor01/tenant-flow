@@ -3,6 +3,7 @@
 import { Check, Eye, Mail, MapPin, Pencil, Phone, Trash2 } from "lucide-react";
 import { BlurFade } from "#components/ui/blur-fade";
 import { BorderBeam } from "#components/ui/border-beam";
+import { Checkbox } from "#components/ui/checkbox";
 import type { TenantItem } from "#types/sections/tenants";
 import { TenantLeaseStatusBadge } from "./tenant-table-helpers";
 
@@ -59,12 +60,10 @@ function TenantCard({
 				{/* Header: Selection + Name */}
 				<div className="flex items-start justify-between mb-3">
 					<div className="flex items-center gap-3">
-						<input
-							type="checkbox"
+						<Checkbox
 							checked={isSelected}
-							onChange={onSelect}
+							onCheckedChange={() => onSelect()}
 							aria-label={`Select ${tenant.fullName ?? "tenant"}`}
-							className="w-4 h-4 rounded border-border text-primary focus:ring-primary focus:ring-offset-0"
 						/>
 						<button
 							onClick={onView}

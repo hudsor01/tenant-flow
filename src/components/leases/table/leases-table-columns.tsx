@@ -7,6 +7,7 @@ import {
 	VIRTUAL_ROW_CLASS,
 } from "#components/shared/virtualized-table-row";
 import { Badge } from "#components/ui/badge";
+import { Checkbox } from "#components/ui/checkbox";
 import { formatDate } from "#lib/formatters/date";
 import { cn } from "#lib/utils";
 import type { LeaseDisplay, SortField } from "./lease-utils";
@@ -93,12 +94,10 @@ export function LeaseRow({
 			)}
 		>
 			<td className={cn(LEASE_COLUMN_CLASS.checkbox, "px-4 py-3")} role="cell">
-				<input
-					type="checkbox"
+				<Checkbox
 					checked={isSelected}
-					onChange={() => onToggleSelect(lease.id)}
+					onCheckedChange={() => onToggleSelect(lease.id)}
 					aria-label={`Select lease ${lease.tenantName}`}
-					className="w-4 h-4 rounded border-border text-primary focus:ring-primary focus:ring-offset-0"
 				/>
 			</td>
 			<td className={cn(LEASE_COLUMN_CLASS.tenant, "px-4 py-3")} role="cell">

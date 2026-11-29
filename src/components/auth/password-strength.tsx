@@ -4,6 +4,7 @@ import { Check, X } from "lucide-react";
 import { Popover } from "radix-ui";
 import type { ChangeEvent, InputHTMLAttributes, Ref } from "react";
 import { useState } from "react";
+import { Input } from "#components/ui/input";
 import { cn } from "#lib/utils";
 
 export interface PasswordStrengthProps
@@ -90,15 +91,12 @@ function PasswordStrength({
 			)}
 			<Popover.Root open={isFocused && showStrengthIndicator}>
 				<Popover.Anchor asChild>
-					<input
+					<Input
 						id={inputId}
 						name={inputId}
 						type="password"
 						autoComplete="new-password"
-						className={cn(
-							"flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50",
-							className,
-						)}
+						className={className}
 						ref={ref}
 						value={password}
 						onChange={handleChange}

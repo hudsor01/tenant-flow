@@ -205,7 +205,7 @@ function LabeledInput(
 			<Input
 				id={id}
 				{...inputProps}
-				className={cn("h-9 text-sm", inputProps.className)}
+				className={cn("text-sm", inputProps.className)}
 			/>
 			{helpText ? (
 				<p className="mb-0 text-muted-foreground">{helpText}</p>

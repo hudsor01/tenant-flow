@@ -7,6 +7,8 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { BlurFade } from "#components/ui/blur-fade";
 import { Button } from "#components/ui/button";
+import { IconButton } from "#components/ui/icon-button";
+import { Input } from "#components/ui/input";
 import { VALIDATION_LIMITS } from "#lib/constants/billing";
 import { handleMutationError } from "#lib/mutation-error-handler";
 import { createClient } from "#lib/supabase/client";
@@ -79,30 +81,31 @@ export function PasswordSection() {
 						<label htmlFor="currentPassword" className="text-sm font-medium">
 							Current Password
 						</label>
+						{/* The toggle is a 44px IconButton over the input's right end
+						    (pr-11 keeps the text clear of it), with the primitives'
+						    3px focus ring (QA 2026-11-28 S-06, D10). */}
 						<div className="relative">
-							<input
+							<Input
 								id="currentPassword"
 								type={showCurrentPassword ? "text" : "password"}
 								placeholder="Enter current password"
 								value={currentPassword}
 								onChange={(e) => setCurrentPassword(e.target.value)}
 								autoComplete="current-password"
-								className="h-10 w-full rounded-lg border border-input bg-background px-3 pr-10 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
+								className="pr-11"
 							/>
-							<button
-								type="button"
+							<IconButton
+								variant="ghost"
 								onClick={() => setShowCurrentPassword(!showCurrentPassword)}
-								className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-								aria-label={
-									showCurrentPassword ? "Hide password" : "Show password"
-								}
+								className="absolute top-0 right-0 text-muted-foreground hover:bg-transparent hover:text-foreground dark:hover:bg-transparent"
+								label={showCurrentPassword ? "Hide password" : "Show password"}
 							>
 								{showCurrentPassword ? (
-									<EyeOff className="h-4 w-4" />
+									<EyeOff className="size-4" aria-hidden="true" />
 								) : (
-									<Eye className="h-4 w-4" />
+									<Eye className="size-4" aria-hidden="true" />
 								)}
-							</button>
+							</IconButton>
 						</div>
 					</div>
 
@@ -110,7 +113,7 @@ export function PasswordSection() {
 						<label htmlFor="newPassword" className="text-sm font-medium">
 							New Password
 						</label>
-						<input
+						<Input
 							id="newPassword"
 							data-testid="password-strength"
 							type="password"
@@ -119,7 +122,6 @@ export function PasswordSection() {
 							onChange={(e) => setNewPassword(e.target.value)}
 							disabled={updatePassword.isPending}
 							autoComplete="new-password"
-							className="h-10 rounded-lg border border-input bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
 						/>
 						<p className="mb-0 text-xs text-muted-foreground">
 							Must be at least {VALIDATION_LIMITS.PASSWORD_MIN_LENGTH}{" "}
@@ -132,14 +134,13 @@ export function PasswordSection() {
 						<label htmlFor="confirmPassword" className="text-sm font-medium">
 							Confirm New Password
 						</label>
-						<input
+						<Input
 							id="confirmPassword"
 							type="password"
 							placeholder="Confirm new password"
 							value={confirmPassword}
 							onChange={(e) => setConfirmPassword(e.target.value)}
 							autoComplete="new-password"
-							className="h-10 rounded-lg border border-input bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
 						/>
 						{confirmPassword && newPassword !== confirmPassword && (
 							<p className="mb-0 text-xs text-destructive-text flex items-center gap-1">
