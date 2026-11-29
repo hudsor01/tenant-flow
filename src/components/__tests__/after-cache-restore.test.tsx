@@ -90,7 +90,9 @@ afterEach(() => {
 async function hydrate(server: ReactNode, client: ReactNode) {
 	const html = renderToString(server);
 	container = document.createElement("div");
-	container.innerHTML = html;
+	container.append(
+		...new DOMParser().parseFromString(html, "text/html").body.childNodes,
+	);
 	document.body.append(container);
 	const errors: unknown[] = [];
 	await act(async () => {
