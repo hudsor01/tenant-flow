@@ -191,14 +191,21 @@ function ChartTooltipContent({
 
 const ChartLegend = RechartsPrimitive.Legend;
 
+/**
+ * The legend `ChartLegend content={<ChartLegendContent />}` draws. recharts
+ * clones this element with its own legend props (wrapperStyle, iconSize,
+ * chartWidth, ...), so it takes only the fields it reads and spreads nothing
+ * onto its div, as upstream does: a rest spread put each recharts prop on the
+ * DOM, an unknown-prop warning apiece.
+ */
 function ChartLegendContent({
 	className,
 	hideIcon = false,
 	payload,
 	verticalAlign = "bottom",
 	nameKey,
-	...props
-}: ComponentProps<"div"> & {
+}: {
+	className?: string;
 	hideIcon?: boolean;
 	nameKey?: string;
 	payload?: Array<{
@@ -223,7 +230,6 @@ function ChartLegendContent({
 				verticalAlign === "top" ? "pb-3" : "pt-3",
 				className,
 			)}
-			{...props}
 		>
 			{(payload || [])
 				.filter((item) => item.type !== "none")
