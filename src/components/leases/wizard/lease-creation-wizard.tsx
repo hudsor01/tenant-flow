@@ -86,9 +86,16 @@ export function LeaseCreationWizard({ onSuccess }: LeaseCreationWizardProps) {
 	// Prefill only the rent from the unit. The deposit keeps its $0 default
 	// (D5, B-06): copying the rent into it contradicted the field's
 	// "defaults to $0" hint.
-	const handleUnitSelected = (rentAmount: number | null) => {
+	const handleUnitSelected = (
+		rentAmount: number | null,
+		options?: { onlyIfEmpty: boolean },
+	) => {
 		if (rentAmount && rentAmount > 0) {
-			setTermsData((prev) => ({ ...prev, rent_amount: rentAmount }));
+			setTermsData((prev) =>
+				options?.onlyIfEmpty && prev.rent_amount !== undefined
+					? prev
+					: { ...prev, rent_amount: rentAmount },
+			);
 		}
 	};
 	const [detailsData, setDetailsData] = useState<Partial<LeaseDetailsStepData>>(
