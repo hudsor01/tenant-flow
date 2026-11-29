@@ -8,6 +8,7 @@ import {
 	MaintenanceInsightsSkeleton,
 } from "#components/analytics/maintenance-insights-section";
 import { BlurFade } from "#components/ui/blur-fade";
+import { Input } from "#components/ui/input";
 import type { MaintenanceListRow } from "#hooks/api/query-keys/maintenance-mappers";
 import { MaintenanceKanban } from "./kanban/maintenance-kanban.client";
 import { columns } from "./table/columns";
@@ -70,14 +71,17 @@ export function MaintenanceOverviewTab({
 					<div className="px-4 py-3 border-b border-border flex items-center gap-3">
 						{/* LEFT: Search */}
 						<div className="relative w-64">
-							<Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none" />
-							<input
+							<Search
+								aria-hidden="true"
+								className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground pointer-events-none"
+							/>
+							<Input
 								type="text"
 								placeholder="Search requests..."
 								aria-label="Search maintenance requests"
 								value={searchQuery}
 								onChange={(e) => onSearchChange(e.target.value)}
-								className="w-full pl-9 pr-3 py-2 text-sm bg-background border border-input rounded-lg text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all h-9"
+								className="pl-9"
 							/>
 						</div>
 

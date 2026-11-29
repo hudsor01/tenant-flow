@@ -65,10 +65,9 @@ export function PortfolioDataTableToolbar<TData>({
 			<div className="relative w-64">
 				<Search
 					aria-hidden="true"
-					className="-translate-y-1/2 absolute top-1/2 left-3 size-4 text-muted-foreground"
+					className="-translate-y-1/2 pointer-events-none absolute top-1/2 left-3 size-4 text-muted-foreground"
 				/>
 				<Input
-					inputSize="sm"
 					aria-label="Search properties"
 					placeholder="Search properties..."
 					value={searchValue}

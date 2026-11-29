@@ -824,6 +824,37 @@
     }
    ]
   },
+  "src/components/ui/native-select.tsx": {
+   "item": "native-select",
+   "plan": "QA 2026-11-28 S-01",
+   "divergences": [
+    {
+     "what": "the select is h-11 (44px), the control height Input and SelectTrigger draw, where upstream draws h-9 and data-[size=sm]:h-8; the size prop and sm size are not adopted",
+     "reason": "D-26 customization",
+     "ref": "QA 2026-11-28 S-01 (D9)"
+    },
+    {
+     "what": "focus ring ring-ring (opaque) where upstream draws ring-ring/50, as on Input",
+     "reason": "D-26 customization",
+     "ref": "WCAG 1.4.11; QA 2026-11-28 S-01"
+    },
+    {
+     "what": "aria-invalid ring ring-destructive-text where upstream draws ring-destructive/20 (dark /40)",
+     "reason": "D-26 customization",
+     "ref": "WCAG 1.4.11; 66.2-39 fix round 4 Part 5b"
+    },
+    {
+     "what": "NativeSelectOption and NativeSelectOptGroup are not exported: callers write plain option elements (upstream's parts only add a data-slot)",
+     "reason": "upstream drift not adopted (D-05)",
+     "ref": "D-05"
+    },
+    {
+     "what": "`#` subpath imports, named React imports, aria-hidden on the chevron and Biome formatting",
+     "reason": "D-26 customization",
+     "ref": "D-04"
+    }
+   ]
+  },
   "src/components/ui/popover.tsx": {
    "item": "popover",
    "plan": "66.2-21",

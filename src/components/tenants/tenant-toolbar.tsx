@@ -1,6 +1,8 @@
 "use client";
 
-import { LayoutGrid, List } from "lucide-react";
+import { LayoutGrid, List, Search } from "lucide-react";
+import { Input } from "#components/ui/input";
+import { NativeSelect } from "#components/ui/native-select";
 import { LEASE_STATUS_LABELS } from "#lib/constants/status-types";
 import type { TenantStatusFilter } from "#stores/tenants-store";
 
@@ -31,23 +33,26 @@ export function TenantToolbar({
 		<div className="px-4 py-3 border-b border-border flex flex-wrap items-center gap-3">
 			{/* LEFT: Search + Filters */}
 			<div className="relative w-full sm:w-64">
-				<input
+				<Search
+					aria-hidden="true"
+					className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground pointer-events-none"
+				/>
+				<Input
 					type="text"
 					aria-label="Search tenants"
 					placeholder="Search tenants..."
 					value={searchQuery}
 					onChange={(e) => onSearchChange(e.target.value)}
-					className="w-full pl-3 pr-3 py-2 text-sm bg-background border border-input rounded-lg text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all h-9"
+					className="pl-9"
 				/>
 			</div>
 
-			<select
+			<NativeSelect
 				aria-label="Filter by status"
 				value={statusFilter}
 				onChange={(e) =>
 					onStatusFilterChange(e.target.value as TenantStatusFilter)
 				}
-				className="appearance-none px-3 py-2 text-sm bg-background border border-input rounded-lg text-foreground focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary cursor-pointer transition-all h-9"
 			>
 				<option value="all">All Statuses</option>
 				<option value="active">{LEASE_STATUS_LABELS.active}</option>
@@ -57,7 +62,7 @@ export function TenantToolbar({
 				<option value="ended">{LEASE_STATUS_LABELS.ended}</option>
 				<option value="expired">{LEASE_STATUS_LABELS.expired}</option>
 				<option value="terminated">{LEASE_STATUS_LABELS.terminated}</option>
-			</select>
+			</NativeSelect>
 
 			{/* RIGHT: Count + View Toggle */}
 			<div className="flex items-center gap-3 ml-auto">
