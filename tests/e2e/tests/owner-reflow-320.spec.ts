@@ -739,7 +739,7 @@ test.describe("detail and edit pages, and the flows", () => {
 		const failures: string[] = [];
 		for (const [path, href, menu] of [
 			["/units", "/units/new", null],
-			["/units", `/units/${unit}/edit`, "Open (actions )?menu"],
+			["/units", `/units/${unit}/edit`, "Actions for unit "],
 			["/maintenance", "/maintenance/new", null],
 			[`/properties/${property}`, null, null],
 			[`/tenants/${tenant}`, `/tenants/${tenant}/edit`, null],
