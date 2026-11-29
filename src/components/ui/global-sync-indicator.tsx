@@ -71,8 +71,13 @@ export function GlobalSyncIndicator({
 		<>
 			<Tooltip>
 				<TooltipTrigger asChild>
+					{/* E-04: the name says what the button reports ("Sync status:
+					    Saved"), and ends with the visible text (WCAG 2.5.3); an
+					    explicit label, since the name algorithm trims an sr-only
+					    prefix's trailing space. */}
 					<button
 						type="button"
+						aria-label={`Sync status: ${statusText}`}
 						className={cn(
 							"flex items-center gap-1.5 rounded-sm",
 							isPending ? "text-primary-text" : "text-muted-foreground",

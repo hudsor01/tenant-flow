@@ -206,7 +206,13 @@ export function MainNav({ onNavigate, sections }: MainNavProps) {
 	};
 
 	return (
-		<nav className="flex min-h-0 flex-1 flex-col" inert={collapsedInert}>
+		// E-05: named, so a screen reader's landmark list holds "Main" beside
+		// the page's main content, and the sidebar is one landmark jump.
+		<nav
+			aria-label="Main"
+			className="flex min-h-0 flex-1 flex-col"
+			inert={collapsedInert}
+		>
 			<SidebarContent className="gap-0 px-3 py-2">
 				<SidebarGroup className="p-0">
 					<SidebarMenu className="gap-0.5">
