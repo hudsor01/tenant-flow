@@ -5,9 +5,10 @@
  * the column (send explicit `square_feet: null`) instead of omitting it, while
  * NOT-NULL columns (rent_amount, unit_number, ...) are never sent as null.
  *
- * C-02: the property detail's add-unit drawer is gone; its create rules (the
- * preselected property, studios, whole dollars, the new-unit statuses) are
- * pinned here on the route form it now opens.
+ * C-02: the property detail's add-unit drawer and the Unit Management list's
+ * Add Unit dialog are gone; their create rules (the preselected property,
+ * studios, whole dollars, the new-unit statuses, Cancel) are pinned here on
+ * the route form they now open.
  *
  * @vitest-environment jsdom
  */
@@ -233,6 +234,21 @@ describe("UnitForm", () => {
 			expect(screen.getByText("Monthly rent is required")).toBeInTheDocument();
 			expect(mockCreateUnit).not.toHaveBeenCalled();
 			expect(toast.error).not.toHaveBeenCalled();
+		});
+
+		// C-02: the Unit Management list's Add Unit dialog is gone; its Cancel
+		// (a dead button once, then a DialogClose) is the route form's Cancel,
+		// which leaves the modal or the full page without saving.
+		test("Cancel goes back without creating", async () => {
+			const user = userEvent.setup();
+			renderWithQueryClient(<UnitForm mode="create" />);
+
+			await user.type(screen.getByLabelText(/unit number/i), "101");
+			await user.click(screen.getByRole("button", { name: "Cancel" }));
+
+			expect(mockRouterBack).toHaveBeenCalledTimes(1);
+			expect(mockCreateUnit).not.toHaveBeenCalled();
+			expect(mockRouterPush).not.toHaveBeenCalled();
 		});
 	});
 

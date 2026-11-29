@@ -6,6 +6,13 @@ declare module "@tanstack/react-table" {
 	interface TableMeta<TData extends RowData> {
 		queryKeys?: QueryKeys;
 		readOnly?: boolean;
+		/**
+		 * Opens the page's delete confirmation for a row, so a row action can
+		 * reach page state while the columns stay one module-level array: a
+		 * column set rebuilt per render remounts every cell (and the focused
+		 * actions trigger with it).
+		 */
+		onRowDelete?: (row: TData) => void;
 		// Phantom field to satisfy linter - this type is required by module augmentation
 		_phantom?: TData;
 	}

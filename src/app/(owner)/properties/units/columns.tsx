@@ -19,7 +19,9 @@ import { statusConfig, UnitStatusBadge } from "./components/unit-status-badge";
 /**
  * Column definitions for the units data table, over the rows
  * `unitQueries.list` returns (each with its property's name).
- * Uses TanStack Table with DiceUI DataTable enhancements
+ * Uses TanStack Table with DiceUI DataTable enhancements. The actions cell
+ * opens the page's one delete confirmation through the table's
+ * `meta.onRowDelete` (C-01).
  */
 export const unitColumns: ColumnDef<UnitListRow>[] = [
 	{
@@ -183,7 +185,12 @@ export const unitColumns: ColumnDef<UnitListRow>[] = [
 				Actions
 			</div>
 		),
-		cell: ({ row }) => <UnitActions unit={row.original} />,
+		cell: ({ row, table }) => (
+			<UnitActions
+				unit={row.original}
+				onDelete={(unit) => table.options.meta?.onRowDelete?.(unit)}
+			/>
+		),
 		enableSorting: false,
 		enableHiding: false,
 		size: 80,
