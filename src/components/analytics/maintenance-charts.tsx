@@ -4,7 +4,6 @@ import {
 	CartesianGrid,
 	Line,
 	LineChart,
-	Tooltip,
 	XAxis,
 	YAxis,
 } from "recharts";
@@ -21,6 +20,7 @@ import { type ChartConfig, ChartContainer } from "#components/ui/chart";
 import {
 	ChartLegend,
 	ChartLegendContent,
+	ChartTooltip,
 	ChartTooltipContent,
 } from "#components/ui/chart-tooltip";
 import { Empty, EmptyDescription, EmptyHeader } from "#components/ui/empty";
@@ -142,7 +142,7 @@ export function MaintenanceTrendChart({ points }: MaintenanceTrendChartProps) {
 					interval="equidistantPreserveStart"
 				/>
 				<YAxis tickLine={false} axisLine={false} allowDecimals={false} />
-				<Tooltip
+				<ChartTooltip
 					content={
 						<ChartTooltipContent
 							indicator="line"
@@ -213,7 +213,7 @@ export function MaintenanceCostChart({
 					axisLine={false}
 					tickFormatter={moneyAxisTick}
 				/>
-				<Tooltip
+				<ChartTooltip
 					content={
 						<ChartTooltipContent
 							formatter={moneyTooltipFormatter(costConfig)}

@@ -1,7 +1,7 @@
 "use client";
 
 import { Building2 } from "lucide-react";
-import { Bar, BarChart, CartesianGrid, Tooltip, XAxis, YAxis } from "recharts";
+import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts";
 import {
 	ChartHatch,
 	chartBarKey,
@@ -13,6 +13,7 @@ import { type ChartConfig, ChartContainer } from "#components/ui/chart";
 import {
 	ChartLegend,
 	ChartLegendContent,
+	ChartTooltip,
 	ChartTooltipContent,
 } from "#components/ui/chart-tooltip";
 import {
@@ -110,7 +111,7 @@ export function PropertyOccupancyChart({ data }: PropertyOccupancyChartProps) {
 						tickFormatter={moneyAxisTick}
 					/>
 				)}
-				<Tooltip
+				<ChartTooltip
 					content={<ChartTooltipContent formatter={occupancyAndRentTooltip} />}
 				/>
 				<ChartLegend content={<ChartLegendContent />} />

@@ -1,15 +1,11 @@
-import {
-	Area,
-	AreaChart,
-	CartesianGrid,
-	Tooltip,
-	XAxis,
-	YAxis,
-} from "recharts";
+import { Area, AreaChart, CartesianGrid, XAxis, YAxis } from "recharts";
 import { isAllZero } from "#components/shared/chart-series";
 import { Badge } from "#components/ui/badge";
 import { type ChartConfig, ChartContainer } from "#components/ui/chart";
-import { ChartTooltipContent } from "#components/ui/chart-tooltip";
+import {
+	ChartTooltip,
+	ChartTooltipContent,
+} from "#components/ui/chart-tooltip";
 import { Empty, EmptyDescription, EmptyHeader } from "#components/ui/empty";
 import type { OccupancyTrendPoint } from "#types/analytics";
 
@@ -79,7 +75,7 @@ export function OccupancyTrendChart({ data }: OccupancyTrendChartProps) {
 					domain={[0, 100]}
 					allowDecimals={false}
 				/>
-				<Tooltip content={<ChartTooltipContent />} />
+				<ChartTooltip content={<ChartTooltipContent />} />
 				<Area
 					type="monotone"
 					dataKey="occupancyRate"
