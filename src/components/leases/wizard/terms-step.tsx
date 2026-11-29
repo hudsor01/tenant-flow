@@ -154,7 +154,7 @@ export function TermsStep({
 						<Input
 							id="start_date"
 							type="date"
-							value={data.start_date}
+							value={data.start_date ?? ""}
 							onChange={(e) => handleStartDateChange(e.target.value)}
 						/>
 						{errors?.start_date ? (
@@ -166,7 +166,7 @@ export function TermsStep({
 						<Input
 							id="end_date"
 							type="date"
-							value={data.end_date}
+							value={data.end_date ?? ""}
 							onChange={(e) => handleEndDateChange(e.target.value)}
 						/>
 						{selectedDuration && (
@@ -191,7 +191,7 @@ export function TermsStep({
 							id="rent_amount"
 							type="text"
 							inputMode="numeric"
-							placeholder="1500"
+							placeholder="e.g. 1500"
 							value={dollarsToDisplay(data.rent_amount)}
 							onChange={(e) =>
 								handleChange("rent_amount", parseDollars(e.target.value))
@@ -209,7 +209,7 @@ export function TermsStep({
 							id="security_deposit"
 							type="text"
 							inputMode="numeric"
-							placeholder="1500"
+							placeholder="0"
 							value={dollarsToDisplay(data.security_deposit)}
 							onChange={(e) =>
 								handleChange("security_deposit", parseDollars(e.target.value))
@@ -271,7 +271,7 @@ export function TermsStep({
 							id="late_fee_amount"
 							type="text"
 							inputMode="numeric"
-							placeholder="50"
+							placeholder="0"
 							value={dollarsToDisplay(data.late_fee_amount)}
 							onChange={(e) =>
 								handleChange("late_fee_amount", parseDollars(e.target.value))

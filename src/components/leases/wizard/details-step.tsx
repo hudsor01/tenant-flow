@@ -98,7 +98,7 @@ export function DetailsStep({ data, onChange, errors }: DetailsStepProps) {
 							type="number"
 							min="1"
 							max="20"
-							placeholder="2"
+							placeholder="e.g. 2"
 							value={data.max_occupants || ""}
 							onChange={(e) =>
 								handleChange(
@@ -161,7 +161,7 @@ export function DetailsStep({ data, onChange, errors }: DetailsStepProps) {
 								type="number"
 								step="1"
 								min="0"
-								placeholder="300"
+								placeholder="0"
 								value={dollarsToDisplay(data.pet_deposit ?? undefined)}
 								onChange={(e) =>
 									handleChange("pet_deposit", parseDollars(e.target.value))
@@ -178,7 +178,7 @@ export function DetailsStep({ data, onChange, errors }: DetailsStepProps) {
 								type="number"
 								step="1"
 								min="0"
-								placeholder="25"
+								placeholder="0"
 								value={dollarsToDisplay(data.pet_rent ?? undefined)}
 								onChange={(e) =>
 									handleChange("pet_rent", parseDollars(e.target.value))
