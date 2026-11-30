@@ -110,7 +110,8 @@ export interface LeaseSigningRecord {
 	propertyLabel: string;
 	unitNumber: string;
 	startDate: string;
-	endDate: string;
+	/** null for a month-to-month lease, which has no end date (QA 2026-11-29 F36). */
+	endDate: string | null;
 	rent: string;
 	securityDeposit: string;
 	governingState: string | null;
@@ -220,7 +221,9 @@ export async function fetchLeaseSigningData(
 		propertyLabel,
 		unitNumber: (unit?.unit_number as string | null) ?? "",
 		startDate: formatDate(lease.start_date),
-		endDate: formatDate(lease.end_date),
+		// QA 2026-11-29 F36: a null end date is a month-to-month lease; the PDF
+		// states that term instead of an end date ("N/A" before).
+		endDate: lease.end_date === null ? null : formatDate(lease.end_date),
 		rent: formatMoney(lease.rent_amount),
 		securityDeposit: formatMoney(lease.security_deposit),
 		governingState: (lease.governing_state as string | null) ?? null,

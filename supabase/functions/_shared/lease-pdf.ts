@@ -32,7 +32,8 @@ export interface LeasePdfData {
 	propertyLabel: string;
 	unitNumber: string;
 	startDate: string;
-	endDate: string;
+	/** null for a month-to-month lease, which has no end date (QA 2026-11-29 F36). */
+	endDate: string | null;
 	rent: string;
 	securityDeposit: string;
 	governingState: string | null;
@@ -292,7 +293,11 @@ export async function renderLeasePdf(
 
 	l.heading("Lease Terms");
 	l.row("Start Date", data.startDate);
-	l.row("End Date", data.endDate);
+	if (data.endDate === null) {
+		l.row("Term", "Month-to-month (no end date)");
+	} else {
+		l.row("End Date", data.endDate);
+	}
 	l.row("Monthly Rent", data.rent);
 	l.row("Security Deposit", data.securityDeposit);
 	if (data.governingState) l.row("Governing State", data.governingState);
