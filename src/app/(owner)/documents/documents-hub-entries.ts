@@ -109,8 +109,7 @@ export const DOCUMENTS_HUB_ENTRIES: readonly DocumentsHubEntry[] = [
 		title: "Rental Application",
 		href: "/documents/templates/rental-application",
 		icon: ClipboardList,
-		description:
-			"Collect applicant details and background-check authorization.",
+		description: "Collect applicant details, employment and references.",
 	},
 	{
 		id: "property-inspection",

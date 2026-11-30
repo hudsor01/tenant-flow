@@ -30,7 +30,6 @@ export const rentalApplicationSchema = z.object({
 	currentAddress: z.string().min(1, "Current address is required"),
 	employer: z.string().min(1, "Employer is required"),
 	monthlyIncome: z.string().min(1, "Monthly income is required"),
-	backgroundCheck: z.boolean(),
 	notes: z.string().optional(),
 	references: z
 		.array(

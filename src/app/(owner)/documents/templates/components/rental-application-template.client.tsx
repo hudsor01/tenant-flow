@@ -34,7 +34,6 @@ export function RentalApplicationTemplate() {
 			employer: "Pacific Design Co.",
 			monthlyIncome: "6500",
 			notes: "Applicant requests move-in by February 1st.",
-			backgroundCheck: true,
 			references: [
 				{ name: "Morgan Lee", relationship: "Previous landlord", phone: "" },
 			],
@@ -108,22 +107,6 @@ export function RentalApplicationTemplate() {
 			fullWidth: true,
 		},
 		{
-			name: "backgroundCheck",
-			label: "Background check consent",
-			type: "checkbox",
-			section: "Screening",
-			fullWidth: true,
-			description:
-				"Include the applicant's authorization for the landlord to obtain a background/credit report from a third-party screening service.",
-		},
-		{
-			name: "notes",
-			label: "Additional notes",
-			type: "textarea",
-			section: "Screening",
-			fullWidth: true,
-		},
-		{
 			name: "references",
 			label: "References",
 			type: "list",
@@ -136,6 +119,13 @@ export function RentalApplicationTemplate() {
 				{ key: "relationship", label: "Relationship", type: "text" },
 				{ key: "phone", label: "Phone", type: "text" },
 			],
+		},
+		{
+			name: "notes",
+			label: "Additional notes",
+			type: "textarea",
+			section: "Additional information",
+			fullWidth: true,
 		},
 	];
 
@@ -175,9 +165,6 @@ export function RentalApplicationTemplate() {
 					monthlyIncome: formatTypedAmount(String(values.monthlyIncome ?? "")),
 				},
 				references: values.references ?? [],
-				backgroundCheck: {
-					consent: values.backgroundCheck,
-				},
 				notes: values.notes,
 				dynamicFields,
 			},
@@ -241,10 +228,6 @@ export function RentalApplicationTemplate() {
 					<p className="text-sm">Employer: {form.state.values.employer}</p>
 					<p className="text-sm">
 						Monthly income: {formatTypedAmount(form.state.values.monthlyIncome)}
-					</p>
-					<p className="text-sm">
-						Background check:{" "}
-						{form.state.values.backgroundCheck ? "Authorized" : "Pending"}
 					</p>
 				</div>
 			</TemplatePreviewPanel>
