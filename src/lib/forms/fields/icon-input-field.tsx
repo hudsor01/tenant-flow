@@ -13,6 +13,7 @@ import {
 	InputGroupAddon,
 	InputGroupInput,
 } from "#components/ui/input-group";
+import { useFieldValidity } from "../field-validity";
 import { useFieldContext } from "../form-contexts";
 
 type IconInputFieldProps = Omit<
@@ -37,8 +38,10 @@ export function IconInputField({
 }: IconInputFieldProps) {
 	const field = useFieldContext<string>();
 	const fieldId = id ?? field.name;
+	const { errors, invalid, errorId, descriptionId, controlProps } =
+		useFieldValidity(fieldId, Boolean(description));
 	return (
-		<Field>
+		<Field data-invalid={invalid || undefined}>
 			<FieldLabel htmlFor={fieldId}>{label}</FieldLabel>
 			<InputGroup>
 				<InputGroupAddon align="inline-start">
@@ -50,13 +53,14 @@ export function IconInputField({
 					value={field.state.value}
 					onChange={(event) => field.handleChange(event.target.value)}
 					onBlur={field.handleBlur}
+					{...controlProps}
 					{...inputProps}
 				/>
 			</InputGroup>
-			{description ? <FieldDescription>{description}</FieldDescription> : null}
-			<FieldError
-				errors={field.state.meta.isTouched ? field.state.meta.errors : []}
-			/>
+			{description ? (
+				<FieldDescription id={descriptionId}>{description}</FieldDescription>
+			) : null}
+			<FieldError id={errorId} errors={errors} />
 		</Field>
 	);
 }

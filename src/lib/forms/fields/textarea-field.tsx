@@ -3,6 +3,7 @@
 import type { ComponentProps } from "react";
 import { Field, FieldError, FieldLabel } from "#components/ui/field";
 import { Textarea } from "#components/ui/textarea";
+import { useFieldValidity } from "../field-validity";
 import { useFieldContext } from "../form-contexts";
 
 type TextareaFieldProps = Omit<
@@ -20,8 +21,12 @@ export function TextareaField({
 }: TextareaFieldProps) {
 	const field = useFieldContext<string>();
 	const fieldId = id ?? field.name;
+	const { errors, invalid, errorId, controlProps } = useFieldValidity(
+		fieldId,
+		false,
+	);
 	return (
-		<Field>
+		<Field data-invalid={invalid || undefined}>
 			<FieldLabel htmlFor={fieldId}>{label}</FieldLabel>
 			<Textarea
 				id={fieldId}
@@ -29,11 +34,10 @@ export function TextareaField({
 				value={field.state.value}
 				onChange={(event) => field.handleChange(event.target.value)}
 				onBlur={field.handleBlur}
+				{...controlProps}
 				{...textareaProps}
 			/>
-			<FieldError
-				errors={field.state.meta.isTouched ? field.state.meta.errors : []}
-			/>
+			<FieldError id={errorId} errors={errors} />
 		</Field>
 	);
 }

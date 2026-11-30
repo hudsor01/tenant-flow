@@ -78,7 +78,10 @@ function FieldDescription({ className, ...props }: ComponentProps<"p">) {
 		<p
 			data-slot="field-description"
 			className={cn(
-				"text-muted-foreground text-sm leading-normal font-normal group-has-[[data-orientation=horizontal]]/field:text-balance",
+				// mb-0: globals.css' base `p { margin-bottom: 1rem }` added 16px to the
+				// field's gap, so an error sat 28px under its helper text (QA
+				// 2026-11-29 F33).
+				"mb-0 text-muted-foreground text-sm leading-normal font-normal group-has-[[data-orientation=horizontal]]/field:text-balance",
 				"last:mt-0 nth-last-2:-mt-1 [[data-variant=legend]+&]:-mt-1.5",
 				"[&>a:hover]:text-primary-text [&>a]:underline [&>a]:underline-offset-4",
 				className,

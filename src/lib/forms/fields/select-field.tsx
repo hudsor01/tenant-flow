@@ -13,6 +13,7 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "#components/ui/select";
+import { useFieldValidity } from "../field-validity";
 import { useFieldContext } from "../form-contexts";
 
 type SelectFieldProps = {
@@ -39,8 +40,10 @@ export function SelectField({
 }: SelectFieldProps) {
 	const field = useFieldContext<string>();
 	const fieldId = id ?? field.name;
+	const { errors, invalid, errorId, descriptionId, controlProps } =
+		useFieldValidity(fieldId, Boolean(description));
 	return (
-		<Field>
+		<Field data-invalid={invalid || undefined}>
 			<FieldLabel htmlFor={fieldId}>{label}</FieldLabel>
 			<Select
 				value={field.state.value}
@@ -50,7 +53,7 @@ export function SelectField({
 				}}
 				disabled={disabled ?? false}
 			>
-				<SelectTrigger id={fieldId}>
+				<SelectTrigger id={fieldId} {...controlProps}>
 					<SelectValue placeholder={placeholder} />
 				</SelectTrigger>
 				<SelectContent>
@@ -66,11 +69,9 @@ export function SelectField({
 				</SelectContent>
 			</Select>
 			{description ? (
-				<FieldDescription className="mb-0">{description}</FieldDescription>
+				<FieldDescription id={descriptionId}>{description}</FieldDescription>
 			) : null}
-			<FieldError
-				errors={field.state.meta.isTouched ? field.state.meta.errors : []}
-			/>
+			<FieldError id={errorId} errors={errors} />
 		</Field>
 	);
 }

@@ -94,7 +94,7 @@ export const PropertyAddressSection = withForm({
 						readOnly
 						aria-describedby="country-description"
 					/>
-					<FieldDescription id="country-description" className="mb-0">
+					<FieldDescription id="country-description">
 						TenantFlow supports properties in the United States.
 					</FieldDescription>
 				</Field>

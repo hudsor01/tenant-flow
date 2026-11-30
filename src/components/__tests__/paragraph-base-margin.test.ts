@@ -104,10 +104,6 @@ const DEFERRED: Record<string, readonly [hits: number, blob: string]> = {
 		1,
 		"12c1bd46cf7c736c9a3043fc5437e5c265a054dd",
 	],
-	"src/components/ledger/ledger-date-field.tsx": [
-		1,
-		"e0a4af7b3060cb96952fd609434f1effed7e0b71",
-	],
 	"src/components/ledger/ledger-table.tsx": [
 		2,
 		"3ba77b5ee6f7f252347042fd4643a781dbf8f095",
@@ -127,14 +123,6 @@ const DEFERRED: Record<string, readonly [hits: number, blob: string]> = {
 	"src/components/onboarding/onboarding-step-welcome.tsx": [
 		1,
 		"d6aeb42d7128e2466b74ec4de65829b223d1e5dc",
-	],
-	"src/lib/forms/fields/icon-input-field.tsx": [
-		1,
-		"48e5d8e2af3d01041d584671741115dd4a33a01d",
-	],
-	"src/lib/forms/fields/switch-field.tsx": [
-		1,
-		"337b1f46bcdd6e926928d990a366beb39ccbb229",
 	],
 };
 

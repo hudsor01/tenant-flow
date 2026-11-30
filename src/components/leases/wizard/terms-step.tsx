@@ -170,9 +170,7 @@ export function TermsStep({
 							onChange={(e) => handleEndDateChange(e.target.value)}
 						/>
 						{selectedDuration && (
-							<FieldDescription className="mb-0">
-								Auto-calculated from preset
-							</FieldDescription>
+							<FieldDescription>Auto-calculated from preset</FieldDescription>
 						)}
 						{errors?.end_date ? (
 							<FieldError>{errors.end_date}</FieldError>
@@ -215,9 +213,7 @@ export function TermsStep({
 								handleChange("security_deposit", parseDollars(e.target.value))
 							}
 						/>
-						<FieldDescription className="mb-0">
-							Optional, defaults to $0
-						</FieldDescription>
+						<FieldDescription>Optional, defaults to $0</FieldDescription>
 						{errors?.security_deposit ? (
 							<FieldError>{errors.security_deposit}</FieldError>
 						) : null}
@@ -237,9 +233,7 @@ export function TermsStep({
 								handleChange("payment_day", parseInteger(e.target.value))
 							}
 						/>
-						<FieldDescription className="mb-0">
-							Day rent is due (1-31)
-						</FieldDescription>
+						<FieldDescription>Day rent is due (1-31)</FieldDescription>
 						{errors?.payment_day ? (
 							<FieldError>{errors.payment_day}</FieldError>
 						) : null}
@@ -258,9 +252,7 @@ export function TermsStep({
 								handleChange("grace_period_days", parseInteger(e.target.value))
 							}
 						/>
-						<FieldDescription className="mb-0">
-							Days before late fee
-						</FieldDescription>
+						<FieldDescription>Days before late fee</FieldDescription>
 						{errors?.grace_period_days ? (
 							<FieldError>{errors.grace_period_days}</FieldError>
 						) : null}
@@ -277,9 +269,7 @@ export function TermsStep({
 								handleChange("late_fee_amount", parseDollars(e.target.value))
 							}
 						/>
-						<FieldDescription className="mb-0">
-							Optional, defaults to $0
-						</FieldDescription>
+						<FieldDescription>Optional, defaults to $0</FieldDescription>
 						{errors?.late_fee_amount ? (
 							<FieldError>{errors.late_fee_amount}</FieldError>
 						) : null}

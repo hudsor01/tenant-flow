@@ -215,7 +215,7 @@ export function ContactFormFields({
 					className={`resize-none ${errors.message ? "border-destructive" : ""}`}
 				/>
 				{asksForTime && !errors.message ? (
-					<FieldDescription className="mb-0">
+					<FieldDescription>
 						We&apos;ll email you to confirm a time.
 					</FieldDescription>
 				) : null}
