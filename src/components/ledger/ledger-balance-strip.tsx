@@ -10,6 +10,12 @@
  *
  * MONEY (D-00): dollars straight from the RPC through `formatCurrency`, with
  * `tabular-nums` so the three cards line up. No scaling anywhere.
+ *
+ * Charged is net: the RPC's positive lines (`charges_total`) plus its credits
+ * and reversals (`credits_total`, negative), so Charged - Received is the
+ * Balance beside it. Gross alone counted a reversed charge as still charged
+ * (QA 2026-11-29: a reversed $3,200 rent showed Charged $3,275 against a $25
+ * balance).
  */
 
 import { DollarSign, ReceiptText, Scale } from "lucide-react";
@@ -103,7 +109,11 @@ export function BalanceStrip({
 				<MetricCard
 					icon={DollarSign}
 					label="Charged"
-					value={summary ? formatCurrency(summary.chargesTotal) : null}
+					value={
+						summary
+							? formatCurrency(summary.chargesTotal + summary.creditsTotal)
+							: null
+					}
 				/>
 				<MetricCard
 					icon={ReceiptText}

@@ -192,8 +192,9 @@ const ENTRIES: LedgerEntryRow[] = [
 	}),
 ];
 
+// Reconciles: (2375 - 30) charged - 1420 received = 925 owed.
 const SUMMARY: LedgerSummary = {
-	chargesTotal: 1445,
+	chargesTotal: 2375,
 	creditsTotal: -30,
 	receiptsTotal: 1420,
 	balance: 925,
@@ -253,17 +254,20 @@ describe("LedgerTab", () => {
 
 	describe("balance strip", () => {
 		it("renders the summary figures in dollars with the late count", () => {
+			// Charged is net of credits and reversals, so Charged - Received is
+			// the Balance shown beside it.
 			render(<LedgerTab leaseId={LEASE_ID} isTracked={true} />);
 
 			expect(screen.getByText("Charged")).toBeInTheDocument();
 			expect(screen.getByText("Received")).toBeInTheDocument();
 			expect(screen.getByText("$925.00")).toBeInTheDocument();
-			expect(screen.getByText("$1,445.00")).toBeInTheDocument();
+			expect(screen.getByText("$2,345.00")).toBeInTheDocument();
+			expect(screen.queryByText("$2,375.00")).not.toBeInTheDocument();
 			expect(screen.getByText("$1,420.00")).toBeInTheDocument();
 			expect(screen.getByText("2 late")).toBeInTheDocument();
 			// The v8.0 100x bug class would render these as $92,500.00 etc.
 			expect(document.body.textContent).not.toContain("$92,500.00");
-			expect(document.body.textContent).not.toContain("$144,500.00");
+			expect(document.body.textContent).not.toContain("$234,500.00");
 		});
 
 		it("omits the late badge when nothing is past its grace window", () => {
