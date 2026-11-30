@@ -1,6 +1,6 @@
 "use client";
 
-import { Building2, DollarSign, Eye, Home, MapPin } from "lucide-react";
+import { Banknote, Building2, Eye, Home, MapPin } from "lucide-react";
 import Image from "next/image";
 import { Checkbox } from "#components/ui/checkbox";
 import { cn } from "#lib/utils";
@@ -100,7 +100,7 @@ export function PropertyCard({
 					<div className="text-center">
 						<p className="text-muted-foreground mb-1">Occupied Rent</p>
 						<div className="flex items-center justify-center gap-1">
-							<DollarSign className="w-3.5 h-3.5 text-success-text" />
+							<Banknote className="w-3.5 h-3.5 text-success-text" />
 							<span className="font-semibold text-foreground">
 								{formatCompactCurrency(property.monthlyRevenue)}
 							</span>

@@ -1,13 +1,6 @@
 "use client";
 
-import {
-	Building2,
-	DollarSign,
-	Mail,
-	Phone,
-	Search,
-	Trash2,
-} from "lucide-react";
+import { Banknote, Building2, Mail, Phone, Search, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { VendorFormDialog } from "#components/maintenance/vendor-form-dialog";
 import {
@@ -115,7 +108,7 @@ function VendorCard({ vendor }: { vendor: Vendor }) {
 				)}
 				{vendor.hourly_rate && (
 					<div className="flex items-center gap-2 text-sm text-muted-foreground">
-						<DollarSign className="size-3.5 shrink-0" />
+						<Banknote className="size-3.5 shrink-0" />
 						<span>{formatCurrency(vendor.hourly_rate)}/hour</span>
 					</div>
 				)}

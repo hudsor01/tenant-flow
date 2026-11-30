@@ -1,5 +1,5 @@
 import { addMonths, format, parseISO } from "date-fns";
-import { Calendar, DollarSign, Info, TrendingUp } from "lucide-react";
+import { Calendar, Info, TrendingUp } from "lucide-react";
 import { Button } from "#components/ui/button";
 import { Input } from "#components/ui/input";
 import { Label } from "#components/ui/label";
@@ -186,23 +186,20 @@ export function RentAdjustment({
 			</div>
 			{showRentIncrease && (
 				<div className="space-y-3">
-					<div className="flex items-center gap-4">
-						<DollarSign className="size-5 text-muted-foreground shrink-0" />
-						<div className="flex-1 relative">
-							<span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">
-								$
-							</span>
-							<Input
-								id="new-rent"
-								type="number"
-								min="0"
-								step="1"
-								value={newRentAmount}
-								onChange={(e) => onRentChange(e.target.value)}
-								placeholder={currentRent.toString()}
-								className="pl-7"
-							/>
-						</div>
+					<div className="relative">
+						<span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">
+							$
+						</span>
+						<Input
+							id="new-rent"
+							type="number"
+							min="0"
+							step="1"
+							value={newRentAmount}
+							onChange={(e) => onRentChange(e.target.value)}
+							placeholder={currentRent.toString()}
+							className="pl-7"
+						/>
 					</div>
 					{newRentAmount && Number(newRentAmount) !== currentRent && (
 						<div className="rounded-lg bg-muted p-3">

@@ -1,9 +1,9 @@
 "use client";
 
 import {
+	Banknote,
 	Bath,
 	Bed,
-	DollarSign,
 	MoreHorizontal,
 	Pencil,
 	Ruler,
@@ -64,7 +64,7 @@ export function UnitTableRow({ unit, onDelete }: UnitTableRowProps) {
 			</TableCell>
 			<TableCell>
 				<span className="flex items-center gap-1 font-medium">
-					<DollarSign className="size-3 text-muted-foreground" />
+					<Banknote className="size-3 text-muted-foreground" />
 					{formatUnitCurrency(unit.rent_amount)}
 				</span>
 			</TableCell>

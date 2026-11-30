@@ -1,6 +1,6 @@
 "use client";
 
-import { Bath, Bed, DollarSign, Home, Pencil, Ruler } from "lucide-react";
+import { Banknote, Bath, Bed, Home, Pencil, Ruler } from "lucide-react";
 import Link from "next/link";
 import { Badge } from "#components/ui/badge";
 import { Button } from "#components/ui/button";
@@ -90,7 +90,7 @@ export function SingleUnitCard({ unit }: SingleUnitCardProps) {
 						</span>
 					) : null}
 					<span className="flex items-center gap-1.5">
-						<DollarSign className="size-4 text-muted-foreground" />
+						<Banknote className="size-4 text-muted-foreground" />
 						{unit.rent_amount > 0
 							? `${formatUnitCurrency(unit.rent_amount)}/mo`
 							: "Rent not set"}
