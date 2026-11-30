@@ -1,6 +1,6 @@
 "use client";
 
-import { usePrefetchQuery, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import {
 	AlertTriangle,
 	CalendarDays,
@@ -16,6 +16,7 @@ import {
 	type LeaseDetailRow,
 	leaseQueries,
 } from "#hooks/api/query-keys/lease-keys";
+import { rentLedgerQueries } from "#hooks/api/query-keys/rent-ledger-keys";
 import { useCancelSignatureRequestMutation } from "#hooks/api/use-lease-signature-mutations";
 import { formatCount } from "#lib/formatters/count";
 import { getOrdinalSuffix } from "#lib/formatters/date";
@@ -54,9 +55,18 @@ export function LeaseDetails({ id }: LeaseDetailsProps) {
 		isError,
 		error,
 	} = useQuery(leaseQueries.detail(id));
-	// The lease's lifecycle activity rows, which the Timeline tab reads; fetched
-	// alongside the detail so the tab opens without a second wait.
-	usePrefetchQuery(leaseQueries.history(id));
+	// The Timeline tab's other two sources, fetched alongside the detail so the
+	// tab opens without a second wait: the lease's lifecycle activity rows and
+	// its ledger entries.
+	const history = useQuery(leaseQueries.history(id));
+	// The factory's own gate (a UUID id) plus the lease being tracked: an
+	// untracked lease has no ledger, so its RPC is skipped. The Ledger tab reads
+	// the same key, so whichever tab loads first fills the other's cache.
+	const isTracked = lease?.ledger_start_date != null;
+	const ledgerOptions = rentLedgerQueries.entries(id);
+	const ledgerEnabled = isTracked && ledgerOptions.enabled === true;
+	const ledger = useQuery({ ...ledgerOptions, enabled: ledgerEnabled });
+
 	const cancelSignature = useCancelSignatureRequestMutation();
 
 	if (isLoading) {
@@ -94,7 +104,11 @@ export function LeaseDetails({ id }: LeaseDetailsProps) {
 		await cancelSignature.mutateAsync(lease.id);
 	};
 
-	const timeline = generateTimelineEvents(lease);
+	const timeline = generateTimelineEvents(
+		lease,
+		ledger.data ?? [],
+		history.data ?? [],
+	);
 	// The tenant and the unit come from the lease's own embeds. The tenant and
 	// unit lists hold only the 50 newest non-inactive rows, so a lease on an
 	// owner's 51st tenant or unit, or a deleted one, found neither there: no
@@ -204,14 +218,19 @@ export function LeaseDetails({ id }: LeaseDetailsProps) {
 							{/* No ledger_start_date means the owner has not started tracking
 							    this lease, so the tab shows its empty state instead of an
 							    all-zero ledger (D-04). */}
-							<LedgerTab
-								leaseId={lease.id}
-								isTracked={lease.ledger_start_date != null}
-							/>
+							<LedgerTab leaseId={lease.id} isTracked={isTracked} />
 						</TabsContent>
 
 						<TabsContent value="timeline" className="mt-4">
-							<LeaseTimelineTab events={timeline.events} />
+							<LeaseTimelineTab
+								events={timeline.events}
+								ledgerCapped={timeline.ledgerCapped}
+								isLoading={
+									history.isPending || (ledgerEnabled && ledger.isPending)
+								}
+								historyError={history.isError}
+								ledgerError={ledgerEnabled && ledger.isError}
+							/>
 						</TabsContent>
 
 						<TabsContent value="terms" className="mt-4">
