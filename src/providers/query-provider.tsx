@@ -254,10 +254,10 @@ const QUERY_CACHE_KEY = "tenantflow-query-cache";
 // properties name rent received where they held `monthlyRevenue`/`revenue`. A
 // v2 entry of any of them would render as an empty or $0 report.
 // v4: the computed dashboard, expense and maintenance figures (part M). The
-// owner dashboard payload carries portfolioTrends, financialQueries.
-// expenseSummary yearOverYear, analyticsQueries.maintenancePageData costs and
-// nullable trends, reportAnalyticsQueries.maintenance costs, and the
-// financial metrics no cashFlow. A v3 entry would draw the overview's and the
+// owner dashboard payload carries the overview's windowed trends,
+// financialQueries.expenseSummary yearOverYear, analyticsQueries.
+// maintenancePageData costs and nullable trends, reportAnalyticsQueries.
+// maintenance costs, and the financial metrics no cashFlow. A v3 entry would draw the overview's and the
 // expenses page's trends as unavailable and crash the insights tab on its
 // missing costs until the refetch landed.
 // v5: part N's shapes. The owner dashboard payload's metricTrends carry a
@@ -317,7 +317,10 @@ const QUERY_CACHE_KEY = "tenantflow-query-cache";
 // maintenance form's tenant picker filters on (QA 2026-11-29 F40). A v14
 // entry has none, so the picker would offer no tenant until the refetch
 // landed.
-const QUERY_CACHE_BUSTER = "tenantflow-cache-v15";
+// v16: the owner dashboard payload lost the overview's separate windowed
+// trends; the overview reads metricTrends, as the dashboard does (66.3 FIX-03).
+// A v15 entry carries the dropped field until the refetch landed.
+const QUERY_CACHE_BUSTER = "tenantflow-cache-v16";
 const QUERY_CACHE_MAX_AGE = 1000 * 60 * 60 * 24; // 24 hours
 
 declare global {

@@ -302,22 +302,6 @@ export interface DateWindow {
 }
 
 /**
- * The analytics overview's two trends, from get_dashboard_data_v2
- * (20261110123118). `unavailable`: the server's body states no window, so its
- * figure (a literal 0, or a comparison against only the leases still active
- * today) is no figure. `percent` is null when nothing was scheduled on the
- * window's first day: there is no prior figure.
- */
-export interface PortfolioTrends {
-	occupancy:
-		| { status: "ready"; points: number; window: DateWindow }
-		| { status: "unavailable" };
-	revenue:
-		| { status: "ready"; percent: number | null; window: DateWindow }
-		| { status: "unavailable" };
-}
-
-/**
  * get_expense_summary's year over year (20261110123120): the change against
  * `priorPeriod`, the same dates a year earlier, or null when nothing was spent
  * then. `unavailable`: the server states no prior period (its null is no
