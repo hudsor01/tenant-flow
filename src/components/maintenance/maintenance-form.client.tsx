@@ -101,60 +101,59 @@ export function MaintenanceForm({
 
 	const isLoading = propertiesLoading || unitsLoading;
 
-	return (
-		<div className="max-w-3xl mx-auto">
-			{isLoading ? (
-				<div className="grid gap-6" aria-busy="true">
-					{[1, 2, 3, 4, 5].map((i) => (
-						<Skeleton key={i} className="h-10 w-full" />
-					))}
-				</div>
-			) : (
-				<form
-					onSubmit={(e) => {
-						e.preventDefault();
-						form.handleSubmit();
-					}}
-					noValidate
-				>
-					<div className="grid gap-6">
-						<MaintenanceFormFields
-							form={form}
-							propertiesData={propertiesData}
-							unitsByProperty={unitsByProperty}
-							currentVendorName={request?.vendorName ?? null}
-						/>
-
-						<div className="flex justify-end gap-4 border-t pt-6">
-							<Button
-								type="button"
-								variant="outline"
-								onClick={() => router.back()}
-								disabled={createRequest.isPending || updateRequest.isPending}
-							>
-								Cancel
-							</Button>
-							<Button
-								type="submit"
-								disabled={
-									createRequest.isPending ||
-									updateRequest.isPending ||
-									isAuthLoading
-								}
-								className={cn(isAuthLoading && "animate-pulse")}
-							>
-								{createRequest.isPending
-									? "Creating..."
-									: updateRequest.isPending
-										? "Saving..."
-										: mode === "create"
-											? "Create Request"
-											: "Save Changes"}
-							</Button>
-						</div>
-					</div>
-				</form>
-			)}
+	// The form fills its container: the route modal (wide) and FormPage
+	// (max-w-2xl) set the column. Its own max-w-3xl mx-auto was redundant on
+	// the page and centred a narrower column in the dialog (QA 2026-11-29).
+	return isLoading ? (
+		<div className="grid gap-6" aria-busy="true">
+			{[1, 2, 3, 4, 5].map((i) => (
+				<Skeleton key={i} className="h-10 w-full" />
+			))}
 		</div>
+	) : (
+		<form
+			onSubmit={(e) => {
+				e.preventDefault();
+				form.handleSubmit();
+			}}
+			noValidate
+		>
+			<div className="grid gap-6">
+				<MaintenanceFormFields
+					form={form}
+					propertiesData={propertiesData}
+					unitsByProperty={unitsByProperty}
+					currentVendorName={request?.vendorName ?? null}
+				/>
+
+				<div className="flex justify-end gap-4 border-t pt-6">
+					<Button
+						type="button"
+						variant="outline"
+						onClick={() => router.back()}
+						disabled={createRequest.isPending || updateRequest.isPending}
+					>
+						Cancel
+					</Button>
+					<Button
+						type="submit"
+						disabled={
+							createRequest.isPending ||
+							updateRequest.isPending ||
+							isAuthLoading
+						}
+						className={cn(isAuthLoading && "animate-pulse")}
+					>
+						{createRequest.isPending
+							? "Creating..."
+							: updateRequest.isPending
+								? "Saving..."
+								: mode === "create"
+									? "Create Request"
+									: "Save Changes"}
+					</Button>
+				</div>
+			</div>
+		</form>
 	);
 }
