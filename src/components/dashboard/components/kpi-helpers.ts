@@ -94,8 +94,12 @@ export function describeTrend(
 	const windowLabel = trendWindowLabel(days);
 	// QA 2026-11-29 F43: no change is said in words ("Unchanged vs. 30 days
 	// ago", as the narrated label says it), never as a "0%" or "0.0 pts" chip.
+	// FIX-03: a change that rounds to zero at the printed precision (0.04 pts,
+	// 0.4%) is unchanged too, never "+0.0 pts" or "0%".
 	if (unit === "points") {
-		if (trend.change === 0) return { kind: "unchanged", windowLabel };
+		if (Math.round(trend.change * 10) / 10 === 0) {
+			return { kind: "unchanged", windowLabel };
+		}
 		const points = Math.abs(Math.round(trend.change * 10) / 10);
 		return {
 			kind: "change",
@@ -116,7 +120,7 @@ export function describeTrend(
 			text: `${noPriorText} ${formatCount(days, "day")} ago`,
 		};
 	}
-	if (trend.change === 0) return { kind: "unchanged", windowLabel };
+	if (Math.round(percent) === 0) return { kind: "unchanged", windowLabel };
 	const pct = Math.abs(Math.round(percent));
 	return {
 		kind: "change",

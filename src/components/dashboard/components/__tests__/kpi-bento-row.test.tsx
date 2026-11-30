@@ -618,6 +618,35 @@ describe("KpiBentoRow", () => {
 		expect(chips.join(" ")).not.toMatch(/(^|[^\d])0%|0\.0 pts/);
 	});
 
+	it("reads an occupancy change that rounds to zero as unchanged (FIX-03)", () => {
+		const { container } = render(
+			<KpiBentoRow
+				isLoading={false}
+				stats={mockStats}
+				metricTrends={{
+					...mockTrends,
+					occupancyRate: makeTrend({
+						current: 50.04,
+						previous: 50,
+						change: 0.04,
+						percentChange: 0.08,
+						trend: "up",
+					}),
+				}}
+				timeSeries={mockTimeSeries}
+			/>,
+		);
+		const chip = container.querySelectorAll("[data-slot=stat-trend]")[1];
+		expect(chip?.textContent).toBe("Unchangedvs. 30 days ago");
+		expect(chip?.textContent).not.toMatch(/0\.0 pts/);
+		const items = screen.getAllByRole("listitem");
+		expect(
+			within(items[1] as HTMLElement)
+				.getByRole("group")
+				.getAttribute("aria-label"),
+		).toContain("Unchanged vs. 30 days ago.");
+	});
+
 	it("shows no percent for a change from zero, whatever percent the body sends (F43)", () => {
 		render(
 			<KpiBentoRow
