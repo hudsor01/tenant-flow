@@ -11,7 +11,8 @@ import { createElement } from "react";
 import type { Badge } from "#components/ui/badge";
 import type { MaintenanceStatusActivity } from "#hooks/api/query-keys/maintenance-mappers";
 import { formatCount } from "#lib/formatters/count";
-import { formatDate, parseLocalYmd } from "#lib/formatters/date";
+import { formatDate } from "#lib/formatters/date";
+import { eventTime } from "#lib/formatters/timeline-time";
 import { formatCurrency } from "#lib/utils/currency";
 import {
 	maintenancePrioritySchema,
@@ -124,34 +125,6 @@ function statusNamedBy(description: string | null): MaintenanceStatus | null {
 		}
 	}
 	return null;
-}
-
-const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
-
-/** When an event happened, in ms: a date-only value at its local midnight. */
-function eventTime(timestamp: string): number {
-	if (DATE_ONLY.test(timestamp)) {
-		return parseLocalYmd(timestamp)?.getTime() ?? Number.NaN;
-	}
-	return new Date(timestamp).getTime();
-}
-
-/**
- * A timeline event's time as the app writes dates: "Nov 28, 2026, 1:29 PM",
- * and a date-only value (a scheduled date) as its calendar day, "Dec 3, 2026",
- * never shifted to the evening before.
- */
-export function formatTimelineTime(timestamp: string): string {
-	if (DATE_ONLY.test(timestamp)) return formatDate(timestamp);
-	return formatDate(timestamp, {
-		formatOptions: {
-			month: "short",
-			day: "numeric",
-			year: "numeric",
-			hour: "numeric",
-			minute: "2-digit",
-		},
-	});
 }
 
 /**
