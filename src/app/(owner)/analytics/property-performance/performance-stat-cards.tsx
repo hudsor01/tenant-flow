@@ -92,7 +92,7 @@ export function PerformanceStatCards({ metrics }: PerformanceStatCardsProps) {
 							Best performer
 						</StatLabel>
 						<StatValue className="flex items-baseline text-base font-semibold truncate">
-							{metrics.bestPerformer ?? "-"}
+							{metrics.bestPerformer ?? "—"}
 						</StatValue>
 						<StatIndicator variant="icon" color="info">
 							<Home />

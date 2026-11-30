@@ -74,7 +74,7 @@ export function ActiveUnitsTable({
 				<div className="text-right">
 					{row.original.bedrooms !== null && row.original.bedrooms !== undefined
 						? formatNumber(row.original.bedrooms)
-						: "-"}
+						: "—"}
 				</div>
 			),
 		},
@@ -92,7 +92,7 @@ export function ActiveUnitsTable({
 					{row.original.bathrooms !== null &&
 					row.original.bathrooms !== undefined
 						? formatNumber(row.original.bathrooms)
-						: "-"}
+						: "—"}
 				</div>
 			),
 		},
@@ -109,7 +109,7 @@ export function ActiveUnitsTable({
 				<div className="text-right">
 					{row.original.rent !== null && row.original.rent !== undefined
 						? formatCurrency(row.original.rent)
-						: "-"}
+						: "—"}
 				</div>
 			),
 		},

@@ -58,7 +58,7 @@ export function LeaseProfitabilityTable({
 				placeholder: "Search tenant...",
 			},
 			enableColumnFilter: true,
-			cell: ({ row }) => row.original.tenantName ?? "-",
+			cell: ({ row }) => row.original.tenantName ?? "—",
 		},
 		{
 			id: "rentReceived",

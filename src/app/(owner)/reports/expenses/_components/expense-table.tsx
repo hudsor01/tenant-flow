@@ -107,7 +107,7 @@ export function ExpenseTable({
 						{paginatedExpenses.map((expense: ExpenseRow) => (
 							<TableRow key={expense.id}>
 								<TableCell className="text-sm">
-									{formatDate(expense.expense_date, { fallback: "--" })}
+									{formatDate(expense.expense_date, { fallback: "—" })}
 								</TableCell>
 								<TableCell>
 									<div>
@@ -122,7 +122,7 @@ export function ExpenseTable({
 									</div>
 								</TableCell>
 								<TableCell className="hidden md:table-cell text-sm text-muted-foreground">
-									{expense.property_name || "--"}
+									{expense.property_name || "—"}
 								</TableCell>
 								<TableCell className="text-right tabular-nums font-medium text-foreground">
 									{formatCurrency(expense.amount)}
