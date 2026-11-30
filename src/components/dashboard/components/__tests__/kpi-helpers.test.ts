@@ -247,4 +247,38 @@ describe("describeTrend", () => {
 		const chip = describeTrend({ ...trend, window: week }, "percent", "");
 		expect(chip).toMatchObject({ windowLabel: "vs. 7 days ago" });
 	});
+
+	it("reads a change from zero as no prior figure, even beside a 0 percent (F43)", () => {
+		expect(
+			describeTrend(
+				{ ...trend, previous: 0, change: 75, percentChange: 0, trend: "up" },
+				"percent",
+				"No rent scheduled",
+			),
+		).toEqual({ kind: "no-prior", text: "No rent scheduled 30 days ago" });
+	});
+
+	it("says an unchanged figure in words, in percent and in points (F43)", () => {
+		const flat: MetricTrend = {
+			...trend,
+			current: 100,
+			previous: 100,
+			change: 0,
+			percentChange: 0,
+			trend: "stable",
+		};
+		const unchanged = { kind: "unchanged", windowLabel: "vs. 30 days ago" };
+		expect(describeTrend(flat, "percent", "")).toEqual(unchanged);
+		expect(describeTrend(flat, "points", "")).toEqual(unchanged);
+	});
+
+	it("keeps a points change from zero: it has no percent to lose", () => {
+		expect(
+			describeTrend(
+				{ ...trend, previous: 0, change: 50, percentChange: null, trend: "up" },
+				"points",
+				"",
+			),
+		).toMatchObject({ kind: "change", figure: "+50.0 pts" });
+	});
 });

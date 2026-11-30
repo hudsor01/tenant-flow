@@ -103,3 +103,33 @@ describe("KPI grid declares its container through a utility", () => {
 		ENGINE_TIMEOUT_MS,
 	);
 });
+
+// QA 2026-11-29 F43: the bento row holds seven tiles, so its tracks are at
+// least a quarter of the row (four columns at most, 4 + 3 on a desktop row)
+// and every row is the tallest tile's height.
+describe("KPI grid caps its columns at four and gives its rows one height", () => {
+	const TRACKS =
+		"grid-cols-[repeat(auto-fit,minmax(max(14.5rem,calc((100%-3rem)/4)),1fr))]";
+
+	it(
+		"extracts, compiles and keeps both classes canonical",
+		async () => {
+			const engine = await projectEngine();
+			for (const candidate of [TRACKS, "auto-rows-fr"]) {
+				expect(engine.candidates).toContain(candidate);
+				expect(
+					engine.designSystem.canonicalizeCandidates([candidate], {
+						rem: 16,
+					})[0],
+				).toBe(candidate);
+			}
+			const [tracks] = engine.designSystem.candidatesToCss([TRACKS]);
+			expect(tracks).toContain(
+				"grid-template-columns: repeat(auto-fit,minmax(max(14.5rem, calc((100% - 3rem) / 4)),1fr))",
+			);
+			const [rows] = engine.designSystem.candidatesToCss(["auto-rows-fr"]);
+			expect(rows).toContain("grid-auto-rows: minmax(0, 1fr)");
+		},
+		ENGINE_TIMEOUT_MS,
+	);
+});

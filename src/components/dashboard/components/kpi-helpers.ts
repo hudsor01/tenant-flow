@@ -57,8 +57,11 @@ export type TrendUnit = "percent" | "points";
  * narrated label:
  * - `unavailable`: the server states no window (a body before 20261110123118,
  *   whose figure is no change), so the chip says so and shows no figure;
- * - `no-prior`: there was no earlier figure (percentChange null), so there is
- *   no percent to show: "No rent scheduled 30 days ago";
+ * - `no-prior`: there was no earlier figure (percentChange null, or an
+ *   earlier figure of 0), so there is no percent to show: "No rent scheduled
+ *   30 days ago";
+ * - `unchanged`: the figure is the earlier one ("Unchanged vs. 30 days ago"),
+ *   never a "0%" or "0.0 pts" chip;
  * - `change`: the figure ("+12%", or "−25.0 pts" in points as the analytics
  *   overview's occupancy tile prints it) and the window it computes
  *   ("vs. 30 days ago", from the trend's own window).
@@ -66,6 +69,7 @@ export type TrendUnit = "percent" | "points";
 export type TrendChip =
 	| { readonly kind: "unavailable"; readonly text: string }
 	| { readonly kind: "no-prior"; readonly text: string }
+	| { readonly kind: "unchanged"; readonly windowLabel: string }
 	| {
 			readonly kind: "change";
 			readonly figure: string;
@@ -87,29 +91,38 @@ export function describeTrend(
 		return { kind: "unavailable", text: "Change unavailable" };
 	}
 	const days = windowDays(trend.window);
+	const windowLabel = trendWindowLabel(days);
+	// QA 2026-11-29 F43: no change is said in words ("Unchanged vs. 30 days
+	// ago", as the narrated label says it), never as a "0%" or "0.0 pts" chip.
 	if (unit === "points") {
+		if (trend.change === 0) return { kind: "unchanged", windowLabel };
 		const points = Math.abs(Math.round(trend.change * 10) / 10);
 		return {
 			kind: "change",
 			figure: `${formatSignedOneDecimal(trend.change)} pts`,
 			spokenFigure: formatCount(points, "point"),
-			windowLabel: trendWindowLabel(days),
+			windowLabel,
 		};
 	}
-	// A non-finite percent (NaN from a stale row) is no figure either, never
-	// a fabricated 0% (WR-02).
-	if (trend.percentChange === null || !Number.isFinite(trend.percentChange)) {
+	// A change from zero has no percentage (QA 2026-11-29 F43). The RPC sends
+	// a null percentChange then, but a body or a persisted cache entry that
+	// sent 0 beside an earlier figure of 0 printed "0% vs. 30 days ago", so the
+	// earlier figure decides too. A non-finite percent (NaN from a stale row)
+	// is no figure either, never a fabricated 0% (WR-02).
+	const percent = trend.percentChange;
+	if (trend.previous === 0 || percent === null || !Number.isFinite(percent)) {
 		return {
 			kind: "no-prior",
 			text: `${noPriorText} ${formatCount(days, "day")} ago`,
 		};
 	}
-	const pct = Math.abs(Math.round(trend.percentChange));
+	if (trend.change === 0) return { kind: "unchanged", windowLabel };
+	const pct = Math.abs(Math.round(percent));
 	return {
 		kind: "change",
-		figure: formatTrendPercent(trend.percentChange),
+		figure: formatTrendPercent(percent),
 		spokenFigure: `${pct} percent`,
-		windowLabel: trendWindowLabel(days),
+		windowLabel,
 	};
 }
 
@@ -277,7 +290,9 @@ export function buildTileAriaLabel(input: BuildTileAriaLabelInput): string {
 			input.trendUnit ?? "percent",
 			input.noPriorText ?? "No prior figure",
 		);
-		if (chip.kind !== "change") {
+		if (chip.kind === "unchanged") {
+			parts.push(`Unchanged ${chip.windowLabel}.`);
+		} else if (chip.kind !== "change") {
 			parts.push(`${chip.text}.`);
 		} else if (input.trend.trend === "stable") {
 			parts.push(`Unchanged ${chip.windowLabel}.`);

@@ -2,6 +2,7 @@
 
 import { ArrowDown, ArrowUp, Minus } from "lucide-react";
 import dynamic from "next/dynamic";
+import type { ReactNode } from "react";
 import { BlurFade } from "#components/ui/blur-fade";
 import { NumberTicker } from "#components/ui/number-ticker";
 import { Skeleton } from "#components/ui/skeleton";
@@ -42,10 +43,25 @@ const KpiSparkline = dynamic(
 // row's 24px padding: the ticker's $1,234,567 is 176.61px (66.2-39 fix round
 // 4, Part 8c; at 180px, six tiles in the 1280px row with the rail collapsed
 // left a value 134px).
+//
+// QA 2026-11-29 F43: the row holds seven tiles (the six below and the
+// dashboard's collection rate), so a track is at least a quarter of the row
+// (less its three 1rem gaps): four columns at most, 4 + 3 on a desktop row,
+// where six columns left one tile alone on a second row. `auto-rows-fr` gives
+// every row the tallest tile's height, so a row without a sparkline is as
+// tall as the row that has two.
 const GRID_CLASSES = cn(
-	"@container/kpi-bento grid gap-4",
-	"grid-cols-[repeat(auto-fit,minmax(14.5rem,1fr))]",
+	"@container/kpi-bento grid auto-rows-fr gap-4",
+	"grid-cols-[repeat(auto-fit,minmax(max(14.5rem,calc((100%-3rem)/4)),1fr))]",
 );
+
+/**
+ * A bento tile's own classes: it fills its cell, its rows pack at the top,
+ * and its padding steps up with the row. A tile the row is handed
+ * (`extraTile`) takes the same classes, so it reads as one of the row's.
+ */
+export const KPI_TILE_CLASS =
+	"h-full content-start @4xl/kpi-bento:p-6 transition-colors duration-200";
 
 function TrendArrow({ direction }: { direction: "up" | "down" | "stable" }) {
 	if (direction === "up") {
@@ -104,7 +120,7 @@ function KpiSkeletonTile({ hasSparkline }: { hasSparkline: boolean }) {
 	);
 }
 
-function KpiSkeletonGrid() {
+function KpiSkeletonGrid({ extraTile }: { extraTile?: ReactNode }) {
 	const hasSparkline = [true, true, false, false, false, false];
 	return (
 		// WR-03 cycle-1 fix: dropped `role="list"` from the skeleton grid (no
@@ -123,6 +139,7 @@ function KpiSkeletonGrid() {
 				{hasSparkline.map((sparkline, idx) => (
 					<KpiSkeletonTile key={`skeleton-${idx}`} hasSparkline={sparkline} />
 				))}
+				{extraTile ? <div className="h-full">{extraTile}</div> : null}
 			</div>
 		</section>
 	);
@@ -313,7 +330,14 @@ function KpiTile({ tile }: { tile: KpiTileConfig }) {
 		: null;
 	const trendChip =
 		tile.trend && chip ? (
-			chip.kind === "change" ? (
+			chip.kind === "unchanged" ? (
+				// QA 2026-11-29 F43: no change is a word, not a "0%" figure.
+				<StatTrend trend="neutral">
+					<TrendArrow direction="stable" />
+					<span>Unchanged</span>
+					<span className="text-muted-foreground">{chip.windowLabel}</span>
+				</StatTrend>
+			) : chip.kind === "change" ? (
 				<StatTrend
 					trend={tile.trend.trend === "stable" ? "neutral" : tile.trend.trend}
 					className={cn(tile.trend.trend === "down" && "text-warning-text!")}
@@ -331,7 +355,7 @@ function KpiTile({ tile }: { tile: KpiTileConfig }) {
 		) : null;
 	return (
 		<Stat
-			className="h-full content-start @4xl/kpi-bento:p-6 transition-colors duration-200"
+			className={KPI_TILE_CLASS}
 			// A generic div cannot be named, so the narrated label needs a role
 			// that can (66.2-39).
 			role="group"
@@ -373,11 +397,19 @@ export function KpiBentoRow({
 	stats,
 	metricTrends,
 	timeSeries,
-}: KpiBentoRowProps) {
+	extraTile,
+}: KpiBentoRowProps & {
+	/**
+	 * A tile that loads its own data (the dashboard's collection rate), the
+	 * row's last: a tile of the same grid, not a card on a row of its own
+	 * (QA 2026-11-29 F43). Give it {@link KPI_TILE_CLASS}.
+	 */
+	extraTile?: ReactNode;
+}) {
 	const reducedMotion = useReducedMotion();
 
 	if (isLoading || !stats || !metricTrends || !timeSeries) {
-		return <KpiSkeletonGrid />;
+		return <KpiSkeletonGrid extraTile={extraTile} />;
 	}
 
 	const tiles = buildKpiTileConfigs(stats, metricTrends, timeSeries);
@@ -408,6 +440,17 @@ export function KpiBentoRow({
 						)}
 					</div>
 				))}
+				{extraTile ? (
+					<div role="listitem" className="h-full">
+						{reducedMotion ? (
+							extraTile
+						) : (
+							<BlurFade delay={7} duration={500} className="h-full">
+								{extraTile}
+							</BlurFade>
+						)}
+					</div>
+				) : null}
 			</div>
 		</section>
 	);

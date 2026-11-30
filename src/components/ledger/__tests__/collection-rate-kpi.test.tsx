@@ -3,8 +3,11 @@
  *
  * - Honest 0% + "start tracking" helper when nothing is scheduled
  * - Real rate + "Collected ÷ scheduled, this month" helper when it is
- * - The status ICON is a lucide svg, never `getCollectionRateStatus`'s
- *   placeholder label strings ("TARGET:", "[OK]", "WARNING:", "[DOWN]")
+ * - The status is a WORD in the muted body colour, never an icon (QA
+ *   2026-11-29 F43: it was the dashboard row's only tile with one) and never
+ *   `getCollectionRateStatus`'s placeholder label strings ("TARGET:", "[OK]",
+ *   "WARNING:", "[DOWN]") or vivid colour tokens
+ * - It takes the row's tile classes (className) in every state
  * - No-data state stays visually neutral instead of scoring a "Poor" grade
  * - Loading -> skeleton tile; error -> honest "Unavailable", never a number
  * - The rate is used as the 0-100 percent SQL already returned (no re-scaling)
@@ -105,20 +108,42 @@ describe("CollectionRateKpi", () => {
 		["Fair", 75],
 		["Poor", 40],
 	])(
-		"renders a lucide svg for the %s band, never the helper's label strings",
-		(_band, rate) => {
+		"states the %s band as a muted word, with no icon and no label strings",
+		(band, rate) => {
 			mockResult({ data: { scheduled: 1000, collected: 500, rate } });
 			const view = render(<CollectionRateKpi />);
 
-			const indicator = view.container.querySelector(
-				"[data-slot=stat-indicator]",
-			);
-			expect(indicator?.querySelector("svg")).not.toBeNull();
+			expect(
+				view.container.querySelector("[data-slot=stat-indicator]"),
+			).toBeNull();
+			expect(view.container.querySelector("svg")).toBeNull();
+			const chip = view.container.querySelector("[data-slot=stat-trend]");
+			expect(chip?.textContent).toBe(band);
+			expect(chip).toHaveClass("text-muted-foreground");
 			for (const placeholder of ["TARGET:", "[OK]", "WARNING:", "[DOWN]"]) {
 				expect(view.container.textContent).not.toContain(placeholder);
 			}
+			expect(view.container.innerHTML).not.toMatch(
+				/text-(success|info|warning|destructive)(\s|")/,
+			);
 		},
 	);
+
+	it("states no band with nothing scheduled", () => {
+		mockResult({ data: { scheduled: 0, collected: 0, rate: 0 } });
+		const view = render(<CollectionRateKpi />);
+		expect(view.container.querySelector("[data-slot=stat-trend]")).toBeNull();
+	});
+
+	it.each([
+		["loaded", { data: { scheduled: 1000, collected: 900, rate: 90 } }],
+		["pending", { data: undefined, isPending: true }],
+		["failed", { data: undefined, isError: true }],
+	] as const)("takes the row's tile classes when %s", (_state, result) => {
+		mockResult(result);
+		const view = render(<CollectionRateKpi className="row-tile-class" />);
+		expect(view.container.firstElementChild).toHaveClass("row-tile-class");
+	});
 
 	it("conveys the status word in the aria-label, not by colour alone", () => {
 		mockResult({ data: { scheduled: 1000, collected: 990, rate: 99 } });
