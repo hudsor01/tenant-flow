@@ -739,14 +739,15 @@ test.describe("detail and edit pages, and the flows", () => {
 		// A row menu's item opens a unit's edit route: the first row's, since
 		// the units list runs by property and unit number, not newest first
 		// (QA 2026-11-29 F23), and its link carries the row's ?property=.
-		for (const [path, href, menu, item] of [
-			["/units", "/units/new", null, null],
-			["/units", null, "Actions for unit ", "Edit Unit"],
-			["/maintenance", "/maintenance/new", null, null],
-			// The property's units table opens a unit's edit route (a modal over
-			// the property) from its row menu (QA 2026-11-28 C-02).
-			[`/properties/${property}`, null, "Actions for unit ", "Edit"],
-			[`/tenants/${tenant}`, `/tenants/${tenant}/edit`, null, null],
+		for (const [path, href, menu, item, link] of [
+			["/units", "/units/new", null, null, null],
+			["/units", null, "Actions for unit ", "Edit Unit", null],
+			["/maintenance", "/maintenance/new", null, null, null],
+			// Owner A's property has one unit: its single-unit card opens the
+			// unit's edit route, a modal over the property, from an "Edit unit"
+			// link (QA 2026-11-28 C-02; it was a button opening a panel).
+			[`/properties/${property}`, null, null, null, "Edit unit"],
+			[`/tenants/${tenant}`, `/tenants/${tenant}/edit`, null, null, null],
 		] as const) {
 			await page.goto(path);
 			await readReflow(page, "page");
@@ -758,10 +759,12 @@ test.describe("detail and edit pages, and the flows", () => {
 			if (href) await page.locator(`a[href="${href}"]`).first().click();
 			else if (item)
 				await page.getByRole("menuitem", { name: item, exact: true }).click();
+			else if (link)
+				await page.getByRole("link", { name: link, exact: true }).click();
 			await expect(page.getByRole("dialog")).toBeVisible();
 			failures.push(
 				...reflowFailures(
-					`${path} > ${href ?? `unit menu > ${item}`} (modal)`,
+					`${path} > ${href ?? (item ? `unit menu > ${item}` : link)} (modal)`,
 					await readReflow(page, "overlay"),
 				),
 			);
