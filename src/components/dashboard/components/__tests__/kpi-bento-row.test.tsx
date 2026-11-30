@@ -659,7 +659,9 @@ describe("KpiBentoRow", () => {
 		expect(
 			within(items[6] as HTMLElement).getByTestId("extra-tile"),
 		).toBeInTheDocument();
-		expect(list.className.split(/\s+/)).toContain("auto-rows-fr");
+		expect(list.className.split(/\s+/)).toContain(
+			"@min-[30rem]/kpi-row:auto-rows-fr",
+		);
 		expect(list.className).toContain(
 			"grid-cols-[repeat(auto-fit,minmax(max(14.5rem,calc((100%-3rem)/4)),1fr))]",
 		);

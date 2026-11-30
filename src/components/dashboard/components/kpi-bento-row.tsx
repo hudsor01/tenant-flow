@@ -47,11 +47,16 @@ const KpiSparkline = dynamic(
 // QA 2026-11-29 F43: the row holds seven tiles (the six below and the
 // dashboard's collection rate), so a track is at least a quarter of the row
 // (less its three 1rem gaps): four columns at most, 4 + 3 on a desktop row,
-// where six columns left one tile alone on a second row. `auto-rows-fr` gives
-// every row the tallest tile's height, so a row without a sparkline is as
-// tall as the row that has two.
+// where six columns left one tile alone on a second row. Where tiles sit side
+// by side (two tracks fit from 30rem of the row's section, `ROW_CONTAINER`,
+// which is this grid's width), `auto-rows-fr` gives every row the tallest
+// tile's height, so a row without a sparkline is as tall as the row that has two. In
+// one column each tile keeps its own height: equal rows there stood all seven
+// at sparkline height and pushed the rest of the dashboard down a phone's
+// screen (the tour's trends step landed below the viewport at 320px).
+const ROW_CONTAINER = "@container/kpi-row";
 const GRID_CLASSES = cn(
-	"@container/kpi-bento grid auto-rows-fr gap-4",
+	"@container/kpi-bento grid gap-4 @min-[30rem]/kpi-row:auto-rows-fr",
 	"grid-cols-[repeat(auto-fit,minmax(max(14.5rem,calc((100%-3rem)/4)),1fr))]",
 );
 
@@ -131,6 +136,7 @@ function KpiSkeletonGrid({ extraTile }: { extraTile?: ReactNode }) {
 			aria-labelledby="kpi-bento-heading"
 			aria-busy="true"
 			data-testid="kpi-bento-row-loading"
+			className={ROW_CONTAINER}
 		>
 			<h2 id="kpi-bento-heading" className="sr-only">
 				Portfolio summary
@@ -415,7 +421,11 @@ export function KpiBentoRow({
 	const tiles = buildKpiTileConfigs(stats, metricTrends, timeSeries);
 
 	return (
-		<section aria-labelledby="kpi-bento-heading" data-testid="kpi-bento-row">
+		<section
+			aria-labelledby="kpi-bento-heading"
+			data-testid="kpi-bento-row"
+			className={ROW_CONTAINER}
+		>
 			<h2 id="kpi-bento-heading" className="sr-only">
 				Portfolio summary
 			</h2>

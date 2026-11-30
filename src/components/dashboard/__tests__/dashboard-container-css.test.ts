@@ -106,16 +106,17 @@ describe("KPI grid declares its container through a utility", () => {
 
 // QA 2026-11-29 F43: the bento row holds seven tiles, so its tracks are at
 // least a quarter of the row (four columns at most, 4 + 3 on a desktop row)
-// and every row is the tallest tile's height.
+// and, once two tracks fit, every row is the tallest tile's height.
 describe("KPI grid caps its columns at four and gives its rows one height", () => {
 	const TRACKS =
 		"grid-cols-[repeat(auto-fit,minmax(max(14.5rem,calc((100%-3rem)/4)),1fr))]";
+	const ROWS = "@min-[30rem]/kpi-row:auto-rows-fr";
 
 	it(
 		"extracts, compiles and keeps both classes canonical",
 		async () => {
 			const engine = await projectEngine();
-			for (const candidate of [TRACKS, "auto-rows-fr"]) {
+			for (const candidate of [TRACKS, ROWS]) {
 				expect(engine.candidates).toContain(candidate);
 				expect(
 					engine.designSystem.canonicalizeCandidates([candidate], {
@@ -127,8 +128,9 @@ describe("KPI grid caps its columns at four and gives its rows one height", () =
 			expect(tracks).toContain(
 				"grid-template-columns: repeat(auto-fit,minmax(max(14.5rem, calc((100% - 3rem) / 4)),1fr))",
 			);
-			const [rows] = engine.designSystem.candidatesToCss(["auto-rows-fr"]);
+			const [rows] = engine.designSystem.candidatesToCss([ROWS]);
 			expect(rows).toContain("grid-auto-rows: minmax(0, 1fr)");
+			expect(rows).toMatch(/@container kpi-row \(width >= 30rem\)/);
 		},
 		ENGINE_TIMEOUT_MS,
 	);

@@ -80,8 +80,14 @@ export function PropertyCard({
 
 			{/* Content */}
 			<div className="p-4">
-				<h3 className="font-semibold text-foreground mb-1 truncate">
-					<Link href={href} className="hover:underline" title={property.name}>
+				{/* The link is the box that truncates: an inline link inside a
+				    truncating h3 was clipped but ran past the card at 320px. */}
+				<h3 className="font-semibold text-foreground mb-1">
+					<Link
+						href={href}
+						className="block truncate hover:underline"
+						title={property.name}
+					>
 						{property.name}
 					</Link>
 				</h3>
