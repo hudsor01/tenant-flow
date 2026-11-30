@@ -3013,6 +3013,7 @@ export type Database = {
 				Returns: undefined;
 			};
 			anonymize_old_rental_applications: { Args: never; Returns: number };
+			assert_owner_can_write: { Args: never; Returns: boolean };
 			audit_for_all_policies: {
 				Args: { p_role: string };
 				Returns: {
@@ -3175,6 +3176,10 @@ export type Database = {
 			decode_error_level: { Args: { elevel: number }; Returns: string };
 			expire_leases: { Args: never; Returns: undefined };
 			expire_trials: { Args: never; Returns: number };
+			generate_lease_rent_charges: {
+				Args: { p_lease_id: string };
+				Returns: number;
+			};
 			generate_rent_charges: { Args: never; Returns: number };
 			get_application_context: {
 				Args: { p_token_hash: string };
@@ -3512,6 +3517,7 @@ export type Database = {
 				};
 				Returns: string;
 			};
+			maintenance_status_label: { Args: { p_status: string }; Returns: string };
 			match_blog_rag_chunks: {
 				Args: { match_count?: number; query_embedding: string };
 				Returns: {
@@ -3531,6 +3537,7 @@ export type Database = {
 					used: number;
 				}[];
 			};
+			owner_can_write: { Args: never; Returns: boolean };
 			pg_stat_monitor_internal: {
 				Args: { showtext: boolean };
 				Returns: Record<string, unknown>[];
