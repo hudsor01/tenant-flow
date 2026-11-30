@@ -457,23 +457,23 @@ export function buildFinancialAnalyticsTable(
 		),
 		valueRow(
 			"Payment Summary",
-			"Late fees cumulative",
+			"Late fees charged",
 			money(numberOrZero(billing["lateFeeTotal"])),
 		),
 		valueRow(
 			"Payment Summary",
-			"Unpaid invoice total",
+			"Unpaid balance",
 			money(numberOrZero(billing["unpaidTotal"])),
 		),
 		valueRow(
 			"Payment Summary",
-			"Outstanding invoices",
+			"Unpaid charges",
 			numberOrZero(billing["unpaidCount"]),
 			"plain",
 		),
 		valueRow(
 			"Payment Summary",
-			"Tenants monitored",
+			"Active tenants",
 			numberOrZero(billing["tenantCount"]),
 			"plain",
 		),
