@@ -18,7 +18,7 @@ import {
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import { unitColumns } from "#app/(owner)/properties/units/columns";
+import { unitColumns } from "#app/(owner)/units/columns";
 import { DataTableViewOptions } from "#components/data-table/data-table-view-options";
 import { columns as maintenanceColumns } from "#components/maintenance/table/columns";
 import { render } from "#test/utils/test-render";
@@ -74,28 +74,28 @@ describe("each table's View menu names its columns", () => {
 			>("@tanstack/react-query");
 			return {
 				...actual,
-				useQuery: () => ({
-					data: {
-						data: [
-							{
-								id: "u1",
-								property_id: "p1",
-								owner_user_id: "owner-1",
-								unit_number: "4B",
-								bedrooms: 2,
-								bathrooms: 1,
-								square_feet: 850,
-								rent_amount: 1500,
-								rent_currency: "USD",
-								rent_period: "month",
-								status: "occupied",
-								created_at: "2026-01-01T00:00:00Z",
-								updated_at: "2026-01-01T00:00:00Z",
-								propertyName: "Maple Court",
-							},
-						],
-						total: 1,
-					},
+				// The page reads every unit (`allUnits`) and the unit stats.
+				useQuery: ({ queryKey }: { queryKey: readonly unknown[] }) => ({
+					data: queryKey.includes("stats")
+						? undefined
+						: [
+								{
+									id: "u1",
+									property_id: "p1",
+									owner_user_id: "owner-1",
+									unit_number: "4B",
+									bedrooms: 2,
+									bathrooms: 1,
+									square_feet: 850,
+									rent_amount: 1500,
+									rent_currency: "USD",
+									rent_period: "month",
+									status: "occupied",
+									created_at: "2026-01-01T00:00:00Z",
+									updated_at: "2026-01-01T00:00:00Z",
+									propertyName: "Maple Court",
+								},
+							],
 					isLoading: false,
 					error: null,
 				}),
@@ -114,15 +114,7 @@ describe("each table's View menu names its columns", () => {
 			within(list)
 				.getAllByRole("option")
 				.map((option) => option.textContent),
-		).toEqual([
-			"Unit Number",
-			"Property",
-			"Bedrooms",
-			"Bathrooms",
-			"Square Feet",
-			"Rent Amount",
-			"Status",
-		]);
+		).toEqual(["Bedrooms", "Bathrooms", "Size", "Rent", "Status"]);
 		vi.doUnmock("@tanstack/react-query");
 		vi.doUnmock("#hooks/api/use-unit");
 	});

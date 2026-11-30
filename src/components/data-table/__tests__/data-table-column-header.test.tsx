@@ -19,7 +19,7 @@ import {
 } from "@tanstack/react-table";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { unitColumns } from "#app/(owner)/properties/units/columns";
+import { unitColumns } from "#app/(owner)/units/columns";
 import {
 	DataTableColumnHeader,
 	getAriaSort,

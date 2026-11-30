@@ -314,43 +314,40 @@ describe("each record is named instead", () => {
 
 	it("names each unit's property on the units page", async () => {
 		const unitsResult = {
-			data: {
-				data: [
-					{
-						id: "u1",
-						property_id: "3f2a9c1e-0000-4000-8000-000000000001",
-						owner_user_id: "owner-1",
-						unit_number: "4B",
-						bedrooms: 2,
-						bathrooms: 1,
-						square_feet: 850,
-						rent_amount: 1500,
-						rent_currency: "USD",
-						rent_period: "month",
-						status: "occupied",
-						created_at: "2026-01-01T00:00:00Z",
-						updated_at: "2026-01-01T00:00:00Z",
-						propertyName: "Maple Court",
-					},
-					{
-						id: "u2",
-						property_id: "3f2a9c1e-0000-4000-8000-00000000dead",
-						owner_user_id: "owner-1",
-						unit_number: "2B",
-						bedrooms: 1,
-						bathrooms: 1,
-						square_feet: 600,
-						rent_amount: 1100,
-						rent_currency: "USD",
-						rent_period: "month",
-						status: "available",
-						created_at: "2026-01-01T00:00:00Z",
-						updated_at: "2026-01-01T00:00:00Z",
-						propertyName: "Gamma Flats (deleted)",
-					},
-				],
-				total: 2,
-			},
+			data: [
+				{
+					id: "u1",
+					property_id: "3f2a9c1e-0000-4000-8000-000000000001",
+					owner_user_id: "owner-1",
+					unit_number: "4B",
+					bedrooms: 2,
+					bathrooms: 1,
+					square_feet: 850,
+					rent_amount: 1500,
+					rent_currency: "USD",
+					rent_period: "month",
+					status: "occupied",
+					created_at: "2026-01-01T00:00:00Z",
+					updated_at: "2026-01-01T00:00:00Z",
+					propertyName: "Maple Court",
+				},
+				{
+					id: "u2",
+					property_id: "3f2a9c1e-0000-4000-8000-00000000dead",
+					owner_user_id: "owner-1",
+					unit_number: "2B",
+					bedrooms: 1,
+					bathrooms: 1,
+					square_feet: 600,
+					rent_amount: 1100,
+					rent_currency: "USD",
+					rent_period: "month",
+					status: "available",
+					created_at: "2026-01-01T00:00:00Z",
+					updated_at: "2026-01-01T00:00:00Z",
+					propertyName: "Gamma Flats (deleted)",
+				},
+			],
 			isLoading: false,
 			error: null,
 		};
@@ -362,7 +359,11 @@ describe("each record is named instead", () => {
 			>("@tanstack/react-query");
 			return {
 				...actual,
-				useQuery: () => unitsResult,
+				// The page reads every unit (`allUnits`) and the unit stats.
+				useQuery: ({ queryKey }: { queryKey: readonly unknown[] }) =>
+					queryKey.includes("stats")
+						? { data: undefined, isLoading: false, error: null }
+						: unitsResult,
 			};
 		});
 		vi.doMock("#hooks/api/use-unit", () => ({

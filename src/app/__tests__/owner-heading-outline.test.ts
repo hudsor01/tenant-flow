@@ -20,7 +20,6 @@ const SECTION_FILES = [
 	"src/app/(owner)/analytics/financial/page.tsx",
 	"src/app/(owner)/analytics/overview/page.tsx",
 	"src/app/(owner)/analytics/property-performance/page.tsx",
-	"src/app/(owner)/properties/units/page.tsx",
 	"src/app/(owner)/reports/expenses/_components/expense-category-breakdown.tsx",
 	"src/app/(owner)/reports/balance-sheet/balance-section.tsx",
 	"src/app/(owner)/reports/balance-sheet/equity-section.tsx",
@@ -58,13 +57,21 @@ describe("owner section headings", () => {
 		});
 	}
 
-	it("puts the units page's h1 before its tiles' h2s", () => {
-		const source = readFileSync(
-			join(ROOT, "src/app/(owner)/properties/units/page.tsx"),
+	// The units list's tiles are Stat tiles now, whose labels are no headings
+	// (QA 2026-11-29 F20, F21): the page's one heading is its h1.
+	it("gives the units page an h1 and its tiles no heading", () => {
+		const page = readFileSync(
+			join(ROOT, "src/app/(owner)/units/page.tsx"),
 			"utf8",
 		);
-		expect(source.indexOf("<h1")).toBeGreaterThan(-1);
-		expect(source.indexOf("<h1")).toBeLessThan(source.indexOf("<h2"));
+		const tiles = readFileSync(
+			join(ROOT, "src/app/(owner)/units/units-stat-cards.tsx"),
+			"utf8",
+		);
+		expect(page).toMatch(/<h1[\s>]/);
+		expect(page).not.toMatch(/<h[2-6][\s>]/);
+		expect(tiles).not.toMatch(/<h[1-6][\s>]/);
+		expect(tiles).toContain("<StatLabel>");
 	});
 
 	// Neither pin may be inert: each compiles to the declaration an h3 gets

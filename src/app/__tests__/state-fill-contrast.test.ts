@@ -595,7 +595,6 @@ describe("text inside a tint keeps 4.5:1 over every fill under it (66.2-39 fix r
  */
 const FADED_MARKS: Reviewed[] = [
 	...[
-		["src/app/(owner)/properties/units/page.tsx", "text-muted-foreground/50"],
 		[
 			"src/components/dashboard/components/portfolio-data-table.tsx",
 			"text-muted-foreground/40",

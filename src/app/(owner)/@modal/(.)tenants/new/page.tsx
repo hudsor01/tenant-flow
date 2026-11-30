@@ -65,8 +65,10 @@ function AddTenantModalBody() {
 	const { data: propertiesResponse, isPending: propertiesPending } = useQuery(
 		propertyQueries.list(),
 	);
-	const { data: unitsResponse, isPending: unitsPending } = useQuery(
-		unitQueries.list(),
+	// Every unit, in unit-number order (QA 2026-11-29 F23): `list()` held the
+	// 50 newest, in creation order, so the unit picker missed the rest.
+	const { data: unitsData, isPending: unitsPending } = useQuery(
+		unitQueries.allUnits(),
 	);
 	const applicationQuery = useQuery(applicationQueries.detail(applicationId));
 	// UI-SPEC §B-6: the duplicate-tenant check belongs on the DESTINATION page,
@@ -78,7 +80,7 @@ function AddTenantModalBody() {
 	);
 
 	const properties = propertiesResponse?.data ?? [];
-	const units = unitsResponse?.data ?? [];
+	const units = unitsData ?? [];
 
 	// A query that is not enabled stays `isPending` forever, so the wait is gated
 	// on there actually being an id — otherwise opening the modal without an

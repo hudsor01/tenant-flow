@@ -131,7 +131,7 @@ vi.mock("#hooks/api/use-unit", () => ({
 		data: MOCK_UNITS,
 		isLoading: false,
 	}),
-	useUnitList: () => ({
+	useAllUnits: () => ({
 		data: MOCK_UNITS,
 		isLoading: false,
 	}),

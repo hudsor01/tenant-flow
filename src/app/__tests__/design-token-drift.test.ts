@@ -444,7 +444,7 @@ describe("no chart or meter mark reads a token under 3:1 on the card (66.2-39 VD
 			"src/components/dashboard/chart-area-interactive.tsx",
 			"src/components/dashboard/components/kpi-helpers.ts",
 			"src/app/(owner)/analytics/overview/page.tsx",
-			"src/app/(owner)/properties/units/page.tsx",
+			"src/app/(owner)/units/page.tsx",
 		]) {
 			expect(scanned).toContain(rel);
 		}

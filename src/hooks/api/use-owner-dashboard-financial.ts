@@ -92,8 +92,9 @@ export type FinancialTimeRange = "3m" | "6m" | "1y";
 // post-#749 repair migration (20260528231201_repair_analytics_rpcs.sql).
 // Was previously typed as `FinancialMetrics` with a `.period` key, but
 // the RPC has never emitted `period` -- it emits `month` (YYYY-MM string).
-// The mismatch crashed `<ChartAreaInteractive>` on `/properties/units`
-// and `/analytics/overview` with "Cannot read properties of undefined
+// The mismatch crashed `<ChartAreaInteractive>` on `/analytics/overview`
+// and `/properties/units` (which no longer embeds it: QA 2026-11-29 F21
+// folded that page into `/units`) with "Cannot read properties of undefined
 // (reading 'localeCompare')" until cycle-1 review caught it.
 interface RevenueTrendRow {
 	month: string;

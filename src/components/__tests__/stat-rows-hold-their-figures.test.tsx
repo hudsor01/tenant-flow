@@ -871,10 +871,10 @@ describe("stat tiles hold their figures", () => {
 		// Controls: rows the source shows in each shape the walk follows.
 		for (const expected of [
 			// tiles written out in the grid
-			"src/app/(owner)/properties/units/page.tsx",
 			"src/components/properties/property-stats-section.tsx",
 			// a .map() over tiles
 			"src/app/(owner)/leases/leases-stat-cards.tsx",
+			"src/app/(owner)/units/units-stat-cards.tsx",
 			// a component of the same file (StatCard, MetricCard)
 			"src/components/bulk-import/bulk-import-result-panel.tsx",
 			"src/components/ledger/ledger-balance-strip.tsx",
@@ -928,7 +928,7 @@ describe("stat tiles hold their figures", () => {
 				"src/components/reports/sections/year-end-report-section.tsx",
 				"src/components/analytics/owner-payment-summary.tsx",
 				"src/components/sections/hero-dashboard-mockup.tsx",
-				"src/app/(owner)/properties/units/page.tsx",
+				"src/app/(owner)/units/units-stat-cards.tsx",
 			]),
 		);
 		for (const { file } of CUSTOM_ROWS) {

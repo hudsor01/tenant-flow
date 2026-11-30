@@ -10,7 +10,7 @@ import {
 	useMaintenanceRequestUpdateMutation,
 } from "#hooks/api/use-maintenance";
 import { usePropertyList } from "#hooks/api/use-properties";
-import { useUnitList } from "#hooks/api/use-unit";
+import { useAllUnits } from "#hooks/api/use-unit";
 import { useCurrentUser } from "#hooks/use-current-user";
 import { useMaintenanceForm } from "#hooks/use-maintenance-form";
 import { cn } from "#lib/utils";
@@ -49,7 +49,7 @@ export function MaintenanceForm({
 
 	const { data: propertiesData, isLoading: propertiesLoading } =
 		usePropertyList();
-	const { data: unitsData, isLoading: unitsLoading } = useUnitList();
+	const { data: unitsData, isLoading: unitsLoading } = useAllUnits();
 
 	const extendedRequest = request as MaintenanceRequestWithExtras | undefined;
 

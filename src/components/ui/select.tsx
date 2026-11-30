@@ -38,9 +38,10 @@
  * - SelectTrigger is capped at its container's width (`max-w-full`, with a
  *   definite `min-w-11` so the cap holds in grid and flex cells, where an
  *   automatic minimum would keep the text's width), where upstream's `w-fit`
- *   with `whitespace-nowrap` grows to the selected label: /properties/units'
- *   Add Unit dialog at 390 drew its property trigger 285px wide in a 150px
- *   column, 94px past the viewport.
+ *   with `whitespace-nowrap` grows to the selected label: the Add Unit dialog
+ *   of /properties/units (since folded into /units, QA 2026-11-29 F21) at 390
+ *   drew its property trigger 285px wide in a 150px column, 94px past the
+ *   viewport.
  */
 import { CheckIcon, ChevronDownIcon, ChevronUpIcon } from "lucide-react";
 import { Select as SelectPrimitive } from "radix-ui";

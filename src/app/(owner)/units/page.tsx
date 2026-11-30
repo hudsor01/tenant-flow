@@ -1,33 +1,14 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import type { ColumnDef } from "@tanstack/react-table";
-import { Edit, Home, MoreVertical, Trash2 } from "lucide-react";
+import { Home, Plus } from "lucide-react";
 import Link from "next/link";
 import { useRef, useState } from "react";
 import { DataTable } from "#components/data-table/data-table";
 import { DataTableToolbar } from "#components/data-table/data-table-toolbar";
+import { UnitDeleteDialog } from "#components/properties/property-units-delete-dialog";
 import { OwnerErrorBox } from "#components/shared/owner-error-box";
-import {
-	AlertDialog,
-	AlertDialogAction,
-	AlertDialogCancel,
-	AlertDialogContent,
-	AlertDialogDescription,
-	AlertDialogFooter,
-	AlertDialogHeader,
-	AlertDialogTitle,
-} from "#components/ui/alert-dialog";
-import { Badge } from "#components/ui/badge";
 import { Button } from "#components/ui/button";
-import {
-	DropdownMenu,
-	DropdownMenuContent,
-	DropdownMenuItem,
-	DropdownMenuLabel,
-	DropdownMenuSeparator,
-	DropdownMenuTrigger,
-} from "#components/ui/dropdown-menu";
 import {
 	Empty,
 	EmptyDescription,
@@ -35,198 +16,77 @@ import {
 	EmptyMedia,
 	EmptyTitle,
 } from "#components/ui/empty";
-import { IconButton } from "#components/ui/icon-button";
 import { Skeleton } from "#components/ui/skeleton";
 import { type UnitListRow, unitQueries } from "#hooks/api/query-keys/unit-keys";
 import { useDeleteUnitMutation } from "#hooks/api/use-unit";
 import { useClientDataTable } from "#hooks/use-client-data-table";
 import { useDeleteFocusReturn } from "#hooks/use-delete-focus-return";
-import {
-	UNIT_STATUS_LABELS,
-	unitStatusLabel,
-} from "#lib/constants/status-types";
-import { formatCurrency } from "#lib/utils/currency";
-import type { Unit } from "#types/core";
+import { createLogger } from "#lib/frontend-logger";
+import { unitColumns } from "./columns";
+import { UnitsStatCards } from "./units-stat-cards";
 
+const logger = createLogger({ component: "UnitsPage" });
+
+const NO_UNIT_STATS = {
+	total: 0,
+	occupied: 0,
+	vacant: 0,
+	maintenance: 0,
+	occupancyRate: 0,
+};
+
+/**
+ * The one units list (QA 2026-11-29 F21). /properties/units ("Unit
+ * Management") listed the same units with its own tiles and the dashboard's
+ * revenue chart; it now redirects here, and its tiles (rebuilt on the Stat
+ * primitive, F20), table and row actions live on this page. Every unit loads,
+ * grouped by property and in unit-number order (F23): `list({ limit: 100 })`
+ * showed the newest 100 in creation order.
+ */
 export default function UnitsPage() {
-	const [deleteunit_id, setDeleteunit_id] = useState<string | null>(null);
-	const deleteUnitMutation = useDeleteUnitMutation();
-	// C-01: the deleted row's actions menu leaves with the row, so a confirmed
-	// delete sends focus to the unit list region.
+	const {
+		data: unitsData,
+		isLoading,
+		error,
+	} = useQuery(unitQueries.allUnits());
+	const { data: unitsStats } = useQuery(unitQueries.stats());
+
+	// C-01: one confirmation for the page, not one per row. A row's actions
+	// menu leaves the list with the row it deletes, so a confirmed delete
+	// sends focus to the unit list region, which outlives the empty state.
+	const [unitToDelete, setUnitToDelete] = useState<UnitListRow | null>(null);
+	const deleteUnit = useDeleteUnitMutation();
 	const listRegionRef = useRef<HTMLDivElement>(null);
 	const deleteFocus = useDeleteFocusReturn(listRegionRef);
 
-	// Fetch all units (filtering handled by DataTable)
-	const {
-		data: unitsResponse,
-		isLoading,
-		error,
-	} = useQuery(unitQueries.list({ limit: 100 }));
+	const units = unitsData ?? [];
 
-	const units = unitsResponse?.data ?? [];
-	// The confirmation names the unit it deletes.
-	const unitToDeleteNumber =
-		units.find((unit) => unit.id === deleteunit_id)?.unit_number ?? null;
-
-	const handleDeleteClick = (unit_id: string) => {
-		setDeleteunit_id(unit_id);
-	};
-
-	const handleDeleteConfirm = () => {
-		if (deleteunit_id) {
-			deleteFocus.markConfirmed();
-			deleteUnitMutation.mutate(deleteunit_id, {
-				onSuccess: () => {
-					setDeleteunit_id(null);
+	const handleDeleteConfirm = async () => {
+		if (!unitToDelete) return;
+		deleteFocus.markConfirmed();
+		try {
+			await deleteUnit.mutateAsync(unitToDelete.id);
+			// FORMFIX-08: useDeleteUnitMutation's createMutationCallbacks fires the
+			// single success toast; no form-level duplicate.
+			setUnitToDelete(null);
+		} catch (error) {
+			// FORMFIX-08: the mutation's onError surfaces the single error toast; only log.
+			logger.error("Unit deletion operation failed", {
+				action: "unit_delete_failed",
+				metadata: {
+					unit_id: unitToDelete.id,
+					unit_number: unitToDelete.unit_number,
+					error: error instanceof Error ? error.message : String(error),
 				},
 			});
 		}
 	};
 
-	const getStatusBadge = (status: Unit["status"]) => {
-		const variants: Record<
-			Unit["status"],
-			"default" | "secondary" | "destructive" | "outline"
-		> = {
-			available: "secondary",
-			occupied: "default",
-			maintenance: "destructive",
-			reserved: "outline",
-		};
-
-		return <Badge variant={variants[status]}>{unitStatusLabel(status)}</Badge>;
-	};
-
-	const columns: ColumnDef<UnitListRow>[] = [
-		{
-			id: "unit_number",
-			accessorKey: "unit_number",
-			header: "Unit Number",
-			meta: {
-				label: "Unit Number",
-				variant: "text",
-				placeholder: "Search unit number...",
-			},
-			enableColumnFilter: true,
-			cell: ({ row }) => (
-				<span className="font-medium">{row.original.unit_number}</span>
-			),
-		},
-		{
-			// Each unit's property by name, from the list's own embed: the column
-			// printed the first eight characters of its id ("Property ID:
-			// 3f2a9c1e..."), and a lookup in the select options (active
-			// properties only) left a deleted property's units with none.
-			accessorKey: "property_id",
-			header: "Property",
-			meta: { label: "Property" },
-			cell: ({ row }) => (
-				<span className="text-muted-foreground">
-					{row.original.propertyName ?? "-"}
-				</span>
-			),
-		},
-		{
-			id: "bedrooms",
-			accessorKey: "bedrooms",
-			header: "Bedrooms",
-			meta: {
-				label: "Bedrooms",
-				variant: "number",
-			},
-			enableColumnFilter: true,
-		},
-		{
-			id: "bathrooms",
-			accessorKey: "bathrooms",
-			header: "Bathrooms",
-			meta: {
-				label: "Bathrooms",
-				variant: "number",
-			},
-			enableColumnFilter: true,
-		},
-		{
-			id: "square_feet",
-			accessorKey: "square_feet",
-			header: "Square Feet",
-			meta: {
-				label: "Square Feet",
-				variant: "number",
-			},
-			enableColumnFilter: true,
-			cell: ({ row }) =>
-				row.original.square_feet ? `${row.original.square_feet} sq ft` : "-",
-		},
-		{
-			id: "rent_amount",
-			accessorKey: "rent_amount",
-			header: "Rent",
-			meta: {
-				label: "Rent Amount",
-				variant: "number",
-			},
-			enableColumnFilter: true,
-			cell: ({ row }) =>
-				row.original.rent_amount
-					? `${formatCurrency(row.original.rent_amount, { minimumFractionDigits: 0, maximumFractionDigits: 0 })}/mo`
-					: "-",
-		},
-		{
-			id: "status",
-			accessorKey: "status",
-			header: "Status",
-			meta: {
-				label: "Status",
-				variant: "select",
-				options: (
-					["available", "occupied", "maintenance", "reserved"] as const
-				).map((value) => ({ label: UNIT_STATUS_LABELS[value], value })),
-			},
-			enableColumnFilter: true,
-			cell: ({ row }) => getStatusBadge(row.original.status),
-		},
-		{
-			id: "actions",
-			cell: ({ row }) => {
-				const unit = row.original;
-				return (
-					<DropdownMenu>
-						<DropdownMenuTrigger asChild>
-							<IconButton
-								variant="ghost"
-								label={`Actions for unit ${unit.unit_number}`}
-							>
-								<MoreVertical className="size-4" aria-hidden="true" />
-							</IconButton>
-						</DropdownMenuTrigger>
-						<DropdownMenuContent align="end">
-							<DropdownMenuLabel>Actions</DropdownMenuLabel>
-							<DropdownMenuItem asChild>
-								<Link href={`/units/${unit.id}/edit`}>
-									<Edit className="mr-2 size-4" />
-									Edit Unit
-								</Link>
-							</DropdownMenuItem>
-							<DropdownMenuSeparator />
-							<DropdownMenuItem
-								disabled={unit.status === "occupied"}
-								onClick={() => handleDeleteClick(unit.id)}
-								variant="destructive"
-							>
-								<Trash2 className="mr-2 size-4" />
-								Delete
-							</DropdownMenuItem>
-						</DropdownMenuContent>
-					</DropdownMenu>
-				);
-			},
-		},
-	];
-
 	const { table } = useClientDataTable({
 		data: units,
-		columns,
+		columns: unitColumns,
+		meta: { onRowDelete: setUnitToDelete },
+		enableRowSelection: false,
 		initialState: {
 			pagination: {
 				pageIndex: 0,
@@ -270,20 +130,21 @@ export default function UnitsPage() {
 	return (
 		<div className="p-6 lg:p-8 space-y-6">
 			{/* Header */}
-			<div className="flex-between">
+			<div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
 				<div>
 					<h1 className="typography-h1">Units</h1>
 					<p className="mb-0 text-muted-foreground">
 						Manage your rental units across all properties
 					</p>
 				</div>
-				<Button asChild>
-					<Link href="/units/new">Add Unit</Link>
-				</Button>
+				<AddUnitLink />
 			</div>
 
-			{/* DataTable with Toolbar. tabIndex -1: where focus lands after a
-			    confirmed delete (C-01). */}
+			<UnitsStatCards stats={unitsStats ?? NO_UNIT_STATS} />
+
+			{/* tabIndex -1: where focus lands after a confirmed delete (C-01);
+			    it holds the empty state too, so it outlives the last unit's
+			    delete. */}
 			<div
 				ref={listRegionRef}
 				role="region"
@@ -310,36 +171,29 @@ export default function UnitsPage() {
 				)}
 			</div>
 
-			{/* Delete Confirmation Dialog */}
-			<AlertDialog
-				open={!!deleteunit_id}
-				onOpenChange={() => setDeleteunit_id(null)}
-			>
-				<AlertDialogContent {...deleteFocus.contentProps}>
-					<AlertDialogHeader>
-						<AlertDialogTitle>
-							{unitToDeleteNumber
-								? `Delete unit ${unitToDeleteNumber}?`
-								: "Delete this unit?"}
-						</AlertDialogTitle>
-						{/* A soft delete (status 'inactive'), not a permanent one. */}
-						<AlertDialogDescription className="mb-0">
-							This marks the unit as inactive, so it leaves your unit lists. Its
-							lease history is kept.
-						</AlertDialogDescription>
-					</AlertDialogHeader>
-					<AlertDialogFooter>
-						<AlertDialogCancel>Cancel</AlertDialogCancel>
-						<AlertDialogAction
-							onClick={handleDeleteConfirm}
-							disabled={deleteUnitMutation.isPending}
-							variant="destructive"
-						>
-							{deleteUnitMutation.isPending ? "Deleting..." : "Delete"}
-						</AlertDialogAction>
-					</AlertDialogFooter>
-				</AlertDialogContent>
-			</AlertDialog>
+			<UnitDeleteDialog
+				deletingUnit={unitToDelete}
+				isPending={deleteUnit.isPending}
+				onConfirm={handleDeleteConfirm}
+				onCancel={() => setUnitToDelete(null)}
+				focusReturn={deleteFocus.contentProps}
+			/>
 		</div>
+	);
+}
+
+/**
+ * Opens the unit route, intercepted as a modal over the list (QA 2026-11-28
+ * C-02, D11): the one create form, not a dialog of its own. The list names no
+ * property, so the form asks for one.
+ */
+function AddUnitLink() {
+	return (
+		<Button asChild>
+			<Link href="/units/new">
+				<Plus className="size-4" aria-hidden="true" />
+				Add Unit
+			</Link>
+		</Button>
 	);
 }

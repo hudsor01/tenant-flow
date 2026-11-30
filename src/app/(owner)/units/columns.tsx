@@ -10,6 +10,7 @@ import { Bath, Bed, MapPin, Maximize2 } from "lucide-react";
 import { DataTableColumnHeader } from "#components/data-table/data-table-column-header";
 import type { UnitListRow } from "#hooks/api/query-keys/unit-keys";
 import { UNIT_STATUS_LABELS } from "#lib/constants/status-types";
+import { compareUnitNumbers } from "#lib/units/compare-unit-numbers";
 import { formatCurrency } from "#lib/utils/currency";
 import type { UnitStatus } from "#types/core";
 import { UnitActions } from "./components/unit-actions";
@@ -18,7 +19,7 @@ import { statusConfig, UnitStatusBadge } from "./components/unit-status-badge";
 
 /**
  * Column definitions for the units data table, over the rows
- * `unitQueries.list` returns (each with its property's name).
+ * `unitQueries.allUnits` returns (each with its property's name).
  * Uses TanStack Table with DiceUI DataTable enhancements. The actions cell
  * opens the page's one delete confirmation through the table's
  * `meta.onRowDelete` (C-01).
@@ -51,6 +52,10 @@ export const unitColumns: ColumnDef<UnitListRow>[] = [
 				</div>
 			);
 		},
+		// A sort by this column counts as people do (QA 2026-11-29 F23): "9"
+		// before "10", where a text sort puts "10" first.
+		sortingFn: (rowA, rowB) =>
+			compareUnitNumbers(rowA.original.unit_number, rowB.original.unit_number),
 		size: 160,
 		enableHiding: false,
 	},

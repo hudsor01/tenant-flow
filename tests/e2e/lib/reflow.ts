@@ -87,7 +87,6 @@ export const OWNER_REFLOW_ROUTES = [
 	"/properties",
 	"/properties?tab=insights",
 	"/properties/new",
-	"/properties/units",
 	"/reports",
 	"/reports/balance-sheet",
 	"/reports/cash-flow",

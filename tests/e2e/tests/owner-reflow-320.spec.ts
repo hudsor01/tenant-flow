@@ -734,17 +734,19 @@ test.describe("detail and edit pages, and the flows", () => {
 		test.setTimeout(90_000);
 		const property = recordId("property");
 		const tenant = recordId("tenant");
-		const unit = recordId("unit");
 		await signIn(page, context);
 		const failures: string[] = [];
-		for (const [path, href, menu] of [
-			["/units", "/units/new", null],
-			["/units", `/units/${unit}/edit`, "Actions for unit "],
-			["/maintenance", "/maintenance/new", null],
+		// A row menu's item opens a unit's edit route: the first row's, since
+		// the units list runs by property and unit number, not newest first
+		// (QA 2026-11-29 F23), and its link carries the row's ?property=.
+		for (const [path, href, menu, item] of [
+			["/units", "/units/new", null, null],
+			["/units", null, "Actions for unit ", "Edit Unit"],
+			["/maintenance", "/maintenance/new", null, null],
 			// The property's units table opens a unit's edit route (a modal over
 			// the property) from its row menu (QA 2026-11-28 C-02).
-			[`/properties/${property}`, null, "Actions for unit "],
-			[`/tenants/${tenant}`, `/tenants/${tenant}/edit`, null],
+			[`/properties/${property}`, null, "Actions for unit ", "Edit"],
+			[`/tenants/${tenant}`, `/tenants/${tenant}/edit`, null, null],
 		] as const) {
 			await page.goto(path);
 			await readReflow(page, "page");
@@ -754,12 +756,12 @@ test.describe("detail and edit pages, and the flows", () => {
 					.first()
 					.click();
 			if (href) await page.locator(`a[href="${href}"]`).first().click();
-			else
-				await page.getByRole("menuitem", { name: "Edit", exact: true }).click();
+			else if (item)
+				await page.getByRole("menuitem", { name: item, exact: true }).click();
 			await expect(page.getByRole("dialog")).toBeVisible();
 			failures.push(
 				...reflowFailures(
-					`${path} > ${href ?? "unit menu > Edit"} (modal)`,
+					`${path} > ${href ?? `unit menu > ${item}`} (modal)`,
 					await readReflow(page, "overlay"),
 				),
 			);

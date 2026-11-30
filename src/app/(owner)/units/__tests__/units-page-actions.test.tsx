@@ -1,6 +1,7 @@
 /**
- * The Unit Management list creates, edits and deletes through the shared unit
- * paths (QA 2026-11-28 C-02, D11; C-01).
+ * The units list creates, edits and deletes through the shared unit paths
+ * (QA 2026-11-28 C-02, D11; C-01). The rows and actions came here from
+ * /properties/units when the two lists became one (QA 2026-11-29 F21).
  *
  * - Add Unit opens /units/new (the route form, intercepted as a modal), not a
  *   dialog of the page's own; the form's own tests pin its fields and Cancel.
@@ -50,18 +51,12 @@ const { rows, deleteUnit } = vi.hoisted(() => ({
 	deleteUnit: vi.fn(),
 }));
 
-vi.mock("next/dynamic", () => ({
-	default: () => () => null,
-}));
 vi.mock("#hooks/api/query-keys/unit-keys", () => ({
 	unitQueries: {
-		list: () =>
+		allUnits: () =>
 			queryOptions({
 				queryKey: ["test", "units"],
-				queryFn: async () => ({
-					data: rows.current,
-					total: rows.current.length,
-				}),
+				queryFn: async () => rows.current,
 			}),
 		stats: () =>
 			queryOptions({
@@ -104,19 +99,19 @@ async function openMenu(
 	return screen.findByRole("menu");
 }
 
-describe("the Unit Management list's unit actions", () => {
+describe("the units list's unit actions", () => {
 	afterEach(() => {
 		vi.clearAllMocks();
 	});
 
-	it("opens the unit route to add a unit, from the toolbar and the empty state", async () => {
+	it("opens the unit route to add a unit, with units and with none", async () => {
 		const { unmount } = renderPage([unitRow({})]);
 		expect(
 			await screen.findByRole("link", { name: "Add Unit" }),
 		).toHaveAttribute("href", "/units/new");
 		unmount();
 		renderPage([]);
-		expect(await screen.findByText("No units found.")).toBeInTheDocument();
+		expect(await screen.findByText("No units found")).toBeInTheDocument();
 		expect(screen.getByRole("link", { name: "Add Unit" })).toHaveAttribute(
 			"href",
 			"/units/new",

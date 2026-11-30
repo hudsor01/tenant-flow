@@ -47,6 +47,17 @@ test.describe("Routing aliases — Phase 3 (CRIT-05 + CRIT-06)", () => {
 		);
 	});
 
+	// /properties/units was a second units list, folded into /units (QA
+	// 2026-11-29 F21). next.config redirects run before the proxy, so the 308
+	// answers a signed-out request too.
+	test("/properties/units 301/308s to /units", async ({ page }) => {
+		const response = await page.request.get("/properties/units", {
+			maxRedirects: 0,
+		});
+		expect([301, 308]).toContain(response.status());
+		expect(response.headers().location).toBe("/units");
+	});
+
 	// PUBUX-08: /help-center and /rss-feed never existed as pages in any
 	// commit. The speculative CRIT-06 aliases were removed (the
 	// no-typo-courtesy-redirects rule: 404 is correct for URLs that never
