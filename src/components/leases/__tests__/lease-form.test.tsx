@@ -354,7 +354,7 @@ describe("LeaseForm", () => {
 			renderWithQueryClient(<LeaseForm mode="edit" lease={mockLease} />);
 
 			await waitFor(() => {
-				expect(screen.getByLabelText(/property/i)).toBeInTheDocument();
+				expect(screen.getByLabelText(/^property \*/i)).toBeInTheDocument();
 			});
 
 			// Property should be pre-selected based on lease.unit.property_id
@@ -399,7 +399,10 @@ describe("LeaseForm", () => {
 			expect(toast.success).not.toHaveBeenCalled();
 		});
 
-		test("no-op save preserves the pending_signature status", async () => {
+		// QA 2026-11-29 F35: a pending lease's save leaves its status and every
+		// locked term out, so the status stays pending and the trigger never
+		// sees a locked column.
+		test("a pending lease's save leaves its status and locked terms out", async () => {
 			const user = userEvent.setup();
 			const pendingLease: LeaseDetailRow = {
 				...mockLease,
@@ -418,13 +421,132 @@ describe("LeaseForm", () => {
 			await waitFor(() => {
 				expect(mockUpdateLeaseMutation).toHaveBeenCalled();
 			});
-			expect(mockUpdateLeaseMutation).toHaveBeenCalledWith(
-				expect.objectContaining({
-					data: expect.objectContaining({
-						lease_status: "pending_signature",
-					}),
+			const { data } = mockUpdateLeaseMutation.mock.calls[0]?.[0] ?? {};
+			expect(Object.keys(data).sort()).toEqual([
+				"max_occupants",
+				"pet_deposit",
+				"pet_rent",
+				"pets_allowed",
+				"property_rules",
+				"tenant_responsible_utilities",
+				"utilities_included",
+			]);
+		});
+	});
+
+	describe("Locked terms and the wizard's terms (QA 2026-11-29 F35)", () => {
+		test("the security deposit is optional", async () => {
+			renderWithQueryClient(<LeaseForm mode="edit" lease={mockLease} />);
+			expect(
+				await screen.findByLabelText("Security Deposit"),
+			).toBeInTheDocument();
+			expect(screen.getByText("Optional, defaults to $0")).toBeInTheDocument();
+		});
+
+		test("an unlocked lease edits the grace period, late fee, pets, utilities and rules", async () => {
+			const user = userEvent.setup();
+			renderWithQueryClient(<LeaseForm mode="edit" lease={mockLease} />);
+
+			await user.type(await screen.findByLabelText("Grace Period (days)"), "5");
+			await user.type(screen.getByLabelText("Late Fee ($)"), "75");
+			await user.click(screen.getByRole("switch", { name: "Pets Allowed" }));
+			await user.type(await screen.findByLabelText("Pet Deposit ($)"), "300");
+			await user.click(
+				screen.getByRole("checkbox", { name: "Water Included in Rent" }),
+			);
+			await user.click(
+				screen.getByRole("checkbox", {
+					name: "Electricity Tenant Responsible",
 				}),
 			);
+			await user.type(screen.getByLabelText("Property Rules"), "No smoking");
+			await user.click(screen.getByRole("button", { name: /save changes/i }));
+
+			await waitFor(() => {
+				expect(mockUpdateLeaseMutation).toHaveBeenCalled();
+			});
+			expect(mockUpdateLeaseMutation).toHaveBeenCalledWith({
+				id: "lease-1",
+				data: expect.objectContaining({
+					grace_period_days: 5,
+					late_fee_amount: 75,
+					pets_allowed: true,
+					pet_deposit: 300,
+					pet_rent: null,
+					utilities_included: ["water"],
+					tenant_responsible_utilities: ["electricity"],
+					property_rules: "No smoking",
+					rent_amount: 150000,
+					lease_status: "active",
+				}),
+			});
+		});
+
+		test("a utility checked in one list leaves the other", async () => {
+			const user = userEvent.setup();
+			renderWithQueryClient(<LeaseForm mode="edit" lease={mockLease} />);
+			const included = await screen.findByRole("checkbox", {
+				name: "Water Included in Rent",
+			});
+			const tenant = screen.getByRole("checkbox", {
+				name: "Water Tenant Responsible",
+			});
+			await user.click(included);
+			await user.click(tenant);
+			expect(tenant).toBeChecked();
+			expect(included).not.toBeChecked();
+		});
+
+		test("a signed lease's money terms are disabled, with the reason", async () => {
+			renderWithQueryClient(
+				<LeaseForm
+					mode="edit"
+					lease={{ ...mockLease, tenant_signed_at: "2024-01-02T00:00:00Z" }}
+				/>,
+			);
+			expect(await screen.findByLabelText("Monthly Rent *")).toBeDisabled();
+			for (const label of [
+				"Security Deposit",
+				"Payment Day *",
+				"Grace Period (days)",
+				"Late Fee ($)",
+			]) {
+				expect(screen.getByLabelText(label)).toBeDisabled();
+			}
+			expect(
+				screen.getByRole("combobox", { name: /currency/i }),
+			).toBeDisabled();
+			expect(
+				screen.getAllByText("Locked once the tenant has signed").length,
+			).toBeGreaterThan(0);
+			expect(
+				screen.getByText(/the tenant has signed this lease/i),
+			).toBeInTheDocument();
+			// The dates, status and the terms that never lock stay editable.
+			expect(screen.getByLabelText("Start Date *")).toBeEnabled();
+			expect(screen.getByRole("combobox", { name: /status/i })).toBeEnabled();
+			expect(screen.getByLabelText("Maximum Occupants")).toBeEnabled();
+			expect(
+				screen.getByRole("switch", { name: "Pets Allowed" }),
+			).toBeEnabled();
+		});
+
+		test("a pending lease also locks its dates, unit, tenant and status", async () => {
+			renderWithQueryClient(
+				<LeaseForm
+					mode="edit"
+					lease={{ ...mockLease, lease_status: "pending_signature" }}
+				/>,
+			);
+			expect(await screen.findByLabelText("Start Date *")).toBeDisabled();
+			expect(screen.getByLabelText("End Date *")).toBeDisabled();
+			for (const name of [/^property \*/i, /^unit \*/i, /tenant/i, /status/i]) {
+				expect(screen.getByRole("combobox", { name })).toBeDisabled();
+			}
+			expect(
+				screen.getByText(/^This lease is out for signature/),
+			).toBeInTheDocument();
+			expect(screen.getByLabelText("Property Rules")).toBeEnabled();
 		});
 	});
 

@@ -1,10 +1,8 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { useRouter } from "next/navigation";
-import { use, useEffect } from "react";
+import { use } from "react";
 import { LeaseForm } from "#components/leases/lease-form";
-import { isLeaseTermsLocked } from "#components/leases/lease-terms-lock";
 import { FormPage } from "#components/shared/form-page";
 import { OwnerErrorBox } from "#components/shared/owner-error-box";
 import { Skeleton } from "#components/ui/skeleton";
@@ -14,28 +12,21 @@ interface LeaseEditPageProps {
 	params: Promise<{ id: string }>;
 }
 
+/**
+ * The lease edit page. It opens for every lease: a signed or out-for-
+ * signature lease's locked terms render disabled with the reason, and the
+ * rest (pets, occupants, utilities, rules, and for a signed lease its dates)
+ * stay editable (QA 2026-11-29 F35). It used to bounce such a lease to its
+ * detail, so none of those could be changed once it went out for signature.
+ * The 26-06 server trigger stays the backstop.
+ */
 export default function LeaseEditPage({ params }: LeaseEditPageProps) {
 	const { id } = use(params);
-	const router = useRouter();
 	const { data: lease, isLoading, error } = useQuery(leaseQueries.detail(id));
-
-	// Route-level terms-lock gate (defense-in-depth with the lease-header Edit
-	// gate + the 26-06 server trigger): once the lease is pending_signature or
-	// tenant_signed_at is set, a typed/bookmarked edit URL must NOT render the
-	// editable term form. Bounce to the read-only detail where the header shows
-	// the locked state.
-	const termsLocked = lease ? isLeaseTermsLocked(lease) : false;
-	useEffect(() => {
-		if (termsLocked) {
-			router.replace(`/leases/${id}`);
-		}
-	}, [termsLocked, router, id]);
 
 	return (
 		<FormPage title="Edit Lease" description="Update lease details">
-			{/* A locked lease's redirect to its detail is in flight: the skeleton
-			    keeps the editable term form from flashing for it. */}
-			{isLoading || termsLocked ? (
+			{isLoading ? (
 				<Skeleton className="h-96 w-full rounded-xl" />
 			) : error ? (
 				<OwnerErrorBox

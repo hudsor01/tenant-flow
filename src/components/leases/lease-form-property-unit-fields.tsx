@@ -23,6 +23,8 @@ export const LeaseFormPropertyUnitFields = withForm({
 		unitsIsError: false,
 		selectedPropertyId: "",
 		onPropertyChange: (() => {}) as (propertyId: string) => void,
+		/** Why the unit (and so its property) is locked, or null (QA 2026-11-29 F35). */
+		signingLock: null as string | null,
 	},
 	render: function LeaseFormPropertyUnitFields({
 		form,
@@ -33,11 +35,13 @@ export const LeaseFormPropertyUnitFields = withForm({
 		unitsIsError,
 		selectedPropertyId,
 		onPropertyChange,
+		signingLock,
 	}) {
 		const unitOptions = units.map((unit) => ({
 			value: unit.id,
 			label: unit.unit_number ?? "",
 		}));
+		const locked = signingLock !== null;
 		return (
 			<>
 				{/* Property Selection (for filtering units, not stored in lease) */}
@@ -50,7 +54,7 @@ export const LeaseFormPropertyUnitFields = withForm({
 								onPropertyChange(value);
 								form.setFieldValue("unit_id", "");
 							}}
-							disabled={propertiesIsError}
+							disabled={propertiesIsError || locked}
 						>
 							<SelectTrigger id="property-select">
 								<SelectValue placeholder="Select property" />
@@ -94,7 +98,8 @@ export const LeaseFormPropertyUnitFields = withForm({
 							label="Unit *"
 							placeholder="Select unit"
 							options={unitOptions}
-							disabled={!selectedPropertyId}
+							disabled={!selectedPropertyId || locked}
+							{...(signingLock ? { description: signingLock } : {})}
 						/>
 					)}
 				</form.AppField>

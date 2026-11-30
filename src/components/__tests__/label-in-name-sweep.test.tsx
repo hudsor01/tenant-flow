@@ -125,7 +125,7 @@ describe("WCAG 2.5.3 label in name (66.2-39 sweep 2)", () => {
 		);
 	});
 
-	it("the locked Edit Lease button", () => {
+	it("a pending lease's header controls", () => {
 		expectEveryControlLabelInName(
 			<LeaseHeader
 				lease={{ ...DEFAULT_LEASE, lease_status: "pending_signature" }}

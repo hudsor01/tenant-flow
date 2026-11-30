@@ -1,6 +1,11 @@
 "use client";
 
-import { Field, FieldError, FieldLabel } from "#components/ui/field";
+import {
+	Field,
+	FieldDescription,
+	FieldError,
+	FieldLabel,
+} from "#components/ui/field";
 import { Input } from "#components/ui/input";
 import { LEASE_STATUS_LABELS } from "#lib/constants/status-types";
 import { withForm } from "#lib/forms/form-hook";
@@ -25,9 +30,28 @@ const CURRENCY_OPTIONS = [
 	{ value: "CAD", label: "CAD (C$)" },
 ];
 
+/** A whole-dollar amount typed into a number input: empty is 0. */
+function parseWholeDollars(raw: string): number {
+	return raw === "" ? 0 : Math.round(Number.parseFloat(raw));
+}
+
 export const LeaseFormFinancialFields = withForm({
 	...leaseFormOptions,
-	render: function LeaseFormFinancialFields({ form }) {
+	props: {
+		/** Why the money terms are locked, or null (QA 2026-11-29 F35). */
+		financialLock: null as string | null,
+		/** Why the status is locked (out for signature), or null. */
+		statusLock: null as string | null,
+		/** The grace period and late fee, which the edit form offers. */
+		showLateTerms: false,
+	},
+	render: function LeaseFormFinancialFields({
+		form,
+		financialLock,
+		statusLock,
+		showLateTerms,
+	}) {
+		const locked = financialLock !== null;
 		return (
 			<>
 				{/* Rent Amount and Security Deposit — number fields with non-null
@@ -47,15 +71,16 @@ export const LeaseFormFinancialFields = withForm({
 										step="1"
 										value={field.state.value}
 										onChange={(event) => {
-											const v = event.target.value;
 											// Whole dollars only — leases.rent_amount is an integer column.
-											field.handleChange(
-												v === "" ? 0 : Math.round(Number.parseFloat(v)),
-											);
+											field.handleChange(parseWholeDollars(event.target.value));
 										}}
 										onBlur={field.handleBlur}
+										disabled={locked}
 										aria-invalid={isInvalid}
 									/>
+									{financialLock && (
+										<FieldDescription>{financialLock}</FieldDescription>
+									)}
 									{isInvalid && <FieldError errors={field.state.meta.errors} />}
 								</Field>
 							);
@@ -68,8 +93,10 @@ export const LeaseFormFinancialFields = withForm({
 								field.state.meta.isTouched && !field.state.meta.isValid;
 							return (
 								<Field data-invalid={isInvalid}>
+									{/* Optional, as on the wizard's terms step (QA 2026-11-29
+									    F35: it was required here). */}
 									<FieldLabel htmlFor="security_deposit">
-										Security Deposit *
+										Security Deposit
 									</FieldLabel>
 									<Input
 										id="security_deposit"
@@ -78,15 +105,16 @@ export const LeaseFormFinancialFields = withForm({
 										step="1"
 										value={field.state.value}
 										onChange={(event) => {
-											const v = event.target.value;
 											// Whole dollars only — leases.security_deposit is an integer column.
-											field.handleChange(
-												v === "" ? 0 : Math.round(Number.parseFloat(v)),
-											);
+											field.handleChange(parseWholeDollars(event.target.value));
 										}}
 										onBlur={field.handleBlur}
+										disabled={locked}
 										aria-invalid={isInvalid}
 									/>
+									<FieldDescription>
+										{financialLock ?? "Optional, defaults to $0"}
+									</FieldDescription>
 									{isInvalid && <FieldError errors={field.state.meta.errors} />}
 								</Field>
 							);
@@ -96,7 +124,12 @@ export const LeaseFormFinancialFields = withForm({
 
 				<form.AppField name="lease_status">
 					{(field) => (
-						<field.SelectField label="Status *" options={STATUS_OPTIONS} />
+						<field.SelectField
+							label="Status *"
+							options={STATUS_OPTIONS}
+							disabled={statusLock !== null}
+							{...(statusLock ? { description: statusLock } : {})}
+						/>
 					)}
 				</form.AppField>
 
@@ -106,6 +139,8 @@ export const LeaseFormFinancialFields = withForm({
 							<field.SelectField
 								label="Currency *"
 								options={CURRENCY_OPTIONS}
+								disabled={locked}
+								{...(financialLock ? { description: financialLock } : {})}
 							/>
 						)}
 					</form.AppField>
@@ -128,14 +163,48 @@ export const LeaseFormFinancialFields = withForm({
 											field.handleChange(v === "" ? 1 : Number.parseInt(v, 10));
 										}}
 										onBlur={field.handleBlur}
+										disabled={locked}
 										aria-invalid={isInvalid}
 									/>
+									{financialLock && (
+										<FieldDescription>{financialLock}</FieldDescription>
+									)}
 									{isInvalid && <FieldError errors={field.state.meta.errors} />}
 								</Field>
 							);
 						}}
 					</form.AppField>
 				</div>
+
+				{/* The wizard's grace period and late fee, editable after creation
+				    (QA 2026-11-29 F35). Empty clears the column. */}
+				{showLateTerms && (
+					<div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+						<form.AppField name="grace_period_days">
+							{(field) => (
+								<field.NumberField
+									label="Grace Period (days)"
+									min="0"
+									max="30"
+									step="1"
+									disabled={locked}
+									description={financialLock ?? "Days before late fee"}
+								/>
+							)}
+						</form.AppField>
+						<form.AppField name="late_fee_amount">
+							{(field) => (
+								<field.NumberField
+									label="Late Fee ($)"
+									min="0"
+									step="1"
+									disabled={locked}
+									description={financialLock ?? "Optional, none when empty"}
+								/>
+							)}
+						</form.AppField>
+					</div>
+				)}
 			</>
 		);
 	},

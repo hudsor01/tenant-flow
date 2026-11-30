@@ -1,14 +1,15 @@
 /**
  * EditLeaseModal (Intercepting Route) tests
  *
- * DASH-05: correct nesting `(.)leases/[id]/edit`; the modal ports the full
- * page's terms-lock gate (redirect to the read-only detail when locked) and
- * passes onSuccess={() => router.back()} so a successful edit closes the modal.
+ * DASH-05: correct nesting `(.)leases/[id]/edit`; the modal opens the form for
+ * every lease, as the full page does (the form disables a locked lease's
+ * locked terms), and passes onSuccess={() => router.back()} so a successful
+ * edit closes the modal.
  *
  * @vitest-environment jsdom
  */
 
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -98,7 +99,10 @@ describe("EditLeaseModal", () => {
 		expect(mockBack).toHaveBeenCalledTimes(1);
 	});
 
-	it("redirects a terms-locked lease to the read-only detail and hides the form", async () => {
+	// QA 2026-11-29 F35: a terms-locked lease opens the form too, which shows
+	// its locked terms disabled (lease-form.test.tsx); it used to bounce to the
+	// detail, so nothing on it could be edited.
+	it("opens the form for a terms-locked lease", async () => {
 		useQueryMock.mockReturnValue({
 			data: {
 				id: "lease-1",
@@ -109,9 +113,7 @@ describe("EditLeaseModal", () => {
 			error: null,
 		});
 		renderModal("lease-1");
-		await waitFor(() => {
-			expect(mockReplace).toHaveBeenCalledWith("/leases/lease-1");
-		});
-		expect(screen.queryByText("submit-lease")).not.toBeInTheDocument();
+		expect(await screen.findByText("submit-lease")).toBeInTheDocument();
+		expect(mockReplace).not.toHaveBeenCalled();
 	});
 });

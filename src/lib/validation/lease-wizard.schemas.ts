@@ -161,9 +161,10 @@ export type TermsStepData = z.infer<typeof termsStepSchema>;
 
 /**
  * B-06: a utility is either included in rent or the tenant's responsibility,
- * never both. Shared by the details step and the combined wizard schema.
+ * never both. Shared by the details step, the combined wizard schema and the
+ * lease edit form.
  */
-function utilitiesDoNotOverlap(data: {
+export function utilitiesDoNotOverlap(data: {
 	utilities_included: string[];
 	tenant_responsible_utilities: string[];
 }): boolean {
@@ -171,7 +172,7 @@ function utilitiesDoNotOverlap(data: {
 	return !data.tenant_responsible_utilities.some((u) => included.has(u));
 }
 
-const UTILITIES_OVERLAP_ERROR = {
+export const UTILITIES_OVERLAP_ERROR = {
 	error: "A utility is either included in rent or the tenant's, not both",
 	path: ["tenant_responsible_utilities"],
 };

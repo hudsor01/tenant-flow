@@ -2,9 +2,8 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { notFound, useRouter } from "next/navigation";
-import { use, useEffect } from "react";
+import { use } from "react";
 import { LeaseForm } from "#components/leases/lease-form";
-import { isLeaseTermsLocked } from "#components/leases/lease-terms-lock";
 import { RouteModal } from "#components/ui/route-modal";
 import { Skeleton } from "#components/ui/skeleton";
 import { leaseQueries } from "#hooks/api/query-keys/lease-keys";
@@ -12,11 +11,10 @@ import { leaseQueries } from "#hooks/api/query-keys/lease-keys";
 /**
  * Edit Lease Modal (Intercepting Route)
  *
- * Mirrors the full page at /leases/[id]/edit, including the terms-lock gate:
- * once the lease is pending_signature or the tenant has signed, the editable
- * term form must never render. Bounce to the read-only detail via
- * router.replace; the @modal slot's default.tsx renders null on that
- * unmatched soft navigation, dismissing this modal.
+ * Mirrors the full page at /leases/[id]/edit: it opens for every lease, and
+ * a signed or out-for-signature lease's locked terms render disabled with
+ * the reason (QA 2026-11-29 F35; it used to bounce such a lease to its
+ * detail).
  *
  * LeaseForm's edit path performs no navigation of its own, so the modal
  * supplies `onSuccess={() => router.back()}` to dismiss itself on save.
@@ -34,20 +32,13 @@ export default function EditLeaseModal({
 		notFound();
 	}
 
-	const termsLocked = lease ? isLeaseTermsLocked(lease) : false;
-	useEffect(() => {
-		if (termsLocked) {
-			router.replace(`/leases/${id}`);
-		}
-	}, [termsLocked, router, id]);
-
 	return (
 		<RouteModal
 			size="wide"
 			title="Edit Lease"
 			description="Update lease details"
 		>
-			{isLoading || termsLocked ? (
+			{isLoading ? (
 				<Skeleton className="h-96 w-full rounded-xl" />
 			) : lease ? (
 				<LeaseForm mode="edit" lease={lease} onSuccess={() => router.back()} />
