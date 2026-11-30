@@ -13,6 +13,7 @@ import {
 	TooltipContent,
 	TooltipTrigger,
 } from "#components/ui/tooltip";
+import { formatPhone } from "#lib/formatters/phone";
 import { cn } from "#lib/utils";
 import type { TenantItem } from "#types/sections/tenants";
 import {
@@ -79,7 +80,7 @@ export function TenantTableRow({
 			</td>
 			<td className={cn(TENANT_COLUMN_CLASS.phone, "px-4 py-2")} role="cell">
 				<span className="text-sm text-muted-foreground truncate">
-					{tenant.phone || "—"}
+					{tenant.phone ? formatPhone(tenant.phone) : "—"}
 				</span>
 			</td>
 			<td className={cn(TENANT_COLUMN_CLASS.property, "px-4 py-2")} role="cell">

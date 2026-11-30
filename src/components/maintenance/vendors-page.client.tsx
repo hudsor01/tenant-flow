@@ -32,6 +32,7 @@ import {
 	VENDOR_TRADE_OPTIONS,
 	vendorTradeLabel,
 } from "#lib/constants/status-types";
+import { formatPhone } from "#lib/formatters/phone";
 import { formatCurrency } from "#lib/utils/currency";
 import type { Vendor, VendorFilters } from "#types/domain";
 
@@ -103,7 +104,7 @@ function VendorCard({ vendor }: { vendor: Vendor }) {
 				{vendor.phone && (
 					<div className="flex items-center gap-2 text-sm text-muted-foreground">
 						<Phone className="size-3.5 shrink-0" />
-						<span>{vendor.phone}</span>
+						<span>{formatPhone(vendor.phone)}</span>
 					</div>
 				)}
 				{vendor.hourly_rate && (

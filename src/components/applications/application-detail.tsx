@@ -89,6 +89,7 @@ import {
 	DISPOSITION_REASONS,
 } from "#lib/applications/application-copy";
 import { formatDate } from "#lib/formatters/date";
+import { formatPhone } from "#lib/formatters/phone";
 import { formatCurrency } from "#lib/utils/currency";
 
 /** §B-8. Blank optional values are SHOWN as blank, never hidden. */
@@ -195,6 +196,11 @@ function countValue(value: number | null): string | null {
 	return value === null ? null : String(value);
 }
 
+/** A phone as people read it ("(512) 555-0142"); see `formatPhone`. */
+function phoneValue(value: string | null): string | null {
+	return value ? formatPhone(value) : value;
+}
+
 function dateValue(value: string | null): string | null {
 	return value === null ? null : formatDate(value);
 }
@@ -219,7 +225,7 @@ function aboutFields(row: RentalApplicationRow): DetailFieldSpec[] {
 		{ label: "First name", value: row.applicant_first_name },
 		{ label: "Last name", value: row.applicant_last_name },
 		{ label: "Email", value: row[APPLICANT_EMAIL_COLUMN] },
-		{ label: "Phone", value: row.applicant_phone },
+		{ label: "Phone", value: phoneValue(row.applicant_phone) },
 		{
 			label: "Desired move-in date",
 			value: dateValue(row.desired_move_in_date),
@@ -235,7 +241,10 @@ function addressFields(row: RentalApplicationRow): DetailFieldSpec[] {
 		{ label: "State", value: row.current_state },
 		{ label: "ZIP", value: row.current_postal_code },
 		{ label: "Current landlord name", value: row.current_landlord_name },
-		{ label: "Current landlord phone", value: row.current_landlord_phone },
+		{
+			label: "Current landlord phone",
+			value: phoneValue(row.current_landlord_phone),
+		},
 		{ label: "Reason for moving", value: row.reason_for_moving },
 	];
 }
@@ -285,13 +294,16 @@ function referenceFields(row: RentalApplicationRow): DetailFieldSpec[] {
 	return [
 		{ label: "Reference name", value: row.reference_1_name },
 		{ label: "Relationship to you", value: row.reference_1_relationship },
-		{ label: "Reference phone", value: row.reference_1_phone },
+		{ label: "Reference phone", value: phoneValue(row.reference_1_phone) },
 		{ label: "Second reference name", value: row.reference_2_name },
 		{
 			label: "Second reference relationship",
 			value: row.reference_2_relationship,
 		},
-		{ label: "Second reference phone", value: row.reference_2_phone },
+		{
+			label: "Second reference phone",
+			value: phoneValue(row.reference_2_phone),
+		},
 	];
 }
 

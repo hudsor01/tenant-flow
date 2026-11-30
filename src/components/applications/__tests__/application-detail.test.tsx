@@ -530,7 +530,8 @@ describe("ApplicationDetail — the record, in the applicant's own order", () =>
 		// did render their own values, so the single blank is a blank and not the
 		// only thing that rendered.
 		expect(within(references).getByText("Marisol Cruz")).toBeInTheDocument();
-		expect(within(references).getByText("512-555-0122")).toBeInTheDocument();
+		// Phones read as people say them (QA 2026-11-29 F22).
+		expect(within(references).getByText("(512) 555-0122")).toBeInTheDocument();
 	});
 
 	it("renders the applicant's email in the record it was submitted with", () => {

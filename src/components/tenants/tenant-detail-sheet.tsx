@@ -8,6 +8,7 @@ import {
 	SheetFooter,
 	SheetTitle,
 } from "#components/ui/sheet";
+import { formatPhone } from "#lib/formatters/phone";
 import type { TenantSectionDetail } from "#types/sections/tenants";
 import {
 	AccountInfoSection,
@@ -68,7 +69,7 @@ export function TenantDetailSheet({
 								</p>
 								{tenant.emergencyContactPhone && (
 									<p className="text-sm text-muted-foreground mt-1 mb-0">
-										{tenant.emergencyContactPhone}
+										{formatPhone(tenant.emergencyContactPhone)}
 									</p>
 								)}
 							</div>

@@ -1,6 +1,7 @@
 import { Check, ChevronRight, Mail, MapPin, Phone } from "lucide-react";
 import { LEASE_STATUS_LABELS } from "#lib/constants/status-types";
 import { formatDate } from "#lib/formatters/date";
+import { formatPhone } from "#lib/formatters/phone";
 import { formatCurrency } from "#lib/utils/currency";
 import type { TenantSectionDetail } from "#types/sections/tenants";
 
@@ -41,7 +42,7 @@ export function ContactSection({
 						</div>
 						<div className="text-left">
 							<p className="text-sm font-medium text-foreground">
-								{tenant.phone}
+								{formatPhone(tenant.phone)}
 							</p>
 							<p className="mb-0 text-xs text-muted-foreground">Phone</p>
 						</div>

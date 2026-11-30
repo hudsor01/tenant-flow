@@ -4,6 +4,7 @@ import { Check, Eye, Mail, MapPin, Pencil, Phone, Trash2 } from "lucide-react";
 import { BlurFade } from "#components/ui/blur-fade";
 import { BorderBeam } from "#components/ui/border-beam";
 import { Checkbox } from "#components/ui/checkbox";
+import { formatPhone } from "#lib/formatters/phone";
 import type { TenantItem } from "#types/sections/tenants";
 import { TenantLeaseStatusBadge } from "./tenant-table-helpers";
 
@@ -102,7 +103,7 @@ function TenantCard({
 							className="flex items-center gap-2 text-sm text-muted-foreground hover:text-primary-text transition-colors w-full group"
 						>
 							<Phone className="w-3.5 h-3.5 shrink-0 group-hover:scale-110 transition-transform" />
-							<span>{tenant.phone}</span>
+							<span>{formatPhone(tenant.phone)}</span>
 						</button>
 					)}
 				</div>
