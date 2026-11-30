@@ -80,7 +80,6 @@ function renderRow(units: Unit[]) {
 				selectedRows={new Set()}
 				onSelectRow={vi.fn()}
 				onSelectAll={vi.fn()}
-				onView={undefined}
 				onEdit={undefined}
 				onDelete={undefined}
 			/>

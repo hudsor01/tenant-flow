@@ -38,7 +38,6 @@ export function Properties({
 	summary,
 	filter: _filter = "all",
 	isLoading,
-	onPropertyClick,
 	onPropertyEdit,
 	onPropertyDelete,
 	onAddProperty,
@@ -230,7 +229,6 @@ export function Properties({
 									property={property}
 									isSelected={selectedRows.has(property.id)}
 									onSelect={toggleSelect}
-									onView={() => onPropertyClick?.(property.id)}
 								/>
 							))}
 						</div>
@@ -243,7 +241,6 @@ export function Properties({
 							selectedRows={selectedRows}
 							onSelectRow={toggleSelect}
 							onSelectAll={handleSelectAll}
-							onView={onPropertyClick}
 							onEdit={onPropertyEdit}
 							onDelete={onPropertyDelete}
 						/>

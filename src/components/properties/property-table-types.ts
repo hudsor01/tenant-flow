@@ -59,7 +59,6 @@ export interface PropertyTableProps {
 	selectedRows: Set<string>;
 	onSelectRow: (id: string) => void;
 	onSelectAll: () => void;
-	onView: ((id: string) => void) | undefined;
 	onEdit: ((id: string) => void) | undefined;
 	onDelete: ((id: string) => void) | undefined;
 }

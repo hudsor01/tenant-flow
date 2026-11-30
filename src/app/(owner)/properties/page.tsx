@@ -78,10 +78,6 @@ export default function PropertiesPage() {
 		router.push("/properties/new");
 	};
 
-	const handlePropertyClick = (propertyId: string) => {
-		router.push(`/properties/${propertyId}`);
-	};
-
 	const handlePropertyEdit = (propertyId: string) => {
 		router.push(`/properties/${propertyId}/edit`);
 	};
@@ -134,7 +130,6 @@ export default function PropertiesPage() {
 						<Properties
 							properties={properties}
 							summary={summary}
-							onPropertyClick={handlePropertyClick}
 							onPropertyEdit={handlePropertyEdit}
 							onPropertyDelete={handlePropertyDelete}
 							onAddProperty={handleAddProperty}

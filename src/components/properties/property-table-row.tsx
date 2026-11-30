@@ -3,6 +3,7 @@
 import type { VirtualItem } from "@tanstack/react-virtual";
 import { Building2, Eye, MapPin, Pencil, Trash2, Wrench } from "lucide-react";
 import Image from "next/image";
+import Link from "next/link";
 import { OccupancyBadge } from "#components/dashboard/components/occupancy-badge";
 import {
 	getVirtualRowStyle,
@@ -32,7 +33,6 @@ interface PropertyTableRowProps {
 	isSelected: boolean;
 	visibleColumns: Set<ColumnId>;
 	onSelectRow: (id: string) => void;
-	onView: ((id: string) => void) | undefined;
 	onEdit: ((id: string) => void) | undefined;
 	onDelete: ((id: string) => void) | undefined;
 }
@@ -43,7 +43,6 @@ export function PropertyTableRow({
 	isSelected,
 	visibleColumns,
 	onSelectRow,
-	onView,
 	onEdit,
 	onDelete,
 }: PropertyTableRowProps) {
@@ -95,12 +94,15 @@ export function PropertyTableRow({
 						<div className="min-w-0">
 							{/* Truncated in its column, the whole name stays in the text
 							    (assistive technology reads it) and shows on hover. */}
-							<p
-								className="mb-0 font-medium text-foreground truncate"
+							{/* A link, not only the View button: the name opens the
+							    property, cmd-click opens a tab (QA 2026-11-29 F5). */}
+							<Link
+								href={`/properties/${property.id}`}
+								className="block font-medium text-foreground truncate hover:underline"
 								title={property.name}
 							>
 								{property.name}
-							</p>
+							</Link>
 							<p className="mb-0 text-xs text-muted-foreground truncate">
 								{propertyTypeLabel(property.propertyType)}
 							</p>
@@ -199,14 +201,13 @@ export function PropertyTableRow({
 				<div className="flex items-center justify-end gap-1">
 					<Tooltip>
 						<TooltipTrigger asChild>
-							<Button
-								variant="ghost"
-								size="icon"
-								onClick={() => onView?.(property.id)}
-								className="size-8"
-								aria-label={`View ${property.name}`}
-							>
-								<Eye className="w-4 h-4" />
+							<Button variant="ghost" size="icon" className="size-8" asChild>
+								<Link
+									href={`/properties/${property.id}`}
+									aria-label={`View ${property.name}`}
+								>
+									<Eye className="w-4 h-4" />
+								</Link>
 							</Button>
 						</TooltipTrigger>
 						<TooltipContent>View</TooltipContent>

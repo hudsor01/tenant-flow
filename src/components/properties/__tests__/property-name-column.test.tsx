@@ -85,7 +85,6 @@ describe("the properties table's Property column", () => {
 					selectedRows={new Set()}
 					onSelectRow={vi.fn()}
 					onSelectAll={vi.fn()}
-					onView={undefined}
 					onEdit={undefined}
 					onDelete={undefined}
 				/>
@@ -97,11 +96,17 @@ describe("the properties table's Property column", () => {
 		expect(name.className).toContain("truncate");
 		const cell = name.closest("td");
 		expect(cell?.className).toContain("min-w-56");
-		// The name and its type line sit in a flex item, where the base `p`
-		// margin cannot collapse away: it put 16px between the two and 16px
-		// under the type (a 100px row in Chrome, 66.2-39 fix round 3, G2).
+		// The name links to the property (QA 2026-11-29 F5).
+		expect(name.tagName).toBe("A");
+		expect(name).toHaveAttribute(
+			"href",
+			expect.stringMatching(/^\/properties\//),
+		);
+		// The type line sits in a flex item under the name, where the base `p`
+		// margin cannot collapse away: it put 16px under it (a 100px row in
+		// Chrome, 66.2-39 fix round 3, G2).
 		const lines = [...(name.parentElement?.querySelectorAll("p") ?? [])];
-		expect(lines).toHaveLength(2);
+		expect(lines).toHaveLength(1);
 		for (const line of lines) {
 			const { neutralized, baseline } = computeParagraphCascade(line);
 			expect(baseline.marginBottom).toBe("16px");
