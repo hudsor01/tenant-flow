@@ -567,7 +567,9 @@ describe("Profile Responsiveness", () => {
 		);
 
 		await waitFor(() => {
-			expect(screen.getByText("My Profile")).toBeInTheDocument();
+			expect(
+				screen.getByRole("heading", { level: 1, name: "Profile" }),
+			).toBeInTheDocument();
 		});
 
 		// Page should render without errors
@@ -594,7 +596,9 @@ describe("Profile Responsiveness", () => {
 		);
 
 		await waitFor(() => {
-			expect(screen.getByText("My Profile")).toBeInTheDocument();
+			expect(
+				screen.getByRole("heading", { level: 1, name: "Profile" }),
+			).toBeInTheDocument();
 		});
 
 		// All sections should be visible
@@ -639,7 +643,9 @@ describe("Profile Dark Mode", () => {
 		);
 
 		await waitFor(() => {
-			expect(screen.getByText("My Profile")).toBeInTheDocument();
+			expect(
+				screen.getByRole("heading", { level: 1, name: "Profile" }),
+			).toBeInTheDocument();
 		});
 
 		// Page should render without errors in dark mode
@@ -667,7 +673,9 @@ describe("Profile Dark Mode", () => {
 		);
 
 		await waitFor(() => {
-			expect(screen.getByText("My Profile")).toBeInTheDocument();
+			expect(
+				screen.getByRole("heading", { level: 1, name: "Profile" }),
+			).toBeInTheDocument();
 		});
 
 		// Page should render without errors in light mode

@@ -17,7 +17,6 @@ import {
 import {
 	EmptyProperties,
 	NoResultsFilter,
-	PropertiesHeader,
 	useBulkHandlers,
 } from "./properties-filters";
 import { PropertyActionBar } from "./property-action-bar";
@@ -200,7 +199,6 @@ export function Properties({
 	// left its stat tiles 89px for a figure (66.2-39 fix round 4, Part 8c).
 	return (
 		<>
-			<PropertiesHeader onAddProperty={onAddProperty} />
 			<PropertyStatsSection summary={summary} />
 			{/* tabIndex -1: where focus lands after a confirmed delete (C-01). */}
 			<section

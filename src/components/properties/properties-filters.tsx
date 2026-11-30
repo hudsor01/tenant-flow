@@ -40,7 +40,10 @@ export function EmptyProperties({
 					</EmptyDescription>
 				</EmptyHeader>
 				<div className="flex flex-wrap items-center justify-center gap-3 mt-2">
-					<BulkImportDialog config={propertyBulkImportConfig()} />
+					<BulkImportDialog
+						config={propertyBulkImportConfig()}
+						triggerLabel="Import Properties"
+					/>
 					<Button
 						ref={actionRef}
 						onClick={onAddProperty}
@@ -77,7 +80,10 @@ export function PropertiesHeader({ onAddProperty }: PropertiesHeaderProps) {
 		<div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-8">
 			<PropertiesTitle />
 			<div className="flex flex-wrap items-center gap-2">
-				<BulkImportDialog config={propertyBulkImportConfig()} />
+				<BulkImportDialog
+					config={propertyBulkImportConfig()}
+					triggerLabel="Import Properties"
+				/>
 				<Button onClick={onAddProperty} className="gap-2 min-h-11">
 					<Plus className="w-4 h-4" />
 					Add Property

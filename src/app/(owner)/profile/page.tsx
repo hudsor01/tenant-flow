@@ -197,7 +197,7 @@ export default function OwnerProfilePage() {
 			{/* Header */}
 			<BlurFade delay={0.1}>
 				<div>
-					<h1 className="typography-h1">My Profile</h1>
+					<h1 className="typography-h1">Profile</h1>
 					<p className="text-muted-foreground">
 						View and manage your account information
 					</p>

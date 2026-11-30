@@ -9,6 +9,7 @@ import {
 	PropertyInsightsSkeleton,
 } from "#components/analytics/property-insights-section";
 import { Properties } from "#components/properties/properties";
+import { PropertiesHeader } from "#components/properties/properties-filters";
 import { OwnerErrorBox } from "#components/shared/owner-error-box";
 import {
 	AlertDialog,
@@ -102,6 +103,18 @@ export default function PropertiesPage() {
 		return <PropertiesLoadingSkeleton />;
 	}
 
+	const propertyList = (
+		<Properties
+			properties={properties}
+			summary={summary}
+			onPropertyEdit={handlePropertyEdit}
+			onPropertyDelete={handlePropertyDelete}
+			onAddProperty={handleAddProperty}
+			listRegionRef={listRegionRef}
+			emptyStateActionRef={emptyStateActionRef}
+		/>
+	);
+
 	if (error) {
 		return (
 			<div className="p-6 lg:p-8 bg-background min-h-full">
@@ -116,34 +129,36 @@ export default function PropertiesPage() {
 	return (
 		<>
 			<div className="p-6 lg:p-8 bg-background min-h-full">
-				<Tabs
-					value={activeTab}
-					onValueChange={handleTabChange}
-					className="w-full"
-				>
-					<TabsList className="mb-4">
-						<TabsTrigger value="overview">Overview</TabsTrigger>
-						<TabsTrigger value="insights">Insights</TabsTrigger>
-					</TabsList>
+				{/* The page header sits above the tabs, as on the other list pages,
+				    and holds for Insights too (QA 2026-11-29 F16: the tabs sat
+				    above the title, which lived inside Overview). With no
+				    properties, the empty state carries the title and the actions,
+				    and there is nothing to tab between. */}
+				{properties.length === 0 ? (
+					propertyList
+				) : (
+					<>
+						<PropertiesHeader onAddProperty={handleAddProperty} />
+						<Tabs
+							value={activeTab}
+							onValueChange={handleTabChange}
+							className="w-full"
+						>
+							<TabsList className="mb-4">
+								<TabsTrigger value="overview">Overview</TabsTrigger>
+								<TabsTrigger value="insights">Insights</TabsTrigger>
+							</TabsList>
 
-					<TabsContent value="overview">
-						<Properties
-							properties={properties}
-							summary={summary}
-							onPropertyEdit={handlePropertyEdit}
-							onPropertyDelete={handlePropertyDelete}
-							onAddProperty={handleAddProperty}
-							listRegionRef={listRegionRef}
-							emptyStateActionRef={emptyStateActionRef}
-						/>
-					</TabsContent>
+							<TabsContent value="overview">{propertyList}</TabsContent>
 
-					<TabsContent value="insights">
-						<Suspense fallback={<PropertyInsightsSkeleton />}>
-							<PropertyInsightsSection />
-						</Suspense>
-					</TabsContent>
-				</Tabs>
+							<TabsContent value="insights">
+								<Suspense fallback={<PropertyInsightsSkeleton />}>
+									<PropertyInsightsSection />
+								</Suspense>
+							</TabsContent>
+						</Tabs>
+					</>
+				)}
 			</div>
 
 			{/* Delete confirmation dialog */}

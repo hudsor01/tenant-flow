@@ -1326,7 +1326,7 @@ function BULK_IMPORTS(property: string): [string, string, string, string][] {
 	return [
 		entry(
 			"/properties",
-			"Bulk Import",
+			"Import Properties",
 			"name,address_line1,address_line2,city,state,postal_code,country,property_type",
 			(i) =>
 				`Riverside Gardens Apartment Community North Tower ${i},12345 Northwest Riverside Gardens Boulevard,Building C Suite 1200,Rancho Santa Margarita,CA,92688,US,APARTMENT`,

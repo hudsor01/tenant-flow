@@ -52,7 +52,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
 			{
 				heading: "Where each import lives",
 				paragraphs: [
-					"Properties: Bulk Import on the Properties page. Units: Import Units in the Units card of a property's page, for property types with several units (single-family homes, condos and townhouses have one unit, added on their page). Tenants: Import Tenants on the Tenants page. Leases: Import Leases on the Leases page. Import properties, units and tenants first: a lease row names them.",
+					"Properties: Import Properties on the Properties page. Units: Import Units in the Units card of a property's page, for property types with several units (single-family homes, condos and townhouses have one unit, added on their page). Tenants: Import Tenants on the Tenants page. Leases: Import Leases on the Leases page. Import properties, units and tenants first: a lease row names them.",
 				],
 			},
 			{
