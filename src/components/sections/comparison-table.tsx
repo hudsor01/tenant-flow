@@ -105,7 +105,7 @@ export function ComparisonTable({ className }: ComparisonTableProps) {
 									<th className="py-4 px-4 text-center">
 										<div className="inline-flex flex-col items-center">
 											<div className="relative">
-												<Crown className="absolute -top-4 left-1/2 -translate-x-1/2 size-5 text-accent fill-accent" />
+												<Crown className="absolute -top-4 left-1/2 -translate-x-1/2 size-5 text-primary fill-primary" />
 												<span className="text-lg font-bold text-primary-text">
 													TenantFlow
 												</span>

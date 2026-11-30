@@ -547,15 +547,14 @@ describe("no chart or meter mark reads a token under 3:1 on the card (66.2-39 VD
 	});
 });
 
-// 66.2-39 VD-56: the brand `--accent` is an emerald fill. Under the default
-// text it reads 2.19:1 in dark, and under muted text 1.85:1 light and 1.07:1
-// dark, so outside the vendored primitives it is never a surface behind text
-// the state does not recolor: a state-prefixed accent surface
+// 66.2-39 VD-56: `--accent` was an emerald fill (a neutral since QA 2026-11-29
+// Q1). Under the default text it read 2.19:1 in dark, and under muted text
+// 1.85:1 light and 1.07:1 dark, so outside the vendored primitives it is never
+// a surface behind text the state does not recolor, whatever its colour: a state-prefixed accent surface
 // (`hover:bg-accent`, `focus:bg-accent`, `data-[state=open]:bg-accent`) sets
 // `text-accent-foreground` under the same prefix, and an unprefixed one carries
 // no other text color. A row or addon takes the neutral `bg-muted` instead.
-// (The pair itself, accent-foreground on accent, reads 4.66:1 in light since
-// VD-59 darkened --accent-foreground to oklch(0.24 0.01 160); it is
+// (The pair itself, accent-foreground on accent, is
 // state-fill-contrast.test.ts's to measure, not this block's.) A literal with
 // the fill alone is a mark (the password-strength segments, decorative dots).
 const ACCENT_SURFACE = /(?<![\w/-])((?:[^\s"'`]*:)?)!?bg-accent!?(?![\w/-])/g;
@@ -577,7 +576,7 @@ function accentSurfaceViolations(rel: string, content: string): string[] {
 	return out;
 }
 
-describe("no row hover or addon reads text on the emerald accent fill (66.2-39 VD-56)", () => {
+describe("no row hover or addon reads unpaired text on the accent fill (66.2-39 VD-56)", () => {
 	const violations: string[] = [];
 	const scanned: string[] = [];
 	for (const abs of walkSourceFiles(join(cwd, "src"))) {

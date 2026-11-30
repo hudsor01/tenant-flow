@@ -66,8 +66,8 @@ function PasswordStrength({
 	const getStrengthColor = () => {
 		if (strength === 0) return "bg-muted";
 		if (strength <= 20) return "bg-destructive";
-		if (strength <= 40) return "bg-accent";
-		if (strength <= 60) return "bg-accent";
+		if (strength <= 40) return "bg-warning-text";
+		if (strength <= 60) return "bg-warning-text";
 		if (strength <= 80) return "bg-accent-main";
 		return "bg-accent-main";
 	};

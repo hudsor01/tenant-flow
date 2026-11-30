@@ -17,8 +17,8 @@
  *   week_number_header, week_number, today and CalendarDayButton class
  *   strings;
  * - the day button's dark hover label is text-foreground, not upstream's
- *   dark:hover:text-accent-foreground, which is near-black on this theme's
- *   emerald accent/50 hover (2.63:1).
+ *   dark:hover:text-accent-foreground, which read near-black on the
+ *   former emerald accent/50 hover (2.63:1).
  *
  * Fix round 4, Part 5b (66.2-39; recorded in the divergence register):
  * - focus ring `ring-ring`, opaque, where upstream draws `ring-ring/50`: the

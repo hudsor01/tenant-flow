@@ -164,12 +164,6 @@ const NO_LABEL: Reviewed[] = [
 		token: "hover:bg-muted-foreground/50",
 		reason: "a carousel dot button, no text",
 	},
-	{
-		file: "src/components/ui/dialog.tsx",
-		token: "data-[state=open]:bg-accent",
-		reason:
-			"Radix DialogClose sets no data-state, so the upstream class never matches",
-	},
 ];
 
 interface Finding {
@@ -974,11 +968,12 @@ describe("a rich-color toast keeps 4.5:1 (66.2-39 fix round 4, Part 5b)", () => 
 });
 
 /**
- * A command item paints its selected state on the emerald accent fill and
- * restates its own label as accent-foreground. A muted label inside it (a
- * subtitle, a shortcut hint) keeps muted-foreground unless it restates the
- * selected label too, and muted-foreground on accent reads 1.85:1 (66.2-39 fix
- * round 4, Part 5c, the command palette's property and tenant subtitles).
+ * A command item paints its selected state on the accent fill and restates
+ * its own label as accent-foreground. A muted label inside it (a subtitle, a
+ * shortcut hint) restates the selected label too: muted-foreground read
+ * 1.85:1 on the former emerald fill (66.2-39 fix round 4, Part 5c, the command
+ * palette's property and tenant subtitles), and the selected label is the
+ * pair the fill is measured with, whatever the accent's colour.
  */
 const SELECTED_LABEL = "in-data-[selected=true]:text-accent-foreground";
 
@@ -1021,7 +1016,7 @@ const SHORTCUT_RESTATES = readFileSync(
 ).includes(`"text-muted-foreground ${SELECTED_LABEL} `);
 
 describe("a muted label inside a command item restates its label when selected (66.2-39 fix round 4, Part 5c)", () => {
-	it("reads muted-foreground under 4.5:1 and accent-foreground at 4.5:1 on the selected fill, both themes", () => {
+	it("reads accent-foreground at 4.5:1 on the selected fill, both themes", () => {
 		for (const theme of ["light", "dark"] as const) {
 			const pair = (label: string): StackPair => ({
 				text: "subtitle",
@@ -1030,10 +1025,6 @@ describe("a muted label inside a command item restates its label when selected (
 				layers: [{ token: "accent", alpha: 1 }],
 				label: { token: label, alpha: 1 },
 			});
-			expect(
-				stackContrast(CSS, "popover", pair("muted-foreground")),
-				`${theme} muted on accent`,
-			).toBeLessThan(4.5);
 			expect(
 				stackContrast(CSS, "popover", pair("accent-foreground")),
 				`${theme} accent-foreground on accent`,

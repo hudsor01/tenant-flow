@@ -111,7 +111,7 @@ export const unitColumns: ColumnDef<UnitListRow>[] = [
 		meta: { label: "Size" },
 		cell: ({ row }) => {
 			const sqft = row.getValue("square_feet") as number | null;
-			if (!sqft) return <span className="text-muted-foreground">-</span>;
+			if (!sqft) return <span className="text-muted-foreground">—</span>;
 			return (
 				<div className="flex items-center gap-1">
 					<Maximize2 className="size-3 text-muted-foreground" />

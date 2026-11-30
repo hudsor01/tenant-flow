@@ -440,11 +440,13 @@
 	--primary-foreground: oklch(0.98 0.01 255);
 	--secondary: oklch(0.9546 0.0351 246.58);
 	--secondary-foreground: oklch(0.2 0 0);
-	--accent: oklch(0.6 0.17 160);
-	/* 4.67:1 on --accent (token math; Chrome readback in status-colors.md
-	   section 7); the former 0.98 0.01 160 read 3.32:1, under AA for the outline
-	   and ghost hover and menu focus labels. Same hue and chroma, darkened. */
-	--accent-foreground: oklch(0.24 0.01 160);
+	/* The hover, highlighted-option and menu-focus fill: a neutral of the
+	   theme's own blue-grey (the --muted hue), as shadcn's accent is neutral.
+	   It was an emerald green (0.6 0.17 160) beside the blue brand, so every
+	   outline/ghost hover and menu highlight read as a status colour (QA
+	   2026-11-29 Q1, owner decision). Its text is the foreground. */
+	--accent: oklch(0.94 0.01 240);
+	--accent-foreground: oklch(0.2 0.02 245);
 	--accent-main: oklch(0.65 0.23 260);
 	--destructive: oklch(0.577 0.245 25);
 	/* 4.63:1 on --destructive (measured in Chrome); the former 0.98 0.01 90
@@ -496,8 +498,8 @@
 	--primary-foreground: oklch(0.18 0.01 250);
 	--secondary: oklch(0.28 0.01 250);
 	--secondary-foreground: oklch(0.9 0.01 250);
-	--accent: oklch(0.7 0.17 160);
-	--accent-foreground: oklch(0.15 0.02 160);
+	--accent: oklch(0.28 0.02 250);
+	--accent-foreground: oklch(0.96 0.01 240);
 	--accent-main: oklch(0.7 0.23 259);
 	--destructive: oklch(0.5 0.24 29);
 	--destructive-foreground: oklch(0.95 0.02 80);

@@ -73,7 +73,7 @@ export function UnitActions({ unit, onDelete }: UnitActionsProps) {
 					)}
 					<DropdownMenuItem asChild className="gap-2">
 						<Link href={editHref}>
-							<EditIcon className="size-4 text-accent" />
+							<EditIcon className="size-4" />
 							<span>Edit Unit</span>
 						</Link>
 					</DropdownMenuItem>

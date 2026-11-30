@@ -12,14 +12,18 @@
  *   CommandSeparator, CommandItem and CommandShortcut;
  * - a selected item's icons take text-accent-foreground through
  *   data-[selected=true]:[&_svg:not([class*='text-'])]:, so they do not stay
- *   muted-foreground on the emerald fill (1.86:1 light, 1.06:1 dark);
+ *   muted-foreground on the accent fill (1.86:1 light on the former emerald);
  * - the CommandInput wrapper's bottom border, the field's only boundary, is
  *   border-input (3:1, WCAG 1.4.11) and turns border-ring while the input has
  *   focus, where upstream draws the 1.4:1 default border and no focus mark
  *   (66.2-39 fix round 4, Part 5b);
  * - CommandShortcut restates text-accent-foreground while its item is
  *   selected (in-data-[selected=true]:): the muted label read 1.85:1 on the
- *   selected item's emerald fill (66.2-39 fix round 4, Part 5c);
+ *   selected item's then-emerald fill (66.2-39 fix round 4, Part 5c);
+ * - the selected item (the palette's active descendant: DOM focus stays in
+ *   the input) draws an inset 3px ring-ring, since the neutral accent fill
+ *   alone reads 1.14:1 against the popover, under WCAG 1.4.11's 3:1 for the
+ *   mark that shows where Enter goes (QA 2026-11-29 Q1);
  * - CommandDialog takes a `label`, which it hands to its Command: cmdk names
  *   the input by the Command's visually hidden label (aria-labelledby), and
  *   with none that label was empty, so the palette's input had only its
@@ -186,7 +190,7 @@ function CommandItem({
 		<CommandPrimitive.Item
 			data-slot="command-item"
 			className={cn(
-				"data-[selected=true]:bg-accent data-[selected=true]:text-accent-foreground [&_svg:not([class*='text-'])]:text-muted-foreground data-[selected=true]:[&_svg:not([class*='text-'])]:text-accent-foreground relative flex cursor-default items-center gap-2 rounded-sm px-2 py-1.5 text-sm outline-hidden select-none data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+				"data-[selected=true]:bg-accent data-[selected=true]:text-accent-foreground data-[selected=true]:ring-[3px] data-[selected=true]:ring-ring data-[selected=true]:ring-inset [&_svg:not([class*='text-'])]:text-muted-foreground data-[selected=true]:[&_svg:not([class*='text-'])]:text-accent-foreground relative flex cursor-default items-center gap-2 rounded-sm px-2 py-1.5 text-sm outline-hidden select-none data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
 				className,
 			)}
 			{...props}

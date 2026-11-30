@@ -12,7 +12,7 @@
  *   trailing space), itemMediaVariants and ItemDescription;
  * - the anchor hover fill is accent/25, not upstream's accent/50:
  *   muted-foreground descriptions read 3.43:1 (light) and 3.07:1 (dark) on the
- *   emerald accent/50.
+ *   former emerald accent/50.
  *
  * Fix round 4, Part 5b (66.2-39; recorded in the divergence register):
  * - focus ring `ring-ring`, opaque, where upstream draws `ring-ring/50`: the

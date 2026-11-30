@@ -97,7 +97,7 @@ export function PremiumCta({ className }: PremiumCtaProps) {
 					<BlurFade delay={0.4}>
 						<div className="grid grid-cols-1 md:grid-cols-2 gap-8 max-w-3xl mx-auto">
 							<div className="flex flex-col items-center p-6 rounded bg-card/20 backdrop-blur-sm border border-border/30">
-								<Check className="size-8 text-accent mb-4" />
+								<Check className="size-8 text-primary mb-4" />
 								<div className="text-center">
 									<div className="typography-large text-foreground mb-1">
 										No Setup Fees
@@ -119,7 +119,7 @@ export function PremiumCta({ className }: PremiumCtaProps) {
 								href="/terms#cancellation"
 								className="flex flex-col items-center p-6 rounded bg-card/20 backdrop-blur-sm border border-border/30 no-underline hover:border-primary/30 hover:bg-card/40 transition-colors"
 							>
-								<Clock className="size-8 text-accent mb-4" />
+								<Clock className="size-8 text-primary mb-4" />
 								<div className="text-center">
 									<div className="typography-large text-foreground mb-1">
 										Cancel Anytime
