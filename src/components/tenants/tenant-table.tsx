@@ -251,7 +251,9 @@ export function TenantTable({
 							<th
 								className={cn(TENANT_COLUMN_CLASS.actions, "px-4 py-2")}
 								role="columnheader"
-							></th>
+							>
+								<span className="sr-only">Actions</span>
+							</th>
 						</tr>
 					</thead>
 					<tbody

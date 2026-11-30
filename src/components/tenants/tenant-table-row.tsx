@@ -1,7 +1,7 @@
 "use client";
 
 import type { VirtualItem } from "@tanstack/react-virtual";
-import { FileText, Pencil, Trash2 } from "lucide-react";
+import { FileText, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
 import {
 	getVirtualRowStyle,
 	VIRTUAL_ROW_CLASS,
@@ -9,10 +9,14 @@ import {
 import { Button } from "#components/ui/button";
 import { Checkbox } from "#components/ui/checkbox";
 import {
-	Tooltip,
-	TooltipContent,
-	TooltipTrigger,
-} from "#components/ui/tooltip";
+	DropdownMenu,
+	DropdownMenuContent,
+	DropdownMenuItem,
+	DropdownMenuLabel,
+	DropdownMenuSeparator,
+	DropdownMenuTrigger,
+} from "#components/ui/dropdown-menu";
+import { IconButton } from "#components/ui/icon-button";
 import { formatPhone } from "#lib/formatters/phone";
 import { cn } from "#lib/utils";
 import type { TenantItem } from "#types/sections/tenants";
@@ -118,39 +122,37 @@ export function TenantTableRow({
 				)}
 			</td>
 			<td className={cn(TENANT_COLUMN_CLASS.actions, "px-4 py-2")} role="cell">
-				{/* A-05: each icon button names its tenant ("Edit Jane Doe", not
-				    one "Edit" per row) and shows its action on hover, as the
-				    properties table's row actions do. */}
-				<div className="flex items-center justify-end gap-1">
-					<Tooltip>
-						<TooltipTrigger asChild>
-							<Button
-								variant="ghost"
-								size="icon"
-								className="h-8 w-8 min-h-8 min-w-8"
-								onClick={() => onEdit(tenant.id)}
-								aria-label={`Edit ${tenant.fullName}`}
-							>
-								<Pencil className="h-4 w-4" aria-hidden="true" />
-							</Button>
-						</TooltipTrigger>
-						<TooltipContent>Edit</TooltipContent>
-					</Tooltip>
-					<Tooltip>
-						<TooltipTrigger asChild>
-							<Button
-								variant="ghost"
-								size="icon"
-								className="h-8 w-8 min-h-8 min-w-8 text-destructive-text hover:text-destructive-text hover:bg-destructive/10 dark:hover:bg-destructive/10 dark:hover:text-destructive-text"
-								onClick={() => onDelete(tenant.id)}
-								aria-label={`Delete ${tenant.fullName}`}
-							>
-								<Trash2 className="h-4 w-4" aria-hidden="true" />
-							</Button>
-						</TooltipTrigger>
-						<TooltipContent>Delete</TooltipContent>
-					</Tooltip>
-				</div>
+				{/* One "more" menu per row, as the units table's rows have (QA
+				    2026-11-29 F34: a pencil and a trash icon here, a menu
+				    there). Its button names its tenant ("Actions for Jane Doe",
+				    not one "Actions" per row: A-05) and its items say what they
+				    do. A confirmed delete's focus is the page's
+				    (useDeleteFocusReturn, C-01): the menu leaves with the row. */}
+				<DropdownMenu>
+					<DropdownMenuTrigger asChild>
+						<IconButton
+							variant="ghost"
+							label={`Actions for ${tenant.fullName}`}
+						>
+							<MoreHorizontal className="size-4" aria-hidden="true" />
+						</IconButton>
+					</DropdownMenuTrigger>
+					<DropdownMenuContent align="end">
+						<DropdownMenuLabel>Actions</DropdownMenuLabel>
+						<DropdownMenuItem onClick={() => onEdit(tenant.id)}>
+							<Pencil className="mr-2 size-4" aria-hidden="true" />
+							Edit tenant
+						</DropdownMenuItem>
+						<DropdownMenuSeparator />
+						<DropdownMenuItem
+							variant="destructive"
+							onClick={() => onDelete(tenant.id)}
+						>
+							<Trash2 className="mr-2 size-4" aria-hidden="true" />
+							Delete tenant
+						</DropdownMenuItem>
+					</DropdownMenuContent>
+				</DropdownMenu>
 			</td>
 		</tr>
 	);

@@ -34,6 +34,8 @@ export function TenantStats({
 	// round 4, G38). Four columns fit the longest label from 51.5rem. The
 	// columns step on the row's width too (Part 8c): one until two tiles are
 	// 10rem wide, four from where four are, every tile wider than "1,234".
+	// Every figure is neutral (QA 2026-11-29 F34): a 0 read green or orange.
+	// The status colour stays on the vivid icon tiles beside the labels.
 	return (
 		<div className="@container/tenant-stats mb-6">
 			<div className="grid grid-cols-1 @min-[21rem]/tenant-stats:grid-cols-2 @min-[42.5rem]/tenant-stats:grid-cols-4 gap-3">
@@ -63,7 +65,7 @@ export function TenantStats({
 						<StatLabel className="min-h-10 @4xl/tenant-stats:min-h-0">
 							{LEASE_STATUS_LABELS.active}
 						</StatLabel>
-						<StatValue className="flex items-baseline text-success-text">
+						<StatValue className="flex items-baseline">
 							<NumberTicker value={activeTenants} duration={1000} />
 						</StatValue>
 						<StatIndicator variant="icon" color="success">
@@ -86,7 +88,7 @@ export function TenantStats({
 						<StatLabel className="min-h-10 @4xl/tenant-stats:min-h-0">
 							{LEASE_STATUS_LABELS.pending_signature}
 						</StatLabel>
-						<StatValue className="flex items-baseline text-warning-text">
+						<StatValue className="flex items-baseline">
 							<NumberTicker value={pendingTenants} duration={1000} />
 						</StatValue>
 						<StatIndicator variant="icon" color="warning">
