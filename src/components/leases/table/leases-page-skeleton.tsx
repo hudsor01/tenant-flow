@@ -45,11 +45,10 @@ export function LeasesPageSkeleton() {
 							<Skeleton className="h-4 w-4" />
 							<Skeleton className="h-5 w-32" />
 							<Skeleton className="h-5 w-40 hidden lg:block" />
+							<Skeleton className="h-5 w-16 hidden md:block" />
 							<Skeleton className="h-6 w-16" />
-							<div className="ml-auto flex gap-1">
-								<Skeleton className="h-8 w-8 rounded-sm" />
-								<Skeleton className="h-8 w-8 rounded-sm" />
-							</div>
+							{/* The row's one actions menu button (QA 2026-11-29 F44). */}
+							<Skeleton className="ml-auto size-11 rounded-md" />
 						</div>
 					))}
 				</div>

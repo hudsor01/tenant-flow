@@ -116,11 +116,6 @@ interface Reviewed {
 
 const ICON_ONLY: Reviewed[] = [
 	{
-		file: "src/components/leases/table/leases-table-columns.tsx",
-		token: "hover:text-primary",
-		reason: "the RefreshCw Renew icon button, named by aria-label",
-	},
-	{
 		file: "src/components/bulk-import/bulk-import-upload-step.tsx",
 		token: "group-hover:bg-primary/15",
 		reason: "the Upload icon tile above the dropzone's own text",
