@@ -19,7 +19,6 @@ vi.mock("../tenant-action-bar", () => ({
 }));
 vi.mock("../tenant-detail-sheet", () => ({ TenantDetailSheet: () => null }));
 vi.mock("../tenant-grid", () => ({ TenantGrid: () => null }));
-vi.mock("../tenant-quick-actions", () => ({ TenantQuickActions: () => null }));
 vi.mock("../tenant-stats", () => ({ TenantStats: () => null }));
 vi.mock("../tenant-table", () => ({ TenantTable: () => null }));
 vi.mock("../tenant-toolbar", () => ({ TenantToolbar: () => null }));

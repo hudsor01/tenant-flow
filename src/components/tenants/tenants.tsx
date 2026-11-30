@@ -1,6 +1,6 @@
 "use client";
 
-import { UserPlus, Users } from "lucide-react";
+import { Download, UserPlus, Users } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { BulkImportDialog } from "#components/bulk-import/bulk-import-dialog";
@@ -24,7 +24,6 @@ import { tenantBulkImportConfig } from "./bulk-import-config";
 import { TenantActionBar } from "./tenant-action-bar";
 import { TenantDetailSheet } from "./tenant-detail-sheet";
 import { TenantGrid } from "./tenant-grid";
-import { TenantQuickActions } from "./tenant-quick-actions";
 import { TenantStats } from "./tenant-stats";
 import { TenantTable } from "./tenant-table";
 import { TenantToolbar } from "./tenant-toolbar";
@@ -231,6 +230,20 @@ export function Tenants({
 							config={tenantBulkImportConfig()}
 							triggerLabel="Import Tenants"
 						/>
+						{/* Export sits with Import in the header: it was a card under
+						    the stats, beside an Analytics card the sidebar duplicates
+						    (QA 2026-11-29 F45). It downloads the tenants the list
+						    shows. */}
+						<Button
+							type="button"
+							variant="outline"
+							className="min-h-11"
+							onClick={handleExportShown}
+							disabled={filteredTenants.length === 0}
+						>
+							<Download className="size-4" aria-hidden="true" />
+							Export Tenants
+						</Button>
 						<Button onClick={handleAddClick} type="button" className="shrink-0">
 							<UserPlus className="size-4" aria-hidden="true" />
 							Add Tenant
@@ -244,11 +257,6 @@ export function Tenants({
 				activeTenants={activeTenants}
 				pendingTenants={pendingTenants}
 				endedTenants={endedTenants}
-			/>
-
-			<TenantQuickActions
-				onExport={handleExportShown}
-				exportDisabled={filteredTenants.length === 0}
 			/>
 
 			{/* View Toggle & Filters. tabIndex -1: where focus lands after a
