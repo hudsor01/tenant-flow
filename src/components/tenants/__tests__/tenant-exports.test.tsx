@@ -2,9 +2,9 @@
  * The tenants page Export controls download CSV (66.2-39 fix round 1, part F).
  * The quick-action Export had no handler and the selection bar's Export only
  * logged and cleared the selection; the "Message All" quick action, a bulk
- * email feature that does not exist, had no handler either and is gone, and
- * Analytics links to the analytics overview. The quick action writes the
- * tenants the search and status filter leave in the list, and is off when
+ * email feature that does not exist, had no handler either and is gone. The
+ * header's Export Tenants (a quick-action card until QA 2026-11-29 F45) writes
+ * the tenants the search and status filter leave in the list, and is off when
  * they leave none (VD-62).
  */
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
@@ -12,8 +12,6 @@ import Papa from "papaparse";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useTenantsStore } from "#stores/tenants-store";
 import { expectAvailable } from "#test/utils/availability";
-import { computeAnchorRuleReach } from "#test/utils/base-rule-cascade";
-import { loadProjectDesignSystem } from "#test/utils/tailwind-engine";
 import type { TenantItem } from "#types/sections/tenants";
 import {
 	buildTenantsCsv,
@@ -234,31 +232,14 @@ describe("tenants page Export controls", () => {
 		expect(clickedDownloads).toHaveLength(0);
 	});
 
-	it("offers no control for a feature that does not exist, and links Analytics", async () => {
+	// QA 2026-11-29 F45: Export moved into the header beside Import Tenants;
+	// the Analytics card the sidebar duplicates is gone.
+	it("offers Export in the header and no duplicate Analytics card", async () => {
 		await renderTenants();
 		expect(screen.queryByRole("button", { name: /Message All/ })).toBeNull();
-		expect(screen.getByRole("link", { name: /^Analytics/ })).toHaveAttribute(
-			"href",
-			"/analytics/overview",
-		);
+		expect(
+			screen.getByRole("button", { name: "Export Tenants" }),
+		).toBeInTheDocument();
+		expect(screen.queryByRole("link", { name: /^Analytics/ })).toBeNull();
 	});
-
-	// The Analytics link is a plain Link, so the globals.css base text-link
-	// rules reach it (link color, a hover underline across both lines). Its own
-	// utilities must set both properties: utilities outrank @layer base, so
-	// the compiled class list decides (66.2-39 fix round 3, F71).
-	it("draws Analytics like the two buttons beside it", async () => {
-		await renderTenants();
-		const analytics = screen.getByRole("link", { name: /^Analytics/ });
-		const reach = computeAnchorRuleReach(analytics);
-		expect(reach.baseline).toEqual({ rest: true, hover: true });
-		expect(reach.rest).toBe(true);
-		const designSystem = await loadProjectDesignSystem();
-		const css = designSystem
-			.candidatesToCss([...analytics.classList])
-			.filter((rule): rule is string => rule !== null)
-			.join("\n");
-		expect(css).toMatch(/text-decoration-line:\s*none/);
-		expect(css).toMatch(/[{;\s]color:\s*var\(--foreground\)/);
-	}, 30_000);
 });

@@ -27,7 +27,12 @@ vi.mock("next/navigation", () => ({
 }));
 
 vi.mock("#components/ui/route-modal", () => ({
-	RouteModal: ({ children }: { children: ReactNode }) => <div>{children}</div>,
+	RouteModal: ({ title, children }: { title: string; children: ReactNode }) => (
+		<div>
+			<h2>{title}</h2>
+			{children}
+		</div>
+	),
 }));
 
 vi.mock("#components/maintenance/maintenance-form.client", () => ({
@@ -53,7 +58,7 @@ describe("NewMaintenanceModal", () => {
 
 	it("renders the parity heading and MaintenanceForm in create mode", () => {
 		render(<NewMaintenanceModal />);
-		expect(screen.getByText("New maintenance request")).toBeInTheDocument();
+		expect(screen.getByText("New Maintenance Request")).toBeInTheDocument();
 		expect(maintenanceFormProps).toHaveBeenCalledWith(
 			expect.objectContaining({ mode: "create" }),
 		);

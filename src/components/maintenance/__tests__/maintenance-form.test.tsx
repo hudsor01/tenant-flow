@@ -36,6 +36,7 @@ const {
 	UNIT_1,
 	UNIT_2,
 	TENANT_1,
+	TENANT_2,
 	MOCK_UNITS,
 	VENDOR_ACE,
 	VENDOR_BOLT,
@@ -49,6 +50,7 @@ const {
 		UNIT_1,
 		UNIT_2,
 		TENANT_1: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+		TENANT_2: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
 		VENDOR_ACE: "0a0a0a0a-0000-4000-8000-00000000beef",
 		VENDOR_BOLT: "0b0b0b0b-0000-4000-8000-00000000beef",
 		MOCK_UNITS: [
@@ -102,8 +104,51 @@ vi.mock("#hooks/api/query-keys/vendor-keys", () => ({
 	},
 }));
 
+// The tenant picker offers the chosen unit's lease tenants (QA 2026-11-29
+// F40): Ada leases unit 101, Bo unit 102.
+vi.mock("#hooks/api/use-tenant", () => ({
+	useAllTenants: () => ({
+		data: [
+			{
+				id: TENANT_1,
+				first_name: "Ada",
+				last_name: "Park",
+				name: null,
+				email: "ada@example.com",
+				leases: [
+					{
+						id: "lease-1",
+						start_date: "2024-01-01",
+						end_date: null,
+						rent_amount: 1500,
+						status: "active",
+						unit_id: UNIT_1,
+					},
+				],
+			},
+			{
+				id: TENANT_2,
+				first_name: "Bo",
+				last_name: "Lin",
+				name: null,
+				email: "bo@example.com",
+				leases: [
+					{
+						id: "lease-2",
+						start_date: "2024-01-01",
+						end_date: null,
+						rent_amount: 1400,
+						status: "active",
+						unit_id: UNIT_2,
+					},
+				],
+			},
+		],
+	}),
+}));
+
 vi.mock("#hooks/api/use-properties", () => ({
-	usePropertyList: () => ({
+	useAllProperties: () => ({
 		data: [
 			{
 				id: "property-1",
@@ -131,7 +176,7 @@ vi.mock("#hooks/api/use-unit", () => ({
 		data: MOCK_UNITS,
 		isLoading: false,
 	}),
-	useUnitList: () => ({
+	useAllUnits: () => ({
 		data: MOCK_UNITS,
 		isLoading: false,
 	}),
@@ -507,85 +552,18 @@ describe("MaintenanceForm", () => {
 			// Note: Would need to mock isPending: true to test "Creating..." text
 		});
 
-		test("shows correct card title based on mode", async () => {
-			const { rerender } = await act(async () =>
-				renderWithQueryClient(<MaintenanceForm mode="create" />),
-			);
-
-			await waitFor(() => {
-				expect(
-					screen.getByText(/new maintenance request/i),
-				).toBeInTheDocument();
-			});
-
-			rerender(
-				<QueryClientProvider
-					client={
-						new QueryClient({
-							defaultOptions: {
-								queries: { retry: false },
-								mutations: { retry: false },
-							},
-						})
-					}
-				>
-					<MaintenanceForm mode="edit" request={mockMaintenanceRequest} />
-				</QueryClientProvider>,
-			);
-
-			await waitFor(() => {
-				expect(
-					screen.getByText(/edit maintenance request/i),
-				).toBeInTheDocument();
-			});
-		});
-
-		test("shows correct card description based on mode", async () => {
-			const { rerender } = await act(async () =>
-				renderWithQueryClient(<MaintenanceForm mode="create" />),
-			);
-
-			await waitFor(() => {
-				expect(
-					screen.getByText(
-						/log maintenance issues, assign priority, and track resolution details/i,
-					),
-				).toBeInTheDocument();
-			});
-
-			rerender(
-				<QueryClientProvider
-					client={
-						new QueryClient({
-							defaultOptions: {
-								queries: { retry: false },
-								mutations: { retry: false },
-							},
-						})
-					}
-				>
-					<MaintenanceForm mode="edit" request={mockMaintenanceRequest} />
-				</QueryClientProvider>,
-			);
-
-			await waitFor(() => {
-				expect(
-					screen.getByText(/update maintenance details and priority settings/i),
-				).toBeInTheDocument();
-			});
-		});
-
-		test("shows Wrench icon in card header", async () => {
+		test("renders no title of its own: the page or dialog draws it (QA 2026-11-29 F40)", async () => {
 			await act(async () => {
 				renderWithQueryClient(<MaintenanceForm mode="create" />);
 			});
 
 			await waitFor(() => {
 				expect(
-					screen.getByText(/new maintenance request/i),
+					screen.getByRole("button", { name: /create request/i }),
 				).toBeInTheDocument();
 			});
-			// Note: Icon is rendered as SVG element with Wrench component
+			expect(screen.queryByText(/new maintenance request/i)).toBeNull();
+			expect(screen.queryByRole("heading")).toBeNull();
 		});
 	});
 
@@ -634,7 +612,8 @@ describe("MaintenanceForm", () => {
 				).toBeInTheDocument();
 			});
 
-			// Reassign the unit from 101 to 102.
+			// Reassign the unit from 101 to 102. Ada does not lease 102, so the
+			// tenant moves to its one tenant, Bo (QA 2026-11-29 F40).
 			await user.click(screen.getByRole("combobox", { name: /unit/i }));
 			await user.click(
 				await screen.findByRole("option", { name: /unit 102/i }),
@@ -651,7 +630,7 @@ describe("MaintenanceForm", () => {
 					id: "request-1",
 					data: expect.objectContaining({
 						unit_id: UNIT_2,
-						tenant_id: TENANT_1,
+						tenant_id: TENANT_2,
 						title: "Kitchen Faucet Issue",
 						priority: "medium",
 					}),

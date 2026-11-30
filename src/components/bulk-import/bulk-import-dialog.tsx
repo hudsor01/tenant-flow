@@ -17,18 +17,19 @@ import type { BulkImportConfig } from "./types";
 
 interface BulkImportDialogProps<T> {
 	config: BulkImportConfig<T>;
-	triggerLabel?: string;
+	/** "Import <Entities>": every list names what it imports (QA 2026-11-29 F15). */
+	triggerLabel: string;
 }
 
 /**
  * Generic bulk-import dialog. Consumers pass an entity-specific
- * `BulkImportConfig<T>` and an optional trigger button label. Internal
+ * `BulkImportConfig<T>` and the trigger button's label. Internal
  * stepper state resets on close. Close is blocked while an import is in
  * flight so the user cannot walk away mid-batch and miss partial results.
  */
 export function BulkImportDialog<T>({
 	config,
-	triggerLabel = "Bulk Import",
+	triggerLabel,
 }: BulkImportDialogProps<T>) {
 	const [open, setOpen] = useState(false);
 	const [currentStep, setCurrentStep] = useState<ImportStep>("upload");

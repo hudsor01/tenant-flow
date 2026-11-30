@@ -17,6 +17,7 @@ import { Skeleton } from "#components/ui/skeleton";
 import { useInspections } from "#hooks/api/use-inspections";
 import { assertNever } from "#lib/assert-never";
 import { formatDate } from "#lib/formatters/date";
+import { formatUnitLabel } from "#lib/formatters/unit-label";
 import type {
 	InspectionListItem,
 	InspectionStatus,
@@ -58,7 +59,7 @@ function InspectionRow({ inspection }: { inspection: InspectionListItem }) {
 					</span>
 					{inspection.unit_name && (
 						<span className="text-muted-foreground text-sm">
-							· Unit {inspection.unit_name}
+							· {formatUnitLabel(inspection.unit_name)}
 						</span>
 					)}
 				</div>

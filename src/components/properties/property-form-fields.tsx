@@ -9,8 +9,8 @@ export const AcquisitionDetailsSection = withForm({
 		return (
 			<div className="space-y-4 border rounded-lg p-6">
 				<div>
-					<h3 className="text-sm font-medium">Acquisition Details</h3>
-					<p className="text-xs text-muted-foreground mt-1">
+					<h3 className="typography-large">Acquisition Details</h3>
+					<p className="mt-1 mb-0 text-sm text-muted-foreground">
 						Optional. Kept with the property for your records; TenantFlow
 						doesn&apos;t calculate depreciation.
 					</p>

@@ -301,15 +301,17 @@ function AppShellFrame({
 				{/* Page content. When the dock is visible (hidden lg:block, fixed),
 				    lg:pb-(--dock-clearance) reserves the band it covers, the dock's
 				    height plus its offset (globals.css), so the last rows and the
-				    footer scroll clear of it. */}
+				    footer scroll clear of it. A flex column whose content grows, so
+				    on a short page the footer sits at the bottom of the viewport,
+				    not under the last line (QA 2026-11-29 F3). */}
 				<main
 					id="main-content"
 					className={cn(
-						"flex-1 bg-muted/30 pb-24 sm:pb-6",
+						"flex flex-1 flex-col bg-muted/30 pb-24 sm:pb-6",
 						dockVisible && "lg:pb-(--dock-clearance)",
 					)}
 				>
-					<div className="p-4 lg:p-6">
+					<div className="flex-1 p-4 lg:p-6">
 						<AfterCacheRestore fallback={<OwnerLoading />}>
 							{children}
 						</AfterCacheRestore>

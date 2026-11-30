@@ -25,19 +25,19 @@ export function SwitchField({
 }: SwitchFieldProps) {
 	const field = useFieldContext<boolean>();
 	const fieldId = id ?? field.name;
+	const isInvalid = field.state.meta.isTouched && !field.state.meta.isValid;
 	return (
-		<Field orientation="horizontal">
+		<Field orientation="horizontal" data-invalid={isInvalid}>
 			<FieldLabel htmlFor={fieldId}>{label}</FieldLabel>
 			<Switch
 				id={fieldId}
 				checked={field.state.value}
 				onCheckedChange={(checked) => field.handleChange(checked)}
 				disabled={disabled ?? false}
+				aria-invalid={isInvalid}
 			/>
 			{description ? <FieldDescription>{description}</FieldDescription> : null}
-			<FieldError
-				errors={field.state.meta.isTouched ? field.state.meta.errors : []}
-			/>
+			{isInvalid && <FieldError errors={field.state.meta.errors} />}
 		</Field>
 	);
 }

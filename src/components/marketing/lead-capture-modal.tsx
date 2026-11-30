@@ -2,7 +2,7 @@
 
 import { useMutation } from "@tanstack/react-query";
 import { Mail } from "lucide-react";
-import { type SubmitEvent, useEffect, useRef, useState } from "react";
+import { type SubmitEvent, useEffect, useId, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "#components/ui/button";
 import {
@@ -14,6 +14,7 @@ import {
 	DialogHeader,
 	DialogTitle,
 } from "#components/ui/dialog";
+import { Field, FieldLabel } from "#components/ui/field";
 import { Input } from "#components/ui/input";
 import { handleMutationError } from "#lib/mutation-error-handler";
 
@@ -43,6 +44,7 @@ export function LeadCaptureModal({
 	const [open, setOpen] = useState(false);
 	const [enabled, setEnabled] = useState(false);
 	const inputRef = useRef<HTMLInputElement>(null);
+	const emailId = useId();
 	const shownThisSession = useRef(false);
 
 	useEffect(() => {
@@ -140,14 +142,19 @@ export function LeadCaptureModal({
 				</DialogHeader>
 				<form onSubmit={handleSubmit}>
 					<DialogBody>
-						<Input
-							ref={inputRef}
-							type="email"
-							placeholder="your@email.com"
-							required
-							autoFocus
-							aria-label="Email address"
-						/>
+						<Field>
+							<FieldLabel htmlFor={emailId} className="sr-only">
+								Email address
+							</FieldLabel>
+							<Input
+								id={emailId}
+								ref={inputRef}
+								type="email"
+								placeholder="your@email.com"
+								required
+								autoFocus
+							/>
+						</Field>
 					</DialogBody>
 					<DialogFooter>
 						<Button

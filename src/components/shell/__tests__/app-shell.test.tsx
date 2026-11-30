@@ -365,6 +365,22 @@ describe("AppShell", () => {
 			expect(tokens).not.toContain("lg:pb-28");
 		});
 
+		// QA 2026-11-29 F3: on a short page the footer sat under the last line,
+		// mid-viewport. <main> is a flex column and the content wrapper grows,
+		// so the footer is pushed to the bottom.
+		it("keeps the footer at the bottom of a short page", () => {
+			const { container } = render(<AppShell>Content</AppShell>);
+			const main = container.querySelector("#main-content");
+			const mainTokens = main?.className.split(/\s+/) ?? [];
+			expect(mainTokens).toEqual(
+				expect.arrayContaining(["flex", "flex-1", "flex-col"]),
+			);
+			const footer = main?.querySelector(":scope > footer");
+			expect(footer).not.toBeNull();
+			const content = footer?.previousElementSibling;
+			expect(content?.className.split(/\s+/)).toContain("flex-1");
+		});
+
 		// The dock's collapsed-centering variant keys on the
 		// group/sidebar-wrapper element, so the dock must render inside it (D-39).
 		it("renders the dock inside the sidebar wrapper", () => {

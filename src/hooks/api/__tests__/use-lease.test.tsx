@@ -1133,6 +1133,14 @@ describe("transformLease (LEASE-01 list embed shape)", () => {
 		lease_status: status,
 	});
 
+	// QA 2026-11-29 F36: a month-to-month lease has no end date and never
+	// expires.
+	it("never marks a month-to-month lease as expiring", () => {
+		const display = transformLease({ ...baseLease, end_date: null });
+		expect(display.status).toBe("active");
+		expect(display.endDate).toBeNull();
+	});
+
 	it("marks an active lease ending today as expiring", () => {
 		vi.useFakeTimers();
 		vi.setSystemTime(new Date(2026, 5, 15, 12, 0, 0));

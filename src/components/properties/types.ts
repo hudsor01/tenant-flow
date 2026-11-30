@@ -42,7 +42,6 @@ export interface PropertiesProps {
 	summary: PortfolioSummary;
 	filter?: "all" | "occupied" | "available" | "maintenance";
 	isLoading?: boolean;
-	onPropertyClick?: (id: string) => void;
 	onPropertyEdit?: (id: string) => void;
 	onPropertyDelete?: (id: string) => void;
 	onAddProperty?: () => void;

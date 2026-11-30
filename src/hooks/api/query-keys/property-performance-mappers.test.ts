@@ -64,6 +64,7 @@ import { parseStatedWindow } from "#lib/stated-window";
 import { analyticsQueries } from "../use-analytics";
 import { propertyQueries } from "./property-keys";
 import {
+	bestPerformerName,
 	mapPropertyPerformance,
 	propertyPerformanceRange,
 	taxYearRange,
@@ -297,6 +298,23 @@ describe("the property performance page's query", () => {
 			],
 			error: null,
 		});
+		// Three of the four units occupied: the portfolio's occupancy is 75%.
+		unitsRead.rows = [
+			unit(),
+			unit({ id: "u2", unit_number: "1B", status: "available" }),
+			unit({
+				id: "u3",
+				property_id: "p2",
+				unit_number: "7",
+				status: "occupied",
+			}),
+			unit({
+				id: "u4",
+				property_id: "p2",
+				unit_number: "8",
+				status: "occupied",
+			}),
+		];
 		const data = await new QueryClient().query(
 			analyticsQueries.propertyPerformancePageData(),
 		);
@@ -371,5 +389,94 @@ describe("the property page's performance query", () => {
 			propertyQueries.performance("p1"),
 		);
 		expect(result).toBeNull();
+	});
+});
+
+describe("the portfolio's occupancy and best performer (QA 2026-11-29 F47, F48)", () => {
+	beforeEach(() => {
+		mockRpc.mockReset();
+		unitsRead.rows = [];
+		unitsRead.calls = [];
+	});
+
+	it("weights occupancy by units and leaves a unitless property out of both", async () => {
+		mockRpc.mockResolvedValue({
+			data: [
+				row({
+					property_id: "p1",
+					property_name: "Maple Court",
+					occupancy_rate: 0,
+				}),
+				row({
+					property_id: "p2",
+					property_name: "O'Brien House",
+					occupancy_rate: 100,
+				}),
+				row({
+					property_id: "p3",
+					property_name: "Empty Lot",
+					occupancy_rate: 0,
+				}),
+			],
+			error: null,
+		});
+		unitsRead.rows = [
+			unit({
+				id: "u1",
+				property_id: "p1",
+				unit_number: "101",
+				status: "available",
+			}),
+			unit({
+				id: "u2",
+				property_id: "p1",
+				unit_number: "102",
+				status: "maintenance",
+			}),
+			unit({
+				id: "u3",
+				property_id: "p1",
+				unit_number: "PH",
+				status: "available",
+			}),
+			unit({
+				id: "u4",
+				property_id: "p2",
+				unit_number: "Main",
+				status: "occupied",
+			}),
+		];
+		const data = await new QueryClient().query(
+			analyticsQueries.propertyPerformancePageData(),
+		);
+		// 1 of 4 units, not the mean of 0%, 100% and 0% (33.3%).
+		expect(data.metrics.averageOccupancy).toBe(25);
+		expect(data.metrics.bestPerformer).toBe("O'Brien House");
+	});
+});
+
+describe("bestPerformerName", () => {
+	const entry = (
+		propertyName: string,
+		occupancyRate: number,
+		totalUnits: number,
+		rentReceived: number | null = null,
+	) => ({ propertyName, occupancyRate, totalUnits, rentReceived });
+
+	it("names the highest occupancy, rent received breaking a tie", () => {
+		expect(
+			bestPerformerName([
+				entry("A", 80, 5, 4000),
+				entry("B", 100, 2, 1000),
+				entry("C", 100, 4, 3000),
+			]),
+		).toBe("C");
+	});
+
+	it("names none when no property with units has an occupied one", () => {
+		expect(bestPerformerName([entry("A", 0, 3), entry("Lot", 100, 0)])).toBe(
+			null,
+		);
+		expect(bestPerformerName([])).toBe(null);
 	});
 });

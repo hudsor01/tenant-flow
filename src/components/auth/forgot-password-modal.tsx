@@ -12,8 +12,8 @@ import {
 	DialogHeader,
 	DialogTitle,
 } from "#components/ui/dialog";
+import { Field, FieldLabel } from "#components/ui/field";
 import { Input } from "#components/ui/input";
-import { Label } from "#components/ui/label";
 import { Spinner } from "#components/ui/loading-spinner";
 import { useSupabasePasswordResetMutation } from "#hooks/api/use-auth-mutations";
 
@@ -68,8 +68,8 @@ export function ForgotPasswordModal({
 						</DialogHeader>
 
 						<form onSubmit={handleSubmit} className="space-y-4">
-							<div className="space-y-2">
-								<Label htmlFor="email">Email address</Label>
+							<Field>
+								<FieldLabel htmlFor="email">Email address</FieldLabel>
 								<div className="relative">
 									<Mail className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
 									<Input
@@ -86,7 +86,7 @@ export function ForgotPasswordModal({
 										autoFocus
 									/>
 								</div>
-							</div>
+							</Field>
 
 							<Alert className="border-info bg-info/10">
 								<Info className="size-4 text-info" />

@@ -21,6 +21,7 @@ import {
 	requiredString,
 	uuidSchema,
 } from "./common";
+import { leaseDetailsStepSchema } from "./lease-wizard.schemas";
 
 // Lease status enum validation
 // Workflow: draft -> pending_signature -> active -> ended/terminated
@@ -45,7 +46,8 @@ export const leaseInputSchema = z.object({
 	primary_tenant_id: uuidSchema,
 
 	start_date: z.string().min(1, "Start date is required"),
-	end_date: z.string().min(1, "End date is required"),
+	// QA 2026-11-29 F36: null is a month-to-month lease, which has no end date.
+	end_date: z.string().min(1, "End date is required").nullable(),
 
 	// Money columns are integer (whole dollars) in prod — the bulk-import RPC's
 	// numeric params would otherwise silently round a decimal on assignment.
@@ -91,10 +93,21 @@ export const leaseInputSchema = z.object({
 	lease_status: lease_statusSchema.default("draft"),
 });
 
-// Lease update schema (partial input)
+// Lease update schema (partial input). The edit form also writes the terms
+// the wizard sets at creation (QA 2026-11-29 F35), each nullable where its
+// column is, so an edit can clear it.
 const leaseUpdateSchema = leaseInputSchema.partial().extend({
 	id: uuidSchema.optional(),
 	lease_status: lease_statusSchema.optional(),
+	grace_period_days: leaseInputSchema.shape.grace_period_days.nullable(),
+	late_fee_amount: leaseInputSchema.shape.late_fee_amount.nullable(),
+	max_occupants: leaseDetailsStepSchema.shape.max_occupants.nullable(),
+	pets_allowed: z.boolean().optional(),
+	pet_deposit: leaseDetailsStepSchema.shape.pet_deposit.nullable(),
+	pet_rent: leaseDetailsStepSchema.shape.pet_rent.nullable(),
+	utilities_included: z.array(z.string()).optional(),
+	tenant_responsible_utilities: z.array(z.string()).optional(),
+	property_rules: leaseDetailsStepSchema.shape.property_rules.nullable(),
 });
 
 // Lease query schema (for search/filtering)

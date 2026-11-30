@@ -22,7 +22,7 @@ import { portfolioOccupancy } from "#lib/constants/status-types";
 import { useDashboardPresetsStore } from "#stores/dashboard-presets-store";
 import { useDashboardViewMode } from "#stores/dashboard-store";
 import type { DashboardProps } from "#types/sections/dashboard";
-import { KpiBentoRow } from "./components/kpi-bento-row";
+import { KPI_TILE_CLASS, KpiBentoRow } from "./components/kpi-bento-row";
 import { OccupancyDonutChartSkeleton } from "./components/occupancy-donut-chart-skeleton";
 import { PortfolioDataTable } from "./components/portfolio-data-table";
 import { PortfolioPresetMenu } from "./components/portfolio-preset-menu";
@@ -133,14 +133,16 @@ export function Dashboard({
 			{/* Header */}
 			<div data-testid="dashboard-stats">
 				<h1 className="typography-h1">Dashboard</h1>
-				<KpiBentoRow {...kpiData} />
-				{/* Ledger-derived collection rate (D-08). It is a RATIO of collected
-				    to scheduled, so it neither duplicates nor sums with any bento
-				    tile above it; it fetches its own data and participates in the
-				    `ownerDashboardKeys.financial` invalidation fanout. */}
-				<div className="mt-4 sm:max-w-xs">
-					<CollectionRateKpi />
-				</div>
+				{/* Ledger-derived collection rate (D-08), the bento row's last tile
+				    (QA 2026-11-29 F43: it sat alone on a row below it). It is a
+				    RATIO of collected to scheduled, so it neither duplicates nor
+				    sums with any other tile; it fetches its own data and
+				    participates in the `ownerDashboardKeys.financial`
+				    invalidation fanout. */}
+				<KpiBentoRow
+					{...kpiData}
+					extraTile={<CollectionRateKpi className={KPI_TILE_CLASS} />}
+				/>
 			</div>
 
 			{/* Main Content: Revenue chart (50%) + Occupancy donut (25%) + Quick Actions (25%).

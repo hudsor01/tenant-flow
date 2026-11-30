@@ -135,7 +135,7 @@ describe("a submit button submits the form it renders with", () => {
 		});
 	});
 
-	describe("TenantEditForm (Save Changes rendered in CardLayout's footer)", () => {
+	describe("TenantEditForm (Save Changes once rendered in CardLayout's footer)", () => {
 		it("Save Changes belongs to the tenant form", async () => {
 			const { view, save } = await renderTenantEditForm();
 			const forms = view.container.querySelectorAll("form");
@@ -144,14 +144,14 @@ describe("a submit button submits the form it renders with", () => {
 			expect(save.form).toBe(forms[0]);
 		});
 
-		it("the action row fills CardLayout's flex footer, so its justify-end puts the buttons right", async () => {
-			const { save } = await renderTenantEditForm();
+		it("the action row sits inside the form, its justify-end putting the buttons right", async () => {
+			const { view, save } = await renderTenantEditForm();
 			const row = save.parentElement;
 			if (!row) throw new Error("Save Changes has no row");
-			expect(row.parentElement?.getAttribute("data-slot")).toBe("card-footer");
+			expect(row.parentElement).toBe(view.container.querySelector("form"));
 			const rules = await utilityRules(row);
+			expect(rules.get("display")).toBe("flex");
 			expect(rules.get("justify-content")).toBe("flex-end");
-			expect(rules.get("width")).toBe("100%");
 		}, 60_000);
 
 		it("clicking Save Changes sends the update", async () => {

@@ -7,8 +7,8 @@ import {
 	DialogHeader,
 	DialogTitle,
 } from "#components/ui/dialog";
+import { Field, FieldDescription, FieldLabel } from "#components/ui/field";
 import { Input } from "#components/ui/input";
-import { Label } from "#components/ui/label";
 import {
 	Select,
 	SelectContent,
@@ -72,8 +72,8 @@ export function MoveOutDialog({
 				</DialogHeader>
 
 				<div className="space-y-4 py-4">
-					<div className="space-y-2">
-						<Label htmlFor="moveOutDate">Move Out Date *</Label>
+					<Field>
+						<FieldLabel htmlFor="moveOutDate">Move Out Date *</FieldLabel>
 						<Input
 							id="moveOutDate"
 							type="date"
@@ -81,10 +81,10 @@ export function MoveOutDialog({
 							onChange={(e) => onMoveOutDateChange(e.target.value)}
 							required
 						/>
-					</div>
+					</Field>
 
-					<div className="space-y-2">
-						<Label htmlFor="moveOutReason">Reason *</Label>
+					<Field>
+						<FieldLabel htmlFor="moveOutReason">Reason *</FieldLabel>
 						<Select value={moveOutReason} onValueChange={onMoveOutReasonChange}>
 							<SelectTrigger id="moveOutReason">
 								<SelectValue placeholder="Select reason" />
@@ -97,10 +97,12 @@ export function MoveOutDialog({
 								))}
 							</SelectContent>
 						</Select>
-					</div>
+					</Field>
 
-					<div className="space-y-2">
-						<Label htmlFor="additionalNotes">Additional Notes (Optional)</Label>
+					<Field>
+						<FieldLabel htmlFor="additionalNotes">
+							Additional Notes (Optional)
+						</FieldLabel>
 						<Textarea
 							id="additionalNotes"
 							value={additionalNotes}
@@ -110,14 +112,11 @@ export function MoveOutDialog({
 							maxLength={MOVE_OUT_NOTES_MAX_LENGTH}
 							aria-describedby="additionalNotesHint"
 						/>
-						<p
-							id="additionalNotesHint"
-							className="mb-0 text-xs text-muted-foreground"
-						>
+						<FieldDescription id="additionalNotesHint" className="text-xs">
 							Up to {MOVE_OUT_NOTES_MAX_LENGTH.toLocaleString("en-US")}{" "}
 							{pluralNoun(MOVE_OUT_NOTES_MAX_LENGTH, "character")}.
-						</p>
-					</div>
+						</FieldDescription>
+					</Field>
 				</div>
 
 				<DialogFooter>

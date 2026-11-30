@@ -158,6 +158,7 @@
 		"yaml": "^2.9.1"
 	},
 	"patchedDependencies": {
-		"picomatch@4.0.7": "patches/picomatch@4.0.7.patch"
+		"picomatch@4.0.7": "patches/picomatch@4.0.7.patch",
+		"@diceui/combobox@2.0.2": "patches/@diceui%2Fcombobox@2.0.2.patch"
 	}
 }

@@ -3,18 +3,12 @@
 import { useQuery } from "@tanstack/react-query";
 import { useSearchParams } from "next/navigation";
 import { Suspense } from "react";
+import { FormPage } from "#components/shared/form-page";
 import {
 	AddTenantForm,
 	applicationToTenantInitialValues,
 } from "#components/tenants/add-tenant-form";
 import { ApplicationPrefillNotice } from "#components/tenants/application-prefill-notice";
-import {
-	Card,
-	CardContent,
-	CardDescription,
-	CardHeader,
-	CardTitle,
-} from "#components/ui/card";
 import { Skeleton } from "#components/ui/skeleton";
 import { applicationQueries } from "#hooks/api/query-keys/application-keys";
 import { propertyQueries } from "#hooks/api/query-keys/property-keys";
@@ -35,32 +29,27 @@ import { unitQueries } from "#hooks/api/query-keys/unit-keys";
  */
 export default function AddTenantPage() {
 	return (
-		<div className="mx-auto w-full max-w-lg py-8">
+		<FormPage
+			title="Add Tenant"
+			description="Add a tenant record. You can assign them to a property now or attach them to a lease later."
+		>
 			{/* The application prefill reads a query parameter through
 			    useSearchParams, which sits under a Suspense boundary — the same
 			    shape /leases/new uses for its preselection params. */}
 			<Suspense fallback={<AddTenantPageSkeleton />}>
 				<AddTenantPageContent />
 			</Suspense>
-		</div>
+		</FormPage>
 	);
 }
 
 function AddTenantPageSkeleton() {
 	return (
-		<Card>
-			<CardHeader>
-				<Skeleton className="h-7 w-32 mb-2" />
-				<Skeleton className="h-5 w-full" />
-			</CardHeader>
-			<CardContent>
-				<div className="flex flex-col gap-4">
-					{[1, 2, 3, 4].map((i) => (
-						<Skeleton key={i} className="h-10 w-full" />
-					))}
-				</div>
-			</CardContent>
-		</Card>
+		<div className="flex flex-col gap-4">
+			{[1, 2, 3, 4].map((i) => (
+				<Skeleton key={i} className="h-10 w-full" />
+			))}
+		</div>
 	);
 }
 
@@ -72,11 +61,14 @@ function AddTenantPageContent() {
 	// browser history and the Referer header of every outbound link here.
 	const applicationId = searchParams.get("application") ?? "";
 
-	const { data: propertiesResponse, isPending: propertiesPending } = useQuery(
-		propertyQueries.list(),
+	// Every property, by name: `list()` held the 50 newest (QA 2026-11-29).
+	const { data: allProperties, isPending: propertiesPending } = useQuery(
+		propertyQueries.allProperties(),
 	);
-	const { data: unitsResponse, isPending: unitsPending } = useQuery(
-		unitQueries.list(),
+	// Every unit, in unit-number order (QA 2026-11-29 F23): `list()` held the
+	// 50 newest, in creation order, so the unit picker missed the rest.
+	const { data: unitsData, isPending: unitsPending } = useQuery(
+		unitQueries.allUnits(),
 	);
 	const applicationQuery = useQuery(applicationQueries.detail(applicationId));
 	// UI-SPEC §B-6: the duplicate-tenant check belongs on the DESTINATION page,
@@ -87,8 +79,8 @@ function AddTenantPageContent() {
 		tenantQueries.byEmail(applicationQuery.data?.applicant_email ?? ""),
 	);
 
-	const properties = propertiesResponse?.data ?? [];
-	const units = unitsResponse?.data ?? [];
+	const properties = allProperties ?? [];
+	const units = unitsData ?? [];
 
 	// A query that is not enabled stays `isPending` forever, so the wait is gated
 	// on there actually being an id — otherwise a plain /tenants/new visit would
@@ -111,28 +103,19 @@ function AddTenantPageContent() {
 		: undefined;
 
 	return (
-		<Card>
-			<CardHeader>
-				<CardTitle>Add Tenant</CardTitle>
-				<CardDescription>
-					Add a tenant record. You can assign them to a property now or attach
-					them to a lease later.
-				</CardDescription>
-			</CardHeader>
-			<CardContent className="flex flex-col gap-4">
-				{duplicateTenant ? (
-					<ApplicationPrefillNotice
-						matchedTenantId={duplicateTenant.id}
-						matchedTenantName={duplicateTenant.name}
-					/>
-				) : null}
-				<AddTenantForm
-					properties={properties}
-					units={units}
-					initialValues={initialValues}
-					applicationId={applicationId}
+		<div className="flex flex-col gap-4">
+			{duplicateTenant ? (
+				<ApplicationPrefillNotice
+					matchedTenantId={duplicateTenant.id}
+					matchedTenantName={duplicateTenant.name}
 				/>
-			</CardContent>
-		</Card>
+			) : null}
+			<AddTenantForm
+				properties={properties}
+				units={units}
+				initialValues={initialValues}
+				applicationId={applicationId}
+			/>
+		</div>
 	);
 }

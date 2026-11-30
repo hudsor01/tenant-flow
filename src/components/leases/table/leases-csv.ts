@@ -7,6 +7,8 @@ import type { LeaseDisplay } from "./lease-utils";
  * Leases as CSV: one row per lease, in table order, with the fields the leases
  * table shows (tenant, property, unit, status as its badge reads, start and
  * end dates) and the monthly rent in dollars with 2 decimals and no symbol.
+ * A month-to-month lease's End Date is blank, as the lease import reads it
+ * (QA 2026-11-29 F36).
  */
 export const LEASES_CSV_HEADER = [
 	"Tenant",
@@ -25,7 +27,7 @@ export function buildLeasesCsv(leases: readonly LeaseDisplay[]): string {
 		l.unitNumber,
 		getStatusConfig(l.status).label,
 		l.startDate,
-		l.endDate,
+		l.endDate ?? "",
 		csvNumber(l.rentAmount, 2),
 	]);
 	return toCsv(LEASES_CSV_HEADER, rows);

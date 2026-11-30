@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 import { Button } from "#components/ui/button";
+import { Field, FieldLabel } from "#components/ui/field";
 import { Input } from "#components/ui/input";
-import { Label } from "#components/ui/label";
 import {
 	Select,
 	SelectContent,
@@ -62,8 +62,8 @@ export function AddRoomForm({ inspectionId, onCancel }: AddRoomFormProps) {
 			<h3 className="text-sm font-medium">Add Room</h3>
 
 			<div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-				<div className="space-y-2">
-					<Label htmlFor="room-name">Room name</Label>
+				<Field>
+					<FieldLabel htmlFor="room-name">Room name</FieldLabel>
 					<Input
 						id="room-name"
 						type="text"
@@ -72,10 +72,10 @@ export function AddRoomForm({ inspectionId, onCancel }: AddRoomFormProps) {
 						placeholder="e.g. Master Bedroom"
 						required
 					/>
-				</div>
+				</Field>
 
-				<div className="space-y-2">
-					<Label htmlFor="room-type">Room type</Label>
+				<Field>
+					<FieldLabel htmlFor="room-type">Room type</FieldLabel>
 					<Select value={roomType} onValueChange={handleRoomTypeChange}>
 						<SelectTrigger id="room-type">
 							<SelectValue />
@@ -88,10 +88,10 @@ export function AddRoomForm({ inspectionId, onCancel }: AddRoomFormProps) {
 							))}
 						</SelectContent>
 					</Select>
-				</div>
+				</Field>
 
-				<div className="space-y-2">
-					<Label htmlFor="room-condition">Initial condition</Label>
+				<Field>
+					<FieldLabel htmlFor="room-condition">Initial condition</FieldLabel>
 					<Select value={conditionRating} onValueChange={handleConditionChange}>
 						<SelectTrigger id="room-condition">
 							<SelectValue />
@@ -104,7 +104,7 @@ export function AddRoomForm({ inspectionId, onCancel }: AddRoomFormProps) {
 							))}
 						</SelectContent>
 					</Select>
-				</div>
+				</Field>
 			</div>
 
 			<div className="flex gap-3">

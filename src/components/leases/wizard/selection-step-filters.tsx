@@ -3,8 +3,8 @@
 import { Loader2, UserPlus } from "lucide-react";
 import { useState } from "react";
 import { Button } from "#components/ui/button";
+import { Field, FieldLabel } from "#components/ui/field";
 import { Input } from "#components/ui/input";
-import { Label } from "#components/ui/label";
 import { useCreateTenantMutation } from "#hooks/api/use-tenant-mutations";
 import { createLogger } from "#lib/frontend-logger";
 import type { TenantCreate } from "#lib/validation/tenants";
@@ -77,8 +77,8 @@ export function InlineTenantCreate({
 	return (
 		<div className="space-y-3 rounded-md border border-border p-4">
 			<div className="grid grid-cols-2 gap-3">
-				<div className="space-y-1">
-					<Label htmlFor="invite_first_name">First Name *</Label>
+				<Field>
+					<FieldLabel htmlFor="invite_first_name">First Name *</FieldLabel>
 					<Input
 						id="invite_first_name"
 						value={form.first_name}
@@ -87,9 +87,9 @@ export function InlineTenantCreate({
 						}
 						placeholder="Jane"
 					/>
-				</div>
-				<div className="space-y-1">
-					<Label htmlFor="invite_last_name">Last Name *</Label>
+				</Field>
+				<Field>
+					<FieldLabel htmlFor="invite_last_name">Last Name *</FieldLabel>
 					<Input
 						id="invite_last_name"
 						value={form.last_name}
@@ -98,11 +98,11 @@ export function InlineTenantCreate({
 						}
 						placeholder="Doe"
 					/>
-				</div>
+				</Field>
 			</div>
 			<div className="grid grid-cols-2 gap-3">
-				<div className="space-y-1">
-					<Label htmlFor="invite_email">Email *</Label>
+				<Field>
+					<FieldLabel htmlFor="invite_email">Email *</FieldLabel>
 					<Input
 						id="invite_email"
 						type="email"
@@ -110,9 +110,9 @@ export function InlineTenantCreate({
 						onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
 						placeholder="jane@example.com"
 					/>
-				</div>
-				<div className="space-y-1">
-					<Label htmlFor="invite_phone">Phone</Label>
+				</Field>
+				<Field>
+					<FieldLabel htmlFor="invite_phone">Phone</FieldLabel>
 					<Input
 						id="invite_phone"
 						type="tel"
@@ -120,7 +120,7 @@ export function InlineTenantCreate({
 						onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))}
 						placeholder="(555) 123-4567"
 					/>
-				</div>
+				</Field>
 			</div>
 			<Button
 				type="button"

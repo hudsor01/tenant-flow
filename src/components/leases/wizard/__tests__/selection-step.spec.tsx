@@ -381,3 +381,120 @@ describe("SelectionStep - comboboxes open on focus (E-01)", () => {
 		);
 	});
 });
+
+describe("SelectionStep comboboxes (QA 2026-11-29 F24, F25)", () => {
+	const properties = [
+		{
+			id: "prop-1",
+			name: "Maple Court",
+			address_line1: "1200 Maple Ave",
+			city: "Austin",
+			state: "TX",
+		},
+		{
+			id: "prop-2",
+			name: "Ocean View",
+			address_line1: "456 Ocean Ave",
+			city: "Santa Monica",
+			state: "CA",
+		},
+	];
+	const units = [
+		{
+			id: "unit-101",
+			unit_number: "101",
+			property_id: "prop-1",
+			rent_amount: 1450,
+		},
+		{
+			id: "unit-102",
+			unit_number: "102",
+			property_id: "prop-1",
+			rent_amount: 2100,
+		},
+	];
+	const tenants = [
+		{
+			id: "tenant-1",
+			first_name: "Dana",
+			last_name: "Whitfield",
+			email: "dana@example.com",
+		},
+	];
+
+	function renderStep(
+		data: Record<string, string>,
+		onChange = vi.fn(),
+		onUnitSelected = vi.fn(),
+	) {
+		mockFrom.mockImplementation((table: string) => {
+			if (table === "properties") return createChainMock(properties);
+			if (table === "units") return createChainMock(units);
+			if (table === "tenants") return createChainMock(tenants);
+			return createChainMock([]);
+		});
+		const queryClient = new QueryClient({
+			defaultOptions: { queries: { retry: false, gcTime: 0 } },
+		});
+		render(
+			<QueryClientProvider client={queryClient}>
+				<SelectionStep
+					data={data}
+					onChange={onChange}
+					onUnitSelected={onUnitSelected}
+				/>
+			</QueryClientProvider>,
+		);
+		return { onChange, onUnitSelected };
+	}
+
+	beforeEach(() => mockFrom.mockReset());
+
+	it("shows a seeded property, unit and tenant by name and prefills the seeded unit's rent", async () => {
+		const { onUnitSelected } = renderStep({
+			property_id: "prop-1",
+			unit_id: "unit-101",
+			primary_tenant_id: "tenant-1",
+		});
+
+		await waitFor(() =>
+			expect(document.getElementById("property")).toHaveValue(
+				"Maple Court - 1200 Maple Ave, Austin",
+			),
+		);
+		await waitFor(() =>
+			expect(document.getElementById("unit")).toHaveValue("101"),
+		);
+		await waitFor(() =>
+			expect(document.getElementById("tenant")).toHaveValue(
+				"Dana Whitfield (dana@example.com)",
+			),
+		);
+		// Only fills an empty rent: a rent already typed is kept.
+		expect(onUnitSelected).toHaveBeenCalledWith(1450, { onlyIfEmpty: true });
+		expect(onUnitSelected).toHaveBeenCalledTimes(1);
+	});
+
+	it("filters properties by name and hands on the chosen property's id", async () => {
+		const user = userEvent.setup();
+		const { onChange } = renderStep({});
+		const input = await screen.findByRole("combobox", { name: "Property *" });
+
+		await user.type(input, "Ocean");
+		// Every keystroke reaches the input (the @diceui/combobox patch: it set
+		// the text a frame late, and typing "Ocean" left "a").
+		expect(input).toHaveValue("Ocean");
+		// The search matches the name, and the list shows only what matches:
+		// an item's value is its label (a uuid value matched nothing a person
+		// types), and the patch re-renders once the filter has run.
+		await waitFor(() =>
+			expect(
+				screen.getAllByRole("option").map((option) => option.textContent),
+			).toEqual(["Ocean View - 456 Ocean Ave, Santa Monica"]),
+		);
+		const options = screen.getAllByRole("option");
+		await user.click(options[0] as HTMLElement);
+		expect(onChange).toHaveBeenCalledWith({ property_id: "prop-2" });
+		expect(input).toHaveValue("Ocean View - 456 Ocean Ave, Santa Monica");
+	});
+});

@@ -7,7 +7,7 @@ import { useRouter, useSearchParams } from "next/navigation";
  * Lease Creation Wizard
  * Unified multi-step wizard for creating lease agreements
  */
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
 import type { ZodType } from "zod";
 import { Button } from "#components/ui/button";
@@ -86,9 +86,16 @@ export function LeaseCreationWizard({ onSuccess }: LeaseCreationWizardProps) {
 	// Prefill only the rent from the unit. The deposit keeps its $0 default
 	// (D5, B-06): copying the rent into it contradicted the field's
 	// "defaults to $0" hint.
-	const handleUnitSelected = (rentAmount: number | null) => {
+	const handleUnitSelected = (
+		rentAmount: number | null,
+		options?: { onlyIfEmpty: boolean },
+	) => {
 		if (rentAmount && rentAmount > 0) {
-			setTermsData((prev) => ({ ...prev, rent_amount: rentAmount }));
+			setTermsData((prev) =>
+				options?.onlyIfEmpty && prev.rent_amount !== undefined
+					? prev
+					: { ...prev, rent_amount: rentAmount },
+			);
 		}
 	};
 	const [detailsData, setDetailsData] = useState<Partial<LeaseDetailsStepData>>(
@@ -135,7 +142,6 @@ export function LeaseCreationWizard({ onSuccess }: LeaseCreationWizardProps) {
 				unit_id: selection.unit_id,
 				primary_tenant_id: selection.primary_tenant_id,
 				start_date: termsData.start_date,
-				end_date: termsData.end_date,
 				rent_amount: termsData.rent_amount,
 				security_deposit: termsData.security_deposit,
 				payment_day: termsData.payment_day,
@@ -162,7 +168,9 @@ export function LeaseCreationWizard({ onSuccess }: LeaseCreationWizardProps) {
 				unit_id: requiredCheck.unit_id as string,
 				primary_tenant_id: requiredCheck.primary_tenant_id as string,
 				start_date: requiredCheck.start_date as string,
-				end_date: requiredCheck.end_date as string,
+				// QA 2026-11-29 F36: null is a month-to-month lease (no end date);
+				// the terms step's schema already required a date for a fixed term.
+				end_date: termsData.end_date ?? null,
 				rent_amount: requiredCheck.rent_amount as number,
 				security_deposit: requiredCheck.security_deposit as number,
 				payment_day: requiredCheck.payment_day as number,
@@ -243,9 +251,23 @@ export function LeaseCreationWizard({ onSuccess }: LeaseCreationWizardProps) {
 		refreshStepErrors(leaseDetailsStepSchema, data);
 	};
 
+	const wizardRef = useRef<HTMLDivElement>(null);
+
+	// QA 2026-11-29 F28: a step change swapped the form under the page's
+	// scroll position, so the next step opened mid-form. When the wizard's top
+	// has scrolled away, bring it back (its scroll margin clears the sticky
+	// header), as a route change would.
 	const advanceTo = (step: WizardStep) => {
 		setStepErrors({});
 		setCurrentStep(step);
+		const wizard = wizardRef.current;
+		if (!wizard) return;
+		const clearance = Number.parseFloat(
+			getComputedStyle(wizard).scrollMarginTop,
+		);
+		if (wizard.getBoundingClientRect().top < (clearance || 0)) {
+			wizard.scrollIntoView({ block: "start" });
+		}
 	};
 
 	const goToNextStep = () => {
@@ -281,7 +303,10 @@ export function LeaseCreationWizard({ onSuccess }: LeaseCreationWizardProps) {
 	};
 
 	return (
-		<div className="w-full max-w-4xl mx-auto space-y-8">
+		<div
+			ref={wizardRef}
+			className="w-full max-w-4xl mx-auto space-y-8 scroll-mt-20"
+		>
 			<LeaseCreationWizardHeader
 				currentStep={currentStep}
 				onStepChange={advanceTo}

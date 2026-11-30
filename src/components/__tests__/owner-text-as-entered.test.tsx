@@ -142,10 +142,7 @@ describe("owner text is not re-cased", () => {
 
 	it("keeps the unit number out of the unit menu's upper-casing", () => {
 		const source = readFileSync(
-			join(
-				ROOT,
-				"src/app/(owner)/properties/units/components/unit-actions.tsx",
-			),
+			join(ROOT, "src/app/(owner)/units/components/unit-actions.tsx"),
 			"utf8",
 		);
 		expect(source).toContain(

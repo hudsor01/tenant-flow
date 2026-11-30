@@ -1,0 +1,45 @@
+diff --git a/node_modules/@diceui/combobox/.bun-tag-3a956f83fbf70b66 b/.bun-tag-3a956f83fbf70b66
+new file mode 100644
+index 0000000000000000000000000000000000000000..e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
+diff --git a/dist/index.mjs b/dist/index.mjs
+index e7234df1440bf604aa75347b8a47f266a486cbd3..7698544ee5524da40c4136c796a780002dedfe35 100644
+--- a/dist/index.mjs
++++ b/dist/index.mjs
+@@ -53,13 +53,22 @@ function ComboboxRootImpl(props, forwardedRef) {
+ 			if (autoHighlight && open) onHighlightMove("first");
+ 		}
+ 	});
+-	const { filterStore, onItemsFilter, getIsItemVisible, getIsListEmpty } = useFilterStore({
++	const { filterStore, onItemsFilter: filterItems, getIsItemVisible, getIsListEmpty } = useFilterStore({
+ 		itemMap,
+ 		groupMap,
+ 		onFilter,
+ 		exactMatch,
+ 		manualFiltering
+ 	});
++	// TenantFlow patch: the filter store is a mutable object, and the items
++	// showed a new filter only because the input's text was set in the same
++	// frame. With the text now set in the event (ComboboxInput), re-render
++	// once the filter has run, so the list shows it.
++	const [, bumpFilterRender] = React.useReducer((count) => count + 1, 0);
++	const onItemsFilter = React.useCallback(() => {
++		filterItems();
++		bumpFilterRender();
++	}, [filterItems]);
+ 	const onValueChange = React.useCallback((newValue) => {
+ 		if (disabled || readOnly) return;
+ 		if (multiple) {
+@@ -657,8 +666,12 @@ const ComboboxInput = React.forwardRef((props, forwardedRef) => {
+ 		if (!open) onOpenChange(true);
+ 		const value = event.target.value;
+ 		const trimmedValue = value.trim();
++		// TenantFlow patch: set the input's text in the event, not a frame later.
++		// The input renders `value: context.inputValue`; deferred, a re-render in
++		// between (opening the list) wrote the stale text back into the input,
++		// and keystrokes typed inside the frame were lost ("Ocean" became "a").
++		onInputValueChange(value);
+ 		requestAnimationFrame(() => {
+-			onInputValueChange(value);
+ 			if (trimmedValue === "") {
+ 				onValueChange(trimmedValue);
+ 				onHighlightedItemChange(null);

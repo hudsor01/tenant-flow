@@ -17,7 +17,10 @@
  * Discipline mirrored from `mapDocumentRow`:
  *  - NOT-NULL fields (`id`, `end_date`, `rent_amount`) throw if missing or the
  *    wrong type — a dropped column surfaces immediately instead of silently
- *    producing `undefined`.
+ *    producing `undefined`. `leases.end_date` itself is nullable (a
+ *    month-to-month lease has none, QA 2026-11-29 F36), but such a lease never
+ *    expires: `expiringEnriched` filters on an end-date window, which a null
+ *    never satisfies, so every row it returns has one and a null here is drift.
  *  - Nullable-in-DB joins (`tenants`, `units`, `units.properties`) stay nullable
  *    — an absent join legitimately maps to `null`, no throw.
  */

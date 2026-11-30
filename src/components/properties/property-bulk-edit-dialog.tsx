@@ -11,6 +11,7 @@ import {
 	DialogHeader,
 	DialogTitle,
 } from "#components/ui/dialog";
+import { Field, FieldLabel } from "#components/ui/field";
 import { NativeSelect } from "#components/ui/native-select";
 import {
 	PROPERTY_STATUS_LABELS,
@@ -54,7 +55,7 @@ export function PropertyBulkEditDialog({
 }: PropertyBulkEditDialogProps) {
 	return (
 		<Dialog open={open} onOpenChange={onOpenChange}>
-			<DialogContent intent="edit">
+			<DialogContent>
 				<DialogHeader>
 					<DialogTitle>Bulk edit properties</DialogTitle>
 					<DialogDescription className="mb-0">
@@ -72,13 +73,8 @@ export function PropertyBulkEditDialog({
 								}
 								aria-label="Apply status"
 							/>
-							<div className="flex-1 space-y-2">
-								<label
-									htmlFor="bulk-status"
-									className="text-sm font-medium text-foreground"
-								>
-									Status
-								</label>
+							<Field className="flex-1">
+								<FieldLabel htmlFor="bulk-status">Status</FieldLabel>
 								<NativeSelect
 									id="bulk-status"
 									disabled={!applyBulkStatus}
@@ -96,7 +92,7 @@ export function PropertyBulkEditDialog({
 										),
 									)}
 								</NativeSelect>
-							</div>
+							</Field>
 						</div>
 
 						<div className="flex items-start gap-3">
@@ -107,13 +103,8 @@ export function PropertyBulkEditDialog({
 								}
 								aria-label="Apply property type"
 							/>
-							<div className="flex-1 space-y-2">
-								<label
-									htmlFor="bulk-type"
-									className="text-sm font-medium text-foreground"
-								>
-									Property type
-								</label>
+							<Field className="flex-1">
+								<FieldLabel htmlFor="bulk-type">Property type</FieldLabel>
 								<NativeSelect
 									id="bulk-type"
 									disabled={!applyBulkType}
@@ -135,7 +126,7 @@ export function PropertyBulkEditDialog({
 										</option>
 									))}
 								</NativeSelect>
-							</div>
+							</Field>
 						</div>
 					</div>
 				</DialogBody>

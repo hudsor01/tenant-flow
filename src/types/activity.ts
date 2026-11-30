@@ -26,7 +26,7 @@ export interface ActivityMetadata {
 	amount?: string | number;
 	status?: ActivityStatus;
 	tenantName?: string;
-	leaseEndDate?: string;
+	leaseEndDate?: string | null;
 	maintenanceType?: string;
 	paymentMethod?: string;
 	[key: string]: string | number | boolean | null | undefined;

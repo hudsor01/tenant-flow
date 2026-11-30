@@ -3,8 +3,8 @@
 import { CreditCard, Edit, Loader2, Mail, Phone, User } from "lucide-react";
 import { BlurFade } from "#components/ui/blur-fade";
 import { Button } from "#components/ui/button";
+import { Field, FieldDescription, FieldLabel } from "#components/ui/field";
 import { Input } from "#components/ui/input";
-import { Label } from "#components/ui/label";
 import { Skeleton } from "#components/ui/skeleton";
 import { getSubscriptionStatusVariant } from "#lib/billing/subscription-status-display";
 import { cn } from "#lib/utils";
@@ -86,28 +86,28 @@ export function PersonalInfoSection({
 				{isEditing ? (
 					<div className="space-y-4">
 						<div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-							<div className="space-y-2">
-								<Label htmlFor="first_name">First Name</Label>
+							<Field>
+								<FieldLabel htmlFor="first_name">First Name</FieldLabel>
 								<Input
 									id="first_name"
 									value={formData.first_name}
 									onChange={(e) => onFormChange({ first_name: e.target.value })}
 									disabled={isPending}
 								/>
-							</div>
-							<div className="space-y-2">
-								<Label htmlFor="last_name">Last Name</Label>
+							</Field>
+							<Field>
+								<FieldLabel htmlFor="last_name">Last Name</FieldLabel>
 								<Input
 									id="last_name"
 									value={formData.last_name}
 									onChange={(e) => onFormChange({ last_name: e.target.value })}
 									disabled={isPending}
 								/>
-							</div>
+							</Field>
 						</div>
 
-						<div className="space-y-2">
-							<Label htmlFor="email">Email Address</Label>
+						<Field>
+							<FieldLabel htmlFor="email">Email Address</FieldLabel>
 							<div className="flex items-center gap-2">
 								<Mail className="h-4 w-4 text-muted-foreground" />
 								<Input
@@ -118,13 +118,13 @@ export function PersonalInfoSection({
 									className="bg-muted"
 								/>
 							</div>
-							<p className="text-xs text-muted-foreground">
+							<FieldDescription className="text-xs">
 								Email cannot be changed. Contact support if needed.
-							</p>
-						</div>
+							</FieldDescription>
+						</Field>
 
-						<div className="space-y-2">
-							<Label htmlFor="phone">Phone Number</Label>
+						<Field>
+							<FieldLabel htmlFor="phone">Phone Number</FieldLabel>
 							<div className="flex items-center gap-2">
 								<Phone className="h-4 w-4 text-muted-foreground" />
 								<Input
@@ -136,7 +136,7 @@ export function PersonalInfoSection({
 									disabled={isPending}
 								/>
 							</div>
-						</div>
+						</Field>
 
 						<div className="flex gap-3 pt-4">
 							<Button onClick={onSaveProfile} disabled={isPending}>
@@ -162,9 +162,9 @@ export function PersonalInfoSection({
 					<div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
 						<BlurFade delay={0.35}>
 							<div className="space-y-1">
-								<label className="text-xs font-medium text-muted-foreground">
+								<span className="text-xs font-medium text-muted-foreground">
 									Full Name
-								</label>
+								</span>
 								<div className="flex items-center gap-2">
 									<User className="h-4 w-4 text-muted-foreground" />
 									<p className="mb-0 text-sm font-medium">
@@ -176,9 +176,9 @@ export function PersonalInfoSection({
 
 						<BlurFade delay={0.4}>
 							<div className="space-y-1">
-								<label className="text-xs font-medium text-muted-foreground">
+								<span className="text-xs font-medium text-muted-foreground">
 									Email Address
-								</label>
+								</span>
 								<div className="flex items-center gap-2">
 									<Mail className="h-4 w-4 text-muted-foreground" />
 									<p className="mb-0 text-sm font-medium">{profile.email}</p>
@@ -188,9 +188,9 @@ export function PersonalInfoSection({
 
 						<BlurFade delay={0.45}>
 							<div className="space-y-1">
-								<label className="text-xs font-medium text-muted-foreground">
+								<span className="text-xs font-medium text-muted-foreground">
 									Phone Number
-								</label>
+								</span>
 								<div className="flex items-center gap-2">
 									<Phone className="h-4 w-4 text-muted-foreground" />
 									<p className="mb-0 text-sm font-medium">
@@ -202,9 +202,9 @@ export function PersonalInfoSection({
 
 						<BlurFade delay={0.5}>
 							<div className="space-y-1">
-								<label className="text-xs font-medium text-muted-foreground">
+								<span className="text-xs font-medium text-muted-foreground">
 									Plan Status
-								</label>
+								</span>
 								<div className="flex items-center gap-2">
 									<CreditCard
 										className="h-4 w-4 text-muted-foreground"

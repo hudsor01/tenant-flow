@@ -20,7 +20,6 @@ export const ROUTES = {
 	PROPERTIES_NEW: "/properties/new",
 	PROPERTIES_EDIT: (id: string) => `/properties/${id}/edit`,
 	PROPERTIES_DETAIL: (id: string) => `/properties/${id}`,
-	PROPERTIES_UNITS: "/properties/units",
 
 	// Units
 	UNITS: "/units",

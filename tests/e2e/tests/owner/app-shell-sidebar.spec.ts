@@ -1966,8 +1966,9 @@ function cellLabel(cell: DashboardCell): string {
 
 /**
  * Reloads the populated dashboard at `cell`: the rail state through the
- * `sidebar_state` cookie, the viewport, then hydration, the six KPI values and
- * the client-loaded trends charts.
+ * `sidebar_state` cookie, the viewport, then hydration, the seven KPI values
+ * (the collection rate is the row's seventh tile, QA 2026-11-29 F43) and the
+ * client-loaded trends charts.
  */
 async function openDashboardCell(
 	page: Page,
@@ -1982,7 +1983,7 @@ async function openDashboardCell(
 	).toBeVisible({ timeout: 10000 });
 	await expect(
 		page.locator(`${KPI_STAT} [data-slot="stat-value"]`),
-	).toHaveCount(6);
+	).toHaveCount(7);
 	await waitForHydration(page, '[data-testid="kpi-bento-row"]');
 	await expect(
 		page.locator('[data-tour="trends-section"] [role="img"] svg').first(),
@@ -2043,7 +2044,7 @@ test.describe("CP-4 follow-up: dashboard layout at every rail state", () => {
 		for (const cell of KPI_CELLS) {
 			await openDashboardCell(page, cell);
 			const stats = page.locator(KPI_STAT);
-			for (let index = 0; index < 6; index += 1) {
+			for (let index = 0; index < 7; index += 1) {
 				const stat = stats.nth(index);
 				const label =
 					(await stat.locator('[data-slot="stat-label"]').textContent()) ?? "";

@@ -16,9 +16,11 @@ import { useMarkTenantAsMovedOutMutation } from "#hooks/api/use-tenant-mutations
 import { useIsClient } from "#hooks/use-is-client";
 import {
 	leaseStatusLabel,
+	MONTH_TO_MONTH_LABEL,
 	moveOutReasonText,
 } from "#lib/constants/status-types";
 import { formatDate } from "#lib/formatters/date";
+import { formatPhone } from "#lib/formatters/phone";
 import { createLogger } from "#lib/frontend-logger";
 import { userFacingErrorMessage } from "#lib/mutation-error-handler";
 import { formatCurrency } from "#lib/utils/currency";
@@ -137,7 +139,7 @@ function TenantDetailsContent({ id }: TenantDetailsProps) {
 								Phone
 							</div>
 							<div className="font-medium wrap-break-word">
-								{tenant.phone || "Not provided"}
+								{tenant.phone ? formatPhone(tenant.phone) : "Not provided"}
 							</div>
 						</div>
 					</div>
@@ -150,7 +152,7 @@ function TenantDetailsContent({ id }: TenantDetailsProps) {
 							<div className="font-medium whitespace-pre-wrap">
 								{tenant.emergency_contact_name}
 								{tenant.emergency_contact_phone && (
-									<div>{tenant.emergency_contact_phone}</div>
+									<div>{formatPhone(tenant.emergency_contact_phone)}</div>
 								)}
 								{tenant.emergency_contact_relationship && (
 									<div className="text-caption text-muted-foreground">
@@ -223,9 +225,9 @@ function TenantDetailsContent({ id }: TenantDetailsProps) {
 											<span className="flex items-center gap-1">
 												<Calendar className="size-3" />
 												{formatDate(lease.start_date)} -{" "}
-												{lease.end_date
-													? formatDate(lease.end_date)
-													: "Month-to-Month"}
+												{formatDate(lease.end_date, {
+													fallback: MONTH_TO_MONTH_LABEL,
+												})}
 											</span>
 											<span>
 												{formatCurrency(lease.rent_amount, {

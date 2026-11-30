@@ -52,7 +52,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
 			{
 				heading: "Where each import lives",
 				paragraphs: [
-					"Properties: Bulk Import on the Properties page. Units: Import Units in the Units card of a property's page, for property types with several units (single-family homes, condos and townhouses have one unit, added on their page). Tenants: Import Tenants on the Tenants page. Leases: Import Leases on the Leases page. Import properties, units and tenants first: a lease row names them.",
+					"Properties: Import Properties on the Properties page. Units: Import Units in the Units card of a property's page, for property types with several units (single-family homes, condos and townhouses have one unit, added on their page). Tenants: Import Tenants on the Tenants page. Leases: Import Leases on the Leases page. Import properties, units and tenants first: a lease row names them.",
 				],
 			},
 			{
@@ -89,7 +89,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
 			{
 				heading: "Leases",
 				paragraphs: [
-					"A lease row names its property, unit and tenant the way you know them: property (its name), unit (its number; leave it blank when the property has one unit) and tenant_email, then start_date and end_date (YYYY-MM-DD), rent_amount, security_deposit and payment_day. rent_currency is optional.",
+					"A lease row names its property, unit and tenant the way you know them: property (its name), unit (its number; leave it blank when the property has one unit) and tenant_email, then start_date and end_date (YYYY-MM-DD), rent_amount, security_deposit and payment_day. Leave end_date blank for a month-to-month lease, which has no end date. rent_currency is optional.",
 					"Before anything is imported, each row is matched to your records, ignoring capital letters and extra spaces. The preview names any row that doesn't match, such as a property name you don't have or two properties with the same name, and nothing imports until every row matches. Imported leases start as drafts.",
 				],
 			},
@@ -373,7 +373,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
 				steps: [
 					"Open the lease from Leases and choose the Ledger tab.",
 					"Click Start tracking rent.",
-					"Pick the date to start from, and enter the balance owed on that date (0 if the tenant was current).",
+					"Pick the date to start from, and enter what the tenant owes on that date, including rent already due that hasn't been paid (0 if the tenant is current).",
 					"Click Start tracking rent.",
 				],
 				after: [
@@ -383,7 +383,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
 			{
 				heading: "How rent charges are added",
 				paragraphs: [
-					"Once a lease is tracked, a Rent charge for its monthly rent posts each month, from the month you started tracking, due on the lease's payment day (the month's last day in a shorter month, and never before the lease starts). Charges post in a nightly run, so the first one appears the day after you start. Rent isn't prorated, and late fees are never added automatically.",
+					"Once a lease is tracked, a Rent charge for its monthly rent posts each month, due on the lease's payment day (the month's last day in a shorter month, and never before the lease starts). Rent due on or after your start date is charged as soon as you start tracking; each later month's charge posts in a nightly run. Rent due before the start date isn't charged: it belongs in the opening balance. Rent isn't prorated, and late fees are never added automatically.",
 				],
 			},
 			{

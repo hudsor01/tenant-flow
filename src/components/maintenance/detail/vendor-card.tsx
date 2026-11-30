@@ -16,7 +16,6 @@ import { mailtoHref, telHref } from "./maintenance-utils";
 const logger = createLogger({ component: "VendorCard" });
 
 const VENDOR_SELECT_ID = "maintenance-vendor";
-const VENDOR_LABEL_ID = "maintenance-vendor-label";
 
 /**
  * The request's vendor: a picker to assign, change or clear it, and how to
@@ -52,12 +51,9 @@ export function VendorCard({ request }: { request: MaintenanceDetailRow }) {
 			</CardHeader>
 			<CardContent className="space-y-4">
 				<Field className="min-w-0">
-					<FieldLabel id={VENDOR_LABEL_ID} htmlFor={VENDOR_SELECT_ID}>
-						Assigned vendor
-					</FieldLabel>
+					<FieldLabel htmlFor={VENDOR_SELECT_ID}>Assigned vendor</FieldLabel>
 					<VendorSelect
 						id={VENDOR_SELECT_ID}
-						aria-labelledby={VENDOR_LABEL_ID}
 						value={request.vendor_id}
 						currentVendorName={request.vendorName}
 						onChange={(vendorId) => void handleChange(vendorId)}

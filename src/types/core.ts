@@ -194,6 +194,8 @@ export interface TenantWithLeaseInfo extends Tenant {
 		end_date: string | null;
 		rent_amount: number;
 		status: string;
+		/** The lease's unit, which the maintenance form's tenant picker filters on. */
+		unit_id: string;
 		property?: {
 			address_line1: string;
 		};

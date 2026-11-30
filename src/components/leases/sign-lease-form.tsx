@@ -4,8 +4,13 @@ import { CheckCircle2, FileText, Loader2, PenLine } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "#components/ui/button";
 import { Checkbox } from "#components/ui/checkbox";
+import {
+	Field,
+	FieldContent,
+	FieldDescription,
+	FieldLabel,
+} from "#components/ui/field";
 import { Input } from "#components/ui/input";
-import { Label } from "#components/ui/label";
 import { cn } from "#lib/utils";
 
 interface SignLeaseFormProps {
@@ -212,8 +217,8 @@ export function SignLeaseForm({ token, tenantName }: SignLeaseFormProps) {
 				</a>
 			) : null}
 
-			<div className="space-y-2">
-				<Label htmlFor="signer-name">Type your full legal name</Label>
+			<Field>
+				<FieldLabel htmlFor="signer-name">Type your full legal name</FieldLabel>
 				<Input
 					id="signer-name"
 					value={name}
@@ -223,9 +228,9 @@ export function SignLeaseForm({ token, tenantName }: SignLeaseFormProps) {
 					autoFocus
 					data-testid="signer-name-input"
 				/>
-			</div>
+			</Field>
 
-			<div className="flex items-start gap-3">
+			<Field orientation="horizontal">
 				<Checkbox
 					id="sign-consent"
 					checked={consent}
@@ -234,8 +239,8 @@ export function SignLeaseForm({ token, tenantName }: SignLeaseFormProps) {
 					aria-describedby={!viewed ? "sign-consent-hint" : undefined}
 					data-testid="sign-consent-checkbox"
 				/>
-				<div className="space-y-1">
-					<Label
+				<FieldContent>
+					<FieldLabel
 						htmlFor="sign-consent"
 						className={cn(
 							"text-sm font-normal leading-relaxed cursor-pointer",
@@ -244,17 +249,14 @@ export function SignLeaseForm({ token, tenantName }: SignLeaseFormProps) {
 					>
 						I have read the lease, consent to sign electronically, and agree to
 						be legally bound by its terms.
-					</Label>
+					</FieldLabel>
 					{!viewed ? (
-						<p
-							id="sign-consent-hint"
-							className="mb-0 text-xs text-muted-foreground"
-						>
+						<FieldDescription id="sign-consent-hint" className="text-xs">
 							Open the lease above to enable this checkbox.
-						</p>
+						</FieldDescription>
 					) : null}
-				</div>
-			</div>
+				</FieldContent>
+			</Field>
 
 			{error ? (
 				<p className="text-sm text-destructive-text" role="alert">

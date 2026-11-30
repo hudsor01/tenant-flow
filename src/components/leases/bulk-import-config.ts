@@ -61,7 +61,7 @@ const TEMPLATE_SAMPLE_ROWS = [
 		"",
 		"sam@example.com",
 		"2026-06-01",
-		"2027-05-31",
+		"",
 		"2400",
 		"2400",
 		"5",
@@ -88,12 +88,20 @@ const leaseImportSchema = leaseInputSchema
 		unit: z.string().trim(),
 		tenant_email: emailSchema,
 		start_date: ymdDate("Start date"),
-		end_date: ymdDate("End date"),
+		// QA 2026-11-29 F36: a blank end date is a month-to-month lease (null),
+		// as bulk_import_create_lease takes it.
+		end_date: z
+			.string()
+			.refine((value) => value === "" || parseLocalYmd(value) !== undefined, {
+				error: "End date must be a real date written YYYY-MM-DD",
+			})
+			.transform((value) => (value === "" ? null : value)),
 		unit_id: z.string().optional(),
 		primary_tenant_id: z.string().optional(),
 	})
 	.refine(
 		(row) => {
+			if (row.end_date === null) return true;
 			const start = parseLocalYmd(row.start_date);
 			const end = parseLocalYmd(row.end_date);
 			return !start || !end || end > start;
@@ -178,9 +186,9 @@ export function leaseBulkImportConfig(): BulkImportConfig<LeaseImportRow> {
 		templateHeaders: TEMPLATE_HEADERS,
 		templateSampleRows: TEMPLATE_SAMPLE_ROWS,
 		requiredFields:
-			"property (its name), tenant_email, start_date and end_date (YYYY-MM-DD), rent_amount, security_deposit, payment_day",
+			"property (its name), tenant_email, start_date (YYYY-MM-DD), rent_amount, security_deposit, payment_day",
 		optionalFields:
-			"unit (its number; leave blank when the property has one unit), rent_currency (3-letter code, defaults to USD)",
+			"unit (its number; leave blank when the property has one unit), end_date (YYYY-MM-DD; leave blank for a month-to-month lease), rent_currency (3-letter code, defaults to USD)",
 		parseAndValidate: (csvText) =>
 			parseCsvWithSchema(csvText, {
 				schema: leaseImportSchema,
@@ -217,7 +225,10 @@ export function leaseBulkImportConfig(): BulkImportConfig<LeaseImportRow> {
 				p_unit_id: row.unit_id,
 				p_primary_tenant_id: row.primary_tenant_id,
 				p_start_date: row.start_date,
-				p_end_date: row.end_date,
+				// A null end date is month-to-month (QA 2026-11-29 F36), which the
+				// RPC takes; the generator types every function argument as
+				// non-null, so the argument is narrowed to its declared type here.
+				p_end_date: row.end_date as string,
 				p_rent_amount: row.rent_amount,
 				p_security_deposit: row.security_deposit,
 				p_payment_day: row.payment_day,

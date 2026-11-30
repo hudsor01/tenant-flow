@@ -11,10 +11,10 @@ export const AddTenantInfoFields = withForm({
 	render: function AddTenantInfoFields({ form }) {
 		return (
 			<div className="space-y-4">
-				<div className="flex items-center gap-2 typography-large">
-					<User className="size-5" />
+				<h3 className="flex items-center gap-2 typography-large">
+					<User className="size-5" aria-hidden="true" />
 					Tenant Information
-				</div>
+				</h3>
 
 				<div className="grid grid-cols-2 gap-4">
 					<form.AppField

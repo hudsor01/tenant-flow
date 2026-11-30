@@ -13,7 +13,6 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createMutationCallbacks } from "#hooks/create-mutation-callbacks";
-import type { PaginatedResponse } from "#types/api-contracts";
 import type { Unit } from "#types/core";
 import { leaseQueries } from "./query-keys/lease-keys";
 import { ownerDashboardKeys } from "./query-keys/owner-dashboard-keys";
@@ -22,31 +21,13 @@ import { propertyQueries } from "./query-keys/property-keys";
 import { unitMutations, unitQueries } from "./query-keys/unit-keys";
 
 /**
- * Extract data array from paginated response
- * Stable reference for TanStack Query select optimization
+ * Every unit, grouped by property and in unit-number order (QA 2026-11-29
+ * F23), for a unit picker. It replaced `useUnitList()`, one `list()` page of
+ * the 50 newest units in creation order, so a picker missed the rest.
  */
-const selectPaginatedData = <T>(response: PaginatedResponse<T>): T[] =>
-	response.data;
-
-/**
- * Hook to fetch units by property ID
- * Optimized for property detail pages showing all units
-
-/**
- * Hook to fetch all units with optional filters
- * Base hook for other unit list functions
- *
- * Optimizations from TanStack Query docs:
- * - notifyOnChangeProps: Only re-render when data/error/isPending change
- * - select: Using stable function reference (selectPaginatedData)
- *
- * @see https://tanstack.com/query/latest/docs/framework/react/guides/render-optimizations
- */
-export function useUnitList(filters?: Parameters<typeof unitQueries.list>[0]) {
+export function useAllUnits() {
 	return useQuery({
-		...unitQueries.list(filters),
-		// Stable select function - defined outside component for referential equality
-		select: selectPaginatedData,
+		...unitQueries.allUnits(),
 		structuralSharing: true,
 		// Only re-render when these properties change
 		notifyOnChangeProps: ["data", "error", "isPending", "isFetching"],

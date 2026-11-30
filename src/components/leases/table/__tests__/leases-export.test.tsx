@@ -146,6 +146,13 @@ describe("buildLeasesCsv", () => {
 		]);
 	});
 
+	// QA 2026-11-29 F36: a month-to-month lease's End Date is blank, as the
+	// lease import reads a blank end date.
+	it("leaves a month-to-month lease's end date blank", () => {
+		const rows = parse(buildLeasesCsv([lease("l3", { endDate: null })]));
+		expect(rows[1]?.[5]).toBe("");
+	});
+
 	it("names the file by the local export date", () => {
 		expect(leasesCsvFilename(new Date(2026, 0, 9))).toBe(
 			"tenantflow-leases-2026-01-09.csv",

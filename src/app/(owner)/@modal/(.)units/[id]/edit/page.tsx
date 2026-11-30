@@ -21,23 +21,13 @@ export default function EditUnitModal({
 	const property = useSearchParams().get("property");
 
 	return (
-		<RouteModal
-			size="wide"
-			intent="edit"
-			className="max-h-[90vh] overflow-y-auto"
-		>
-			<div className="space-y-6">
-				<div className="space-y-2">
-					<h2 className="typography-h3">Edit Unit</h2>
-					<p className="text-muted-foreground">Update unit details</p>
-				</div>
-				<UnitForm
-					mode="edit"
-					id={id}
-					propertyId={property ?? undefined}
-					onSuccess={() => router.back()}
-				/>
-			</div>
+		<RouteModal size="wide" title="Edit Unit" description="Update unit details">
+			<UnitForm
+				mode="edit"
+				id={id}
+				propertyId={property ?? undefined}
+				onSuccess={() => router.back()}
+			/>
 		</RouteModal>
 	);
 }

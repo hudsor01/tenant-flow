@@ -33,17 +33,22 @@ import {
 } from "#components/ui/table";
 import type { LedgerEntryRow } from "#hooks/api/query-keys/rent-ledger-keys";
 import type { ChargeState } from "#lib/ledger/ledger-math";
-import { LedgerTableRow } from "./ledger-table-row";
+import { LedgerTableRow, STATUS_CELL_CLASS } from "./ledger-table-row";
 
-/** Money columns are right-aligned so the decimals line up down the column. */
+/**
+ * Money columns are right-aligned so the decimals line up down the column.
+ * Status follows the right-aligned Balance, so it takes extra leading space
+ * (`STATUS_CELL_CLASS`, shared with the row).
+ */
+
 const COLUMNS = [
-	{ label: "Date", numeric: false },
-	{ label: "Description", numeric: false },
-	{ label: "Type", numeric: false },
-	{ label: "Charge", numeric: true },
-	{ label: "Receipt", numeric: true },
-	{ label: "Balance", numeric: true },
-	{ label: "Status", numeric: false },
+	{ label: "Date", className: undefined },
+	{ label: "Description", className: undefined },
+	{ label: "Type", className: undefined },
+	{ label: "Charge", className: "text-right" },
+	{ label: "Receipt", className: "text-right" },
+	{ label: "Balance", className: "text-right" },
+	{ label: "Status", className: STATUS_CELL_CLASS },
 ] as const;
 
 /** One fully-derived ledger row, ready to render. */
@@ -66,14 +71,16 @@ export function LedgerTable({
 			<TableHeader>
 				<TableRow>
 					{COLUMNS.map((column) => (
-						<TableHead
-							key={column.label}
-							className={column.numeric ? "text-right" : undefined}
-						>
+						<TableHead key={column.label} className={column.className}>
 							{column.label}
 						</TableHead>
 					))}
-					<TableHead className="sr-only">Actions</TableHead>
+					{/* A real cell holding visually hidden text: `sr-only` on the cell
+					    itself took it out of the row, so the header stopped short of
+					    the reverse-entry column (QA 2026-11-29 F39). */}
+					<TableHead>
+						<span className="sr-only">Actions</span>
+					</TableHead>
 				</TableRow>
 			</TableHeader>
 			<TableBody>
@@ -121,7 +128,7 @@ export function LedgerLoadError({ onRetry }: { onRetry: () => void }) {
 				aria-hidden="true"
 			/>
 			{/* Never a raw PostgREST string: handlePostgrestError already logged it. */}
-			<p className="text-sm text-muted-foreground">
+			<p className="mb-0 text-sm text-muted-foreground">
 				Couldn&apos;t load the ledger.
 			</p>
 			<Button type="button" variant="outline" onClick={onRetry}>
@@ -144,7 +151,7 @@ export function LedgerEmptyState({ onStart }: { onStart: () => void }) {
 					<ReceiptText aria-hidden="true" />
 				</EmptyMedia>
 				<EmptyTitle>No rent ledger yet</EmptyTitle>
-				<EmptyDescription>
+				<EmptyDescription className="mb-0">
 					Start tracking to record charges, receipts, and a running balance for
 					this lease. Choose a start date and opening balance: no past history
 					required.

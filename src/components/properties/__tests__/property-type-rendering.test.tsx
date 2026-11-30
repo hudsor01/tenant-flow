@@ -74,7 +74,6 @@ function typeCellText(property: PropertyItem): string {
 						isSelected={false}
 						visibleColumns={new Set<ColumnId>(["property"])}
 						onSelectRow={vi.fn()}
-						onView={undefined}
 						onEdit={undefined}
 						onDelete={undefined}
 					/>

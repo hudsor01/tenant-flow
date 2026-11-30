@@ -1,6 +1,6 @@
 "use client";
 
-import { UserPlus, Users } from "lucide-react";
+import { Download, UserPlus, Users } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { BulkImportDialog } from "#components/bulk-import/bulk-import-dialog";
@@ -24,7 +24,6 @@ import { tenantBulkImportConfig } from "./bulk-import-config";
 import { TenantActionBar } from "./tenant-action-bar";
 import { TenantDetailSheet } from "./tenant-detail-sheet";
 import { TenantGrid } from "./tenant-grid";
-import { TenantQuickActions } from "./tenant-quick-actions";
 import { TenantStats } from "./tenant-stats";
 import { TenantTable } from "./tenant-table";
 import { TenantToolbar } from "./tenant-toolbar";
@@ -172,10 +171,22 @@ export function Tenants({
 		openDetailSheet();
 	};
 
+	// The page's h1 and description, in the header and on the empty page (QA
+	// 2026-11-29 F13: the empty state replaced the header, so no h1).
+	const pageTitle = (
+		<div>
+			<h1 className="typography-h1">Tenants</h1>
+			<p className="mb-0 text-sm text-muted-foreground mt-1">
+				Manage your tenant records
+			</p>
+		</div>
+	);
+
 	if (tenants.length === 0) {
 		return (
 			<div className="p-6 lg:p-8 bg-background min-h-full">
 				<BlurFade delay={0.1}>
+					<div className="mb-6">{pageTitle}</div>
 					<Empty>
 						<EmptyMedia className="bg-primary/10 text-primary size-16 rounded-sm mb-6 [&_svg]:size-8">
 							<Users />
@@ -210,12 +221,7 @@ export function Tenants({
 			{/* Page Header */}
 			<BlurFade delay={0.1}>
 				<div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
-					<div>
-						<h1 className="typography-h1">Tenants</h1>
-						<p className="mb-0 text-sm text-muted-foreground mt-1">
-							Manage your tenant records
-						</p>
-					</div>
+					{pageTitle}
 					{/* The actions wrap, and Add Tenant keeps its width: at 320 it
 					    shrank beside Import Tenants and its label ran 2.84px past
 					    it (66.2-39 fix round 4, Part 8e). */}
@@ -224,6 +230,20 @@ export function Tenants({
 							config={tenantBulkImportConfig()}
 							triggerLabel="Import Tenants"
 						/>
+						{/* Export sits with Import in the header: it was a card under
+						    the stats, beside an Analytics card the sidebar duplicates
+						    (QA 2026-11-29 F45). It downloads the tenants the list
+						    shows. */}
+						<Button
+							type="button"
+							variant="outline"
+							className="min-h-11"
+							onClick={handleExportShown}
+							disabled={filteredTenants.length === 0}
+						>
+							<Download className="size-4" aria-hidden="true" />
+							Export Tenants
+						</Button>
 						<Button onClick={handleAddClick} type="button" className="shrink-0">
 							<UserPlus className="size-4" aria-hidden="true" />
 							Add Tenant
@@ -237,11 +257,6 @@ export function Tenants({
 				activeTenants={activeTenants}
 				pendingTenants={pendingTenants}
 				endedTenants={endedTenants}
-			/>
-
-			<TenantQuickActions
-				onExport={handleExportShown}
-				exportDisabled={filteredTenants.length === 0}
 			/>
 
 			{/* View Toggle & Filters. tabIndex -1: where focus lands after a

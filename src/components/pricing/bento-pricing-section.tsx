@@ -2,7 +2,7 @@
 
 import { Building2, Shield, Users } from "lucide-react";
 import { useState } from "react";
-import { Label } from "#components/ui/label";
+import { Field, FieldLabel } from "#components/ui/field";
 import { Switch } from "#components/ui/switch";
 import { getAllPricingPlans } from "#config/pricing";
 import { PricingCardFeatured } from "./pricing-card-featured";
@@ -75,34 +75,36 @@ export function BentoPricingSection({
 
 			{/* Enhanced Billing Toggle */}
 			<div className="flex-center gap-4 mb-12">
-				<Label
-					htmlFor="billing-toggle"
-					className={`text-sm font-medium transition-colors cursor-pointer ${
-						billingCycle === "monthly"
-							? "text-foreground"
-							: "text-muted-foreground"
-					}`}
-				>
-					Monthly
-				</Label>
-				<Switch
-					id="billing-toggle"
-					checked={billingCycle === "yearly"}
-					onCheckedChange={(checked) =>
-						setBillingCycle(checked ? "yearly" : "monthly")
-					}
-					className="data-[state=checked]:bg-primary"
-				/>
-				<Label
-					htmlFor="billing-toggle"
-					className={`text-sm font-medium transition-colors cursor-pointer ${
-						billingCycle === "yearly"
-							? "text-foreground"
-							: "text-muted-foreground"
-					}`}
-				>
-					Annual
-				</Label>
+				<Field orientation="horizontal" className="w-auto gap-4">
+					<FieldLabel
+						htmlFor="billing-toggle"
+						className={`text-sm font-medium transition-colors cursor-pointer ${
+							billingCycle === "monthly"
+								? "text-foreground"
+								: "text-muted-foreground"
+						}`}
+					>
+						Monthly
+					</FieldLabel>
+					<Switch
+						id="billing-toggle"
+						checked={billingCycle === "yearly"}
+						onCheckedChange={(checked) =>
+							setBillingCycle(checked ? "yearly" : "monthly")
+						}
+						className="data-[state=checked]:bg-primary"
+					/>
+					<FieldLabel
+						htmlFor="billing-toggle"
+						className={`text-sm font-medium transition-colors cursor-pointer ${
+							billingCycle === "yearly"
+								? "text-foreground"
+								: "text-muted-foreground"
+						}`}
+					>
+						Annual
+					</FieldLabel>
+				</Field>
 				<span className="rounded-full bg-success/10 px-2.5 py-1 text-xs font-semibold text-success-text">
 					2 months free
 				</span>

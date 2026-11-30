@@ -55,11 +55,13 @@ describe("RentAdjustment change value", () => {
 	// unrounded change, so 999.996 printed "$0.00 (0.0%)" in the destructive
 	// color and 1000.004 the same text in the success color. A zero change is
 	// colored as an increase, as the statements color a zero net figure.
+	// Rent is whole dollars, so a whole change prints without cents and a
+	// typed fraction's keeps them (QA 2026-11-29 F30).
 	it.each([
-		["1100", "+$100.00 (10.0%)", "text-success-text"],
-		["900", "-$100.00 (-10.0%)", "text-destructive-text"],
-		["1000.004", "$0.00 (0.0%)", "text-success-text"],
-		["999.996", "$0.00 (0.0%)", "text-success-text"],
+		["1100", "+$100 (10.0%)", "text-success-text"],
+		["900", "-$100 (-10.0%)", "text-destructive-text"],
+		["1000.004", "$0 (0.0%)", "text-success-text"],
+		["999.996", "$0 (0.0%)", "text-success-text"],
 		// A cent's decrease is -0.001%: its percent read "-0.0%" (cycle 3, I1).
 		["999.99", "-$0.01 (0.0%)", "text-destructive-text"],
 	])("prints the change to %s as %s in %s", (newRent, text, color) => {

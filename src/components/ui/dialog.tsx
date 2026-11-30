@@ -34,6 +34,11 @@
  *   512px, and one-off widths (400, 448, 480, 500px) set dialogs side by side
  *   at different sizes.
  *
+ * QA 2026-11-29 F8/F41:
+ * - no intent stripe: a 4px coloured left border (green create, blue edit,
+ *   red delete) marked 21 of 46 dialogs, so dialogs side by side differed;
+ *   upstream draws none, and a delete reads from its destructive action.
+ *
  * QA 2026-11-28 C-01 (recorded in the divergence register):
  * - DialogContent returns focus to the element that opened it
  *   (useOverlayFocusReturn): Radix returns focus only to a DialogTrigger, so
@@ -50,7 +55,6 @@ import type { ComponentProps, RefObject } from "react";
 import { useOverlayFocusReturn } from "#hooks/use-overlay-focus-return";
 import { cn } from "#lib/utils";
 
-// Intent variants for semantic dialog styling
 const dialogContentVariants = cva(
 	"bg-background data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 fixed top-[50%] left-[50%] z-50 grid max-h-[calc(100dvh-2rem)] w-full max-w-[calc(100%-2rem)] grid-cols-1 translate-x-[-50%] translate-y-[-50%] gap-4 overflow-y-auto rounded-lg border p-6 shadow-lg duration-200",
 	{
@@ -59,22 +63,13 @@ const dialogContentVariants = cva(
 				default: "sm:max-w-lg",
 				wide: "sm:max-w-3xl",
 			},
-			intent: {
-				default: "",
-				create: "border-l-4 border-l-success",
-				read: "",
-				edit: "border-l-4 border-l-primary",
-				delete: "border-l-4 border-l-destructive",
-			},
 		},
 		defaultVariants: {
 			size: "default",
-			intent: "default",
 		},
 	},
 );
 
-export type DialogIntent = VariantProps<typeof dialogContentVariants>["intent"];
 export type DialogSize = VariantProps<typeof dialogContentVariants>["size"];
 
 function Dialog({ ...props }: ComponentProps<typeof DialogPrimitive.Root>) {
@@ -119,7 +114,6 @@ function DialogContent({
 	className,
 	children,
 	showCloseButton = true,
-	intent,
 	size,
 	onOpenAutoFocus,
 	onCloseAutoFocus,
@@ -127,7 +121,6 @@ function DialogContent({
 	...props
 }: ComponentProps<typeof DialogPrimitive.Content> & {
 	showCloseButton?: boolean;
-	intent?: DialogIntent;
 	/** `default` (512px from sm) for forms and confirms; `wide` (768px) for tables, wizards and media. */
 	size?: DialogSize;
 	/** Focus target on close when the opener is no longer in the document. */
@@ -143,7 +136,7 @@ function DialogContent({
 			<DialogOverlay />
 			<DialogPrimitive.Content
 				data-slot="dialog-content"
-				className={cn(dialogContentVariants({ intent, size }), className)}
+				className={cn(dialogContentVariants({ size }), className)}
 				{...props}
 				{...focusReturn}
 			>

@@ -38,7 +38,7 @@ export interface UnitWithDetails extends Omit<Unit, "rent_amount"> {
 	// Computed fields
 	isOccupied?: boolean;
 	rent_amount?: number;
-	leaseEndDate?: string;
+	leaseEndDate?: string | null;
 	tenantName?: string;
 }
 

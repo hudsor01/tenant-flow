@@ -3,10 +3,11 @@ import { leaseQueries } from "./query-keys/lease-keys";
 
 export function useLeaseList(params?: {
 	status?: string;
+	statuses?: readonly string[];
 	limit?: number;
 	offset?: number;
 }) {
-	const { status, limit = 50, offset = 0 } = params || {};
+	const { status, statuses, limit = 50, offset = 0 } = params || {};
 
 	// No list->detail seeding: the list row shape (aliased embeds) is NOT a
 	// superset of the detail queryFn shape, so seeding it fresh via setQueryData
@@ -14,6 +15,7 @@ export function useLeaseList(params?: {
 	return useQuery({
 		...leaseQueries.list({
 			...(status && { status }),
+			...(statuses && { statuses }),
 			limit,
 			offset,
 		}),

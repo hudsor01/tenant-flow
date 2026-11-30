@@ -1,10 +1,12 @@
 "use client";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Lock } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { ErrorBoundary } from "#components/error-boundary/error-boundary";
+import { Alert, AlertDescription } from "#components/ui/alert";
 import { Button } from "#components/ui/button";
 import {
 	type LeaseDetailRow,
@@ -21,12 +23,17 @@ import { useCurrentUser } from "#hooks/use-current-user";
 import { useAppForm } from "#lib/forms/form-hook";
 import { createLogger } from "#lib/frontend-logger";
 import { cn } from "#lib/utils";
-import type { LeaseCreate } from "#lib/validation/leases";
 import type { Property, TenantWithLeaseInfo, Unit } from "#types/core";
+import { LeaseFormDetailFields } from "./lease-form-detail-fields";
 import { LeaseFormFinancialFields } from "./lease-form-financial-fields";
-import { leaseFormOptions } from "./lease-form-options";
+import {
+	leaseCreatePayload,
+	leaseFormOptions,
+	leaseUpdatePayload,
+} from "./lease-form-options";
 import { LeaseFormPropertyUnitFields } from "./lease-form-property-unit-fields";
 import { LeaseFormTenantDateFields } from "./lease-form-tenant-date-fields";
+import { leaseEditLockNotice, leaseEditLocks } from "./lease-terms-lock";
 
 /**
  * A picker's rows with the edited lease's own record kept in them. The
@@ -66,19 +73,20 @@ export function LeaseForm({ mode, lease, onSuccess }: LeaseFormProps) {
 		data: propertiesResponse,
 		isError: propertiesIsError,
 		isLoading: propertiesIsLoading,
-	} = useQuery(propertyQueries.list());
+	} = useQuery(propertyQueries.allProperties());
 	const leaseUnit = lease?.unit ?? null;
 	const properties = withLeaseRecord<Pick<Property, "id" | "name">>(
-		propertiesResponse?.data ?? [],
+		// Every property and tenant: `list()` held a page of 50 (QA 2026-11-29).
+		propertiesResponse ?? [],
 		leaseUnit?.property
 			? { id: leaseUnit.property_id, name: leaseUnit.property.name }
 			: null,
 	);
 
-	const tenantsResponse = useQuery(tenantQueries.list());
+	const tenantsResponse = useQuery(tenantQueries.allTenants());
 	const tenants = withLeaseRecord<
 		Pick<TenantWithLeaseInfo, "id" | "name" | "email">
-	>(tenantsResponse.data?.data ?? [], lease?.tenant ?? null);
+	>(tenantsResponse.data ?? [], lease?.tenant ?? null);
 
 	// Sync server-fetched lease into TanStack Query cache (edit mode only)
 	useEffect(() => {
@@ -87,6 +95,12 @@ export function LeaseForm({ mode, lease, onSuccess }: LeaseFormProps) {
 		}
 	}, [mode, lease, queryClient]);
 
+	// The edit form opens for every lease; a signed or out-for-signature
+	// lease's locked fields render disabled with the reason, and the save
+	// leaves them out (QA 2026-11-29 F35).
+	const locks = leaseEditLocks(mode === "edit" ? lease : undefined);
+	const lockNotice = leaseEditLockNotice(locks);
+
 	const form = useAppForm({
 		...leaseFormOptions,
 		defaultValues: {
@@ -94,25 +108,27 @@ export function LeaseForm({ mode, lease, onSuccess }: LeaseFormProps) {
 			primary_tenant_id: lease?.primary_tenant_id ?? "",
 			start_date: lease?.start_date ?? "",
 			end_date: lease?.end_date ?? "",
+			// QA 2026-11-29 F36: a saved lease with no end date is month-to-month.
+			month_to_month: lease !== undefined && lease.end_date === null,
 			rent_amount: lease?.rent_amount ?? 0,
 			security_deposit: lease?.security_deposit ?? 0,
 			rent_currency: lease?.rent_currency ?? "USD",
 			payment_day: lease?.payment_day ?? 1,
 			lease_status: lease?.lease_status ?? "draft",
+			grace_period_days: lease?.grace_period_days ?? null,
+			late_fee_amount: lease?.late_fee_amount ?? null,
+			max_occupants: lease?.max_occupants ?? null,
+			pets_allowed: lease?.pets_allowed ?? false,
+			pet_deposit: lease?.pet_deposit ?? null,
+			pet_rent: lease?.pet_rent ?? null,
+			utilities_included: lease?.utilities_included ?? [],
+			tenant_responsible_utilities: lease?.tenant_responsible_utilities ?? [],
+			property_rules: lease?.property_rules ?? "",
 		},
 		onSubmit: async ({ value }) => {
 			try {
-				// The form only offers the writable workflow statuses; 'expired' is a
-				// cron-set, read-only display state (part of the widened core
-				// LeaseStatus union) and is never selectable here, so narrow to the
-				// mutation-input union rather than the display union.
-				const leaseStatus = value.lease_status as LeaseCreate["lease_status"];
 				if (mode === "create") {
-					await createLeaseMutation.mutateAsync({
-						...value,
-						lease_status: leaseStatus,
-						tenant_ids: [value.primary_tenant_id],
-					});
+					await createLeaseMutation.mutateAsync(leaseCreatePayload(value));
 					await Promise.all([
 						queryClient.invalidateQueries({ queryKey: leaseQueries.all() }),
 						queryClient.invalidateQueries({ queryKey: unitQueries.all() }),
@@ -128,7 +144,7 @@ export function LeaseForm({ mode, lease, onSuccess }: LeaseFormProps) {
 					}
 					await updateLeaseMutation.mutateAsync({
 						id: lease.id,
-						data: { ...value, lease_status: leaseStatus },
+						data: leaseUpdatePayload(value, locks),
 					});
 					// FORMFIX-08: the update mutation's createMutationCallbacks fires the
 					// single success toast; no form-level duplicate.
@@ -179,6 +195,13 @@ export function LeaseForm({ mode, lease, onSuccess }: LeaseFormProps) {
 				}}
 			>
 				<div className="space-y-6">
+					{lockNotice && (
+						<Alert>
+							<Lock aria-hidden="true" />
+							<AlertDescription>{lockNotice}</AlertDescription>
+						</Alert>
+					)}
+
 					<LeaseFormPropertyUnitFields
 						form={form}
 						properties={properties}
@@ -188,11 +211,26 @@ export function LeaseForm({ mode, lease, onSuccess }: LeaseFormProps) {
 						unitsIsError={unitsIsError}
 						selectedPropertyId={selectedPropertyId}
 						onPropertyChange={setSelectedPropertyId}
+						signingLock={locks.signing}
 					/>
 
-					<LeaseFormTenantDateFields form={form} tenants={tenants} />
+					<LeaseFormTenantDateFields
+						form={form}
+						tenants={tenants}
+						signingLock={locks.signing}
+					/>
 
-					<LeaseFormFinancialFields form={form} />
+					<LeaseFormFinancialFields
+						form={form}
+						financialLock={locks.financial}
+						statusLock={locks.signing}
+						showLateTerms={mode === "edit"}
+					/>
+
+					{/* The terms the wizard sets at creation, editable after it
+					    (QA 2026-11-29 F35). Create runs through the wizard at
+					    /leases/new; this form's create mode keeps its core terms. */}
+					{mode === "edit" && <LeaseFormDetailFields form={form} />}
 
 					<div className="flex justify-end gap-3">
 						<Button

@@ -5,6 +5,40 @@ import type { ComponentProps } from "react";
 import { Label } from "#components/ui/label";
 import { cn } from "#lib/utils";
 
+function FieldSet({ className, ...props }: ComponentProps<"fieldset">) {
+	return (
+		<fieldset
+			data-slot="field-set"
+			className={cn(
+				"flex flex-col gap-6",
+				"has-[>[data-slot=checkbox-group]]:gap-3 has-[>[data-slot=radio-group]]:gap-3",
+				className,
+			)}
+			{...props}
+		/>
+	);
+}
+
+function FieldLegend({
+	className,
+	variant = "legend",
+	...props
+}: ComponentProps<"legend"> & { variant?: "legend" | "label" }) {
+	return (
+		<legend
+			data-slot="field-legend"
+			data-variant={variant}
+			className={cn(
+				"mb-3 font-medium",
+				"data-[variant=legend]:text-base",
+				"data-[variant=label]:text-sm",
+				className,
+			)}
+			{...props}
+		/>
+	);
+}
+
 function FieldGroup({ className, ...props }: ComponentProps<"div">) {
 	return (
 		<div
@@ -58,6 +92,19 @@ function Field({
 	);
 }
 
+function FieldContent({ className, ...props }: ComponentProps<"div">) {
+	return (
+		<div
+			data-slot="field-content"
+			className={cn(
+				"group/field-content flex flex-1 flex-col gap-1.5 leading-snug",
+				className,
+			)}
+			{...props}
+		/>
+	);
+}
+
 function FieldLabel({ className, ...props }: ComponentProps<typeof Label>) {
 	return (
 		<Label
@@ -78,7 +125,10 @@ function FieldDescription({ className, ...props }: ComponentProps<"p">) {
 		<p
 			data-slot="field-description"
 			className={cn(
-				"text-muted-foreground text-sm leading-normal font-normal group-has-[[data-orientation=horizontal]]/field:text-balance",
+				// mb-0: globals.css' base `p { margin-bottom: 1rem }` added 16px to the
+				// field's gap, so an error sat 28px under its helper text (QA
+				// 2026-11-29 F33).
+				"mb-0 text-muted-foreground text-sm leading-normal font-normal group-has-[[data-orientation=horizontal]]/field:text-balance",
 				"last:mt-0 nth-last-2:-mt-1 [[data-variant=legend]+&]:-mt-1.5",
 				"[&>a:hover]:text-primary-text [&>a]:underline [&>a]:underline-offset-4",
 				className,
@@ -157,4 +207,13 @@ function FieldError({
 	);
 }
 
-export { Field, FieldDescription, FieldError, FieldGroup, FieldLabel };
+export {
+	Field,
+	FieldContent,
+	FieldDescription,
+	FieldError,
+	FieldGroup,
+	FieldLabel,
+	FieldLegend,
+	FieldSet,
+};

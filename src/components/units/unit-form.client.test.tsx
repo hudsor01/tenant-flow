@@ -91,9 +91,7 @@ describe("UnitForm create-push guard", () => {
 
 		await userEvent.click(screen.getByText("submit-unit-form"));
 
-		await waitFor(() =>
-			expect(mockPush).toHaveBeenCalledWith("/properties/units"),
-		);
+		await waitFor(() => expect(mockPush).toHaveBeenCalledWith("/units"));
 		expect(mockCreate).toHaveBeenCalledTimes(1);
 	});
 
@@ -114,7 +112,7 @@ describe("UnitForm create-push guard", () => {
 		await userEvent.click(screen.getByText("submit-unit-form"));
 
 		await waitFor(() => expect(mockUpdate).toHaveBeenCalledTimes(1));
-		expect(mockPush).toHaveBeenCalledWith("/properties/units");
+		expect(mockPush).toHaveBeenCalledWith("/units");
 	});
 
 	it("the edit modal closes in place instead", async () => {

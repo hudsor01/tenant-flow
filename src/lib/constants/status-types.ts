@@ -105,6 +105,12 @@ export const LEASE_STATUS_LABELS: Readonly<Record<LeaseStatus, string>> = {
  */
 export const EXPIRING_LEASE_LABEL = "Expiring Soon";
 
+/**
+ * Shown where a lease's end date would be when it has none: a month-to-month
+ * lease runs until the owner terminates it (QA 2026-11-29 F36).
+ */
+export const MONTH_TO_MONTH_LABEL = "Month-to-month";
+
 function isLeaseStatus(value: string): value is LeaseStatus {
 	return Object.hasOwn(LEASE_STATUS_LABELS, value);
 }

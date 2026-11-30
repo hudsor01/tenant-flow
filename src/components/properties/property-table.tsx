@@ -31,7 +31,6 @@ export function PropertyTable({
 	selectedRows,
 	onSelectRow,
 	onSelectAll,
-	onView,
 	onEdit,
 	onDelete,
 }: PropertyTableProps) {
@@ -278,7 +277,6 @@ export function PropertyTable({
 									isSelected={selectedRows.has(property.id)}
 									visibleColumns={visibleColumns}
 									onSelectRow={onSelectRow}
-									onView={onView}
 									onEdit={onEdit}
 									onDelete={onDelete}
 								/>

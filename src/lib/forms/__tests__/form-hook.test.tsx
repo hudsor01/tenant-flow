@@ -170,3 +170,83 @@ describe("shared form field components", () => {
 		expect(submit).toBeEnabled();
 	});
 });
+
+/**
+ * QA 2026-11-29 F33: a touched field with an error marks its control invalid,
+ * so the primitives' `aria-invalid` border draws and the message is announced
+ * with the control; before, only the message showed.
+ */
+function InvalidHarness() {
+	const form = useAppForm({
+		defaultValues: { email: "", note: "", born: "" },
+		validators: {
+			onChange: z.object({
+				email: z.email({ error: "Enter a valid email" }),
+				note: z.string().min(1, "Note is required"),
+				born: z.string().min(1, "Date is required"),
+			}),
+		},
+	});
+	return (
+		<form aria-label="invalid harness">
+			<form.AppField name="email">
+				{(field) => (
+					<field.IconInputField
+						label="Email"
+						icon={Mail}
+						description="Used for signing"
+					/>
+				)}
+			</form.AppField>
+			<form.AppField name="note">
+				{(field) => <field.TextareaField label="Note" />}
+			</form.AppField>
+			<form.AppField name="born">
+				{(field) => <field.DateField label="Born" />}
+			</form.AppField>
+		</form>
+	);
+}
+
+describe("bound fields mark an invalid control (F33)", () => {
+	// shadcn's TanStack Form guide: isInvalid = isTouched && !isValid, set as
+	// data-invalid on Field and aria-invalid on the control, with FieldError
+	// rendered only while invalid.
+	it("leaves an untouched field unmarked", () => {
+		render(<InvalidHarness />);
+		const email = screen.getByLabelText("Email");
+		expect(email).toHaveAttribute("aria-invalid", "false");
+		expect(email.closest('[data-slot="field"]')).toHaveAttribute(
+			"data-invalid",
+			"false",
+		);
+	});
+
+	it("marks a touched invalid field and shows its message", async () => {
+		const user = userEvent.setup();
+		render(<InvalidHarness />);
+		const email = screen.getByLabelText("Email");
+		await user.type(email, "not-an-email");
+		await user.tab();
+
+		expect(email).toHaveAttribute("aria-invalid", "true");
+		expect(email.closest('[data-slot="field"]')).toHaveAttribute(
+			"data-invalid",
+			"true",
+		);
+		expect(screen.getByText("Enter a valid email")).toBeInTheDocument();
+	});
+
+	it("clears the mark once the value is valid", async () => {
+		const user = userEvent.setup();
+		render(<InvalidHarness />);
+		const note = screen.getByLabelText("Note");
+		await user.type(note, "x");
+		await user.clear(note);
+		await user.tab();
+		expect(note).toHaveAttribute("aria-invalid", "true");
+		await user.type(note, "Leak");
+		expect(note).toHaveAttribute("aria-invalid", "false");
+		expect(screen.queryByText("Note is required")).toBeNull();
+	});
+});

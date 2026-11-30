@@ -75,8 +75,8 @@ function settled(data: unknown) {
 
 function answer(options: { queryKey: readonly unknown[] }) {
 	const key = options.queryKey;
-	if (key[0] === "properties") return settled({ data: [] });
-	if (key[0] === "units") return settled({ data: [] });
+	if (key[0] === "properties") return settled([]);
+	if (key[0] === "units") return settled([]);
 	if (key[0] === "applications") return settled(scenario.application);
 	if (key[0] === "tenants" && key[2] === "by-email") {
 		return settled(scenario.duplicateTenant);

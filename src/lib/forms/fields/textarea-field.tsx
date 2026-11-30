@@ -20,8 +20,9 @@ export function TextareaField({
 }: TextareaFieldProps) {
 	const field = useFieldContext<string>();
 	const fieldId = id ?? field.name;
+	const isInvalid = field.state.meta.isTouched && !field.state.meta.isValid;
 	return (
-		<Field>
+		<Field data-invalid={isInvalid}>
 			<FieldLabel htmlFor={fieldId}>{label}</FieldLabel>
 			<Textarea
 				id={fieldId}
@@ -29,11 +30,10 @@ export function TextareaField({
 				value={field.state.value}
 				onChange={(event) => field.handleChange(event.target.value)}
 				onBlur={field.handleBlur}
+				aria-invalid={isInvalid}
 				{...textareaProps}
 			/>
-			<FieldError
-				errors={field.state.meta.isTouched ? field.state.meta.errors : []}
-			/>
+			{isInvalid && <FieldError errors={field.state.meta.errors} />}
 		</Field>
 	);
 }

@@ -115,6 +115,8 @@ export interface LeaseFilters {
 	unit_id?: string;
 	tenant_id?: string;
 	status?: string;
+	/** Any of these statuses; takes the place of `status`. */
+	statuses?: readonly string[];
 	limit?: number;
 	offset?: number;
 }
@@ -194,7 +196,9 @@ export const leaseQueries = {
 					.from("leases")
 					.select(LEASE_LIST_SELECT, { count: "exact" })
 					.order("created_at", { ascending: false });
-				if (filters?.status) {
+				if (filters?.statuses) {
+					q = q.in("lease_status", filters.statuses);
+				} else if (filters?.status) {
 					q = q.eq("lease_status", filters.status);
 				} else {
 					q = q.neq("lease_status", "inactive");

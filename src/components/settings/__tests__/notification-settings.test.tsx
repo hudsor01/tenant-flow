@@ -134,11 +134,11 @@ describe("NotificationSettings — accessible switch names (C4/a11y)", () => {
 
 		render(<NotificationSettings />);
 
-		// Name-based queries pin the label<->control association. The four sibling
-		// toggles previously had no accessible name (only the Enable-All switch
-		// carried an aria-label); these queries fail if that regresses.
+		// Name-based queries pin the label<->control association: each switch
+		// takes its name from its FieldLabel (shadcn Field's switch row), so the
+		// name is the visible label; these queries fail if that regresses.
 		expect(
-			screen.getByRole("switch", { name: "Enable all notifications" }),
+			screen.getByRole("switch", { name: "Enable All Notifications" }),
 		).toBeInTheDocument();
 		expect(
 			screen.getByRole("switch", { name: "Email Notifications" }),

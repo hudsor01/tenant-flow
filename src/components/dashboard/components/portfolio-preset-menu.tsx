@@ -32,8 +32,8 @@ import {
 	DropdownMenuSeparator,
 	DropdownMenuTrigger,
 } from "#components/ui/dropdown-menu";
+import { Field, FieldLabel } from "#components/ui/field";
 import { Input } from "#components/ui/input";
-import { Label } from "#components/ui/label";
 import { getSortingStateParser } from "#lib/parsers";
 import {
 	type DashboardViewSnapshot,
@@ -225,19 +225,20 @@ export function PortfolioPresetMenu() {
 					</DialogHeader>
 					<form
 						id="save-preset-form"
-						className="space-y-2"
 						onSubmit={(event) => {
 							event.preventDefault();
 							handleSave();
 						}}
 					>
-						<Label htmlFor="preset-name">Preset name</Label>
-						<Input
-							id="preset-name"
-							value={name}
-							onChange={(event) => setName(event.target.value)}
-							autoFocus
-						/>
+						<Field>
+							<FieldLabel htmlFor="preset-name">Preset name</FieldLabel>
+							<Input
+								id="preset-name"
+								value={name}
+								onChange={(event) => setName(event.target.value)}
+								autoFocus
+							/>
+						</Field>
 					</form>
 					<DialogFooter>
 						<Button

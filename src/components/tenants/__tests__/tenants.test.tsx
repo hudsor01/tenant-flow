@@ -19,7 +19,6 @@ vi.mock("../tenant-action-bar", () => ({
 }));
 vi.mock("../tenant-detail-sheet", () => ({ TenantDetailSheet: () => null }));
 vi.mock("../tenant-grid", () => ({ TenantGrid: () => null }));
-vi.mock("../tenant-quick-actions", () => ({ TenantQuickActions: () => null }));
 vi.mock("../tenant-stats", () => ({ TenantStats: () => null }));
 vi.mock("../tenant-table", () => ({ TenantTable: () => null }));
 vi.mock("../tenant-toolbar", () => ({ TenantToolbar: () => null }));
@@ -103,5 +102,9 @@ describe("Tenants state wiring (STATE-12)", () => {
 		expect(emptyStateActionRef.current).toBe(
 			screen.getByRole("button", { name: /Add Your First Tenant/ }),
 		);
+		// QA 2026-11-29 F13: the empty page keeps its h1.
+		expect(
+			screen.getByRole("heading", { level: 1, name: "Tenants" }),
+		).toBeInTheDocument();
 	});
 });

@@ -36,16 +36,17 @@ vi.mock("@tanstack/react-query", async (importOriginal) => {
 });
 
 vi.mock("#components/ui/route-modal", () => ({
-	RouteModal: ({ children }: { children: ReactNode }) => <div>{children}</div>,
+	RouteModal: ({ title, children }: { title: string; children: ReactNode }) => (
+		<div>
+			<h2>{title}</h2>
+			{children}
+		</div>
+	),
 }));
 
 const propertyFormProps = vi.fn();
 vi.mock("#components/properties/property-form.client", () => ({
-	PropertyForm: (props: {
-		mode: string;
-		property?: unknown;
-		showSuccessState?: boolean;
-	}) => {
+	PropertyForm: (props: { mode: string; property?: unknown }) => {
 		propertyFormProps(props);
 		return <div>property-form</div>;
 	},
@@ -75,7 +76,6 @@ describe("EditPropertyModal", () => {
 			expect.objectContaining({
 				mode: "edit",
 				property,
-				showSuccessState: false,
 			}),
 		);
 	});

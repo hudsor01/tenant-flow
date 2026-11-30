@@ -1,6 +1,11 @@
 import { Check, ChevronRight, Mail, MapPin, Phone } from "lucide-react";
-import { LEASE_STATUS_LABELS } from "#lib/constants/status-types";
+import {
+	LEASE_STATUS_LABELS,
+	MONTH_TO_MONTH_LABEL,
+} from "#lib/constants/status-types";
 import { formatDate } from "#lib/formatters/date";
+import { formatPhone } from "#lib/formatters/phone";
+import { formatUnitLabel } from "#lib/formatters/unit-label";
 import { formatCurrency } from "#lib/utils/currency";
 import type { TenantSectionDetail } from "#types/sections/tenants";
 
@@ -41,7 +46,7 @@ export function ContactSection({
 						</div>
 						<div className="text-left">
 							<p className="text-sm font-medium text-foreground">
-								{tenant.phone}
+								{formatPhone(tenant.phone)}
 							</p>
 							<p className="mb-0 text-xs text-muted-foreground">Phone</p>
 						</div>
@@ -79,7 +84,7 @@ export function CurrentLeaseSection({
 					<ChevronRight className="w-4 h-4 text-muted-foreground group-hover:text-primary transition-colors" />
 				</div>
 				<p className="text-sm text-muted-foreground mb-2">
-					Unit {tenant.currentLease.unitNumber}
+					{formatUnitLabel(tenant.currentLease.unitNumber)}
 				</p>
 				<div className="flex items-center gap-4 text-sm">
 					<span className="text-foreground font-medium">
@@ -87,9 +92,9 @@ export function CurrentLeaseSection({
 					</span>
 					<span className="text-muted-foreground">
 						{formatDate(tenant.currentLease.startDate)} —{" "}
-						{tenant.currentLease.endDate
-							? formatDate(tenant.currentLease.endDate)
-							: "Ongoing"}
+						{formatDate(tenant.currentLease.endDate, {
+							fallback: MONTH_TO_MONTH_LABEL,
+						})}
 					</span>
 				</div>
 			</button>
@@ -119,10 +124,11 @@ export function LeaseHistorySection({
 					>
 						<div>
 							<p className="text-sm font-medium text-foreground">
-								{lease.propertyName} - Unit {lease.unitNumber}
+								{lease.propertyName} - {formatUnitLabel(lease.unitNumber)}
 							</p>
 							<p className="mb-0 text-xs text-muted-foreground">
-								{formatDate(lease.startDate)} — {formatDate(lease.endDate)}
+								{formatDate(lease.startDate)} —{" "}
+								{formatDate(lease.endDate, { fallback: MONTH_TO_MONTH_LABEL })}
 							</p>
 						</div>
 						<span className="text-xs text-muted-foreground px-2 py-1 bg-muted rounded">

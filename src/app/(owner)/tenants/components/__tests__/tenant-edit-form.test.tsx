@@ -4,7 +4,7 @@
  *
  * The drawer's "Edit Profile" opened "Edit Tenant Information", which held the
  * emergency contact alone: an owner could not correct a tenant's name, email
- * or phone anywhere. The form, titled "Edit tenant", now holds them, required
+ * or phone anywhere. The edit form now holds them, required
  * as on the add-tenant form (phone optional), with the errors under each field.
  */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -59,10 +59,10 @@ describe("TenantEditForm (L-14)", () => {
 		mocks.update.mockReset().mockResolvedValue({ ...DEFAULT_TENANT });
 	});
 
-	it('is titled "Edit tenant" and holds the tenant\'s name, email and phone', async () => {
+	it("holds the tenant's name, email and phone, under no title of its own", async () => {
 		await renderForm();
-		expect(screen.getByText("Edit tenant")).toBeInTheDocument();
-		expect(screen.queryByText("Edit Tenant Information")).toBeNull();
+		// The page (FormPage) or dialog (RouteModal) draws "Edit Tenant".
+		expect(screen.queryByText(/edit tenant/i)).toBeNull();
 		expect(screen.getByLabelText(/first name/i)).toHaveValue("Jane");
 		expect(screen.getByLabelText(/last name/i)).toHaveValue("Doe");
 		expect(screen.getByLabelText(/email address/i)).toHaveValue(

@@ -19,9 +19,11 @@
  * - class token order in SelectTrigger, SelectContent and SelectItem kept as
  *   written locally (upstream re-sorted the same tokens);
  * - a focused item's icons (the selected check included) take
- *   text-accent-foreground through focus:[&_svg:not([class*='text-'])]:, so
- *   they do not stay muted-foreground on the emerald focus fill (1.86:1 light,
- *   1.06:1 dark).
+ *   text-accent-foreground through focus:[&_svg:not([class*='text-'])]: (they
+ *   read 1.86:1 muted-foreground on the former emerald focus fill);
+ * - a keyboard-focused item draws an inset 3px ring-ring: the neutral accent
+ *   fill alone reads 1.14:1 light and 1.33:1 dark against the popover, under
+ *   WCAG 1.4.11's 3:1 for a focus mark (QA 2026-11-29 Q1).
  *
  * Fix round 4, Part 5b (66.2-39; recorded in the divergence register):
  * - focus ring `ring-ring`, opaque, where upstream draws `ring-ring/50`: the
@@ -38,9 +40,10 @@
  * - SelectTrigger is capped at its container's width (`max-w-full`, with a
  *   definite `min-w-11` so the cap holds in grid and flex cells, where an
  *   automatic minimum would keep the text's width), where upstream's `w-fit`
- *   with `whitespace-nowrap` grows to the selected label: /properties/units'
- *   Add Unit dialog at 390 drew its property trigger 285px wide in a 150px
- *   column, 94px past the viewport.
+ *   with `whitespace-nowrap` grows to the selected label: the Add Unit dialog
+ *   of /properties/units (since folded into /units, QA 2026-11-29 F21) at 390
+ *   drew its property trigger 285px wide in a 150px column, 94px past the
+ *   viewport.
  */
 import { CheckIcon, ChevronDownIcon, ChevronUpIcon } from "lucide-react";
 import { Select as SelectPrimitive } from "radix-ui";
@@ -130,7 +133,7 @@ function SelectItem({
 		<SelectPrimitive.Item
 			data-slot="select-item"
 			className={cn(
-				"focus:bg-accent focus:text-accent-foreground [&_svg:not([class*='text-'])]:text-muted-foreground focus:[&_svg:not([class*='text-'])]:text-accent-foreground relative flex w-full cursor-default items-center gap-2 rounded-sm py-1.5 pr-8 pl-2 text-sm outline-hidden select-none data-[disabled]:pointer-events-none data-[disabled]:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 *:[span]:last:flex *:[span]:last:items-center *:[span]:last:gap-2",
+				"focus:bg-accent focus:text-accent-foreground focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:ring-inset [&_svg:not([class*='text-'])]:text-muted-foreground focus:[&_svg:not([class*='text-'])]:text-accent-foreground relative flex w-full cursor-default items-center gap-2 rounded-sm py-1.5 pr-8 pl-2 text-sm outline-hidden select-none data-[disabled]:pointer-events-none data-[disabled]:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 *:[span]:last:flex *:[span]:last:items-center *:[span]:last:gap-2",
 				className,
 			)}
 			{...props}

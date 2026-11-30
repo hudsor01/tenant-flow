@@ -1,8 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 import { buildCsvTemplate } from "#components/bulk-import/parse-csv-with-schema";
 
+const { rpcMock } = vi.hoisted(() => ({
+	rpcMock: vi.fn(async () => ({ error: null })),
+}));
 vi.mock("#lib/supabase/client", () => ({
-	createClient: () => ({ rpc: async () => ({ error: null }) }),
+	createClient: () => ({ rpc: rpcMock }),
 }));
 
 import { leaseBulkImportConfig } from "#components/leases/bulk-import-config";
@@ -85,6 +88,27 @@ describe("leaseBulkImportConfig", () => {
 		);
 		expect(fieldsOf(parse(row({ end_date: "2027-02-30" })))).toContain(
 			"end_date",
+		);
+	});
+
+	// QA 2026-11-29 F36: a blank end date is a month-to-month lease, which
+	// bulk_import_create_lease takes as a null end date.
+	it("imports a blank end date as a month-to-month lease", async () => {
+		const result = parse(row({ end_date: "" }));
+		expect(result.rows[0]?.errors).toEqual([]);
+		const parsed = result.rows[0]?.parsed;
+		expect(parsed?.end_date).toBeNull();
+		if (!parsed) return;
+
+		rpcMock.mockClear();
+		await config.insertRow({
+			...parsed,
+			unit_id: "u-a",
+			primary_tenant_id: "t-jordan",
+		});
+		expect(rpcMock).toHaveBeenCalledWith(
+			"bulk_import_create_lease",
+			expect.objectContaining({ p_end_date: null }),
 		);
 	});
 

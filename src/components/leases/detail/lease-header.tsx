@@ -22,9 +22,9 @@ import {
 import { Badge } from "#components/ui/badge";
 import { Button } from "#components/ui/button";
 import { formatCount } from "#lib/formatters/count";
+import { formatUnitLabel } from "#lib/formatters/unit-label";
 import { createLogger } from "#lib/frontend-logger";
 import type { Lease } from "#types/core";
-import { isLeaseTermsLocked } from "../lease-terms-lock";
 import { getDaysUntilExpiry, getStatusConfig } from "./lease-detail-utils";
 
 const logger = createLogger({ component: "LeaseHeader" });
@@ -50,18 +50,17 @@ interface LeaseHeaderProps {
 /**
  * The lease's heading: its property and unit ("Maple Apartments · Unit 4B"),
  * either alone when the other is missing, "Lease" with neither. It printed
- * "Lease #" and the first eight characters of the lease's id.
+ * "Lease #" and the first eight characters of the lease's id. A named unit
+ * stands bare ("· Main House", not "· Unit Main House"; QA 2026-11-29 F37).
  */
 function leaseHeading(
 	propertyName: string | null | undefined,
 	unitName: string | null | undefined,
 ): string {
 	const property = propertyName?.trim();
-	const unit = unitName?.trim();
-	if (property && unit) return `${property} · Unit ${unit}`;
-	if (property) return property;
-	if (unit) return `Unit ${unit}`;
-	return "Lease";
+	const unit = formatUnitLabel(unitName);
+	if (property && unit) return `${property} · ${unit}`;
+	return property || unit || "Lease";
 }
 
 export function LeaseHeader({
@@ -78,10 +77,6 @@ export function LeaseHeader({
 	const isDraft = lease.lease_status === "draft";
 	const isPendingSignature = lease.lease_status === "pending_signature";
 	const isActive = lease.lease_status === "active";
-	// Terms are locked (edit disabled) once the lease is pending_signature or
-	// tenant_signed_at is set — the exact 26-06 server-trigger condition, via the
-	// shared isLeaseTermsLocked helper so header, edit route, and renew stay in sync.
-	const termsLocked = isLeaseTermsLocked(lease);
 
 	const daysUntilExpiry = getDaysUntilExpiry(lease.end_date);
 	const isExpiringSoon =
@@ -200,21 +195,12 @@ export function LeaseHeader({
 						propertyAddress={propertyAddress ?? null}
 					/>
 				)}
-				{termsLocked ? (
-					<Button
-						variant="outline"
-						size="sm"
-						disabled
-						aria-label="Edit Lease: locked because this lease has been sent for signature or signed"
-						title="Editing is locked because this lease has been sent for signature or signed"
-					>
-						Edit Lease
-					</Button>
-				) : (
-					<Button asChild variant="outline" size="sm">
-						<Link href={`/leases/${lease.id}/edit`}>Edit Lease</Link>
-					</Button>
-				)}
+				{/* Every lease opens its edit form: a locked lease's locked terms
+				    render disabled there, with the reason, and the rest stay
+				    editable (QA 2026-11-29 F35). */}
+				<Button asChild variant="outline" size="sm">
+					<Link href={`/leases/${lease.id}/edit`}>Edit Lease</Link>
+				</Button>
 			</div>
 		</div>
 	);

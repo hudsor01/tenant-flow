@@ -1,7 +1,8 @@
 "use client";
 
-import { Building2, DollarSign, Eye, Home, MapPin } from "lucide-react";
+import { Banknote, Building2, Eye, Home, MapPin } from "lucide-react";
 import Image from "next/image";
+import Link from "next/link";
 import { Checkbox } from "#components/ui/checkbox";
 import { cn } from "#lib/utils";
 import { formatCompactCurrency } from "#lib/utils/currency";
@@ -11,7 +12,6 @@ export interface PropertyCardProps {
 	property: PropertyItem;
 	isSelected?: boolean;
 	onSelect?: (id: string) => void;
-	onView?: () => void;
 }
 
 /**
@@ -22,14 +22,19 @@ export interface PropertyCardProps {
  * - Selection checkbox for bulk actions
  * - Unit occupancy stats
  * - Monthly revenue display
- * - View details button
+ * - View details link
+ *
+ * The image, the name and View Details all link to the property (QA
+ * 2026-11-29 F5: only the button opened it, and it was a button, so cmd-click
+ * did nothing). The image link is a duplicate target, so it is hidden from
+ * assistive technology and the tab order; the name is the card's link.
  */
 export function PropertyCard({
 	property,
 	isSelected,
 	onSelect,
-	onView,
 }: PropertyCardProps) {
+	const href = `/properties/${property.id}`;
 	return (
 		<div
 			data-testid="property-card"
@@ -40,19 +45,26 @@ export function PropertyCard({
 		>
 			{/* Property Image */}
 			<div className="h-44 relative overflow-hidden">
-				{property.imageUrl ? (
-					<Image
-						src={property.imageUrl}
-						alt={property.name}
-						fill
-						className="object-cover"
-						sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
-					/>
-				) : (
-					<div className="flex items-center justify-center h-full bg-muted">
-						<Building2 className="w-16 h-16 text-muted-foreground" />
-					</div>
-				)}
+				<Link
+					href={href}
+					aria-hidden="true"
+					tabIndex={-1}
+					className="block h-full"
+				>
+					{property.imageUrl ? (
+						<Image
+							src={property.imageUrl}
+							alt=""
+							fill
+							className="object-cover"
+							sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+						/>
+					) : (
+						<div className="flex items-center justify-center h-full bg-muted">
+							<Building2 className="w-16 h-16 text-muted-foreground" />
+						</div>
+					)}
+				</Link>
 				{/* Selection checkbox */}
 				{onSelect && (
 					<div className="absolute top-2 right-2">
@@ -68,8 +80,16 @@ export function PropertyCard({
 
 			{/* Content */}
 			<div className="p-4">
-				<h3 className="font-semibold text-foreground mb-1 truncate">
-					{property.name}
+				{/* The link is the box that truncates: an inline link inside a
+				    truncating h3 was clipped but ran past the card at 320px. */}
+				<h3 className="font-semibold text-foreground mb-1">
+					<Link
+						href={href}
+						className="block truncate hover:underline"
+						title={property.name}
+					>
+						{property.name}
+					</Link>
 				</h3>
 				<div className="flex items-center gap-1.5 text-sm text-muted-foreground mb-4">
 					<MapPin className="w-3.5 h-3.5 shrink-0" />
@@ -100,7 +120,7 @@ export function PropertyCard({
 					<div className="text-center">
 						<p className="text-muted-foreground mb-1">Occupied Rent</p>
 						<div className="flex items-center justify-center gap-1">
-							<DollarSign className="w-3.5 h-3.5 text-success-text" />
+							<Banknote className="w-3.5 h-3.5 text-success-text" />
 							<span className="font-semibold text-foreground">
 								{formatCompactCurrency(property.monthlyRevenue)}
 							</span>
@@ -109,14 +129,14 @@ export function PropertyCard({
 				</div>
 
 				{/* View Button */}
-				<button
-					onClick={onView}
-					className="w-full mt-4 py-2.5 text-sm font-medium text-primary-text border border-primary/20 bg-primary/5 hover:bg-primary hover:text-primary-foreground hover:border-primary rounded-sm transition-all duration-200 flex items-center justify-center gap-2 group/btn min-h-11"
+				<Link
+					href={href}
+					className="w-full mt-4 py-2.5 text-sm font-medium text-primary-text border border-primary/20 bg-primary/5 hover:bg-primary hover:text-primary-foreground hover:border-primary rounded-sm transition-all duration-200 flex items-center justify-center gap-2 group/btn min-h-11 outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
 					aria-label={`View details for ${property.name}`}
 				>
 					<Eye className="w-4 h-4 group-hover/btn:scale-110 transition-transform" />
 					View Details
-				</button>
+				</Link>
 			</div>
 		</div>
 	);

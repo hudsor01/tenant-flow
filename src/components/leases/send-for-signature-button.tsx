@@ -13,7 +13,7 @@ import {
 	DialogTitle,
 	DialogTrigger,
 } from "#components/ui/dialog";
-import { Label } from "#components/ui/label";
+import { Field, FieldLabel } from "#components/ui/field";
 import { Textarea } from "#components/ui/textarea";
 import {
 	useResendSignatureRequestMutation,
@@ -229,10 +229,10 @@ export function SendForSignatureButton({
 					</DialogDescription>
 				</DialogHeader>
 
-				<div className="py-4">
-					<Label htmlFor="signature-message" className="mb-2 block">
+				<Field className="py-4">
+					<FieldLabel htmlFor="signature-message">
 						Message (optional)
-					</Label>
+					</FieldLabel>
 					<Textarea
 						id="signature-message"
 						placeholder="Add a personal message to the tenant..."
@@ -241,14 +241,14 @@ export function SendForSignatureButton({
 						rows={4}
 						className="resize-none"
 					/>
-				</div>
+				</Field>
 
 				{!isResend && (
 					<div className="space-y-4 pb-4">
-						<div>
-							<Label htmlFor="immediate-family-members" className="mb-2 block">
+						<Field>
+							<FieldLabel htmlFor="immediate-family-members">
 								Immediate family members (optional)
-							</Label>
+							</FieldLabel>
 							<Textarea
 								id="immediate-family-members"
 								placeholder="List immediate family members (or leave blank for None)"
@@ -257,12 +257,12 @@ export function SendForSignatureButton({
 								rows={3}
 								className="resize-none"
 							/>
-						</div>
-						<div>
-							<Label htmlFor="landlord-notice-address" className="mb-2 block">
+						</Field>
+						<Field>
+							<FieldLabel htmlFor="landlord-notice-address">
 								Landlord notice address{" "}
 								<span className="text-destructive-text">*</span>
-							</Label>
+							</FieldLabel>
 							<Textarea
 								id="landlord-notice-address"
 								placeholder="Address where tenant must send formal notices..."
@@ -271,7 +271,7 @@ export function SendForSignatureButton({
 								rows={3}
 								className="resize-none"
 							/>
-						</div>
+						</Field>
 					</div>
 				)}
 

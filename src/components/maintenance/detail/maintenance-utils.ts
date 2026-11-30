@@ -88,6 +88,15 @@ export const PRIORITY_CONFIG: Record<
 };
 
 /**
+ * Whether a request is closed: completed or cancelled, the two statuses of
+ * maintenance_requests_status_check (20260221120000) with no work left, so
+ * nothing more is scheduled (QA 2026-11-29 F42).
+ */
+export function isClosedMaintenanceStatus(status: string): boolean {
+	return status === "completed" || status === "cancelled";
+}
+
+/**
  * How long a request has been open, as a label and a Badge variant: up to 3
  * days success, up to 14 warning, past that danger.
  */

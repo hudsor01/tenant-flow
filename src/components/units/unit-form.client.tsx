@@ -37,11 +37,12 @@ interface UnitFormProps {
 
 /**
  * Where the full page goes after a save (C-02): back to the property detail it
- * was opened from, else the units list. A modal passes `onSuccess` instead and
- * closes in place.
+ * was opened from, else the units list, /units (QA 2026-11-29 F21: it went to
+ * /properties/units, a second list of the same units, now a redirect). A
+ * modal passes `onSuccess` instead and closes in place.
  */
 function unitFormReturnPath(propertyId: string | null): string {
-	return propertyId ? `/properties/${propertyId}` : "/properties/units";
+	return propertyId ? `/properties/${propertyId}` : "/units";
 }
 
 /**

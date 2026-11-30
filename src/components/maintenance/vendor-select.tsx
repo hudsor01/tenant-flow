@@ -1,6 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
+import type { ComponentProps } from "react";
 import {
 	Select,
 	SelectContent,
@@ -18,7 +19,17 @@ import { cn } from "#lib/utils";
  */
 const NO_VENDOR = "none";
 
-interface VendorSelectProps {
+/** The trigger's own attributes, passed through to it. */
+type VendorTriggerProps = Pick<
+	ComponentProps<typeof SelectTrigger>,
+	"aria-invalid"
+>;
+
+interface VendorSelectProps extends VendorTriggerProps {
+	/**
+	 * The trigger's id, which the caller's `FieldLabel` names through htmlFor,
+	 * the one labelling path (QA 2026-11-29 F40).
+	 */
 	id: string;
 	/** The assigned vendor's id; null with none. */
 	value: string | null;
@@ -30,7 +41,6 @@ interface VendorSelectProps {
 	 */
 	currentVendorName?: string | null | undefined;
 	disabled?: boolean | undefined;
-	"aria-labelledby"?: string | undefined;
 	className?: string | undefined;
 }
 
@@ -44,8 +54,8 @@ export function VendorSelect({
 	onChange,
 	currentVendorName,
 	disabled,
-	"aria-labelledby": ariaLabelledBy,
 	className,
+	...triggerProps
 }: VendorSelectProps) {
 	const { data: vendors, isLoading } = useQuery(vendorQueries.allActive());
 	const activeVendors = vendors ?? [];
@@ -60,7 +70,7 @@ export function VendorSelect({
 		>
 			<SelectTrigger
 				id={id}
-				aria-labelledby={ariaLabelledBy}
+				{...triggerProps}
 				className={cn("w-full justify-between", className)}
 			>
 				<SelectValue placeholder="No vendor" />

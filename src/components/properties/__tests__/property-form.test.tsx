@@ -28,9 +28,25 @@ vi.mock("sonner", () => ({
 // FORMFIX-08: mock the mutation module the component actually imports so a
 // submit resolves without PostgREST; the real success toast lives in the
 // mutation's createMutationCallbacks (covered by create-mutation-callbacks.test).
-const { mockCreateProperty, mockUpdateProperty } = vi.hoisted(() => ({
-	mockCreateProperty: vi.fn().mockResolvedValue({ id: "new-property-id" }),
-	mockUpdateProperty: vi.fn().mockResolvedValue({ id: "property-1" }),
+const { mockCreateProperty, mockUpdateProperty, mockPush, mockBack } =
+	vi.hoisted(() => ({
+		mockCreateProperty: vi.fn().mockResolvedValue({ id: "new-property-id" }),
+		mockUpdateProperty: vi.fn().mockResolvedValue({ id: "property-1" }),
+		mockPush: vi.fn(),
+		mockBack: vi.fn(),
+	}));
+vi.mock("next/navigation", () => ({
+	useRouter: () => ({
+		push: mockPush,
+		replace: vi.fn(),
+		prefetch: vi.fn(),
+		back: mockBack,
+		forward: vi.fn(),
+		refresh: vi.fn(),
+	}),
+	usePathname: () => "/",
+	useSearchParams: () => new URLSearchParams(),
+	useParams: () => ({}),
 }));
 vi.mock("#hooks/api/use-property-mutations", async (importOriginal) => {
 	const actual =
@@ -541,6 +557,41 @@ describe("PropertyForm", () => {
 			});
 			// The single success toast is the mutation callback's, not the form's.
 			expect(toast.success).not.toHaveBeenCalled();
+		});
+
+		// QA 2026-11-29 F4: no success screen; the new property's page (its
+		// units) is the next step.
+		test("create opens the new property", async () => {
+			const user = userEvent.setup();
+			renderWithQueryClient(<PropertyForm mode="create" />);
+
+			await fillCreateFields(user);
+			await user.click(
+				screen.getByRole("button", { name: /create property/i }),
+			);
+
+			await waitFor(() => {
+				expect(mockPush).toHaveBeenCalledWith("/properties/new-property-id");
+			});
+			expect(screen.queryByText(/property created/i)).not.toBeInTheDocument();
+		});
+
+		test("create leaves navigation to the caller's onSuccess", async () => {
+			const user = userEvent.setup();
+			const onSuccess = vi.fn();
+			renderWithQueryClient(
+				<PropertyForm mode="create" onSuccess={onSuccess} />,
+			);
+
+			await fillCreateFields(user);
+			await user.click(
+				screen.getByRole("button", { name: /create property/i }),
+			);
+
+			await waitFor(() => {
+				expect(onSuccess).toHaveBeenCalledTimes(1);
+			});
+			expect(mockPush).not.toHaveBeenCalled();
 		});
 
 		test("update submit fires no form-level success toast", async () => {

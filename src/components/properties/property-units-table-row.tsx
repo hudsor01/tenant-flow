@@ -1,9 +1,9 @@
 "use client";
 
 import {
+	Banknote,
 	Bath,
 	Bed,
-	DollarSign,
 	MoreHorizontal,
 	Pencil,
 	Ruler,
@@ -39,7 +39,7 @@ export function UnitTableRow({ unit, onDelete }: UnitTableRowProps) {
 
 	return (
 		<TableRow>
-			<TableCell className="font-medium">{unit.unit_number || "-"}</TableCell>
+			<TableCell className="font-medium">{unit.unit_number || "—"}</TableCell>
 			<TableCell className="hidden sm:table-cell">
 				<div className="flex items-center gap-3">
 					<span className="flex items-center gap-1">
@@ -59,12 +59,12 @@ export function UnitTableRow({ unit, onDelete }: UnitTableRowProps) {
 						{unit.square_feet.toLocaleString()}
 					</span>
 				) : (
-					"-"
+					"—"
 				)}
 			</TableCell>
 			<TableCell>
 				<span className="flex items-center gap-1 font-medium">
-					<DollarSign className="size-3 text-muted-foreground" />
+					<Banknote className="size-3 text-muted-foreground" />
 					{formatUnitCurrency(unit.rent_amount)}
 				</span>
 			</TableCell>
@@ -78,7 +78,7 @@ export function UnitTableRow({ unit, onDelete }: UnitTableRowProps) {
 				{status === "occupied" ? (
 					<span className="text-muted-foreground">Tenant assigned</span>
 				) : (
-					<span className="text-muted-foreground">-</span>
+					<span className="text-muted-foreground">—</span>
 				)}
 			</TableCell>
 			<TableCell className="text-right">

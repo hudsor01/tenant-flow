@@ -21,7 +21,6 @@ import { cn } from "#lib/utils";
 import type { Property, PropertyType } from "#types/core";
 import { AcquisitionDetailsSection } from "./property-form-fields";
 import { propertyFormOptions } from "./property-form-options";
-import { PropertyFormSuccessState } from "./property-form-success-state";
 import { uploadPropertyImages } from "./property-form-upload";
 import { PropertyAddressSection } from "./sections/property-address-section";
 import { PropertyFormActions } from "./sections/property-form-actions";
@@ -36,8 +35,12 @@ import { usePropertyImageDropzone } from "./use-property-image-dropzone";
 interface PropertyFormProps {
 	mode: "create" | "edit";
 	property?: Property;
+	/**
+	 * Replaces the default after a save: create opens the new property (where
+	 * its units are added), edit goes back. The route modals pass one that
+	 * closes them.
+	 */
 	onSuccess?: () => void;
-	showSuccessState?: boolean;
 	className?: string;
 }
 
@@ -45,10 +48,8 @@ export function PropertyForm({
 	mode,
 	property,
 	onSuccess,
-	showSuccessState = mode === "create",
 	className,
 }: PropertyFormProps) {
-	const [isSubmitted, setIsSubmitted] = useState(false);
 	const [uploadingImages, setUploadingImages] = useState(false);
 	const [filesWithStatus, setFilesWithStatus] = useState<FileWithStatus[]>([]);
 	const isMountedRef = useRef(true);
@@ -196,10 +197,12 @@ export function PropertyForm({
 			});
 		}
 
-		if (showSuccessState) {
-			setIsSubmitted(true);
-		}
 		form.reset();
+		// QA 2026-11-29 F4: a success screen repeated the toast and led back to
+		// the list. The new property's page is the next step: its units.
+		if (!onSuccess) {
+			router.push(`/properties/${newProperty.id}`);
+		}
 	}
 
 	async function handleEditSubmit(
@@ -251,10 +254,6 @@ export function PropertyForm({
 			if (removed) URL.revokeObjectURL(removed.objectUrl);
 			return prev.filter((_, i) => i !== index);
 		});
-	}
-
-	if (showSuccessState && isSubmitted) {
-		return <PropertyFormSuccessState />;
 	}
 
 	return (

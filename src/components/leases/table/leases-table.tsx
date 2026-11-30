@@ -14,6 +14,7 @@ import type { LeaseDisplay, SortDirection, SortField } from "./lease-utils";
 import { buildLeasesCsv, leasesCsvFilename } from "./leases-csv";
 import {
 	LEASE_COLUMN_CLASS,
+	LEASE_HEADER_LABEL_CLASS,
 	LeaseRow,
 	SortHeader,
 } from "./leases-table-columns";
@@ -186,7 +187,7 @@ export function LeasesTable({
 										field="tenant"
 										sortField={sortField}
 										onSort={onSort}
-										className="text-xs font-medium text-muted-foreground uppercase tracking-wider"
+										className={LEASE_HEADER_LABEL_CLASS}
 									>
 										Tenant
 									</SortHeader>
@@ -200,9 +201,23 @@ export function LeasesTable({
 										field="property"
 										sortField={sortField}
 										onSort={onSort}
-										className="text-xs font-medium text-muted-foreground uppercase tracking-wider"
+										className={LEASE_HEADER_LABEL_CLASS}
 									>
 										Property
+									</SortHeader>
+								</th>
+								<th
+									className={cn(LEASE_COLUMN_CLASS.rent, "px-4 py-3")}
+									role="columnheader"
+									aria-sort={ariaSort("rent")}
+								>
+									<SortHeader
+										field="rent"
+										sortField={sortField}
+										onSort={onSort}
+										className={LEASE_HEADER_LABEL_CLASS}
+									>
+										Rent
 									</SortHeader>
 								</th>
 								<th
@@ -214,15 +229,19 @@ export function LeasesTable({
 										field="status"
 										sortField={sortField}
 										onSort={onSort}
-										className="text-xs font-medium text-muted-foreground uppercase tracking-wider"
+										className={LEASE_HEADER_LABEL_CLASS}
 									>
 										Status
 									</SortHeader>
 								</th>
+								{/* Named for assistive tech; the menu buttons say what
+								    they are, so no visible label sits over them. */}
 								<th
 									className={cn(LEASE_COLUMN_CLASS.actions, "px-4 py-3")}
 									role="columnheader"
-								></th>
+								>
+									<span className="sr-only">Actions</span>
+								</th>
 							</tr>
 						</thead>
 						<tbody

@@ -50,6 +50,22 @@ export const formatCurrency = (
 };
 
 /**
+ * Lease money (rent, deposits, late fee, pet deposit and pet rent) as it is
+ * stored: `integer` whole dollars, so "$1,450", never "$1,450.00" (QA
+ * 2026-11-29 F30). An amount with a fraction, which only a figure still being
+ * typed or derived from one can have, keeps its cents rather than rounding
+ * away a difference. Ledger amounts are `numeric` dollars with cents: they
+ * use `formatCurrency`.
+ */
+export const formatLeaseMoney = (amount: number): string =>
+	Number.isInteger(amount)
+		? formatCurrency(amount, {
+				minimumFractionDigits: 0,
+				maximumFractionDigits: 0,
+			})
+		: formatCurrency(amount);
+
+/**
  * An amount the owner typed into a number field, as dollars: `formatCurrency`
  * when the text is a number, and the text as typed otherwise, so an empty
  * field stays empty instead of reading "$0.00".

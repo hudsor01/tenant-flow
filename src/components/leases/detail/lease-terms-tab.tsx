@@ -7,8 +7,7 @@ import {
 	CardHeader,
 	CardTitle,
 } from "#components/ui/card";
-import { formatCount } from "#lib/formatters/count";
-import { formatCurrency } from "#lib/utils/currency";
+import { formatLeaseMoney } from "#lib/utils/currency";
 import type { Lease } from "#types/core";
 
 interface LeaseTermsTabProps {
@@ -16,6 +15,11 @@ interface LeaseTermsTabProps {
 }
 
 export function LeaseTermsTab({ lease }: LeaseTermsTabProps) {
+	const petFees = [
+		lease.pet_deposit ? `${formatLeaseMoney(lease.pet_deposit)} deposit` : null,
+		lease.pet_rent ? `${formatLeaseMoney(lease.pet_rent)}/mo pet rent` : null,
+	].filter((fee): fee is string => fee !== null);
+
 	return (
 		<Card>
 			<CardHeader>
@@ -32,8 +36,14 @@ export function LeaseTermsTab({ lease }: LeaseTermsTabProps) {
 						<div className="p-3 rounded-lg border">
 							<p className="text-sm text-muted-foreground">Late Fee</p>
 							<p className="mb-0 font-medium">
+								{/* The fee applies once the grace period ends, as the lease text
+								    and the ledger's late status have it. It read the legacy
+								    late_fee_days, which nothing sets: "after 0 days". */}
 								{lease.late_fee_amount
-									? `${formatCurrency(lease.late_fee_amount)} after ${formatCount(lease.late_fee_days || 0, "day")}`
+									? lateFeeTerms(
+											lease.late_fee_amount,
+											lease.grace_period_days ?? 0,
+										)
 									: "None"}
 							</p>
 						</div>
@@ -61,15 +71,13 @@ export function LeaseTermsTab({ lease }: LeaseTermsTabProps) {
 								<p className="text-sm text-muted-foreground">Pets</p>
 								<p className="mb-0 font-medium">
 									{lease.pets_allowed ? "Allowed" : "Not Allowed"}
-									{lease.pets_allowed && lease.pet_deposit && (
+									{/* The pet deposit and pet rent, whole dollars as the
+									    other lease money (QA 2026-11-29 F30); pet rent was
+									    shown nowhere on the lease. */}
+									{lease.pets_allowed && petFees.length > 0 && (
 										<span className="text-muted-foreground">
 											{" "}
-											(
-											{formatCurrency(lease.pet_deposit, {
-												minimumFractionDigits: 0,
-												maximumFractionDigits: 0,
-											})}{" "}
-											deposit)
+											({petFees.join(", ")})
 										</span>
 									)}
 								</p>
@@ -142,4 +150,12 @@ export function LeaseTermsTab({ lease }: LeaseTermsTabProps) {
 			</CardContent>
 		</Card>
 	);
+}
+
+/** "$50 after a 3-day grace period", or "$50, no grace period". */
+function lateFeeTerms(amount: number, graceDays: number): string {
+	const fee = formatLeaseMoney(amount);
+	return graceDays > 0
+		? `${fee} after a ${graceDays}-day grace period`
+		: `${fee}, no grace period`;
 }

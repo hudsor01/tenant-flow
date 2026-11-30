@@ -78,6 +78,13 @@ export function UpdatePasswordForm({
 		updatePasswordMutation.mutate(password);
 	};
 
+	// One boolean marks the confirm field invalid (shadcn Field: data-invalid
+	// on Field, aria-invalid on the control) and shows its mismatch message.
+	const confirmMismatch =
+		confirmPassword.length > 0 &&
+		password.length > 0 &&
+		password !== confirmPassword;
+
 	return (
 		<div className={cn("max-w-md mx-auto", className)} {...props}>
 			<Card
@@ -116,7 +123,7 @@ export function UpdatePasswordForm({
 							</Field>
 
 							{/* Confirm Password Field */}
-							<Field>
+							<Field data-invalid={confirmMismatch}>
 								<FieldLabel htmlFor="confirmPassword">
 									Confirm password
 								</FieldLabel>
@@ -130,11 +137,7 @@ export function UpdatePasswordForm({
 										value={confirmPassword}
 										onChange={(e) => setConfirmPassword(e.target.value)}
 										disabled={updatePasswordMutation.isPending}
-										aria-invalid={
-											confirmPassword && password !== confirmPassword
-												? "true"
-												: undefined
-										}
+										aria-invalid={confirmMismatch}
 									/>
 									<InputGroupAddon align="inline-end">
 										<button
@@ -154,14 +157,12 @@ export function UpdatePasswordForm({
 										</button>
 									</InputGroupAddon>
 								</InputGroup>
-								{confirmPassword.length > 0 &&
-									password.length > 0 &&
-									password !== confirmPassword && (
-										<p className="mb-0 text-xs text-destructive-text flex items-center gap-1">
-											<AlertTriangle className="size-3" />
-											Passwords do not match
-										</p>
-									)}
+								{confirmMismatch && (
+									<FieldError className="flex items-center gap-1 text-xs">
+										<AlertTriangle className="size-3" aria-hidden="true" />
+										Passwords do not match
+									</FieldError>
+								)}
 								{confirmPassword.length > 0 &&
 									password.length > 0 &&
 									password === confirmPassword && (

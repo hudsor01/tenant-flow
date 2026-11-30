@@ -43,6 +43,7 @@ function summary(
 		averageOccupancy: 75,
 		rentReceived: 2670.75,
 		rentReceivedWindow: { start_date: "2026-10-03", end_date: "2026-11-02" },
+		bestPerformer: null,
 		...overrides,
 	};
 }
@@ -200,5 +201,51 @@ describe("the property page's performance card", () => {
 		expect(screen.getByText("Occupancy")).toBeInTheDocument();
 		expect(screen.queryByText("$0.00")).not.toBeInTheDocument();
 		expect(screen.queryByText("-$200.25")).not.toBeInTheDocument();
+	});
+
+	// QA 2026-11-29 F10: the card's tiles are the Stat primitive, as every
+	// other stat row's are, and every figure is neutral: $0.00 of expenses
+	// read red and a profit green whatever its size.
+	it("draws Stat tiles with neutral figures, a zero and a loss included", async () => {
+		mockRpc.mockResolvedValue({
+			data: [
+				{
+					property_id: "p1",
+					property_name: "Alpha Court",
+					occupancy_rate: 0,
+					total_revenue: 0,
+					total_expenses: 0,
+					net_income: -125,
+					timeframe: "2025-11-02/2026-11-02",
+				},
+			],
+			error: null,
+		});
+		const { container } = withQueryClient(
+			createElement(PropertyPerformanceSection, { propertyId: "p1" }),
+		);
+		expect(await screen.findByText("Expenses")).toBeInTheDocument();
+		const tiles = container.querySelectorAll("[data-slot=stat]");
+		expect(tiles).toHaveLength(4);
+		const labels = [...container.querySelectorAll("[data-slot=stat-label]")];
+		expect(labels.map((label) => label.textContent)).toEqual([
+			"Rent Received",
+			"Expenses",
+			"Net Income",
+			"Occupancy",
+		]);
+		for (const label of labels) {
+			expect(label.className).not.toContain("uppercase");
+		}
+		const values = [...container.querySelectorAll("[data-slot=stat-value]")];
+		expect(values.map((value) => value.textContent)).toEqual([
+			"$0.00",
+			"$0.00",
+			"-$125.00",
+			"0%",
+		]);
+		expect(container.innerHTML).not.toMatch(
+			/text-(success|destructive|info|warning)(-text)?(\s|")/,
+		);
 	});
 });

@@ -78,6 +78,7 @@ import {
 	type ApplicationStatus,
 } from "#lib/applications/application-copy";
 import { formatRelativeDate } from "#lib/formatters/date";
+import { formatUnitLabel } from "#lib/formatters/unit-label";
 
 /** Radix `Select` cannot hold an empty-string value, so "no filter" is a sentinel. */
 const ALL_UNITS = "all-units";
@@ -135,7 +136,8 @@ function rowHeading(row: ApplicationSummaryRow): string {
 /** `{property} · Unit {n} · {relative date}` — middle dots, never an em-dash. */
 function metaLine(row: ApplicationSummaryRow): string {
 	const parts = [row.property_label];
-	if (row.unit_label) parts.push(`Unit ${row.unit_label}`);
+	const unit = formatUnitLabel(row.unit_label);
+	if (unit) parts.push(unit);
 	const applied = formatRelativeDate(row.created_at);
 	if (applied) parts.push(applied);
 	return parts.join(" · ");
@@ -456,7 +458,7 @@ export function ApplicationQueue() {
 			(properties?.data ?? []).flatMap((property) =>
 				property.units.map((unit) => ({
 					id: unit.id,
-					label: `${property.name} · Unit ${unit.unit_number}`,
+					label: `${property.name} · ${formatUnitLabel(unit.unit_number) ?? unit.unit_number}`,
 				})),
 			),
 		[properties],

@@ -14,9 +14,14 @@ import { Button } from "#components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "#components/ui/card";
 import type { MaintenanceDetailRow } from "#hooks/api/query-keys/maintenance-mappers";
 import { formatDate } from "#lib/formatters/date";
+import { formatUnitLabel } from "#lib/formatters/unit-label";
 import { formatCurrency } from "#lib/utils/currency";
 import type { MaintenancePriority, MaintenanceStatus } from "#types/core";
-import { PRIORITY_CONFIG, STATUS_CONFIG } from "./maintenance-utils";
+import {
+	isClosedMaintenanceStatus,
+	PRIORITY_CONFIG,
+	STATUS_CONFIG,
+} from "./maintenance-utils";
 import { ScheduleDialog } from "./schedule-dialog";
 import { StatusSelect } from "./status-select";
 
@@ -56,6 +61,13 @@ export function MaintenanceHeaderCard({
 	const priorityConfig =
 		PRIORITY_CONFIG[request.priority as MaintenancePriority] ??
 		PRIORITY_CONFIG.normal;
+	// QA 2026-11-29 F42: a completed request still offered Schedule. A
+	// completed or cancelled request has no work left to schedule.
+	const isClosed = isClosedMaintenanceStatus(request.status);
+	// QA 2026-11-29 F42: spend past the estimate ($412.37 against $350) read
+	// as two unrelated figures; the overrun is named under the spend.
+	const estimate = request.estimated_cost ?? 0;
+	const overEstimate = estimate > 0 ? spentToDate - estimate : 0;
 
 	return (
 		<Card>
@@ -139,7 +151,7 @@ export function MaintenanceHeaderCard({
 						</p>
 						{request.unitNumber && (
 							<p className="mb-0 text-sm text-muted-foreground">
-								Unit {request.unitNumber}
+								{formatUnitLabel(request.unitNumber)}
 							</p>
 						)}
 					</div>
@@ -150,11 +162,13 @@ export function MaintenanceHeaderCard({
 								<Calendar className="size-4 shrink-0" />
 								Scheduled Date
 							</div>
-							<ScheduleDialog
-								maintenanceId={request.id}
-								currentDate={request.scheduled_date}
-								onSuccess={onRefresh}
-							/>
+							{isClosed ? null : (
+								<ScheduleDialog
+									maintenanceId={request.id}
+									currentDate={request.scheduled_date}
+									onSuccess={onRefresh}
+								/>
+							)}
 						</div>
 						<p className="mt-1 mb-0 font-medium">
 							{request.scheduled_date
@@ -193,6 +207,11 @@ export function MaintenanceHeaderCard({
 						<p className="mt-1 mb-0 whitespace-nowrap font-medium text-lg">
 							{spentToDate > 0 ? formatCurrency(spentToDate) : "-"}
 						</p>
+						{overEstimate > 0 ? (
+							<p className="mb-0 text-sm font-medium text-destructive-text">
+								{formatCurrency(overEstimate)} over the estimate
+							</p>
+						) : null}
 					</div>
 				</section>
 			</CardContent>

@@ -32,6 +32,14 @@ describe("the lease page's heading", () => {
 		["Maple Court", null, "Maple Court"],
 		[null, "4B", "Unit 4B"],
 		["  ", null, "Lease"],
+		// A named unit stands bare (QA 2026-11-29 F37): "Unit Main House" read
+		// badly.
+		[
+			"QA O'Brien Family Residence",
+			"Main House",
+			"QA O'Brien Family Residence · Main House",
+		],
+		[null, "Main House", "Main House"],
 	])(
 		"for property %s, unit %s, reads %s",
 		(propertyName, unitName, heading) => {

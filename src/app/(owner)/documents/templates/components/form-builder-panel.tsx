@@ -4,8 +4,8 @@ import { Plus, Save, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { Button } from "#components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "#components/ui/card";
+import { Field, FieldError, FieldLabel } from "#components/ui/field";
 import { Input } from "#components/ui/input";
-import { Label } from "#components/ui/label";
 import {
 	Select,
 	SelectContent,
@@ -153,109 +153,118 @@ export function FormBuilderPanel({
 						No custom fields added yet.
 					</p>
 				) : null}
-				{fields.map((field, index) => (
-					<div
-						key={`builder-field-${index}`}
-						className="space-y-3 rounded border p-4"
-					>
-						<div className="flex items-center justify-between">
-							<p className="mb-0 text-sm font-semibold">
-								Custom field {index + 1}
-							</p>
-							<Button
-								type="button"
-								variant="ghost"
-								size="sm"
-								aria-label={`Remove custom field ${index + 1}`}
-								onClick={() => removeField(index)}
-							>
-								<Trash2 className="size-4" />
-							</Button>
-						</div>
-						<div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-							<div className="space-y-2">
-								<Label htmlFor={`builder-field-${index}-label`}>Label</Label>
-								<Input
-									id={`builder-field-${index}-label`}
-									value={field.label}
-									onChange={(event) =>
-										updateField(index, "label", event.target.value)
-									}
-								/>
-							</div>
-							<div className="space-y-2">
-								<Label htmlFor={`builder-field-${index}-key`}>Field key</Label>
-								<Input
-									id={`builder-field-${index}-key`}
-									value={field.name}
-									onChange={(event) =>
-										updateField(index, "name", event.target.value)
-									}
-									className={fieldErrors[index] ? "border-destructive" : ""}
-								/>
-								{fieldErrors[index] ? (
-									<p className="mb-0 text-xs text-destructive-text">
-										{fieldErrors[index]}
-									</p>
-								) : null}
-							</div>
-							<div className="space-y-2">
-								<Label htmlFor={`builder-field-${index}-type`}>Type</Label>
-								<Select
-									value={field.type}
-									onValueChange={(value) =>
-										updateField(index, "type", value as DynamicField["type"])
-									}
+				{fields.map((field, index) => {
+					const keyError = fieldErrors[index];
+					return (
+						<div
+							key={`builder-field-${index}`}
+							className="space-y-3 rounded border p-4"
+						>
+							<div className="flex items-center justify-between">
+								<p className="mb-0 text-sm font-semibold">
+									Custom field {index + 1}
+								</p>
+								<Button
+									type="button"
+									variant="ghost"
+									size="sm"
+									aria-label={`Remove custom field ${index + 1}`}
+									onClick={() => removeField(index)}
 								>
-									<SelectTrigger id={`builder-field-${index}-type`}>
-										<SelectValue placeholder="Select type" />
-									</SelectTrigger>
-									<SelectContent>
-										{fieldTypes.map((type) => (
-											<SelectItem key={type} value={type}>
-												{FIELD_TYPE_LABELS[type]}
-											</SelectItem>
-										))}
-									</SelectContent>
-								</Select>
+									<Trash2 className="size-4" />
+								</Button>
 							</div>
-							<div className="space-y-2">
-								<Label htmlFor={`builder-field-${index}-section`}>
-									Section
-								</Label>
-								<Input
-									id={`builder-field-${index}-section`}
-									value={field.section ?? ""}
-									onChange={(event) =>
-										updateField(index, "section", event.target.value)
-									}
-									placeholder="Custom fields"
-								/>
-							</div>
-							{field.type === "select" ? (
-								<div className="space-y-2 sm:col-span-2">
-									<Label htmlFor={`builder-field-${index}-options`}>
-										Options (comma-separated)
-									</Label>
+							<div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+								<Field>
+									<FieldLabel htmlFor={`builder-field-${index}-label`}>
+										Label
+									</FieldLabel>
 									<Input
-										id={`builder-field-${index}-options`}
-										value={
-											field.options?.map((option) => option.value).join(", ") ??
-											""
-										}
+										id={`builder-field-${index}-label`}
+										value={field.label}
 										onChange={(event) =>
-											updateField(
-												index,
-												"options",
-												parseOptions(event.target.value),
-											)
+											updateField(index, "label", event.target.value)
 										}
 									/>
-								</div>
-							) : null}
+								</Field>
+								<Field data-invalid={Boolean(keyError)}>
+									<FieldLabel htmlFor={`builder-field-${index}-key`}>
+										Field key
+									</FieldLabel>
+									<Input
+										id={`builder-field-${index}-key`}
+										value={field.name}
+										onChange={(event) =>
+											updateField(index, "name", event.target.value)
+										}
+										aria-invalid={Boolean(keyError)}
+									/>
+									{keyError ? <FieldError>{keyError}</FieldError> : null}
+								</Field>
+								<Field>
+									<FieldLabel htmlFor={`builder-field-${index}-type`}>
+										Type
+									</FieldLabel>
+									<Select
+										value={field.type}
+										onValueChange={(value) =>
+											updateField(index, "type", value as DynamicField["type"])
+										}
+									>
+										<SelectTrigger
+											id={`builder-field-${index}-type`}
+											className="w-full"
+										>
+											<SelectValue placeholder="Select type" />
+										</SelectTrigger>
+										<SelectContent>
+											{fieldTypes.map((type) => (
+												<SelectItem key={type} value={type}>
+													{FIELD_TYPE_LABELS[type]}
+												</SelectItem>
+											))}
+										</SelectContent>
+									</Select>
+								</Field>
+								<Field>
+									<FieldLabel htmlFor={`builder-field-${index}-section`}>
+										Section
+									</FieldLabel>
+									<Input
+										id={`builder-field-${index}-section`}
+										value={field.section ?? ""}
+										onChange={(event) =>
+											updateField(index, "section", event.target.value)
+										}
+										placeholder="Custom fields"
+									/>
+								</Field>
+								{field.type === "select" ? (
+									<Field className="sm:col-span-2">
+										<FieldLabel htmlFor={`builder-field-${index}-options`}>
+											Options (comma-separated)
+										</FieldLabel>
+										<Input
+											id={`builder-field-${index}-options`}
+											value={
+												field.options
+													?.map((option) => option.value)
+													.join(", ") ?? ""
+											}
+											onChange={(event) =>
+												updateField(
+													index,
+													"options",
+													parseOptions(event.target.value),
+												)
+											}
+										/>
+									</Field>
+								) : null}
+							</div>
 						</div>
-					</div>
-				))}
+					);
+				})}
 			</CardContent>
 		</Card>
 	);

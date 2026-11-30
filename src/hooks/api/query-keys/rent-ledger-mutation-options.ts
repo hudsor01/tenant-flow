@@ -87,7 +87,7 @@ const startTrackingSchema = z.object({
 	leaseId: uuidSchema,
 	startDate: ledgerDateSchema,
 	openingBalance: z
-		.number({ error: "Enter the balance owed (0 if the tenant was current)." })
+		.number({ error: "Enter the balance owed on the start date." })
 		.min(-MAX_LEDGER_AMOUNT, "That balance is too large to record.")
 		.max(MAX_LEDGER_AMOUNT, "That balance is too large to record."),
 });

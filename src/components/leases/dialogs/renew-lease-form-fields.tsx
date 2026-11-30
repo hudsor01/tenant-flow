@@ -1,10 +1,11 @@
 import { addMonths, format, parseISO } from "date-fns";
-import { Calendar, DollarSign, Info, TrendingUp } from "lucide-react";
+import { Calendar, Info, TrendingUp } from "lucide-react";
 import { Button } from "#components/ui/button";
+import { Field, FieldLabel } from "#components/ui/field";
 import { Input } from "#components/ui/input";
-import { Label } from "#components/ui/label";
+import { MONTH_TO_MONTH_LABEL } from "#lib/constants/status-types";
 import { formatFixed } from "#lib/formatters/signed";
-import { formatCurrency } from "#lib/utils/currency";
+import { formatLeaseMoney } from "#lib/utils/currency";
 
 interface CurrentLeaseInfoProps {
 	currentRent: number;
@@ -24,17 +25,19 @@ export function CurrentLeaseInfo({
 				<div className="flex justify-between">
 					<span>Current Rent:</span>
 					<span className="font-medium text-foreground">
-						{formatCurrency(currentRent)}/mo
+						{formatLeaseMoney(currentRent)}/mo
 					</span>
 				</div>
-				{endDate && (
-					<div className="flex justify-between">
-						<span>Ends:</span>
-						<span className="font-medium text-foreground">
-							{format(parseISO(endDate), "MMM d, yyyy")}
-						</span>
-					</div>
-				)}
+				{/* A month-to-month lease has no end date (QA 2026-11-29 F36);
+				    renewing it sets one, a fixed term from today. */}
+				<div className="flex justify-between">
+					<span>Ends:</span>
+					<span className="font-medium text-foreground">
+						{endDate
+							? format(parseISO(endDate), "MMM d, yyyy")
+							: `${MONTH_TO_MONTH_LABEL} (no end date)`}
+					</span>
+				</div>
 			</div>
 		</div>
 	);
@@ -54,13 +57,13 @@ export function DateSelector({
 	onQuickDate,
 }: DateSelectorProps) {
 	return (
-		<div className="space-y-3">
-			<Label
+		<Field>
+			<FieldLabel
 				htmlFor="end-date"
 				className="text-muted-foreground text-xs font-medium uppercase tracking-[0.01em]"
 			>
 				New End Date
-			</Label>
+			</FieldLabel>
 			<div className="flex items-center gap-4">
 				<Calendar className="size-5 text-muted-foreground shrink-0" />
 				<Input
@@ -107,7 +110,7 @@ export function DateSelector({
 					</Button>
 				</div>
 			)}
-		</div>
+		</Field>
 	);
 }
 
@@ -132,9 +135,11 @@ export function RentAdjustment({
 	const newRent = newRentAmount ? Number(newRentAmount) : currentRent;
 	const rentIncreaseAmount = newRent - currentRent;
 	// The change as it prints, to the cent: a "+" only above zero (and
-	// formatCurrency's "-" only below), so a change under half a cent reads
-	// "$0.00 (0.0%)", never "+$0.00" or "-$0.00" (-0 folded), as the
-	// statements' zero figures do. The percent and the color are the printed
+	// formatLeaseMoney's "-" only below), so a change under half a cent reads
+	// "$0 (0.0%)", never "+$0" or "-$0" (-0 folded), as the statements' zero
+	// figures do. Rent is whole dollars, so a whole change prints without
+	// cents ("+$100"), and one a typed fraction makes keeps them ("-$0.01")
+	// (QA 2026-11-29 F30). The percent and the color are the printed
 	// change's: a decrease is destructive, and zero an increase's success, as
 	// the statements color a zero net figure. A percent that rounds to zero
 	// reads "0.0%" (formatFixed), a cent's decrease included.
@@ -146,10 +151,11 @@ export function RentAdjustment({
 	if (disabled) {
 		return (
 			<div className="space-y-3">
+				{/* A caption, not a label: locked terms render no rent input. */}
 				<div className="flex-between">
-					<Label className="text-muted-foreground text-xs font-medium uppercase tracking-[0.01em]">
+					<span className="text-muted-foreground text-xs leading-none font-medium uppercase tracking-[0.01em] select-none">
 						Rent Adjustment
-					</Label>
+					</span>
 					<Button
 						type="button"
 						variant="outline"
@@ -172,37 +178,34 @@ export function RentAdjustment({
 	}
 
 	return (
-		<div className="space-y-3">
+		<Field>
 			<div className="flex-between">
-				<Label
+				<FieldLabel
 					htmlFor="new-rent"
 					className="text-muted-foreground text-xs font-medium uppercase tracking-[0.01em]"
 				>
 					Rent Adjustment
-				</Label>
+				</FieldLabel>
 				<Button type="button" variant="outline" size="sm" onClick={onToggle}>
 					{showRentIncrease ? "Keep Same" : "Adjust Rent"}
 				</Button>
 			</div>
 			{showRentIncrease && (
 				<div className="space-y-3">
-					<div className="flex items-center gap-4">
-						<DollarSign className="size-5 text-muted-foreground shrink-0" />
-						<div className="flex-1 relative">
-							<span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">
-								$
-							</span>
-							<Input
-								id="new-rent"
-								type="number"
-								min="0"
-								step="1"
-								value={newRentAmount}
-								onChange={(e) => onRentChange(e.target.value)}
-								placeholder={currentRent.toString()}
-								className="pl-7"
-							/>
-						</div>
+					<div className="relative">
+						<span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">
+							$
+						</span>
+						<Input
+							id="new-rent"
+							type="number"
+							min="0"
+							step="1"
+							value={newRentAmount}
+							onChange={(e) => onRentChange(e.target.value)}
+							placeholder={currentRent.toString()}
+							className="pl-7"
+						/>
 					</div>
 					{newRentAmount && Number(newRentAmount) !== currentRent && (
 						<div className="rounded-lg bg-muted p-3">
@@ -216,13 +219,13 @@ export function RentAdjustment({
 								<div className="flex justify-between">
 									<span className="text-muted-foreground">Current:</span>
 									<span className="font-medium text-foreground">
-										{formatCurrency(currentRent)}/mo
+										{formatLeaseMoney(currentRent)}/mo
 									</span>
 								</div>
 								<div className="flex justify-between">
 									<span className="text-muted-foreground">New:</span>
 									<span className="font-medium text-foreground">
-										{formatCurrency(newRent)}/mo
+										{formatLeaseMoney(newRent)}/mo
 									</span>
 								</div>
 								<div className="flex justify-between pt-1 mt-1 border-t border-border">
@@ -231,7 +234,7 @@ export function RentAdjustment({
 										className={`font-semibold ${shownChange < 0 ? "text-destructive-text" : "text-success-text"}`}
 									>
 										{shownChange > 0 ? "+" : ""}
-										{formatCurrency(shownChange)} (
+										{formatLeaseMoney(shownChange)} (
 										{formatFixed(rentIncreasePercent, 1)}%)
 									</span>
 								</div>
@@ -245,10 +248,10 @@ export function RentAdjustment({
 					<Info className="size-4 text-accent-main shrink-0 mt-0.5" />
 					<p className="mb-0 text-xs text-muted-foreground">
 						New lease will maintain current rent of{" "}
-						{formatCurrency(currentRent)}/month
+						{formatLeaseMoney(currentRent)}/month
 					</p>
 				</div>
 			)}
-		</div>
+		</Field>
 	);
 }

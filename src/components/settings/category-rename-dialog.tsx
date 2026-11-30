@@ -11,6 +11,7 @@ import {
 	DialogHeader,
 	DialogTitle,
 } from "#components/ui/dialog";
+import { Field, FieldLabel } from "#components/ui/field";
 import { Input } from "#components/ui/input";
 import type {
 	DocumentCategoryRow,
@@ -56,10 +57,8 @@ export function CategoryRenameDialog({
 						Documents in this category keep it under the new name.
 					</DialogDescription>
 				</DialogHeader>
-				<div className="space-y-1">
-					<label htmlFor="rename-label" className="text-sm font-medium">
-						Name
-					</label>
+				<Field>
+					<FieldLabel htmlFor="rename-label">Name</FieldLabel>
 					<Input
 						id="rename-label"
 						value={label}
@@ -67,7 +66,7 @@ export function CategoryRenameDialog({
 						onChange={(e) => setLabel(e.target.value)}
 						autoFocus
 					/>
-				</div>
+				</Field>
 				<DialogFooter>
 					<Button variant="ghost" onClick={() => onOpenChange(false)}>
 						Cancel

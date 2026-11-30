@@ -37,8 +37,9 @@ export function IconInputField({
 }: IconInputFieldProps) {
 	const field = useFieldContext<string>();
 	const fieldId = id ?? field.name;
+	const isInvalid = field.state.meta.isTouched && !field.state.meta.isValid;
 	return (
-		<Field>
+		<Field data-invalid={isInvalid}>
 			<FieldLabel htmlFor={fieldId}>{label}</FieldLabel>
 			<InputGroup>
 				<InputGroupAddon align="inline-start">
@@ -50,13 +51,12 @@ export function IconInputField({
 					value={field.state.value}
 					onChange={(event) => field.handleChange(event.target.value)}
 					onBlur={field.handleBlur}
+					aria-invalid={isInvalid}
 					{...inputProps}
 				/>
 			</InputGroup>
 			{description ? <FieldDescription>{description}</FieldDescription> : null}
-			<FieldError
-				errors={field.state.meta.isTouched ? field.state.meta.errors : []}
-			/>
+			{isInvalid && <FieldError errors={field.state.meta.errors} />}
 		</Field>
 	);
 }

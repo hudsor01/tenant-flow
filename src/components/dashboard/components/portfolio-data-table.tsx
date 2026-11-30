@@ -279,7 +279,6 @@ function PortfolioVirtualizedTable({
 								ref={rowVirtualizer.measureElement}
 								role="row"
 								aria-rowindex={virtualRow.index + 2}
-								className="group"
 								style={{
 									display: "flex",
 									position: "absolute",

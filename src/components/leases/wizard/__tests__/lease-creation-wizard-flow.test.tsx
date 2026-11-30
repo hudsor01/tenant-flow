@@ -4,7 +4,8 @@
  *   valid, not only on the next advance;
  * - B-06 / D5: picking a unit prefills the rent but leaves the deposit at $0;
  * - B-06: an unset occupancy limit is sent as null, so the column default (2)
- *   never fills in a limit the owner did not choose.
+ *   never fills in a limit the owner did not choose;
+ * - QA 2026-11-29 F36: a month-to-month lease is sent with a null end date.
  */
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -103,18 +104,28 @@ vi.mock("../terms-step", () => ({
 	}) => {
 		termsSeen.push(data);
 		return (
-			<button
-				type="button"
-				onClick={() =>
-					onChange({
-						...data,
-						start_date: "2027-01-01",
-						end_date: "2027-12-31",
-					})
-				}
-			>
-				set dates
-			</button>
+			<>
+				<button
+					type="button"
+					onClick={() =>
+						onChange({
+							...data,
+							start_date: "2027-01-01",
+							end_date: "2027-12-31",
+						})
+					}
+				>
+					set dates
+				</button>
+				<button
+					type="button"
+					onClick={() =>
+						onChange({ ...data, start_date: "2027-01-01", end_date: null })
+					}
+				>
+					set month-to-month
+				</button>
+			</>
 		);
 	},
 }));
@@ -156,6 +167,36 @@ describe("LeaseCreationWizard", () => {
 		await user.click(screen.getByRole("button", { name: "pick unit" }));
 		await user.click(screen.getByRole("button", { name: "pick tenant" }));
 		expect(errorItems()).toHaveLength(0);
+	});
+
+	// QA 2026-11-29 F28: a step change kept the page's scroll position.
+	it("brings the wizard back into view on a step change once scrolled past", async () => {
+		const user = userEvent.setup();
+		const scrollIntoView = vi.spyOn(Element.prototype, "scrollIntoView");
+		const rect = vi.spyOn(Element.prototype, "getBoundingClientRect");
+		try {
+			render(<LeaseCreationWizard onSuccess={vi.fn()} />);
+			await user.click(screen.getByRole("button", { name: "pick property" }));
+			await user.click(screen.getByRole("button", { name: "pick unit" }));
+			await user.click(screen.getByRole("button", { name: "pick tenant" }));
+
+			// The wizard's top has scrolled 300px above the viewport.
+			rect.mockReturnValue(DOMRect.fromRect({ x: 0, y: -300, height: 900 }));
+			scrollIntoView.mockClear();
+			await user.click(screen.getByRole("button", { name: "Next" }));
+
+			expect(termsSeen.length).toBeGreaterThan(0);
+			expect(scrollIntoView).toHaveBeenCalledWith({ block: "start" });
+
+			// Already in view: the page stays put.
+			rect.mockReturnValue(DOMRect.fromRect({ x: 0, y: 120, height: 900 }));
+			scrollIntoView.mockClear();
+			await user.click(screen.getByRole("button", { name: /back|previous/i }));
+			expect(scrollIntoView).not.toHaveBeenCalled();
+		} finally {
+			scrollIntoView.mockRestore();
+			rect.mockRestore();
+		}
 	});
 
 	it("does not show errors on an edit before any failed advance", async () => {
@@ -203,6 +244,33 @@ describe("LeaseCreationWizard", () => {
 			max_occupants: null,
 			security_deposit: 0,
 			rent_amount: 1500,
+			end_date: "2027-12-31",
+		});
+	});
+
+	it("sends a month-to-month lease with a null end date (F36)", async () => {
+		const user = userEvent.setup();
+		const onSuccess = vi.fn();
+		render(<LeaseCreationWizard onSuccess={onSuccess} />);
+
+		await user.click(screen.getByRole("button", { name: "pick property" }));
+		await user.click(screen.getByRole("button", { name: "pick unit" }));
+		await user.click(screen.getByRole("button", { name: "pick tenant" }));
+		await user.click(screen.getByRole("button", { name: "Next" }));
+		await user.click(
+			screen.getByRole("button", { name: "set month-to-month" }),
+		);
+		await user.click(screen.getByRole("button", { name: "Next" }));
+		await user.click(screen.getByRole("button", { name: "Next" }));
+		await user.click(
+			screen.getByRole("button", { name: "Create Draft Lease" }),
+		);
+
+		await waitFor(() => expect(onSuccess).toHaveBeenCalledWith("lease-1"));
+		expect(inserts).toHaveLength(1);
+		expect(inserts[0]).toMatchObject({
+			start_date: "2027-01-01",
+			end_date: null,
 		});
 	});
 });

@@ -15,15 +15,18 @@ import {
 } from "lucide-react";
 import { Badge } from "#components/ui/badge";
 import { Separator } from "#components/ui/separator";
+import { MONTH_TO_MONTH_LABEL } from "#lib/constants/status-types";
 import { formatCount } from "#lib/formatters/count";
 import { formatDate, getOrdinalSuffix } from "#lib/formatters/date";
-import { formatCurrency } from "#lib/utils/currency";
+import { stateNames } from "#lib/templates/lease-template";
+import { formatLeaseMoney } from "#lib/utils/currency";
 import type { LeaseWizardData } from "#lib/validation/lease-wizard.schemas";
 import { utilityLabel } from "./utility-options";
 
-// Format a dollar amount to currency, returning '-' for null/undefined
+// Lease money is whole dollars: "$1,450", not "$1,450.00" (QA 2026-11-29
+// F30). An em dash for an amount not entered, as owner tables show it.
 const formatAmountOrDash = (amount?: number | null) =>
-	typeof amount === "number" ? formatCurrency(amount) : "-";
+	typeof amount === "number" ? formatLeaseMoney(amount) : "—";
 
 // The term grids step on the step's own width, never the viewport's: at 320px
 // a fixed three-column grid left 44.66px a term, so $1,500.00 (80.66px) ran
@@ -49,8 +52,8 @@ export function ReviewStep({
 	unitNumber,
 	tenantName,
 }: ReviewStepProps) {
-	const formatLeaseDate = (dateStr: string | undefined) =>
-		dateStr ? formatDate(dateStr, { style: "long" }) || "-" : "-";
+	const formatLeaseDate = (dateStr: string | null | undefined) =>
+		dateStr ? formatDate(dateStr, { style: "long" }) || "—" : "—";
 
 	return (
 		<div className="@container/review-step space-y-6">
@@ -89,7 +92,9 @@ export function ReviewStep({
 					<div>
 						<p className="text-sm text-muted-foreground">Governing State</p>
 						<p className="mb-0 font-medium wrap-break-word">
-							{data.governing_state || "TX"}
+							{/* By name, as the details step's picker shows it (QA
+							    2026-11-29 F30: the code, "TX", printed here). */}
+							{stateNames[data.governing_state ?? "TX"]}
 						</p>
 					</div>
 				</div>
@@ -113,7 +118,10 @@ export function ReviewStep({
 					<div>
 						<p className="text-sm text-muted-foreground">End Date</p>
 						<p className="mb-0 font-medium wrap-break-word">
-							{formatLeaseDate(data.end_date)}
+							{/* A null end date is month-to-month (QA 2026-11-29 F36). */}
+							{data.end_date === null
+								? MONTH_TO_MONTH_LABEL
+								: formatLeaseDate(data.end_date)}
 						</p>
 					</div>
 				</div>
@@ -145,7 +153,7 @@ export function ReviewStep({
 						<p className="mb-0 font-medium wrap-break-word">
 							{data.payment_day
 								? `${data.payment_day}${getOrdinalSuffix(data.payment_day)} of month`
-								: "-"}
+								: "—"}
 						</p>
 					</div>
 					<div>
@@ -153,7 +161,7 @@ export function ReviewStep({
 						<p className="mb-0 font-medium wrap-break-word">
 							{data.grace_period_days !== undefined
 								? formatCount(data.grace_period_days, "day")
-								: "-"}
+								: "—"}
 						</p>
 					</div>
 					<div>

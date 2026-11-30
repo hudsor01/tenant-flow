@@ -39,8 +39,9 @@ export function SelectField({
 }: SelectFieldProps) {
 	const field = useFieldContext<string>();
 	const fieldId = id ?? field.name;
+	const isInvalid = field.state.meta.isTouched && !field.state.meta.isValid;
 	return (
-		<Field>
+		<Field data-invalid={isInvalid}>
 			<FieldLabel htmlFor={fieldId}>{label}</FieldLabel>
 			<Select
 				value={field.state.value}
@@ -50,7 +51,7 @@ export function SelectField({
 				}}
 				disabled={disabled ?? false}
 			>
-				<SelectTrigger id={fieldId}>
+				<SelectTrigger id={fieldId} aria-invalid={isInvalid}>
 					<SelectValue placeholder={placeholder} />
 				</SelectTrigger>
 				<SelectContent>
@@ -65,12 +66,8 @@ export function SelectField({
 					))}
 				</SelectContent>
 			</Select>
-			{description ? (
-				<FieldDescription className="mb-0">{description}</FieldDescription>
-			) : null}
-			<FieldError
-				errors={field.state.meta.isTouched ? field.state.meta.errors : []}
-			/>
+			{description ? <FieldDescription>{description}</FieldDescription> : null}
+			{isInvalid && <FieldError errors={field.state.meta.errors} />}
 		</Field>
 	);
 }

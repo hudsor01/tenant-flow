@@ -2,9 +2,10 @@
 
 import { useMutation } from "@tanstack/react-query";
 import { Mail } from "lucide-react";
-import { type SubmitEvent, useRef } from "react";
+import { type SubmitEvent, useId, useRef } from "react";
 import { toast } from "sonner";
 import { Button } from "#components/ui/button";
+import { Field, FieldLabel } from "#components/ui/field";
 import { Input } from "#components/ui/input";
 import { track } from "#lib/analytics/track";
 import { handleMutationError } from "#lib/mutation-error-handler";
@@ -21,6 +22,7 @@ export function NewsletterSignup({
 	location,
 }: NewsletterSignupProps) {
 	const inputRef = useRef<HTMLInputElement>(null);
+	const emailId = useId();
 
 	const mutation = useMutation({
 		mutationFn: async (email: string) => {
@@ -76,26 +78,27 @@ export function NewsletterSignup({
 			{/* The email field shrinks, the button never does: at 320-336 the
 			    button shrank under its label and Subscribe ran 9.28px over the
 			    field (66.2-39 fix round 4, Part 8e). */}
-			<form
-				onSubmit={handleSubmit}
-				className="flex gap-2"
-				aria-label="Newsletter signup"
-			>
-				<Input
-					ref={inputRef}
-					type="email"
-					placeholder="your@email.com"
-					aria-label="Email address"
-					required
-					className="min-w-0 flex-1"
-				/>
-				<Button
-					type="submit"
-					disabled={mutation.isPending}
-					className="shrink-0"
-				>
-					{mutation.isPending ? "Subscribing..." : "Subscribe"}
-				</Button>
+			<form onSubmit={handleSubmit} aria-label="Newsletter signup">
+				<Field orientation="horizontal" className="gap-2">
+					<FieldLabel htmlFor={emailId} className="sr-only">
+						Email address
+					</FieldLabel>
+					<Input
+						id={emailId}
+						ref={inputRef}
+						type="email"
+						placeholder="your@email.com"
+						required
+						className="min-w-0 flex-1"
+					/>
+					<Button
+						type="submit"
+						disabled={mutation.isPending}
+						className="shrink-0"
+					>
+						{mutation.isPending ? "Subscribing..." : "Subscribe"}
+					</Button>
+				</Field>
 			</form>
 		</div>
 	);

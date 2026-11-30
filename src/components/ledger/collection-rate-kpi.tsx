@@ -18,42 +18,24 @@
  * (statically enforced by `rent-ledger-money.test.ts`).
  */
 
-import {
-	CircleCheck,
-	CircleDashed,
-	TrendingDown,
-	TrendingUp,
-	TriangleAlert,
-} from "lucide-react";
-import type { ComponentType, SVGProps } from "react";
 import { NumberTicker } from "#components/ui/number-ticker";
 import { Skeleton } from "#components/ui/skeleton";
 import {
 	Stat,
 	StatDescription,
-	StatIndicator,
 	StatLabel,
+	StatTrend,
 	StatValue,
 } from "#components/ui/stat";
 import { useCollectionRate } from "#hooks/api/use-owner-dashboard-financial";
 import { useReducedMotion } from "#hooks/use-reduced-motion";
+import { cn } from "#lib/utils";
 import { formatPercentage, getCollectionRateStatus } from "#lib/utils/currency";
 
-type StatusIcon = ComponentType<SVGProps<SVGSVGElement>>;
-
-/**
- * `getCollectionRateStatus` ships placeholder LABEL strings in its `icon` field
- * (bracketed ASCII markers, not glyphs). Rendering them would print literal
- * text into the card, so that field is deliberately never read here: the status
- * WORD selects a lucide component instead, lucide being the sole icon library.
- * `collection-rate-kpi.test.tsx` asserts none of those markers reach the DOM.
- */
-const STATUS_ICONS: Record<string, StatusIcon> = {
-	Excellent: TrendingUp,
-	Good: CircleCheck,
-	Fair: TriangleAlert,
-	Poor: TrendingDown,
-};
+interface CollectionRateKpiProps {
+	/** The row's tile classes (the dashboard bento's `KPI_TILE_CLASS`). */
+	className?: string | undefined;
+}
 
 /** Mirrors the dashboard bento's reduced-motion contract for animated values. */
 function CollectionRateValue({ rate }: { rate: number }) {
@@ -79,10 +61,13 @@ function CollectionRateValue({ rate }: { rate: number }) {
 	);
 }
 
-function CollectionRateSkeleton() {
+function CollectionRateSkeleton({ className }: CollectionRateKpiProps) {
 	return (
 		<div
-			className="h-full rounded-lg border bg-card p-4 shadow-sm"
+			className={cn(
+				"h-full rounded-lg border bg-card p-4 shadow-sm",
+				className,
+			)}
 			role="presentation"
 			data-testid="collection-rate-kpi-loading"
 		>
@@ -95,14 +80,17 @@ function CollectionRateSkeleton() {
 	);
 }
 
-export function CollectionRateKpi() {
+export function CollectionRateKpi({ className }: CollectionRateKpiProps) {
 	const { data, isPending, isError } = useCollectionRate();
 
-	if (isPending) return <CollectionRateSkeleton />;
+	if (isPending) return <CollectionRateSkeleton className={className} />;
 
 	if (isError || !data) {
 		return (
-			<Stat className="h-full" data-testid="collection-rate-kpi">
+			<Stat
+				className={cn("h-full", className)}
+				data-testid="collection-rate-kpi"
+			>
 				<StatLabel>Collection rate</StatLabel>
 				<StatValue className="text-base text-muted-foreground">
 					Unavailable
@@ -118,26 +106,26 @@ export function CollectionRateKpi() {
 	const hasLedgerData = data.scheduled > 0;
 	const rate = hasLedgerData ? data.rate : 0;
 
-	// Status/colour come from the shared helper; with no ledger data there is no
-	// performance to grade, so the tile stays neutral instead of scoring a
-	// "Poor" red arrow at an owner who simply has not started tracking yet.
-	const status = hasLedgerData ? getCollectionRateStatus(rate) : null;
-	const StatusIcon = status
-		? (STATUS_ICONS[status.status] ?? TrendingDown)
-		: CircleDashed;
-	// Vivid token on an ICON glyph only — text keeps AA-safe tokens.
-	const iconColor = status?.color ?? "text-muted-foreground";
+	// The grade (a word: Excellent, Good, Fair, Poor) comes from the shared
+	// helper; with no ledger data there is no performance to grade, so the tile
+	// states none instead of scoring "Poor" at an owner who simply has not
+	// started tracking yet. The helper's `icon` (placeholder label strings,
+	// not glyphs) and `color` (vivid fill tokens) are never read: the tile
+	// states the word in the muted body colour, where the bento tiles state
+	// their change (QA 2026-11-29 F43: it was the row's only tile with an
+	// icon). `collection-rate-kpi.test.tsx` asserts neither reaches the DOM.
+	const grade = hasLedgerData ? getCollectionRateStatus(rate).status : null;
 
 	return (
 		<Stat
-			className="h-full transition-colors duration-200"
+			className={cn("h-full transition-colors duration-200", className)}
 			data-testid="collection-rate-kpi"
 			// A generic div cannot be named, so the narrated label needs a role
 			// that can (66.2-39).
 			role="group"
 			aria-label={
-				status
-					? `Collection rate: ${formatPercentage(rate)}. ${status.status}. Collected divided by scheduled, this month.`
+				grade
+					? `Collection rate: ${formatPercentage(rate)}. ${grade}. Collected divided by scheduled, this month.`
 					: `Collection rate: ${formatPercentage(rate)}. No rent tracked yet.`
 			}
 		>
@@ -145,9 +133,11 @@ export function CollectionRateKpi() {
 			<StatValue>
 				<CollectionRateValue rate={rate} />
 			</StatValue>
-			<StatIndicator variant="icon">
-				<StatusIcon aria-hidden="true" className={iconColor} />
-			</StatIndicator>
+			{grade ? (
+				<StatTrend trend="neutral">
+					<span>{grade}</span>
+				</StatTrend>
+			) : null}
 			<StatDescription>
 				{hasLedgerData
 					? "Collected ÷ scheduled, this month"

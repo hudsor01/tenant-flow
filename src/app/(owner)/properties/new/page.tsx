@@ -1,30 +1,19 @@
 import { PropertyForm } from "#components/properties/property-form.client";
-import { MobilePropertyForm } from "#components/properties/property-form.mobile";
+import { FormPage } from "#components/shared/form-page";
 
 /**
- * New Property Page - Server Component
-
- * Ensures session is established before rendering client form.
- * This prevents 401 errors from TanStack Query trying to refetch
- * persisted cache before browser session is ready.
+ * New Property page: the full-page twin of the `(.)properties/new` modal.
+ * One responsive form at every width (QA 2026-11-29 F11: a second
+ * `md:hidden` copy duplicated every id and claimed offline sync that does
+ * not exist).
  */
-export default async function NewPropertyPage() {
-	// Server-side auth - ensures session exists before client hydration
-
+export default function NewPropertyPage() {
 	return (
-		<div className="space-y-6">
-			<div className="space-y-2">
-				<h2 className="typography-h3">Add New Property</h2>
-				<p className="text-muted-foreground">
-					Enter property details to add it to your portfolio
-				</p>
-			</div>
-			<div className="hidden md:block">
-				<PropertyForm mode="create" />
-			</div>
-			<div className="md:hidden">
-				<MobilePropertyForm mode="create" />
-			</div>
-		</div>
+		<FormPage
+			title="Add Property"
+			description="Enter property details to add it to your portfolio"
+		>
+			<PropertyForm mode="create" />
+		</FormPage>
 	);
 }

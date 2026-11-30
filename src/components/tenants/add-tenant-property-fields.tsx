@@ -32,7 +32,7 @@ export const AddTenantPropertyFields = withForm({
 			return (
 				<div className="rounded-lg border border-dashed p-4 text-center text-muted-foreground">
 					<Building2 className="size-8 mx-auto mb-2 opacity-50" />
-					<p className="text-sm">
+					<p className="mb-0 text-sm">
 						No properties configured yet. You can still add tenants and assign
 						them to properties later.
 					</p>
@@ -42,10 +42,10 @@ export const AddTenantPropertyFields = withForm({
 
 		return (
 			<div className="space-y-4">
-				<div className="flex items-center gap-2 typography-large">
-					<Building2 className="size-5" />
+				<h3 className="flex items-center gap-2 typography-large">
+					<Building2 className="size-5" aria-hidden="true" />
 					Property Assignment (Optional)
-				</div>
+				</h3>
 				<p className="text-muted-foreground text-sm">
 					Assign tenant to a property now, or skip and assign later when
 					creating a lease.
@@ -54,36 +54,38 @@ export const AddTenantPropertyFields = withForm({
 				{/* Property kept inline — per-item Home icons + the onValueChange that
 				    fans out to handleChange + onPropertyChange + setFieldValue. */}
 				<form.AppField name="property_id">
-					{(field) => (
-						<Field>
-							<FieldLabel htmlFor="property_id">Property</FieldLabel>
-							<Select
-								value={field.state.value}
-								onValueChange={(value) => {
-									field.handleChange(value);
-									onPropertyChange(value);
-									form.setFieldValue("unit_id", "");
-								}}
-							>
-								<SelectTrigger id="property_id">
-									<SelectValue placeholder="Select a property (optional)" />
-								</SelectTrigger>
-								<SelectContent>
-									{properties.map((property) => (
-										<SelectItem key={property.id} value={property.id}>
-											<div className="flex items-center gap-2">
-												<Home className="size-4" />
-												{property.name}
-											</div>
-										</SelectItem>
-									))}
-								</SelectContent>
-							</Select>
-							{field.state.meta.isTouched ? (
-								<FieldError errors={field.state.meta.errors} />
-							) : null}
-						</Field>
-					)}
+					{(field) => {
+						const isInvalid =
+							field.state.meta.isTouched && !field.state.meta.isValid;
+						return (
+							<Field data-invalid={isInvalid}>
+								<FieldLabel htmlFor="property_id">Property</FieldLabel>
+								<Select
+									value={field.state.value}
+									onValueChange={(value) => {
+										field.handleChange(value);
+										onPropertyChange(value);
+										form.setFieldValue("unit_id", "");
+									}}
+								>
+									<SelectTrigger aria-invalid={isInvalid} id="property_id">
+										<SelectValue placeholder="Select a property (optional)" />
+									</SelectTrigger>
+									<SelectContent>
+										{properties.map((property) => (
+											<SelectItem key={property.id} value={property.id}>
+												<div className="flex items-center gap-2">
+													<Home className="size-4" />
+													{property.name}
+												</div>
+											</SelectItem>
+										))}
+									</SelectContent>
+								</Select>
+								{isInvalid && <FieldError errors={field.state.meta.errors} />}
+							</Field>
+						);
+					}}
 				</form.AppField>
 
 				{/* Only show unit field if property has multiple units */}

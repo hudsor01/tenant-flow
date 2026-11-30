@@ -10,6 +10,7 @@ import {
 	CardTitle,
 } from "#components/ui/card";
 import { Checkbox } from "#components/ui/checkbox";
+import { Field, FieldDescription, FieldLabel } from "#components/ui/field";
 import { Input } from "#components/ui/input";
 import { cn } from "#lib/utils";
 
@@ -161,28 +162,26 @@ export function ConfigurationPanel({
 				/>
 
 				<div className="flex flex-col gap-2 pt-4">
-					<label
-						htmlFor="include-state-disclosures"
-						className="flex items-center gap-2 typography-small"
-					>
+					<Field orientation="horizontal" className="gap-2">
 						<Checkbox
 							id="include-state-disclosures"
 							checked={includeStateDisclosures}
 							onCheckedChange={onToggleStateDisclosures}
 						/>
-						Include state notes and disclosure acknowledgment
-					</label>
-					<label
-						htmlFor="include-federal-disclosures"
-						className="flex items-center gap-2 typography-small"
-					>
+						<FieldLabel htmlFor="include-state-disclosures">
+							Include state notes and disclosure acknowledgment
+						</FieldLabel>
+					</Field>
+					<Field orientation="horizontal" className="gap-2">
 						<Checkbox
 							id="include-federal-disclosures"
 							checked={includeFederalDisclosures}
 							onCheckedChange={onToggleFederalDisclosures}
 						/>
-						Include federal notices
-					</label>
+						<FieldLabel htmlFor="include-federal-disclosures">
+							Include federal notices
+						</FieldLabel>
+					</Field>
 				</div>
 			</CardContent>
 		</Card>
@@ -198,18 +197,18 @@ function LabeledInput(
 	const { label, helpText, ...inputProps } = props;
 	const id = useId();
 	return (
-		<div className="space-y-1 text-xs">
-			<label htmlFor={id} className="font-medium text-muted-foreground">
+		<Field className="gap-1">
+			<FieldLabel htmlFor={id} className="text-xs text-muted-foreground">
 				{label}
-			</label>
+			</FieldLabel>
 			<Input
 				id={id}
 				{...inputProps}
 				className={cn("text-sm", inputProps.className)}
 			/>
 			{helpText ? (
-				<p className="mb-0 text-muted-foreground">{helpText}</p>
+				<FieldDescription className="text-xs">{helpText}</FieldDescription>
 			) : null}
-		</div>
+		</Field>
 	);
 }

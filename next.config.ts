@@ -277,6 +277,16 @@ const nextConfig: NextConfig = {
 				destination: "/billing/checkout/cancel",
 				permanent: true,
 			},
+			// /properties/units ("Unit Management") was a second list of the same
+			// units as /units; the two are one page now, /units, which /units/new,
+			// /units/<id>/edit and the breadcrumbs already name (QA 2026-11-29
+			// F21). The old page is deleted. Redirects run before the proxy, which
+			// then gates /units as it gated /properties (both are private).
+			{
+				source: "/properties/units",
+				destination: "/units",
+				permanent: true,
+			},
 			// The blog listings paginated with `?page=N` until they went static
 			// (2026-11-24 SEO audit BL1, CT-1); page N now lives at
 			// `<listing>/page/N`, and page 1 at the bare listing. See

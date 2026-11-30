@@ -5,8 +5,8 @@ import { PlusCircle, XCircle } from "lucide-react";
 import type { ChangeEvent, MouseEvent } from "react";
 import { useId } from "react";
 import { Button } from "#components/ui/button";
+import { FieldLabel } from "#components/ui/field";
 import { Input } from "#components/ui/input";
-import { Label } from "#components/ui/label";
 import {
 	Popover,
 	PopoverContent,
@@ -168,12 +168,10 @@ export function DataTableSliderFilter<TData>({
 						{title}
 					</p>
 					<div className="flex items-center gap-4">
-						<Label htmlFor={`${id}-from`} className="sr-only">
-							From
-						</Label>
 						<div className="relative">
 							<Input
 								id={`${id}-from`}
+								aria-label="From"
 								type="number"
 								aria-valuemin={min}
 								aria-valuemax={max}
@@ -192,12 +190,10 @@ export function DataTableSliderFilter<TData>({
 								</span>
 							)}
 						</div>
-						<Label htmlFor={`${id}-to`} className="sr-only">
-							to
-						</Label>
 						<div className="relative">
 							<Input
 								id={`${id}-to`}
+								aria-label="to"
 								type="number"
 								aria-valuemin={min}
 								aria-valuemax={max}
@@ -217,9 +213,9 @@ export function DataTableSliderFilter<TData>({
 							)}
 						</div>
 					</div>
-					<Label htmlFor={`${id}-slider`} className="sr-only">
+					<FieldLabel htmlFor={`${id}-slider`} className="sr-only">
 						{title} slider
-					</Label>
+					</FieldLabel>
 					<Slider
 						id={`${id}-slider`}
 						min={min}

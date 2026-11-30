@@ -11,6 +11,9 @@
  * - Down-trend warning override class applied
  * - Sparkline-data-too-thin guard (length < 2 → no sparkline)
  * - NaN occupancy guard (renders 0%, does not crash)
+ * - QA 2026-11-29 F43: no change reads "Unchanged", never "0%"; a handed
+ *   tile (the collection rate) is the row's last listitem; every row of the
+ *   grid is one height and the grid has four columns at most
  */
 
 import { render, screen, waitFor, within } from "@testing-library/react";
@@ -25,6 +28,7 @@ vi.mock("#components/dashboard/components/kpi-sparkline", () => ({
 
 import {
 	buildKpiTileConfigs,
+	KPI_TILE_CLASS,
 	KpiBentoRow,
 } from "#components/dashboard/components/kpi-bento-row";
 import type { KpiBentoRowProps } from "#components/dashboard/components/kpi-helpers";
@@ -571,5 +575,108 @@ describe("KpiBentoRow", () => {
 		const occupancyValue = items[1]?.querySelector("[data-slot=stat-value]");
 		expect(occupancyValue?.textContent).toMatch(/0/);
 		expect(occupancyValue?.textContent).toMatch(/%/);
+	});
+
+	it("says no change in words, never a 0% or 0.0 pts chip (F43)", () => {
+		const { container } = render(
+			<KpiBentoRow
+				isLoading={false}
+				stats={mockStats}
+				metricTrends={{
+					...mockTrends,
+					monthlyRevenue: makeTrend({
+						current: 7500,
+						previous: 7500,
+						change: 0,
+						percentChange: 0,
+						trend: "stable",
+					}),
+					occupancyRate: makeTrend({
+						current: 50,
+						previous: 50,
+						change: 0,
+						percentChange: 0,
+						trend: "stable",
+					}),
+				}}
+				timeSeries={mockTimeSeries}
+			/>,
+		);
+		const chips = [...container.querySelectorAll("[data-slot=stat-trend]")].map(
+			(chip) => chip.textContent,
+		);
+		expect(chips.slice(0, 2)).toEqual([
+			"Unchangedvs. 30 days ago",
+			"Unchangedvs. 30 days ago",
+		]);
+		const items = screen.getAllByRole("listitem");
+		expect(
+			within(items[0] as HTMLElement)
+				.getByRole("group")
+				.getAttribute("aria-label"),
+		).toContain("Unchanged vs. 30 days ago.");
+		expect(chips.join(" ")).not.toMatch(/(^|[^\d])0%|0\.0 pts/);
+	});
+
+	it("shows no percent for a change from zero, whatever percent the body sends (F43)", () => {
+		render(
+			<KpiBentoRow
+				isLoading={false}
+				stats={mockStats}
+				metricTrends={{
+					...mockTrends,
+					monthlyRevenue: makeTrend({
+						current: 7500,
+						previous: 0,
+						change: 7500,
+						percentChange: 0,
+						trend: "up",
+					}),
+				}}
+				timeSeries={mockTimeSeries}
+			/>,
+		);
+		const chip = screen
+			.getAllByRole("listitem")[0]
+			?.querySelector("[data-slot=stat-trend]");
+		expect(chip?.textContent).toBe("No rent scheduled 30 days ago");
+	});
+
+	it("renders a handed tile as the row's last listitem, in both branches (F43)", () => {
+		const extra = <div data-testid="extra-tile" className={KPI_TILE_CLASS} />;
+		const { rerender } = render(
+			<KpiBentoRow
+				isLoading={false}
+				stats={mockStats}
+				metricTrends={mockTrends}
+				timeSeries={mockTimeSeries}
+				extraTile={extra}
+			/>,
+		);
+		const list = screen.getByRole("list");
+		const items = within(list).getAllByRole("listitem");
+		expect(items).toHaveLength(7);
+		expect(
+			within(items[6] as HTMLElement).getByTestId("extra-tile"),
+		).toBeInTheDocument();
+		expect(list.className.split(/\s+/)).toContain(
+			"@min-[30rem]/kpi-row:auto-rows-fr",
+		);
+		expect(list.className).toContain(
+			"grid-cols-[repeat(auto-fit,minmax(max(14.5rem,calc((100%-3rem)/4)),1fr))]",
+		);
+
+		rerender(
+			<KpiBentoRow
+				isLoading={true}
+				stats={null}
+				metricTrends={null}
+				timeSeries={null}
+				extraTile={extra}
+			/>,
+		);
+		expect(screen.getByTestId("kpi-bento-row-loading")).toContainElement(
+			screen.getByTestId("extra-tile"),
+		);
 	});
 });

@@ -13,7 +13,13 @@
 import { assert, assertEquals } from "jsr:@std/assert@1";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { fakeSupabaseClient } from "./fake-supabase-client.ts";
-import { finalizeSignedLease, formatMoney } from "../_shared/lease-signing.ts";
+import { renderLeasePdf } from "../_shared/lease-pdf.ts";
+import {
+	buildLeasePdfData,
+	fetchLeaseSigningData,
+	finalizeSignedLease,
+	formatMoney,
+} from "../_shared/lease-signing.ts";
 
 // signedLeasePath requires a UUID lease id, as the real leases.id always is.
 const LEASE_ID = "11111111-1111-4111-8111-111111111111";
@@ -25,7 +31,7 @@ interface LeaseRowState {
 	primary_tenant_id: string;
 	unit_id: string;
 	start_date: string;
-	end_date: string;
+	end_date: string | null;
 	rent_amount: number;
 	security_deposit: number;
 	governing_state: string | null;
@@ -229,6 +235,25 @@ Deno.test("formatMoney: a whole-dollar amount renders with .00", () => {
 Deno.test("formatMoney: null and empty string fall back to N/A", () => {
 	assertEquals(formatMoney(null), "N/A");
 	assertEquals(formatMoney(""), "N/A");
+});
+
+Deno.test("fetchLeaseSigningData: a fixed term's end date is written out", async () => {
+	const { client } = makeClient(leaseRow());
+	const record = await fetchLeaseSigningData(client, LEASE_ID);
+	assertEquals(record?.endDate, "December 31, 2026");
+});
+
+// QA 2026-11-29 F36: a month-to-month lease has no end date. The PDF states
+// the term ("Term: Month-to-month") where it printed "End Date: N/A".
+Deno.test("fetchLeaseSigningData: a month-to-month lease keeps a null end date and renders", async () => {
+	const { client } = makeClient(leaseRow({ end_date: null }));
+	const record = await fetchLeaseSigningData(client, LEASE_ID);
+	assert(record);
+	assertEquals(record.endDate, null);
+	const data = buildLeasePdfData(record, { signed: false });
+	assertEquals(data.endDate, null);
+	const bytes = await renderLeasePdf(data);
+	assert(bytes.length > 0);
 });
 
 Deno.test("finalizeSignedLease: no-op when only one party has signed", async () => {

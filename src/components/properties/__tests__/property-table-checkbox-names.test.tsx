@@ -77,7 +77,6 @@ describe("the properties table's selection checkboxes", () => {
 					selectedRows={new Set()}
 					onSelectRow={vi.fn()}
 					onSelectAll={vi.fn()}
-					onView={undefined}
 					onEdit={undefined}
 					onDelete={undefined}
 				/>

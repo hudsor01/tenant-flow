@@ -4,6 +4,7 @@ import {
 	formatCompactCurrency,
 	formatCurrency,
 	formatCurrencyChange,
+	formatLeaseMoney,
 	formatNumber,
 	formatPercentage,
 	formatPercentageChange,
@@ -33,6 +34,18 @@ describe("formatCurrency", () => {
 	it("uses compact notation when requested", () => {
 		const result = formatCurrency(1500, { compact: true });
 		expect(result).toMatch(/\$1\.50?K/i);
+	});
+});
+
+describe("formatLeaseMoney", () => {
+	it("prints whole-dollar lease money without cents", () => {
+		expect(formatLeaseMoney(1450)).toBe("$1,450");
+		expect(formatLeaseMoney(0)).toBe("$0");
+		expect(formatLeaseMoney(-100)).toBe("-$100");
+	});
+	it("keeps the cents of an amount that has them", () => {
+		expect(formatLeaseMoney(0.5)).toBe("$0.50");
+		expect(formatLeaseMoney(-0.01)).toBe("-$0.01");
 	});
 });
 

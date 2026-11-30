@@ -3,6 +3,7 @@
 import { CheckCircle2 } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { Alert, AlertDescription, AlertTitle } from "#components/ui/alert";
+import { formatUnitLabel } from "#lib/formatters/unit-label";
 
 /**
  * What the applicant sees once a submit resolves — UI-SPEC A-5 states 4, 5 and
@@ -80,7 +81,7 @@ export function ApplicationConfirmation({
 			? "The property owner"
 			: unitLabel === null
 				? propertyLabel
-				: `${propertyLabel}, Unit ${unitLabel}`;
+				: `${propertyLabel}, ${formatUnitLabel(unitLabel) ?? unitLabel}`;
 
 	return (
 		<div role="status" className="flex flex-col gap-3">

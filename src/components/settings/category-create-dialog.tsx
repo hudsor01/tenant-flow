@@ -11,9 +11,9 @@ import {
 	DialogHeader,
 	DialogTitle,
 } from "#components/ui/dialog";
+import { Field, FieldError, FieldLabel } from "#components/ui/field";
 import { Input } from "#components/ui/input";
 import type { CreateDocumentCategoryInput } from "#hooks/api/query-keys/document-category-keys";
-import { cn } from "#lib/utils";
 
 const LABEL_MAX = 80;
 const SLUG_MAX = 50;
@@ -92,10 +92,8 @@ export function CategoryCreateDialog({
 						time.
 					</DialogDescription>
 				</DialogHeader>
-				<div className="space-y-1">
-					<label htmlFor="new-cat-label" className="text-sm font-medium">
-						Name
-					</label>
+				<Field data-invalid={nameError !== null}>
+					<FieldLabel htmlFor="new-cat-label">Name</FieldLabel>
 					<Input
 						id="new-cat-label"
 						value={label}
@@ -104,21 +102,12 @@ export function CategoryCreateDialog({
 						placeholder="Warranty"
 						aria-describedby={nameError ? "new-cat-label-error" : undefined}
 						aria-invalid={nameError !== null}
-						className={cn(
-							nameError !== null &&
-								"border-destructive focus-visible:ring-destructive",
-						)}
 						autoFocus
 					/>
 					{nameError && (
-						<p
-							id="new-cat-label-error"
-							className="mb-0 text-xs text-destructive-text"
-						>
-							{nameError}
-						</p>
+						<FieldError id="new-cat-label-error">{nameError}</FieldError>
 					)}
-				</div>
+				</Field>
 				<DialogFooter>
 					<Button variant="ghost" onClick={() => onOpenChange(false)}>
 						Cancel

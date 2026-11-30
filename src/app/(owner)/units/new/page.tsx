@@ -1,3 +1,4 @@
+import { FormPage } from "#components/shared/form-page";
 import { UnitForm } from "#components/units/unit-form.client";
 
 /**
@@ -18,15 +19,11 @@ export default async function NewUnitPage({
 	const { property } = await searchParams;
 
 	return (
-		<div className="mx-auto max-w-3xl space-y-6 p-6">
-			<div className="space-y-2">
-				<h1 className="typography-h2">Add New Unit</h1>
-				<p className="text-muted-foreground">Create a new rental unit</p>
-			</div>
+		<FormPage title="Add Unit" description="Create a new rental unit">
 			<UnitForm
 				mode="create"
 				propertyId={typeof property === "string" ? property : undefined}
 			/>
-		</div>
+		</FormPage>
 	);
 }

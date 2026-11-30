@@ -9,6 +9,7 @@ import {
 	type ContextResponse,
 	fetchContext,
 	formatDate,
+	formatLeaseEnd,
 	formatRent,
 	isCompletedState,
 	reasonMessage,
@@ -19,6 +20,12 @@ describe("sign-context helpers", () => {
 		expect(formatDate("2026-01-15")).toBe("January 15, 2026");
 		expect(formatDate(null)).toBe("N/A");
 		expect(formatDate("not-a-date")).toBe("N/A");
+	});
+
+	// QA 2026-11-29 F36: a month-to-month lease has no end date.
+	it("formatLeaseEnd names a month-to-month lease's term", () => {
+		expect(formatLeaseEnd("2026-12-31")).toBe("December 31, 2026");
+		expect(formatLeaseEnd(null)).toBe("Month-to-month");
 	});
 
 	it("formatRent formats money with 2 decimals and guards null", () => {

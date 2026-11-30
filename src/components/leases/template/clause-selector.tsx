@@ -10,6 +10,7 @@ import {
 	CardTitle,
 } from "#components/ui/card";
 import { Checkbox } from "#components/ui/checkbox";
+import { Field, FieldDescription, FieldLabel } from "#components/ui/field";
 import {
 	Tooltip,
 	TooltipContent,
@@ -67,27 +68,34 @@ export function ClauseSelector({
 										)}
 									>
 										<div className="flex items-start justify-between gap-2">
-											<label
-												className="flex min-w-0 flex-1 cursor-pointer items-start gap-3 text-sm"
-												htmlFor={clause.id}
+											<Field
+												orientation="horizontal"
+												className="min-w-0 flex-1 items-start"
 											>
 												<Checkbox
 													id={clause.id}
+													aria-describedby={`${clause.id}-description`}
 													checked={selected}
 													onCheckedChange={() => onToggleClause(clause.id)}
 												/>
-												<span className="min-w-0">
-													<span className="font-medium text-foreground flex flex-wrap items-center gap-2">
+												<div className="min-w-0">
+													<FieldLabel
+														htmlFor={clause.id}
+														className="cursor-pointer flex-wrap text-foreground"
+													>
 														{clause.title}
 														{recommended && (
 															<Badge variant="secondary">Recommended</Badge>
 														)}
-													</span>
-													<span className="text-caption text-muted-foreground">
+													</FieldLabel>
+													<FieldDescription
+														id={`${clause.id}-description`}
+														className="text-caption"
+													>
 														{clause.description}
-													</span>
-												</span>
-											</label>
+													</FieldDescription>
+												</div>
+											</Field>
 											<Tooltip>
 												<TooltipTrigger asChild>
 													<button

@@ -1,10 +1,15 @@
 import { Building, Calendar, User } from "lucide-react";
 import { Card, CardContent } from "#components/ui/card";
-import { formatCount } from "#lib/formatters/count";
+import { MONTH_TO_MONTH_LABEL } from "#lib/constants/status-types";
 import { formatDate } from "#lib/formatters/date";
+import { formatUnitLabel } from "#lib/formatters/unit-label";
 import { cn } from "#lib/utils";
 import type { Lease } from "#types/core";
-import { getDaysUntilExpiry } from "./lease-detail-utils";
+import {
+	getDaysUntilExpiry,
+	hasLeaseStarted,
+	leasePeriodStatus,
+} from "./lease-detail-utils";
 
 interface TenantInfo {
 	email?: string | null | undefined;
@@ -29,8 +34,14 @@ interface LeaseDetailsTabProps {
 
 export function LeaseDetailsTab({ lease, tenant, unit }: LeaseDetailsTabProps) {
 	const daysUntilExpiry = getDaysUntilExpiry(lease.end_date);
+	// A lease that has not started is not expiring, however short its term:
+	// "Starts in N days" stays muted.
 	const isExpiringSoon =
-		daysUntilExpiry !== null && daysUntilExpiry > 0 && daysUntilExpiry <= 30;
+		hasLeaseStarted(lease.start_date) &&
+		daysUntilExpiry !== null &&
+		daysUntilExpiry > 0 &&
+		daysUntilExpiry <= 30;
+	const periodStatus = leasePeriodStatus(lease.start_date, lease.end_date);
 
 	const tenantFullName =
 		tenant?.first_name || tenant?.last_name
@@ -54,9 +65,10 @@ export function LeaseDetailsTab({ lease, tenant, unit }: LeaseDetailsTabProps) {
 						<Calendar className="w-8 h-8 text-primary" />
 						<div>
 							<p className="mb-0 font-medium">
-								{formatDate(lease.start_date)} - {formatDate(lease.end_date)}
+								{formatDate(lease.start_date)} -{" "}
+								{formatDate(lease.end_date, { fallback: MONTH_TO_MONTH_LABEL })}
 							</p>
-							{daysUntilExpiry !== null && (
+							{periodStatus !== null && (
 								<p
 									className={cn(
 										"mb-0 text-sm",
@@ -65,11 +77,7 @@ export function LeaseDetailsTab({ lease, tenant, unit }: LeaseDetailsTabProps) {
 											: "text-muted-foreground",
 									)}
 								>
-									{daysUntilExpiry > 0
-										? `${formatCount(daysUntilExpiry, "day")} remaining`
-										: daysUntilExpiry === 0
-											? "Expires today"
-											: "Expired"}
+									{periodStatus}
 								</p>
 							)}
 						</div>
@@ -113,7 +121,10 @@ export function LeaseDetailsTab({ lease, tenant, unit }: LeaseDetailsTabProps) {
 								<Building className="w-5 h-5 text-primary" />
 							</div>
 							<div>
-								<p className="mb-0 font-medium">Unit {unit.unit_number}</p>
+								{/* "Unit 4B", or a named unit bare (QA 2026-11-29 F37). */}
+								<p className="mb-0 font-medium">
+									{formatUnitLabel(unit.unit_number) ?? "Unit"}
+								</p>
 								<p className="mb-0 text-sm text-muted-foreground">
 									{unit.bedrooms} bed, {unit.bathrooms} bath
 									{unit.square_feet

@@ -1,15 +1,13 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-
-import { VisuallyHidden } from "radix-ui";
 import type { ReactNode } from "react";
 
 import {
 	Dialog,
 	DialogContent,
 	DialogDescription,
-	type DialogIntent,
+	DialogHeader,
 	type DialogSize,
 	DialogTitle,
 } from "#components/ui/dialog";
@@ -17,21 +15,13 @@ import { cn } from "#lib/utils";
 
 interface RouteModalProps {
 	children: ReactNode;
+	/** The dialog's visible title, which names what it creates or edits. */
+	title: string;
+	/** Optional visible description under the title, wired to aria-describedby. */
+	description?: string;
 	className?: string;
-	intent?: DialogIntent;
 	/** DialogContent size: `default` (512px) or `wide` (768px) from sm. */
 	size?: DialogSize;
-	/** Accessible title for screen readers (visually hidden) */
-	accessibleTitle?: string;
-	/**
-	 * Optional accessible description (visually hidden). Render one when the
-	 * modal's purpose isn't obvious from the title alone — Radix wires it via
-	 * `aria-describedby`. When omitted we explicitly pass `aria-describedby=
-	 * undefined` to DialogContent so Radix doesn't log the missing-description
-	 * warning AND screen readers don't get a redundant restatement of the
-	 * title.
-	 */
-	accessibleDescription?: string;
 }
 
 /**
@@ -43,23 +33,27 @@ interface RouteModalProps {
  * while the modal segment mounts, the page under it staying mounted) and
  * focuses it again once router.back() unmounts the modal (QA 2026-11-28 C-01).
  *
+ * Every route modal draws one header, the dialog's own title and description
+ * (QA 2026-11-29 F46/F12): callers used to render their own h2 at differing
+ * sizes beside a visually hidden "Edit item" title, and the add-tenant modal
+ * drew two titles.
+ *
  * @example
- * // In @modal/(.)new/page.tsx
- * export default function NewItemModal() {
+ * // In @modal/(.)units/new/page.tsx
+ * export default function NewUnitModal() {
  *   return (
- *     <RouteModal intent="create">
- *       <ItemForm mode="create" />
+ *     <RouteModal title="Add Unit" description="Create a new rental unit">
+ *       <UnitForm mode="create" />
  *     </RouteModal>
  *   )
  * }
  */
 export function RouteModal({
 	children,
+	title,
+	description,
 	className,
-	intent,
 	size,
-	accessibleTitle,
-	accessibleDescription,
 }: RouteModalProps) {
 	const router = useRouter();
 
@@ -69,40 +63,23 @@ export function RouteModal({
 		}
 	};
 
-	// Generate default title based on intent for accessibility
-	const defaultTitle =
-		intent === "create"
-			? "Create new item"
-			: intent === "edit"
-				? "Edit item"
-				: intent === "delete"
-					? "Delete item"
-					: "Modal dialog";
-
-	// Radix opts out of the missing-`aria-describedby` warning when the prop
-	// is explicitly passed as `undefined`. We do that whenever the caller
-	// hasn't supplied a real description, instead of emitting redundant
-	// screen-reader copy that just restates the title (cycle-1 P2).
-	const describedById = accessibleDescription ? "route-modal-desc" : undefined;
-
 	return (
 		<Dialog open onOpenChange={handleOpenChange}>
 			<DialogContent
-				intent={intent}
 				size={size}
-				className={cn("max-h-[90vh] overflow-y-auto", className)}
-				aria-describedby={describedById}
+				className={cn("gap-6", className)}
+				// Radix opts out of its missing-description warning when the
+				// prop is explicitly undefined.
+				{...(description ? {} : { "aria-describedby": undefined })}
 			>
-				<VisuallyHidden.Root asChild>
-					<DialogTitle>{accessibleTitle ?? defaultTitle}</DialogTitle>
-				</VisuallyHidden.Root>
-				{accessibleDescription && (
-					<VisuallyHidden.Root asChild>
-						<DialogDescription id={describedById}>
-							{accessibleDescription}
+				<DialogHeader>
+					<DialogTitle>{title}</DialogTitle>
+					{description ? (
+						<DialogDescription className="mb-0">
+							{description}
 						</DialogDescription>
-					</VisuallyHidden.Root>
-				)}
+					) : null}
+				</DialogHeader>
 				{children}
 			</DialogContent>
 		</Dialog>

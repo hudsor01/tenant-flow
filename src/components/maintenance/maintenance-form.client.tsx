@@ -1,24 +1,16 @@
 "use client";
 
-import { Wrench } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
 import { Button } from "#components/ui/button";
-import {
-	Card,
-	CardContent,
-	CardDescription,
-	CardFooter,
-	CardHeader,
-	CardTitle,
-} from "#components/ui/card";
+import { Skeleton } from "#components/ui/skeleton";
 import {
 	useMaintenanceRequestCreateMutation,
 	useMaintenanceRequestUpdateMutation,
 } from "#hooks/api/use-maintenance";
-import { usePropertyList } from "#hooks/api/use-properties";
-import { useUnitList } from "#hooks/api/use-unit";
+import { useAllProperties } from "#hooks/api/use-properties";
+import { useAllUnits } from "#hooks/api/use-unit";
 import { useCurrentUser } from "#hooks/use-current-user";
 import { useMaintenanceForm } from "#hooks/use-maintenance-form";
 import { cn } from "#lib/utils";
@@ -55,9 +47,11 @@ export function MaintenanceForm({
 	const createRequest = useMaintenanceRequestCreateMutation();
 	const updateRequest = useMaintenanceRequestUpdateMutation();
 
+	// Every property, by name: `usePropertyList()` held the 50 newest (QA
+	// 2026-11-29).
 	const { data: propertiesData, isLoading: propertiesLoading } =
-		usePropertyList();
-	const { data: unitsData, isLoading: unitsLoading } = useUnitList();
+		useAllProperties();
+	const { data: unitsData, isLoading: unitsLoading } = useAllUnits();
 
 	const extendedRequest = request as MaintenanceRequestWithExtras | undefined;
 
@@ -109,86 +103,59 @@ export function MaintenanceForm({
 
 	const isLoading = propertiesLoading || unitsLoading;
 
-	return (
-		<div className="max-w-3xl mx-auto">
-			{isLoading ? (
-				<div className="flex-center h-64">
-					<div className="text-center">
-						<div className="inline-flex-center mb-4">
-							<Wrench className="size-8 animate-spin text-muted-foreground" />
-						</div>
-						<p className="mb-0 text-muted-foreground">
-							Loading maintenance form...
-						</p>
-					</div>
-				</div>
-			) : (
-				<form
-					onSubmit={(e) => {
-						e.preventDefault();
-						form.handleSubmit();
-					}}
-					noValidate
-				>
-					<Card>
-						<CardHeader>
-							<div className="flex items-start gap-3">
-								<span className="bg-primary/10 text-primary flex size-10 items-center justify-center rounded-full">
-									<Wrench className="size-5" aria-hidden="true" />
-								</span>
-								<div>
-									<CardTitle>
-										{mode === "create"
-											? "New Maintenance Request"
-											: "Edit Maintenance Request"}
-									</CardTitle>
-									<CardDescription>
-										{mode === "create"
-											? "Log maintenance issues, assign priority, and track resolution details"
-											: "Update maintenance details and priority settings"}
-									</CardDescription>
-								</div>
-							</div>
-						</CardHeader>
-						<CardContent className="grid gap-6">
-							<MaintenanceFormFields
-								form={form}
-								propertiesData={propertiesData}
-								unitsByProperty={unitsByProperty}
-								currentVendorName={request?.vendorName ?? null}
-							/>
-						</CardContent>
-
-						<CardFooter className="flex justify-end gap-3 border-t">
-							<Button
-								type="button"
-								variant="outline"
-								onClick={() => router.back()}
-								disabled={createRequest.isPending || updateRequest.isPending}
-							>
-								Cancel
-							</Button>
-							<Button
-								type="submit"
-								disabled={
-									createRequest.isPending ||
-									updateRequest.isPending ||
-									isAuthLoading
-								}
-								className={cn(isAuthLoading && "animate-pulse")}
-							>
-								{createRequest.isPending
-									? "Creating..."
-									: updateRequest.isPending
-										? "Saving..."
-										: mode === "create"
-											? "Create Request"
-											: "Save Changes"}
-							</Button>
-						</CardFooter>
-					</Card>
-				</form>
-			)}
+	// The form fills its container: the route modal (wide) and FormPage
+	// (max-w-2xl) set the column. Its own max-w-3xl mx-auto was redundant on
+	// the page and centred a narrower column in the dialog (QA 2026-11-29).
+	return isLoading ? (
+		<div className="grid gap-6" aria-busy="true">
+			{[1, 2, 3, 4, 5].map((i) => (
+				<Skeleton key={i} className="h-10 w-full" />
+			))}
 		</div>
+	) : (
+		<form
+			onSubmit={(e) => {
+				e.preventDefault();
+				form.handleSubmit();
+			}}
+			noValidate
+		>
+			<div className="grid gap-6">
+				<MaintenanceFormFields
+					form={form}
+					propertiesData={propertiesData}
+					unitsByProperty={unitsByProperty}
+					currentVendorName={request?.vendorName ?? null}
+				/>
+
+				<div className="flex justify-end gap-4 border-t pt-6">
+					<Button
+						type="button"
+						variant="outline"
+						onClick={() => router.back()}
+						disabled={createRequest.isPending || updateRequest.isPending}
+					>
+						Cancel
+					</Button>
+					<Button
+						type="submit"
+						disabled={
+							createRequest.isPending ||
+							updateRequest.isPending ||
+							isAuthLoading
+						}
+						className={cn(isAuthLoading && "animate-pulse")}
+					>
+						{createRequest.isPending
+							? "Creating..."
+							: updateRequest.isPending
+								? "Saving..."
+								: mode === "create"
+									? "Create Request"
+									: "Save Changes"}
+					</Button>
+				</div>
+			</div>
+		</form>
 	);
 }

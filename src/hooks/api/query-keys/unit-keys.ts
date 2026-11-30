@@ -17,6 +17,7 @@ import { requireOwnerUserId } from "#lib/require-owner-user-id";
 import { normalizeSearchInput } from "#lib/sanitize-search";
 import { createClient } from "#lib/supabase/client";
 import { getCachedUser } from "#lib/supabase/get-cached-user";
+import { compareUnitNumbers } from "#lib/units/compare-unit-numbers";
 import type { UnitInput, UnitUpdateInput } from "#lib/validation/units";
 import type { PaginatedResponse } from "#types/api-contracts";
 import type { Unit } from "#types/core";
@@ -85,6 +86,35 @@ type UnitNameSnapshot = Pick<Unit, "id" | "unit_number">;
 // unit count while staying under the PostgREST 1000-row ceiling.
 const UNITS_BY_PROPERTY_LIMIT = 500;
 
+// PostgREST returns at most `max_rows = 1000` rows a read.
+const ALL_UNITS_PAGE_SIZE = 1000;
+
+/**
+ * Units in the order people count them (QA 2026-11-29 F23): PostgREST's
+ * `order=unit_number` sorts text ("10" before "9"), so each list a unit is
+ * picked from is put in natural order here.
+ */
+function byUnitNumber<Row extends Pick<Unit, "unit_number">>(
+	rows: readonly Row[],
+): Row[] {
+	return [...rows].sort((a, b) =>
+		compareUnitNumbers(a.unit_number, b.unit_number),
+	);
+}
+
+/**
+ * The portfolio's units grouped by property, by name, then in unit-number
+ * order within each (QA 2026-11-29 F23). Two properties of one name stay
+ * apart by id.
+ */
+function compareUnitListRows(a: UnitListRow, b: UnitListRow): number {
+	return (
+		compareUnitNumbers(a.propertyName, b.propertyName) ||
+		a.property_id.localeCompare(b.property_id) ||
+		compareUnitNumbers(a.unit_number, b.unit_number)
+	);
+}
+
 /**
  * Unit query factory
  */
@@ -148,6 +178,46 @@ export const unitQueries = {
 		}),
 
 	/**
+	 * Every non-inactive unit, each with its property's name, grouped by
+	 * property and in unit-number order (QA 2026-11-29 F21, F23). The units
+	 * page and the unit pickers read it: `list({ limit })` holds one page, so
+	 * the units page showed the newest 100 units and the tenant and
+	 * maintenance pickers the newest 50. Paged in 1000-row chunks ordered by
+	 * id, so the pages neither overlap nor skip, because PostgREST truncates a
+	 * single read at `max_rows = 1000`. Under `lists()`, so every unit
+	 * mutation refreshes it.
+	 */
+	allUnits: () =>
+		queryOptions({
+			queryKey: [...unitQueries.lists(), "all"],
+			queryFn: async (): Promise<UnitListRow[]> => {
+				const supabase = createClient();
+				const collected: UnitListRow[] = [];
+				let from = 0;
+
+				while (true) {
+					const { data, error } = await supabase
+						.from("units")
+						.select(UNIT_LIST_SELECT)
+						.neq("status", "inactive")
+						.order("id", { ascending: true })
+						.range(from, from + ALL_UNITS_PAGE_SIZE - 1);
+
+					if (error) handlePostgrestError(error, "units");
+
+					const rows = (data ?? []).map(mapUnitListRow);
+					collected.push(...rows);
+
+					if (rows.length < ALL_UNITS_PAGE_SIZE) break;
+					from += ALL_UNITS_PAGE_SIZE;
+				}
+
+				return collected.sort(compareUnitListRows);
+			},
+			...QUERY_CACHE_TIMES.DETAIL,
+		}),
+
+	/**
 	 * Units for a specific property (paginated)
 	 * Returns array of units filtered to a property
 	 */
@@ -166,7 +236,7 @@ export const unitQueries = {
 
 				if (error) handlePostgrestError(error, "units");
 
-				return (data as Unit[]) ?? [];
+				return byUnitNumber((data as Unit[]) ?? []);
 			},
 			...QUERY_CACHE_TIMES.DETAIL,
 			enabled: !!property_id,
@@ -215,7 +285,7 @@ export const unitQueries = {
 
 				if (error) handlePostgrestError(error, "units");
 
-				return (data as Unit[]) ?? [];
+				return byUnitNumber((data as Unit[]) ?? []);
 			},
 			...QUERY_CACHE_TIMES.DETAIL,
 			enabled: !!property_id,
@@ -264,7 +334,7 @@ export const unitQueries = {
 					.eq("status", "available")
 					.order("unit_number");
 				if (error) handlePostgrestError(error, "units");
-				return (data as UnitSelectOption[]) ?? [];
+				return byUnitNumber((data as UnitSelectOption[]) ?? []);
 			},
 			enabled: !!property_id,
 		}),

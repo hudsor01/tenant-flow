@@ -37,6 +37,7 @@ const { pageData } = vi.hoisted(() => ({
 			averageOccupancy: 40,
 			rentReceived: 1200,
 			rentReceivedWindow: { start_date: "2026-10-03", end_date: "2026-11-02" },
+			bestPerformer: null,
 		},
 		performance: [
 			{

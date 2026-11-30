@@ -1,4 +1,5 @@
 import { lazy, Suspense } from "react";
+import { FormPage } from "#components/shared/form-page";
 import { TenantEditFormSkeleton } from "../../components/tenant-edit-form-skeleton";
 
 // Dynamic import with code splitting
@@ -16,16 +17,13 @@ export default async function TenantEditPage({ params }: TenantEditPageProps) {
 	const { id } = await params;
 
 	return (
-		<div className="mx-auto w-full max-w-4xl space-y-10">
-			<div className="space-y-2">
-				<h1 className="typography-h3 tracking-tight">Edit tenant</h1>
-				<p className="text-muted-foreground">
-					Update tenant contact details and emergency contact information.
-				</p>
-			</div>
+		<FormPage
+			title="Edit Tenant"
+			description="Update the tenant's name, contact details and emergency contact"
+		>
 			<Suspense fallback={<TenantEditFormSkeleton />}>
 				<TenantEditForm id={id} />
 			</Suspense>
-		</div>
+		</FormPage>
 	);
 }

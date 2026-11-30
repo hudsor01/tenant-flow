@@ -8,7 +8,9 @@ import { describe, expect, it, vi } from "vitest";
 import { MaintenanceHeaderCard } from "../maintenance-header-card";
 import { spendToDate } from "../maintenance-utils";
 
-vi.mock("../schedule-dialog", () => ({ ScheduleDialog: () => null }));
+vi.mock("../schedule-dialog", () => ({
+	ScheduleDialog: () => <button type="button">Schedule</button>,
+}));
 vi.mock("../status-select", () => ({ StatusSelect: () => null }));
 
 describe("spendToDate", () => {
@@ -53,5 +55,45 @@ describe("MaintenanceHeaderCard", () => {
 		expect(screen.getByText("$250.50")).toBeInTheDocument();
 		expect(screen.queryByText("Actual Cost")).toBeNull();
 		expect(screen.queryByText("Total Expenses")).toBeNull();
+		expect(screen.queryByText(/over the estimate/)).toBeNull();
+	});
+
+	const header = (status: string, spentToDate: number) => (
+		<MaintenanceHeaderCard
+			request={{
+				id: "r1",
+				title: "Leak",
+				description: "Kitchen leak",
+				status,
+				priority: "normal",
+				scheduled_date: null,
+				estimated_cost: 350,
+				propertyName: "Maple Court",
+				unitNumber: "4B",
+			}}
+			spentToDate={spentToDate}
+			onRefresh={() => undefined}
+			onExport={() => undefined}
+		/>
+	);
+
+	// QA 2026-11-29 F42: $412.37 spent against $350 estimated went unflagged.
+	it("names spend past the estimate", () => {
+		render(header("in_progress", 412.37));
+		const overrun = screen.getByText("$62.37 over the estimate");
+		expect(overrun).toHaveClass("text-destructive-text");
+	});
+
+	// QA 2026-11-29 F42: a completed request still offered Schedule.
+	it.each([
+		["open", true],
+		["in_progress", true],
+		["completed", false],
+		["cancelled", false],
+	])("offers scheduling on a %s request: %s", (status, offered) => {
+		render(header(status, 0));
+		expect(screen.queryByRole("button", { name: "Schedule" }) !== null).toBe(
+			offered,
+		);
 	});
 });

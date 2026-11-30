@@ -1,6 +1,7 @@
 // Pure logic for the public /sign/[token] page, extracted so it is unit-testable
 // independent of the Server Component render.
 
+import { MONTH_TO_MONTH_LABEL } from "#lib/constants/status-types";
 import { formatCurrency } from "#lib/utils/currency";
 
 export interface SigningLease {
@@ -66,6 +67,14 @@ export function formatDate(value: string | null): string {
 		day: "numeric",
 		timeZone: "UTC",
 	});
+}
+
+/**
+ * The lease's end as the tenant reads it: a month-to-month lease has no end
+ * date and runs until terminated (QA 2026-11-29 F36), so null names that term.
+ */
+export function formatLeaseEnd(value: string | null): string {
+	return value === null ? MONTH_TO_MONTH_LABEL : formatDate(value);
 }
 
 export function formatRent(value: number | null): string {

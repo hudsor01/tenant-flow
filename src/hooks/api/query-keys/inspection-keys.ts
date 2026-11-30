@@ -33,7 +33,7 @@ export interface InspectionFilters {
 const DEFAULT_INSPECTION_LIMIT = 50;
 
 const INSPECTION_DETAIL_SELECT =
-	"id, lease_id, property_id, unit_id, owner_user_id, inspection_type, status, scheduled_date, completed_at, tenant_reviewed_at, tenant_signature_data, overall_condition, owner_notes, tenant_notes, created_at, updated_at, inspection_rooms(id, inspection_id, room_name, room_type, condition_rating, notes, created_at, updated_at, inspection_photos(id, inspection_room_id, inspection_id, storage_path, file_name, file_size, mime_type, caption, uploaded_by, created_at))";
+	"id, lease_id, property_id, unit_id, owner_user_id, inspection_type, status, scheduled_date, completed_at, tenant_reviewed_at, tenant_signature_data, overall_condition, owner_notes, tenant_notes, created_at, updated_at, properties(name, address_line1), units(unit_number), inspection_rooms(id, inspection_id, room_name, room_type, condition_rating, notes, created_at, updated_at, inspection_photos(id, inspection_room_id, inspection_id, storage_path, file_name, file_size, mime_type, caption, uploaded_by, created_at))";
 
 /**
  * Inspection query factory
@@ -123,7 +123,10 @@ export const inspectionQueries = {
 				// Strip the raw PostgREST `inspection_rooms` embed -- the
 				// Inspection contract exposes the enriched `rooms` field
 				// (photos resolved to signed URLs) instead.
-				const { inspection_rooms, ...rest } = data;
+				// The property and unit embeds become the contract's `property` and
+				// `unit`: the page names both (QA 2026-11-29 F50, where the select
+				// fetched neither and the header read "Property").
+				const { inspection_rooms, properties, units, ...rest } = data;
 				const rawRooms = inspection_rooms ?? [];
 
 				// The inspection-photos bucket is private -- a public URL would
@@ -163,6 +166,10 @@ export const inspectionQueries = {
 				return {
 					...narrowed,
 					rooms,
+					property: properties
+						? { name: properties.name, address_line1: properties.address_line1 }
+						: null,
+					unit: units ? { unit_number: units.unit_number } : null,
 				};
 			},
 			enabled: !!id,

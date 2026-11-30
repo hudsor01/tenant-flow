@@ -131,7 +131,7 @@ export interface TenantPostgrestRow {
 			id: string;
 			lease_status: string;
 			start_date: string;
-			end_date: string;
+			end_date: string | null;
 			rent_amount: number;
 			security_deposit: number;
 			unit_id: string;
@@ -282,9 +282,10 @@ export function mapTenantRow(row: TenantPostgrestRow): TenantWithLeaseInfo {
 				return {
 					id: lt.leases!.id,
 					start_date: lt.leases!.start_date,
-					end_date: lt.leases!.end_date as string | null,
+					end_date: lt.leases!.end_date,
 					rent_amount: lt.leases!.rent_amount,
 					status: lt.leases!.lease_status,
+					unit_id: lt.leases!.unit_id,
 					...(leaseProperty
 						? {
 								property: {

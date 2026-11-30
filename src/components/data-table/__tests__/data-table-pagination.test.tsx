@@ -1,11 +1,11 @@
 /**
  * Pin the DataTablePagination selection-summary contract.
  *
- * - Default (`showSelectedCount` unset): renders "N of M row(s) selected" so
- *   existing selectable consumers (leases, etc.) are unchanged.
- * - `showSelectedCount={false}`: suppresses the summary for tables without a
- *   selection column (the dashboard portfolio), where the count is always
- *   "0 of N" and misleading. The pagination controls still render.
+ * - Default (`showSelectedCount` unset): renders "N of M row(s) selected" only
+ *   when the table has a `select` column; without one the count was always
+ *   "0 of N" (QA 2026-11-29, /units).
+ * - `showSelectedCount={false}` suppresses it explicitly. The pagination
+ *   controls render either way.
  */
 
 import {
@@ -24,15 +24,18 @@ interface Row {
 }
 
 const columns: ColumnDef<Row>[] = [{ id: "id", accessorKey: "id" }];
+const selectableColumns: ColumnDef<Row>[] = [{ id: "select" }, ...columns];
 
 function PaginationHarness({
 	showSelectedCount,
+	selectable = true,
 }: {
 	showSelectedCount?: boolean;
+	selectable?: boolean;
 }) {
 	const table = useReactTable({
 		data: [{ id: "a" }, { id: "b" }, { id: "c" }],
-		columns,
+		columns: selectable ? selectableColumns : columns,
 		getRowId: (row) => row.id,
 		getCoreRowModel: getCoreRowModel(),
 		getPaginationRowModel: getPaginationRowModel(),
@@ -46,9 +49,15 @@ function PaginationHarness({
 }
 
 describe("DataTablePagination", () => {
-	it("renders the selection summary by default (existing consumers unchanged)", () => {
+	it("renders the selection summary by default on a table with a select column", () => {
 		render(<PaginationHarness />);
 		expect(screen.getByText(/row\(s\) selected/i)).toBeInTheDocument();
+		expect(screen.getByText(/rows per page/i)).toBeInTheDocument();
+	});
+
+	it("omits the selection summary by default on a table nothing can be selected in", () => {
+		render(<PaginationHarness selectable={false} />);
+		expect(screen.queryByText(/row\(s\) selected/i)).toBeNull();
 		expect(screen.getByText(/rows per page/i)).toBeInTheDocument();
 	});
 

@@ -2,6 +2,15 @@
 
 import { Mail } from "lucide-react";
 import { BlurFade } from "#components/ui/blur-fade";
+import {
+	Field,
+	FieldContent,
+	FieldDescription,
+	FieldGroup,
+	FieldLabel,
+	FieldLegend,
+	FieldSet,
+} from "#components/ui/field";
 import { Skeleton } from "#components/ui/skeleton";
 import { Switch } from "#components/ui/switch";
 import {
@@ -73,111 +82,125 @@ export function NotificationSettings() {
 			{/* Quick Toggle */}
 			<BlurFade delay={0.15}>
 				<section className="rounded-lg border bg-card p-6">
-					<div className="flex items-center justify-between">
-						<div>
-							<h3 className="text-sm font-medium">Enable All Notifications</h3>
-							<p className="mb-0 text-xs text-muted-foreground">
+					<Field orientation="horizontal">
+						<FieldContent>
+							<FieldLabel htmlFor="notify-enable-all">
+								Enable All Notifications
+							</FieldLabel>
+							<FieldDescription className="text-xs">
 								Turn on email and all notification categories
-							</p>
-						</div>
+							</FieldDescription>
+						</FieldContent>
 						<Switch
+							id="notify-enable-all"
 							checked={allChannelsEnabled}
 							onCheckedChange={handleEnableAllToggle}
 							disabled={updateSettings.isPending}
-							aria-label="Enable all notifications"
 						/>
-					</div>
+					</Field>
 				</section>
 			</BlurFade>
 
 			{/* Channel Toggles */}
 			<BlurFade delay={0.2}>
 				<section className="rounded-lg border bg-card p-6">
-					<h3 className="mb-4 text-sm font-medium text-muted-foreground uppercase tracking-wider">
-						Notification Channels
-					</h3>
-
-					<div className="space-y-4">
-						<div className="flex items-center justify-between">
-							<div className="flex items-center gap-3">
-								<Mail className="h-4 w-4 text-muted-foreground" />
-								<div>
-									<p className="text-sm font-medium">Email Notifications</p>
-									<p className="mb-0 text-xs text-muted-foreground">
+					<FieldSet>
+						<FieldLegend
+							variant="label"
+							className="mb-4 text-muted-foreground uppercase tracking-wider"
+						>
+							Notification Channels
+						</FieldLegend>
+						<FieldGroup className="gap-4">
+							<Field orientation="horizontal">
+								<Mail className="h-4 w-4 shrink-0 text-muted-foreground" />
+								<FieldContent>
+									<FieldLabel htmlFor="notify-email">
+										Email Notifications
+									</FieldLabel>
+									<FieldDescription className="text-xs">
 										Receive updates via email
-									</p>
-								</div>
-							</div>
-							<Switch
-								checked={settings?.email ?? true}
-								onCheckedChange={handleEmailToggle}
-								disabled={updateSettings.isPending}
-								aria-label="Email Notifications"
-							/>
-						</div>
-					</div>
+									</FieldDescription>
+								</FieldContent>
+								<Switch
+									id="notify-email"
+									checked={settings?.email ?? true}
+									onCheckedChange={handleEmailToggle}
+									disabled={updateSettings.isPending}
+								/>
+							</Field>
+						</FieldGroup>
+					</FieldSet>
 				</section>
 			</BlurFade>
 
 			{/* Category Preferences */}
 			<BlurFade delay={0.25}>
 				<section className="rounded-lg border bg-card p-6">
-					<h3 className="mb-4 text-sm font-medium text-muted-foreground uppercase tracking-wider">
-						Notification Categories
-					</h3>
+					<FieldSet>
+						<FieldLegend
+							variant="label"
+							className="mb-4 text-muted-foreground uppercase tracking-wider"
+						>
+							Notification Categories
+						</FieldLegend>
+						<FieldGroup className="gap-4">
+							<Field orientation="horizontal" className="py-2">
+								<FieldContent>
+									<FieldLabel htmlFor="notify-maintenance">
+										Maintenance Requests
+									</FieldLabel>
+									<FieldDescription className="text-xs">
+										New maintenance requests and status changes
+									</FieldDescription>
+								</FieldContent>
+								<Switch
+									id="notify-maintenance"
+									checked={settings?.categories?.maintenance ?? true}
+									onCheckedChange={(value) =>
+										handleCategoryToggle("maintenance", value)
+									}
+									disabled={updateSettings.isPending}
+								/>
+							</Field>
 
-					<div className="space-y-4">
-						<div className="flex items-center justify-between py-2 rounded-lg px-2 -mx-2">
-							<div>
-								<p className="text-sm font-medium">Maintenance Requests</p>
-								<p className="mb-0 text-xs text-muted-foreground">
-									New maintenance requests and status changes
-								</p>
-							</div>
-							<Switch
-								checked={settings?.categories?.maintenance ?? true}
-								onCheckedChange={(value) =>
-									handleCategoryToggle("maintenance", value)
-								}
-								disabled={updateSettings.isPending}
-								aria-label="Maintenance Requests"
-							/>
-						</div>
+							<Field orientation="horizontal" className="py-2">
+								<FieldContent>
+									<FieldLabel htmlFor="notify-leases">Lease Updates</FieldLabel>
+									<FieldDescription className="text-xs">
+										Lease expirations, renewals, and signatures
+									</FieldDescription>
+								</FieldContent>
+								<Switch
+									id="notify-leases"
+									checked={settings?.categories?.leases ?? true}
+									onCheckedChange={(value) =>
+										handleCategoryToggle("leases", value)
+									}
+									disabled={updateSettings.isPending}
+								/>
+							</Field>
 
-						<div className="flex items-center justify-between py-2 rounded-lg px-2 -mx-2">
-							<div>
-								<p className="text-sm font-medium">Lease Updates</p>
-								<p className="mb-0 text-xs text-muted-foreground">
-									Lease expirations, renewals, and signatures
-								</p>
-							</div>
-							<Switch
-								checked={settings?.categories?.leases ?? true}
-								onCheckedChange={(value) =>
-									handleCategoryToggle("leases", value)
-								}
-								disabled={updateSettings.isPending}
-								aria-label="Lease Updates"
-							/>
-						</div>
-
-						<div className="flex items-center justify-between py-2 rounded-lg px-2 -mx-2">
-							<div>
-								<p className="text-sm font-medium">General Notifications</p>
-								<p className="mb-0 text-xs text-muted-foreground">
-									System updates and announcements
-								</p>
-							</div>
-							<Switch
-								checked={settings?.categories?.general ?? true}
-								onCheckedChange={(value) =>
-									handleCategoryToggle("general", value)
-								}
-								disabled={updateSettings.isPending}
-								aria-label="General Notifications"
-							/>
-						</div>
-					</div>
+							<Field orientation="horizontal" className="py-2">
+								<FieldContent>
+									<FieldLabel htmlFor="notify-general">
+										General Notifications
+									</FieldLabel>
+									<FieldDescription className="text-xs">
+										System updates and announcements
+									</FieldDescription>
+								</FieldContent>
+								<Switch
+									id="notify-general"
+									checked={settings?.categories?.general ?? true}
+									onCheckedChange={(value) =>
+										handleCategoryToggle("general", value)
+									}
+									disabled={updateSettings.isPending}
+								/>
+							</Field>
+						</FieldGroup>
+					</FieldSet>
 				</section>
 			</BlurFade>
 		</div>

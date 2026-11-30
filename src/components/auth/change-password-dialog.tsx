@@ -13,7 +13,7 @@ import {
 	DialogHeader,
 	DialogTitle,
 } from "#components/ui/dialog";
-import { Field, FieldLabel } from "#components/ui/field";
+import { Field, FieldDescription, FieldLabel } from "#components/ui/field";
 import {
 	InputGroup,
 	InputGroupAddon,
@@ -171,7 +171,7 @@ export function ChangePasswordDialog({
 
 	return (
 		<Dialog open={open} onOpenChange={onOpenChange}>
-			<DialogContent intent="edit">
+			<DialogContent>
 				<DialogHeader>
 					<DialogTitle className="flex items-center gap-2">
 						<Lock className="size-5" />
@@ -255,11 +255,11 @@ export function ChangePasswordDialog({
 									</button>
 								</InputGroupAddon>
 							</InputGroup>
-							<p className="text-caption text-muted-foreground mt-1 mb-0">
+							<FieldDescription className="text-caption">
 								Must be at least {VALIDATION_LIMITS.PASSWORD_MIN_LENGTH}{" "}
 								characters with uppercase, lowercase, number, and special
 								character
-							</p>
+							</FieldDescription>
 						</Field>
 
 						{/* Confirm Password */}

@@ -7,6 +7,12 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { BlurFade } from "#components/ui/blur-fade";
 import { Button } from "#components/ui/button";
+import {
+	Field,
+	FieldDescription,
+	FieldError,
+	FieldLabel,
+} from "#components/ui/field";
 import { IconButton } from "#components/ui/icon-button";
 import { Input } from "#components/ui/input";
 import { VALIDATION_LIMITS } from "#lib/constants/billing";
@@ -64,6 +70,9 @@ export function PasswordSection() {
 		},
 	});
 
+	const confirmMismatch =
+		confirmPassword.length > 0 && newPassword !== confirmPassword;
+
 	const handlePasswordSubmit = (e: SubmitEvent) => {
 		e.preventDefault();
 		updatePassword.mutate();
@@ -77,10 +86,8 @@ export function PasswordSection() {
 				</h3>
 
 				<form onSubmit={handlePasswordSubmit} className="space-y-4">
-					<div className="grid gap-2">
-						<label htmlFor="currentPassword" className="text-sm font-medium">
-							Current Password
-						</label>
+					<Field>
+						<FieldLabel htmlFor="currentPassword">Current Password</FieldLabel>
 						{/* The toggle is a 44px IconButton over the input's right end
 						    (pr-11 keeps the text clear of it), with the primitives'
 						    3px focus ring (QA 2026-11-28 S-06, D10). */}
@@ -107,12 +114,10 @@ export function PasswordSection() {
 								)}
 							</IconButton>
 						</div>
-					</div>
+					</Field>
 
-					<div className="grid gap-2">
-						<label htmlFor="newPassword" className="text-sm font-medium">
-							New Password
-						</label>
+					<Field>
+						<FieldLabel htmlFor="newPassword">New Password</FieldLabel>
 						<Input
 							id="newPassword"
 							data-testid="password-strength"
@@ -123,17 +128,17 @@ export function PasswordSection() {
 							disabled={updatePassword.isPending}
 							autoComplete="new-password"
 						/>
-						<p className="mb-0 text-xs text-muted-foreground">
+						<FieldDescription className="text-xs">
 							Must be at least {VALIDATION_LIMITS.PASSWORD_MIN_LENGTH}{" "}
 							characters and include uppercase, lowercase, a number, and a
 							special character. Avoid reusing recent passwords.
-						</p>
-					</div>
+						</FieldDescription>
+					</Field>
 
-					<div className="grid gap-2">
-						<label htmlFor="confirmPassword" className="text-sm font-medium">
+					<Field data-invalid={confirmMismatch}>
+						<FieldLabel htmlFor="confirmPassword">
 							Confirm New Password
-						</label>
+						</FieldLabel>
 						<Input
 							id="confirmPassword"
 							type="password"
@@ -141,12 +146,13 @@ export function PasswordSection() {
 							value={confirmPassword}
 							onChange={(e) => setConfirmPassword(e.target.value)}
 							autoComplete="new-password"
+							aria-invalid={confirmMismatch}
 						/>
-						{confirmPassword && newPassword !== confirmPassword && (
-							<p className="mb-0 text-xs text-destructive-text flex items-center gap-1">
+						{confirmMismatch && (
+							<FieldError className="text-xs flex items-center gap-1">
 								<AlertTriangle className="h-3 w-3" />
 								Passwords do not match
-							</p>
+							</FieldError>
 						)}
 						{confirmPassword &&
 							newPassword === confirmPassword &&
@@ -157,7 +163,7 @@ export function PasswordSection() {
 									Passwords match
 								</p>
 							)}
-					</div>
+					</Field>
 
 					<div className="flex justify-end">
 						<Button

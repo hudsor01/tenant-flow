@@ -10,6 +10,7 @@ import {
 	CardTitle,
 } from "#components/ui/card";
 import { Skeleton } from "#components/ui/skeleton";
+import { Stat, StatIndicator, StatLabel, StatValue } from "#components/ui/stat";
 import { propertyQueries } from "#hooks/api/query-keys/property-keys";
 import { formatDate } from "#lib/formatters/date";
 import { formatCurrency, formatPercentage } from "#lib/utils/currency";
@@ -36,7 +37,7 @@ export function PropertyPerformanceSection({
 				</CardHeader>
 				<CardContent>
 					<div className="@container/property-performance">
-						<div className="grid grid-cols-1 @min-[25rem]/property-performance:grid-cols-2 @min-[51rem]/property-performance:grid-cols-4 gap-4">
+						<div className="grid grid-cols-1 @min-[31rem]/property-performance:grid-cols-2 @min-[62.5rem]/property-performance:grid-cols-4 gap-4">
 							{Array.from({ length: 4 }).map((_, i) => (
 								<Skeleton key={i} className="h-24 w-full" />
 							))}
@@ -74,36 +75,29 @@ export function PropertyPerformanceSection({
 		data.status === "ready"
 			? (data.properties[0]?.occupancyRate ?? 0)
 			: (data.occupancy[0]?.occupancyRate ?? 0);
-	const unavailable = "Unavailable";
-	const muted = "text-muted-foreground";
+	// QA 2026-11-29 F10: every figure is neutral, as on every other stat row.
+	// The tiles coloured rent green and expenses red whatever the amount, so
+	// $0.00 of expenses read as a loss; a net loss keeps its minus sign.
 	const metrics = [
 		{
 			label: "Rent Received",
-			value: property ? formatCurrency(property.rentReceived) : unavailable,
+			value: property ? formatCurrency(property.rentReceived) : null,
 			icon: DollarSign,
-			tone: property ? "text-success-text" : muted,
 		},
 		{
 			label: "Expenses",
-			value: property ? formatCurrency(property.expenses) : unavailable,
+			value: property ? formatCurrency(property.expenses) : null,
 			icon: Receipt,
-			tone: property ? "text-destructive-text" : muted,
 		},
 		{
 			label: "Net Income",
-			value: property ? formatCurrency(property.netIncome) : unavailable,
+			value: property ? formatCurrency(property.netIncome) : null,
 			icon: TrendingUp,
-			tone: !property
-				? muted
-				: property.netIncome >= 0
-					? "text-success-text"
-					: "text-destructive-text",
 		},
 		{
 			label: "Occupancy",
 			value: formatPercentage(occupancyRate),
 			icon: Percent,
-			tone: "text-info-text",
 		},
 	];
 	const statedWindow = data.status === "ready" ? data.window : null;
@@ -119,36 +113,29 @@ export function PropertyPerformanceSection({
 				</CardDescription>
 			</CardHeader>
 			<CardContent>
-				{/* The columns step on the card's own width, never the viewport's
-				    (66.2-39 fix round 4, Part 8c): one until two tiles hold the
-				    longest figure, four from where four do; the icon never
-				    shrinks and no figure wraps. */}
+				{/* The tiles are the Stat primitive (QA 2026-11-29 F10), as every
+				    other stat row's are: its label case and 32px figure, where
+				    these drew an uppercase label and a 24px figure. The columns
+				    step on the card's own width, never the viewport's (66.2-39
+				    fix round 4, Part 8c): one until two tiles hold
+				    $1,234,567.00, four from where four do. */}
 				<div className="@container/property-performance">
-					<div className="grid grid-cols-1 @min-[25rem]/property-performance:grid-cols-2 @min-[51rem]/property-performance:grid-cols-4 gap-4">
-						{metrics.map((metric) => {
-							const Icon = metric.icon;
-							return (
-								<div
-									key={metric.label}
-									className="rounded-lg border border-border bg-card p-4"
-								>
-									<div className="flex items-center justify-between mb-2">
-										<span className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
-											{metric.label}
-										</span>
-										<Icon
-											className={`size-4 shrink-0 ${metric.tone}`}
-											aria-hidden="true"
-										/>
-									</div>
-									<div
-										className={`whitespace-nowrap text-2xl font-semibold ${metric.tone}`}
-									>
-										{metric.value}
-									</div>
-								</div>
-							);
-						})}
+					<div className="grid grid-cols-1 @min-[31rem]/property-performance:grid-cols-2 @min-[62.5rem]/property-performance:grid-cols-4 gap-4">
+						{metrics.map((metric) => (
+							<Stat key={metric.label} className="h-full">
+								<StatLabel>{metric.label}</StatLabel>
+								<StatIndicator variant="icon" color="primary">
+									<metric.icon aria-hidden="true" />
+								</StatIndicator>
+								{metric.value === null ? (
+									<StatValue className="text-base text-muted-foreground">
+										Unavailable
+									</StatValue>
+								) : (
+									<StatValue>{metric.value}</StatValue>
+								)}
+							</Stat>
+						))}
 					</div>
 				</div>
 			</CardContent>

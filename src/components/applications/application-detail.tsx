@@ -44,7 +44,7 @@
  */
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { MoreVertical } from "lucide-react";
+import { MoreHorizontal } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -70,8 +70,8 @@ import {
 	DropdownMenuItem,
 	DropdownMenuTrigger,
 } from "#components/ui/dropdown-menu";
+import { Field, FieldDescription, FieldLabel } from "#components/ui/field";
 import { IconButton } from "#components/ui/icon-button";
-import { Label } from "#components/ui/label";
 import { Skeleton } from "#components/ui/skeleton";
 import { Textarea } from "#components/ui/textarea";
 import {
@@ -89,6 +89,8 @@ import {
 	DISPOSITION_REASONS,
 } from "#lib/applications/application-copy";
 import { formatDate } from "#lib/formatters/date";
+import { formatPhone } from "#lib/formatters/phone";
+import { formatUnitLabel } from "#lib/formatters/unit-label";
 import { formatCurrency } from "#lib/utils/currency";
 
 /** §B-8. Blank optional values are SHOWN as blank, never hidden. */
@@ -195,6 +197,11 @@ function countValue(value: number | null): string | null {
 	return value === null ? null : String(value);
 }
 
+/** A phone as people read it ("(512) 555-0142"); see `formatPhone`. */
+function phoneValue(value: string | null): string | null {
+	return value ? formatPhone(value) : value;
+}
+
 function dateValue(value: string | null): string | null {
 	return value === null ? null : formatDate(value);
 }
@@ -219,7 +226,7 @@ function aboutFields(row: RentalApplicationRow): DetailFieldSpec[] {
 		{ label: "First name", value: row.applicant_first_name },
 		{ label: "Last name", value: row.applicant_last_name },
 		{ label: "Email", value: row[APPLICANT_EMAIL_COLUMN] },
-		{ label: "Phone", value: row.applicant_phone },
+		{ label: "Phone", value: phoneValue(row.applicant_phone) },
 		{
 			label: "Desired move-in date",
 			value: dateValue(row.desired_move_in_date),
@@ -235,7 +242,10 @@ function addressFields(row: RentalApplicationRow): DetailFieldSpec[] {
 		{ label: "State", value: row.current_state },
 		{ label: "ZIP", value: row.current_postal_code },
 		{ label: "Current landlord name", value: row.current_landlord_name },
-		{ label: "Current landlord phone", value: row.current_landlord_phone },
+		{
+			label: "Current landlord phone",
+			value: phoneValue(row.current_landlord_phone),
+		},
 		{ label: "Reason for moving", value: row.reason_for_moving },
 	];
 }
@@ -285,13 +295,16 @@ function referenceFields(row: RentalApplicationRow): DetailFieldSpec[] {
 	return [
 		{ label: "Reference name", value: row.reference_1_name },
 		{ label: "Relationship to you", value: row.reference_1_relationship },
-		{ label: "Reference phone", value: row.reference_1_phone },
+		{ label: "Reference phone", value: phoneValue(row.reference_1_phone) },
 		{ label: "Second reference name", value: row.reference_2_name },
 		{
 			label: "Second reference relationship",
 			value: row.reference_2_relationship,
 		},
-		{ label: "Second reference phone", value: row.reference_2_phone },
+		{
+			label: "Second reference phone",
+			value: phoneValue(row.reference_2_phone),
+		},
 	];
 }
 
@@ -592,7 +605,7 @@ function DetailHeader({
 }) {
 	const meta = [
 		row.property_label,
-		row.unit_label ? `Unit ${row.unit_label}` : null,
+		formatUnitLabel(row.unit_label),
 		`Applied ${formatDate(row.created_at)}`,
 	]
 		.filter((part): part is string => part !== null)
@@ -612,7 +625,7 @@ function DetailHeader({
 					<DropdownMenuTrigger asChild>
 						{/* Icon-only: `aria-label`, never `title` (CLAUDE.md). */}
 						<IconButton variant="ghost" label="Application actions">
-							<MoreVertical className="size-4" aria-hidden="true" />
+							<MoreHorizontal className="size-4" aria-hidden="true" />
 						</IconButton>
 					</DropdownMenuTrigger>
 					<DropdownMenuContent align="end">
@@ -651,22 +664,25 @@ function OwnerNotes({
 	dirty: boolean;
 }) {
 	return (
-		<div className="flex flex-col gap-2">
-			<Label htmlFor="application-owner-notes">{NOTES_COPY.label}</Label>
+		<Field>
+			<FieldLabel htmlFor="application-owner-notes">
+				{NOTES_COPY.label}
+			</FieldLabel>
 			<Textarea
 				id="application-owner-notes"
 				className="min-h-24"
 				value={value}
 				onChange={(event) => onChange(event.target.value)}
 			/>
-			{/* `mb-0`: bare `<p>` in a flex column (§D-3). */}
-			<p className="text-xs text-muted-foreground mb-0">{NOTES_COPY.helper}</p>
+			<FieldDescription className="text-xs">
+				{NOTES_COPY.helper}
+			</FieldDescription>
 			<div className="flex">
 				<Button variant="outline" disabled={saving || !dirty} onClick={onSave}>
 					{NOTES_COPY.save}
 				</Button>
 			</div>
-		</div>
+		</Field>
 	);
 }
 

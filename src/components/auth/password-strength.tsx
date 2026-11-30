@@ -9,7 +9,6 @@ import { cn } from "#lib/utils";
 
 export interface PasswordStrengthProps
 	extends InputHTMLAttributes<HTMLInputElement> {
-	label?: string;
 	showStrengthIndicator?: boolean;
 	minLength?: number;
 	ref?: Ref<HTMLInputElement>;
@@ -23,7 +22,6 @@ interface StrengthRule {
 
 function PasswordStrength({
 	className,
-	label,
 	id,
 	showStrengthIndicator = true,
 	minLength = 8,
@@ -68,8 +66,8 @@ function PasswordStrength({
 	const getStrengthColor = () => {
 		if (strength === 0) return "bg-muted";
 		if (strength <= 20) return "bg-destructive";
-		if (strength <= 40) return "bg-accent";
-		if (strength <= 60) return "bg-accent";
+		if (strength <= 40) return "bg-warning-text";
+		if (strength <= 60) return "bg-warning-text";
 		if (strength <= 80) return "bg-accent-main";
 		return "bg-accent-main";
 	};
@@ -81,14 +79,6 @@ function PasswordStrength({
 
 	return (
 		<div className="w-full">
-			{label && (
-				<label
-					htmlFor={inputId}
-					className="block typography-small mb-2 text-foreground"
-				>
-					{label}
-				</label>
-			)}
 			<Popover.Root open={isFocused && showStrengthIndicator}>
 				<Popover.Anchor asChild>
 					<Input

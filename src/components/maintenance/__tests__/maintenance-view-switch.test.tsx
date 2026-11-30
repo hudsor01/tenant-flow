@@ -26,7 +26,6 @@ function renderTab(currentView: "kanban" | "table") {
 			currentView={currentView}
 			onViewChange={onViewChange}
 			filteredRequests={[]}
-			onViewAnalytics={vi.fn()}
 		/>,
 	);
 	return { onViewChange };
@@ -58,5 +57,13 @@ describe("the maintenance view switch", () => {
 		onViewChange.mockClear();
 		await user.click(screen.getByRole("radio", { name: "Kanban" }));
 		expect(onViewChange).not.toHaveBeenCalled();
+	});
+
+	// QA 2026-11-29 F45: the New Request and Analytics cards repeated the
+	// header's New Request button and the Insights tab.
+	it("draws no quick-action cards", () => {
+		renderTab("kanban");
+		expect(screen.queryByRole("link", { name: /new request/i })).toBeNull();
+		expect(screen.queryByRole("button", { name: /analytics/i })).toBeNull();
 	});
 });

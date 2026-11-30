@@ -38,7 +38,12 @@ vi.mock("@tanstack/react-query", async (importOriginal) => {
 });
 
 vi.mock("#components/ui/route-modal", () => ({
-	RouteModal: ({ children }: { children: ReactNode }) => <div>{children}</div>,
+	RouteModal: ({ title, children }: { title: string; children: ReactNode }) => (
+		<div>
+			<h2>{title}</h2>
+			{children}
+		</div>
+	),
 }));
 
 const maintenanceFormProps = vi.fn();
@@ -69,7 +74,7 @@ describe("EditMaintenanceModal", () => {
 		});
 		renderModal("req-1");
 		expect(
-			await screen.findByText("Edit maintenance request"),
+			await screen.findByText("Edit Maintenance Request"),
 		).toBeInTheDocument();
 		expect(screen.getByText("maintenance-form")).toBeInTheDocument();
 		expect(maintenanceFormProps).toHaveBeenCalledWith(
@@ -85,7 +90,7 @@ describe("EditMaintenanceModal", () => {
 		});
 		renderModal("req-1");
 		expect(
-			await screen.findByText("Edit maintenance request"),
+			await screen.findByText("Edit Maintenance Request"),
 		).toBeInTheDocument();
 		expect(screen.queryByText("maintenance-form")).not.toBeInTheDocument();
 	});

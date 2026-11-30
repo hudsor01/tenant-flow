@@ -120,7 +120,7 @@ export function TwoFactorSetupDialog({
 
 	return (
 		<Dialog open={open} onOpenChange={onOpenChange}>
-			<DialogContent intent="edit">
+			<DialogContent>
 				{step === "qr" && (
 					<QrStep
 						enrollmentData={enrollmentData}
@@ -136,7 +136,12 @@ export function TwoFactorSetupDialog({
 				{step === "verify" && (
 					<VerifyStep
 						verifyCode={verifyCode}
-						onVerifyCodeChange={setVerifyCode}
+						onVerifyCodeChange={(code) => {
+							setVerifyCode(code);
+							// A new code clears the error from the last attempt, as the login MFA
+							// dialog does: the slots stop drawing invalid while it is typed.
+							if (verifyMfa.error) resetVerifyMfa();
+						}}
 						verifyPending={verifyMfa.isPending}
 						verifyError={verifyMfa.error}
 						onVerify={handleVerify}
@@ -182,7 +187,7 @@ export function DisableTwoFactorDialog({
 
 	return (
 		<Dialog open={open} onOpenChange={onOpenChange}>
-			<DialogContent intent="delete">
+			<DialogContent>
 				<DialogHeader>
 					<DialogTitle className="flex items-center gap-2 text-destructive-text">
 						<ShieldOff className="size-5" />

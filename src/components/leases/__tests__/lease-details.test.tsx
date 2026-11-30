@@ -187,8 +187,8 @@ describe("LeaseDetails", () => {
 			render(<LeaseDetails id="lease-test-123" />);
 
 			await waitFor(() => {
-				// Check for the formatted rent amount
-				const rentElements = screen.getAllByText(/\$2,500\.00/);
+				// Whole-dollar lease money prints without cents (QA 2026-11-29 F30)
+				const rentElements = screen.getAllByText("$2,500");
 				expect(rentElements.length).toBeGreaterThan(0);
 			});
 		});
@@ -423,18 +423,18 @@ describe("LeaseDetails", () => {
 	});
 
 	describe("Edit Button", () => {
-		test("renders a disabled (locked) edit affordance for a signed lease", async () => {
-			// mockLease is signed (tenant_signed_at set) → terms locked, so the
-			// Edit affordance is a disabled button, not an editable link (LEASE-04).
+		test("links a signed lease to its edit form", async () => {
+			// mockLease is signed (tenant_signed_at set) → its money terms are
+			// locked, which the edit form shows disabled; its pets, utilities and
+			// rules stay editable there (QA 2026-11-29 F35: the Edit affordance
+			// was a disabled button, so none of them could change).
 			render(<LeaseDetails id="lease-test-123" />);
 
 			await waitFor(() => {
-				const editButton = screen.getByRole("button", {
-					name: /^edit lease: locked/i,
-				});
-				expect(editButton).toBeDisabled();
+				expect(
+					screen.getByRole("link", { name: "Edit Lease" }),
+				).toHaveAttribute("href", "/leases/lease-test-123/edit");
 			});
-			expect(screen.queryByRole("link", { name: /edit lease/i })).toBeNull();
 		});
 
 		test("renders an edit link for an unsigned (not-yet-signed) lease", async () => {

@@ -62,6 +62,7 @@ import {
 } from "#hooks/api/query-keys/application-link-keys";
 import { propertyQueries } from "#hooks/api/query-keys/property-keys";
 import { formatDate, formatRelativeDate } from "#lib/formatters/date";
+import { formatUnitLabel } from "#lib/formatters/unit-label";
 
 /** One rendered row: a unit and the most recent link it has, if any. */
 interface UnitLinkRow {
@@ -583,7 +584,7 @@ export function ApplicationLinkPanel() {
 		return (properties.data?.data ?? []).flatMap((property) =>
 			property.units.map((unit) => ({
 				unitId: unit.id,
-				label: `${property.name} · Unit ${unit.unit_number}`,
+				label: `${property.name} · ${formatUnitLabel(unit.unit_number) ?? unit.unit_number}`,
 				link: latestByUnit.get(unit.id) ?? null,
 			})),
 		);

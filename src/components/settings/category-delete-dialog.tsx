@@ -11,6 +11,7 @@ import {
 	DialogHeader,
 	DialogTitle,
 } from "#components/ui/dialog";
+import { Field, FieldLabel } from "#components/ui/field";
 import {
 	Select,
 	SelectContent,
@@ -79,15 +80,12 @@ export function CategoryDeleteDialog({
 						category you pick below, all in one step.
 					</DialogDescription>
 				</DialogHeader>
-				<div className="space-y-1">
-					<label htmlFor="reassign-target" className="text-sm font-medium">
+				<Field>
+					<FieldLabel htmlFor="reassign-target">
 						Reassign documents to
-					</label>
+					</FieldLabel>
 					<Select value={reassignTo} onValueChange={setReassignTo}>
-						<SelectTrigger
-							id="reassign-target"
-							aria-label="Reassignment target category"
-						>
+						<SelectTrigger id="reassign-target">
 							<SelectValue placeholder="Choose a category" />
 						</SelectTrigger>
 						<SelectContent>
@@ -100,7 +98,7 @@ export function CategoryDeleteDialog({
 								))}
 						</SelectContent>
 					</Select>
-				</div>
+				</Field>
 				<DialogFooter>
 					<Button variant="ghost" onClick={() => onOpenChange(false)}>
 						Cancel

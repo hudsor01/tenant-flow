@@ -32,6 +32,9 @@ export interface PropertyFilters {
 const PROPERTY_SELECT_COLUMNS =
 	"id, owner_user_id, name, address_line1, address_line2, city, state, postal_code, country, property_type, status, date_sold, sale_price, acquisition_cost, acquisition_date, created_at, updated_at";
 
+/** Page size for `allProperties`: PostgREST's max_rows. */
+const ALL_PROPERTIES_PAGE_SIZE = 1000;
+
 /** Minimal property shape for lease-wizard select options. */
 type PropertySelectOption = Pick<
 	Property,
@@ -45,6 +48,46 @@ export const propertyQueries = {
 	all: () => ["properties"] as const,
 
 	lists: () => [...propertyQueries.all(), "list"] as const,
+
+	/**
+	 * Every active property, by name, for a picker. `list()` holds a page (50
+	 * by default, newest first), so a picker built on it left out the rest
+	 * (QA 2026-11-29). Pages by id so no row is skipped or repeated.
+	 */
+	allProperties: () =>
+		queryOptions({
+			queryKey: [...propertyQueries.lists(), "all"],
+			queryFn: async (): Promise<Property[]> => {
+				const supabase = createClient();
+				const collected: Property[] = [];
+				let from = 0;
+
+				while (true) {
+					const { data, error } = await supabase
+						.from("properties")
+						.select(PROPERTY_SELECT_COLUMNS)
+						.neq("status", "inactive")
+						.order("id", { ascending: true })
+						.range(from, from + ALL_PROPERTIES_PAGE_SIZE - 1);
+
+					if (error) handlePostgrestError(error, "properties");
+
+					const rows = (data as Property[] | null) ?? [];
+					collected.push(...rows);
+
+					if (rows.length < ALL_PROPERTIES_PAGE_SIZE) break;
+					from += ALL_PROPERTIES_PAGE_SIZE;
+				}
+
+				return collected.sort((a, b) =>
+					a.name.localeCompare(b.name, undefined, {
+						numeric: true,
+						sensitivity: "base",
+					}),
+				);
+			},
+			...QUERY_CACHE_TIMES.DETAIL,
+		}),
 
 	// Always filters inactive properties unless status is explicitly provided
 	list: (filters?: PropertyFilters) =>
