@@ -23,10 +23,10 @@ interface DataTablePaginationProps<TData> extends ComponentProps<"div"> {
 	table: Table<TData>;
 	pageSizeOptions?: number[];
 	/**
-	 * Render the "N of M row(s) selected" summary. Defaults to `true` so existing
-	 * consumers are unchanged; pass `false` on tables without a selection column
-	 * (e.g. the dashboard portfolio) where the count is always "0 of N" and
-	 * misleading. A spacer keeps the pagination controls right-aligned.
+	 * Render the "N of M row(s) selected" summary. Defaults to whether the
+	 * table has a `select` column: a table nothing can be selected in read
+	 * "0 of N row(s) selected" (QA 2026-11-29, /units). A spacer keeps the
+	 * pagination controls right-aligned either way.
 	 */
 	showSelectedCount?: boolean;
 }
@@ -34,10 +34,13 @@ interface DataTablePaginationProps<TData> extends ComponentProps<"div"> {
 export function DataTablePagination<TData>({
 	table,
 	pageSizeOptions = [10, 20, 30, 40, 50],
-	showSelectedCount = true,
+	showSelectedCount,
 	className,
 	...props
 }: DataTablePaginationProps<TData>) {
+	const showsSelection =
+		showSelectedCount ??
+		table.getAllLeafColumns().some((column) => column.id === "select");
 	return (
 		<div
 			className={cn(
@@ -47,7 +50,7 @@ export function DataTablePagination<TData>({
 			{...props}
 		>
 			<div className="flex-1 whitespace-nowrap text-muted-foreground text-sm">
-				{showSelectedCount
+				{showsSelection
 					? `${table.getFilteredSelectedRowModel().rows.length} of ${
 							table.getFilteredRowModel().rows.length
 						} row(s) selected.`
