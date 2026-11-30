@@ -36,20 +36,20 @@ export function OwnerPaymentSummary({
 
 	const figures = [
 		{
-			label: "Late fees cumulative",
+			label: "Late fees charged",
 			value: summary && formatCurrency(summary.lateFeeTotal),
 			className: "text-destructive-text",
 		},
 		{
-			label: "Unpaid invoice total",
+			label: "Unpaid balance",
 			value: summary && formatCurrency(summary.unpaidTotal),
 		},
 		{
-			label: "Outstanding invoices",
+			label: "Unpaid charges",
 			value: summary && String(summary.unpaidCount),
 		},
 		{
-			label: "Tenants monitored",
+			label: "Active tenants",
 			value: summary && String(summary.tenantCount),
 		},
 	];
@@ -57,8 +57,8 @@ export function OwnerPaymentSummary({
 	// The columns step on the row's own width, never the viewport's (66.2-39
 	// fix round 4, Part 8c): one until two cards hold the longest label on one
 	// line and $1,234,567.00, four from where four do. Four at lg with the rail
-	// expanded wrapped "Late fees cumulative" beside one-line labels and put
-	// its figure 20px below theirs (1024-1088px).
+	// expanded wrapped the longest label of the time beside one-line labels and
+	// put its figure 20px below theirs (1024-1088px).
 	return (
 		<div className="@container/payment-summary">
 			<div className="grid grid-cols-1 gap-4 @min-[24.5rem]/payment-summary:grid-cols-2 @min-[49.5rem]/payment-summary:grid-cols-4">

@@ -28,6 +28,31 @@ describe("OwnerPaymentSummary", () => {
 		expect(screen.queryByText("$12.50")).not.toBeInTheDocument();
 	});
 
+	it("names the figures in the rent ledger's terms, not invoices", () => {
+		const { container } = render(
+			<OwnerPaymentSummary
+				summary={{
+					lateFeeTotal: 1250,
+					unpaidTotal: 3400.5,
+					unpaidCount: 3,
+					tenantCount: 7,
+				}}
+			/>,
+		);
+		const labels = Array.from(
+			container.querySelectorAll('[data-slot="card-description"]'),
+			(node) => node.textContent,
+		);
+		expect(labels).toEqual([
+			"Late fees charged",
+			"Unpaid balance",
+			"Unpaid charges",
+			"Active tenants",
+		]);
+		expect(container.textContent).not.toMatch(/invoice/i);
+		expect(container.textContent).not.toMatch(/monitored/i);
+	});
+
 	it("renders a skeleton per figure while the summary loads, not zeros", () => {
 		const { container } = render(<OwnerPaymentSummary summary={undefined} />);
 		expect(
@@ -45,7 +70,7 @@ describe("OwnerPaymentSummary", () => {
 			screen.getByText("Couldn't load the payment summary."),
 		).toBeInTheDocument();
 		expect(screen.queryByText("$0.00")).not.toBeInTheDocument();
-		expect(screen.queryByText("Late fees cumulative")).not.toBeInTheDocument();
+		expect(screen.queryByText("Late fees charged")).not.toBeInTheDocument();
 	});
 
 	it("keeps the figures it has when a later refetch fails", () => {
