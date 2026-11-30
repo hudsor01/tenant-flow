@@ -27,7 +27,9 @@ trap 'rm -f "$tmp" "$err"' EXIT
 # stdout -> types tmpfile, stderr -> its own file. Keeping them separate
 # stops a CLI warning (which still exits 0) from contaminating the
 # generated types file.
-if ! supabase gen types typescript --project-id "$PROJECT_ID" >"$tmp" 2>"$err"; then
+# `--schema public`: the app reads only `public`. Supabase CLI 3.x also emits
+# `graphql_public` by default, which the types file has never carried.
+if ! supabase gen types typescript --remote="$PROJECT_ID" --schema public >"$tmp" 2>"$err"; then
   echo "db:types: supabase CLI failed. Output:" >&2
   cat "$err" >&2
   echo "" >&2
@@ -37,8 +39,12 @@ if ! supabase gen types typescript --project-id "$PROJECT_ID" >"$tmp" 2>"$err"; 
   exit 1
 fi
 
-# The CLI exited 0 but still wrote to stderr — treat any such warning as
-# fatal rather than shipping a possibly-contaminated types file.
+# Supabase CLI 3.x names its target on stderr ("Target: project tenant-flow
+# (<ref>) · production"): information, not a warning, so it is dropped. Any
+# other stderr output is still fatal rather than shipping a possibly-
+# contaminated types file.
+grep -v '^Target: project ' "$err" >"$err.rest" || true
+mv "$err.rest" "$err"
 if [ -s "$err" ]; then
   echo "db:types: supabase CLI exited 0 but emitted a warning:" >&2
   cat "$err" >&2
@@ -55,6 +61,9 @@ if [ ! -s "$tmp" ]; then
 fi
 
 mv "$tmp" "$DEST"
+# The CLI's output is not the repo's format (tabs, semicolons); format it so a
+# regeneration diffs only where the schema changed.
+bunx biome format --write "$DEST" >/dev/null
 # Leave the EXIT trap armed so it removes "$err" (empty on success, and — unlike
 # the ".tmp" sibling — not covered by .gitignore, so it would otherwise surface
 # in `git status`). "$tmp" was just mv'd to "$DEST", so the trap's `rm -f "$tmp"`
