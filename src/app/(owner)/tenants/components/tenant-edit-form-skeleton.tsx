@@ -1,22 +1,16 @@
-import { CardLayout } from "#components/ui/card-layout";
+import { Skeleton } from "#components/ui/skeleton";
 
 /** The edit form's loading state: its page's Suspense fallback and the server render. */
 export function TenantEditFormSkeleton() {
 	return (
-		<CardLayout
-			title="Edit tenant"
-			description="Update the tenant's name, contact details and emergency contact"
-			isLoading={true}
-		>
-			<div className="space-y-6">
-				<div className="grid grid-cols-2 gap-4">
-					<div className="h-10 rounded-md bg-muted animate-pulse" />
-					<div className="h-10 rounded-md bg-muted animate-pulse" />
-				</div>
-				<div className="h-10 rounded-md bg-muted animate-pulse" />
-				<div className="h-10 rounded-md bg-muted animate-pulse" />
-				<div className="h-24 rounded-md bg-muted animate-pulse" />
+		<div className="space-y-6">
+			<div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+				<Skeleton className="h-10 w-full" />
+				<Skeleton className="h-10 w-full" />
 			</div>
-		</CardLayout>
+			<Skeleton className="h-10 w-full" />
+			<Skeleton className="h-10 w-full" />
+			<Skeleton className="h-24 w-full" />
+		</div>
 	);
 }

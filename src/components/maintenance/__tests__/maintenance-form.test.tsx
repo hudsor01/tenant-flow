@@ -507,85 +507,18 @@ describe("MaintenanceForm", () => {
 			// Note: Would need to mock isPending: true to test "Creating..." text
 		});
 
-		test("shows correct card title based on mode", async () => {
-			const { rerender } = await act(async () =>
-				renderWithQueryClient(<MaintenanceForm mode="create" />),
-			);
-
-			await waitFor(() => {
-				expect(
-					screen.getByText(/new maintenance request/i),
-				).toBeInTheDocument();
-			});
-
-			rerender(
-				<QueryClientProvider
-					client={
-						new QueryClient({
-							defaultOptions: {
-								queries: { retry: false },
-								mutations: { retry: false },
-							},
-						})
-					}
-				>
-					<MaintenanceForm mode="edit" request={mockMaintenanceRequest} />
-				</QueryClientProvider>,
-			);
-
-			await waitFor(() => {
-				expect(
-					screen.getByText(/edit maintenance request/i),
-				).toBeInTheDocument();
-			});
-		});
-
-		test("shows correct card description based on mode", async () => {
-			const { rerender } = await act(async () =>
-				renderWithQueryClient(<MaintenanceForm mode="create" />),
-			);
-
-			await waitFor(() => {
-				expect(
-					screen.getByText(
-						/log maintenance issues, assign priority, and track resolution details/i,
-					),
-				).toBeInTheDocument();
-			});
-
-			rerender(
-				<QueryClientProvider
-					client={
-						new QueryClient({
-							defaultOptions: {
-								queries: { retry: false },
-								mutations: { retry: false },
-							},
-						})
-					}
-				>
-					<MaintenanceForm mode="edit" request={mockMaintenanceRequest} />
-				</QueryClientProvider>,
-			);
-
-			await waitFor(() => {
-				expect(
-					screen.getByText(/update maintenance details and priority settings/i),
-				).toBeInTheDocument();
-			});
-		});
-
-		test("shows Wrench icon in card header", async () => {
+		test("renders no title of its own: the page or dialog draws it (QA 2026-11-29 F40)", async () => {
 			await act(async () => {
 				renderWithQueryClient(<MaintenanceForm mode="create" />);
 			});
 
 			await waitFor(() => {
 				expect(
-					screen.getByText(/new maintenance request/i),
+					screen.getByRole("button", { name: /create request/i }),
 				).toBeInTheDocument();
 			});
-			// Note: Icon is rendered as SVG element with Wrench component
+			expect(screen.queryByText(/new maintenance request/i)).toBeNull();
+			expect(screen.queryByRole("heading")).toBeNull();
 		});
 	});
 

@@ -34,24 +34,14 @@ export default function EditMaintenanceModal({
 	return (
 		<RouteModal
 			size="wide"
-			intent="edit"
-			className="max-h-[90vh] overflow-y-auto"
+			title="Edit Maintenance Request"
+			description="Update the request's details, priority and status"
 		>
-			<div className="space-y-6">
-				<div className="flex flex-col gap-2">
-					<h2 className="typography-h3 tracking-tight">
-						Edit maintenance request
-					</h2>
-					<p className="mb-0 text-muted-foreground">
-						Update request details and keep the record current.
-					</p>
-				</div>
-				{isLoading ? (
-					<Skeleton className="h-96 w-full rounded-xl" />
-				) : request ? (
-					<MaintenanceForm mode="edit" request={request} />
-				) : null}
-			</div>
+			{isLoading ? (
+				<Skeleton className="h-96 w-full rounded-xl" />
+			) : request ? (
+				<MaintenanceForm mode="edit" request={request} />
+			) : null}
 		</RouteModal>
 	);
 }

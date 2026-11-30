@@ -32,7 +32,7 @@ export const AddTenantPropertyFields = withForm({
 			return (
 				<div className="rounded-lg border border-dashed p-4 text-center text-muted-foreground">
 					<Building2 className="size-8 mx-auto mb-2 opacity-50" />
-					<p className="text-sm">
+					<p className="mb-0 text-sm">
 						No properties configured yet. You can still add tenants and assign
 						them to properties later.
 					</p>
@@ -42,10 +42,10 @@ export const AddTenantPropertyFields = withForm({
 
 		return (
 			<div className="space-y-4">
-				<div className="flex items-center gap-2 typography-large">
-					<Building2 className="size-5" />
+				<h3 className="flex items-center gap-2 typography-large">
+					<Building2 className="size-5" aria-hidden="true" />
 					Property Assignment (Optional)
-				</div>
+				</h3>
 				<p className="text-muted-foreground text-sm">
 					Assign tenant to a property now, or skip and assign later when
 					creating a lease.

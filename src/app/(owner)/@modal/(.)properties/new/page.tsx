@@ -24,7 +24,11 @@ export default function NewPropertyModal() {
 	const router = useRouter();
 
 	return (
-		<RouteModal size="wide" intent="create">
+		<RouteModal
+			size="wide"
+			title="Add Property"
+			description="Enter property details to add it to your portfolio"
+		>
 			<PropertyForm
 				mode="create"
 				showSuccessState={false}

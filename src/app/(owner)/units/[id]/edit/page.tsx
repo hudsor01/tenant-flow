@@ -1,3 +1,4 @@
+import { FormPage } from "#components/shared/form-page";
 import { UnitForm } from "#components/units/unit-form.client";
 
 /**
@@ -21,16 +22,12 @@ export default async function EditUnitPage({
 	const { property } = await searchParams;
 
 	return (
-		<div className="mx-auto max-w-3xl space-y-6 p-6">
-			<div className="space-y-2">
-				<h1 className="typography-h2">Edit Unit</h1>
-				<p className="text-muted-foreground">Update unit details</p>
-			</div>
+		<FormPage title="Edit Unit" description="Update unit details">
 			<UnitForm
 				mode="edit"
 				id={id}
 				propertyId={typeof property === "string" ? property : undefined}
 			/>
-		</div>
+		</FormPage>
 	);
 }

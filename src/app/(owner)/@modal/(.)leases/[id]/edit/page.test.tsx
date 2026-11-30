@@ -41,7 +41,12 @@ vi.mock("@tanstack/react-query", async (importOriginal) => {
 });
 
 vi.mock("#components/ui/route-modal", () => ({
-	RouteModal: ({ children }: { children: ReactNode }) => <div>{children}</div>,
+	RouteModal: ({ title, children }: { title: string; children: ReactNode }) => (
+		<div>
+			<h2>{title}</h2>
+			{children}
+		</div>
+	),
 }));
 
 const leaseFormProps = vi.fn();

@@ -24,7 +24,12 @@ vi.mock("next/navigation", () => ({
 }));
 
 vi.mock("#components/ui/route-modal", () => ({
-	RouteModal: ({ children }: { children: ReactNode }) => <div>{children}</div>,
+	RouteModal: ({ title, children }: { title: string; children: ReactNode }) => (
+		<div>
+			<h2>{title}</h2>
+			{children}
+		</div>
+	),
 }));
 
 vi.mock("#components/units/unit-form.client", () => ({
@@ -52,7 +57,7 @@ describe("NewUnitModal", () => {
 
 	it("renders the create heading and UnitForm in create mode", () => {
 		renderModal();
-		expect(screen.getByText("Add New Unit")).toBeInTheDocument();
+		expect(screen.getByText("Add Unit")).toBeInTheDocument();
 		expect(unitFormProps).toHaveBeenCalledWith(
 			expect.objectContaining({ mode: "create" }),
 		);

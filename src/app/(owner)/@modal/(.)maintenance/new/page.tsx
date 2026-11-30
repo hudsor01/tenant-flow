@@ -18,20 +18,10 @@ export default function NewMaintenanceModal() {
 	return (
 		<RouteModal
 			size="wide"
-			intent="create"
-			className="max-h-[90vh] overflow-y-auto"
+			title="New Maintenance Request"
+			description="Log an issue, set its priority and track it to completion"
 		>
-			<div className="space-y-6">
-				<div className="space-y-2">
-					<h2 className="typography-h3 tracking-tight">
-						New maintenance request
-					</h2>
-					<p className="text-muted-foreground">
-						Capture maintenance issues and coordinate with your operations team.
-					</p>
-				</div>
-				<MaintenanceForm mode="create" onSuccess={() => router.back()} />
-			</div>
+			<MaintenanceForm mode="create" onSuccess={() => router.back()} />
 		</RouteModal>
 	);
 }

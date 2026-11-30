@@ -35,7 +35,12 @@ vi.mock("next/navigation", () => ({
 }));
 
 vi.mock("#components/ui/route-modal", () => ({
-	RouteModal: ({ children }: { children: ReactNode }) => <div>{children}</div>,
+	RouteModal: ({ title, children }: { title: string; children: ReactNode }) => (
+		<div>
+			<h2>{title}</h2>
+			{children}
+		</div>
+	),
 }));
 
 vi.mock("#components/units/unit-form.client", () => ({

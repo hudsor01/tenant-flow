@@ -40,7 +40,11 @@ export default function EditPropertyModal({
 	}
 
 	return (
-		<RouteModal size="wide" intent="edit">
+		<RouteModal
+			size="wide"
+			title="Edit Property"
+			description="Update property information"
+		>
 			{isLoading ? (
 				<Skeleton className="h-96 w-full rounded-xl" />
 			) : property ? (

@@ -44,24 +44,14 @@ export default function EditLeaseModal({
 	return (
 		<RouteModal
 			size="wide"
-			intent="edit"
-			className="max-h-[90vh] overflow-y-auto"
+			title="Edit Lease"
+			description="Update lease details"
 		>
-			<div className="space-y-6">
-				<div className="flex flex-col gap-2">
-					<h2 className="typography-h3">Edit Lease</h2>
-					<p className="mb-0 text-muted-foreground">Update lease details</p>
-				</div>
-				{isLoading || termsLocked ? (
-					<Skeleton className="h-96 w-full rounded-xl" />
-				) : lease ? (
-					<LeaseForm
-						mode="edit"
-						lease={lease}
-						onSuccess={() => router.back()}
-					/>
-				) : null}
-			</div>
+			{isLoading || termsLocked ? (
+				<Skeleton className="h-96 w-full rounded-xl" />
+			) : lease ? (
+				<LeaseForm mode="edit" lease={lease} onSuccess={() => router.back()} />
+			) : null}
 		</RouteModal>
 	);
 }

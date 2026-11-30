@@ -18,20 +18,14 @@ export default function NewUnitModal() {
 	return (
 		<RouteModal
 			size="wide"
-			intent="create"
-			className="max-h-[90vh] overflow-y-auto"
+			title="Add Unit"
+			description="Create a new rental unit"
 		>
-			<div className="space-y-6">
-				<div className="space-y-2">
-					<h2 className="typography-h3">Add New Unit</h2>
-					<p className="text-muted-foreground">Create a new rental unit</p>
-				</div>
-				<UnitForm
-					mode="create"
-					propertyId={property ?? undefined}
-					onSuccess={() => router.back()}
-				/>
-			</div>
+			<UnitForm
+				mode="create"
+				propertyId={property ?? undefined}
+				onSuccess={() => router.back()}
+			/>
 		</RouteModal>
 	);
 }

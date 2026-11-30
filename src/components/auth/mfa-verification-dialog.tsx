@@ -108,7 +108,7 @@ export function MfaVerificationDialog({
 
 	return (
 		<Dialog open={open} onOpenChange={onOpenChange}>
-			<DialogContent intent="default">
+			<DialogContent>
 				<DialogHeader>
 					<DialogTitle className="flex items-center gap-2">
 						<Shield className="size-5 text-primary" />

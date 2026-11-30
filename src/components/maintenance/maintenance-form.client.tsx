@@ -1,18 +1,10 @@
 "use client";
 
-import { Wrench } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
 import { Button } from "#components/ui/button";
-import {
-	Card,
-	CardContent,
-	CardDescription,
-	CardFooter,
-	CardHeader,
-	CardTitle,
-} from "#components/ui/card";
+import { Skeleton } from "#components/ui/skeleton";
 import {
 	useMaintenanceRequestCreateMutation,
 	useMaintenanceRequestUpdateMutation,
@@ -112,15 +104,10 @@ export function MaintenanceForm({
 	return (
 		<div className="max-w-3xl mx-auto">
 			{isLoading ? (
-				<div className="flex-center h-64">
-					<div className="text-center">
-						<div className="inline-flex-center mb-4">
-							<Wrench className="size-8 animate-spin text-muted-foreground" />
-						</div>
-						<p className="mb-0 text-muted-foreground">
-							Loading maintenance form...
-						</p>
-					</div>
+				<div className="grid gap-6" aria-busy="true">
+					{[1, 2, 3, 4, 5].map((i) => (
+						<Skeleton key={i} className="h-10 w-full" />
+					))}
 				</div>
 			) : (
 				<form
@@ -130,36 +117,15 @@ export function MaintenanceForm({
 					}}
 					noValidate
 				>
-					<Card>
-						<CardHeader>
-							<div className="flex items-start gap-3">
-								<span className="bg-primary/10 text-primary flex size-10 items-center justify-center rounded-full">
-									<Wrench className="size-5" aria-hidden="true" />
-								</span>
-								<div>
-									<CardTitle>
-										{mode === "create"
-											? "New Maintenance Request"
-											: "Edit Maintenance Request"}
-									</CardTitle>
-									<CardDescription>
-										{mode === "create"
-											? "Log maintenance issues, assign priority, and track resolution details"
-											: "Update maintenance details and priority settings"}
-									</CardDescription>
-								</div>
-							</div>
-						</CardHeader>
-						<CardContent className="grid gap-6">
-							<MaintenanceFormFields
-								form={form}
-								propertiesData={propertiesData}
-								unitsByProperty={unitsByProperty}
-								currentVendorName={request?.vendorName ?? null}
-							/>
-						</CardContent>
+					<div className="grid gap-6">
+						<MaintenanceFormFields
+							form={form}
+							propertiesData={propertiesData}
+							unitsByProperty={unitsByProperty}
+							currentVendorName={request?.vendorName ?? null}
+						/>
 
-						<CardFooter className="flex justify-end gap-3 border-t">
+						<div className="flex justify-end gap-4 border-t pt-6">
 							<Button
 								type="button"
 								variant="outline"
@@ -185,8 +151,8 @@ export function MaintenanceForm({
 											? "Create Request"
 											: "Save Changes"}
 							</Button>
-						</CardFooter>
-					</Card>
+						</div>
+					</div>
 				</form>
 			)}
 		</div>

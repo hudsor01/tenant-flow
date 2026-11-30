@@ -1,4 +1,5 @@
 import { NewInspectionForm } from "#components/inspections/new-inspection-form.client";
+import { FormPage } from "#components/shared/form-page";
 import { ownerPageMetadata } from "#lib/seo/owner-page-metadata";
 
 export const metadata = ownerPageMetadata(
@@ -8,14 +9,11 @@ export const metadata = ownerPageMetadata(
 
 export default function NewInspectionPage() {
 	return (
-		<div className="mx-auto w-full max-w-2xl space-y-10">
-			<div className="space-y-2">
-				<h1 className="typography-h3 tracking-tight">New inspection</h1>
-				<p className="text-muted-foreground">
-					Create a move-in or move-out inspection for a lease.
-				</p>
-			</div>
+		<FormPage
+			title="New Inspection"
+			description="Create a move-in or move-out inspection for a lease"
+		>
 			<NewInspectionForm />
-		</div>
+		</FormPage>
 	);
 }

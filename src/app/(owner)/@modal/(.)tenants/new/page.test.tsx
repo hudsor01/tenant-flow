@@ -28,7 +28,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import type { ReactElement, ReactNode } from "react";
+import type { ReactElement } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import "@testing-library/jest-dom/vitest";
 import type { RentalApplicationRow } from "#hooks/api/query-keys/application-keys";
@@ -65,20 +65,8 @@ interface Scenario {
 
 let scenario: Scenario;
 
-// Mock the RouteModal component to avoid router dependencies. The real Dialog
-// primitives are imported so DialogTitle/DialogDescription keep their context.
-vi.mock("#components/ui/route-modal", async () => {
-	const actual = await vi.importActual<typeof import("#components/ui/dialog")>(
-		"#components/ui/dialog",
-	);
-	return {
-		RouteModal: ({ children }: { children: ReactNode }) => (
-			<actual.Dialog open={true}>
-				<actual.DialogContent>{children}</actual.DialogContent>
-			</actual.Dialog>
-		),
-	};
-});
+// The real RouteModal renders: next/navigation is mocked below, and its
+// dialog header is what the D-3 test measures.
 
 vi.mock("next/navigation", () => ({
 	useSearchParams: () => new URLSearchParams(scenario.searchParams),
@@ -194,58 +182,40 @@ describe("AddTenantModal - Dialog Accessibility", () => {
 });
 
 /**
- * THE HEADER-TO-BODY RUNG IS `gap-4` AND NOTHING MAY ADD TO IT.
+ * THE DESCRIPTION ADDS NO MARGIN TO THE DIALOG HEADER.
  *
- * This page's wrapper moved from `space-y-4` to `flex flex-col gap-4`. Radix
- * renders `DialogDescription` as a `<p>`, `ui/dialog.tsx` gives it only
- * `text-muted-foreground text-sm`, and `globals.css` declares an unscoped
- * `p { margin-bottom: 1rem }` inside `@layer base`. That paragraph is the LAST
- * child of the unstyled header box, so its bottom margin collapses through the
- * box's bottom edge onto the box — and the box is a flex item, where margins are
- * ADDITIVE rather than collapsing. Under `space-y-4` the same margin collapsed
- * away; under flex it renders 16px on top of the declared 16px.
+ * RouteModal draws the title and description in `DialogHeader`, a
+ * `flex flex-col` box. Radix renders `DialogDescription` as a `<p>`, and
+ * `globals.css` declares an unscoped `p { margin-bottom: 1rem }` inside
+ * `@layer base`. In a flex column that margin does not collapse: it would add
+ * 16px below the header, on top of the dialog's declared gap (D-3).
  *
- * ASSERTED ON THE COMPUTED VALUE, NOT ON THE CLASS STRING. `expect(class).toContain("mb-0")`
- * passes against every member of this defect family — the class is always
- * present and always spelled right, and the only real question is whether
- * anything cancels the base declaration at all. `computeParagraphCascade`
- * answers that by applying globals.css's REAL `p` rule at run time and reading
- * `getComputedStyle`.
+ * ASSERTED ON THE COMPUTED VALUE, NOT ON THE CLASS STRING:
+ * `computeParagraphCascade` applies globals.css's REAL `p` rule at run time
+ * and reads `getComputedStyle`.
  */
-describe("AddTenantModal - the flex rung above the form (D-3)", () => {
-	it("cancels the unscoped p margin on the description, which flex would otherwise add to gap-4", () => {
+describe("AddTenantModal - the dialog header's description (D-3)", () => {
+	it("cancels the unscoped p margin, which the flex header would otherwise add", () => {
 		renderModal();
 
 		const description = screen.getByText(/Add a tenant record/);
 		expect(description.tagName.toLowerCase()).toBe("p");
 
-		// THE STRUCTURAL HALF, which is what makes the margin load-bearing rather
-		// than harmless. jsdom computes no layout, so it is asserted as DOM facts:
-		// the description is the last child of its box, and that box is a child of
-		// a flex column. Either one changing turns the assertion below from
-		// necessary into merely harmless, so both are pinned here.
-		const box = description.parentElement;
-		expect(box).not.toBeNull();
-		if (box === null) return;
-		expect(box.lastElementChild).toBe(description);
-		const column = box.parentElement;
-		expect(column).not.toBeNull();
-		if (column === null) return;
-		const columnClasses = column.className.split(/\s+/);
-		expect(columnClasses).toContain("flex");
-		expect(columnClasses).toContain("flex-col");
-		expect(columnClasses).toContain("gap-4");
+		// The structural half: the description is the last child of a flex
+		// column, where its margin would be load-bearing.
+		const header = description.parentElement;
+		expect(header).not.toBeNull();
+		if (header === null) return;
+		expect(header.lastElementChild).toBe(description);
+		const headerClasses = header.className.split(/\s+/);
+		expect(headerClasses).toContain("flex");
+		expect(headerClasses).toContain("flex-col");
 
 		const { neutralized, baseline } = computeParagraphCascade(description);
 
-		// Positive control on the harness: an unclassed <p> in the same document
-		// under the same stylesheet. If globals.css never reached the document this
-		// would read "0px" and the assertion below would prove nothing — it would
-		// pass against a build that neutralizes nothing.
+		// Positive control on the harness: an unclassed <p> under the same
+		// stylesheet reads 16px, so the assertion below proves something.
 		expect(baseline.marginBottom).toBe("16px");
-
-		// The assertion. Without `mb-0` this reads "16px" — the same as the
-		// baseline — and the rung renders at 32px instead of the declared 16px.
 		expect(neutralized.marginBottom).toBe("0px");
 	});
 });

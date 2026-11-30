@@ -149,7 +149,7 @@ function PushedRouteModal() {
 				Add tenant
 			</button>
 			{onModalRoute && (
-				<RouteModal intent="create" accessibleTitle="Add tenant">
+				<RouteModal title="Add tenant">
 					<input aria-label="First name" />
 				</RouteModal>
 			)}

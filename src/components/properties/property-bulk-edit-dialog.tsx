@@ -54,7 +54,7 @@ export function PropertyBulkEditDialog({
 }: PropertyBulkEditDialogProps) {
 	return (
 		<Dialog open={open} onOpenChange={onOpenChange}>
-			<DialogContent intent="edit">
+			<DialogContent>
 				<DialogHeader>
 					<DialogTitle>Bulk edit properties</DialogTitle>
 					<DialogDescription className="mb-0">

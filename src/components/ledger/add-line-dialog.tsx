@@ -124,7 +124,7 @@ export function AddLineDialog({
 
 	return (
 		<Dialog open={open} onOpenChange={handleOpenChange}>
-			<DialogContent intent="create">
+			<DialogContent>
 				<form
 					onSubmit={(event) => {
 						event.preventDefault();

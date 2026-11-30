@@ -128,10 +128,6 @@ const DEFERRED: Record<string, readonly [hits: number, blob: string]> = {
 		1,
 		"d6aeb42d7128e2466b74ec4de65829b223d1e5dc",
 	],
-	"src/components/tenants/add-tenant-property-fields.tsx": [
-		1,
-		"e46314e9018fe6dd8f4599cb2c49cb1da0359c6a",
-	],
 	"src/lib/forms/fields/icon-input-field.tsx": [
 		1,
 		"48e5d8e2af3d01041d584671741115dd4a33a01d",

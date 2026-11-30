@@ -120,7 +120,7 @@ export function TwoFactorSetupDialog({
 
 	return (
 		<Dialog open={open} onOpenChange={onOpenChange}>
-			<DialogContent intent="edit">
+			<DialogContent>
 				{step === "qr" && (
 					<QrStep
 						enrollmentData={enrollmentData}
@@ -182,7 +182,7 @@ export function DisableTwoFactorDialog({
 
 	return (
 		<Dialog open={open} onOpenChange={onOpenChange}>
-			<DialogContent intent="delete">
+			<DialogContent>
 				<DialogHeader>
 					<DialogTitle className="flex items-center gap-2 text-destructive-text">
 						<ShieldOff className="size-5" />

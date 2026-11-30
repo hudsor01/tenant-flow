@@ -1,17 +1,13 @@
 import { MaintenanceForm } from "#components/maintenance/maintenance-form.client";
+import { FormPage } from "#components/shared/form-page";
 
-export default async function NewMaintenanceRequestPage() {
+export default function NewMaintenanceRequestPage() {
 	return (
-		<div className="mx-auto w-full max-w-4xl space-y-10">
-			<div className="space-y-2">
-				<h1 className="typography-h3 tracking-tight">
-					New maintenance request
-				</h1>
-				<p className="text-muted-foreground">
-					Capture maintenance issues and coordinate with your operations team.
-				</p>
-			</div>
+		<FormPage
+			title="New Maintenance Request"
+			description="Log an issue, set its priority and track it to completion"
+		>
 			<MaintenanceForm mode="create" />
-		</div>
+		</FormPage>
 	);
 }

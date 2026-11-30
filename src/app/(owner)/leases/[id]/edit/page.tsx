@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { use, useEffect } from "react";
 import { LeaseForm } from "#components/leases/lease-form";
 import { isLeaseTermsLocked } from "#components/leases/lease-terms-lock";
+import { FormPage } from "#components/shared/form-page";
 import { OwnerErrorBox } from "#components/shared/owner-error-box";
 import { Skeleton } from "#components/ui/skeleton";
 import { leaseQueries } from "#hooks/api/query-keys/lease-keys";
@@ -30,70 +31,28 @@ export default function LeaseEditPage({ params }: LeaseEditPageProps) {
 		}
 	}, [termsLocked, router, id]);
 
-	if (isLoading) {
-		return (
-			<div className="mx-auto w-full max-w-4xl space-y-10">
-				<div className="space-y-2">
-					<Skeleton className="h-8 w-32" />
-					<Skeleton className="h-5 w-80" />
-				</div>
+	return (
+		<FormPage title="Edit Lease" description="Update lease details">
+			{/* A locked lease's redirect to its detail is in flight: the skeleton
+			    keeps the editable term form from flashing for it. */}
+			{isLoading || termsLocked ? (
 				<Skeleton className="h-96 w-full rounded-xl" />
-			</div>
-		);
-	}
-
-	if (error) {
-		return (
-			<div className="mx-auto w-full max-w-4xl space-y-10">
+			) : error ? (
 				<OwnerErrorBox
 					title="Error Loading Lease"
 					message="Failed to load lease"
 				/>
-			</div>
-		);
-	}
-
-	if (!lease) {
-		return (
-			<div className="mx-auto w-full max-w-4xl space-y-10">
-				<p className="text-muted-foreground">Lease not found</p>
-			</div>
-		);
-	}
-
-	if (termsLocked) {
-		// Redirect to the detail is in flight — render the skeleton so the
-		// editable term form never flashes for a signed / pending lease.
-		return (
-			<div className="mx-auto w-full max-w-4xl space-y-10">
-				<div className="space-y-2">
-					<Skeleton className="h-8 w-32" />
-					<Skeleton className="h-5 w-80" />
-				</div>
-				<Skeleton className="h-96 w-full rounded-xl" />
-			</div>
-		);
-	}
-
-	return (
-		<div className="mx-auto w-full max-w-4xl space-y-10">
-			<div className="space-y-2">
-				<h1 className="typography-h3 tracking-tight">Edit lease</h1>
-				<p className="text-muted-foreground">
-					Make changes to lease timelines, tenant assignment, or financial
-					terms.
-				</p>
-			</div>
-			<LeaseForm
-				mode="edit"
-				lease={lease}
-				onSuccess={() => {
-					// Navigate back after successful update
-					if (typeof window !== "undefined") {
+			) : lease ? (
+				<LeaseForm
+					mode="edit"
+					lease={lease}
+					onSuccess={() => {
 						window.history.back();
-					}
-				}}
-			/>
-		</div>
+					}}
+				/>
+			) : (
+				<p className="text-muted-foreground">Lease not found</p>
+			)}
+		</FormPage>
 	);
 }
