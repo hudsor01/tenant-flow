@@ -7,6 +7,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "#test/utils/test-render";
+import { buildTemplateHtml } from "./build-template-html";
 import type { TemplatePreviewOptions } from "./template-types";
 
 const { captured } = vi.hoisted(() => ({
@@ -160,5 +161,26 @@ describe("the printable rental application", () => {
 			"notes",
 			"dynamicFields",
 		]);
+	});
+
+	it("prints no background-check section or consent row", () => {
+		render(<RentalApplicationTemplate />);
+		const html = buildTemplateHtml(payload());
+		expect(html).not.toMatch(/background check/i);
+		expect(html).not.toMatch(/consent/i);
+	});
+});
+
+describe("the printable templates' default company", () => {
+	// 66.3 FIX-06: an owner who never edits the branding prints a neutral
+	// placeholder, never a company name that reads as TenantFlow's.
+	it.each([
+		["tenant notice", TenantNoticeTemplate],
+		["property inspection", PropertyInspectionTemplate],
+		["maintenance request", MaintenanceRequestTemplate],
+		["rental application", RentalApplicationTemplate],
+	])("is a placeholder on the %s", (_name, Template) => {
+		render(<Template />);
+		expect(payload().branding.companyName).toBe("Your Company Name");
 	});
 });

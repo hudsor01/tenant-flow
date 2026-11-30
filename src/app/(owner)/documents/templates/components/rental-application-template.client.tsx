@@ -18,7 +18,7 @@ import type { BrandingInfo, ClauseItem, CustomField } from "./template-types";
 import { useTemplatePdf } from "./use-template-pdf";
 
 const defaultBranding: BrandingInfo = {
-	companyName: "TenantFlow Properties",
+	companyName: "Your Company Name",
 	logoUrl: null,
 	primaryColor: "oklch(0.35 0.08 250)",
 };
