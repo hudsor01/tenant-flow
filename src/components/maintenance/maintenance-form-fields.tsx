@@ -88,47 +88,53 @@ export function MaintenanceFormFields({
 					onSubmit: unitSelectionSchema,
 				}}
 			>
-				{(field) => (
-					// min-w-0: the form's grid is one auto track, and a Select value is
-					// nowrap, so a long one (a unit or tenant name) would widen the track
-					// past the dialog at 320 instead of clipping in its trigger.
-					<Field className="min-w-0">
-						<FieldLabel id={unitLabelId} htmlFor="unit_id">
-							Unit *
-						</FieldLabel>
-						<Select
-							value={field.state.value ?? ""}
-							onValueChange={field.handleChange}
-						>
-							<SelectTrigger
-								id="unit_id"
-								aria-labelledby={unitLabelId}
-								className="w-full justify-between"
+				{(field) => {
+					const isInvalid =
+						field.state.meta.isTouched && !field.state.meta.isValid;
+					return (
+						// min-w-0: the form's grid is one auto track, and a Select value is
+						// nowrap, so a long one (a unit or tenant name) would widen the track
+						// past the dialog at 320 instead of clipping in its trigger.
+						<Field data-invalid={isInvalid} className="min-w-0">
+							<FieldLabel id={unitLabelId} htmlFor="unit_id">
+								Unit *
+							</FieldLabel>
+							<Select
+								value={field.state.value ?? ""}
+								onValueChange={field.handleChange}
 							>
-								<SelectValue placeholder="Select unit" />
-							</SelectTrigger>
-							<SelectContent>
-								{propertiesData?.map((property: Property) => {
-									const propertyUnits = unitsByProperty.get(property.id) ?? [];
-									if (propertyUnits.length === 0) return null;
-									return (
-										<div key={property.id}>
-											<div className="px-2 py-1.5 text-xs font-semibold text-muted-foreground">
-												{property.name}
+								<SelectTrigger
+									id="unit_id"
+									aria-invalid={isInvalid}
+									aria-labelledby={unitLabelId}
+									className="w-full justify-between"
+								>
+									<SelectValue placeholder="Select unit" />
+								</SelectTrigger>
+								<SelectContent>
+									{propertiesData?.map((property: Property) => {
+										const propertyUnits =
+											unitsByProperty.get(property.id) ?? [];
+										if (propertyUnits.length === 0) return null;
+										return (
+											<div key={property.id}>
+												<div className="px-2 py-1.5 text-xs font-semibold text-muted-foreground">
+													{property.name}
+												</div>
+												{propertyUnits.map((unit: Unit) => (
+													<SelectItem key={unit.id} value={unit.id}>
+														Unit {unit.unit_number}
+													</SelectItem>
+												))}
 											</div>
-											{propertyUnits.map((unit: Unit) => (
-												<SelectItem key={unit.id} value={unit.id}>
-													Unit {unit.unit_number}
-												</SelectItem>
-											))}
-										</div>
-									);
-								})}
-							</SelectContent>
-						</Select>
-						<FieldError errors={field.state.meta.errors} />
-					</Field>
-				)}
+										);
+									})}
+								</SelectContent>
+							</Select>
+							{isInvalid && <FieldError errors={field.state.meta.errors} />}
+						</Field>
+					);
+				}}
 			</form.Field>
 
 			{/* Tenant — pick by name; form stores the tenant.id */}
@@ -139,39 +145,44 @@ export function MaintenanceFormFields({
 					onSubmit: tenantSelectionSchema,
 				}}
 			>
-				{(field) => (
-					<Field className="min-w-0">
-						<FieldLabel id={tenantLabelId} htmlFor="tenant_id">
-							Tenant *
-						</FieldLabel>
-						<Select
-							value={field.state.value ?? ""}
-							onValueChange={field.handleChange}
-						>
-							<SelectTrigger
-								id="tenant_id"
-								aria-labelledby={tenantLabelId}
-								className="w-full justify-between"
+				{(field) => {
+					const isInvalid =
+						field.state.meta.isTouched && !field.state.meta.isValid;
+					return (
+						<Field data-invalid={isInvalid} className="min-w-0">
+							<FieldLabel id={tenantLabelId} htmlFor="tenant_id">
+								Tenant *
+							</FieldLabel>
+							<Select
+								value={field.state.value ?? ""}
+								onValueChange={field.handleChange}
 							>
-								<SelectValue placeholder="Select tenant" />
-							</SelectTrigger>
-							<SelectContent>
-								{tenants.length === 0 ? (
-									<div className="px-2 py-1.5 text-xs text-muted-foreground">
-										No tenants yet — add one from the Tenants tab first.
-									</div>
-								) : (
-									tenants.map((tenant) => (
-										<SelectItem key={tenant.id} value={tenant.id}>
-											{optionLabel(tenant)}
-										</SelectItem>
-									))
-								)}
-							</SelectContent>
-						</Select>
-						<FieldError errors={field.state.meta.errors} />
-					</Field>
-				)}
+								<SelectTrigger
+									aria-invalid={isInvalid}
+									id="tenant_id"
+									aria-labelledby={tenantLabelId}
+									className="w-full justify-between"
+								>
+									<SelectValue placeholder="Select tenant" />
+								</SelectTrigger>
+								<SelectContent>
+									{tenants.length === 0 ? (
+										<div className="px-2 py-1.5 text-xs text-muted-foreground">
+											No tenants yet — add one from the Tenants tab first.
+										</div>
+									) : (
+										tenants.map((tenant) => (
+											<SelectItem key={tenant.id} value={tenant.id}>
+												{optionLabel(tenant)}
+											</SelectItem>
+										))
+									)}
+								</SelectContent>
+							</Select>
+							{isInvalid && <FieldError errors={field.state.meta.errors} />}
+						</Field>
+					);
+				}}
 			</form.Field>
 
 			{/* Title Field */}
@@ -185,23 +196,28 @@ export function MaintenanceFormFields({
 					onSubmit: maintenanceRequestCreateSchema.shape.title.unwrap(),
 				}}
 			>
-				{(field) => (
-					<Field>
-						<FieldLabel htmlFor="title">Title *</FieldLabel>
-						<Input
-							id="title"
-							name="title"
-							autoFocus
-							placeholder="Kitchen faucet leak"
-							value={field.state.value ?? ""}
-							onChange={(e: ChangeEvent<HTMLInputElement>) =>
-								field.handleChange(e.target.value)
-							}
-							onBlur={field.handleBlur}
-						/>
-						<FieldError errors={field.state.meta.errors} />
-					</Field>
-				)}
+				{(field) => {
+					const isInvalid =
+						field.state.meta.isTouched && !field.state.meta.isValid;
+					return (
+						<Field data-invalid={isInvalid}>
+							<FieldLabel htmlFor="title">Title *</FieldLabel>
+							<Input
+								id="title"
+								name="title"
+								autoFocus
+								placeholder="Kitchen faucet leak"
+								value={field.state.value ?? ""}
+								onChange={(e: ChangeEvent<HTMLInputElement>) =>
+									field.handleChange(e.target.value)
+								}
+								onBlur={field.handleBlur}
+								aria-invalid={isInvalid}
+							/>
+							{isInvalid && <FieldError errors={field.state.meta.errors} />}
+						</Field>
+					);
+				}}
 			</form.Field>
 
 			{/* Description Field */}
@@ -212,69 +228,83 @@ export function MaintenanceFormFields({
 					onSubmit: maintenanceRequestCreateSchema.shape.description,
 				}}
 			>
-				{(field) => (
-					<Field>
-						<FieldLabel htmlFor="description">Description *</FieldLabel>
-						<Textarea
-							id="description"
-							name="description"
-							placeholder="Describe the issue in detail"
-							rows={4}
-							value={field.state.value ?? ""}
-							onChange={(e: ChangeEvent<HTMLTextAreaElement>) =>
-								field.handleChange(e.target.value)
-							}
-							onBlur={field.handleBlur}
-						/>
-						<FieldError errors={field.state.meta.errors} />
-					</Field>
-				)}
+				{(field) => {
+					const isInvalid =
+						field.state.meta.isTouched && !field.state.meta.isValid;
+					return (
+						<Field data-invalid={isInvalid}>
+							<FieldLabel htmlFor="description">Description *</FieldLabel>
+							<Textarea
+								id="description"
+								name="description"
+								placeholder="Describe the issue in detail"
+								rows={4}
+								value={field.state.value ?? ""}
+								onChange={(e: ChangeEvent<HTMLTextAreaElement>) =>
+									field.handleChange(e.target.value)
+								}
+								onBlur={field.handleBlur}
+								aria-invalid={isInvalid}
+							/>
+							{isInvalid && <FieldError errors={field.state.meta.errors} />}
+						</Field>
+					);
+				}}
 			</form.Field>
 
 			{/* Priority Field */}
 			<form.Field name="priority">
-				{(field) => (
-					<Field>
-						<FieldLabel htmlFor="priority">Priority *</FieldLabel>
-						<Select
-							value={field.state.value ?? ""}
-							onValueChange={(value: string) =>
-								field.handleChange(value as MaintenancePriority)
-							}
-						>
-							<SelectTrigger id="priority">
-								<SelectValue placeholder="Select priority level" />
-							</SelectTrigger>
-							<SelectContent>
-								{MAINTENANCE_PRIORITY_OPTIONS.map((option) => (
-									<SelectItem key={option.value} value={option.value}>
-										{option.label}
-									</SelectItem>
-								))}
-							</SelectContent>
-						</Select>
-						<FieldError errors={field.state.meta.errors} />
-					</Field>
-				)}
+				{(field) => {
+					const isInvalid =
+						field.state.meta.isTouched && !field.state.meta.isValid;
+					return (
+						<Field data-invalid={isInvalid}>
+							<FieldLabel htmlFor="priority">Priority *</FieldLabel>
+							<Select
+								value={field.state.value ?? ""}
+								onValueChange={(value: string) =>
+									field.handleChange(value as MaintenancePriority)
+								}
+							>
+								<SelectTrigger aria-invalid={isInvalid} id="priority">
+									<SelectValue placeholder="Select priority level" />
+								</SelectTrigger>
+								<SelectContent>
+									{MAINTENANCE_PRIORITY_OPTIONS.map((option) => (
+										<SelectItem key={option.value} value={option.value}>
+											{option.label}
+										</SelectItem>
+									))}
+								</SelectContent>
+							</Select>
+							{isInvalid && <FieldError errors={field.state.meta.errors} />}
+						</Field>
+					);
+				}}
 			</form.Field>
 
 			{/* Vendor — one of the owner's active vendors, or none */}
 			<form.Field name="vendor_id">
-				{(field) => (
-					<Field className="min-w-0">
-						<FieldLabel id={vendorLabelId} htmlFor="vendor_id">
-							Vendor (optional)
-						</FieldLabel>
-						<VendorSelect
-							id="vendor_id"
-							aria-labelledby={vendorLabelId}
-							value={field.state.value || null}
-							currentVendorName={currentVendorName}
-							onChange={(vendorId) => field.handleChange(vendorId ?? "")}
-						/>
-						<FieldError errors={field.state.meta.errors} />
-					</Field>
-				)}
+				{(field) => {
+					const isInvalid =
+						field.state.meta.isTouched && !field.state.meta.isValid;
+					return (
+						<Field data-invalid={isInvalid} className="min-w-0">
+							<FieldLabel id={vendorLabelId} htmlFor="vendor_id">
+								Vendor (optional)
+							</FieldLabel>
+							<VendorSelect
+								id="vendor_id"
+								aria-labelledby={vendorLabelId}
+								aria-invalid={isInvalid}
+								value={field.state.value || null}
+								currentVendorName={currentVendorName}
+								onChange={(vendorId) => field.handleChange(vendorId ?? "")}
+							/>
+							{isInvalid && <FieldError errors={field.state.meta.errors} />}
+						</Field>
+					);
+				}}
 			</form.Field>
 
 			{/* Estimated Cost Field */}
@@ -289,49 +319,59 @@ export function MaintenanceFormFields({
 					onSubmit: optionalWholeDollarStringSchema,
 				}}
 			>
-				{(field) => (
-					<Field>
-						<FieldLabel htmlFor="estimated_cost">
-							Estimated Cost (optional)
-						</FieldLabel>
-						<Input
-							id="estimated_cost"
-							name="estimated_cost"
-							type="number"
-							min="0"
-							step="1"
-							placeholder="0"
-							value={field.state.value ?? ""}
-							onChange={(e: ChangeEvent<HTMLInputElement>) =>
-								field.handleChange(e.target.value)
-							}
-							onBlur={field.handleBlur}
-						/>
-						<FieldError errors={field.state.meta.errors} />
-					</Field>
-				)}
+				{(field) => {
+					const isInvalid =
+						field.state.meta.isTouched && !field.state.meta.isValid;
+					return (
+						<Field data-invalid={isInvalid}>
+							<FieldLabel htmlFor="estimated_cost">
+								Estimated Cost (optional)
+							</FieldLabel>
+							<Input
+								id="estimated_cost"
+								name="estimated_cost"
+								type="number"
+								min="0"
+								step="1"
+								placeholder="0"
+								value={field.state.value ?? ""}
+								onChange={(e: ChangeEvent<HTMLInputElement>) =>
+									field.handleChange(e.target.value)
+								}
+								onBlur={field.handleBlur}
+								aria-invalid={isInvalid}
+							/>
+							{isInvalid && <FieldError errors={field.state.meta.errors} />}
+						</Field>
+					);
+				}}
 			</form.Field>
 
 			{/* Scheduled Date Field */}
 			<form.Field name="scheduled_date">
-				{(field) => (
-					<Field>
-						<FieldLabel htmlFor="scheduled_date">
-							Scheduled Date (optional)
-						</FieldLabel>
-						<Input
-							id="scheduled_date"
-							name="scheduled_date"
-							type="date"
-							value={field.state.value ?? ""}
-							onChange={(e: ChangeEvent<HTMLInputElement>) =>
-								field.handleChange(e.target.value)
-							}
-							onBlur={field.handleBlur}
-						/>
-						<FieldError errors={field.state.meta.errors} />
-					</Field>
-				)}
+				{(field) => {
+					const isInvalid =
+						field.state.meta.isTouched && !field.state.meta.isValid;
+					return (
+						<Field data-invalid={isInvalid}>
+							<FieldLabel htmlFor="scheduled_date">
+								Scheduled Date (optional)
+							</FieldLabel>
+							<Input
+								id="scheduled_date"
+								name="scheduled_date"
+								type="date"
+								value={field.state.value ?? ""}
+								onChange={(e: ChangeEvent<HTMLInputElement>) =>
+									field.handleChange(e.target.value)
+								}
+								onBlur={field.handleBlur}
+								aria-invalid={isInvalid}
+							/>
+							{isInvalid && <FieldError errors={field.state.meta.errors} />}
+						</Field>
+					);
+				}}
 			</form.Field>
 		</>
 	);

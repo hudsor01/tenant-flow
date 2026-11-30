@@ -209,14 +209,20 @@ function InvalidHarness() {
 }
 
 describe("bound fields mark an invalid control (F33)", () => {
+	// shadcn's TanStack Form guide: isInvalid = isTouched && !isValid, set as
+	// data-invalid on Field and aria-invalid on the control, with FieldError
+	// rendered only while invalid.
 	it("leaves an untouched field unmarked", () => {
 		render(<InvalidHarness />);
 		const email = screen.getByLabelText("Email");
-		expect(email).not.toHaveAttribute("aria-invalid");
-		expect(email).toHaveAttribute("aria-describedby", "email-description");
+		expect(email).toHaveAttribute("aria-invalid", "false");
+		expect(email.closest('[data-slot="field"]')).toHaveAttribute(
+			"data-invalid",
+			"false",
+		);
 	});
 
-	it("marks a touched invalid field and points at its message", async () => {
+	it("marks a touched invalid field and shows its message", async () => {
 		const user = userEvent.setup();
 		render(<InvalidHarness />);
 		const email = screen.getByLabelText("Email");
@@ -224,17 +230,11 @@ describe("bound fields mark an invalid control (F33)", () => {
 		await user.tab();
 
 		expect(email).toHaveAttribute("aria-invalid", "true");
-		expect(email.getAttribute("aria-describedby")?.split(" ")).toEqual([
-			"email-description",
-			"email-error",
-		]);
-		expect(document.getElementById("email-error")).toHaveTextContent(
-			"Enter a valid email",
-		);
 		expect(email.closest('[data-slot="field"]')).toHaveAttribute(
 			"data-invalid",
 			"true",
 		);
+		expect(screen.getByText("Enter a valid email")).toBeInTheDocument();
 	});
 
 	it("clears the mark once the value is valid", async () => {
@@ -246,7 +246,7 @@ describe("bound fields mark an invalid control (F33)", () => {
 		await user.tab();
 		expect(note).toHaveAttribute("aria-invalid", "true");
 		await user.type(note, "Leak");
-		expect(note).not.toHaveAttribute("aria-invalid");
-		expect(note).not.toHaveAttribute("aria-describedby");
+		expect(note).toHaveAttribute("aria-invalid", "false");
+		expect(screen.queryByText("Note is required")).toBeNull();
 	});
 });

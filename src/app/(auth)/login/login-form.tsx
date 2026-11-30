@@ -57,75 +57,85 @@ export function LoginForm({
 
 			{/* Email Field */}
 			<form.Field name="email">
-				{(field) => (
-					<Field>
-						<FieldLabel htmlFor="email">Email address</FieldLabel>
-						<InputGroup>
-							<InputGroupAddon align="inline-start">
-								<Mail />
-							</InputGroupAddon>
-							<InputGroupInput
-								id="email"
-								data-testid="email-input"
-								type="email"
-								placeholder="Enter your email"
-								autoComplete="email"
-								autoFocus
-								value={field.state.value}
-								onChange={(e) => field.handleChange(e.target.value)}
-								onBlur={field.handleBlur}
-								disabled={isSubmitting || form.state.isSubmitting}
-								aria-invalid={field.state.meta.errors.length > 0}
-							/>
-						</InputGroup>
-						<FieldError>
-							{field.state.meta.errors.length
-								? getFieldErrorMessage(field.state.meta.errors)
-								: null}
-						</FieldError>
-					</Field>
-				)}
+				{(field) => {
+					// Login validates on submit; its errors show once reported,
+					// touched or not (shadcn Field: data-invalid + aria-invalid).
+					const isInvalid = field.state.meta.errors.length > 0;
+					return (
+						<Field data-invalid={isInvalid}>
+							<FieldLabel htmlFor="email">Email address</FieldLabel>
+							<InputGroup>
+								<InputGroupAddon align="inline-start">
+									<Mail />
+								</InputGroupAddon>
+								<InputGroupInput
+									id="email"
+									data-testid="email-input"
+									type="email"
+									placeholder="Enter your email"
+									autoComplete="email"
+									autoFocus
+									value={field.state.value}
+									onChange={(e) => field.handleChange(e.target.value)}
+									onBlur={field.handleBlur}
+									disabled={isSubmitting || form.state.isSubmitting}
+									aria-invalid={isInvalid}
+								/>
+							</InputGroup>
+							<FieldError>
+								{isInvalid
+									? getFieldErrorMessage(field.state.meta.errors)
+									: null}
+							</FieldError>
+						</Field>
+					);
+				}}
 			</form.Field>
 
 			{/* Password Field */}
 			<form.Field name="password">
-				{(field) => (
-					<Field>
-						<FieldLabel htmlFor="password">Password</FieldLabel>
-						<InputGroup>
-							<InputGroupInput
-								id="password"
-								data-testid="password-input"
-								type={showPassword ? "text" : "password"}
-								placeholder="Enter your password"
-								autoComplete="current-password"
-								value={field.state.value}
-								onChange={(e) => field.handleChange(e.target.value)}
-								onBlur={field.handleBlur}
-								disabled={isSubmitting || form.state.isSubmitting}
-								aria-invalid={field.state.meta.errors.length > 0}
-							/>
-							<InputGroupAddon align="inline-end">
-								<button
-									type="button"
-									onClick={() => setShowPassword(!showPassword)}
-									className="text-muted-foreground hover:text-foreground transition-colors"
-									tabIndex={-1}
-								>
-									{showPassword ? <EyeOff /> : <Eye />}
-									<span className="sr-only">
-										{showPassword ? "Hide" : "Show"} password
-									</span>
-								</button>
-							</InputGroupAddon>
-						</InputGroup>
-						<FieldError>
-							{field.state.meta.errors.length
-								? getFieldErrorMessage(field.state.meta.errors)
-								: null}
-						</FieldError>
-					</Field>
-				)}
+				{(field) => {
+					// Login validates on submit; its errors show once reported,
+					// touched or not (shadcn Field: data-invalid + aria-invalid).
+					const isInvalid = field.state.meta.errors.length > 0;
+					return (
+						<Field data-invalid={isInvalid}>
+							<FieldLabel htmlFor="password">Password</FieldLabel>
+							<InputGroup>
+								<InputGroupInput
+									id="password"
+									data-testid="password-input"
+									type={showPassword ? "text" : "password"}
+									placeholder="Enter your password"
+									autoComplete="current-password"
+									value={field.state.value}
+									onChange={(e) => field.handleChange(e.target.value)}
+									onBlur={field.handleBlur}
+									disabled={isSubmitting || form.state.isSubmitting}
+									aria-invalid={isInvalid}
+								/>
+								<InputGroupAddon align="inline-end">
+									<button
+										type="button"
+										onClick={() => setShowPassword(!showPassword)}
+										className="text-muted-foreground hover:text-foreground transition-colors"
+										tabIndex={-1}
+									>
+										{showPassword ? <EyeOff /> : <Eye />}
+										<span className="sr-only">
+											{showPassword ? "Hide" : "Show"} password
+										</span>
+									</button>
+								</InputGroupAddon>
+							</InputGroup>
+							<FieldError>
+								{isInvalid
+									? getFieldErrorMessage(field.state.meta.errors)
+									: null}
+							</FieldError>
+						</Field>
+					);
+				}}
 			</form.Field>
 
 			{/* Submit Button */}

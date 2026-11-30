@@ -149,10 +149,11 @@ export function TermsStep({
 
 				{/* Dates */}
 				<div className="grid grid-cols-1 gap-4 @min-[24rem]/terms-step:grid-cols-2">
-					<Field>
+					<Field data-invalid={Boolean(errors?.start_date)}>
 						<FieldLabel htmlFor="start_date">Start Date *</FieldLabel>
 						<Input
 							id="start_date"
+							aria-invalid={Boolean(errors?.start_date)}
 							type="date"
 							value={data.start_date ?? ""}
 							onChange={(e) => handleStartDateChange(e.target.value)}
@@ -161,10 +162,11 @@ export function TermsStep({
 							<FieldError>{errors.start_date}</FieldError>
 						) : null}
 					</Field>
-					<Field>
+					<Field data-invalid={Boolean(errors?.end_date)}>
 						<FieldLabel htmlFor="end_date">End Date *</FieldLabel>
 						<Input
 							id="end_date"
+							aria-invalid={Boolean(errors?.end_date)}
 							type="date"
 							value={data.end_date ?? ""}
 							onChange={(e) => handleEndDateChange(e.target.value)}
@@ -183,10 +185,11 @@ export function TermsStep({
 			<FieldGroup>
 				<h4 className="font-medium">Financial Terms</h4>
 				<div className="grid grid-cols-1 gap-4 @min-[24rem]/terms-step:grid-cols-2">
-					<Field>
+					<Field data-invalid={Boolean(errors?.rent_amount)}>
 						<FieldLabel htmlFor="rent_amount">Monthly Rent ($) *</FieldLabel>
 						<Input
 							id="rent_amount"
+							aria-invalid={Boolean(errors?.rent_amount)}
 							type="text"
 							inputMode="numeric"
 							placeholder="e.g. 1500"
@@ -199,12 +202,13 @@ export function TermsStep({
 							<FieldError>{errors.rent_amount}</FieldError>
 						) : null}
 					</Field>
-					<Field>
+					<Field data-invalid={Boolean(errors?.security_deposit)}>
 						<FieldLabel htmlFor="security_deposit">
 							Security Deposit ($)
 						</FieldLabel>
 						<Input
 							id="security_deposit"
+							aria-invalid={Boolean(errors?.security_deposit)}
 							type="text"
 							inputMode="numeric"
 							placeholder="0"
@@ -221,10 +225,11 @@ export function TermsStep({
 				</div>
 
 				<div className="grid grid-cols-1 gap-4 @min-[24rem]/terms-step:grid-cols-2 @min-[36rem]/terms-step:grid-cols-3">
-					<Field>
+					<Field data-invalid={Boolean(errors?.payment_day)}>
 						<FieldLabel htmlFor="payment_day">Monthly Due Date *</FieldLabel>
 						<Input
 							id="payment_day"
+							aria-invalid={Boolean(errors?.payment_day)}
 							type="text"
 							inputMode="numeric"
 							placeholder="1"
@@ -238,12 +243,13 @@ export function TermsStep({
 							<FieldError>{errors.payment_day}</FieldError>
 						) : null}
 					</Field>
-					<Field>
+					<Field data-invalid={Boolean(errors?.grace_period_days)}>
 						<FieldLabel htmlFor="grace_period_days">
 							Grace Period (days)
 						</FieldLabel>
 						<Input
 							id="grace_period_days"
+							aria-invalid={Boolean(errors?.grace_period_days)}
 							type="text"
 							inputMode="numeric"
 							placeholder="3"
@@ -257,10 +263,11 @@ export function TermsStep({
 							<FieldError>{errors.grace_period_days}</FieldError>
 						) : null}
 					</Field>
-					<Field>
+					<Field data-invalid={Boolean(errors?.late_fee_amount)}>
 						<FieldLabel htmlFor="late_fee_amount">Late Fee ($)</FieldLabel>
 						<Input
 							id="late_fee_amount"
+							aria-invalid={Boolean(errors?.late_fee_amount)}
 							type="text"
 							inputMode="numeric"
 							placeholder="0"

@@ -181,6 +181,7 @@ export function SelectionStep({
 								<ComboboxInput
 									id="property"
 									aria-labelledby="property-label"
+									aria-invalid={Boolean(errors?.property_id)}
 									placeholder="Search properties..."
 									autoFocus
 								/>
@@ -243,6 +244,7 @@ export function SelectionStep({
 								<ComboboxInput
 									id="unit"
 									aria-labelledby="unit-label"
+									aria-invalid={Boolean(errors?.unit_id)}
 									placeholder="Search units..."
 								/>
 								<ComboboxTrigger aria-label="Show units" />
@@ -312,6 +314,7 @@ export function SelectionStep({
 								<ComboboxInput
 									id="tenant"
 									aria-labelledby="tenant-label"
+									aria-invalid={Boolean(errors?.primary_tenant_id)}
 									placeholder="Search tenants..."
 								/>
 								<ComboboxTrigger aria-label="Show tenants" />

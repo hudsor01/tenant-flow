@@ -95,6 +95,7 @@ export function DetailsStep({ data, onChange, errors }: DetailsStepProps) {
 						<Label htmlFor="max_occupants">Maximum Occupants</Label>
 						<Input
 							id="max_occupants"
+							aria-invalid={Boolean(errors?.max_occupants)}
 							type="number"
 							min="1"
 							max="20"
@@ -158,6 +159,7 @@ export function DetailsStep({ data, onChange, errors }: DetailsStepProps) {
 							<Label htmlFor="pet_deposit">Pet Deposit ($)</Label>
 							<Input
 								id="pet_deposit"
+								aria-invalid={Boolean(errors?.pet_deposit)}
 								type="number"
 								step="1"
 								min="0"
@@ -175,6 +177,7 @@ export function DetailsStep({ data, onChange, errors }: DetailsStepProps) {
 							<Label htmlFor="pet_rent">Monthly Pet Rent ($)</Label>
 							<Input
 								id="pet_rent"
+								aria-invalid={Boolean(errors?.pet_rent)}
 								type="number"
 								step="1"
 								min="0"
@@ -226,6 +229,7 @@ export function DetailsStep({ data, onChange, errors }: DetailsStepProps) {
 								<div key={utility.value} className="flex items-center gap-2">
 									<Checkbox
 										id={`tenant-${utility.value}`}
+										aria-invalid={Boolean(errors?.tenant_responsible_utilities)}
 										checked={(data.tenant_responsible_utilities || []).includes(
 											utility.value,
 										)}
@@ -256,6 +260,7 @@ export function DetailsStep({ data, onChange, errors }: DetailsStepProps) {
 				<Label htmlFor="property_rules">Property Rules</Label>
 				<Textarea
 					id="property_rules"
+					aria-invalid={Boolean(errors?.property_rules)}
 					placeholder="Enter any additional property rules or restrictions..."
 					rows={4}
 					maxLength={5000}
@@ -297,6 +302,9 @@ export function DetailsStep({ data, onChange, errors }: DetailsStepProps) {
 							<div className="flex items-center gap-2 pl-6">
 								<Checkbox
 									id="lead_paint_disclosure_acknowledged"
+									aria-invalid={Boolean(
+										errors?.lead_paint_disclosure_acknowledged,
+									)}
 									checked={data.lead_paint_disclosure_acknowledged || false}
 									onCheckedChange={(checked) =>
 										handleChange(

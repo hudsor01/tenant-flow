@@ -71,9 +71,10 @@ export function LedgerDateField({
 	const [open, setOpen] = useState(false);
 	const fieldId = id ?? field.name;
 	const selected = fromLedgerDateString(field.state.value);
+	const isInvalid = field.state.meta.isTouched && !field.state.meta.isValid;
 
 	return (
-		<Field>
+		<Field data-invalid={isInvalid}>
 			<FieldLabel htmlFor={fieldId}>{label}</FieldLabel>
 			<Popover open={open} onOpenChange={setOpen}>
 				<PopoverTrigger asChild>
@@ -86,6 +87,7 @@ export function LedgerDateField({
 						// forms convention: autoFocus the primary input).
 						autoFocus={autoFocus}
 						onBlur={field.handleBlur}
+						aria-invalid={isInvalid}
 						className={cn(
 							"w-full justify-start font-normal",
 							!selected && "text-muted-foreground",
@@ -109,9 +111,7 @@ export function LedgerDateField({
 				</PopoverContent>
 			</Popover>
 			{description ? <FieldDescription>{description}</FieldDescription> : null}
-			<FieldError
-				errors={field.state.meta.isTouched ? field.state.meta.errors : []}
-			/>
+			{isInvalid && <FieldError errors={field.state.meta.errors} />}
 		</Field>
 	);
 }

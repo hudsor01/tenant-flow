@@ -3,7 +3,6 @@
 import type { ComponentProps } from "react";
 import { Field, FieldError, FieldLabel } from "#components/ui/field";
 import { Input } from "#components/ui/input";
-import { useFieldValidity } from "../field-validity";
 import { useFieldContext } from "../form-contexts";
 
 type DateFieldProps = Omit<
@@ -17,12 +16,9 @@ type DateFieldProps = Omit<
 export function DateField({ label, id, ...inputProps }: DateFieldProps) {
 	const field = useFieldContext<string>();
 	const fieldId = id ?? field.name;
-	const { errors, invalid, errorId, controlProps } = useFieldValidity(
-		fieldId,
-		false,
-	);
+	const isInvalid = field.state.meta.isTouched && !field.state.meta.isValid;
 	return (
-		<Field data-invalid={invalid || undefined}>
+		<Field data-invalid={isInvalid}>
 			<FieldLabel htmlFor={fieldId}>{label}</FieldLabel>
 			<Input
 				id={fieldId}
@@ -31,10 +27,10 @@ export function DateField({ label, id, ...inputProps }: DateFieldProps) {
 				value={field.state.value}
 				onChange={(event) => field.handleChange(event.target.value)}
 				onBlur={field.handleBlur}
-				{...controlProps}
+				aria-invalid={isInvalid}
 				{...inputProps}
 			/>
-			<FieldError id={errorId} errors={errors} />
+			{isInvalid && <FieldError errors={field.state.meta.errors} />}
 		</Field>
 	);
 }

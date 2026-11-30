@@ -3,7 +3,6 @@
 import type { ComponentProps } from "react";
 import { Field, FieldError, FieldLabel } from "#components/ui/field";
 import { Input } from "#components/ui/input";
-import { useFieldValidity } from "../field-validity";
 import { useFieldContext } from "../form-contexts";
 
 type NumberFieldProps = Omit<
@@ -20,12 +19,9 @@ type NumberFieldProps = Omit<
 export function NumberField({ label, id, ...inputProps }: NumberFieldProps) {
 	const field = useFieldContext<number | null>();
 	const fieldId = id ?? field.name;
-	const { errors, invalid, errorId, controlProps } = useFieldValidity(
-		fieldId,
-		false,
-	);
+	const isInvalid = field.state.meta.isTouched && !field.state.meta.isValid;
 	return (
-		<Field data-invalid={invalid || undefined}>
+		<Field data-invalid={isInvalid}>
 			<FieldLabel htmlFor={fieldId}>{label}</FieldLabel>
 			<Input
 				id={fieldId}
@@ -43,10 +39,10 @@ export function NumberField({ label, id, ...inputProps }: NumberFieldProps) {
 					);
 				}}
 				onBlur={field.handleBlur}
-				{...controlProps}
+				aria-invalid={isInvalid}
 				{...inputProps}
 			/>
-			<FieldError id={errorId} errors={errors} />
+			{isInvalid && <FieldError errors={field.state.meta.errors} />}
 		</Field>
 	);
 }

@@ -60,6 +60,9 @@ function ComboboxAnchor({
 			data-slot="combobox-anchor"
 			className={cn(
 				"relative flex h-9 w-full items-center justify-between gap-2 rounded-md border border-input bg-transparent px-3 py-2 shadow-xs data-focused:ring-1 data-focused:ring-ring",
+				// Error state, as InputGroup draws it: the anchor is the visible box
+				// around the input that carries aria-invalid.
+				"has-[input[aria-invalid=true]]:ring-destructive-text has-[input[aria-invalid=true]]:border-destructive",
 				className,
 			)}
 			{...props}

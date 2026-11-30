@@ -31,6 +31,7 @@ interface VendorSelectProps {
 	currentVendorName?: string | null | undefined;
 	disabled?: boolean | undefined;
 	"aria-labelledby"?: string | undefined;
+	"aria-invalid"?: boolean | undefined;
 	className?: string | undefined;
 }
 
@@ -45,6 +46,7 @@ export function VendorSelect({
 	currentVendorName,
 	disabled,
 	"aria-labelledby": ariaLabelledBy,
+	"aria-invalid": ariaInvalid,
 	className,
 }: VendorSelectProps) {
 	const { data: vendors, isLoading } = useQuery(vendorQueries.allActive());
@@ -61,6 +63,7 @@ export function VendorSelect({
 			<SelectTrigger
 				id={id}
 				aria-labelledby={ariaLabelledBy}
+				aria-invalid={ariaInvalid}
 				className={cn("w-full justify-between", className)}
 			>
 				<SelectValue placeholder="No vendor" />

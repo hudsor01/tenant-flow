@@ -13,7 +13,6 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "#components/ui/select";
-import { useFieldValidity } from "../field-validity";
 import { useFieldContext } from "../form-contexts";
 
 type SelectFieldProps = {
@@ -40,10 +39,9 @@ export function SelectField({
 }: SelectFieldProps) {
 	const field = useFieldContext<string>();
 	const fieldId = id ?? field.name;
-	const { errors, invalid, errorId, descriptionId, controlProps } =
-		useFieldValidity(fieldId, Boolean(description));
+	const isInvalid = field.state.meta.isTouched && !field.state.meta.isValid;
 	return (
-		<Field data-invalid={invalid || undefined}>
+		<Field data-invalid={isInvalid}>
 			<FieldLabel htmlFor={fieldId}>{label}</FieldLabel>
 			<Select
 				value={field.state.value}
@@ -53,7 +51,7 @@ export function SelectField({
 				}}
 				disabled={disabled ?? false}
 			>
-				<SelectTrigger id={fieldId} {...controlProps}>
+				<SelectTrigger id={fieldId} aria-invalid={isInvalid}>
 					<SelectValue placeholder={placeholder} />
 				</SelectTrigger>
 				<SelectContent>
@@ -68,10 +66,8 @@ export function SelectField({
 					))}
 				</SelectContent>
 			</Select>
-			{description ? (
-				<FieldDescription id={descriptionId}>{description}</FieldDescription>
-			) : null}
-			<FieldError id={errorId} errors={errors} />
+			{description ? <FieldDescription>{description}</FieldDescription> : null}
+			{isInvalid && <FieldError errors={field.state.meta.errors} />}
 		</Field>
 	);
 }

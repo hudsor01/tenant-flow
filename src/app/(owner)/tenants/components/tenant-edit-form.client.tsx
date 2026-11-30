@@ -155,27 +155,30 @@ function TenantEditFormContent({ id }: TenantEditFormProps) {
 
 			{/* Relationship has no leading icon — InputGroup kept inline. */}
 			<form.AppField name="emergency_contact_relationship">
-				{(field) => (
-					<Field>
-						<FieldLabel htmlFor="emergency_contact_relationship">
-							Relationship
-						</FieldLabel>
-						<InputGroup>
-							<InputGroupInput
-								id="emergency_contact_relationship"
-								value={field.state.value}
-								onChange={(e: ChangeEvent<HTMLInputElement>) =>
-									field.handleChange(e.target.value)
-								}
-								onBlur={field.handleBlur}
-								placeholder="e.g., Mother, Spouse, Friend"
-							/>
-						</InputGroup>
-						{field.state.meta.isTouched ? (
-							<FieldError errors={field.state.meta.errors} />
-						) : null}
-					</Field>
-				)}
+				{(field) => {
+					const isInvalid =
+						field.state.meta.isTouched && !field.state.meta.isValid;
+					return (
+						<Field data-invalid={isInvalid}>
+							<FieldLabel htmlFor="emergency_contact_relationship">
+								Relationship
+							</FieldLabel>
+							<InputGroup>
+								<InputGroupInput
+									id="emergency_contact_relationship"
+									value={field.state.value}
+									onChange={(e: ChangeEvent<HTMLInputElement>) =>
+										field.handleChange(e.target.value)
+									}
+									onBlur={field.handleBlur}
+									placeholder="e.g., Mother, Spouse, Friend"
+									aria-invalid={isInvalid}
+								/>
+							</InputGroup>
+							{isInvalid && <FieldError errors={field.state.meta.errors} />}
+						</Field>
+					);
+				}}
 			</form.AppField>
 			{/* The page or dialog draws the title (FormPage / RouteModal, QA
 			    2026-11-29 F12), so the form renders fields and actions only. */}

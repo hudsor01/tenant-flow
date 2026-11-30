@@ -46,7 +46,7 @@ export function ContactFormFields({
 	return (
 		<>
 			<div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-				<Field>
+				<Field data-invalid={Boolean(errors.name)}>
 					<FieldLabel htmlFor="name">Full Name *</FieldLabel>
 					<InputGroup>
 						<InputGroupAddon align="inline-start">
@@ -64,13 +64,13 @@ export function ContactFormFields({
 							}
 							placeholder="Jane Doe"
 							required
-							className={errors.name ? "border-destructive" : ""}
+							aria-invalid={Boolean(errors.name)}
 						/>
 					</InputGroup>
 					{errors.name && <FieldError>{errors.name}</FieldError>}
 				</Field>
 
-				<Field>
+				<Field data-invalid={Boolean(errors.email)}>
 					<FieldLabel htmlFor="email">Email Address *</FieldLabel>
 					<InputGroup>
 						<InputGroupAddon align="inline-start">
@@ -87,7 +87,7 @@ export function ContactFormFields({
 							}
 							placeholder="jane@example.com"
 							required
-							className={errors.email ? "border-destructive" : ""}
+							aria-invalid={Boolean(errors.email)}
 						/>
 					</InputGroup>
 					{errors.email && <FieldError>{errors.email}</FieldError>}
@@ -95,7 +95,7 @@ export function ContactFormFields({
 			</div>
 
 			<div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-				<Field>
+				<Field data-invalid={Boolean(errors.company)}>
 					<FieldLabel htmlFor="company">Business name (optional)</FieldLabel>
 					<Input
 						id="company"
@@ -108,12 +108,12 @@ export function ContactFormFields({
 							onInputChange("company", e.target.value)
 						}
 						placeholder="Doe Rentals LLC"
-						className={errors.company ? "border-destructive" : ""}
+						aria-invalid={Boolean(errors.company)}
 					/>
 					{errors.company && <FieldError>{errors.company}</FieldError>}
 				</Field>
 
-				<Field>
+				<Field data-invalid={Boolean(errors.phone)}>
 					<FieldLabel htmlFor="phone">Phone Number</FieldLabel>
 					<InputGroup>
 						<InputGroupAddon align="inline-start">
@@ -130,14 +130,14 @@ export function ContactFormFields({
 								onInputChange("phone", e.target.value)
 							}
 							placeholder="+1 (555) 123-4567"
-							className={errors.phone ? "border-destructive" : ""}
+							aria-invalid={Boolean(errors.phone)}
 						/>
 					</InputGroup>
 					{errors.phone && <FieldError>{errors.phone}</FieldError>}
 				</Field>
 			</div>
 
-			<Field>
+			<Field data-invalid={Boolean(errors.subject)}>
 				<FieldLabel htmlFor="subject">I&apos;m interested in... *</FieldLabel>
 				<Select
 					name="subject"
@@ -145,10 +145,7 @@ export function ContactFormFields({
 					onValueChange={(value: string) => onInputChange("subject", value)}
 					required
 				>
-					<SelectTrigger
-						id="subject"
-						className={errors.subject ? "border-destructive" : ""}
-					>
+					<SelectTrigger id="subject" aria-invalid={Boolean(errors.subject)}>
 						<SelectValue placeholder="What brings you to TenantFlow?" />
 					</SelectTrigger>
 					<SelectContent>
@@ -194,7 +191,7 @@ export function ContactFormFields({
 				</Select>
 			</Field>
 
-			<Field>
+			<Field data-invalid={Boolean(errors.message)}>
 				<FieldLabel htmlFor="message">How can we help? *</FieldLabel>
 				<Textarea
 					id="message"
@@ -212,7 +209,8 @@ export function ContactFormFields({
 					}
 					required
 					rows={5}
-					className={`resize-none ${errors.message ? "border-destructive" : ""}`}
+					className="resize-none"
+					aria-invalid={Boolean(errors.message)}
 				/>
 				{asksForTime && !errors.message ? (
 					<FieldDescription>

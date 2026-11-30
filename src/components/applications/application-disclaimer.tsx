@@ -63,41 +63,48 @@ export const ApplicationAttestation = withForm({
 	render: function ApplicationAttestation({ form }) {
 		return (
 			<form.Field name="certified">
-				{(field) => (
-					<div className="flex flex-col gap-2">
-						{/* items-start, not the primitive's items-center: the label wraps
+				{(field) => {
+					const isInvalid =
+						field.state.meta.isTouched && !field.state.meta.isValid;
+					return (
+						<div className="flex flex-col gap-2">
+							{/* items-start, not the primitive's items-center: the label wraps
 						    to two lines at the 309px field width 375px leaves, and the
 						    16x16 Checkbox (its size at every width, since the D-08
 						    touch-target rule excludes role=checkbox) aligns with the
 						    label's first line. The FieldLabel (htmlFor) is the touch
 						    target. */}
-						<Field orientation="horizontal" className="items-start gap-3">
-							<Checkbox
-								id={APPLY_CERTIFY_ID}
-								checked={field.state.value}
-								onCheckedChange={(checked) =>
-									field.handleChange(checked === true)
-								}
-								onBlur={field.handleBlur}
-							/>
-							{/* font-normal overrides Label's font-medium: this is a
-							    sentence, not a field label. */}
-							<FieldLabel
-								htmlFor={APPLY_CERTIFY_ID}
-								className="text-sm font-normal leading-snug"
+							<Field
+								orientation="horizontal"
+								className="items-start gap-3"
+								data-invalid={isInvalid}
 							>
-								I certify that the information I have provided is true and
-								complete to the best of my knowledge.
-							</FieldLabel>
-						</Field>
-						{/* The schema's message has to land somewhere. Without this the
+								<Checkbox
+									id={APPLY_CERTIFY_ID}
+									checked={field.state.value}
+									onCheckedChange={(checked) =>
+										field.handleChange(checked === true)
+									}
+									onBlur={field.handleBlur}
+									aria-invalid={isInvalid}
+								/>
+								{/* font-normal overrides Label's font-medium: this is a
+							    sentence, not a field label. */}
+								<FieldLabel
+									htmlFor={APPLY_CERTIFY_ID}
+									className="text-sm font-normal leading-snug"
+								>
+									I certify that the information I have provided is true and
+									complete to the best of my knowledge.
+								</FieldLabel>
+							</Field>
+							{/* The schema's message has to land somewhere. Without this the
 						    only signal for an unchecked attestation is a submit button
 						    that silently will not enable. */}
-						<FieldError
-							errors={field.state.meta.isTouched ? field.state.meta.errors : []}
-						/>
-					</div>
-				)}
+							{isInvalid && <FieldError errors={field.state.meta.errors} />}
+						</div>
+					);
+				}}
 			</form.Field>
 		);
 	},

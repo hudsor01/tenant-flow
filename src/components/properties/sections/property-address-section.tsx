@@ -49,26 +49,29 @@ export const PropertyAddressSection = withForm({
 					    2-letter-code rule passes on what was typed. Kept inline
 					    (TanStack validators don't write back a normalized value). */}
 					<form.AppField name="state">
-						{(field) => (
-							<Field>
-								<FieldLabel htmlFor="state">State *</FieldLabel>
-								<Input
-									id="state"
-									name="state"
-									autoComplete="address-level1"
-									placeholder="CA"
-									maxLength={2}
-									value={field.state.value}
-									onChange={(event) =>
-										field.handleChange(event.target.value.toUpperCase())
-									}
-									onBlur={field.handleBlur}
-								/>
-								{field.state.meta.isTouched ? (
-									<FieldError errors={field.state.meta.errors} />
-								) : null}
-							</Field>
-						)}
+						{(field) => {
+							const isInvalid =
+								field.state.meta.isTouched && !field.state.meta.isValid;
+							return (
+								<Field data-invalid={isInvalid}>
+									<FieldLabel htmlFor="state">State *</FieldLabel>
+									<Input
+										id="state"
+										name="state"
+										autoComplete="address-level1"
+										placeholder="CA"
+										maxLength={2}
+										value={field.state.value}
+										onChange={(event) =>
+											field.handleChange(event.target.value.toUpperCase())
+										}
+										onBlur={field.handleBlur}
+										aria-invalid={isInvalid}
+									/>
+									{isInvalid && <FieldError errors={field.state.meta.errors} />}
+								</Field>
+							);
+						}}
 					</form.AppField>
 
 					<form.AppField name="postal_code">
