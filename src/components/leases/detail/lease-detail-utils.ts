@@ -255,10 +255,38 @@ export function formatRelativeTime(dateString: string): string {
 	return `${formatCount(Math.floor(diffDays / 365), "year")} ago`;
 }
 
+/**
+ * Calendar days from today to a date-only column, read in the local frame
+ * (parseLocalYmd, never `new Date(ymd)`'s UTC midnight); null when unset.
+ */
+function getDaysUntil(ymd: string | null): number | null {
+	if (!ymd) return null;
+	const date = parseLocalYmd(ymd);
+	if (!date) return null;
+	return differenceInCalendarDays(date, new Date());
+}
+
 /** Calculate days until expiry */
 export function getDaysUntilExpiry(endDate: string | null): number | null {
-	if (!endDate) return null;
-	const end = parseLocalYmd(endDate);
-	if (!end) return null;
-	return differenceInCalendarDays(end, new Date());
+	return getDaysUntil(endDate);
+}
+
+/**
+ * The lease period's status line: "Starts in 2 days" before the start date
+ * (QA 2026-11-29 F31: a lease starting Dec 1 read "366 days remaining"),
+ * then the days left, "Expires today" on the end date, "Expired" after it.
+ * Null with no end date.
+ */
+export function leasePeriodStatus(
+	startDate: string | null,
+	endDate: string | null,
+): string | null {
+	const daysUntilEnd = getDaysUntil(endDate);
+	if (daysUntilEnd === null) return null;
+	const daysUntilStart = getDaysUntil(startDate);
+	if (daysUntilStart !== null && daysUntilStart > 0) {
+		return `Starts in ${formatCount(daysUntilStart, "day")}`;
+	}
+	if (daysUntilEnd > 0) return `${formatCount(daysUntilEnd, "day")} remaining`;
+	return daysUntilEnd === 0 ? "Expires today" : "Expired";
 }

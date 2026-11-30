@@ -1,11 +1,10 @@
 import { Building, Calendar, User } from "lucide-react";
 import { Card, CardContent } from "#components/ui/card";
-import { formatCount } from "#lib/formatters/count";
 import { formatDate } from "#lib/formatters/date";
 import { formatUnitLabel } from "#lib/formatters/unit-label";
 import { cn } from "#lib/utils";
 import type { Lease } from "#types/core";
-import { getDaysUntilExpiry } from "./lease-detail-utils";
+import { getDaysUntilExpiry, leasePeriodStatus } from "./lease-detail-utils";
 
 interface TenantInfo {
 	email?: string | null | undefined;
@@ -32,6 +31,7 @@ export function LeaseDetailsTab({ lease, tenant, unit }: LeaseDetailsTabProps) {
 	const daysUntilExpiry = getDaysUntilExpiry(lease.end_date);
 	const isExpiringSoon =
 		daysUntilExpiry !== null && daysUntilExpiry > 0 && daysUntilExpiry <= 30;
+	const periodStatus = leasePeriodStatus(lease.start_date, lease.end_date);
 
 	const tenantFullName =
 		tenant?.first_name || tenant?.last_name
@@ -57,7 +57,7 @@ export function LeaseDetailsTab({ lease, tenant, unit }: LeaseDetailsTabProps) {
 							<p className="mb-0 font-medium">
 								{formatDate(lease.start_date)} - {formatDate(lease.end_date)}
 							</p>
-							{daysUntilExpiry !== null && (
+							{periodStatus !== null && (
 								<p
 									className={cn(
 										"mb-0 text-sm",
@@ -66,11 +66,7 @@ export function LeaseDetailsTab({ lease, tenant, unit }: LeaseDetailsTabProps) {
 											: "text-muted-foreground",
 									)}
 								>
-									{daysUntilExpiry > 0
-										? `${formatCount(daysUntilExpiry, "day")} remaining`
-										: daysUntilExpiry === 0
-											? "Expires today"
-											: "Expired"}
+									{periodStatus}
 								</p>
 							)}
 						</div>
