@@ -30,8 +30,18 @@ const TYPES: LeaseTimelineEvent["type"][] = [
 	"activated",
 	"renewed",
 	"terminated",
-	"ended",
 	"expired",
+	"ended",
+	"signature_cancelled",
+	"end_date_changed",
+	"status_changed",
+	"ledger_started",
+	"payment_received",
+	"payment_reversed",
+	"charge_reversed",
+	"late_fee",
+	"credit",
+	"manual_charge",
 ];
 
 /** The background colors the compiled classes of `element` set. */

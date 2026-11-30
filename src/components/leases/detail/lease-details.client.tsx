@@ -94,7 +94,7 @@ export function LeaseDetails({ id }: LeaseDetailsProps) {
 		await cancelSignature.mutateAsync(lease.id);
 	};
 
-	const timelineEvents = generateTimelineEvents(lease);
+	const timeline = generateTimelineEvents(lease);
 	// The tenant and the unit come from the lease's own embeds. The tenant and
 	// unit lists hold only the 50 newest non-inactive rows, so a lease on an
 	// owner's 51st tenant or unit, or a deleted one, found neither there: no
@@ -211,7 +211,7 @@ export function LeaseDetails({ id }: LeaseDetailsProps) {
 						</TabsContent>
 
 						<TabsContent value="timeline" className="mt-4">
-							<LeaseTimelineTab events={timelineEvents} />
+							<LeaseTimelineTab events={timeline.events} />
 						</TabsContent>
 
 						<TabsContent value="terms" className="mt-4">
