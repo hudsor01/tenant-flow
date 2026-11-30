@@ -369,6 +369,52 @@ describe("bulk_import_create_lease RPC", () => {
 	});
 
 	// ---------------------------------------------------------------------------
+	// QA 2026-11-29 F36: a blank end date is a month-to-month lease
+	// ---------------------------------------------------------------------------
+
+	it("creates a month-to-month lease from a NULL p_end_date, and holds the unit open-ended", async () => {
+		if (!unitA || !tenantA) {
+			console.warn("Skipping: fixtures not created");
+			return;
+		}
+
+		// Starts after every fixed-term fixture lease on unit A ends.
+		const base = {
+			p_unit_id: unitA.id,
+			p_primary_tenant_id: tenantA.id,
+			p_rent_amount: 1800,
+			p_security_deposit: 0,
+			p_payment_day: 1,
+		};
+		const { data: leaseId, error } = await clientA.rpc(
+			"bulk_import_create_lease",
+			{ ...base, p_start_date: "2030-01-01", p_end_date: null } as never,
+		);
+		expect(error).toBeNull();
+		expect(typeof leaseId).toBe("string");
+		insertedLeaseIds.push(leaseId as string);
+
+		const { data: row } = await clientA
+			.from("leases")
+			.select("end_date")
+			.eq("id", leaseId as string)
+			.single();
+		expect(row?.end_date).toBeNull();
+
+		// An open-ended lease overlaps every later start on the unit.
+		const { error: overlapError } = await clientA.rpc(
+			"bulk_import_create_lease",
+			{
+				...base,
+				p_start_date: "2035-06-01",
+				p_end_date: "2036-05-31",
+			} as never,
+		);
+		expect(overlapError).not.toBeNull();
+		expect(overlapError!.message).toMatch(/overlapping/i);
+	});
+
+	// ---------------------------------------------------------------------------
 	// Cycle-4 LOW: NULL guards
 	// ---------------------------------------------------------------------------
 
@@ -380,7 +426,6 @@ describe("bulk_import_create_lease RPC", () => {
 			/tenant id is required/i,
 		],
 		["p_start_date", { p_start_date: null }, /start date is required/i],
-		["p_end_date", { p_end_date: null }, /end date is required/i],
 		["p_payment_day", { p_payment_day: null }, /payment day is required/i],
 	])(
 		"rejects NULL %s with a clear field-name error",
