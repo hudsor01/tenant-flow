@@ -11,6 +11,7 @@ import {
 } from "#components/settings/deletion-scheduled-notice";
 import { downloadAccountData } from "#components/settings/download-account-data";
 import { BlurFade } from "#components/ui/blur-fade";
+import { Field, FieldLabel } from "#components/ui/field";
 import { Input } from "#components/ui/input";
 import { authKeys } from "#hooks/api/use-auth";
 import {
@@ -189,14 +190,13 @@ export function GdprDataActions({
 									</p>
 								</div>
 							</div>
-							<div className="grid gap-2">
-								<label
-									htmlFor="dangerDeleteConfirm"
-									className="text-sm font-medium"
-								>
-									Type <span className="font-mono font-bold">DELETE</span> to
-									confirm
-								</label>
+							<Field>
+								<FieldLabel htmlFor="dangerDeleteConfirm">
+									<span>
+										Type <span className="font-mono font-bold">DELETE</span> to
+										confirm
+									</span>
+								</FieldLabel>
 								<Input
 									id="dangerDeleteConfirm"
 									type="text"
@@ -204,7 +204,7 @@ export function GdprDataActions({
 									onChange={(e) => setDeleteConfirmText(e.target.value)}
 									placeholder="DELETE"
 								/>
-							</div>
+							</Field>
 							{/* The two buttons wrap: at 320-360px "Cancel" shrank under its
 							    padding and its text ran up to 9px past the button (66.2-39 fix
 							    round 4, Part 8i). */}

@@ -12,7 +12,7 @@ import {
 	CardHeader,
 	CardTitle,
 } from "#components/ui/card";
-import { Label } from "#components/ui/label";
+import { Field, FieldLabel } from "#components/ui/field";
 import {
 	Select,
 	SelectContent,
@@ -136,10 +136,10 @@ export default function GenerateReportsPage() {
 					</CardDescription>
 				</CardHeader>
 				<CardContent>
-					<div className="flex flex-col gap-2">
-						<Label htmlFor="period">Time Period</Label>
+					<Field className="sm:w-70">
+						<FieldLabel htmlFor="period">Time Period</FieldLabel>
 						<Select value={selectedPeriod} onValueChange={setSelectedPeriod}>
-							<SelectTrigger id="period" className="w-full sm:w-70">
+							<SelectTrigger id="period" className="w-full">
 								<SelectValue placeholder="Select period" />
 							</SelectTrigger>
 							<SelectContent>
@@ -149,7 +149,7 @@ export default function GenerateReportsPage() {
 								<SelectItem value="last-year">Last Year</SelectItem>
 							</SelectContent>
 						</Select>
-					</div>
+					</Field>
 				</CardContent>
 			</Card>
 

@@ -63,7 +63,8 @@ describe("BentoPricingSection", () => {
 		// fails if a global badge is re-added there.
 		const toggleRow = container
 			.querySelector("#billing-toggle")
-			?.closest("div");
+			?.closest("[data-slot=field]")?.parentElement;
+		expect(toggleRow?.textContent).toContain("2 months free");
 		expect(toggleRow?.textContent ?? "").not.toMatch(/Save\s+\$/);
 	});
 

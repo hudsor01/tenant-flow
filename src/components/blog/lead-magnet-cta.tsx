@@ -1,10 +1,11 @@
 "use client";
 
 import { ClipboardCheck, Download, FileText, Table } from "lucide-react";
-import { type SubmitEvent, useRef, useState } from "react";
+import { type SubmitEvent, useId, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "#components/ui/button";
+import { Field, FieldLabel } from "#components/ui/field";
 import { Input } from "#components/ui/input";
 import { createClient } from "#lib/supabase/client";
 
@@ -30,6 +31,7 @@ export function LeadMagnetCta({
 	downloadUrl,
 }: LeadMagnetCtaProps) {
 	const inputRef = useRef<HTMLInputElement>(null);
+	const emailId = useId();
 	const [unlocked, setUnlocked] = useState(false);
 	const Icon = resourceIcons[resourceType];
 
@@ -79,18 +81,23 @@ export function LeadMagnetCta({
 				) : (
 					<form
 						onSubmit={handleSubmit}
-						className="mt-2 flex gap-2"
+						className="mt-2"
 						aria-label="Download resource"
 					>
-						<Input
-							ref={inputRef}
-							type="email"
-							placeholder="your@email.com"
-							aria-label="Email address"
-							required
-							className="flex-1"
-						/>
-						<Button type="submit">Get Free Download</Button>
+						<Field orientation="horizontal" className="gap-2">
+							<FieldLabel htmlFor={emailId} className="sr-only">
+								Email address
+							</FieldLabel>
+							<Input
+								id={emailId}
+								ref={inputRef}
+								type="email"
+								placeholder="your@email.com"
+								required
+								className="flex-1"
+							/>
+							<Button type="submit">Get Free Download</Button>
+						</Field>
 					</form>
 				)}
 			</div>

@@ -5,7 +5,7 @@ import { useState } from "react";
 import { Badge } from "#components/ui/badge";
 import { Button } from "#components/ui/button";
 import { ConfirmDialog } from "#components/ui/confirm-dialog";
-import { Label } from "#components/ui/label";
+import { Field, FieldLabel } from "#components/ui/field";
 import {
 	Select,
 	SelectContent,
@@ -158,8 +158,8 @@ export function InspectionRoomCard({
 			{isExpanded && (
 				<div className="px-4 pb-4 space-y-4 border-t pt-4">
 					{/* Condition rating */}
-					<div className="space-y-2">
-						<Label htmlFor={`condition-${room.id}`}>Condition</Label>
+					<Field>
+						<FieldLabel htmlFor={`condition-${room.id}`}>Condition</FieldLabel>
 						<Select
 							value={conditionRating}
 							onValueChange={handleConditionChange}
@@ -178,11 +178,11 @@ export function InspectionRoomCard({
 								<SelectItem value="damaged">Damaged</SelectItem>
 							</SelectContent>
 						</Select>
-					</div>
+					</Field>
 
 					{/* Notes */}
-					<div className="space-y-2">
-						<Label htmlFor={`notes-${room.id}`}>Notes</Label>
+					<Field>
+						<FieldLabel htmlFor={`notes-${room.id}`}>Notes</FieldLabel>
 						<Textarea
 							id={`notes-${room.id}`}
 							value={notes}
@@ -191,12 +191,14 @@ export function InspectionRoomCard({
 							placeholder="Describe the condition, any damage, or items to note..."
 							rows={3}
 						/>
-					</div>
+					</Field>
 
 					{/* Photos */}
 					<div className="space-y-3">
 						<div className="flex items-center justify-between">
-							<Label>Photos ({photos.length})</Label>
+							<span className="text-sm leading-none font-medium">
+								Photos ({photos.length})
+							</span>
 							<Button
 								type="button"
 								variant="outline"

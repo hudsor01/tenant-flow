@@ -3,8 +3,8 @@
 import { Plus, Trash2 } from "lucide-react";
 import { Button } from "#components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "#components/ui/card";
+import { Field, FieldLabel } from "#components/ui/field";
 import { Input } from "#components/ui/input";
-import { Label } from "#components/ui/label";
 import type { CustomField } from "./template-types";
 
 interface CustomFieldsEditorProps {
@@ -52,9 +52,14 @@ export function CustomFieldsEditor({
 					</p>
 				) : null}
 				{fields.map((field, index) => (
-					<div key={`custom-field-${index}`} className="grid gap-3">
+					<Field
+						key={`custom-field-${index}`}
+						aria-labelledby={`custom-field-${index}-heading`}
+					>
 						<div className="flex items-center justify-between">
-							<Label>Field {index + 1}</Label>
+							<FieldLabel id={`custom-field-${index}-heading`}>
+								Field {index + 1}
+							</FieldLabel>
 							<Button
 								type="button"
 								variant="ghost"
@@ -85,7 +90,7 @@ export function CustomFieldsEditor({
 								}
 							/>
 						</div>
-					</div>
+					</Field>
 				))}
 			</CardContent>
 		</Card>

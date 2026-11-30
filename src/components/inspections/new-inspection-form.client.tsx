@@ -3,8 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Button } from "#components/ui/button";
+import { Field, FieldLabel } from "#components/ui/field";
 import { Input } from "#components/ui/input";
-import { Label } from "#components/ui/label";
 import {
 	Select,
 	SelectContent,
@@ -84,8 +84,8 @@ export function NewInspectionForm() {
 	return (
 		<form onSubmit={handleSubmit} className="space-y-6">
 			{/* Lease selection */}
-			<div className="space-y-2">
-				<Label htmlFor="lease">Lease</Label>
+			<Field>
+				<FieldLabel htmlFor="lease">Lease</FieldLabel>
 				<Select
 					value={leaseId}
 					onValueChange={setLeaseId}
@@ -111,11 +111,11 @@ export function NewInspectionForm() {
 						))}
 					</SelectContent>
 				</Select>
-			</div>
+			</Field>
 
 			{/* Inspection type */}
-			<div className="space-y-2">
-				<Label htmlFor="inspection-type">Inspection type</Label>
+			<Field>
+				<FieldLabel htmlFor="inspection-type">Inspection type</FieldLabel>
 				<Select
 					value={inspectionType}
 					onValueChange={(v) => setInspectionType(v as "move_in" | "move_out")}
@@ -128,18 +128,20 @@ export function NewInspectionForm() {
 						<SelectItem value="move_out">Move-Out</SelectItem>
 					</SelectContent>
 				</Select>
-			</div>
+			</Field>
 
 			{/* Scheduled date */}
-			<div className="space-y-2">
-				<Label htmlFor="scheduled-date">Scheduled date (optional)</Label>
+			<Field>
+				<FieldLabel htmlFor="scheduled-date">
+					Scheduled date (optional)
+				</FieldLabel>
 				<Input
 					id="scheduled-date"
 					type="date"
 					value={scheduledDate}
 					onChange={(e) => setScheduledDate(e.target.value)}
 				/>
-			</div>
+			</Field>
 
 			{/* Actions */}
 			<div className="flex items-center gap-3 pt-2">

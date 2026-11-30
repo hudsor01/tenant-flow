@@ -13,8 +13,8 @@ import {
 	DialogTitle,
 	DialogTrigger,
 } from "#components/ui/dialog";
+import { Field, FieldLabel } from "#components/ui/field";
 import { Input } from "#components/ui/input";
-import { Label } from "#components/ui/label";
 import { Textarea } from "#components/ui/textarea";
 import { callGeneratePdfFromHtml } from "#hooks/api/use-report-mutations";
 import { userFacingErrorMessage } from "#lib/mutation-error-handler";
@@ -225,8 +225,8 @@ export function RentIncreaseNoticeDialog({
 						<span className="text-muted-foreground">Current rent: </span>
 						<span className="font-semibold">{formatCurrency(currentRent)}</span>
 					</div>
-					<div className="space-y-2">
-						<Label htmlFor="new-rent">New monthly rent</Label>
+					<Field>
+						<FieldLabel htmlFor="new-rent">New monthly rent</FieldLabel>
 						<Input
 							id="new-rent"
 							type="number"
@@ -237,18 +237,18 @@ export function RentIncreaseNoticeDialog({
 							value={newRent}
 							onChange={(e) => setNewRent(e.target.value)}
 						/>
-					</div>
-					<div className="space-y-2">
-						<Label htmlFor="effective-date">Effective date</Label>
+					</Field>
+					<Field>
+						<FieldLabel htmlFor="effective-date">Effective date</FieldLabel>
 						<Input
 							id="effective-date"
 							type="date"
 							value={effectiveDate}
 							onChange={(e) => setEffectiveDate(e.target.value)}
 						/>
-					</div>
-					<div className="space-y-2">
-						<Label htmlFor="reason">Reason (optional)</Label>
+					</Field>
+					<Field>
+						<FieldLabel htmlFor="reason">Reason (optional)</FieldLabel>
 						<Textarea
 							id="reason"
 							placeholder="e.g. Market rate adjustment, property tax increase..."
@@ -256,7 +256,7 @@ export function RentIncreaseNoticeDialog({
 							onChange={(e) => setReason(e.target.value)}
 							rows={3}
 						/>
-					</div>
+					</Field>
 				</div>
 				<DialogFooter>
 					<Button

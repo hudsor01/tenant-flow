@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { BlurFade } from "#components/ui/blur-fade";
 import { Button } from "#components/ui/button";
+import { Field, FieldLabel } from "#components/ui/field";
 import { Input } from "#components/ui/input";
 import { NativeSelect } from "#components/ui/native-select";
 import { Skeleton } from "#components/ui/skeleton";
@@ -172,10 +173,8 @@ export function GeneralSettings() {
 					</h3>
 
 					<div className="space-y-4">
-						<div className="grid gap-2">
-							<label htmlFor="contactEmail" className="text-sm font-medium">
-								Contact Email
-							</label>
+						<Field>
+							<FieldLabel htmlFor="contactEmail">Contact Email</FieldLabel>
 							<div className="flex items-center gap-2">
 								<Mail
 									className="size-4 shrink-0 text-muted-foreground"
@@ -190,12 +189,10 @@ export function GeneralSettings() {
 									className="flex-1"
 								/>
 							</div>
-						</div>
+						</Field>
 
-						<div className="grid gap-2">
-							<label htmlFor="phone" className="text-sm font-medium">
-								Phone Number
-							</label>
+						<Field>
+							<FieldLabel htmlFor="phone">Phone Number</FieldLabel>
 							<div className="flex items-center gap-2">
 								<Smartphone
 									className="size-4 shrink-0 text-muted-foreground"
@@ -210,7 +207,7 @@ export function GeneralSettings() {
 									className="flex-1"
 								/>
 							</div>
-						</div>
+						</Field>
 					</div>
 				</section>
 			</BlurFade>
@@ -226,10 +223,8 @@ export function GeneralSettings() {
 						{/* Theme — Session 11 P3 #32: label associated via
 						    htmlFor/id so screen readers announce the field
 						    name and the rendered option matches themeMode. */}
-						<div className="grid gap-2">
-							<label htmlFor="preference-theme" className="text-sm font-medium">
-								Theme
-							</label>
+						<Field>
+							<FieldLabel htmlFor="preference-theme">Theme</FieldLabel>
 							<NativeSelect
 								id="preference-theme"
 								value={themeMode}
@@ -240,7 +235,7 @@ export function GeneralSettings() {
 								<option value="light">Light</option>
 								<option value="dark">Dark</option>
 							</NativeSelect>
-						</div>
+						</Field>
 					</div>
 				</section>
 			</BlurFade>

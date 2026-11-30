@@ -3,8 +3,8 @@
 import { Building2 } from "lucide-react";
 import { useState } from "react";
 import { Button } from "#components/ui/button";
+import { Field, FieldLabel } from "#components/ui/field";
 import { Input } from "#components/ui/input";
-import { Label } from "#components/ui/label";
 import {
 	Select,
 	SelectContent,
@@ -88,8 +88,10 @@ export function OnboardingStepProperty({
 			</div>
 
 			<form onSubmit={handleSubmit} className="flex flex-col gap-3">
-				<div className="space-y-1.5">
-					<Label htmlFor="onboarding-property-name">Property Name</Label>
+				<Field>
+					<FieldLabel htmlFor="onboarding-property-name">
+						Property Name
+					</FieldLabel>
 					<Input
 						id="onboarding-property-name"
 						value={name}
@@ -98,10 +100,12 @@ export function OnboardingStepProperty({
 						required
 						className="h-11"
 					/>
-				</div>
+				</Field>
 
-				<div className="space-y-1.5">
-					<Label htmlFor="onboarding-property-type">Property Type</Label>
+				<Field>
+					<FieldLabel htmlFor="onboarding-property-type">
+						Property Type
+					</FieldLabel>
 					<Select
 						value={propertyType}
 						onValueChange={(val) => {
@@ -120,10 +124,12 @@ export function OnboardingStepProperty({
 							))}
 						</SelectContent>
 					</Select>
-				</div>
+				</Field>
 
-				<div className="space-y-1.5">
-					<Label htmlFor="onboarding-property-address">Street Address</Label>
+				<Field>
+					<FieldLabel htmlFor="onboarding-property-address">
+						Street Address
+					</FieldLabel>
 					<Input
 						id="onboarding-property-address"
 						value={addressLine1}
@@ -132,11 +138,11 @@ export function OnboardingStepProperty({
 						required
 						className="h-11"
 					/>
-				</div>
+				</Field>
 
 				<div className="grid grid-cols-3 gap-3">
-					<div className="col-span-1 space-y-1.5">
-						<Label htmlFor="onboarding-property-city">City</Label>
+					<Field>
+						<FieldLabel htmlFor="onboarding-property-city">City</FieldLabel>
 						<Input
 							id="onboarding-property-city"
 							value={city}
@@ -145,9 +151,9 @@ export function OnboardingStepProperty({
 							required
 							className="h-11"
 						/>
-					</div>
-					<div className="space-y-1.5">
-						<Label htmlFor="onboarding-property-state">State</Label>
+					</Field>
+					<Field>
+						<FieldLabel htmlFor="onboarding-property-state">State</FieldLabel>
 						<Input
 							id="onboarding-property-state"
 							value={state}
@@ -157,9 +163,9 @@ export function OnboardingStepProperty({
 							required
 							className="h-11"
 						/>
-					</div>
-					<div className="space-y-1.5">
-						<Label htmlFor="onboarding-property-zip">ZIP</Label>
+					</Field>
+					<Field>
+						<FieldLabel htmlFor="onboarding-property-zip">ZIP</FieldLabel>
 						<Input
 							id="onboarding-property-zip"
 							value={postalCode}
@@ -169,7 +175,7 @@ export function OnboardingStepProperty({
 							required
 							className="h-11"
 						/>
-					</div>
+					</Field>
 				</div>
 
 				<div className="flex gap-2 pt-2">

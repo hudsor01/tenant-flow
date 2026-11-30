@@ -158,10 +158,10 @@ export function UpdatePasswordForm({
 									</InputGroupAddon>
 								</InputGroup>
 								{confirmMismatch && (
-									<p className="mb-0 text-xs text-destructive-text flex items-center gap-1">
-										<AlertTriangle className="size-3" />
+									<FieldError className="flex items-center gap-1 text-xs">
+										<AlertTriangle className="size-3" aria-hidden="true" />
 										Passwords do not match
-									</p>
+									</FieldError>
 								)}
 								{confirmPassword.length > 0 &&
 									password.length > 0 &&

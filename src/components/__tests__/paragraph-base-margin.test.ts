@@ -68,10 +68,6 @@ const DEFERRED: Record<string, readonly [hits: number, blob: string]> = {
 		1,
 		"de07c434f7013af650f679bfaab94de8a9f8172b",
 	],
-	"src/app/(owner)/documents/templates/components/clauses-editor.tsx": [
-		1,
-		"b6397463df22f2e9a9530afea2599fcb29c783e3",
-	],
 	"src/app/(owner)/reports/report-hub-tile.tsx": [
 		1,
 		"74de3ec2156c1275f875684e57cb3000bca0d05e",
@@ -103,10 +99,6 @@ const DEFERRED: Record<string, readonly [hits: number, blob: string]> = {
 	"src/components/error-boundary/error-fallback.tsx": [
 		1,
 		"12c1bd46cf7c736c9a3043fc5437e5c265a054dd",
-	],
-	"src/components/ledger/ledger-table.tsx": [
-		2,
-		"3ba77b5ee6f7f252347042fd4643a781dbf8f095",
 	],
 	"src/components/notifications/notification-popover-list.tsx": [
 		1,

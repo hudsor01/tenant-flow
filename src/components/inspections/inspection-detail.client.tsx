@@ -7,8 +7,8 @@ import { useState } from "react";
 import { DocumentsSection } from "#components/documents/documents-section";
 import { Badge } from "#components/ui/badge";
 import { Button } from "#components/ui/button";
+import { Field, FieldLabel } from "#components/ui/field";
 import { Input } from "#components/ui/input";
-import { Label } from "#components/ui/label";
 import { Skeleton } from "#components/ui/skeleton";
 import { Textarea } from "#components/ui/textarea";
 import { inspectionQueries } from "#hooks/api/query-keys/inspection-keys";
@@ -179,8 +179,10 @@ function InspectionDetailClientContent({ id }: { id: string }) {
 			<div className="rounded-lg border bg-card p-6 space-y-4">
 				<h2 className="text-base font-medium">Overview</h2>
 				<div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-					<div className="space-y-2">
-						<Label htmlFor="overall-condition">Overall condition</Label>
+					<Field>
+						<FieldLabel htmlFor="overall-condition">
+							Overall condition
+						</FieldLabel>
 						<Input
 							id="overall-condition"
 							type="text"
@@ -190,10 +192,10 @@ function InspectionDetailClientContent({ id }: { id: string }) {
 							placeholder="e.g. Good overall condition"
 							disabled={isFinalized}
 						/>
-					</div>
+					</Field>
 				</div>
-				<div className="space-y-2">
-					<Label htmlFor="owner-notes">Owner notes</Label>
+				<Field>
+					<FieldLabel htmlFor="owner-notes">Owner notes</FieldLabel>
 					<Textarea
 						id="owner-notes"
 						value={ownerNotes}
@@ -203,10 +205,10 @@ function InspectionDetailClientContent({ id }: { id: string }) {
 						rows={3}
 						disabled={isFinalized}
 					/>
-				</div>
+				</Field>
 				{inspection.tenant_notes && (
 					<div className="space-y-2 p-3 bg-muted/30 rounded-md">
-						<Label>Tenant notes</Label>
+						<h3 className="text-sm leading-none font-medium">Tenant notes</h3>
 						<p className="last:mb-0 text-sm text-muted-foreground whitespace-pre-wrap">
 							{inspection.tenant_notes}
 						</p>

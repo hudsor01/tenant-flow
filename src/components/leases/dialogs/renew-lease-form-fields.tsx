@@ -1,8 +1,8 @@
 import { addMonths, format, parseISO } from "date-fns";
 import { Calendar, Info, TrendingUp } from "lucide-react";
 import { Button } from "#components/ui/button";
+import { Field, FieldLabel } from "#components/ui/field";
 import { Input } from "#components/ui/input";
-import { Label } from "#components/ui/label";
 import { formatFixed } from "#lib/formatters/signed";
 import { formatCurrency } from "#lib/utils/currency";
 
@@ -54,13 +54,13 @@ export function DateSelector({
 	onQuickDate,
 }: DateSelectorProps) {
 	return (
-		<div className="space-y-3">
-			<Label
+		<Field>
+			<FieldLabel
 				htmlFor="end-date"
 				className="text-muted-foreground text-xs font-medium uppercase tracking-[0.01em]"
 			>
 				New End Date
-			</Label>
+			</FieldLabel>
 			<div className="flex items-center gap-4">
 				<Calendar className="size-5 text-muted-foreground shrink-0" />
 				<Input
@@ -107,7 +107,7 @@ export function DateSelector({
 					</Button>
 				</div>
 			)}
-		</div>
+		</Field>
 	);
 }
 
@@ -146,10 +146,11 @@ export function RentAdjustment({
 	if (disabled) {
 		return (
 			<div className="space-y-3">
+				{/* A caption, not a label: locked terms render no rent input. */}
 				<div className="flex-between">
-					<Label className="text-muted-foreground text-xs font-medium uppercase tracking-[0.01em]">
+					<span className="text-muted-foreground text-xs leading-none font-medium uppercase tracking-[0.01em] select-none">
 						Rent Adjustment
-					</Label>
+					</span>
 					<Button
 						type="button"
 						variant="outline"
@@ -172,14 +173,14 @@ export function RentAdjustment({
 	}
 
 	return (
-		<div className="space-y-3">
+		<Field>
 			<div className="flex-between">
-				<Label
+				<FieldLabel
 					htmlFor="new-rent"
 					className="text-muted-foreground text-xs font-medium uppercase tracking-[0.01em]"
 				>
 					Rent Adjustment
-				</Label>
+				</FieldLabel>
 				<Button type="button" variant="outline" size="sm" onClick={onToggle}>
 					{showRentIncrease ? "Keep Same" : "Adjust Rent"}
 				</Button>
@@ -246,6 +247,6 @@ export function RentAdjustment({
 					</p>
 				</div>
 			)}
-		</div>
+		</Field>
 	);
 }

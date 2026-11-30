@@ -2,9 +2,15 @@
 
 import { AlertTriangle } from "lucide-react";
 import { Checkbox } from "#components/ui/checkbox";
-import { FieldError } from "#components/ui/field";
+import {
+	Field,
+	FieldError,
+	FieldGroup,
+	FieldLabel,
+	FieldLegend,
+	FieldSet,
+} from "#components/ui/field";
 import { Input } from "#components/ui/input";
-import { Label } from "#components/ui/label";
 import {
 	Select,
 	SelectContent,
@@ -91,8 +97,8 @@ export function DetailsStep({ data, onChange, errors }: DetailsStepProps) {
 			<div className="space-y-4">
 				<h4 className="font-medium">Occupancy</h4>
 				<div className="grid grid-cols-2 gap-4">
-					<div className="space-y-2">
-						<Label htmlFor="max_occupants">Maximum Occupants</Label>
+					<Field data-invalid={Boolean(errors?.max_occupants)}>
+						<FieldLabel htmlFor="max_occupants">Maximum Occupants</FieldLabel>
 						<Input
 							id="max_occupants"
 							aria-invalid={Boolean(errors?.max_occupants)}
@@ -111,9 +117,9 @@ export function DetailsStep({ data, onChange, errors }: DetailsStepProps) {
 						{errors?.max_occupants ? (
 							<FieldError>{errors.max_occupants}</FieldError>
 						) : null}
-					</div>
-					<div className="space-y-2">
-						<Label htmlFor="governing_state">Governing State</Label>
+					</Field>
+					<Field>
+						<FieldLabel htmlFor="governing_state">Governing State</FieldLabel>
 						<Select
 							value={data.governing_state || "TX"}
 							onValueChange={(value) =>
@@ -134,14 +140,14 @@ export function DetailsStep({ data, onChange, errors }: DetailsStepProps) {
 								))}
 							</SelectContent>
 						</Select>
-					</div>
+					</Field>
 				</div>
 			</div>
 
 			<div className="space-y-4">
 				<div className="flex items-center justify-between">
 					<h4 className="font-medium">Pet Policy</h4>
-					<div className="flex items-center gap-2">
+					<Field orientation="horizontal" className="w-auto gap-2">
 						<Switch
 							id="pets_allowed"
 							checked={data.pets_allowed || false}
@@ -149,14 +155,14 @@ export function DetailsStep({ data, onChange, errors }: DetailsStepProps) {
 								handleChange("pets_allowed", checked)
 							}
 						/>
-						<Label htmlFor="pets_allowed">Pets Allowed</Label>
-					</div>
+						<FieldLabel htmlFor="pets_allowed">Pets Allowed</FieldLabel>
+					</Field>
 				</div>
 
 				{data.pets_allowed && (
 					<div className="grid grid-cols-2 gap-4 pl-4 border-l-2 border-muted">
-						<div className="space-y-2">
-							<Label htmlFor="pet_deposit">Pet Deposit ($)</Label>
+						<Field data-invalid={Boolean(errors?.pet_deposit)}>
+							<FieldLabel htmlFor="pet_deposit">Pet Deposit ($)</FieldLabel>
 							<Input
 								id="pet_deposit"
 								aria-invalid={Boolean(errors?.pet_deposit)}
@@ -172,9 +178,9 @@ export function DetailsStep({ data, onChange, errors }: DetailsStepProps) {
 							{errors?.pet_deposit ? (
 								<FieldError>{errors.pet_deposit}</FieldError>
 							) : null}
-						</div>
-						<div className="space-y-2">
-							<Label htmlFor="pet_rent">Monthly Pet Rent ($)</Label>
+						</Field>
+						<Field data-invalid={Boolean(errors?.pet_rent)}>
+							<FieldLabel htmlFor="pet_rent">Monthly Pet Rent ($)</FieldLabel>
 							<Input
 								id="pet_rent"
 								aria-invalid={Boolean(errors?.pet_rent)}
@@ -190,21 +196,34 @@ export function DetailsStep({ data, onChange, errors }: DetailsStepProps) {
 							{errors?.pet_rent ? (
 								<FieldError>{errors.pet_rent}</FieldError>
 							) : null}
-						</div>
+						</Field>
 					</div>
 				)}
 			</div>
 
 			<div className="space-y-4">
 				<h4 className="font-medium">Utilities</h4>
+				{/* Each list's checkboxes share their labels with the other's, so a
+				    checkbox is named by its utility and its list ("Water Included in
+				    Rent"), not by the utility alone. */}
 				<div className="grid grid-cols-2 gap-6">
-					<div className="space-y-3">
-						<Label>Included in Rent</Label>
-						<div className="space-y-2">
+					<FieldSet>
+						<FieldLegend id="utilities-included-legend" variant="label">
+							Included in Rent
+						</FieldLegend>
+						<FieldGroup
+							data-slot="checkbox-group"
+							className="data-[slot=checkbox-group]:gap-2"
+						>
 							{UTILITY_OPTIONS.map((utility) => (
-								<div key={utility.value} className="flex items-center gap-2">
+								<Field
+									key={utility.value}
+									orientation="horizontal"
+									className="gap-2"
+								>
 									<Checkbox
 										id={`included-${utility.value}`}
+										aria-labelledby={`included-${utility.value}-label utilities-included-legend`}
 										checked={(data.utilities_included || []).includes(
 											utility.value,
 										)}
@@ -212,23 +231,35 @@ export function DetailsStep({ data, onChange, errors }: DetailsStepProps) {
 											toggleUtility("utilities_included", utility.value)
 										}
 									/>
-									<Label
+									<FieldLabel
+										id={`included-${utility.value}-label`}
 										htmlFor={`included-${utility.value}`}
 										className="font-normal"
 									>
 										{utility.label}
-									</Label>
-								</div>
+									</FieldLabel>
+								</Field>
 							))}
-						</div>
-					</div>
-					<div className="space-y-3">
-						<Label>Tenant Responsible</Label>
-						<div className="space-y-2">
+						</FieldGroup>
+					</FieldSet>
+					<FieldSet>
+						<FieldLegend id="utilities-tenant-legend" variant="label">
+							Tenant Responsible
+						</FieldLegend>
+						<FieldGroup
+							data-slot="checkbox-group"
+							className="data-[slot=checkbox-group]:gap-2"
+						>
 							{UTILITY_OPTIONS.map((utility) => (
-								<div key={utility.value} className="flex items-center gap-2">
+								<Field
+									key={utility.value}
+									orientation="horizontal"
+									className="gap-2"
+									data-invalid={Boolean(errors?.tenant_responsible_utilities)}
+								>
 									<Checkbox
 										id={`tenant-${utility.value}`}
+										aria-labelledby={`tenant-${utility.value}-label utilities-tenant-legend`}
 										aria-invalid={Boolean(errors?.tenant_responsible_utilities)}
 										checked={(data.tenant_responsible_utilities || []).includes(
 											utility.value,
@@ -240,24 +271,25 @@ export function DetailsStep({ data, onChange, errors }: DetailsStepProps) {
 											)
 										}
 									/>
-									<Label
+									<FieldLabel
+										id={`tenant-${utility.value}-label`}
 										htmlFor={`tenant-${utility.value}`}
 										className="font-normal"
 									>
 										{utility.label}
-									</Label>
-								</div>
+									</FieldLabel>
+								</Field>
 							))}
-						</div>
+						</FieldGroup>
 						{errors?.tenant_responsible_utilities ? (
 							<FieldError>{errors.tenant_responsible_utilities}</FieldError>
 						) : null}
-					</div>
+					</FieldSet>
 				</div>
 			</div>
 
-			<div className="space-y-2">
-				<Label htmlFor="property_rules">Property Rules</Label>
+			<Field data-invalid={Boolean(errors?.property_rules)}>
+				<FieldLabel htmlFor="property_rules">Property Rules</FieldLabel>
 				<Textarea
 					id="property_rules"
 					aria-invalid={Boolean(errors?.property_rules)}
@@ -270,7 +302,7 @@ export function DetailsStep({ data, onChange, errors }: DetailsStepProps) {
 				{errors?.property_rules ? (
 					<FieldError>{errors.property_rules}</FieldError>
 				) : null}
-			</div>
+			</Field>
 
 			<div className="space-y-4 p-4 border rounded-lg bg-muted/50">
 				<div className="flex items-start gap-3">
@@ -282,7 +314,7 @@ export function DetailsStep({ data, onChange, errors }: DetailsStepProps) {
 							for housing built before 1978.
 						</p>
 
-						<div className="flex items-center gap-2">
+						<Field orientation="horizontal" className="gap-2">
 							<Checkbox
 								id="property_built_before_1978"
 								checked={data.property_built_before_1978 || false}
@@ -290,16 +322,22 @@ export function DetailsStep({ data, onChange, errors }: DetailsStepProps) {
 									handleChange("property_built_before_1978", !!checked)
 								}
 							/>
-							<Label
+							<FieldLabel
 								htmlFor="property_built_before_1978"
 								className="font-normal"
 							>
 								Property was built before 1978
-							</Label>
-						</div>
+							</FieldLabel>
+						</Field>
 
 						{data.property_built_before_1978 && (
-							<div className="flex items-center gap-2 pl-6">
+							<Field
+								orientation="horizontal"
+								className="gap-2 pl-6"
+								data-invalid={Boolean(
+									errors?.lead_paint_disclosure_acknowledged,
+								)}
+							>
 								<Checkbox
 									id="lead_paint_disclosure_acknowledged"
 									aria-invalid={Boolean(
@@ -313,14 +351,14 @@ export function DetailsStep({ data, onChange, errors }: DetailsStepProps) {
 										)
 									}
 								/>
-								<Label
+								<FieldLabel
 									htmlFor="lead_paint_disclosure_acknowledged"
 									className="font-normal text-sm"
 								>
 									I acknowledge that lead-based paint disclosure has been
 									provided to the tenant *
-								</Label>
-							</div>
+								</FieldLabel>
+							</Field>
 						)}
 
 						{errors?.lead_paint_disclosure_acknowledged ? (

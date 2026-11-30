@@ -70,8 +70,8 @@ import {
 	DropdownMenuItem,
 	DropdownMenuTrigger,
 } from "#components/ui/dropdown-menu";
+import { Field, FieldDescription, FieldLabel } from "#components/ui/field";
 import { IconButton } from "#components/ui/icon-button";
-import { Label } from "#components/ui/label";
 import { Skeleton } from "#components/ui/skeleton";
 import { Textarea } from "#components/ui/textarea";
 import {
@@ -651,22 +651,25 @@ function OwnerNotes({
 	dirty: boolean;
 }) {
 	return (
-		<div className="flex flex-col gap-2">
-			<Label htmlFor="application-owner-notes">{NOTES_COPY.label}</Label>
+		<Field>
+			<FieldLabel htmlFor="application-owner-notes">
+				{NOTES_COPY.label}
+			</FieldLabel>
 			<Textarea
 				id="application-owner-notes"
 				className="min-h-24"
 				value={value}
 				onChange={(event) => onChange(event.target.value)}
 			/>
-			{/* `mb-0`: bare `<p>` in a flex column (§D-3). */}
-			<p className="text-xs text-muted-foreground mb-0">{NOTES_COPY.helper}</p>
+			<FieldDescription className="text-xs">
+				{NOTES_COPY.helper}
+			</FieldDescription>
 			<div className="flex">
 				<Button variant="outline" disabled={saving || !dirty} onClick={onSave}>
 					{NOTES_COPY.save}
 				</Button>
 			</div>
-		</div>
+		</Field>
 	);
 }
 

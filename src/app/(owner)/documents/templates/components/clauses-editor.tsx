@@ -3,8 +3,8 @@
 import { Plus, Trash2 } from "lucide-react";
 import { Button } from "#components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "#components/ui/card";
+import { Field, FieldLabel } from "#components/ui/field";
 import { Input } from "#components/ui/input";
-import { Label } from "#components/ui/label";
 import type { ClauseItem } from "./template-types";
 
 interface ClausesEditorProps {
@@ -40,14 +40,16 @@ export function ClausesEditor({ clauses, onChange }: ClausesEditorProps) {
 			</CardHeader>
 			<CardContent className="space-y-4">
 				{clauses.length === 0 ? (
-					<p className="text-sm text-muted-foreground">
+					<p className="mb-0 text-sm text-muted-foreground">
 						Add compliance clauses tailored to your jurisdiction.
 					</p>
 				) : null}
 				{clauses.map((clause, index) => (
-					<div key={clause.id} className="space-y-2">
+					<Field key={clause.id}>
 						<div className="flex items-center justify-between">
-							<Label htmlFor={`clause-${clause.id}`}>Clause {index + 1}</Label>
+							<FieldLabel htmlFor={`clause-${clause.id}`}>
+								Clause {index + 1}
+							</FieldLabel>
 							<Button
 								type="button"
 								variant="ghost"
@@ -64,7 +66,7 @@ export function ClausesEditor({ clauses, onChange }: ClausesEditorProps) {
 							onChange={(event) => handleUpdate(index, event.target.value)}
 							placeholder="Example: State-required disclosure text"
 						/>
-					</div>
+					</Field>
 				))}
 			</CardContent>
 		</Card>

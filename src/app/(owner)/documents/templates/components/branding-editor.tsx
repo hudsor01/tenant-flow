@@ -3,8 +3,8 @@
 import type { ChangeEvent } from "react";
 import { toast } from "sonner";
 import { Card, CardContent, CardHeader, CardTitle } from "#components/ui/card";
+import { Field, FieldDescription, FieldLabel } from "#components/ui/field";
 import { Input } from "#components/ui/input";
-import { Label } from "#components/ui/label";
 import type { BrandingInfo } from "./template-types";
 
 /** Maximum logo file size (500KB) */
@@ -51,8 +51,8 @@ export function BrandingEditor({ branding, onChange }: BrandingEditorProps) {
 				<CardTitle>Branding</CardTitle>
 			</CardHeader>
 			<CardContent className="space-y-4">
-				<div className="space-y-2">
-					<Label htmlFor="company-name">Company name</Label>
+				<Field>
+					<FieldLabel htmlFor="company-name">Company name</FieldLabel>
 					<Input
 						id="company-name"
 						value={branding.companyName}
@@ -61,9 +61,9 @@ export function BrandingEditor({ branding, onChange }: BrandingEditorProps) {
 						}
 						placeholder="Property Management LLC"
 					/>
-				</div>
-				<div className="space-y-2">
-					<Label htmlFor="brand-color">Primary color</Label>
+				</Field>
+				<Field>
+					<FieldLabel htmlFor="brand-color">Primary color</FieldLabel>
 					<div className="flex items-center gap-3">
 						<Input
 							id="brand-color"
@@ -77,13 +77,11 @@ export function BrandingEditor({ branding, onChange }: BrandingEditorProps) {
 							}
 							className="w-16 p-1"
 						/>
-						<span className="text-sm text-muted-foreground">
-							Used for headers and callouts
-						</span>
+						<FieldDescription>Used for headers and callouts</FieldDescription>
 					</div>
-				</div>
-				<div className="space-y-2">
-					<Label htmlFor="logo-upload">Logo upload</Label>
+				</Field>
+				<Field>
+					<FieldLabel htmlFor="logo-upload">Logo upload</FieldLabel>
 					<Input
 						id="logo-upload"
 						type="file"
@@ -91,17 +89,19 @@ export function BrandingEditor({ branding, onChange }: BrandingEditorProps) {
 						onChange={handleLogoUpload}
 					/>
 					{branding.logoUrl ? (
-						<img
-							src={branding.logoUrl}
-							alt="Uploaded logo preview"
-							className="h-16 w-auto rounded border"
-						/>
+						<div>
+							<img
+								src={branding.logoUrl}
+								alt="Uploaded logo preview"
+								className="h-16 w-auto rounded border"
+							/>
+						</div>
 					) : (
-						<p className="mb-0 text-sm text-muted-foreground">
+						<FieldDescription>
 							Upload a logo to embed in the PDF header.
-						</p>
+						</FieldDescription>
 					)}
-				</div>
+				</Field>
 			</CardContent>
 		</Card>
 	);

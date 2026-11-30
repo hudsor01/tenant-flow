@@ -10,6 +10,7 @@ import {
 import Image from "next/image";
 import Link from "next/link";
 import { Button } from "#components/ui/button";
+import { Field, FieldLabel } from "#components/ui/field";
 import { Input } from "#components/ui/input";
 
 export function ConfirmEmailImagePanel() {
@@ -215,13 +216,8 @@ export function ConfirmEmailActions({
 				Didn&apos;t receive the email?
 			</p>
 			{showEmailInput && (
-				<div className="grid gap-2">
-					<label
-						htmlFor="confirm-email-address"
-						className="text-sm font-medium text-foreground"
-					>
-						Email address
-					</label>
+				<Field>
+					<FieldLabel htmlFor="confirm-email-address">Email address</FieldLabel>
 					<Input
 						id="confirm-email-address"
 						type="email"
@@ -230,7 +226,7 @@ export function ConfirmEmailActions({
 						value={email}
 						onChange={(event) => onEmailChange?.(event.target.value)}
 					/>
-				</div>
+				</Field>
 			)}
 			<div className="flex flex-col sm:flex-row gap-3">
 				<Button

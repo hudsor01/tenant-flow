@@ -29,8 +29,7 @@ import {
 	EmptyMedia,
 	EmptyTitle,
 } from "#components/ui/empty";
-import { FieldError } from "#components/ui/field";
-import { Label } from "#components/ui/label";
+import { Field, FieldError, FieldLabel } from "#components/ui/field";
 import { Skeleton } from "#components/ui/skeleton";
 import { propertyQueries } from "#hooks/api/query-keys/property-keys";
 import { tenantQueries } from "#hooks/api/query-keys/tenant-keys";
@@ -158,10 +157,10 @@ export function SelectionStep({
 
 			<div className="space-y-4">
 				{/* Property Selection */}
-				<div className="space-y-2">
-					<Label id="property-label" htmlFor="property">
+				<Field data-invalid={Boolean(errors?.property_id)}>
+					<FieldLabel id="property-label" htmlFor="property">
 						Property *
-					</Label>
+					</FieldLabel>
 					{propertiesLoading ? (
 						<Skeleton className="h-10 w-full" />
 					) : propertiesError ? (
@@ -203,13 +202,13 @@ export function SelectionStep({
 					{errors?.property_id ? (
 						<FieldError>{errors.property_id}</FieldError>
 					) : null}
-				</div>
+				</Field>
 
 				{/* Unit Selection */}
-				<div className="space-y-2">
-					<Label id="unit-label" htmlFor="unit">
+				<Field data-invalid={Boolean(errors?.unit_id)}>
+					<FieldLabel id="unit-label" htmlFor="unit">
 						Unit *
-					</Label>
+					</FieldLabel>
 					{!data.property_id ? (
 						<div className="flex items-center gap-2 text-muted-foreground text-sm p-3 bg-muted rounded-md">
 							<AlertCircle className="h-4 w-4" />
@@ -260,14 +259,14 @@ export function SelectionStep({
 						</Combobox>
 					)}
 					{errors?.unit_id ? <FieldError>{errors.unit_id}</FieldError> : null}
-				</div>
+				</Field>
 
 				{/* Tenant Selection */}
-				<div className="space-y-2">
+				<Field data-invalid={Boolean(errors?.primary_tenant_id)}>
 					<div className="flex items-center justify-between">
-						<Label id="tenant-label" htmlFor="tenant">
+						<FieldLabel id="tenant-label" htmlFor="tenant">
 							Primary Tenant *
-						</Label>
+						</FieldLabel>
 						<TenantModeToggle
 							inviteMode={inviteMode}
 							onToggle={() => setInviteMode(!inviteMode)}
@@ -332,7 +331,7 @@ export function SelectionStep({
 					{errors?.primary_tenant_id ? (
 						<FieldError>{errors.primary_tenant_id}</FieldError>
 					) : null}
-				</div>
+				</Field>
 			</div>
 		</div>
 	);

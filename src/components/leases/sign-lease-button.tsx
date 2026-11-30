@@ -16,7 +16,7 @@ import {
 } from "#components/ui/alert-dialog";
 import { Button } from "#components/ui/button";
 import { Checkbox } from "#components/ui/checkbox";
-import { Label } from "#components/ui/label";
+import { Field, FieldLabel } from "#components/ui/field";
 import { useSignLeaseAsOwnerMutation } from "#hooks/api/use-lease-signature-mutations";
 import { createLogger } from "#lib/frontend-logger";
 import { cn } from "#lib/utils";
@@ -129,20 +129,23 @@ export function SignLeaseButton({
 					</AlertDialogDescription>
 				</AlertDialogHeader>
 
-				<div className="flex items-start gap-3 py-4 px-4 bg-muted/50 rounded-lg">
+				<Field
+					orientation="horizontal"
+					className="items-start gap-3 py-4 px-4 bg-muted/50 rounded-lg"
+				>
 					<Checkbox
 						id="agree-terms"
 						checked={agreed}
 						onCheckedChange={(checked) => setAgreed(checked === true)}
 					/>
-					<Label
+					<FieldLabel
 						htmlFor="agree-terms"
 						className="text-sm leading-relaxed cursor-pointer"
 					>
 						I confirm that I have read and understood the lease agreement, and I
 						agree to be legally bound by its terms.
-					</Label>
-				</div>
+					</FieldLabel>
+				</Field>
 
 				<AlertDialogFooter>
 					<AlertDialogCancel disabled={mutation.isPending}>
