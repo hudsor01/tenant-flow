@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 import { ROUTES } from "../constants/routes";
 import { verifyModalIsOpen } from "../helpers/modal-helpers";
 import { verifyPageLoaded } from "../helpers/navigation-helpers";
@@ -105,28 +105,39 @@ test.describe("Owner Leases", () => {
 		}
 	});
 
-	test("should display lease action buttons", async ({ page }) => {
+	// Row actions live in one "Actions for lease <tenant>" menu per row (QA
+	// 2026-11-29 F44); Renew and Terminate are its items on an active lease.
+	async function openMenuWithItem(
+		page: Page,
+		item: RegExp,
+	): Promise<Locator | null> {
+		const menus = page.getByRole("button", { name: /^actions for lease/i });
+		const count = await menus.count();
+		for (let i = 0; i < count; i++) {
+			await menus.nth(i).click();
+			const menuItem = page.getByRole("menuitem", { name: item });
+			if ((await menuItem.count()) > 0) return menuItem.first();
+			await page.keyboard.press("Escape");
+		}
+		return null;
+	}
+
+	test("should display lease action menus", async ({ page }) => {
 		const tableRows = page.getByRole("row");
 		const rowCount = await tableRows.count();
 
 		if (rowCount > 1) {
-			// Look for action buttons (renew, terminate, pay rent)
-			const actionButtons = page.getByRole("button", {
-				name: /renew|terminate|end|pay/i,
-			});
-			const buttonCount = await actionButtons.count();
-
-			if (buttonCount > 0) {
-				expect(buttonCount).toBeGreaterThan(0);
-			}
+			await expect(
+				page.getByRole("button", { name: /^actions for lease/i }).first(),
+			).toBeVisible();
 		}
 	});
 
 	test("should handle Renew Lease action", async ({ page }) => {
-		const renewButton = page.getByRole("button", { name: /renew/i });
+		const renewItem = await openMenuWithItem(page, /renew/i);
 
-		if ((await renewButton.count()) > 0) {
-			await renewButton.first().click();
+		if (renewItem) {
+			await renewItem.click();
 			await page.waitForTimeout(500);
 
 			// Should open renew modal
@@ -135,12 +146,10 @@ test.describe("Owner Leases", () => {
 	});
 
 	test("should handle Terminate Lease action", async ({ page }) => {
-		const terminateButton = page.getByRole("button", {
-			name: /terminate|end lease/i,
-		});
+		const terminateItem = await openMenuWithItem(page, /terminate/i);
 
-		if ((await terminateButton.count()) > 0) {
-			await terminateButton.first().click();
+		if (terminateItem) {
+			await terminateItem.click();
 			await page.waitForTimeout(500);
 
 			// Should open confirmation dialog

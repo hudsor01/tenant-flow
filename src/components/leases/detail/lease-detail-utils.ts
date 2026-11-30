@@ -271,6 +271,11 @@ export function getDaysUntilExpiry(endDate: string | null): number | null {
 	return getDaysUntil(endDate);
 }
 
+/** Whether the lease's start date is today or past (true with no start date). */
+export function hasLeaseStarted(startDate: string | null): boolean {
+	return (getDaysUntil(startDate) ?? 0) <= 0;
+}
+
 /**
  * The lease period's status line: "Starts in 2 days" before the start date
  * (QA 2026-11-29 F31: a lease starting Dec 1 read "366 days remaining"),

@@ -7,7 +7,6 @@ import {
 	CardHeader,
 	CardTitle,
 } from "#components/ui/card";
-import { formatCount } from "#lib/formatters/count";
 import { formatLeaseMoney } from "#lib/utils/currency";
 import type { Lease } from "#types/core";
 
@@ -37,8 +36,14 @@ export function LeaseTermsTab({ lease }: LeaseTermsTabProps) {
 						<div className="p-3 rounded-lg border">
 							<p className="text-sm text-muted-foreground">Late Fee</p>
 							<p className="mb-0 font-medium">
+								{/* The fee applies once the grace period ends, as the lease text
+								    and the ledger's late status have it. It read the legacy
+								    late_fee_days, which nothing sets: "after 0 days". */}
 								{lease.late_fee_amount
-									? `${formatLeaseMoney(lease.late_fee_amount)} after ${formatCount(lease.late_fee_days || 0, "day")}`
+									? lateFeeTerms(
+											lease.late_fee_amount,
+											lease.grace_period_days ?? 0,
+										)
 									: "None"}
 							</p>
 						</div>
@@ -145,4 +150,12 @@ export function LeaseTermsTab({ lease }: LeaseTermsTabProps) {
 			</CardContent>
 		</Card>
 	);
+}
+
+/** "$50 after a 3-day grace period", or "$50, no grace period". */
+function lateFeeTerms(amount: number, graceDays: number): string {
+	const fee = formatLeaseMoney(amount);
+	return graceDays > 0
+		? `${fee} after a ${graceDays}-day grace period`
+		: `${fee}, no grace period`;
 }

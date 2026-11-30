@@ -1,6 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { getDaysUntilExpiry, leasePeriodStatus } from "../lease-detail-utils";
+import {
+	getDaysUntilExpiry,
+	hasLeaseStarted,
+	leasePeriodStatus,
+} from "../lease-detail-utils";
 
 describe("getDaysUntilExpiry", () => {
 	beforeEach(() => {
@@ -61,5 +65,15 @@ describe("leasePeriodStatus", () => {
 
 	it("is null with no end date", () => {
 		expect(leasePeriodStatus("2026-02-01", null)).toBeNull();
+	});
+
+	// A short lease that has not started is not "expiring" (no warning tone).
+	it.each([
+		["2026-01-16", false],
+		["2026-01-15", true],
+		["2025-06-01", true],
+		[null, true],
+	])("hasLeaseStarted(%s) is %s", (start, started) => {
+		expect(hasLeaseStarted(start)).toBe(started);
 	});
 });

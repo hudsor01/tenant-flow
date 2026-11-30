@@ -23,9 +23,9 @@ import type { LeaseWizardData } from "#lib/validation/lease-wizard.schemas";
 import { utilityLabel } from "./utility-options";
 
 // Lease money is whole dollars: "$1,450", not "$1,450.00" (QA 2026-11-29
-// F30). "-" for an amount not entered.
+// F30). An em dash for an amount not entered, as owner tables show it.
 const formatAmountOrDash = (amount?: number | null) =>
-	typeof amount === "number" ? formatLeaseMoney(amount) : "-";
+	typeof amount === "number" ? formatLeaseMoney(amount) : "—";
 
 // The term grids step on the step's own width, never the viewport's: at 320px
 // a fixed three-column grid left 44.66px a term, so $1,500.00 (80.66px) ran
@@ -52,7 +52,7 @@ export function ReviewStep({
 	tenantName,
 }: ReviewStepProps) {
 	const formatLeaseDate = (dateStr: string | undefined) =>
-		dateStr ? formatDate(dateStr, { style: "long" }) || "-" : "-";
+		dateStr ? formatDate(dateStr, { style: "long" }) || "—" : "—";
 
 	return (
 		<div className="@container/review-step space-y-6">
@@ -149,7 +149,7 @@ export function ReviewStep({
 						<p className="mb-0 font-medium wrap-break-word">
 							{data.payment_day
 								? `${data.payment_day}${getOrdinalSuffix(data.payment_day)} of month`
-								: "-"}
+								: "—"}
 						</p>
 					</div>
 					<div>
@@ -157,7 +157,7 @@ export function ReviewStep({
 						<p className="mb-0 font-medium wrap-break-word">
 							{data.grace_period_days !== undefined
 								? formatCount(data.grace_period_days, "day")
-								: "-"}
+								: "—"}
 						</p>
 					</div>
 					<div>

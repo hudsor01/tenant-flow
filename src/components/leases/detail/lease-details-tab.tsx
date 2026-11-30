@@ -4,7 +4,11 @@ import { formatDate } from "#lib/formatters/date";
 import { formatUnitLabel } from "#lib/formatters/unit-label";
 import { cn } from "#lib/utils";
 import type { Lease } from "#types/core";
-import { getDaysUntilExpiry, leasePeriodStatus } from "./lease-detail-utils";
+import {
+	getDaysUntilExpiry,
+	hasLeaseStarted,
+	leasePeriodStatus,
+} from "./lease-detail-utils";
 
 interface TenantInfo {
 	email?: string | null | undefined;
@@ -29,8 +33,13 @@ interface LeaseDetailsTabProps {
 
 export function LeaseDetailsTab({ lease, tenant, unit }: LeaseDetailsTabProps) {
 	const daysUntilExpiry = getDaysUntilExpiry(lease.end_date);
+	// A lease that has not started is not expiring, however short its term:
+	// "Starts in N days" stays muted.
 	const isExpiringSoon =
-		daysUntilExpiry !== null && daysUntilExpiry > 0 && daysUntilExpiry <= 30;
+		hasLeaseStarted(lease.start_date) &&
+		daysUntilExpiry !== null &&
+		daysUntilExpiry > 0 &&
+		daysUntilExpiry <= 30;
 	const periodStatus = leasePeriodStatus(lease.start_date, lease.end_date);
 
 	const tenantFullName =
