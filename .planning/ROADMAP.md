@@ -35,7 +35,8 @@ None of the renumbered phases had a directory, plan, summary or PR, so nothing s
 - [x] **Phase 55: Rent Ledger** - Record-keeping ledger (expected charges, recorded receipts, running balance, late flags) that unlocks honest revenue analytics — no payment facilitation (completed 2026-07-25)
 - [x] **Phase 56: Reporting Hub** - Collapse `/financials/*` into one chart-free `/reports` hub (statements + exports) with preserved tier-gating; **all** analytics including `/analytics/financial` stays its own peer section (completed 2026-07-31)
 - [x] **Phase 65: Documents Landing** *(NEXT)* - Make `/documents` a real landing page (vault + lease template builder + printable templates) instead of a bare redirect *(executes immediately after Phase 56)* (completed 2026-08-03)
-- [ ] **Phase 66: Rental Application Intake** - Public `/apply/[token]` intake (no accounts, no SSN, no screening) with owner review queue + convert-to-tenant
+- [x] **Phase 66: Rental Application Intake** - Public `/apply/[token]` intake (no accounts, no SSN, no screening) with owner review queue + convert-to-tenant (completed 2026-08-15, #966)
+- [x] **Phase 66.1: Postgres-backed rate limiting with trusted client-IP forwarding** *(INSERTED)* - Move the limiter off Upstash into Postgres, fail closed, with a real per-client key on `/apply/[token]` (completed 2026-08-22, #967)
 - [x] **Phase 66.2: Tailwind v4 and shadcn/ui canonical remediation** *(INSERTED)* - Fix the live styling defects (magenta secondary, mobile control deformation, unreadable dark-mode surfaces) at the root, then canonicalize tokens, classes and vendored shadcn components, and move the owner shell to the canonical shadcn Sidebar. One PR.
 - [ ] **Phase 67: Tenant Communication Log** - Owner-side comms timeline: logged notes/calls + auto-logged suppression-honoring email from the app
 - [ ] **Phase 68: State-Aware Notice Library** - Counsel-reviewed, state-aware notices on the lease-template rails, saved to the vault with a service date (curated launch states)
@@ -191,23 +192,23 @@ Plans:
 
 **Plans**: 17 plans
 Plans:
-- [ ] 66-01-PLAN.md — Migration A: tables, CHECK constraints, indexes, RLS, anon revokes, notification_type extension (APPLY-01/02/03/05)
-- [ ] 66-02-PLAN.md — Shared contracts: strict zod schema, Deno bot guards + payload validator, locked copy constants (APPLY-02/03/06)
-- [ ] 66-03-PLAN.md — Route gating, robots drift guard, nav + breadcrumb + notification visual (APPLY-01/03)
-- [ ] 66-04-PLAN.md — Migration B: the seven RPCs, fail-closed caps under FOR UPDATE, grant lockdown (APPLY-01/02/03/04)
-- [ ] 66-05-PLAN.md — Migration C/D: 730-day anonymize sweep + cron + GDPR cascade (APPLY-05)
-- [ ] 66-06-PLAN.md — **[BLOCKING, owner-gated]** apply migrations via MCP, reconcile filenames, `db:types`, production smokes
-- [ ] 66-07-PLAN.md — `apply-token` Edge Function (verify_jwt=false) + config.toml + contract guard (APPLY-02)
-- [ ] 66-08-PLAN.md — **[owner-gated]** deploy `apply-token` + boundary verification (APPLY-02)
-- [ ] 66-09-PLAN.md — Owner data layer: queryOptions factories, typed mappers, mutation options (APPLY-01/03/04)
-- [ ] 66-10-PLAN.md — RLS integration suites: anon denial, owner isolation, caps under concurrency, retention (APPLY-01..05)
-- [ ] 66-11-PLAN.md — Public `/apply/[token]` RSC page + apply-context (APPLY-01/06)
-- [ ] 66-12-PLAN.md — The applicant form: 5 sections, honeypot, disclaimer, attestation, six states (APPLY-02/06)
-- [ ] 66-13-PLAN.md — `/applications` queue page, filters, pagination, status badge (APPLY-03)
-- [ ] 66-14-PLAN.md — Application-links band: create, copy, revoke (APPLY-01)
-- [ ] 66-15-PLAN.md — `/applications/[id]` detail, decline dialog, delete, anonymized treatment (APPLY-03/04)
-- [ ] 66-16-PLAN.md — Convert to tenant: prefill at BOTH call sites + conversion recording (APPLY-04)
-- [ ] 66-17-PLAN.md — E2E: 16 public + 5 owner geometry/order assertions (APPLY-01/02/03/04/06)
+- [x] 66-01-PLAN.md — Migration A: tables, CHECK constraints, indexes, RLS, anon revokes, notification_type extension (APPLY-01/02/03/05)
+- [x] 66-02-PLAN.md — Shared contracts: strict zod schema, Deno bot guards + payload validator, locked copy constants (APPLY-02/03/06)
+- [x] 66-03-PLAN.md — Route gating, robots drift guard, nav + breadcrumb + notification visual (APPLY-01/03)
+- [x] 66-04-PLAN.md — Migration B: the seven RPCs, fail-closed caps under FOR UPDATE, grant lockdown (APPLY-01/02/03/04)
+- [x] 66-05-PLAN.md — Migration C/D: 730-day anonymize sweep + cron + GDPR cascade (APPLY-05)
+- [x] 66-06-PLAN.md — **[BLOCKING, owner-gated]** apply migrations via MCP, reconcile filenames, `db:types`, production smokes
+- [x] 66-07-PLAN.md — `apply-token` Edge Function (verify_jwt=false) + config.toml + contract guard (APPLY-02)
+- [x] 66-08-PLAN.md — **[owner-gated]** deploy `apply-token` + boundary verification (APPLY-02)
+- [x] 66-09-PLAN.md — Owner data layer: queryOptions factories, typed mappers, mutation options (APPLY-01/03/04)
+- [x] 66-10-PLAN.md — RLS integration suites: anon denial, owner isolation, caps under concurrency, retention (APPLY-01..05)
+- [x] 66-11-PLAN.md — Public `/apply/[token]` RSC page + apply-context (APPLY-01/06)
+- [x] 66-12-PLAN.md — The applicant form: 5 sections, honeypot, disclaimer, attestation, six states (APPLY-02/06)
+- [x] 66-13-PLAN.md — `/applications` queue page, filters, pagination, status badge (APPLY-03)
+- [x] 66-14-PLAN.md — Application-links band: create, copy, revoke (APPLY-01)
+- [x] 66-15-PLAN.md — `/applications/[id]` detail, decline dialog, delete, anonymized treatment (APPLY-03/04)
+- [x] 66-16-PLAN.md — Convert to tenant: prefill at BOTH call sites + conversion recording (APPLY-04)
+- [x] 66-17-PLAN.md — E2E: 16 public + 5 owner geometry/order assertions (APPLY-01/02/03/04/06)
 **Waves**: 1 → {01, 02, 03} · 2 → {04, 05} · 3 → {06, 07} · 4 → {08, 09, 11} · 5 → {10, 12, 13, 16} · 6 → {14, 15} · 7 → {17}
 **Gate**: 66-06 is a blocking owner-gated production migration (`autonomous: false`); 66-08 is a blocking owner-run Edge Function deploy. No wave-4 plan may start before 66-06 is green — build and typecheck both pass against a stale generated `supabase.ts`, so a green CI is not evidence the schema exists.
 **UI hint**: yes
@@ -241,7 +242,7 @@ Plans:
 - [x] 66.1-02-PLAN.md — OWNER-GATED: apply to production via the Management API, verify behaviourally, reconcile the filename (RATE-01, RATE-02)
 - [x] 66.1-03-PLAN.md — Rewrite `_shared/rate-limit.ts` fail-closed; bind Sentry in `_shared/errors.ts` (RATE-01, RATE-02, RATE-04)
 - [x] 66.1-04-PLAN.md — Trusted client-IP forwarding, RSC and `getClientIp` in one plan (RATE-03)
-- [ ] 66.1-05-PLAN.md — OWNER-GATED: secrets, five redeploys, and every proof that needs a deployment (RATE-02, RATE-03, RATE-04)
+- [x] 66.1-05-PLAN.md — OWNER-GATED: secrets, five redeploys, and every proof that needs a deployment (RATE-02, RATE-03, RATE-04)
 
 ### Phase 66.2: Tailwind v4 and shadcn/ui canonical remediation (INSERTED)
 
@@ -337,6 +338,92 @@ Plans:
 
 **UI hint**: yes
 
+### Phase 66.3: Lease and analytics fixes (INSERTED)
+
+**Goal**: The lease detail page and analytics overview read correctly and offer the actions an owner looks for there; the printable rental application claims no screening the product does not do.
+**Depends on**: Phase 66.2 (merged); QA 2026-11-29 work merged as #1140
+**Requirements**: FIX-01, FIX-02, FIX-03, FIX-04, FIX-05, FIX-06
+**Success Criteria** (what must be TRUE):
+  1. The lease Terms tab shows no stray "0" (no `{0 && …}` render) for pets or any other zero-valued term
+  2. The lease Timeline dates events correctly ("Today" only for today, in the owner's local date) and shows signature, renewal, termination and ledger events, not only "Lease Created"
+  3. The analytics overview shows "Unchanged" (not "0.0 pts"/"0%") for an unchanged figure, through the same helper the dashboard KPIs use
+  4. Analytics overview labels use the app's own terms (charges, balance, tenants), not "Unpaid invoice total", "Outstanding invoices", "Tenants monitored"
+  5. An active lease's detail page offers Renew and Terminate (same dialogs as the leases list row menu)
+  6. The printable Rental Application form's "background-check authorization" wording is reviewed against the no-screening scope and either reworded or justified (marketing-copy guard passes)
+**Plans**: 12 plans
+
+Plans:
+- [ ] 66.3-01-PLAN.md — Phase branch + FIX-01 boolean Utilities guard, unit-line null parts, static JSX-guard test
+- [ ] 66.3-02-PLAN.md — FIX-02 lease lifecycle trigger migration (authored, orphan dropped) + typed `leaseQueries.history`
+- [ ] 66.3-03-PLAN.md — FIX-02 shared local-day timeline time helpers + lease timeline row contract
+- [ ] 66.3-04-PLAN.md — FIX-02 timeline events from signatures, lifecycle rows and the ledger; loading/error/cap states
+- [ ] 66.3-05-PLAN.md — FIX-03 describeTrend at display precision + shared MetricTrendChip on the overview; Occupied Units label
+- [ ] 66.3-06-PLAN.md — FIX-03 sweep: Expenses YoY "Unchanged", PortfolioTrends/TrendPill dead code removed
+- [ ] 66.3-07-PLAN.md — FIX-04 Payment Summary labels on screen and in the export-report mirror
+- [ ] 66.3-08-PLAN.md — FIX-05 Renew/Terminate in the lease detail header; terminate refreshes the detail
+- [ ] 66.3-09-PLAN.md — FIX-06 background-check field removed, neutral template defaults and footer, copy-guard entries
+- [ ] 66.3-10-PLAN.md — Owner-gated production migration apply, ledger reconcile, rolled-back precedence probes
+- [ ] 66.3-11-PLAN.md — Phase gates, Aikido scan, Claude in Chrome verification on :3050
+- [ ] 66.3-12-PLAN.md — Owner go-ahead PR, CI + perfect-PR loop, post-merge export-report redeploy
+
+**UI hint**: yes
+
+### Phase 66.4: Record any expense (INSERTED)
+
+**Goal**: An owner can record every rental cost, not only repairs: property-level expenses with a category, optional unit/lease link, recurring entries and receipt attachments, so net income and the tax summary count every cost.
+**Depends on**: Phase 66.3
+**Requirements**: EXP-01, EXP-02, EXP-03, EXP-04, EXP-05, EXP-06
+**Success Criteria** (what must be TRUE):
+  1. Owner can record an expense against a property (optionally a unit) with no maintenance request: amount, date, payee, category, description
+  2. Categories cover what landlords actually pay (mortgage interest, insurance, property tax, HOA, utilities, management fees, repairs, supplies, legal/professional, advertising, travel, other) and are ready to map to Schedule E lines (Phase 70)
+  3. Owner can set an expense to recur (monthly/quarterly/yearly) and the entries appear without retyping
+  4. Owner can attach a receipt (photo or PDF) to an expense through the existing document upload rail, counted against the storage quota
+  5. Maintenance-linked expenses keep working and gain the property/category the rest have; existing rows are backfilled from their request's property
+  6. Every report that reads expenses (income statement, cash flow, expenses, tax documents, year-end, property performance, analytics) counts the new expenses, with no double count
+**Plans**: TBD
+**Research flag**: schema shape (widen `expenses` and relax `maintenance_request_id NOT NULL` vs a new table), RLS (expenses has no `owner_user_id` today; it joins through maintenance), and every reader in `src/` and SQL (`get_expense_summary`, `get_financial_overview`, property performance, tax/year-end) must be enumerated before planning.
+**UI hint**: yes
+
+### Phase 66.5: Rent roll and late-rent alerts (INSERTED)
+
+**Goal**: An owner sees who owes what across the whole portfolio on one page per month, is alerted when rent goes late, and can send a late notice to the tenant in one step.
+**Depends on**: Phase 66.4 (shared money/reporting surfaces); Phase 55 ledger
+**Requirements**: ROLL-01, ROLL-02, ROLL-03, ROLL-04
+**Success Criteria** (what must be TRUE):
+  1. A rent roll page lists every unit for a chosen month: tenant, lease, rent due, received, balance and days late, from the ledger (not scheduled rent), with totals and CSV/PDF export
+  2. Rent that passes its lease's grace period without full payment raises an in-app notification and (opt-out-able) owner email, exactly once per charge, through the existing notification/Resend rails
+  3. From a late row the owner can generate the Tenant Notice (late rent) prefilled from the lease and ledger, save it to the vault, and email it to the tenant (no tenant login; suppression honored)
+  4. Untracked leases (no ledger) are shown as such, never as $0 owed
+**Plans**: TBD
+**Note**: the emailed notice should write into Phase 67's communication log once that ships; until then it records a vault document and send date.
+**UI hint**: yes
+
+### Phase 66.6: Security deposit tracking (INSERTED)
+
+**Goal**: An owner can account for every security deposit from receipt to return: held amount, itemized deductions at move-out tied to the move-out inspection, amount returned, and a deduction letter with the state's return deadline shown.
+**Depends on**: Phase 66.4 (deductions may reference repair expenses); existing inspections and tenant move-out record
+**Requirements**: DEP-01, DEP-02, DEP-03, DEP-04
+**Success Criteria** (what must be TRUE):
+  1. Each lease records the deposit actually received (amount, date, where held), separate from the lease's agreed deposit and kept out of rent income
+  2. At move-out the owner itemizes deductions (linked to move-out inspection findings and photos where they exist) and records the amount returned and date
+  3. The app produces an itemized deduction letter PDF saved to the vault, with the return deadline for the lease's governing state shown (curated state data, "not legal advice" copy)
+  4. Deposits held appear as a liability (balance sheet) and returns/deductions flow correctly into reports
+**Plans**: TBD
+**Research flag**: per-state deposit return deadlines and itemization rules (curated launch set, same approach and counsel caveat as Phase 68).
+**UI hint**: yes
+
+### Phase 66.7: Bank statement CSV import (INSERTED)
+
+**Goal**: An owner can import a bank statement CSV and match its deposits to ledger receipts and its debits to expenses, so the books reconcile without retyping. Bookkeeping only: no bank connection, no money movement.
+**Depends on**: Phase 66.4 (expenses to match/create), Phase 55 ledger (receipts to match)
+**Requirements**: BANK-01, BANK-02, BANK-03
+**Success Criteria** (what must be TRUE):
+  1. Owner can upload a CSV from a bank (column mapping for date, description, amount/debit/credit; common bank formats preset) and preview the parsed rows
+  2. Deposits are suggested as matches to open ledger charges/receipts and debits as expenses (category guessed from payee history), each confirmed by the owner; nothing is recorded without confirmation
+  3. Re-importing an overlapping statement never duplicates a transaction (stable row fingerprint), and every imported row is traceable to its file
+**Plans**: TBD
+**UI hint**: yes
+
 ### Phase 67: Tenant Communication Log
 **Goal**: Owner has an owner-side communication history on each tenant record — manually logged notes/calls plus email sent from the app that auto-logs — with no two-way tenant messaging surface.
 **Depends on**: Phase 52 (notification write-path) + Phase 53 (Resend delivery rail)
@@ -373,7 +460,7 @@ Plans:
 
 ### Phase 70: Schedule E Expense Intelligence
 **Goal**: Expense categories map to the canonical Schedule E line set, owners can attach receipt photos (metered against storage), a Schedule E annual report exports through the hub, and the expenses money-type mismatch is reconciled without a 100× regression.
-**Depends on**: Phase 54 (receipts consume the storage quota) + Phase 56 (export rides the reporting-hub export rails)
+**Depends on**: Phase 66.4 (categorised property-level expenses and receipts now exist) + Phase 56 (export rides the reporting-hub export rails)
 **Requirements**: TAX-01, TAX-02, TAX-03, TAX-04
 **Success Criteria** (what must be TRUE):
   1. Expense categories map to the canonical Schedule E line set (lines 5–19, Stessa/Landlord Studio-aligned)
@@ -395,7 +482,7 @@ Plans:
 
 ### Phase 72: Unit Turnover Workflow
 **Goal**: Owner can run a unit turnover that chains inspection → maintenance → deposit worksheet → unit-ready as an advisory (non-gating) orchestration over five existing subsystems, built last so every subsystem it chains already exists.
-**Depends on**: Phases 55 (deposit accounting), 57 (optional re-lease application link), 52 (notifications), plus existing inspection/maintenance/lease subsystems
+**Depends on**: Phase 66.6 (deposit accounting; Phase 55 shipped the rent ledger only), Phase 66 (optional re-lease application link), 52 (notifications), plus existing inspection/maintenance/lease subsystems
 **Requirements**: TURN-01, TURN-02, TURN-03
 **Success Criteria** (what must be TRUE):
   1. Owner can start a turnover for a unit that chains a move-out inspection into maintenance requests auto-drafted from flagged rooms
@@ -419,7 +506,7 @@ Plans:
 ## Progress
 
 **Execution Order:**
-Phases execute in this order: 52 → 53 → 54 → 55 → 56 → 65 → 66 → 66.1 → 66.2 → 67 → 68 → 69 → 70 → 71 → 72 → 73. Each phase branches only after the previous phase's PR is merged to main. This is now plain ascending order — Phase 65 was split out of Phase 56 on 2026-07-26 and briefly sat out of sequence, which the 2026-08-04 renumber of 57-64 → 66-73 resolved. The decimal phases 66.1 and 66.2 were inserted as urgent work; GSD sorts decimals numerically, so ascending order is still execution order.
+Phases execute in this order: 52 → 53 → 54 → 55 → 56 → 65 → 66 → 66.1 → 66.2 → 66.3 → 66.4 → 66.5 → 66.6 → 66.7 → 67 → 68 → 69 → 70 → 71 → 72 → 73. Each phase branches only after the previous phase's PR is merged to main. This is now plain ascending order — Phase 65 was split out of Phase 56 on 2026-07-26 and briefly sat out of sequence, which the 2026-08-04 renumber of 57-64 → 66-73 resolved. The decimal phases 66.1 and 66.2 were inserted as urgent work; GSD sorts decimals numerically, so ascending order is still execution order.
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
@@ -429,8 +516,14 @@ Phases execute in this order: 52 → 53 → 54 → 55 → 56 → 65 → 66 → 6
 | 55 | 8/8 | Complete   | 2026-07-25 |
 | 56 | 8/8 | Complete   | 2026-07-31 |
 | 65 | 3/3 | Complete    | 2026-08-04 |
-| 66 | 0/TBD | Not started | - |
+| 66 | 17/17 | Complete | 2026-08-15 |
+| 66.1 | 5/5 | Complete | 2026-08-22 |
 | 66.2 | 39/39 | Complete | 2026-11-09 |
+| 66.3 | 0/12 | Planned | - |
+| 66.4 | 0/TBD | Not started | - |
+| 66.5 | 0/TBD | Not started | - |
+| 66.6 | 0/TBD | Not started | - |
+| 66.7 | 0/TBD | Not started | - |
 | 67 | 0/TBD | Not started | - |
 | 68 | 0/TBD | Not started | - |
 | 69 | 0/TBD | Not started | - |
