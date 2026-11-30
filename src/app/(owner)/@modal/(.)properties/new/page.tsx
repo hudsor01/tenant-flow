@@ -17,8 +17,9 @@ import { RouteModal } from "#components/ui/route-modal";
  * - Back button / successful create: closes the modal (router.back())
  * - URL: /properties/new (shareable, bookmarkable)
  *
- * The create path of PropertyForm has no default dismissal, so the modal
- * supplies `onSuccess={() => router.back()}` — the only dismissal hook.
+ * On create PropertyForm opens the new property by default; pushing from
+ * inside the modal would leave it open over that page, so the modal supplies
+ * `onSuccess={() => router.back()}` to close instead.
  */
 export default function NewPropertyModal() {
 	const router = useRouter();
@@ -29,11 +30,7 @@ export default function NewPropertyModal() {
 			title="Add Property"
 			description="Enter property details to add it to your portfolio"
 		>
-			<PropertyForm
-				mode="create"
-				showSuccessState={false}
-				onSuccess={() => router.back()}
-			/>
+			<PropertyForm mode="create" onSuccess={() => router.back()} />
 		</RouteModal>
 	);
 }

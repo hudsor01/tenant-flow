@@ -28,11 +28,7 @@ vi.mock("#components/ui/route-modal", () => ({
 
 const propertyFormProps = vi.fn();
 vi.mock("#components/properties/property-form.client", () => ({
-	PropertyForm: (props: {
-		mode: string;
-		showSuccessState?: boolean;
-		onSuccess?: () => void;
-	}) => {
+	PropertyForm: (props: { mode: string; onSuccess?: () => void }) => {
 		propertyFormProps(props);
 		return (
 			<button type="button" onClick={() => props.onSuccess?.()}>
@@ -53,7 +49,10 @@ describe("NewPropertyModal", () => {
 		render(<NewPropertyModal />);
 		expect(screen.getByText("submit-property")).toBeInTheDocument();
 		expect(propertyFormProps).toHaveBeenCalledWith(
-			expect.objectContaining({ mode: "create", showSuccessState: false }),
+			expect.objectContaining({
+				mode: "create",
+				onSuccess: expect.any(Function),
+			}),
 		);
 	});
 

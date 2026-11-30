@@ -30,7 +30,7 @@ export default function EditPropertyPage({
 					message="Failed to load property"
 				/>
 			) : property ? (
-				<PropertyForm mode="edit" property={property} showSuccessState={true} />
+				<PropertyForm mode="edit" property={property} />
 			) : (
 				<p className="text-muted-foreground">Property not found</p>
 			)}

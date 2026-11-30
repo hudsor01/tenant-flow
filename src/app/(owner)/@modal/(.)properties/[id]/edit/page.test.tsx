@@ -46,11 +46,7 @@ vi.mock("#components/ui/route-modal", () => ({
 
 const propertyFormProps = vi.fn();
 vi.mock("#components/properties/property-form.client", () => ({
-	PropertyForm: (props: {
-		mode: string;
-		property?: unknown;
-		showSuccessState?: boolean;
-	}) => {
+	PropertyForm: (props: { mode: string; property?: unknown }) => {
 		propertyFormProps(props);
 		return <div>property-form</div>;
 	},
@@ -80,7 +76,6 @@ describe("EditPropertyModal", () => {
 			expect.objectContaining({
 				mode: "edit",
 				property,
-				showSuccessState: false,
 			}),
 		);
 	});
