@@ -182,7 +182,6 @@ export interface FinancialMetricSummary {
 export interface FinancialBreakdownRow {
 	label: string;
 	value: number;
-	change?: number | null;
 }
 
 export interface RevenueExpenseBreakdown {

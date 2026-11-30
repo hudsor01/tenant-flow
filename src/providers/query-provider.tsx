@@ -319,7 +319,9 @@ const QUERY_CACHE_KEY = "tenantflow-query-cache";
 // landed.
 // v16: the owner dashboard payload lost the overview's separate windowed
 // trends; the overview reads metricTrends, as the dashboard does (66.3 FIX-03).
-// A v15 entry carries the dropped field until the refetch landed.
+// analyticsQueries.financialPageData's expense breakdown rows lost the
+// always-null `change` no list drew. A v15 entry carries the dropped fields
+// until the refetch landed.
 const QUERY_CACHE_BUSTER = "tenantflow-cache-v16";
 const QUERY_CACHE_MAX_AGE = 1000 * 60 * 60 * 24; // 24 hours
 

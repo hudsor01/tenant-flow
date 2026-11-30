@@ -158,7 +158,6 @@ function expenseBreakdownRows(summary: unknown): FinancialBreakdownRow[] {
 	return (categories as Array<Record<string, unknown>>).map((c) => ({
 		label: expenseVendorLabel(c.category),
 		value: Number(c.amount ?? 0),
-		change: null,
 	}));
 }
 

@@ -298,6 +298,50 @@ describe("expenses stats", () => {
 		expect(value?.className).toContain("text-success-text");
 	});
 
+	/** The YoY tile, its value and its indicator. */
+	function yoyTile() {
+		const tile = screen.getByText("YoY Change").closest("[data-slot=stat]");
+		return {
+			tile,
+			value: tile?.querySelector("[data-slot=stat-value]"),
+			indicator: tile?.querySelector("[data-slot=stat-indicator]"),
+		};
+	}
+
+	// FIX-03: a change that rounds to 0.0 is a word, never "0.0%".
+	it.each([
+		["no change", 0],
+		["a rise that rounds to 0.0", 0.04],
+		["a fall that rounds to 0.0", -0.04],
+	])("read %s as Unchanged", (_what, change) => {
+		renderStats({ status: "ready", change, priorPeriod: PRIOR });
+		const { tile, value, indicator } = yoyTile();
+		expect(value?.textContent).toBe("Unchanged");
+		expect(value?.className).not.toContain("text-muted-foreground");
+		expect(value?.className).not.toContain("text-destructive-text");
+		expect(value?.className).not.toContain("text-success-text");
+		expect(tile?.textContent).not.toMatch(/0\.0%/);
+		expect(indicator?.getAttribute("data-color")).toBe("primary");
+		expect(indicator?.querySelector("svg.lucide-minus")).not.toBeNull();
+		expect(screen.getByText("vs Jan 1 to Nov 2, 2025")).toBeInTheDocument();
+	});
+
+	it("print a change that rounds to 0.1 as a figure", () => {
+		renderStats({ status: "ready", change: 0.05, priorPeriod: PRIOR });
+		const { value, indicator } = yoyTile();
+		expect(value?.textContent).toBe("+0.1%");
+		expect(value?.className).toContain("text-destructive-text");
+		expect(indicator?.getAttribute("data-color")).toBe("destructive");
+	});
+
+	it("print a fall to one decimal with the typographic minus", () => {
+		renderStats({ status: "ready", change: -12.34, priorPeriod: PRIOR });
+		const { value, indicator } = yoyTile();
+		expect(value?.textContent).toBe("\u221212.3%");
+		expect(value?.className).toContain("text-success-text");
+		expect(indicator?.getAttribute("data-color")).toBe("success");
+	});
+
 	it("say there is no prior figure when nothing was spent then", () => {
 		renderStats({ status: "ready", change: null, priorPeriod: PRIOR });
 		expect(screen.getByText("No prior figure")).toBeInTheDocument();

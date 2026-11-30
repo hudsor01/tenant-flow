@@ -117,7 +117,7 @@ describe("mapFinancialOverview (TYPE-02)", () => {
 			{ propertyName: "2024-01", noi: 30000 },
 		]);
 		expect(mapped.breakdown).toEqual({
-			expenses: [{ label: "Acme", value: 10000, change: null }],
+			expenses: [{ label: "Acme", value: 10000 }],
 		});
 	});
 

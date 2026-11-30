@@ -28,7 +28,8 @@
  * (QA API-05, v13); inspectionQueries.detailQuery gained `property` and `unit`
  * (v14); tenantQueries' lease rows gained `unit_id`, which the maintenance
  * form's tenant picker filters on (QA 2026-11-29 F40, v15); the owner
- * dashboard payload lost the overview's separate windowed trends (66.3 FIX-03,
+ * dashboard payload lost the overview's separate windowed trends and the
+ * financial page's breakdown rows their always-null `change` (66.3 FIX-03,
  * v16). An entry persisted under an older buster would be read back by the new
  * pages as neither shape and drawn as an empty or $0 report until the refetch
  * landed. The buster is module-private, so this reads the source.
