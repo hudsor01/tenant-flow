@@ -7,7 +7,6 @@ import {
 	MaintenanceAgingBadge,
 	MaintenancePriorityBadge,
 } from "#components/maintenance/maintenance-badges";
-import { BorderBeam } from "#components/ui/border-beam";
 import type { MaintenanceListRow } from "#hooks/api/query-keys/maintenance-mappers";
 
 interface MaintenanceCardProps {
@@ -21,7 +20,6 @@ export function MaintenanceCard({
 	isDragging,
 	onView,
 }: MaintenanceCardProps) {
-	const isUrgent = request.priority?.toLowerCase() === "urgent";
 	const propertyName = request.propertyName ?? "Unknown Property";
 	const { unitNumber, tenantName, vendorName } = request;
 
@@ -34,19 +32,10 @@ export function MaintenanceCard({
 
 	const cardContent = (
 		<div
-			className={`w-full bg-card border border-border rounded-lg p-4 text-left hover:border-primary/50 hover:shadow-sm transition-all group relative overflow-hidden ${
+			className={`w-full bg-card border border-border rounded-lg p-4 text-left hover:border-primary/50 hover:shadow-sm transition-all group ${
 				isDragging ? "opacity-50 shadow-lg" : ""
 			}`}
 		>
-			{isUrgent && (
-				<BorderBeam
-					size={60}
-					duration={4}
-					colorFrom="var(--color-destructive)"
-					colorTo="oklch(from var(--color-destructive) l c h / 0.3)"
-				/>
-			)}
-
 			{/* Card Header */}
 			<div className="flex items-start justify-between gap-2 mb-3">
 				<h4 className="font-medium text-foreground text-sm leading-tight group-hover:text-primary-text transition-colors line-clamp-2">

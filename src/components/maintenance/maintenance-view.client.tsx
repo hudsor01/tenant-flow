@@ -14,7 +14,6 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useQueryState } from "nuqs";
 import { useState } from "react";
 import { BlurFade } from "#components/ui/blur-fade";
-import { BorderBeam } from "#components/ui/border-beam";
 import { Button } from "#components/ui/button";
 import {
 	Empty,
@@ -24,7 +23,6 @@ import {
 	EmptyMedia,
 	EmptyTitle,
 } from "#components/ui/empty";
-import { NumberTicker } from "#components/ui/number-ticker";
 import { Skeleton } from "#components/ui/skeleton";
 import {
 	Stat,
@@ -92,6 +90,36 @@ export function MaintenanceViewClient() {
 	const inProgressCount = stats?.in_progress ?? 0;
 	const completedCount = stats?.completed_this_month ?? 0;
 	const urgentCount = stats?.urgent ?? 0;
+	const statCards = [
+		{
+			label: "Open",
+			value: openCount,
+			icon: Clock,
+			color: "warning",
+			description: "awaiting action",
+		},
+		{
+			label: "In Progress",
+			value: inProgressCount,
+			icon: AlertTriangle,
+			color: "primary",
+			description: "being worked on",
+		},
+		{
+			label: "Completed",
+			value: completedCount,
+			icon: CheckCircle,
+			color: "success",
+			description: "this month",
+		},
+		{
+			label: "Urgent",
+			value: urgentCount,
+			icon: Wrench,
+			color: "destructive",
+			description: urgentCount > 0 ? "needs attention" : "all clear",
+		},
+	] as const;
 
 	// Filter requests
 	const filteredRequests = (() => {
@@ -111,14 +139,6 @@ export function MaintenanceViewClient() {
 		});
 	})();
 
-	const handleViewAnalytics = () => {
-		// Phase 56 (D-29/D-42): the legacy hub analytics route was deleted and now
-		// 308s here. Target the live route directly — a client-side push through a
-		// config redirect is a wasted hop, and the indirection outlives the memory
-		// of why it existed.
-		router.push("/analytics/overview");
-	};
-
 	if (isLoading) {
 		return (
 			<div className="p-6 lg:p-8 bg-background min-h-full">
@@ -136,11 +156,7 @@ export function MaintenanceViewClient() {
 						))}
 					</div>
 				</div>
-				<div className="flex gap-3 mb-6">
-					{[1, 2, 3, 4].map((i) => (
-						<Skeleton key={i} className="h-16 w-40 rounded-lg" />
-					))}
-				</div>
+				<Skeleton className="h-16 w-full rounded-lg mb-6" />
 				<div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
 					{[1, 2, 3, 4].map((i) => (
 						<Skeleton key={i} className="h-64 rounded-lg" />
@@ -232,79 +248,25 @@ export function MaintenanceViewClient() {
 
 			{/* Stats: the columns step on the row's own width, never the
 			    viewport's (66.2-39 fix round 4, Part 8c): one until two tiles
-			    hold a four-digit count, four from where four do. */}
+			    hold a four-digit count, four from where four do. QA 2026-11-29
+			    F45: the tiles are the leases row's Stat tiles, figures in the
+			    neutral foreground, where they drew warning, success and
+			    destructive figures and an animated partial border on Open and
+			    Urgent; the icon carries each tile's colour. */}
 			<div className="@container/maintenance-stats mb-6">
 				<div className="grid grid-cols-1 @min-[21rem]/maintenance-stats:grid-cols-2 @min-[43rem]/maintenance-stats:grid-cols-4 gap-4">
-					<BlurFade delay={0.15}>
-						<Stat className="relative overflow-hidden">
-							{openCount > 0 && (
-								<BorderBeam
-									size={80}
-									duration={8}
-									colorFrom="var(--color-warning)"
-									colorTo="oklch(from var(--color-warning) l c h / 0.3)"
-								/>
-							)}
-							<StatLabel>Open</StatLabel>
-							{/* warning/success stat numbers use -text companions: at 32px (typography-stat)
-						    text-warning/text-success measure 2.18/2.62:1 on the stat's card in light,
-						    below the AA-large 3:1 bar; the Urgent stat below keeps vivid
-						    text-destructive (4.62/3.21:1 light/dark, clears it). */}
-							<StatValue className="flex items-baseline text-warning-text">
-								<NumberTicker value={openCount} duration={800} />
-							</StatValue>
-							<StatIndicator variant="icon" color="warning">
-								<Clock />
-							</StatIndicator>
-							<StatDescription>awaiting action</StatDescription>
-						</Stat>
-					</BlurFade>
-					<BlurFade delay={0.2}>
-						<Stat className="relative overflow-hidden">
-							<StatLabel>In Progress</StatLabel>
-							<StatValue className="flex items-baseline">
-								<NumberTicker value={inProgressCount} duration={800} />
-							</StatValue>
-							<StatIndicator variant="icon" color="primary">
-								<AlertTriangle />
-							</StatIndicator>
-							<StatDescription>being worked on</StatDescription>
-						</Stat>
-					</BlurFade>
-					<BlurFade delay={0.25}>
-						<Stat className="relative overflow-hidden">
-							<StatLabel>Completed</StatLabel>
-							<StatValue className="flex items-baseline text-success-text">
-								<NumberTicker value={completedCount} duration={800} />
-							</StatValue>
-							<StatIndicator variant="icon" color="success">
-								<CheckCircle />
-							</StatIndicator>
-							<StatDescription>this month</StatDescription>
-						</Stat>
-					</BlurFade>
-					<BlurFade delay={0.3}>
-						<Stat className="relative overflow-hidden">
-							{urgentCount > 0 && (
-								<BorderBeam
-									size={80}
-									duration={4}
-									colorFrom="var(--color-destructive)"
-									colorTo="oklch(from var(--color-destructive) l c h / 0.3)"
-								/>
-							)}
-							<StatLabel>Urgent</StatLabel>
-							<StatValue className="flex items-baseline text-destructive">
-								<NumberTicker value={urgentCount} duration={800} />
-							</StatValue>
-							<StatIndicator variant="icon" color="destructive">
-								<Wrench />
-							</StatIndicator>
-							<StatDescription>
-								{urgentCount > 0 ? "needs attention" : "all clear"}
-							</StatDescription>
-						</Stat>
-					</BlurFade>
+					{statCards.map((card) => (
+						<div key={card.label} className="h-full">
+							<Stat className="h-full content-start">
+								<StatLabel>{card.label}</StatLabel>
+								<StatIndicator variant="icon" color={card.color}>
+									<card.icon />
+								</StatIndicator>
+								<StatValue>{card.value}</StatValue>
+								<StatDescription>{card.description}</StatDescription>
+							</Stat>
+						</div>
+					))}
 				</div>
 			</div>
 
@@ -342,7 +304,6 @@ export function MaintenanceViewClient() {
 						currentView={currentView}
 						onViewChange={handleViewChange}
 						filteredRequests={filteredRequests}
-						onViewAnalytics={handleViewAnalytics}
 					/>
 				</TabsContent>
 				<TabsContent value="insights">

@@ -1,7 +1,6 @@
 "use client";
 
-import { BarChart3, LayoutGrid, List, Plus, Search } from "lucide-react";
-import Link from "next/link";
+import { LayoutGrid, List, Search } from "lucide-react";
 import { Suspense } from "react";
 import {
 	MaintenanceInsightsSection,
@@ -23,7 +22,6 @@ interface MaintenanceOverviewTabProps {
 	currentView: ViewType;
 	onViewChange: (view: ViewType) => void;
 	filteredRequests: MaintenanceListRow[];
-	onViewAnalytics: () => void;
 }
 
 export function MaintenanceOverviewTab({
@@ -32,40 +30,9 @@ export function MaintenanceOverviewTab({
 	currentView,
 	onViewChange,
 	filteredRequests,
-	onViewAnalytics,
 }: MaintenanceOverviewTabProps) {
 	return (
 		<>
-			{/* Quick Actions */}
-			<BlurFade delay={0.35}>
-				<div className="flex items-center gap-3 mb-6 overflow-x-auto pb-2">
-					<Link
-						href="/maintenance/new"
-						className="flex items-center gap-2 px-4 py-2.5 border border-border rounded-lg hover:bg-muted/50 transition-colors shrink-0"
-					>
-						<div className="w-8 h-8 rounded-md bg-muted flex items-center justify-center">
-							<Plus className="w-4 h-4" />
-						</div>
-						<div className="text-left">
-							<div className="text-sm font-medium">New Request</div>
-							<div className="text-xs text-muted-foreground">Create ticket</div>
-						</div>
-					</Link>
-					<button
-						onClick={onViewAnalytics}
-						className="flex items-center gap-2 px-4 py-2.5 border border-border rounded-lg hover:bg-muted/50 transition-colors shrink-0"
-					>
-						<div className="w-8 h-8 rounded-md bg-muted flex items-center justify-center">
-							<BarChart3 className="w-4 h-4" />
-						</div>
-						<div className="text-left">
-							<div className="text-sm font-medium">Analytics</div>
-							<div className="text-xs text-muted-foreground">View insights</div>
-						</div>
-					</button>
-				</div>
-			</BlurFade>
-
 			{/* Standardized Toolbar: Search LEFT, View Toggle RIGHT */}
 			<BlurFade delay={0.35}>
 				<div className="bg-card border border-border rounded-lg overflow-hidden mb-6">

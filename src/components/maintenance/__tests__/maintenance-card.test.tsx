@@ -201,31 +201,21 @@ describe("MaintenanceCard", () => {
 		});
 	});
 
+	// QA 2026-11-29 F45: an urgent card drew a partial animated red border
+	// (BorderBeam); its priority badge alone marks the urgency.
 	describe("Urgent Requests", () => {
-		test("shows BorderBeam for urgent priority", () => {
-			// Arrange
+		test("marks urgency with the priority badge only", () => {
 			const urgentRequest = {
 				...defaultRequest,
 				priority: "urgent" as const,
 			};
 
-			// Act
 			const { container } = render(<MaintenanceCard request={urgentRequest} />);
 
-			// Assert - BorderBeam is rendered for urgent requests
-			const borderBeam = container.querySelector('[class*="border-beam"]');
-			expect(borderBeam).toBeInTheDocument();
-		});
-
-		test("does not show BorderBeam for non-urgent priority", () => {
-			// Act
-			const { container } = render(
-				<MaintenanceCard request={defaultRequest} />,
-			);
-
-			// Assert - BorderBeam is not rendered for medium priority
-			const borderBeam = container.querySelector('[class*="border-beam"]');
-			expect(borderBeam).not.toBeInTheDocument();
+			expect(screen.getByText("Urgent")).toBeInTheDocument();
+			expect(
+				container.querySelector('[class*="border-beam"]'),
+			).not.toBeInTheDocument();
 		});
 	});
 

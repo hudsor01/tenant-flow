@@ -92,4 +92,38 @@ describe("MaintenanceViewClient unit filter", () => {
 			screen.getByRole("heading", { level: 1, name: "Maintenance" }),
 		).toBeInTheDocument();
 	});
+
+	// QA 2026-11-29 F45: the stat figures drew warning, success and destructive
+	// text, and Open and Urgent an animated partial border.
+	it("draws the stat figures in the neutral foreground, with no border beam", () => {
+		useQueryMock.mockImplementation((options: { queryKey: unknown[] }) =>
+			options.queryKey.includes("stats")
+				? {
+						data: {
+							open: 3,
+							in_progress: 1,
+							completed_this_month: 2,
+							urgent: 1,
+						},
+						isLoading: false,
+					}
+				: { data: { data: [{ id: "r1" }] }, isLoading: false },
+		);
+
+		const { container } = render(<MaintenanceViewClient />);
+
+		const figures = [...container.querySelectorAll('[data-slot="stat-value"]')];
+		expect(figures.map((figure) => figure.textContent)).toEqual([
+			"3",
+			"1",
+			"2",
+			"1",
+		]);
+		for (const figure of figures) {
+			expect(figure.className).not.toMatch(
+				/text-(warning|success|destructive)/,
+			);
+		}
+		expect(container.querySelector('[class*="border-beam"]')).toBeNull();
+	});
 });
