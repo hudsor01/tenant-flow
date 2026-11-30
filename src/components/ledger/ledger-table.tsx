@@ -73,7 +73,12 @@ export function LedgerTable({
 							{column.label}
 						</TableHead>
 					))}
-					<TableHead className="sr-only">Actions</TableHead>
+					{/* A real cell holding visually hidden text: `sr-only` on the cell
+					    itself took it out of the row, so the header stopped short of
+					    the reverse-entry column (QA 2026-11-29 F39). */}
+					<TableHead>
+						<span className="sr-only">Actions</span>
+					</TableHead>
 				</TableRow>
 			</TableHeader>
 			<TableBody>
@@ -121,7 +126,7 @@ export function LedgerLoadError({ onRetry }: { onRetry: () => void }) {
 				aria-hidden="true"
 			/>
 			{/* Never a raw PostgREST string: handlePostgrestError already logged it. */}
-			<p className="text-sm text-muted-foreground">
+			<p className="mb-0 text-sm text-muted-foreground">
 				Couldn&apos;t load the ledger.
 			</p>
 			<Button type="button" variant="outline" onClick={onRetry}>
@@ -144,7 +149,7 @@ export function LedgerEmptyState({ onStart }: { onStart: () => void }) {
 					<ReceiptText aria-hidden="true" />
 				</EmptyMedia>
 				<EmptyTitle>No rent ledger yet</EmptyTitle>
-				<EmptyDescription>
+				<EmptyDescription className="mb-0">
 					Start tracking to record charges, receipts, and a running balance for
 					this lease. Choose a start date and opening balance: no past history
 					required.
