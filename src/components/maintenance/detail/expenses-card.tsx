@@ -13,12 +13,15 @@ import { AddExpenseDialog } from "./add-expense-dialog";
 
 interface ExpensesCardProps {
 	maintenanceId: string;
+	/** The request's assigned vendor, which prefills a new expense's vendor. */
+	vendorName: string | null;
 	expenses: ExpenseRecord[];
 	onRefresh: () => void;
 }
 
 export function ExpensesCard({
 	maintenanceId,
+	vendorName,
 	expenses,
 	onRefresh,
 }: ExpensesCardProps) {
@@ -38,7 +41,11 @@ export function ExpensesCard({
 						Track costs associated with this request
 					</CardDescription>
 				</div>
-				<AddExpenseDialog maintenanceId={maintenanceId} onSuccess={onRefresh} />
+				<AddExpenseDialog
+					maintenanceId={maintenanceId}
+					vendorName={vendorName}
+					onSuccess={onRefresh}
+				/>
 			</CardHeader>
 			<CardContent>
 				{expenses.length === 0 ? (

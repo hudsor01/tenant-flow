@@ -34,10 +34,16 @@ beforeEach(() => {
 	toastError.mockClear();
 });
 
-async function openDialog() {
+async function openDialog(vendorName?: string) {
 	const user = userEvent.setup();
 	const onSuccess = vi.fn();
-	render(<AddExpenseDialog maintenanceId="req-1" onSuccess={onSuccess} />);
+	render(
+		<AddExpenseDialog
+			maintenanceId="req-1"
+			vendorName={vendorName}
+			onSuccess={onSuccess}
+		/>,
+	);
 	await user.click(screen.getByRole("button", { name: "Add Expense" }));
 	const submit = screen
 		.getAllByRole("button", { name: "Add Expense" })
@@ -89,6 +95,23 @@ describe("AddExpenseDialog", () => {
 				vendor_name: null,
 				description: null,
 			}),
+		]);
+	});
+
+	// QA 2026-11-29 F42: Vendor Name was blank even with a vendor assigned.
+	it("prefills the assigned vendor, still editable", async () => {
+		const { user, submit, onSuccess } = await openDialog("Ace Plumbing");
+		const vendor = screen.getByLabelText("Vendor Name");
+		expect(vendor).toHaveValue("Ace Plumbing");
+
+		await user.clear(vendor);
+		await user.type(vendor, "Ace Plumbing & Drain");
+		await user.type(screen.getByLabelText("Amount *"), "40");
+		await user.click(submit);
+
+		await waitFor(() => expect(onSuccess).toHaveBeenCalled());
+		expect(inserts).toEqual([
+			expect.objectContaining({ vendor_name: "Ace Plumbing & Drain" }),
 		]);
 	});
 });

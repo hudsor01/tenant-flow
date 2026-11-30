@@ -187,6 +187,7 @@ function MaintenanceDetailsContent({ id }: MaintenanceDetailsProps) {
 
 				<ExpensesCard
 					maintenanceId={request.id}
+					vendorName={request.vendorName}
 					expenses={expenses}
 					onRefresh={handleRefresh}
 				/>

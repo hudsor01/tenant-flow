@@ -24,17 +24,25 @@ const logger = createLogger({ component: "AddExpenseDialog" });
 
 interface AddExpenseDialogProps {
 	maintenanceId: string;
+	/**
+	 * The request's assigned vendor, which prefills Vendor Name (still
+	 * editable): `expenses` has no vendor FK, only the free-text vendor_name
+	 * (QA 2026-11-29 F42).
+	 */
+	vendorName?: string | null | undefined;
 	onSuccess: () => void;
 }
 
 export function AddExpenseDialog({
 	maintenanceId,
+	vendorName,
 	onSuccess,
 }: AddExpenseDialogProps) {
 	const [open, setOpen] = useState(false);
+	const assignedVendor = vendorName ?? "";
 	const form = useAppForm({
 		defaultValues: {
-			vendor_name: "",
+			vendor_name: assignedVendor,
 			amount: "",
 			// Default to today in the owner's local zone so the date input matches
 			// the calendar day they're looking at (not the UTC day).
@@ -59,7 +67,7 @@ export function AddExpenseDialog({
 				setOpen(false);
 				form.reset({
 					...form.state.values,
-					vendor_name: "",
+					vendor_name: assignedVendor,
 					amount: "",
 					description: "",
 				});
@@ -76,8 +84,17 @@ export function AddExpenseDialog({
 		form.handleSubmit();
 	};
 
+	// A vendor assigned after this mounted reaches an untouched form when the
+	// dialog opens; a name the owner typed stays.
+	const handleOpenChange = (next: boolean) => {
+		if (next && !form.state.isDirty) {
+			form.reset({ ...form.state.values, vendor_name: assignedVendor });
+		}
+		setOpen(next);
+	};
+
 	return (
-		<Dialog open={open} onOpenChange={setOpen}>
+		<Dialog open={open} onOpenChange={handleOpenChange}>
 			<DialogTrigger asChild>
 				<Button variant="outline" size="sm" className="gap-1.5">
 					<Plus className="size-4" />
