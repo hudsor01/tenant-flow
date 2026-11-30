@@ -89,7 +89,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
 			{
 				heading: "Leases",
 				paragraphs: [
-					"A lease row names its property, unit and tenant the way you know them: property (its name), unit (its number; leave it blank when the property has one unit) and tenant_email, then start_date and end_date (YYYY-MM-DD), rent_amount, security_deposit and payment_day. rent_currency is optional.",
+					"A lease row names its property, unit and tenant the way you know them: property (its name), unit (its number; leave it blank when the property has one unit) and tenant_email, then start_date and end_date (YYYY-MM-DD), rent_amount, security_deposit and payment_day. Leave end_date blank for a month-to-month lease, which has no end date. rent_currency is optional.",
 					"Before anything is imported, each row is matched to your records, ignoring capital letters and extra spaces. The preview names any row that doesn't match, such as a property name you don't have or two properties with the same name, and nothing imports until every row matches. Imported leases start as drafts.",
 				],
 			},

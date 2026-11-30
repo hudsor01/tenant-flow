@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { leaseUpdatePayload, validationSchema } from "../lease-form-options";
+import {
+	leaseCreatePayload,
+	leaseUpdatePayload,
+	validationSchema,
+} from "../lease-form-options";
 import { leaseEditLocks } from "../lease-terms-lock";
 
 const validLease = {
@@ -7,6 +11,7 @@ const validLease = {
 	primary_tenant_id: "tenant-1",
 	start_date: "2026-01-01",
 	end_date: "2026-12-31",
+	month_to_month: false,
 	rent_amount: 1500,
 	security_deposit: 1500,
 	rent_currency: "USD",
@@ -86,6 +91,32 @@ describe("leaseUpdatePayload", () => {
 		expect(Object.keys(payload).sort()).toEqual([...NEVER_LOCKED].sort());
 	});
 
+	// QA 2026-11-29 F36: a month-to-month lease has no end date; an UPDATE
+	// sends null to clear the column.
+	it("sends a null end date for a month-to-month lease", () => {
+		const monthToMonth = { ...validLease, month_to_month: true, end_date: "" };
+		const unlocked = leaseEditLocks({
+			lease_status: "draft",
+			tenant_signed_at: null,
+		});
+		expect(leaseUpdatePayload(monthToMonth, unlocked).end_date).toBeNull();
+		expect(leaseCreatePayload(monthToMonth).end_date).toBeNull();
+		expect(leaseUpdatePayload(validLease, unlocked).end_date).toBe(
+			"2026-12-31",
+		);
+	});
+
+	it("leaves a pending month-to-month lease's end date out", () => {
+		const payload = leaseUpdatePayload(
+			{ ...validLease, month_to_month: true, end_date: "" },
+			leaseEditLocks({
+				lease_status: "pending_signature",
+				tenant_signed_at: null,
+			}),
+		);
+		expect(payload).not.toHaveProperty("end_date");
+	});
+
 	it("clears the pet fees when pets are not allowed", () => {
 		const payload = leaseUpdatePayload(
 			{ ...validLease, pets_allowed: false },
@@ -122,6 +153,35 @@ describe("lease-form validationSchema", () => {
 				end_date: "2026-01-01",
 			}).success,
 		).toBe(false);
+	});
+
+	// QA 2026-11-29 F36: the end date is required only for a fixed term.
+	it("accepts a month-to-month lease with no end date", () => {
+		expect(
+			validationSchema.safeParse({
+				...validLease,
+				month_to_month: true,
+				end_date: "",
+			}).success,
+		).toBe(true);
+	});
+
+	it("requires an end date for a fixed term, beside other fields' errors", () => {
+		const result = validationSchema.safeParse({
+			...validLease,
+			end_date: "",
+			rent_amount: 0,
+		});
+		expect(result.success).toBe(false);
+		if (!result.success) {
+			const endIssue = result.error.issues.find(
+				(i) => i.path[0] === "end_date",
+			);
+			expect(endIssue?.message).toBe("End date is required");
+			expect(result.error.issues.some((i) => i.path[0] === "rent_amount")).toBe(
+				true,
+			);
+		}
 	});
 
 	it("rejects a fractional (cents) rent amount", () => {

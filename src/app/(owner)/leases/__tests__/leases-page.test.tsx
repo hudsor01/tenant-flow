@@ -128,6 +128,50 @@ describe("the leases page", () => {
 		}).data;
 		expect(rows.slice(1).map((r) => r[0])).toEqual(tableOrder);
 	});
+
+	// QA 2026-11-29 F36: a month-to-month lease has no end date. It reads
+	// "Month-to-month" and, by end date, sorts after every dated lease in
+	// either direction.
+	it("lists a month-to-month lease last by end date, either way", () => {
+		const row = (id: string, tenant: string, endDate: string | null) => ({
+			...DEFAULT_LEASE,
+			id,
+			end_date: endDate,
+			tenant: { id: `t-${id}`, name: tenant },
+			unit: null,
+		});
+		leaseList.current = {
+			data: {
+				data: [
+					row("l1", "Ann Open", null),
+					row("l2", "Bo Later", "2099-12-31"),
+					row("l3", "Cy Sooner", "2098-12-31"),
+				],
+				total: 3,
+			},
+			isLoading: false,
+			error: null,
+		};
+		const order = () =>
+			screen
+				.getAllByRole("row")
+				.map((tr) => tr.textContent ?? "")
+				.flatMap((text) =>
+					["Ann Open", "Bo Later", "Cy Sooner"].filter((name) =>
+						text.includes(name),
+					),
+				);
+		render(<LeasesPage />);
+		expect(order()).toEqual(["Cy Sooner", "Bo Later", "Ann Open"]);
+		const openRow = screen
+			.getAllByRole("row")
+			.find((tr) => tr.textContent?.includes("Ann Open"));
+		expect(openRow?.textContent).toContain("Month-to-month");
+		act(() => {
+			useLeasesStore.setState({ sortDirection: "desc" });
+		});
+		expect(order()).toEqual(["Bo Later", "Cy Sooner", "Ann Open"]);
+	});
 });
 
 // Unmount before resetting the store: this hook runs before the setup file's

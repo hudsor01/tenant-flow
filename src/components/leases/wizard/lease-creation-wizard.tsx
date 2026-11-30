@@ -142,7 +142,6 @@ export function LeaseCreationWizard({ onSuccess }: LeaseCreationWizardProps) {
 				unit_id: selection.unit_id,
 				primary_tenant_id: selection.primary_tenant_id,
 				start_date: termsData.start_date,
-				end_date: termsData.end_date,
 				rent_amount: termsData.rent_amount,
 				security_deposit: termsData.security_deposit,
 				payment_day: termsData.payment_day,
@@ -169,7 +168,9 @@ export function LeaseCreationWizard({ onSuccess }: LeaseCreationWizardProps) {
 				unit_id: requiredCheck.unit_id as string,
 				primary_tenant_id: requiredCheck.primary_tenant_id as string,
 				start_date: requiredCheck.start_date as string,
-				end_date: requiredCheck.end_date as string,
+				// QA 2026-11-29 F36: null is a month-to-month lease (no end date);
+				// the terms step's schema already required a date for a fixed term.
+				end_date: termsData.end_date ?? null,
 				rent_amount: requiredCheck.rent_amount as number,
 				security_deposit: requiredCheck.security_deposit as number,
 				payment_day: requiredCheck.payment_day as number,

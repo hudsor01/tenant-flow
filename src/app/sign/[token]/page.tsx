@@ -11,6 +11,7 @@ import {
 import {
 	fetchContext,
 	formatDate,
+	formatLeaseEnd,
 	formatRent,
 	isCompletedState,
 	reasonMessage,
@@ -74,7 +75,7 @@ export default async function SignLeasePage({
 								/>
 								<SummaryRow
 									label="Lease End"
-									value={formatDate(context.lease.end_date)}
+									value={formatLeaseEnd(context.lease.end_date)}
 								/>
 								<SummaryRow
 									label="Monthly Rent"
@@ -99,7 +100,7 @@ export default async function SignLeasePage({
 							</CardTitle>
 						</CardHeader>
 						<CardContent>
-							<p className="text-sm text-muted-foreground">
+							<p className="mb-0 text-sm text-muted-foreground">
 								{reasonMessage(context.reason)}
 							</p>
 						</CardContent>
@@ -113,14 +114,14 @@ export default async function SignLeasePage({
 							</CardTitle>
 						</CardHeader>
 						<CardContent>
-							<p className="text-sm text-muted-foreground">
+							<p className="mb-0 text-sm text-muted-foreground">
 								{reasonMessage(context.reason)}
 							</p>
 						</CardContent>
 					</Card>
 				)}
 
-				<p className="mt-6 text-center text-xs text-muted-foreground">
+				<p className="mt-6 mb-0 text-center text-xs text-muted-foreground">
 					Secured by TenantFlow. This link is unique to you.
 				</p>
 			</div>

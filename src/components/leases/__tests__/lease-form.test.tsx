@@ -540,6 +540,9 @@ describe("LeaseForm", () => {
 			);
 			expect(await screen.findByLabelText("Start Date *")).toBeDisabled();
 			expect(screen.getByLabelText("End Date *")).toBeDisabled();
+			expect(
+				screen.getByRole("switch", { name: "Month-to-month (no end date)" }),
+			).toBeDisabled();
 			for (const name of [/^property \*/i, /^unit \*/i, /tenant/i, /status/i]) {
 				expect(screen.getByRole("combobox", { name })).toBeDisabled();
 			}
@@ -547,6 +550,67 @@ describe("LeaseForm", () => {
 				screen.getByText(/^This lease is out for signature/),
 			).toBeInTheDocument();
 			expect(screen.getByLabelText("Property Rules")).toBeEnabled();
+		});
+	});
+
+	// QA 2026-11-29 F36: a month-to-month lease has no end date.
+	describe("Month-to-month (QA 2026-11-29 F36)", () => {
+		test("a lease with no end date opens as month-to-month", async () => {
+			renderWithQueryClient(
+				<LeaseForm mode="edit" lease={{ ...mockLease, end_date: null }} />,
+			);
+			expect(
+				await screen.findByRole("switch", {
+					name: "Month-to-month (no end date)",
+				}),
+			).toBeChecked();
+			const endDate = screen.getByLabelText("End Date");
+			expect(endDate).toBeDisabled();
+			expect(endDate).toHaveValue("");
+			expect(
+				screen.getByText("No end date: runs month to month until terminated"),
+			).toBeInTheDocument();
+		});
+
+		test("switching a lease to month-to-month clears its end date on save", async () => {
+			const user = userEvent.setup();
+			renderWithQueryClient(<LeaseForm mode="edit" lease={mockLease} />);
+
+			const monthToMonth = await screen.findByRole("switch", {
+				name: "Month-to-month (no end date)",
+			});
+			expect(monthToMonth).not.toBeChecked();
+			expect(screen.getByLabelText("End Date *")).toHaveValue("2024-12-31");
+			await user.click(monthToMonth);
+			expect(screen.getByLabelText("End Date")).toHaveValue("");
+			await user.click(screen.getByRole("button", { name: /save changes/i }));
+
+			await waitFor(() => {
+				expect(mockUpdateLeaseMutation).toHaveBeenCalled();
+			});
+			expect(mockUpdateLeaseMutation).toHaveBeenCalledWith({
+				id: "lease-1",
+				data: expect.objectContaining({ end_date: null }),
+			});
+		});
+
+		test("turning month-to-month off asks for an end date", async () => {
+			const user = userEvent.setup();
+			renderWithQueryClient(
+				<LeaseForm mode="edit" lease={{ ...mockLease, end_date: null }} />,
+			);
+
+			await user.click(
+				await screen.findByRole("switch", {
+					name: "Month-to-month (no end date)",
+				}),
+			);
+			await user.click(screen.getByRole("button", { name: /save changes/i }));
+
+			expect(
+				await screen.findByText("End date is required"),
+			).toBeInTheDocument();
+			expect(mockUpdateLeaseMutation).not.toHaveBeenCalled();
 		});
 	});
 

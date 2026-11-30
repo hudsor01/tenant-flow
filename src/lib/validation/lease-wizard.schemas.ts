@@ -89,6 +89,25 @@ const dateStringSchema = z
 	}, "Invalid date");
 
 /**
+ * A fixed term ends after it starts; a month-to-month lease (a null end
+ * date, QA 2026-11-29 F36) has no end to check.
+ */
+function endDateAfterStart(data: {
+	start_date: string;
+	end_date: string | null;
+}): boolean {
+	if (data.end_date === null) return true;
+	const start = new Date(`${data.start_date}T00:00:00.000Z`);
+	const end = new Date(`${data.end_date}T00:00:00.000Z`);
+	return end > start;
+}
+
+const END_DATE_AFTER_START_ERROR = {
+	error: "End date must be after start date",
+	path: ["end_date"],
+};
+
+/**
  * Step 1: Property, Unit, and Tenant Selection
  * Validates: Requirements 2.1, 2.2, 2.3, 2.4, 2.5
  */
@@ -107,7 +126,12 @@ export type SelectionStepData = z.infer<typeof selectionStepSchema>;
 export const termsStepSchema = z
 	.object({
 		start_date: dateStringSchema.describe("Lease start date"),
-		end_date: dateStringSchema.describe("Lease end date"),
+		// QA 2026-11-29 F36: null is a month-to-month lease, which has no end
+		// date and runs until the owner terminates it. Left unset (undefined),
+		// a fixed term still needs one.
+		end_date: dateStringSchema
+			.nullable()
+			.describe("Lease end date; null for month-to-month"),
 		rent_amount: positiveWholeDollarSchema
 			.max(
 				VALIDATION_LIMITS.RENT_MAXIMUM_VALUE,
@@ -145,17 +169,7 @@ export const termsStepSchema = z
 			.default(0)
 			.describe("Late fee amount in whole dollars"),
 	})
-	.refine(
-		(data) => {
-			const start = new Date(`${data.start_date}T00:00:00.000Z`);
-			const end = new Date(`${data.end_date}T00:00:00.000Z`);
-			return end > start;
-		},
-		{
-			error: "End date must be after start date",
-			path: ["end_date"],
-		},
-	);
+	.refine(endDateAfterStart, END_DATE_AFTER_START_ERROR);
 
 export type TermsStepData = z.infer<typeof termsStepSchema>;
 
@@ -263,7 +277,7 @@ const leaseWizardBaseSchema = z.object({
 
 	// Step 2: Terms
 	start_date: dateStringSchema,
-	end_date: dateStringSchema,
+	end_date: dateStringSchema.nullable(),
 	rent_amount: positiveWholeDollarSchema.max(
 		VALIDATION_LIMITS.RENT_MAXIMUM_VALUE,
 	),
@@ -297,17 +311,7 @@ const leaseWizardBaseSchema = z.object({
  * Combines all steps for final submission
  */
 const leaseWizardSchema = leaseWizardBaseSchema
-	.refine(
-		(data) => {
-			const start = new Date(`${data.start_date}T00:00:00.000Z`);
-			const end = new Date(`${data.end_date}T00:00:00.000Z`);
-			return end > start;
-		},
-		{
-			error: "End date must be after start date",
-			path: ["end_date"],
-		},
-	)
+	.refine(endDateAfterStart, END_DATE_AFTER_START_ERROR)
 	.refine(
 		(data) => {
 			if (data.property_built_before_1978) {

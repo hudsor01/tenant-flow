@@ -108,6 +108,8 @@ export function LeaseForm({ mode, lease, onSuccess }: LeaseFormProps) {
 			primary_tenant_id: lease?.primary_tenant_id ?? "",
 			start_date: lease?.start_date ?? "",
 			end_date: lease?.end_date ?? "",
+			// QA 2026-11-29 F36: a saved lease with no end date is month-to-month.
+			month_to_month: lease !== undefined && lease.end_date === null,
 			rent_amount: lease?.rent_amount ?? 0,
 			security_deposit: lease?.security_deposit ?? 0,
 			rent_currency: lease?.rent_currency ?? "USD",

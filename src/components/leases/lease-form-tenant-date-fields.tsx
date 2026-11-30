@@ -32,6 +32,25 @@ export const LeaseFormTenantDateFields = withForm({
 					)}
 				</form.AppField>
 
+				{/* QA 2026-11-29 F36: a month-to-month lease has no end date. Turning
+				    it on clears the End Date, and the save sends a null end_date.
+				    It is a date term, so it locks with the dates. */}
+				<form.AppField
+					name="month_to_month"
+					listeners={{
+						onChange: ({ value }) => {
+							if (value) form.setFieldValue("end_date", "");
+						},
+					}}
+				>
+					{(field) => (
+						<field.SwitchField
+							label="Month-to-month (no end date)"
+							disabled={locked}
+						/>
+					)}
+				</form.AppField>
+
 				<div className="grid grid-cols-1 gap-4 md:grid-cols-2">
 					<form.AppField name="start_date">
 						{(field) => (
@@ -43,15 +62,27 @@ export const LeaseFormTenantDateFields = withForm({
 						)}
 					</form.AppField>
 
-					<form.AppField name="end_date">
-						{(field) => (
-							<field.DateField
-								label="End Date *"
-								disabled={locked}
-								{...lockDescription}
-							/>
+					<form.Subscribe selector={(state) => state.values.month_to_month}>
+						{(monthToMonth) => (
+							<form.AppField name="end_date">
+								{(field) =>
+									monthToMonth ? (
+										<field.DateField
+											label="End Date"
+											disabled
+											description="No end date: runs month to month until terminated"
+										/>
+									) : (
+										<field.DateField
+											label="End Date *"
+											disabled={locked}
+											{...lockDescription}
+										/>
+									)
+								}
+							</form.AppField>
 						)}
-					</form.AppField>
+					</form.Subscribe>
 				</div>
 			</>
 		);

@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { Badge } from "#components/ui/badge";
 import { Separator } from "#components/ui/separator";
+import { MONTH_TO_MONTH_LABEL } from "#lib/constants/status-types";
 import { formatCount } from "#lib/formatters/count";
 import { formatDate, getOrdinalSuffix } from "#lib/formatters/date";
 import { stateNames } from "#lib/templates/lease-template";
@@ -51,7 +52,7 @@ export function ReviewStep({
 	unitNumber,
 	tenantName,
 }: ReviewStepProps) {
-	const formatLeaseDate = (dateStr: string | undefined) =>
+	const formatLeaseDate = (dateStr: string | null | undefined) =>
 		dateStr ? formatDate(dateStr, { style: "long" }) || "—" : "—";
 
 	return (
@@ -117,7 +118,10 @@ export function ReviewStep({
 					<div>
 						<p className="text-sm text-muted-foreground">End Date</p>
 						<p className="mb-0 font-medium wrap-break-word">
-							{formatLeaseDate(data.end_date)}
+							{/* A null end date is month-to-month (QA 2026-11-29 F36). */}
+							{data.end_date === null
+								? MONTH_TO_MONTH_LABEL
+								: formatLeaseDate(data.end_date)}
 						</p>
 					</div>
 				</div>

@@ -339,6 +339,21 @@ describe("Property 9: ReviewStep Data Completeness", () => {
 		);
 	});
 
+	// QA 2026-11-29 F36: a month-to-month lease has no end date.
+	it("shows a month-to-month lease's end as Month-to-month", () => {
+		render(
+			<ReviewStep
+				data={{
+					start_date: "2026-01-01",
+					end_date: null,
+					governing_state: "TX",
+				}}
+			/>,
+		);
+
+		expect(screen.getByText("Month-to-month")).toBeInTheDocument();
+	});
+
 	/**
 	 * Property 9g: For property_built_before_1978=false, lead paint section should NOT appear.
 	 */

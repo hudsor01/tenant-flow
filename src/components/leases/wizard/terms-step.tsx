@@ -20,17 +20,22 @@ import { formatLocalYmd, parseLocalYmd } from "#lib/formatters/date";
 import { cn } from "#lib/utils";
 import type { TermsStepData } from "#lib/validation/lease-wizard.schemas";
 
-/** Duration preset in months. null = custom (no preset). */
-export type DurationPreset = 1 | 6 | 12 | 24 | null;
+/**
+ * Duration preset: a fixed term in months, or month-to-month. null = custom
+ * (no preset).
+ */
+export type DurationPreset = "month-to-month" | 6 | 12 | 24 | null;
 
 const DURATION_PRESETS: {
 	label: string;
-	months: Exclude<DurationPreset, null>;
+	value: Exclude<DurationPreset, null>;
 }[] = [
-	{ label: "Month-to-month", months: 1 },
-	{ label: "6 months", months: 6 },
-	{ label: "12 months", months: 12 },
-	{ label: "24 months", months: 24 },
+	// QA 2026-11-29 F36: month-to-month has no end date. The preset set the
+	// start date plus one month, so the lease expired after its first month.
+	{ label: "Month-to-month (no end date)", value: "month-to-month" },
+	{ label: "6 months", value: 6 },
+	{ label: "12 months", value: 12 },
+	{ label: "24 months", value: 24 },
 ];
 
 /**
@@ -85,19 +90,32 @@ export function TermsStep({
 		return isNaN(num) ? 0 : num;
 	};
 
-	const handlePresetSelect = (months: Exclude<DurationPreset, null>) => {
-		onDurationChange(months);
+	// A null end date is month-to-month (QA 2026-11-29 F36): the End Date
+	// field is disabled and empty until a fixed term is chosen.
+	const isMonthToMonth = data.end_date === null;
+
+	const handlePresetSelect = (preset: Exclude<DurationPreset, null>) => {
+		onDurationChange(preset);
+		if (preset === "month-to-month") {
+			onChange({ ...data, end_date: null });
+			return;
+		}
 		if (data.start_date) {
 			onChange({
 				...data,
-				end_date: calculateEndDate(data.start_date, months),
+				end_date: calculateEndDate(data.start_date, preset),
 			});
+		} else if (isMonthToMonth) {
+			// Leaving month-to-month with no start date: the end date is unset,
+			// not "no end date".
+			const { end_date: _monthToMonth, ...rest } = data;
+			onChange(rest);
 		}
 	};
 
 	const handleStartDateChange = (startDate: string) => {
 		const updates: Partial<TermsStepData> = { ...data, start_date: startDate };
-		if (selectedDuration && startDate) {
+		if (typeof selectedDuration === "number" && startDate && !isMonthToMonth) {
 			updates.end_date = calculateEndDate(startDate, selectedDuration);
 		}
 		onChange(updates);
@@ -127,24 +145,28 @@ export function TermsStep({
 			<FieldGroup>
 				<h4 className="font-medium">Lease Duration</h4>
 				<div className="flex flex-wrap gap-2">
-					{DURATION_PRESETS.map((preset) => (
-						<Button
-							key={preset.months}
-							type="button"
-							variant={
-								selectedDuration === preset.months ? "default" : "outline"
-							}
-							size="sm"
-							className={cn(
-								"transition-colors",
-								selectedDuration === preset.months &&
-									"ring-2 ring-ring ring-offset-1",
-							)}
-							onClick={() => handlePresetSelect(preset.months)}
-						>
-							{preset.label}
-						</Button>
-					))}
+					{DURATION_PRESETS.map((preset) => {
+						const pressed =
+							preset.value === "month-to-month"
+								? isMonthToMonth
+								: !isMonthToMonth && selectedDuration === preset.value;
+						return (
+							<Button
+								key={preset.value}
+								type="button"
+								variant={pressed ? "default" : "outline"}
+								size="sm"
+								aria-pressed={pressed}
+								className={cn(
+									"transition-colors",
+									pressed && "ring-2 ring-ring ring-offset-1",
+								)}
+								onClick={() => handlePresetSelect(preset.value)}
+							>
+								{preset.label}
+							</Button>
+						);
+					})}
 				</div>
 
 				{/* Dates */}
@@ -162,18 +184,28 @@ export function TermsStep({
 							<FieldError>{errors.start_date}</FieldError>
 						) : null}
 					</Field>
-					<Field data-invalid={Boolean(errors?.end_date)}>
-						<FieldLabel htmlFor="end_date">End Date *</FieldLabel>
+					<Field
+						data-invalid={Boolean(errors?.end_date)}
+						data-disabled={isMonthToMonth}
+					>
+						<FieldLabel htmlFor="end_date">
+							{isMonthToMonth ? "End Date" : "End Date *"}
+						</FieldLabel>
 						<Input
 							id="end_date"
 							aria-invalid={Boolean(errors?.end_date)}
 							type="date"
 							value={data.end_date ?? ""}
+							disabled={isMonthToMonth}
 							onChange={(e) => handleEndDateChange(e.target.value)}
 						/>
-						{selectedDuration && (
+						{isMonthToMonth ? (
+							<FieldDescription>
+								No end date: runs month to month until terminated
+							</FieldDescription>
+						) : typeof selectedDuration === "number" ? (
 							<FieldDescription>Auto-calculated from preset</FieldDescription>
-						)}
+						) : null}
 						{errors?.end_date ? (
 							<FieldError>{errors.end_date}</FieldError>
 						) : null}

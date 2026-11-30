@@ -63,8 +63,16 @@ describe("leasePeriodStatus", () => {
 		expect(leasePeriodStatus(start, end)).toBe(status);
 	});
 
-	it("is null with no end date", () => {
-		expect(leasePeriodStatus("2026-02-01", null)).toBeNull();
+	// QA 2026-11-29 F36: a month-to-month lease (no end date) never expires;
+	// before its start it still counts down to it.
+	it("is null for a started month-to-month lease", () => {
+		expect(leasePeriodStatus("2025-06-01", null)).toBeNull();
+		expect(leasePeriodStatus("2026-01-15", null)).toBeNull();
+		expect(leasePeriodStatus(null, null)).toBeNull();
+	});
+
+	it("counts down to a month-to-month lease's start", () => {
+		expect(leasePeriodStatus("2026-02-01", null)).toBe("Starts in 17 days");
 	});
 
 	// A short lease that has not started is not "expiring" (no warning tone).

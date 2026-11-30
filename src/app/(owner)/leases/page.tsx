@@ -111,12 +111,18 @@ export default function LeasesPage() {
 	// selected lease from this list, one a filter hides included (a filter
 	// never clears the selection), in the same order.
 	const orderedLeases = [...leases].sort((a, b) => {
+		// A month-to-month lease has no end date (QA 2026-11-29 F36): by end
+		// date it sorts after every dated lease, in either direction.
+		if (sortField === "endDate" && (a.endDate === null || b.endDate === null)) {
+			return Number(a.endDate === null) - Number(b.endDate === null);
+		}
 		const cmp: Record<string, number> = {
 			tenant: a.tenantName.localeCompare(b.tenantName),
 			property: a.propertyName.localeCompare(b.propertyName),
 			startDate:
 				new Date(a.startDate).getTime() - new Date(b.startDate).getTime(),
-			endDate: new Date(a.endDate).getTime() - new Date(b.endDate).getTime(),
+			// Both dated here, YYYY-MM-DD, which sorts as text.
+			endDate: (a.endDate ?? "").localeCompare(b.endDate ?? ""),
 			rent: a.rentAmount - b.rentAmount,
 			status: a.status.localeCompare(b.status),
 		};

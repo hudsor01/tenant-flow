@@ -68,7 +68,8 @@ export interface LeaseHistoryItem {
 	propertyName: string;
 	unitNumber: string;
 	startDate: string;
-	endDate: string;
+	/** null for a month-to-month lease (QA 2026-11-29 F36). */
+	endDate: string | null;
 	rentAmount: number;
 	status: LeaseStatus;
 }

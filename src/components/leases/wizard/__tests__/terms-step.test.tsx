@@ -9,7 +9,7 @@
  * This component test verifies UI behavior only.
  */
 
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { TermsStepData } from "#lib/validation/lease-wizard.schemas";
@@ -189,7 +189,7 @@ describe("TermsStep", () => {
 			renderTermsStep();
 
 			expect(
-				screen.getByRole("button", { name: /month-to-month/i }),
+				screen.getByRole("button", { name: "Month-to-month (no end date)" }),
 			).toBeInTheDocument();
 			expect(
 				screen.getByRole("button", { name: /6 months/i }),
@@ -227,6 +227,93 @@ describe("TermsStep", () => {
 			expect(
 				screen.getByText(/auto-calculated from preset/i),
 			).toBeInTheDocument();
+		});
+	});
+
+	// QA 2026-11-29 F36: the preset set the start date plus one month, so the
+	// lease expired after its first month. Month-to-month has no end date.
+	describe("Month-to-month", () => {
+		it("sets no end date (null), not the start plus a month", async () => {
+			const user = userEvent.setup();
+			const { onChange, onDurationChange } = renderTermsStep({
+				start_date: "2026-01-01",
+				end_date: "2026-12-31",
+			});
+
+			await user.click(
+				screen.getByRole("button", { name: "Month-to-month (no end date)" }),
+			);
+
+			expect(onDurationChange).toHaveBeenCalledWith("month-to-month");
+			expect(onChange).toHaveBeenCalledWith(
+				expect.objectContaining({ start_date: "2026-01-01", end_date: null }),
+			);
+		});
+
+		it("disables and empties the End Date, and marks the choice pressed", () => {
+			renderTermsStep(
+				{ start_date: "2026-01-01", end_date: null },
+				vi.fn(),
+				"month-to-month",
+			);
+
+			const endDate = screen.getByLabelText("End Date");
+			expect(endDate).toBeDisabled();
+			expect(endDate).toHaveValue("");
+			expect(
+				screen.getByText("No end date: runs month to month until terminated"),
+			).toBeInTheDocument();
+			expect(
+				screen.getByRole("button", { name: "Month-to-month (no end date)" }),
+			).toHaveAttribute("aria-pressed", "true");
+			expect(screen.getByRole("button", { name: "12 months" })).toHaveAttribute(
+				"aria-pressed",
+				"false",
+			);
+		});
+
+		it("keeps no end date when the start date changes", () => {
+			const { onChange } = renderTermsStep(
+				{ start_date: "2026-01-01", end_date: null },
+				vi.fn(),
+				"month-to-month",
+			);
+
+			fireEvent.change(screen.getByLabelText(/start date/i), {
+				target: { value: "2026-02-01" },
+			});
+
+			expect(onChange).toHaveBeenLastCalledWith(
+				expect.objectContaining({ start_date: "2026-02-01", end_date: null }),
+			);
+		});
+
+		it("a fixed term after month-to-month sets an end date again", async () => {
+			const user = userEvent.setup();
+			const { onChange } = renderTermsStep(
+				{ start_date: "2026-01-01", end_date: null },
+				vi.fn(),
+				"month-to-month",
+			);
+
+			await user.click(screen.getByRole("button", { name: "12 months" }));
+
+			expect(onChange).toHaveBeenCalledWith(
+				expect.objectContaining({ end_date: "2026-12-31" }),
+			);
+		});
+
+		it("a fixed term with no start date leaves the end date unset", async () => {
+			const user = userEvent.setup();
+			const { onChange } = renderTermsStep(
+				{ end_date: null },
+				vi.fn(),
+				"month-to-month",
+			);
+
+			await user.click(screen.getByRole("button", { name: "6 months" }));
+
+			expect(onChange).toHaveBeenCalledWith({});
 		});
 	});
 

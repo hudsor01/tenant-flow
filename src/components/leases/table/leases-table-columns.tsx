@@ -24,6 +24,7 @@ import {
 	DropdownMenuTrigger,
 } from "#components/ui/dropdown-menu";
 import { IconButton } from "#components/ui/icon-button";
+import { MONTH_TO_MONTH_LABEL } from "#lib/constants/status-types";
 import { formatDate } from "#lib/formatters/date";
 import { formatUnitLabel } from "#lib/formatters/unit-label";
 import { cn } from "#lib/utils";
@@ -142,7 +143,9 @@ export function LeaseRow({
 					</button>
 					<p className="mb-0 text-xs text-muted-foreground truncate">
 						{formatDate(lease.startDate, { fallback: "N/A" })} -{" "}
-						{formatDate(lease.endDate, { fallback: "N/A" })}
+						{lease.endDate === null
+							? MONTH_TO_MONTH_LABEL
+							: formatDate(lease.endDate, { fallback: "N/A" })}
 					</p>
 					<p className="mb-0 text-sm text-muted-foreground lg:hidden truncate">
 						{lease.propertyName}

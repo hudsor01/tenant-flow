@@ -21,6 +21,19 @@ import type { LeaseEditLocks } from "./lease-terms-lock";
 const terms = leaseInputSchema.shape;
 const details = leaseDetailsStepSchema.shape;
 
+const DATE_FIELDS = new Set<PropertyKey>([
+	"start_date",
+	"end_date",
+	"month_to_month",
+]);
+
+/** The date refines run once the date fields parse, whatever else fails. */
+function dateFieldsParsed(payload: z.core.ParsePayload): boolean {
+	return payload.issues.every(
+		(issue) => !DATE_FIELDS.has(issue.path?.[0] ?? ""),
+	);
+}
+
 /**
  * Validates the full lease form on blur + submit. Passed as a Standard Schema
  * directly (no `safeParse` / `z.treeifyError`) — its shape already matches the
@@ -31,7 +44,9 @@ export const validationSchema = z
 		unit_id: z.string().min(1, "Unit is required"),
 		primary_tenant_id: z.string().min(1, "Primary tenant is required"),
 		start_date: z.string().min(1, "Start date is required"),
-		end_date: z.string().min(1, "End date is required"),
+		// Required unless the lease is month-to-month (the refine below).
+		end_date: z.string(),
+		month_to_month: z.boolean(),
 		// leases.rent_amount / security_deposit are integer (whole-dollar) columns.
 		rent_amount: positiveWholeDollarSchema,
 		security_deposit: nonNegativeWholeDollarSchema,
@@ -51,16 +66,30 @@ export const validationSchema = z
 		tenant_responsible_utilities: z.array(z.string()),
 		property_rules: details.property_rules.unwrap(),
 	})
+	// QA 2026-11-29 F36: a month-to-month lease has no end date; a fixed term
+	// needs one. Checked whenever the date fields themselves parse, so the
+	// message shows beside other fields' errors as a field-level one would.
+	.refine((data) => data.month_to_month || data.end_date !== "", {
+		error: "End date is required",
+		path: ["end_date"],
+		when: dateFieldsParsed,
+	})
 	.refine(
 		(data) => {
-			// Only cross-check once both dates are present; the min(1) checks above
-			// own the "required" errors.
-			if (!data.start_date || !data.end_date) return true;
+			// Only cross-check once both dates are present; the required checks
+			// own those errors.
+			if (data.month_to_month || !data.start_date || !data.end_date) {
+				return true;
+			}
 			const start = new Date(`${data.start_date}T00:00:00.000Z`);
 			const end = new Date(`${data.end_date}T00:00:00.000Z`);
 			return end > start;
 		},
-		{ error: "End date must be after start date", path: ["end_date"] },
+		{
+			error: "End date must be after start date",
+			path: ["end_date"],
+			when: dateFieldsParsed,
+		},
 	)
 	.refine(utilitiesDoNotOverlap, UTILITIES_OVERLAP_ERROR);
 
@@ -76,6 +105,8 @@ export const leaseFormOptions = formOptions({
 		primary_tenant_id: "",
 		start_date: "",
 		end_date: "",
+		// QA 2026-11-29 F36: no end date; saved as a null end_date.
+		month_to_month: false,
 		rent_amount: 0,
 		security_deposit: 0,
 		rent_currency: "USD",
@@ -116,6 +147,14 @@ function writableStatus(value: LeaseFormValues): LeaseCreate["lease_status"] {
 }
 
 /**
+ * A month-to-month lease saves a null end date (QA 2026-11-29 F36), which an
+ * UPDATE sends to clear the column.
+ */
+function leaseEndDate(value: LeaseFormValues): string | null {
+	return value.month_to_month ? null : value.end_date;
+}
+
+/**
  * The edit form's UPDATE: every editable column, and none of a locked one
  * (QA 2026-11-29 F35). A locked column is left out rather than resent, so a
  * value the form normalizes (a null payment day shown as 1) can never trip
@@ -134,7 +173,7 @@ export function leaseUpdatePayload(
 					unit_id: value.unit_id,
 					primary_tenant_id: value.primary_tenant_id,
 					start_date: value.start_date,
-					end_date: value.end_date,
+					end_date: leaseEndDate(value),
 					lease_status: writableStatus(value),
 				}),
 		...(locks.financial
@@ -164,7 +203,7 @@ export function leaseCreatePayload(value: LeaseFormValues): LeaseCreate {
 		unit_id: value.unit_id,
 		primary_tenant_id: value.primary_tenant_id,
 		start_date: value.start_date,
-		end_date: value.end_date,
+		end_date: leaseEndDate(value),
 		rent_amount: value.rent_amount,
 		security_deposit: value.security_deposit,
 		rent_currency: value.rent_currency,

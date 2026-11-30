@@ -1,5 +1,6 @@
 import { Building, Calendar, User } from "lucide-react";
 import { Card, CardContent } from "#components/ui/card";
+import { MONTH_TO_MONTH_LABEL } from "#lib/constants/status-types";
 import { formatDate } from "#lib/formatters/date";
 import { formatUnitLabel } from "#lib/formatters/unit-label";
 import { cn } from "#lib/utils";
@@ -64,7 +65,8 @@ export function LeaseDetailsTab({ lease, tenant, unit }: LeaseDetailsTabProps) {
 						<Calendar className="w-8 h-8 text-primary" />
 						<div>
 							<p className="mb-0 font-medium">
-								{formatDate(lease.start_date)} - {formatDate(lease.end_date)}
+								{formatDate(lease.start_date)} -{" "}
+								{formatDate(lease.end_date, { fallback: MONTH_TO_MONTH_LABEL })}
 							</p>
 							{periodStatus !== null && (
 								<p

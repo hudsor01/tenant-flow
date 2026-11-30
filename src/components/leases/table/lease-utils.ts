@@ -19,7 +19,8 @@ export interface LeaseDisplay {
 	unitNumber: string;
 	status: string;
 	startDate: string;
-	endDate: string;
+	/** null for a month-to-month lease, which never expires (QA 2026-11-29 F36). */
+	endDate: string | null;
 	rentAmount: number;
 	original: LeaseListRow;
 }
@@ -58,7 +59,7 @@ export function transformLease(lease: LeaseListRow): LeaseDisplay {
 		unitNumber: unit?.unit_number || "N/A",
 		status: isExpiring ? "expiring" : lease.lease_status,
 		startDate: lease.start_date || "",
-		endDate: lease.end_date || "",
+		endDate: lease.end_date || null,
 		rentAmount: lease.rent_amount || 0,
 		original: lease,
 	};

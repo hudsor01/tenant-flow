@@ -46,7 +46,8 @@ export const leaseInputSchema = z.object({
 	primary_tenant_id: uuidSchema,
 
 	start_date: z.string().min(1, "Start date is required"),
-	end_date: z.string().min(1, "End date is required"),
+	// QA 2026-11-29 F36: null is a month-to-month lease, which has no end date.
+	end_date: z.string().min(1, "End date is required").nullable(),
 
 	// Money columns are integer (whole dollars) in prod — the bulk-import RPC's
 	// numeric params would otherwise silently round a decimal on assignment.

@@ -3,6 +3,7 @@ import { Calendar, Info, TrendingUp } from "lucide-react";
 import { Button } from "#components/ui/button";
 import { Field, FieldLabel } from "#components/ui/field";
 import { Input } from "#components/ui/input";
+import { MONTH_TO_MONTH_LABEL } from "#lib/constants/status-types";
 import { formatFixed } from "#lib/formatters/signed";
 import { formatLeaseMoney } from "#lib/utils/currency";
 
@@ -27,14 +28,16 @@ export function CurrentLeaseInfo({
 						{formatLeaseMoney(currentRent)}/mo
 					</span>
 				</div>
-				{endDate && (
-					<div className="flex justify-between">
-						<span>Ends:</span>
-						<span className="font-medium text-foreground">
-							{format(parseISO(endDate), "MMM d, yyyy")}
-						</span>
-					</div>
-				)}
+				{/* A month-to-month lease has no end date (QA 2026-11-29 F36);
+				    renewing it sets one, a fixed term from today. */}
+				<div className="flex justify-between">
+					<span>Ends:</span>
+					<span className="font-medium text-foreground">
+						{endDate
+							? format(parseISO(endDate), "MMM d, yyyy")
+							: `${MONTH_TO_MONTH_LABEL} (no end date)`}
+					</span>
+				</div>
 			</div>
 		</div>
 	);

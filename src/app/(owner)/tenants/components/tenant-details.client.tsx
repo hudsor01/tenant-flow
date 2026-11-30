@@ -16,6 +16,7 @@ import { useMarkTenantAsMovedOutMutation } from "#hooks/api/use-tenant-mutations
 import { useIsClient } from "#hooks/use-is-client";
 import {
 	leaseStatusLabel,
+	MONTH_TO_MONTH_LABEL,
 	moveOutReasonText,
 } from "#lib/constants/status-types";
 import { formatDate } from "#lib/formatters/date";
@@ -224,9 +225,9 @@ function TenantDetailsContent({ id }: TenantDetailsProps) {
 											<span className="flex items-center gap-1">
 												<Calendar className="size-3" />
 												{formatDate(lease.start_date)} -{" "}
-												{lease.end_date
-													? formatDate(lease.end_date)
-													: "Month-to-Month"}
+												{formatDate(lease.end_date, {
+													fallback: MONTH_TO_MONTH_LABEL,
+												})}
 											</span>
 											<span>
 												{formatCurrency(lease.rent_amount, {

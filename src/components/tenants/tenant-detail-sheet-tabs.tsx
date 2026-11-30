@@ -1,5 +1,8 @@
 import { Check, ChevronRight, Mail, MapPin, Phone } from "lucide-react";
-import { LEASE_STATUS_LABELS } from "#lib/constants/status-types";
+import {
+	LEASE_STATUS_LABELS,
+	MONTH_TO_MONTH_LABEL,
+} from "#lib/constants/status-types";
 import { formatDate } from "#lib/formatters/date";
 import { formatPhone } from "#lib/formatters/phone";
 import { formatUnitLabel } from "#lib/formatters/unit-label";
@@ -89,9 +92,9 @@ export function CurrentLeaseSection({
 					</span>
 					<span className="text-muted-foreground">
 						{formatDate(tenant.currentLease.startDate)} —{" "}
-						{tenant.currentLease.endDate
-							? formatDate(tenant.currentLease.endDate)
-							: "Ongoing"}
+						{formatDate(tenant.currentLease.endDate, {
+							fallback: MONTH_TO_MONTH_LABEL,
+						})}
 					</span>
 				</div>
 			</button>
@@ -124,7 +127,8 @@ export function LeaseHistorySection({
 								{lease.propertyName} - {formatUnitLabel(lease.unitNumber)}
 							</p>
 							<p className="mb-0 text-xs text-muted-foreground">
-								{formatDate(lease.startDate)} — {formatDate(lease.endDate)}
+								{formatDate(lease.startDate)} —{" "}
+								{formatDate(lease.endDate, { fallback: MONTH_TO_MONTH_LABEL })}
 							</p>
 						</div>
 						<span className="text-xs text-muted-foreground px-2 py-1 bg-muted rounded">

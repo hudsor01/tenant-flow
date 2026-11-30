@@ -280,18 +280,19 @@ export function hasLeaseStarted(startDate: string | null): boolean {
  * The lease period's status line: "Starts in 2 days" before the start date
  * (QA 2026-11-29 F31: a lease starting Dec 1 read "366 days remaining"),
  * then the days left, "Expires today" on the end date, "Expired" after it.
- * Null with no end date.
+ * Once started, null with no end date: a month-to-month lease never expires
+ * (QA 2026-11-29 F36).
  */
 export function leasePeriodStatus(
 	startDate: string | null,
 	endDate: string | null,
 ): string | null {
-	const daysUntilEnd = getDaysUntil(endDate);
-	if (daysUntilEnd === null) return null;
 	const daysUntilStart = getDaysUntil(startDate);
 	if (daysUntilStart !== null && daysUntilStart > 0) {
 		return `Starts in ${formatCount(daysUntilStart, "day")}`;
 	}
+	const daysUntilEnd = getDaysUntil(endDate);
+	if (daysUntilEnd === null) return null;
 	if (daysUntilEnd > 0) return `${formatCount(daysUntilEnd, "day")} remaining`;
 	return daysUntilEnd === 0 ? "Expires today" : "Expired";
 }

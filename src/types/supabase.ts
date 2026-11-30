@@ -871,7 +871,7 @@ export type Database = {
 			leases: {
 				Row: {
 					created_at: string | null;
-					end_date: string;
+					end_date: string | null;
 					governing_state: string | null;
 					grace_period_days: number | null;
 					id: string;
@@ -917,7 +917,7 @@ export type Database = {
 				};
 				Insert: {
 					created_at?: string | null;
-					end_date: string;
+					end_date?: string | null;
 					governing_state?: string | null;
 					grace_period_days?: number | null;
 					id?: string;
@@ -963,7 +963,7 @@ export type Database = {
 				};
 				Update: {
 					created_at?: string | null;
-					end_date?: string;
+					end_date?: string | null;
 					governing_state?: string | null;
 					grace_period_days?: number | null;
 					id?: string;
