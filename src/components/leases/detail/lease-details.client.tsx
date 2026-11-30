@@ -1,6 +1,6 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { usePrefetchQuery, useQuery } from "@tanstack/react-query";
 import {
 	AlertTriangle,
 	CalendarDays,
@@ -54,6 +54,9 @@ export function LeaseDetails({ id }: LeaseDetailsProps) {
 		isError,
 		error,
 	} = useQuery(leaseQueries.detail(id));
+	// The lease's lifecycle activity rows, which the Timeline tab reads; fetched
+	// alongside the detail so the tab opens without a second wait.
+	usePrefetchQuery(leaseQueries.history(id));
 	const cancelSignature = useCancelSignatureRequestMutation();
 
 	if (isLoading) {

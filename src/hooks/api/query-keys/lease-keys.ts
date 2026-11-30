@@ -15,6 +15,14 @@ import {
 	type ExpiringLeaseRow,
 	mapExpiringLeaseRow,
 } from "./expiring-leases-mapper";
+import {
+	LEASE_LIFECYCLE_TITLES,
+	type LeaseLifecycleActivity,
+	mapLeaseLifecycleActivityRow,
+} from "./lease-history-mapper";
+
+/** The most lifecycle rows one lease's timeline reads. */
+const LEASE_HISTORY_LIMIT = 100;
 
 /**
  * The detail's select: the lease's columns, its primary tenant and its unit
@@ -296,6 +304,35 @@ export const leaseQueries = {
 					.single();
 				if (error) handlePostgrestError(error, "leases");
 				return mapLeaseDetailRow(data);
+			},
+			...QUERY_CACHE_TIMES.DETAIL,
+			enabled: !!id,
+		}),
+
+	/**
+	 * A lease's lifecycle changes, newest first: the activity rows
+	 * log_lease_lifecycle_activity() writes (migration *_lease_lifecycle_activity),
+	 * the owner's own by RLS (activity_select_own). Keyed under the lease's
+	 * detail, so the renew, terminate, sign, cancel and send invalidations of
+	 * the detail refresh it too. Changes before that trigger were never
+	 * recorded, so an older lease may have none.
+	 */
+	history: (id: string) =>
+		queryOptions({
+			queryKey: [...leaseQueries.details(), id, "history"],
+			queryFn: async (): Promise<LeaseLifecycleActivity[]> => {
+				const supabase = createClient();
+				const { data, error } = await supabase
+					.from("activity")
+					.select("id, title, created_at")
+					.eq("entity_type", "lease")
+					.eq("entity_id", id)
+					.in("title", [...LEASE_LIFECYCLE_TITLES])
+					.not("created_at", "is", null)
+					.order("created_at", { ascending: false })
+					.limit(LEASE_HISTORY_LIMIT);
+				if (error) handlePostgrestError(error, "activity");
+				return (data ?? []).map(mapLeaseLifecycleActivityRow);
 			},
 			...QUERY_CACHE_TIMES.DETAIL,
 			enabled: !!id,

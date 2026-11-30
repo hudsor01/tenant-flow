@@ -28,6 +28,10 @@ vi.mock("#hooks/api/query-keys/lease-keys", () => ({
 			},
 			retry: false,
 		}),
+		history: () => ({
+			queryKey: ["lease-card-padding", "history"],
+			queryFn: async () => [],
+		}),
 	},
 }));
 vi.mock("#hooks/api/use-lease-signature-mutations", () => ({
