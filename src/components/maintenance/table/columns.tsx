@@ -26,6 +26,7 @@ import { Button } from "#components/ui/button";
 import { maintenanceQueries } from "#hooks/api/query-keys/maintenance-keys";
 import type { MaintenanceListRow } from "#hooks/api/query-keys/maintenance-mappers";
 import { ownerDashboardKeys } from "#hooks/api/query-keys/owner-dashboard-keys";
+import { formatUnitLabel } from "#lib/formatters/unit-label";
 import { createClient } from "#lib/supabase/client";
 
 export const columns: ColumnDef<MaintenanceListRow>[] = [
@@ -64,7 +65,7 @@ export const columns: ColumnDef<MaintenanceListRow>[] = [
 					<MapPin className="w-3.5 h-3.5 shrink-0" />
 					<span className="truncate">
 						{propertyName}
-						{unitNumber && ` · Unit ${unitNumber}`}
+						{unitNumber && ` · ${formatUnitLabel(unitNumber)}`}
 					</span>
 				</div>
 			);

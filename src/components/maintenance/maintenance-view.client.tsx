@@ -34,6 +34,7 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "#components/ui/tabs";
 import { maintenanceQueries } from "#hooks/api/query-keys/maintenance-keys";
 import { unitQueries } from "#hooks/api/query-keys/unit-keys";
+import { formatUnitLabel } from "#lib/formatters/unit-label";
 import { pageTabParser, toPageTab } from "#lib/routes/page-tab-param";
 import { usePreferencesStore } from "#providers/preferences-provider";
 import {
@@ -191,7 +192,7 @@ export function MaintenanceViewClient() {
 								<EmptyTitle>No maintenance requests for this unit</EmptyTitle>
 								<EmptyDescription className="mb-0">
 									{filterUnit?.unit_number
-										? `Unit ${filterUnit.unit_number} has no maintenance requests yet.`
+										? `${formatUnitLabel(filterUnit.unit_number)} has no maintenance requests yet.`
 										: "This unit has no maintenance requests yet."}
 								</EmptyDescription>
 							</EmptyHeader>

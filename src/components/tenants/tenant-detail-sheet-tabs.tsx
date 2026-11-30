@@ -2,6 +2,7 @@ import { Check, ChevronRight, Mail, MapPin, Phone } from "lucide-react";
 import { LEASE_STATUS_LABELS } from "#lib/constants/status-types";
 import { formatDate } from "#lib/formatters/date";
 import { formatPhone } from "#lib/formatters/phone";
+import { formatUnitLabel } from "#lib/formatters/unit-label";
 import { formatCurrency } from "#lib/utils/currency";
 import type { TenantSectionDetail } from "#types/sections/tenants";
 
@@ -80,7 +81,7 @@ export function CurrentLeaseSection({
 					<ChevronRight className="w-4 h-4 text-muted-foreground group-hover:text-primary transition-colors" />
 				</div>
 				<p className="text-sm text-muted-foreground mb-2">
-					Unit {tenant.currentLease.unitNumber}
+					{formatUnitLabel(tenant.currentLease.unitNumber)}
 				</p>
 				<div className="flex items-center gap-4 text-sm">
 					<span className="text-foreground font-medium">
@@ -120,7 +121,7 @@ export function LeaseHistorySection({
 					>
 						<div>
 							<p className="text-sm font-medium text-foreground">
-								{lease.propertyName} - Unit {lease.unitNumber}
+								{lease.propertyName} - {formatUnitLabel(lease.unitNumber)}
 							</p>
 							<p className="mb-0 text-xs text-muted-foreground">
 								{formatDate(lease.startDate)} — {formatDate(lease.endDate)}

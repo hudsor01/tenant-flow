@@ -46,10 +46,9 @@ describe("MaintenanceCard", () => {
 			// Act
 			render(<MaintenanceCard request={defaultRequest} />);
 
-			// Assert - property and unit are combined with " · Unit " separator
-			// The actual format is: "Test Property · Unit Apt 101"
-			const locationText = screen.getByText(/Test Property.*Unit.*Apt 101/i);
-			expect(locationText).toBeInTheDocument();
+			// Property and unit joined by a middle dot. "Apt 101" names itself,
+			// so it is not prefixed "Unit" (QA 2026-11-29 F37).
+			expect(screen.getByText("Test Property · Apt 101")).toBeInTheDocument();
 		});
 
 		test("displays aging indicator instead of formatted date", () => {

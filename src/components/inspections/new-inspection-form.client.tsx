@@ -17,6 +17,7 @@ import { useCreateInspection } from "#hooks/api/use-inspection-mutations";
 import { useLeaseList } from "#hooks/api/use-lease";
 import { useCurrentUser } from "#hooks/use-current-user";
 import { leaseStatusLabel } from "#lib/constants/status-types";
+import { formatUnitLabel } from "#lib/formatters/unit-label";
 import { createLogger } from "#lib/frontend-logger";
 import { cn } from "#lib/utils";
 import type { CreateInspectionInput } from "#lib/validation/inspections";
@@ -115,7 +116,7 @@ export function NewInspectionForm() {
 		const propertyName = lease.unit?.property?.name ?? "Property";
 		const unitNumber = lease.unit?.unit_number;
 		const place = unitNumber
-			? `${propertyName} — Unit ${unitNumber}`
+			? `${propertyName} — ${formatUnitLabel(unitNumber) ?? unitNumber}`
 			: propertyName;
 		return `${place} (${leaseStatusLabel(lease.lease_status)})`;
 	}

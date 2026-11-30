@@ -44,7 +44,7 @@
  */
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { MoreVertical } from "lucide-react";
+import { MoreHorizontal } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -90,6 +90,7 @@ import {
 } from "#lib/applications/application-copy";
 import { formatDate } from "#lib/formatters/date";
 import { formatPhone } from "#lib/formatters/phone";
+import { formatUnitLabel } from "#lib/formatters/unit-label";
 import { formatCurrency } from "#lib/utils/currency";
 
 /** §B-8. Blank optional values are SHOWN as blank, never hidden. */
@@ -604,7 +605,7 @@ function DetailHeader({
 }) {
 	const meta = [
 		row.property_label,
-		row.unit_label ? `Unit ${row.unit_label}` : null,
+		formatUnitLabel(row.unit_label),
 		`Applied ${formatDate(row.created_at)}`,
 	]
 		.filter((part): part is string => part !== null)
@@ -624,7 +625,7 @@ function DetailHeader({
 					<DropdownMenuTrigger asChild>
 						{/* Icon-only: `aria-label`, never `title` (CLAUDE.md). */}
 						<IconButton variant="ghost" label="Application actions">
-							<MoreVertical className="size-4" aria-hidden="true" />
+							<MoreHorizontal className="size-4" aria-hidden="true" />
 						</IconButton>
 					</DropdownMenuTrigger>
 					<DropdownMenuContent align="end">

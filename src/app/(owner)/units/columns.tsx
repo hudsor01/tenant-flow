@@ -10,6 +10,7 @@ import { Bath, Bed, MapPin, Maximize2 } from "lucide-react";
 import { DataTableColumnHeader } from "#components/data-table/data-table-column-header";
 import type { UnitListRow } from "#hooks/api/query-keys/unit-keys";
 import { UNIT_STATUS_LABELS } from "#lib/constants/status-types";
+import { formatUnitLabel } from "#lib/formatters/unit-label";
 import { compareUnitNumbers } from "#lib/units/compare-unit-numbers";
 import { formatCurrency } from "#lib/utils/currency";
 import type { UnitStatus } from "#types/core";
@@ -41,7 +42,7 @@ export const unitColumns: ColumnDef<UnitListRow>[] = [
 			return (
 				<div className="flex flex-col gap-1 py-2">
 					<div className="font-bold text-foreground">
-						Unit {row.getValue("unit_number")}
+						{formatUnitLabel(row.original.unit_number)}
 					</div>
 					{propertyName && (
 						<div className="text-muted-foreground text-xs">

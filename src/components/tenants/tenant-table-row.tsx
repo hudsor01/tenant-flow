@@ -18,6 +18,7 @@ import {
 } from "#components/ui/dropdown-menu";
 import { IconButton } from "#components/ui/icon-button";
 import { formatPhone } from "#lib/formatters/phone";
+import { formatUnitLabel } from "#lib/formatters/unit-label";
 import { cn } from "#lib/utils";
 import type { TenantItem } from "#types/sections/tenants";
 import {
@@ -95,7 +96,7 @@ export function TenantTableRow({
 						</p>
 						{tenant.currentUnit && (
 							<p className="mb-0 text-xs text-muted-foreground truncate">
-								Unit {tenant.currentUnit}
+								{formatUnitLabel(tenant.currentUnit)}
 							</p>
 						)}
 					</div>

@@ -8,6 +8,7 @@ import {
 	MaintenancePriorityBadge,
 } from "#components/maintenance/maintenance-badges";
 import type { MaintenanceListRow } from "#hooks/api/query-keys/maintenance-mappers";
+import { formatUnitLabel } from "#lib/formatters/unit-label";
 
 interface MaintenanceCardProps {
 	request: MaintenanceListRow;
@@ -48,7 +49,7 @@ export function MaintenanceCard({
 				<MapPin className="w-3 h-3 shrink-0" />
 				<span className="truncate">
 					{propertyName}
-					{unitNumber && ` · Unit ${unitNumber}`}
+					{unitNumber && ` · ${formatUnitLabel(unitNumber)}`}
 				</span>
 			</div>
 

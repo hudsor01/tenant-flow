@@ -20,6 +20,7 @@ import {
 import { useIsClient } from "#hooks/use-is-client";
 import { assertNever } from "#lib/assert-never";
 import { formatDate } from "#lib/formatters/date";
+import { formatUnitLabel } from "#lib/formatters/unit-label";
 import type { InspectionStatus } from "#types/sections/inspections";
 import { AddRoomForm } from "./inspection-detail-sections";
 import { INSPECTION_STATUS_LABELS } from "./inspection-labels";
@@ -119,7 +120,7 @@ function InspectionDetailClientContent({ id }: { id: string }) {
 						{inspection.unit?.unit_number && (
 							<>
 								<span aria-hidden="true">·</span>
-								<span>Unit {inspection.unit.unit_number}</span>
+								<span>{formatUnitLabel(inspection.unit.unit_number)}</span>
 							</>
 						)}
 						{inspection.scheduled_date && (

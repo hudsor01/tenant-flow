@@ -5,6 +5,7 @@ import { BlurFade } from "#components/ui/blur-fade";
 import { BorderBeam } from "#components/ui/border-beam";
 import { Checkbox } from "#components/ui/checkbox";
 import { formatPhone } from "#lib/formatters/phone";
+import { formatUnitLabel } from "#lib/formatters/unit-label";
 import type { TenantItem } from "#types/sections/tenants";
 import { TenantLeaseStatusBadge } from "./tenant-table-helpers";
 
@@ -115,7 +116,9 @@ function TenantCard({
 						<div>
 							<p className="mb-0 text-foreground">{tenant.currentProperty}</p>
 							{tenant.currentUnit && (
-								<p className="mb-0 text-xs">Unit {tenant.currentUnit}</p>
+								<p className="mb-0 text-xs">
+									{formatUnitLabel(tenant.currentUnit)}
+								</p>
 							)}
 						</div>
 					</div>

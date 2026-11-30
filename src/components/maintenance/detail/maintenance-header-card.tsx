@@ -14,6 +14,7 @@ import { Button } from "#components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "#components/ui/card";
 import type { MaintenanceDetailRow } from "#hooks/api/query-keys/maintenance-mappers";
 import { formatDate } from "#lib/formatters/date";
+import { formatUnitLabel } from "#lib/formatters/unit-label";
 import { formatCurrency } from "#lib/utils/currency";
 import type { MaintenancePriority, MaintenanceStatus } from "#types/core";
 import {
@@ -150,7 +151,7 @@ export function MaintenanceHeaderCard({
 						</p>
 						{request.unitNumber && (
 							<p className="mb-0 text-sm text-muted-foreground">
-								Unit {request.unitNumber}
+								{formatUnitLabel(request.unitNumber)}
 							</p>
 						)}
 					</div>
