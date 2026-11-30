@@ -1,6 +1,7 @@
 import { Building, Calendar, User } from "lucide-react";
 import { Card, CardContent } from "#components/ui/card";
 import { MONTH_TO_MONTH_LABEL } from "#lib/constants/status-types";
+import { formatCount } from "#lib/formatters/count";
 import { formatDate } from "#lib/formatters/date";
 import { formatUnitLabel } from "#lib/formatters/unit-label";
 import { cn } from "#lib/utils";
@@ -47,6 +48,7 @@ export function LeaseDetailsTab({ lease, tenant, unit }: LeaseDetailsTabProps) {
 		tenant?.first_name || tenant?.last_name
 			? `${tenant?.first_name ?? ""} ${tenant?.last_name ?? ""}`.trim()
 			: tenant?.name;
+	const unitSpecs = unit ? unitSpecLine(unit) : null;
 
 	return (
 		// The Card pads itself (py-6, CardContent px-6); a v3 p-6 here doubled
@@ -125,12 +127,11 @@ export function LeaseDetailsTab({ lease, tenant, unit }: LeaseDetailsTabProps) {
 								<p className="mb-0 font-medium">
 									{formatUnitLabel(unit.unit_number) ?? "Unit"}
 								</p>
-								<p className="mb-0 text-sm text-muted-foreground">
-									{unit.bedrooms} bed, {unit.bathrooms} bath
-									{unit.square_feet
-										? ` | ${unit.square_feet.toLocaleString()} sq ft`
-										: ""}
-								</p>
+								{unitSpecs && (
+									<p className="mb-0 text-sm text-muted-foreground">
+										{unitSpecs}
+									</p>
+								)}
 							</div>
 						</div>
 					) : (
@@ -142,4 +143,25 @@ export function LeaseDetailsTab({ lease, tenant, unit }: LeaseDetailsTabProps) {
 			</CardContent>
 		</Card>
 	);
+}
+
+/**
+ * "2 beds, 1 bath | 900 sq ft" from the parts the unit has; null when it has
+ * none. It wrote " bed,  bath" for a unit with neither count.
+ */
+function unitSpecLine(unit: UnitInfo): string | null {
+	const rooms = [
+		typeof unit.bedrooms === "number"
+			? formatCount(unit.bedrooms, "bed")
+			: null,
+		typeof unit.bathrooms === "number"
+			? formatCount(unit.bathrooms, "bath")
+			: null,
+	]
+		.filter((part): part is string => part !== null)
+		.join(", ");
+	const area = unit.square_feet
+		? `${unit.square_feet.toLocaleString()} sq ft`
+		: "";
+	return [rooms, area].filter((part) => part !== "").join(" | ") || null;
 }
