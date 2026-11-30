@@ -59,7 +59,10 @@ function ComboboxAnchor({
 		<ComboboxPrimitive.Anchor
 			data-slot="combobox-anchor"
 			className={cn(
-				"relative flex h-9 w-full items-center justify-between gap-2 rounded-md border border-input bg-transparent px-3 py-2 shadow-xs data-focused:ring-1 data-focused:ring-ring",
+				// The height and focus ring of Input and SelectTrigger (h-11, an
+				// opaque 3px ring-ring with a ring-coloured border): the anchor drew
+				// h-9 and a 1px ring (QA 2026-11-29 F32).
+				"relative flex h-11 w-full items-center justify-between gap-2 rounded-md border border-input bg-transparent px-3 py-1 shadow-xs transition-[color,box-shadow] dark:bg-input/30 data-focused:border-ring data-focused:ring-[3px] data-focused:ring-ring",
 				// Error state, as InputGroup draws it: the anchor is the visible box
 				// around the input that carries aria-invalid.
 				"has-[input[aria-invalid=true]]:ring-destructive-text has-[input[aria-invalid=true]]:border-destructive",
@@ -80,7 +83,7 @@ function ComboboxInput({
 			data-slot="combobox-input"
 			aria-controls={listId}
 			className={cn(
-				"flex h-9 w-full rounded-md bg-transparent text-base placeholder:text-muted-foreground focus:outline-hidden disabled:cursor-not-allowed disabled:opacity-50 md:text-sm",
+				"flex h-full min-h-0 w-full rounded-md bg-transparent text-base placeholder:text-muted-foreground focus:outline-hidden disabled:cursor-not-allowed disabled:opacity-50 md:text-sm",
 				className,
 			)}
 			{...props}
