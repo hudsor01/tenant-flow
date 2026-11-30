@@ -647,6 +647,67 @@ describe("Mutation Hooks", () => {
 
 			expect(supabaseFromMock).toHaveBeenCalledWith("leases");
 		});
+
+		it("invalidates the terminated lease's detail and its nested history (FIX-05)", async () => {
+			supabaseFromMock.mockImplementation((table: string) =>
+				createQueryChain({
+					data:
+						table === "leases"
+							? { ...mockLease, lease_status: "terminated" }
+							: null,
+				}),
+			);
+			const queryClient = new QueryClient({
+				defaultOptions: {
+					queries: { retry: false },
+					mutations: { retry: false },
+				},
+			});
+			const detailKey = leaseQueries.detail("lease-123").queryKey;
+			const historyKey = leaseQueries.history("lease-123").queryKey;
+			const otherDetailKey = leaseQueries.detail("lease-999").queryKey;
+			// Seed through untagged copies: only the entries' existence matters.
+			const seed = (key: readonly unknown[], data: unknown) =>
+				queryClient.setQueryData([...key], data);
+			seed(detailKey, { id: "lease-123" });
+			seed(historyKey, []);
+			seed(otherDetailKey, { id: "lease-999" });
+			function Wrapper({ children }: { children: ReactNode }) {
+				return (
+					<QueryClientProvider client={queryClient}>
+						{children}
+					</QueryClientProvider>
+				);
+			}
+
+			const { result } = renderHook(() => useTerminateLeaseMutation(), {
+				wrapper: Wrapper,
+			});
+			await result.current.mutateAsync("lease-123");
+
+			// Terminate returns a bare row, so the detail is refetched, not
+			// written; its timeline's history key sits under it and refreshes too.
+			expect(queryClient.getQueryState(detailKey)?.isInvalidated).toBe(true);
+			expect(queryClient.getQueryState(historyKey)?.isInvalidated).toBe(true);
+			expect(queryClient.getQueryState(otherDetailKey)?.isInvalidated).toBe(
+				false,
+			);
+		});
+
+		it("still invalidates lists, tenant lists, units and the dashboard on terminate", async () => {
+			const { Wrapper, invalidateSpy } = createSpyWrapper();
+			const { result } = renderHook(() => useTerminateLeaseMutation(), {
+				wrapper: Wrapper,
+			});
+
+			await result.current.mutateAsync("lease-123");
+
+			const keys = invalidatedKeys(invalidateSpy);
+			expect(keys).toContain(JSON.stringify(leaseQueries.lists()));
+			expect(keys).toContain(JSON.stringify(tenantQueries.lists()));
+			expect(keys).toContain(JSON.stringify(unitQueries.all()));
+			expect(keys).toContain(JSON.stringify(ownerDashboardKeys.all));
+		});
 	});
 
 	describe("useRenewLeaseMutation", () => {

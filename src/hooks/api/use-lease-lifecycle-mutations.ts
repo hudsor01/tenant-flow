@@ -19,16 +19,21 @@ import { tenantQueries } from "./query-keys/tenant-keys";
 import { unitQueries } from "./query-keys/unit-keys";
 
 /**
- * Terminate lease mutation
+ * Terminate lease mutation.
+ *
+ * terminate() returns a bare row (no embeds), so the lease detail is
+ * invalidated, never written (superset rule). The timeline's history key is
+ * nested under the detail key, so it refreshes too.
  */
 export function useTerminateLeaseMutation() {
 	const queryClient = useQueryClient();
 
 	return useMutation({
 		...leaseMutations.terminate(),
-		...createMutationCallbacks(queryClient, {
-			invalidate: [
+		...createMutationCallbacks<Lease, string>(queryClient, {
+			invalidate: (id) => [
 				leaseQueries.lists(),
+				leaseQueries.detail(id).queryKey,
 				tenantQueries.lists(),
 				unitQueries.all(),
 				ownerDashboardKeys.all,
