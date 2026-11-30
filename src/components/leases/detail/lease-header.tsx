@@ -1,9 +1,11 @@
 "use client";
 
-import { AlertTriangle } from "lucide-react";
+import { AlertTriangle, RefreshCw, XCircle } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
+import { RenewLeaseDialog } from "#components/leases/dialogs/renew-lease-dialog";
+import { TerminateLeaseDialog } from "#components/leases/dialogs/terminate-lease-dialog";
 import { DownloadSignedLeaseButton } from "#components/leases/download-signed-lease-button";
 import { RentIncreaseNoticeDialog } from "#components/leases/rent-increase-notice-dialog";
 import { SendForSignatureButton } from "#components/leases/send-for-signature-button";
@@ -73,10 +75,26 @@ export function LeaseHeader({
 	isCancelling,
 }: LeaseHeaderProps) {
 	const [cancelDialogOpen, setCancelDialogOpen] = useState(false);
+	const [renewOpen, setRenewOpen] = useState(false);
+	const [terminateOpen, setTerminateOpen] = useState(false);
+	const headingRef = useRef<HTMLHeadingElement>(null);
+	const focusHeadingWhenEnded = useRef(false);
 
 	const isDraft = lease.lease_status === "draft";
 	const isPendingSignature = lease.lease_status === "pending_signature";
+	// The stored status, as the leases list's row menu reads it: an active
+	// lease near its end (shown "Expiring") is the one most in need of renewal.
 	const isActive = lease.lease_status === "active";
+
+	// A terminate from here unmounts its own trigger once the detail refetches,
+	// and the dialog returns focus to that trigger on close: the focus would
+	// fall to <body>. Hand it to the heading when the lease stops being active.
+	useEffect(() => {
+		if (!isActive && focusHeadingWhenEnded.current) {
+			focusHeadingWhenEnded.current = false;
+			headingRef.current?.focus();
+		}
+	}, [isActive]);
 
 	const daysUntilExpiry = getDaysUntilExpiry(lease.end_date);
 	const isExpiringSoon =
@@ -121,7 +139,7 @@ export function LeaseHeader({
 	return (
 		<div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
 			<div className="flex items-center gap-3">
-				<h2 className="text-lg font-semibold">
+				<h2 ref={headingRef} tabIndex={-1} className="text-lg font-semibold">
 					{leaseHeading(propertyName, unitName)}
 				</h2>
 				<Badge variant={statusConfig.variant}>{statusConfig.label}</Badge>
@@ -195,13 +213,50 @@ export function LeaseHeader({
 						propertyAddress={propertyAddress ?? null}
 					/>
 				)}
+				{isActive && (
+					<Button
+						variant="outline"
+						size="sm"
+						onClick={() => setRenewOpen(true)}
+					>
+						<RefreshCw className="size-4" aria-hidden="true" />
+						Renew Lease
+					</Button>
+				)}
 				{/* Every lease opens its edit form: a locked lease's locked terms
 				    render disabled there, with the reason, and the rest stay
 				    editable (QA 2026-11-29 F35). */}
 				<Button asChild variant="outline" size="sm">
 					<Link href={`/leases/${lease.id}/edit`}>Edit Lease</Link>
 				</Button>
+				{isActive && (
+					<Button
+						variant="outline"
+						size="sm"
+						className="text-destructive-text hover:text-destructive-text hover:bg-destructive/10 dark:hover:bg-destructive/20 dark:hover:text-destructive-text"
+						onClick={() => setTerminateOpen(true)}
+					>
+						<XCircle className="size-4" aria-hidden="true" />
+						Terminate Lease
+					</Button>
+				)}
 			</div>
+			{/* The row menu's own dialogs. Renew mounts only while open, so its
+			    default end date recomputes from the current end_date each time. */}
+			{renewOpen && (
+				<RenewLeaseDialog open onOpenChange={setRenewOpen} lease={lease} />
+			)}
+			{(isActive || terminateOpen) && (
+				<TerminateLeaseDialog
+					open={terminateOpen}
+					onOpenChange={setTerminateOpen}
+					lease={lease}
+					onSuccess={() => {
+						focusHeadingWhenEnded.current = true;
+						headingRef.current?.focus();
+					}}
+				/>
+			)}
 		</div>
 	);
 }
