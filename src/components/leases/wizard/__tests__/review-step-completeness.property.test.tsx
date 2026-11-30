@@ -10,6 +10,7 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
+import { stateNames } from "#lib/templates/lease-template";
 import type { LeaseWizardData } from "#lib/validation/lease-wizard.schemas";
 import { ReviewStep } from "../review-step";
 import { utilityLabel } from "../utility-options";
@@ -98,11 +99,14 @@ describe("Property 9: ReviewStep Data Completeness", () => {
 
 					render(<ReviewStep data={data} />);
 
-					// Format expected values (amounts are dollars, formatted at face value)
+					// Lease money is integer whole dollars, printed without cents
+					// (QA 2026-11-29 F30).
 					const formatCurrency = (amount: number) =>
 						new Intl.NumberFormat("en-US", {
 							style: "currency",
 							currency: "USD",
+							minimumFractionDigits: 0,
+							maximumFractionDigits: 0,
 						}).format(amount);
 
 					// Use within to scope queries to Financial Terms section
@@ -426,8 +430,12 @@ describe("Property 9: ReviewStep Data Completeness", () => {
 
 				render(<ReviewStep data={data} />);
 
-				// PROPERTY ASSERTION: Governing state should be displayed
-				expect(screen.getByText(governingState)).toBeInTheDocument();
+				// PROPERTY ASSERTION: Governing state should be displayed by name,
+				// as the details step's picker names it (QA 2026-11-29 F30)
+				expect(
+					screen.getByText(stateNames[governingState]),
+				).toBeInTheDocument();
+				expect(screen.queryByText(governingState)).not.toBeInTheDocument();
 
 				cleanup();
 			}),

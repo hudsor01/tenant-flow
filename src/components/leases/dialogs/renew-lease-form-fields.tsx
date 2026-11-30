@@ -4,7 +4,7 @@ import { Button } from "#components/ui/button";
 import { Field, FieldLabel } from "#components/ui/field";
 import { Input } from "#components/ui/input";
 import { formatFixed } from "#lib/formatters/signed";
-import { formatCurrency } from "#lib/utils/currency";
+import { formatLeaseMoney } from "#lib/utils/currency";
 
 interface CurrentLeaseInfoProps {
 	currentRent: number;
@@ -24,7 +24,7 @@ export function CurrentLeaseInfo({
 				<div className="flex justify-between">
 					<span>Current Rent:</span>
 					<span className="font-medium text-foreground">
-						{formatCurrency(currentRent)}/mo
+						{formatLeaseMoney(currentRent)}/mo
 					</span>
 				</div>
 				{endDate && (
@@ -132,9 +132,11 @@ export function RentAdjustment({
 	const newRent = newRentAmount ? Number(newRentAmount) : currentRent;
 	const rentIncreaseAmount = newRent - currentRent;
 	// The change as it prints, to the cent: a "+" only above zero (and
-	// formatCurrency's "-" only below), so a change under half a cent reads
-	// "$0.00 (0.0%)", never "+$0.00" or "-$0.00" (-0 folded), as the
-	// statements' zero figures do. The percent and the color are the printed
+	// formatLeaseMoney's "-" only below), so a change under half a cent reads
+	// "$0 (0.0%)", never "+$0" or "-$0" (-0 folded), as the statements' zero
+	// figures do. Rent is whole dollars, so a whole change prints without
+	// cents ("+$100"), and one a typed fraction makes keeps them ("-$0.01")
+	// (QA 2026-11-29 F30). The percent and the color are the printed
 	// change's: a decrease is destructive, and zero an increase's success, as
 	// the statements color a zero net figure. A percent that rounds to zero
 	// reads "0.0%" (formatFixed), a cent's decrease included.
@@ -214,13 +216,13 @@ export function RentAdjustment({
 								<div className="flex justify-between">
 									<span className="text-muted-foreground">Current:</span>
 									<span className="font-medium text-foreground">
-										{formatCurrency(currentRent)}/mo
+										{formatLeaseMoney(currentRent)}/mo
 									</span>
 								</div>
 								<div className="flex justify-between">
 									<span className="text-muted-foreground">New:</span>
 									<span className="font-medium text-foreground">
-										{formatCurrency(newRent)}/mo
+										{formatLeaseMoney(newRent)}/mo
 									</span>
 								</div>
 								<div className="flex justify-between pt-1 mt-1 border-t border-border">
@@ -229,7 +231,7 @@ export function RentAdjustment({
 										className={`font-semibold ${shownChange < 0 ? "text-destructive-text" : "text-success-text"}`}
 									>
 										{shownChange > 0 ? "+" : ""}
-										{formatCurrency(shownChange)} (
+										{formatLeaseMoney(shownChange)} (
 										{formatFixed(rentIncreasePercent, 1)}%)
 									</span>
 								</div>
@@ -243,7 +245,7 @@ export function RentAdjustment({
 					<Info className="size-4 text-accent-main shrink-0 mt-0.5" />
 					<p className="mb-0 text-xs text-muted-foreground">
 						New lease will maintain current rent of{" "}
-						{formatCurrency(currentRent)}/month
+						{formatLeaseMoney(currentRent)}/month
 					</p>
 				</div>
 			)}

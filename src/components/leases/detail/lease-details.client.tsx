@@ -20,7 +20,7 @@ import { useCancelSignatureRequestMutation } from "#hooks/api/use-lease-signatur
 import { formatCount } from "#lib/formatters/count";
 import { getOrdinalSuffix } from "#lib/formatters/date";
 import { createLogger } from "#lib/frontend-logger";
-import { formatCurrency } from "#lib/utils/currency";
+import { formatLeaseMoney } from "#lib/utils/currency";
 import { generateTimelineEvents } from "./lease-detail-utils";
 import { LeaseDetailsSkeleton } from "./lease-details-skeleton";
 import { LeaseDetailsTab } from "./lease-details-tab";
@@ -140,7 +140,7 @@ export function LeaseDetails({ id }: LeaseDetailsProps) {
 										Monthly Rent
 									</div>
 									<p className="mb-0 whitespace-nowrap text-xl font-semibold tabular-nums">
-										{formatCurrency(lease.rent_amount)}
+										{formatLeaseMoney(lease.rent_amount)}
 									</p>
 								</CardContent>
 							</Card>
@@ -151,7 +151,7 @@ export function LeaseDetails({ id }: LeaseDetailsProps) {
 										Security Deposit
 									</div>
 									<p className="mb-0 whitespace-nowrap text-xl font-semibold tabular-nums">
-										{formatCurrency(lease.security_deposit)}
+										{formatLeaseMoney(lease.security_deposit)}
 									</p>
 								</CardContent>
 							</Card>

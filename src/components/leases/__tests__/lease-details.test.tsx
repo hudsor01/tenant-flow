@@ -187,8 +187,8 @@ describe("LeaseDetails", () => {
 			render(<LeaseDetails id="lease-test-123" />);
 
 			await waitFor(() => {
-				// Check for the formatted rent amount
-				const rentElements = screen.getAllByText(/\$2,500\.00/);
+				// Whole-dollar lease money prints without cents (QA 2026-11-29 F30)
+				const rentElements = screen.getAllByText("$2,500");
 				expect(rentElements.length).toBeGreaterThan(0);
 			});
 		});

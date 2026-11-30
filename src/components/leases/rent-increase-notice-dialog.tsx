@@ -18,7 +18,7 @@ import { Input } from "#components/ui/input";
 import { Textarea } from "#components/ui/textarea";
 import { callGeneratePdfFromHtml } from "#hooks/api/use-report-mutations";
 import { userFacingErrorMessage } from "#lib/mutation-error-handler";
-import { formatCurrency } from "#lib/utils/currency";
+import { formatLeaseMoney } from "#lib/utils/currency";
 import type { Lease } from "#types/core";
 
 function escapeHtml(text: string): string {
@@ -102,9 +102,9 @@ function buildNoticeHtml(params: {
       <tr><th>Item</th><th>Amount</th></tr>
     </thead>
     <tbody>
-      <tr><td>Current monthly rent</td><td>${escapeHtml(formatCurrency(currentRent))}</td></tr>
-      <tr><td>New monthly rent</td><td>${escapeHtml(formatCurrency(newRent))}</td></tr>
-      <tr><td>Increase</td><td>${escapeHtml(formatCurrency(increase))} (${escapeHtml(increasePercent)}%)</td></tr>
+      <tr><td>Current monthly rent</td><td>${escapeHtml(formatLeaseMoney(currentRent))}</td></tr>
+      <tr><td>New monthly rent</td><td>${escapeHtml(formatLeaseMoney(newRent))}</td></tr>
+      <tr><td>Increase</td><td>${escapeHtml(formatLeaseMoney(increase))} (${escapeHtml(increasePercent)}%)</td></tr>
       <tr><td>Effective date</td><td>${escapeHtml(effectiveDate)}</td></tr>
     </tbody>
   </table>
@@ -223,7 +223,9 @@ export function RentIncreaseNoticeDialog({
 				<div className="space-y-4">
 					<div className="rounded-md bg-muted px-3 py-2 text-sm">
 						<span className="text-muted-foreground">Current rent: </span>
-						<span className="font-semibold">{formatCurrency(currentRent)}</span>
+						<span className="font-semibold">
+							{formatLeaseMoney(currentRent)}
+						</span>
 					</div>
 					<Field>
 						<FieldLabel htmlFor="new-rent">New monthly rent</FieldLabel>

@@ -86,6 +86,12 @@ export function RenewLeaseDialog({
 				toast.error("Please enter a valid rent amount");
 				return;
 			}
+			// leases.rent_amount is an integer column: a fraction failed the save
+			// with the generic error toast (QA 2026-11-29 F30).
+			if (!Number.isInteger(rentValue)) {
+				toast.error("Enter the rent in whole dollars");
+				return;
+			}
 			rentAmount = rentValue;
 		}
 		try {
