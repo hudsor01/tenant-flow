@@ -598,10 +598,6 @@ const FADED_MARKS: Reviewed[] = [
 			"text-muted-foreground/40",
 		],
 		[
-			"src/components/maintenance/vendors-page.client.tsx",
-			"text-muted-foreground/40",
-		],
-		[
 			"src/components/properties/properties-filters.tsx",
 			"text-muted-foreground/40",
 		],

@@ -17,6 +17,14 @@ import {
 import { Badge } from "#components/ui/badge";
 import { Button } from "#components/ui/button";
 import { Card, CardContent, CardHeader } from "#components/ui/card";
+import {
+	Empty,
+	EmptyContent,
+	EmptyDescription,
+	EmptyHeader,
+	EmptyMedia,
+	EmptyTitle,
+} from "#components/ui/empty";
 import { Input } from "#components/ui/input";
 import {
 	Select,
@@ -158,77 +166,105 @@ export function VendorsPageClient() {
 	const { data, isLoading } = useVendors(filters);
 
 	const vendors = data?.data ?? [];
-	const total = data?.total ?? 0;
+	const hasFilters = search !== "" || tradeFilter !== "all";
+	// QA 2026-11-29 F41: the search and trade filter showed over an empty
+	// list. With no vendor at all the page shows the Empty state and its Add
+	// Vendor action; the controls return with the first vendor, and stay
+	// while a filter is set, so a filter that matches nothing can be undone.
+	const hasNoVendors = !isLoading && !hasFilters && vendors.length === 0;
+
+	// QA 2026-11-29 F41: the header drew its own icon and a smaller title;
+	// it is the list pages' header (tenants, maintenance): a typography-h1
+	// title, a muted description and the actions on the right.
+	const pageTitle = (
+		<div>
+			<h1 className="typography-h1">Vendors</h1>
+			<p className="mb-0 text-sm text-muted-foreground mt-1">
+				Manage your contractors and vendors
+			</p>
+		</div>
+	);
+
+	if (hasNoVendors) {
+		return (
+			<div className="p-6 lg:p-8 bg-background min-h-full">
+				<div className="mb-6">{pageTitle}</div>
+				<Empty>
+					<EmptyMedia className="bg-primary/10 text-primary size-16 rounded-sm mb-6 [&_svg]:size-8">
+						<Building2 />
+					</EmptyMedia>
+					<EmptyHeader>
+						<EmptyTitle>No vendors yet</EmptyTitle>
+						<EmptyDescription className="mb-0">
+							Add your first vendor to start tracking contractors.
+						</EmptyDescription>
+					</EmptyHeader>
+					<EmptyContent>
+						<VendorFormDialog />
+					</EmptyContent>
+				</Empty>
+			</div>
+		);
+	}
 
 	return (
-		<div className="space-y-6 p-6">
-			<div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-				<div className="flex items-center gap-3">
-					<Building2 className="size-6 text-primary" />
-					<div>
-						<h1 className="text-2xl font-bold">Vendors</h1>
-						<p className="mb-0 text-sm text-muted-foreground">
-							{total > 0
-								? `${total} vendor${total !== 1 ? "s" : ""}`
-								: "No vendors yet"}
-						</p>
-					</div>
-				</div>
+		<div className="p-6 lg:p-8 bg-background min-h-full">
+			<div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
+				{pageTitle}
 				<VendorFormDialog />
 			</div>
 
-			<div className="flex flex-col gap-3 sm:flex-row">
-				<div className="relative flex-1">
-					<Search
-						aria-hidden="true"
-						className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground"
-					/>
-					<Input
-						value={search}
-						onChange={(e) => {
-							setSearch(e.target.value);
-							debouncedSetSearch(e.target.value);
-						}}
-						placeholder="Search vendors..."
-						aria-label="Search vendors"
-						className="pl-9"
-					/>
+			{isLoading && !hasFilters ? null : (
+				<div className="flex flex-col gap-3 sm:flex-row mb-6">
+					<div className="relative flex-1">
+						<Search
+							aria-hidden="true"
+							className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground"
+						/>
+						<Input
+							value={search}
+							onChange={(e) => {
+								setSearch(e.target.value);
+								debouncedSetSearch(e.target.value);
+							}}
+							placeholder="Search vendors..."
+							aria-label="Search vendors"
+							className="pl-9"
+						/>
+					</div>
+					<Select value={tradeFilter} onValueChange={setTradeFilter}>
+						<SelectTrigger
+							className="w-full sm:w-48"
+							aria-label={`${tradeFilter === "all" ? "All trades" : vendorTradeLabel(tradeFilter)} (trade)`}
+						>
+							<SelectValue placeholder="All trades" />
+						</SelectTrigger>
+						<SelectContent>
+							<SelectItem value="all">All trades</SelectItem>
+							{VENDOR_TRADE_OPTIONS.map(({ value, label }) => (
+								<SelectItem key={value} value={value}>
+									{label}
+								</SelectItem>
+							))}
+						</SelectContent>
+					</Select>
 				</div>
-				<Select value={tradeFilter} onValueChange={setTradeFilter}>
-					<SelectTrigger
-						className="w-full sm:w-48"
-						aria-label={`${tradeFilter === "all" ? "All trades" : vendorTradeLabel(tradeFilter)} (trade)`}
-					>
-						<SelectValue placeholder="All trades" />
-					</SelectTrigger>
-					<SelectContent>
-						<SelectItem value="all">All trades</SelectItem>
-						{VENDOR_TRADE_OPTIONS.map(({ value, label }) => (
-							<SelectItem key={value} value={value}>
-								{label}
-							</SelectItem>
-						))}
-					</SelectContent>
-				</Select>
-			</div>
+			)}
 
 			{isLoading ? (
 				<VendorsSkeleton />
 			) : vendors.length === 0 ? (
-				<div className="flex flex-col items-center justify-center py-16 text-center">
-					<Building2 className="size-12 text-muted-foreground/40 mb-4" />
-					<h3 className="font-semibold text-lg">
-						{search || tradeFilter !== "all"
-							? "No vendors match your filters"
-							: "No vendors yet"}
-					</h3>
-					<p className="text-sm text-muted-foreground mt-1 mb-6">
-						{search || tradeFilter !== "all"
-							? "Try different search terms or filters."
-							: "Add your first vendor to start tracking contractors."}
-					</p>
-					{!search && tradeFilter === "all" && <VendorFormDialog />}
-				</div>
+				<Empty>
+					<EmptyMedia className="bg-primary/10 text-primary size-16 rounded-sm mb-6 [&_svg]:size-8">
+						<Search />
+					</EmptyMedia>
+					<EmptyHeader>
+						<EmptyTitle>No vendors match your filters</EmptyTitle>
+						<EmptyDescription className="mb-0">
+							Try different search terms or filters.
+						</EmptyDescription>
+					</EmptyHeader>
+				</Empty>
 			) : (
 				<div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
 					{vendors.map((vendor) => (
