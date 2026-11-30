@@ -158,6 +158,36 @@ describe("LeaseCreationWizard", () => {
 		expect(errorItems()).toHaveLength(0);
 	});
 
+	// QA 2026-11-29 F28: a step change kept the page's scroll position.
+	it("brings the wizard back into view on a step change once scrolled past", async () => {
+		const user = userEvent.setup();
+		const scrollIntoView = vi.spyOn(Element.prototype, "scrollIntoView");
+		const rect = vi.spyOn(Element.prototype, "getBoundingClientRect");
+		try {
+			render(<LeaseCreationWizard onSuccess={vi.fn()} />);
+			await user.click(screen.getByRole("button", { name: "pick property" }));
+			await user.click(screen.getByRole("button", { name: "pick unit" }));
+			await user.click(screen.getByRole("button", { name: "pick tenant" }));
+
+			// The wizard's top has scrolled 300px above the viewport.
+			rect.mockReturnValue(DOMRect.fromRect({ x: 0, y: -300, height: 900 }));
+			scrollIntoView.mockClear();
+			await user.click(screen.getByRole("button", { name: "Next" }));
+
+			expect(termsSeen.length).toBeGreaterThan(0);
+			expect(scrollIntoView).toHaveBeenCalledWith({ block: "start" });
+
+			// Already in view: the page stays put.
+			rect.mockReturnValue(DOMRect.fromRect({ x: 0, y: 120, height: 900 }));
+			scrollIntoView.mockClear();
+			await user.click(screen.getByRole("button", { name: /back|previous/i }));
+			expect(scrollIntoView).not.toHaveBeenCalled();
+		} finally {
+			scrollIntoView.mockRestore();
+			rect.mockRestore();
+		}
+	});
+
 	it("does not show errors on an edit before any failed advance", async () => {
 		const user = userEvent.setup();
 		render(<LeaseCreationWizard onSuccess={vi.fn()} />);

@@ -55,9 +55,15 @@ export default async function RootLayout({
 }: {
 	children: ReactNode;
 }) {
+	// `globals.css` sets `scroll-behavior: smooth` on html. Next 16 turns it
+	// off during a route change only when `data-scroll-behavior="smooth"` is
+	// present; without it the scroll to the top of a new page animated, Next
+	// read the page as still off-screen and scrolled it under the sticky
+	// header, or it stayed at the list's offset (QA 2026-11-29 F6).
 	return (
 		<html
 			lang="en"
+			data-scroll-behavior="smooth"
 			className={`${roboto.variable} ${geistMono.variable}`}
 			suppressHydrationWarning
 		>

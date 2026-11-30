@@ -7,7 +7,7 @@ import { useRouter, useSearchParams } from "next/navigation";
  * Lease Creation Wizard
  * Unified multi-step wizard for creating lease agreements
  */
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
 import type { ZodType } from "zod";
 import { Button } from "#components/ui/button";
@@ -250,9 +250,23 @@ export function LeaseCreationWizard({ onSuccess }: LeaseCreationWizardProps) {
 		refreshStepErrors(leaseDetailsStepSchema, data);
 	};
 
+	const wizardRef = useRef<HTMLDivElement>(null);
+
+	// QA 2026-11-29 F28: a step change swapped the form under the page's
+	// scroll position, so the next step opened mid-form. When the wizard's top
+	// has scrolled away, bring it back (its scroll margin clears the sticky
+	// header), as a route change would.
 	const advanceTo = (step: WizardStep) => {
 		setStepErrors({});
 		setCurrentStep(step);
+		const wizard = wizardRef.current;
+		if (!wizard) return;
+		const clearance = Number.parseFloat(
+			getComputedStyle(wizard).scrollMarginTop,
+		);
+		if (wizard.getBoundingClientRect().top < (clearance || 0)) {
+			wizard.scrollIntoView({ block: "start" });
+		}
 	};
 
 	const goToNextStep = () => {
@@ -288,7 +302,10 @@ export function LeaseCreationWizard({ onSuccess }: LeaseCreationWizardProps) {
 	};
 
 	return (
-		<div className="w-full max-w-4xl mx-auto space-y-8">
+		<div
+			ref={wizardRef}
+			className="w-full max-w-4xl mx-auto space-y-8 scroll-mt-20"
+		>
 			<LeaseCreationWizardHeader
 				currentStep={currentStep}
 				onStepChange={advanceTo}
