@@ -172,10 +172,22 @@ export function Tenants({
 		openDetailSheet();
 	};
 
+	// The page's h1 and description, in the header and on the empty page (QA
+	// 2026-11-29 F13: the empty state replaced the header, so no h1).
+	const pageTitle = (
+		<div>
+			<h1 className="typography-h1">Tenants</h1>
+			<p className="mb-0 text-sm text-muted-foreground mt-1">
+				Manage your tenant records
+			</p>
+		</div>
+	);
+
 	if (tenants.length === 0) {
 		return (
 			<div className="p-6 lg:p-8 bg-background min-h-full">
 				<BlurFade delay={0.1}>
+					<div className="mb-6">{pageTitle}</div>
 					<Empty>
 						<EmptyMedia className="bg-primary/10 text-primary size-16 rounded-sm mb-6 [&_svg]:size-8">
 							<Users />
@@ -210,12 +222,7 @@ export function Tenants({
 			{/* Page Header */}
 			<BlurFade delay={0.1}>
 				<div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
-					<div>
-						<h1 className="typography-h1">Tenants</h1>
-						<p className="mb-0 text-sm text-muted-foreground mt-1">
-							Manage your tenant records
-						</p>
-					</div>
+					{pageTitle}
 					{/* The actions wrap, and Add Tenant keeps its width: at 320 it
 					    shrank beside Import Tenants and its label ran 2.84px past
 					    it (66.2-39 fix round 4, Part 8e). */}

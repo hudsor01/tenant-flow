@@ -24,30 +24,47 @@ export function EmptyProperties({
 	onAddProperty,
 	actionRef,
 }: EmptyPropertiesProps) {
+	// QA 2026-11-29 F13: the empty page keeps its title (it had no h1); the
+	// Empty block carries the actions.
 	return (
-		<Empty>
-			<EmptyMedia className="bg-primary/10 text-primary size-16 rounded-sm mb-6 [&_svg]:size-8">
-				<Building2 />
-			</EmptyMedia>
-			<EmptyHeader>
-				<EmptyTitle>No properties yet</EmptyTitle>
-				<EmptyDescription className="mb-0">
-					Add your first property to start managing your portfolio.
-				</EmptyDescription>
-			</EmptyHeader>
-			<div className="flex flex-wrap items-center justify-center gap-3 mt-2">
-				<BulkImportDialog config={propertyBulkImportConfig()} />
-				<Button
-					ref={actionRef}
-					onClick={onAddProperty}
-					className="gap-2"
-					aria-label="Add your first property to the portfolio"
-				>
-					<Plus className="size-5" />
-					Add Your First Property
-				</Button>
-			</div>
-		</Empty>
+		<>
+			<PropertiesTitle className="mb-8" />
+			<Empty>
+				<EmptyMedia className="bg-primary/10 text-primary size-16 rounded-sm mb-6 [&_svg]:size-8">
+					<Building2 />
+				</EmptyMedia>
+				<EmptyHeader>
+					<EmptyTitle>No properties yet</EmptyTitle>
+					<EmptyDescription className="mb-0">
+						Add your first property to start managing your portfolio.
+					</EmptyDescription>
+				</EmptyHeader>
+				<div className="flex flex-wrap items-center justify-center gap-3 mt-2">
+					<BulkImportDialog config={propertyBulkImportConfig()} />
+					<Button
+						ref={actionRef}
+						onClick={onAddProperty}
+						className="gap-2"
+						aria-label="Add your first property to the portfolio"
+					>
+						<Plus className="size-5" />
+						Add Your First Property
+					</Button>
+				</div>
+			</Empty>
+		</>
+	);
+}
+
+/** The page's h1 and description, shared by the header and the empty page. */
+function PropertiesTitle({ className }: { className?: string }) {
+	return (
+		<div className={className}>
+			<h1 className="typography-h1">Properties</h1>
+			<p className="mb-0 text-sm text-muted-foreground mt-1">
+				Manage your property portfolio
+			</p>
+		</div>
 	);
 }
 
@@ -58,12 +75,7 @@ export interface PropertiesHeaderProps {
 export function PropertiesHeader({ onAddProperty }: PropertiesHeaderProps) {
 	return (
 		<div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-8">
-			<div>
-				<h1 className="typography-h1">Properties</h1>
-				<p className="mb-0 text-sm text-muted-foreground mt-1">
-					Manage your property portfolio
-				</p>
-			</div>
+			<PropertiesTitle />
 			<div className="flex flex-wrap items-center gap-2">
 				<BulkImportDialog config={propertyBulkImportConfig()} />
 				<Button onClick={onAddProperty} className="gap-2 min-h-11">

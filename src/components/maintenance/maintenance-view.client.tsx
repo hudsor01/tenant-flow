@@ -150,10 +150,22 @@ export function MaintenanceViewClient() {
 		);
 	}
 
+	// The page's h1 and description, in the header and on the empty page (QA
+	// 2026-11-29 F13: the empty state replaced the header, so no h1).
+	const pageTitle = (
+		<div>
+			<h1 className="typography-h1">Maintenance</h1>
+			<p className="mb-0 text-muted-foreground">
+				Track and manage maintenance requests
+			</p>
+		</div>
+	);
+
 	if (requests.length === 0) {
 		return (
 			<div className="p-6 lg:p-8 bg-background min-h-full">
 				<BlurFade delay={0.1}>
+					<div className="mb-6">{pageTitle}</div>
 					{unitIdFilter ? (
 						<Empty>
 							<EmptyMedia className="bg-primary/10 text-primary size-16 rounded-sm mb-6 [&_svg]:size-8">
@@ -208,12 +220,7 @@ export function MaintenanceViewClient() {
 			{/* Header */}
 			<BlurFade delay={0.1}>
 				<div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 mb-6">
-					<div>
-						<h1 className="typography-h1">Maintenance</h1>
-						<p className="mb-0 text-muted-foreground">
-							Track and manage maintenance requests
-						</p>
-					</div>
+					{pageTitle}
 					<Button asChild className="shrink-0">
 						<Link href="/maintenance/new">
 							<Plus className="size-4" aria-hidden="true" />

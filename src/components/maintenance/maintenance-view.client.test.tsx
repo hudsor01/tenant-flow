@@ -87,5 +87,9 @@ describe("MaintenanceViewClient unit filter", () => {
 
 		expect(listSpy).toHaveBeenCalledWith(undefined);
 		expect(screen.getByText("No maintenance requests")).toBeInTheDocument();
+		// QA 2026-11-29 F13: the empty page keeps its h1.
+		expect(
+			screen.getByRole("heading", { level: 1, name: "Maintenance" }),
+		).toBeInTheDocument();
 	});
 });

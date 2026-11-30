@@ -51,6 +51,11 @@ export function PreviewPanel({ html }: PreviewPanelProps) {
 		});
 	})();
 
+	// The agreement's own headings start at h1 (the PDF is built from the same
+	// HTML), but in the page the preview sits under the page's h1: each level
+	// moves down one so the page has a single h1 (QA 2026-11-29 F14).
+	const previewHtml = demoteHeadings(sanitizedHtml);
+
 	return (
 		<Card className="shadow-sm">
 			<CardHeader>
@@ -64,9 +69,17 @@ export function PreviewPanel({ html }: PreviewPanelProps) {
 			<CardContent>
 				<div
 					className="prose dark:prose-invert max-w-none rounded-lg border bg-background p-4 sm:p-6 text-sm shadow-inner"
-					dangerouslySetInnerHTML={{ __html: sanitizedHtml }}
+					dangerouslySetInnerHTML={{ __html: previewHtml }}
 				/>
 			</CardContent>
 		</Card>
+	);
+}
+
+/** h1-h5 become h2-h6; h6 stays. Runs on DOMPurify's serialized output. */
+function demoteHeadings(html: string): string {
+	return html.replace(
+		/<(\/?)h([1-5])(?=[\s>])/gi,
+		(_match, slash: string, level: string) => `<${slash}h${Number(level) + 1}`,
 	);
 }

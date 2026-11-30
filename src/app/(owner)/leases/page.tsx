@@ -205,48 +205,57 @@ export default function LeasesPage() {
 		);
 	}
 
+	// The page's h1 and description, in the header and on the empty page (QA
+	// 2026-11-29 F13: the empty state replaced the header, so no h1).
+	const pageTitle = (
+		<div>
+			<h1 className="typography-h1">Leases</h1>
+			<p className="mb-0 text-sm text-muted-foreground mt-1">
+				Manage lease agreements and renewals
+			</p>
+		</div>
+	);
+
 	if (leases.length === 0)
 		return (
-			<BlurFade delay={0.1}>
-				<Empty>
-					<EmptyMedia className="bg-primary/10 text-primary size-16 rounded-sm mb-6 [&_svg]:size-8">
-						<FileText />
-					</EmptyMedia>
-					<EmptyHeader>
-						<EmptyTitle>No leases yet</EmptyTitle>
-						<EmptyDescription className="mb-0">
-							Create a lease between one of your properties and a tenant record
-							to start tracking dates, rent, and deposits.
-						</EmptyDescription>
-					</EmptyHeader>
-					{/* Import from the empty page too: it is where a landlord
+			<div className="p-6 lg:p-8 bg-background min-h-full">
+				<BlurFade delay={0.1}>
+					<div className="mb-6">{pageTitle}</div>
+					<Empty>
+						<EmptyMedia className="bg-primary/10 text-primary size-16 rounded-sm mb-6 [&_svg]:size-8">
+							<FileText />
+						</EmptyMedia>
+						<EmptyHeader>
+							<EmptyTitle>No leases yet</EmptyTitle>
+							<EmptyDescription className="mb-0">
+								Create a lease between one of your properties and a tenant
+								record to start tracking dates, rent, and deposits.
+							</EmptyDescription>
+						</EmptyHeader>
+						{/* Import from the empty page too: it is where a landlord
 					    moving existing leases in starts. */}
-					<div className="flex flex-wrap items-center justify-center gap-3 mt-2">
-						<BulkImportDialog
-							config={leaseBulkImportConfig()}
-							triggerLabel="Import Leases"
-						/>
-						<Button asChild>
-							<Link href="/leases/new">
-								<Plus className="size-4" aria-hidden="true" />
-								Create First Lease
-							</Link>
-						</Button>
-					</div>
-				</Empty>
-			</BlurFade>
+						<div className="flex flex-wrap items-center justify-center gap-3 mt-2">
+							<BulkImportDialog
+								config={leaseBulkImportConfig()}
+								triggerLabel="Import Leases"
+							/>
+							<Button asChild>
+								<Link href="/leases/new">
+									<Plus className="size-4" aria-hidden="true" />
+									Create First Lease
+								</Link>
+							</Button>
+						</div>
+					</Empty>
+				</BlurFade>
+			</div>
 		);
 
 	return (
 		<div className="p-6 lg:p-8 bg-background min-h-full">
 			<BlurFade delay={0.1}>
 				<div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
-					<div>
-						<h1 className="typography-h1">Leases</h1>
-						<p className="mb-0 text-sm text-muted-foreground mt-1">
-							Manage lease agreements and renewals
-						</p>
-					</div>
+					{pageTitle}
 					{/* Wraps at 320px, as on properties and tenants: the Button
 					    primitive keeps each label on one line (no-wrap), so the two
 					    no longer fit one row there. */}

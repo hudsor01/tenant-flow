@@ -103,5 +103,9 @@ describe("Tenants state wiring (STATE-12)", () => {
 		expect(emptyStateActionRef.current).toBe(
 			screen.getByRole("button", { name: /Add Your First Tenant/ }),
 		);
+		// QA 2026-11-29 F13: the empty page keeps its h1.
+		expect(
+			screen.getByRole("heading", { level: 1, name: "Tenants" }),
+		).toBeInTheDocument();
 	});
 });

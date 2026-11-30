@@ -4,7 +4,7 @@
  * to a spy so we can assert the props the page derives (paginated slice +
  * clamped page). The real leases-store singleton is driven directly.
  */
-import { cleanup, render, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { useLeasesStore } from "#stores/leases-store";
 
@@ -80,6 +80,16 @@ describe("LeasesPage state wiring", () => {
 		cleanup();
 		useLeasesStore.getState().reset();
 		vi.clearAllMocks();
+	});
+
+	// QA 2026-11-29 F13: the empty state replaced the header, so no h1.
+	it("keeps the page's h1 when there are no leases", async () => {
+		seedLeases(0);
+		await renderPage();
+		expect(
+			screen.getByRole("heading", { level: 1, name: "Leases" }),
+		).toBeInTheDocument();
+		expect(screen.getByText("No leases yet")).toBeInTheDocument();
 	});
 
 	it("STATE-01: clamps a stale out-of-range page so the slice is never empty", async () => {
