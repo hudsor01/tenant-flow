@@ -44,8 +44,10 @@ export const LeaseFormPropertyUnitFields = withForm({
 		const locked = signingLock !== null;
 		return (
 			<>
-				{/* Property Selection (for filtering units, not stored in lease) */}
-				<div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+				{/* Property Selection (for filtering units, not stored in lease). Full
+				    width like the Unit field under it: alone in a two-column grid
+				    it took half the row and truncated the property's name. */}
+				<div>
 					<Field>
 						<FieldLabel htmlFor="property-select">Property *</FieldLabel>
 						<Select
