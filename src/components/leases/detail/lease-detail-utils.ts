@@ -16,6 +16,7 @@ import {
 } from "#lib/constants/status-types";
 import { formatCount } from "#lib/formatters/count";
 import { parseLocalYmd } from "#lib/formatters/date";
+import { eventTime } from "#lib/formatters/timeline-time";
 import type { Lease } from "#types/core";
 
 /** Timeline event for lease history display */
@@ -34,7 +35,6 @@ export interface LeaseTimelineEvent {
 	title: string;
 	description: string;
 	timestamp: string;
-	actor?: string;
 }
 
 /** Generates timeline events from lease data */
@@ -49,7 +49,6 @@ export function generateTimelineEvents(lease: Lease): LeaseTimelineEvent[] {
 			title: "Lease Created",
 			description: "Lease draft was created",
 			timestamp: lease.created_at,
-			actor: "Owner",
 		});
 	}
 
@@ -61,7 +60,6 @@ export function generateTimelineEvents(lease: Lease): LeaseTimelineEvent[] {
 			title: "Sent for Signature",
 			description: "Lease sent to tenant for signing",
 			timestamp: lease.sent_for_signature_at,
-			actor: "Owner",
 		});
 	}
 
@@ -73,7 +71,6 @@ export function generateTimelineEvents(lease: Lease): LeaseTimelineEvent[] {
 			title: "Owner Signed",
 			description: "Lease signed by property owner",
 			timestamp: lease.owner_signed_at,
-			actor: "Owner",
 		});
 	}
 
@@ -85,7 +82,6 @@ export function generateTimelineEvents(lease: Lease): LeaseTimelineEvent[] {
 			title: "Tenant Signed",
 			description: "Lease signed by tenant",
 			timestamp: lease.tenant_signed_at,
-			actor: "Tenant",
 		});
 	}
 
@@ -143,10 +139,8 @@ export function generateTimelineEvents(lease: Lease): LeaseTimelineEvent[] {
 		});
 	}
 
-	// Sort by timestamp (newest first)
-	return events.sort(
-		(a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime(),
-	);
+	// Newest first; a date-only end_date sorts at its local midnight
+	return events.sort((a, b) => eventTime(b.timestamp) - eventTime(a.timestamp));
 }
 
 /** Get icon for timeline event type */
@@ -236,23 +230,6 @@ export function getStatusConfig(status: string): StatusConfig {
 			label: status,
 		}
 	);
-}
-
-/** Format relative time */
-export function formatRelativeTime(dateString: string): string {
-	const date = new Date(dateString);
-	const now = new Date();
-	const diffMs = now.getTime() - date.getTime();
-	const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
-
-	if (diffDays === 0) return "Today";
-	if (diffDays === 1) return "Yesterday";
-	if (diffDays < 7) return `${diffDays} days ago`;
-	if (diffDays < 30)
-		return `${formatCount(Math.floor(diffDays / 7), "week")} ago`;
-	if (diffDays < 365)
-		return `${formatCount(Math.floor(diffDays / 30), "month")} ago`;
-	return `${formatCount(Math.floor(diffDays / 365), "year")} ago`;
 }
 
 /**

@@ -7,6 +7,8 @@
  * before in US zones); a timestamp prints in local time, never through
  * `formatDate(iso)`'s UTC defaults.
  */
+import { differenceInCalendarDays } from "date-fns";
+import { formatCount } from "#lib/formatters/count";
 import { formatDate, parseLocalYmd } from "#lib/formatters/date";
 
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
@@ -35,4 +37,33 @@ export function formatTimelineTime(timestamp: string): string {
 			minute: "2-digit",
 		},
 	});
+}
+
+/** A distance of `days` (>= 2) calendar days in its largest whole unit. */
+function dayDistance(days: number): string {
+	if (days < 7) return formatCount(days, "day");
+	if (days < 30) return formatCount(Math.floor(days / 7), "week");
+	if (days < 365) return formatCount(Math.floor(days / 30), "month");
+	return formatCount(Math.floor(days / 365), "year");
+}
+
+/**
+ * How many local calendar days ago an event happened: "Today", "Yesterday",
+ * "3 days ago", "In 2 weeks". It counts calendar days in the owner's frame, so
+ * 22:00 yesterday is "Yesterday" though under 24 hours old, and a date-only
+ * value sits on its own day. "" for a value that does not parse.
+ */
+export function formatRelativeDay(
+	timestamp: string,
+	now: Date = new Date(),
+): string {
+	const time = eventTime(timestamp);
+	if (Number.isNaN(time)) return "";
+	const days = differenceInCalendarDays(now, new Date(time));
+	if (days === 0) return "Today";
+	if (days === 1) return "Yesterday";
+	if (days === -1) return "Tomorrow";
+	return days > 0
+		? `${dayDistance(days)} ago`
+		: `In ${dayDistance(Math.abs(days))}`;
 }

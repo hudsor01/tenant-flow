@@ -5,10 +5,12 @@ import {
 	CardHeader,
 	CardTitle,
 } from "#components/ui/card";
-import { formatDate } from "#lib/formatters/date";
+import {
+	formatRelativeDay,
+	formatTimelineTime,
+} from "#lib/formatters/timeline-time";
 import { cn } from "#lib/utils";
 import {
-	formatRelativeTime,
 	getTimelineColor,
 	getTimelineIcon,
 	type LeaseTimelineEvent,
@@ -33,8 +35,8 @@ export function LeaseTimelineTab({ events }: LeaseTimelineTabProps) {
 						{/* Timeline line */}
 						<div className="absolute left-4 top-0 bottom-0 w-px bg-border" />
 
-						<div className="space-y-6">
-							{events.map((event, index) => {
+						<div className="space-y-4">
+							{events.map((event) => {
 								const Icon = getTimelineIcon(event.type);
 								const colorClass = getTimelineColor(event.type);
 
@@ -50,31 +52,30 @@ export function LeaseTimelineTab({ events }: LeaseTimelineTabProps) {
 													colorClass,
 												)}
 											>
-												<Icon className="w-4 h-4" />
+												<Icon className="size-4" aria-hidden="true" />
 											</div>
 										</div>
 
 										{/* Content */}
-										<div className="flex-1 pb-6">
-											<div className="flex items-center justify-between gap-2">
-												<h4 className="font-medium">{event.title}</h4>
-												<time className="text-xs text-muted-foreground">
-													{formatRelativeTime(event.timestamp)}
-												</time>
+										<div className="flex-1 min-w-0">
+											<div className="flex items-baseline justify-between gap-2">
+												<h4 className="mb-0 text-sm font-medium">
+													{event.title}
+												</h4>
+												<span className="shrink-0 text-xs text-muted-foreground">
+													{formatRelativeDay(event.timestamp)}
+												</span>
 											</div>
-											<p className="text-sm text-muted-foreground mt-0.5 mb-0">
-												{event.description}
+											{event.description && (
+												<p className="mb-0 text-xs text-muted-foreground">
+													{event.description}
+												</p>
+											)}
+											<p className="mt-1 mb-0 text-xs text-muted-foreground">
+												<time dateTime={event.timestamp}>
+													{formatTimelineTime(event.timestamp)}
+												</time>
 											</p>
-											{event.actor && (
-												<p className="text-xs text-muted-foreground mt-1 mb-0">
-													by {event.actor}
-												</p>
-											)}
-											{index === events.length - 1 && (
-												<p className="text-xs text-muted-foreground mt-1 mb-0">
-													{formatDate(event.timestamp)}
-												</p>
-											)}
 										</div>
 									</div>
 								);
