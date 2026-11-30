@@ -1,6 +1,12 @@
+import { useSelector } from "@tanstack/react-form";
 import type { ChangeEvent } from "react";
 
-import { Field, FieldError, FieldLabel } from "#components/ui/field";
+import {
+	Field,
+	FieldDescription,
+	FieldError,
+	FieldLabel,
+} from "#components/ui/field";
 import { Input } from "#components/ui/input";
 import {
 	Select,
@@ -38,15 +44,23 @@ interface MaintenanceFormFieldsProps {
 	currentVendorName?: string | null | undefined;
 }
 
+/**
+ * The lease statuses whose tenants live in (or are moving into) the unit, so
+ * the tenant picker offers them for the unit's requests (QA 2026-11-29 F40).
+ */
+const UNIT_LEASE_STATUSES: ReadonlySet<string> = new Set([
+	"active",
+	"pending_signature",
+]);
+
+const TENANT_HINT_ID = "tenant_id-hint";
+
 export function MaintenanceFormFields({
 	form,
 	propertiesData,
 	unitsByProperty,
 	currentVendorName,
 }: MaintenanceFormFieldsProps) {
-	const unitLabelId = "maintenance-unit-label";
-	const tenantLabelId = "maintenance-tenant-label";
-	const vendorLabelId = "maintenance-form-vendor-label";
 	// Tenant picker (Session 11 P2 #12, cycle-1 + cycle-2 review):
 	// useAllTenants() pages over all rows so the dropdown is truly
 	// unbounded (PostgREST max_rows = 1000 cap handled inside the
@@ -74,6 +88,33 @@ export function MaintenanceFormFields({
 		return nameA.localeCompare(nameB);
 	});
 
+	// QA 2026-11-29 F40: the picker listed every tenant, so a request could
+	// name a tenant who has never lived in the unit. It offers the tenants on
+	// the chosen unit's active or pending leases, plus, while the unit is the
+	// one the edited request was saved with, the tenant it was saved with
+	// (whose lease may have ended since).
+	const savedUnitId = form.options.defaultValues?.unit_id ?? "";
+	const savedTenantId = form.options.defaultValues?.tenant_id ?? "";
+	const tenantsForUnit = (unitId: string) =>
+		unitId
+			? tenants.filter(
+					(tenant) =>
+						(unitId === savedUnitId && tenant.id === savedTenantId) ||
+						(tenant.leases ?? []).some(
+							(lease) =>
+								lease.unit_id === unitId &&
+								UNIT_LEASE_STATUSES.has(lease.status),
+						),
+				)
+			: [];
+	const unitId = useSelector(form.store, (state) => state.values.unit_id);
+	const unitTenants = tenantsForUnit(unitId);
+	const tenantHint = !unitId
+		? "Choose the unit first; its tenants are listed here."
+		: unitTenants.length === 0
+			? "This unit has no tenant on an active or pending lease."
+			: null;
+
 	return (
 		<>
 			{/* Unit Selection */}
@@ -87,6 +128,20 @@ export function MaintenanceFormFields({
 					onChange: unitSelectionSchema,
 					onSubmit: unitSelectionSchema,
 				}}
+				listeners={{
+					// A new unit keeps the picked tenant only when they are on its
+					// leases; otherwise it picks the unit's one tenant, or none.
+					onChange: ({ value }) => {
+						const options = tenantsForUnit(value);
+						const current = form.getFieldValue("tenant_id");
+						if (options.some((tenant) => tenant.id === current)) return;
+						form.setFieldValue(
+							"tenant_id",
+							options.length === 1 ? (options[0]?.id ?? "") : "",
+							{ dontUpdateMeta: true },
+						);
+					},
+				}}
 			>
 				{(field) => {
 					const isInvalid =
@@ -95,10 +150,11 @@ export function MaintenanceFormFields({
 						// min-w-0: the form's grid is one auto track, and a Select value is
 						// nowrap, so a long one (a unit or tenant name) would widen the track
 						// past the dialog at 320 instead of clipping in its trigger.
+						// The label names the trigger through htmlFor alone: QA 2026-11-29
+						// F40 read "Unit * Unit *" while aria-labelledby pointed at the
+						// same label too.
 						<Field data-invalid={isInvalid} className="min-w-0">
-							<FieldLabel id={unitLabelId} htmlFor="unit_id">
-								Unit *
-							</FieldLabel>
+							<FieldLabel htmlFor="unit_id">Unit *</FieldLabel>
 							<Select
 								value={field.state.value ?? ""}
 								onValueChange={field.handleChange}
@@ -106,7 +162,6 @@ export function MaintenanceFormFields({
 								<SelectTrigger
 									id="unit_id"
 									aria-invalid={isInvalid}
-									aria-labelledby={unitLabelId}
 									className="w-full justify-between"
 								>
 									<SelectValue placeholder="Select unit" />
@@ -150,35 +205,33 @@ export function MaintenanceFormFields({
 						field.state.meta.isTouched && !field.state.meta.isValid;
 					return (
 						<Field data-invalid={isInvalid} className="min-w-0">
-							<FieldLabel id={tenantLabelId} htmlFor="tenant_id">
-								Tenant *
-							</FieldLabel>
+							<FieldLabel htmlFor="tenant_id">Tenant *</FieldLabel>
 							<Select
 								value={field.state.value ?? ""}
 								onValueChange={field.handleChange}
+								disabled={!unitId}
 							>
 								<SelectTrigger
-									aria-invalid={isInvalid}
 									id="tenant_id"
-									aria-labelledby={tenantLabelId}
+									aria-invalid={isInvalid}
+									aria-describedby={tenantHint ? TENANT_HINT_ID : undefined}
 									className="w-full justify-between"
 								>
 									<SelectValue placeholder="Select tenant" />
 								</SelectTrigger>
 								<SelectContent>
-									{tenants.length === 0 ? (
-										<div className="px-2 py-1.5 text-xs text-muted-foreground">
-											No tenants yet — add one from the Tenants tab first.
-										</div>
-									) : (
-										tenants.map((tenant) => (
-											<SelectItem key={tenant.id} value={tenant.id}>
-												{optionLabel(tenant)}
-											</SelectItem>
-										))
-									)}
+									{unitTenants.map((tenant) => (
+										<SelectItem key={tenant.id} value={tenant.id}>
+											{optionLabel(tenant)}
+										</SelectItem>
+									))}
 								</SelectContent>
 							</Select>
+							{tenantHint && (
+								<FieldDescription id={TENANT_HINT_ID}>
+									{tenantHint}
+								</FieldDescription>
+							)}
 							{isInvalid && <FieldError errors={field.state.meta.errors} />}
 						</Field>
 					);
@@ -290,12 +343,9 @@ export function MaintenanceFormFields({
 						field.state.meta.isTouched && !field.state.meta.isValid;
 					return (
 						<Field data-invalid={isInvalid} className="min-w-0">
-							<FieldLabel id={vendorLabelId} htmlFor="vendor_id">
-								Vendor (optional)
-							</FieldLabel>
+							<FieldLabel htmlFor="vendor_id">Vendor (optional)</FieldLabel>
 							<VendorSelect
 								id="vendor_id"
-								aria-labelledby={vendorLabelId}
 								aria-invalid={isInvalid}
 								value={field.state.value || null}
 								currentVendorName={currentVendorName}

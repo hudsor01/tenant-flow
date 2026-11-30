@@ -285,6 +285,7 @@ export function mapTenantRow(row: TenantPostgrestRow): TenantWithLeaseInfo {
 					end_date: lt.leases!.end_date as string | null,
 					rent_amount: lt.leases!.rent_amount,
 					status: lt.leases!.lease_status,
+					unit_id: lt.leases!.unit_id,
 					...(leaseProperty
 						? {
 								property: {

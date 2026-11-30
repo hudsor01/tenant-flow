@@ -25,7 +25,10 @@
  * `lateAfter` (v11); maintenanceQueries.expenses' rows gained `created_at`, the
  * time a request's timeline shows an expense added at (QA B-10, v12);
  * leaseQueries.list's rows became LeaseListRow, the columns its readers use
- * (QA API-05, v13). An entry persisted under an older
+ * (QA API-05, v13); inspectionQueries.detailQuery gained `property` and `unit`
+ * (v14); tenantQueries' lease rows gained `unit_id`, which the maintenance
+ * form's tenant picker filters on (QA 2026-11-29 F40, v15). An entry
+ * persisted under an older
  * buster would be read back by the new
  * pages as neither shape and drawn as an empty or $0 report until the refetch
  * landed. The buster is module-private, so this reads the source.
@@ -56,6 +59,7 @@ describe("QUERY_CACHE_BUSTER", () => {
 		expect(buster).not.toBe("tenantflow-cache-v11");
 		expect(buster).not.toBe("tenantflow-cache-v12");
 		expect(buster).not.toBe("tenantflow-cache-v13");
-		expect(buster).toBe("tenantflow-cache-v14");
+		expect(buster).not.toBe("tenantflow-cache-v14");
+		expect(buster).toBe("tenantflow-cache-v15");
 	});
 });

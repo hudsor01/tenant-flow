@@ -36,6 +36,7 @@ const {
 	UNIT_1,
 	UNIT_2,
 	TENANT_1,
+	TENANT_2,
 	MOCK_UNITS,
 	VENDOR_ACE,
 	VENDOR_BOLT,
@@ -49,6 +50,7 @@ const {
 		UNIT_1,
 		UNIT_2,
 		TENANT_1: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+		TENANT_2: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
 		VENDOR_ACE: "0a0a0a0a-0000-4000-8000-00000000beef",
 		VENDOR_BOLT: "0b0b0b0b-0000-4000-8000-00000000beef",
 		MOCK_UNITS: [
@@ -100,6 +102,49 @@ vi.mock("#hooks/api/query-keys/vendor-keys", () => ({
 			],
 		}),
 	},
+}));
+
+// The tenant picker offers the chosen unit's lease tenants (QA 2026-11-29
+// F40): Ada leases unit 101, Bo unit 102.
+vi.mock("#hooks/api/use-tenant", () => ({
+	useAllTenants: () => ({
+		data: [
+			{
+				id: TENANT_1,
+				first_name: "Ada",
+				last_name: "Park",
+				name: null,
+				email: "ada@example.com",
+				leases: [
+					{
+						id: "lease-1",
+						start_date: "2024-01-01",
+						end_date: null,
+						rent_amount: 1500,
+						status: "active",
+						unit_id: UNIT_1,
+					},
+				],
+			},
+			{
+				id: TENANT_2,
+				first_name: "Bo",
+				last_name: "Lin",
+				name: null,
+				email: "bo@example.com",
+				leases: [
+					{
+						id: "lease-2",
+						start_date: "2024-01-01",
+						end_date: null,
+						rent_amount: 1400,
+						status: "active",
+						unit_id: UNIT_2,
+					},
+				],
+			},
+		],
+	}),
 }));
 
 vi.mock("#hooks/api/use-properties", () => ({
@@ -567,7 +612,8 @@ describe("MaintenanceForm", () => {
 				).toBeInTheDocument();
 			});
 
-			// Reassign the unit from 101 to 102.
+			// Reassign the unit from 101 to 102. Ada does not lease 102, so the
+			// tenant moves to its one tenant, Bo (QA 2026-11-29 F40).
 			await user.click(screen.getByRole("combobox", { name: /unit/i }));
 			await user.click(
 				await screen.findByRole("option", { name: /unit 102/i }),
@@ -584,7 +630,7 @@ describe("MaintenanceForm", () => {
 					id: "request-1",
 					data: expect.objectContaining({
 						unit_id: UNIT_2,
-						tenant_id: TENANT_1,
+						tenant_id: TENANT_2,
 						title: "Kitchen Faucet Issue",
 						priority: "medium",
 					}),

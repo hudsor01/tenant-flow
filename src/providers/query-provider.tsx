@@ -313,7 +313,11 @@ const QUERY_CACHE_KEY = "tenantflow-query-cache";
 // v14: inspectionQueries.detailQuery carries `property` and `unit` (the
 // header names both), and the property performance metrics carry
 // `bestPerformer` and a unit-weighted occupancy. A v13 entry has neither.
-const QUERY_CACHE_BUSTER = "tenantflow-cache-v14";
+// v15: tenantQueries' rows carry each lease's `unit_id`, which the
+// maintenance form's tenant picker filters on (QA 2026-11-29 F40). A v14
+// entry has none, so the picker would offer no tenant until the refetch
+// landed.
+const QUERY_CACHE_BUSTER = "tenantflow-cache-v15";
 const QUERY_CACHE_MAX_AGE = 1000 * 60 * 60 * 24; // 24 hours
 
 declare global {

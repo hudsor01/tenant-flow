@@ -26,6 +26,21 @@ vi.mock("#hooks/api/query-keys/vendor-keys", () => ({
 	},
 }));
 
+// Each tenant leases the harness's unit: the picker offers the chosen unit's
+// lease tenants (QA 2026-11-29 F40).
+const { UNIT_LEASES } = vi.hoisted(() => ({
+	UNIT_LEASES: [
+		{
+			id: "lease-1",
+			start_date: "2024-01-01",
+			end_date: null,
+			rent_amount: 1500,
+			status: "active",
+			unit_id: "unit-1",
+		},
+	],
+}));
+
 vi.mock("#hooks/api/use-tenant", () => ({
 	useAllTenants: () => ({
 		data: [
@@ -35,6 +50,7 @@ vi.mock("#hooks/api/use-tenant", () => ({
 				last_name: "Park",
 				name: null,
 				email: "ada@example.com",
+				leases: UNIT_LEASES,
 			},
 			{
 				id: "t2",
@@ -42,6 +58,7 @@ vi.mock("#hooks/api/use-tenant", () => ({
 				last_name: null,
 				name: "Bo Lin",
 				email: "bo@example.com",
+				leases: UNIT_LEASES,
 			},
 			{
 				id: "t3",
@@ -49,13 +66,17 @@ vi.mock("#hooks/api/use-tenant", () => ({
 				last_name: null,
 				name: null,
 				email: "cy@example.com",
+				leases: UNIT_LEASES,
 			},
 		],
 	}),
 }));
 
 function Harness() {
-	const form = useMaintenanceForm({ mode: "create" });
+	const form = useMaintenanceForm({
+		mode: "create",
+		defaultValues: { unit_id: "unit-1" },
+	});
 	return (
 		<MaintenanceFormFields
 			form={form}
