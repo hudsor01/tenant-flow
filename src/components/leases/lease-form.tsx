@@ -73,19 +73,20 @@ export function LeaseForm({ mode, lease, onSuccess }: LeaseFormProps) {
 		data: propertiesResponse,
 		isError: propertiesIsError,
 		isLoading: propertiesIsLoading,
-	} = useQuery(propertyQueries.list());
+	} = useQuery(propertyQueries.allProperties());
 	const leaseUnit = lease?.unit ?? null;
 	const properties = withLeaseRecord<Pick<Property, "id" | "name">>(
-		propertiesResponse?.data ?? [],
+		// Every property and tenant: `list()` held a page of 50 (QA 2026-11-29).
+		propertiesResponse ?? [],
 		leaseUnit?.property
 			? { id: leaseUnit.property_id, name: leaseUnit.property.name }
 			: null,
 	);
 
-	const tenantsResponse = useQuery(tenantQueries.list());
+	const tenantsResponse = useQuery(tenantQueries.allTenants());
 	const tenants = withLeaseRecord<
 		Pick<TenantWithLeaseInfo, "id" | "name" | "email">
-	>(tenantsResponse.data?.data ?? [], lease?.tenant ?? null);
+	>(tenantsResponse.data ?? [], lease?.tenant ?? null);
 
 	// Sync server-fetched lease into TanStack Query cache (edit mode only)
 	useEffect(() => {

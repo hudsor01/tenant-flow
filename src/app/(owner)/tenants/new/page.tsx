@@ -61,8 +61,9 @@ function AddTenantPageContent() {
 	// browser history and the Referer header of every outbound link here.
 	const applicationId = searchParams.get("application") ?? "";
 
-	const { data: propertiesResponse, isPending: propertiesPending } = useQuery(
-		propertyQueries.list(),
+	// Every property, by name: `list()` held the 50 newest (QA 2026-11-29).
+	const { data: allProperties, isPending: propertiesPending } = useQuery(
+		propertyQueries.allProperties(),
 	);
 	// Every unit, in unit-number order (QA 2026-11-29 F23): `list()` held the
 	// 50 newest, in creation order, so the unit picker missed the rest.
@@ -78,7 +79,7 @@ function AddTenantPageContent() {
 		tenantQueries.byEmail(applicationQuery.data?.applicant_email ?? ""),
 	);
 
-	const properties = propertiesResponse?.data ?? [];
+	const properties = allProperties ?? [];
 	const units = unitsData ?? [];
 
 	// A query that is not enabled stays `isPending` forever, so the wait is gated

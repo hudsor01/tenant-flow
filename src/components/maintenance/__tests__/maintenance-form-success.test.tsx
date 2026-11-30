@@ -38,7 +38,7 @@ vi.mock("#hooks/api/use-maintenance", () => ({
 	useMaintenanceRequestUpdateMutation: () => ({ isPending: false }),
 }));
 vi.mock("#hooks/api/use-properties", () => ({
-	usePropertyList: () => ({ data: [], isLoading: false }),
+	useAllProperties: () => ({ data: [], isLoading: false }),
 }));
 vi.mock("#hooks/api/use-unit", () => ({
 	useAllUnits: () => ({ data: [], isLoading: false }),

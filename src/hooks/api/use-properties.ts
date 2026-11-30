@@ -20,6 +20,11 @@ const selectPaginatedData = <T>(response: PaginatedResponse<T>): T[] =>
  * Hook to fetch property list with pagination and search
  * Optimizations: notifyOnChangeProps, stable select, structuralSharing
  */
+/** Every active property, by name, for a picker (`propertyQueries.allProperties`). */
+export function useAllProperties() {
+	return useQuery(propertyQueries.allProperties());
+}
+
 export function usePropertyList(params?: {
 	search?: string | null;
 	limit?: number;

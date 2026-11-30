@@ -148,7 +148,7 @@ vi.mock("#hooks/api/use-tenant", () => ({
 }));
 
 vi.mock("#hooks/api/use-properties", () => ({
-	usePropertyList: () => ({
+	useAllProperties: () => ({
 		data: [
 			{
 				id: "property-1",

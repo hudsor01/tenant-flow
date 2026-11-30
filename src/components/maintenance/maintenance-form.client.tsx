@@ -9,7 +9,7 @@ import {
 	useMaintenanceRequestCreateMutation,
 	useMaintenanceRequestUpdateMutation,
 } from "#hooks/api/use-maintenance";
-import { usePropertyList } from "#hooks/api/use-properties";
+import { useAllProperties } from "#hooks/api/use-properties";
 import { useAllUnits } from "#hooks/api/use-unit";
 import { useCurrentUser } from "#hooks/use-current-user";
 import { useMaintenanceForm } from "#hooks/use-maintenance-form";
@@ -47,8 +47,10 @@ export function MaintenanceForm({
 	const createRequest = useMaintenanceRequestCreateMutation();
 	const updateRequest = useMaintenanceRequestUpdateMutation();
 
+	// Every property, by name: `usePropertyList()` held the 50 newest (QA
+	// 2026-11-29).
 	const { data: propertiesData, isLoading: propertiesLoading } =
-		usePropertyList();
+		useAllProperties();
 	const { data: unitsData, isLoading: unitsLoading } = useAllUnits();
 
 	const extendedRequest = request as MaintenanceRequestWithExtras | undefined;
