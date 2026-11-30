@@ -9,6 +9,7 @@ import {
 import { Badge } from "#components/ui/badge";
 import { Checkbox } from "#components/ui/checkbox";
 import { formatDate } from "#lib/formatters/date";
+import { formatUnitLabel } from "#lib/formatters/unit-label";
 import { cn } from "#lib/utils";
 import type { LeaseDisplay, SortField } from "./lease-utils";
 
@@ -80,6 +81,7 @@ export function LeaseRow({
 	onRenew,
 	onTerminate,
 }: LeaseRowProps) {
+	const unitLabel = formatUnitLabel(lease.original.unit?.unit_number);
 	return (
 		<tr
 			ref={measureElement}
@@ -119,12 +121,16 @@ export function LeaseRow({
 			</td>
 			<td className={cn(LEASE_COLUMN_CLASS.property, "px-4 py-3")} role="cell">
 				<div className="min-w-0">
-					<p className="text-sm text-foreground truncate">
+					<p className="mb-0 text-sm text-foreground truncate">
 						{lease.propertyName}
 					</p>
-					<p className="mb-0 text-xs text-muted-foreground">
-						Unit {lease.unitNumber}
-					</p>
+					{/* "Unit 4B", a named unit bare, and no line for a unit with
+					    no number (QA 2026-11-29 F37: "Unit N/A"). */}
+					{unitLabel && (
+						<p className="mb-0 text-xs text-muted-foreground truncate">
+							{unitLabel}
+						</p>
+					)}
 				</div>
 			</td>
 			<td className={cn(LEASE_COLUMN_CLASS.status, "px-4 py-3")} role="cell">

@@ -2,6 +2,7 @@ import { Building, Calendar, User } from "lucide-react";
 import { Card, CardContent } from "#components/ui/card";
 import { formatCount } from "#lib/formatters/count";
 import { formatDate } from "#lib/formatters/date";
+import { formatUnitLabel } from "#lib/formatters/unit-label";
 import { cn } from "#lib/utils";
 import type { Lease } from "#types/core";
 import { getDaysUntilExpiry } from "./lease-detail-utils";
@@ -113,7 +114,10 @@ export function LeaseDetailsTab({ lease, tenant, unit }: LeaseDetailsTabProps) {
 								<Building className="w-5 h-5 text-primary" />
 							</div>
 							<div>
-								<p className="mb-0 font-medium">Unit {unit.unit_number}</p>
+								{/* "Unit 4B", or a named unit bare (QA 2026-11-29 F37). */}
+								<p className="mb-0 font-medium">
+									{formatUnitLabel(unit.unit_number) ?? "Unit"}
+								</p>
 								<p className="mb-0 text-sm text-muted-foreground">
 									{unit.bedrooms} bed, {unit.bathrooms} bath
 									{unit.square_feet
