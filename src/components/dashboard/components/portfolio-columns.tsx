@@ -1,9 +1,18 @@
 "use client";
 
 import type { ColumnDef } from "@tanstack/react-table";
+import { Eye, MoreHorizontal, Pencil } from "lucide-react";
 import Link from "next/link";
 import { OccupancyBadge } from "#components/dashboard/components/occupancy-badge";
 import { DataTableColumnHeader } from "#components/data-table/data-table-column-header";
+import {
+	DropdownMenu,
+	DropdownMenuContent,
+	DropdownMenuItem,
+	DropdownMenuLabel,
+	DropdownMenuTrigger,
+} from "#components/ui/dropdown-menu";
+import { IconButton } from "#components/ui/icon-button";
 import {
 	PORTFOLIO_OCCUPANCY_LABELS,
 	type PortfolioOccupancy,
@@ -19,7 +28,20 @@ const OCCUPANCY_OPTIONS = (
 	Object.keys(PORTFOLIO_OCCUPANCY_LABELS) as PortfolioOccupancy[]
 ).map((value) => ({ label: PORTFOLIO_OCCUPANCY_LABELS[value], value }));
 
-/** Open-maintenance cell: red count when > 0, muted "--" otherwise. */
+/**
+ * A header's sort trigger is a padded button, so its label sat 2px right of a
+ * left-aligned column's cells and, with the chevron after it, 30px left of a
+ * right-aligned column's figures (QA 2026-11-29 F43). The trigger's margin
+ * cancels its padding on the aligned side, and a right-aligned header puts
+ * its chevron first, so each label lines up with its cells.
+ */
+const HEADER_START = "-ml-2";
+const HEADER_END = "ml-0 -mr-2 flex-row-reverse";
+
+/**
+ * Open-maintenance cell: red count when > 0, a muted em dash otherwise, the
+ * empty-value glyph every owner table shows (QA 2026-11-29 F43).
+ */
 function MaintenanceCell({ openCount }: { openCount: number }) {
 	if (openCount > 0) {
 		return (
@@ -30,9 +52,41 @@ function MaintenanceCell({ openCount }: { openCount: number }) {
 	}
 	return (
 		<span className="text-sm text-muted-foreground">
-			<span aria-hidden="true">--</span>
+			<span aria-hidden="true">—</span>
 			<span className="sr-only">No open requests</span>
 		</span>
+	);
+}
+
+/**
+ * A row's actions, behind one "more" menu as the units table's are (QA
+ * 2026-11-29 F43): the column used to hold an Edit link hidden until the row
+ * was hovered, so the header named actions no row showed.
+ */
+function PortfolioRowActions({ row }: { row: PortfolioRow }) {
+	return (
+		<DropdownMenu>
+			<DropdownMenuTrigger asChild>
+				<IconButton variant="ghost" label={`Actions for ${row.property}`}>
+					<MoreHorizontal className="size-4" aria-hidden="true" />
+				</IconButton>
+			</DropdownMenuTrigger>
+			<DropdownMenuContent align="end">
+				<DropdownMenuLabel>Actions</DropdownMenuLabel>
+				<DropdownMenuItem asChild>
+					<Link href={`/properties/${row.id}`}>
+						<Eye className="mr-2 size-4" aria-hidden="true" />
+						View property
+					</Link>
+				</DropdownMenuItem>
+				<DropdownMenuItem asChild>
+					<Link href={`/properties/${row.id}/edit`}>
+						<Pencil className="mr-2 size-4" aria-hidden="true" />
+						Edit property
+					</Link>
+				</DropdownMenuItem>
+			</DropdownMenuContent>
+		</DropdownMenu>
 	);
 }
 
@@ -57,7 +111,11 @@ export const portfolioColumns: ColumnDef<PortfolioRow>[] = [
 		// virtualized display:grid/flex table (the alignment source of truth).
 		size: 240,
 		header: ({ column }) => (
-			<DataTableColumnHeader column={column} label="Property" />
+			<DataTableColumnHeader
+				column={column}
+				label="Property"
+				className={HEADER_START}
+			/>
 		),
 		meta: { label: "Property" },
 		enableSorting: true,
@@ -92,7 +150,11 @@ export const portfolioColumns: ColumnDef<PortfolioRow>[] = [
 		accessorKey: "units",
 		size: 90,
 		header: ({ column }) => (
-			<DataTableColumnHeader column={column} label="Units" />
+			<DataTableColumnHeader
+				column={column}
+				label="Units"
+				className={HEADER_START}
+			/>
 		),
 		meta: { label: "Units" },
 		enableSorting: true,
@@ -111,7 +173,11 @@ export const portfolioColumns: ColumnDef<PortfolioRow>[] = [
 		accessorKey: "occupancy",
 		size: 120,
 		header: ({ column }) => (
-			<DataTableColumnHeader column={column} label="Occupancy" />
+			<DataTableColumnHeader
+				column={column}
+				label="Occupancy"
+				className={HEADER_START}
+			/>
 		),
 		meta: {
 			label: "Occupancy",
@@ -142,7 +208,11 @@ export const portfolioColumns: ColumnDef<PortfolioRow>[] = [
 		// the basis grows by the two characters the longer name adds.
 		size: 140,
 		header: ({ column }) => (
-			<DataTableColumnHeader column={column} label="Scheduled Rent" />
+			<DataTableColumnHeader
+				column={column}
+				label="Scheduled Rent"
+				className={HEADER_END}
+			/>
 		),
 		meta: { label: "Scheduled Rent", align: "right" },
 		enableSorting: true,
@@ -160,7 +230,11 @@ export const portfolioColumns: ColumnDef<PortfolioRow>[] = [
 		accessorKey: "maintenanceOpen",
 		size: 110,
 		header: ({ column }) => (
-			<DataTableColumnHeader column={column} label="Maintenance" />
+			<DataTableColumnHeader
+				column={column}
+				label="Maintenance"
+				className={HEADER_END}
+			/>
 		),
 		meta: { label: "Maintenance", align: "right" },
 		enableSorting: false,
@@ -171,22 +245,13 @@ export const portfolioColumns: ColumnDef<PortfolioRow>[] = [
 	{
 		id: "actions",
 		size: 80,
-		header: ({ column }) => (
-			<DataTableColumnHeader column={column} label="Actions" />
-		),
-		meta: { label: "Actions" },
+		// The header names the column for assistive tech only; the menu
+		// button is the cell's whole content, at the cell's end as the
+		// header's right alignment says.
+		header: () => <span className="sr-only">Actions</span>,
+		meta: { label: "Actions", align: "right" },
 		enableSorting: false,
 		enableHiding: false,
-		cell: ({ row }) => (
-			<div className="flex items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 focus-within:opacity-100">
-				<Link
-					href={`/properties/${row.original.id}/edit`}
-					className="rounded p-1.5 text-muted-foreground hover:text-foreground"
-					aria-label={`Edit ${row.original.property}`}
-				>
-					Edit
-				</Link>
-			</div>
-		),
+		cell: ({ row }) => <PortfolioRowActions row={row.original} />,
 	},
 ];

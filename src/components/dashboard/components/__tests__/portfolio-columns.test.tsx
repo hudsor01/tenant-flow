@@ -11,7 +11,10 @@
  * - DT-05: every column has meta.label; actions is enableHiding:false.
  * - B-1: rendered through a real table whose <th> carry aria-sort={getAriaSort(column)},
  *   the sortable header's <th role=columnheader> exposes aria-sort (NOT the inner button);
- *   cells render formatCurrency rent, occupied/total units, "--" for no open request.
+ *   cells render formatCurrency rent, occupied/total units, "—" for no open request.
+ * - QA 2026-11-29 F43: the Actions column holds a visible "more" menu (View,
+ *   Edit), not a hover-only Edit link, and each header's trigger cancels its
+ *   own padding on its column's aligned side.
  */
 
 import {
@@ -23,7 +26,8 @@ import {
 	type SortingFn,
 	useReactTable,
 } from "@tanstack/react-table";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { portfolioColumns } from "#components/dashboard/components/portfolio-columns";
 import type { PortfolioRow } from "#components/dashboard/dashboard-types";
@@ -231,24 +235,50 @@ describe("portfolioColumns", () => {
 		expect(findColumn("actions").enableHiding).toBe(false);
 	});
 
-	it("Actions Edit link surfaces on keyboard focus, not only hover (a11y)", () => {
-		// The Actions cell is opacity-0 until row hover. Keyboard users tabbing to
-		// the Edit link would never see it without a focus-visible restore, so the
-		// wrapper must carry focus-within/group-focus-within opacity overrides while
-		// KEEPING the hover behavior.
+	it("puts a row's actions behind a visible menu named for its property (F43)", async () => {
+		const user = userEvent.setup();
 		render(<Harness row={makeRow({ id: "edit-1" })} />);
 
-		const editLink = screen.getByRole("link", { name: /edit/i });
-		const actionsWrapper = editLink.parentElement as HTMLElement;
-		// Hover behavior is preserved.
-		expect(actionsWrapper.className).toContain("group-hover:opacity-100");
-		// Keyboard focus now reveals it (focus-within on the cell + group-focus-within
-		// on the row). Without these classes the link is permanently opacity-0 for
-		// keyboard users.
-		expect(actionsWrapper.className).toContain("focus-within:opacity-100");
-		expect(actionsWrapper.className).toContain(
-			"group-focus-within:opacity-100",
-		);
+		// The header names the column for assistive tech only.
+		expect(screen.getByText("Actions")).toHaveClass("sr-only");
+		// No hover-only link: the cell's one control is the menu button.
+		expect(screen.queryByRole("link")).toBeNull();
+		const trigger = screen.getByRole("button", {
+			name: "Actions for Maple Court",
+		});
+		expect(trigger.className).not.toContain("opacity-0");
+
+		await user.click(trigger);
+		const menu = await screen.findByRole("menu");
+		expect(
+			within(menu).getByRole("menuitem", { name: "View property" }),
+		).toHaveAttribute("href", "/properties/edit-1");
+		expect(
+			within(menu).getByRole("menuitem", { name: "Edit property" }),
+		).toHaveAttribute("href", "/properties/edit-1/edit");
+	});
+
+	it("lines each header's label up with its cells (F43)", () => {
+		render(<Harness row={makeRow()} />);
+		// Left-aligned: the trigger's -ml-2 cancels its px-2.
+		for (const name of [/^property/i, /^units/i, /^occupancy/i]) {
+			const button = screen.getByRole("button", { name });
+			expect(button.className.split(/\s+/)).toContain("-ml-2");
+			expect(button.className.split(/\s+/)).not.toContain("-ml-1.5");
+		}
+		// Right-aligned: -mr-2 cancels the padding, the chevron goes first.
+		for (const name of [/^scheduled rent/i, /^maintenance/i]) {
+			const classes = screen
+				.getByRole("button", { name })
+				.className.split(/\s+/);
+			expect(classes).toEqual(
+				expect.arrayContaining(["ml-0", "-mr-2", "flex-row-reverse"]),
+			);
+			expect(classes).not.toContain("-ml-1.5");
+		}
+		expect(findColumn("rent").meta?.align).toBe("right");
+		expect(findColumn("maintenance").meta?.align).toBe("right");
+		expect(findColumn("actions").meta?.align).toBe("right");
 	});
 
 	it("renders cells + exposes aria-sort on the <th> (B-1)", () => {
@@ -267,7 +297,7 @@ describe("portfolioColumns", () => {
 		expect(screen.queryByRole("columnheader", { name: /tenants/i })).toBeNull();
 		expect(screen.queryByText(/\btenants?\b/i)).toBeNull();
 
-		// no open request renders the muted "--" placeholder, hidden from
+		// no open request renders the muted "—" placeholder, hidden from
 		// assistive tech, beside sr-only text that says what it means. An
 		// aria-label on the role-less span would not be announced (66.2-39).
 		const placeholder = screen.getByText("No open requests");
@@ -277,6 +307,7 @@ describe("portfolioColumns", () => {
 			"true",
 		);
 		expect(placeholder.parentElement).not.toHaveAttribute("aria-label");
+		expect(placeholder.previousElementSibling?.textContent).toBe("—");
 
 		// the sortable Property header's <th> exposes aria-sort (NOT the button).
 		const th = screen.getByRole("columnheader", { name: /property/i });

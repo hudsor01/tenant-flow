@@ -47,7 +47,7 @@ export function PortfolioGrid({ data }: PortfolioGridProps) {
 									`${row.maintenanceOpen} open`
 								) : (
 									<span className="text-muted-foreground">
-										<span aria-hidden="true">--</span>
+										<span aria-hidden="true">—</span>
 										<span className="sr-only">No open requests</span>
 									</span>
 								)}

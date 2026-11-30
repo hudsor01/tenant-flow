@@ -133,13 +133,6 @@ const REVIEWED: readonly Reviewed[] = [
 		reason: "inside the menu trigger",
 	},
 	{
-		file: "src/components/dashboard/components/portfolio-columns.tsx",
-		tag: "div",
-		kind: "group",
-		reason:
-			"the portfolio row (its group, in portfolio-data-table.tsx) reveals the row's Edit and Delete links on hover and focus-within",
-	},
-	{
 		file: "src/components/inspections/inspection-photo-upload.tsx",
 		tag: "div",
 		kind: "group",
