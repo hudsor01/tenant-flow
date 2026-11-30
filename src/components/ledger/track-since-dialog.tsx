@@ -8,15 +8,16 @@
  * and one `type='opening'` line carrying the balance owed on that date, in a
  * single transaction.
  *
- * WHY THE AUTO-GENERATION NOTE IS LOAD-BEARING (W1): charge generation is NOT
- * prorated. Starting to track part-way through a month still produces a full
- * month of rent for that month, so an owner who also folds that month's unpaid
- * rent into the opening balance would double-count it. The note below tells
- * them that before they type a number, which is the difference between a ledger
- * that reconciles and one that is silently a month's rent too high.
+ * RENT FROM THE START DATE (QA 2026-11-29 F38): `start_lease_ledger` also
+ * charges every month's rent that falls due on or after the start date, in
+ * the same transaction, and the nightly run adds each month after that. Rent
+ * due before the start date is never charged, so the opening balance is
+ * simply what the tenant owes on that date, including rent already due and
+ * not yet received. (Charges used to start from the start MONTH, so a ledger started on the
+ * 29th carried that month's rent, due the 1st, on top of the opening balance.)
  *
  * MONEY (D-00): dollars. The opening balance is a `numeric(10,2)` dollar figure
- * and 0 is a legitimate answer (the tenant was current).
+ * and 0 is a legitimate answer (the tenant is current).
  *
  * Toasts: `useStartTrackingMutation` fires the single "Rent tracking started"
  * toast; this form must not toast again.
@@ -53,7 +54,7 @@ const trackSinceFormSchema = z.object({
 		.string()
 		.regex(LEDGER_DATE_PATTERN, "Choose a start date for the ledger."),
 	openingBalance: z
-		.number({ error: "Enter the balance owed (0 if the tenant was current)." })
+		.number({ error: "Enter the balance owed on the start date." })
 		.min(-MAX_LEDGER_AMOUNT, "That balance is too large to record.")
 		.max(MAX_LEDGER_AMOUNT, "That balance is too large to record."),
 });
@@ -118,7 +119,7 @@ export function TrackSinceDialog({
 					<DialogHeader>
 						<DialogTitle>Start tracking rent for this lease</DialogTitle>
 						<DialogDescription className="mb-0">
-							Pick the date to start the ledger from and the balance owed on
+							Pick the date to start the ledger from and what the tenant owes on
 							that date. History before this date isn&apos;t rebuilt.
 						</DialogDescription>
 					</DialogHeader>
@@ -133,20 +134,17 @@ export function TrackSinceDialog({
 								{(field) => (
 									<field.NumberField
 										label="Balance owed as of this date"
-										placeholder="0.00"
+										description="Include rent already due that hasn't been paid. Enter 0 if the tenant is current."
 										step="0.01"
 										inputMode="decimal"
 									/>
 								)}
 							</form.AppField>
-							<p className="text-sm text-muted-foreground">
-								Enter 0 if the tenant was current.
-							</p>
 							<div className="flex gap-2 rounded-md border bg-muted/40 p-3 text-sm text-muted-foreground">
 								<Info aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
 								<p className="mb-0">
-									Rent for the month you start tracking is added automatically.
-									Size your opening balance accordingly.
+									Rent due on or after this date is added to the ledger
+									automatically.
 								</p>
 							</div>
 						</div>

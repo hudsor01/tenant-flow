@@ -61,19 +61,21 @@ describe("TrackSinceDialog", () => {
 			screen.getByLabelText("Balance owed as of this date"),
 		).toBeInTheDocument();
 		expect(
-			screen.getByText("Enter 0 if the tenant was current."),
+			screen.getByText(
+				"Include rent already due that hasn't been paid. Enter 0 if the tenant is current.",
+			),
 		).toBeInTheDocument();
 		expect(
 			screen.getByRole("button", { name: "Start tracking rent" }),
 		).toBeInTheDocument();
 	});
 
-	it("renders the auto-generation note verbatim (W1)", () => {
+	it("says rent due from the start date is added (F38)", () => {
 		renderDialog();
 
 		expect(
 			screen.getByText(
-				"Rent for the month you start tracking is added automatically. Size your opening balance accordingly.",
+				"Rent due on or after this date is added to the ledger automatically.",
 			),
 		).toBeInTheDocument();
 	});
@@ -128,9 +130,7 @@ describe("TrackSinceDialog", () => {
 		);
 
 		expect(
-			await screen.findByText(
-				"Enter the balance owed (0 if the tenant was current).",
-			),
+			await screen.findByText("Enter the balance owed on the start date."),
 		).toBeInTheDocument();
 		expect(mutateAsyncMock).not.toHaveBeenCalled();
 	});

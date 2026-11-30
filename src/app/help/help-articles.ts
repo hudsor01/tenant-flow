@@ -373,7 +373,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
 				steps: [
 					"Open the lease from Leases and choose the Ledger tab.",
 					"Click Start tracking rent.",
-					"Pick the date to start from, and enter the balance owed on that date (0 if the tenant was current).",
+					"Pick the date to start from, and enter what the tenant owes on that date, including rent already due that hasn't been paid (0 if the tenant is current).",
 					"Click Start tracking rent.",
 				],
 				after: [
@@ -383,7 +383,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
 			{
 				heading: "How rent charges are added",
 				paragraphs: [
-					"Once a lease is tracked, a Rent charge for its monthly rent posts each month, from the month you started tracking, due on the lease's payment day (the month's last day in a shorter month, and never before the lease starts). Charges post in a nightly run, so the first one appears the day after you start. Rent isn't prorated, and late fees are never added automatically.",
+					"Once a lease is tracked, a Rent charge for its monthly rent posts each month, due on the lease's payment day (the month's last day in a shorter month, and never before the lease starts). Rent due on or after your start date is charged as soon as you start tracking; each later month's charge posts in a nightly run. Rent due before the start date isn't charged: it belongs in the opening balance. Rent isn't prorated, and late fees are never added automatically.",
 				],
 			},
 			{

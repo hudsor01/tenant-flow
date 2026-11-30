@@ -33,6 +33,13 @@ import type { ChargeState } from "#lib/ledger/ledger-math";
 import { cn } from "#lib/utils";
 import { formatCurrency } from "#lib/utils/currency";
 
+/**
+ * The Status cell follows the right-aligned Balance; without extra leading
+ * space the badge read as part of the amount (QA 2026-11-29 F39). The table's
+ * header cell uses the same class.
+ */
+export const STATUS_CELL_CLASS = "pl-6";
+
 /** Human labels for the `type` discriminator (charges) and receipt rows. */
 export const LEDGER_TYPE_LABELS: Record<string, string> = {
 	rent: "Rent",
@@ -158,7 +165,7 @@ export function LedgerTableRow({
 			<TableCell className="text-right font-semibold tabular-nums">
 				{formatCurrency(runningBalance)}
 			</TableCell>
-			<TableCell>
+			<TableCell className={STATUS_CELL_CLASS}>
 				<EntryBadge entry={entry} state={state} isVoided={isVoided} />
 			</TableCell>
 			<TableCell className="text-right">
