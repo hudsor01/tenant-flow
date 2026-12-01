@@ -294,6 +294,28 @@ describe("describeTrend", () => {
 		).toMatchObject({ kind: "change", figure: "+0.1 pts" });
 	});
 
+	it("rounds a fall like a rise of the same size, in points and in percent", () => {
+		expect(
+			describeTrend({ ...trend, change: -0.05, trend: "down" }, "points", ""),
+		).toMatchObject({ kind: "change", figure: "−0.1 pts" });
+		const rent = { ...trend, previous: 1000, trend: "down" as const };
+		expect(
+			describeTrend(
+				{ ...rent, change: -5, percentChange: -0.5 },
+				"percent",
+				"",
+			),
+		).toMatchObject({ kind: "change", figure: "−1%" });
+		expect(
+			describeTrend(
+				{ ...rent, change: 5, percentChange: 0.5, trend: "up" },
+				"percent",
+				"",
+			),
+		).toMatchObject({ kind: "change", figure: "+1%" });
+		expect(formatTrendPercent(-2.5)).toBe("−3%");
+	});
+
 	it("reads a percent change that rounds to zero as unchanged (FIX-03)", () => {
 		const unchanged = { kind: "unchanged", windowLabel: "vs. 30 days ago" };
 		const rent = { ...trend, previous: 1000, change: 4, trend: "up" as const };
