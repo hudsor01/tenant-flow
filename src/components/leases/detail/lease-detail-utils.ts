@@ -333,8 +333,12 @@ export function generateTimelineEvents(
 			id: "ledger-started",
 			type: "ledger_started",
 			title: "Rent Tracking Started",
+			// A negative opening line is money the tenant had paid ahead (the
+			// track-since form takes one), so it reads as a credit, never as owed.
 			description: opening
-				? `Opening balance ${formatCurrency(Math.abs(opening.amount))}`
+				? opening.amount < 0
+					? `Opening credit ${formatCurrency(-opening.amount)}`
+					: `Opening balance ${formatCurrency(opening.amount)}`
 				: "Rent charges are tracked from this date",
 			timestamp: lease.ledger_start_date,
 		});

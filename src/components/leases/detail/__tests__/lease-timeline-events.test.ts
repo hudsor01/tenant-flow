@@ -396,6 +396,21 @@ describe("generateTimelineEvents", () => {
 		]);
 	});
 
+	it("reads a negative opening balance as a credit, never as money owed", () => {
+		const opening = (amount: number) =>
+			generateTimelineEvents(lease({ ledger_start_date: "2026-02-01" }), [
+				entry("open", {
+					kind: "charge",
+					type: "opening",
+					amount,
+					entryDate: "2026-02-01",
+				}),
+			]).events.find((e) => e.id === "ledger-started")?.description;
+		expect(opening(-200)).toBe("Opening credit $200.00");
+		expect(opening(0)).toBe("Opening balance $0.00");
+		expect(opening(350.25)).toBe("Opening balance $350.25");
+	});
+
 	it("describes tracking with no opening balance as tracked from its date", () => {
 		const { events } = generateTimelineEvents(
 			lease({ ledger_start_date: "2026-02-01" }),
