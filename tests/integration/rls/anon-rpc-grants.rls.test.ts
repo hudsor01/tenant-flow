@@ -14,7 +14,9 @@
  *     (pass 3: revoke FROM PUBLIC on `is_admin` and `log_lease_signature_activity`
  *      -- the two functions pass 2 deliberately skipped. Every policy calling
  *      is_admin() is {authenticated}-scoped, so anon never evaluates it;
- *      authenticated keeps EXECUTE so RLS is unaffected.)
+ *      authenticated keeps EXECUTE so RLS is unaffected.
+ *      `log_lease_signature_activity` was later dropped by
+ *      20261201004013_lease_lifecycle_activity.sql.)
  *   - 20260818031338_rate_limit_counters.sql
  *     (Phase 66.1 / RATE-02: revoke FROM PUBLIC, anon and authenticated on
  *      `check_rate_limit` and `cleanup_rate_limit_counters`, granting only
@@ -47,9 +49,9 @@
  *      control the revoke assertions pass unchanged against a database where
  *      the migration was never applied, where the function name was typo'd, or
  *      where the argument names drifted -- green, proving nothing. This file
- *      already documents that tautology for `log_lease_signature_activity`
- *      below; the service-role control in the last describe is what stops it
- *      being reintroduced here.
+ *      documents that tautology below for `log_lease_signature_activity`, a
+ *      trigger function since dropped; the service-role control in the last
+ *      describe is what stops it being reintroduced here.
  *
  * The classification spreadsheet lives at
  * `.planning/anon-exec-audit/CYCLE-1.md` and is the source of truth for
@@ -215,12 +217,12 @@ const REVOKED_FROM_ANON: Array<{
 	{ name: "cleanup_rate_limit_counters" },
 ];
 
-// Pass 3 also revoked `log_lease_signature_activity` FROM PUBLIC, but it is
-// intentionally NOT pinned in this list: it `RETURNS trigger`, so PostgREST never
-// exposes it as an RPC -- an anon `.rpc()` probe returns PGRST202 regardless of the
-// grant (a tautology, not a real assertion). Its grant state (service_role only) is
-// enforced by migration 20260602044104 and monitored by the Supabase Security
-// Advisor, which re-flags any anon/PUBLIC re-grant.
+// Pass 3 also revoked `log_lease_signature_activity` FROM PUBLIC, but it was
+// never pinned in this list: it `RETURNS trigger`, so PostgREST never exposed it
+// as an RPC -- an anon `.rpc()` probe returned PGRST202 regardless of the grant (a
+// tautology, not a real assertion). The function no longer exists: it had no
+// trigger and no caller, and 20261201004013_lease_lifecycle_activity.sql
+// dropped it.
 
 /**
  * Functions also revoked from authenticated (the two IDOR fixes, plus the two

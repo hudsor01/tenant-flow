@@ -8,6 +8,9 @@
  *    only the leases still active today. 20261110123118 computes both over a
  *    window it states; the overview's occupancy and revenue tiles show the
  *    change beside that window, and say it is unavailable without one.
+ *    FIX-03: those tiles read the dashboard KPI tiles' `metricTrends` through
+ *    the dashboard's own chip (MetricTrendChip over describeTrend), so a
+ *    change that is, or rounds to, zero reads "Unchanged", never "0.0 pts".
  *  - get_expense_summary returned `year_over_year_change` as the literal null.
  *    20261110123120 computes it against a prior period it states; the YoY
  *    tile shows the change, or that there is no prior figure, or that it is
@@ -24,33 +27,73 @@ import { describe, expect, it } from "vitest";
 import { AnalyticsStatCards } from "#app/(owner)/analytics/overview/analytics-stat-cards";
 import { ExpenseStats } from "#app/(owner)/reports/expenses/_components/expense-stats";
 import { render } from "#test/utils/test-render";
-import type { MetricTrend, PortfolioTrends } from "#types/analytics";
+import type { MetricTrend } from "#types/analytics";
 
 const WINDOW = { start_date: "2026-10-03", end_date: "2026-11-02" };
 
-function renderCards(
-	trends: PortfolioTrends | undefined,
-	maintenanceTrend?: MetricTrend | null,
-) {
+function renderCards({
+	occupancyTrend,
+	revenueTrend,
+	maintenanceTrend,
+}: {
+	occupancyTrend?: MetricTrend | null | undefined;
+	revenueTrend?: MetricTrend | null | undefined;
+	maintenanceTrend?: MetricTrend | null | undefined;
+} = {}) {
 	return render(
 		<AnalyticsStatCards
 			occupancyRate={75}
-			activeTenants={14}
+			occupiedUnits={14}
 			monthlyRevenue={14250}
 			scheduledMargin={12.3}
 			openMaintenance={2}
 			maintenanceTrend={maintenanceTrend}
-			trends={trends}
+			occupancyTrend={occupancyTrend}
+			revenueTrend={revenueTrend}
 		/>,
 	);
 }
 
-function openTrend(change: number, window: MetricTrend["window"]): MetricTrend {
+/** An occupancy trend in percentage points (get_dashboard_data_v2). */
+function occupancy(
+	change: number,
+	window: MetricTrend["window"] = WINDOW,
+): MetricTrend {
 	return {
-		current: 2,
-		previous: 2 - change,
+		current: 75,
+		previous: 75 - change,
 		change,
-		percentChange: null,
+		percentChange: change === 0 ? 0 : (change / (75 - change)) * 100,
+		trend: change > 0 ? "up" : change < 0 ? "down" : "stable",
+		window,
+	};
+}
+
+/** A scheduled-rent trend in percent (get_dashboard_data_v2). */
+function revenue(
+	previous: number,
+	percentChange: number | null,
+	window: MetricTrend["window"] = WINDOW,
+): MetricTrend {
+	const change =
+		percentChange === null ? 14250 : (previous * percentChange) / 100;
+	return {
+		current: previous + change,
+		previous,
+		change,
+		percentChange,
+		trend: change > 0 ? "up" : change < 0 ? "down" : "stable",
+		window,
+	};
+}
+
+function openTrend(change: number, window: MetricTrend["window"]): MetricTrend {
+	const previous = 3 - change;
+	return {
+		current: 3,
+		previous,
+		change,
+		percentChange: previous === 0 ? null : (change / previous) * 100,
 		trend: change > 0 ? "up" : change < 0 ? "down" : "stable",
 		window,
 	};
@@ -63,7 +106,7 @@ function maintenanceLine(): HTMLElement | null {
 			t.querySelector("[data-slot=stat-label]")?.textContent ===
 			"Open Maintenance",
 	);
-	return (tile?.querySelector("[data-slot=stat-description] span") ??
+	return (tile?.querySelector("[data-slot=stat-trend]") ??
 		null) as HTMLElement | null;
 }
 
@@ -78,22 +121,22 @@ function trendLines(): Record<string, string> {
 }
 
 describe("analytics overview stat cards", () => {
-	it("show each change beside the days it compares", () => {
+	it("show each change beside the days it compares, as the dashboard does", () => {
 		renderCards({
-			occupancy: { status: "ready", points: -25, window: WINDOW },
-			revenue: { status: "ready", percent: -10.18, window: WINDOW },
+			occupancyTrend: occupancy(-25),
+			revenueTrend: revenue(1000, -10.2),
 		});
 		expect(trendLines()).toMatchObject({
-			"Occupancy Rate": "−25.0 ptsvs. 30 days ago",
-			"Scheduled Rent": "−10.2%vs. 30 days ago",
+			"Occupancy Rate": "\u221225.0 ptsvs. 30 days ago",
+			"Scheduled Rent": "\u221210%vs. 30 days ago",
 		});
 		expect(screen.getByText("12.3% scheduled margin")).toBeInTheDocument();
 	});
 
-	it("color a rise and a fall by direction", () => {
+	it("color a rise and a fall by direction, a fall in the warning text", () => {
 		renderCards({
-			occupancy: { status: "ready", points: 2.5, window: WINDOW },
-			revenue: { status: "ready", percent: -3, window: WINDOW },
+			occupancyTrend: occupancy(2.5),
+			revenueTrend: revenue(1000, -10.2),
 		});
 		const trends = [...document.querySelectorAll("[data-slot=stat-trend]")];
 		expect(trends.map((t) => t.getAttribute("data-trend"))).toEqual([
@@ -101,12 +144,39 @@ describe("analytics overview stat cards", () => {
 			"down",
 		]);
 		expect(trends[0]?.textContent).toBe("+2.5 ptsvs. 30 days ago");
+		expect(trends[1]?.textContent).toBe("\u221210%vs. 30 days ago");
+		expect(trends[1]?.className.split(/\s+/)).toContain("text-warning-text!");
+	});
+
+	// FIX-03: the overview printed "0.0 pts" for an unchanged occupancy.
+	it("say an unchanged figure in words, never 0.0 pts or 0%", () => {
+		renderCards({
+			occupancyTrend: occupancy(0),
+			revenueTrend: revenue(1000, 0),
+		});
+		expect(trendLines()).toMatchObject({
+			"Occupancy Rate": "Unchangedvs. 30 days ago",
+			"Scheduled Rent": "Unchangedvs. 30 days ago",
+		});
+		const text = Object.values(trendLines()).join(" ");
+		expect(text).not.toMatch(/0\.0 pts|\+0\.0|0\.0%|(^|[^\d])0%/);
+	});
+
+	it("say a change that rounds to zero in words too", () => {
+		renderCards({
+			occupancyTrend: occupancy(0.04),
+			revenueTrend: revenue(1000, 0.4),
+		});
+		expect(trendLines()).toMatchObject({
+			"Occupancy Rate": "Unchangedvs. 30 days ago",
+			"Scheduled Rent": "Unchangedvs. 30 days ago",
+		});
 	});
 
 	it("say there is no prior figure when nothing was scheduled then", () => {
 		renderCards({
-			occupancy: { status: "ready", points: 75, window: WINDOW },
-			revenue: { status: "ready", percent: null, window: WINDOW },
+			occupancyTrend: occupancy(75),
+			revenueTrend: revenue(0, null),
 		});
 		expect(trendLines()["Scheduled Rent"]).toBe(
 			"No rent scheduled 30 days ago",
@@ -117,8 +187,8 @@ describe("analytics overview stat cards", () => {
 
 	it("say the change is unavailable when the server states no window", () => {
 		renderCards({
-			occupancy: { status: "unavailable" },
-			revenue: { status: "unavailable" },
+			occupancyTrend: occupancy(0, null),
+			revenueTrend: revenue(1000, 0, null),
 		});
 		expect(trendLines()).toMatchObject({
 			"Occupancy Rate": "Change unavailable",
@@ -128,32 +198,47 @@ describe("analytics overview stat cards", () => {
 	});
 
 	it("show no trend line while the dashboard payload loads", () => {
-		renderCards(undefined);
+		renderCards();
 		expect(document.querySelectorAll("[data-slot=stat-trend]")).toHaveLength(0);
 	});
 
-	// The open-maintenance line said "from last week" over get_dashboard_data_v2's
-	// 30-day comparison (66.2-39 part P); it states the trend's own window.
+	it("name the occupied-units figure for what it counts", () => {
+		renderCards();
+		const labels = [...document.querySelectorAll("[data-slot=stat-label]")].map(
+			(label) => label.textContent,
+		);
+		// It counts stats.units.occupied, not tenants (FIX-04).
+		expect(labels).toEqual([
+			"Occupancy Rate",
+			"Occupied Units",
+			"Scheduled Rent",
+			"Open Maintenance",
+		]);
+	});
+
+	// The open-maintenance line goes through the dashboard's chip too (FIX-03),
+	// so both surfaces word its change alike; a rise is the warning there.
 	it.each([
-		[2, "+2 vs. 30 days ago", "text-warning-text"],
-		[-1, "−1 vs. 30 days ago", "text-success-text"],
-		[0, "Unchanged vs. 30 days ago", "text-muted-foreground"],
+		[1, "+50%vs. 30 days ago", "text-warning-text!"],
+		[-1, "\u221225%vs. 30 days ago", "text-success-text"],
+		[0, "Unchangedvs. 30 days ago", "text-muted-foreground"],
+		[3, "None open 30 days ago", "text-muted-foreground"],
 	])(
-		"state open maintenance's change of %s over its window",
+		"state open maintenance's change of %s as the dashboard does",
 		(change, text, tone) => {
-			renderCards(undefined, openTrend(change, WINDOW));
+			renderCards({ maintenanceTrend: openTrend(change, WINDOW) });
 			const line = maintenanceLine();
 			expect(line?.textContent).toBe(text);
-			expect(line?.className).toBe(tone);
+			expect(line?.className).toContain(tone);
 			expect(document.body.textContent).not.toMatch(/last week/);
 		},
 	);
 
 	it("say open maintenance's change is unavailable with no window, and show none without a trend", () => {
-		renderCards(undefined, openTrend(-1, null));
+		renderCards({ maintenanceTrend: openTrend(-1, null) });
 		expect(maintenanceLine()?.textContent).toBe("Change unavailable");
-		renderCards(undefined, null);
-		renderCards(undefined, undefined);
+		renderCards({ maintenanceTrend: null });
+		renderCards({ maintenanceTrend: undefined });
 		expect(screen.getAllByText("Change unavailable")).toHaveLength(1);
 	});
 });
@@ -213,6 +298,58 @@ describe("expenses stats", () => {
 			?.querySelector("[data-slot=stat-value]");
 		expect(value?.textContent).toBe("−4.0%");
 		expect(value?.className).toContain("text-success-text");
+	});
+
+	/** The YoY tile, its value and its indicator. */
+	function yoyTile() {
+		const tile = screen.getByText("YoY Change").closest("[data-slot=stat]");
+		return {
+			tile,
+			value: tile?.querySelector("[data-slot=stat-value]"),
+			indicator: tile?.querySelector("[data-slot=stat-indicator]"),
+		};
+	}
+
+	// FIX-03: a change that rounds to 0.0 is a word, never "0.0%".
+	it.each([
+		["no change", 0],
+		["a rise that rounds to 0.0", 0.04],
+		["a fall that rounds to 0.0", -0.04],
+	])("read %s as Unchanged", (_what, change) => {
+		renderStats({ status: "ready", change, priorPeriod: PRIOR });
+		const { tile, value, indicator } = yoyTile();
+		expect(value?.textContent).toBe("Unchanged");
+		expect(value?.className).not.toContain("text-muted-foreground");
+		expect(value?.className).not.toContain("text-destructive-text");
+		expect(value?.className).not.toContain("text-success-text");
+		expect(tile?.textContent).not.toMatch(/0\.0%/);
+		expect(indicator?.getAttribute("data-color")).toBe("primary");
+		expect(indicator?.querySelector("svg.lucide-minus")).not.toBeNull();
+		expect(screen.getByText("vs Jan 1 to Nov 2, 2025")).toBeInTheDocument();
+	});
+
+	it("print a change that rounds to 0.1 as a figure", () => {
+		renderStats({ status: "ready", change: 0.05, priorPeriod: PRIOR });
+		const { value, indicator } = yoyTile();
+		expect(value?.textContent).toBe("+0.1%");
+		expect(value?.className).toContain("text-destructive-text");
+		expect(indicator?.getAttribute("data-color")).toBe("destructive");
+	});
+
+	it("print a fall that rounds to 0.1 as a figure, like the rise", () => {
+		renderStats({ status: "ready", change: -0.05, priorPeriod: PRIOR });
+		const { value, indicator } = yoyTile();
+		expect(value?.textContent).toBe("−0.1%");
+		expect(value?.className).toContain("text-success-text");
+		expect(indicator?.getAttribute("data-color")).toBe("success");
+	});
+
+	it("print a fall to one decimal with the typographic minus", () => {
+		renderStats({ status: "ready", change: -12.34, priorPeriod: PRIOR });
+		const { value, indicator } = yoyTile();
+		expect(value?.textContent).toBe("\u221212.3%");
+		expect(value?.className).toContain("text-success-text");
+		expect(indicator?.getAttribute("data-color")).toBe("success");
 	});
 
 	it("say there is no prior figure when nothing was spent then", () => {

@@ -1,6 +1,5 @@
 "use client";
 
-import { ArrowDown, ArrowUp, Minus } from "lucide-react";
 import dynamic from "next/dynamic";
 import type { ReactNode } from "react";
 import { BlurFade } from "#components/ui/blur-fade";
@@ -10,7 +9,6 @@ import {
 	Stat,
 	StatDescription,
 	StatLabel,
-	StatTrend,
 	StatValue,
 } from "#components/ui/stat";
 import { useReducedMotion } from "#hooks/use-reduced-motion";
@@ -20,10 +18,10 @@ import { formatCurrency } from "#lib/utils/currency";
 import type { MetricTrend, TimeSeriesDataPoint } from "#types/analytics";
 import {
 	buildTileAriaLabel,
-	describeTrend,
 	type KpiBentoRowProps,
 	type KpiTileConfig,
 } from "./kpi-helpers";
+import { MetricTrendChip } from "./trend-chip";
 
 // SEO-06: KpiSparkline statically imports recharts, which defeats the
 // dashboard's dynamic-import isolation. Dynamic-import it so recharts
@@ -67,16 +65,6 @@ const GRID_CLASSES = cn(
  */
 export const KPI_TILE_CLASS =
 	"h-full content-start @4xl/kpi-bento:p-6 transition-colors duration-200";
-
-function TrendArrow({ direction }: { direction: "up" | "down" | "stable" }) {
-	if (direction === "up") {
-		return <ArrowUp aria-hidden="true" className="inline-block size-3" />;
-	}
-	if (direction === "down") {
-		return <ArrowDown aria-hidden="true" className="inline-block size-3" />;
-	}
-	return <Minus aria-hidden="true" className="inline-block size-3" />;
-}
 
 // Reduced motion (03-UI-SPEC § 5.4): the ticker starts at the value, and
 // useReducedMotion reads the preference on the first render, so the tile's
@@ -286,6 +274,7 @@ export function buildKpiTileConfigs(
 			trend: maintenanceTrend,
 			trendUnit: "percent",
 			noPriorText: "None open",
+			higherIsWorse: true,
 			sparkline: null,
 			waveDelay: 4,
 		},
@@ -331,34 +320,6 @@ function KpiTile({ tile }: { tile: KpiTileConfig }) {
 			spokenDescription: tile.spokenDescription,
 		}),
 	});
-	const chip = tile.trend
-		? describeTrend(tile.trend, tile.trendUnit, tile.noPriorText)
-		: null;
-	const trendChip =
-		tile.trend && chip ? (
-			chip.kind === "unchanged" ? (
-				// QA 2026-11-29 F43: no change is a word, not a "0%" figure.
-				<StatTrend trend="neutral">
-					<TrendArrow direction="stable" />
-					<span>Unchanged</span>
-					<span className="text-muted-foreground">{chip.windowLabel}</span>
-				</StatTrend>
-			) : chip.kind === "change" ? (
-				<StatTrend
-					trend={tile.trend.trend === "stable" ? "neutral" : tile.trend.trend}
-					className={cn(tile.trend.trend === "down" && "text-warning-text!")}
-				>
-					<TrendArrow direction={tile.trend.trend} />
-					<span>{chip.figure}</span>
-					<span className="text-muted-foreground">{chip.windowLabel}</span>
-				</StatTrend>
-			) : (
-				// No figure to show: say why, in the muted body color.
-				<StatTrend trend="neutral">
-					<span className="text-muted-foreground">{chip.text}</span>
-				</StatTrend>
-			)
-		) : null;
 	return (
 		<Stat
 			className={KPI_TILE_CLASS}
@@ -383,7 +344,12 @@ function KpiTile({ tile }: { tile: KpiTileConfig }) {
 				/>
 				{tile.suffix ? <span aria-hidden="true">{tile.suffix}</span> : null}
 			</StatValue>
-			{trendChip}
+			<MetricTrendChip
+				trend={tile.trend}
+				unit={tile.trendUnit}
+				noPriorText={tile.noPriorText}
+				higherIsWorse={tile.higherIsWorse ?? false}
+			/>
 			{tile.description ? (
 				<StatDescription>{tile.description}</StatDescription>
 			) : null}

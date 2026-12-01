@@ -16,6 +16,39 @@ const emailOf = {
 	maintenanceRequest: maintenanceRequestSchema.shape.requesterEmail,
 };
 
+describe("rentalApplicationSchema", () => {
+	// 66.3 FIX-06: TenantFlow runs no screening, and a box the owner ticks is
+	// no applicant's consent, so the printable application collects applicant
+	// details, employment, references and notes, and no consent key. The key
+	// list is pinned whole, so no removed field is named here to be copied back.
+	it("holds applicant, employment, notes and reference keys only", () => {
+		expect(Object.keys(rentalApplicationSchema.shape)).toEqual([
+			"applicantName",
+			"email",
+			"phone",
+			"currentAddress",
+			"employer",
+			"monthlyIncome",
+			"notes",
+			"references",
+		]);
+	});
+
+	it("drops any key it does not declare from a parsed payload", () => {
+		const result = rentalApplicationSchema.safeParse({
+			applicantName: "Taylor Morgan",
+			email: "taylor.morgan@email.com",
+			phone: "(415) 555-1200",
+			currentAddress: "456 Oak Ave, Anytown, TX 75002",
+			employer: "Pacific Design Co.",
+			monthlyIncome: "6500",
+			consent: true,
+		});
+		expect(result.success).toBe(true);
+		expect(Object.keys(result.data ?? {})).not.toContain("consent");
+	});
+});
+
 describe.each(Object.entries(emailOf))("%s email", (_name, schema) => {
 	it("accepts an email address", () => {
 		expect(schema.safeParse("tenant@example.com").success).toBe(true);

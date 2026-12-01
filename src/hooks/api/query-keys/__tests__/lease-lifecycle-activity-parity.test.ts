@@ -1,0 +1,66 @@
+/**
+ * The database titles a lease lifecycle change as the app reads it (FIX-02).
+ *
+ * log_lease_lifecycle_activity() (migration *_lease_lifecycle_activity) writes
+ * each change's title into an activity row, and leaseQueries.history reads the
+ * rows back with `.in("title", LEASE_LIFECYCLE_TITLES)`. A title on one side
+ * only would either never be read or be rejected by the mapper, and the
+ * timeline would lose that change. The file is found by name, not version, so
+ * renaming the migration to its production version keeps this test pointed at
+ * it.
+ */
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { LEASE_LIFECYCLE_TITLES } from "../lease-history-mapper";
+
+const MIGRATIONS = join(process.cwd(), "supabase/migrations");
+
+function migration(suffix: string): string {
+	const matches = readdirSync(MIGRATIONS).filter((f) => f.endsWith(suffix));
+	expect(matches).toHaveLength(1);
+	return readFileSync(join(MIGRATIONS, matches[0] ?? ""), "utf8");
+}
+
+function withoutComments(sql: string): string {
+	return sql
+		.split("\n")
+		.filter((line) => !line.trimStart().startsWith("--"))
+		.join("\n");
+}
+
+describe("log_lease_lifecycle_activity", () => {
+	const sql = migration("_lease_lifecycle_activity.sql");
+	const body = withoutComments(
+		/function public\.log_lease_lifecycle_activity\(\)[\s\S]*?\$function\$([\s\S]*?)\$function\$/.exec(
+			sql,
+		)?.[1] ?? "",
+	);
+	const titles = [...body.matchAll(/(?:then|else) '([^']+)'/g)].map(
+		(m) => m[1] ?? "",
+	);
+
+	it("writes exactly the titles the app reads, each once", () => {
+		expect(titles).toHaveLength(LEASE_LIFECYCLE_TITLES.length);
+		expect([...titles].sort()).toEqual([...LEASE_LIFECYCLE_TITLES].sort());
+	});
+
+	it("writes no row for a soft delete or a send for signature", () => {
+		expect(body).toContain("when new.lease_status = 'inactive' then null");
+		expect(body).toContain(
+			"when old.lease_status = 'draft' and new.lease_status = 'pending_signature' then null",
+		);
+	});
+
+	it("writes a lease activity row for the lease's owner", () => {
+		expect(body).toContain(
+			"values (new.owner_user_id, 'leases', 'lease', new.id, v_title, v_description, now())",
+		);
+	});
+
+	it("drops the orphan signature logger", () => {
+		expect(sql).toContain(
+			"drop function if exists public.log_lease_signature_activity();",
+		);
+	});
+});

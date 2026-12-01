@@ -156,7 +156,7 @@ Found by the 2026-10-25 measured audit of the Tailwind v4 + shadcn/ui implementa
 #### Schedule E Expense Intelligence (TAX)
 
 - [ ] **TAX-01**: Expense categories map to the canonical Schedule E line set (lines 5–19, Stessa/Landlord Studio-aligned)
-- [ ] **TAX-02**: Owner can attach a receipt photo to an expense (existing upload rail; counts toward storage quota)
+- [ ] **TAX-02**: Owner can attach a receipt photo to an expense (existing upload rail; counts toward storage quota) — delivered by EXP-04 (Phase 66.4)
 - [ ] **TAX-03**: Owner can export a Schedule E-grouped annual report through the reporting hub export rails
 - [ ] **TAX-04**: Expense money semantics reconciled — prod `expenses.amount` integer vs `numeric(10,2)` convention resolved at schema time with exact conversion (no 100× class regressions)
 
@@ -170,6 +170,34 @@ Found by the 2026-10-25 measured audit of the Tailwind v4 + shadcn/ui implementa
 - [ ] **TURN-01**: Owner can start a turnover for a unit that chains move-out inspection → maintenance requests auto-drafted from flagged rooms
 - [ ] **TURN-02**: Turnover produces a deposit-deduction worksheet from inspection findings, saved to the document vault
 - [ ] **TURN-03**: Turnover completes into unit-ready status with an optional next step (new lease or application link)
+
+### Landlord money and lease fixes (Phases 66.3–66.7 — inserted 2026-11-30)
+
+Source: product audit of the app, 2026-11-30 (owner-approved scope). Out of scope stays out: no tenant logins, no rent collection or payment facilitation, no applicant screening, no bank connections.
+
+- [ ] **FIX-01**: The lease Terms tab renders no stray "0" for zero-valued terms
+- [ ] **FIX-02**: The lease Timeline dates events correctly and shows signature, renewal, termination and ledger events
+- [ ] **FIX-03**: The analytics overview shows "Unchanged" for an unchanged figure (no "0.0 pts"/"0%"), via the shared trend helper
+- [ ] **FIX-04**: Analytics overview labels use the app's terms (charges, balance, tenants)
+- [ ] **FIX-05**: An active lease's detail page offers Renew and Terminate
+- [ ] **FIX-06**: The printable Rental Application form claims no screening feature the product does not offer
+- [ ] **EXP-01**: Owner can record an expense against a property (optionally a unit) without a maintenance request
+- [ ] **EXP-02**: Expenses carry a category from a landlord-cost set ready to map to Schedule E lines
+- [ ] **EXP-03**: Owner can make an expense recur (monthly/quarterly/yearly)
+- [ ] **EXP-04**: Owner can attach a receipt to an expense (document upload rail, storage-metered)
+- [ ] **EXP-05**: Maintenance-linked expenses keep working and are backfilled with property and category
+- [ ] **EXP-06**: Every expense reader (reports, analytics, property performance, tax/year-end) counts all expenses exactly once
+- [ ] **ROLL-01**: A monthly rent roll lists every unit's rent due, received, balance and days late from the ledger, with export
+- [ ] **ROLL-02**: Rent past its grace period raises an in-app and opt-out-able email alert, exactly once per charge
+- [ ] **ROLL-03**: Owner can generate and email a prefilled late-rent notice from the rent roll, saved to the vault
+- [ ] **ROLL-04**: Leases without a ledger are shown as untracked, never as $0 owed
+- [ ] **DEP-01**: Each lease records the deposit received (amount, date, where held), outside rent income
+- [ ] **DEP-02**: At move-out the owner itemizes deductions (linked to move-out inspection findings) and records the return
+- [ ] **DEP-03**: The app produces an itemized deduction letter PDF with the governing state's return deadline shown
+- [ ] **DEP-04**: Deposits held show as a liability and deductions/returns flow into reports correctly
+- [ ] **BANK-01**: Owner can upload and map a bank statement CSV and preview its rows
+- [ ] **BANK-02**: Imported deposits/debits are suggested as matches to ledger receipts/expenses and recorded only on confirmation
+- [ ] **BANK-03**: Re-importing overlapping statements never duplicates a transaction; each row traces to its file
 
 ## v2 Requirements (Deferred)
 
@@ -263,7 +291,7 @@ Populated by roadmap creation (2026-07-19). Every v10 requirement maps to exactl
 | COMPLY-01 | Phase 69 | Pending |
 | COMPLY-02 | Phase 69 | Pending |
 | TAX-01 | Phase 70 | Pending |
-| TAX-02 | Phase 70 | Pending |
+| TAX-02 | Phase 66.4 (EXP-04) | Pending |
 | TAX-03 | Phase 70 | Pending |
 | TAX-04 | Phase 70 | Pending |
 | DIGEST-01 | Phase 71 | Pending |
@@ -305,3 +333,26 @@ Populated by roadmap creation (2026-07-19). Every v10 requirement maps to exactl
 > that build.
 
 *Last updated: 2026-08-01 - RPTHUB-01..04 marked Complete after production verification (see the note above and 56-VERIFICATION.md). — RPTHUB-01/02 amended for full separation (hub is chart-free; `/analytics/financial` stays live; `/reports/analytics` → `/analytics/overview` inverts the 7th redirect). 58/58 still mapped across phases 52-65. (2026-07-26: Phase 56 split, DOCS-01 remapped to Phase 65, RPTHUB-02 route count corrected to 7. 2026-07-19: traceability populated by roadmap creation; corrected the stale "46 total" coverage count to the actual 58.)*
+| FIX-01 | Phase 66.3 | Pending |
+| FIX-02 | Phase 66.3 | Pending |
+| FIX-03 | Phase 66.3 | Pending |
+| FIX-04 | Phase 66.3 | Pending |
+| FIX-05 | Phase 66.3 | Pending |
+| FIX-06 | Phase 66.3 | Pending |
+| EXP-01 | Phase 66.4 | Pending |
+| EXP-02 | Phase 66.4 | Pending |
+| EXP-03 | Phase 66.4 | Pending |
+| EXP-04 | Phase 66.4 | Pending |
+| EXP-05 | Phase 66.4 | Pending |
+| EXP-06 | Phase 66.4 | Pending |
+| ROLL-01 | Phase 66.5 | Pending |
+| ROLL-02 | Phase 66.5 | Pending |
+| ROLL-03 | Phase 66.5 | Pending |
+| ROLL-04 | Phase 66.5 | Pending |
+| DEP-01 | Phase 66.6 | Pending |
+| DEP-02 | Phase 66.6 | Pending |
+| DEP-03 | Phase 66.6 | Pending |
+| DEP-04 | Phase 66.6 | Pending |
+| BANK-01 | Phase 66.7 | Pending |
+| BANK-02 | Phase 66.7 | Pending |
+| BANK-03 | Phase 66.7 | Pending |

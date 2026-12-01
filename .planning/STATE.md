@@ -3,15 +3,15 @@ gsd_state_version: 1.0
 milestone: v10.0
 milestone_name: Claims Integrity + Canonical Feature Expansion
 status: executing
-last_updated: "2026-11-01T14:54:50.337Z"
-last_activity: 2026-11-01
+last_updated: "2026-11-30T18:06:33.334Z"
+last_activity: 2026-11-30
+stopped_at: "Phase 66.2 merged 2026-11-09; QA fixes merged as #1140/#1141 (2026-11-30). Phases 66.3-66.7 inserted 2026-11-30 from the product audit. Phase 66.3 planned 2026-11-30 (12 plans, 5 waves, checker passed). Next: /gsd:execute-phase 66.3."
 progress:
-  total_phases: 16
-  completed_phases: 8
+  total_phases: 21
+  completed_phases: 9
   total_plans: 99
-  completed_plans: 98
-  percent: 50
-stopped_at: "Phase 66.2 EXECUTING: 66.2-38 complete, next 66.2-39 (39 plans, sequential, use_worktrees=false). Worktree /Users/richard/Developer/tenant-flow-tw-shadcn, branch gsd/phase-66.2-tailwind-v4-and-shadcn-ui-canonical-remediation."
+  completed_plans: 99
+  percent: 43
 ---
 
 <!--
@@ -360,3 +360,13 @@ deliberately did NOT apply (`56-UI-SPEC.md:261`).
 
 ---
 *Last updated: 2026-08-01 - Phase 56 shipped, merged (ee6d48519), deployed and verified in production; RPTHUB-01..04 marked Complete. Roadmap is 14 phases (52-65). Next: Phase 65 Documents Landing.*
+
+## Accumulated Context
+
+### Roadmap Evolution
+
+- Phase 66.3 inserted after Phase 66.2: Lease and analytics fixes
+- Phase 66.4 inserted after Phase 66.2: Record any expense (property-level, categories, recurring, receipts)
+- Phase 66.5 inserted after Phase 66.2: Rent roll and late-rent alerts
+- Phase 66.6 inserted after Phase 66.2: Security deposit tracking
+- Phase 66.7 inserted after Phase 66.2: Bank statement CSV import

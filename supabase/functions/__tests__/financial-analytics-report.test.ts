@@ -326,16 +326,16 @@ function rowsFromScreen(
 		),
 		value(
 			"Payment Summary",
-			"Late fees cumulative",
+			"Late fees charged",
 			cents(payments.lateFeeTotal),
 		),
 		value(
 			"Payment Summary",
-			"Unpaid invoice total",
+			"Unpaid balance",
 			cents(payments.unpaidTotal),
 		),
-		value("Payment Summary", "Outstanding invoices", payments.unpaidCount),
-		value("Payment Summary", "Tenants monitored", payments.tenantCount),
+		value("Payment Summary", "Unpaid charges", payments.unpaidCount),
+		value("Payment Summary", "Active tenants", payments.tenantCount),
 		...page.monthlyMetrics.map((m) =>
 			row("Scheduled Rent & Expenses", m.month, {
 				"Scheduled Rent": cents(m.revenue),
@@ -596,14 +596,14 @@ describe("each figure is rounded and formatted as the page prints it", () => {
 			return formats[index]?.[2];
 		};
 		expect(valueFormat("Scheduled Margin (%)")).toBe("percent");
-		expect(valueFormat("Outstanding invoices")).toBe("plain");
-		expect(valueFormat("Tenants monitored")).toBe("plain");
+		expect(valueFormat("Unpaid charges")).toBe("plain");
+		expect(valueFormat("Active tenants")).toBe("plain");
 		for (const item of [
 			"Scheduled",
 			"Collected",
 			"Scheduled Net",
-			"Late fees cumulative",
-			"Unpaid invoice total",
+			"Late fees charged",
+			"Unpaid balance",
 			"Acme Plumbing",
 		]) {
 			expect(valueFormat(item), item).toBe("money");

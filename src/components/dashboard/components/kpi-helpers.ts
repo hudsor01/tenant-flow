@@ -14,7 +14,10 @@
 
 import type { ChartConfig } from "#components/ui/chart";
 import { formatCount } from "#lib/formatters/count";
-import { formatSignedOneDecimal } from "#lib/formatters/signed";
+import {
+	formatSignedOneDecimal,
+	roundHalfAwayFromZero,
+} from "#lib/formatters/signed";
 import { windowDays } from "#lib/stated-window";
 import type { MetricTrend, TimeSeriesDataPoint } from "#types/analytics";
 import type { DashboardStats } from "#types/stats";
@@ -40,7 +43,7 @@ type TrendDirection = MetricTrend["trend"];
 export function formatTrendPercent(percentChange: number): string {
 	// For a direct caller: describeTrend never passes a non-finite value.
 	if (!Number.isFinite(percentChange)) return "0%";
-	const rounded = Math.round(percentChange);
+	const rounded = roundHalfAwayFromZero(percentChange, 0);
 	// String.fromCharCode(0x2212) is the U+2212 typographic minus — distinct
 	// from the hyphen-minus emitted by `String(-3)` (U+002D). 03-UI-SPEC § 4.3
 	// pins the minus character so trend chips look like body copy, not code.
@@ -78,7 +81,7 @@ export type TrendChip =
 	  };
 
 /** "vs. 30 days ago": the trend's earlier day, counted back from its later. */
-export function trendWindowLabel(days: number): string {
+function trendWindowLabel(days: number): string {
 	return `vs. ${formatCount(days, "day")} ago`;
 }
 
@@ -94,9 +97,13 @@ export function describeTrend(
 	const windowLabel = trendWindowLabel(days);
 	// QA 2026-11-29 F43: no change is said in words ("Unchanged vs. 30 days
 	// ago", as the narrated label says it), never as a "0%" or "0.0 pts" chip.
+	// FIX-03: a change that rounds to zero at the printed precision (0.04 pts,
+	// 0.4%) is unchanged too, never "+0.0 pts" or "0%".
 	if (unit === "points") {
-		if (trend.change === 0) return { kind: "unchanged", windowLabel };
-		const points = Math.abs(Math.round(trend.change * 10) / 10);
+		const points = Math.abs(roundHalfAwayFromZero(trend.change, 1));
+		if (points === 0) {
+			return { kind: "unchanged", windowLabel };
+		}
 		return {
 			kind: "change",
 			figure: `${formatSignedOneDecimal(trend.change)} pts`,
@@ -116,8 +123,8 @@ export function describeTrend(
 			text: `${noPriorText} ${formatCount(days, "day")} ago`,
 		};
 	}
-	if (trend.change === 0) return { kind: "unchanged", windowLabel };
-	const pct = Math.abs(Math.round(percent));
+	const pct = Math.abs(roundHalfAwayFromZero(percent, 0));
+	if (pct === 0) return { kind: "unchanged", windowLabel };
 	return {
 		kind: "change",
 		figure: formatTrendPercent(percent),
@@ -207,6 +214,8 @@ export interface KpiTileConfig {
 	trend: MetricTrend | null;
 	trendUnit: TrendUnit;
 	noPriorText: string;
+	/** A rise is the bad news (open maintenance); see MetricTrendChip. */
+	higherIsWorse?: boolean;
 	sparkline: {
 		data: TimeSeriesDataPoint[];
 		trend: TrendDirection;

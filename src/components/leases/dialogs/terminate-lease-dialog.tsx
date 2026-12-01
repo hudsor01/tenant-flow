@@ -23,6 +23,12 @@ interface TerminateLeaseDialogProps {
 	/** Only the id: the leases list passes its narrow row (LeaseListRow). */
 	lease: Pick<Lease, "id">;
 	onSuccess?: () => void;
+	/**
+	 * Radix's close-focus hook, run once the dialog has finished closing (its
+	 * focus trap released): call `event.preventDefault()` to place focus
+	 * yourself instead of on the trigger.
+	 */
+	onCloseAutoFocus?: (event: Event) => void;
 }
 
 export function TerminateLeaseDialog({
@@ -30,6 +36,7 @@ export function TerminateLeaseDialog({
 	onOpenChange,
 	lease,
 	onSuccess,
+	onCloseAutoFocus,
 }: TerminateLeaseDialogProps) {
 	const terminateLease = useTerminateLeaseMutation();
 
@@ -50,7 +57,7 @@ export function TerminateLeaseDialog({
 
 	return (
 		<AlertDialog open={open} onOpenChange={onOpenChange}>
-			<AlertDialogContent>
+			<AlertDialogContent {...(onCloseAutoFocus && { onCloseAutoFocus })}>
 				<AlertDialogHeader>
 					<AlertDialogTitle>Terminate this lease?</AlertDialogTitle>
 					{/* lease_status 'terminated' and end_date today; the lease's edit page

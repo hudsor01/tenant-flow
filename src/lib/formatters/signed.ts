@@ -1,12 +1,23 @@
 /** The U+2212 typographic minus the trend figures use (not hyphen-minus). */
-export const TYPOGRAPHIC_MINUS = String.fromCharCode(0x2212);
+const TYPOGRAPHIC_MINUS = String.fromCharCode(0x2212);
+
+/**
+ * `value` rounded to `decimals` places with halves away from zero on both
+ * sides: -0.05 rounds to -0.1 as +0.05 rounds to +0.1 (Math.round sends -0.5
+ * to -0), so a fall and a rise of one size print alike. Every trend figure
+ * (dashboard chips, analytics overview, expenses year over year) rounds here.
+ */
+export function roundHalfAwayFromZero(value: number, decimals: number): number {
+	const scale = 10 ** decimals;
+	return (Math.sign(value) * Math.round(Math.abs(value) * scale)) / scale;
+}
 
 /**
  * A signed figure to one decimal, as the analytics overview's change lines and
  * the dashboard's occupancy chip print a change: "+1.5", "−25.0", "0.0".
  */
 export function formatSignedOneDecimal(value: number): string {
-	const rounded = Math.round(value * 10) / 10;
+	const rounded = roundHalfAwayFromZero(value, 1);
 	const sign = rounded > 0 ? "+" : rounded < 0 ? TYPOGRAPHIC_MINUS : "";
 	return `${sign}${Math.abs(rounded).toFixed(1)}`;
 }

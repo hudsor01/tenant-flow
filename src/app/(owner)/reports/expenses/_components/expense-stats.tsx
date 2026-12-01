@@ -9,6 +9,10 @@ import {
 	StatValue,
 } from "#components/ui/stat";
 import { formatDateWindow } from "#lib/formatters/date";
+import {
+	formatSignedOneDecimal,
+	roundHalfAwayFromZero,
+} from "#lib/formatters/signed";
 import { formatCurrency } from "#lib/utils/currency";
 import type { ExpenseYearOverYear } from "#types/analytics";
 
@@ -24,7 +28,6 @@ interface ExpenseStatsProps {
 }
 
 /** The U+2212 typographic minus the other trend figures use. */
-const MINUS = String.fromCharCode(0x2212);
 
 /**
  * The year to date against the same dates a year earlier (get_expense_summary,
@@ -57,30 +60,35 @@ function YearOverYearTile({
 			</Stat>
 		);
 	}
-	const rounded = Math.round(yearOverYear.change * 10) / 10;
-	const sign = rounded > 0 ? "+" : rounded < 0 ? MINUS : "";
+	const rounded = roundHalfAwayFromZero(yearOverYear.change, 1);
+	// FIX-03: a change that rounds to 0.0 is a word, never 0.0%.
+	if (rounded === 0) {
+		return (
+			<Stat className="relative h-full content-start overflow-hidden">
+				<StatLabel>YoY Change</StatLabel>
+				<StatValue className="flex items-baseline text-base font-semibold">
+					Unchanged
+				</StatValue>
+				<StatIndicator variant="icon" color="primary">
+					<Minus />
+				</StatIndicator>
+				<StatDescription>
+					vs {formatDateWindow(yearOverYear.priorPeriod)}
+				</StatDescription>
+			</Stat>
+		);
+	}
+	const rose = rounded > 0;
 	return (
 		<Stat className="relative h-full content-start overflow-hidden">
 			<StatLabel>YoY Change</StatLabel>
 			<StatValue
-				className={`flex items-baseline ${rounded > 0 ? "text-destructive-text" : rounded < 0 ? "text-success-text" : ""}`}
+				className={`flex items-baseline ${rose ? "text-destructive-text" : "text-success-text"}`}
 			>
-				{sign}
-				{Math.abs(rounded).toFixed(1)}%
+				{formatSignedOneDecimal(yearOverYear.change)}%
 			</StatValue>
-			<StatIndicator
-				variant="icon"
-				color={
-					rounded > 0 ? "destructive" : rounded < 0 ? "success" : "primary"
-				}
-			>
-				{rounded > 0 ? (
-					<TrendingUp />
-				) : rounded < 0 ? (
-					<TrendingDown />
-				) : (
-					<Minus />
-				)}
+			<StatIndicator variant="icon" color={rose ? "destructive" : "success"}>
+				{rose ? <TrendingUp /> : <TrendingDown />}
 			</StatIndicator>
 			<StatDescription>
 				vs {formatDateWindow(yearOverYear.priorPeriod)}

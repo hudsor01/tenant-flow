@@ -16,7 +16,7 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { MaintenanceStatusActivity } from "#hooks/api/query-keys/maintenance-mappers";
-import { formatTimelineTime, generateTimeline } from "../maintenance-utils";
+import { generateTimeline } from "../maintenance-utils";
 import { TimelineCard } from "../timeline-card";
 
 const REQUEST = {
@@ -142,18 +142,6 @@ describe("generateTimeline", () => {
 			"scheduled",
 			"status-a2",
 		]);
-	});
-});
-
-describe("formatTimelineTime", () => {
-	it("prints a date-only value as its calendar day, never the evening before", () => {
-		expect(formatTimelineTime("2026-12-03")).toBe("Dec 3, 2026");
-	});
-
-	it("prints a timestamp as the app writes dates, with the time to the minute", () => {
-		expect(formatTimelineTime("2026-11-28T12:00:00Z")).toMatch(
-			/^Nov 28, 2026, \d{1,2}:\d{2}\s[AP]M$/,
-		);
 	});
 });
 

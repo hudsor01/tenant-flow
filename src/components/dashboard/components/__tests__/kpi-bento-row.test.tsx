@@ -520,8 +520,13 @@ describe("KpiBentoRow", () => {
 		]);
 	});
 
-	it("down-trend override class applied to Open Maintenance StatTrend", () => {
-		render(
+	it("colours open maintenance's fall as good news and its rise as the warning", () => {
+		const warning = /(?:^|\s)text-warning-text!(?:\s|$)/;
+		const maintenanceChip = () =>
+			screen
+				.getAllByRole("listitem")[3]
+				?.querySelector("[data-slot=stat-trend]");
+		const { rerender } = render(
 			<KpiBentoRow
 				isLoading={false}
 				stats={mockStats}
@@ -529,9 +534,30 @@ describe("KpiBentoRow", () => {
 				timeSeries={mockTimeSeries}
 			/>,
 		);
-		const items = screen.getAllByRole("listitem");
-		const trend = items[3]?.querySelector("[data-slot=stat-trend]");
-		expect(trend?.className).toMatch(/(?:^|\s)text-warning-text!(?:\s|$)/);
+		// Fewer open requests than 30 days ago.
+		expect(maintenanceChip()?.className).not.toMatch(warning);
+		expect(maintenanceChip()?.className).toContain("text-success-text");
+
+		rerender(
+			<KpiBentoRow
+				isLoading={false}
+				stats={mockStats}
+				metricTrends={{
+					...mockTrends,
+					openMaintenance: makeTrend({ trend: "up", percentChange: 25 }),
+					monthlyRevenue: makeTrend({ trend: "down", percentChange: -5 }),
+				}}
+				timeSeries={mockTimeSeries}
+			/>,
+		);
+		expect(maintenanceChip()?.className).toMatch(warning);
+		// The direction stays the arrow's; only the colour reads it as bad news.
+		expect(maintenanceChip()?.getAttribute("data-trend")).toBe("up");
+		// Scheduled rent keeps the usual reading: its fall is the warning.
+		const rentChip = screen
+			.getAllByRole("listitem")[0]
+			?.querySelector("[data-slot=stat-trend]");
+		expect(rentChip?.className).toMatch(warning);
 	});
 
 	it("sparkline-data-too-thin guard: data length 1 → no sparkline", async () => {
@@ -616,6 +642,35 @@ describe("KpiBentoRow", () => {
 				.getAttribute("aria-label"),
 		).toContain("Unchanged vs. 30 days ago.");
 		expect(chips.join(" ")).not.toMatch(/(^|[^\d])0%|0\.0 pts/);
+	});
+
+	it("reads an occupancy change that rounds to zero as unchanged (FIX-03)", () => {
+		const { container } = render(
+			<KpiBentoRow
+				isLoading={false}
+				stats={mockStats}
+				metricTrends={{
+					...mockTrends,
+					occupancyRate: makeTrend({
+						current: 50.04,
+						previous: 50,
+						change: 0.04,
+						percentChange: 0.08,
+						trend: "up",
+					}),
+				}}
+				timeSeries={mockTimeSeries}
+			/>,
+		);
+		const chip = container.querySelectorAll("[data-slot=stat-trend]")[1];
+		expect(chip?.textContent).toBe("Unchangedvs. 30 days ago");
+		expect(chip?.textContent).not.toMatch(/0\.0 pts/);
+		const items = screen.getAllByRole("listitem");
+		expect(
+			within(items[1] as HTMLElement)
+				.getByRole("group")
+				.getAttribute("aria-label"),
+		).toContain("Unchanged vs. 30 days ago.");
 	});
 
 	it("shows no percent for a change from zero, whatever percent the body sends (F43)", () => {

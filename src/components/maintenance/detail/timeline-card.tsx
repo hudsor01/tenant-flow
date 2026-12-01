@@ -1,7 +1,7 @@
 import { Calendar, CheckCircle, Clock, Receipt, UserCheck } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "#components/ui/card";
+import { formatTimelineTime } from "#lib/formatters/timeline-time";
 import type { TimelineEvent } from "#types/sections/maintenance";
-import { formatTimelineTime } from "./maintenance-utils";
 
 function TimelineIcon({ type }: { type: TimelineEvent["type"] }) {
 	switch (type) {
