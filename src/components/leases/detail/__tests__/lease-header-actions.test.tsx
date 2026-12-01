@@ -95,7 +95,7 @@ describe("the lease header's Renew and Terminate actions", () => {
 		expect(screen.getByRole("link", { name: "Edit Lease" })).toBeVisible();
 	});
 
-	it("Renew Lease opens the row menu's renew dialog, mounted only once opened", async () => {
+	it("Renew Lease opens the row menu's renew dialog", async () => {
 		const user = userEvent.setup();
 		render(header(ACTIVE_LEASE));
 		expect(screen.queryByRole("dialog")).not.toBeInTheDocument();

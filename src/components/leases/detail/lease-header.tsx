@@ -76,6 +76,7 @@ export function LeaseHeader({
 }: LeaseHeaderProps) {
 	const [cancelDialogOpen, setCancelDialogOpen] = useState(false);
 	const [renewOpen, setRenewOpen] = useState(false);
+	const [renewKey, setRenewKey] = useState(0);
 	const [terminateOpen, setTerminateOpen] = useState(false);
 	const headingRef = useRef<HTMLHeadingElement>(null);
 	const focusHeadingWhenEnded = useRef(false);
@@ -217,7 +218,10 @@ export function LeaseHeader({
 					<Button
 						variant="outline"
 						size="sm"
-						onClick={() => setRenewOpen(true)}
+						onClick={() => {
+							setRenewKey((key) => key + 1);
+							setRenewOpen(true);
+						}}
 					>
 						<RefreshCw className="size-4" aria-hidden="true" />
 						Renew Lease
@@ -241,10 +245,16 @@ export function LeaseHeader({
 					</Button>
 				)}
 			</div>
-			{/* The row menu's own dialogs. Renew mounts only while open, so its
-			    default end date recomputes from the current end_date each time. */}
-			{renewOpen && (
-				<RenewLeaseDialog open onOpenChange={setRenewOpen} lease={lease} />
+			{/* The row menu's own dialogs. Renew takes a new key on every open, so
+			    its default end date recomputes from the current end_date, and it
+			    stays mounted while closing, so it animates out like Terminate. */}
+			{(isActive || renewOpen) && (
+				<RenewLeaseDialog
+					key={renewKey}
+					open={renewOpen}
+					onOpenChange={setRenewOpen}
+					lease={lease}
+				/>
 			)}
 			{(isActive || terminateOpen) && (
 				<TerminateLeaseDialog
