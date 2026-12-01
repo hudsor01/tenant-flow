@@ -59,6 +59,17 @@ describe("the lease header's Renew and Terminate actions", () => {
 		renewMutation.mutateAsync.mockReset().mockResolvedValue(undefined);
 	});
 
+	it("wraps the heading and its badges rather than widening the page at 320px", () => {
+		render(header(ACTIVE_LEASE));
+		const heading = screen.getByRole("heading", { level: 2 });
+		// owner-reflow-320 caught a long property name beside "Active" and
+		// "Expires in 30 days" scrolling the page sideways (327px).
+		expect(heading.parentElement?.className).toContain("flex-wrap");
+		expect(heading.parentElement?.className).toContain("min-w-0");
+		expect(heading.className).toContain("min-w-0");
+		expect(heading.className).toContain("wrap-break-word");
+	});
+
 	it("an active lease offers Renew Lease before Edit Lease before Terminate Lease", () => {
 		render(header(ACTIVE_LEASE));
 		const renew = screen.getByRole("button", { name: "Renew Lease" });

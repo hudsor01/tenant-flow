@@ -129,8 +129,15 @@ export function LeaseHeader({
 
 	return (
 		<div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-			<div className="flex items-center gap-3">
-				<h2 ref={headingRef} tabIndex={-1} className="text-lg font-semibold">
+			{/* The heading and its badges wrap: at 320px a long property name
+			    beside "Active" and "Expires in 30 days" was wider than the row,
+			    and the page scrolled sideways. */}
+			<div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
+				<h2
+					ref={headingRef}
+					tabIndex={-1}
+					className="min-w-0 wrap-break-word text-lg font-semibold"
+				>
 					{leaseHeading(propertyName, unitName)}
 				</h2>
 				<Badge variant={statusConfig.variant}>{statusConfig.label}</Badge>
