@@ -43,7 +43,9 @@ export function formatTimelineTime(timestamp: string): string {
 function dayDistance(days: number): string {
 	if (days < 7) return formatCount(days, "day");
 	if (days < 30) return formatCount(Math.floor(days / 7), "week");
-	if (days < 365) return formatCount(Math.floor(days / 30), "month");
+	// At most 11 months: 360 to 364 days is not "12 months", and 365 is a year.
+	if (days < 365)
+		return formatCount(Math.min(11, Math.floor(days / 30)), "month");
 	return formatCount(Math.floor(days / 365), "year");
 }
 

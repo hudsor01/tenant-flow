@@ -87,7 +87,8 @@ describe("formatRelativeDay", () => {
 		[29, "4 weeks ago"],
 		[30, "1 month ago"],
 		[45, "1 month ago"],
-		[364, "12 months ago"],
+		[359, "11 months ago"],
+		[364, "11 months ago"],
 		[365, "1 year ago"],
 		[400, "1 year ago"],
 		[800, "2 years ago"],
@@ -102,7 +103,7 @@ describe("formatRelativeDay", () => {
 		[7, "In 1 week"],
 		[29, "In 4 weeks"],
 		[30, "In 1 month"],
-		[364, "In 12 months"],
+		[364, "In 11 months"],
 		[365, "In 1 year"],
 	])("labels %i days ahead %s", (days, label) => {
 		expect(formatRelativeDay(daysBefore(-days), NOW)).toBe(label);
