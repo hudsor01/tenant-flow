@@ -226,7 +226,10 @@ export function LeaseDetails({ id }: LeaseDetailsProps) {
 								events={timeline.events}
 								ledgerCapped={timeline.ledgerCapped}
 								isLoading={
-									history.isPending || (ledgerEnabled && ledger.isPending)
+									// isLoading, not isPending: a disabled or paused query
+									// stays pending, and the tab would never leave its
+									// skeleton.
+									history.isLoading || (ledgerEnabled && ledger.isLoading)
 								}
 								historyError={history.isError}
 								ledgerError={ledgerEnabled && ledger.isError}

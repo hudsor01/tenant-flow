@@ -402,6 +402,21 @@ describe("LeaseDetails", () => {
 			).not.toBeInTheDocument();
 		});
 
+		test("lists the lease's own events when the history query is disabled or paused", async () => {
+			// A disabled or offline-paused query stays pending without fetching;
+			// the tab must not wait on it forever.
+			queryState.history = {
+				...queryState.loaded(undefined),
+				isPending: true,
+				isLoading: false,
+			};
+			await openTimeline(LEASE_UUID);
+
+			const panel = screen.getByRole("tabpanel");
+			expect(panel.querySelectorAll('[data-slot="skeleton"]')).toHaveLength(0);
+			expect(within(panel).getByText("Lease Created")).toBeInTheDocument();
+		});
+
 		test("waits for the ledger of a tracked lease before listing events", async () => {
 			queryState.ledger = {
 				...queryState.loaded(undefined),
@@ -426,7 +441,7 @@ describe("LeaseDetails", () => {
 			expect(screen.getAllByText("Payment Received")).toHaveLength(20);
 			expect(
 				screen.getByText(
-					"Showing the 20 most recent ledger entries. The Ledger tab lists them all.",
+					"Showing the 20 most recent ledger events. The Ledger tab lists every entry.",
 				),
 			).toBeInTheDocument();
 		});

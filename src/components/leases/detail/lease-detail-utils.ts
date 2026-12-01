@@ -87,7 +87,14 @@ export type LeaseTimelineSource = Pick<
 >;
 
 /** The most ledger events the timeline shows; the Ledger tab lists them all. */
-const LEDGER_TIMELINE_LIMIT = 20;
+export const LEDGER_TIMELINE_LIMIT = 20;
+
+/** Statuses a lease has before (or instead of) any activation. */
+const NOT_YET_ACTIVE: ReadonlySet<string> = new Set([
+	"draft",
+	"pending_signature",
+	"inactive",
+]);
 
 type TimelineEventCopy = Pick<
 	LeaseTimelineEvent,
@@ -122,7 +129,7 @@ const LIFECYCLE_EVENTS: Record<LeaseLifecycleTitle, TimelineEventCopy> = {
 	"Lease activated": {
 		type: "activated",
 		title: "Lease Activated",
-		description: "Lease status set to Active",
+		description: "Lease became active",
 	},
 	"Signature request cancelled": {
 		type: "signature_cancelled",
@@ -241,12 +248,14 @@ export function generateTimelineEvents(
 		});
 	}
 
-	// No activation row: a lease that is active after both parties signed
-	// became active at the later signature. A lease set active by hand has no
-	// signatures and so no fallback.
+	// No activation row: a lease both parties signed became active at the
+	// later signature (the second signature activates it atomically), whatever
+	// it is now: one signed before the trigger and terminated or expired since
+	// keeps its activation. A lease set active by hand has no signatures and so
+	// no fallback; a draft or pending lease has had its signatures cleared.
 	if (
 		!recorded.has("activated") &&
-		lease.lease_status === "active" &&
+		!NOT_YET_ACTIVE.has(lease.lease_status) &&
 		lease.owner_signed_at &&
 		lease.tenant_signed_at
 	) {
@@ -323,11 +332,19 @@ export function generateTimelineEvents(
 	let ledgerEvents: LeaseTimelineEvent[] = [];
 	let ledgerCapped = false;
 	if (lease.ledger_start_date) {
+		// The opening line, unless a later entry reversed it: a voided opening
+		// balance is out of the Ledger tab's balance, so it is out of here too.
+		const reversedIds = new Set(
+			ledgerEntries.flatMap((entry) =>
+				entry.reversesId === null ? [] : [entry.reversesId],
+			),
+		);
 		const opening = ledgerEntries.find(
 			(entry) =>
 				entry.kind === "charge" &&
 				entry.type === "opening" &&
-				entry.reversesId === null,
+				entry.reversesId === null &&
+				!reversedIds.has(entry.id),
 		);
 		leaseEvents.push({
 			id: "ledger-started",

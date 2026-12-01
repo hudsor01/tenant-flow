@@ -134,6 +134,23 @@ describe("generateTimelineEvents", () => {
 		]);
 	});
 
+	it("keeps the activation of a signed lease that has since ended, but not of an unsigned one", () => {
+		for (const status of ["terminated", "expired", "ended"] as const) {
+			const { events } = generateTimelineEvents(
+				lease({ ...SIGNED, lease_status: status, end_date: "2026-10-01" }),
+			);
+			expect(events.find((e) => e.type === "activated")?.timestamp).toBe(
+				SIGNED.tenant_signed_at,
+			);
+		}
+		for (const status of ["draft", "pending_signature", "inactive"] as const) {
+			const { events } = generateTimelineEvents(
+				lease({ ...SIGNED, lease_status: status }),
+			);
+			expect(events.some((e) => e.type === "activated")).toBe(false);
+		}
+	});
+
 	it("puts an activation row above the signature recorded with it", () => {
 		const { events } = generateTimelineEvents(
 			lease({ ...SIGNED, lease_status: "active" }),
@@ -178,7 +195,7 @@ describe("generateTimelineEvents", () => {
 				id: "activity-a1",
 				type: "activated",
 				title: "Lease Activated",
-				description: "Lease status set to Active",
+				description: "Lease became active",
 				timestamp: at,
 			},
 		]);
@@ -263,7 +280,7 @@ describe("generateTimelineEvents", () => {
 				"Lease activated",
 				"activated",
 				"Lease Activated",
-				"Lease status set to Active",
+				"Lease became active",
 			],
 			[
 				"Signature request cancelled",
@@ -409,6 +426,30 @@ describe("generateTimelineEvents", () => {
 		expect(opening(-200)).toBe("Opening credit $200.00");
 		expect(opening(0)).toBe("Opening balance $0.00");
 		expect(opening(350.25)).toBe("Opening balance $350.25");
+	});
+
+	it("leaves out an opening balance that a later entry reversed", () => {
+		const { events } = generateTimelineEvents(
+			lease({ ledger_start_date: "2026-02-01" }),
+			[
+				entry("open", {
+					kind: "charge",
+					type: "opening",
+					amount: 500,
+					entryDate: "2026-02-01",
+				}),
+				entry("open-rev", {
+					kind: "charge",
+					type: "opening",
+					amount: -500,
+					reversesId: "open",
+					entryDate: "2026-02-02",
+				}),
+			],
+		);
+		expect(events.find((e) => e.id === "ledger-started")?.description).toBe(
+			"Rent charges are tracked from this date",
+		);
 	});
 
 	it("describes tracking with no opening balance as tracked from its date", () => {

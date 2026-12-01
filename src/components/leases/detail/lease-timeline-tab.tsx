@@ -15,6 +15,7 @@ import { cn } from "#lib/utils";
 import {
 	getTimelineColor,
 	getTimelineIcon,
+	LEDGER_TIMELINE_LIMIT,
 	type LeaseTimelineEvent,
 } from "./lease-detail-utils";
 
@@ -131,9 +132,7 @@ export function LeaseTimelineTab({
 			)}
 			{ledgerCapped && (
 				<p className={NOTE_CLASS}>
-					{
-						"Showing the 20 most recent ledger entries. The Ledger tab lists them all."
-					}
+					{`Showing the ${LEDGER_TIMELINE_LIMIT} most recent ledger events. The Ledger tab lists every entry.`}
 				</p>
 			)}
 		</TimelineCard>
