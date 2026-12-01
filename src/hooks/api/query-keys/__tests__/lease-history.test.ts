@@ -99,6 +99,13 @@ describe("leaseQueries.history", () => {
 		expect(leaseQueries.history("").enabled).toBe(false);
 	});
 
+	it("is disabled for a route param that is not a UUID", () => {
+		expect(leaseQueries.history("not-a-uuid").enabled).toBe(false);
+		expect(
+			leaseQueries.history("740fc428-0f55-4542-a8e5-8b215962b6af").enabled,
+		).toBe(true);
+	});
+
 	it.each([
 		[
 			"without its time",

@@ -16,8 +16,7 @@
  *      is_admin() is {authenticated}-scoped, so anon never evaluates it;
  *      authenticated keeps EXECUTE so RLS is unaffected.
  *      `log_lease_signature_activity` was later dropped by
- *      20261130200000_lease_lifecycle_activity.sql, or its prod-renamed
- *      successor.)
+ *      20261201004013_lease_lifecycle_activity.sql.)
  *   - 20260818031338_rate_limit_counters.sql
  *     (Phase 66.1 / RATE-02: revoke FROM PUBLIC, anon and authenticated on
  *      `check_rate_limit` and `cleanup_rate_limit_counters`, granting only
@@ -222,8 +221,8 @@ const REVOKED_FROM_ANON: Array<{
 // never pinned in this list: it `RETURNS trigger`, so PostgREST never exposed it
 // as an RPC -- an anon `.rpc()` probe returned PGRST202 regardless of the grant (a
 // tautology, not a real assertion). The function no longer exists: it had no
-// trigger and no caller, and 20261130200000_lease_lifecycle_activity.sql (or its
-// prod-renamed successor) dropped it.
+// trigger and no caller, and 20261201004013_lease_lifecycle_activity.sql
+// dropped it.
 
 /**
  * Functions also revoked from authenticated (the two IDOR fixes, plus the two

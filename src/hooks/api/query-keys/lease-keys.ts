@@ -9,6 +9,7 @@ import { handlePostgrestError } from "#lib/postgrest-error-handler";
 import { escapeOrValue, normalizeSearchInput } from "#lib/sanitize-search";
 import { requireSafeStorageObjectPath } from "#lib/storage-path";
 import { createClient } from "#lib/supabase/client";
+import { uuidSchema } from "#lib/validation/common";
 import type { PaginatedResponse } from "#types/api-contracts";
 import type { Lease, Property, Tenant, Unit } from "#types/core";
 import {
@@ -335,7 +336,9 @@ export const leaseQueries = {
 				return (data ?? []).map(mapLeaseLifecycleActivityRow);
 			},
 			...QUERY_CACHE_TIMES.DETAIL,
-			enabled: !!id,
+			// A UUID only, as rentLedgerQueries gates its RPC: a bogus route
+			// param would fail the uuid comparison (22P02) and be retried.
+			enabled: uuidSchema.safeParse(id).success,
 		}),
 
 	/**
