@@ -245,28 +245,25 @@ export function LeaseHeader({
 					</Button>
 				)}
 			</div>
-			{/* The row menu's own dialogs. Renew takes a new key on every open, so
-			    its default end date recomputes from the current end_date, and it
-			    stays mounted while closing, so it animates out like Terminate. */}
-			{(isActive || renewOpen) && (
-				<RenewLeaseDialog
-					key={renewKey}
-					open={renewOpen}
-					onOpenChange={setRenewOpen}
-					lease={lease}
-				/>
-			)}
-			{(isActive || terminateOpen) && (
-				<TerminateLeaseDialog
-					open={terminateOpen}
-					onOpenChange={setTerminateOpen}
-					lease={lease}
-					onSuccess={() => {
-						focusHeadingWhenEnded.current = true;
-						headingRef.current?.focus();
-					}}
-				/>
-			)}
+			{/* The row menu's own dialogs, always mounted so each animates out even
+			    when the refetch after a renew or terminate lands mid-close. Renew
+			    takes a new key on every open, so its default end date recomputes
+			    from the current end_date. */}
+			<RenewLeaseDialog
+				key={renewKey}
+				open={renewOpen}
+				onOpenChange={setRenewOpen}
+				lease={lease}
+			/>
+			<TerminateLeaseDialog
+				open={terminateOpen}
+				onOpenChange={setTerminateOpen}
+				lease={lease}
+				onSuccess={() => {
+					focusHeadingWhenEnded.current = true;
+					headingRef.current?.focus();
+				}}
+			/>
 		</div>
 	);
 }
