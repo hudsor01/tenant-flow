@@ -3,15 +3,15 @@ gsd_state_version: 1.0
 milestone: v10.0
 milestone_name: Claims Integrity + Canonical Feature Expansion
 status: executing
-last_updated: "2026-11-30T18:06:33.334Z"
-last_activity: 2026-11-30
-stopped_at: "Phase 66.2 merged 2026-11-09; QA fixes merged as #1140/#1141 (2026-11-30). Phases 66.3-66.7 inserted 2026-11-30 from the product audit. Phase 66.3 planned 2026-11-30 (12 plans, 5 waves, checker passed). Next: /gsd:execute-phase 66.3."
+last_updated: "2026-12-01T03:10:00.000Z"
+last_activity: 2026-12-01
+stopped_at: "Phase 66.2 merged 2026-11-09; QA fixes merged as #1140/#1141 (2026-11-30). Phases 66.3-66.7 inserted 2026-11-30 from the product audit. Phase 66.3 merged 2026-12-01 as #1142 (883862c2c; lease lifecycle trigger live as 20261201004013; export-report v153 + generate-pdf v148 redeployed). Owner waived the last two clean review cycles after 4. Follow-up branch fix/lease-activity-followups: activity entity index, ledger reversal dates, unit-label trim, UTC current_date drift. Next: the follow-ups, then /gsd:discuss-phase 66.4."
 progress:
   total_phases: 21
-  completed_phases: 9
-  total_plans: 99
-  completed_plans: 99
-  percent: 43
+  completed_phases: 10
+  total_plans: 111
+  completed_plans: 111
+  percent: 48
 ---
 
 <!--
