@@ -100,6 +100,7 @@ const chargeRow = {
 	reverses_id: null,
 	charge_id: null,
 	receipts_sum: "500.00",
+	created_at: "2026-07-01T05:00:03.120411+00:00",
 };
 
 const receiptRow = {
@@ -183,7 +184,12 @@ describe("mapLedgerEntryRow", () => {
 			reversesId: null,
 			chargeId: null,
 			receiptsSum: 500,
+			createdAt: "2026-07-01T05:00:03.120411+00:00",
 		});
+	});
+
+	it("reads a body without created_at (before 20261201040000) as null", () => {
+		expect(mapLedgerEntryRow(receiptRow).createdAt).toBeNull();
 	});
 
 	it("maps a receipt, labelling its type from the entry kind", () => {

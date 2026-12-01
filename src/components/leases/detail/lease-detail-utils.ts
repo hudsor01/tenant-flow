@@ -163,10 +163,14 @@ const END_STATUS_FALLBACKS = [
 function ledgerEvent(entry: LedgerEntryRow): LeaseTimelineEvent | null {
 	const amount = formatCurrency(Math.abs(entry.amount));
 	const base = { id: `ledger-${entry.id}`, timestamp: entry.entryDate };
+	// A reversal happened when it was written: a charge reversal's entryDate
+	// is the reversed charge's own date, and a receipt reversal's is the UTC
+	// day it was made.
+	const reversedAt = { ...base, timestamp: entry.createdAt ?? entry.entryDate };
 	if (entry.kind === "receipt") {
 		if (entry.reversesId !== null) {
 			return {
-				...base,
+				...reversedAt,
 				type: "payment_reversed",
 				title: "Payment Reversed",
 				description: `${amount} receipt reversed`,
@@ -183,7 +187,7 @@ function ledgerEvent(entry: LedgerEntryRow): LeaseTimelineEvent | null {
 	if (entry.reversesId !== null) {
 		const label = LEDGER_TYPE_LABELS[entry.type] ?? "Charge";
 		return {
-			...base,
+			...reversedAt,
 			type: "charge_reversed",
 			title: "Charge Reversed",
 			description: `${label} of ${amount} reversed`,

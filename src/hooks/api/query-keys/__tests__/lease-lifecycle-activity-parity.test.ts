@@ -29,11 +29,28 @@ function withoutComments(sql: string): string {
 		.join("\n");
 }
 
+/**
+ * The newest migration that (re)defines the trigger function: that body is
+ * the live one (20261201040000 replaced 20261201004013's trim).
+ */
+function latestDefinition(): string {
+	const files = readdirSync(MIGRATIONS)
+		.filter((f) => f.endsWith(".sql"))
+		.sort()
+		.filter((f) =>
+			readFileSync(join(MIGRATIONS, f), "utf8").includes(
+				"create or replace function public.log_lease_lifecycle_activity()",
+			),
+		);
+	expect(files.length).toBeGreaterThan(0);
+	return readFileSync(join(MIGRATIONS, files.at(-1) ?? ""), "utf8");
+}
+
 describe("log_lease_lifecycle_activity", () => {
 	const sql = migration("_lease_lifecycle_activity.sql");
 	const body = withoutComments(
 		/function public\.log_lease_lifecycle_activity\(\)[\s\S]*?\$function\$([\s\S]*?)\$function\$/.exec(
-			sql,
+			latestDefinition(),
 		)?.[1] ?? "",
 	);
 	const titles = [...body.matchAll(/(?:then|else) '([^']+)'/g)].map(
@@ -56,6 +73,17 @@ describe("log_lease_lifecycle_activity", () => {
 		expect(body).toContain(
 			"values (new.owner_user_id, 'leases', 'lease', new.id, v_title, v_description, now())",
 		);
+	});
+
+	it("trims the property and unit as String.prototype.trim does, never btrim", () => {
+		const jsWhitespace =
+			"[\\t\\n\\v\\f\\r \\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]";
+		expect(body).not.toContain("btrim(");
+		for (const column of ["v_property", "v_unit"]) {
+			expect(body).toContain(
+				`${column} := nullif(regexp_replace(${column}, '^${jsWhitespace}+|${jsWhitespace}+$', '', 'g'), '');`,
+			);
+		}
 	});
 
 	it("drops the orphan signature logger", () => {

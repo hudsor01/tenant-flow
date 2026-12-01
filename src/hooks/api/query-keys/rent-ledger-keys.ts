@@ -45,6 +45,12 @@ export interface LedgerSummary {
 export interface LedgerEntryRow extends LedgerEntry {
 	description: string | null;
 	method: string | null;
+	/**
+	 * When the row was written (get_lease_ledger since 20261201040000). A
+	 * reversal's entryDate is the reversed charge's date, so the lease
+	 * timeline dates a reversal by this instead. Null from an older body.
+	 */
+	createdAt: string | null;
 }
 
 /**
@@ -133,6 +139,7 @@ export function mapLedgerEntryRow(
 		reversesId: optionalString(raw, "reverses_id"),
 		chargeId: optionalString(raw, "charge_id"),
 		receiptsSum: toDollars(raw, "receipts_sum", 0),
+		createdAt: optionalString(raw, "created_at"),
 	};
 }
 
