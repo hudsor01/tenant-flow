@@ -96,13 +96,6 @@ export const LEDGER_TIMELINE_LIMIT = 20;
  */
 const SIGNING_ROW_WINDOW_MS = 60_000;
 
-/** Statuses a lease has before (or instead of) any activation. */
-const NOT_YET_ACTIVE: ReadonlySet<string> = new Set([
-	"draft",
-	"pending_signature",
-	"inactive",
-]);
-
 type TimelineEventCopy = Pick<
 	LeaseTimelineEvent,
 	"type" | "title" | "description"
@@ -156,21 +149,15 @@ const LIFECYCLE_EVENTS: Record<LeaseLifecycleTitle, TimelineEventCopy> = {
 };
 
 /**
- * The end-of-lease statuses whose event falls back to the lease's end_date
- * when no activity row records it (leases older than the lifecycle trigger).
- * Terminating sets end_date to the termination day.
+ * Each end-of-lease status and its activity title. Its event falls back to the
+ * lease's end_date when no activity row records it (leases older than the
+ * lifecycle trigger); terminating sets end_date to the termination day.
  */
-const END_STATUS_FALLBACKS = ["terminated", "expired", "ended"] as const;
-
-/** Each end-of-lease status's activity title, for its end_date fallback. */
-const END_STATUS_TITLES: Record<
-	(typeof END_STATUS_FALLBACKS)[number],
-	LeaseLifecycleTitle
-> = {
-	terminated: "Lease terminated",
-	expired: "Lease expired",
-	ended: "Lease ended",
-};
+const END_STATUS_FALLBACKS = [
+	["terminated", "Lease terminated"],
+	["expired", "Lease expired"],
+	["ended", "Lease ended"],
+] as const satisfies ReadonlyArray<readonly [string, LeaseLifecycleTitle]>;
 
 /** A ledger entry as its timeline event, or null for one the timeline omits. */
 function ledgerEvent(entry: LedgerEntryRow): LeaseTimelineEvent | null {
@@ -256,18 +243,15 @@ export function generateTimelineEvents(
 	}
 
 	// A lease both parties signed became active at the later signature (the
-	// second signature activates it atomically), whatever it is now: one signed
-	// before the trigger and terminated or expired since keeps its activation.
-	// Only an activation row from that signing (written in its transaction, so
-	// at or before it, within SIGNING_ROW_WINDOW_MS) replaces the fallback; a
-	// later row is a reactivation, beside it. A lease set active by hand has no
-	// signatures and so no fallback; a draft or pending lease has had its
-	// signatures cleared.
-	if (
-		!NOT_YET_ACTIVE.has(lease.lease_status) &&
-		lease.owner_signed_at &&
-		lease.tenant_signed_at
-	) {
+	// second signature activates it atomically), whatever its status is now:
+	// one signed before the trigger and since terminated, expired or set back
+	// to draft by hand keeps its activation (cancelling a send clears the
+	// signatures, so a lease never signed has none). Only an activation row
+	// from that signing (written in its transaction, so at or before it,
+	// within SIGNING_ROW_WINDOW_MS) replaces the fallback; a later row is a
+	// reactivation, beside it. A lease set active by hand has no signatures
+	// and so no fallback.
+	if (lease.owner_signed_at && lease.tenant_signed_at) {
 		const ownerTime = eventTime(lease.owner_signed_at);
 		const tenantTime = eventTime(lease.tenant_signed_at);
 		const signedTime = Math.max(ownerTime, tenantTime);
@@ -294,13 +278,13 @@ export function generateTimelineEvents(
 		}
 	}
 
-	for (const status of END_STATUS_FALLBACKS) {
+	for (const [status, title] of END_STATUS_FALLBACKS) {
 		if (
 			!recorded.has(status) &&
 			lease.lease_status === status &&
 			lease.end_date
 		) {
-			const copy = LIFECYCLE_EVENTS[END_STATUS_TITLES[status]];
+			const copy = LIFECYCLE_EVENTS[title];
 			leaseEvents.push({ id: status, ...copy, timestamp: lease.end_date });
 		}
 	}
@@ -370,12 +354,14 @@ export function generateTimelineEvents(
 			type: "ledger_started",
 			title: "Rent Tracking Started",
 			// A negative opening line is money the tenant had paid ahead (the
-			// track-since form takes one), so it reads as a credit, never as owed.
-			description: opening
-				? opening.amount < 0
+			// track-since form takes one), so it reads as a credit, never as owed;
+			// a zero line (tracking started with nothing owed) is no figure.
+			description:
+				opening && opening.amount < 0
 					? `Opening credit ${formatCurrency(-opening.amount)}`
-					: `Opening balance ${formatCurrency(opening.amount)}`
-				: "Rent charges are tracked from this date",
+					: opening && opening.amount > 0
+						? `Opening balance ${formatCurrency(opening.amount)}`
+						: "Rent charges are tracked from this date",
 			timestamp: lease.ledger_start_date,
 		});
 

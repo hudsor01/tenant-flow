@@ -134,8 +134,8 @@ describe("generateTimelineEvents", () => {
 		]);
 	});
 
-	it("keeps the activation of a signed lease that has since ended, but not of an unsigned one", () => {
-		for (const status of ["terminated", "expired", "ended"] as const) {
+	it("keeps the activation of a signed lease whatever its status now, but invents none unsigned", () => {
+		for (const status of ["terminated", "expired", "ended", "draft"] as const) {
 			const { events } = generateTimelineEvents(
 				lease({ ...SIGNED, lease_status: status, end_date: "2026-10-01" }),
 			);
@@ -143,9 +143,9 @@ describe("generateTimelineEvents", () => {
 				SIGNED.tenant_signed_at,
 			);
 		}
-		for (const status of ["draft", "pending_signature", "inactive"] as const) {
+		for (const status of ["draft", "pending_signature"] as const) {
 			const { events } = generateTimelineEvents(
-				lease({ ...SIGNED, lease_status: status }),
+				lease({ lease_status: status }),
 			);
 			expect(events.some((e) => e.type === "activated")).toBe(false);
 		}
@@ -442,7 +442,7 @@ describe("generateTimelineEvents", () => {
 				}),
 			]).events.find((e) => e.id === "ledger-started")?.description;
 		expect(opening(-200)).toBe("Opening credit $200.00");
-		expect(opening(0)).toBe("Opening balance $0.00");
+		expect(opening(0)).toBe("Rent charges are tracked from this date");
 		expect(opening(350.25)).toBe("Opening balance $350.25");
 	});
 
