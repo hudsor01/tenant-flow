@@ -2,7 +2,7 @@
 
 import { AlertTriangle, RefreshCw, XCircle } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { RenewLeaseDialog } from "#components/leases/dialogs/renew-lease-dialog";
 import { TerminateLeaseDialog } from "#components/leases/dialogs/terminate-lease-dialog";
@@ -86,16 +86,6 @@ export function LeaseHeader({
 	// The stored status, as the leases list's row menu reads it: an active
 	// lease near its end (shown "Expiring") is the one most in need of renewal.
 	const isActive = lease.lease_status === "active";
-
-	// A terminate from here unmounts its own trigger once the detail refetches,
-	// and the dialog returns focus to that trigger on close: the focus would
-	// fall to <body>. Hand it to the heading when the lease stops being active.
-	useEffect(() => {
-		if (!isActive && focusHeadingWhenEnded.current) {
-			focusHeadingWhenEnded.current = false;
-			headingRef.current?.focus();
-		}
-	}, [isActive]);
 
 	const daysUntilExpiry = getDaysUntilExpiry(lease.end_date);
 	const isExpiringSoon =
@@ -259,11 +249,18 @@ export function LeaseHeader({
 				open={terminateOpen}
 				onOpenChange={setTerminateOpen}
 				lease={lease}
-				// The dialog's focus trap is still active here, so focusing now
-				// would be undone; the effect above moves focus once the
-				// refetched lease is no longer active.
+				// A terminate from here removes its own trigger once the detail
+				// refetches, so returning focus there would drop it to <body>.
+				// The heading takes it, once the dialog has closed and released
+				// its focus trap, whenever the refetch lands.
 				onSuccess={() => {
 					focusHeadingWhenEnded.current = true;
+				}}
+				onCloseAutoFocus={(event) => {
+					if (!focusHeadingWhenEnded.current) return;
+					focusHeadingWhenEnded.current = false;
+					event.preventDefault();
+					headingRef.current?.focus();
 				}}
 			/>
 		</div>
