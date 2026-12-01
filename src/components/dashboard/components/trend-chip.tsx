@@ -25,10 +25,17 @@ export function MetricTrendChip({
 	trend,
 	unit,
 	noPriorText,
+	higherIsWorse = false,
 }: {
 	trend: MetricTrend | null | undefined;
 	unit: TrendUnit;
 	noPriorText: string;
+	/**
+	 * A metric where a rise is the bad news (open maintenance): a rise takes
+	 * the warning colour and a fall the success colour. Otherwise a fall is
+	 * the warning.
+	 */
+	higherIsWorse?: boolean;
 }) {
 	if (!trend) return null;
 	const chip = describeTrend(trend, unit, noPriorText);
@@ -43,10 +50,12 @@ export function MetricTrendChip({
 		);
 	}
 	if (chip.kind === "change") {
+		const worse = trend.trend === (higherIsWorse ? "up" : "down");
+		const better = trend.trend === (higherIsWorse ? "down" : "up");
 		return (
 			<StatTrend
-				trend={trend.trend === "stable" ? "neutral" : trend.trend}
-				className={cn(trend.trend === "down" && "text-warning-text!")}
+				trend={better ? "up" : worse ? "down" : "neutral"}
+				className={cn(worse && "text-warning-text!")}
 			>
 				<TrendArrow direction={trend.trend} />
 				<span>{chip.figure}</span>

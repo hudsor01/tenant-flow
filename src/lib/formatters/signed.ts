@@ -1,5 +1,5 @@
 /** The U+2212 typographic minus the trend figures use (not hyphen-minus). */
-export const TYPOGRAPHIC_MINUS = String.fromCharCode(0x2212);
+const TYPOGRAPHIC_MINUS = String.fromCharCode(0x2212);
 
 /**
  * A signed figure to one decimal, as the analytics overview's change lines and

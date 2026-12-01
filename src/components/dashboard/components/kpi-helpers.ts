@@ -81,7 +81,7 @@ export type TrendChip =
 	  };
 
 /** "vs. 30 days ago": the trend's earlier day, counted back from its later. */
-export function trendWindowLabel(days: number): string {
+function trendWindowLabel(days: number): string {
 	return `vs. ${formatCount(days, "day")} ago`;
 }
 
@@ -215,6 +215,8 @@ export interface KpiTileConfig {
 	trend: MetricTrend | null;
 	trendUnit: TrendUnit;
 	noPriorText: string;
+	/** A rise is the bad news (open maintenance); see MetricTrendChip. */
+	higherIsWorse?: boolean;
 	sparkline: {
 		data: TimeSeriesDataPoint[];
 		trend: TrendDirection;

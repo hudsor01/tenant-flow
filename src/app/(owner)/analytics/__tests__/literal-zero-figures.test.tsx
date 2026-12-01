@@ -88,11 +88,12 @@ function revenue(
 }
 
 function openTrend(change: number, window: MetricTrend["window"]): MetricTrend {
+	const previous = 3 - change;
 	return {
-		current: 2,
-		previous: 2 - change,
+		current: 3,
+		previous,
 		change,
-		percentChange: null,
+		percentChange: previous === 0 ? null : (change / previous) * 100,
 		trend: change > 0 ? "up" : change < 0 ? "down" : "stable",
 		window,
 	};
@@ -105,7 +106,7 @@ function maintenanceLine(): HTMLElement | null {
 			t.querySelector("[data-slot=stat-label]")?.textContent ===
 			"Open Maintenance",
 	);
-	return (tile?.querySelector("[data-slot=stat-description] span") ??
+	return (tile?.querySelector("[data-slot=stat-trend]") ??
 		null) as HTMLElement | null;
 }
 
@@ -215,19 +216,20 @@ describe("analytics overview stat cards", () => {
 		]);
 	});
 
-	// The open-maintenance line said "from last week" over get_dashboard_data_v2's
-	// 30-day comparison (66.2-39 part P); it states the trend's own window.
+	// The open-maintenance line goes through the dashboard's chip too (FIX-03),
+	// so both surfaces word its change alike; a rise is the warning there.
 	it.each([
-		[2, "+2 vs. 30 days ago", "text-warning-text"],
-		[-1, "−1 vs. 30 days ago", "text-success-text"],
-		[0, "Unchanged vs. 30 days ago", "text-muted-foreground"],
+		[1, "+50%vs. 30 days ago", "text-warning-text!"],
+		[-1, "\u221225%vs. 30 days ago", "text-success-text"],
+		[0, "Unchangedvs. 30 days ago", "text-muted-foreground"],
+		[3, "None open 30 days ago", "text-muted-foreground"],
 	])(
-		"state open maintenance's change of %s over its window",
+		"state open maintenance's change of %s as the dashboard does",
 		(change, text, tone) => {
 			renderCards({ maintenanceTrend: openTrend(change, WINDOW) });
 			const line = maintenanceLine();
 			expect(line?.textContent).toBe(text);
-			expect(line?.className).toBe(tone);
+			expect(line?.className).toContain(tone);
 			expect(document.body.textContent).not.toMatch(/last week/);
 		},
 	);
@@ -332,6 +334,14 @@ describe("expenses stats", () => {
 		expect(value?.textContent).toBe("+0.1%");
 		expect(value?.className).toContain("text-destructive-text");
 		expect(indicator?.getAttribute("data-color")).toBe("destructive");
+	});
+
+	it("print a fall that rounds to 0.1 as a figure, like the rise", () => {
+		renderStats({ status: "ready", change: -0.05, priorPeriod: PRIOR });
+		const { value, indicator } = yoyTile();
+		expect(value?.textContent).toBe("−0.1%");
+		expect(value?.className).toContain("text-success-text");
+		expect(indicator?.getAttribute("data-color")).toBe("success");
 	});
 
 	it("print a fall to one decimal with the typographic minus", () => {

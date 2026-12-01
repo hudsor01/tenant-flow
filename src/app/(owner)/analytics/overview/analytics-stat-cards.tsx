@@ -1,5 +1,4 @@
 import { Building2, DollarSign, Users, Wrench } from "lucide-react";
-import { trendWindowLabel } from "#components/dashboard/components/kpi-helpers";
 import { MetricTrendChip } from "#components/dashboard/components/trend-chip";
 import { BlurFade } from "#components/ui/blur-fade";
 import { BorderBeam } from "#components/ui/border-beam";
@@ -11,17 +10,16 @@ import {
 	StatLabel,
 	StatValue,
 } from "#components/ui/stat";
-import { TYPOGRAPHIC_MINUS } from "#lib/formatters/signed";
-import { windowDays } from "#lib/stated-window";
-import type { DateWindow, MetricTrend } from "#types/analytics";
+import type { MetricTrend } from "#types/analytics";
 
 /**
- * The overview's four headline figures. Occupancy and scheduled rent carry
- * the dashboard KPI tiles' own trends (get_dashboard_data_v2's
+ * The overview's four headline figures. Occupancy, scheduled rent and open
+ * maintenance carry the dashboard KPI tiles' own trends (get_dashboard_data_v2's
  * `metricTrends`, over the window each states, 20261110123118) through the
  * dashboard's own chip, so the two surfaces word a change alike (FIX-03):
- * occupancy in percentage points, scheduled rent in percent, "Unchanged
- * vs. 30 days ago" for a change that rounds to zero. Before that migration
+ * occupancy in percentage points, the others in percent (a rise in open
+ * maintenance in the warning colour), "Unchanged vs. 30 days ago" for a
+ * change that rounds to zero. Before that migration
  * the server states no window, so the chip says the change is unavailable.
  */
 interface AnalyticsStatCardsProps {
@@ -50,49 +48,6 @@ interface AnalyticsStatCardsProps {
 	 * payload carries none.
 	 */
 	revenueTrend: MetricTrend | null | undefined;
-}
-
-/** "vs. 30 days ago", as the dashboard's chips say it: the window's first day. */
-function since(window: DateWindow): string {
-	return trendWindowLabel(windowDays(window));
-}
-
-/**
- * The open-maintenance line: the change in open requests over the trend's own
- * window ("+2 vs. 30 days ago"). It said "from last week" over a 30-day
- * comparison. A count, so a whole number; more open is the warning colour.
- */
-function MaintenanceChange({
-	trend,
-}: {
-	trend: MetricTrend | null | undefined;
-}) {
-	if (!trend) return null;
-	if (trend.window === null) {
-		return (
-			<StatDescription>
-				<span className="text-muted-foreground">Change unavailable</span>
-			</StatDescription>
-		);
-	}
-	const change = Math.round(trend.change);
-	const window = since(trend.window);
-	if (change === 0) {
-		return (
-			<StatDescription>
-				<span className="text-muted-foreground">{`Unchanged ${window}`}</span>
-			</StatDescription>
-		);
-	}
-	const figure =
-		change > 0 ? `+${change}` : `${TYPOGRAPHIC_MINUS}${Math.abs(change)}`;
-	return (
-		<StatDescription>
-			<span className={change < 0 ? "text-success-text" : "text-warning-text"}>
-				{`${figure} ${window}`}
-			</span>
-		</StatDescription>
-	);
 }
 
 export function AnalyticsStatCards({
@@ -214,7 +169,12 @@ export function AnalyticsStatCards({
 						<StatIndicator variant="icon" color="warning">
 							<Wrench />
 						</StatIndicator>
-						<MaintenanceChange trend={maintenanceTrend} />
+						<MetricTrendChip
+							trend={maintenanceTrend}
+							unit="percent"
+							noPriorText="None open"
+							higherIsWorse
+						/>
 					</Stat>
 				</BlurFade>
 			</div>

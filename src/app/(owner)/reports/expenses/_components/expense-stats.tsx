@@ -57,7 +57,12 @@ function YearOverYearTile({
 			</Stat>
 		);
 	}
-	const rounded = Math.round(yearOverYear.change * 10) / 10;
+	// Rounded on its size, so a fall of 0.05% prints like a rise of 0.05%
+	// (Math.round sends -0.5 to -0).
+	const rounded =
+		(Math.sign(yearOverYear.change) *
+			Math.round(Math.abs(yearOverYear.change) * 10)) /
+		10;
 	// FIX-03: a change that rounds to 0.0 is a word, never 0.0%.
 	if (rounded === 0) {
 		return (

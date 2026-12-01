@@ -274,6 +274,7 @@ export function buildKpiTileConfigs(
 			trend: maintenanceTrend,
 			trendUnit: "percent",
 			noPriorText: "None open",
+			higherIsWorse: true,
 			sparkline: null,
 			waveDelay: 4,
 		},
@@ -347,6 +348,7 @@ function KpiTile({ tile }: { tile: KpiTileConfig }) {
 				trend={tile.trend}
 				unit={tile.trendUnit}
 				noPriorText={tile.noPriorText}
+				higherIsWorse={tile.higherIsWorse ?? false}
 			/>
 			{tile.description ? (
 				<StatDescription>{tile.description}</StatDescription>

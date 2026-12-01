@@ -520,8 +520,13 @@ describe("KpiBentoRow", () => {
 		]);
 	});
 
-	it("down-trend override class applied to Open Maintenance StatTrend", () => {
-		render(
+	it("colours open maintenance's fall as good news and its rise as the warning", () => {
+		const warning = /(?:^|\s)text-warning-text!(?:\s|$)/;
+		const maintenanceChip = () =>
+			screen
+				.getAllByRole("listitem")[3]
+				?.querySelector("[data-slot=stat-trend]");
+		const { rerender } = render(
 			<KpiBentoRow
 				isLoading={false}
 				stats={mockStats}
@@ -529,9 +534,28 @@ describe("KpiBentoRow", () => {
 				timeSeries={mockTimeSeries}
 			/>,
 		);
-		const items = screen.getAllByRole("listitem");
-		const trend = items[3]?.querySelector("[data-slot=stat-trend]");
-		expect(trend?.className).toMatch(/(?:^|\s)text-warning-text!(?:\s|$)/);
+		// Fewer open requests than 30 days ago.
+		expect(maintenanceChip()?.className).not.toMatch(warning);
+		expect(maintenanceChip()?.className).toContain("text-success-text");
+
+		rerender(
+			<KpiBentoRow
+				isLoading={false}
+				stats={mockStats}
+				metricTrends={{
+					...mockTrends,
+					openMaintenance: makeTrend({ trend: "up", percentChange: 25 }),
+					monthlyRevenue: makeTrend({ trend: "down", percentChange: -5 }),
+				}}
+				timeSeries={mockTimeSeries}
+			/>,
+		);
+		expect(maintenanceChip()?.className).toMatch(warning);
+		// Scheduled rent keeps the usual reading: its fall is the warning.
+		const rentChip = screen
+			.getAllByRole("listitem")[0]
+			?.querySelector("[data-slot=stat-trend]");
+		expect(rentChip?.className).toMatch(warning);
 	});
 
 	it("sparkline-data-too-thin guard: data length 1 → no sparkline", async () => {
