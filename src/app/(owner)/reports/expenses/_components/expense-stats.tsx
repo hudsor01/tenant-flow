@@ -9,6 +9,10 @@ import {
 	StatValue,
 } from "#components/ui/stat";
 import { formatDateWindow } from "#lib/formatters/date";
+import {
+	formatSignedOneDecimal,
+	roundHalfAwayFromZero,
+} from "#lib/formatters/signed";
 import { formatCurrency } from "#lib/utils/currency";
 import type { ExpenseYearOverYear } from "#types/analytics";
 
@@ -24,7 +28,6 @@ interface ExpenseStatsProps {
 }
 
 /** The U+2212 typographic minus the other trend figures use. */
-const MINUS = String.fromCharCode(0x2212);
 
 /**
  * The year to date against the same dates a year earlier (get_expense_summary,
@@ -57,12 +60,7 @@ function YearOverYearTile({
 			</Stat>
 		);
 	}
-	// Rounded on its size, so a fall of 0.05% prints like a rise of 0.05%
-	// (Math.round sends -0.5 to -0).
-	const rounded =
-		(Math.sign(yearOverYear.change) *
-			Math.round(Math.abs(yearOverYear.change) * 10)) /
-		10;
+	const rounded = roundHalfAwayFromZero(yearOverYear.change, 1);
 	// FIX-03: a change that rounds to 0.0 is a word, never 0.0%.
 	if (rounded === 0) {
 		return (
@@ -87,8 +85,7 @@ function YearOverYearTile({
 			<StatValue
 				className={`flex items-baseline ${rose ? "text-destructive-text" : "text-success-text"}`}
 			>
-				{rose ? "+" : MINUS}
-				{Math.abs(rounded).toFixed(1)}%
+				{formatSignedOneDecimal(yearOverYear.change)}%
 			</StatValue>
 			<StatIndicator variant="icon" color={rose ? "destructive" : "success"}>
 				{rose ? <TrendingUp /> : <TrendingDown />}

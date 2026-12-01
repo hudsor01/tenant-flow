@@ -14,7 +14,10 @@
 
 import type { ChartConfig } from "#components/ui/chart";
 import { formatCount } from "#lib/formatters/count";
-import { formatSignedOneDecimal } from "#lib/formatters/signed";
+import {
+	formatSignedOneDecimal,
+	roundHalfAwayFromZero,
+} from "#lib/formatters/signed";
 import { windowDays } from "#lib/stated-window";
 import type { MetricTrend, TimeSeriesDataPoint } from "#types/analytics";
 import type { DashboardStats } from "#types/stats";
@@ -40,10 +43,7 @@ type TrendDirection = MetricTrend["trend"];
 export function formatTrendPercent(percentChange: number): string {
 	// For a direct caller: describeTrend never passes a non-finite value.
 	if (!Number.isFinite(percentChange)) return "0%";
-	// Halves round away from zero on both sides (Math.round sends -0.5 to
-	// -0), so a fall reads like a rise of the same size.
-	const rounded =
-		Math.sign(percentChange) * Math.round(Math.abs(percentChange));
+	const rounded = roundHalfAwayFromZero(percentChange, 0);
 	// String.fromCharCode(0x2212) is the U+2212 typographic minus — distinct
 	// from the hyphen-minus emitted by `String(-3)` (U+002D). 03-UI-SPEC § 4.3
 	// pins the minus character so trend chips look like body copy, not code.
@@ -100,8 +100,7 @@ export function describeTrend(
 	// FIX-03: a change that rounds to zero at the printed precision (0.04 pts,
 	// 0.4%) is unchanged too, never "+0.0 pts" or "0%".
 	if (unit === "points") {
-		// Rounded on its size, so -0.05 and +0.05 pts both print a figure.
-		const points = Math.round(Math.abs(trend.change) * 10) / 10;
+		const points = Math.abs(roundHalfAwayFromZero(trend.change, 1));
 		if (points === 0) {
 			return { kind: "unchanged", windowLabel };
 		}
@@ -124,7 +123,7 @@ export function describeTrend(
 			text: `${noPriorText} ${formatCount(days, "day")} ago`,
 		};
 	}
-	const pct = Math.round(Math.abs(percent));
+	const pct = Math.abs(roundHalfAwayFromZero(percent, 0));
 	if (pct === 0) return { kind: "unchanged", windowLabel };
 	return {
 		kind: "change",

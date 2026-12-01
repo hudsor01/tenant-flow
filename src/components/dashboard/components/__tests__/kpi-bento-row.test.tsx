@@ -551,6 +551,8 @@ describe("KpiBentoRow", () => {
 			/>,
 		);
 		expect(maintenanceChip()?.className).toMatch(warning);
+		// The direction stays the arrow's; only the colour reads it as bad news.
+		expect(maintenanceChip()?.getAttribute("data-trend")).toBe("up");
 		// Scheduled rent keeps the usual reading: its fall is the warning.
 		const rentChip = screen
 			.getAllByRole("listitem")[0]

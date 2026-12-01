@@ -50,12 +50,17 @@ export function MetricTrendChip({
 		);
 	}
 	if (chip.kind === "change") {
+		// data-trend keeps the direction the arrow shows; the colour says
+		// whether that direction is good news.
 		const worse = trend.trend === (higherIsWorse ? "up" : "down");
 		const better = trend.trend === (higherIsWorse ? "down" : "up");
 		return (
 			<StatTrend
-				trend={better ? "up" : worse ? "down" : "neutral"}
-				className={cn(worse && "text-warning-text!")}
+				trend={trend.trend === "stable" ? "neutral" : trend.trend}
+				className={cn(
+					worse && "text-warning-text!",
+					better && higherIsWorse && "text-success-text!",
+				)}
 			>
 				<TrendArrow direction={trend.trend} />
 				<span>{chip.figure}</span>
