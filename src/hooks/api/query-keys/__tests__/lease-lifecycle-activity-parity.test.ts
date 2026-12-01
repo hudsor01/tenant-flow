@@ -31,7 +31,7 @@ function withoutComments(sql: string): string {
 
 /**
  * The newest migration that (re)defines the trigger function: that body is
- * the live one (20261201040000 replaced 20261201004013's trim).
+ * the live one (20261201125304 replaced 20261201004013's trim).
  */
 function latestDefinition(): string {
 	const files = readdirSync(MIGRATIONS)

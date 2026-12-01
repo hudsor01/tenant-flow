@@ -46,7 +46,7 @@ export interface LedgerEntryRow extends LedgerEntry {
 	description: string | null;
 	method: string | null;
 	/**
-	 * When the row was written (get_lease_ledger since 20261201040000). A
+	 * When the row was written (get_lease_ledger since 20261201125304). A
 	 * reversal's entryDate is the reversed charge's date, so the lease
 	 * timeline dates a reversal by this instead. Null from an older body.
 	 */

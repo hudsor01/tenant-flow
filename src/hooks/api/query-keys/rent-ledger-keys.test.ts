@@ -188,7 +188,7 @@ describe("mapLedgerEntryRow", () => {
 		});
 	});
 
-	it("reads a body without created_at (before 20261201040000) as null", () => {
+	it("reads a body without created_at (before 20261201125304) as null", () => {
 		expect(mapLedgerEntryRow(receiptRow).createdAt).toBeNull();
 	});
 
