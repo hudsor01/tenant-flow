@@ -520,6 +520,30 @@ describe("generateTimelineEvents", () => {
 		]);
 	});
 
+	it("keeps a reversal at its entry date when its createdAt does not parse", () => {
+		const { events } = generateTimelineEvents(
+			lease({ ledger_start_date: "2026-02-01" }),
+			[
+				entry("pay", {
+					kind: "receipt",
+					type: "receipt",
+					entryDate: "2026-09-01",
+				}),
+				entry("pay-rev", {
+					kind: "receipt",
+					type: "receipt",
+					amount: -1500,
+					reversesId: "pay",
+					entryDate: "2026-09-15",
+					createdAt: "not a time",
+				}),
+			],
+		);
+		expect(events.find((e) => e.id === "ledger-pay-rev")?.timestamp).toBe(
+			"2026-09-15",
+		);
+	});
+
 	it("describes tracking with no opening balance as tracked from its date", () => {
 		const { events } = generateTimelineEvents(
 			lease({ ledger_start_date: "2026-02-01" }),

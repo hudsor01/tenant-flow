@@ -2,10 +2,10 @@
 gsd_state_version: 1.0
 milestone: v10.0
 milestone_name: Claims Integrity + Canonical Feature Expansion
-status: executing
+status: ready_to_plan
 last_updated: "2026-12-01T03:10:00.000Z"
 last_activity: 2026-12-01
-stopped_at: "Phase 66.2 merged 2026-11-09; QA fixes merged as #1140/#1141 (2026-11-30). Phases 66.3-66.7 inserted 2026-11-30 from the product audit. Phase 66.3 merged 2026-12-01 as #1142 (883862c2c; lease lifecycle trigger live as 20261201004013; export-report v153 + generate-pdf v148 redeployed). Owner waived the last two clean review cycles after 4. Follow-up branch fix/lease-activity-followups: activity entity index, ledger reversal dates, unit-label trim, UTC current_date drift. Next: the follow-ups, then /gsd:discuss-phase 66.4."
+stopped_at: "Phase 66.3 merged 2026-12-01 as #1142 (883862c2c; lease lifecycle trigger live as 20261201004013; export-report v153 + generate-pdf v148 redeployed). Owner waived the last two clean review cycles after 4. Follow-ups: ledger reversal dates and unit-label trim applied as 20261201125304 (PR #1153); the activity entity index already existed (idx_activity_entity_created_at). Still open: the UTC current_date drift (to be its own phase). Next: merge #1153, then /gsd:discuss-phase 66.4."
 progress:
   total_phases: 21
   completed_phases: 10
@@ -65,12 +65,15 @@ See: .planning/PROJECT.md
 
 **Core value (v10.0):** Every claim sold on the marketing surface is delivered end-to-end in the product, the built-but-unshipped backend becomes user-facing features, and the canonical landlord feature set ships within Next.js 16 idioms — extending, never violating, the landlord-only / no-rent-facilitation / tenants-are-records positioning. Grounded in the 2026-07-19 full feature audit (4 confirmed claims gaps + orphaned backend + canonical feature roadmap).
 
-**Current focus:** Phase 66.2 — tailwind-v4-and-shadcn-ui-canonical-remediation
+**Current focus:** Phase 66.4 — record any expense (next to discuss)
 
 ## Current Position
 
-Phase: 66.2 (tailwind-v4-and-shadcn-ui-canonical-remediation) — EXECUTING
-Plan: 39 of 39
+Phase: 66.3 (lease-and-analytics-fixes) — COMPLETE, merged 2026-12-01 as #1142; follow-ups PR #1153
+Plan: 12 of 12
+Status: Next is Phase 66.4 (discuss). The UTC current_date drift is to become its own phase.
+
+Phase 66.2 (history, merged 2026-11-09 as #1057):
 Status: PR open for the merge gates; the owner merges (2026-11-09). Re-frozen after perfect-PR
 cycle 3 (70 kept findings on `3977aa58d`) and fix round 4 (232 commits, Parts 1-8, 5b-5d, 8b-8o,
 `ae038ed02`, `7f6fcc67c`): code state `7f6fcc67c` (`.planning/tailwind-shadcn/audit/f39/freeze.json`);

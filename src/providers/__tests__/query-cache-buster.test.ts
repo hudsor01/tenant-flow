@@ -31,9 +31,10 @@
  * dashboard payload lost the overview's separate windowed trends and the
  * financial page's breakdown rows their always-null `change` (66.3 FIX-03,
  * v16); rentLedgerQueries.entries' rows gained `createdAt`, which dates a
- * reversal on the lease timeline (v17). An entry persisted under an older buster would be read back by the new
- * pages as neither shape and drawn as an empty or $0 report until the refetch
- * landed. The buster is module-private, so this reads the source.
+ * reversal on the lease timeline (v17). An entry persisted under an older
+ * buster would be read back by the new pages as neither shape and drawn as an
+ * empty or $0 report until the refetch landed. The buster is module-private,
+ * so this reads the source.
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
