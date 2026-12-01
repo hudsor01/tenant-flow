@@ -182,8 +182,9 @@ describe("generateTimelineEvents", () => {
 		]);
 	});
 
-	it("lets an activation row win over the signature fallback", () => {
-		const at = local(2026, 1, 9);
+	it("lets the signing's own activation row win over the signature fallback", () => {
+		// Written in the signing transaction: at the second signature's time.
+		const at = SIGNED.tenant_signed_at;
 		const { events } = generateTimelineEvents(
 			lease({ ...SIGNED, lease_status: "active" }),
 			[],
@@ -198,6 +199,23 @@ describe("generateTimelineEvents", () => {
 				description: "Lease became active",
 				timestamp: at,
 			},
+		]);
+	});
+
+	it("keeps the signing's activation beside a later reactivation row", () => {
+		const reactivated = local(2026, 3, 2);
+		const { events } = generateTimelineEvents(
+			lease({ ...SIGNED, lease_status: "active" }),
+			[],
+			[row("a1", "Lease activated", reactivated)],
+		);
+		expect(
+			events
+				.filter((e) => e.type === "activated")
+				.map((e) => [e.id, e.timestamp]),
+		).toEqual([
+			["activity-a1", reactivated],
+			["activated", SIGNED.tenant_signed_at],
 		]);
 	});
 

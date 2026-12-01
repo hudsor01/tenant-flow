@@ -259,9 +259,11 @@ export function LeaseHeader({
 				open={terminateOpen}
 				onOpenChange={setTerminateOpen}
 				lease={lease}
+				// The dialog's focus trap is still active here, so focusing now
+				// would be undone; the effect above moves focus once the
+				// refetched lease is no longer active.
 				onSuccess={() => {
 					focusHeadingWhenEnded.current = true;
-					headingRef.current?.focus();
 				}}
 			/>
 		</div>

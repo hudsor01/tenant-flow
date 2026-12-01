@@ -89,6 +89,13 @@ export type LeaseTimelineSource = Pick<
 /** The most ledger events the timeline shows; the Ledger tab lists them all. */
 export const LEDGER_TIMELINE_LIMIT = 20;
 
+/**
+ * How long after the second signature an activation row still counts as that
+ * signing's own: the row is written in the signing transaction, so its time is
+ * the transaction's, a little before or at the signature column's.
+ */
+const SIGNING_ROW_WINDOW_MS = 60_000;
+
 /** Statuses a lease has before (or instead of) any activation. */
 const NOT_YET_ACTIVE: ReadonlySet<string> = new Set([
 	"draft",
@@ -248,20 +255,32 @@ export function generateTimelineEvents(
 		});
 	}
 
-	// No activation row: a lease both parties signed became active at the
-	// later signature (the second signature activates it atomically), whatever
-	// it is now: one signed before the trigger and terminated or expired since
-	// keeps its activation. A lease set active by hand has no signatures and so
-	// no fallback; a draft or pending lease has had its signatures cleared.
+	// A lease both parties signed became active at the later signature (the
+	// second signature activates it atomically), whatever it is now: one signed
+	// before the trigger and terminated or expired since keeps its activation.
+	// Only an activation row from that signing (written in its transaction, so
+	// at or before it, within SIGNING_ROW_WINDOW_MS) replaces the fallback; a
+	// later row is a reactivation, beside it. A lease set active by hand has no
+	// signatures and so no fallback; a draft or pending lease has had its
+	// signatures cleared.
 	if (
-		!recorded.has("activated") &&
 		!NOT_YET_ACTIVE.has(lease.lease_status) &&
 		lease.owner_signed_at &&
 		lease.tenant_signed_at
 	) {
 		const ownerTime = eventTime(lease.owner_signed_at);
 		const tenantTime = eventTime(lease.tenant_signed_at);
-		if (!Number.isNaN(ownerTime) && !Number.isNaN(tenantTime)) {
+		const signedTime = Math.max(ownerTime, tenantTime);
+		const signingRowRecorded = lifecycle.some(
+			(row) =>
+				LIFECYCLE_EVENTS[row.title].type === "activated" &&
+				eventTime(row.created_at) <= signedTime + SIGNING_ROW_WINDOW_MS,
+		);
+		if (
+			!signingRowRecorded &&
+			!Number.isNaN(ownerTime) &&
+			!Number.isNaN(tenantTime)
+		) {
 			leaseEvents.push({
 				id: "activated",
 				type: "activated",
