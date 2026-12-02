@@ -324,6 +324,33 @@ describe("LedgerTab", () => {
 			expect(within(credit).queryByText("Paid")).not.toBeInTheDocument();
 		});
 
+		it("compares late status on the owner's local day, not the UTC day", () => {
+			// 23:30 CST on Dec 1 is already Dec 2 in UTC. A charge whose grace
+			// window ends Dec 1 is not late yet: the summary's get_lease_ledger_summary
+			// receives the same local day as p_today and agrees.
+			vi.stubEnv("TZ", "America/Chicago");
+			expect(new Date(Date.UTC(2026, 11, 2, 3, 30)).getDate()).toBe(1);
+			vi.setSystemTime(new Date(2026, 11, 1, 23, 30));
+			expect(new Date().toISOString().slice(0, 10)).toBe("2026-12-02");
+			setEntries([
+				charge({
+					id: RENT_JULY_ID,
+					type: "rent",
+					amount: 1000,
+					entryDate: "2026-11-26",
+					description: "Rent November 2026",
+				}),
+			]);
+			try {
+				render(<LedgerTab leaseId={LEASE_ID} isTracked={true} />);
+				const rent = screen.getByRole("row", { name: /Rent November 2026/ });
+				expect(within(rent).getByText("Unpaid")).toBeInTheDocument();
+				expect(within(rent).queryByText("Late")).not.toBeInTheDocument();
+			} finally {
+				vi.unstubAllEnvs();
+			}
+		});
+
 		it("carries a running balance in dollars down the stream", () => {
 			render(<LedgerTab leaseId={LEASE_ID} isTracked={true} />);
 

@@ -56,7 +56,7 @@ const PERIOD = { start_date: "2026-01-01", end_date: "2026-03-31" };
 
 /** Each ledger-fed query, by the factory that owns its key. */
 const LEDGER_FED: ReadonlyArray<readonly [string, readonly unknown[]]> = [
-	["ledger summary", rentLedgerQueries.summary(LEASE).queryKey],
+	["ledger summary", rentLedgerQueries.summary(LEASE, "2026-12-01").queryKey],
 	["ledger entries", rentLedgerQueries.entries(LEASE).queryKey],
 	[
 		"collection rate",
