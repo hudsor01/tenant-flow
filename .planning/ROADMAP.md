@@ -389,9 +389,9 @@ Plans:
 **Plans**: 13 plans
 
 Plans:
-- [ ] 66.3.1-01-PLAN.md — Migration A1: owner_local_day clamp helper + the five dashboard-family RPCs with p_today, V-3 migration guard, replay signature strings
-- [ ] 66.3.1-02-PLAN.md — Migration B: js_trim (granted to authenticated/service_role), trim triggers, guarded backfill, units index on lower(js_trim()), lifecycle trigger; parity and units integration tests
-- [ ] 66.3.1-03-PLAN.md — V-2 p_today source-scan guard, useLocalToday hook, Reports -> Expenses YTD fix, cache buster v18, Edge resolveOwnerToday + export/PDF day
+- [x] 66.3.1-01-PLAN.md — Migration A1: owner_local_day clamp helper + the five dashboard-family RPCs with p_today, V-3 migration guard, replay signature strings
+- [x] 66.3.1-02-PLAN.md — Migration B: js_trim (granted to authenticated/service_role), trim triggers, guarded backfill, units index on lower(js_trim()), lifecycle trigger; parity and units integration tests
+- [x] 66.3.1-03-PLAN.md — V-2 p_today source-scan guard, useLocalToday hook, Reports -> Expenses YTD fix, cache buster v18, Edge resolveOwnerToday + export/PDF day
 - [ ] 66.3.1-04-PLAN.md — Migration A2: expense summary, financial overview, revenue/occupancy trends, maintenance and property-performance RPCs with p_today
 - [ ] 66.3.1-05-PLAN.md — Migration A3: collection rate, ledger summary, reversals with p_today; UTC-day comments on the server jobs; V-3 completeness; reversal-date integration test
 - [ ] 66.3.1-06-PLAN.md — Dashboard payload, revenue chart, collection rate and rent ledger (summary, late badges, reversals) on the owner's day
@@ -555,7 +555,7 @@ Phases execute in this order: 52 → 53 → 54 → 55 → 56 → 65 → 66 → 6
 | 66.1 | 5/5 | Complete | 2026-08-22 |
 | 66.2 | 39/39 | Complete | 2026-11-09 |
 | 66.3 | 12/12 | Complete | 2026-12-01 |
-| 66.3.1 | 0/13 | Planned | - |
+| 66.3.1 | 3/13 | In Progress | - |
 | 66.4 | 0/TBD | Not started | - |
 | 66.5 | 0/TBD | Not started | - |
 | 66.6 | 0/TBD | Not started | - |
