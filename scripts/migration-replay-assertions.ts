@@ -1579,12 +1579,12 @@ const EXPECTED_OWNER_FIGURES_EXECUTE: Readonly<
 		authenticated: false,
 		service_role: false,
 	},
-	"public.get_dashboard_stats(uuid)": {
+	"public.get_dashboard_stats(uuid,date)": {
 		anon: false,
 		authenticated: true,
 		service_role: true,
 	},
-	"public.get_dashboard_data_v2(uuid)": {
+	"public.get_dashboard_data_v2(uuid,date)": {
 		anon: false,
 		authenticated: true,
 		service_role: true,

@@ -439,8 +439,8 @@ select 'execute', jsonb_object_agg(f.sig, jsonb_build_object(
     'service_role', has_function_privilege('service_role', f.sig, 'execute')))
 from unnest(array[
   'public.dashboard_lease_position(uuid,date)',
-  'public.get_dashboard_stats(uuid)',
-  'public.get_dashboard_data_v2(uuid)',
+  'public.get_dashboard_stats(uuid,date)',
+  'public.get_dashboard_data_v2(uuid,date)',
   'public.get_expense_summary(uuid,date,date)',
   'public.get_maintenance_analytics(uuid)',
   'public.get_financial_overview(uuid,date,date)',
