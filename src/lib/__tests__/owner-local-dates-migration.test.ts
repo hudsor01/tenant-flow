@@ -91,6 +91,37 @@ const OWNER_RPCS: readonly OwnerRpcRow[] = [
 		volatility: "volatile",
 		guard: "IF p_user_id != (SELECT auth.uid()) THEN",
 	},
+	{
+		suffix: DASHBOARD_SUFFIX,
+		name: "get_dashboard_time_series",
+		oldIdentity: "uuid, text, integer",
+		newIdentity: "uuid, text, integer, date",
+		signature:
+			"p_user_id uuid, p_metric_name text, p_days integer default 30, p_today date default current_date",
+		grants: "authenticated, service_role",
+		volatility: "volatile",
+		guard: "IF p_user_id != (SELECT auth.uid()) THEN",
+	},
+	{
+		suffix: DASHBOARD_SUFFIX,
+		name: "get_lease_stats",
+		oldIdentity: "uuid",
+		newIdentity: "uuid, date",
+		signature: "p_user_id uuid, p_today date default current_date",
+		grants: "authenticated, service_role",
+		volatility: "volatile",
+		guard: "if p_user_id != (select auth.uid()) then",
+	},
+	{
+		suffix: DASHBOARD_SUFFIX,
+		name: "calculate_monthly_metrics",
+		oldIdentity: "uuid",
+		newIdentity: "uuid, date",
+		signature: "p_user_id uuid, p_today date default current_date",
+		grants: "authenticated, service_role",
+		volatility: "volatile",
+		guard: "IF p_user_id != (SELECT auth.uid()) THEN",
+	},
 ];
 
 /**
@@ -246,6 +277,31 @@ describe("owner-local-dates migrations (V-3)", () => {
 			expect(ownerRpcFindings(migration(row.suffix), row)).toEqual([]);
 		},
 	);
+
+	it("counts a lease ending on the owner's day as expiring soon (get_lease_stats)", () => {
+		const code = withoutComments(migration(DASHBOARD_SUFFIX));
+		const start = code.indexOf("create function public.get_lease_stats(");
+		const end = code.indexOf("$function$;", start);
+		expect(start).toBeGreaterThan(-1);
+		expect(end).toBeGreaterThan(start);
+		const body = code.slice(start, end);
+		expect(body).toContain("and end_date between v_today and v_today + 30");
+		expect(body).not.toMatch(/\bnow\s*\(\s*\)/i);
+	});
+
+	it("pins every owner RPC of the dashboard family", () => {
+		expect(
+			OWNER_RPCS.filter((r) => r.suffix === DASHBOARD_SUFFIX).map(
+				(r) => r.name,
+			),
+		).toEqual([
+			"get_dashboard_data_v2",
+			"get_dashboard_stats",
+			"get_dashboard_time_series",
+			"get_lease_stats",
+			"calculate_monthly_metrics",
+		]);
+	});
 
 	describe("the finder binds (planted defects)", () => {
 		const sql = migration(DASHBOARD_SUFFIX);

@@ -38,6 +38,13 @@
 --   newThisMonth and completedToday are rendered by no screen; the 30-day
 --   maintenance-trend boundary can be up to 6 hours off for a Central owner.
 --   A per-request timezone argument would remove this; it is deferred.
+-- * get_lease_stats: "expiring soon" was end_date <= now() + 30 days and
+--   end_date >= now(), a date compared with a timestamptz, which excluded a
+--   lease ending today. It is now end_date between v_today and v_today + 30,
+--   so a lease ending today counts as expiring soon.
+-- * get_dashboard_time_series, get_lease_stats and calculate_monthly_metrics
+--   have no app caller. They take p_today anyway, so that no owner RPC reads
+--   the UTC day for the owner's day.
 
 -- The owner's day, bounded. Every caller is a SECURITY DEFINER owner RPC,
 -- which runs as postgres, so no client role needs EXECUTE: it is revoked from
@@ -745,3 +752,167 @@ $function$;
 
 revoke all on function public.get_dashboard_stats(uuid, date) from public, anon, authenticated;
 grant execute on function public.get_dashboard_stats(uuid, date) to authenticated, service_role;
+
+drop function if exists public.get_dashboard_time_series(uuid, text, integer);
+
+create function public.get_dashboard_time_series(p_user_id uuid, p_metric_name text, p_days integer default 30, p_today date default current_date)
+returns table(date text, value numeric)
+language plpgsql
+volatile
+security definer
+set search_path to 'public'
+as $function$
+DECLARE
+  v_today date := public.owner_local_day(p_today);
+  v_date date;
+BEGIN
+  -- SECURITY: Verify caller owns the requested data
+  IF p_user_id != (SELECT auth.uid()) THEN
+    RAISE EXCEPTION 'Access denied: cannot request data for another user';
+  END IF;
+
+  FOR v_date IN
+    SELECT generate_series(v_today - (p_days - 1), v_today, '1 day'::interval)::date
+  LOOP
+    date := to_char(v_date, 'YYYY-MM-DD');
+
+    CASE p_metric_name
+      WHEN 'occupancy_rate' THEN
+        SELECT coalesce(
+          round(
+            count(*) FILTER (WHERE u.status = 'occupied')::numeric /
+            nullif(count(*) FILTER (WHERE u.status <> 'inactive')::numeric, 0) * 100, 2
+          ), 0
+        ) INTO value
+        FROM units u
+        WHERE u.property_id IN (SELECT id FROM properties WHERE owner_user_id = p_user_id);
+
+      WHEN 'monthly_revenue' THEN
+        SELECT coalesce(sum(rent_amount), 0) INTO value
+        FROM leases
+        WHERE owner_user_id = p_user_id
+          AND lease_status = 'active'
+          AND start_date <= v_date
+          AND (end_date IS NULL OR end_date >= v_date);
+
+      WHEN 'open_maintenance' THEN
+        SELECT count(*)::numeric INTO value
+        FROM maintenance_requests
+        WHERE owner_user_id = p_user_id
+          AND date(created_at) <= v_date
+          AND (status != 'completed' OR date(completed_at) > v_date);
+
+      ELSE
+        value := 0;
+    END CASE;
+
+    RETURN NEXT;
+  END LOOP;
+END;
+$function$;
+
+revoke all on function public.get_dashboard_time_series(uuid, text, integer, date) from public, anon, authenticated;
+grant execute on function public.get_dashboard_time_series(uuid, text, integer, date) to authenticated, service_role;
+
+drop function if exists public.get_lease_stats(uuid);
+
+create function public.get_lease_stats(p_user_id uuid, p_today date default current_date)
+returns jsonb
+language plpgsql
+volatile
+security definer
+set search_path to 'public'
+as $function$
+declare
+  v_today date := public.owner_local_day(p_today);
+  v_result jsonb;
+  v_active_count integer;
+  v_total_rent numeric;
+  v_total_deposits numeric;
+  v_avg_rent numeric;
+begin
+  -- SEC-01: Validate caller identity
+  if p_user_id != (select auth.uid()) then
+    raise exception 'Unauthorized';
+  end if;
+
+  -- Counts (single table scan with FILTER)
+  select
+    jsonb_build_object(
+      'totalLeases', count(*) filter (where lease_status != 'inactive'),
+      'activeLeases', count(*) filter (where lease_status = 'active'),
+      'expiredLeases', count(*) filter (where lease_status = 'expired'),
+      'terminatedLeases', count(*) filter (where lease_status = 'terminated'),
+      'expiringLeases', count(*) filter (
+        where lease_status = 'active'
+        and end_date between v_today and v_today + 30
+      )
+    )
+  into v_result
+  from leases
+  where owner_user_id = p_user_id;
+
+  -- Rent aggregates (only active leases)
+  select
+    count(*),
+    coalesce(sum(rent_amount), 0),
+    coalesce(sum(security_deposit), 0)
+  into v_active_count, v_total_rent, v_total_deposits
+  from leases
+  where owner_user_id = p_user_id
+    and lease_status = 'active';
+
+  v_avg_rent := case when v_active_count > 0
+    then v_total_rent / v_active_count
+    else 0
+  end;
+
+  -- Merge aggregates into result
+  v_result := v_result || jsonb_build_object(
+    'totalMonthlyRent', v_total_rent,
+    'averageRent', v_avg_rent,
+    'total_security_deposits', v_total_deposits
+  );
+
+  return v_result;
+end;
+$function$;
+
+revoke all on function public.get_lease_stats(uuid, date) from public, anon, authenticated;
+grant execute on function public.get_lease_stats(uuid, date) to authenticated, service_role;
+
+drop function if exists public.calculate_monthly_metrics(uuid);
+
+create function public.calculate_monthly_metrics(p_user_id uuid, p_today date default current_date)
+returns jsonb
+language plpgsql
+volatile
+security definer
+set search_path to 'public'
+as $function$
+DECLARE
+  v_today date := public.owner_local_day(p_today);
+  v_result jsonb;
+BEGIN
+  IF p_user_id != (SELECT auth.uid()) THEN
+    RAISE EXCEPTION 'Access denied: cannot request data for another user';
+  END IF;
+  SELECT coalesce(jsonb_agg(
+    jsonb_build_object('month', to_char(month_date, 'YYYY-MM'),
+      'revenue', 0, 'expenses', coalesce(expenses, 0),
+      'net_income', -coalesce(expenses, 0), 'cash_flow', -coalesce(expenses, 0))
+    ORDER BY month_date), '[]'::jsonb) INTO v_result
+  FROM (SELECT generate_series(date_trunc('month', v_today) - interval '11 months',
+      date_trunc('month', v_today), interval '1 month')::date AS month_date) months
+  LEFT JOIN LATERAL (
+    SELECT sum(e.amount) AS expenses FROM expenses e
+    JOIN maintenance_requests mr ON mr.id = e.maintenance_request_id
+    WHERE mr.owner_user_id = p_user_id AND e.status <> 'inactive'
+      AND date_trunc('month', e.expense_date) = months.month_date
+  ) exp ON true;
+  RETURN v_result;
+END;
+$function$;
+
+revoke all on function public.calculate_monthly_metrics(uuid, date) from public, anon, authenticated;
+grant execute on function public.calculate_monthly_metrics(uuid, date) to authenticated, service_role;
