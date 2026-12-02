@@ -1,4 +1,5 @@
 import { mutationOptions, queryOptions } from "@tanstack/react-query";
+import { formatLocalYmd } from "#lib/formatters/date";
 import { handlePostgrestError } from "#lib/postgrest-error-handler";
 import { downloadBlob } from "#lib/reports/download-blob";
 import { jsonArrayOrEmpty } from "#lib/rpc-shape";
@@ -139,14 +140,16 @@ export type ReportExportFormat = "csv" | "xlsx" | "pdf";
 
 /**
  * Download one export from the `export-report` Edge Function, a GET whose
- * query string (`type`, `format`) is all the function reads; it builds the
- * file on the server. A 402 is its tier gate and becomes a PaywallError.
+ * query string (`type`, `format`, `today`) is all the function reads; it
+ * builds the file on the server. `today` is the owner's local day, which the
+ * function validates (else it uses the UTC day) and prints in the file name
+ * and the PDF header. A 402 is its tier gate and becomes a PaywallError.
  *
  * `getUser()` (via `getCachedUser`) decides whether anyone is signed in; the
  * session is read only for its Bearer token. The browser cannot read the
  * response's Content-Disposition (it is not a CORS-safelisted header and the
  * function does not expose it), so the download is named here
- * `<type>-<UTC date>.<format>`, the name the function gives a
+ * `<type>-<the owner's day>.<format>`, the name the function gives a
  * financial-analytics export.
  */
 async function callExportEdgeFunction(
@@ -162,7 +165,8 @@ async function callExportEdgeFunction(
 	const token = session?.access_token;
 	if (!token) throw new Error("You need to be signed in to export a report.");
 
-	const params = new URLSearchParams({ type: reportType, format });
+	const today = formatLocalYmd(new Date());
+	const params = new URLSearchParams({ type: reportType, format, today });
 	const baseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
 	const response = await fetch(
 		`${baseUrl}/functions/v1/export-report?${params.toString()}`,
@@ -179,7 +183,6 @@ async function callExportEdgeFunction(
 		);
 	}
 
-	const today = new Date().toISOString().slice(0, 10);
 	downloadBlob(await response.blob(), `${reportType}-${today}.${format}`);
 }
 
@@ -201,7 +204,13 @@ async function callGeneratePdfEdgeFunction(
 			Authorization: `Bearer ${session.access_token}`,
 			"Content-Type": "application/json",
 		},
-		body: JSON.stringify({ reportType, year, filename }),
+		body: JSON.stringify({
+			reportType,
+			year,
+			filename,
+			// The owner's local day for the report header (else the UTC day).
+			today: formatLocalYmd(new Date()),
+		}),
 	});
 
 	if (response.status === 402) {

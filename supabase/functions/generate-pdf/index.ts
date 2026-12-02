@@ -28,6 +28,7 @@ import {
 	FINANCIAL_ANALYTICS_REPORT_TYPE,
 	loadFinancialAnalyticsSources,
 } from "../_shared/financial-analytics-report.ts";
+import { resolveOwnerToday } from "../_shared/owner-today.ts";
 import { sectionedReportHtml } from "../_shared/report-html.ts";
 import { createAdminClient } from "../_shared/supabase-client.ts";
 import {
@@ -59,7 +60,7 @@ const REPORT_TYPES: readonly string[] = [
 ];
 
 type RequestBody =
-	| { reportType: string; year: number; filename?: string }
+	| { reportType: string; year: number; filename?: string; today?: unknown }
 	| { html: string; filename?: string };
 
 /** Injectable dependencies for `deno test` (mirrors lease-signature). */
@@ -156,9 +157,12 @@ export async function handleRequest(
 				if (entitlementBlock) return entitlementBlock;
 			}
 
-			const today = (deps.now ?? (() => new Date()))()
-				.toISOString()
-				.slice(0, 10);
+			// The owner's local day from the browser, else the UTC day (never a
+			// 400): it dates the report header.
+			const today = resolveOwnerToday(
+				body.today,
+				(deps.now ?? (() => new Date()))(),
+			);
 			if (body.reportType === FINANCIAL_ANALYTICS_REPORT_TYPE) {
 				const load = await loadFinancialAnalyticsSources(
 					(name, args) => supabase.rpc(name, args),

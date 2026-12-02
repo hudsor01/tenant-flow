@@ -29,6 +29,7 @@ import {
 	type FinancialAnalyticsTable,
 	loadFinancialAnalyticsSources,
 } from "../_shared/financial-analytics-report.ts";
+import { resolveOwnerToday } from "../_shared/owner-today.ts";
 import { tableToCsv } from "../_shared/report-csv.ts";
 import { sectionedReportHtml } from "../_shared/report-html.ts";
 import { reportTableToXlsx, XLSX_MIME_TYPE } from "../_shared/report-xlsx.ts";
@@ -161,7 +162,11 @@ export async function handleRequest(
 				{ status: 400, headers: getJsonHeaders(req) },
 			);
 		}
-		const year = yearParam === null ? now.getUTCFullYear() : Number(yearParam);
+		// The owner's local day from the browser, else the UTC day (never a 400):
+		// it names the file, dates the PDF header and picks the default year.
+		const today = resolveOwnerToday(url.searchParams.get("today"), now);
+		const year =
+			yearParam === null ? Number(today.slice(0, 4)) : Number(yearParam);
 
 		// REQ-46-01: gate premium report types behind Growth/Max tier.
 		// Returns 402 with upgrade_url on the free tier; records a row in
@@ -180,7 +185,6 @@ export async function handleRequest(
 			if (entitlementBlock) return entitlementBlock;
 		}
 
-		const today = now.toISOString().slice(0, 10);
 		let content: ReportContent;
 		if (reportType === FINANCIAL_ANALYTICS_REPORT_TYPE) {
 			const load = await loadFinancialAnalyticsSources(
