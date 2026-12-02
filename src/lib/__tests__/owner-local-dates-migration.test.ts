@@ -26,6 +26,29 @@ const MIGRATIONS = join(process.cwd(), "supabase/migrations");
 const OWNER_LOCAL_DATES_FILE = /_owner_local_dates_[a-z0-9_]+\.sql$/;
 const DASHBOARD_SUFFIX = "_owner_local_dates_dashboard.sql";
 const ANALYTICS_SUFFIX = "_owner_local_dates_analytics.sql";
+const LEDGER_SUFFIX = "_owner_local_dates_ledger_and_jobs.sql";
+
+/**
+ * The owner RPCs of the research inventory (RESEARCH A1, rows 1-15): every
+ * one, and nothing else, is dropped and re-created across the three files.
+ */
+const RESEARCH_OWNER_RPCS = [
+	"calculate_monthly_metrics",
+	"get_collection_rate",
+	"get_dashboard_data_v2",
+	"get_dashboard_stats",
+	"get_dashboard_time_series",
+	"get_expense_summary",
+	"get_financial_overview",
+	"get_lease_ledger_summary",
+	"get_lease_stats",
+	"get_maintenance_analytics",
+	"get_occupancy_trends_optimized",
+	"get_property_performance_analytics",
+	"get_revenue_trends_optimized",
+	"reverse_charge",
+	"reverse_receipt",
+] as const;
 
 function migration(suffix: string): string {
 	const matches = readdirSync(MIGRATIONS).filter((f) => f.endsWith(suffix));
@@ -76,6 +99,13 @@ interface OwnerRpcRow {
 /** p_start_date defaults to null and resolves to January 1 of the owner's year. */
 const START_OF_OWNER_YEAR =
 	"p_start_date := coalesce(p_start_date, date_trunc('year', v_today)::date);";
+
+/** p_month defaults to null and resolves to the first of the owner's month. */
+const START_OF_OWNER_MONTH =
+	"p_month := coalesce(p_month, date_trunc('month', v_today)::date);";
+
+/** A charge is late once its due date plus the grace days is before the owner's day. */
+const LATE_ON_OWNER_DAY = "and c.due_date + v_grace < v_today";
 
 const OWNER_RPCS: readonly OwnerRpcRow[] = [
 	{
@@ -208,6 +238,59 @@ const OWNER_RPCS: readonly OwnerRpcRow[] = [
 			"v_end_date := v_today;",
 		],
 	},
+	{
+		suffix: LEDGER_SUFFIX,
+		name: "get_collection_rate",
+		oldIdentity: "uuid, date",
+		newIdentity: "uuid, date, date",
+		signature:
+			"p_user_id uuid, p_month date default null, p_today date default current_date",
+		grants: "authenticated",
+		volatility: "stable",
+		guard: "if p_user_id != (select auth.uid()) then",
+		bodyPins: [START_OF_OWNER_MONTH],
+	},
+	{
+		suffix: LEDGER_SUFFIX,
+		name: "get_lease_ledger_summary",
+		oldIdentity: "uuid",
+		newIdentity: "uuid, date",
+		signature: "p_lease_id uuid, p_today date default current_date",
+		grants: "authenticated",
+		volatility: "stable",
+		guard: "where l.id = p_lease_id and l.owner_user_id = v_owner;",
+		bodyPins: ["v_owner uuid := (select auth.uid());", LATE_ON_OWNER_DAY],
+	},
+	{
+		suffix: LEDGER_SUFFIX,
+		name: "reverse_charge",
+		oldIdentity: "uuid",
+		newIdentity: "uuid, date",
+		signature: "p_charge_id uuid, p_today date default current_date",
+		grants: "authenticated",
+		volatility: "volatile",
+		guard: "where id = v_charge.lease_id and owner_user_id = v_owner",
+		bodyPins: [
+			"v_owner  uuid := (select auth.uid());",
+			"charge_id, lease_id, owner_user_id, amount, method, received_date, description, reverses_id",
+			"v_today, 'Reversal of receipt', rr.id",
+		],
+	},
+	{
+		suffix: LEDGER_SUFFIX,
+		name: "reverse_receipt",
+		oldIdentity: "uuid",
+		newIdentity: "uuid, date",
+		signature: "p_receipt_id uuid, p_today date default current_date",
+		grants: "authenticated",
+		volatility: "volatile",
+		guard: "where id = v_receipt.lease_id and owner_user_id = v_owner",
+		bodyPins: [
+			"v_owner   uuid := (select auth.uid());",
+			"charge_id, lease_id, owner_user_id, amount, method, received_date, description, reverses_id",
+			"v_receipt.method, v_today, 'Reversal of receipt', p_receipt_id",
+		],
+	},
 ];
 
 /**
@@ -220,12 +303,140 @@ const INSTANT_NOW_ALLOWED: Readonly<
 	Record<string, { readonly count: number; readonly reason: string }>
 > = {};
 
+const UTC_DAY_MARKER = "UTC day on purpose (66.3.1 DATE-03)";
+const UTC_MONTH_MARKER = "UTC month on purpose (66.3.1 DATE-03";
+
+interface ServerUtcDayRow {
+	/** The migration file's name ends with this. */
+	readonly suffix: string;
+	readonly name: string;
+	/** The comment text that must sit above every UTC day read, in the body. */
+	readonly marker: string;
+	/** Why the UTC day is right here (cron hour, no owner browser, quota). */
+	readonly reason: string;
+}
+
+/**
+ * Functions re-created with CREATE OR REPLACE only to comment the UTC day
+ * they keep (server jobs and the e-sign quota, DATE-03). Their signature and
+ * ACL do not change, so the file must not drop, revoke or grant on them, and
+ * the owner-RPC pins do not apply.
+ */
+const SERVER_UTC_DAY: readonly ServerUtcDayRow[] = [
+	{
+		suffix: LEDGER_SUFFIX,
+		name: "expire_leases",
+		marker: UTC_DAY_MARKER,
+		reason: "cron expire-leases 23:00 UTC, the same Central calendar day",
+	},
+	{
+		suffix: LEDGER_SUFFIX,
+		name: "generate_lease_rent_charges",
+		marker: UTC_DAY_MARKER,
+		reason:
+			"cron generate-rent-charges 05:00 UTC; charge dates come from the period, never the run day",
+	},
+	{
+		suffix: LEDGER_SUFFIX,
+		name: "queue_lease_reminders",
+		marker: UTC_DAY_MARKER,
+		reason: "cron queue-lease-reminders 06:00 UTC = 00:00 CST, the same day",
+	},
+	{
+		suffix: LEDGER_SUFFIX,
+		name: "meter_esign_send",
+		marker: UTC_MONTH_MARKER,
+		reason: "the 25/month e-sign quota is counted on the UTC month",
+	},
+	{
+		suffix: LEDGER_SUFFIX,
+		name: "get_esign_usage_current_month",
+		marker: UTC_MONTH_MARKER,
+		reason: "shows the quota window meter_esign_send enforces",
+	},
+];
+
 /**
  * Functions a later owner-local-dates migration re-creates only to comment
- * their UTC day (server jobs, DATE-03), keyed by file suffix. They keep their
- * signature and grants, so the owner-RPC pins do not apply.
+ * their UTC day, keyed by file suffix.
  */
-const SERVER_JOB_FUNCTIONS: Readonly<Record<string, readonly string[]>> = {};
+const SERVER_JOB_FUNCTIONS: Readonly<Record<string, readonly string[]>> =
+	SERVER_UTC_DAY.reduce<Record<string, string[]>>((bySuffix, row) => {
+		bySuffix[row.suffix] = [...(bySuffix[row.suffix] ?? []), row.name];
+		return bySuffix;
+	}, {});
+
+/** A line that reads the UTC day or month (not an instant like `updated_at = now()`). */
+const UTC_DAY_READ =
+	/\bcurrent_date\b|date_trunc\(\s*'month'\s*,\s*now\(\s*\)\s*\)/i;
+
+/** Everything wrong with one server function's re-creation. */
+function serverUtcDayFindings(sql: string, row: ServerUtcDayRow): string[] {
+	const findings: string[] = [];
+	const name = escapeRegExp(row.name);
+	const create = new RegExp(
+		`create\\s+or\\s+replace\\s+function\\s+public\\.${name}\\s*\\(`,
+		"gi",
+	);
+	const creates = [...sql.matchAll(create)];
+	if (creates.length !== 1) {
+		findings.push(
+			`${row.name}: "create or replace function public.${row.name}(" appears ${creates.length} time(s)`,
+		);
+		return findings;
+	}
+	const at = creates[0]?.index ?? 0;
+	const bodyStart = sql.indexOf("$function$", at);
+	const bodyEnd =
+		bodyStart === -1 ? -1 : sql.indexOf("$function$", bodyStart + 1);
+	if (bodyStart === -1 || bodyEnd === -1) {
+		findings.push(`${row.name}: no $function$ body`);
+		return findings;
+	}
+	const lines = sql.slice(bodyStart + "$function$".length, bodyEnd).split("\n");
+	const isComment = (line: string) => line.trimStart().startsWith("--");
+
+	if (!lines.some((line) => isComment(line) && line.includes(row.marker))) {
+		findings.push(`${row.name}: the body does not carry "${row.marker}"`);
+	}
+	const reads = lines
+		.map((line, i) => ({ line, i }))
+		.filter(({ line }) => !isComment(line) && UTC_DAY_READ.test(line));
+	if (reads.length === 0) {
+		findings.push(`${row.name}: the body no longer reads the UTC day`);
+	}
+	for (const { line, i } of reads) {
+		// Adjacent day-read lines form one group under one comment block.
+		let j = i - 1;
+		while (
+			j >= 0 &&
+			!isComment(lines[j] ?? "") &&
+			UTC_DAY_READ.test(lines[j] ?? "")
+		) {
+			j -= 1;
+		}
+		const block: string[] = [];
+		while (j >= 0 && isComment(lines[j] ?? "")) {
+			block.push(lines[j] ?? "");
+			j -= 1;
+		}
+		if (!block.some((comment) => comment.includes(row.marker))) {
+			findings.push(
+				`${row.name}: no "${row.marker}" comment above "${line.trim()}"`,
+			);
+		}
+	}
+
+	const code = withoutComments(sql);
+	const acl = new RegExp(
+		`^\\s*(?:drop|revoke|grant|alter|comment)\\b[^;]*\\bpublic\\.${name}\\b`,
+		"gim",
+	);
+	for (const match of code.matchAll(acl)) {
+		findings.push(`${row.name}: the file changes it with "${match[0].trim()}"`);
+	}
+	return findings;
+}
 
 const HELPER_CASE =
 	"select case when p_today between current_date - 1 and current_date + 1 then p_today else current_date end";
@@ -424,6 +635,112 @@ describe("owner-local-dates migrations (V-3)", () => {
 		expect(code).not.toMatch(/date_trunc\(\s*'year'[^)]*current_date/i);
 	});
 
+	it("pins every owner RPC of the ledger family", () => {
+		expect(
+			OWNER_RPCS.filter((r) => r.suffix === LEDGER_SUFFIX).map((r) => r.name),
+		).toEqual([
+			"get_collection_rate",
+			"get_lease_ledger_summary",
+			"reverse_charge",
+			"reverse_receipt",
+		]);
+	});
+
+	it("applies the ledger family after the migration that creates owner_local_day", () => {
+		const files = ownerLocalDateFiles().sort();
+		const dashboard = files.findIndex((f) => f.endsWith(DASHBOARD_SUFFIX));
+		const ledger = files.findIndex((f) => f.endsWith(LEDGER_SUFFIX));
+		expect(dashboard).toBeGreaterThan(-1);
+		expect(ledger).toBeGreaterThan(dashboard);
+	});
+
+	it("resolves the collection-rate month and the late status from the owner's day", () => {
+		const code = withoutComments(migration(LEDGER_SUFFIX));
+		expect(occurrences(code, "p_month date default null")).toBe(1);
+		expect(occurrences(code, START_OF_OWNER_MONTH)).toBe(1);
+		expect(occurrences(code, LATE_ON_OWNER_DAY)).toBe(2);
+		expect(code).not.toMatch(/p_month\s+date\s+default\s+\(?\s*date_trunc/i);
+		expect(code).not.toMatch(/v_grace\s*<\s*current_date/i);
+	});
+
+	it("dates every receipt reversal on the owner's day, never the UTC day", () => {
+		const code = withoutComments(migration(LEDGER_SUFFIX));
+		expect(code).not.toMatch(/current_date\s*,\s*'Reversal of receipt'/i);
+		expect(occurrences(code, "v_today, 'Reversal of receipt'")).toBe(2);
+	});
+
+	it.each(
+		OWNER_RPCS.filter((r) => r.suffix === LEDGER_SUFFIX).map(
+			(r) => [r.name, r] as const,
+		),
+	)(
+		"re-comments %s on its new identity (DROP removed production's comment)",
+		(_name, row) => {
+			const code = withoutComments(migration(LEDGER_SUFFIX));
+			const comment = `comment on function public.${row.name}(${row.newIdentity}) is`;
+			expect(occurrences(code, comment)).toBe(1);
+			expect(code.indexOf(comment)).toBeGreaterThan(
+				code.indexOf(`create function public.${row.name}(`),
+			);
+		},
+	);
+
+	it.each(SERVER_UTC_DAY.map((row) => [row.name, row] as const))(
+		"keeps the UTC day in %s, commented where it is read, ACL untouched",
+		(_name, row) => {
+			expect(row.reason).not.toBe("");
+			expect(serverUtcDayFindings(migration(row.suffix), row)).toEqual([]);
+		},
+	);
+
+	describe("the 15-RPC sweep is complete across the three files", () => {
+		const files = ownerLocalDateFiles();
+		const all = files.map((f) =>
+			withoutComments(readFileSync(join(MIGRATIONS, f), "utf8")),
+		);
+
+		function names(pattern: RegExp): string[] {
+			return [
+				...new Set(
+					all.flatMap((code) =>
+						[...code.matchAll(pattern)].map((m) => (m[1] ?? "").toLowerCase()),
+					),
+				),
+			].sort();
+		}
+
+		it("is three files", () => {
+			expect(files.map((f) => f.replace(/^\d+/, "")).sort()).toEqual(
+				[ANALYTICS_SUFFIX, DASHBOARD_SUFFIX, LEDGER_SUFFIX].sort(),
+			);
+		});
+
+		it("pins exactly the 15 owner RPCs of the research inventory", () => {
+			expect(RESEARCH_OWNER_RPCS).toHaveLength(15);
+			expect(OWNER_RPCS.map((r) => r.name).sort()).toEqual([
+				...RESEARCH_OWNER_RPCS,
+			]);
+		});
+
+		it("drops exactly those 15", () => {
+			expect(
+				names(/drop\s+function\s+if\s+exists\s+public\.([a-z0-9_]+)\s*\(/gi),
+			).toEqual([...RESEARCH_OWNER_RPCS]);
+		});
+
+		it("re-creates exactly those 15 (plus the helper) with CREATE FUNCTION", () => {
+			expect(names(/create\s+function\s+public\.([a-z0-9_]+)\s*\(/gi)).toEqual(
+				[...RESEARCH_OWNER_RPCS, "owner_local_day"].sort(),
+			);
+		});
+
+		it("re-creates only the server functions with CREATE OR REPLACE", () => {
+			expect(
+				names(/create\s+or\s+replace\s+function\s+public\.([a-z0-9_]+)\s*\(/gi),
+			).toEqual(SERVER_UTC_DAY.map((r) => r.name).sort());
+		});
+	});
+
 	describe("the finder binds (planted defects)", () => {
 		const sql = migration(DASHBOARD_SUFFIX);
 		const row = OWNER_RPCS.find((r) => r.name === "get_dashboard_data_v2");
@@ -526,6 +843,73 @@ describe("owner-local-dates migrations (V-3)", () => {
 			);
 			expect(ownerRpcFindings(mutated, row)).toContainEqual(
 				expect.stringContaining("identity guard"),
+			);
+		});
+	});
+
+	describe("the server-function finder binds (planted defects)", () => {
+		const sql = migration(LEDGER_SUFFIX);
+		const row = SERVER_UTC_DAY.find((r) => r.name === "queue_lease_reminders");
+		if (!row) throw new Error("queue_lease_reminders row missing");
+
+		function planted(from: string, to: string): string {
+			expect(sql).toContain(from);
+			const mutated = sql.replace(from, to);
+			expect(mutated).not.toBe(sql);
+			return mutated;
+		}
+
+		it("reports a day read with no marker above it", () => {
+			const mutated = planted(
+				"    -- UTC day on purpose (66.3.1 DATE-03): the same UTC day as the window above.\n",
+				"",
+			);
+			expect(serverUtcDayFindings(mutated, row)).toContainEqual(
+				expect.stringContaining(
+					'comment above "v_days_until_expiry := v_lease.end_date - current_date;"',
+				),
+			);
+		});
+
+		it("reports a body that no longer reads the UTC day", () => {
+			const meter = SERVER_UTC_DAY.find((r) => r.name === "meter_esign_send");
+			if (!meter) throw new Error("meter_esign_send row missing");
+			const from =
+				"    and event_type = 'send'\n    -- UTC month on purpose (66.3.1 DATE-03): the 25/month e-sign quota is";
+			expect(sql).toContain(from);
+			const start = sql.indexOf(from);
+			const read = "    and created_at >= date_trunc('month', now());";
+			const at = sql.indexOf(read, start);
+			const mutated = `${sql.slice(0, at)}    and created_at >= p_since;${sql.slice(at + read.length)}`;
+			expect(serverUtcDayFindings(mutated, meter)).toContainEqual(
+				expect.stringContaining("no longer reads the UTC day"),
+			);
+		});
+
+		it("reports a grant, revoke or drop on a server function", () => {
+			const mutated = `${sql}\ngrant execute on function public.queue_lease_reminders() to authenticated;\n`;
+			expect(serverUtcDayFindings(mutated, row)).toContainEqual(
+				expect.stringContaining(
+					'changes it with "grant execute on function public.queue_lease_reminders"',
+				),
+			);
+			const dropped = `drop function if exists public.queue_lease_reminders();\n${sql}`;
+			expect(serverUtcDayFindings(dropped, row)).toContainEqual(
+				expect.stringContaining('changes it with "drop function'),
+			);
+		});
+
+		it("reports a server function re-created twice or not at all", () => {
+			const twice = `${sql}\ncreate or replace function public.queue_lease_reminders() returns void language sql as $function$ select 1 $function$;\n`;
+			expect(serverUtcDayFindings(twice, row)).toContainEqual(
+				expect.stringContaining("appears 2 time(s)"),
+			);
+			const gone = sql.replace(
+				"CREATE OR REPLACE FUNCTION public.queue_lease_reminders(",
+				"CREATE OR REPLACE FUNCTION public.queue_lease_reminders_gone(",
+			);
+			expect(serverUtcDayFindings(gone, row)).toContainEqual(
+				expect.stringContaining("appears 0 time(s)"),
 			);
 		});
 	});
