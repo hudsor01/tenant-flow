@@ -131,14 +131,19 @@ function mapPropertyPerformanceStatus(
 	);
 }
 
-// Fetcher for unified dashboard payload — single RPC call
-const fetchOwnerDashboardData = async (): Promise<OwnerDashboardData> => {
+// Fetcher for unified dashboard payload — single RPC call. `today` is the
+// owner's local day (useLocalToday): every "this month" and trend window in
+// the payload is resolved from it, not from the database's UTC day.
+const fetchOwnerDashboardData = async (
+	today: string,
+): Promise<OwnerDashboardData> => {
 	const supabase = createClient();
 	const user = await getCachedUser();
 	if (!user) throw new Error("Not authenticated");
 
 	const { data, error } = await supabase.rpc("get_dashboard_data_v2", {
 		p_user_id: user.id,
+		p_today: today,
 	});
 
 	if (error) handlePostgrestError(error, "analytics");
@@ -217,11 +222,19 @@ const fetchOwnerDashboardData = async (): Promise<OwnerDashboardData> => {
 	};
 };
 
-export const DASHBOARD_BASE_QUERY_OPTIONS = {
-	queryKey: ownerDashboardKeys.analytics.pageData(),
-	queryFn: fetchOwnerDashboardData,
-	staleTime: 2 * 60 * 1000,
-	gcTime: 10 * 60 * 1000,
-	refetchIntervalInBackground: false,
-	structuralSharing: true,
-} as const;
+/**
+ * The unified dashboard query for the owner's local day. A function, not a
+ * constant, because the key varies by day: the select hooks in
+ * use-dashboard-hooks.ts pass the same `useLocalToday()` value, so they still
+ * share one fetch.
+ */
+export function dashboardBaseQueryOptions(today: string) {
+	return {
+		queryKey: ownerDashboardKeys.analytics.pageData(today),
+		queryFn: () => fetchOwnerDashboardData(today),
+		staleTime: 2 * 60 * 1000,
+		gcTime: 10 * 60 * 1000,
+		refetchIntervalInBackground: false,
+		structuralSharing: true,
+	} as const;
+}

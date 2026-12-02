@@ -85,7 +85,6 @@ const TRANSITIONAL_PENDING: ReadonlySet<string> = new Set([
 	"src/hooks/api/use-analytics.ts::get_revenue_trends_optimized",
 	"src/hooks/api/use-analytics.ts::get_expense_summary",
 	"src/hooks/api/use-analytics.ts::get_maintenance_analytics",
-	"src/hooks/api/use-owner-dashboard.ts::get_dashboard_data_v2",
 	"src/hooks/api/use-owner-dashboard-financial.ts::get_revenue_trends_optimized",
 	"src/hooks/api/use-owner-dashboard-financial.ts::get_expense_summary",
 	"src/hooks/api/use-owner-dashboard-financial.ts::get_collection_rate",

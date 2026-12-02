@@ -40,7 +40,7 @@ export function useUpdatePropertyMutation() {
 				propertyQueries.lists(),
 				unitQueries.lists(),
 				// PROP-02: the dashboard queries ownerDashboardKeys.analytics
-				// .pageData(); the never-queried stats key this once named left a
+				// .pageData(today); the never-queried stats key this once named left a
 				// rename unrefreshed. Use the broad prefix like create/delete.
 				ownerDashboardKeys.all,
 			],

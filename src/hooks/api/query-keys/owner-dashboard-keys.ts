@@ -8,8 +8,8 @@
  * hook file under the 300-line cap.
  *
  * Only leaves with live consumers are included (per cycle-5 dead-code
- * pruning): `all` (invalidation sites), `analytics.pageData()`
- * (DASHBOARD_BASE_QUERY_OPTIONS), and
+ * pruning): `all` (invalidation sites), `analytics.pageData(today)`
+ * (dashboardBaseQueryOptions), and
  * `financial.chartData()` (dashboardFinancialQueries). New keys should be
  * added when (not before) their first consumer lands.
  */
@@ -18,8 +18,13 @@ export const ownerDashboardKeys = {
 
 	analytics: {
 		all: () => [...ownerDashboardKeys.all, "analytics"] as const,
-		pageData: () =>
-			[...ownerDashboardKeys.analytics.all(), "page-data"] as const,
+		/**
+		 * The unified get_dashboard_data_v2 payload for the owner's local day
+		 * (`YYYY-MM-DD`, 66.3.1 DATE-01). The day is the last element, so the
+		 * cache rolls over with it and `ownerDashboardKeys.all` still prefixes it.
+		 */
+		pageData: (today: string) =>
+			[...ownerDashboardKeys.analytics.all(), "page-data", today] as const,
 	},
 
 	financial: {

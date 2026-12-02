@@ -12,16 +12,17 @@
  */
 
 import { useQuery } from "@tanstack/react-query";
+import { useLocalToday } from "#hooks/use-local-today";
 import type { ActivityItem } from "#types/activity";
 import type { PropertyPerformance } from "#types/core";
 import {
-	DASHBOARD_BASE_QUERY_OPTIONS,
 	type DashboardChartsData,
 	type DashboardStatsData,
+	dashboardBaseQueryOptions,
 	type OwnerDashboardData,
 } from "./use-owner-dashboard";
 
-// D-12a interpretation #2: keep `select` OUT of DASHBOARD_BASE_QUERY_OPTIONS
+// D-12a interpretation #2: keep `select` OUT of dashboardBaseQueryOptions
 // so per-call selectors compose the slice they need from the raw cache.
 // WR-01 fix (cycle 1 → cycle 2): selectStats + selectCharts read `data.stats`
 // / `data.timeSeries` directly. Earlier they invoked `transformDashboardData(data)`
@@ -53,15 +54,17 @@ const selectActivity = (data: OwnerDashboardData): ActivityItem[] =>
 	data.activity;
 
 export function useDashboardStats() {
+	const today = useLocalToday();
 	return useQuery({
-		...DASHBOARD_BASE_QUERY_OPTIONS,
+		...dashboardBaseQueryOptions(today),
 		select: selectStats,
 	});
 }
 
 export function useDashboardCharts() {
+	const today = useLocalToday();
 	return useQuery({
-		...DASHBOARD_BASE_QUERY_OPTIONS,
+		...dashboardBaseQueryOptions(today),
 		select: selectCharts,
 	});
 }
@@ -70,21 +73,23 @@ export function useDashboardCharts() {
  * Property performance — derives from unified dashboard cache via select
  */
 export function usePropertyPerformance() {
+	const today = useLocalToday();
 	return useQuery({
-		...DASHBOARD_BASE_QUERY_OPTIONS,
+		...dashboardBaseQueryOptions(today),
 		select: selectPropertyPerformance,
 	});
 }
 
 /**
  * Recent activity — derives the activity slice from the unified dashboard
- * cache via select (ACT-01). Reuses `DASHBOARD_BASE_QUERY_OPTIONS`, so it
- * shares the single get_dashboard_data_v2 query with the stats/charts hooks
- * and never issues its own fetch.
+ * cache via select (ACT-01). Reuses `dashboardBaseQueryOptions(today)` with
+ * the same owner day, so it shares the single get_dashboard_data_v2 query with
+ * the stats/charts hooks and never issues its own fetch.
  */
 export function useDashboardActivity() {
+	const today = useLocalToday();
 	return useQuery({
-		...DASHBOARD_BASE_QUERY_OPTIONS,
+		...dashboardBaseQueryOptions(today),
 		select: selectActivity,
 	});
 }
