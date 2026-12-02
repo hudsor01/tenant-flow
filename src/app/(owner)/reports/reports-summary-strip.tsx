@@ -33,8 +33,8 @@ const CENT_TOLERANCE = 0.005;
 
 /**
  * Every figure in this strip is current-calendar-month. `useCollectionRate()`
- * omits `p_month`, so `get_collection_rate` defaults it to
- * `date_trunc('month', current_date)`.
+ * omits `p_month` and sends the owner's local day as `p_today`, so
+ * `get_collection_rate` resolves the owner's month from it.
  *
  * That scope MUST be visible. The strip sits directly above the Statements
  * group, whose own description reads "for a period you choose", and above

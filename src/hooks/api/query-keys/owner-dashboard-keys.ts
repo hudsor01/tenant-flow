@@ -9,9 +9,9 @@
  *
  * Only leaves with live consumers are included (per cycle-5 dead-code
  * pruning): `all` (invalidation sites), `analytics.pageData(today)`
- * (dashboardBaseQueryOptions), and
- * `financial.chartData()` (dashboardFinancialQueries). New keys should be
- * added when (not before) their first consumer lands.
+ * (dashboardBaseQueryOptions), and `financial.chartData()` /
+ * `financial.collectionRate()` (dashboardFinancialQueries). New keys should
+ * be added when (not before) their first consumer lands.
  */
 export const ownerDashboardKeys = {
 	all: ["owner-dashboard"] as const,
@@ -29,24 +29,36 @@ export const ownerDashboardKeys = {
 
 	financial: {
 		all: () => [...ownerDashboardKeys.all, "financial"] as const,
-		chartData: (year: number, timeRange: string, months: number) =>
+		/**
+		 * The revenue/expense chart for the owner's local day (`YYYY-MM-DD`, the
+		 * last element): both RPCs resolve their month windows from it.
+		 */
+		chartData: (
+			year: number,
+			timeRange: string,
+			months: number,
+			today: string,
+		) =>
 			[
 				...ownerDashboardKeys.financial.all(),
 				"revenue-trends",
 				year,
 				timeRange,
 				months,
+				today,
 			] as const,
 		/**
-		 * Ledger-derived collection rate for one month (`YYYY-MM`). Sits under
-		 * `financial` so every ledger mutation's `ownerDashboardKeys.all` fanout
-		 * (55-05) already flushes the dashboard KPI.
+		 * Ledger-derived collection rate, keyed on the owner's local day
+		 * (`YYYY-MM-DD`). get_collection_rate derives the owner's month from the
+		 * same day (`p_today`), so the key and the figure roll over together.
+		 * Sits under `financial` so every ledger mutation's
+		 * `ownerDashboardKeys.all` fanout (55-05) already flushes the dashboard KPI.
 		 */
-		collectionRate: (month: string) =>
+		collectionRate: (today: string) =>
 			[
 				...ownerDashboardKeys.financial.all(),
 				"collection-rate",
-				month,
+				today,
 			] as const,
 	},
 };

@@ -6,6 +6,10 @@
  *     queryFn now joins real per-month expenses from `get_expense_summary`.
  *  2. `7d`/`30d` collapsing to a single partial-month bucket — ranges are now
  *     month windows (`3m`/`6m`/`1y`) that yield distinct-length series.
+ *
+ * And the owner's day (66.3.1 DATE-01): the chart and the collection rate key
+ * on the local day and send it as `p_today`. TZ is pinned to America/Chicago so
+ * that at 23:30 CST on Dec 1 the UTC day is already Dec 2.
  */
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -13,8 +17,10 @@ import { renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { createElement } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ownerDashboardKeys } from "../query-keys/owner-dashboard-keys";
 import {
 	type FinancialTimeRange,
+	useCollectionRate,
 	useFinancialChartData,
 } from "../use-owner-dashboard-financial";
 
@@ -169,5 +175,117 @@ describe("useFinancialChartData (TZ-03)", () => {
 		installRpcMock({ revenue: [] });
 		const data = await renderChart("6m");
 		expect(data).toEqual([]);
+	});
+});
+
+describe("the dashboard chart and collection rate on the owner's local day", () => {
+	beforeEach(() => {
+		vi.clearAllMocks();
+		mockGetCachedUser.mockResolvedValue({ id: "user-1" });
+		installRpcMock();
+		vi.stubEnv("TZ", "America/Chicago");
+		// The zone took effect: 03:30 UTC on Dec 2 is still Dec 1 in Chicago.
+		expect(new Date(Date.UTC(2026, 11, 2, 3, 30)).getDate()).toBe(1);
+		vi.useFakeTimers({ toFake: ["Date"] });
+		vi.setSystemTime(new Date(2026, 11, 1, 23, 30));
+	});
+
+	afterEach(() => {
+		vi.useRealTimers();
+		vi.unstubAllEnvs();
+		vi.resetAllMocks();
+	});
+
+	function clientAndWrapper() {
+		const queryClient = new QueryClient({
+			defaultOptions: { queries: { retry: false } },
+		});
+		const Wrapper = ({ children }: { children: ReactNode }) =>
+			createElement(QueryClientProvider, { client: queryClient }, children);
+		return { queryClient, Wrapper };
+	}
+
+	it("keys the chart on the local day and sends it to both RPCs", async () => {
+		expect(new Date().toISOString().slice(0, 10)).toBe("2026-12-02");
+		const { queryClient, Wrapper } = clientAndWrapper();
+		const { result } = renderHook(() => useFinancialChartData("6m"), {
+			wrapper: Wrapper,
+		});
+		await waitFor(() => expect(result.current.isSuccess).toBe(true));
+
+		expect(
+			queryClient
+				.getQueryCache()
+				.getAll()
+				.map((q) => q.queryKey),
+		).toEqual([
+			ownerDashboardKeys.financial.chartData(2026, "6m", 6, "2026-12-01"),
+		]);
+		expect(mockRpc).toHaveBeenCalledWith("get_revenue_trends_optimized", {
+			p_user_id: "user-1",
+			p_months: 12,
+			p_today: "2026-12-01",
+		});
+		expect(mockRpc).toHaveBeenCalledWith("get_expense_summary", {
+			p_user_id: "user-1",
+			p_today: "2026-12-01",
+		});
+	});
+
+	it("takes the chart's year from the local day, not the UTC day", async () => {
+		// 23:30 CST on Dec 31 is already Jan 1 in UTC.
+		vi.setSystemTime(new Date(2026, 11, 31, 23, 30));
+		expect(new Date().getUTCFullYear()).toBe(2027);
+		const { queryClient, Wrapper } = clientAndWrapper();
+		const { result } = renderHook(() => useFinancialChartData("3m"), {
+			wrapper: Wrapper,
+		});
+		await waitFor(() => expect(result.current.isSuccess).toBe(true));
+		expect(
+			queryClient
+				.getQueryCache()
+				.getAll()
+				.map((q) => q.queryKey),
+		).toEqual([
+			ownerDashboardKeys.financial.chartData(2026, "3m", 3, "2026-12-31"),
+		]);
+	});
+
+	it("keys the collection rate on the local day and sends it as p_today", async () => {
+		mockRpc.mockImplementation((fn: string) =>
+			Promise.resolve(
+				fn === "get_collection_rate"
+					? {
+							data: [{ scheduled: 2000, collected: 1500, rate: 75 }],
+							error: null,
+						}
+					: { data: null, error: null },
+			),
+		);
+		const { queryClient, Wrapper } = clientAndWrapper();
+		const { result } = renderHook(() => useCollectionRate(), {
+			wrapper: Wrapper,
+		});
+		await waitFor(() => expect(result.current.isSuccess).toBe(true));
+
+		expect(result.current.data).toEqual({
+			scheduled: 2000,
+			collected: 1500,
+			rate: 75,
+		});
+		expect(
+			queryClient
+				.getQueryCache()
+				.getAll()
+				.map((q) => q.queryKey),
+		).toEqual([
+			[...ownerDashboardKeys.financial.all(), "collection-rate", "2026-12-01"],
+		]);
+		// No p_month: the RPC derives the owner's month from p_today.
+		expect(mockRpc).toHaveBeenCalledTimes(1);
+		expect(mockRpc).toHaveBeenCalledWith("get_collection_rate", {
+			p_user_id: "user-1",
+			p_today: "2026-12-01",
+		});
 	});
 });

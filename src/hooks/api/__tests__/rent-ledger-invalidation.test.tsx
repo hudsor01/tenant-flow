@@ -58,7 +58,10 @@ const PERIOD = { start_date: "2026-01-01", end_date: "2026-03-31" };
 const LEDGER_FED: ReadonlyArray<readonly [string, readonly unknown[]]> = [
 	["ledger summary", rentLedgerQueries.summary(LEASE).queryKey],
 	["ledger entries", rentLedgerQueries.entries(LEASE).queryKey],
-	["collection rate", ownerDashboardKeys.financial.collectionRate("2026-11")],
+	[
+		"collection rate",
+		ownerDashboardKeys.financial.collectionRate("2026-12-01"),
+	],
 	["income statement", financialQueries.incomeStatement(PERIOD).queryKey],
 	["cash flow", financialQueries.cashFlow(PERIOD).queryKey],
 	["balance sheet", financialQueries.balanceSheet("2026-03-31").queryKey],
