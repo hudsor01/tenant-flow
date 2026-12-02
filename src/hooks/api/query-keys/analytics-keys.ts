@@ -16,8 +16,7 @@ import { getCachedUser } from "#lib/supabase/get-cached-user";
  */
 export async function fetchOccupancyTrends(
 	months: number,
-	// optional only until 66.3.1-11; every caller passes the owner's day
-	today?: string,
+	today: string,
 ): Promise<Array<Record<string, unknown>>> {
 	const supabase = createClient();
 	const user = await getCachedUser();

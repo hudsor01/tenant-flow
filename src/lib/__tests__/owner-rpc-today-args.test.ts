@@ -19,10 +19,15 @@
  * The RPC is matched by name, never by `p_user_id`
  * (get_maintenance_analytics takes `user_id`).
  *
+ * The guard is absolute: there is no exemption list, so a new call that omits
+ * `p_today` fails the unit suite. The shared fetchers (fetchOccupancyTrends,
+ * fetchEveryPropertyPerformanceRow) take the day as a required parameter, so
+ * typecheck proves each of their callers passes it.
+ *
  * Pure filesystem read: no production code is imported.
  */
 
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
 
@@ -70,19 +75,6 @@ const VARIABLE_ARGS_CALLS: readonly {
 		typePattern: /p_today: string;/,
 	},
 ];
-
-/**
- * Call sites not yet converted, as `"<relPath>::<rpc>"`.
- *
- * The generated types make `p_today` optional (`p_today?: string`), so only
- * this scan forces a caller to pass it. This set is transitional: the wiring
- * plans 66.3.1-03..09 convert its call sites and remove their entries, and
- * plan 66.3.1-11 deletes the set, so the guard is absolute when the phase
- * ends. Never add an entry: a new call passes `p_today`.
- */
-const TRANSITIONAL_PENDING: ReadonlySet<string> = new Set([
-	"src/hooks/api/query-keys/property-performance-mappers.ts::get_property_performance_analytics",
-]);
 
 const FIX_HINT =
 	"pass p_today: <the owner's local day> (useLocalToday / formatLocalYmd)";
@@ -217,13 +209,9 @@ function findOwnerDayCalls(files: ReadonlyMap<string, string>): OwnerDayCall[] {
 }
 
 /** `file:line rpc …` for every call that does not pass the owner's day. */
-function ownerDayFindings(
-	files: ReadonlyMap<string, string>,
-	pending: ReadonlySet<string>,
-): string[] {
+function ownerDayFindings(files: ReadonlyMap<string, string>): string[] {
 	const findings: string[] = [];
 	for (const call of findOwnerDayCalls(files)) {
-		if (pending.has(`${call.file}::${call.rpc}`)) continue;
 		const where = `${call.file}:${call.line} ${call.rpc}`;
 		switch (call.shape) {
 			case "literal":
@@ -301,7 +289,7 @@ describe("owner-day RPC calls pass p_today (V-2)", () => {
 				'await supabase.rpc("get_billing_insights", { owner_id_param: id });',
 			],
 		]);
-		expect(ownerDayFindings(planted, new Set())).toEqual([
+		expect(ownerDayFindings(planted)).toEqual([
 			"b.ts:1 get_expense_summary omits p_today",
 			"c.ts:2 get_maintenance_analytics omits p_today",
 			"d.ts:3 reverse_charge omits p_today",
@@ -319,7 +307,7 @@ describe("owner-day RPC calls pass p_today (V-2)", () => {
 				'function f(args: { p_user_id: string; p_today?: string; }) {\n\treturn supabase.rpc("get_property_performance_analytics", args);\n}',
 			],
 		]);
-		expect(ownerDayFindings(planted, new Set())).toEqual([
+		expect(ownerDayFindings(planted)).toEqual([
 			"src/hooks/api/query-keys/property-performance-mappers.ts:2 get_property_performance_analytics passes args not typed with p_today",
 		]);
 	});
@@ -363,18 +351,6 @@ describe("owner-day RPC calls pass p_today (V-2)", () => {
 		]);
 	});
 
-	it("exempts a pending pair, and a stale pending entry is not a finding", () => {
-		const planted = new Map([
-			["b.ts", 'await supabase.rpc("get_expense_summary", { p_user_id: id });'],
-		]);
-		expect(
-			ownerDayFindings(
-				planted,
-				new Set(["b.ts::get_expense_summary", "gone.ts::get_lease_stats"]),
-			),
-		).toEqual([]);
-	});
-
 	it("walks both roots and recognizes the tree's calls", () => {
 		// A walker or matcher that silently found nothing would pass vacuously.
 		for (const root of CODE_ROOTS) {
@@ -398,16 +374,8 @@ describe("owner-day RPC calls pass p_today (V-2)", () => {
 		}
 	});
 
-	it("every pending entry names a file that exists", () => {
-		for (const entry of TRANSITIONAL_PENDING) {
-			const [file, rpc] = entry.split("::");
-			expect(existsSync(join(ROOT, file ?? "")), entry).toBe(true);
-			expect(OWNER_DAY_SET.has(rpc ?? ""), entry).toBe(true);
-		}
-	});
-
-	it("finds no call outside the transitional list that omits p_today", () => {
-		const findings = ownerDayFindings(files, TRANSITIONAL_PENDING);
+	it("finds no call that omits p_today", () => {
+		const findings = ownerDayFindings(files);
 		expect(findings, `${FIX_HINT}:\n${findings.join("\n")}`).toEqual([]);
 	});
 });
