@@ -5,12 +5,12 @@ milestone_name: Claims Integrity + Canonical Feature Expansion
 status: executing
 last_updated: "2026-12-02T13:30:00.000Z"
 last_activity: 2026-12-02
-stopped_at: "Phase 66.3 merged 2026-12-01 as #1142; follow-ups merged as #1153 (7c430f43f; migration 20261201125304). Phase 66.3.1 (owner-local dates and unit whitespace) inserted and planned 2026-12-01 (13 plans, 8 waves, checker passed, 0 blockers). Executing 66.3.1 since 2026-12-02: wave 1 (plans 01-03) done. Next: wave 2 (plans 04, 06)."
+stopped_at: "Phase 66.3 merged 2026-12-01 as #1142; follow-ups merged as #1153 (7c430f43f; migration 20261201125304). Phase 66.3.1 (owner-local dates and unit whitespace) inserted and planned 2026-12-01 (13 plans, 8 waves, checker passed, 0 blockers). Executing 66.3.1 since 2026-12-02: waves 1-2 (plans 01-04, 06) done. Next: wave 3 (plans 05, 07)."
 progress:
   total_phases: 22
   completed_phases: 10
   total_plans: 124
-  completed_plans: 114
+  completed_plans: 116
   percent: 45
 ---
 
