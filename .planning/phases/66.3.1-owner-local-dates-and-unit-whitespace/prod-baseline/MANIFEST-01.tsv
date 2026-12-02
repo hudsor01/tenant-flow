@@ -1,0 +1,5 @@
+public.calculate_monthly_metrics(uuid)	d80bc6fc4c9d15a52d1a18bacac9f4ac	{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}	v	t	p_user_id uuid	plpgsql
+public.get_dashboard_data_v2(uuid)	228676fc4aad8b7fbe189bb1647d7184	{postgres=X/postgres,service_role=X/postgres,authenticated=X/postgres}	v	t	p_user_id uuid	plpgsql
+public.get_dashboard_stats(uuid)	17cab6e87805e6c6cf2927bcba039d4a	{postgres=X/postgres,service_role=X/postgres,authenticated=X/postgres}	v	t	p_user_id uuid	plpgsql
+public.get_dashboard_time_series(uuid,text,integer)	1429247684b225721fee02a3c43a563b	{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}	v	t	p_user_id uuid, p_metric_name text, p_days integer	plpgsql
+public.get_lease_stats(uuid)	7c9076840cdf10ee9360f54226415c96	{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}	v	t	p_user_id uuid	plpgsql
