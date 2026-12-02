@@ -22,25 +22,37 @@ import { mutationKeys } from "../mutation-keys";
 
 export const reportKeys = {
 	all: ["reports"] as const,
-	revenue: (months: number) =>
-		[...reportKeys.all, "revenue", "monthly", months] as const,
-	occupancyMetrics: () =>
-		[...reportKeys.all, "analytics", "occupancy"] as const,
-	financial: (start_date?: string, end_date?: string) =>
-		[...reportKeys.all, "financial", start_date, end_date] as const,
-	properties: (start_date?: string, end_date?: string) =>
-		[...reportKeys.all, "properties", start_date, end_date] as const,
-	tenants: (start_date?: string, end_date?: string) =>
-		[...reportKeys.all, "tenants", start_date, end_date] as const,
-	maintenance: (start_date?: string, end_date?: string) =>
-		[...reportKeys.all, "maintenance", start_date, end_date] as const,
+	revenue: (months: number, today: string) =>
+		[...reportKeys.all, "revenue", "monthly", months, today] as const,
+	occupancyMetrics: (today: string) =>
+		[...reportKeys.all, "analytics", "occupancy", today] as const,
+	financial: (
+		start_date: string | undefined,
+		end_date: string | undefined,
+		today: string,
+	) => [...reportKeys.all, "financial", start_date, end_date, today] as const,
+	properties: (
+		start_date: string | undefined,
+		end_date: string | undefined,
+		today: string,
+	) => [...reportKeys.all, "properties", start_date, end_date, today] as const,
+	tenants: (
+		start_date: string | undefined,
+		end_date: string | undefined,
+		today: string,
+	) => [...reportKeys.all, "tenants", start_date, end_date, today] as const,
+	maintenance: (
+		start_date: string | undefined,
+		end_date: string | undefined,
+		today: string,
+	) => [...reportKeys.all, "maintenance", start_date, end_date, today] as const,
 	yearEnd: (year: number) => [...reportKeys.all, "year-end", year] as const,
 };
 
 export const reportQueries = {
-	monthlyRevenue: (months: number = 12) =>
+	monthlyRevenue: (months: number, today: string) =>
 		queryOptions({
-			queryKey: reportKeys.revenue(months),
+			queryKey: reportKeys.revenue(months, today),
 			queryFn: async (): Promise<RevenueData[]> => {
 				const supabase = createClient();
 				const user = await getCachedUser();
@@ -50,7 +62,7 @@ export const reportQueries = {
 				// monthly_totals) were read by no report and went in 66.2-39.
 				const { data, error } = await supabase.rpc(
 					"get_revenue_trends_optimized",
-					{ p_user_id: user.id, p_months: months },
+					{ p_user_id: user.id, p_months: months, p_today: today },
 				);
 				if (error) handlePostgrestError(error, "scheduled rent");
 				return jsonArrayOrEmpty<Record<string, unknown>>(data).map(

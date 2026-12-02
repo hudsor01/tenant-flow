@@ -75,8 +75,11 @@ const LEDGER_FED: ReadonlyArray<readonly [string, readonly unknown[]]> = [
 	["year-end summary", reportAnalyticsQueries.yearEnd(2025).queryKey],
 	[
 		"property report",
-		reportAnalyticsQueries.properties(PERIOD.start_date, PERIOD.end_date)
-			.queryKey,
+		reportAnalyticsQueries.properties(
+			PERIOD.start_date,
+			PERIOD.end_date,
+			"2026-12-01",
+		).queryKey,
 	],
 	["payment summary", analyticsQueries.ownerPaymentSummary().queryKey],
 	["financial page", analyticsQueries.financialPageData().queryKey],

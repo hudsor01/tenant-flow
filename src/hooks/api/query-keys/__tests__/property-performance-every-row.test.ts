@@ -124,7 +124,11 @@ describe("the property portfolio export", () => {
 
 	it("lists every property past one page", async () => {
 		const report = await new QueryClient().query(
-			reportAnalyticsQueries.properties("2025-01-01", "2025-12-31"),
+			reportAnalyticsQueries.properties(
+				"2025-01-01",
+				"2025-12-31",
+				"2026-12-01",
+			),
 		);
 		expect(report.byProperty).toHaveLength(1005);
 		expect(report.summary.totalProperties).toBe(1005);

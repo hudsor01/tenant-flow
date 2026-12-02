@@ -10,7 +10,7 @@
  * 20261110123116.
  */
 import { QueryClient } from "@tanstack/react-query";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const { mockRpc, mockDeleted } = vi.hoisted(() => ({
 	mockRpc: vi.fn(),
@@ -36,6 +36,20 @@ vi.mock("#lib/supabase/get-cached-user", () => ({
 import { buildReportData, type ReportSection } from "../report-data";
 
 type Answers = Record<string, unknown>;
+
+/** 23:30 CST on Dec 1, already Dec 2 in UTC: the report reads the local day. */
+const TODAY = "2026-12-01";
+
+beforeEach(() => {
+	vi.stubEnv("TZ", "America/Chicago");
+	vi.useFakeTimers({ toFake: ["Date"] });
+	vi.setSystemTime(new Date(2026, 11, 1, 23, 30));
+});
+
+afterEach(() => {
+	vi.useRealTimers();
+	vi.unstubAllEnvs();
+});
 
 function answer(answers: Answers) {
 	mockRpc.mockImplementation((name: string) =>
@@ -77,6 +91,12 @@ describe("the property portfolio report", () => {
 		expect(mockRpc).toHaveBeenCalledWith("get_property_performance_analytics", {
 			p_user_id: "owner-1",
 			p_timeframe: "2025-01-01..2025-12-31",
+			p_today: TODAY,
+		});
+		expect(mockRpc).toHaveBeenCalledWith("get_occupancy_trends_optimized", {
+			p_owner_id: "owner-1",
+			p_months: 12,
+			p_today: TODAY,
 		});
 		const table = section(report.sections, "Property Performance");
 		// No Vacant column: no source fills it (it read 0). Occupancy is today's.

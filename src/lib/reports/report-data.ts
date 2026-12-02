@@ -507,12 +507,12 @@ async function buildExecutiveMonthly(
 		fetchLedgerPeriod(queryClient, start, end, today),
 		safeFetch(
 			queryClient,
-			reportAnalyticsQueries.occupancyMetrics(),
+			reportAnalyticsQueries.occupancyMetrics(today),
 			OCCUPANCY_FALLBACK,
 		),
 		safeFetch(
 			queryClient,
-			reportQueries.monthlyRevenue(12),
+			reportQueries.monthlyRevenue(12, today),
 			[] as RevenueData[],
 		),
 	]);
@@ -584,12 +584,12 @@ async function buildFinancialPerformance(
 		fetchLedgerPeriod(queryClient, start, end, today),
 		safeFetch(
 			queryClient,
-			reportAnalyticsQueries.financial(start, end),
+			reportAnalyticsQueries.financial(start, end, today),
 			FINANCIAL_FALLBACK,
 		),
 		safeFetch(
 			queryClient,
-			reportAnalyticsQueries.occupancyMetrics(),
+			reportAnalyticsQueries.occupancyMetrics(today),
 			OCCUPANCY_FALLBACK,
 		),
 	]);
@@ -706,16 +706,17 @@ async function buildPropertyPortfolio(
 	queryClient: QueryClient,
 	start: string,
 	end: string,
+	today: string,
 ): Promise<ReportData> {
 	const [propertiesResult, occupancyResult] = await Promise.all([
 		safeFetch(
 			queryClient,
-			reportAnalyticsQueries.properties(start, end),
+			reportAnalyticsQueries.properties(start, end, today),
 			PROPERTY_FALLBACK,
 		),
 		safeFetch(
 			queryClient,
-			reportAnalyticsQueries.occupancyMetrics(),
+			reportAnalyticsQueries.occupancyMetrics(today),
 			OCCUPANCY_FALLBACK,
 		),
 	]);
@@ -734,10 +735,11 @@ async function buildLeasePortfolio(
 	queryClient: QueryClient,
 	_start: string,
 	end: string,
+	today: string,
 ): Promise<ReportData> {
 	const tenantsResult = await safeFetch(
 		queryClient,
-		reportAnalyticsQueries.tenants(),
+		reportAnalyticsQueries.tenants(undefined, undefined, today),
 		TENANT_FALLBACK,
 	);
 	return {
@@ -842,10 +844,11 @@ async function buildMaintenanceOperations(
 	queryClient: QueryClient,
 	_start: string,
 	end: string,
+	today: string,
 ): Promise<ReportData> {
 	const maintenanceResult = await safeFetch(
 		queryClient,
-		reportAnalyticsQueries.maintenance(),
+		reportAnalyticsQueries.maintenance(undefined, undefined, today),
 		MAINTENANCE_FALLBACK,
 	);
 	return {

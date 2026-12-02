@@ -98,6 +98,9 @@ function answer(ledger: "ready" | "old") {
 		if (name === "get_revenue_trends_optimized") {
 			return Promise.resolve({ data: [], error: null });
 		}
+		if (name === "get_property_performance_analytics") {
+			return Promise.resolve({ data: [], error: null });
+		}
 		if (name === "get_maintenance_analytics") {
 			return Promise.resolve({
 				data: { total_requests: 9, open_requests: 2, avg_resolution_hours: 30 },
@@ -155,18 +158,51 @@ afterEach(() => {
 	vi.unstubAllEnvs();
 });
 
+/** The owner-day RPCs (66.3.1 A1) the generated reports call. */
+const OWNER_DAY_RPCS = new Set([
+	"get_expense_summary",
+	"get_occupancy_trends_optimized",
+	"get_revenue_trends_optimized",
+	"get_property_performance_analytics",
+	"get_dashboard_stats",
+	"get_maintenance_analytics",
+]);
+
+/** Answer as `answer("ready")`, with the local clock past midnight once the first RPC is issued. */
+function answerAcrossMidnight() {
+	answer("ready");
+	const answerByName = mockRpc.getMockImplementation();
+	if (!answerByName) throw new Error("expected an implementation");
+	mockRpc.mockImplementation((name: string, args: Record<string, unknown>) => {
+		vi.setSystemTime(new Date(2026, 11, 2, 0, 5));
+		return answerByName(name, args);
+	});
+}
+
 describe("the owner's day a generated report reads", () => {
+	it.each([
+		"executive-monthly",
+		"financial-performance",
+		"property-portfolio",
+		"lease-portfolio",
+		"maintenance-operations",
+	] as const)(
+		"%s sends every owner-day RPC the local day generation started on",
+		async (type) => {
+			answerAcrossMidnight();
+			await buildReportData(type, new QueryClient(), START, END);
+			const ownerDay = mockRpc.mock.calls.filter(([name]) =>
+				OWNER_DAY_RPCS.has(name),
+			);
+			expect(ownerDay.length).toBeGreaterThan(0);
+			for (const [name, args] of ownerDay) {
+				expect(args, name).toMatchObject({ p_today: TODAY });
+			}
+		},
+	);
+
 	it("reads every statement on the local day generation started on, past midnight too", async () => {
-		answer("ready");
-		const answerByName = mockRpc.getMockImplementation();
-		if (!answerByName) throw new Error("expected an implementation");
-		// The local clock crosses midnight once the first RPC is issued.
-		mockRpc.mockImplementation(
-			(name: string, args: Record<string, unknown>) => {
-				vi.setSystemTime(new Date(2026, 11, 2, 0, 5));
-				return answerByName(name, args);
-			},
-		);
+		answerAcrossMidnight();
 		await buildReportData("executive-monthly", new QueryClient(), START, END);
 		const expenseCalls = mockRpc.mock.calls.filter(
 			([name]) => name === "get_expense_summary",
@@ -339,6 +375,7 @@ describe("the reports whose RPCs take no dates say they are to date", () => {
 		);
 		expect(mockRpc).toHaveBeenCalledWith("get_maintenance_analytics", {
 			user_id: "owner-1",
+			p_today: TODAY,
 		});
 	});
 
