@@ -12,13 +12,16 @@ export function useIncomeStatement(params: {
 	start_date: string;
 	end_date: string;
 }) {
-	return useQuery(financialQueries.incomeStatement(params));
+	const today = useLocalToday();
+	return useQuery(financialQueries.incomeStatement(params, today));
 }
 
 export function useCashFlow(params: { start_date: string; end_date: string }) {
-	return useQuery(financialQueries.cashFlow(params));
+	const today = useLocalToday();
+	return useQuery(financialQueries.cashFlow(params, today));
 }
 
 export function useBalanceSheet(asOfDate: string) {
-	return useQuery(financialQueries.balanceSheet(asOfDate));
+	const today = useLocalToday();
+	return useQuery(financialQueries.balanceSheet(asOfDate, today));
 }

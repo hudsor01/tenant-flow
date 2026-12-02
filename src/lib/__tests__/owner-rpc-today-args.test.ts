@@ -92,7 +92,6 @@ const TRANSITIONAL_PENDING: ReadonlySet<string> = new Set([
 	"src/hooks/api/query-keys/report-analytics-keys.ts::get_expense_summary",
 	"src/hooks/api/query-keys/report-analytics-keys.ts::get_dashboard_stats",
 	"src/hooks/api/query-keys/report-analytics-keys.ts::get_maintenance_analytics",
-	"src/hooks/api/query-keys/financial-keys.ts::get_expense_summary",
 	"supabase/functions/_shared/tax-year-reports.ts::get_expense_summary",
 	"supabase/functions/_shared/tax-year-reports.ts::get_property_performance_analytics",
 	"supabase/functions/_shared/financial-analytics-report.ts::get_financial_overview",

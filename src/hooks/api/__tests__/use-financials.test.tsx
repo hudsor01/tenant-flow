@@ -66,29 +66,32 @@ describe("financialKeys", () => {
 			"2026-12-01",
 		]);
 		expect(
-			financialKeys.incomeStatement({
-				start_date: "2024-01-01",
-				end_date: "2024-12-31",
-			}),
+			financialKeys.incomeStatement(
+				{ start_date: "2024-01-01", end_date: "2024-12-31" },
+				"2026-12-01",
+			),
 		).toEqual([
 			"financials",
 			"income-statement",
 			{ start_date: "2024-01-01", end_date: "2024-12-31" },
+			"2026-12-01",
 		]);
 		expect(
-			financialKeys.cashFlow({
-				start_date: "2024-01-01",
-				end_date: "2024-12-31",
-			}),
+			financialKeys.cashFlow(
+				{ start_date: "2024-01-01", end_date: "2024-12-31" },
+				"2026-12-01",
+			),
 		).toEqual([
 			"financials",
 			"cash-flow",
 			{ start_date: "2024-01-01", end_date: "2024-12-31" },
+			"2026-12-01",
 		]);
-		expect(financialKeys.balanceSheet("2024-12-31")).toEqual([
+		expect(financialKeys.balanceSheet("2024-12-31", "2026-12-01")).toEqual([
 			"financials",
 			"balance-sheet",
 			"2024-12-31",
+			"2026-12-01",
 		]);
 	});
 });
@@ -162,9 +165,15 @@ describe("useIncomeStatement", () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
 		mockGetCachedUser.mockResolvedValue({ id: "user-1" });
+		vi.stubEnv("TZ", "America/Chicago");
+		vi.useFakeTimers({ toFake: ["Date"] });
+		// 23:30 CST on Dec 1 is already Dec 2 in UTC.
+		vi.setSystemTime(new Date(2026, 11, 1, 23, 30));
 	});
 
 	afterEach(() => {
+		vi.useRealTimers();
+		vi.unstubAllEnvs();
 		vi.resetAllMocks();
 	});
 
@@ -233,10 +242,12 @@ describe("useIncomeStatement", () => {
 			owner_id_param: "user-1",
 			end_date_param: "2026-01-31",
 		});
+		// The owner's local day, not the UTC Dec 2.
 		expect(mockRpc).toHaveBeenCalledWith("get_expense_summary", {
 			p_user_id: "user-1",
 			p_start_date: "2026-02-01",
 			p_end_date: "2026-03-31",
+			p_today: "2026-12-01",
 		});
 		expect(mockRpc).not.toHaveBeenCalledWith(
 			"get_dashboard_stats",
@@ -331,9 +342,15 @@ describe("useCashFlow", () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
 		mockGetCachedUser.mockResolvedValue({ id: "user-1" });
+		vi.stubEnv("TZ", "America/Chicago");
+		vi.useFakeTimers({ toFake: ["Date"] });
+		// 23:30 CST on Dec 1 is already Dec 2 in UTC.
+		vi.setSystemTime(new Date(2026, 11, 1, 23, 30));
 	});
 
 	afterEach(() => {
+		vi.useRealTimers();
+		vi.unstubAllEnvs();
 		vi.resetAllMocks();
 	});
 
@@ -383,6 +400,12 @@ describe("useCashFlow", () => {
 		expect(report.beginningCash).toBe(3040);
 		expect(report.endingCash).toBe(4515);
 		expect(report.endingCash - report.beginningCash).toBe(report.netCashFlow);
+		expect(mockRpc).toHaveBeenCalledWith("get_expense_summary", {
+			p_user_id: "user-1",
+			p_start_date: "2026-02-01",
+			p_end_date: "2026-03-31",
+			p_today: "2026-12-01",
+		});
 		expect(mockRpc).not.toHaveBeenCalledWith(
 			"get_dashboard_stats",
 			expect.anything(),
@@ -464,9 +487,15 @@ describe("useBalanceSheet", () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
 		mockGetCachedUser.mockResolvedValue({ id: "user-1" });
+		vi.stubEnv("TZ", "America/Chicago");
+		vi.useFakeTimers({ toFake: ["Date"] });
+		// 23:30 CST on Dec 1 is already Dec 2 in UTC.
+		vi.setSystemTime(new Date(2026, 11, 1, 23, 30));
 	});
 
 	afterEach(() => {
+		vi.useRealTimers();
+		vi.unstubAllEnvs();
 		vi.resetAllMocks();
 	});
 
@@ -562,6 +591,7 @@ describe("useBalanceSheet", () => {
 						p_user_id: "user-1",
 						p_start_date: "2026-01-01",
 						p_end_date: "2026-03-31",
+						p_today: "2026-12-01",
 					},
 				],
 				[
@@ -570,6 +600,7 @@ describe("useBalanceSheet", () => {
 						p_user_id: "user-1",
 						p_start_date: "-infinity",
 						p_end_date: "2025-12-31",
+						p_today: "2026-12-01",
 					},
 				],
 			]),

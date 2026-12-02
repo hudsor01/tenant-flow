@@ -62,9 +62,15 @@ const LEDGER_FED: ReadonlyArray<readonly [string, readonly unknown[]]> = [
 		"collection rate",
 		ownerDashboardKeys.financial.collectionRate("2026-12-01"),
 	],
-	["income statement", financialQueries.incomeStatement(PERIOD).queryKey],
-	["cash flow", financialQueries.cashFlow(PERIOD).queryKey],
-	["balance sheet", financialQueries.balanceSheet("2026-03-31").queryKey],
+	[
+		"income statement",
+		financialQueries.incomeStatement(PERIOD, "2026-12-01").queryKey,
+	],
+	["cash flow", financialQueries.cashFlow(PERIOD, "2026-12-01").queryKey],
+	[
+		"balance sheet",
+		financialQueries.balanceSheet("2026-03-31", "2026-12-01").queryKey,
+	],
 	["tax documents", financialTaxQueries.taxDocuments(2025).queryKey],
 	["year-end summary", reportAnalyticsQueries.yearEnd(2025).queryKey],
 	[
