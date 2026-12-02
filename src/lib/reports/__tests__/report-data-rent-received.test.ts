@@ -265,6 +265,13 @@ describe("the tax preparation report", () => {
 		expect(mockRpc).toHaveBeenCalledWith("get_property_performance_analytics", {
 			p_user_id: "owner-1",
 			p_timeframe: "2025-01-01..2025-12-31",
+			p_today: TODAY,
+		});
+		expect(mockRpc).toHaveBeenCalledWith("get_expense_summary", {
+			p_user_id: "owner-1",
+			p_start_date: "2025-01-01",
+			p_end_date: "2025-12-31",
+			p_today: TODAY,
 		});
 	});
 

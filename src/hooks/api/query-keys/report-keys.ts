@@ -46,7 +46,8 @@ export const reportKeys = {
 		end_date: string | undefined,
 		today: string,
 	) => [...reportKeys.all, "maintenance", start_date, end_date, today] as const,
-	yearEnd: (year: number) => [...reportKeys.all, "year-end", year] as const,
+	yearEnd: (year: number, today: string) =>
+		[...reportKeys.all, "year-end", year, today] as const,
 };
 
 export const reportQueries = {

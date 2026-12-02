@@ -924,12 +924,13 @@ async function buildTaxPreparation(
 	queryClient: QueryClient,
 	_start: string,
 	end: string,
+	today: string,
 ): Promise<ReportData> {
 	const year = reportTaxYear(end);
 	const fallback: YearEndResult = { status: "ledger-unavailable" };
 	const yearEndResult = await safeFetch(
 		queryClient,
-		reportAnalyticsQueries.yearEnd(year),
+		reportAnalyticsQueries.yearEnd(year, today),
 		fallback,
 	);
 	// safeFetch falls back only to the ledger-unavailable result, which writes

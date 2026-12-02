@@ -113,16 +113,28 @@ describe("useExpenses select unwrap", () => {
 });
 
 describe("useTaxDocuments default year", () => {
-	it("defaults to the current calendar year when no taxYear is given", async () => {
+	beforeEach(() => {
+		vi.stubEnv("TZ", "America/Chicago");
+		vi.useFakeTimers({ toFake: ["Date"] });
+	});
+
+	afterEach(() => {
+		vi.useRealTimers();
+		vi.unstubAllEnvs();
+	});
+
+	it("defaults to the owner's local year, not the UTC one", async () => {
+		// 23:30 CST on December 31, 2026 is already 2027 in UTC.
+		vi.setSystemTime(new Date(2026, 11, 31, 23, 30));
+		expect(new Date().toISOString().slice(0, 4)).toBe("2027");
 		mockGetCachedUser.mockResolvedValue({ id: "user-1" });
-		const currentYear = new Date().getFullYear();
 		mockRpc.mockImplementation((fn: string, args: Record<string, unknown>) => {
 			if (fn === "get_billing_insights") {
 				// The ledger as of December 31 of the year, and of the year before.
 				return Promise.resolve({
 					data: {
 						collectedTotal:
-							args.end_date_param === `${currentYear}-12-31` ? 650000 : 50000,
+							args.end_date_param === "2026-12-31" ? 650000 : 50000,
 					},
 					error: null,
 				});
@@ -140,16 +152,40 @@ describe("useTaxDocuments default year", () => {
 
 		const data = result.current.data;
 		if (data?.status !== "ready") throw new Error("expected documents");
-		expect(data.documents.taxYear).toBe(currentYear);
-		expect(data.documents.period.label).toBe(`Tax Year ${currentYear}`);
-		expect(data.documents.period.start_date).toBe(`${currentYear}-01-01`);
+		expect(data.documents.taxYear).toBe(2026);
+		expect(data.documents.period.label).toBe("Tax Year 2026");
+		expect(data.documents.period.start_date).toBe("2026-01-01");
+		expect(mockRpc).toHaveBeenCalledWith("get_expense_summary", {
+			p_user_id: "user-1",
+			p_start_date: "2026-01-01",
+			p_end_date: "2026-12-31",
+			p_today: "2026-12-31",
+		});
 		// Dollar magnitude preserved: rent received / expenses pass through as-is.
 		expect(data.documents.totals.totalIncome).toBe(600000);
 		expect(data.documents.totals.totalExpenses).toBe(200000);
 		expect(data.documents.totals.netIncome).toBe(400000);
 	});
 
+	it("asks for the current year at 23:30 CST on December 1", async () => {
+		vi.setSystemTime(new Date(2026, 11, 1, 23, 30));
+		mockGetCachedUser.mockResolvedValue({ id: "user-1" });
+		mockRpc.mockResolvedValue({ data: { unpaidTotal: 0 }, error: null });
+
+		const { result } = renderWithClient(() => useTaxDocuments());
+
+		await waitFor(() => expect(result.current.isSuccess).toBe(true));
+
+		expect(mockRpc).toHaveBeenCalledWith("get_expense_summary", {
+			p_user_id: "user-1",
+			p_start_date: "2026-01-01",
+			p_end_date: "2026-12-31",
+			p_today: "2026-12-01",
+		});
+	});
+
 	it("honors an explicit taxYear over the current-year default", async () => {
+		vi.setSystemTime(new Date(2026, 11, 1, 23, 30));
 		mockGetCachedUser.mockResolvedValue({ id: "user-1" });
 		mockRpc.mockResolvedValue({ data: { unpaidTotal: 0 }, error: null });
 
@@ -161,6 +197,12 @@ describe("useTaxDocuments default year", () => {
 		expect(mockRpc).toHaveBeenCalledWith("get_billing_insights", {
 			owner_id_param: "user-1",
 			end_date_param: "2021-12-31",
+		});
+		expect(mockRpc).toHaveBeenCalledWith("get_expense_summary", {
+			p_user_id: "user-1",
+			p_start_date: "2021-01-01",
+			p_end_date: "2021-12-31",
+			p_today: "2026-12-01",
 		});
 	});
 });

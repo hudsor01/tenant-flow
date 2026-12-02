@@ -71,8 +71,14 @@ const LEDGER_FED: ReadonlyArray<readonly [string, readonly unknown[]]> = [
 		"balance sheet",
 		financialQueries.balanceSheet("2026-03-31", "2026-12-01").queryKey,
 	],
-	["tax documents", financialTaxQueries.taxDocuments(2025).queryKey],
-	["year-end summary", reportAnalyticsQueries.yearEnd(2025).queryKey],
+	[
+		"tax documents",
+		financialTaxQueries.taxDocuments(2025, "2026-12-01").queryKey,
+	],
+	[
+		"year-end summary",
+		reportAnalyticsQueries.yearEnd(2025, "2026-12-01").queryKey,
+	],
 	[
 		"property report",
 		reportAnalyticsQueries.properties(

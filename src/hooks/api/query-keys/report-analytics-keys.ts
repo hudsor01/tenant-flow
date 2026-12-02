@@ -270,9 +270,9 @@ export const reportAnalyticsQueries = {
 			...CACHE,
 		}),
 
-	yearEnd: (year: number) =>
+	yearEnd: (year: number, today: string) =>
 		queryOptions({
-			queryKey: reportKeys.yearEnd(year),
+			queryKey: reportKeys.yearEnd(year, today),
 			queryFn: async (): Promise<YearEndResult> => {
 				const supabase = createClient();
 				const user = await getCachedUser();
@@ -294,12 +294,14 @@ export const reportAnalyticsQueries = {
 							p_user_id: user.id,
 							p_start_date: taxYear.start_date,
 							p_end_date: taxYear.end_date,
+							p_today: today,
 						}),
 						// Every property: the By Property table must hold the whole year,
 						// a property deleted since included (named as deleted).
 						fetchEveryPropertyPerformanceRow({
 							p_user_id: user.id,
 							p_timeframe: taxYearRange(year),
+							p_today: today,
 						}),
 						fetchDeletedPropertyIds(user.id),
 					]);

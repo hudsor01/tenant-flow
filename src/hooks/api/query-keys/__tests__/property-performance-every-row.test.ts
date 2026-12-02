@@ -94,7 +94,7 @@ describe("the year-end report's By Property table", () => {
 
 	it("holds every property past one page, ordered so none is read twice", async () => {
 		const result = await new QueryClient().query(
-			reportAnalyticsQueries.yearEnd(2025),
+			reportAnalyticsQueries.yearEnd(2025, "2026-12-01"),
 		);
 		if (result.status !== "ready") throw new Error("unavailable");
 		expect(result.summary.byProperty).toHaveLength(1005);
@@ -108,7 +108,7 @@ describe("the year-end report's By Property table", () => {
 	it("reads one page when the owner has fewer properties than a page", async () => {
 		state.rows = portfolio(3);
 		const result = await new QueryClient().query(
-			reportAnalyticsQueries.yearEnd(2025),
+			reportAnalyticsQueries.yearEnd(2025, "2026-12-01"),
 		);
 		if (result.status !== "ready") throw new Error("unavailable");
 		expect(result.summary.byProperty).toHaveLength(3);

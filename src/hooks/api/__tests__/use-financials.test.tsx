@@ -728,9 +728,15 @@ describe("useTaxDocuments", () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
 		mockGetCachedUser.mockResolvedValue({ id: "user-1" });
+		vi.stubEnv("TZ", "America/Chicago");
+		vi.useFakeTimers({ toFake: ["Date"] });
+		// 23:30 CST on December 1 is already December 2 in UTC.
+		vi.setSystemTime(new Date(2026, 11, 1, 23, 30));
 	});
 
 	afterEach(() => {
+		vi.useRealTimers();
+		vi.unstubAllEnvs();
 		vi.resetAllMocks();
 	});
 
@@ -784,6 +790,13 @@ describe("useTaxDocuments", () => {
 			"get_dashboard_stats",
 			expect.anything(),
 		);
+		// The year's expenses, read on the owner's local day.
+		expect(mockRpc).toHaveBeenCalledWith("get_expense_summary", {
+			p_user_id: "user-1",
+			p_start_date: "2024-01-01",
+			p_end_date: "2024-12-31",
+			p_today: "2026-12-01",
+		});
 	});
 
 	it("reports the ledger unavailable rather than a $0 gross income", async () => {

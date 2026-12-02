@@ -6,6 +6,7 @@
  */
 
 import { useQuery } from "@tanstack/react-query";
+import { useLocalToday } from "#hooks/use-local-today";
 import { expenseQueries, financialTaxQueries } from "./query-keys/expense-keys";
 
 /**
@@ -23,6 +24,7 @@ export function useExpenses(options?: { enabled?: boolean }) {
 }
 
 export function useTaxDocuments(taxYear?: number) {
-	const year = taxYear ?? new Date().getFullYear();
-	return useQuery(financialTaxQueries.taxDocuments(year));
+	const today = useLocalToday();
+	const year = taxYear ?? Number(today.slice(0, 4));
+	return useQuery(financialTaxQueries.taxDocuments(year, today));
 }

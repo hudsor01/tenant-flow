@@ -95,7 +95,12 @@ describe("reportKeys", () => {
 		]) {
 			expect(key.at(-1)).toBe(TODAY);
 		}
-		expect(reportKeys.yearEnd(2024)).toEqual(["reports", "year-end", 2024]);
+		expect(reportKeys.yearEnd(2024, TODAY)).toEqual([
+			"reports",
+			"year-end",
+			2024,
+			TODAY,
+		]);
 	});
 });
 
@@ -438,10 +443,21 @@ describe("useYearEndSummary", () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
 		mockGetCachedUser.mockResolvedValue({ id: "user-1" });
+		// 23:30 CST on December 1 is already December 2 in UTC: the hook must
+		// send the owner's local day.
+		vi.stubEnv("TZ", "America/Chicago");
+		vi.useFakeTimers({ toFake: ["Date"] });
+		vi.setSystemTime(new Date(2026, 11, 1, 23, 30));
 	});
 
 	afterEach(() => {
+		vi.useRealTimers();
+		vi.unstubAllEnvs();
 		vi.resetAllMocks();
+	});
+
+	it("runs at a local time that is already tomorrow in UTC", () => {
+		expect(new Date().toISOString().slice(0, 10)).toBe("2026-12-02");
 	});
 
 	it("reads the tax year's rent received from the ledger, each property's over the year", async () => {
@@ -477,10 +493,18 @@ describe("useYearEndSummary", () => {
 		expect(data.summary.operatingExpenses).toBe(120000);
 		expect(data.summary.netIncome).toBe(380000);
 		expect(data.summary.byProperty[0]?.rentReceived).toBe(500000);
-		// The calendar year, not the function's trailing 30-day default.
+		// The calendar year, not the function's trailing 30-day default, read
+		// on the owner's local day.
 		expect(mockRpc).toHaveBeenCalledWith("get_property_performance_analytics", {
 			p_user_id: "user-1",
 			p_timeframe: "2024-01-01..2024-12-31",
+			p_today: TODAY,
+		});
+		expect(mockRpc).toHaveBeenCalledWith("get_expense_summary", {
+			p_user_id: "user-1",
+			p_start_date: "2024-01-01",
+			p_end_date: "2024-12-31",
+			p_today: TODAY,
 		});
 		expect(mockRpc).toHaveBeenCalledWith("get_billing_insights", {
 			owner_id_param: "user-1",

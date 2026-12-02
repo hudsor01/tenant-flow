@@ -196,6 +196,7 @@ export async function handleRequest(
 					body.reportType,
 					user.id,
 					body.year,
+					today,
 					// The owner's deleted property ids, scoped by the validated id: the
 					// admin client bypasses RLS, so this filter is the boundary.
 					(page) =>
