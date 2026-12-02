@@ -61,6 +61,7 @@ function entry(
 		receiptsSum: 0,
 		description: null,
 		method: null,
+		createdAt: null,
 		...overrides,
 	};
 }
@@ -467,6 +468,79 @@ describe("generateTimelineEvents", () => {
 		);
 		expect(events.find((e) => e.id === "ledger-started")?.description).toBe(
 			"Rent charges are tracked from this date",
+		);
+	});
+
+	it("dates a reversal by when it was written, not by the reversed charge's date", () => {
+		const reversedAt = local(2026, 9, 14, 19);
+		const { events } = generateTimelineEvents(
+			lease({ ledger_start_date: "2026-02-01" }),
+			[
+				entry("fee", {
+					kind: "charge",
+					type: "late_fee",
+					amount: 50,
+					entryDate: "2026-03-06",
+				}),
+				entry("fee-rev", {
+					kind: "charge",
+					type: "late_fee",
+					amount: -50,
+					reversesId: "fee",
+					// reverse_charge copies the charge's period_start.
+					entryDate: "2026-03-06",
+					createdAt: reversedAt,
+				}),
+				entry("pay", {
+					kind: "receipt",
+					type: "receipt",
+					entryDate: "2026-09-01",
+				}),
+				entry("pay-rev", {
+					kind: "receipt",
+					type: "receipt",
+					amount: -1500,
+					reversesId: "pay",
+					entryDate: "2026-09-15",
+					createdAt: reversedAt,
+				}),
+			],
+		);
+		const at = (id: string) => events.find((e) => e.id === id)?.timestamp;
+		expect(at("ledger-fee-rev")).toBe(reversedAt);
+		expect(at("ledger-pay-rev")).toBe(reversedAt);
+		// Not a reversal: still its own date.
+		expect(at("ledger-fee")).toBe("2026-03-06");
+		// Both reversals lead, above the September receipt; the March fee
+		// stays in March.
+		expect(events.map((e) => e.id).slice(0, 3)).toEqual([
+			"ledger-pay-rev",
+			"ledger-fee-rev",
+			"ledger-pay",
+		]);
+	});
+
+	it("keeps a reversal at its entry date when its createdAt does not parse", () => {
+		const { events } = generateTimelineEvents(
+			lease({ ledger_start_date: "2026-02-01" }),
+			[
+				entry("pay", {
+					kind: "receipt",
+					type: "receipt",
+					entryDate: "2026-09-01",
+				}),
+				entry("pay-rev", {
+					kind: "receipt",
+					type: "receipt",
+					amount: -1500,
+					reversesId: "pay",
+					entryDate: "2026-09-15",
+					createdAt: "not a time",
+				}),
+			],
+		);
+		expect(events.find((e) => e.id === "ledger-pay-rev")?.timestamp).toBe(
+			"2026-09-15",
 		);
 	});
 

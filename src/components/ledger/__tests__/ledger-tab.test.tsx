@@ -84,6 +84,7 @@ function charge(entry: {
 		reversesId: entry.reversesId ?? null,
 		chargeId: null,
 		receiptsSum: entry.receiptsSum ?? 0,
+		createdAt: null,
 	};
 }
 
@@ -107,6 +108,7 @@ function receipt(entry: {
 		reversesId: null,
 		chargeId: entry.chargeId,
 		receiptsSum: 0,
+		createdAt: null,
 	};
 }
 

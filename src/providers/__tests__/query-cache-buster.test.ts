@@ -30,9 +30,11 @@
  * form's tenant picker filters on (QA 2026-11-29 F40, v15); the owner
  * dashboard payload lost the overview's separate windowed trends and the
  * financial page's breakdown rows their always-null `change` (66.3 FIX-03,
- * v16). An entry persisted under an older buster would be read back by the new
- * pages as neither shape and drawn as an empty or $0 report until the refetch
- * landed. The buster is module-private, so this reads the source.
+ * v16); rentLedgerQueries.entries' rows gained `createdAt`, which dates a
+ * reversal on the lease timeline (v17). An entry persisted under an older
+ * buster would be read back by the new pages as neither shape and drawn as an
+ * empty or $0 report until the refetch landed. The buster is module-private,
+ * so this reads the source.
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -44,7 +46,7 @@ const SOURCE = readFileSync(
 );
 
 describe("QUERY_CACHE_BUSTER", () => {
-	it("is past v1 to v15, whose entries have the old shapes", () => {
+	it("is past v1 to v16, whose entries have the old shapes", () => {
 		const buster = /const QUERY_CACHE_BUSTER = "([^"]+)";/.exec(SOURCE)?.[1];
 		expect(buster).toBeDefined();
 		expect(buster).not.toBe("tenantflow-cache-v1");
@@ -62,6 +64,7 @@ describe("QUERY_CACHE_BUSTER", () => {
 		expect(buster).not.toBe("tenantflow-cache-v13");
 		expect(buster).not.toBe("tenantflow-cache-v14");
 		expect(buster).not.toBe("tenantflow-cache-v15");
-		expect(buster).toBe("tenantflow-cache-v16");
+		expect(buster).not.toBe("tenantflow-cache-v16");
+		expect(buster).toBe("tenantflow-cache-v17");
 	});
 });

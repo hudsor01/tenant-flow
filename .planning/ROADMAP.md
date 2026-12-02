@@ -338,7 +338,7 @@ Plans:
 
 **UI hint**: yes
 
-### Phase 66.3: Lease and analytics fixes (INSERTED)
+### Phase 66.3: Lease and analytics fixes (INSERTED) (completed 2026-12-01, #1142)
 
 **Goal**: The lease detail page and analytics overview read correctly and offer the actions an owner looks for there; the printable rental application claims no screening the product does not do.
 **Depends on**: Phase 66.2 (merged); QA 2026-11-29 work merged as #1140
@@ -353,18 +353,18 @@ Plans:
 **Plans**: 12 plans
 
 Plans:
-- [ ] 66.3-01-PLAN.md — Phase branch + FIX-01 boolean Utilities guard, unit-line null parts, static JSX-guard test
-- [ ] 66.3-02-PLAN.md — FIX-02 lease lifecycle trigger migration (authored, orphan dropped) + typed `leaseQueries.history`
-- [ ] 66.3-03-PLAN.md — FIX-02 shared local-day timeline time helpers + lease timeline row contract
-- [ ] 66.3-04-PLAN.md — FIX-02 timeline events from signatures, lifecycle rows and the ledger; loading/error/cap states
-- [ ] 66.3-05-PLAN.md — FIX-03 describeTrend at display precision + shared MetricTrendChip on the overview; Occupied Units label
-- [ ] 66.3-06-PLAN.md — FIX-03 sweep: Expenses YoY "Unchanged", PortfolioTrends/TrendPill dead code removed
-- [ ] 66.3-07-PLAN.md — FIX-04 Payment Summary labels on screen and in the export-report mirror
-- [ ] 66.3-08-PLAN.md — FIX-05 Renew/Terminate in the lease detail header; terminate refreshes the detail
-- [ ] 66.3-09-PLAN.md — FIX-06 background-check field removed, neutral template defaults and footer, copy-guard entries
-- [ ] 66.3-10-PLAN.md — Owner-gated production migration apply, ledger reconcile, rolled-back precedence probes
-- [ ] 66.3-11-PLAN.md — Phase gates, Aikido scan, Claude in Chrome verification on :3050
-- [ ] 66.3-12-PLAN.md — Owner go-ahead PR, CI + perfect-PR loop, post-merge export-report redeploy
+- [x] 66.3-01-PLAN.md — Phase branch + FIX-01 boolean Utilities guard, unit-line null parts, static JSX-guard test
+- [x] 66.3-02-PLAN.md — FIX-02 lease lifecycle trigger migration (authored, orphan dropped) + typed `leaseQueries.history`
+- [x] 66.3-03-PLAN.md — FIX-02 shared local-day timeline time helpers + lease timeline row contract
+- [x] 66.3-04-PLAN.md — FIX-02 timeline events from signatures, lifecycle rows and the ledger; loading/error/cap states
+- [x] 66.3-05-PLAN.md — FIX-03 describeTrend at display precision + shared MetricTrendChip on the overview; Occupied Units label
+- [x] 66.3-06-PLAN.md — FIX-03 sweep: Expenses YoY "Unchanged", PortfolioTrends/TrendPill dead code removed
+- [x] 66.3-07-PLAN.md — FIX-04 Payment Summary labels on screen and in the export-report mirror
+- [x] 66.3-08-PLAN.md — FIX-05 Renew/Terminate in the lease detail header; terminate refreshes the detail
+- [x] 66.3-09-PLAN.md — FIX-06 background-check field removed, neutral template defaults and footer, copy-guard entries
+- [x] 66.3-10-PLAN.md — Owner-gated production migration apply, ledger reconcile, rolled-back precedence probes
+- [x] 66.3-11-PLAN.md — Phase gates, Aikido scan, Claude in Chrome verification on :3050
+- [x] 66.3-12-PLAN.md — Owner go-ahead PR, CI + perfect-PR loop, post-merge export-report redeploy
 
 **UI hint**: yes
 
@@ -519,7 +519,7 @@ Phases execute in this order: 52 → 53 → 54 → 55 → 56 → 65 → 66 → 6
 | 66 | 17/17 | Complete | 2026-08-15 |
 | 66.1 | 5/5 | Complete | 2026-08-22 |
 | 66.2 | 39/39 | Complete | 2026-11-09 |
-| 66.3 | 0/12 | Planned | - |
+| 66.3 | 12/12 | Complete | 2026-12-01 |
 | 66.4 | 0/TBD | Not started | - |
 | 66.5 | 0/TBD | Not started | - |
 | 66.6 | 0/TBD | Not started | - |

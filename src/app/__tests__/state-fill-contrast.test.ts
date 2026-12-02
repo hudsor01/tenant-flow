@@ -341,6 +341,7 @@ const VOIDED_LEDGER_ENTRY: LedgerEntryRow = {
 	receiptsSum: 0,
 	description: "Key replacement",
 	method: null,
+	createdAt: null,
 };
 
 const STACK_FIXTURES: {

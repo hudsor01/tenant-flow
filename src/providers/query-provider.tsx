@@ -322,7 +322,11 @@ const QUERY_CACHE_KEY = "tenantflow-query-cache";
 // analyticsQueries.financialPageData's expense breakdown rows lost the
 // always-null `change` no list drew. A v15 entry carries the dropped fields
 // until the refetch landed.
-const QUERY_CACHE_BUSTER = "tenantflow-cache-v16";
+// v17: rentLedgerQueries.entries' rows gained `createdAt` (get_lease_ledger,
+// 20261201125304), which dates a reversal on the lease timeline. A v16 entry
+// has none, so a reversal would sit at the reversed charge's date until the
+// refetch landed.
+const QUERY_CACHE_BUSTER = "tenantflow-cache-v17";
 const QUERY_CACHE_MAX_AGE = 1000 * 60 * 60 * 24; // 24 hours
 
 declare global {

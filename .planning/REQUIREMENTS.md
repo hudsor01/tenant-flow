@@ -175,12 +175,12 @@ Found by the 2026-10-25 measured audit of the Tailwind v4 + shadcn/ui implementa
 
 Source: product audit of the app, 2026-11-30 (owner-approved scope). Out of scope stays out: no tenant logins, no rent collection or payment facilitation, no applicant screening, no bank connections.
 
-- [ ] **FIX-01**: The lease Terms tab renders no stray "0" for zero-valued terms
-- [ ] **FIX-02**: The lease Timeline dates events correctly and shows signature, renewal, termination and ledger events
-- [ ] **FIX-03**: The analytics overview shows "Unchanged" for an unchanged figure (no "0.0 pts"/"0%"), via the shared trend helper
-- [ ] **FIX-04**: Analytics overview labels use the app's terms (charges, balance, tenants)
-- [ ] **FIX-05**: An active lease's detail page offers Renew and Terminate
-- [ ] **FIX-06**: The printable Rental Application form claims no screening feature the product does not offer
+- [x] **FIX-01**: The lease Terms tab renders no stray "0" for zero-valued terms
+- [x] **FIX-02**: The lease Timeline dates events correctly and shows signature, renewal, termination and ledger events
+- [x] **FIX-03**: The analytics overview shows "Unchanged" for an unchanged figure (no "0.0 pts"/"0%"), via the shared trend helper
+- [x] **FIX-04**: Analytics overview labels use the app's terms (charges, balance, tenants)
+- [x] **FIX-05**: An active lease's detail page offers Renew and Terminate
+- [x] **FIX-06**: The printable Rental Application form claims no screening feature the product does not offer
 - [ ] **EXP-01**: Owner can record an expense against a property (optionally a unit) without a maintenance request
 - [ ] **EXP-02**: Expenses carry a category from a landlord-cost set ready to map to Schedule E lines
 - [ ] **EXP-03**: Owner can make an expense recur (monthly/quarterly/yearly)
@@ -333,12 +333,12 @@ Populated by roadmap creation (2026-07-19). Every v10 requirement maps to exactl
 > that build.
 
 *Last updated: 2026-08-01 - RPTHUB-01..04 marked Complete after production verification (see the note above and 56-VERIFICATION.md). — RPTHUB-01/02 amended for full separation (hub is chart-free; `/analytics/financial` stays live; `/reports/analytics` → `/analytics/overview` inverts the 7th redirect). 58/58 still mapped across phases 52-65. (2026-07-26: Phase 56 split, DOCS-01 remapped to Phase 65, RPTHUB-02 route count corrected to 7. 2026-07-19: traceability populated by roadmap creation; corrected the stale "46 total" coverage count to the actual 58.)*
-| FIX-01 | Phase 66.3 | Pending |
-| FIX-02 | Phase 66.3 | Pending |
-| FIX-03 | Phase 66.3 | Pending |
-| FIX-04 | Phase 66.3 | Pending |
-| FIX-05 | Phase 66.3 | Pending |
-| FIX-06 | Phase 66.3 | Pending |
+| FIX-01 | Phase 66.3 | Complete |
+| FIX-02 | Phase 66.3 | Complete |
+| FIX-03 | Phase 66.3 | Complete |
+| FIX-04 | Phase 66.3 | Complete |
+| FIX-05 | Phase 66.3 | Complete |
+| FIX-06 | Phase 66.3 | Complete |
 | EXP-01 | Phase 66.4 | Pending |
 | EXP-02 | Phase 66.4 | Pending |
 | EXP-03 | Phase 66.4 | Pending |
