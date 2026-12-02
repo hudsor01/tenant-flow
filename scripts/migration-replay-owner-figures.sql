@@ -442,7 +442,7 @@ from unnest(array[
   'public.get_dashboard_stats(uuid,date)',
   'public.get_dashboard_data_v2(uuid,date)',
   'public.get_expense_summary(uuid,date,date,date)',
-  'public.get_maintenance_analytics(uuid)',
+  'public.get_maintenance_analytics(uuid,date)',
   'public.get_financial_overview(uuid,date,date,date)',
   'public.get_occupancy_trends_optimized(uuid,integer,date)']) as f(sig);
 

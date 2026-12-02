@@ -181,6 +181,33 @@ const OWNER_RPCS: readonly OwnerRpcRow[] = [
 		volatility: "volatile",
 		guard: "IF p_owner_id != (SELECT auth.uid()) THEN",
 	},
+	{
+		suffix: ANALYTICS_SUFFIX,
+		name: "get_maintenance_analytics",
+		oldIdentity: "uuid",
+		newIdentity: "uuid, date",
+		signature: "user_id uuid, p_today date default current_date",
+		grants: "authenticated, service_role",
+		volatility: "volatile",
+		guard: "IF user_id != (SELECT auth.uid()) THEN",
+	},
+	{
+		suffix: ANALYTICS_SUFFIX,
+		name: "get_property_performance_analytics",
+		oldIdentity: "uuid, uuid, text, integer",
+		newIdentity: "uuid, uuid, text, integer, date",
+		signature:
+			"p_user_id uuid, p_property_id uuid default null, p_timeframe text default '30d', p_limit integer default null, p_today date default current_date",
+		grants: "authenticated, service_role",
+		volatility: "volatile",
+		guard: "IF p_user_id != (SELECT auth.uid()) THEN",
+		bodyPins: [
+			"v_start_date := split_part(p_timeframe, '..', 1)::date;",
+			"v_end_date := split_part(p_timeframe, '..', 2)::date;",
+			"v_start_date := v_today - v_days;",
+			"v_end_date := v_today;",
+		],
+	},
 ];
 
 /**
@@ -377,6 +404,8 @@ describe("owner-local-dates migrations (V-3)", () => {
 			"get_financial_overview",
 			"get_revenue_trends_optimized",
 			"get_occupancy_trends_optimized",
+			"get_maintenance_analytics",
+			"get_property_performance_analytics",
 		]);
 	});
 

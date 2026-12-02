@@ -1594,7 +1594,7 @@ const EXPECTED_OWNER_FIGURES_EXECUTE: Readonly<
 		authenticated: true,
 		service_role: true,
 	},
-	"public.get_maintenance_analytics(uuid)": {
+	"public.get_maintenance_analytics(uuid,date)": {
 		anon: false,
 		authenticated: true,
 		service_role: true,
