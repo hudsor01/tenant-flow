@@ -5,13 +5,13 @@ milestone_name: Claims Integrity + Canonical Feature Expansion
 status: ready_to_plan
 last_updated: "2026-12-01T03:10:00.000Z"
 last_activity: 2026-12-01
-stopped_at: "Phase 66.3 merged 2026-12-01 as #1142 (883862c2c; lease lifecycle trigger live as 20261201004013; export-report v153 + generate-pdf v148 redeployed). Owner waived the last two clean review cycles after 4. Follow-ups: ledger reversal dates and unit-label trim applied as 20261201125304 (PR #1153); the activity entity index already existed (idx_activity_entity_created_at). Still open: the UTC current_date drift (to be its own phase). Next: merge #1153, then /gsd:discuss-phase 66.4."
+stopped_at: "Phase 66.3 merged 2026-12-01 as #1142; follow-ups merged as #1153 (7c430f43f; migration 20261201125304). Phase 66.3.1 (owner-local dates and unit whitespace) inserted 2026-12-01 ahead of 66.4. Next: /gsd:plan-phase 66.3.1."
 progress:
-  total_phases: 21
+  total_phases: 22
   completed_phases: 10
   total_plans: 111
   completed_plans: 111
-  percent: 48
+  percent: 45
 ---
 
 <!--
@@ -65,13 +65,13 @@ See: .planning/PROJECT.md
 
 **Core value (v10.0):** Every claim sold on the marketing surface is delivered end-to-end in the product, the built-but-unshipped backend becomes user-facing features, and the canonical landlord feature set ships within Next.js 16 idioms — extending, never violating, the landlord-only / no-rent-facilitation / tenants-are-records positioning. Grounded in the 2026-07-19 full feature audit (4 confirmed claims gaps + orphaned backend + canonical feature roadmap).
 
-**Current focus:** Phase 66.4 — record any expense (next to discuss)
+**Current focus:** Phase 66.3.1 — owner-local dates and unit whitespace (next to plan)
 
 ## Current Position
 
 Phase: 66.3 (lease-and-analytics-fixes) — COMPLETE, merged 2026-12-01 as #1142; follow-ups PR #1153
 Plan: 12 of 12
-Status: Next is Phase 66.4 (discuss). The UTC current_date drift is to become its own phase.
+Status: Next is Phase 66.3.1 (inserted 2026-12-01; plan it), then Phase 66.4.
 
 Phase 66.2 (history, merged 2026-11-09 as #1057):
 Status: PR open for the merge gates; the owner merges (2026-11-09). Re-frozen after perfect-PR
@@ -373,3 +373,4 @@ deliberately did NOT apply (`56-UI-SPEC.md:261`).
 - Phase 66.5 inserted after Phase 66.2: Rent roll and late-rent alerts
 - Phase 66.6 inserted after Phase 66.2: Security deposit tracking
 - Phase 66.7 inserted after Phase 66.2: Bank statement CSV import
+- Phase 66.3.1 inserted after Phase 66.3: Owner-local dates and unit whitespace (URGENT; UTC current_date drift found in 66.3 Chrome verification, unit whitespace from the #1153 review)

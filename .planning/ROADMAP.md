@@ -38,6 +38,12 @@ None of the renumbered phases had a directory, plan, summary or PR, so nothing s
 - [x] **Phase 66: Rental Application Intake** - Public `/apply/[token]` intake (no accounts, no SSN, no screening) with owner review queue + convert-to-tenant (completed 2026-08-15, #966)
 - [x] **Phase 66.1: Postgres-backed rate limiting with trusted client-IP forwarding** *(INSERTED)* - Move the limiter off Upstash into Postgres, fail closed, with a real per-client key on `/apply/[token]` (completed 2026-08-22, #967)
 - [x] **Phase 66.2: Tailwind v4 and shadcn/ui canonical remediation** *(INSERTED)* - Fix the live styling defects (magenta secondary, mobile control deformation, unreadable dark-mode surfaces) at the root, then canonicalize tokens, classes and vendored shadcn components, and move the owner shell to the canonical shadcn Sidebar. One PR.
+- [x] **Phase 66.3: Lease and analytics fixes** *(INSERTED)* - Lease detail Terms/Timeline/Renew/Terminate, analytics trends and labels, printable application without screening claims (completed 2026-12-01, #1142; follow-ups #1153)
+- [ ] **Phase 66.3.1: Owner-local dates and unit whitespace** *(INSERTED)* - Owner date math uses the owner's local day instead of UTC; unit numbers and property names normalized on write
+- [ ] **Phase 66.4: Record any expense** *(INSERTED)* - Property-level expenses with categories, recurring entries and receipts
+- [ ] **Phase 66.5: Rent roll and late-rent alerts** *(INSERTED)*
+- [ ] **Phase 66.6: Security deposit tracking** *(INSERTED)*
+- [ ] **Phase 66.7: Bank statement CSV import** *(INSERTED)*
 - [ ] **Phase 67: Tenant Communication Log** - Owner-side comms timeline: logged notes/calls + auto-logged suppression-honoring email from the app
 - [ ] **Phase 68: State-Aware Notice Library** - Counsel-reviewed, state-aware notices on the lease-template rails, saved to the vault with a service date (curated launch states)
 - [ ] **Phase 69: Compliance & Key-Date Tracking** - Track per-property key dates (insurance/license/tax/inspection) with reminders through the shared reminder rail
@@ -368,6 +374,23 @@ Plans:
 
 **UI hint**: yes
 
+### Phase 66.3.1: Owner-local dates and unit whitespace (INSERTED)
+
+**Goal**: Every "today", "this month" and "year to date" an owner sees is the owner's own calendar day, not the database server's UTC day (which runs a day ahead after 6 PM CST). Unit numbers and property names are stored trimmed, so "4B" and "4B<TAB>" are the same unit.
+**Depends on**: Phase 66.3 (merged #1142, follow-ups #1153)
+**Requirements**: DATE-01, DATE-02, DATE-03, UNIT-01, UNIT-02
+**Source**: Chrome verification of 66.3 (2026-11-30: Reports → Expenses read "Jan 1 to Dec 1, 2025" at 18:45 CST) and the #1142/#1153 reviews.
+**Success Criteria** (what must be TRUE):
+  1. At 18:00–23:59 CST, every owner-facing figure bounded by "today" (dashboard KPIs and trends, collection rate, analytics and report periods, expenses year to date and year over year, ledger summary and late status) uses the owner's local date, sent by the browser; no owner RPC relies on Postgres `current_date` or `now()::date` for the owner's day
+  2. Reversing a charge or receipt dates the reversal on the owner's local day
+  3. Server-side jobs (expire_leases, rent charge generation, reminders) keep their UTC schedule, with the chosen day documented
+  4. Unit numbers and property names are trimmed on every write by one shared SQL function that trims exactly what JavaScript's `String.prototype.trim` trims; existing rows are normalized
+  5. The units uniqueness index treats "4B" and "4B<TAB>" as the same unit, and the lifecycle trigger uses the shared trim function
+**Plans**: TBD
+
+Plans:
+- [ ] TBD (run /gsd:plan-phase 66.3.1 to break down)
+
 ### Phase 66.4: Record any expense (INSERTED)
 
 **Goal**: An owner can record every rental cost, not only repairs: property-level expenses with a category, optional unit/lease link, recurring entries and receipt attachments, so net income and the tax summary count every cost.
@@ -506,7 +529,7 @@ Plans:
 ## Progress
 
 **Execution Order:**
-Phases execute in this order: 52 → 53 → 54 → 55 → 56 → 65 → 66 → 66.1 → 66.2 → 66.3 → 66.4 → 66.5 → 66.6 → 66.7 → 67 → 68 → 69 → 70 → 71 → 72 → 73. Each phase branches only after the previous phase's PR is merged to main. This is now plain ascending order — Phase 65 was split out of Phase 56 on 2026-07-26 and briefly sat out of sequence, which the 2026-08-04 renumber of 57-64 → 66-73 resolved. The decimal phases 66.1 and 66.2 were inserted as urgent work; GSD sorts decimals numerically, so ascending order is still execution order.
+Phases execute in this order: 52 → 53 → 54 → 55 → 56 → 65 → 66 → 66.1 → 66.2 → 66.3 → 66.3.1 → 66.4 → 66.5 → 66.6 → 66.7 → 67 → 68 → 69 → 70 → 71 → 72 → 73. Each phase branches only after the previous phase's PR is merged to main. This is now plain ascending order — Phase 65 was split out of Phase 56 on 2026-07-26 and briefly sat out of sequence, which the 2026-08-04 renumber of 57-64 → 66-73 resolved. The decimal phases 66.1 and 66.2 were inserted as urgent work; GSD sorts decimals numerically, so ascending order is still execution order.
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
@@ -520,6 +543,7 @@ Phases execute in this order: 52 → 53 → 54 → 55 → 56 → 65 → 66 → 6
 | 66.1 | 5/5 | Complete | 2026-08-22 |
 | 66.2 | 39/39 | Complete | 2026-11-09 |
 | 66.3 | 12/12 | Complete | 2026-12-01 |
+| 66.3.1 | 0/TBD | Not started | - |
 | 66.4 | 0/TBD | Not started | - |
 | 66.5 | 0/TBD | Not started | - |
 | 66.6 | 0/TBD | Not started | - |
