@@ -386,10 +386,22 @@ Plans:
   3. Server-side jobs (expire_leases, rent charge generation, reminders) keep their UTC schedule, with the chosen day documented
   4. Unit numbers and property names are trimmed on every write by one shared SQL function that trims exactly what JavaScript's `String.prototype.trim` trims; existing rows are normalized
   5. The units uniqueness index treats "4B" and "4B<TAB>" as the same unit, and the lifecycle trigger uses the shared trim function
-**Plans**: TBD
+**Plans**: 13 plans
 
 Plans:
-- [ ] TBD (run /gsd:plan-phase 66.3.1 to break down)
+- [ ] 66.3.1-01-PLAN.md — Migration A1: owner_local_day clamp helper + the five dashboard-family RPCs with p_today, V-3 migration guard, replay signature strings
+- [ ] 66.3.1-02-PLAN.md — Migration B: js_trim (granted to authenticated/service_role), trim triggers, guarded backfill, units index on lower(js_trim()), lifecycle trigger; parity and units integration tests
+- [ ] 66.3.1-03-PLAN.md — V-2 p_today source-scan guard, useLocalToday hook, Reports -> Expenses YTD fix, cache buster v18, Edge resolveOwnerToday + export/PDF day
+- [ ] 66.3.1-04-PLAN.md — Migration A2: expense summary, financial overview, revenue/occupancy trends, maintenance and property-performance RPCs with p_today
+- [ ] 66.3.1-05-PLAN.md — Migration A3: collection rate, ledger summary, reversals with p_today; UTC-day comments on the server jobs; V-3 completeness; reversal-date integration test
+- [ ] 66.3.1-06-PLAN.md — Dashboard payload, revenue chart, collection rate and rent ledger (summary, late badges, reversals) on the owner's day
+- [ ] 66.3.1-07-PLAN.md — Financial statements, report builder and report leaves on the owner's day
+- [ ] 66.3.1-08-PLAN.md — Analytics pages and the property Performance card on the owner's day
+- [ ] 66.3.1-09-PLAN.md — Year-end/tax-documents and financial-analytics page/export twins with p_today; Deno handler tests
+- [ ] 66.3.1-10-PLAN.md — Replay fixture local-day-and-trim (authenticated unit insert, day clamp, reversal date, ACLs), assertion, CLI, workflow step, mutation-sweep rows
+- [ ] 66.3.1-11-PLAN.md — V-2 made absolute, full gates, local migration replay, Aikido scan
+- [ ] 66.3.1-12-PLAN.md — Owner-gated production apply (A1-A3, B), ledger reconcile, md5 fidelity, ACL/DATE-03 sweeps, rolled-back probes, db:types fix + regen, integration runs
+- [ ] 66.3.1-13-PLAN.md — Claude in Chrome verification, owner go-ahead PR, CI + perfect-PR loop, post-merge export-report/generate-pdf deploy
 
 ### Phase 66.4: Record any expense (INSERTED)
 
@@ -543,7 +555,7 @@ Phases execute in this order: 52 → 53 → 54 → 55 → 56 → 65 → 66 → 6
 | 66.1 | 5/5 | Complete | 2026-08-22 |
 | 66.2 | 39/39 | Complete | 2026-11-09 |
 | 66.3 | 12/12 | Complete | 2026-12-01 |
-| 66.3.1 | 0/TBD | Not started | - |
+| 66.3.1 | 0/13 | Planned | - |
 | 66.4 | 0/TBD | Not started | - |
 | 66.5 | 0/TBD | Not started | - |
 | 66.6 | 0/TBD | Not started | - |
