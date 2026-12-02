@@ -20,6 +20,9 @@
 //     table of their page's figures for the year asked for, in every format
 //     (`_shared/tax-year-reports.ts`; the Vitest `__tests__/tax-year-reports
 //     .test.ts` proves those rows equal the pages');
+//   - the owner's day: a valid `?today=` (one day behind the UTC day) names
+//     the file, dates the PDF, picks the default year and is the p_today of
+//     every owner-day RPC; a malformed one falls back to the UTC day;
 //   - the PDF prints money as the pages do ($61,200.00, right-aligned), never
 //     a bare number, and every XLSX money cell is a number with a currency
 //     number format, read back here ("$61,200.00" as Excel shows it).
@@ -282,11 +285,11 @@ function get(query: string, init: RequestInit = {}): Request {
 	);
 }
 
-async function run(req: Request, s: Scenario) {
+async function run(req: Request, s: Scenario, now: Date = NOW) {
 	const { client, calls } = makeClient(s);
 	const res = await handleRequest(req, {
 		createClient: () => client,
-		now: () => NOW,
+		now: () => now,
 	});
 	return { res, calls };
 }
@@ -414,8 +417,114 @@ Deno.test("financial-analytics csv is the leaf's table, from the four page RPCs"
 	]);
 	assertEquals(
 		calls.rpcs.find((c) => c.name === "get_financial_overview")?.args,
-		{ p_user_id: OWNER_ID },
+		{ p_user_id: OWNER_ID, p_today: TODAY },
 	);
+});
+
+/** The four financial-analytics calls, with `day` as the owner's day. */
+function financialAnalyticsCalls(day: string) {
+	return [
+		{ name: "get_billing_insights", args: { owner_id_param: OWNER_ID } },
+		{ name: "get_expense_summary", args: { p_user_id: OWNER_ID, p_today: day } },
+		{
+			name: "get_financial_overview",
+			args: { p_user_id: OWNER_ID, p_today: day },
+		},
+		{
+			name: "get_revenue_trends_optimized",
+			args: { p_user_id: OWNER_ID, p_months: 12, p_today: day },
+		},
+	];
+}
+
+const byName = (a: { name: string }, b: { name: string }) =>
+	a.name.localeCompare(b.name);
+
+Deno.test("financial-analytics reads the owner's day from ?today=", async () => {
+	// NOW is 2026-11-01 in UTC; the owner's evening is still October 31.
+	const { res, calls } = await run(
+		get(`${FA}&format=csv&today=2026-10-31`),
+		scenario(),
+	);
+	assertEquals(res.status, 200);
+	assertEquals(
+		res.headers.get("Content-Disposition"),
+		`attachment; filename="financial-analytics-2026-10-31.csv"`,
+	);
+	assertEquals(
+		[...calls.rpcs].sort(byName),
+		financialAnalyticsCalls("2026-10-31"),
+	);
+});
+
+Deno.test("financial-analytics pdf is dated the owner's day", async () => {
+	await withPdfStub(true, async (posts) => {
+		const s = scenario();
+		const { res } = await run(get(`${FA}&format=pdf&today=2026-10-31`), s);
+		assertEquals(res.status, 200);
+		assertEquals(posts[0]?.body, {
+			html: sectionedReportHtml(
+				"Financial Analytics",
+				"2026-10-31",
+				expectedTable(s),
+			),
+			filename: "financial-analytics-2026-10-31.pdf",
+		});
+	});
+});
+
+Deno.test("a malformed ?today= falls back to the UTC day, never a 400", async () => {
+	for (const bad of ["2026-13-45", "yesterday", "2026-10-29", "2026-11-1"]) {
+		const { res, calls } = await run(
+			get(`${FA}&format=csv&today=${encodeURIComponent(bad)}`),
+			scenario(),
+		);
+		assertEquals(res.status, 200, bad);
+		assertEquals(
+			res.headers.get("Content-Disposition"),
+			`attachment; filename="financial-analytics-${TODAY}.csv"`,
+			bad,
+		);
+		assertEquals([...calls.rpcs].sort(byName), financialAnalyticsCalls(TODAY), bad);
+	}
+});
+
+Deno.test("year-end and tax documents send the owner's day as p_today", async () => {
+	for (const type of [YEAR_END_REPORT_TYPE, TAX_DOCUMENTS_REPORT_TYPE]) {
+		const { res, calls } = await run(
+			get(`?type=${type}&format=csv&year=2024&today=2026-10-31`),
+			scenario(),
+		);
+		assertEquals(res.status, 200, type);
+		assertEquals(
+			calls.rpcs,
+			[...taxYearReportCalls(type, OWNER_ID, 2024, "2026-10-31")],
+			type,
+		);
+	}
+});
+
+Deno.test("with no year, tax documents read the owner's year, not the UTC one", async () => {
+	// 03:00 UTC on January 1, 2027 is still December 31, 2026 for the owner.
+	const newYear = new Date("2027-01-01T03:00:00Z");
+	const s = scenario();
+	s.rpc["get_billing_insights@2026-12-31"] =
+		s.rpc["get_billing_insights@2024-12-31"] ?? { data: null, error: null };
+	s.rpc["get_billing_insights@2025-12-31"] =
+		s.rpc["get_billing_insights@2023-12-31"] ?? { data: null, error: null };
+	const { res, calls } = await run(
+		get(`?type=${TAX_DOCUMENTS_REPORT_TYPE}&format=csv&today=2026-12-31`),
+		s,
+		newYear,
+	);
+	assertEquals(res.status, 200);
+	assertEquals(
+		res.headers.get("Content-Disposition"),
+		`attachment; filename="tax-documents-2026.csv"`,
+	);
+	assertEquals(calls.rpcs, [
+		...taxYearReportCalls(TAX_DOCUMENTS_REPORT_TYPE, OWNER_ID, 2026, "2026-12-31"),
+	]);
 });
 
 Deno.test("financial-analytics xlsx is a real workbook with typed cells", async () => {
@@ -704,7 +813,9 @@ Deno.test("year-end and tax documents csv are their page's figures for the year"
 			res.headers.get("Content-Disposition"),
 			`attachment; filename="${filename}.csv"`,
 		);
-		assertEquals(calls.rpcs, [...taxYearReportCalls(type, OWNER_ID, 2024)]);
+		assertEquals(calls.rpcs, [
+			...taxYearReportCalls(type, OWNER_ID, 2024, TODAY),
+		]);
 		const report = expectedTaxYearReport(s, type, 2024);
 		const body = await res.text();
 		assertEquals(body, tableToCsv(report.table.header, report.table.rows));

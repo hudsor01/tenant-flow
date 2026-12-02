@@ -15,6 +15,9 @@
 // /analytics/financial export, and the year-end and tax-documents pages for
 // the year asked for (`_shared/tax-year-reports.ts`, whose rows the
 // Vitest `__tests__/tax-year-reports.test.ts` proves equal to the pages').
+// A valid body `today` (the owner's day, within one day of the UTC day) dates
+// the document and is the p_today of every owner-day RPC; a malformed one
+// falls back to the UTC day, never a 400.
 //
 // Run: deno test --allow-all --no-check \
 //   --import-map=supabase/functions/deno.json \
@@ -313,14 +316,18 @@ const TAX_YEAR_ANSWERS: Record<string, { data: unknown; error: unknown }> = {
 	},
 };
 
-function modeOneFor(reportType: string, year: unknown): Request {
+function modeOneFor(
+	reportType: string,
+	year: unknown,
+	today?: unknown,
+): Request {
 	return new Request("https://supabase.test/functions/v1/generate-pdf", {
 		method: "POST",
 		headers: {
 			Authorization: "Bearer user-jwt",
 			"Content-Type": "application/json",
 		},
-		body: JSON.stringify({ reportType, year, filename: "report.pdf" }),
+		body: JSON.stringify({ reportType, year, filename: "report.pdf", today }),
 	});
 }
 
@@ -336,7 +343,7 @@ Deno.test("Mode 1 year-end and tax documents print their page for the year asked
 			});
 			assertEquals(res.status, 200, reportType);
 			assertEquals(calls, [
-				...taxYearReportCalls(reportType, "owner-1", 2024),
+				...taxYearReportCalls(reportType, "owner-1", 2024, "2026-11-01"),
 				// The year-end report also reads the owner's deleted property ids,
 				// scoped by the validated owner id (the admin client bypasses RLS).
 				...(reportType === YEAR_END_REPORT_TYPE
@@ -405,6 +412,7 @@ Deno.test("Mode 1 tax-year RPC errors are a 500 and no PDF", async () => {
 			reportType,
 			"owner-1",
 			2024,
+			"2026-11-01",
 		)) {
 			// The answer the call reads: by as-of date first, as makeClient looks.
 			const key =
@@ -423,6 +431,72 @@ Deno.test("Mode 1 tax-year RPC errors are a 500 and no PDF", async () => {
 				assertEquals(htmlPosts, []);
 			});
 		}
+	}
+});
+
+/** The four financial-analytics calls, with `day` as the owner's day. */
+function financialAnalyticsCalls(day: string) {
+	return [
+		{ name: "get_billing_insights", args: { owner_id_param: "owner-1" } },
+		{ name: "get_expense_summary", args: { p_user_id: "owner-1", p_today: day } },
+		{
+			name: "get_financial_overview",
+			args: { p_user_id: "owner-1", p_today: day },
+		},
+		{
+			name: "get_revenue_trends_optimized",
+			args: { p_user_id: "owner-1", p_months: 12, p_today: day },
+		},
+	];
+}
+
+const byName = (a: { name: string }, b: { name: string }) =>
+	a.name.localeCompare(b.name);
+
+Deno.test("Mode 1 financial-analytics reads the owner's day from the body", async () => {
+	// NOW is 2026-11-01 in UTC; the owner's evening is still October 31.
+	for (const [today, day] of [
+		["2026-10-31", "2026-10-31"],
+		["2026-13-45", "2026-11-01"],
+		["not a day", "2026-11-01"],
+		[undefined, "2026-11-01"],
+	] as const) {
+		await withStirling(async (htmlPosts) => {
+			const { client, calls } = makeClient("growth", ANSWERS);
+			const res = await handleRequest(
+				modeOneFor("financial-analytics", 2026, today),
+				{ createClient: () => client, now: () => NOW },
+			);
+			assertEquals(res.status, 200, String(today));
+			assertEquals([...calls].sort(byName), financialAnalyticsCalls(day));
+			const table = buildFinancialAnalyticsTable({
+				overview: ANSWERS.get_financial_overview?.data,
+				revenueTrends: ANSWERS.get_revenue_trends_optimized?.data,
+				expenseSummary: ANSWERS.get_expense_summary?.data,
+				billingInsights: ANSWERS.get_billing_insights?.data,
+			}, propertyReportName, expenseVendorLabel);
+			assertEquals(htmlPosts, [
+				sectionedReportHtml("Financial Analytics", day, table),
+			]);
+		});
+	}
+});
+
+Deno.test("Mode 1 tax-year reports send the body's day as p_today", async () => {
+	for (const reportType of TAX_YEAR_TYPES) {
+		await withStirling(async () => {
+			const { client, calls } = makeClient("growth", TAX_YEAR_ANSWERS);
+			const res = await handleRequest(
+				modeOneFor(reportType, 2024, "2026-10-31"),
+				{ createClient: () => client, now: () => NOW },
+			);
+			assertEquals(res.status, 200, reportType);
+			assertEquals(
+				calls.filter((c) => c.name !== "properties"),
+				[...taxYearReportCalls(reportType, "owner-1", 2024, "2026-10-31")],
+				reportType,
+			);
+		});
 	}
 });
 

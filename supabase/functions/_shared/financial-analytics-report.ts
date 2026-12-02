@@ -14,7 +14,7 @@
  * The app imports it too: the page's lease table takes
  * `leaseProfitabilityLabel` from here, and `report-keys.ts` the report type.
  *
- * THE SCREEN IS THE SPEC. The page renders `analyticsQueries.financialPageData()`
+ * THE SCREEN IS THE SPEC. The page renders `analyticsQueries.financialPageData(today)`
  * (`mapFinancialOverview` over `get_financial_overview`,
  * `get_revenue_trends_optimized` and `get_expense_summary`) and
  * `analyticsQueries.ownerPaymentSummary()` (`get_billing_insights`), in
@@ -162,22 +162,27 @@ const SOURCE_KEYS: readonly SourceKey[] = [
 	"billingInsights",
 ];
 
-/** The four RPCs and their arguments, exactly as the page calls them. */
+/**
+ * The four RPCs and their arguments, exactly as the page calls them. `today`
+ * is the owner's local day: the three owner-day RPCs read the year to date
+ * and the trailing months up to it, so the page and the file read one day.
+ */
 function financialAnalyticsRpcCalls(
 	userId: string,
+	today: string,
 ): Readonly<Record<SourceKey, RpcCall>> {
 	return {
 		overview: {
 			name: "get_financial_overview",
-			args: { p_user_id: userId },
+			args: { p_user_id: userId, p_today: today },
 		},
 		revenueTrends: {
 			name: "get_revenue_trends_optimized",
-			args: { p_user_id: userId, p_months: 12 },
+			args: { p_user_id: userId, p_months: 12, p_today: today },
 		},
 		expenseSummary: {
 			name: "get_expense_summary",
-			args: { p_user_id: userId },
+			args: { p_user_id: userId, p_today: today },
 		},
 		billingInsights: {
 			name: "get_billing_insights",
@@ -214,8 +219,9 @@ export type FinancialAnalyticsLoad =
 export async function loadFinancialAnalyticsSources(
 	rpc: RpcCaller,
 	userId: string,
+	today: string,
 ): Promise<FinancialAnalyticsLoad> {
-	const calls = financialAnalyticsRpcCalls(userId);
+	const calls = financialAnalyticsRpcCalls(userId, today);
 	const results = await Promise.all(
 		SOURCE_KEYS.map((key) => rpc(calls[key].name, calls[key].args)),
 	);

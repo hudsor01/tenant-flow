@@ -54,9 +54,9 @@ export const analyticsQueries = {
 	paymentSummary: () => [...analyticsQueries.all(), "payment-summary"] as const,
 
 	// Query options
-	financialPageData: () =>
+	financialPageData: (today: string) =>
 		queryOptions({
-			queryKey: analyticsQueries.financial(),
+			queryKey: [...analyticsQueries.financial(), today] as const,
 			queryFn: async (): Promise<FinancialAnalyticsPageData> => {
 				const supabase = createClient();
 				const user = await getCachedUser();
@@ -69,12 +69,19 @@ export const analyticsQueries = {
 				// the boundary — no blind cast to a shape the RPC never returns.
 				const [overviewResult, revenueResult, expenseResult] =
 					await Promise.all([
-						supabase.rpc("get_financial_overview", { p_user_id: userId }),
+						supabase.rpc("get_financial_overview", {
+							p_user_id: userId,
+							p_today: today,
+						}),
 						supabase.rpc("get_revenue_trends_optimized", {
 							p_user_id: userId,
 							p_months: 12,
+							p_today: today,
 						}),
-						supabase.rpc("get_expense_summary", { p_user_id: userId }),
+						supabase.rpc("get_expense_summary", {
+							p_user_id: userId,
+							p_today: today,
+						}),
 					]);
 				if (overviewResult.error)
 					handlePostgrestError(overviewResult.error, "analytics");

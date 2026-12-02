@@ -163,7 +163,8 @@ export async function handleRequest(
 			);
 		}
 		// The owner's local day from the browser, else the UTC day (never a 400):
-		// it names the file, dates the PDF header and picks the default year.
+		// it names the file, dates the PDF header, picks the default year and is
+		// the p_today of every owner-day RPC the loaders call.
 		const today = resolveOwnerToday(url.searchParams.get("today"), now);
 		const year =
 			yearParam === null ? Number(today.slice(0, 4)) : Number(yearParam);
@@ -190,6 +191,7 @@ export async function handleRequest(
 			const load = await loadFinancialAnalyticsSources(
 				(name, args) => supabase.rpc(name, args),
 				user.id,
+				today,
 			);
 			if (!load.ok) return rpcErrorResponse(req, load.rpc, load.error);
 			content = {

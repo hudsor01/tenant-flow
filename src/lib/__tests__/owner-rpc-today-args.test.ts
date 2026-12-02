@@ -81,16 +81,7 @@ const VARIABLE_ARGS_CALLS: readonly {
  * ends. Never add an entry: a new call passes `p_today`.
  */
 const TRANSITIONAL_PENDING: ReadonlySet<string> = new Set([
-	// financialPageData still calls these three without the day; 66.3.1-09
-	// converts it with its Edge twin. overviewPageData and leaseProfitability
-	// already pass p_today to get_financial_overview.
-	"src/hooks/api/use-analytics.ts::get_financial_overview",
-	"src/hooks/api/use-analytics.ts::get_revenue_trends_optimized",
-	"src/hooks/api/use-analytics.ts::get_expense_summary",
 	"src/hooks/api/query-keys/property-performance-mappers.ts::get_property_performance_analytics",
-	"supabase/functions/_shared/financial-analytics-report.ts::get_financial_overview",
-	"supabase/functions/_shared/financial-analytics-report.ts::get_revenue_trends_optimized",
-	"supabase/functions/_shared/financial-analytics-report.ts::get_expense_summary",
 ]);
 
 const FIX_HINT =

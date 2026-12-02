@@ -2,14 +2,15 @@
  * The /analytics/financial export holds what the page shows.
  *
  * WHAT THIS FILE PROVES BY EXECUTION. The page's figures come from two query
- * functions in `src/hooks/api/use-analytics.ts`: `financialPageData()` (three
+ * functions in `src/hooks/api/use-analytics.ts`: `financialPageData(today)` (three
  * RPCs through `mapFinancialOverview`) and `ownerPaymentSummary()` (one RPC).
  * The export builds its table with `_shared/financial-analytics-report`. Both
  * run here against the SAME recorded RPC answers, and every figure is
  * compared one side to the other, so a change to either side that the other
  * does not follow fails; a literal pins only what both sides must hold (a
  * rounding case, a lease's label, the column a figure sits in):
- *   1. the four RPC calls (name and arguments) are identical;
+ *   1. the four RPC calls (name and arguments, the owner's day, p_today,
+ *      included) are identical;
  *   2. every figure the page renders is a table row, in the page's order;
  *   3. the page sections the export leaves out are not on the page;
  *   4. an RPC shape that makes the page fail makes the export fail;
@@ -62,6 +63,9 @@ vi.mock("#lib/supabase/get-cached-user", () => ({
 
 import { analyticsQueries } from "#hooks/api/use-analytics";
 
+/** The owner's local day both sides send as p_today. */
+const TODAY = "2026-12-01";
+
 /** A fresh client per read, so no answer is served from an earlier test. */
 function queryClient(): QueryClient {
 	return new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -69,7 +73,7 @@ function queryClient(): QueryClient {
 
 /** The page's two queries, run as the page runs them: through a QueryClient. */
 function fetchFinancialPageData(): Promise<FinancialAnalyticsPageData> {
-	return queryClient().query(analyticsQueries.financialPageData());
+	return queryClient().query(analyticsQueries.financialPageData(TODAY));
 }
 
 function fetchPaymentSummary(): Promise<OwnerPaymentSummaryResponse> {
@@ -235,7 +239,7 @@ async function exported(answers: RpcAnswers): Promise<{
 	const load = await loadFinancialAnalyticsSources((name, args) => {
 		calls.push({ name, args });
 		return answer(answers)(name);
-	}, USER_ID);
+	}, USER_ID, TODAY);
 	if (!load.ok) throw new Error(`load failed on ${load.rpc}`);
 	const table = buildFinancialAnalyticsTable(
 		load.sources,
@@ -382,6 +386,27 @@ describe("the export calls the RPCs the page calls", () => {
 		const key = (c: RpcCall) => JSON.stringify([c.name, c.args]);
 		expect(page.calls.map(key).sort()).toEqual(file.calls.map(key).sort());
 		expect(file.calls).toHaveLength(4);
+		// The three owner-day RPCs carry the day; get_billing_insights takes none.
+		expect(file.calls).toEqual(
+			expect.arrayContaining([
+				{
+					name: "get_financial_overview",
+					args: { p_user_id: USER_ID, p_today: TODAY },
+				},
+				{
+					name: "get_revenue_trends_optimized",
+					args: { p_user_id: USER_ID, p_months: 12, p_today: TODAY },
+				},
+				{
+					name: "get_expense_summary",
+					args: { p_user_id: USER_ID, p_today: TODAY },
+				},
+				{
+					name: "get_billing_insights",
+					args: { owner_id_param: USER_ID },
+				},
+			]),
+		);
 	});
 });
 
@@ -763,6 +788,7 @@ describe("an RPC error fails the load", () => {
 			const load = await loadFinancialAnalyticsSources(
 				(name) => answer(answers)(name),
 				USER_ID,
+				TODAY,
 			);
 			expect(load).toEqual({ ok: false, rpc, error: failure });
 		});

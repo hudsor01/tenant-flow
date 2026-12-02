@@ -158,7 +158,8 @@ export async function handleRequest(
 			}
 
 			// The owner's local day from the browser, else the UTC day (never a
-			// 400): it dates the report header.
+			// 400): it dates the report header and is the p_today of every
+			// owner-day RPC the loaders call.
 			const today = resolveOwnerToday(
 				body.today,
 				(deps.now ?? (() => new Date()))(),
@@ -167,6 +168,7 @@ export async function handleRequest(
 				const load = await loadFinancialAnalyticsSources(
 					(name, args) => supabase.rpc(name, args),
 					user.id,
+					today,
 				);
 				if (!load.ok) {
 					return errorResponse(req, 500, load.error, {
