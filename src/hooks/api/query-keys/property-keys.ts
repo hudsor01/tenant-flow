@@ -164,26 +164,28 @@ export const propertyQueries = {
 			enabled: !!id,
 		}),
 
-	performance: (property_id: string) =>
+	performance: (property_id: string, today: string) =>
 		queryOptions({
 			queryKey: [
 				...propertyQueries.detail(property_id).queryKey,
 				"performance",
+				today,
 			],
 			queryFn: async (): Promise<PropertyPerformanceResult | null> => {
 				const supabase = createClient();
 				const user = await getCachedUser();
 				if (!user) return null;
-				// The trailing 365 days ending today. get_property_performance_
-				// analytics (20261110123116) takes a trailing window ('7d', '30d',
-				// '90d', '180d' or '365d') or a range ('YYYY-MM-DD..YYYY-MM-DD');
-				// anything else is 30 days.
+				// The trailing 365 days ending on the owner's day.
+				// get_property_performance_analytics (20261110123116) takes a
+				// trailing window ('7d', '30d', '90d', '180d' or '365d') or a range
+				// ('YYYY-MM-DD..YYYY-MM-DD'); anything else is 30 days.
 				const { data, error } = await supabase.rpc(
 					"get_property_performance_analytics",
 					{
 						p_user_id: user.id,
 						p_property_id: property_id,
 						p_timeframe: "365d",
+						p_today: today,
 					},
 				);
 				if (error) handlePostgrestError(error, "property performance");

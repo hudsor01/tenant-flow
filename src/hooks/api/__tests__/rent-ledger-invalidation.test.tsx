@@ -91,7 +91,10 @@ const LEDGER_FED: ReadonlyArray<readonly [string, readonly unknown[]]> = [
 		"property performance page",
 		analyticsQueries.propertyPerformancePageData("2026-12-01").queryKey,
 	],
-	["property Performance card", propertyQueries.performance("p1").queryKey],
+	[
+		"property Performance card",
+		propertyQueries.performance("p1", "2026-12-01").queryKey,
+	],
 ];
 
 /** A query no ledger write can change. */

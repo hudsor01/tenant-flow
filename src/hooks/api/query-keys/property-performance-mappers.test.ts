@@ -359,15 +359,20 @@ describe("the property performance page's query", () => {
 describe("the property page's performance query", () => {
 	beforeEach(() => mockRpc.mockReset());
 
-	it("asks for the trailing 365 days of one property", async () => {
+	it("asks for the trailing 365 days of one property, ending on the owner's day", async () => {
 		mockRpc.mockResolvedValue({ data: [row()], error: null });
-		const result = await new QueryClient().query(
-			propertyQueries.performance("p1"),
-		);
+		const options = propertyQueries.performance("p1", TODAY);
+		expect(options.queryKey).toEqual([
+			...propertyQueries.detail("p1").queryKey,
+			"performance",
+			TODAY,
+		]);
+		const result = await new QueryClient().query(options);
 		expect(mockRpc).toHaveBeenCalledWith("get_property_performance_analytics", {
 			p_user_id: "owner-1",
 			p_property_id: "p1",
 			p_timeframe: "365d",
+			p_today: TODAY,
 		});
 		expect(result).toMatchObject({
 			status: "ready",
@@ -381,7 +386,7 @@ describe("the property page's performance query", () => {
 			error: null,
 		});
 		const result = await new QueryClient().query(
-			propertyQueries.performance("p1"),
+			propertyQueries.performance("p1", TODAY),
 		);
 		expect(result).toEqual({
 			status: "rent-received-unavailable",
@@ -394,7 +399,7 @@ describe("the property page's performance query", () => {
 	it("is null for a property the function returns no row for", async () => {
 		mockRpc.mockResolvedValue({ data: [], error: null });
 		const result = await new QueryClient().query(
-			propertyQueries.performance("p1"),
+			propertyQueries.performance("p1", TODAY),
 		);
 		expect(result).toBeNull();
 	});

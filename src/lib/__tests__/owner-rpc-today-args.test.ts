@@ -87,7 +87,6 @@ const TRANSITIONAL_PENDING: ReadonlySet<string> = new Set([
 	"src/hooks/api/use-analytics.ts::get_financial_overview",
 	"src/hooks/api/use-analytics.ts::get_revenue_trends_optimized",
 	"src/hooks/api/use-analytics.ts::get_expense_summary",
-	"src/hooks/api/query-keys/property-keys.ts::get_property_performance_analytics",
 	"src/hooks/api/query-keys/expense-keys.ts::get_expense_summary",
 	"src/hooks/api/query-keys/property-performance-mappers.ts::get_property_performance_analytics",
 	// yearEnd still calls it without the day; 66.3.1-09 converts it with its Edge mirror.
