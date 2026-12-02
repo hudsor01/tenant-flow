@@ -41,6 +41,8 @@ const PAGE_SIZE = 1000;
 export async function fetchEveryPropertyPerformanceRow(args: {
 	p_user_id: string;
 	p_timeframe: string;
+	// optional only until 66.3.1-11; every caller passes the owner's day
+	p_today?: string;
 }): Promise<
 	| { data: PerformanceRow[]; error: null }
 	| { data: null; error: PostgrestError }

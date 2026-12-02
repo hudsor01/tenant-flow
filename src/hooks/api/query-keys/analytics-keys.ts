@@ -16,6 +16,8 @@ import { getCachedUser } from "#lib/supabase/get-cached-user";
  */
 export async function fetchOccupancyTrends(
 	months: number,
+	// optional only until 66.3.1-11; every caller passes the owner's day
+	today?: string,
 ): Promise<Array<Record<string, unknown>>> {
 	const supabase = createClient();
 	const user = await getCachedUser();
@@ -23,6 +25,7 @@ export async function fetchOccupancyTrends(
 	const { data, error } = await supabase.rpc("get_occupancy_trends_optimized", {
 		p_owner_id: user.id,
 		p_months: months,
+		p_today: today,
 	});
 	if (error) handlePostgrestError(error, "analytics");
 	// get_occupancy_trends_optimized returns a jsonb ARRAY ordered month DESC
