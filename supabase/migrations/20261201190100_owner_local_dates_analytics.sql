@@ -43,6 +43,9 @@
 -- body comments (get_expense_summary, get_financial_overview) is written as
 -- a hyphen, so the file stays ASCII. Everything else, the identity guards
 -- included, is verbatim.
+--
+-- DROP removes production's COMMENT ON FUNCTION, so each function that had
+-- one is re-commented on its new identity with production's text, verbatim.
 
 drop function if exists public.get_expense_summary(uuid, date, date);
 
@@ -328,6 +331,9 @@ $function$;
 
 revoke all on function public.get_revenue_trends_optimized(uuid, integer, date) from public, anon, authenticated;
 grant execute on function public.get_revenue_trends_optimized(uuid, integer, date) to authenticated, service_role;
+
+comment on function public.get_revenue_trends_optimized(uuid, integer, date) is
+  'Per-month revenue trend (LEDGER-07). revenue = SCHEDULED (Sum leases.rent_amount, calc unchanged); collections = COLLECTED (Sum rent_receipts.amount by month, filled from the ledger - no longer hardcoded 0); outstanding = scheduled - collected. Scheduled and collected are never summed. SECURITY DEFINER, owner-guarded. Keys stay {month, revenue, collections, outstanding} (RevenueTrendRow contract).';
 
 drop function if exists public.get_occupancy_trends_optimized(uuid, integer);
 
@@ -623,6 +629,9 @@ $function$;
 revoke all on function public.get_maintenance_analytics(uuid, date) from public, anon, authenticated;
 grant execute on function public.get_maintenance_analytics(uuid, date) to authenticated, service_role;
 
+comment on function public.get_maintenance_analytics(uuid, date) is
+  'Returns maintenance analytics. FIXED: Uses owner_user_id directly on maintenance_requests, no property_owners lookup.';
+
 drop function if exists public.get_property_performance_analytics(uuid, uuid, text, integer);
 
 create function public.get_property_performance_analytics(p_user_id uuid, p_property_id uuid default null, p_timeframe text default '30d', p_limit integer default null, p_today date default current_date)
@@ -714,3 +723,6 @@ $function$;
 
 revoke all on function public.get_property_performance_analytics(uuid, uuid, text, integer, date) from public, anon, authenticated;
 grant execute on function public.get_property_performance_analytics(uuid, uuid, text, integer, date) to authenticated, service_role;
+
+comment on function public.get_property_performance_analytics(uuid, uuid, text, integer, date) is
+  'Per-property performance (p_property_id for one; ordered by name; p_limit rows, NULL for all): for a trailing window the owner''s properties that are not inactive; for an explicit range those and every inactive (soft-deleted) one with a receipt or an expense in the range (the row does not say which: read properties.status). occupancy_rate: occupied units over units not inactive, in percent. total_revenue: rent received, the receipts rent_ledger_receipts counts (owner-scoped on receipt and lease, inactive leases skipped) on the property''s leases (through the lease''s unit) received in the window, signed so reversals net; dollars. total_expenses: the property''s maintenance expenses dated in the window. net_income: total_revenue - total_expenses. timeframe: the window computed, ''YYYY-MM-DD/YYYY-MM-DD'', both days included. p_timeframe: ''7d''/''30d''/''90d''/''180d''/''365d'' (trailing, ending today) or ''YYYY-MM-DD..YYYY-MM-DD'' (inclusive; refused with 22023 when it starts after it ends); anything else is 30 days. Guards p_user_id against auth.uid(); service_role (auth.uid() NULL) passes the guard.';

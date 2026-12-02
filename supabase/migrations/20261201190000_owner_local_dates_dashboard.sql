@@ -45,6 +45,9 @@
 -- * get_dashboard_time_series, get_lease_stats and calculate_monthly_metrics
 --   have no app caller. They take p_today anyway, so that no owner RPC reads
 --   the UTC day for the owner's day.
+--
+-- DROP removes production's COMMENT ON FUNCTION, so each function that had
+-- one is re-commented on its new identity with production's text, verbatim.
 
 -- The owner's day, bounded. Every caller is a SECURITY DEFINER owner RPC,
 -- which runs as postgres, so no client role needs EXECUTE: it is revoked from
@@ -542,6 +545,9 @@ $function$;
 revoke all on function public.get_dashboard_data_v2(uuid, date) from public, anon, authenticated;
 grant execute on function public.get_dashboard_data_v2(uuid, date) to authenticated, service_role;
 
+comment on function public.get_dashboard_data_v2(uuid, date) is
+  'Unified dashboard data fetch. Phase 4 (CHART-01) adds time_series.monthly_revenue_6mo for the RevenueAreaChart 6mo toggle.';
+
 drop function if exists public.get_dashboard_stats(uuid);
 
 create function public.get_dashboard_stats(p_user_id uuid, p_today date default current_date)
@@ -753,6 +759,9 @@ $function$;
 revoke all on function public.get_dashboard_stats(uuid, date) from public, anon, authenticated;
 grant execute on function public.get_dashboard_stats(uuid, date) to authenticated, service_role;
 
+comment on function public.get_dashboard_stats(uuid, date) is
+  'Dashboard statistics. OPTIMIZED: single CTE pass. SEC-01: auth.uid() guard.';
+
 drop function if exists public.get_dashboard_time_series(uuid, text, integer);
 
 create function public.get_dashboard_time_series(p_user_id uuid, p_metric_name text, p_days integer default 30, p_today date default current_date)
@@ -813,6 +822,9 @@ $function$;
 
 revoke all on function public.get_dashboard_time_series(uuid, text, integer, date) from public, anon, authenticated;
 grant execute on function public.get_dashboard_time_series(uuid, text, integer, date) to authenticated, service_role;
+
+comment on function public.get_dashboard_time_series(uuid, text, integer, date) is
+  'Returns time-series data for dashboard metrics over specified days';
 
 drop function if exists public.get_lease_stats(uuid);
 
@@ -916,3 +928,6 @@ $function$;
 
 revoke all on function public.calculate_monthly_metrics(uuid, date) from public, anon, authenticated;
 grant execute on function public.calculate_monthly_metrics(uuid, date) to authenticated, service_role;
+
+comment on function public.calculate_monthly_metrics(uuid, date) is
+  'Returns monthly financial metrics for the last 12 months. FIXED: Uses owner_user_id directly.';

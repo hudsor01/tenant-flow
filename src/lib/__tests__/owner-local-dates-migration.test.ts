@@ -107,6 +107,25 @@ const START_OF_OWNER_MONTH =
 /** A charge is late once its due date plus the grace days is before the owner's day. */
 const LATE_ON_OWNER_DAY = "and c.due_date + v_grace < v_today";
 
+/**
+ * Owner RPCs production carries a COMMENT ON FUNCTION for (obj_description,
+ * read 2026-12-02). DROP removes it, so the migration must re-comment each on
+ * its new identity.
+ */
+const COMMENTED_IN_PRODUCTION: ReadonlySet<string> = new Set([
+	"calculate_monthly_metrics",
+	"get_dashboard_data_v2",
+	"get_dashboard_stats",
+	"get_dashboard_time_series",
+	"get_revenue_trends_optimized",
+	"get_maintenance_analytics",
+	"get_property_performance_analytics",
+	"get_collection_rate",
+	"get_lease_ledger_summary",
+	"reverse_charge",
+	"reverse_receipt",
+]);
+
 const OWNER_RPCS: readonly OwnerRpcRow[] = [
 	{
 		suffix: DASHBOARD_SUFFIX,
@@ -669,14 +688,22 @@ describe("owner-local-dates migrations (V-3)", () => {
 		expect(occurrences(code, "v_today, 'Reversal of receipt'")).toBe(2);
 	});
 
+	it("names only owner rpcs in the commented-in-production set", () => {
+		const names = OWNER_RPCS.map((r) => r.name);
+		expect(
+			[...COMMENTED_IN_PRODUCTION].filter((n) => !names.includes(n)),
+		).toEqual([]);
+		expect(COMMENTED_IN_PRODUCTION.size).toBe(11);
+	});
+
 	it.each(
-		OWNER_RPCS.filter((r) => r.suffix === LEDGER_SUFFIX).map(
+		OWNER_RPCS.filter((r) => COMMENTED_IN_PRODUCTION.has(r.name)).map(
 			(r) => [r.name, r] as const,
 		),
 	)(
 		"re-comments %s on its new identity (DROP removed production's comment)",
 		(_name, row) => {
-			const code = withoutComments(migration(LEDGER_SUFFIX));
+			const code = withoutComments(migration(row.suffix));
 			const comment = `comment on function public.${row.name}(${row.newIdentity}) is`;
 			expect(occurrences(code, comment)).toBe(1);
 			expect(code.indexOf(comment)).toBeGreaterThan(
