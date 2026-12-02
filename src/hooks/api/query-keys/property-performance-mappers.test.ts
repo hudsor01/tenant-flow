@@ -72,6 +72,9 @@ import {
 
 const WINDOW = "2026-10-03/2026-11-02";
 
+/** The owner's local day the page queries pass (66.3.1, DATE-01). */
+const TODAY = "2026-12-01";
+
 function row(overrides: Record<string, unknown> = {}) {
 	return {
 		property_id: "p1",
@@ -224,7 +227,7 @@ describe("the property performance page's query", () => {
 			}),
 		];
 		const data = await new QueryClient().query(
-			analyticsQueries.propertyPerformancePageData(),
+			analyticsQueries.propertyPerformancePageData(TODAY),
 		);
 		expect(unitsRead.calls).toEqual([
 			[
@@ -285,7 +288,7 @@ describe("the property performance page's query", () => {
 		]);
 	});
 
-	it("asks for the trailing 30 days and totals the rent received", async () => {
+	it("asks for the trailing 30 days ending on the owner's day and totals the rent received", async () => {
 		mockRpc.mockResolvedValue({
 			data: [
 				row(),
@@ -315,12 +318,17 @@ describe("the property performance page's query", () => {
 				status: "occupied",
 			}),
 		];
-		const data = await new QueryClient().query(
-			analyticsQueries.propertyPerformancePageData(),
-		);
+		const options = analyticsQueries.propertyPerformancePageData(TODAY);
+		expect(options.queryKey).toEqual([
+			"analytics",
+			"property-performance",
+			TODAY,
+		]);
+		const data = await new QueryClient().query(options);
 		expect(mockRpc).toHaveBeenCalledWith("get_property_performance_analytics", {
 			p_user_id: "owner-1",
 			p_timeframe: "30d",
+			p_today: TODAY,
 		});
 		expect(data.metrics.rentReceived).toBe(2670.75);
 		expect(data.metrics.rentReceivedWindow).toEqual({
@@ -339,7 +347,7 @@ describe("the property performance page's query", () => {
 			error: null,
 		});
 		const data = await new QueryClient().query(
-			analyticsQueries.propertyPerformancePageData(),
+			analyticsQueries.propertyPerformancePageData(TODAY),
 		);
 		expect(data.metrics.rentReceived).toBeNull();
 		expect(data.metrics.rentReceivedWindow).toBeNull();
@@ -447,7 +455,7 @@ describe("the portfolio's occupancy and best performer (QA 2026-11-29 F47, F48)"
 			}),
 		];
 		const data = await new QueryClient().query(
-			analyticsQueries.propertyPerformancePageData(),
+			analyticsQueries.propertyPerformancePageData(TODAY),
 		);
 		// 1 of 4 units, not the mean of 0%, 100% and 0% (33.3%).
 		expect(data.metrics.averageOccupancy).toBe(25);

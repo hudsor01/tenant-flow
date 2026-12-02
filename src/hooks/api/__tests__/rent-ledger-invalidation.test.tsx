@@ -83,10 +83,13 @@ const LEDGER_FED: ReadonlyArray<readonly [string, readonly unknown[]]> = [
 	],
 	["payment summary", analyticsQueries.ownerPaymentSummary().queryKey],
 	["financial page", analyticsQueries.financialPageData().queryKey],
-	["lease profitability", analyticsQueries.leaseProfitability().queryKey],
+	[
+		"lease profitability",
+		analyticsQueries.leaseProfitability("2026-12-01").queryKey,
+	],
 	[
 		"property performance page",
-		analyticsQueries.propertyPerformancePageData().queryKey,
+		analyticsQueries.propertyPerformancePageData("2026-12-01").queryKey,
 	],
 	["property Performance card", propertyQueries.performance("p1").queryKey],
 ];

@@ -12,6 +12,7 @@ import {
 	EmptyTitle,
 } from "#components/ui/empty";
 import { analyticsQueries } from "#hooks/api/use-analytics";
+import { useLocalToday } from "#hooks/use-local-today";
 import type {
 	PropertyPerformanceEntry,
 	PropertyPerformanceSummary,
@@ -33,8 +34,9 @@ import { PropertyPerformanceSkeleton } from "./property-performance-skeleton";
 import { TopPropertiesTable } from "./top-properties-table";
 
 export default function PropertyPerformancePage() {
+	const today = useLocalToday();
 	const { data, isLoading, isError } = useQuery(
-		analyticsQueries.propertyPerformancePageData(),
+		analyticsQueries.propertyPerformancePageData(today),
 	);
 
 	if (isLoading) return <PropertyPerformanceSkeleton />;

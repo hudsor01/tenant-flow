@@ -14,6 +14,9 @@
  *  - the properties page's insights listed "Vacancy hotspots" from
  *    `vacancyAnalysis: []`: no unit status history exists, so no vacancy day is
  *    known. The list is gone.
+ *
+ * Each of the three asks for its figures on the owner's local day (66.3.1,
+ * DATE-01): the mocked leaves record the day they are given.
  */
 import {
 	QueryClient,
@@ -22,13 +25,15 @@ import {
 } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
 import { createElement, type ReactElement, Suspense } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type {
 	OccupancyAnalyticsPageData,
 	PropertyPerformancePageData,
 } from "#types/analytics-page-data";
 
-const { pageData } = vi.hoisted(() => ({
+const { leafDays, pageData } = vi.hoisted(() => ({
+	/** Each leaf call's name and the day it was given. */
+	leafDays: [] as Array<[string, string]>,
 	pageData: {
 		metrics: {
 			totalProperties: 2,
@@ -68,23 +73,29 @@ const { pageData } = vi.hoisted(() => ({
 
 vi.mock("#hooks/api/use-analytics", () => ({
 	analyticsQueries: {
-		propertyPerformancePageData: () =>
-			queryOptions({
+		propertyPerformancePageData: (today: string) => {
+			leafDays.push(["propertyPerformancePageData", today]);
+			return queryOptions({
 				queryKey: ["test", "property-performance"],
 				queryFn: async () => pageData,
-			}),
-		leaseProfitability: () =>
-			queryOptions({
+			});
+		},
+		leaseProfitability: (today: string) => {
+			leafDays.push(["leaseProfitability", today]);
+			return queryOptions({
 				queryKey: ["test", "lease-profitability"],
 				queryFn: async () => ({ status: "unavailable" as const }),
-			}),
-		occupancyPageData: () =>
-			queryOptions({
+			});
+		},
+		occupancyPageData: (today: string) => {
+			leafDays.push(["occupancyPageData", today]);
+			return queryOptions({
 				queryKey: ["test", "occupancy"],
 				queryFn: async (): Promise<OccupancyAnalyticsPageData> => ({
 					trends: [],
 				}),
-			}),
+			});
+		},
 	},
 }));
 vi.mock("#components/ui/number-ticker", () => ({
@@ -132,5 +143,34 @@ describe("the properties page's insights", () => {
 		withClient(<PropertyInsightsSection />);
 		expect(await screen.findByText("Occupancy trends")).toBeInTheDocument();
 		expect(screen.queryByText("Vacancy hotspots")).toBeNull();
+	});
+});
+
+describe("the owner's day", () => {
+	afterEach(() => {
+		vi.useRealTimers();
+		vi.unstubAllEnvs();
+	});
+
+	it("each section asks for its figures on the owner's local day", async () => {
+		// 23:30 in Chicago on December 1: already December 2 in UTC.
+		vi.stubEnv("TZ", "America/Chicago");
+		vi.useFakeTimers({ toFake: ["Date"] });
+		vi.setSystemTime(new Date(2026, 11, 1, 23, 30));
+		leafDays.length = 0;
+		withClient(<PropertyPerformancePage />);
+		withClient(<LeaseInsightsSection />);
+		withClient(<PropertyInsightsSection />);
+		expect(await screen.findByText("Top properties")).toBeInTheDocument();
+		expect(await screen.findByText("Lease profitability")).toBeInTheDocument();
+		expect(await screen.findByText("Occupancy trends")).toBeInTheDocument();
+		expect(new Set(leafDays.map(([name]) => name))).toEqual(
+			new Set([
+				"propertyPerformancePageData",
+				"leaseProfitability",
+				"occupancyPageData",
+			]),
+		);
+		expect(leafDays.every(([, day]) => day === "2026-12-01")).toBe(true);
 	});
 });

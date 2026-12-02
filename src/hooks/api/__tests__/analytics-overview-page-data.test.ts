@@ -9,9 +9,12 @@
  * its metrics written 0 and its renewal rates, distribution, lifecycle and
  * status breakdown written [], read nowhere. The query now makes the one call
  * the page needs and returns the slice it reads.
+ *
+ * Each analytics leaf but the financial page's keys on the owner's local day,
+ * last, and sends it as p_today (66.3.1, DATE-01).
  */
 import { QueryClient } from "@tanstack/react-query";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const { mockRpc } = vi.hoisted(() => ({ mockRpc: vi.fn() }));
 
@@ -23,6 +26,29 @@ vi.mock("#lib/supabase/get-cached-user", () => ({
 }));
 
 import { analyticsQueries } from "../use-analytics";
+
+/** The owner's local day at 23:30 CST, already the next day in UTC. */
+const TODAY = "2026-12-01";
+
+/**
+ * The owner-day clock: Chicago at 23:30 on December 1, when the UTC day is
+ * December 2. A leaf that computed its own UTC day would send 2026-12-02.
+ */
+function atOwnerLateEvening() {
+	vi.stubEnv("TZ", "America/Chicago");
+	vi.useFakeTimers({ toFake: ["Date"] });
+	vi.setSystemTime(new Date(2026, 11, 1, 23, 30));
+}
+
+beforeEach(() => {
+	mockRpc.mockReset();
+	atOwnerLateEvening();
+});
+
+afterEach(() => {
+	vi.useRealTimers();
+	vi.unstubAllEnvs();
+});
 
 describe("analyticsQueries.overviewPageData", () => {
 	it("reads get_financial_overview alone and returns the slice the page renders", async () => {
@@ -42,17 +68,86 @@ describe("analyticsQueries.overviewPageData", () => {
 					: { data: null, error: null },
 			),
 		);
-		const data = await new QueryClient().query(
-			analyticsQueries.overviewPageData(),
-		);
+		const options = analyticsQueries.overviewPageData(TODAY);
+		expect(options.queryKey).toEqual(["analytics", "overview", TODAY]);
+		const data = await new QueryClient().query(options);
 		expect(mockRpc.mock.calls.map(([name]) => name)).toEqual([
 			"get_financial_overview",
 		]);
 		expect(mockRpc).toHaveBeenCalledWith("get_financial_overview", {
 			p_user_id: "owner-1",
+			p_today: TODAY,
 		});
 		expect(data).toEqual({
 			financial: { metrics: { totalRevenue: 120000, netIncome: 90000 } },
 		});
+	});
+});
+
+describe("the analytics leaves on the owner's day (DATE-01)", () => {
+	it("lease profitability keys on the day and sends it to get_financial_overview", async () => {
+		mockRpc.mockResolvedValue({ data: null, error: null });
+		const options = analyticsQueries.leaseProfitability(TODAY);
+		expect(options.queryKey).toEqual([
+			"analytics",
+			"lease",
+			"profitability",
+			TODAY,
+		]);
+		await new QueryClient().query(options);
+		expect(mockRpc.mock.calls).toEqual([
+			["get_financial_overview", { p_user_id: "owner-1", p_today: TODAY }],
+		]);
+	});
+
+	it("maintenance keys on the day and sends it to get_maintenance_analytics", async () => {
+		mockRpc.mockResolvedValue({ data: null, error: null });
+		const options = analyticsQueries.maintenancePageData(TODAY);
+		expect(options.queryKey).toEqual(["analytics", "maintenance", TODAY]);
+		await new QueryClient().query(options);
+		expect(mockRpc.mock.calls).toEqual([
+			["get_maintenance_analytics", { user_id: "owner-1", p_today: TODAY }],
+		]);
+	});
+
+	it("occupancy keys on the day and sends it to get_occupancy_trends_optimized", async () => {
+		mockRpc.mockResolvedValue({ data: [], error: null });
+		const options = analyticsQueries.occupancyPageData(TODAY);
+		expect(options.queryKey).toEqual(["analytics", "occupancy", TODAY]);
+		await new QueryClient().query(options);
+		expect(mockRpc.mock.calls).toEqual([
+			[
+				"get_occupancy_trends_optimized",
+				{ p_owner_id: "owner-1", p_months: 12, p_today: TODAY },
+			],
+		]);
+	});
+
+	it("keeps each leaf under its invalidation prefix", () => {
+		for (const [prefix, key] of [
+			[
+				analyticsQueries.lease(),
+				analyticsQueries.leaseProfitability(TODAY).queryKey,
+			],
+			[
+				analyticsQueries.maintenance(),
+				analyticsQueries.maintenancePageData(TODAY).queryKey,
+			],
+			[
+				analyticsQueries.occupancy(),
+				analyticsQueries.occupancyPageData(TODAY).queryKey,
+			],
+			[
+				analyticsQueries.overview(),
+				analyticsQueries.overviewPageData(TODAY).queryKey,
+			],
+			[
+				analyticsQueries.propertyPerformance(),
+				analyticsQueries.propertyPerformancePageData(TODAY).queryKey,
+			],
+		] as const) {
+			expect(key.slice(0, prefix.length)).toEqual([...prefix]);
+			expect(key.at(-1)).toBe(TODAY);
+		}
 	});
 });

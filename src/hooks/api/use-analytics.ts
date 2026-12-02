@@ -94,19 +94,20 @@ export const analyticsQueries = {
 		}),
 
 	/**
-	 * Each lease's rent received less its expenses, the year to date
-	 * (get_financial_overview's default period): the leases page's table,
+	 * Each lease's rent received less its expenses, the year to the owner's
+	 * day (get_financial_overview's default period): the leases page's table,
 	 * through the mapper the financial analytics page's reads.
 	 */
-	leaseProfitability: () =>
+	leaseProfitability: (today: string) =>
 		queryOptions({
-			queryKey: [...analyticsQueries.lease(), "profitability"] as const,
+			queryKey: [...analyticsQueries.lease(), "profitability", today] as const,
 			queryFn: async (): Promise<LeaseProfitability> => {
 				const supabase = createClient();
 				const user = await getCachedUser();
 				if (!user) throw new Error("Not authenticated");
 				const { data, error } = await supabase.rpc("get_financial_overview", {
 					p_user_id: user.id,
+					p_today: today,
 				});
 				if (error) handlePostgrestError(error, "analytics");
 				return mapLeaseProfitability(data);
@@ -115,9 +116,9 @@ export const analyticsQueries = {
 			gcTime: 10 * 60 * 1000,
 		}),
 
-	maintenancePageData: () =>
+	maintenancePageData: (today: string) =>
 		queryOptions({
-			queryKey: analyticsQueries.maintenance(),
+			queryKey: [...analyticsQueries.maintenance(), today] as const,
 			queryFn: async (): Promise<MaintenanceInsightsPageData> => {
 				const supabase = createClient();
 				const user = await getCachedUser();
@@ -126,6 +127,7 @@ export const analyticsQueries = {
 					"get_maintenance_analytics",
 					{
 						user_id: user.id,
+						p_today: today,
 					},
 				);
 				if (error) handlePostgrestError(error, "analytics");
@@ -135,13 +137,13 @@ export const analyticsQueries = {
 			gcTime: 10 * 60 * 1000,
 		}),
 
-	occupancyPageData: () =>
+	occupancyPageData: (today: string) =>
 		queryOptions({
-			queryKey: analyticsQueries.occupancy(),
+			queryKey: [...analyticsQueries.occupancy(), today] as const,
 			queryFn: async (): Promise<OccupancyAnalyticsPageData> => {
 				// DATA-01: get_occupancy_trends_optimized returns a jsonb ARRAY
 				// (month DESC); the properties insights' chart plots each month.
-				return mapOccupancyAnalytics(await fetchOccupancyTrends(12));
+				return mapOccupancyAnalytics(await fetchOccupancyTrends(12, today));
 			},
 			staleTime: 2 * 60 * 1000,
 			gcTime: 10 * 60 * 1000,
@@ -155,9 +157,9 @@ export const analyticsQueries = {
 	 * and the financial slice's empty charts, lease profitability and unread
 	 * figures in fix round 3.
 	 */
-	overviewPageData: () =>
+	overviewPageData: (today: string) =>
 		queryOptions({
-			queryKey: analyticsQueries.overview(),
+			queryKey: [...analyticsQueries.overview(), today] as const,
 			queryFn: async (): Promise<{
 				financial: {
 					metrics: Pick<FinancialMetricSummary, "totalRevenue" | "netIncome">;
@@ -168,6 +170,7 @@ export const analyticsQueries = {
 				if (!user) throw new Error("Not authenticated");
 				const { data, error } = await supabase.rpc("get_financial_overview", {
 					p_user_id: user.id,
+					p_today: today,
 				});
 				if (error) handlePostgrestError(error, "analytics");
 				// The never-throw mapper derives `metrics` from
@@ -181,15 +184,16 @@ export const analyticsQueries = {
 			gcTime: 10 * 60 * 1000,
 		}),
 
-	propertyPerformancePageData: () =>
+	propertyPerformancePageData: (today: string) =>
 		queryOptions({
-			queryKey: analyticsQueries.propertyPerformance(),
+			queryKey: [...analyticsQueries.propertyPerformance(), today] as const,
 			queryFn: async (): Promise<PropertyPerformancePageData> => {
 				const user = await getCachedUser();
 				if (!user) throw new Error("Not authenticated");
-				// The trailing 30 days, named rather than left to the default, so
-				// the window the page states is the one it asked for; every
-				// property, as the page totals and lists them all. Beside it the
+				// The trailing 30 days ending on the owner's day, named rather than
+				// left to the default, so the window the page states is the one it
+				// asked for; every property, as the page totals and lists them
+				// all. Beside it the
 				// owner's counted units (not soft-deleted, on a property that is
 				// not), which give each property's units and occupancy count, the
 				// portfolio's, the unit statistics and the active units list: the
@@ -198,6 +202,7 @@ export const analyticsQueries = {
 					fetchEveryPropertyPerformanceRow({
 						p_user_id: user.id,
 						p_timeframe: "30d",
+						p_today: today,
 					}),
 					fetchCountedUnits(user.id),
 				]);

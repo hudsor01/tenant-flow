@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import dynamic from "next/dynamic";
 import { ChartLoadingSkeleton } from "#components/shared/chart-loading-skeleton";
 import { analyticsQueries } from "#hooks/api/use-analytics";
+import { useLocalToday } from "#hooks/use-local-today";
 import { pluralNoun } from "#lib/formatters/count";
 
 const ChartAreaInteractive = dynamic(
@@ -92,8 +93,9 @@ function AnalyticsSkeleton() {
 }
 
 export default function AnalyticsPage() {
+	const today = useLocalToday();
 	const { data: overviewData, isLoading: overviewLoading } = useQuery(
-		analyticsQueries.overviewPageData(),
+		analyticsQueries.overviewPageData(today),
 	);
 	const { data: paymentSummary, isError: paymentSummaryError } = useQuery(
 		analyticsQueries.ownerPaymentSummary(),
