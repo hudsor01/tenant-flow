@@ -1,0 +1,9 @@
+public.expire_leases()	54b447fccd60dced169a04429e403b4c	{postgres=X/postgres}	v	t		plpgsql
+public.generate_lease_rent_charges(uuid)	e5d9279934da8d03307f382e1cd8ad4c	{postgres=X/postgres}	v	t	p_lease_id uuid	plpgsql
+public.get_collection_rate(uuid,date)	59c67d309aa559d539ed1c5488e909b9	{postgres=X/postgres,authenticated=X/postgres}	s	t	p_user_id uuid, p_month date	plpgsql
+public.get_esign_usage_current_month()	19f29d029771ca2a0573516efaaf082a	{postgres=X/postgres,authenticated=X/postgres}	s	t		plpgsql
+public.get_lease_ledger_summary(uuid)	384615b84da91be5db28dc8415f2c079	{postgres=X/postgres,authenticated=X/postgres}	s	t	p_lease_id uuid	plpgsql
+public.meter_esign_send(uuid,uuid)	22231f24e067829c45e714d121dc00a5	{postgres=X/postgres,service_role=X/postgres}	v	t	p_owner uuid, p_lease uuid	plpgsql
+public.queue_lease_reminders()	b1f80bd2a06c4214fa7c35ef8b2fd984	{postgres=X/postgres}	v	t		plpgsql
+public.reverse_charge(uuid)	9b2e1292c27fa4e9f10dba46d40ea0a6	{postgres=X/postgres,authenticated=X/postgres}	v	t	p_charge_id uuid	plpgsql
+public.reverse_receipt(uuid)	3b2b0ead1bdccbfa9db9a6050a5b5ba2	{postgres=X/postgres,authenticated=X/postgres}	v	t	p_receipt_id uuid	plpgsql
