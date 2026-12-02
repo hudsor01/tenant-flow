@@ -16,6 +16,7 @@ import {
 	assertBillingInsightsFromLedger,
 	assertBlogBanlistGate,
 	assertEveryMigrationApplied,
+	assertLocalDayAndTrim,
 	assertNoMigrationReachedTheNetwork,
 	assertOwnerFiguresComputed,
 	assertPropertyPerformanceRentReceived,
@@ -3279,6 +3280,249 @@ describe("assertSubscriptionWriteGuard", () => {
 		expect(result.message).toContain(
 			"privileges-assert_owner_can_write: absent or not an object",
 		);
+	});
+});
+
+/** EXECUTE as the replayed stack grants it (see the fixture's header). */
+function replayedExecute(authenticated: boolean): Record<string, boolean> {
+	return {
+		exists: true,
+		public: false,
+		anon: false,
+		authenticated,
+		service_role: true,
+	};
+}
+
+/**
+ * What scripts/migration-replay-local-day-and-trim.sql prints on a chain that
+ * carries 20261201190000..20261201190300. Written out by hand rather than
+ * built from EXPECTED_LOCAL_DAY_AND_TRIM, so a changed expectation fails here.
+ */
+const REPLAYED_LOCAL_DAY: Readonly<Record<string, unknown>> = {
+	"day-minus": { offset: -1 },
+	"day-plus": { offset: 1 },
+	"day-far": { offset: 0 },
+	"day-null": { offset: 0 },
+	"overview-window-in-range": { offset: -1 },
+	"overview-window-far": { offset: 0 },
+	"reversal-in-range": { offset: -1 },
+	"reversal-far": { offset: 0 },
+	"unit-insert-tab": { state: "00000", stored: "4B" },
+	"unit-insert-nbsp-variant": {
+		state: "23505",
+		constraint: "units_property_unit_number_key",
+	},
+	"property-name-trim": { state: "00000", stored: "Trim Guard" },
+	"privileges-get_dashboard_data_v2": replayedExecute(true),
+	"privileges-get_dashboard_stats": replayedExecute(true),
+	"privileges-get_dashboard_time_series": replayedExecute(true),
+	"privileges-get_lease_stats": replayedExecute(true),
+	"privileges-calculate_monthly_metrics": replayedExecute(true),
+	"privileges-get_expense_summary": replayedExecute(true),
+	"privileges-get_financial_overview": replayedExecute(true),
+	"privileges-get_revenue_trends_optimized": replayedExecute(true),
+	"privileges-get_occupancy_trends_optimized": replayedExecute(true),
+	"privileges-get_maintenance_analytics": replayedExecute(true),
+	"privileges-get_property_performance_analytics": replayedExecute(true),
+	"privileges-get_collection_rate": replayedExecute(true),
+	"privileges-get_lease_ledger_summary": replayedExecute(true),
+	"privileges-reverse_charge": replayedExecute(true),
+	"privileges-reverse_receipt": replayedExecute(true),
+	"privileges-js_trim": replayedExecute(true),
+	"privileges-owner_local_day": replayedExecute(false),
+	"privileges-normalize_unit_number": replayedExecute(false),
+	"privileges-normalize_property_name": replayedExecute(false),
+	"old-signatures-present": { count: 0, present: null },
+};
+
+function localDayLine(patch: Record<string, unknown> = {}): string {
+	return JSON.stringify({ ...REPLAYED_LOCAL_DAY, ...patch });
+}
+
+/** A value of the same kind that is not `value`. */
+function otherThan(value: unknown): unknown {
+	if (typeof value === "number") return value + 1;
+	if (typeof value === "boolean") return !value;
+	if (typeof value === "string") return `${value}x`;
+	return "unexpected";
+}
+
+/** Every `[label, key, wrong value]` the replayed line could print instead. */
+const LOCAL_DAY_WRONG_VALUES: ReadonlyArray<
+	readonly [string, string, unknown]
+> = Object.entries(REPLAYED_LOCAL_DAY).flatMap(([label, payload]) =>
+	Object.entries(payload as Record<string, unknown>).map(
+		([key, value]) => [label, key, otherThan(value)] as const,
+	),
+);
+
+const JS_TRIM_GRANT_DEFECT =
+	"an authenticated owner cannot insert a unit: public.js_trim lacks EXECUTE for authenticated (U-4)";
+
+describe("assertLocalDayAndTrim", () => {
+	it("passes on the line the replayed stack printed", () => {
+		const result = assertLocalDayAndTrim(`${localDayLine()}\n`);
+		expect(result.ok).toBe(true);
+		expect(result.message).toContain("owner_local_day keeps a day");
+	});
+
+	it("names every label the fixture prints in its SQL", () => {
+		const sql = readFileSync(
+			join(process.cwd(), "scripts/migration-replay-local-day-and-trim.sql"),
+			"utf8",
+		);
+		for (const label of Object.keys(REPLAYED_LOCAL_DAY)) {
+			const name = label.replace(/^privileges-/, "");
+			expect(sql, label).toContain(
+				label.startsWith("privileges-") ? `('${name}', ` : `'${label}'`,
+			);
+		}
+	});
+
+	it.each(LOCAL_DAY_WRONG_VALUES)(
+		"fails when %s.%s reads %j",
+		(label, key, value) => {
+			const payload = {
+				...(REPLAYED_LOCAL_DAY[label] as Record<string, unknown>),
+				[key]: value,
+			};
+			const result = assertLocalDayAndTrim(localDayLine({ [label]: payload }));
+			expect(result.ok).toBe(false);
+			expect(result.message).toContain(`${label}.${key}: expected`);
+			expect(result.message).toContain("EXPECTED_LOCAL_DAY_AND_TRIM");
+		},
+	);
+
+	it.each(Object.keys(REPLAYED_LOCAL_DAY))(
+		"fails when %s is missing",
+		(label) => {
+			const line = JSON.parse(localDayLine());
+			delete line[label];
+			const result = assertLocalDayAndTrim(JSON.stringify(line));
+			expect(result.ok).toBe(false);
+			expect(result.message).toContain(`${label}: absent or not an object`);
+		},
+	);
+
+	it("fails when a far p_today is kept instead of falling back to the UTC day", () => {
+		const result = assertLocalDayAndTrim(
+			localDayLine({
+				"day-far": { offset: -9832 },
+				"overview-window-far": { offset: -9832 },
+				"reversal-far": { offset: -9832 },
+			}),
+		);
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain("day-far.offset: expected 0");
+		expect(result.message).toContain("overview-window-far.offset: expected 0");
+		expect(result.message).toContain("reversal-far.offset: expected 0");
+	});
+
+	it("fails when the owner RPCs ignore p_today (the UTC day everywhere)", () => {
+		const result = assertLocalDayAndTrim(
+			localDayLine({
+				"overview-window-in-range": { offset: 0 },
+				"reversal-in-range": { offset: 0 },
+			}),
+		);
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain(
+			"overview-window-in-range.offset: expected -1",
+		);
+		expect(result.message).toContain("reversal-in-range.offset: expected -1");
+	});
+
+	it("fails when the index is still on btrim (the no-break-space variant inserts)", () => {
+		const result = assertLocalDayAndTrim(
+			localDayLine({
+				"unit-insert-nbsp-variant": { state: "00000", constraint: null },
+			}),
+		);
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain(
+			'unit-insert-nbsp-variant.state: expected "23505"',
+		);
+	});
+
+	it("fails when a recreated RPC is executable by anon or PUBLIC", () => {
+		const result = assertLocalDayAndTrim(
+			localDayLine({
+				"privileges-reverse_receipt": {
+					...replayedExecute(true),
+					anon: true,
+					public: true,
+				},
+			}),
+		);
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain(
+			"privileges-reverse_receipt.anon: expected false",
+		);
+		expect(result.message).toContain(
+			"privileges-reverse_receipt.public: expected false",
+		);
+	});
+
+	it("fails when a new signature does not exist", () => {
+		const result = assertLocalDayAndTrim(
+			localDayLine({ "privileges-get_lease_stats": { exists: false } }),
+		);
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain(
+			"privileges-get_lease_stats.exists: expected true",
+		);
+	});
+
+	it("fails when an old identity survives, naming it", () => {
+		const result = assertLocalDayAndTrim(
+			localDayLine({
+				"old-signatures-present": {
+					count: 1,
+					present: "public.reverse_receipt(uuid)",
+				},
+			}),
+		);
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain(
+			"old-signatures-present.count: expected 0, got 1",
+		);
+		expect(result.message).toContain("public.reverse_receipt(uuid)");
+	});
+
+	it("names the missing js_trim grant before any other mismatch", () => {
+		const result = assertLocalDayAndTrim(
+			localDayLine({
+				"unit-insert-tab": { state: "42501", stored: null },
+				"property-name-trim": { state: "42501", stored: null },
+				"day-far": { offset: 5 },
+			}),
+		);
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain(JS_TRIM_GRANT_DEFECT);
+		expect(result.message).not.toContain("EXPECTED_LOCAL_DAY_AND_TRIM");
+		expect(result.message).not.toContain("day-far");
+	});
+
+	it("reports any other unit-insert failure as a mismatch, not as the grant", () => {
+		const result = assertLocalDayAndTrim(
+			localDayLine({ "unit-insert-tab": { state: "P0001", stored: null } }),
+		);
+		expect(result.ok).toBe(false);
+		expect(result.message).not.toContain(JS_TRIM_GRANT_DEFECT);
+		expect(result.message).toContain('unit-insert-tab.state: expected "00000"');
+	});
+
+	it.each([
+		["", "empty local-day-and-trim output: the fixture did not run"],
+		["   \n", "empty local-day-and-trim output: the fixture did not run"],
+		["not json", "did not print a JSON object"],
+		["[]", "did not print a JSON object"],
+		["null", "did not print a JSON object"],
+	])("refuses %j as a broken fixture", (raw, phrase) => {
+		const result = assertLocalDayAndTrim(raw);
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain(phrase);
 	});
 });
 
