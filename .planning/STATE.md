@@ -5,11 +5,11 @@ milestone_name: Claims Integrity + Canonical Feature Expansion
 status: ready_to_plan
 last_updated: "2026-12-01T03:10:00.000Z"
 last_activity: 2026-12-01
-stopped_at: "Phase 66.3 merged 2026-12-01 as #1142; follow-ups merged as #1153 (7c430f43f; migration 20261201125304). Phase 66.3.1 (owner-local dates and unit whitespace) inserted 2026-12-01 ahead of 66.4. Next: /gsd:plan-phase 66.3.1."
+stopped_at: "Phase 66.3 merged 2026-12-01 as #1142; follow-ups merged as #1153 (7c430f43f; migration 20261201125304). Phase 66.3.1 (owner-local dates and unit whitespace) inserted and planned 2026-12-01 (13 plans, 8 waves, checker passed, 0 blockers). Next: /gsd:execute-phase 66.3.1."
 progress:
   total_phases: 22
   completed_phases: 10
-  total_plans: 111
+  total_plans: 124
   completed_plans: 111
   percent: 45
 ---
@@ -65,13 +65,13 @@ See: .planning/PROJECT.md
 
 **Core value (v10.0):** Every claim sold on the marketing surface is delivered end-to-end in the product, the built-but-unshipped backend becomes user-facing features, and the canonical landlord feature set ships within Next.js 16 idioms — extending, never violating, the landlord-only / no-rent-facilitation / tenants-are-records positioning. Grounded in the 2026-07-19 full feature audit (4 confirmed claims gaps + orphaned backend + canonical feature roadmap).
 
-**Current focus:** Phase 66.3.1 — owner-local dates and unit whitespace (next to plan)
+**Current focus:** Phase 66.3.1 — owner-local dates and unit whitespace (planned; next to execute)
 
 ## Current Position
 
 Phase: 66.3 (lease-and-analytics-fixes) — COMPLETE, merged 2026-12-01 as #1142; follow-ups PR #1153
 Plan: 12 of 12
-Status: Next is Phase 66.3.1 (inserted 2026-12-01; plan it), then Phase 66.4.
+Status: Phase 66.3.1 planned 2026-12-01 (13 plans, 8 waves); next is /gsd:execute-phase 66.3.1, then Phase 66.4.
 
 Phase 66.2 (history, merged 2026-11-09 as #1057):
 Status: PR open for the merge gates; the owner merges (2026-11-09). Re-frozen after perfect-PR
