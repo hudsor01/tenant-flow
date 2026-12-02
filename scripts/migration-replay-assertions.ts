@@ -1589,7 +1589,7 @@ const EXPECTED_OWNER_FIGURES_EXECUTE: Readonly<
 		authenticated: true,
 		service_role: true,
 	},
-	"public.get_expense_summary(uuid,date,date)": {
+	"public.get_expense_summary(uuid,date,date,date)": {
 		anon: false,
 		authenticated: true,
 		service_role: true,
@@ -1599,12 +1599,12 @@ const EXPECTED_OWNER_FIGURES_EXECUTE: Readonly<
 		authenticated: true,
 		service_role: true,
 	},
-	"public.get_financial_overview(uuid,date,date)": {
+	"public.get_financial_overview(uuid,date,date,date)": {
 		anon: false,
 		authenticated: true,
 		service_role: true,
 	},
-	"public.get_occupancy_trends_optimized(uuid,integer)": {
+	"public.get_occupancy_trends_optimized(uuid,integer,date)": {
 		anon: false,
 		authenticated: true,
 		service_role: true,

@@ -25,6 +25,7 @@ import { describe, expect, it } from "vitest";
 const MIGRATIONS = join(process.cwd(), "supabase/migrations");
 const OWNER_LOCAL_DATES_FILE = /_owner_local_dates_[a-z0-9_]+\.sql$/;
 const DASHBOARD_SUFFIX = "_owner_local_dates_dashboard.sql";
+const ANALYTICS_SUFFIX = "_owner_local_dates_analytics.sql";
 
 function migration(suffix: string): string {
 	const matches = readdirSync(MIGRATIONS).filter((f) => f.endsWith(suffix));
@@ -68,7 +69,13 @@ interface OwnerRpcRow {
 	readonly volatility: "volatile" | "stable";
 	/** Production's identity guard, verbatim. */
 	readonly guard: string;
+	/** Text the body must also contain, verbatim. */
+	readonly bodyPins?: readonly string[];
 }
+
+/** p_start_date defaults to null and resolves to January 1 of the owner's year. */
+const START_OF_OWNER_YEAR =
+	"p_start_date := coalesce(p_start_date, date_trunc('year', v_today)::date);";
 
 const OWNER_RPCS: readonly OwnerRpcRow[] = [
 	{
@@ -121,6 +128,58 @@ const OWNER_RPCS: readonly OwnerRpcRow[] = [
 		grants: "authenticated, service_role",
 		volatility: "volatile",
 		guard: "IF p_user_id != (SELECT auth.uid()) THEN",
+	},
+	{
+		suffix: ANALYTICS_SUFFIX,
+		name: "get_expense_summary",
+		oldIdentity: "uuid, date, date",
+		newIdentity: "uuid, date, date, date",
+		signature:
+			"p_user_id uuid, p_start_date date default null, p_end_date date default null, p_today date default current_date",
+		grants: "authenticated, service_role",
+		volatility: "volatile",
+		guard: "if p_user_id != (select auth.uid()) then",
+		bodyPins: [
+			START_OF_OWNER_YEAR,
+			"v_end date := coalesce(p_end_date, v_today);",
+		],
+	},
+	{
+		suffix: ANALYTICS_SUFFIX,
+		name: "get_financial_overview",
+		oldIdentity: "uuid, date, date",
+		newIdentity: "uuid, date, date, date",
+		signature:
+			"p_user_id uuid, p_start_date date default null, p_end_date date default null, p_today date default current_date",
+		grants: "authenticated, service_role",
+		volatility: "volatile",
+		guard: "IF p_user_id != (SELECT auth.uid()) THEN",
+		bodyPins: [
+			START_OF_OWNER_YEAR,
+			"v_end date := coalesce(p_end_date, v_today);",
+		],
+	},
+	{
+		suffix: ANALYTICS_SUFFIX,
+		name: "get_revenue_trends_optimized",
+		oldIdentity: "uuid, integer",
+		newIdentity: "uuid, integer, date",
+		signature:
+			"p_user_id uuid, p_months integer default 12, p_today date default current_date",
+		grants: "authenticated, service_role",
+		volatility: "volatile",
+		guard: "if p_user_id != (select auth.uid()) then",
+	},
+	{
+		suffix: ANALYTICS_SUFFIX,
+		name: "get_occupancy_trends_optimized",
+		oldIdentity: "uuid, integer",
+		newIdentity: "uuid, integer, date",
+		signature:
+			"p_owner_id uuid, p_months integer default 12, p_today date default current_date",
+		grants: "authenticated, service_role",
+		volatility: "volatile",
+		guard: "IF p_owner_id != (SELECT auth.uid()) THEN",
 	},
 ];
 
@@ -231,6 +290,11 @@ function ownerRpcFindings(sql: string, row: OwnerRpcRow): string[] {
 	if (!body.includes(row.guard)) {
 		findings.push(`${row.name}: the identity guard "${row.guard}" is gone`);
 	}
+	for (const pin of row.bodyPins ?? []) {
+		if (!body.includes(pin)) {
+			findings.push(`${row.name}: the body does not contain "${pin}"`);
+		}
+	}
 
 	const revoke = `revoke all on function public.${row.name}(${row.newIdentity}) from public, anon, authenticated;`;
 	const revokes = occurrences(code, revoke);
@@ -301,6 +365,34 @@ describe("owner-local-dates migrations (V-3)", () => {
 			"get_lease_stats",
 			"calculate_monthly_metrics",
 		]);
+	});
+
+	it("pins every owner RPC of the analytics family", () => {
+		expect(
+			OWNER_RPCS.filter((r) => r.suffix === ANALYTICS_SUFFIX).map(
+				(r) => r.name,
+			),
+		).toEqual([
+			"get_expense_summary",
+			"get_financial_overview",
+			"get_revenue_trends_optimized",
+			"get_occupancy_trends_optimized",
+		]);
+	});
+
+	it("applies the analytics family after the migration that creates owner_local_day", () => {
+		const files = ownerLocalDateFiles().sort();
+		const dashboard = files.findIndex((f) => f.endsWith(DASHBOARD_SUFFIX));
+		const analytics = files.findIndex((f) => f.endsWith(ANALYTICS_SUFFIX));
+		expect(dashboard).toBeGreaterThan(-1);
+		expect(analytics).toBeGreaterThan(dashboard);
+	});
+
+	it("resolves the year-to-date start from the owner's day, never the UTC year", () => {
+		const code = withoutComments(migration(ANALYTICS_SUFFIX));
+		expect(occurrences(code, "p_start_date date default null")).toBe(2);
+		expect(occurrences(code, START_OF_OWNER_YEAR)).toBe(2);
+		expect(code).not.toMatch(/date_trunc\(\s*'year'[^)]*current_date/i);
 	});
 
 	describe("the finder binds (planted defects)", () => {
@@ -375,6 +467,26 @@ describe("owner-local-dates migrations (V-3)", () => {
 			);
 			expect(ownerRpcFindings(mutated, row)).toContainEqual(
 				expect.stringContaining("with p_today last"),
+			);
+		});
+
+		it("reports a lost body pin (the owner-year start)", () => {
+			const analytics = migration(ANALYTICS_SUFFIX);
+			const expenseRow = OWNER_RPCS.find(
+				(r) => r.name === "get_expense_summary",
+			);
+			if (!expenseRow) throw new Error("get_expense_summary row missing");
+			expect(analytics).toContain(START_OF_OWNER_YEAR);
+			const mutated = analytics.replace(
+				START_OF_OWNER_YEAR,
+				"p_start_date := coalesce(p_start_date, date_trunc('year', current_date)::date);",
+			);
+			const findings = ownerRpcFindings(mutated, expenseRow);
+			expect(findings).toContainEqual(
+				expect.stringContaining(`does not contain "${START_OF_OWNER_YEAR}"`),
+			);
+			expect(findings).toContainEqual(
+				expect.stringContaining("still reads current_date 1 time(s)"),
 			);
 		});
 
