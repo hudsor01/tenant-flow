@@ -397,7 +397,7 @@ Plans:
 - [x] 66.3.1-06-PLAN.md — Dashboard payload, revenue chart, collection rate and rent ledger (summary, late badges, reversals) on the owner's day
 - [x] 66.3.1-07-PLAN.md — Financial statements, report builder and report leaves on the owner's day
 - [x] 66.3.1-08-PLAN.md — Analytics pages and the property Performance card on the owner's day
-- [ ] 66.3.1-09-PLAN.md — Year-end/tax-documents and financial-analytics page/export twins with p_today; Deno handler tests
+- [x] 66.3.1-09-PLAN.md — Year-end/tax-documents and financial-analytics page/export twins with p_today; Deno handler tests
 - [x] 66.3.1-10-PLAN.md — Replay fixture local-day-and-trim (authenticated unit insert, day clamp, reversal date, ACLs), assertion, CLI, workflow step, mutation-sweep rows
 - [ ] 66.3.1-11-PLAN.md — V-2 made absolute, full gates, local migration replay, Aikido scan
 - [ ] 66.3.1-12-PLAN.md — Owner-gated production apply (A1-A3, B), ledger reconcile, md5 fidelity, ACL/DATE-03 sweeps, rolled-back probes, db:types fix + regen, integration runs
@@ -555,7 +555,7 @@ Phases execute in this order: 52 → 53 → 54 → 55 → 56 → 65 → 66 → 6
 | 66.1 | 5/5 | Complete | 2026-08-22 |
 | 66.2 | 39/39 | Complete | 2026-11-09 |
 | 66.3 | 12/12 | Complete | 2026-12-01 |
-| 66.3.1 | 9/13 | In Progress | - |
+| 66.3.1 | 10/13 | In Progress | - |
 | 66.4 | 0/TBD | Not started | - |
 | 66.5 | 0/TBD | Not started | - |
 | 66.6 | 0/TBD | Not started | - |
