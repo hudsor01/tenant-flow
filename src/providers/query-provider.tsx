@@ -326,7 +326,10 @@ const QUERY_CACHE_KEY = "tenantflow-query-cache";
 // 20261201125304), which dates a reversal on the lease timeline. A v16 entry
 // has none, so a reversal would sit at the reversed charge's date until the
 // refetch landed.
-const QUERY_CACHE_BUSTER = "tenantflow-cache-v17";
+// v18: owner-day figures are keyed by the owner's local day (66.3.1), which
+// each sends as p_today. A v17 entry has no day in its key, so it would be
+// served as today's figure after the owner's midnight.
+const QUERY_CACHE_BUSTER = "tenantflow-cache-v18";
 const QUERY_CACHE_MAX_AGE = 1000 * 60 * 60 * 24; // 24 hours
 
 declare global {

@@ -1,8 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
+import { useLocalToday } from "#hooks/use-local-today";
 import { financialQueries } from "./query-keys/financial-keys";
 
+/** The owner's year to date, ending on their local day (66.3.1). */
 export function useExpenseSummary() {
-	return useQuery(financialQueries.expenseSummary());
+	const today = useLocalToday();
+	return useQuery(financialQueries.expenseSummary(today));
 }
 
 export function useIncomeStatement(params: {

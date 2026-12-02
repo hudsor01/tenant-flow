@@ -15,7 +15,7 @@ import type { ReactNode } from "react";
 import { createElement } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { expenseKeys } from "../query-keys/expense-keys";
-import { financialKeys } from "../query-keys/financial-keys";
+import { financialKeys, financialQueries } from "../query-keys/financial-keys";
 import { useTaxDocuments } from "../use-expense-mutations";
 import {
 	useBalanceSheet,
@@ -60,9 +60,10 @@ function createWrapper() {
 describe("financialKeys", () => {
 	it("generates correct query keys", () => {
 		expect(financialKeys.all).toEqual(["financials"]);
-		expect(financialKeys.expenseSummary()).toEqual([
+		expect(financialKeys.expenseSummary("2026-12-01")).toEqual([
 			"financials",
 			"expense-summary",
+			"2026-12-01",
 		]);
 		expect(
 			financialKeys.incomeStatement({
@@ -89,6 +90,34 @@ describe("financialKeys", () => {
 			"balance-sheet",
 			"2024-12-31",
 		]);
+	});
+});
+
+describe("financialQueries.expenseSummary", () => {
+	beforeEach(() => {
+		vi.clearAllMocks();
+		mockGetCachedUser.mockResolvedValue({ id: "user-1" });
+		vi.stubEnv("TZ", "America/Chicago");
+		vi.useFakeTimers({ toFake: ["Date"] });
+		vi.setSystemTime(new Date(2026, 11, 1, 23, 30));
+	});
+
+	afterEach(() => {
+		vi.useRealTimers();
+		vi.unstubAllEnvs();
+	});
+
+	it("keys on the owner's day and sends it as p_today", async () => {
+		mockRpc.mockResolvedValueOnce({ data: null, error: null });
+		const options = financialQueries.expenseSummary("2026-12-01");
+		expect(options.queryKey.at(-1)).toBe("2026-12-01");
+		const queryClient = new QueryClient();
+		await queryClient.query(options);
+		expect(mockRpc).toHaveBeenCalledWith(
+			"get_expense_summary",
+			expect.objectContaining({ p_user_id: "user-1", p_today: "2026-12-01" }),
+		);
+		queryClient.clear();
 	});
 });
 

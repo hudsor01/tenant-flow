@@ -468,7 +468,8 @@ export async function fetchRentReceivedInYear(
 
 export const financialKeys = {
 	all: ["financials"] as const,
-	expenseSummary: () => [...financialKeys.all, "expense-summary"] as const,
+	expenseSummary: (today: string) =>
+		[...financialKeys.all, "expense-summary", today] as const,
 	incomeStatement: (params: { start_date: string; end_date: string }) =>
 		[...financialKeys.all, "income-statement", params] as const,
 	cashFlow: (params: { start_date: string; end_date: string }) =>
@@ -478,9 +479,9 @@ export const financialKeys = {
 };
 
 export const financialQueries = {
-	expenseSummary: () =>
+	expenseSummary: (today: string) =>
 		queryOptions({
-			queryKey: financialKeys.expenseSummary(),
+			queryKey: financialKeys.expenseSummary(today),
 			queryFn: async (): Promise<ExpenseSummaryData> => {
 				const supabase = createClient();
 				const user = await getCachedUser();
@@ -494,6 +495,7 @@ export const financialQueries = {
 					};
 				const { data, error } = await supabase.rpc("get_expense_summary", {
 					p_user_id: user.id,
+					p_today: today,
 				});
 				if (error) handlePostgrestError(error, "expense summary");
 				const s = data as Record<string, unknown> | null;
