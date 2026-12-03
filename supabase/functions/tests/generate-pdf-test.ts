@@ -454,7 +454,8 @@ const byName = (a: { name: string }, b: { name: string }) =>
 	a.name.localeCompare(b.name);
 
 Deno.test("Mode 1 financial-analytics reads the owner's day from the body", async () => {
-	// NOW is 2026-11-01 in UTC; the owner's evening is still October 31.
+	// NOW is 2026-11-01 in UTC; 2026-10-31 is a day behind it, inside the
+	// one-day bound, so it is honoured as the owner's day.
 	for (const [today, day] of [
 		["2026-10-31", "2026-10-31"],
 		["2026-13-45", "2026-11-01"],

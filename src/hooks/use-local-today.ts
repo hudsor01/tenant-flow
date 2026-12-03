@@ -13,9 +13,11 @@
  * timer from the new time), so the value changes on the day it should and the
  * queries keyed on it refetch.
  *
- * The value feeds query keys and RPC arguments only and is never rendered, so
- * seeding it from `new Date()` during server render cannot cause a hydration
- * mismatch.
+ * The value feeds query keys and RPC arguments, the tax-document and chart
+ * years, and the ledger's late badges (ledger-tab.tsx). None of that renders
+ * during server render: owner data loads only in the browser, so the ledger has
+ * no rows to badge until after hydration, and seeding the day from `new Date()`
+ * on the server cannot cause a hydration mismatch.
  */
 
 import { useEffect, useState } from "react";

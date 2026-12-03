@@ -213,9 +213,11 @@ export const rentLedgerMutations = {
 					input,
 				);
 				const supabase = createClient();
-				// The owner's local day at click time dates the reversal rows. A
-				// mutation has no cache key, so it is read here rather than passed in;
-				// the server clamps it to within a day of its own clock.
+				// The owner's local day at click time dates the receipt reversals:
+				// reverse_receipt's, and those reverse_charge cascades (a charge
+				// reversal copies its charge's dates). A mutation has no cache key, so
+				// it is read here rather than passed in; the server clamps it to within
+				// a day of its own clock.
 				const today = formatLocalYmd(new Date());
 
 				// Server-side exact negation (D-06). reverse_charge also negates every
