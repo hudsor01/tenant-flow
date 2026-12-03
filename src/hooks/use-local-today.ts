@@ -14,10 +14,11 @@
  * queries keyed on it refetch.
  *
  * The value feeds query keys and RPC arguments, the tax-document and chart
- * years, and the ledger's late badges (ledger-tab.tsx). None of that renders
- * during server render: owner data loads only in the browser, so the ledger has
- * no rows to badge until after hydration, and seeding the day from `new Date()`
- * on the server cannot cause a hydration mismatch.
+ * years, the ledger's late badges (ledger-tab.tsx) and the expiring-leases
+ * widget's days-left count (expiring-leases-widget.tsx). None of that renders
+ * during server render: owner data loads only in the browser, so the ledger and
+ * the widget have no rows until after hydration, and seeding the day from
+ * `new Date()` on the server cannot cause a hydration mismatch.
  */
 
 import { useEffect, useState } from "react";
