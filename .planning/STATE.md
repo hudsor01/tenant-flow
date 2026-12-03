@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v10.0
 milestone_name: Claims Integrity + Canonical Feature Expansion
 status: executing
-last_updated: "2026-12-02T13:30:00.000Z"
+last_updated: "2026-12-03T02:45:00.000Z"
 last_activity: 2026-12-02
-stopped_at: "Phase 66.3 merged 2026-12-01 as #1142; follow-ups merged as #1153 (7c430f43f; migration 20261201125304). Phase 66.3.1 (owner-local dates and unit whitespace) inserted and planned 2026-12-01 (13 plans, 8 waves, checker passed, 0 blockers). Executing 66.3.1 since 2026-12-02: waves 1-6 (plans 01-11) done; gates, local replay and Aikido clean. Next: plan 12 owner-gated production apply."
+stopped_at: "Phase 66.3 merged 2026-12-01 as #1142; follow-ups merged as #1153 (7c430f43f; migration 20261201125304). Phase 66.3.1 (owner-local dates and unit whitespace) inserted and planned 2026-12-01 (13 plans, 8 waves, checker passed, 0 blockers). Executing 66.3.1 since 2026-12-02: waves 1-7 (plans 01-12) done; the four migrations are live in production (20261203000149, 20261203000405, 20261203010229, 20261203022837), types regenerated, the three integration files pass. Next: plan 13 (Chrome check, owner go-ahead PR, merge, export-report and generate-pdf deploy)."
 progress:
   total_phases: 22
   completed_phases: 10
   total_plans: 124
-  completed_plans: 122
+  completed_plans: 123
   percent: 45
 ---
 
