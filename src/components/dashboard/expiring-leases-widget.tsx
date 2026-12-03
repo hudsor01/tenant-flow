@@ -13,20 +13,22 @@ import {
 } from "#components/ui/card";
 import { Skeleton } from "#components/ui/skeleton";
 import { leaseQueries } from "#hooks/api/query-keys/lease-keys";
+import { useLocalToday } from "#hooks/use-local-today";
 import { formatDate, parseLocalYmd } from "#lib/formatters/date";
 
-function daysUntil(dateIso: string): number {
+function daysUntil(dateIso: string, today: string): number {
 	return Math.max(
 		0,
 		differenceInCalendarDays(
 			parseLocalYmd(dateIso) ?? new Date(dateIso),
-			new Date(),
+			parseLocalYmd(today) ?? new Date(),
 		),
 	);
 }
 
 export function ExpiringLeasesWidget() {
-	const { data, isLoading } = useQuery(leaseQueries.expiringEnriched());
+	const today = useLocalToday();
+	const { data, isLoading } = useQuery(leaseQueries.expiringEnriched(today));
 
 	if (isLoading) {
 		return (
@@ -72,7 +74,7 @@ export function ExpiringLeasesWidget() {
 					<>
 						<ul className="divide-y divide-border pl-0 mt-0 mb-0 [&>li]:mb-0">
 							{leases.map((lease) => {
-								const days = daysUntil(lease.end_date);
+								const days = daysUntil(lease.end_date, today);
 								const urgent = days <= 7;
 								return (
 									<li key={lease.id} className="py-3">

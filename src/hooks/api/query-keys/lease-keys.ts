@@ -4,7 +4,10 @@
  */
 
 import { queryOptions } from "@tanstack/react-query";
+import { addDays } from "date-fns";
 import { QUERY_CACHE_TIMES } from "#lib/constants/query-config";
+import { DiagnosticError } from "#lib/diagnostic-error";
+import { formatLocalYmd, parseLocalYmd } from "#lib/formatters/date";
 import { handlePostgrestError } from "#lib/postgrest-error-handler";
 import { escapeOrValue, normalizeSearchInput } from "#lib/sanitize-search";
 import { requireSafeStorageObjectPath } from "#lib/storage-path";
@@ -344,16 +347,19 @@ export const leaseQueries = {
 	/**
 	 * Enriched expiring-lease list joined with tenant + unit + property for
 	 * the dashboard widget. Uses PostgREST FK join; limits to the next `days`.
+	 * `today` is the owner's local day (66.3.1): end_date is a date, so an
+	 * instant here would be cast to its UTC day, and after 18:00 CST a lease
+	 * ending today would drop off. The day is in the key, so it refetches at
+	 * the owner's midnight.
 	 */
-	expiringEnriched: (days: number = 60) =>
+	expiringEnriched: (today: string, days: number = 60) =>
 		queryOptions({
-			queryKey: [...leaseQueries.all(), "expiring-enriched", days],
+			queryKey: [...leaseQueries.all(), "expiring-enriched", days, today],
 			queryFn: async (): Promise<ExpiringLeaseRow[]> => {
 				const supabase = createClient();
-				const now = new Date().toISOString();
-				const future = new Date(
-					Date.now() + days * 24 * 60 * 60 * 1000,
-				).toISOString();
+				const from = parseLocalYmd(today);
+				if (!from) throw new DiagnosticError(`Invalid owner day: ${today}`);
+				const until = formatLocalYmd(addDays(from, days));
 
 				const { data, error } = await supabase
 					.from("leases")
@@ -368,8 +374,8 @@ export const leaseQueries = {
 						)
 					`)
 					.eq("lease_status", "active")
-					.lte("end_date", future)
-					.gte("end_date", now)
+					.lte("end_date", until)
+					.gte("end_date", today)
 					.order("end_date", { ascending: true })
 					.limit(5);
 
