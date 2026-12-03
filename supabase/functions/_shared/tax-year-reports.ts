@@ -262,8 +262,10 @@ export const TAX_YEAR_REPORT_TYPES: readonly string[] = [
 
 /**
  * Every RPC a tax-year report may read, with the arguments its page passes.
- * `today` is the owner's local day: the two owner-day RPCs clamp the year to
- * it, so the page and the file read the same day.
+ * `today` is the owner's local day, passed as p_today so the arguments are the
+ * page's. Both owner-day RPCs get the year as an explicit range, so neither
+ * reads p_today for the period: the page and the file agree because they send
+ * the same dates.
  */
 function taxYearRpcCalls(
 	userId: string,

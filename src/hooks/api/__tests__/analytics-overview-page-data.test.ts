@@ -10,8 +10,8 @@
  * status breakdown written [], read nowhere. The query now makes the one call
  * the page needs and returns the slice it reads.
  *
- * Each analytics leaf but the financial page's keys on the owner's local day,
- * last, and sends it as p_today (66.3.1, DATE-01).
+ * Each analytics leaf keys on the owner's local day, last, and sends it as
+ * p_today (66.3.1, DATE-01).
  */
 import { QueryClient } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -123,6 +123,10 @@ describe("the analytics leaves on the owner's day (DATE-01)", () => {
 
 	it("keeps each leaf under its invalidation prefix", () => {
 		for (const [prefix, key] of [
+			[
+				analyticsQueries.financial(),
+				analyticsQueries.financialPageData(TODAY).queryKey,
+			],
 			[
 				analyticsQueries.lease(),
 				analyticsQueries.leaseProfitability(TODAY).queryKey,
