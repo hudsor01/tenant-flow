@@ -12,7 +12,10 @@ import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { documentSearchQueries } from "#hooks/api/query-keys/document-search-keys";
 import { expectConsole } from "#test/utils/expect-console";
 import { expectNavigation } from "#test/utils/expect-navigation";
-import { DocumentsVaultClient } from "../documents-vault.client";
+import {
+	DocumentsVaultClient,
+	documentsZipFilename,
+} from "../documents-vault.client";
 
 const mockUseQuery = vi.fn();
 const mockSetQueryParam = vi.fn();
@@ -714,6 +717,16 @@ describe("DocumentsVaultClient", () => {
 
 	// Phase 64: bulk download as zip
 	describe("bulk download (Phase 64)", () => {
+		// 66.3.1: 23:30 CST on Dec 1 is already Dec 2 in UTC; the file is named
+		// on the owner's day.
+		it("names the zip on the owner's local day", () => {
+			const lateEvening = new Date(2026, 11, 1, 23, 30);
+			expect(lateEvening.toISOString().slice(0, 10)).toBe("2026-12-02");
+			expect(documentsZipFilename(lateEvening)).toBe(
+				"tenantflow-documents-2026-12-01.zip",
+			);
+		});
+
 		const originalFetch = global.fetch;
 
 		beforeEach(() => {

@@ -68,6 +68,14 @@ const ENTITY_TYPE_LABELS: Record<DocumentEntityType, string> = {
 	inspection: "Inspection",
 };
 
+/**
+ * The bulk download's file name, dated on the owner's local day (66.3.1): a
+ * UTC date read a day ahead after 18:00 CST.
+ */
+export function documentsZipFilename(now: Date = new Date()): string {
+	return `tenantflow-documents-${formatLocalYmd(now)}.zip`;
+}
+
 const ANY_ENTITY = "__any__";
 
 // Sentinel must not collide with any real taxonomy value, otherwise a
@@ -336,8 +344,7 @@ export function DocumentsVaultClient() {
 					`bulk download buffering ${totalCount} documents in memory; large archives may strain low-spec browsers`,
 				);
 			}
-			const today = new Date().toISOString().slice(0, 10);
-			downloadBlob(await res.blob(), `tenantflow-documents-${today}.zip`);
+			downloadBlob(await res.blob(), documentsZipFilename());
 		} catch (err) {
 			handleMutationError(err, "Download documents");
 		} finally {
