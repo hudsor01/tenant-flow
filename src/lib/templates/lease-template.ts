@@ -1,4 +1,4 @@
-import { formatDate } from "#lib/formatters/date";
+import { formatDate, formatLocalYmd } from "#lib/formatters/date";
 import type { USState } from "#types/lease-generator.types";
 import { formatCents } from "../../lib/utils/currency";
 
@@ -142,7 +142,13 @@ function formatOrdinal(input: number) {
 	return `${input}${suffix}`;
 }
 
-const DEFAULT_CONTEXT: LeaseTemplateContext = {
+// The two dates depend on the owner's day, so createDefaultContext computes
+// them when it is called (66.3.1): computed here they would be the UTC day
+// (a day ahead after 18:00 CST) and frozen at module load.
+const DEFAULT_CONTEXT: Omit<
+	LeaseTemplateContext,
+	"leasestart_dateISO" | "leasestart_dateFormatted" | "formattedDateGenerated"
+> = {
 	ownerName: "Owner Name",
 	ownerAddress: "123 Main Street, Suite 200, Austin, TX 78701",
 	tenantNames: "Tenant One; Tenant Two",
@@ -154,12 +160,9 @@ const DEFAULT_CONTEXT: LeaseTemplateContext = {
 	rentDueDayOrdinal: formatOrdinal(1),
 	security_depositCents: 180000,
 	security_depositFormatted: formatCents(180000),
-	leasestart_dateISO: new Date().toISOString(),
-	leasestart_dateFormatted: formatDate(new Date().toISOString()),
 	late_fee_amountCents: 5000,
 	late_fee_amountFormatted: formatCents(5000),
 	gracePeriodDays: 5,
-	formattedDateGenerated: formatDate(new Date().toISOString()),
 };
 
 export const leaseTemplateSchema: LeaseTemplateSchema = {
@@ -576,10 +579,15 @@ export function getDefaultSelections(
 
 export function createDefaultContext(
 	overrides?: Partial<LeaseTemplateContext>,
-) {
+): LeaseTemplateContext {
+	const today = formatLocalYmd(new Date());
+	const leasestartDateISO = overrides?.leasestart_dateISO ?? today;
 	return {
 		...DEFAULT_CONTEXT,
 		...overrides,
+		leasestart_dateISO: leasestartDateISO,
+		formattedDateGenerated:
+			overrides?.formattedDateGenerated ?? formatDate(today),
 		rent_amountFormatted: formatCents(
 			overrides?.rent_amountCents ?? DEFAULT_CONTEXT.rent_amountCents,
 		),
@@ -589,9 +597,7 @@ export function createDefaultContext(
 		rentDueDayOrdinal: formatOrdinal(
 			overrides?.rentDueDay ?? DEFAULT_CONTEXT.rentDueDay,
 		),
-		leasestart_dateFormatted: formatDate(
-			overrides?.leasestart_dateISO ?? DEFAULT_CONTEXT.leasestart_dateISO,
-		),
+		leasestart_dateFormatted: formatDate(leasestartDateISO),
 		...(overrides?.leaseEndDateISO
 			? { leaseEndDateFormatted: formatDate(overrides.leaseEndDateISO) }
 			: {}),
