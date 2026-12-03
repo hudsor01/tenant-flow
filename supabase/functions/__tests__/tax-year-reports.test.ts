@@ -17,7 +17,8 @@
  * `_shared/tax-year-reports`. Both run here against the SAME recorded RPC
  * answers, and every assertion compares one side to the other, never to a
  * hand-copied literal:
- *   1. the RPC calls (name and arguments, so the year) are identical;
+ *   1. the RPC calls (name and arguments, so the year and the owner's day,
+ *      p_today) are identical;
  *   2. every figure the page renders is a table row, in the page's order;
  *   3. an RPC shape that makes the page fail makes the export fail;
  *   4. an RPC error fails the export load, naming the RPC;
@@ -90,6 +91,8 @@ import { financialTaxQueries } from "#hooks/api/query-keys/expense-keys";
 import { reportAnalyticsQueries } from "#hooks/api/query-keys/report-analytics-keys";
 
 const YEAR = 2024;
+/** The owner's local day both sides send as p_today. */
+const TODAY = "2026-12-01";
 
 type RpcAnswers = Record<string, { data: unknown; error: unknown }>;
 
@@ -194,7 +197,7 @@ async function screen(answers: RpcAnswers): Promise<Screen> {
 	});
 	sink = calls.yearEnd;
 	const yearEndResult = await queryClient().query(
-		reportAnalyticsQueries.yearEnd(YEAR),
+		reportAnalyticsQueries.yearEnd(YEAR, TODAY),
 	);
 	if (yearEndResult.status !== "ready") {
 		throw new Error("the year-end page shows its unavailable state");
@@ -202,7 +205,7 @@ async function screen(answers: RpcAnswers): Promise<Screen> {
 	const yearEnd = yearEndResult.summary;
 	sink = calls.taxDocuments;
 	const taxResult = await queryClient().query(
-		financialTaxQueries.taxDocuments(YEAR),
+		financialTaxQueries.taxDocuments(YEAR, TODAY),
 	);
 	if (taxResult.status !== "ready") {
 		throw new Error("the tax documents page shows its unavailable state");
@@ -231,6 +234,7 @@ async function exported(
 		reportType,
 		USER_ID,
 		YEAR,
+		TODAY,
 		// As export-report and generate-pdf read it: scoped by the owner id.
 		() => {
 			calls.push({
@@ -412,18 +416,19 @@ describe("tax-year reports hold their pages' figures", () => {
 
 	it("reads the year asked for", () => {
 		for (const type of [YEAR_END_REPORT_TYPE, TAX_DOCUMENTS_REPORT_TYPE]) {
-			const expense = taxYearReportCalls(type, USER_ID, 2019).find(
+			const expense = taxYearReportCalls(type, USER_ID, 2019, TODAY).find(
 				(c) => c.name === "get_expense_summary",
 			);
 			expect(expense?.args, type).toEqual({
 				p_user_id: USER_ID,
 				p_start_date: "2019-01-01",
 				p_end_date: "2019-12-31",
+				p_today: TODAY,
 			});
 		}
 		// The calendar year, not the function's trailing 30 days, and the
 		// ledger as of the year's end and the year before's.
-		expect(taxYearReportCalls(YEAR_END_REPORT_TYPE, USER_ID, 2019)).toEqual([
+		expect(taxYearReportCalls(YEAR_END_REPORT_TYPE, USER_ID, 2019, TODAY)).toEqual([
 			{
 				name: "get_billing_insights",
 				args: { owner_id_param: USER_ID, end_date_param: "2019-12-31" },
@@ -438,16 +443,21 @@ describe("tax-year reports hold their pages' figures", () => {
 					p_user_id: USER_ID,
 					p_start_date: "2019-01-01",
 					p_end_date: "2019-12-31",
+					p_today: TODAY,
 				},
 			},
 			{
 				name: "get_property_performance_analytics",
-				args: { p_user_id: USER_ID, p_timeframe: "2019-01-01..2019-12-31" },
+				args: {
+					p_user_id: USER_ID,
+					p_timeframe: "2019-01-01..2019-12-31",
+					p_today: TODAY,
+				},
 			},
 		]);
 		for (const type of TAX_YEAR_REPORT_TYPES) {
 			expect(
-				taxYearReportCalls(type, USER_ID, 2019).map((c) => c.name),
+				taxYearReportCalls(type, USER_ID, 2019, TODAY).map((c) => c.name),
 				type,
 			).not.toContain("get_dashboard_stats");
 		}
@@ -577,6 +587,7 @@ describe("tax-year reports hold their pages' figures", () => {
 				YEAR_END_REPORT_TYPE,
 				USER_ID,
 				YEAR,
+				TODAY,
 				() => Promise.resolve({ data: [], error: null }),
 			);
 			expect(load).toMatchObject({ ok: false, rpc });
@@ -589,6 +600,7 @@ describe("tax-year reports hold their pages' figures", () => {
 			YEAR_END_REPORT_TYPE,
 			USER_ID,
 			YEAR,
+			TODAY,
 			() => Promise.resolve({ data: null, error: { message: "denied" } }),
 		);
 		expect(load).toMatchObject({ ok: false, rpc: DELETED_READ });
@@ -601,6 +613,7 @@ describe("tax-year reports hold their pages' figures", () => {
 			TAX_DOCUMENTS_REPORT_TYPE,
 			USER_ID,
 			YEAR,
+			TODAY,
 			read,
 		);
 		expect(load.ok).toBe(true);
@@ -721,6 +734,7 @@ describe("the year-end export's By Property table", () => {
 			YEAR_END_REPORT_TYPE,
 			USER_ID,
 			YEAR,
+			TODAY,
 			() => Promise.resolve({ data: [], error: null }),
 		);
 		if (!load.ok) throw new Error(`load failed on ${load.rpc}`);

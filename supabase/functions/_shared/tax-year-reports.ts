@@ -20,15 +20,15 @@
  *
  * THE SCREEN IS THE SPEC. Each report makes the calls its page makes, with the
  * same arguments, and derives each figure the same way:
- *   - `year-end` is `/reports/year-end`: `reportAnalyticsQueries.yearEnd(year)`
- *     (get_billing_insights as of December 31 of the year and of the year
+ *   - `year-end` is `/reports/year-end`:
+ *     `reportAnalyticsQueries.yearEnd(year, today)` (get_billing_insights as of December 31 of the year and of the year
  *     before, get_expense_summary for the year, get_property_performance_
  *     analytics for the calendar year),
  *     `src/hooks/api/query-keys/report-analytics-keys.ts`.
  *     Rows: the three summary cards, the By Property table and the Expenses
  *     by Vendor (largest first, as the page sorts it).
  *   - `financial` is `/reports/tax-documents` (the wire name predates the
- *     page): `financialTaxQueries.taxDocuments(year)` (the two
+ *     page): `financialTaxQueries.taxDocuments(year, today)` (the two
  *     get_billing_insights calls, get_expense_summary for the year),
  *     `src/hooks/api/query-keys/expense-keys.ts`.
  *     Rows: the three summary cards, the Expenses by Vendor, and the note that
@@ -260,10 +260,17 @@ export const TAX_YEAR_REPORT_TYPES: readonly string[] = [
 	TAX_DOCUMENTS_REPORT_TYPE,
 ];
 
-/** Every RPC a tax-year report may read, with the arguments its page passes. */
+/**
+ * Every RPC a tax-year report may read, with the arguments its page passes.
+ * `today` is the owner's local day, passed as p_today so the arguments are the
+ * page's. Both owner-day RPCs get the year as an explicit range, so neither
+ * reads p_today for the period: the page and the file agree because they send
+ * the same dates.
+ */
 function taxYearRpcCalls(
 	userId: string,
 	year: number,
+	today: string,
 ): Readonly<Record<SourceKey, RpcCall>> {
 	return {
 		ledgerAtYearEnd: {
@@ -280,6 +287,7 @@ function taxYearRpcCalls(
 				p_user_id: userId,
 				p_start_date: `${year}-01-01`,
 				p_end_date: `${year}-12-31`,
+				p_today: today,
 			},
 		},
 		propertyPerformance: {
@@ -287,6 +295,7 @@ function taxYearRpcCalls(
 			args: {
 				p_user_id: userId,
 				p_timeframe: `${year}-01-01..${year}-12-31`,
+				p_today: today,
 			},
 		},
 	};
@@ -297,8 +306,9 @@ export function taxYearReportCalls(
 	reportType: string,
 	userId: string,
 	year: number,
+	today: string,
 ): readonly RpcCall[] {
-	const calls = taxYearRpcCalls(userId, year);
+	const calls = taxYearRpcCalls(userId, year, today);
 	return (SOURCES_BY_REPORT[reportType] ?? []).map((key) => calls[key]);
 }
 
@@ -320,6 +330,7 @@ export async function loadTaxYearSources(
 	reportType: string,
 	userId: string,
 	year: number,
+	today: string,
 	readDeletedProperties: DeletedPropertyReader,
 ): Promise<TaxYearLoad> {
 	const keys = SOURCES_BY_REPORT[reportType];
@@ -330,7 +341,7 @@ export async function loadTaxYearSources(
 			error: new Error(`unknown report ${reportType}`),
 		};
 	}
-	const calls = taxYearRpcCalls(userId, year);
+	const calls = taxYearRpcCalls(userId, year, today);
 	const results = await Promise.all(
 		keys.map((key) =>
 			key === "propertyPerformance"

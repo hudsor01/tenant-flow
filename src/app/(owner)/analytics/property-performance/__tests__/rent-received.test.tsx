@@ -11,7 +11,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
 import { createElement, type ReactElement } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type {
 	PropertyPerformanceEntry,
 	PropertyPerformanceSummary,
@@ -247,5 +247,36 @@ describe("the property page's performance card", () => {
 		expect(container.innerHTML).not.toMatch(
 			/text-(success|destructive|info|warning)(-text)?(\s|")/,
 		);
+	});
+});
+
+describe("the property page's performance card on the owner's day", () => {
+	afterEach(() => {
+		vi.useRealTimers();
+	});
+
+	it("asks for the 365 days ending on the owner's local day (66.3.1, DATE-01)", async () => {
+		// 23:30 in Chicago on December 1: already December 2 in UTC.
+		vi.useFakeTimers({ toFake: ["Date"] });
+		vi.setSystemTime(new Date(2026, 11, 1, 23, 30));
+		mockRpc.mockReset();
+		mockRpc.mockResolvedValue({ data: [], error: null });
+		withQueryClient(
+			createElement(PropertyPerformanceSection, { propertyId: "p1" }),
+		);
+		expect(
+			await screen.findByText(/No performance data yet/),
+		).toBeInTheDocument();
+		expect(mockRpc.mock.calls).toEqual([
+			[
+				"get_property_performance_analytics",
+				{
+					p_user_id: "owner-1",
+					p_property_id: "p1",
+					p_timeframe: "365d",
+					p_today: "2026-12-01",
+				},
+			],
+		]);
 	});
 });

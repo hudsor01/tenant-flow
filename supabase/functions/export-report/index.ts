@@ -1,8 +1,12 @@
 // Supabase Edge Function: export-report
-// GET /functions/v1/export-report?type=<report type>&format=<csv|xlsx|pdf>[&year=YYYY]
+// GET /functions/v1/export-report?type=<report type>&format=<csv|xlsx|pdf>[&year=YYYY][&today=YYYY-MM-DD]
 // Reads only the query string; a request body is ignored. `type` is required
 // and names one of the reports below; `format` defaults to csv. Any other
 // type, any other format, or a year that is not four digits, is a 400.
+// `today` is the owner's local day (`_shared/owner-today.ts`): it is the
+// p_today of every owner-day RPC, names the financial-analytics file, dates
+// the PDF header and is the default year. Missing, malformed or more than a
+// day from the UTC day, it is the UTC day (never a 400).
 // Every type holds its page's figures: `financial-analytics` is
 // /analytics/financial (`_shared/financial-analytics-report.ts`); `year-end`
 // and `financial` are /reports/year-end and /reports/tax-documents for the
@@ -29,6 +33,7 @@ import {
 	type FinancialAnalyticsTable,
 	loadFinancialAnalyticsSources,
 } from "../_shared/financial-analytics-report.ts";
+import { resolveOwnerToday } from "../_shared/owner-today.ts";
 import { tableToCsv } from "../_shared/report-csv.ts";
 import { sectionedReportHtml } from "../_shared/report-html.ts";
 import { reportTableToXlsx, XLSX_MIME_TYPE } from "../_shared/report-xlsx.ts";
@@ -161,7 +166,12 @@ export async function handleRequest(
 				{ status: 400, headers: getJsonHeaders(req) },
 			);
 		}
-		const year = yearParam === null ? now.getUTCFullYear() : Number(yearParam);
+		// The owner's local day from the browser, else the UTC day (never a 400):
+		// it names the file, dates the PDF header, picks the default year and is
+		// the p_today of every owner-day RPC the loaders call.
+		const today = resolveOwnerToday(url.searchParams.get("today"), now);
+		const year =
+			yearParam === null ? Number(today.slice(0, 4)) : Number(yearParam);
 
 		// REQ-46-01: gate premium report types behind Growth/Max tier.
 		// Returns 402 with upgrade_url on the free tier; records a row in
@@ -180,12 +190,12 @@ export async function handleRequest(
 			if (entitlementBlock) return entitlementBlock;
 		}
 
-		const today = now.toISOString().slice(0, 10);
 		let content: ReportContent;
 		if (reportType === FINANCIAL_ANALYTICS_REPORT_TYPE) {
 			const load = await loadFinancialAnalyticsSources(
 				(name, args) => supabase.rpc(name, args),
 				user.id,
+				today,
 			);
 			if (!load.ok) return rpcErrorResponse(req, load.rpc, load.error);
 			content = {
@@ -210,6 +220,7 @@ export async function handleRequest(
 				reportType,
 				user.id,
 				year,
+				today,
 				// The owner's deleted property ids, scoped by the validated id: the
 				// admin client bypasses RLS, so this filter is the boundary.
 				(page) =>

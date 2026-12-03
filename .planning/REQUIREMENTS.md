@@ -181,6 +181,11 @@ Source: product audit of the app, 2026-11-30 (owner-approved scope). Out of scop
 - [x] **FIX-04**: Analytics overview labels use the app's terms (charges, balance, tenants)
 - [x] **FIX-05**: An active lease's detail page offers Renew and Terminate
 - [x] **FIX-06**: The printable Rental Application form claims no screening feature the product does not offer
+- [ ] **DATE-01**: Owner-facing figures bounded by "today" use the owner's local calendar day (sent by the browser), never the server's UTC day
+- [ ] **DATE-02**: A charge or receipt reversal is dated on the owner's local day
+- [ ] **DATE-03**: Server-side jobs keep a documented UTC day, and no owner RPC reads `current_date` for the owner's day
+- [ ] **UNIT-01**: Unit numbers and property names are stored trimmed by one shared SQL trim that matches `String.prototype.trim`; existing rows normalized
+- [ ] **UNIT-02**: The units uniqueness index and the lease lifecycle trigger use that shared trim
 - [ ] **EXP-01**: Owner can record an expense against a property (optionally a unit) without a maintenance request
 - [ ] **EXP-02**: Expenses carry a category from a landlord-cost set ready to map to Schedule E lines
 - [ ] **EXP-03**: Owner can make an expense recur (monthly/quarterly/yearly)
@@ -339,6 +344,11 @@ Populated by roadmap creation (2026-07-19). Every v10 requirement maps to exactl
 | FIX-04 | Phase 66.3 | Complete |
 | FIX-05 | Phase 66.3 | Complete |
 | FIX-06 | Phase 66.3 | Complete |
+| DATE-01 | Phase 66.3.1 | Pending |
+| DATE-02 | Phase 66.3.1 | Pending |
+| DATE-03 | Phase 66.3.1 | Pending |
+| UNIT-01 | Phase 66.3.1 | Pending |
+| UNIT-02 | Phase 66.3.1 | Pending |
 | EXP-01 | Phase 66.4 | Pending |
 | EXP-02 | Phase 66.4 | Pending |
 | EXP-03 | Phase 66.4 | Pending |

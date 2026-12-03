@@ -58,6 +58,7 @@ on:
       - scripts/migration-replay-owner-figures.sql
       - scripts/migration-replay-blog-banlist.sql
       - scripts/migration-replay-subscription-write-guard.sql
+      - scripts/migration-replay-local-day-and-trim.sql
       # The negative controls, and the shared result module: a change that
       # weakens a control has to run the gate it guards. (The result module's
       # own controls are in scripts/assertion-result.test.ts, because a green
@@ -291,6 +292,29 @@ jobs:
             -v ON_ERROR_STOP=1 < scripts/migration-replay-subscription-write-guard.sql)
           printf '%s\n' "$result"
           bun scripts/assert-migration-replay.ts subscription-write-guard <<<"$result"
+
+      - name: Assert owner RPCs follow the owner's day and js_trim trims unit numbers
+        run: |
+          set -euo pipefail
+          # 20261203000149..20261203010229 re-create fifteen owner RPCs with a
+          # p_today argument read through public.owner_local_day, which keeps
+          # the browser's day within one day of the UTC day and falls back to
+          # the UTC day otherwise; 20261203022837 adds public.js_trim, trims
+          # unit numbers and property names in BEFORE triggers and rebuilds
+          # units_property_unit_number_key on lower(js_trim(unit_number)).
+          # Postgres checks EXECUTE on that index expression as the writing
+          # role, so without js_trim's grant to authenticated every unit
+          # insert from the app would fail. The fixture seeds a ledger for the
+          # seeded owner A (so it runs after the cast step), calls the clamp,
+          # get_financial_overview and reverse_receipt with p_today inside and
+          # outside the bound, inserts a unit and a property as owner A, reads
+          # every new signature's EXECUTE grants, prints ONE JSON line and
+          # rolls back. The expected outcome of every case lives in
+          # scripts/migration-replay-assertions.ts. A herestring, as above.
+          result=$(docker exec -i supabase_db_tenant-flow psql -U postgres -X -q -t -A \
+            -v ON_ERROR_STOP=1 < scripts/migration-replay-local-day-and-trim.sql)
+          printf '%s\n' "$result"
+          bun scripts/assert-migration-replay.ts local-day-and-trim <<<"$result"
 
       - name: Stop the stack
         if: always()

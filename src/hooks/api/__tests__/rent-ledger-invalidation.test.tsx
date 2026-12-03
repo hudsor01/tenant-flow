@@ -56,27 +56,51 @@ const PERIOD = { start_date: "2026-01-01", end_date: "2026-03-31" };
 
 /** Each ledger-fed query, by the factory that owns its key. */
 const LEDGER_FED: ReadonlyArray<readonly [string, readonly unknown[]]> = [
-	["ledger summary", rentLedgerQueries.summary(LEASE).queryKey],
+	["ledger summary", rentLedgerQueries.summary(LEASE, "2026-12-01").queryKey],
 	["ledger entries", rentLedgerQueries.entries(LEASE).queryKey],
-	["collection rate", ownerDashboardKeys.financial.collectionRate("2026-11")],
-	["income statement", financialQueries.incomeStatement(PERIOD).queryKey],
-	["cash flow", financialQueries.cashFlow(PERIOD).queryKey],
-	["balance sheet", financialQueries.balanceSheet("2026-03-31").queryKey],
-	["tax documents", financialTaxQueries.taxDocuments(2025).queryKey],
-	["year-end summary", reportAnalyticsQueries.yearEnd(2025).queryKey],
+	[
+		"collection rate",
+		ownerDashboardKeys.financial.collectionRate("2026-12-01"),
+	],
+	[
+		"income statement",
+		financialQueries.incomeStatement(PERIOD, "2026-12-01").queryKey,
+	],
+	["cash flow", financialQueries.cashFlow(PERIOD, "2026-12-01").queryKey],
+	[
+		"balance sheet",
+		financialQueries.balanceSheet("2026-03-31", "2026-12-01").queryKey,
+	],
+	[
+		"tax documents",
+		financialTaxQueries.taxDocuments(2025, "2026-12-01").queryKey,
+	],
+	[
+		"year-end summary",
+		reportAnalyticsQueries.yearEnd(2025, "2026-12-01").queryKey,
+	],
 	[
 		"property report",
-		reportAnalyticsQueries.properties(PERIOD.start_date, PERIOD.end_date)
-			.queryKey,
+		reportAnalyticsQueries.properties(
+			PERIOD.start_date,
+			PERIOD.end_date,
+			"2026-12-01",
+		).queryKey,
 	],
 	["payment summary", analyticsQueries.ownerPaymentSummary().queryKey],
-	["financial page", analyticsQueries.financialPageData().queryKey],
-	["lease profitability", analyticsQueries.leaseProfitability().queryKey],
+	["financial page", analyticsQueries.financialPageData("2026-12-01").queryKey],
+	[
+		"lease profitability",
+		analyticsQueries.leaseProfitability("2026-12-01").queryKey,
+	],
 	[
 		"property performance page",
-		analyticsQueries.propertyPerformancePageData().queryKey,
+		analyticsQueries.propertyPerformancePageData("2026-12-01").queryKey,
 	],
-	["property Performance card", propertyQueries.performance("p1").queryKey],
+	[
+		"property Performance card",
+		propertyQueries.performance("p1", "2026-12-01").queryKey,
+	],
 ];
 
 /** A query no ledger write can change. */

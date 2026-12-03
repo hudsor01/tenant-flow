@@ -21,6 +21,12 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
  *     no-op (double-reversal guard).
  *   - `reverse_receipt()` posts exactly one exact negation of a standalone
  *     receipt.
+ *   - Phase 66.3.1 (DATE-02): a receipt reversal is dated on the owner's day.
+ *     `p_today` within one day of the UTC day is the reversal's
+ *     `received_date`; a day outside that bound (`1999-01-01`) cannot backdate
+ *     the append-only ledger and falls back to the UTC day. These two cases
+ *     need migration `_owner_local_dates_ledger_and_jobs` live; plan
+ *     66.3.1-12 runs them after the apply.
  *
  * chai-6 note: PostgREST returns failures in the `{ data, error }` shape rather
  * than throwing, so `raises()` re-throws the PostgrestError and the assertion
@@ -112,6 +118,61 @@ describe.skipIf(skipReason)(
 			expect(error).toBeNull();
 			const row = Array.isArray(data) ? data[0] : data;
 			return Number(row?.balance ?? 0);
+		}
+
+		/** The UTC calendar day, YYYY-MM-DD: the database's `current_date`. */
+		function utcDay(at: number = Date.now()): string {
+			return new Date(at).toISOString().slice(0, 10);
+		}
+
+		/** A fresh charge with one receipt allocated to it; returns the receipt id. */
+		async function seedReceipt(
+			periodStart: string,
+			label: string,
+		): Promise<string | null> {
+			const { data: charge } = await clientA
+				.from("rent_charges")
+				.insert({
+					lease_id: leaseAId,
+					owner_user_id: ownerAId,
+					type: "manual_charge",
+					amount: CHARGE_AMOUNT,
+					period_start: periodStart,
+					due_date: periodStart,
+					description: `${label} fixture charge`,
+				})
+				.select("id")
+				.single();
+			const chargeIdForReceipt = charge ? (charge.id as string) : null;
+			expect(chargeIdForReceipt).not.toBeNull();
+
+			const { data: receipt } = await clientA
+				.from("rent_receipts")
+				.insert({
+					charge_id: chargeIdForReceipt,
+					lease_id: leaseAId,
+					owner_user_id: ownerAId,
+					amount: RECEIPT_AMOUNT,
+					method: "check",
+					received_date: periodStart,
+					description: `${label} fixture receipt`,
+				})
+				.select("id")
+				.single();
+			const id = receipt ? (receipt.id as string) : null;
+			expect(id).not.toBeNull();
+			return id;
+		}
+
+		async function reversalDateOf(receipt: string | null): Promise<string> {
+			const { data, error } = await service
+				.from("rent_receipts")
+				.select("received_date, amount")
+				.eq("reverses_id", receipt)
+				.single();
+			expect(error).toBeNull();
+			expect(Number(data?.amount)).toBe(-RECEIPT_AMOUNT);
+			return String(data?.received_date);
 		}
 
 		async function countReversalsOf(
@@ -469,6 +530,56 @@ describe.skipIf(skipReason)(
 			// Second call changes nothing (double-reversal guard).
 			await clientA.rpc("reverse_receipt", { p_receipt_id: soloReceiptId });
 			expect(await countReversalsOf("rent_receipts", soloReceiptId)).toBe(1);
+		});
+
+		// ---------------------------------------------------------------------
+		// 66.3.1 DATE-02: the reversal is dated on the owner's bounded day
+		// ---------------------------------------------------------------------
+
+		it("reverse_receipt dates the reversal on the owner's day (p_today within the bound)", async () => {
+			const receipt = await seedReceipt("2099-05-01", "Owner-day reversal");
+			// The UTC day minus one is inside owner_local_day's one-day bound, as
+			// every real owner's local day is.
+			const now = Date.now();
+			const ownerDay = utcDay(now - 86_400_000);
+
+			// Read the UTC day on both sides of the call. If the call straddles UTC
+			// midnight, the database's day is one later and ownerDay is two days
+			// back, outside the bound, so the reversal is dated on the new UTC day.
+			const before = utcDay(now);
+			const { error } = await clientA.rpc("reverse_receipt", {
+				p_receipt_id: receipt,
+				p_today: ownerDay,
+			});
+			const after = utcDay();
+			expect(error).toBeNull();
+
+			expect(await countReversalsOf("rent_receipts", receipt)).toBe(1);
+			const dated = await reversalDateOf(receipt);
+			if (before === after) {
+				expect(dated).toBe(ownerDay);
+			} else {
+				expect([ownerDay, after]).toContain(dated);
+			}
+		});
+
+		it("reverse_receipt cannot backdate: a p_today outside the bound falls back to the UTC day", async () => {
+			const receipt = await seedReceipt("2099-06-01", "Out-of-bound reversal");
+
+			// Read the UTC day on both sides of the call, so a call that straddles
+			// UTC midnight cannot flake.
+			const before = utcDay();
+			const { error } = await clientA.rpc("reverse_receipt", {
+				p_receipt_id: receipt,
+				p_today: "1999-01-01",
+			});
+			const after = utcDay();
+			expect(error).toBeNull();
+
+			expect(await countReversalsOf("rent_receipts", receipt)).toBe(1);
+			const dated = await reversalDateOf(receipt);
+			expect(dated).not.toBe("1999-01-01");
+			expect([before, after]).toContain(dated);
 		});
 	},
 );

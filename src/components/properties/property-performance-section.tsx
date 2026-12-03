@@ -12,6 +12,7 @@ import {
 import { Skeleton } from "#components/ui/skeleton";
 import { Stat, StatIndicator, StatLabel, StatValue } from "#components/ui/stat";
 import { propertyQueries } from "#hooks/api/query-keys/property-keys";
+import { useLocalToday } from "#hooks/use-local-today";
 import { formatDate } from "#lib/formatters/date";
 import { formatCurrency, formatPercentage } from "#lib/utils/currency";
 
@@ -22,8 +23,9 @@ interface PropertyPerformanceSectionProps {
 export function PropertyPerformanceSection({
 	propertyId,
 }: PropertyPerformanceSectionProps) {
+	const today = useLocalToday();
 	const { data, isLoading, isError } = useQuery(
-		propertyQueries.performance(propertyId),
+		propertyQueries.performance(propertyId, today),
 	);
 
 	if (isLoading) {

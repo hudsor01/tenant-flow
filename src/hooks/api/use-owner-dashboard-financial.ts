@@ -12,6 +12,7 @@
  */
 
 import { queryOptions, useQuery } from "@tanstack/react-query";
+import { useLocalToday } from "#hooks/use-local-today";
 import { QUERY_CACHE_TIMES } from "#lib/constants/query-config";
 import { DiagnosticError } from "#lib/diagnostic-error";
 import { handlePostgrestError } from "#lib/postgrest-error-handler";
@@ -80,12 +81,6 @@ export function mapCollectionRateRow(
 	};
 }
 
-/** `YYYY-MM` cache bucket for the month the RPC resolves server-side. */
-function currentMonthKey(): string {
-	const now = new Date();
-	return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
-}
-
 export type FinancialTimeRange = "3m" | "6m" | "1y";
 
 // Actual return shape of public.get_revenue_trends_optimized after the
@@ -136,14 +131,20 @@ const timeRangeToMonths: Record<FinancialTimeRange, number> = {
 };
 
 const dashboardFinancialQueries = {
-	chartData: (timeRange: FinancialTimeRange = "6m") => {
+	/**
+	 * `today` is the owner's local day (`YYYY-MM-DD`, useLocalToday). The year
+	 * comes from it rather than a render-time `new Date()`, and both RPCs
+	 * resolve their month windows from it as `p_today`.
+	 */
+	chartData: (timeRange: FinancialTimeRange, today: string) => {
 		const months = timeRangeToMonths[timeRange] ?? 6;
-		const currentYear = new Date().getFullYear();
+		const currentYear = Number(today.slice(0, 4));
 		return queryOptions({
 			queryKey: ownerDashboardKeys.financial.chartData(
 				currentYear,
 				timeRange,
 				months,
+				today,
 			),
 			queryFn: async (): Promise<FinancialChartDatum[]> => {
 				const supabase = createClient();
@@ -157,8 +158,12 @@ const dashboardFinancialQueries = {
 					supabase.rpc("get_revenue_trends_optimized", {
 						p_user_id: user.id,
 						p_months: 12,
+						p_today: today,
 					}),
-					supabase.rpc("get_expense_summary", { p_user_id: user.id }),
+					supabase.rpc("get_expense_summary", {
+						p_user_id: user.id,
+						p_today: today,
+					}),
 				]);
 				if (revenueResult.error)
 					handlePostgrestError(revenueResult.error, "analytics");
@@ -201,12 +206,13 @@ const dashboardFinancialQueries = {
 
 	/**
 	 * Current-month collection rate straight from ledger actuals (LEDGER-08,
-	 * D-08). `p_month` is omitted so SQL resolves the current month itself; the
-	 * `YYYY-MM` key is only a cache bucket.
+	 * D-08). `today` is the owner's local day: `p_month` is omitted and the RPC
+	 * derives the owner's month from `p_today`, which is also the cache key, so
+	 * the key and the figure never disagree on the month.
 	 */
-	collectionRate: () =>
+	collectionRate: (today: string) =>
 		queryOptions({
-			queryKey: ownerDashboardKeys.financial.collectionRate(currentMonthKey()),
+			queryKey: ownerDashboardKeys.financial.collectionRate(today),
 			queryFn: async (): Promise<CollectionRateSummary> => {
 				const supabase = createClient();
 				const user = await getCachedUser();
@@ -214,6 +220,7 @@ const dashboardFinancialQueries = {
 
 				const { data, error } = await supabase.rpc("get_collection_rate", {
 					p_user_id: user.id,
+					p_today: today,
 				});
 				if (error) handlePostgrestError(error, "collection rate");
 
@@ -232,14 +239,16 @@ const dashboardFinancialQueries = {
  * actual expenses instead of placeholders.
  */
 export function useFinancialChartData(timeRange: FinancialTimeRange = "6m") {
-	return useQuery(dashboardFinancialQueries.chartData(timeRange));
+	const today = useLocalToday();
+	return useQuery(dashboardFinancialQueries.chartData(timeRange, today));
 }
 
 /**
- * Collection rate (collected ÷ scheduled) for the current month, from ledger
- * receipts. An owner with no ledger data gets an honest zero — the RPC returns
+ * Collection rate (collected ÷ scheduled) for the owner's current month, from
+ * ledger receipts. An owner with no ledger data gets an honest zero — the RPC returns
  * `rate = 0` when nothing is scheduled rather than inventing a number (D-08).
  */
 export function useCollectionRate() {
-	return useQuery(dashboardFinancialQueries.collectionRate());
+	const today = useLocalToday();
+	return useQuery(dashboardFinancialQueries.collectionRate(today));
 }

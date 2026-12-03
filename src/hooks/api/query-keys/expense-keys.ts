@@ -6,12 +6,12 @@ import { getCachedUser } from "#lib/supabase/get-cached-user";
 import type { ExpenseRecord } from "#types/core";
 import type { TaxDocumentsResult } from "#types/financial-statements";
 import { expenseVendorLabel } from "../../../../supabase/functions/_shared/tax-year-reports";
-import { fetchRentReceivedInYear } from "./financial-keys";
+import { fetchRentReceivedInYear, financialKeys } from "./financial-keys";
 
 export const financialTaxQueries = {
-	taxDocuments: (year: number) =>
+	taxDocuments: (year: number, today: string) =>
 		queryOptions({
-			queryKey: ["financials", "tax-documents", year] as const,
+			queryKey: [...financialKeys.all, "tax-documents", year, today] as const,
 			queryFn: async (): Promise<TaxDocumentsResult> => {
 				const supabase = createClient();
 				const user = await getCachedUser();
@@ -27,6 +27,7 @@ export const financialTaxQueries = {
 						p_user_id: userId,
 						p_start_date: `${year}-01-01`,
 						p_end_date: `${year}-12-31`,
+						p_today: today,
 					}),
 				]);
 

@@ -346,9 +346,9 @@ reset role;
 
 insert into replay_performance values
   ('execute', jsonb_build_object(
-    'anon', has_function_privilege('anon', 'public.get_property_performance_analytics(uuid,uuid,text,integer)', 'execute'),
-    'authenticated', has_function_privilege('authenticated', 'public.get_property_performance_analytics(uuid,uuid,text,integer)', 'execute'),
-    'service_role', has_function_privilege('service_role', 'public.get_property_performance_analytics(uuid,uuid,text,integer)', 'execute'))),
+    'anon', has_function_privilege('anon', 'public.get_property_performance_analytics(uuid,uuid,text,integer,date)', 'execute'),
+    'authenticated', has_function_privilege('authenticated', 'public.get_property_performance_analytics(uuid,uuid,text,integer,date)', 'execute'),
+    'service_role', has_function_privilege('service_role', 'public.get_property_performance_analytics(uuid,uuid,text,integer,date)', 'execute'))),
   -- The two ledger helpers both functions read: no client role's.
   ('execute_ledger_helpers', (select jsonb_object_agg(f.sig, jsonb_build_object(
     'anon', has_function_privilege('anon', f.sig, 'execute'),

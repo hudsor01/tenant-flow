@@ -189,6 +189,7 @@ async function fetchLedgerPeriod(
 	userId: string,
 	params: { start_date: string; end_date: string },
 	what: string,
+	today: string,
 ) {
 	const supabase = createClient();
 	const [endResult, beforeResult, expenseResult] = await Promise.all([
@@ -204,6 +205,7 @@ async function fetchLedgerPeriod(
 			p_user_id: userId,
 			p_start_date: params.start_date,
 			p_end_date: params.end_date,
+			p_today: today,
 		}),
 	]);
 	if (endResult.error) handlePostgrestError(endResult.error, `${what} ledger`);
@@ -231,7 +233,7 @@ function mapExpenseTotal(data: unknown): number {
 }
 
 /**
- * get_expense_summary's `p_start_date` defaults to January 1 of the current
+ * get_expense_summary's `p_start_date` defaults to January 1 of the owner's
  * year and has no "from the beginning" value of its own, so the sheet passes
  * Postgres's own unbounded date to count every expense before a date.
  */
@@ -468,19 +470,22 @@ export async function fetchRentReceivedInYear(
 
 export const financialKeys = {
 	all: ["financials"] as const,
-	expenseSummary: () => [...financialKeys.all, "expense-summary"] as const,
-	incomeStatement: (params: { start_date: string; end_date: string }) =>
-		[...financialKeys.all, "income-statement", params] as const,
-	cashFlow: (params: { start_date: string; end_date: string }) =>
-		[...financialKeys.all, "cash-flow", params] as const,
-	balanceSheet: (asOfDate: string) =>
-		[...financialKeys.all, "balance-sheet", asOfDate] as const,
+	expenseSummary: (today: string) =>
+		[...financialKeys.all, "expense-summary", today] as const,
+	incomeStatement: (
+		params: { start_date: string; end_date: string },
+		today: string,
+	) => [...financialKeys.all, "income-statement", params, today] as const,
+	cashFlow: (params: { start_date: string; end_date: string }, today: string) =>
+		[...financialKeys.all, "cash-flow", params, today] as const,
+	balanceSheet: (asOfDate: string, today: string) =>
+		[...financialKeys.all, "balance-sheet", asOfDate, today] as const,
 };
 
 export const financialQueries = {
-	expenseSummary: () =>
+	expenseSummary: (today: string) =>
 		queryOptions({
-			queryKey: financialKeys.expenseSummary(),
+			queryKey: financialKeys.expenseSummary(today),
 			queryFn: async (): Promise<ExpenseSummaryData> => {
 				const supabase = createClient();
 				const user = await getCachedUser();
@@ -494,6 +499,7 @@ export const financialQueries = {
 					};
 				const { data, error } = await supabase.rpc("get_expense_summary", {
 					p_user_id: user.id,
+					p_today: today,
 				});
 				if (error) handlePostgrestError(error, "expense summary");
 				const s = data as Record<string, unknown> | null;
@@ -519,9 +525,12 @@ export const financialQueries = {
 			...CACHE,
 		}),
 
-	incomeStatement: (params: { start_date: string; end_date: string }) =>
+	incomeStatement: (
+		params: { start_date: string; end_date: string },
+		today: string,
+	) =>
 		queryOptions({
-			queryKey: financialKeys.incomeStatement(params),
+			queryKey: financialKeys.incomeStatement(params, today),
 			queryFn: async (): Promise<IncomeStatementResult> => {
 				const user = await getCachedUser();
 				if (!user?.id) throw new Error("Not authenticated");
@@ -530,6 +539,7 @@ export const financialQueries = {
 					user.id,
 					params,
 					"income statement",
+					today,
 				);
 				const atEnd = mapLedgerCharges(end);
 				const atStart = mapLedgerCharges(before);
@@ -549,9 +559,9 @@ export const financialQueries = {
 			...CACHE,
 		}),
 
-	cashFlow: (params: { start_date: string; end_date: string }) =>
+	cashFlow: (params: { start_date: string; end_date: string }, today: string) =>
 		queryOptions({
-			queryKey: financialKeys.cashFlow(params),
+			queryKey: financialKeys.cashFlow(params, today),
 			queryFn: async (): Promise<CashFlowResult> => {
 				const user = await getCachedUser();
 				if (!user?.id) throw new Error("Not authenticated");
@@ -560,6 +570,7 @@ export const financialQueries = {
 					user.id,
 					params,
 					"cash flow",
+					today,
 				);
 				const atEnd = mapLedgerPosition(end);
 				const atStart = mapLedgerPosition(before);
@@ -579,9 +590,9 @@ export const financialQueries = {
 			...CACHE,
 		}),
 
-	balanceSheet: (asOfDate: string) =>
+	balanceSheet: (asOfDate: string, today: string) =>
 		queryOptions({
-			queryKey: financialKeys.balanceSheet(asOfDate),
+			queryKey: financialKeys.balanceSheet(asOfDate, today),
 			queryFn: async (): Promise<BalanceSheetResult> => {
 				const user = await getCachedUser();
 				if (!user?.id) throw new Error("Not authenticated");
@@ -606,11 +617,13 @@ export const financialQueries = {
 							p_user_id: user.id,
 							p_start_date: yearStart,
 							p_end_date: asOfDate,
+							p_today: today,
 						}),
 						supabase.rpc("get_expense_summary", {
 							p_user_id: user.id,
 							p_start_date: NO_LOWER_DATE_BOUND,
 							p_end_date: priorYearEnd,
+							p_today: today,
 						}),
 					]);
 				if (asOfResult.error)

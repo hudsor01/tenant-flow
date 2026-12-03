@@ -13,7 +13,7 @@
  */
 
 import { QueryClient } from "@tanstack/react-query";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { buildCashFlowView } from "#app/(owner)/reports/cash-flow/cash-flow-view";
 import { buildIncomeStatementView } from "#app/(owner)/reports/income-statement/income-statement-view";
 import { financialQueries } from "#hooks/api/query-keys/financial-keys";
@@ -41,6 +41,8 @@ import { STATEMENT_BASIS_NOTE } from "../statement-basis";
 
 const START = "2026-02-01";
 const END = "2026-03-31";
+/** The owner's local day at the fixed clock below (23:30 CST, Dec 2 in UTC). */
+const TODAY = "2026-12-01";
 
 /** The ledger as of a date, every figure the statements read. */
 function position(at: number) {
@@ -96,6 +98,9 @@ function answer(ledger: "ready" | "old") {
 		if (name === "get_revenue_trends_optimized") {
 			return Promise.resolve({ data: [], error: null });
 		}
+		if (name === "get_property_performance_analytics") {
+			return Promise.resolve({ data: [], error: null });
+		}
 		if (name === "get_maintenance_analytics") {
 			return Promise.resolve({
 				data: { total_requests: 9, open_requests: 2, avg_resolution_hours: 30 },
@@ -125,9 +130,11 @@ function section(sections: ReportSection[], heading: string): ReportSection {
 async function screens() {
 	const period = { start_date: START, end_date: END };
 	const income = await new QueryClient().query(
-		financialQueries.incomeStatement(period),
+		financialQueries.incomeStatement(period, TODAY),
 	);
-	const cash = await new QueryClient().query(financialQueries.cashFlow(period));
+	const cash = await new QueryClient().query(
+		financialQueries.cashFlow(period, TODAY),
+	);
 	if (income.status !== "ready" || cash.status !== "ready") {
 		throw new Error("expected the ledger's statements");
 	}
@@ -141,6 +148,74 @@ async function screens() {
 // cleanup, and mockReset() returns the mock.
 beforeEach(() => {
 	mockRpc.mockReset();
+	vi.useFakeTimers({ toFake: ["Date"] });
+	vi.setSystemTime(new Date(2026, 11, 1, 23, 30));
+});
+
+afterEach(() => {
+	vi.useRealTimers();
+});
+
+/** The owner-day RPCs (66.3.1 A1) the generated reports call. */
+const OWNER_DAY_RPCS = new Set([
+	"get_expense_summary",
+	"get_occupancy_trends_optimized",
+	"get_revenue_trends_optimized",
+	"get_property_performance_analytics",
+	"get_dashboard_stats",
+	"get_maintenance_analytics",
+]);
+
+/** Answer as `answer("ready")`, with the local clock past midnight once the first RPC is issued. */
+function answerAcrossMidnight() {
+	answer("ready");
+	const answerByName = mockRpc.getMockImplementation();
+	if (!answerByName) throw new Error("expected an implementation");
+	mockRpc.mockImplementation((name: string, args: Record<string, unknown>) => {
+		vi.setSystemTime(new Date(2026, 11, 2, 0, 5));
+		return answerByName(name, args);
+	});
+}
+
+describe("the owner's day a generated report reads", () => {
+	it.each([
+		"executive-monthly",
+		"financial-performance",
+		"property-portfolio",
+		"lease-portfolio",
+		"maintenance-operations",
+	] as const)(
+		"%s sends every owner-day RPC the local day generation started on",
+		async (type) => {
+			answerAcrossMidnight();
+			await buildReportData(type, new QueryClient(), START, END);
+			const ownerDay = mockRpc.mock.calls.filter(([name]) =>
+				OWNER_DAY_RPCS.has(name),
+			);
+			expect(ownerDay.length).toBeGreaterThan(0);
+			for (const [name, args] of ownerDay) {
+				expect(args, name).toMatchObject({ p_today: TODAY });
+			}
+		},
+	);
+
+	it("reads every statement on the local day generation started on, past midnight too", async () => {
+		answerAcrossMidnight();
+		await buildReportData("executive-monthly", new QueryClient(), START, END);
+		const expenseCalls = mockRpc.mock.calls.filter(
+			([name]) => name === "get_expense_summary",
+		);
+		// The income statement's and the cash flow's.
+		expect(expenseCalls).toHaveLength(2);
+		for (const [, args] of expenseCalls) {
+			expect(args).toEqual({
+				p_user_id: "owner-1",
+				p_start_date: START,
+				p_end_date: END,
+				p_today: TODAY,
+			});
+		}
+	});
 });
 
 describe("the statements' basis of presentation in the generated reports", () => {
@@ -298,6 +373,7 @@ describe("the reports whose RPCs take no dates say they are to date", () => {
 		);
 		expect(mockRpc).toHaveBeenCalledWith("get_maintenance_analytics", {
 			user_id: "owner-1",
+			p_today: TODAY,
 		});
 	});
 

@@ -10,6 +10,7 @@ import { ChartLoadingSkeleton } from "#components/shared/chart-loading-skeleton"
 import { ExportButtons } from "#components/shared/export-buttons";
 import { BlurFade } from "#components/ui/blur-fade";
 import { analyticsQueries } from "#hooks/api/use-analytics";
+import { useLocalToday } from "#hooks/use-local-today";
 
 const RevenueExpenseChart = dynamic(
 	() =>
@@ -28,8 +29,9 @@ import { FinancialAnalyticsSkeleton } from "./_components/financial-analytics-sk
 import { FinancialOverviewStats } from "./_components/financial-overview-stats";
 
 export default function FinancialAnalyticsPage() {
+	const today = useLocalToday();
 	const { data, isLoading, isError } = useQuery(
-		analyticsQueries.financialPageData(),
+		analyticsQueries.financialPageData(today),
 	);
 	const { data: paymentSummary, isError: paymentSummaryError } = useQuery(
 		analyticsQueries.ownerPaymentSummary(),

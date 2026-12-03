@@ -31,6 +31,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createMutationCallbacks } from "#hooks/create-mutation-callbacks";
+import { useLocalToday } from "#hooks/use-local-today";
 import { financialKeys } from "./query-keys/financial-keys";
 import { leaseQueries } from "./query-keys/lease-keys";
 import { ownerDashboardKeys } from "./query-keys/owner-dashboard-keys";
@@ -55,9 +56,10 @@ function ledgerFanout(leaseId: string): ReadonlyArray<readonly unknown[]> {
 	];
 }
 
-/** Derived balance-strip figures for one lease (dollars). */
+/** Derived balance-strip figures for one lease (dollars), as of the owner's day. */
 export function useLedgerSummary(leaseId: string) {
-	return useQuery(rentLedgerQueries.summary(leaseId));
+	const today = useLocalToday();
+	return useQuery(rentLedgerQueries.summary(leaseId, today));
 }
 
 /**

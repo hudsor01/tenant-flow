@@ -21,7 +21,7 @@ import { financialQueries } from "#hooks/api/query-keys/financial-keys";
 import { reportAnalyticsQueries } from "#hooks/api/query-keys/report-analytics-keys";
 import { reportQueries } from "#hooks/api/query-keys/report-keys";
 import { DiagnosticError } from "#lib/diagnostic-error";
-import { parseLocalYmd } from "#lib/formatters/date";
+import { formatLocalYmd, parseLocalYmd } from "#lib/formatters/date";
 import { formatCurrency } from "#lib/utils/currency";
 import type { MaintenanceCostSummary } from "#types/analytics";
 import type {
@@ -484,11 +484,16 @@ function taxSummaryRows(yearEnd: YearEndSummary): ReportRow[] {
  * the export's own period (financialQueries, the pages' own queries), so the
  * file holds what those pages show for it. A failure surfaces.
  */
-async function fetchLedgerPeriod(qc: QueryClient, start: string, end: string) {
+async function fetchLedgerPeriod(
+	qc: QueryClient,
+	start: string,
+	end: string,
+	today: string,
+) {
 	const period = { start_date: start, end_date: end };
 	return Promise.all([
-		qc.query(financialQueries.incomeStatement(period)),
-		qc.query(financialQueries.cashFlow(period)),
+		qc.query(financialQueries.incomeStatement(period, today)),
+		qc.query(financialQueries.cashFlow(period, today)),
 	]);
 }
 
@@ -496,17 +501,18 @@ async function buildExecutiveMonthly(
 	queryClient: QueryClient,
 	start: string,
 	end: string,
+	today: string,
 ): Promise<ReportData> {
 	const [[income, cash], occupancy, monthly] = await Promise.all([
-		fetchLedgerPeriod(queryClient, start, end),
+		fetchLedgerPeriod(queryClient, start, end, today),
 		safeFetch(
 			queryClient,
-			reportAnalyticsQueries.occupancyMetrics(),
+			reportAnalyticsQueries.occupancyMetrics(today),
 			OCCUPANCY_FALLBACK,
 		),
 		safeFetch(
 			queryClient,
-			reportQueries.monthlyRevenue(12),
+			reportQueries.monthlyRevenue(12, today),
 			[] as RevenueData[],
 		),
 	]);
@@ -572,17 +578,18 @@ async function buildFinancialPerformance(
 	queryClient: QueryClient,
 	start: string,
 	end: string,
+	today: string,
 ): Promise<ReportData> {
 	const [[income, cash], financialResult, occupancy] = await Promise.all([
-		fetchLedgerPeriod(queryClient, start, end),
+		fetchLedgerPeriod(queryClient, start, end, today),
 		safeFetch(
 			queryClient,
-			reportAnalyticsQueries.financial(start, end),
+			reportAnalyticsQueries.financial(start, end, today),
 			FINANCIAL_FALLBACK,
 		),
 		safeFetch(
 			queryClient,
-			reportAnalyticsQueries.occupancyMetrics(),
+			reportAnalyticsQueries.occupancyMetrics(today),
 			OCCUPANCY_FALLBACK,
 		),
 	]);
@@ -699,16 +706,17 @@ async function buildPropertyPortfolio(
 	queryClient: QueryClient,
 	start: string,
 	end: string,
+	today: string,
 ): Promise<ReportData> {
 	const [propertiesResult, occupancyResult] = await Promise.all([
 		safeFetch(
 			queryClient,
-			reportAnalyticsQueries.properties(start, end),
+			reportAnalyticsQueries.properties(start, end, today),
 			PROPERTY_FALLBACK,
 		),
 		safeFetch(
 			queryClient,
-			reportAnalyticsQueries.occupancyMetrics(),
+			reportAnalyticsQueries.occupancyMetrics(today),
 			OCCUPANCY_FALLBACK,
 		),
 	]);
@@ -727,10 +735,11 @@ async function buildLeasePortfolio(
 	queryClient: QueryClient,
 	_start: string,
 	end: string,
+	today: string,
 ): Promise<ReportData> {
 	const tenantsResult = await safeFetch(
 		queryClient,
-		reportAnalyticsQueries.tenants(),
+		reportAnalyticsQueries.tenants(undefined, undefined, today),
 		TENANT_FALLBACK,
 	);
 	return {
@@ -835,10 +844,11 @@ async function buildMaintenanceOperations(
 	queryClient: QueryClient,
 	_start: string,
 	end: string,
+	today: string,
 ): Promise<ReportData> {
 	const maintenanceResult = await safeFetch(
 		queryClient,
-		reportAnalyticsQueries.maintenance(),
+		reportAnalyticsQueries.maintenance(undefined, undefined, today),
 		MAINTENANCE_FALLBACK,
 	);
 	return {
@@ -914,12 +924,13 @@ async function buildTaxPreparation(
 	queryClient: QueryClient,
 	_start: string,
 	end: string,
+	today: string,
 ): Promise<ReportData> {
 	const year = reportTaxYear(end);
 	const fallback: YearEndResult = { status: "ledger-unavailable" };
 	const yearEndResult = await safeFetch(
 		queryClient,
-		reportAnalyticsQueries.yearEnd(year),
+		reportAnalyticsQueries.yearEnd(year, today),
 		fallback,
 	);
 	// safeFetch falls back only to the ledger-unavailable result, which writes
@@ -942,7 +953,12 @@ async function buildTaxPreparation(
 
 const BUILDERS: Record<
 	ReportType,
-	(qc: QueryClient, start: string, end: string) => Promise<ReportData>
+	(
+		qc: QueryClient,
+		start: string,
+		end: string,
+		today: string,
+	) => Promise<ReportData>
 > = {
 	"executive-monthly": buildExecutiveMonthly,
 	"financial-performance": buildFinancialPerformance,
@@ -952,6 +968,10 @@ const BUILDERS: Record<
 	"tax-preparation": buildTaxPreparation,
 };
 
+/**
+ * A report reads every figure for one local day, fixed when generation starts
+ * (66.3.1), so a report generated across midnight never mixes two days.
+ */
 export async function buildReportData(
 	reportType: ReportType,
 	queryClient: QueryClient,
@@ -962,5 +982,6 @@ export async function buildReportData(
 	if (!builder) {
 		throw new DiagnosticError(`Unknown report type: ${reportType}`);
 	}
-	return builder(queryClient, start_date, end_date);
+	const today = formatLocalYmd(new Date());
+	return builder(queryClient, start_date, end_date, today);
 }

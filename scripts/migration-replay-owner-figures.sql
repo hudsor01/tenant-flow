@@ -439,12 +439,12 @@ select 'execute', jsonb_object_agg(f.sig, jsonb_build_object(
     'service_role', has_function_privilege('service_role', f.sig, 'execute')))
 from unnest(array[
   'public.dashboard_lease_position(uuid,date)',
-  'public.get_dashboard_stats(uuid)',
-  'public.get_dashboard_data_v2(uuid)',
-  'public.get_expense_summary(uuid,date,date)',
-  'public.get_maintenance_analytics(uuid)',
-  'public.get_financial_overview(uuid,date,date)',
-  'public.get_occupancy_trends_optimized(uuid,integer)']) as f(sig);
+  'public.get_dashboard_stats(uuid,date)',
+  'public.get_dashboard_data_v2(uuid,date)',
+  'public.get_expense_summary(uuid,date,date,date)',
+  'public.get_maintenance_analytics(uuid,date)',
+  'public.get_financial_overview(uuid,date,date,date)',
+  'public.get_occupancy_trends_optimized(uuid,integer,date)']) as f(sig);
 
 select jsonb_object_agg(label, payload)::text from replay_figures;
 

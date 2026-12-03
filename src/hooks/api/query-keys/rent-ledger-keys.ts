@@ -147,8 +147,13 @@ export const rentLedgerKeys = {
 	all: ["rent-ledger"] as const,
 	/** Invalidation target for every ledger mutation on this lease. */
 	forLease: (leaseId: string) => [...rentLedgerKeys.all, leaseId] as const,
-	summary: (leaseId: string) =>
-		[...rentLedgerKeys.forLease(leaseId), "summary"] as const,
+	/**
+	 * The lease's balance strip for the owner's local day (`YYYY-MM-DD`, the
+	 * last element): the late count is "late as of today", so the cache rolls
+	 * over with the day and `forLease(leaseId)` still prefixes it.
+	 */
+	summary: (leaseId: string, today: string) =>
+		[...rentLedgerKeys.forLease(leaseId), "summary", today] as const,
 	entries: (leaseId: string) =>
 		[...rentLedgerKeys.forLease(leaseId), "entries"] as const,
 };
@@ -169,13 +174,19 @@ function isLeaseId(leaseId: string): boolean {
 }
 
 export const rentLedgerQueries = {
-	summary: (leaseId: string) =>
+	/**
+	 * `today` is the owner's local day (useLocalToday): get_lease_ledger_summary
+	 * counts a charge late against it, the same day the table's row badges use
+	 * (ledger-math `isLate`).
+	 */
+	summary: (leaseId: string, today: string) =>
 		queryOptions({
-			queryKey: rentLedgerKeys.summary(leaseId),
+			queryKey: rentLedgerKeys.summary(leaseId, today),
 			queryFn: async (): Promise<LedgerSummary> => {
 				const supabase = createClient();
 				const { data, error } = await supabase.rpc("get_lease_ledger_summary", {
 					p_lease_id: leaseId,
+					p_today: today,
 				});
 				if (error) handlePostgrestError(error, "rent ledger summary");
 				const row = data?.[0];

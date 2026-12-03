@@ -9,7 +9,7 @@
  * note, never $0.00, while the server's body still returns the literals.
  */
 import { QueryClient } from "@tanstack/react-query";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const { mockRpc } = vi.hoisted(() => ({ mockRpc: vi.fn() }));
 vi.mock("#lib/supabase/client", () => ({
@@ -70,10 +70,24 @@ async function report(data: unknown) {
 }
 
 describe("the maintenance operations report", () => {
-	beforeEach(() => mockRpc.mockReset());
+	beforeEach(() => {
+		mockRpc.mockReset();
+		// 23:30 CST on Dec 1 is already Dec 2 in UTC.
+		vi.useFakeTimers({ toFake: ["Date"] });
+		vi.setSystemTime(new Date(2026, 11, 1, 23, 30));
+	});
+
+	afterEach(() => {
+		vi.useRealTimers();
+	});
 
 	it("writes the spend to date, the average and its denominator", async () => {
 		const { sections } = await report(COMPUTED);
+		// Its last 12 months end on the owner's local day.
+		expect(mockRpc).toHaveBeenCalledWith("get_maintenance_analytics", {
+			user_id: "owner-1",
+			p_today: "2026-12-01",
+		});
 		expect(row(sections, "Total Cost to Date")).toBe("$790.50");
 		expect(row(sections, "Requests with Costs")).toBe("4");
 		expect(row(sections, "Average Cost per Request with Costs")).toBe(

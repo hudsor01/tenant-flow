@@ -502,6 +502,24 @@ mutate "$REPLAY" '	if (mismatches.length > 0) {
 			message: `validate_blog_post does not decide' \
                  'a blog-banlist mismatch passes'
 
+mutate "$REPLAY" 'if (localDayText === "") {' 'if (false) {' \
+                 'empty local-day-and-trim output is not reported as a broken fixture'
+mutate "$REPLAY" 'if (localDayParsed === null) {' 'if (false) {' \
+                 'unparseable local-day-and-trim output is compared anyway'
+mutate "$REPLAY" 'if (tabInsert?.["state"] === "42501") {' 'if (false) {' \
+                 'the local-day-and-trim js_trim grant defect is not named'
+mutate "$REPLAY" 'Object.entries(EXPECTED_LOCAL_DAY_AND_TRIM)' 'Object.entries({})' \
+                 'no local-day-and-trim case is compared'
+mutate "$REPLAY" '"day-far": { offset: 0 },' '"day-far": { offset: -9832 },' \
+                 'the local-day-and-trim expectation keeps a far p_today'
+mutate "$REPLAY" '		anon: false,
+		authenticated,
+' '		authenticated,
+' \
+                 'the local-day-and-trim expectation stops checking anon EXECUTE'
+mutate "$REPLAY" 'if (localDayMismatches.length > 0) {' 'if (false) {' \
+                 'a local-day-and-trim mismatch passes'
+
 section "platform-config assertions"
 mutate "$PLATFORM" 'if (missing.length === 0 && unexpected.length === 0) {' 'if (true) {' \
                    'required-check drift always passes'
@@ -636,6 +654,9 @@ mutate "$REPLAY_CLI" 'finish(assertOwnerFiguresComputed(readFileSync(0, "utf8"))
 mutate "$REPLAY_CLI" 'finish(assertBlogBanlistGate(readFileSync(0, "utf8")));' \
                      'finish({ ok: true, message: "blog-banlist" });' \
                      'the replay CLI ignores the blog-banlist input'
+mutate "$REPLAY_CLI" 'finish(assertLocalDayAndTrim(readFileSync(0, "utf8")));' \
+                     'finish({ ok: true, message: "local-day-and-trim" });' \
+                     'the replay CLI ignores the local-day-and-trim input'
 
 if [ "$LIST" = 1 ]; then
   if [ "$ran" -eq 0 ]; then echo "shard $SHARD/$SHARDS holds none of the $row rows"; exit 1; fi

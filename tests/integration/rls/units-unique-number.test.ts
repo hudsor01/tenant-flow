@@ -1,13 +1,17 @@
 /**
  * A property can't hold two units with the same number
- * (`units_property_unit_number_key`, migration
- * `20261128172746_units_unique_number_per_property`).
+ * (`units_property_unit_number_key`, migrations
+ * `*_units_unique_number_per_property` and `*_js_trim_units_properties`).
  *
- * The index is on `(property_id, lower(btrim(unit_number)))` for units that
- * are not deleted (`status <> 'inactive'`). This pins, against the live
- * database, each part of that key: the same number on the same property is
- * refused, also with other casing and surrounding spaces; another property
- * may use it; and a deleted unit's number can be used again.
+ * The index is on `(property_id, lower(public.js_trim(unit_number)))` for
+ * units that are not deleted (`status <> 'inactive'`), and BEFORE triggers
+ * store unit numbers and property names trimmed by `public.js_trim`, which
+ * trims what JavaScript's String.prototype.trim trims. This pins, against the
+ * live database, each part of that key: the same number on the same property
+ * is refused, also with other casing, surrounding spaces, a tab or a
+ * no-break space; another property may use it; a deleted unit's number can be
+ * used again; and a number or name written with surrounding whitespace is
+ * stored trimmed.
  *
  * Fixtures: two properties owned by owner A, created here and hard-deleted
  * in afterAll (units cascade with their property).
@@ -17,17 +21,21 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { createTestClient, getTestCredentials } from "../setup/supabase-client";
 
 const NUMBER = "UQ-101";
+const OTHER = "UQ-202";
 
 describe("units_property_unit_number_key", () => {
 	let client: SupabaseClient;
 	let ownerId: string;
 	const propertyIds: string[] = [];
 
-	async function createProperty(label: string): Promise<string> {
+	async function createProperty(
+		label: string,
+		name = `Unit Number Test ${label}`,
+	): Promise<string> {
 		const { data, error } = await client
 			.from("properties")
 			.insert({
-				name: `Unit Number Test ${label}`,
+				name,
 				address_line1: "12 Unique St",
 				city: "Testville",
 				state: "TX",
@@ -69,7 +77,9 @@ describe("units_property_unit_number_key", () => {
 		} = await client.auth.getUser();
 		ownerId = user!.id;
 		propertyA = await createProperty("A");
-		propertyB = await createProperty("B");
+		// Written with a leading ideographic space and a trailing tab; the
+		// normalize_property_name trigger stores it trimmed.
+		propertyB = await createProperty("B", "\u3000Unit Number Test B\t");
 	});
 
 	afterAll(async () => {
@@ -94,6 +104,40 @@ describe("units_property_unit_number_key", () => {
 		const variant = await insertUnit(propertyA, `  ${NUMBER.toLowerCase()} `);
 		expect(variant.data).toBeNull();
 		expect(variant.error).toMatchObject({ code: "23505" });
+	});
+
+	it("treats a trailing tab and a leading no-break space as the same number", async () => {
+		for (const variant of [`${NUMBER}\t`, `\u00a0${NUMBER.toLowerCase()}`]) {
+			const result = await insertUnit(propertyA, variant);
+			expect(result.data).toBeNull();
+			expect(result.error).toMatchObject({
+				code: "23505",
+				message: expect.stringContaining("units_property_unit_number_key"),
+			});
+		}
+	});
+
+	it("stores a unit number written with a trailing tab trimmed", async () => {
+		const inserted = await insertUnit(propertyB, `${OTHER}\t`);
+		expect(inserted.error).toBeNull();
+
+		const { data, error } = await client
+			.from("units")
+			.select("unit_number")
+			.eq("id", inserted.data!.id)
+			.single();
+		expect(error).toBeNull();
+		expect(data!.unit_number).toBe(OTHER);
+	});
+
+	it("stores a property name written with surrounding whitespace trimmed", async () => {
+		const { data, error } = await client
+			.from("properties")
+			.select("name")
+			.eq("id", propertyB)
+			.single();
+		expect(error).toBeNull();
+		expect(data!.name).toBe("Unit Number Test B");
 	});
 
 	it("lets another property use the same number", async () => {

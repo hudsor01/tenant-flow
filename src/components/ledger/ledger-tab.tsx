@@ -40,6 +40,8 @@ import {
 	useLedgerSummary,
 	useReverseEntryMutation,
 } from "#hooks/api/use-rent-ledger";
+import { useLocalToday } from "#hooks/use-local-today";
+import { parseLocalYmd } from "#lib/formatters/date";
 import { createLogger } from "#lib/frontend-logger";
 import {
 	computeRunningBalance,
@@ -166,8 +168,15 @@ export function LedgerTab({ leaseId, isTracked }: LedgerTabProps) {
 	const summaryQuery = useLedgerSummary(leaseId);
 	const entriesQuery = useLedgerEntries(leaseId);
 	const reverseEntry = useReverseEntryMutation(leaseId);
+	const today = useLocalToday();
 
-	const rows = buildLedgerRows(entriesQuery.data ?? [], new Date());
+	// The row badges compare on the owner's day, the same one the summary sends
+	// as p_today, so both roll over together. useLocalToday always yields a
+	// valid YYYY-MM-DD; the fallback only satisfies the parser's type.
+	const rows = buildLedgerRows(
+		entriesQuery.data ?? [],
+		parseLocalYmd(today) ?? new Date(),
+	);
 	// A receipt is always allocated to a specific charge (D-02), so the picker
 	// only offers charges that still have something owed and were not reversed.
 	const openCharges = rows

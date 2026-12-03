@@ -45,6 +45,9 @@ vi.mock("#lib/supabase/get-cached-user", () => ({
 	getCachedUser: mockGetCachedUser,
 }));
 
+/** The owner's local day each report leaf is asked for (66.3.1). */
+const TODAY = "2026-12-01";
+
 function createWrapper() {
 	const queryClient = new QueryClient({
 		defaultOptions: {
@@ -64,24 +67,40 @@ function createWrapper() {
 describe("reportKeys", () => {
 	it("generates correct query keys", () => {
 		expect(reportKeys.all).toEqual(["reports"]);
-		expect(reportKeys.revenue(12)).toEqual([
+		expect(reportKeys.revenue(12, TODAY)).toEqual([
 			"reports",
 			"revenue",
 			"monthly",
 			12,
+			TODAY,
 		]);
-		expect(reportKeys.occupancyMetrics()).toEqual([
+		expect(reportKeys.occupancyMetrics(TODAY)).toEqual([
 			"reports",
 			"analytics",
 			"occupancy",
+			TODAY,
 		]);
-		expect(reportKeys.financial("2024-01-01", "2024-12-31")).toEqual([
+		expect(reportKeys.financial("2024-01-01", "2024-12-31", TODAY)).toEqual([
 			"reports",
 			"financial",
 			"2024-01-01",
 			"2024-12-31",
+			TODAY,
 		]);
-		expect(reportKeys.yearEnd(2024)).toEqual(["reports", "year-end", 2024]);
+		// Every converted leaf keys on the owner's day, last.
+		for (const key of [
+			reportKeys.properties("2024-01-01", "2024-12-31", TODAY),
+			reportKeys.tenants(undefined, undefined, TODAY),
+			reportKeys.maintenance(undefined, undefined, TODAY),
+		]) {
+			expect(key.at(-1)).toBe(TODAY);
+		}
+		expect(reportKeys.yearEnd(2024, TODAY)).toEqual([
+			"reports",
+			"year-end",
+			2024,
+			TODAY,
+		]);
 	});
 });
 
@@ -108,7 +127,7 @@ describe("reportQueries.monthlyRevenue", () => {
 		});
 
 		const { result } = renderHook(
-			() => useQuery(reportQueries.monthlyRevenue(12)),
+			() => useQuery(reportQueries.monthlyRevenue(12, TODAY)),
 			{
 				wrapper: createWrapper(),
 			},
@@ -123,7 +142,10 @@ describe("reportQueries.monthlyRevenue", () => {
 			{ month: "2024-02", revenue: 42000 },
 		]);
 		expect(mockRpc.mock.calls).toEqual([
-			["get_revenue_trends_optimized", { p_user_id: "user-1", p_months: 12 }],
+			[
+				"get_revenue_trends_optimized",
+				{ p_user_id: "user-1", p_months: 12, p_today: TODAY },
+			],
 		]);
 	});
 
@@ -131,7 +153,7 @@ describe("reportQueries.monthlyRevenue", () => {
 		mockGetCachedUser.mockResolvedValue(null);
 
 		const { result } = renderHook(
-			() => useQuery(reportQueries.monthlyRevenue()),
+			() => useQuery(reportQueries.monthlyRevenue(12, TODAY)),
 			{
 				wrapper: createWrapper(),
 			},
@@ -171,7 +193,7 @@ describe("reportAnalyticsQueries.occupancyMetrics", () => {
 		});
 
 		const { result } = renderHook(
-			() => useQuery(reportAnalyticsQueries.occupancyMetrics()),
+			() => useQuery(reportAnalyticsQueries.occupancyMetrics(TODAY)),
 			{
 				wrapper: createWrapper(),
 			},
@@ -198,6 +220,7 @@ describe("reportAnalyticsQueries.occupancyMetrics", () => {
 			"get_occupancy_trends_optimized",
 			expect.objectContaining({
 				p_owner_id: "user-1",
+				p_today: TODAY,
 			}),
 		);
 	});
@@ -206,7 +229,7 @@ describe("reportAnalyticsQueries.occupancyMetrics", () => {
 		mockGetCachedUser.mockResolvedValue(null);
 
 		const { result } = renderHook(
-			() => useQuery(reportAnalyticsQueries.occupancyMetrics()),
+			() => useQuery(reportAnalyticsQueries.occupancyMetrics(TODAY)),
 			{
 				wrapper: createWrapper(),
 			},
@@ -244,7 +267,9 @@ describe("reportAnalyticsQueries.financial", () => {
 
 		const { result } = renderHook(
 			() =>
-				useQuery(reportAnalyticsQueries.financial("2024-01-01", "2024-12-31")),
+				useQuery(
+					reportAnalyticsQueries.financial("2024-01-01", "2024-12-31", TODAY),
+				),
 			{ wrapper: createWrapper() },
 		);
 
@@ -259,11 +284,30 @@ describe("reportAnalyticsQueries.financial", () => {
 			p_user_id: "user-1",
 			p_start_date: "2024-01-01",
 			p_end_date: "2024-12-31",
+			p_today: TODAY,
 		});
 		expect(mockRpc).not.toHaveBeenCalledWith(
 			"get_dashboard_stats",
 			expect.anything(),
 		);
+	});
+
+	it("sends no dates, only the owner's day, when the report has no period", async () => {
+		mockRpc.mockResolvedValueOnce({
+			data: { total_amount: 0, categories: [] },
+			error: null,
+		});
+		const { result } = renderHook(
+			() =>
+				useQuery(reportAnalyticsQueries.financial(undefined, undefined, TODAY)),
+			{ wrapper: createWrapper() },
+		);
+		await waitFor(() => {
+			expect(result.current.isSuccess).toBe(true);
+		});
+		expect(mockRpc.mock.calls).toEqual([
+			["get_expense_summary", { p_user_id: "user-1", p_today: TODAY }],
+		]);
 	});
 });
 
@@ -297,7 +341,10 @@ describe("reportAnalyticsQueries.maintenance", () => {
 		});
 
 		const { result } = renderHook(
-			() => useQuery(reportAnalyticsQueries.maintenance()),
+			() =>
+				useQuery(
+					reportAnalyticsQueries.maintenance(undefined, undefined, TODAY),
+				),
 			{
 				wrapper: createWrapper(),
 			},
@@ -318,6 +365,7 @@ describe("reportAnalyticsQueries.maintenance", () => {
 		});
 		expect(mockRpc).toHaveBeenCalledWith("get_maintenance_analytics", {
 			user_id: "user-1",
+			p_today: TODAY,
 		});
 	});
 
@@ -340,7 +388,10 @@ describe("reportAnalyticsQueries.maintenance", () => {
 		});
 
 		const { result } = renderHook(
-			() => useQuery(reportAnalyticsQueries.maintenance()),
+			() =>
+				useQuery(
+					reportAnalyticsQueries.maintenance(undefined, undefined, TODAY),
+				),
 			{
 				wrapper: createWrapper(),
 			},
@@ -392,10 +443,19 @@ describe("useYearEndSummary", () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
 		mockGetCachedUser.mockResolvedValue({ id: "user-1" });
+		// 23:30 CST on December 1 is already December 2 in UTC: the hook must
+		// send the owner's local day.
+		vi.useFakeTimers({ toFake: ["Date"] });
+		vi.setSystemTime(new Date(2026, 11, 1, 23, 30));
 	});
 
 	afterEach(() => {
+		vi.useRealTimers();
 		vi.resetAllMocks();
+	});
+
+	it("runs at a local time that is already tomorrow in UTC", () => {
+		expect(new Date().toISOString().slice(0, 10)).toBe("2026-12-02");
 	});
 
 	it("reads the tax year's rent received from the ledger, each property's over the year", async () => {
@@ -431,10 +491,18 @@ describe("useYearEndSummary", () => {
 		expect(data.summary.operatingExpenses).toBe(120000);
 		expect(data.summary.netIncome).toBe(380000);
 		expect(data.summary.byProperty[0]?.rentReceived).toBe(500000);
-		// The calendar year, not the function's trailing 30-day default.
+		// The calendar year, not the function's trailing 30-day default, read
+		// on the owner's local day.
 		expect(mockRpc).toHaveBeenCalledWith("get_property_performance_analytics", {
 			p_user_id: "user-1",
 			p_timeframe: "2024-01-01..2024-12-31",
+			p_today: TODAY,
+		});
+		expect(mockRpc).toHaveBeenCalledWith("get_expense_summary", {
+			p_user_id: "user-1",
+			p_start_date: "2024-01-01",
+			p_end_date: "2024-12-31",
+			p_today: TODAY,
 		});
 		expect(mockRpc).toHaveBeenCalledWith("get_billing_insights", {
 			owner_id_param: "user-1",
@@ -521,7 +589,9 @@ describe("reportAnalyticsQueries.properties", () => {
 
 		const { result } = renderHook(
 			() =>
-				useQuery(reportAnalyticsQueries.properties("2024-01-01", "2024-12-31")),
+				useQuery(
+					reportAnalyticsQueries.properties("2024-01-01", "2024-12-31", TODAY),
+				),
 			{ wrapper: createWrapper() },
 		);
 
@@ -539,6 +609,7 @@ describe("reportAnalyticsQueries.properties", () => {
 		expect(mockRpc).toHaveBeenCalledWith("get_property_performance_analytics", {
 			p_user_id: "user-1",
 			p_timeframe: "2024-01-01..2024-12-31",
+			p_today: TODAY,
 		});
 	});
 
@@ -567,7 +638,9 @@ describe("reportAnalyticsQueries.properties", () => {
 
 		const { result } = renderHook(
 			() =>
-				useQuery(reportAnalyticsQueries.properties("2024-01-01", "2024-12-31")),
+				useQuery(
+					reportAnalyticsQueries.properties("2024-01-01", "2024-12-31", TODAY),
+				),
 			{ wrapper: createWrapper() },
 		);
 
@@ -589,7 +662,10 @@ describe("reportAnalyticsQueries.properties", () => {
 	it("asks for the trailing 30 days when the report has no period", async () => {
 		mockRpc.mockResolvedValueOnce({ data: [], error: null });
 		const { result } = renderHook(
-			() => useQuery(reportAnalyticsQueries.properties()),
+			() =>
+				useQuery(
+					reportAnalyticsQueries.properties(undefined, undefined, TODAY),
+				),
 			{ wrapper: createWrapper() },
 		);
 		await waitFor(() => {
@@ -598,6 +674,7 @@ describe("reportAnalyticsQueries.properties", () => {
 		expect(mockRpc).toHaveBeenCalledWith("get_property_performance_analytics", {
 			p_user_id: "user-1",
 			p_timeframe: "30d",
+			p_today: TODAY,
 		});
 	});
 
@@ -605,7 +682,10 @@ describe("reportAnalyticsQueries.properties", () => {
 		mockGetCachedUser.mockResolvedValue(null);
 
 		const { result } = renderHook(
-			() => useQuery(reportAnalyticsQueries.properties()),
+			() =>
+				useQuery(
+					reportAnalyticsQueries.properties(undefined, undefined, TODAY),
+				),
 			{
 				wrapper: createWrapper(),
 			},
@@ -643,7 +723,9 @@ describe("reportAnalyticsQueries.tenants", () => {
 
 		const { result } = renderHook(
 			() =>
-				useQuery(reportAnalyticsQueries.tenants("2024-01-01", "2024-12-31")),
+				useQuery(
+					reportAnalyticsQueries.tenants("2024-01-01", "2024-12-31", TODAY),
+				),
 			{ wrapper: createWrapper() },
 		);
 
@@ -658,6 +740,7 @@ describe("reportAnalyticsQueries.tenants", () => {
 		});
 		expect(mockRpc).toHaveBeenCalledWith("get_dashboard_stats", {
 			p_user_id: "user-1",
+			p_today: TODAY,
 		});
 	});
 
@@ -665,7 +748,8 @@ describe("reportAnalyticsQueries.tenants", () => {
 		mockGetCachedUser.mockResolvedValue(null);
 
 		const { result } = renderHook(
-			() => useQuery(reportAnalyticsQueries.tenants()),
+			() =>
+				useQuery(reportAnalyticsQueries.tenants(undefined, undefined, TODAY)),
 			{
 				wrapper: createWrapper(),
 			},
@@ -710,7 +794,7 @@ describe("reportQueries.monthlyRevenue (error paths)", () => {
 		mockRpc.mockResolvedValueOnce({ data: null, error: postgrestError });
 
 		const { result } = renderHook(
-			() => useQuery(reportQueries.monthlyRevenue(12)),
+			() => useQuery(reportQueries.monthlyRevenue(12, TODAY)),
 			{
 				wrapper: createWrapper(),
 			},
@@ -729,7 +813,7 @@ describe("reportQueries.monthlyRevenue (error paths)", () => {
 		mockGetCachedUser.mockRejectedValueOnce(new Error("session lookup failed"));
 
 		const { result } = renderHook(
-			() => useQuery(reportQueries.monthlyRevenue(12)),
+			() => useQuery(reportQueries.monthlyRevenue(12, TODAY)),
 			{
 				wrapper: createWrapper(),
 			},
@@ -760,7 +844,7 @@ describe("reportAnalyticsQueries.occupancyMetrics (error path)", () => {
 		mockRpc.mockResolvedValueOnce({ data: null, error: postgrestError });
 
 		const { result } = renderHook(
-			() => useQuery(reportAnalyticsQueries.occupancyMetrics()),
+			() => useQuery(reportAnalyticsQueries.occupancyMetrics(TODAY)),
 			{
 				wrapper: createWrapper(),
 			},
@@ -793,7 +877,9 @@ describe("reportAnalyticsQueries.financial (error path)", () => {
 
 		const { result } = renderHook(
 			() =>
-				useQuery(reportAnalyticsQueries.financial("2024-01-01", "2024-12-31")),
+				useQuery(
+					reportAnalyticsQueries.financial("2024-01-01", "2024-12-31", TODAY),
+				),
 			{ wrapper: createWrapper() },
 		);
 
@@ -824,7 +910,10 @@ describe("reportAnalyticsQueries.maintenance (error path)", () => {
 		mockRpc.mockResolvedValueOnce({ data: null, error: postgrestError });
 
 		const { result } = renderHook(
-			() => useQuery(reportAnalyticsQueries.maintenance()),
+			() =>
+				useQuery(
+					reportAnalyticsQueries.maintenance(undefined, undefined, TODAY),
+				),
 			{
 				wrapper: createWrapper(),
 			},
@@ -892,7 +981,9 @@ describe("reportAnalyticsQueries.properties (error path)", () => {
 
 		const { result } = renderHook(
 			() =>
-				useQuery(reportAnalyticsQueries.properties("2024-01-01", "2024-12-31")),
+				useQuery(
+					reportAnalyticsQueries.properties("2024-01-01", "2024-12-31", TODAY),
+				),
 			{ wrapper: createWrapper() },
 		);
 
@@ -922,7 +1013,8 @@ describe("reportAnalyticsQueries.tenants (error path)", () => {
 		mockRpc.mockResolvedValueOnce({ data: null, error: postgrestError });
 
 		const { result } = renderHook(
-			() => useQuery(reportAnalyticsQueries.tenants()),
+			() =>
+				useQuery(reportAnalyticsQueries.tenants(undefined, undefined, TODAY)),
 			{
 				wrapper: createWrapper(),
 			},
@@ -964,7 +1056,7 @@ describe("dollar magnitude is preserved through RPC->hook boundary", () => {
 		});
 
 		const { result } = renderHook(
-			() => useQuery(reportQueries.monthlyRevenue(12)),
+			() => useQuery(reportQueries.monthlyRevenue(12, TODAY)),
 			{
 				wrapper: createWrapper(),
 			},
@@ -990,7 +1082,9 @@ describe("dollar magnitude is preserved through RPC->hook boundary", () => {
 
 		const { result } = renderHook(
 			() =>
-				useQuery(reportAnalyticsQueries.financial("2024-01-01", "2024-12-31")),
+				useQuery(
+					reportAnalyticsQueries.financial("2024-01-01", "2024-12-31", TODAY),
+				),
 			{ wrapper: createWrapper() },
 		);
 
@@ -1068,7 +1162,9 @@ describe("dollar magnitude is preserved through RPC->hook boundary", () => {
 
 		const { result } = renderHook(
 			() =>
-				useQuery(reportAnalyticsQueries.properties("2024-01-01", "2024-12-31")),
+				useQuery(
+					reportAnalyticsQueries.properties("2024-01-01", "2024-12-31", TODAY),
+				),
 			{ wrapper: createWrapper() },
 		);
 

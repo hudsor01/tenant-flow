@@ -20,7 +20,7 @@ import {
 } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
 import { createElement, type ReactElement } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { TooltipProvider } from "#components/ui/tooltip";
 
 vi.mock("next/dynamic", () => ({
@@ -30,7 +30,9 @@ vi.mock("#components/dashboard/chart-area-interactive", () => ({
 	ChartAreaInteractive: () => createElement("div", { "data-testid": "chart" }),
 }));
 
-const { PROPERTY_PERFORMANCE } = vi.hoisted(() => ({
+const { PROPERTY_PERFORMANCE, financialDays } = vi.hoisted(() => ({
+	/** Each day the financial page asked financialPageData for. */
+	financialDays: [] as string[],
 	PROPERTY_PERFORMANCE: {
 		metrics: {
 			totalProperties: 1,
@@ -53,11 +55,13 @@ vi.mock("#hooks/api/use-analytics", () => ({
 				queryKey: ["test", "property-performance"],
 				queryFn: async () => PROPERTY_PERFORMANCE,
 			}),
-		financialPageData: () =>
-			queryOptions({
-				queryKey: ["test", "financial"],
+		financialPageData: (today: string) => {
+			financialDays.push(today);
+			return queryOptions({
+				queryKey: ["test", "financial", today],
 				queryFn: async () => ({}),
-			}),
+			});
+		},
 		ownerPaymentSummary: () =>
 			queryOptions({
 				queryKey: ["test", "payment-summary"],
@@ -151,6 +155,25 @@ describe("the financial page's expense breakdown", () => {
 		await screen.findByText("Expense Breakdown");
 		expect(screen.queryByText("Revenue Breakdown")).not.toBeInTheDocument();
 		expect(screen.queryByText("Revenue Sources")).not.toBeInTheDocument();
+	});
+});
+
+describe("the financial page reads the owner's local day", () => {
+	afterEach(() => {
+		vi.useRealTimers();
+	});
+
+	it("asks financialPageData for the local day at 23:30 CST", async () => {
+		vi.useFakeTimers({ toFake: ["Date"] });
+		vi.setSystemTime(new Date(2026, 11, 1, 23, 30));
+		// Already December 2 in UTC: a UTC day would fail below.
+		expect(new Date().toISOString().slice(0, 10)).toBe("2026-12-02");
+		financialDays.length = 0;
+		const { default: Page } = await import("../financial/page");
+		renderPage(createElement(Page));
+		await screen.findByText("Expense Breakdown");
+		expect(financialDays.length).toBeGreaterThan(0);
+		expect(new Set(financialDays)).toEqual(new Set(["2026-12-01"]));
 	});
 });
 

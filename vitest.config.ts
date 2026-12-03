@@ -18,6 +18,15 @@ import { defineConfig } from "vitest/config";
 // for the 0/3 baseline on 18 cores.
 const UNIT_MAX_WORKERS = Math.max(2, Math.min(8, cpus().length - 1));
 
+// Every test runs in America/Chicago, the owner's zone, whatever the host's
+// zone (the CI runners are UTC, a developer's Mac may be anything). Node fixes
+// a worker thread's zone at process level: `vi.stubEnv("TZ", ...)` inside a
+// test changes process.env and nothing else, so the owner-local-day tests
+// (66.3.1) passed only on a Central-time host. Set here, in the main process
+// before any worker starts, it applies to every worker.
+// src/lib/__tests__/unit-suite-timezone.test.ts fails if it stops applying.
+process.env.TZ = "America/Chicago";
+
 // No env file is loaded here. This config is evaluated for every project, so
 // loading .env.local at this level put a developer's real Supabase values into
 // the unit project, overriding unit-setup.ts's mock defaults: the same commit

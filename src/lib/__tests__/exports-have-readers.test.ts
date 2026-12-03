@@ -160,6 +160,12 @@ const TEST_SEAMS: readonly Seam[] = [
 		why: "the section's cost sentence, which the test checks for each cost shape",
 	},
 	{
+		file: "src/components/documents/documents-vault.client.tsx",
+		name: "documentsZipFilename",
+		reader: "src/components/documents/__tests__/documents-vault.test.tsx",
+		why: "the bulk download's file name, which the test pins to the owner's local day",
+	},
+	{
 		file: "src/components/bulk-import/bulk-import-result-error-list.tsx",
 		name: "buildFailedRowsCsv",
 		reader:

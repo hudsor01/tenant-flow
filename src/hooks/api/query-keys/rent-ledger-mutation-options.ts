@@ -22,6 +22,7 @@
 
 import { mutationOptions } from "@tanstack/react-query";
 import { z } from "zod";
+import { formatLocalYmd } from "#lib/formatters/date";
 import { handlePostgrestError } from "#lib/postgrest-error-handler";
 import { requireOwnerUserId } from "#lib/require-owner-user-id";
 import { createClient } from "#lib/supabase/client";
@@ -212,14 +213,26 @@ export const rentLedgerMutations = {
 					input,
 				);
 				const supabase = createClient();
+				// The owner's local day at click time dates the receipt reversals:
+				// reverse_receipt's, and those reverse_charge cascades (a charge
+				// reversal copies its charge's dates). A mutation has no cache key, so
+				// it is read here rather than passed in; the server clamps it to within
+				// a day of its own clock.
+				const today = formatLocalYmd(new Date());
 
 				// Server-side exact negation (D-06). reverse_charge also negates every
 				// receipt allocated to the charge, so a reversed pair nets to zero and
 				// no orphan receipt leaves a phantom credit.
 				const { error } =
 					entryKind === "charge"
-						? await supabase.rpc("reverse_charge", { p_charge_id: entryId })
-						: await supabase.rpc("reverse_receipt", { p_receipt_id: entryId });
+						? await supabase.rpc("reverse_charge", {
+								p_charge_id: entryId,
+								p_today: today,
+							})
+						: await supabase.rpc("reverse_receipt", {
+								p_receipt_id: entryId,
+								p_today: today,
+							});
 				if (error) handlePostgrestError(error, "reverse ledger entry");
 			},
 		}),

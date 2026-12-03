@@ -19,7 +19,7 @@
 
 import type { MutationFunction } from "@tanstack/react-query";
 import { QueryClient } from "@tanstack/react-query";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { computeRunningBalance } from "#lib/ledger/ledger-math";
 
 const { mockFrom, mockInsert, mockRpc, mockGetCachedUser } = vi.hoisted(() => ({
@@ -58,6 +58,8 @@ const LEASE_ID = "3f1a9c52-7d4e-4b8a-9c21-5e6f7a8b9c01";
 const CHARGE_ID = "5b2c8d41-9e3f-4a7b-8d12-6f7a8b9c0d12";
 const RECEIPT_ID = "7c3d9e52-0f4a-4b8c-9e23-7a8b9c0d1e23";
 const OWNER_ID = "9d4e0f63-1a5b-4c9d-8f34-8b9c0d1e2f34";
+/** The owner's local day the summary is keyed on and sends as p_today. */
+const TODAY = "2026-12-01";
 
 const queryClient = new QueryClient();
 
@@ -250,10 +252,11 @@ describe("rentLedgerKeys", () => {
 			"rent-ledger",
 			LEASE_ID,
 		]);
-		expect(rentLedgerKeys.summary(LEASE_ID)).toEqual([
+		expect(rentLedgerKeys.summary(LEASE_ID, TODAY)).toEqual([
 			"rent-ledger",
 			LEASE_ID,
 			"summary",
+			TODAY,
 		]);
 		expect(rentLedgerKeys.entries(LEASE_ID)).toEqual([
 			"rent-ledger",
@@ -270,10 +273,17 @@ describe("rentLedgerQueries", () => {
 			error: null,
 		});
 
-		const result = await callQueryFn(rentLedgerQueries.summary(LEASE_ID));
+		const options = rentLedgerQueries.summary(LEASE_ID, TODAY);
+		expect(options.queryKey).toEqual([
+			...rentLedgerKeys.forLease(LEASE_ID),
+			"summary",
+			TODAY,
+		]);
+		const result = await callQueryFn(options);
 
 		expect(mockRpc).toHaveBeenCalledWith("get_lease_ledger_summary", {
 			p_lease_id: LEASE_ID,
+			p_today: TODAY,
 		});
 		expect(result.balance).toBe(1500);
 		expect(result.lateCount).toBe(1);
@@ -282,7 +292,9 @@ describe("rentLedgerQueries", () => {
 	it("summary returns zeroed totals when the RPC yields no row", async () => {
 		mockRpc.mockResolvedValue({ data: [], error: null });
 
-		const result = await callQueryFn(rentLedgerQueries.summary(LEASE_ID));
+		const result = await callQueryFn(
+			rentLedgerQueries.summary(LEASE_ID, TODAY),
+		);
 
 		expect(result.balance).toBe(0);
 	});
@@ -291,7 +303,7 @@ describe("rentLedgerQueries", () => {
 		mockRpc.mockResolvedValue({ data: null, error: { message: "denied" } });
 
 		await expect(
-			callQueryFn(rentLedgerQueries.summary(LEASE_ID)),
+			callQueryFn(rentLedgerQueries.summary(LEASE_ID, TODAY)),
 		).rejects.toMatchObject({
 			message: expect.stringContaining("denied"),
 		});
@@ -311,9 +323,9 @@ describe("rentLedgerQueries", () => {
 	});
 
 	it("stays disabled for a non-UUID lease id", () => {
-		expect(rentLedgerQueries.summary("undefined").enabled).toBe(false);
+		expect(rentLedgerQueries.summary("undefined", TODAY).enabled).toBe(false);
 		expect(rentLedgerQueries.entries("undefined").enabled).toBe(false);
-		expect(rentLedgerQueries.summary(LEASE_ID).enabled).toBe(true);
+		expect(rentLedgerQueries.summary(LEASE_ID, TODAY).enabled).toBe(true);
 	});
 });
 
@@ -449,30 +461,46 @@ describe("rentLedgerMutations", () => {
 		);
 	});
 
-	it("reverseEntry routes a charge to the reverse_charge RPC", async () => {
-		await run(rentLedgerMutations.reverseEntry(), {
-			leaseId: LEASE_ID,
-			entryKind: "charge",
-			entryId: CHARGE_ID,
+	describe("reverseEntry on the owner's local day at click time", () => {
+		beforeEach(() => {
+			// The zone took effect: 03:30 UTC on Dec 2 is still Dec 1 in Chicago.
+			expect(new Date(Date.UTC(2026, 11, 2, 3, 30)).getDate()).toBe(1);
+			vi.useFakeTimers({ toFake: ["Date"] });
+			vi.setSystemTime(new Date(2026, 11, 1, 23, 30));
 		});
 
-		expect(mockRpc).toHaveBeenCalledWith("reverse_charge", {
-			p_charge_id: CHARGE_ID,
-		});
-		expect(mockInsert).not.toHaveBeenCalled();
-	});
-
-	it("reverseEntry routes a receipt to the reverse_receipt RPC", async () => {
-		await run(rentLedgerMutations.reverseEntry(), {
-			leaseId: LEASE_ID,
-			entryKind: "receipt",
-			entryId: RECEIPT_ID,
+		afterEach(() => {
+			vi.useRealTimers();
 		});
 
-		expect(mockRpc).toHaveBeenCalledWith("reverse_receipt", {
-			p_receipt_id: RECEIPT_ID,
+		it("routes a charge to the reverse_charge RPC", async () => {
+			expect(new Date().toISOString().slice(0, 10)).toBe("2026-12-02");
+			await run(rentLedgerMutations.reverseEntry(), {
+				leaseId: LEASE_ID,
+				entryKind: "charge",
+				entryId: CHARGE_ID,
+			});
+
+			expect(mockRpc).toHaveBeenCalledWith("reverse_charge", {
+				p_charge_id: CHARGE_ID,
+				p_today: "2026-12-01",
+			});
+			expect(mockInsert).not.toHaveBeenCalled();
 		});
-		expect(mockInsert).not.toHaveBeenCalled();
+
+		it("routes a receipt to the reverse_receipt RPC", async () => {
+			await run(rentLedgerMutations.reverseEntry(), {
+				leaseId: LEASE_ID,
+				entryKind: "receipt",
+				entryId: RECEIPT_ID,
+			});
+
+			expect(mockRpc).toHaveBeenCalledWith("reverse_receipt", {
+				p_receipt_id: RECEIPT_ID,
+				p_today: "2026-12-01",
+			});
+			expect(mockInsert).not.toHaveBeenCalled();
+		});
 	});
 
 	it("surfaces an insert failure through handlePostgrestError", async () => {

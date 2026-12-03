@@ -1579,32 +1579,32 @@ const EXPECTED_OWNER_FIGURES_EXECUTE: Readonly<
 		authenticated: false,
 		service_role: false,
 	},
-	"public.get_dashboard_stats(uuid)": {
+	"public.get_dashboard_stats(uuid,date)": {
 		anon: false,
 		authenticated: true,
 		service_role: true,
 	},
-	"public.get_dashboard_data_v2(uuid)": {
+	"public.get_dashboard_data_v2(uuid,date)": {
 		anon: false,
 		authenticated: true,
 		service_role: true,
 	},
-	"public.get_expense_summary(uuid,date,date)": {
+	"public.get_expense_summary(uuid,date,date,date)": {
 		anon: false,
 		authenticated: true,
 		service_role: true,
 	},
-	"public.get_maintenance_analytics(uuid)": {
+	"public.get_maintenance_analytics(uuid,date)": {
 		anon: false,
 		authenticated: true,
 		service_role: true,
 	},
-	"public.get_financial_overview(uuid,date,date)": {
+	"public.get_financial_overview(uuid,date,date,date)": {
 		anon: false,
 		authenticated: true,
 		service_role: true,
 	},
-	"public.get_occupancy_trends_optimized(uuid,integer)": {
+	"public.get_occupancy_trends_optimized(uuid,integer,date)": {
 		anon: false,
 		authenticated: true,
 		service_role: true,
@@ -2563,5 +2563,140 @@ export function assertSubscriptionWriteGuard(raw: string): AssertionResult {
 		ok: true,
 		message:
 			"a canceled non-admin owner is refused every new record (PostgREST inserts and the three owner RPCs with the plan message, an owner-bucket upload by RLS) while it still uploads an avatar, updates and deletes its records; past_due and admins still write; the plan limits and the e-sign meter follow the status; exactly the owner data tables and storage.objects carry the restrictive policy; and both functions' privileges are as written",
+	};
+}
+
+/** EXECUTE as the replayed stack grants it, per role (see the fixture's header). */
+function localDayExecute(
+	authenticated: boolean,
+): Readonly<Record<string, boolean>> {
+	return {
+		exists: true,
+		public: false,
+		anon: false,
+		authenticated,
+		service_role: true,
+	};
+}
+
+/**
+ * What scripts/migration-replay-local-day-and-trim.sql prints for each label.
+ *
+ * Days are offsets from the replay's current_date: owner_local_day keeps a day
+ * within one of the UTC day and falls back to the UTC day (offset 0) for a far
+ * date or null, and an owner RPC's window and a reversal's date follow it.
+ *
+ * service_role is true on every function: the local stack's default
+ * privileges grant it EXECUTE on each new public function, and no migration
+ * here revokes it. Production has no function default privileges, so there
+ * the four ledger RPCs, owner_local_day and the trim trigger functions carry
+ * no service_role grant. PUBLIC and anon must be false everywhere;
+ * authenticated must be false on the three internal functions (the helper is
+ * called only inside SECURITY DEFINER bodies, and a trigger function needs no
+ * EXECUTE to fire).
+ */
+const EXPECTED_LOCAL_DAY_AND_TRIM: Readonly<
+	Record<string, Readonly<Record<string, number | boolean | string | null>>>
+> = {
+	"day-minus": { offset: -1 },
+	"day-plus": { offset: 1 },
+	"day-far": { offset: 0 },
+	"day-null": { offset: 0 },
+	"overview-window-in-range": { offset: -1 },
+	"overview-window-far": { offset: 0 },
+	"reversal-in-range": { offset: -1 },
+	"reversal-far": { offset: 0 },
+	"unit-insert-tab": { state: "00000", stored: "4B" },
+	"unit-insert-nbsp-variant": {
+		state: "23505",
+		constraint: "units_property_unit_number_key",
+	},
+	"property-name-trim": { state: "00000", stored: "Trim Guard" },
+	"privileges-get_dashboard_data_v2": localDayExecute(true),
+	"privileges-get_dashboard_stats": localDayExecute(true),
+	"privileges-get_dashboard_time_series": localDayExecute(true),
+	"privileges-get_lease_stats": localDayExecute(true),
+	"privileges-calculate_monthly_metrics": localDayExecute(true),
+	"privileges-get_expense_summary": localDayExecute(true),
+	"privileges-get_financial_overview": localDayExecute(true),
+	"privileges-get_revenue_trends_optimized": localDayExecute(true),
+	"privileges-get_occupancy_trends_optimized": localDayExecute(true),
+	"privileges-get_maintenance_analytics": localDayExecute(true),
+	"privileges-get_property_performance_analytics": localDayExecute(true),
+	"privileges-get_collection_rate": localDayExecute(true),
+	"privileges-get_lease_ledger_summary": localDayExecute(true),
+	"privileges-reverse_charge": localDayExecute(true),
+	"privileges-reverse_receipt": localDayExecute(true),
+	"privileges-js_trim": localDayExecute(true),
+	"privileges-owner_local_day": localDayExecute(false),
+	"privileges-normalize_unit_number": localDayExecute(false),
+	"privileges-normalize_property_name": localDayExecute(false),
+	"old-signatures-present": { count: 0, present: null },
+};
+
+/**
+ * The owner RPCs must follow the owner's day within the clamp and the UTC day
+ * outside it, and an authenticated owner's unit and property writes must be
+ * trimmed by public.js_trim.
+ *
+ * 20261203000149..20261203010229 re-create fifteen owner RPCs with
+ * `p_today`, read through public.owner_local_day; 20261203022837 adds js_trim,
+ * the trim triggers and units_property_unit_number_key on
+ * lower(js_trim(unit_number)). Postgres checks EXECUTE on an index
+ * expression's function as the writing role, so without js_trim's grant to
+ * authenticated every unit insert from the app fails with 42501. This checks
+ * the clamp, a window and a reversal driven by p_today, the three writes, the
+ * EXECUTE grants of every new signature and that no old identity survives, in
+ * the stack this workflow replayed.
+ */
+export function assertLocalDayAndTrim(raw: string): AssertionResult {
+	const localDayText = raw.trim();
+	if (localDayText === "") {
+		return {
+			ok: false,
+			message:
+				"empty local-day-and-trim output: the fixture did not run. psql ran scripts/migration-replay-local-day-and-trim.sql without producing its one JSON line, so this is a broken fixture or query (owner A not seeded, or a signature it calls missing?), NOT a decision about the owner day or js_trim.",
+		};
+	}
+	const localDayParsed = parseJsonObject(localDayText);
+	if (localDayParsed === null) {
+		return {
+			ok: false,
+			message: `the local-day-and-trim fixture did not print a JSON object, read ${JSON.stringify(localDayText)}. The fixture's final select or the psql flags (-t -A -q) changed, so nothing here can compare an outcome.`,
+		};
+	}
+
+	// THE DEFECT THIS CHECK EXISTS FOR: the app's unit insert refused because
+	// the writing role cannot execute the function the trigger and the index
+	// call.
+	const tabInsert = asJsonObject(localDayParsed["unit-insert-tab"]);
+	if (tabInsert?.["state"] === "42501") {
+		return {
+			ok: false,
+			message:
+				"an authenticated owner cannot insert a unit: public.js_trim lacks EXECUTE for authenticated (U-4). normalize_unit_number and units_property_unit_number_key both call it as the writing role; 20261203022837_js_trim_units_properties.sql must grant it to authenticated and service_role, and no later migration may revoke it.",
+		};
+	}
+
+	const localDayMismatches: string[] = [];
+	for (const [label, expected] of Object.entries(EXPECTED_LOCAL_DAY_AND_TRIM)) {
+		collectMismatches(
+			label,
+			asJsonObject(localDayParsed[label]),
+			expected,
+			localDayMismatches,
+		);
+	}
+
+	if (localDayMismatches.length > 0) {
+		return {
+			ok: false,
+			message: `the owner-day RPCs or js_trim do not behave as 20261203000149..20261203022837 require. EXPECTED_LOCAL_DAY_AND_TRIM in scripts/migration-replay-assertions.ts gives each case's outcome; fix the migration (or, if the fixture changed, both files together), not this check.\n${localDayMismatches.join("\n")}`,
+		};
+	}
+	return {
+		ok: true,
+		message:
+			"owner_local_day keeps a day within one of the UTC day and falls back otherwise; get_financial_overview's window and reverse_receipt's date follow p_today inside the bound and the UTC day outside it; an authenticated owner's unit number and property name are stored js_trim-trimmed and a no-break-space variant is refused 23505 on units_property_unit_number_key; every new signature's EXECUTE grants are as written and no old identity remains",
 	};
 }

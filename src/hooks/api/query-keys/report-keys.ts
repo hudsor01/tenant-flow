@@ -1,4 +1,5 @@
 import { mutationOptions, queryOptions } from "@tanstack/react-query";
+import { formatLocalYmd } from "#lib/formatters/date";
 import { handlePostgrestError } from "#lib/postgrest-error-handler";
 import { downloadBlob } from "#lib/reports/download-blob";
 import { jsonArrayOrEmpty } from "#lib/rpc-shape";
@@ -21,25 +22,38 @@ import { mutationKeys } from "../mutation-keys";
 
 export const reportKeys = {
 	all: ["reports"] as const,
-	revenue: (months: number) =>
-		[...reportKeys.all, "revenue", "monthly", months] as const,
-	occupancyMetrics: () =>
-		[...reportKeys.all, "analytics", "occupancy"] as const,
-	financial: (start_date?: string, end_date?: string) =>
-		[...reportKeys.all, "financial", start_date, end_date] as const,
-	properties: (start_date?: string, end_date?: string) =>
-		[...reportKeys.all, "properties", start_date, end_date] as const,
-	tenants: (start_date?: string, end_date?: string) =>
-		[...reportKeys.all, "tenants", start_date, end_date] as const,
-	maintenance: (start_date?: string, end_date?: string) =>
-		[...reportKeys.all, "maintenance", start_date, end_date] as const,
-	yearEnd: (year: number) => [...reportKeys.all, "year-end", year] as const,
+	revenue: (months: number, today: string) =>
+		[...reportKeys.all, "revenue", "monthly", months, today] as const,
+	occupancyMetrics: (today: string) =>
+		[...reportKeys.all, "analytics", "occupancy", today] as const,
+	financial: (
+		start_date: string | undefined,
+		end_date: string | undefined,
+		today: string,
+	) => [...reportKeys.all, "financial", start_date, end_date, today] as const,
+	properties: (
+		start_date: string | undefined,
+		end_date: string | undefined,
+		today: string,
+	) => [...reportKeys.all, "properties", start_date, end_date, today] as const,
+	tenants: (
+		start_date: string | undefined,
+		end_date: string | undefined,
+		today: string,
+	) => [...reportKeys.all, "tenants", start_date, end_date, today] as const,
+	maintenance: (
+		start_date: string | undefined,
+		end_date: string | undefined,
+		today: string,
+	) => [...reportKeys.all, "maintenance", start_date, end_date, today] as const,
+	yearEnd: (year: number, today: string) =>
+		[...reportKeys.all, "year-end", year, today] as const,
 };
 
 export const reportQueries = {
-	monthlyRevenue: (months: number = 12) =>
+	monthlyRevenue: (months: number, today: string) =>
 		queryOptions({
-			queryKey: reportKeys.revenue(months),
+			queryKey: reportKeys.revenue(months, today),
 			queryFn: async (): Promise<RevenueData[]> => {
 				const supabase = createClient();
 				const user = await getCachedUser();
@@ -49,7 +63,7 @@ export const reportQueries = {
 				// monthly_totals) were read by no report and went in 66.2-39.
 				const { data, error } = await supabase.rpc(
 					"get_revenue_trends_optimized",
-					{ p_user_id: user.id, p_months: months },
+					{ p_user_id: user.id, p_months: months, p_today: today },
 				);
 				if (error) handlePostgrestError(error, "scheduled rent");
 				return jsonArrayOrEmpty<Record<string, unknown>>(data).map(
@@ -139,14 +153,16 @@ export type ReportExportFormat = "csv" | "xlsx" | "pdf";
 
 /**
  * Download one export from the `export-report` Edge Function, a GET whose
- * query string (`type`, `format`) is all the function reads; it builds the
- * file on the server. A 402 is its tier gate and becomes a PaywallError.
+ * query string (`type`, `format`, `today`) is all the function reads; it
+ * builds the file on the server. `today` is the owner's local day, which the
+ * function validates (else it uses the UTC day) and prints in the file name
+ * and the PDF header. A 402 is its tier gate and becomes a PaywallError.
  *
  * `getUser()` (via `getCachedUser`) decides whether anyone is signed in; the
  * session is read only for its Bearer token. The browser cannot read the
  * response's Content-Disposition (it is not a CORS-safelisted header and the
  * function does not expose it), so the download is named here
- * `<type>-<UTC date>.<format>`, the name the function gives a
+ * `<type>-<the owner's day>.<format>`, the name the function gives a
  * financial-analytics export.
  */
 async function callExportEdgeFunction(
@@ -162,7 +178,8 @@ async function callExportEdgeFunction(
 	const token = session?.access_token;
 	if (!token) throw new Error("You need to be signed in to export a report.");
 
-	const params = new URLSearchParams({ type: reportType, format });
+	const today = formatLocalYmd(new Date());
+	const params = new URLSearchParams({ type: reportType, format, today });
 	const baseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
 	const response = await fetch(
 		`${baseUrl}/functions/v1/export-report?${params.toString()}`,
@@ -179,7 +196,6 @@ async function callExportEdgeFunction(
 		);
 	}
 
-	const today = new Date().toISOString().slice(0, 10);
 	downloadBlob(await response.blob(), `${reportType}-${today}.${format}`);
 }
 
@@ -201,7 +217,13 @@ async function callGeneratePdfEdgeFunction(
 			Authorization: `Bearer ${session.access_token}`,
 			"Content-Type": "application/json",
 		},
-		body: JSON.stringify({ reportType, year, filename }),
+		body: JSON.stringify({
+			reportType,
+			year,
+			filename,
+			// The owner's local day for the report header (else the UTC day).
+			today: formatLocalYmd(new Date()),
+		}),
 	});
 
 	if (response.status === 402) {

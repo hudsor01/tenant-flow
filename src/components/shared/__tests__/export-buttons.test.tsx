@@ -4,9 +4,11 @@
  * `reportMutations.exportFinancialAnalytics` → `callExportEdgeFunction`); only
  * the network, the Supabase client, the toasts and the file save are faked.
  *
- * export-report reads only its query string (`type`, `format`), so each button
- * must send its own format there, and nothing in a body. A 402 is the tier
- * gate and must reach the reports Upgrade toast, not the generic error toast.
+ * export-report reads only its query string (`type`, `format`, `today`), so
+ * each button must send its own format there, and nothing in a body. `today`
+ * is the owner's LOCAL day (66.3.1), which also names the download: the clock
+ * is 18:47 CST on Nov 30, already Dec 1 in UTC. A 402 is the tier gate and
+ * must reach the reports Upgrade toast, not the generic error toast.
  */
 
 import { screen, waitFor } from "@testing-library/react";
@@ -51,7 +53,7 @@ import { tierGateRefusal } from "../../../../supabase/functions/_shared/tier-gat
 import { ExportButtons } from "../export-buttons";
 
 const SUPABASE_URL = "http://test-supabase";
-const TODAY = "2026-11-01";
+const TODAY = "2026-11-30";
 
 function fileResponse(): Response {
 	return new Response("file-bytes", { status: 200 });
@@ -62,7 +64,9 @@ let fetchMock: ReturnType<typeof vi.fn>;
 beforeEach(() => {
 	vi.clearAllMocks();
 	vi.useFakeTimers({ toFake: ["Date"] });
-	vi.setSystemTime(new Date(`${TODAY}T18:30:00Z`));
+	vi.setSystemTime(new Date("2026-12-01T00:47:00Z"));
+	// The zone took effect: the local day is one behind the UTC day.
+	expect(new Date().getDate()).toBe(30);
 	vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", SUPABASE_URL);
 	mockGetCachedUser.mockResolvedValue({ id: "owner-1" });
 	mockGetSession.mockResolvedValue({
@@ -105,6 +109,7 @@ describe("ExportButtons", () => {
 			expect(Object.fromEntries(parsed.searchParams)).toEqual({
 				type: "financial-analytics",
 				format,
+				today: TODAY,
 			});
 			expect(init.method ?? "GET").toBe("GET");
 			expect(init.body).toBeUndefined();

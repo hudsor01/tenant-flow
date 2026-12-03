@@ -7,6 +7,7 @@ import { BlurFade } from "#components/ui/blur-fade";
 import { Skeleton } from "#components/ui/skeleton";
 import { analyticsQueries } from "#hooks/api/use-analytics";
 import { useIsClient } from "#hooks/use-is-client";
+import { useLocalToday } from "#hooks/use-local-today";
 
 export function LeaseInsightsSkeleton() {
 	return (
@@ -36,8 +37,9 @@ export function LeaseInsightsSection() {
 }
 
 function LeaseInsightsSectionContent() {
+	const today = useLocalToday();
 	const { data: profitability } = useSuspenseQuery(
-		analyticsQueries.leaseProfitability(),
+		analyticsQueries.leaseProfitability(today),
 	);
 
 	return (
