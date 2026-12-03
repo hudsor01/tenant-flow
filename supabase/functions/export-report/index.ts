@@ -1,8 +1,12 @@
 // Supabase Edge Function: export-report
-// GET /functions/v1/export-report?type=<report type>&format=<csv|xlsx|pdf>[&year=YYYY]
+// GET /functions/v1/export-report?type=<report type>&format=<csv|xlsx|pdf>[&year=YYYY][&today=YYYY-MM-DD]
 // Reads only the query string; a request body is ignored. `type` is required
 // and names one of the reports below; `format` defaults to csv. Any other
 // type, any other format, or a year that is not four digits, is a 400.
+// `today` is the owner's local day (`_shared/owner-today.ts`): it is the
+// p_today of every owner-day RPC, names the financial-analytics file, dates
+// the PDF header and is the default year. Missing, malformed or more than a
+// day from the UTC day, it is the UTC day (never a 400).
 // Every type holds its page's figures: `financial-analytics` is
 // /analytics/financial (`_shared/financial-analytics-report.ts`); `year-end`
 // and `financial` are /reports/year-end and /reports/tax-documents for the

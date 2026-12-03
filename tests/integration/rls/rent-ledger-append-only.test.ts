@@ -540,16 +540,27 @@ describe.skipIf(skipReason)(
 			const receipt = await seedReceipt("2099-05-01", "Owner-day reversal");
 			// The UTC day minus one is inside owner_local_day's one-day bound, as
 			// every real owner's local day is.
-			const ownerDay = utcDay(Date.now() - 86_400_000);
+			const now = Date.now();
+			const ownerDay = utcDay(now - 86_400_000);
 
+			// Read the UTC day on both sides of the call. If the call straddles UTC
+			// midnight, the database's day is one later and ownerDay is two days
+			// back, outside the bound, so the reversal is dated on the new UTC day.
+			const before = utcDay(now);
 			const { error } = await clientA.rpc("reverse_receipt", {
 				p_receipt_id: receipt,
 				p_today: ownerDay,
 			});
+			const after = utcDay();
 			expect(error).toBeNull();
 
 			expect(await countReversalsOf("rent_receipts", receipt)).toBe(1);
-			expect(await reversalDateOf(receipt)).toBe(ownerDay);
+			const dated = await reversalDateOf(receipt);
+			if (before === after) {
+				expect(dated).toBe(ownerDay);
+			} else {
+				expect([ownerDay, after]).toContain(dated);
+			}
 		});
 
 		it("reverse_receipt cannot backdate: a p_today outside the bound falls back to the UTC day", async () => {
