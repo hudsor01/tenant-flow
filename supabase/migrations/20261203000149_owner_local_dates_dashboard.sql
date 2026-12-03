@@ -21,7 +21,7 @@
 -- public, anon and authenticated, then granted exactly its production set
 -- (authenticated, service_role for every function here).
 --
--- Bodies are production's pg_get_functiondef of 2026-12-01 (md5-checked
+-- Bodies are production's pg_get_functiondef of 2026-12-02 (md5-checked
 -- baselines) with only the day edits: one declared v_today, read through
 -- public.owner_local_day(p_today), replaces every owner-day current_date,
 -- CURRENT_DATE and now(). Everything else, the identity guard included, is
