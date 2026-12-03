@@ -39,11 +39,19 @@ if ! supabase gen types typescript --remote="$PROJECT_ID" --schema public >"$tmp
   exit 1
 fi
 
-# Supabase CLI 3.x names its target on stderr ("Target: project tenant-flow
-# (<ref>) · production"): information, not a warning, so it is dropped. Any
-# other stderr output is still fatal rather than shipping a possibly-
+# Supabase CLI 3.x writes two kinds of information to stderr, neither of which
+# says anything about the generated types, so both are dropped:
+# - its target ("Target: project tenant-flow (<ref>) · production");
+# - when a newer CLI exists, a two-line update notice ("A new version of
+#   Supabase CLI is available: v3.5.0 (currently installed v3.4.0)" and "We
+#   recommend updating regularly for new features and bug fixes: <url>").
+# Any other stderr output is still fatal rather than shipping a possibly-
 # contaminated types file.
-grep -v '^Target: project ' "$err" >"$err.rest" || true
+grep -v \
+  -e '^Target: project ' \
+  -e '^A new version of Supabase CLI is available: ' \
+  -e '^We recommend updating regularly for new features and bug fixes: ' \
+  "$err" >"$err.rest" || true
 mv "$err.rest" "$err"
 if [ -s "$err" ]; then
   echo "db:types: supabase CLI exited 0 but emitted a warning:" >&2
