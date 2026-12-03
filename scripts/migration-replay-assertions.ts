@@ -2639,8 +2639,8 @@ const EXPECTED_LOCAL_DAY_AND_TRIM: Readonly<
  * outside it, and an authenticated owner's unit and property writes must be
  * trimmed by public.js_trim.
  *
- * 20261201190000..20261201190200 re-create fifteen owner RPCs with
- * `p_today`, read through public.owner_local_day; 20261201190300 adds js_trim,
+ * 20261203000149..20261203010229 re-create fifteen owner RPCs with
+ * `p_today`, read through public.owner_local_day; 20261203022837 adds js_trim,
  * the trim triggers and units_property_unit_number_key on
  * lower(js_trim(unit_number)). Postgres checks EXECUTE on an index
  * expression's function as the writing role, so without js_trim's grant to
@@ -2674,7 +2674,7 @@ export function assertLocalDayAndTrim(raw: string): AssertionResult {
 		return {
 			ok: false,
 			message:
-				"an authenticated owner cannot insert a unit: public.js_trim lacks EXECUTE for authenticated (U-4). normalize_unit_number and units_property_unit_number_key both call it as the writing role; 20261201190300_js_trim_units_properties.sql must grant it to authenticated and service_role, and no later migration may revoke it.",
+				"an authenticated owner cannot insert a unit: public.js_trim lacks EXECUTE for authenticated (U-4). normalize_unit_number and units_property_unit_number_key both call it as the writing role; 20261203022837_js_trim_units_properties.sql must grant it to authenticated and service_role, and no later migration may revoke it.",
 		};
 	}
 
@@ -2691,7 +2691,7 @@ export function assertLocalDayAndTrim(raw: string): AssertionResult {
 	if (localDayMismatches.length > 0) {
 		return {
 			ok: false,
-			message: `the owner-day RPCs or js_trim do not behave as 20261201190000..20261201190300 require. EXPECTED_LOCAL_DAY_AND_TRIM in scripts/migration-replay-assertions.ts gives each case's outcome; fix the migration (or, if the fixture changed, both files together), not this check.\n${localDayMismatches.join("\n")}`,
+			message: `the owner-day RPCs or js_trim do not behave as 20261203000149..20261203022837 require. EXPECTED_LOCAL_DAY_AND_TRIM in scripts/migration-replay-assertions.ts gives each case's outcome; fix the migration (or, if the fixture changed, both files together), not this check.\n${localDayMismatches.join("\n")}`,
 		};
 	}
 	return {

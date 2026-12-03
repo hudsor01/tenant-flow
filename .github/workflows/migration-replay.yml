@@ -296,10 +296,10 @@ jobs:
       - name: Assert owner RPCs follow the owner's day and js_trim trims unit numbers
         run: |
           set -euo pipefail
-          # 20261201190000..20261201190200 re-create fifteen owner RPCs with a
+          # 20261203000149..20261203010229 re-create fifteen owner RPCs with a
           # p_today argument read through public.owner_local_day, which keeps
           # the browser's day within one day of the UTC day and falls back to
-          # the UTC day otherwise; 20261201190300 adds public.js_trim, trims
+          # the UTC day otherwise; 20261203022837 adds public.js_trim, trims
           # unit numbers and property names in BEFORE triggers and rebuilds
           # units_property_unit_number_key on lower(js_trim(unit_number)).
           # Postgres checks EXECUTE on that index expression as the writing

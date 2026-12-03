@@ -6,11 +6,11 @@
 --   docker exec -i supabase_db_tenant-flow psql -U postgres -X -q -t -A \
 --     -v ON_ERROR_STOP=1 < scripts/migration-replay-local-day-and-trim.sql
 --
--- 20261201190000..20261201190200 (A1-A3) move fifteen owner RPCs onto the
+-- 20261203000149..20261203010229 (A1-A3) move fifteen owner RPCs onto the
 -- owner's day: each takes `p_today date default current_date` last and reads
 -- the day only through public.owner_local_day(p_today), which keeps the
 -- browser's day when it is within one day of the UTC day and falls back to
--- the UTC day otherwise. 20261201190300 (B) adds public.js_trim, trims
+-- the UTC day otherwise. 20261203022837 (B) adds public.js_trim, trims
 -- units.unit_number and properties.name in BEFORE triggers, and rebuilds
 -- units_property_unit_number_key on lower(public.js_trim(unit_number)).
 --

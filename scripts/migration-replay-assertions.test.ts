@@ -3296,7 +3296,7 @@ function replayedExecute(authenticated: boolean): Record<string, boolean> {
 
 /**
  * What scripts/migration-replay-local-day-and-trim.sql prints on a chain that
- * carries 20261201190000..20261201190300. Written out by hand rather than
+ * carries 20261203000149..20261203022837. Written out by hand rather than
  * built from EXPECTED_LOCAL_DAY_AND_TRIM, so a changed expectation fails here.
  */
 const REPLAYED_LOCAL_DAY: Readonly<Record<string, unknown>> = {
