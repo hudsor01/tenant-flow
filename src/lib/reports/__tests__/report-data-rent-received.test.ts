@@ -41,14 +41,12 @@ type Answers = Record<string, unknown>;
 const TODAY = "2026-12-01";
 
 beforeEach(() => {
-	vi.stubEnv("TZ", "America/Chicago");
 	vi.useFakeTimers({ toFake: ["Date"] });
 	vi.setSystemTime(new Date(2026, 11, 1, 23, 30));
 });
 
 afterEach(() => {
 	vi.useRealTimers();
-	vi.unstubAllEnvs();
 });
 
 function answer(answers: Answers) {

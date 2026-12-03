@@ -100,14 +100,12 @@ describe("financialQueries.expenseSummary", () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
 		mockGetCachedUser.mockResolvedValue({ id: "user-1" });
-		vi.stubEnv("TZ", "America/Chicago");
 		vi.useFakeTimers({ toFake: ["Date"] });
 		vi.setSystemTime(new Date(2026, 11, 1, 23, 30));
 	});
 
 	afterEach(() => {
 		vi.useRealTimers();
-		vi.unstubAllEnvs();
 	});
 
 	it("keys on the owner's day and sends it as p_today", async () => {
@@ -165,7 +163,6 @@ describe("useIncomeStatement", () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
 		mockGetCachedUser.mockResolvedValue({ id: "user-1" });
-		vi.stubEnv("TZ", "America/Chicago");
 		vi.useFakeTimers({ toFake: ["Date"] });
 		// 23:30 CST on Dec 1 is already Dec 2 in UTC.
 		vi.setSystemTime(new Date(2026, 11, 1, 23, 30));
@@ -173,7 +170,6 @@ describe("useIncomeStatement", () => {
 
 	afterEach(() => {
 		vi.useRealTimers();
-		vi.unstubAllEnvs();
 		vi.resetAllMocks();
 	});
 
@@ -342,7 +338,6 @@ describe("useCashFlow", () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
 		mockGetCachedUser.mockResolvedValue({ id: "user-1" });
-		vi.stubEnv("TZ", "America/Chicago");
 		vi.useFakeTimers({ toFake: ["Date"] });
 		// 23:30 CST on Dec 1 is already Dec 2 in UTC.
 		vi.setSystemTime(new Date(2026, 11, 1, 23, 30));
@@ -350,7 +345,6 @@ describe("useCashFlow", () => {
 
 	afterEach(() => {
 		vi.useRealTimers();
-		vi.unstubAllEnvs();
 		vi.resetAllMocks();
 	});
 
@@ -487,7 +481,6 @@ describe("useBalanceSheet", () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
 		mockGetCachedUser.mockResolvedValue({ id: "user-1" });
-		vi.stubEnv("TZ", "America/Chicago");
 		vi.useFakeTimers({ toFake: ["Date"] });
 		// 23:30 CST on Dec 1 is already Dec 2 in UTC.
 		vi.setSystemTime(new Date(2026, 11, 1, 23, 30));
@@ -495,7 +488,6 @@ describe("useBalanceSheet", () => {
 
 	afterEach(() => {
 		vi.useRealTimers();
-		vi.unstubAllEnvs();
 		vi.resetAllMocks();
 	});
 
@@ -728,7 +720,6 @@ describe("useTaxDocuments", () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
 		mockGetCachedUser.mockResolvedValue({ id: "user-1" });
-		vi.stubEnv("TZ", "America/Chicago");
 		vi.useFakeTimers({ toFake: ["Date"] });
 		// 23:30 CST on December 1 is already December 2 in UTC.
 		vi.setSystemTime(new Date(2026, 11, 1, 23, 30));
@@ -736,7 +727,6 @@ describe("useTaxDocuments", () => {
 
 	afterEach(() => {
 		vi.useRealTimers();
-		vi.unstubAllEnvs();
 		vi.resetAllMocks();
 	});
 

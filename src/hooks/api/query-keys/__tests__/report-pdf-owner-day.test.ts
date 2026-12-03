@@ -28,7 +28,6 @@ let fetchMock: ReturnType<typeof vi.fn>;
 
 beforeEach(() => {
 	vi.clearAllMocks();
-	vi.stubEnv("TZ", "America/Chicago");
 	vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", SUPABASE_URL);
 	vi.useFakeTimers({ toFake: ["Date"] });
 	vi.setSystemTime(new Date("2026-12-01T00:47:00Z"));

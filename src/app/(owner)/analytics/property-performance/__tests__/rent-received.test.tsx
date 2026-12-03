@@ -253,12 +253,10 @@ describe("the property page's performance card", () => {
 describe("the property page's performance card on the owner's day", () => {
 	afterEach(() => {
 		vi.useRealTimers();
-		vi.unstubAllEnvs();
 	});
 
 	it("asks for the 365 days ending on the owner's local day (66.3.1, DATE-01)", async () => {
 		// 23:30 in Chicago on December 1: already December 2 in UTC.
-		vi.stubEnv("TZ", "America/Chicago");
 		vi.useFakeTimers({ toFake: ["Date"] });
 		vi.setSystemTime(new Date(2026, 11, 1, 23, 30));
 		mockRpc.mockReset();

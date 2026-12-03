@@ -445,14 +445,12 @@ describe("useYearEndSummary", () => {
 		mockGetCachedUser.mockResolvedValue({ id: "user-1" });
 		// 23:30 CST on December 1 is already December 2 in UTC: the hook must
 		// send the owner's local day.
-		vi.stubEnv("TZ", "America/Chicago");
 		vi.useFakeTimers({ toFake: ["Date"] });
 		vi.setSystemTime(new Date(2026, 11, 1, 23, 30));
 	});
 
 	afterEach(() => {
 		vi.useRealTimers();
-		vi.unstubAllEnvs();
 		vi.resetAllMocks();
 	});
 

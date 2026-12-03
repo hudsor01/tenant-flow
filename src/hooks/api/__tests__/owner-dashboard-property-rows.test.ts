@@ -89,7 +89,6 @@ describe("the dashboard's property rows", () => {
 
 describe("the dashboard payload on the owner's local day", () => {
 	beforeEach(() => {
-		vi.stubEnv("TZ", "America/Chicago");
 		// The zone took effect: 03:30 UTC on Dec 2 is still Dec 1 in Chicago.
 		expect(new Date(Date.UTC(2026, 11, 2, 3, 30)).getDate()).toBe(1);
 		vi.useFakeTimers({ toFake: ["Date"] });
@@ -98,7 +97,6 @@ describe("the dashboard payload on the owner's local day", () => {
 
 	afterEach(() => {
 		vi.useRealTimers();
-		vi.unstubAllEnvs();
 	});
 
 	it("keys on the day and sends it as p_today", async () => {

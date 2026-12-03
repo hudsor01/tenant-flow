@@ -114,13 +114,11 @@ describe("useExpenses select unwrap", () => {
 
 describe("useTaxDocuments default year", () => {
 	beforeEach(() => {
-		vi.stubEnv("TZ", "America/Chicago");
 		vi.useFakeTimers({ toFake: ["Date"] });
 	});
 
 	afterEach(() => {
 		vi.useRealTimers();
-		vi.unstubAllEnvs();
 	});
 
 	it("defaults to the owner's local year, not the UTC one", async () => {

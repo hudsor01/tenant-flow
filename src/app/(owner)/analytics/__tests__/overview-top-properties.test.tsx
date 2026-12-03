@@ -215,12 +215,10 @@ describe("Top Performing Properties", () => {
 describe("the overview's figures", () => {
 	afterEach(() => {
 		vi.useRealTimers();
-		vi.unstubAllEnvs();
 	});
 
 	it("are asked for on the owner's local day (66.3.1, DATE-01)", async () => {
 		// 23:30 in Chicago on December 1: already December 2 in UTC.
-		vi.stubEnv("TZ", "America/Chicago");
 		vi.useFakeTimers({ toFake: ["Date"] });
 		vi.setSystemTime(new Date(2026, 11, 1, 23, 30));
 		overviewDays.length = 0;

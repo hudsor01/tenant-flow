@@ -12,7 +12,6 @@ import { useLocalToday } from "#hooks/use-local-today";
 
 describe("useLocalToday", () => {
 	beforeEach(() => {
-		vi.stubEnv("TZ", "America/Chicago");
 		// The zone took effect: 03:30 UTC on Dec 2 is still Dec 1 in Chicago.
 		expect(new Date(Date.UTC(2026, 11, 2, 3, 30)).getDate()).toBe(1);
 		vi.useFakeTimers();
@@ -21,7 +20,6 @@ describe("useLocalToday", () => {
 
 	afterEach(() => {
 		vi.useRealTimers();
-		vi.unstubAllEnvs();
 	});
 
 	it("returns the local day, not the UTC day", () => {

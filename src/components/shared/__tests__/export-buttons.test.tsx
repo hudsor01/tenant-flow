@@ -63,7 +63,6 @@ let fetchMock: ReturnType<typeof vi.fn>;
 
 beforeEach(() => {
 	vi.clearAllMocks();
-	vi.stubEnv("TZ", "America/Chicago");
 	vi.useFakeTimers({ toFake: ["Date"] });
 	vi.setSystemTime(new Date("2026-12-01T00:47:00Z"));
 	// The zone took effect: the local day is one behind the UTC day.

@@ -73,14 +73,12 @@ describe("the maintenance operations report", () => {
 	beforeEach(() => {
 		mockRpc.mockReset();
 		// 23:30 CST on Dec 1 is already Dec 2 in UTC.
-		vi.stubEnv("TZ", "America/Chicago");
 		vi.useFakeTimers({ toFake: ["Date"] });
 		vi.setSystemTime(new Date(2026, 11, 1, 23, 30));
 	});
 
 	afterEach(() => {
 		vi.useRealTimers();
-		vi.unstubAllEnvs();
 	});
 
 	it("writes the spend to date, the average and its denominator", async () => {

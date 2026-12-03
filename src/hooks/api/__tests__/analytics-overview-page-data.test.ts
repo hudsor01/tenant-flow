@@ -35,7 +35,6 @@ const TODAY = "2026-12-01";
  * December 2. A leaf that computed its own UTC day would send 2026-12-02.
  */
 function atOwnerLateEvening() {
-	vi.stubEnv("TZ", "America/Chicago");
 	vi.useFakeTimers({ toFake: ["Date"] });
 	vi.setSystemTime(new Date(2026, 11, 1, 23, 30));
 }
@@ -47,7 +46,6 @@ beforeEach(() => {
 
 afterEach(() => {
 	vi.useRealTimers();
-	vi.unstubAllEnvs();
 });
 
 describe("analyticsQueries.overviewPageData", () => {

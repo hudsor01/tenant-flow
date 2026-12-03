@@ -463,7 +463,6 @@ describe("rentLedgerMutations", () => {
 
 	describe("reverseEntry on the owner's local day at click time", () => {
 		beforeEach(() => {
-			vi.stubEnv("TZ", "America/Chicago");
 			// The zone took effect: 03:30 UTC on Dec 2 is still Dec 1 in Chicago.
 			expect(new Date(Date.UTC(2026, 11, 2, 3, 30)).getDate()).toBe(1);
 			vi.useFakeTimers({ toFake: ["Date"] });
@@ -472,7 +471,6 @@ describe("rentLedgerMutations", () => {
 
 		afterEach(() => {
 			vi.useRealTimers();
-			vi.unstubAllEnvs();
 		});
 
 		it("routes a charge to the reverse_charge RPC", async () => {

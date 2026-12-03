@@ -126,7 +126,6 @@ describe("the generate page's report cards", () => {
 		// 66.3.1: at 23:30 CST the UTC date is already tomorrow; the stamp is
 		// the owner's local date and time, as the period and "Generated" are.
 		it("stamp the file with the owner's local date and time", async () => {
-			vi.stubEnv("TZ", "America/Chicago");
 			vi.useFakeTimers({ toFake: ["Date"] });
 			vi.setSystemTime(new Date(2026, 11, 1, 23, 30, 5));
 			try {
@@ -137,7 +136,6 @@ describe("the generate page's report cards", () => {
 				);
 			} finally {
 				vi.useRealTimers();
-				vi.unstubAllEnvs();
 			}
 			expect(downloads).toEqual([
 				"lease-portfolio_to_2026-12-01_2026-12-01-23-30-05.xlsx",

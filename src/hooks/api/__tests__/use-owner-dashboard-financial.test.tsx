@@ -183,7 +183,6 @@ describe("the dashboard chart and collection rate on the owner's local day", () 
 		vi.clearAllMocks();
 		mockGetCachedUser.mockResolvedValue({ id: "user-1" });
 		installRpcMock();
-		vi.stubEnv("TZ", "America/Chicago");
 		// The zone took effect: 03:30 UTC on Dec 2 is still Dec 1 in Chicago.
 		expect(new Date(Date.UTC(2026, 11, 2, 3, 30)).getDate()).toBe(1);
 		vi.useFakeTimers({ toFake: ["Date"] });
@@ -192,7 +191,6 @@ describe("the dashboard chart and collection rate on the owner's local day", () 
 
 	afterEach(() => {
 		vi.useRealTimers();
-		vi.unstubAllEnvs();
 		vi.resetAllMocks();
 	});
 

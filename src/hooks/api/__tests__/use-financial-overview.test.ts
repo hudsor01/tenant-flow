@@ -55,14 +55,12 @@ describe("useExpenseSummary", () => {
 		mockGetCachedUser.mockResolvedValue({ id: "user-1" });
 		// 23:30 CST on Dec 1 is Dec 2 in UTC: the owner's year to date ends on
 		// their local day (the Phase 66.3 Reports -> Expenses failure).
-		vi.stubEnv("TZ", "America/Chicago");
 		vi.useFakeTimers({ toFake: ["Date"] });
 		vi.setSystemTime(new Date(2026, 11, 1, 23, 30));
 	});
 
 	afterEach(() => {
 		vi.useRealTimers();
-		vi.unstubAllEnvs();
 	});
 
 	it("reads the year to date on the owner's local day", async () => {

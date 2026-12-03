@@ -16,7 +16,7 @@
  * (D-00 — the v8.0 100x bug class this phase must not reintroduce).
  */
 
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { formatLocalYmd } from "#lib/formatters/date";
 import {
 	computeRunningBalance,
@@ -101,13 +101,8 @@ describe("isLate", () => {
 
 describe("isLate on the owner's local day", () => {
 	beforeEach(() => {
-		vi.stubEnv("TZ", "America/Chicago");
 		// The zone took effect: 03:30 UTC on Dec 2 is still Dec 1 in Chicago.
 		expect(new Date(Date.UTC(2026, 11, 2, 3, 30)).getDate()).toBe(1);
-	});
-
-	afterEach(() => {
-		vi.unstubAllEnvs();
 	});
 
 	it("is NOT late at 23:30 local on the late-after day, though UTC is a day ahead", () => {

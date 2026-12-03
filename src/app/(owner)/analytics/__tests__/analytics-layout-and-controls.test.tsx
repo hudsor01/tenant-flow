@@ -161,11 +161,9 @@ describe("the financial page's expense breakdown", () => {
 describe("the financial page reads the owner's local day", () => {
 	afterEach(() => {
 		vi.useRealTimers();
-		vi.unstubAllEnvs();
 	});
 
 	it("asks financialPageData for the local day at 23:30 CST", async () => {
-		vi.stubEnv("TZ", "America/Chicago");
 		vi.useFakeTimers({ toFake: ["Date"] });
 		vi.setSystemTime(new Date(2026, 11, 1, 23, 30));
 		// Already December 2 in UTC: a UTC day would fail below.

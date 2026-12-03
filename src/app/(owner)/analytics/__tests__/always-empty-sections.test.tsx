@@ -149,12 +149,10 @@ describe("the properties page's insights", () => {
 describe("the owner's day", () => {
 	afterEach(() => {
 		vi.useRealTimers();
-		vi.unstubAllEnvs();
 	});
 
 	it("each section asks for its figures on the owner's local day", async () => {
 		// 23:30 in Chicago on December 1: already December 2 in UTC.
-		vi.stubEnv("TZ", "America/Chicago");
 		vi.useFakeTimers({ toFake: ["Date"] });
 		vi.setSystemTime(new Date(2026, 11, 1, 23, 30));
 		leafDays.length = 0;

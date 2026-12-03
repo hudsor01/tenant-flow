@@ -148,14 +148,12 @@ async function screens() {
 // cleanup, and mockReset() returns the mock.
 beforeEach(() => {
 	mockRpc.mockReset();
-	vi.stubEnv("TZ", "America/Chicago");
 	vi.useFakeTimers({ toFake: ["Date"] });
 	vi.setSystemTime(new Date(2026, 11, 1, 23, 30));
 });
 
 afterEach(() => {
 	vi.useRealTimers();
-	vi.unstubAllEnvs();
 });
 
 /** The owner-day RPCs (66.3.1 A1) the generated reports call. */
