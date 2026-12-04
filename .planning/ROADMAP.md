@@ -438,7 +438,7 @@ Plans:
 - [x] 66.4-18-PLAN.md — Property detail Expenses card; category-based read-only Expense Report and CSV
 - [x] 66.4-19-PLAN.md — /expenses page (virtualized list, URL filters, tabs), route gating, nav and Expense Report rename
 - [x] 66.4-20-PLAN.md — Final gates, second local replay, Aikido, validation audit
-- [ ] 66.4-21-PLAN.md — Owner-gated production apply of M4, fidelity, probes, D-31 integration
+- [x] 66.4-21-PLAN.md — Owner-gated production apply of M4, fidelity, probes, D-31 integration
 - [ ] 66.4-22-PLAN.md — Claude in Chrome verification, owner go-ahead PR, CI + perfect-PR loop, post-merge Edge deploys
 **Research flag**: schema shape (widen `expenses` and relax `maintenance_request_id NOT NULL` vs a new table), RLS (expenses has no `owner_user_id` today; it joins through maintenance), and every reader in `src/` and SQL (`get_expense_summary`, `get_financial_overview`, property performance, tax/year-end) must be enumerated before planning.
 **UI hint**: yes
@@ -580,7 +580,7 @@ Phases execute in this order: 52 → 53 → 54 → 55 → 56 → 65 → 66 → 6
 | 66.2 | 39/39 | Complete | 2026-11-09 |
 | 66.3 | 12/12 | Complete | 2026-12-01 |
 | 66.3.1 | 13/13 | Complete | 2026-12-03 |
-| 66.4 | 20/22 | In progress | - |
+| 66.4 | 21/22 | In progress | - |
 | 66.5 | 0/TBD | Not started | - |
 | 66.6 | 0/TBD | Not started | - |
 | 66.7 | 0/TBD | Not started | - |

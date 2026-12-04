@@ -5,12 +5,12 @@ milestone_name: Claims Integrity + Canonical Feature Expansion
 status: executing
 last_updated: "2026-12-04T17:30:00.000Z"
 last_activity: 2026-12-04
-stopped_at: "Phase 66.4 executing on gsd/phase-66.4-record-any-expense (unpushed). Plans 01-20 done 2026-12-04: M1-M3 live in production (plan 13); client (types, expense factory, ExpenseDialog, Recurring tab, property card, Expense Report, /expenses page + nav) done; final gates green, second replay green, Aikido 0 real findings. Next: plan 21 owner-gated M4 (readers) apply, then plan 22 Chrome UAT, PR, merge, Edge deploys."
+stopped_at: "Phase 66.4 on gsd/phase-66.4-record-any-expense (unpushed). Plans 01-21 done 2026-12-04: M1-M4 all live in production (20261204174528, 174655, 175040, 201517), byte-faithful, 6 integration files green. Deployed client shows category slugs on Reports -> Expenses until merge. Next: plan 22 (Chrome UAT, PR on owner go-ahead, perfect-PR, merge, Edge deploys export-report generate-pdf export-user-data)."
 progress:
   total_phases: 22
   completed_phases: 11
   total_plans: 146
-  completed_plans: 144
+  completed_plans: 145
   percent: 99
 ---
 
