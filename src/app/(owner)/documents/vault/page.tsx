@@ -3,7 +3,7 @@ import { ownerPageMetadata } from "#lib/seo/owner-page-metadata";
 
 export const metadata = ownerPageMetadata(
 	"Document Vault",
-	"Search and filter every document attached to your properties, leases, tenants, and maintenance requests.",
+	"Search and filter every document attached to your properties, leases, tenants, maintenance requests, inspections and expenses.",
 );
 
 export default function DocumentsVaultPage() {

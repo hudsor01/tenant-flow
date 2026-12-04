@@ -96,6 +96,32 @@ export function mapDocumentCategoryRow(
 	};
 }
 
+/**
+ * Re-creates the owner's seeded `receipt` category if it is gone (D-21).
+ * The settings UI cannot delete a default category, but the delete policy has
+ * no is_default term, so an API caller can; validate_document_category then
+ * rejects every receipt upload. The payload matches the seed
+ * (seed_default_document_categories). ON CONFLICT DO NOTHING leaves an
+ * existing row (and an owner's renamed label) untouched and needs no UPDATE
+ * grant; the INSERT policy pins owner_user_id to the caller.
+ */
+export async function ensureReceiptCategory(
+	ownerUserId: string,
+): Promise<void> {
+	const supabase = createClient();
+	const { error } = await supabase.from("document_categories").upsert(
+		{
+			owner_user_id: ownerUserId,
+			slug: "receipt",
+			label: "Receipt",
+			sort_order: 20,
+			is_default: true,
+		},
+		{ onConflict: "owner_user_id,slug", ignoreDuplicates: true },
+	);
+	if (error) handlePostgrestError(error, "document categories");
+}
+
 export const documentCategoryQueries = {
 	// Bare-tuple shape matches sibling factories (propertyQueries.all,
 	// tenantQueries.all, etc.) so consumers can do

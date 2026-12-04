@@ -69,6 +69,7 @@ const ENTITY_LABELS: Record<DocumentEntityType, string> = {
 	tenant: "tenant",
 	maintenance_request: "maintenance request",
 	inspection: "inspection",
+	expense: "expense",
 };
 
 export function DocumentsSection({

@@ -84,7 +84,7 @@ export const DOCUMENTS_VAULT_ENTRY: DocumentsHubEntry = {
 	href: "/documents/vault",
 	icon: FolderArchive,
 	description:
-		"Search, filter, and bulk-download every document attached to your properties, leases, tenants, and maintenance requests.",
+		"Search, filter, and bulk-download every document attached to your properties, leases, tenants, maintenance requests, inspections and expenses.",
 };
 
 /**
