@@ -14,8 +14,9 @@
 --     canceled one with no plan; owner A stays active;
 --   - as owner A: owner_can_write() and a property insert;
 --   - as owner B (canceled): owner_can_write(), inserts into properties, units,
---     tenants, leases and vendors, the three owner RPCs that insert as postgres
---     (bulk_import_create_lease, create_application_link, start_lease_ledger),
+--     tenants, leases and vendors, the four owner RPCs that insert as postgres
+--     (bulk_import_create_lease, create_application_link, start_lease_ledger,
+--     create_expense_recurrence),
 --     an upload to tenant-documents and one to avatars, an UPDATE of its
 --     property and a DELETE of its vendor, and the e-sign meter;
 --   - as owner B past_due (dunning grace): a tenant insert;
@@ -136,6 +137,9 @@ begin
        format('select * from public.create_application_link(%L, 30)', v_unit)),
       ('b-start-lease-ledger',
        format('select public.start_lease_ledger(%L, %L, 0)', v_lease, '2026-01-01')),
+      ('b-create-expense-recurrence',
+       format('select public.create_expense_recurrence(%L, null, %L, null, 100, null, %L, current_date, null, current_date)',
+              v_property, 'insurance', 'monthly')),
       ('b-upload-tenant-document',
        format('insert into storage.objects (bucket_id, name, owner) values (%L, %L, %L)',
               'tenant-documents', 'property/' || v_property || '/guard.pdf', v_owner)),

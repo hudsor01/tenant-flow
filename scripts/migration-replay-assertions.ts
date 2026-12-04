@@ -1182,17 +1182,19 @@ interface OwnerFiguresExpectation {
  *   soft-deleted 30 of 2024-04-10 is not in the prior total either. As the
  *   balance sheet asks ('-infinity'..2025-06-30) every expense up to it,
  *   286.00, has no year before it: NULL change and NULL prior period; nor
- *   has 2025-03-01..'infinity', 100 + 50 + 999 = 1149.00. Each call's one
- *   vendor holds all of its total.
+ *   has 2025-03-01..'infinity', 100 + 50 + 999 = 1149.00. Every expense of
+ *   owner B's is on a request and names no category, so the derive trigger
+ *   (_expenses_any_property_cost) files it under repairs: each call's one
+ *   category, repairs, holds all of its total.
  * Expenses, owner C, the year to date (no dates): January 1 of T's year's
- *   300, 12, 3, 2.50 and 20, and T's 20, 357.50, not T+5's 66 (the body before
- *   had no end), against January 1 of the year before .. T a year earlier,
- *   200 + 40 = 240.00: +48.96%. By vendor: Porch Co 320.00 (89.51%), the
- *   vendor the owner named "Other" 20.00 (5.59%), and the three with no
- *   vendor (empty, NULL, spaces) 17.50 (4.90%) under category NULL. The body
- *   before folded two of them (NULL and empty) into "Other", 35.00 under a
- *   vendor's name, and kept the vendor of spaces as a category of its own,
- *   2.50.
+ *   300, 12, 3, 2.50, 20 and 30, and T's 20, 387.50, not T+5's 66 (the body
+ *   before had no end), against January 1 of the year before .. T a year
+ *   earlier, 200 + 40 = 240.00: +61.46%. By category slug (_expense_readers
+ *   groups by expenses.category, largest first; the vendor no longer decides
+ *   it): repairs 357.50 (92.26%), every expense the trigger derived from
+ *   request RC1, whatever its vendor (a named one, "Other", empty, NULL,
+ *   spaces), and supplies 30.00 (7.74%), the one RC1 expense the fixture
+ *   files under supplies itself.
  * Maintenance, owner A: total_cost 200 + 50.50 + 100 + 10 + 30 + 400 =
  *   790.50 (not the soft-deleted 15, nor T+40's 77 or T+1's 5, dated in the
  *   future), on
@@ -1216,9 +1218,9 @@ interface OwnerFiguresExpectation {
  *   it counts L8, on the inactive property). M0-2mo .. M0-1mo+5d holds
  *   200 + 50.50 + 100 + 10 = 360.50 of expenses; from M0 with no end, 30.00,
  *   not T+40's 77 or T+1's 5 (dated in the future). The body before had no
- *   end and counted every expense on owner A's properties, RX's 9.00 of T+200
- *   included: 30 + 77 + 5 + 9 = 121.00 (116.00 on a month's last day, which
- *   has no T+1 row). net_income is the difference. Only those three keys
+ *   end and counted every expense on owner A's properties: 30 + 77 + 5 =
+ *   112.00 (107.00 on a month's last day, which has no T+1 row). net_income
+ *   is the difference. Only those three keys
  *   remain in `overview`, beside `lease_profitability`.
  * Lease profitability (get_financial_overview, 20261110123124), largest net
  *   first. Owner A, M0-2mo .. M0-1mo+5d: L8 on South House (soft-deleted
@@ -1236,8 +1238,11 @@ interface OwnerFiguresExpectation {
  *   2025-07-01 is no lease's (both had ended), nor are 2024's (none had
  *   begun). Not LB1 (nothing in 2025).
  *   2025-03-01 .. 2025-06-30: LB3 -50.00, LB2 -100.00, nothing received.
- *   Owner A, T+199 .. T+201: nothing. RX's 9.00 on T+200 is on N1 while L1
- *   and L3 run, but RX carries owner C's id: no lease of owner A's gets it.
+ *   Owner A, T+199 .. T+201: nothing (no expense is dated then). An expense
+ *   on request RX, which carries owner C's id on owner A's N1, cannot be
+ *   written at all since _expenses_any_property_cost: its derive trigger
+ *   refuses an expense on another account's property (the expenses fixture's
+ *   cross-owner-property-insert proves it).
  */
 const PENDING_AT_MONTH_END: readonly number[] = [
 	1, 1, 1, 1, 1, 1, 1, 2, 4, 4, 4, 3,
@@ -1438,8 +1443,8 @@ export function expectedOwnerFigures(today: string): OwnerFiguresExpectation {
 			"expenses_b_open_ended.total_amount": 1149,
 			"expenses_b_open_ended.year_over_year_change": null,
 			"expenses_b_open_ended.year_over_year_prior_period": null,
-			"expenses_c_year_to_date.total_amount": 357.5,
-			"expenses_c_year_to_date.year_over_year_change": 48.96,
+			"expenses_c_year_to_date.total_amount": 387.5,
+			"expenses_c_year_to_date.year_over_year_change": 61.46,
 			"expenses_c_year_to_date.year_over_year_prior_period": `${Number(today.slice(0, 4)) - 1}-01-01/${yearBeforeYmd(today)}`,
 			"maintenance_a.total_cost": 790.5,
 			"maintenance_a.costed_requests": 4,
@@ -1517,15 +1522,14 @@ export function expectedOwnerFigures(today: string): OwnerFiguresExpectation {
 			})),
 			"dashboard_v2_a.time_series.monthly_revenue_6mo": monthlyRent,
 			"expenses_b_spring_2025.categories": [
-				{ category: "Gate Co", amount: 150, percentage: 100 },
+				{ category: "repairs", amount: 150, percentage: 100 },
 			],
 			"expenses_b_open_ended.categories": [
-				{ category: "Gate Co", amount: 1149, percentage: 100 },
+				{ category: "repairs", amount: 1149, percentage: 100 },
 			],
 			"expenses_c_year_to_date.categories": [
-				{ category: "Porch Co", amount: 320, percentage: 89.51 },
-				{ category: "Other", amount: 20, percentage: 5.59 },
-				{ category: null, amount: 17.5, percentage: 4.9 },
+				{ category: "repairs", amount: 357.5, percentage: 92.26 },
+				{ category: "supplies", amount: 30, percentage: 7.74 },
 			],
 			"maintenance_a.vendor_performance": [
 				{ vendor_name: "Roof Co", total_spend: 400, jobs: 1 },
@@ -1643,9 +1647,8 @@ function hasKey(object: unknown, key: string): boolean {
  * the bodies this PR had before part N extended them), named by what only they
  * return. One line per such marker, so a body left behind is named, never read
  * as an arithmetic slip; a function can be named twice, as production's
- * get_dashboard_stats, get_dashboard_data_v2 and get_expense_summary are (each
- * returns two markers, and migration-replay-assertions.test.ts requires both
- * lines).
+ * get_dashboard_stats and get_dashboard_data_v2 are (each returns two
+ * markers, and migration-replay-assertions.test.ts requires both lines).
  */
 function oldBodyDiagnoses(printed: Record<string, unknown>): string[] {
 	const found: string[] = [];
@@ -1711,23 +1714,6 @@ function oldBodyDiagnoses(printed: Record<string, unknown>): string[] {
 	) {
 		found.push(
 			"get_maintenance_analytics returned total_cost as the literal 0 with no costed_requests, for an owner with 790.50 of maintenance expenses: that is the body before 20261110123122.",
-		);
-	}
-	const ytdCategories = atPath(printed, "expenses_c_year_to_date.categories");
-	if (
-		Array.isArray(ytdCategories) &&
-		ytdCategories.some((row) => {
-			const category = asJsonObject(row);
-			const amount = category?.["amount"];
-			return (
-				category?.["category"] === "Other" &&
-				typeof amount === "number" &&
-				amount > 20
-			);
-		})
-	) {
-		found.push(
-			'get_expense_summary put more than the 20.00 of the vendor the owner named "Other" under "Other": it folded expenses with no vendor into a vendor\'s name. That is the body before 20261110123120 as part Q extends it.',
 		);
 	}
 	if (
@@ -1976,7 +1962,7 @@ export function assertOwnerFiguresComputed(raw: string): AssertionResult {
 	}
 	return {
 		ok: true,
-		message: `the owner figures are computed (owner A: occupancy -25.00 points and scheduled rent -25.26% over ${expected.figures["dashboard_stats_a.units.occupancyChangeWindow"]}, the same in both dashboard functions and their helper; tenants 4 against 3, +33.33%; the occupancy series by the helper's rule, a soft-deleted unit's lease never counted, equal to the helper on every month whose leases hold; the dashboard's 30-day occupancy and scheduled rent series and its 6-month scheduled rent by the same rule, day by day and month by month; owner B's occupancy, revenue and tenant trends with no earlier figure, percentChange null; open maintenance one count in the tile, the trend, each property and get_dashboard_stats (3; 2 against 1, +100%); owners B and C's growth null; expenses +25.00% against 2024-03-01/2024-06-30 and the year to date +48.96%, an expense with no vendor under category NULL, never the vendor "Other"; maintenance 790.50 on 4 requests, 197.63 average, 4 vendors, 12 months; the financial overview's three figures, and each lease's rent received less its expenses, a deleted property's lease listed and an expense on a day two leases ran counted once), every guard refuses another owner, and the helper is no client role's`,
+		message: `the owner figures are computed (owner A: occupancy -25.00 points and scheduled rent -25.26% over ${expected.figures["dashboard_stats_a.units.occupancyChangeWindow"]}, the same in both dashboard functions and their helper; tenants 4 against 3, +33.33%; the occupancy series by the helper's rule, a soft-deleted unit's lease never counted, equal to the helper on every month whose leases hold; the dashboard's 30-day occupancy and scheduled rent series and its 6-month scheduled rent by the same rule, day by day and month by month; owner B's occupancy, revenue and tenant trends with no earlier figure, percentChange null; open maintenance one count in the tile, the trend, each property and get_dashboard_stats (3; 2 against 1, +100%); owners B and C's growth null; expenses +25.00% against 2024-03-01/2024-06-30 and the year to date +61.46%, grouped by category slug largest first (repairs 357.50, supplies 30.00), never by vendor; maintenance 790.50 on 4 requests, 197.63 average, 4 vendors, 12 months; the financial overview's three figures, and each lease's rent received less its expenses, a deleted property's lease listed and an expense on a day two leases ran counted once), every guard refuses another owner, and the helper is no client role's`,
 	};
 }
 
@@ -2275,6 +2261,7 @@ const EXPECTED_WRITE_GUARD_STATEMENTS: Readonly<
 	"b-bulk-import-lease": SUBSCRIPTION_INACTIVE_REFUSAL,
 	"b-create-application-link": SUBSCRIPTION_INACTIVE_REFUSAL,
 	"b-start-lease-ledger": SUBSCRIPTION_INACTIVE_REFUSAL,
+	"b-create-expense-recurrence": SUBSCRIPTION_INACTIVE_REFUSAL,
 	// The storage policy is the boolean owner_can_write(): a plain RLS denial.
 	// Its message (which names the policy) is PostgreSQL's, so only the code
 	// and the absent hint are compared.
@@ -2408,6 +2395,7 @@ const GUARDED_PUBLIC_TABLES: readonly string[] = [
 	"maintenance_requests",
 	"maintenance_request_photos",
 	"expenses",
+	"expense_recurrences",
 	"documents",
 	"inspections",
 	"inspection_rooms",
@@ -2562,7 +2550,7 @@ export function assertSubscriptionWriteGuard(raw: string): AssertionResult {
 	return {
 		ok: true,
 		message:
-			"a canceled non-admin owner is refused every new record (PostgREST inserts and the three owner RPCs with the plan message, an owner-bucket upload by RLS) while it still uploads an avatar, updates and deletes its records; past_due and admins still write; the plan limits and the e-sign meter follow the status; exactly the owner data tables and storage.objects carry the restrictive policy; and both functions' privileges are as written",
+			"a canceled non-admin owner is refused every new record (PostgREST inserts and the four owner RPCs that insert as postgres with the plan message, an owner-bucket upload by RLS) while it still uploads an avatar, updates and deletes its records; past_due and admins still write; the plan limits and the e-sign meter follow the status; exactly the owner data tables and storage.objects carry the restrictive policy; and both functions' privileges are as written",
 	};
 }
 

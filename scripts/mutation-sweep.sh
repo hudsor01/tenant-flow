@@ -157,7 +157,9 @@ mutate "$REPLAY" 'const duplicated = [' 'const duplicated: string[] = []; const 
                  'duplicate-row detection is removed'
 mutate "$REPLAY" 'if (trimmed === "") {' 'if (false) {' \
                  'empty billing-insights output is not reported as a broken fixture'
-mutate "$REPLAY" 'if (parsed === null) {' 'if (false) {' \
+mutate "$REPLAY" 'const parsed = parseJsonObject(trimmed);
+	if (parsed === null) {' 'const parsed = parseJsonObject(trimmed);
+	if (false) {' \
                  'unparseable billing-insights output is compared anyway'
 mutate "$REPLAY" 'if (value === null || typeof value !== "object" || Array.isArray(value)) {' \
                  'if (value === null || typeof value !== "object") {' \
@@ -190,7 +192,13 @@ mutate "$REPLAY" 'if (parsed["guard_refuses_another_owner"] !== true) {' 'if (fa
 mutate "$REPLAY" 'if (parsed["guard_refuses_another_owner"] !== true) {' \
                  'if (parsed["guard_refuses_another_owner"] === false) {' \
                  'an unreported billing-insights guard result passes'
-mutate "$REPLAY" 'if (mismatches.length > 0) {' 'if (false) {' \
+mutate "$REPLAY" '	if (mismatches.length > 0) {
+		return {
+			ok: false,
+			message: `get_billing_insights does not return' '	if (false) {
+		return {
+			ok: false,
+			message: `get_billing_insights does not return' \
                  'billing-insights mismatches are not reported'
 mutate "$REPLAY" 'if (collected + unpaid - credit !== charged) {' 'if (false) {' \
                  'the balance-sheet partition check always passes'
@@ -228,7 +236,7 @@ mutate "$REPLAY" 'if (typeof today !== "string" || trailingStart === null) {' 'i
                  'an unusable today is compared anyway'
 mutate "$REPLAY" 'return at(0) === ymd ? at(days) : null;' 'return at(days);' \
                  'a today that is no calendar day rolls over into a window'
-mutate "$REPLAY" 'shiftYmd(today, -30)' 'shiftYmd(today, -31)' \
+mutate "$REPLAY" '? shiftYmd(today, -30) : null;' '? shiftYmd(today, -31) : null;' \
                  'the trailing window is expected to start a day early'
 mutate "$REPLAY" 'taxRows.length > 0 &&' '' \
                  'an empty tax-year call is called the hard-coded body'
@@ -287,7 +295,11 @@ mutate "$REPLAY" 'Object.entries(EVERY_PROPERTY_LISTED)' 'Object.entries({})' \
                  'the full property list is not checked'
 mutate "$REPLAY" 'if (printed[key] !== value) {' 'if (false) {' \
                  'a property list cut short passes'
-mutate "$REPLAY" 'if (text === "") {' 'if (false) {' \
+mutate "$REPLAY" 'export function assertOwnerFiguresComputed(raw: string): AssertionResult {
+	const text = raw.trim();
+	if (text === "") {' 'export function assertOwnerFiguresComputed(raw: string): AssertionResult {
+	const text = raw.trim();
+	if (false) {' \
                  'empty owner-figures output is not reported as a broken fixture'
 mutate "$REPLAY" 'if (parsedFigures === null) {' 'if (false) {' \
                  'unparseable owner-figures output is compared anyway'
@@ -404,10 +416,6 @@ mutate "$REPLAY" '			tileOpen !== propertyOpen' '			false' \
                  'the open-maintenance tile is not compared with the property rows'
 mutate "$REPLAY" '		["dashboard_v2_a", "dashboard_stats_a"],' '' \
                  'owner A'"'"'s open-maintenance count is not checked'
-mutate "$REPLAY" '				amount > 20' '				amount > 1000' \
-                 'the folded-vendor expense body is not named'
-mutate "$REPLAY" '				category?.["category"] === "Other" &&' '				true &&' \
-                 'the folded-vendor diagnosis names any vendor over 20.00'
 mutate "$REPLAY" 'atPath(printed, "dashboard_v2_a.maintenance_open") === 2 &&' 'false &&' \
                  'the status-open maintenance body is not named'
 mutate "$REPLAY" 'if (typeof tileOpen === "number" && statsOpen !== tileOpen) {' 'if (false) {' \
