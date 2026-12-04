@@ -430,7 +430,7 @@ Plans:
 - [x] 66.4-10-PLAN.md — Category labels in the financial, report and analytics factories; cache buster v19
 - [x] 66.4-11-PLAN.md — Report, analytics and marketing copy by category; lease-profitability note
 - [x] 66.4-12-PLAN.md — Pre-apply gates, local replay of the whole chain, Aikido
-- [ ] 66.4-13-PLAN.md — Owner-gated production apply of M1-M3, fidelity, grants, probes, integration runs
+- [x] 66.4-13-PLAN.md — Owner-gated production apply of M1-M3, fidelity, grants, probes, integration runs
 - [ ] 66.4-14-PLAN.md — Regenerate types; expense write factory and fan-out; maintenance dialog off the direct insert
 - [ ] 66.4-15-PLAN.md — Expense read layer with filters and typed mappers; recurring-rule factory with p_today
 - [ ] 66.4-16-PLAN.md — ExpenseDialog for every entry point with Repeat and the receipts step; maintenance card on it
@@ -580,7 +580,7 @@ Phases execute in this order: 52 → 53 → 54 → 55 → 56 → 65 → 66 → 6
 | 66.2 | 39/39 | Complete | 2026-11-09 |
 | 66.3 | 12/12 | Complete | 2026-12-01 |
 | 66.3.1 | 13/13 | Complete | 2026-12-03 |
-| 66.4 | 12/22 | In progress | - |
+| 66.4 | 13/22 | In progress | - |
 | 66.5 | 0/TBD | Not started | - |
 | 66.6 | 0/TBD | Not started | - |
 | 66.7 | 0/TBD | Not started | - |
