@@ -113,18 +113,28 @@ export function isRecurrenceCapError(error: unknown): boolean {
 	return code === "22023" && message === RECURRENCE_FIRST_DATE_CAP_MESSAGE;
 }
 
-/** Whether a rule will still add entries: active and not past its last date. */
-function isLive(rule: ExpenseRecurrenceRow): boolean {
-	return (
-		rule.active &&
-		(rule.end_date === null || rule.next_due_date <= rule.end_date)
-	);
+/**
+ * Where a rule stands (UI-SPEC S4):
+ *   - `live`: it adds an entry on each due date;
+ *   - `stopped`: the owner stopped it, or its property is soft-deleted, which
+ *     stops its rules (the `_expense_rule_safety.sql` trigger) and which the
+ *     generator skips either way;
+ *   - `ended`: it is past its last date and adds nothing more.
+ */
+export type RecurrenceStatus = "live" | "stopped" | "ended";
+
+export function recurrenceStatus(rule: ExpenseRecurrenceRow): RecurrenceStatus {
+	if (!rule.active || rule.property_status === "inactive") return "stopped";
+	if (rule.end_date !== null && rule.next_due_date > rule.end_date) {
+		return "ended";
+	}
+	return "live";
 }
 
 /** UI-13: live rules by next date, then the rest by most recent change. */
 function compareRules(a: ExpenseRecurrenceRow, b: ExpenseRecurrenceRow) {
-	const aLive = isLive(a);
-	const bLive = isLive(b);
+	const aLive = recurrenceStatus(a) === "live";
+	const bLive = recurrenceStatus(b) === "live";
 	if (aLive !== bLive) return aLive ? -1 : 1;
 	const byDate = aLive
 		? a.next_due_date.localeCompare(b.next_due_date)

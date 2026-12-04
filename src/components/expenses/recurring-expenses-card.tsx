@@ -14,8 +14,11 @@
  * Rows arrive sorted (UI-13): rules that still add entries by their next
  * date, then stopped or ended rules, most recently changed first.
  *
- * Stop is final (UI-14): the database refuses a restart, so a stopped or
- * ended rule offers Edit only, and Stop asks first (UI-21). There is no
+ * Stop is final (UI-14): the database refuses a restart, so a stopped rule
+ * offers Edit only, and Stop asks first (UI-21). An ended rule offers
+ * nothing: it adds no more entries for an edit to change, and the database
+ * refuses a later last date (`_expense_rule_safety.sql`). A rule on a
+ * soft-deleted property is stopped (`recurrenceStatus`). There is no
  * Delete: a rule's entries stay in the owner's expenses either way.
  */
 
@@ -65,6 +68,7 @@ import {
 import {
 	type ExpenseRecurrenceRow,
 	expenseRecurrenceQueries,
+	recurrenceStatus,
 } from "#hooks/api/query-keys/expense-recurrence-keys";
 import { useStopExpenseRecurrenceMutation } from "#hooks/api/use-expense-mutations";
 import { useDeleteFocusReturn } from "#hooks/use-delete-focus-return";
@@ -115,8 +119,9 @@ type RuleState =
 	| { kind: "ended"; endDate: string };
 
 function ruleState(rule: ExpenseRecurrenceRow): RuleState {
-	if (!rule.active) return { kind: "stopped" };
-	if (rule.end_date !== null && rule.next_due_date > rule.end_date) {
+	const status = recurrenceStatus(rule);
+	if (status === "stopped") return { kind: "stopped" };
+	if (status === "ended" && rule.end_date !== null) {
 		return { kind: "ended", endDate: rule.end_date };
 	}
 	return { kind: "active", nextDate: rule.next_due_date };
@@ -367,28 +372,31 @@ function RuleRow({
 				{formatCurrency(rule.amount)}
 			</TableCell>
 			<TableCell className="w-14 py-3 text-right">
-				<DropdownMenu>
-					<DropdownMenuTrigger asChild>
-						<IconButton variant="ghost" label={`Actions for ${name}`}>
-							<MoreHorizontal className="size-4" aria-hidden="true" />
-						</IconButton>
-					</DropdownMenuTrigger>
-					<DropdownMenuContent align="end">
-						<DropdownMenuItem onSelect={() => onEdit(rule)}>
-							<Pencil className="size-4" aria-hidden="true" />
-							Edit recurring expense
-						</DropdownMenuItem>
-						{state.kind === "active" ? (
-							<DropdownMenuItem
-								variant="destructive"
-								onSelect={() => onStop(rule)}
-							>
-								<CircleStop className="size-4" aria-hidden="true" />
-								Stop recurring expense
+				{/* An ended rule has no action (see the file comment). */}
+				{state.kind === "ended" ? null : (
+					<DropdownMenu>
+						<DropdownMenuTrigger asChild>
+							<IconButton variant="ghost" label={`Actions for ${name}`}>
+								<MoreHorizontal className="size-4" aria-hidden="true" />
+							</IconButton>
+						</DropdownMenuTrigger>
+						<DropdownMenuContent align="end">
+							<DropdownMenuItem onSelect={() => onEdit(rule)}>
+								<Pencil className="size-4" aria-hidden="true" />
+								Edit recurring expense
 							</DropdownMenuItem>
-						) : null}
-					</DropdownMenuContent>
-				</DropdownMenu>
+							{state.kind === "active" ? (
+								<DropdownMenuItem
+									variant="destructive"
+									onSelect={() => onStop(rule)}
+								>
+									<CircleStop className="size-4" aria-hidden="true" />
+									Stop recurring expense
+								</DropdownMenuItem>
+							) : null}
+						</DropdownMenuContent>
+					</DropdownMenu>
+				)}
 			</TableCell>
 		</TableRow>
 	);

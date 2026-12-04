@@ -2,9 +2,10 @@
  * 66.4 EXP-03, UI-SPEC S4 (UI-13, UI-14, UI-21): the Recurring tab's card.
  *
  * Pins the loading, error and empty states, each row's lines and columns,
- * the Stopped / Ended badges, that a stopped or ended rule offers no Stop,
- * and the stop confirmation: destructive, sends the rule's id, and returns
- * focus to the card heading.
+ * the Stopped / Ended badges, that a stopped rule offers Edit only and an
+ * ended rule no action, that a rule on a soft-deleted property reads as
+ * stopped, and the stop confirmation: destructive, sends the rule's id, and
+ * returns focus to the card heading.
  */
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -294,12 +295,48 @@ describe("RecurringExpensesCard, rows", () => {
 		).toHaveAttribute("data-variant", "destructive");
 	});
 
-	it.each([
-		["a stopped rule", "HOA dues"],
-		["an ended rule", "Insurance"],
-	])("offers only Edit on %s", async (_label, name) => {
+	it("offers only Edit on a stopped rule", async () => {
 		renderCard();
-		const { menu } = await openActions(name);
+		const { menu } = await openActions("HOA dues");
+		expect(
+			within(menu)
+				.getAllByRole("menuitem")
+				.map((item) => item.textContent),
+		).toEqual(["Edit recurring expense"]);
+	});
+
+	// An ended rule adds no more entries for an edit to change, and the
+	// database refuses a later last date (`_expense_rule_safety.sql`).
+	it("offers no action on an ended rule", async () => {
+		renderCard();
+		const [, , ended] = await bodyRows();
+		if (!ended) throw new Error("three rows expected");
+		expect(within(ended).queryByRole("button")).toBeNull();
+		expect(
+			screen.queryByRole("button", { name: "Actions for Insurance" }),
+		).toBeNull();
+		const cells = within(ended).getAllByRole("cell");
+		expect(cells).toHaveLength(6);
+	});
+
+	// 66.4-22 review finding 6: soft deleting a property stops its rules
+	// (`_expense_rule_safety.sql`); a rule whose property is soft-deleted
+	// never shows as live, even before its `active` flag catches up.
+	it("shows a rule on a soft-deleted property as stopped, with Edit only", async () => {
+		serveRules([
+			rawRule({
+				description: "Duplex mortgage",
+				properties: { name: "Old Duplex", status: "inactive" },
+			}),
+		]);
+		renderCard();
+		const [row] = await bodyRows();
+		if (!row) throw new Error("a row expected");
+		const cells = within(row).getAllByRole("cell");
+		expect(cells[0]).toHaveTextContent("Monthly · Stopped");
+		expect(cells[3]).toHaveTextContent("Stopped");
+		expect(cells[3]).not.toHaveTextContent("Dec 31, 2026");
+		const { menu } = await openActions("Duplex mortgage");
 		expect(
 			within(menu)
 				.getAllByRole("menuitem")

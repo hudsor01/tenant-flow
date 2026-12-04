@@ -34,6 +34,7 @@ import {
 	expenseRecurrenceMutations,
 	expenseRecurrenceQueries,
 	isRecurrenceCapError,
+	recurrenceStatus,
 } from "../query-keys/expense-recurrence-keys";
 
 const PROPERTY = "00000000-0000-4000-8000-0000000000c1";
@@ -162,6 +163,13 @@ describe("expenseRecurrenceQueries.list", () => {
 						end_date: "2026-12-10",
 						next_due_date: "2026-12-10",
 					}),
+					// Active, but its property is soft-deleted: not live.
+					rawRule({
+						id: "deleted-property",
+						next_due_date: "2026-12-01",
+						updated_at: "2026-10-15T00:00:00+00:00",
+						properties: { name: "Old Duplex", status: "inactive" },
+					}),
 				],
 				error: null,
 			}),
@@ -174,6 +182,7 @@ describe("expenseRecurrenceQueries.list", () => {
 			"live-on-last-day",
 			"live-late",
 			"ended",
+			"deleted-property",
 			"stopped-old",
 		]);
 		expect(rows[0]?.unit_number).toBe("2B");
@@ -425,5 +434,49 @@ describe("isRecurrenceCapError", () => {
 		).toBe(false);
 		expect(isRecurrenceCapError(null)).toBe(false);
 		expect(isRecurrenceCapError("22023")).toBe(false);
+	});
+});
+
+// 66.4-22 review finding 6: a rule on a soft-deleted property never reads as
+// live, whatever its `active` flag says.
+describe("recurrenceStatus", () => {
+	async function statusOf(overrides: Record<string, unknown>) {
+		mockFrom.mockReturnValue(
+			createQueryChain({ data: [rawRule(overrides)], error: null }),
+		);
+		const [rule] = await client().query(expenseRecurrenceQueries.list());
+		if (!rule) throw new Error("a rule expected");
+		return recurrenceStatus(rule);
+	}
+
+	it.each([
+		["an active rule", {}, "live"],
+		[
+			"an active rule on its last day",
+			{ end_date: "2026-12-31", next_due_date: "2026-12-31" },
+			"live",
+		],
+		["a stopped rule", { active: false }, "stopped"],
+		[
+			"an active rule on a soft-deleted property",
+			{ properties: { name: "Old Duplex", status: "inactive" } },
+			"stopped",
+		],
+		[
+			"an ended rule on a soft-deleted property",
+			{
+				end_date: "2026-06-30",
+				properties: { name: "Old Duplex", status: "inactive" },
+			},
+			"stopped",
+		],
+		["a rule past its last date", { end_date: "2026-06-30" }, "ended"],
+		[
+			"an active rule on a sold property",
+			{ properties: { name: "Sold Place", status: "sold" } },
+			"live",
+		],
+	])("%s is %s", async (_name, overrides, status) => {
+		expect(await statusOf(overrides)).toBe(status);
 	});
 });
