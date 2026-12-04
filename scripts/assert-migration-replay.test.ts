@@ -98,8 +98,9 @@ function expensesRefusal(
 
 /**
  * The expenses fixture's line on a chain that carries the four expense
- * migrations (see REPLAYED_EXPENSES in the assertions' tests). It has not run
- * against a stack yet, so these are the expected values, not a printed line.
+ * migrations (see REPLAYED_EXPENSES in the assertions' tests): the values the
+ * first local replay printed (66.4-12), in the fixture's label order rather
+ * than the jsonb key order Postgres prints.
  */
 const EXPENSES_LINE = JSON.stringify({
 	"property-expense-insert": {
@@ -178,6 +179,7 @@ const EXPENSES_LINE = JSON.stringify({
 		expense_move_state: "42501",
 		rule_move_state: "42501",
 		orphans_undone: true,
+		triggers_undone: true,
 	},
 	"receipt-upload-a": { state: "00000", visible: 1 },
 	"receipt-upload-b": { state: "42501" },

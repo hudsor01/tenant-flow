@@ -39,9 +39,9 @@
 --     expense is gone;
 --   - as postgres: a property hard delete with a unit, a request cost, a
 --     unit-linked cost and a unit-linked rule with one generated entry
---     (nothing of the property is left), and the cascade's leaf in every
---     trigger order: an expense and a rule whose property is gone take a
---     cascade's SET NULL, and neither may move to another owner's property;
+--     (nothing of the property is left), and an UPDATE of an expense and a
+--     rule whose property is gone (accepted) or that moves either to another
+--     owner's property (refused);
 --   - the recurrences: occurrence dates for a day-31 monthly, a day-30
 --     quarterly and a leap-day yearly rule (as postgres); as A, a rule
 --     starting two months back (three catch-up rows), one starting in ten
@@ -458,20 +458,22 @@ end
 $$;
 
 -- -----------------------------------------------------------------------------
--- As postgres: a property hard delete, and its cascade's leaf in either order
+-- As postgres: a property hard delete, and a write to its orphaned rows
 -- -----------------------------------------------------------------------------
--- Hard-deleting a property fires one cascade per child foreign key, in
--- trigger-name order (the constraint OIDs decide it), each cascade's own
--- cascades first. When the units cascade runs before expenses' and
--- expense_recurrences' property cascades, the units FK's SET NULL updates a
--- unit-linked expense and a unit-linked rule after the property row is gone;
--- when the rule cascade runs first, the rule FK's SET NULL updates its
--- entries. property-hard-delete runs whichever order this database has.
--- property-vanished-update runs the leaf of every order: it deletes a
--- property with session_replication_role = replica (no trigger, RI cascade
--- included, fires), updates the orphans as a cascade would, then undoes it
--- all by raising inside its own block. An UPDATE that moves a row to another
--- property must still be checked.
+-- property-hard-delete deletes a property that has a unit, a request cost, a
+-- unit-linked cost and a unit-linked rule with one generated entry. Postgres
+-- runs every first-level cascade of the delete (units, expenses,
+-- expense_recurrences) before any cascade those cascades queue (the units
+-- FK's and the rule FK's SET NULL), so the expenses and the rule are deleted
+-- by their own property cascades before a SET NULL could update them.
+-- property-vanished-update is the write the triggers' vanished-property
+-- return exists for (an UPDATE that keeps property_id after the property is
+-- gone, which no cascade makes today): with both check triggers set to fire
+-- ALWAYS, it deletes the property under session_replication_role = replica
+-- (so no FK action or FK check fires, and only those two triggers do),
+-- clears the orphaned expense's and rule's unit, tries to move each to owner
+-- B's property (still refused), and undoes all of it, the trigger mode
+-- included, by raising inside its own block.
 do $$
 declare
   v_owner        uuid := current_setting('replay.owner_a')::uuid;
@@ -540,9 +542,11 @@ begin
       values (v_rule5, v_owner, v_pa4, v_ua5, 'utilities', 'Orphan Rule Co', 30, 'monthly',
               current_date + 10, current_date + 10, true);
 
-      perform set_config('session_replication_role', 'replica', true);
+      -- supautils lets postgres SET this parameter, not set_config() it.
+      alter table public.expenses enable always trigger trg_expenses_derive_and_check;
+      alter table public.expense_recurrences enable always trigger trg_expense_recurrences_check;
+      execute 'set local session_replication_role = replica';
       delete from public.properties where id = v_pa4;
-      perform set_config('session_replication_role', 'origin', true);
 
       begin
         update public.expenses set unit_id = null where id = v_eua5;
@@ -569,6 +573,7 @@ begin
         v_rule_move := SQLSTATE;
       end;
 
+      execute 'set local session_replication_role = origin';
       raise exception 'replay: undo the vanished property' using errcode = 'P0001';
     exception when others then
       if SQLERRM <> 'replay: undo the vanished property' then
@@ -578,11 +583,14 @@ begin
     insert into replay_expenses values ('property-vanished-update', jsonb_build_object(
       'state', '00000', 'expense_state', v_expense, 'rule_state', v_rule,
       'expense_move_state', v_expense_move, 'rule_move_state', v_rule_move,
-      'orphans_undone', not exists (select 1 from public.expenses e where e.id = v_eua5)));
+      'orphans_undone', not exists (select 1 from public.expenses e where e.id = v_eua5),
+      'triggers_undone', (select bool_and(t.tgenabled = 'O') from pg_trigger t
+        where t.tgname in ('trg_expenses_derive_and_check', 'trg_expense_recurrences_check'))));
   exception when others then
     insert into replay_expenses values ('property-vanished-update', jsonb_build_object(
       'state', SQLSTATE, 'expense_state', null, 'rule_state', null,
-      'expense_move_state', null, 'rule_move_state', null, 'orphans_undone', null));
+      'expense_move_state', null, 'rule_move_state', null, 'orphans_undone', null,
+      'triggers_undone', null));
   end;
 end
 $$;

@@ -3645,6 +3645,7 @@ const REPLAYED_EXPENSES: Readonly<Record<string, unknown>> = {
 		expense_move_state: "42501",
 		rule_move_state: "42501",
 		orphans_undone: true,
+		triggers_undone: true,
 	},
 	"receipt-upload-a": { state: "00000", visible: 1 },
 	"receipt-upload-b": { state: "42501" },

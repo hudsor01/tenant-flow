@@ -193,15 +193,15 @@ create index idx_expenses_unit_id on public.expenses (unit_id);
 --    request, in either order, and neither may raise; the request's cascade
 --    then deletes the row. The FK still refuses a request that never existed.
 -- c. An UPDATE that keeps property_id when that property no longer exists
---    returns the row unchecked. Hard-deleting a property fires one cascade
---    per child foreign key, in trigger-name order, each cascade's own
---    cascades first; if the units cascade (or M2's rule cascade) runs before
---    expenses_property_id_fkey's, the units FK's set null (or the rule FK's)
---    updates this row after the property row is gone, and the ownership check
---    below would raise 42501 and fail the whole delete. The property's own
---    cascade then deletes the row. Outside a cascade the FK guarantees the
---    property exists, and an INSERT or an UPDATE that changes property_id
---    always gets the full check.
+--    returns the row unchecked, so no write made during a property hard
+--    delete can fail the delete with 42501. Today no write reaches it:
+--    Postgres queues a cascade's own actions (the units FK's or the rule
+--    FK's set null) behind every first-level action of the delete, so
+--    expenses_property_id_fkey's cascade has already deleted the row (the
+--    replay's property-hard-delete case). The return keeps that so if a
+--    later trigger writes an expense during the delete. Outside a delete the
+--    FK guarantees the property exists, and an INSERT or an UPDATE that
+--    changes property_id always gets the full check.
 -- d. Every other write: the property must be owned by the row's owner (42501)
 --    and a unit must be on the row's property (23514). A NULL owner or
 --    property is left to the NOT NULL constraints, which run after this
@@ -373,9 +373,15 @@ create trigger set_expenses_updated_at
 -- its own name on owner_user_id, one policy per operation, to authenticated
 -- only (anon has no expense access). The RESTRICTIVE active-plan INSERT
 -- policy stays as it is and still applies to every insert.
+-- IF EXISTS because the ledger and production differ here: production has
+-- all four (verified 2026-12-03, .planning/phases/66.4-record-any-expense/
+-- prod-baseline/policies.sql), but on a replay from empty
+-- 20260306140000_documents_owner_column.sql drops
+-- get_current_property_owner_id() with CASCADE, which drops the four base
+-- schema policies that called it, so none exists by this file.
 
 -- SELECT: an owner reads only their own expenses.
-drop policy expenses_select_owner on public.expenses;
+drop policy if exists expenses_select_owner on public.expenses;
 create policy expenses_select_owner on public.expenses for select to authenticated
   using (owner_user_id = (select auth.uid()));
 comment on policy expenses_select_owner on public.expenses is
@@ -383,14 +389,14 @@ comment on policy expenses_select_owner on public.expenses is
 
 -- INSERT: the new row must be the caller's. Checked after the BEFORE trigger,
 -- so a request-linked insert is held to the request's owner.
-drop policy expenses_insert_owner on public.expenses;
+drop policy if exists expenses_insert_owner on public.expenses;
 create policy expenses_insert_owner on public.expenses for insert to authenticated
   with check (owner_user_id = (select auth.uid()));
 comment on policy expenses_insert_owner on public.expenses is
   'An owner inserts only expenses whose owner_user_id is the caller; the BEFORE trigger derives it for a request-linked insert first.';
 
 -- UPDATE: only the caller's rows, and they stay the caller's.
-drop policy expenses_update_owner on public.expenses;
+drop policy if exists expenses_update_owner on public.expenses;
 create policy expenses_update_owner on public.expenses for update to authenticated
   using (owner_user_id = (select auth.uid()))
   with check (owner_user_id = (select auth.uid()));
@@ -398,7 +404,7 @@ comment on policy expenses_update_owner on public.expenses is
   'An owner updates only their own expenses and cannot hand one to another account.';
 
 -- DELETE: only the caller's rows.
-drop policy expenses_delete_owner on public.expenses;
+drop policy if exists expenses_delete_owner on public.expenses;
 create policy expenses_delete_owner on public.expenses for delete to authenticated
   using (owner_user_id = (select auth.uid()));
 comment on policy expenses_delete_owner on public.expenses is

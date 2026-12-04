@@ -17,9 +17,9 @@
  *   a bare `auth.uid()` (re-evaluated per row).
  * - Property hard delete: expenses_derive_and_check returns an UPDATE that
  *   keeps property_id unchecked when the property is gone, before its
- *   ownership check, so a units or rule cascade's set null cannot fail the
- *   delete (deferred-items.md); an INSERT, or an UPDATE that changes
- *   property_id, is still checked.
+ *   ownership check, so no write made during the delete can fail it with
+ *   42501; an INSERT, or an UPDATE that changes property_id, is still
+ *   checked. The replay's property-vanished-update case runs that write.
  * - The MCP apply decodes `\uXXXX` text, so the file stays pure ASCII.
  * Planted negatives prove the order check reports each reordering and the
  * vanished-property check each misplaced or widened return.
@@ -249,7 +249,9 @@ describe("M1 (_expenses_any_property_cost.sql)", () => {
 				name,
 			).toBe(expected);
 			expect(code).toMatch(
-				new RegExp(`drop\\s+policy\\s+${name}\\s+on\\s+public\\.expenses\\s*;`),
+				new RegExp(
+					`drop\\s+policy\\s+if\\s+exists\\s+${name}\\s+on\\s+public\\.expenses\\s*;`,
+				),
 			);
 		}
 	});

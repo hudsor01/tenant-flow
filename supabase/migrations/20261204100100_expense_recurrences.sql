@@ -197,11 +197,12 @@ create trigger set_expense_recurrences_updated_at
 --    generator and a postgres write alike.
 -- c. A unit must be on the rule's property (23514).
 -- d. An UPDATE that keeps property_id when that property no longer exists
---    returns the row unchecked: hard-deleting a property can run the units
---    cascade before this table's property cascade, and the units FK's set
---    null then updates a unit-linked rule after the property row is gone (b
---    would raise 42501 and fail the whole delete). The property's own cascade
---    then deletes the rule. Outside a cascade the FK guarantees the property
+--    returns the row unchecked, so no write made during a property hard
+--    delete can fail the delete with 42501 from b. Today no write reaches
+--    it: Postgres queues the units FK's set null behind every first-level
+--    action of the delete, so this table's property cascade has already
+--    deleted the rule. The return keeps that so if a later trigger writes a
+--    rule during the delete. Outside a delete the FK guarantees the property
 --    exists; an INSERT or an UPDATE that changes property_id gets b and c.
 -- SECURITY DEFINER so the property and unit can be read whatever RLS allows
 -- the caller; it compares with NEW.owner_user_id, never the caller.

@@ -570,9 +570,9 @@ mutate "$REPLAY" '"property-hard-delete": {
 		state: "42501",' \
                  'the expenses expectation lets a property hard delete fail mid-cascade'
 mutate "$REPLAY" 'expense_state: "00000",' 'expense_state: "42501",' \
-                 'the expenses expectation refuses a cascade SET NULL on an orphaned expense'
+                 'the expenses expectation refuses an update of an expense whose property is gone'
 mutate "$REPLAY" 'rule_state: "00000",' 'rule_state: "42501",' \
-                 'the expenses expectation refuses a cascade SET NULL on an orphaned rule'
+                 'the expenses expectation refuses an update of a rule whose property is gone'
 mutate "$REPLAY" 'lapsed_owner_rows: 3,' 'lapsed_owner_rows: 0,' \
                  'the expenses expectation lets the generator skip a lapsed owner'
 mutate "$REPLAY" 'lease_expenses: 75,' 'lease_expenses: 1275,' \

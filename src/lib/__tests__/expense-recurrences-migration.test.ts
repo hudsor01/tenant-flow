@@ -24,8 +24,9 @@
  *   (CREATE OR REPLACE keeps production's ACL).
  * - Property hard delete: expense_recurrences_check returns an UPDATE that
  *   keeps property_id unchecked when the property is gone, before its
- *   ownership check, so the units cascade's set null on a unit-linked rule
- *   cannot fail the delete; any other write is still checked.
+ *   ownership check, so no write made during the delete can fail it with
+ *   42501; any other write is still checked. The replay's
+ *   property-vanished-update case runs that write.
  * - The MCP apply decodes `\uXXXX` text, so the file stays pure ASCII.
  * Planted negatives prove each check reports its defect.
  *
