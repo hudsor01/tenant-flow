@@ -1,0 +1,208 @@
+/**
+ * Migration M1 of phase 66.4 (`*_expenses_any_property_cost.sql`), read as
+ * text (V-05).
+ *
+ * The SQL runs only in Postgres (the replay gate and the owner-gated apply),
+ * so this pins the parts that would do harm if they drifted:
+ * - D-05 order: the guard that aborts on an unattributable expense runs
+ *   before any row of public.expenses changes; the backfill runs before
+ *   owner_user_id becomes NOT NULL; the BEFORE trigger is created after the
+ *   backfill, so the backfill never runs through it. A reordered file could
+ *   write wrong owners or fail half-way on production rows.
+ * - T-66.4-07: both new trigger functions are revoked from public, anon and
+ *   authenticated and granted to no one, so neither is callable over RPC.
+ * - T-66.4-09: the RESTRICTIVE expenses_insert_requires_active_plan policy is
+ *   neither dropped nor altered (comments may name it).
+ * - D-07: every policy the file creates keys on `(select auth.uid())`, never
+ *   a bare `auth.uid()` (re-evaluated per row).
+ * - The MCP apply decodes `\uXXXX` text, so the file stays pure ASCII.
+ * Planted negatives prove the order check reports each reordering.
+ *
+ * The file is found by suffix, not version: plan 13 renames it to its
+ * production version. A later migration that replaces M1's trigger or
+ * policies needs its own guard; this one reads M1 only.
+ */
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+
+const MIGRATIONS = join(process.cwd(), "supabase/migrations");
+const M1_SUFFIX = "_expenses_any_property_cost.sql";
+const TRIGGER_FUNCTIONS = [
+	"expenses_derive_and_check",
+	"propagate_maintenance_unit_to_expenses",
+] as const;
+const POLICIES = [
+	["expenses_select_owner", "select"],
+	["expenses_insert_owner", "insert"],
+	["expenses_update_owner", "update"],
+	["expenses_delete_owner", "delete"],
+] as const;
+
+function migrationBySuffix(suffix: string): string {
+	const matches = readdirSync(MIGRATIONS).filter((f) => f.endsWith(suffix));
+	if (matches.length !== 1) {
+		throw new Error(
+			`expected one migration ending ${suffix}, found ${matches.length}`,
+		);
+	}
+	return readFileSync(join(MIGRATIONS, matches[0] as string), "utf8");
+}
+
+/** The SQL with every whole-line `--` comment removed. */
+function withoutComments(sql: string): string {
+	return sql
+		.split("\n")
+		.filter((line) => !line.trimStart().startsWith("--"))
+		.join("\n");
+}
+
+function firstIndex(sql: string, pattern: RegExp): number {
+	const m = sql.match(pattern);
+	return m?.index ?? -1;
+}
+
+/**
+ * Every D-05 ordering defect in `sql` (comment-free): the guard, the first
+ * write to public.expenses, `owner_user_id set not null` and the trigger must
+ * each exist and appear in that order.
+ */
+function orderDefects(sql: string): string[] {
+	const text = withoutComments(sql).toLowerCase();
+	const abort = text.indexOf("backfill aborted");
+	const guard = abort === -1 ? -1 : text.lastIndexOf("do $$", abort);
+	const write = firstIndex(
+		text,
+		/\b(update|insert\s+into|delete\s+from)\s+public\.expenses\b/,
+	);
+	const backfill = firstIndex(text, /\bupdate\s+public\.expenses\b/);
+	const notNull = firstIndex(
+		text,
+		/alter\s+column\s+owner_user_id\s+set\s+not\s+null/,
+	);
+	const trigger = text.indexOf("create trigger trg_expenses_derive_and_check");
+
+	const defects: string[] = [];
+	if (guard === -1) defects.push("no guard block raising 'backfill aborted'");
+	if (backfill === -1) defects.push("no backfill update of public.expenses");
+	if (notNull === -1) defects.push("owner_user_id is never set not null");
+	if (trigger === -1) defects.push("trg_expenses_derive_and_check is missing");
+	if (defects.length > 0) return defects;
+
+	if (write < guard) defects.push("an expenses row changes before the guard");
+	if (notNull < backfill) defects.push("not null comes before the backfill");
+	if (trigger < backfill)
+		defects.push("the trigger exists before the backfill");
+	if (trigger < notNull) defects.push("the trigger comes before not null");
+	return defects;
+}
+
+const GUARD =
+	"do $$ begin if 1 > 0 then raise exception 'backfill aborted: % expenses cannot be attributed', 1; end if; end $$;";
+const BACKFILL = "update public.expenses e set category = 'repairs';";
+const NOT_NULL =
+	"alter table public.expenses alter column owner_user_id set not null;";
+const TRIGGER =
+	"create trigger trg_expenses_derive_and_check before insert or update on public.expenses for each row execute function public.expenses_derive_and_check();";
+
+describe("the order check reports each reordering (negative controls)", () => {
+	it("accepts guard, backfill, not null, trigger", () => {
+		expect(
+			orderDefects([GUARD, BACKFILL, NOT_NULL, TRIGGER].join("\n")),
+		).toEqual([]);
+	});
+
+	it("reports the backfill before the guard", () => {
+		expect(
+			orderDefects([BACKFILL, GUARD, NOT_NULL, TRIGGER].join("\n")),
+		).toEqual(["an expenses row changes before the guard"]);
+	});
+
+	it("reports not null before the backfill", () => {
+		expect(
+			orderDefects([GUARD, NOT_NULL, BACKFILL, TRIGGER].join("\n")),
+		).toEqual(["not null comes before the backfill"]);
+	});
+
+	it("reports the trigger before the backfill", () => {
+		expect(
+			orderDefects([GUARD, TRIGGER, BACKFILL, NOT_NULL].join("\n")),
+		).toEqual([
+			"the trigger exists before the backfill",
+			"the trigger comes before not null",
+		]);
+	});
+
+	it("reports a missing guard, and a guard that exists only in a comment", () => {
+		const body = [BACKFILL, NOT_NULL, TRIGGER].join("\n");
+		expect(orderDefects(body)).toEqual([
+			"no guard block raising 'backfill aborted'",
+		]);
+		expect(orderDefects(`-- ${GUARD}\n${body}`)).toEqual([
+			"no guard block raising 'backfill aborted'",
+		]);
+	});
+});
+
+describe("M1 (_expenses_any_property_cost.sql)", () => {
+	const sql = migrationBySuffix(M1_SUFFIX);
+	const code = withoutComments(sql).toLowerCase();
+
+	it("guards, backfills, sets not null and creates the trigger in that order", () => {
+		expect(orderDefects(sql)).toEqual([]);
+	});
+
+	it.each(TRIGGER_FUNCTIONS)(
+		"revokes %s from public, anon and authenticated and grants it to no one",
+		(fn) => {
+			expect(code).toMatch(
+				new RegExp(
+					`revoke\\s+all\\s+on\\s+function\\s+public\\.${fn}\\(\\)\\s+from\\s+public,\\s*anon,\\s*authenticated\\s*;`,
+				),
+			);
+			expect(code).not.toMatch(new RegExp(`grant\\s[^;]*\\bpublic\\.${fn}\\b`));
+		},
+	);
+
+	it("never touches expenses_insert_requires_active_plan", () => {
+		expect(code).not.toContain("expenses_insert_requires_active_plan");
+	});
+
+	it("re-creates each owner policy on (select auth.uid()) and no other policy", () => {
+		const created = [...code.matchAll(/create\s+policy\s+(\w+)\s[^;]*;/g)];
+		expect(created.map((m) => m[1])).toEqual(POLICIES.map(([name]) => name));
+
+		for (const [name, op] of POLICIES) {
+			const stmt = created.find((m) => m[1] === name)?.[0] ?? "";
+			expect(stmt).toMatch(
+				new RegExp(
+					`on\\s+public\\.expenses\\s+for\\s+${op}\\s+to\\s+authenticated\\b`,
+				),
+			);
+			const predicates =
+				(stmt.match(/\busing\s*\(/g)?.length ?? 0) +
+				(stmt.match(/\bwith\s+check\s*\(/g)?.length ?? 0);
+			const expected = op === "update" ? 2 : 1;
+			expect(predicates, name).toBe(expected);
+			expect(
+				stmt.split("owner_user_id = (select auth.uid())").length - 1,
+				name,
+			).toBe(expected);
+			expect(code).toMatch(
+				new RegExp(`drop\\s+policy\\s+${name}\\s+on\\s+public\\.expenses\\s*;`),
+			);
+		}
+	});
+
+	it("reads auth.uid() only as (select auth.uid())", () => {
+		const bare = code.split("auth.uid()").length - 1;
+		const wrapped = code.split("(select auth.uid())").length - 1;
+		expect(bare).toBeGreaterThan(0);
+		expect(bare).toBe(wrapped);
+	});
+
+	it("is pure ASCII", () => {
+		const nonAscii = [...sql].filter((ch) => (ch.codePointAt(0) ?? 0) > 127);
+		expect(nonAscii).toEqual([]);
+	});
+});
