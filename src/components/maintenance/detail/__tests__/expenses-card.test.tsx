@@ -1,12 +1,15 @@
 /**
- * A-04: the Add Expense dialog shows its amount rules inline under the field
- * (it used to toast "Please enter a valid amount"), and still accepts cents
- * (`expenses.amount` is numeric(10,2) dollars).
+ * The maintenance request's Expenses card records repair costs through the
+ * shared expense dialog (66.4 D-23, UI-17), with the request's property and
+ * unit locked, category Repairs and the assigned vendor as the payee.
  *
- * 66.4 D-23: it saves through the expense factory (`useCreateExpenseMutation`
- * -> `expenseMutations.create`), recording the cost on the request's property
- * and unit as a repair, never through a direct insert of its own; the
- * mutation's callbacks raise the one toast.
+ * Carried over from the retired maintenance-only dialog's test:
+ * A-04: amount rules show inline under the field (never "Please enter a
+ * valid amount" as a toast), and cents are accepted (`expenses.amount` is
+ * numeric(10,2) dollars). QA 2026-11-29 F42: the assigned vendor prefills
+ * the payee, still editable. The save goes through the expense factory
+ * (`useCreateExpenseMutation` -> `expenseMutations.create`), never a direct
+ * insert of the card's own, and the mutation's callbacks raise the one toast.
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -16,7 +19,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createQueryChain } from "#test/mocks/supabase-query-mock";
 import { expectConsole } from "#test/utils/expect-console";
 import { render } from "#test/utils/test-render";
-import { AddExpenseDialog } from "../add-expense-dialog";
+import { ExpensesCard } from "../expenses-card";
 
 const REQUEST = "00000000-0000-4000-8000-0000000000b1";
 const PROPERTY = "00000000-0000-4000-8000-0000000000c1";
@@ -42,6 +45,14 @@ vi.mock("#lib/supabase/get-cached-user", () => ({
 	getCachedUser: async () => ({ id: OWNER }),
 }));
 
+vi.mock("#components/documents/documents-section", () => ({
+	DocumentsSection: (props: { entityId: string; title?: string }) => (
+		<section aria-label={props.title} data-entity-id={props.entityId}>
+			<button type="button">Upload</button>
+		</section>
+	),
+}));
+
 let chain = createQueryChain({ data: { id: EXPENSE }, error: null });
 
 beforeEach(() => {
@@ -57,34 +68,60 @@ function inserted(): unknown[] {
 	return chain.insert?.mock.calls.map((call) => call[0]) ?? [];
 }
 
-async function openDialog(vendorName?: string) {
-	const user = userEvent.setup();
+function renderCard(vendorName: string | null = null) {
 	render(
-		<AddExpenseDialog
+		<ExpensesCard
 			maintenanceId={REQUEST}
 			propertyId={PROPERTY}
 			unitId={UNIT}
 			propertyName="Maple Court"
 			unitNumber="4B"
 			vendorName={vendorName}
+			expenses={[]}
 		/>,
 	);
-	await user.click(screen.getByRole("button", { name: "Add Expense" }));
-	const submit = screen
-		.getAllByRole("button", { name: "Add Expense" })
-		.find((b) => (b as HTMLButtonElement).type === "submit");
-	if (!submit) throw new Error("no submit button");
-	return { user, submit };
 }
 
-describe("AddExpenseDialog", () => {
-	it("names the request's property and unit", async () => {
+async function openDialog(vendorName: string | null = null) {
+	const user = userEvent.setup();
+	renderCard(vendorName);
+	await user.click(screen.getByRole("button", { name: "Add expense" }));
+	return { user, submit: screen.getByRole("button", { name: "Save expense" }) };
+}
+
+describe("ExpensesCard: Add expense", () => {
+	it("offers nothing to add while the request's property is unknown", () => {
+		render(
+			<ExpensesCard
+				maintenanceId={REQUEST}
+				propertyId={null}
+				unitId={UNIT}
+				propertyName={null}
+				unitNumber={null}
+				vendorName={null}
+				expenses={[]}
+			/>,
+		);
+		expect(screen.queryByRole("button", { name: "Add expense" })).toBeNull();
+	});
+
+	it("opens the shared dialog in maintenance mode for the request's property and unit", async () => {
 		await openDialog();
+
+		expect(
+			screen.getByRole("heading", { name: "Add expense" }),
+		).toBeInTheDocument();
 		expect(
 			screen.getByText(
 				"Record a cost for this maintenance request at Maple Court, Unit 4B.",
 			),
 		).toBeInTheDocument();
+		expect(screen.queryByRole("combobox", { name: "Property" })).toBeNull();
+		expect(screen.queryByRole("combobox", { name: "Unit" })).toBeNull();
+		expect(screen.queryByRole("switch")).toBeNull();
+		expect(
+			screen.getByRole("combobox", { name: "Category" }),
+		).toHaveTextContent("Repairs");
 	});
 
 	it("shows a missing amount inline, not as a toast", async () => {
@@ -99,7 +136,7 @@ describe("AddExpenseDialog", () => {
 
 	it("rejects $0 and sub-cent amounts inline", async () => {
 		const { user, submit } = await openDialog();
-		const amount = screen.getByLabelText("Amount *");
+		const amount = screen.getByLabelText("Amount");
 
 		await user.type(amount, "0");
 		await user.click(submit);
@@ -118,7 +155,7 @@ describe("AddExpenseDialog", () => {
 	it("saves a repair with cents on the request's property and unit through the factory", async () => {
 		const { user, submit } = await openDialog();
 
-		await user.type(screen.getByLabelText("Amount *"), "12.34");
+		await user.type(screen.getByLabelText("Amount"), "12.34");
 		await user.click(submit);
 
 		await waitFor(() => expect(toastSuccess).toHaveBeenCalledOnce());
@@ -138,21 +175,25 @@ describe("AddExpenseDialog", () => {
 			}),
 		]);
 		expect(toastError).not.toHaveBeenCalled();
-		// The dialog closed on success.
-		await waitFor(() =>
-			expect(screen.queryByLabelText("Amount *")).not.toBeInTheDocument(),
+		// The dialog moved on to the new expense's receipts.
+		expect(
+			await screen.findByRole("heading", { name: "Attach receipts" }),
+		).toBeInTheDocument();
+		expect(screen.getByRole("region", { name: "Receipts" })).toHaveAttribute(
+			"data-entity-id",
+			EXPENSE,
 		);
 	});
 
-	// QA 2026-11-29 F42: Vendor Name was blank even with a vendor assigned.
-	it("prefills the assigned vendor, still editable", async () => {
+	// QA 2026-11-29 F42: the payee was blank even with a vendor assigned.
+	it("prefills the assigned vendor as the payee, still editable", async () => {
 		const { user, submit } = await openDialog("Ace Plumbing");
-		const vendor = screen.getByLabelText("Vendor Name");
-		expect(vendor).toHaveValue("Ace Plumbing");
+		const payee = screen.getByLabelText("Payee (optional)");
+		expect(payee).toHaveValue("Ace Plumbing");
 
-		await user.clear(vendor);
-		await user.type(vendor, "Ace Plumbing & Drain");
-		await user.type(screen.getByLabelText("Amount *"), "40");
+		await user.clear(payee);
+		await user.type(payee, "Ace Plumbing & Drain");
+		await user.type(screen.getByLabelText("Amount"), "40");
 		await user.click(submit);
 
 		await waitFor(() => expect(toastSuccess).toHaveBeenCalledOnce());
@@ -175,7 +216,7 @@ describe("AddExpenseDialog", () => {
 		const consoleError = expectConsole("error");
 		const { user, submit } = await openDialog();
 
-		await user.type(screen.getByLabelText("Amount *"), "25");
+		await user.type(screen.getByLabelText("Amount"), "25");
 		await user.click(submit);
 
 		await waitFor(() => expect(toastError).toHaveBeenCalledOnce());
@@ -183,7 +224,7 @@ describe("AddExpenseDialog", () => {
 			"You don't have permission to perform this action.",
 		);
 		expect(toastSuccess).not.toHaveBeenCalled();
-		expect(screen.getByLabelText("Amount *")).toBeInTheDocument();
+		expect(screen.getByLabelText("Amount")).toBeInTheDocument();
 		expect(consoleError).toHaveBeenCalledWith(
 			"[mutation] Save expense failed",
 			expect.anything(),
@@ -191,19 +232,15 @@ describe("AddExpenseDialog", () => {
 	});
 });
 
-describe("AddExpenseDialog source", () => {
-	const source = readFileSync(
-		join(
-			process.cwd(),
-			"src/components/maintenance/detail/add-expense-dialog.tsx",
-		),
-		"utf8",
-	);
+describe("ExpensesCard source", () => {
+	const dir = join(process.cwd(), "src/components/maintenance/detail");
 
-	it("has no direct insert and no toast of its own", () => {
+	it("records through the shared dialog, with no insert or toast of its own", () => {
+		const source = readFileSync(join(dir, "expenses-card.tsx"), "utf8");
 		expect(source).not.toMatch(/\.from\(/);
 		expect(source).not.toMatch(/createClient/);
 		expect(source).not.toMatch(/from "sonner"/);
-		expect(source).toMatch(/useCreateExpenseMutation\(\)/);
+		expect(source).toMatch(/<ExpenseDialog\b/);
+		expect(source).toMatch(/mode="maintenance"/);
 	});
 });

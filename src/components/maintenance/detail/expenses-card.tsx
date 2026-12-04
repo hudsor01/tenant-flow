@@ -1,4 +1,9 @@
-import { DollarSign } from "lucide-react";
+"use client";
+
+import { DollarSign, Plus } from "lucide-react";
+import { useState } from "react";
+import { ExpenseDialog } from "#components/expenses/expense-dialog";
+import { Button } from "#components/ui/button";
 import {
 	Card,
 	CardContent,
@@ -9,7 +14,7 @@ import {
 import type { ExpenseCardRow } from "#hooks/api/query-keys/expense-keys";
 import { formatDate } from "#lib/formatters/date";
 import { formatCurrency } from "#lib/utils/currency";
-import { AddExpenseDialog } from "./add-expense-dialog";
+import { expenseCategoryLabel } from "../../../../supabase/functions/_shared/expense-categories";
 
 interface ExpensesCardProps {
 	maintenanceId: string;
@@ -22,7 +27,7 @@ interface ExpensesCardProps {
 	unitId: string;
 	propertyName: string | null;
 	unitNumber: string | null;
-	/** The request's assigned vendor, which prefills a new expense's vendor. */
+	/** The request's assigned vendor, which prefills a new expense's payee. */
 	vendorName: string | null;
 	expenses: ExpenseCardRow[];
 }
@@ -36,12 +41,13 @@ export function ExpensesCard({
 	vendorName,
 	expenses,
 }: ExpensesCardProps) {
+	const [dialogOpen, setDialogOpen] = useState(false);
 	const totalExpenses = expenses.reduce((sum, e) => sum + (e.amount ?? 0), 0);
 
 	return (
 		<Card>
 			{/* The header primitive is a grid, so `flex-row justify-between`
-			    alone did nothing and Add Expense sat under the title; it is a
+			    alone did nothing and Add expense sat under the title; it is a
 			    flex row that wraps (66.2-39 fix round 4, Part 8e). mb-0 below
 			    on each paragraph that ends a block or is a flex item: the base
 			    margin added 16px inside the row or under the empty state. */}
@@ -52,16 +58,32 @@ export function ExpensesCard({
 						Track costs associated with this request
 					</CardDescription>
 				</div>
-				{/* The expense write's fan-out refreshes this card; no refetch prop. */}
+				{/* The shared expense dialog (66.4 D-23, UI-17), with property and
+				    unit locked from the request; the expense write's fan-out
+				    refreshes this card. */}
 				{propertyId === null ? null : (
-					<AddExpenseDialog
-						maintenanceId={maintenanceId}
-						propertyId={propertyId}
-						unitId={unitId}
-						propertyName={propertyName}
-						unitNumber={unitNumber}
-						vendorName={vendorName}
-					/>
+					<>
+						<Button
+							variant="outline"
+							size="sm"
+							className="gap-1.5"
+							onClick={() => setDialogOpen(true)}
+						>
+							<Plus aria-hidden="true" className="size-4" />
+							Add expense
+						</Button>
+						<ExpenseDialog
+							mode="maintenance"
+							maintenanceRequestId={maintenanceId}
+							propertyId={propertyId}
+							unitId={unitId}
+							propertyName={propertyName}
+							unitNumber={unitNumber}
+							vendorName={vendorName}
+							open={dialogOpen}
+							onOpenChange={setDialogOpen}
+						/>
+					</>
 				)}
 			</CardHeader>
 			<CardContent>
@@ -77,20 +99,20 @@ export function ExpensesCard({
 								key={expense.id}
 								className="flex items-center justify-between p-3 rounded-lg border bg-muted/20"
 							>
+								{/* S6: payee, then category and date, then the description.
+								    Tight lines (mb-0): the base p margin would split one row. */}
 								<div>
-									<p className="font-medium">
-										{expense.vendor_name || "Unknown Vendor"}
+									<p className="mb-0 font-medium">
+										{expense.vendor_name || "No payee recorded"}
+									</p>
+									<p className="mb-0 text-xs text-muted-foreground">
+										{`${expenseCategoryLabel(expense.category)} · ${formatDate(expense.expense_date)}`}
 									</p>
 									{expense.description ? (
-										<p className="text-sm text-muted-foreground">
+										<p className="mb-0 mt-1 text-sm text-muted-foreground">
 											{expense.description}
 										</p>
 									) : null}
-									<p className="mb-0 text-sm text-muted-foreground">
-										{expense.expense_date
-											? formatDate(expense.expense_date)
-											: "No date"}
-									</p>
 								</div>
 								<p className="mb-0 shrink-0 font-medium">
 									{formatCurrency(expense.amount ?? 0)}

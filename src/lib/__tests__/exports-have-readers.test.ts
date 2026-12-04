@@ -60,8 +60,6 @@ const EXPENSE_WRITE_HOOK =
 const EXPENSE_RECURRENCE =
 	"the recurring expense rule list and hooks, tested on their own until the 66.4 expense dialog and Recurring tab read them";
 
-const EXPENSE_DIALOG =
-	"the one expense dialog, tested on its own until the 66.4 Expenses cards and page open it";
 const ROTATE_PASSWORD =
 	"the test-account password rotation's allow list, password and .env.local update, pinned by the test (its CLI entry is the only production caller)";
 
@@ -243,12 +241,6 @@ const TEST_SEAMS: readonly Seam[] = [
 		name: "SheetTrigger",
 		reader: "src/components/ui/__tests__/sheet.test.tsx",
 		why: "shadcn's Sheet API, kept whole in the vendored file: the app opens its sheets from state since mobile-nav.tsx, its one caller, went (66.2-26)",
-	},
-	{
-		file: "src/components/expenses/expense-dialog.tsx",
-		name: "ExpenseDialog",
-		reader: "src/components/expenses/__tests__/expense-dialog.test.tsx",
-		why: EXPENSE_DIALOG,
 	},
 	{
 		file: "src/hooks/api/query-keys/expense-recurrence-keys.ts",
