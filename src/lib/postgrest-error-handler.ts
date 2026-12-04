@@ -18,6 +18,17 @@
 import type { PostgrestError } from "@supabase/supabase-js";
 import { captureException } from "#lib/sentry-lazy";
 
+interface PostgrestErrorOptions {
+	/**
+	 * A refusal the caller expects and shows the owner inline (a recurring
+	 * expense's taken date, its first-date cap): thrown, never reported. The
+	 * same predicate goes to `createMutationCallbacks`' `inlineError`, so
+	 * the form shows it and neither layer reports it. Every other error is
+	 * still captured.
+	 */
+	expected?: (error: PostgrestError) => boolean;
+}
+
 /**
  * Handle a PostgREST error by capturing to Sentry and throwing.
  * No user-facing side effects (no toast) — callers handle UI feedback.
@@ -25,16 +36,21 @@ import { captureException } from "#lib/sentry-lazy";
  *
  * @param error - The PostgrestError from a Supabase PostgREST call
  * @param domain - Human-readable domain context (e.g. 'properties', 'tenants')
+ * @param options - `expected`: a refusal thrown without a report
  */
 export function handlePostgrestError(
 	error: PostgrestError,
 	domain: string,
+	options?: PostgrestErrorOptions,
 ): never {
 	// A `.single()` read that found nothing is the page's "not found" state,
 	// not a failure: it is thrown so the query errors and the page renders
 	// its not-found view, but it is not reported. Opening a deleted or
 	// mistyped record put four events in Sentry per visit (2026-11-28).
 	if (isPostgrestNotFound(error)) throw error;
+	// An owner's own input the database refused, which the form shows on
+	// its field: an outcome, not a fault.
+	if (options?.expected?.(error)) throw error;
 
 	captureException(
 		new Error(`PostgREST error in ${domain}: ${error.message}`),

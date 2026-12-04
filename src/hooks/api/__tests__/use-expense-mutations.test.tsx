@@ -74,6 +74,8 @@ vi.mock("#lib/postgrest-error-handler", async (importOriginal) => {
 
 import { createQueryChain } from "#test/mocks/supabase-query-mock";
 import { expectConsole } from "#test/utils/expect-console";
+import { isExpenseDateTaken } from "../query-keys/expense-mutation-options";
+import { isRecurrenceCapError } from "../query-keys/expense-recurrence-keys";
 import {
 	useCreateExpenseMutation,
 	useCreateExpenseRecurrenceMutation,
@@ -443,6 +445,7 @@ describe("expense writes", () => {
 			expect(mockHandlePostgrestError).toHaveBeenCalledWith(
 				DATE_TAKEN,
 				"expenses",
+				{ expected: isExpenseDateTaken },
 			);
 			expect(mockToastError).not.toHaveBeenCalled();
 			expect(mockToastSuccess).not.toHaveBeenCalled();
@@ -462,7 +465,9 @@ describe("expense writes", () => {
 			await expect(
 				result.current.mutateAsync({ ...FORM_VALUES, id: EXPENSE }),
 			).rejects.toBe(error);
-			expect(mockHandlePostgrestError).toHaveBeenCalledWith(error, "expenses");
+			expect(mockHandlePostgrestError).toHaveBeenCalledWith(error, "expenses", {
+				expected: isExpenseDateTaken,
+			});
 			await waitFor(() => expect(mockToastError).toHaveBeenCalledOnce());
 			expect(consoleError).toHaveBeenCalledOnce();
 		});
@@ -607,6 +612,7 @@ describe("recurring expense hooks", () => {
 			expect(mockHandlePostgrestError).toHaveBeenCalledWith(
 				CAP,
 				"recurring expenses",
+				{ expected: isRecurrenceCapError },
 			);
 			expect(mockToastError).not.toHaveBeenCalled();
 			expect(mockToastSuccess).not.toHaveBeenCalled();

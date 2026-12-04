@@ -81,6 +81,9 @@ export interface MutationCallbackConfig<
 	 * taken date). When this returns true the toast is skipped and the error
 	 * is only logged; the form renders its own copy, never the raw message.
 	 * Every other error keeps the one sanitized toast (handleMutationError).
+	 * A mutationFn that reports through `handlePostgrestError` passes the
+	 * same predicate as its `expected`, so the refusal is not captured there
+	 * either.
 	 */
 	inlineError?: (error: unknown) => boolean;
 }

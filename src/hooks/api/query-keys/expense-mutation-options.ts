@@ -67,7 +67,8 @@ function expenseColumns(values: z.infer<typeof expenseFormSchema>) {
  * True for the unique violation (23505) of `expenses_recurrence_date_key`:
  * an edit moved an entry of a recurring expense onto a day that already has
  * one (RESEARCH Pitfall 5). A form shows it inline on its date field through
- * `createMutationCallbacks`' `inlineError` instead of the toast.
+ * `createMutationCallbacks`' `inlineError` instead of the toast, and the
+ * update throws it unreported (`handlePostgrestError`'s `expected`).
  */
 export function isExpenseDateTaken(error: unknown): boolean {
 	if (typeof error !== "object" || error === null) return false;
@@ -125,7 +126,11 @@ export const expenseMutations = {
 					.eq("id", id)
 					.select("id")
 					.single();
-				if (error) handlePostgrestError(error, "expenses");
+				if (error) {
+					handlePostgrestError(error, "expenses", {
+						expected: isExpenseDateTaken,
+					});
+				}
 			},
 		}),
 

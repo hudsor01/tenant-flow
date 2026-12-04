@@ -103,8 +103,9 @@ const RULE_SELECT =
  * True for create_expense_recurrence's refusal of a first date more than 12
  * months before the owner's day (22023 with the cap message): the form
  * shows it on its date field through `createMutationCallbacks`'
- * `inlineError`, not a toast. The RPC's other 22023 (a last date before the
- * first) is false.
+ * `inlineError`, not a toast, and the create throws it unreported
+ * (`handlePostgrestError`'s `expected`). The RPC's other 22023 (a last date
+ * before the first) is false.
  */
 export function isRecurrenceCapError(error: unknown): boolean {
 	if (typeof error !== "object" || error === null) return false;
@@ -186,7 +187,11 @@ export const expenseRecurrenceMutations = {
 						p_today: today,
 					} as CreateExpenseRecurrenceArgs,
 				);
-				if (error) handlePostgrestError(error, "recurring expenses");
+				if (error) {
+					handlePostgrestError(error, "recurring expenses", {
+						expected: isRecurrenceCapError,
+					});
+				}
 				if (typeof data !== "string") {
 					throw new DiagnosticError(
 						"create_expense_recurrence returned no rule id in the PostgREST response",

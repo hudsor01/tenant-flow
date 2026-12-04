@@ -284,9 +284,11 @@ describe("expenseRecurrenceMutations.create", () => {
 				today: "2026-12-04",
 			}),
 		).rejects.toBe(error);
+		// Expected, not reported: the form shows it on its date field.
 		expect(mockHandlePostgrestError).toHaveBeenCalledWith(
 			error,
 			"recurring expenses",
+			{ expected: isRecurrenceCapError },
 		);
 	});
 
