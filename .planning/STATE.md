@@ -5,11 +5,11 @@ milestone_name: Claims Integrity + Canonical Feature Expansion
 status: executing
 last_updated: "2026-12-03T16:40:00.000Z"
 last_activity: 2026-12-03
-stopped_at: "Phase 66.3.1 merged 2026-12-03 as #1154 (34af21437) and closed out in #1155. Phase 66.4 (record any expense) context gathered 2026-12-03 (66.4-CONTEXT.md, 31 decisions, Claude-decided). Next: /gsd:plan-phase 66.4 (research flagged)."
+stopped_at: "Phase 66.3.1 merged 2026-12-03 as #1154 and closed out in #1155. Phase 66.4 (record any expense) planned 2026-12-03: context, research (8 corrections accepted), UI-SPEC approved, 22 plans in 13 waves, checker passed (0 blockers, 4 scope warnings). Two owner-gated production applies: plan 13 (M1-M3 schema, recurrences, receipts) and plan 21 (M4 readers). Next: /gsd:execute-phase 66.4."
 progress:
   total_phases: 22
   completed_phases: 11
-  total_plans: 124
+  total_plans: 146
   completed_plans: 124
   percent: 50
 ---
