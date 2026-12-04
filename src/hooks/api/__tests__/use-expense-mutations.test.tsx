@@ -105,22 +105,29 @@ afterEach(() => {
 
 describe("useExpenses select unwrap", () => {
 	it("unwraps page.data so the hook returns the bare expense array", async () => {
-		// expenseQueries.list queryFn: from→select→neq→order→limit, returns
-		// { data, total }. The hook's select must surface only `data`.
-		const orderChain = { limit: vi.fn() };
-		const neqChain = { order: vi.fn().mockReturnValue(orderChain) };
-		const selectChain = { neq: vi.fn().mockReturnValue(neqChain) };
-		orderChain.limit.mockResolvedValue({
-			data: [
-				{ id: "exp-1", amount: 100.5, expense_date: "2024-01-01" },
-				{ id: "exp-2", amount: 250.25, expense_date: "2024-02-01" },
-			],
-			count: null,
-			error: null,
-		});
-		mockFrom.mockReturnValue({
-			select: vi.fn().mockReturnValue(selectChain),
-		});
+		// expenseQueries.list queryFn returns { data, total }; the hook's select
+		// must surface only `data`.
+		const row = {
+			id: "exp-1",
+			amount: 100.5,
+			description: null,
+			expense_date: "2024-01-01",
+			vendor_name: null,
+			category: "repairs",
+			property_id: "prop-1",
+			unit_id: null,
+			maintenance_request_id: null,
+			recurrence_id: null,
+			status: "active",
+			created_at: null,
+		};
+		mockFrom.mockReturnValue(
+			createQueryChain({
+				data: [row, { ...row, id: "exp-2", amount: 250.25 }],
+				count: 2,
+				error: null,
+			}),
+		);
 
 		const { result } = renderWithClient(() => useExpenses());
 

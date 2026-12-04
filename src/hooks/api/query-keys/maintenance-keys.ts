@@ -27,13 +27,15 @@ import type {
 	MaintenanceRequestUpdateInput,
 } from "#lib/validation/maintenance";
 import type { PaginatedResponse } from "#types/api-contracts";
-import type { ExpenseRecord, MaintenanceRequest } from "#types/core";
+import type { MaintenanceRequest } from "#types/core";
 import type {
 	Vendor,
 	VendorCreateInput,
 	VendorUpdateInput,
 } from "#types/domain";
 import { mutationKeys } from "../mutation-keys";
+import type { ExpenseCardRow } from "./expense-keys";
+import { mapExpenseCardRow } from "./expense-mappers";
 import {
 	type MaintenanceDetailRow,
 	type MaintenanceListRow,
@@ -290,23 +292,27 @@ export const maintenanceQueries = {
 		}),
 
 	/**
-	 * Expenses for a single maintenance request. Soft-deleted rows filtered so
-	 * the detail page agrees with expenseQueries.* + the expenses page.
+	 * Expenses for a single maintenance request, each through the typed
+	 * mapExpenseCardRow boundary (category validated). Soft-deleted rows
+	 * filtered so the detail page agrees with expenseQueries.* + the expenses
+	 * page. Bounded at PostgREST's max_rows like every list read.
 	 */
 	expenses: (id: string) =>
 		queryOptions({
 			queryKey: [...maintenanceQueries.all(), id, "expenses"],
-			queryFn: async (): Promise<ExpenseRecord[]> => {
+			queryFn: async (): Promise<ExpenseCardRow[]> => {
 				const supabase = createClient();
 				const { data, error } = await supabase
 					.from("expenses")
 					.select(
-						"id, amount, description, expense_date, vendor_name, maintenance_request_id, status, created_at",
+						"id, amount, description, expense_date, vendor_name, category, maintenance_request_id, status, created_at",
 					)
 					.neq("status", "inactive")
-					.eq("maintenance_request_id", id);
+					.eq("maintenance_request_id", id)
+					.order("expense_date", { ascending: false })
+					.limit(1000);
 				if (error) handlePostgrestError(error, "expenses");
-				return (data ?? []) as ExpenseRecord[];
+				return (data ?? []).map((row) => mapExpenseCardRow(row));
 			},
 			enabled: !!id,
 		}),

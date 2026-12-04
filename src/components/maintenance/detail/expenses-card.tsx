@@ -6,9 +6,9 @@ import {
 	CardHeader,
 	CardTitle,
 } from "#components/ui/card";
+import type { ExpenseCardRow } from "#hooks/api/query-keys/expense-keys";
 import { formatDate } from "#lib/formatters/date";
 import { formatCurrency } from "#lib/utils/currency";
-import type { ExpenseRecord } from "#types/core";
 import { AddExpenseDialog } from "./add-expense-dialog";
 
 interface ExpensesCardProps {
@@ -24,7 +24,7 @@ interface ExpensesCardProps {
 	unitNumber: string | null;
 	/** The request's assigned vendor, which prefills a new expense's vendor. */
 	vendorName: string | null;
-	expenses: ExpenseRecord[];
+	expenses: ExpenseCardRow[];
 }
 
 export function ExpensesCard({

@@ -385,12 +385,6 @@ const TEST_SEAMS: readonly Seam[] = [
 		why: EXPENSE_CATEGORY_LIST,
 	},
 	{
-		file: "supabase/functions/_shared/expense-categories.ts",
-		name: "isExpenseCategory",
-		reader: "supabase/functions/__tests__/expense-categories.test.ts",
-		why: EXPENSE_CATEGORY_LIST,
-	},
-	{
 		file: "supabase/functions/_shared/financial-analytics-report.ts",
 		name: "FINANCIAL_ANALYTICS_HEADER",
 		reader: "supabase/functions/__tests__/financial-analytics-report.test.ts",
@@ -536,7 +530,7 @@ src/lib/validation/inspections.ts CreateInspectionPhotoInput
 src/lib/validation/lease-wizard.schemas.ts CreateLeaseWizardRequest WizardFormState
 src/lib/validation/leases.ts LeaseCreateFormData LeaseFormValues LeasePaymentSchedule LeaseQuery LeaseRenewal LeaseTermination LeaseWithSignature RejectLease SendForSignature SignLease TransformedLeaseData
 src/lib/validation/maintenance.ts MaintenanceAssignment MaintenanceAssignmentFormData MaintenanceCompletion MaintenanceCostUpdate MaintenanceInspection MaintenanceRequestFormData MaintenanceRequestInput MaintenanceRequestQuery TransformedMaintenanceRequestData maintenanceAssignmentSchema maintenanceCompletionSchema maintenanceCostUpdateSchema maintenanceInspectionSchema maintenanceRequestFormSchema maintenanceRequestInputSchema maintenanceRequestQuerySchema maintenanceRequestSchema maintenanceRequestUpdateSchema transformMaintenanceRequestFormData
-src/lib/validation/properties.ts PropertyAddress PropertyFormData PropertyInput PropertyQuery PropertySold PropertyUpdateFormData TransformedPropertyData propertyAddressSchema propertyInputSchema propertyQuerySchema propertySoldSchema propertyStatsSchema propertyStatusSchema propertyTypeSchema
+src/lib/validation/properties.ts PropertyAddress PropertyFormData PropertyInput PropertyQuery PropertySold PropertyUpdateFormData TransformedPropertyData propertyAddressSchema propertyInputSchema propertyQuerySchema propertySoldSchema propertyStatsSchema propertyTypeSchema
 src/lib/validation/rental-applications.ts RENTAL_APPLICATION_OPTIONAL_KEYS RENTAL_APPLICATION_REQUIRED_KEYS RentalApplicationInput
 src/lib/validation/tenants.ts AddTenant AddTenantRequest BulkDeleteTenants BulkUpdateTenants TenantActiveStatus TenantFormData TenantQuery TenantVerification TransformedTenantData addTenantRequestSchema bulkDeleteTenantsSchema emergencyContactSchema tenantFormSchema tenantInputSchema tenantQuerySchema tenantUpdateSchema tenantVerificationSchema
 src/lib/validation/units.ts TransformedUnitData UnitFormData UnitQuery

@@ -332,10 +332,11 @@ const QUERY_CACHE_KEY = "tenantflow-query-cache";
 // any more; the bump drops those entries instead of leaving them in IndexedDB
 // until the 24-hour max age.
 // v19: get_expense_summary categories are category slugs (labelled from
-// supabase/functions/_shared/expense-categories.ts), and expense list rows
-// carry property_id, unit_id, category and recurrence_id (Phase 66.4). A v18
-// entry would print vendor names as categories and list rows with none of the
-// new fields until the refetch landed.
+// supabase/functions/_shared/expense-categories.ts), expense list rows
+// carry property_id, unit_id, category, recurrence_id, property_status and
+// unit_number, and maintenanceQueries.expenses' rows carry category (Phase
+// 66.4). A v18 entry would print vendor names as categories and list rows
+// with none of the new fields until the refetch landed.
 const QUERY_CACHE_BUSTER = "tenantflow-cache-v19";
 const QUERY_CACHE_MAX_AGE = 1000 * 60 * 60 * 24; // 24 hours
 

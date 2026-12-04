@@ -10,10 +10,16 @@ const row = (overrides: Partial<ExpenseRow> = {}): ExpenseRow => ({
 	description: "Plumbing repair",
 	expense_date: "2026-07-11",
 	vendor_name: "Acme Plumbing",
+	category: "repairs",
+	property_id: "prop-1",
+	unit_id: null,
 	maintenance_request_id: "mr-1",
-	status: "paid",
+	recurrence_id: null,
+	status: "active",
 	created_at: "2026-07-11T00:00:00Z",
 	property_name: "Maple Court",
+	property_status: "active",
+	unit_number: null,
 	...overrides,
 });
 
