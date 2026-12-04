@@ -627,9 +627,9 @@ async function buildFinancialPerformance(
 				...ledgerNote(income, cash),
 			},
 			{
-				heading: "Expenses by Vendor",
+				heading: "Expenses by Category",
 				table: {
-					headers: ["Vendor", "Amount", "% of Expenses"],
+					headers: ["Category", "Amount", "% of Expenses"],
 					rows: financialExpenseRows(financialResult.data, totalExpenses),
 					emptyText: financialResult.available
 						? "No expenses in the period."
@@ -910,7 +910,7 @@ function taxPreparationSections(yearEnd: YearEndSummary): ReportSection[] {
 		{
 			heading: EXPENSES_BY_CATEGORY_SECTION,
 			table: {
-				headers: ["Vendor", "Amount"],
+				headers: ["Category", "Amount"],
 				rows: expenseRows,
 				emptyText: `No expenses in ${yearEnd.year}.`,
 			},

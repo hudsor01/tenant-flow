@@ -176,8 +176,9 @@ describe("the tax documents", () => {
 
 	// TenantFlow does not decide which expenses are deductible: the section
 	// read "Deductible Expenses — Schedule E" over every vendor, marked
-	// deductible, beside "Total Deductions" and "Net Taxable Income".
-	it("list each vendor's expenses with the deductibility note, claiming no deduction", () => {
+	// deductible, beside "Total Deductions" and "Net Taxable Income". Since
+	// 66.4 it lists each expense category, labelled from the shared list.
+	it("list each category's expenses with the deductibility note, claiming no deduction", () => {
 		taxDocuments({
 			status: "ready",
 			documents: {
@@ -193,8 +194,8 @@ describe("the tax documents", () => {
 					netIncome: 50079.75,
 				},
 				expenseCategories: [
-					{ category: "Acme Plumbing", amount: 9000.5, percentage: 80.9 },
-					{ category: "No vendor recorded", amount: 2120, percentage: 19.1 },
+					{ category: "Mortgage interest", amount: 9000.5, percentage: 80.9 },
+					{ category: "Repairs", amount: 2120, percentage: 19.1 },
 				],
 			},
 		});
@@ -213,8 +214,9 @@ describe("the tax documents", () => {
 		const { neutralized, baseline } = computeParagraphCascade(note);
 		expect(baseline.marginBottom).toBe("16px");
 		expect(neutralized.marginBottom).toBe("0px");
-		expect(section).toHaveTextContent("Acme Plumbing");
-		expect(section).toHaveTextContent("No vendor recorded");
+		expect(section).toHaveTextContent("Mortgage interest");
+		expect(section).toHaveTextContent("Repairs");
+		expect(section).not.toHaveTextContent(/vendor/i);
 		expect(screen.getByText("Operating Expenses")).toBeInTheDocument();
 		expect(screen.getByText("Net Income")).toBeInTheDocument();
 		expect(document.body).not.toHaveTextContent(

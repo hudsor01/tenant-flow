@@ -310,8 +310,8 @@ describe("the financial performance export", () => {
 		expect(section(report.sections, "Revenue (charged)").table?.rows).toEqual(
 			statement.revenueItems.map((i) => [i.label, formatCurrency(i.amount)]),
 		);
-		expect(section(report.sections, "Expenses by Vendor").table).toEqual({
-			headers: ["Vendor", "Amount", "% of Expenses"],
+		expect(section(report.sections, "Expenses by Category").table).toEqual({
+			headers: ["Category", "Amount", "% of Expenses"],
 			rows: [["Repairs", "$260.50", "100.0%"]],
 			emptyText: "No expenses in the period.",
 		});
@@ -320,7 +320,7 @@ describe("the financial performance export", () => {
 		expect(report.sections.map((s) => s.heading)).toEqual([
 			"Summary",
 			"Revenue (charged)",
-			"Expenses by Vendor",
+			"Expenses by Category",
 			"Basis of Presentation",
 		]);
 		expect(JSON.stringify(report)).not.toMatch(

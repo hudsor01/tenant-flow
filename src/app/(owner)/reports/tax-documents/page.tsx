@@ -277,16 +277,16 @@ export default function TaxDocumentsPage() {
 						</div>
 					</BlurFade>
 
-					{/* Expenses by vendor: TenantFlow does not decide deductibility. */}
+					{/* Expenses by category: TenantFlow does not decide deductibility. */}
 					{data.expenseCategories.length > 0 && (
 						<BlurFade delay={0.2}>
 							<section
-								aria-labelledby="tax-expenses-by-vendor"
+								aria-labelledby="tax-expenses-by-category"
 								className="bg-card border border-border rounded-lg overflow-hidden mb-6"
 							>
 								<div className="p-4 border-b border-border bg-muted/30">
 									<h3
-										id="tax-expenses-by-vendor"
+										id="tax-expenses-by-category"
 										className="font-medium text-foreground"
 									>
 										{EXPENSES_BY_CATEGORY_SECTION}

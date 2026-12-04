@@ -244,12 +244,14 @@ describe("the tax preparation report", () => {
 		expect(byProperty.table?.rows).toEqual([
 			["Alpha Court", "$2,750.50", "$200.25", "$2,550.25"],
 		]);
-		// get_expense_summary's categories are vendor names (part P): the
-		// section read "Expense by Category" over a "Category" column.
-		expect(
-			report.sections.find((s) => s.heading === "Expenses by Category")?.table
-				?.headers,
-		).toEqual(["Vendor", "Amount"]);
+		// get_expense_summary's categories are category slugs (66.4 D-27),
+		// labelled once by the year-end query: the section lists them under a
+		// Category column (it read "Expense by Category" over vendor names).
+		const byCategory = report.sections.find(
+			(s) => s.heading === "Expenses by Category",
+		);
+		expect(byCategory?.table?.headers).toEqual(["Category", "Amount"]);
+		expect(byCategory?.table?.rows).toEqual([["Repairs", "$200.25"]]);
 		expect(report.sections.map((s) => s.heading)).not.toContain(
 			"Expense by Category",
 		);
