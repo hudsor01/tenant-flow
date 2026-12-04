@@ -59,6 +59,7 @@ on:
       - scripts/migration-replay-blog-banlist.sql
       - scripts/migration-replay-subscription-write-guard.sql
       - scripts/migration-replay-local-day-and-trim.sql
+      - scripts/migration-replay-expenses.sql
       # The negative controls, and the shared result module: a change that
       # weakens a control has to run the gate it guards. (The result module's
       # own controls are in scripts/assertion-result.test.ts, because a green
@@ -315,6 +316,28 @@ jobs:
             -v ON_ERROR_STOP=1 < scripts/migration-replay-local-day-and-trim.sql)
           printf '%s\n' "$result"
           bun scripts/assert-migration-replay.ts local-day-and-trim <<<"$result"
+
+      - name: Assert an owner records any property expense, once, in every reader
+        run: |
+          set -euo pipefail
+          # Phase 66.4's four expense migrations (_expenses_any_property_cost,
+          # _expense_recurrences, _expense_receipts, _expense_readers) let an
+          # owner record a cost on a property with no maintenance request. The
+          # BEFORE trigger must still derive the deployed client's maintenance
+          # insert, which sends request columns only; the recurrences must
+          # generate when due and never re-create an entry the owner deleted;
+          # and each reader must count an expense once, with maintenance spend
+          # limited to request-linked costs. The fixture seeds properties,
+          # units, tenants and a maintenance request for each of the seeded
+          # owners A and B (so it runs after the cast step), exercises every
+          # write path, owner isolation, the recurrences, the receipt storage
+          # branch and the readers as the authenticated role, prints ONE JSON
+          # line and rolls back. The expected outcome of every case lives in
+          # scripts/migration-replay-assertions.ts. A herestring, as above.
+          result=$(docker exec -i supabase_db_tenant-flow psql -U postgres -X -q -t -A \
+            -v ON_ERROR_STOP=1 < scripts/migration-replay-expenses.sql)
+          printf '%s\n' "$result"
+          bun scripts/assert-migration-replay.ts expenses <<<"$result"
 
       - name: Stop the stack
         if: always()

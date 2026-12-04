@@ -520,6 +520,53 @@ mutate "$REPLAY" '		anon: false,
 mutate "$REPLAY" 'if (localDayMismatches.length > 0) {' 'if (false) {' \
                  'a local-day-and-trim mismatch passes'
 
+mutate "$REPLAY" 'if (expensesText === "") {' 'if (false) {' \
+                 'empty expenses output is not reported as a broken fixture'
+mutate "$REPLAY" 'if (expensesParsed === null) {' 'if (false) {' \
+                 'unparseable expenses output is compared anyway'
+mutate "$REPLAY" 'oldClient?.["state"] === "23502" ||' 'false ||' \
+                 'the old-client expense insert refused by NOT NULL is not named'
+mutate "$REPLAY" '|| oldClient?.["state"] === "42501") {' '|| false) {' \
+                 'the old-client expense insert refused by the policy is not named'
+mutate "$REPLAY" 'if (isPositiveCount(readers?.["maintenance_delta"])) {' 'if (false) {' \
+                 'maintenance spend that counts a property expense is not named'
+mutate "$REPLAY" 'return typeof value === "number" && value > 0;' \
+                 'return typeof value === "number" && value > 1;' \
+                 'the expenses named defects ignore a count of one'
+mutate "$REPLAY" 'noResurrect !== null &&' 'false &&' \
+                 'the generator re-creating a deleted occurrence is not named'
+mutate "$REPLAY" '(noResurrect["status"] === "active" ||' '(false ||' \
+                 'the generator diagnosis ignores a reactivated soft-deleted occurrence'
+mutate "$REPLAY" 'isPositiveCount(noResurrect["first"]) ||' 'false ||' \
+                 'the generator diagnosis ignores a first run that inserted'
+mutate "$REPLAY" 'isPositiveCount(noResurrect["hard_deleted_rows"]) ||' 'false ||' \
+                 'the generator diagnosis ignores a hard-deleted occurrence brought back'
+mutate "$REPLAY" 'isPositiveCount(noResurrect["second"]))' 'false)' \
+                 'the generator diagnosis ignores a second run that inserted'
+mutate "$REPLAY" 'Object.entries(EXPECTED_EXPENSES)' 'Object.entries({})' \
+                 'no expenses case is compared'
+mutate "$REPLAY" 'return { state, constraint, message };' 'return { state };' \
+                 'an expense refusal is compared by SQLSTATE alone, not by the guard'
+mutate "$REPLAY" 'unit_is_ua1: true,
+		category: "repairs",' 'unit_is_ua1: true,
+		category: null,' \
+                 'the expenses expectation lets the old-client insert go uncategorised'
+mutate "$REPLAY" '"b-select-a": { state: "00000", rows: 0 },' \
+                 '"b-select-a": { state: "00000", rows: 1 },' \
+                 'the expenses expectation lets owner B read owner A expenses'
+mutate "$REPLAY" '"receipt-upload-b": { state: "42501" },' \
+                 '"receipt-upload-b": { state: "00000" },' \
+                 'the expenses expectation lets owner B upload to owner A receipts'
+mutate "$REPLAY" 'lapsed_owner_rows: 3,' 'lapsed_owner_rows: 0,' \
+                 'the expenses expectation lets the generator skip a lapsed owner'
+mutate "$REPLAY" 'lease_expenses: 75,' 'lease_expenses: 1275,' \
+                 'the expenses expectation charges a lease the whole-property cost'
+mutate "$REPLAY" '"privileges-generate_recurring_expenses": localDayExecute(false),' \
+                 '"privileges-generate_recurring_expenses": localDayExecute(true),' \
+                 'the expenses expectation lets an owner run the generator'
+mutate "$REPLAY" 'if (expensesMismatches.length > 0) {' 'if (false) {' \
+                 'an expenses mismatch passes'
+
 section "platform-config assertions"
 mutate "$PLATFORM" 'if (missing.length === 0 && unexpected.length === 0) {' 'if (true) {' \
                    'required-check drift always passes'
@@ -657,6 +704,9 @@ mutate "$REPLAY_CLI" 'finish(assertBlogBanlistGate(readFileSync(0, "utf8")));' \
 mutate "$REPLAY_CLI" 'finish(assertLocalDayAndTrim(readFileSync(0, "utf8")));' \
                      'finish({ ok: true, message: "local-day-and-trim" });' \
                      'the replay CLI ignores the local-day-and-trim input'
+mutate "$REPLAY_CLI" 'finish(assertExpenses(readFileSync(0, "utf8")));' \
+                     'finish({ ok: true, message: "expenses" });' \
+                     'the replay CLI ignores the expenses input'
 
 if [ "$LIST" = 1 ]; then
   if [ "$ran" -eq 0 ]; then echo "shard $SHARD/$SHARDS holds none of the $row rows"; exit 1; fi

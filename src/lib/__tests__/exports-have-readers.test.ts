@@ -56,9 +56,6 @@ const EXPENSE_CATEGORY_LIST =
 const EXPENSE_FORM_SCHEMA =
 	"the expense form schemas, tested on their own until the 66.4 expense dialogs read them";
 
-const EXPENSES_REPLAY_VERDICT =
-	"the expenses replay verdict, tested on its own until plan 66.4-07 wires it into scripts/assert-migration-replay.ts";
-
 const ROTATE_PASSWORD =
 	"the test-account password rotation's allow list, password and .env.local update, pinned by the test (its CLI entry is the only production caller)";
 
@@ -128,12 +125,6 @@ const TEST_SEAMS: readonly Seam[] = [
 		name: "EXPECTED_BLOG_BANLIST",
 		reader: "scripts/migration-replay-assertions.test.ts",
 		why: REPLAY,
-	},
-	{
-		file: "scripts/migration-replay-assertions.ts",
-		name: "assertExpenses",
-		reader: "scripts/migration-replay-assertions.test.ts",
-		why: EXPENSES_REPLAY_VERDICT,
 	},
 	{
 		file: "src/app/(owner)/reports/balance-sheet/balance-sheet-csv.ts",

@@ -72,6 +72,173 @@ const LOCAL_DAY_LINE =
 /** What the replay's subscription write-guard fixture printed (see the assertions' tests). */
 const GUARD_LINE = String.raw`{"a-can-write": {"value": true}, "a-insert-property": {"hint": null, "state": "00000", "message": null}, "admin-can-write": {"value": true}, "admin-insert-property": {"hint": null, "state": "00000", "message": null}, "b-bulk-import-lease": {"hint": "subscription_inactive", "state": "42501", "message": "Your plan is inactive. Choose a plan to add new records."}, "b-can-write": {"value": false}, "b-create-application-link": {"hint": "subscription_inactive", "state": "42501", "message": "Your plan is inactive. Choose a plan to add new records."}, "b-delete-vendor": {"rows": 1, "state": "00000"}, "b-esign-usage": {"cap": 0, "used": 0, "unlimited": false}, "b-insert-lease": {"hint": "subscription_inactive", "state": "42501", "message": "Your plan is inactive. Choose a plan to add new records."}, "b-insert-property": {"hint": "subscription_inactive", "state": "42501", "message": "Your plan is inactive. Choose a plan to add new records."}, "b-insert-tenant": {"hint": "subscription_inactive", "state": "42501", "message": "Your plan is inactive. Choose a plan to add new records."}, "b-insert-unit": {"hint": "subscription_inactive", "state": "42501", "message": "Your plan is inactive. Choose a plan to add new records."}, "b-insert-vendor": {"hint": "subscription_inactive", "state": "42501", "message": "Your plan is inactive. Choose a plan to add new records."}, "b-past-due-esign-usage": {"cap": 0, "used": 0, "unlimited": false}, "b-past-due-insert-tenant": {"hint": null, "state": "00000", "message": null}, "b-start-lease-ledger": {"hint": "subscription_inactive", "state": "42501", "message": "Your plan is inactive. Choose a plan to add new records."}, "b-update-property": {"rows": 1, "state": "00000"}, "b-upload-avatar": {"hint": null, "state": "00000", "message": null}, "b-upload-tenant-document": {"hint": null, "state": "42501", "message": "new row violates row-level security policy \"objects_insert_requires_active_plan\" for table \"objects\""}, "esign-active-growth": {"cap": 25, "used": 0, "unlimited": false}, "esign-active-max": {"cap": 25, "used": 0, "unlimited": true}, "esign-active-starter": {"cap": 0, "used": 0, "unlimited": false}, "esign-canceled-growth": {"cap": 0, "used": 0, "unlimited": false}, "esign-expired-no-plan": {"cap": 0, "used": 0, "unlimited": false}, "esign-no-status-growth": {"cap": 0, "used": 0, "unlimited": false}, "esign-past-due-max": {"cap": 0, "used": 0, "unlimited": false}, "esign-trialing-growth-price": {"cap": 25, "used": 0, "unlimited": false}, "esign-trialing-max-price": {"cap": 25, "used": 0, "unlimited": true}, "esign-trialing-no-plan": {"cap": 0, "used": 0, "unlimited": false}, "limits-active-growth": {"units": 100, "is_admin": false, "properties": 20, "storage_gb": 50}, "limits-active-max": {"units": -1, "is_admin": false, "properties": -1, "storage_gb": -1}, "limits-active-starter": {"units": 25, "is_admin": false, "properties": 5, "storage_gb": 10}, "limits-admin": {"units": 5, "is_admin": true, "properties": 1, "storage_gb": -1}, "limits-canceled-growth": {"units": 5, "is_admin": false, "properties": 1, "storage_gb": 1}, "limits-canceled-max": {"units": 5, "is_admin": false, "properties": 1, "storage_gb": 1}, "limits-expired-no-plan": {"units": 5, "is_admin": false, "properties": 1, "storage_gb": 1}, "limits-no-status-growth": {"units": 5, "is_admin": false, "properties": 1, "storage_gb": 1}, "limits-past-due-max": {"units": -1, "is_admin": false, "properties": -1, "storage_gb": -1}, "limits-trialing-growth-price": {"units": 100, "is_admin": false, "properties": 20, "storage_gb": 50}, "limits-trialing-max-price": {"units": -1, "is_admin": false, "properties": -1, "storage_gb": -1}, "limits-trialing-no-plan": {"units": 5, "is_admin": false, "properties": 1, "storage_gb": 1}, "policies": {"public.units": {"check": "( SELECT assert_owner_can_write() AS assert_owner_can_write)", "roles": ["authenticated"], "command": "a", "permissive": false}, "public.leases": {"check": "( SELECT assert_owner_can_write() AS assert_owner_can_write)", "roles": ["authenticated"], "command": "a", "permissive": false}, "public.reports": {"check": "( SELECT assert_owner_can_write() AS assert_owner_can_write)", "roles": ["authenticated"], "command": "a", "permissive": false}, "public.tenants": {"check": "( SELECT assert_owner_can_write() AS assert_owner_can_write)", "roles": ["authenticated"], "command": "a", "permissive": false}, "public.vendors": {"check": "( SELECT assert_owner_can_write() AS assert_owner_can_write)", "roles": ["authenticated"], "command": "a", "permissive": false}, "public.expenses": {"check": "( SELECT assert_owner_can_write() AS assert_owner_can_write)", "roles": ["authenticated"], "command": "a", "permissive": false}, "storage.objects": {"check": "((bucket_id <> ALL (ARRAY['tenant-documents'::text, 'property-images'::text, 'maintenance-photos'::text, 'inspection-photos'::text])) OR ( SELECT owner_can_write() AS owner_can_write))", "roles": ["authenticated"], "command": "a", "permissive": false}, "public.documents": {"check": "( SELECT assert_owner_can_write() AS assert_owner_can_write)", "roles": ["authenticated"], "command": "a", "permissive": false}, "public.properties": {"check": "( SELECT assert_owner_can_write() AS assert_owner_can_write)", "roles": ["authenticated"], "command": "a", "permissive": false}, "public.inspections": {"check": "( SELECT assert_owner_can_write() AS assert_owner_can_write)", "roles": ["authenticated"], "command": "a", "permissive": false}, "public.rent_charges": {"check": "( SELECT assert_owner_can_write() AS assert_owner_can_write)", "roles": ["authenticated"], "command": "a", "permissive": false}, "public.lease_tenants": {"check": "( SELECT assert_owner_can_write() AS assert_owner_can_write)", "roles": ["authenticated"], "command": "a", "permissive": false}, "public.rent_receipts": {"check": "( SELECT assert_owner_can_write() AS assert_owner_can_write)", "roles": ["authenticated"], "command": "a", "permissive": false}, "public.property_images": {"check": "( SELECT assert_owner_can_write() AS assert_owner_can_write)", "roles": ["authenticated"], "command": "a", "permissive": false}, "public.inspection_rooms": {"check": "( SELECT assert_owner_can_write() AS assert_owner_can_write)", "roles": ["authenticated"], "command": "a", "permissive": false}, "public.inspection_photos": {"check": "( SELECT assert_owner_can_write() AS assert_owner_can_write)", "roles": ["authenticated"], "command": "a", "permissive": false}, "public.maintenance_requests": {"check": "( SELECT assert_owner_can_write() AS assert_owner_can_write)", "roles": ["authenticated"], "command": "a", "permissive": false}, "public.maintenance_request_photos": {"check": "( SELECT assert_owner_can_write() AS assert_owner_can_write)", "roles": ["authenticated"], "command": "a", "permissive": false}, "public.document_template_definitions": {"check": "( SELECT assert_owner_can_write() AS assert_owner_can_write)", "roles": ["authenticated"], "command": "a", "permissive": false}}, "privileges-assert_owner_can_write": {"acl": "{postgres=X/postgres,service_role=X/postgres,authenticated=X/postgres}", "config": ["search_path=public"], "volatility": "s", "security_definer": true}, "privileges-owner_can_write": {"acl": "{postgres=X/postgres,service_role=X/postgres,authenticated=X/postgres}", "config": ["search_path=public"], "volatility": "s", "security_definer": true}}`;
 
+/** An EXECUTE row of the expenses fixture's `privileges-*` labels. */
+function expensesExecute(authenticated: boolean): Record<string, boolean> {
+	return {
+		exists: true,
+		public: false,
+		anon: false,
+		authenticated,
+		service_role: true,
+	};
+}
+
+/** A write the expenses fixture expects refused. */
+function expensesRefusal(
+	state: string,
+	constraint: string | null,
+	message: string,
+): Record<string, string | null> {
+	return { state, constraint, message };
+}
+
+/**
+ * The expenses fixture's line on a chain that carries the four expense
+ * migrations (see REPLAYED_EXPENSES in the assertions' tests). It has not run
+ * against a stack yet, so these are the expected values, not a printed line.
+ */
+const EXPENSES_LINE = JSON.stringify({
+	"property-expense-insert": {
+		state: "00000",
+		category: "insurance",
+		unit_is_null: true,
+	},
+	"old-client-insert": {
+		state: "00000",
+		owner_is_a: true,
+		property_is_pa1: true,
+		unit_is_ua1: true,
+		category: "repairs",
+	},
+	"mismatched-property-insert": expensesRefusal(
+		"42501",
+		null,
+		"The expense must match its maintenance request",
+	),
+	"cross-owner-property-insert": expensesRefusal(
+		"42501",
+		null,
+		"Cannot record an expense on a property owned by a different account",
+	),
+	"foreign-unit-insert": expensesRefusal(
+		"23514",
+		null,
+		"The unit is not on this property",
+	),
+	"foreign-request-insert": expensesRefusal(
+		"42501",
+		null,
+		'new row violates row-level security policy for table "expenses"',
+	),
+	"amount-zero-insert": expensesRefusal(
+		"23514",
+		"expenses_amount_positive_check",
+		'new row for relation "expenses" violates check constraint "expenses_amount_positive_check"',
+	),
+	"bad-category-insert": expensesRefusal(
+		"23514",
+		"expenses_category_check",
+		'new row for relation "expenses" violates check constraint "expenses_category_check"',
+	),
+	"b-select-a": { state: "00000", rows: 0 },
+	"b-update-a": { state: "00000", rows: 0 },
+	"b-delete-a": { state: "00000", rows: 0 },
+	"lapsed-insert": {
+		state: "42501",
+		message: "Your plan is inactive. Choose a plan to add new records.",
+		hint: "subscription_inactive",
+	},
+	"request-unit-move": {
+		state: "00000",
+		rows: 1,
+		unit_is_ua2: true,
+		property_is_pa2: true,
+	},
+	"unit-hard-delete": {
+		state: "00000",
+		request_expenses: 0,
+		property_expense_kept: true,
+		property_expense_unit_is_null: true,
+	},
+	"receipt-upload-a": { state: "00000", visible: 1 },
+	"receipt-upload-b": { state: "42501" },
+	"receipt-select-b": { state: "00000", rows: 0 },
+	"receipt-owner": { state: "00000", is_owner_a: true },
+	"orphan-cleanup": { state: "00000", orphan_kept: false, live_kept: true },
+	"occurrence-dates": {
+		state: "00000",
+		monthly: "2026-01-31,2026-02-28,2026-03-31,2026-04-30",
+		quarterly: "2025-11-30,2026-02-28,2026-05-30",
+		yearly: "2024-02-29,2025-02-28,2026-02-28",
+	},
+	"create-catch-up": {
+		state: "00000",
+		rows: 3,
+		months: "-2,-1,0",
+		days: "1,1,1",
+		next_due_month: 1,
+		next_due_day: 1,
+	},
+	"create-future": { state: "00000", rows: 0, next_due_offset: 10 },
+	"create-cap": {
+		state: "22023",
+		message: "The first date can be at most 12 months ago.",
+	},
+	"create-cross-owner": { state: "42501", message: "Access denied" },
+	"create-anon": { state: "42501" },
+	"direct-rule-insert": { state: "42501" },
+	"rule-update-amount": { state: "00000", rows: 1 },
+	"rule-update-frequency": { state: "42501" },
+	"rule-reactivate": {
+		stop_rows: 1,
+		state: "42501",
+		message: "A stopped recurring expense cannot be restarted",
+	},
+	"b-select-rule": { state: "00000", rows: 0 },
+	"b-squat-recurrence": { state: "42501" },
+	"generator-no-resurrect": {
+		state: "00000",
+		first: 0,
+		second: 0,
+		status: "inactive",
+		rows_on_date: 1,
+		hard_deleted_rows: 0,
+		next_due_month: 1,
+		next_due_day: 1,
+	},
+	"generator-catch-up": {
+		state: "00000",
+		first: 6,
+		second: 0,
+		active_rows: 3,
+		stopped_rows: 0,
+		ended_rows: 0,
+		inactive_property_rows: 0,
+		lapsed_owner_rows: 3,
+	},
+	"generator-auth": { state: "42501" },
+	"privileges-create_expense_recurrence": expensesExecute(true),
+	"privileges-generate_recurring_expenses": expensesExecute(false),
+	"privileges-expenses_derive_and_check": expensesExecute(false),
+	"privileges-propagate_maintenance_unit_to_expenses": expensesExecute(false),
+	"privileges-expense_recurrences_check": expensesExecute(false),
+	"privileges-expenses_check_recurrence_owner": expensesExecute(false),
+	"privileges-expense_occurrence_date": expensesExecute(false),
+	"readers-once": {
+		state: "00000",
+		summary_total: 1305,
+		summary_insurance: 1200,
+		summary_utilities: 75,
+		overview_total: 1305,
+		monthly: 1305,
+		property_pa1: 1275,
+		maintenance_total: 50,
+		maintenance_delta: 0,
+		lease_expenses: 75,
+		lease_rows: 1,
+	},
+});
+
 describe("exit codes", () => {
 	it("exits 0 and annotates nothing when the chain is complete", () => {
 		const { status, out } = run(["applied", "348", "348"]);
@@ -257,6 +424,35 @@ describe("exit codes", () => {
 		const { status, out } = run(["local-day-and-trim"], "");
 		expect(status).toBe(1);
 		expect(out).toContain("empty local-day-and-trim output");
+	});
+
+	it("exits 0 on the expenses line the four expense migrations should print", () => {
+		const { status, out } = run(["expenses"], `${EXPENSES_LINE}\n`);
+		expect(status).toBe(0);
+		expect(out).not.toContain("::error::");
+	});
+
+	it("exits 1 when the deployed client's maintenance expense insert is refused", () => {
+		const line = JSON.parse(EXPENSES_LINE);
+		line["old-client-insert"] = {
+			state: "23502",
+			owner_is_a: null,
+			property_is_pa1: null,
+			unit_is_ua1: null,
+			category: null,
+		};
+		const { status, out } = run(["expenses"], `${JSON.stringify(line)}\n`);
+		expect(status).toBe(1);
+		expect(out).toContain("::error::");
+		expect(out).toContain(
+			"the deployed client's maintenance expense insert is refused",
+		);
+	});
+
+	it("exits 1 when the expenses fixture printed nothing", () => {
+		const { status, out } = run(["expenses"], "");
+		expect(status).toBe(1);
+		expect(out).toContain("empty expenses output");
 	});
 
 	it("exits 2 on misuse, which is neither a pass nor a gate failure", () => {
