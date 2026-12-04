@@ -19,6 +19,7 @@ import { ownerDashboardKeys } from "./query-keys/owner-dashboard-keys";
 import { propertyQueries } from "./query-keys/property-keys";
 // Import query keys from separate file to avoid circular dependency
 import { unitMutations, unitQueries } from "./query-keys/unit-keys";
+import { expenseFanout } from "./use-expense-mutations";
 
 /**
  * Every unit, grouped by property and in unit-number order (QA 2026-11-29
@@ -58,7 +59,10 @@ export function useCreateUnitMutation() {
 }
 
 /**
- * Update unit mutation
+ * Update unit mutation. A unit moved to another property takes its expenses
+ * and recurring expenses with it (`_expense_rule_safety.sql`), and expense
+ * rows show the unit's number, so the expense fan-out (the recurring list
+ * included) refreshes too.
  */
 export function useUpdateUnitMutation() {
 	const queryClient = useQueryClient();
@@ -71,6 +75,7 @@ export function useUpdateUnitMutation() {
 				propertyQueries.lists(),
 				leaseQueries.lists(),
 				ownerDashboardKeys.all,
+				...expenseFanout(),
 			],
 			updateDetail: (unit) => ({
 				queryKey: unitQueries.detail(unit.id).queryKey,

@@ -170,6 +170,32 @@ describe("useUpdatePropertyMutation", () => {
 		);
 	});
 
+	// 66.4-22: the bulk edit can set a property Inactive (the soft delete),
+	// which stops its recurring expenses; expense rows show its name too.
+	it("refreshes the expense lists and the recurring list", async () => {
+		const queryClient = new QueryClient({
+			defaultOptions: { mutations: { retry: false } },
+		});
+		const invalidate = vi.spyOn(queryClient, "invalidateQueries");
+		const { result } = renderHook(() => useUpdatePropertyMutation(), {
+			wrapper: ({ children }: { children: ReactNode }) => (
+				<QueryClientProvider client={queryClient}>
+					{children}
+				</QueryClientProvider>
+			),
+		});
+
+		await result.current.mutateAsync({
+			id: "prop-123",
+			data: { status: "inactive" },
+		});
+
+		await waitFor(() => {
+			const keys = invalidate.mock.calls.map(([filters]) => filters?.queryKey);
+			expect(keys).toEqual(expect.arrayContaining([["expenses"]]));
+		});
+	});
+
 	it("should show success toast on successful update", async () => {
 		const { result } = renderHook(() => useUpdatePropertyMutation(), {
 			wrapper: createWrapper(),
@@ -285,6 +311,9 @@ describe("useDeletePropertyMutation", () => {
 					["properties", "list"],
 					["properties", "select-options"],
 					["units", "list"],
+					// 66.4-22: a soft delete stops the property's recurring
+					// expenses, and expense rows show its status.
+					["expenses"],
 				]),
 			);
 		});

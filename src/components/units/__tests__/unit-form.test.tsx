@@ -204,6 +204,24 @@ describe("UnitForm", () => {
 		});
 	});
 
+	// 66.4-22: moving a unit to another property moves its expenses and
+	// recurring expenses (`_expense_rule_safety.sql`); the edit form says so.
+	describe("the property field's note", () => {
+		test("says in edit mode that the unit's expenses move with it", () => {
+			renderWithQueryClient(<UnitForm mode="edit" unit={DEFAULT_UNIT} />);
+			expect(
+				screen.getByText("Its expenses and recurring expenses move with it."),
+			).toBeInTheDocument();
+		});
+
+		test("is absent in create mode", () => {
+			renderWithQueryClient(<UnitForm mode="create" />);
+			expect(
+				screen.queryByText("Its expenses and recurring expenses move with it."),
+			).toBeNull();
+		});
+	});
+
 	describe("Edit Mode inline rules (L-13)", () => {
 		test("shows a cleared unit number's error inline and does not save", async () => {
 			const user = userEvent.setup();

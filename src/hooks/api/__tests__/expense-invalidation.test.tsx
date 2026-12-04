@@ -36,6 +36,26 @@ vi.mock("../query-keys/expense-recurrence-keys", () => ({
 	isRecurrenceCapError: () => false,
 }));
 
+const { UNIT_ID } = vi.hoisted(() => ({
+	UNIT_ID: "00000000-0000-4000-8000-0000000000d1",
+}));
+
+// A unit write's own factory, with a no-op update (the moved-unit case).
+vi.mock("../query-keys/unit-keys", async (importOriginal) => {
+	const actual =
+		await importOriginal<typeof import("../query-keys/unit-keys")>();
+	return {
+		...actual,
+		unitMutations: {
+			...actual.unitMutations,
+			update: () => ({
+				mutationKey: ["units", "update"],
+				mutationFn: async () => ({ id: UNIT_ID }),
+			}),
+		},
+	};
+});
+
 vi.mock("../query-keys/expense-mutation-options", () => ({
 	expenseMutations: {
 		create: () => ({ mutationFn: async () => "expense-1" }),
@@ -65,6 +85,7 @@ import {
 	useUpdateExpenseMutation,
 	useUpdateExpenseRecurrenceMutation,
 } from "../use-expense-mutations";
+import { useUpdateUnitMutation } from "../use-unit";
 
 const TODAY = "2026-12-01";
 const REQUEST = "00000000-0000-4000-8000-0000000000b1";
@@ -211,6 +232,26 @@ describe("an expense write invalidates every expense-fed query", () => {
 			wrapper: wrapperFor(queryClient),
 		});
 		await result.current.mutateAsync(EXPENSE);
+		expect(invalidatedAfterWrite(queryClient)).toEqual({
+			stale: [],
+			unrelated: false,
+		});
+	});
+});
+
+// 66.4-22: moving a unit to another property moves its expenses and
+// recurring expenses (`_expense_rule_safety.sql`), and expense rows show the
+// unit's number, so a unit edit refreshes every expense-fed query.
+describe("a unit edit invalidates every expense-fed query", () => {
+	it("moving a unit", async () => {
+		const queryClient = seeded();
+		const { result } = renderHook(() => useUpdateUnitMutation(), {
+			wrapper: wrapperFor(queryClient),
+		});
+		await result.current.mutateAsync({
+			id: UNIT_ID,
+			data: { property_id: PROPERTY },
+		});
 		expect(invalidatedAfterWrite(queryClient)).toEqual({
 			stale: [],
 			unrelated: false,

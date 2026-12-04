@@ -60,8 +60,13 @@ import { propertyQueries } from "./query-keys/property-keys";
 import { reportKeys } from "./query-keys/report-keys";
 import { analyticsQueries } from "./use-analytics";
 
-/** Every query an expense write can change (INVALIDATION FANOUT). */
-function expenseFanout(): ReadonlyArray<readonly unknown[]> {
+/**
+ * Every query an expense write can change (INVALIDATION FANOUT). A unit
+ * write uses it too: moving a unit to another property moves its expenses
+ * and recurring expenses with it (`_expense_rule_safety.sql`), and the rows
+ * show the unit's number.
+ */
+export function expenseFanout(): ReadonlyArray<readonly unknown[]> {
 	return [
 		expenseKeys.all,
 		maintenanceQueries.all(),

@@ -11,6 +11,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { createMutationCallbacks } from "#hooks/create-mutation-callbacks";
 
 import type { Property } from "#types/core";
+import { expenseKeys } from "./query-keys/expense-keys";
 import { ownerDashboardKeys } from "./query-keys/owner-dashboard-keys";
 import { propertyMutations, propertyQueries } from "./query-keys/property-keys";
 import { unitQueries } from "./query-keys/unit-keys";
@@ -29,7 +30,13 @@ export function useCreatePropertyMutation() {
 	});
 }
 
-/** Update property mutation */
+/**
+ * Update property mutation. The bulk edit can set a property Inactive, the
+ * soft delete, which stops its recurring expenses
+ * (`_expense_rule_safety.sql`); and expense rows show the property's name
+ * and status. So the expense lists and the recurring list
+ * (`expenseKeys.all`) refresh too.
+ */
 export function useUpdatePropertyMutation() {
 	const queryClient = useQueryClient();
 
@@ -39,6 +46,7 @@ export function useUpdatePropertyMutation() {
 			invalidate: [
 				propertyQueries.lists(),
 				unitQueries.lists(),
+				expenseKeys.all,
 				// PROP-02: the dashboard queries ownerDashboardKeys.analytics
 				// .pageData(today); the never-queried stats key this once named left a
 				// rename unrefreshed. Use the broad prefix like create/delete.
@@ -56,7 +64,10 @@ export function useUpdatePropertyMutation() {
 
 /**
  * Delete property mutation
- * Soft-delete: sets status to 'inactive' (7-year data retention policy)
+ * Soft-delete: sets status to 'inactive' (7-year data retention policy),
+ * which stops the property's recurring expenses (`_expense_rule_safety.sql`)
+ * and locks its expenses' edit form, so the expense lists and the recurring
+ * list (`expenseKeys.all`) refresh too.
  */
 export function useDeletePropertyMutation() {
 	const queryClient = useQueryClient();
@@ -71,6 +82,7 @@ export function useDeletePropertyMutation() {
 				propertyQueries.selectOptions().queryKey,
 				unitQueries.lists(),
 				ownerDashboardKeys.all,
+				expenseKeys.all,
 			],
 			removeDetail: (_data, deletedId) => [
 				propertyQueries.detail(deletedId).queryKey,
