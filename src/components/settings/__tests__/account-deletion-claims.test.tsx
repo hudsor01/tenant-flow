@@ -249,6 +249,7 @@ describe("the export copy names what export-user-data returns", () => {
 		const tables = [...fn.matchAll(/\.from\("([a-z_]+)"\)/g)].map((m) => m[1]);
 		expect([...new Set(tables)].sort()).toEqual([
 			"documents",
+			"expense_recurrences",
 			"expenses",
 			"leases",
 			"maintenance_requests",
@@ -266,6 +267,38 @@ describe("the export copy names what export-user-data returns", () => {
 				"Download your profile, properties, units, tenants, leases, maintenance requests, expenses and document list as a JSON file.",
 			),
 		).toBeInTheDocument();
+	});
+
+	// 66.4 (Pitfall 10): the export read expenses through the owner's
+	// maintenance requests, so every expense with no request (a property tax
+	// bill, a mortgage payment) was silently left out of a GDPR export. It now
+	// reads them by owner, as every sibling table is read, and adds the
+	// recurring rules.
+	it("reads every expense and recurring expense by owner", () => {
+		const fn = readFileSync(
+			join(ROOT, "supabase/functions/export-user-data/index.ts"),
+			"utf8",
+		);
+		expect(fn).not.toContain('.in("maintenance_request_id"');
+		expect(fn).toMatch(
+			/\.from\("expenses"\)\s*\.select\(\s*"id, amount, vendor_name, category, description, expense_date, property_id, unit_id, maintenance_request_id, recurrence_id, status, created_at",?\s*\)\s*\.eq\("owner_user_id", userId\)\s*\.limit\(10000\)/,
+		);
+		expect(fn).toMatch(
+			/\.from\("expense_recurrences"\)\s*\.select\(\s*"id, property_id, unit_id, category, vendor_name, amount, description, frequency, start_date, end_date, next_due_date, active, created_at, updated_at",?\s*\)\s*\.eq\("owner_user_id", userId\)\s*\.limit\(10000\)/,
+		);
+		expect(fn).toMatch(
+			/expense_recurrences: expenseRecurrencesResult\.data \?\? \[\]/,
+		);
+	});
+
+	it("the help article lists expenses and recurring expenses in the export", () => {
+		const help = readFileSync(
+			join(ROOT, "src/app/help/help-articles.ts"),
+			"utf8",
+		);
+		expect(help).toContain(
+			"You get a JSON file with your profile, properties, units, tenants, leases, maintenance requests, expenses and recurring expenses, and the list of your documents.",
+		);
 	});
 });
 

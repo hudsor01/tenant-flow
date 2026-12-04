@@ -121,8 +121,6 @@ async function collectOwnerData(
 	userId: string,
 	profile: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
-	const maintenanceIds = await getOwnerMaintenanceIds(supabase, userId);
-
 	const [
 		propertiesResult,
 		unitsResult,
@@ -131,6 +129,7 @@ async function collectOwnerData(
 		maintenanceResult,
 		documentsResult,
 		expensesResult,
+		expenseRecurrencesResult,
 	] = await Promise.all([
 		supabase
 			.from("properties")
@@ -170,13 +169,21 @@ async function collectOwnerData(
 			.select("id, document_type, file_path, created_at")
 			.eq("owner_user_id", userId)
 			.limit(10000),
+		// Every expense by owner, not through maintenance requests: since 66.4 an
+		// expense need not belong to a request (a tax bill, a mortgage payment).
 		supabase
 			.from("expenses")
-			.select("id, amount, vendor_name, expense_date, maintenance_request_id")
-			.in(
-				"maintenance_request_id",
-				maintenanceIds.length > 0 ? maintenanceIds : ["__none__"],
+			.select(
+				"id, amount, vendor_name, category, description, expense_date, property_id, unit_id, maintenance_request_id, recurrence_id, status, created_at",
 			)
+			.eq("owner_user_id", userId)
+			.limit(10000),
+		supabase
+			.from("expense_recurrences")
+			.select(
+				"id, property_id, unit_id, category, vendor_name, amount, description, frequency, start_date, end_date, next_due_date, active, created_at, updated_at",
+			)
+			.eq("owner_user_id", userId)
 			.limit(10000),
 	]);
 
@@ -191,19 +198,6 @@ async function collectOwnerData(
 		maintenance_requests: maintenanceResult.data ?? [],
 		documents: documentsResult.data ?? [],
 		expenses: expensesResult.data ?? [],
+		expense_recurrences: expenseRecurrencesResult.data ?? [],
 	};
-}
-
-// Helper: get all maintenance request IDs for an owner
-async function getOwnerMaintenanceIds(
-	supabase: SupabaseClient,
-	userId: string,
-): Promise<string[]> {
-	const { data } = await supabase
-		.from("maintenance_requests")
-		.select("id")
-		.eq("owner_user_id", userId)
-		.limit(10000);
-
-	return (data ?? []).map((row: { id: string }) => row.id);
 }
