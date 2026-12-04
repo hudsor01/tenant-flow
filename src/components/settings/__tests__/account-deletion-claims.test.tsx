@@ -133,7 +133,9 @@ describe("the account-deletion copy is what the job does", () => {
 			"20260710220901_reconcile_request_account_deletion.sql",
 		);
 		expect(nightly.file).toBe("20260306180000_gdpr_anonymize_cascade.sql");
-		expect(anonymize.file).toBe("20261125172716_analytics_events.sql");
+		// 66.4 M2 stops the departing owner's recurring expenses; matched by
+		// suffix because the file is renamed to its production version on apply.
+		expect(anonymize.file).toMatch(/^\d{14}_expense_recurrences\.sql$/);
 	});
 
 	it("the request only stamps the date, so it never refuses for a lease or a payment", () => {

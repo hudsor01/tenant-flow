@@ -24,15 +24,18 @@ import { EXPENSE_CATEGORY_SLUGS } from "../../../supabase/functions/_shared/expe
 const MIGRATIONS = join(process.cwd(), "supabase/migrations");
 
 /**
- * One row per category CHECK in the migrations. PLAN 66.4-03 HOOK: plan 03
- * appends `{ suffix: "_expense_recurrences.sql", constraint:
- * "expense_recurrences_category_check" }` here, which adds the second
- * comparison as its own test.
+ * One row per category CHECK in the migrations: the expenses table (M1) and
+ * the recurring rules that generate expenses (M2, plan 66.4-03), each its own
+ * comparison.
  */
 const CATEGORY_CHECKS: ReadonlyArray<{ suffix: string; constraint: string }> = [
 	{
 		suffix: "_expenses_any_property_cost.sql",
 		constraint: "expenses_category_check",
+	},
+	{
+		suffix: "_expense_recurrences.sql",
+		constraint: "expense_recurrences_category_check",
 	},
 ];
 
