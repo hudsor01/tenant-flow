@@ -55,8 +55,6 @@ const EXPENSE_CATEGORY_LIST =
 	"the expense category list and its labels, tested on their own until the 66.4 forms and readers read them";
 const EXPENSE_FORM_SCHEMA =
 	"the expense form schemas, tested on their own until the 66.4 expense dialogs read them";
-const EXPENSE_WRITE_HOOK =
-	"the expense edit and delete hooks, tested on their own until the 66.4 expense dialog and table read them";
 
 const ROTATE_PASSWORD =
 	"the test-account password rotation's allow list, password and .env.local update, pinned by the test (its CLI entry is the only production caller)";
@@ -239,19 +237,6 @@ const TEST_SEAMS: readonly Seam[] = [
 		name: "SheetTrigger",
 		reader: "src/components/ui/__tests__/sheet.test.tsx",
 		why: "shadcn's Sheet API, kept whole in the vendored file: the app opens its sheets from state since mobile-nav.tsx, its one caller, went (66.2-26)",
-	},
-	{
-		file: "src/components/expenses/recurring-expenses-card.tsx",
-		name: "RecurringExpensesCard",
-		reader:
-			"src/components/expenses/__tests__/recurring-expenses-card.test.tsx",
-		why: "the Recurring tab's card, tested on its own until the 66.4 /expenses page (plan 19) mounts it",
-	},
-	{
-		file: "src/hooks/api/use-expense-mutations.ts",
-		name: "useDeleteExpenseMutation",
-		reader: "src/hooks/api/__tests__/use-expense-mutations.test.tsx",
-		why: EXPENSE_WRITE_HOOK,
 	},
 	{
 		file: "src/hooks/use-mobile.ts",

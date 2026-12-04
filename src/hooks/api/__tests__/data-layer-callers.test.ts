@@ -207,9 +207,9 @@ const SYMBOLS = sweep();
  * gained a production caller, or that names no symbol, fails below, so the
  * plan that adds the caller deletes the entry in the same commit.
  */
-const PENDING_CALLERS: ReadonlyMap<string, string> = new Map([
-	["useDeleteExpenseMutation", "66.4 plan 19: the expenses table's delete"],
-]);
+const PENDING_CALLERS: ReadonlyMap<string, string> = new Map<string, string>(
+	[],
+);
 
 describe("src/hooks/api has no code without a production caller", () => {
 	it("examines the data layer (the sweep is not vacuous)", () => {
