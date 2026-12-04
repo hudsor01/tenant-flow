@@ -36,8 +36,11 @@
  * empty or $0 report until the refetch landed. v18 changed keys, not shapes:
  * the owner-day queries are keyed by the owner's local day (66.3.1), so a v17
  * entry matches no query and the bump drops it rather than leaving it in
- * IndexedDB until the 24-hour max age. The buster is module-private, so this
- * reads the source.
+ * IndexedDB until the 24-hour max age. v19: get_expense_summary's categories
+ * are category slugs the factories label (expenseCategoryLabel), where a v18
+ * entry holds vendor names, and the expense list rows gained property_id,
+ * unit_id, category and recurrence_id (Phase 66.4). The buster is
+ * module-private, so this reads the source.
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -49,7 +52,7 @@ const SOURCE = readFileSync(
 );
 
 describe("QUERY_CACHE_BUSTER", () => {
-	it("is past v1 to v17, whose entries have old shapes or old keys", () => {
+	it("is past v1 to v18, whose entries have old shapes or old keys", () => {
 		const buster = /const QUERY_CACHE_BUSTER = "([^"]+)";/.exec(SOURCE)?.[1];
 		expect(buster).toBeDefined();
 		expect(buster).not.toBe("tenantflow-cache-v1");
@@ -69,6 +72,7 @@ describe("QUERY_CACHE_BUSTER", () => {
 		expect(buster).not.toBe("tenantflow-cache-v15");
 		expect(buster).not.toBe("tenantflow-cache-v16");
 		expect(buster).not.toBe("tenantflow-cache-v17");
-		expect(buster).toBe("tenantflow-cache-v18");
+		expect(buster).not.toBe("tenantflow-cache-v18");
+		expect(buster).toBe("tenantflow-cache-v19");
 	});
 });
