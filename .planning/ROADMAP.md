@@ -431,13 +431,13 @@ Plans:
 - [x] 66.4-11-PLAN.md — Report, analytics and marketing copy by category; lease-profitability note
 - [x] 66.4-12-PLAN.md — Pre-apply gates, local replay of the whole chain, Aikido
 - [x] 66.4-13-PLAN.md — Owner-gated production apply of M1-M3, fidelity, grants, probes, integration runs
-- [ ] 66.4-14-PLAN.md — Regenerate types; expense write factory and fan-out; maintenance dialog off the direct insert
-- [ ] 66.4-15-PLAN.md — Expense read layer with filters and typed mappers; recurring-rule factory with p_today
-- [ ] 66.4-16-PLAN.md — ExpenseDialog for every entry point with Repeat and the receipts step; maintenance card on it
-- [ ] 66.4-17-PLAN.md — Recurring tab: rules card, edit dialog, stop
-- [ ] 66.4-18-PLAN.md — Property detail Expenses card; category-based read-only Expense Report and CSV
-- [ ] 66.4-19-PLAN.md — /expenses page (virtualized list, URL filters, tabs), route gating, nav and Expense Report rename
-- [ ] 66.4-20-PLAN.md — Final gates, second local replay, Aikido, validation audit
+- [x] 66.4-14-PLAN.md — Regenerate types; expense write factory and fan-out; maintenance dialog off the direct insert
+- [x] 66.4-15-PLAN.md — Expense read layer with filters and typed mappers; recurring-rule factory with p_today
+- [x] 66.4-16-PLAN.md — ExpenseDialog for every entry point with Repeat and the receipts step; maintenance card on it
+- [x] 66.4-17-PLAN.md — Recurring tab: rules card, edit dialog, stop
+- [x] 66.4-18-PLAN.md — Property detail Expenses card; category-based read-only Expense Report and CSV
+- [x] 66.4-19-PLAN.md — /expenses page (virtualized list, URL filters, tabs), route gating, nav and Expense Report rename
+- [x] 66.4-20-PLAN.md — Final gates, second local replay, Aikido, validation audit
 - [ ] 66.4-21-PLAN.md — Owner-gated production apply of M4, fidelity, probes, D-31 integration
 - [ ] 66.4-22-PLAN.md — Claude in Chrome verification, owner go-ahead PR, CI + perfect-PR loop, post-merge Edge deploys
 **Research flag**: schema shape (widen `expenses` and relax `maintenance_request_id NOT NULL` vs a new table), RLS (expenses has no `owner_user_id` today; it joins through maintenance), and every reader in `src/` and SQL (`get_expense_summary`, `get_financial_overview`, property performance, tax/year-end) must be enumerated before planning.
@@ -580,7 +580,7 @@ Phases execute in this order: 52 → 53 → 54 → 55 → 56 → 65 → 66 → 6
 | 66.2 | 39/39 | Complete | 2026-11-09 |
 | 66.3 | 12/12 | Complete | 2026-12-01 |
 | 66.3.1 | 13/13 | Complete | 2026-12-03 |
-| 66.4 | 13/22 | In progress | - |
+| 66.4 | 20/22 | In progress | - |
 | 66.5 | 0/TBD | Not started | - |
 | 66.6 | 0/TBD | Not started | - |
 | 66.7 | 0/TBD | Not started | - |
