@@ -199,11 +199,11 @@ export interface NetOperatingIncomeByProperty {
 }
 
 /**
- * One of get_expense_summary's `categories`: a period's expenses by vendor
- * (the expenses page's year to date, the tax documents' tax year). A
- * "category" is the vendor's name as the owner entered it, or NO_VENDOR_LABEL
- * for the expenses with none (the mappers name them, expenseVendorLabel); the
- * data model has no expense category of its own.
+ * One of get_expense_summary's `categories`: a period's expenses by category
+ * (the expenses page's year to date, the tax documents' tax year). The RPC
+ * returns each expense's category slug, one of the list in
+ * supabase/functions/_shared/expense-categories.ts; the mappers print its
+ * label (expenseCategoryLabel), and a slug outside the list reads "Other".
  */
 export interface ExpenseCategorySummary {
 	category: string;

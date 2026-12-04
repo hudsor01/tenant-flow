@@ -182,6 +182,11 @@ const REVIEWED: Record<string, { reads: number; reason: string }> = {
 		reads: 1,
 		reason: '?billing= is compared with "updated"',
 	},
+	"src/app/(owner)/expenses/page.tsx": {
+		reads: 5,
+		reason:
+			"?tab= (nuqs, a fixed literal set) selects a tab; property, category and dates validated as a UUID, a category slug and YYYY-MM-DD days (rejects scrubbed) and shown only through the fixed option labels",
+	},
 	"src/app/(owner)/inspections/[id]/page.tsx": {
 		reads: 2,
 		reason: "record id for the query",

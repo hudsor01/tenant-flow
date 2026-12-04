@@ -26,7 +26,7 @@ test.describe("Owner Reports", () => {
 		{ path: ROUTES.REPORTS_INCOME_STATEMENT, heading: "Income Statement" },
 		{ path: ROUTES.REPORTS_CASH_FLOW, heading: "Cash Flow" },
 		{ path: ROUTES.REPORTS_BALANCE_SHEET, heading: "Balance Sheet" },
-		{ path: ROUTES.REPORTS_EXPENSES, heading: "Expenses" },
+		{ path: ROUTES.REPORTS_EXPENSES, heading: "Expense Report" },
 		{ path: ROUTES.REPORTS_TAX_DOCUMENTS, heading: "Tax Documents" },
 	];
 

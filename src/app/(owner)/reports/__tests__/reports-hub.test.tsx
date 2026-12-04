@@ -82,6 +82,27 @@ describe("reports hub directory", () => {
 		expect(incomplete).toEqual([]);
 	});
 
+	// 66.4 C-7, UI-SPEC S7: the report is the Expense Report (the sidebar's
+	// Expenses is the page that records them), by category, not by vendor.
+	it("names the expense entries by category", () => {
+		const byId = new Map(
+			REPORTS_HUB_ENTRIES.map((entry) => [entry.id, entry] as const),
+		);
+		expect(byId.get("expenses")).toMatchObject({
+			title: "Expense Report",
+			href: "/reports/expenses",
+			description: "Every expense, by category and property.",
+		});
+		expect(byId.get("tax-documents")?.description).toBe(
+			"Rent received and expenses by category for a tax year.",
+		);
+		expect(
+			REPORTS_HUB_ENTRIES.filter((entry) =>
+				/vendor/i.test(`${entry.title} ${entry.description}`),
+			),
+		).toEqual([]);
+	});
+
 	it("gives every entry a unique id", () => {
 		const ids = REPORTS_HUB_ENTRIES.map((entry) => entry.id);
 		expect(new Set(ids).size).toBe(ids.length);

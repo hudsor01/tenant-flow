@@ -26,6 +26,7 @@ import {
 } from "../_shared/cors.ts";
 import { validateEnv } from "../_shared/env.ts";
 import { captureWebhookError, errorResponse } from "../_shared/errors.ts";
+import { expenseCategoryLabel } from "../_shared/expense-categories.ts";
 import {
 	buildFinancialAnalyticsTable,
 	FINANCIAL_ANALYTICS_REPORT_TYPE,
@@ -36,7 +37,6 @@ import { sectionedReportHtml } from "../_shared/report-html.ts";
 import { createAdminClient } from "../_shared/supabase-client.ts";
 import {
 	buildTaxYearReport,
-	expenseVendorLabel,
 	loadTaxYearSources,
 	propertyReportName,
 	TAX_YEAR_REPORT_TYPES,
@@ -185,7 +185,7 @@ export async function handleRequest(
 					buildFinancialAnalyticsTable(
 						load.sources,
 						propertyReportName,
-						expenseVendorLabel,
+						expenseCategoryLabel,
 					),
 				);
 			} else {
@@ -223,6 +223,7 @@ export async function handleRequest(
 					body.reportType,
 					load.sources,
 					body.year,
+					expenseCategoryLabel,
 				);
 				html = sectionedReportHtml(report.title, today, report.table);
 			}

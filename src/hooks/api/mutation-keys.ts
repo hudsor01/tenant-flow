@@ -114,6 +114,24 @@ export const mutationKeys = {
 		reverseEntry: ["mutations", "rentLedger", "reverseEntry"] as const,
 	},
 
+	// Expenses (Phase 66.4, D-23): every expense write, from any entry point
+	// (/expenses, property detail, maintenance detail). `delete` is the soft
+	// delete to the 'inactive' sentinel.
+	expenses: {
+		create: ["mutations", "expenses", "create"] as const,
+		update: ["mutations", "expenses", "update"] as const,
+		delete: ["mutations", "expenses", "delete"] as const,
+	},
+
+	// Recurring expense rules (Phase 66.4, D-12, C-8): `create` is the
+	// create_expense_recurrence RPC, `update` the granted columns, `stop` sets
+	// `active = false` (final).
+	expenseRecurrences: {
+		create: ["mutations", "expenseRecurrences", "create"] as const,
+		update: ["mutations", "expenseRecurrences", "update"] as const,
+		stop: ["mutations", "expenseRecurrences", "stop"] as const,
+	},
+
 	// Rental applications (v10.0 Phase 66) — the complete owner write surface.
 	// `rental_applications` has no INSERT or UPDATE policy for any role, so every
 	// entry here is a SECURITY DEFINER RPC except `delete`, which is the one

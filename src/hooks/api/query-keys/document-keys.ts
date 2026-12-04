@@ -1,8 +1,8 @@
 /**
  * Document Vault Query Keys, Options & Mutations.
- * Ships five entity branches: property + lease + tenant + maintenance_request
- * + inspection (v2.4 Phase 59 widened from property-only; v2.5 Phase 62 added
- * the inspection branch).
+ * Ships six entity branches: property + lease + tenant + maintenance_request
+ * + inspection + expense (v2.4 Phase 59 widened from property-only; v2.5
+ * Phase 62 added the inspection branch; phase 66.4 added expense receipts).
  *
  * Private bucket — listings batch `createSignedUrls` (1h TTL). Path-based
  * storage RLS (migrations 20260424140000 + 20260426040728) extracts
@@ -32,6 +32,7 @@ import { createClient } from "#lib/supabase/client";
 import { getCachedUser } from "#lib/supabase/get-cached-user";
 import { type DocumentCategory } from "#lib/validation/documents";
 import { mutationKeys } from "../mutation-keys";
+import { ensureReceiptCategory } from "./document-category-keys";
 
 const SIGNED_URL_TTL_SECONDS = 3600;
 // Refetch the list (and its signed URLs) well before the 1h TTL expires.
@@ -54,21 +55,23 @@ function isUuid(value: string | undefined | null): boolean {
 	return !!value && UUID_RE.test(value);
 }
 
-// v2.5 Phase 62 closes the loop with the inspection branch — the vault
-// now covers all five `documents.entity_type` values that the schema
-// has supported since 20260306140000_documents_owner_column.sql.
+// v2.5 Phase 62 added the inspection branch; phase 66.4 adds expense
+// (receipts, EXP-04), with its storage policy and cleanup branches in the
+// `_expense_receipts.sql` migration.
 export type DocumentEntityType =
 	| "property"
 	| "lease"
 	| "tenant"
 	| "maintenance_request"
-	| "inspection";
+	| "inspection"
+	| "expense";
 export const DOCUMENT_ENTITY_TYPES: readonly DocumentEntityType[] = [
 	"property",
 	"lease",
 	"tenant",
 	"maintenance_request",
 	"inspection",
+	"expense",
 ] as const;
 
 export interface DocumentRow {
@@ -263,6 +266,11 @@ export const documentMutations = {
 				const supabase = createClient();
 				const user = await getCachedUser();
 				const ownerId = requireOwnerUserId(user?.id);
+
+				// D-21: an owner can delete the seeded receipt category through
+				// the API, and validate_document_category then rejects the row.
+				// Re-create it before the upload so no blob is written first.
+				if (entityType === "expense") await ensureReceiptCategory(ownerId);
 
 				// Path: {entity_type}/{entity_id}/{timestamp}-{safeName}.
 				// Path-based storage RLS inspects the first two segments to

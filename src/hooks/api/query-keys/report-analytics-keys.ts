@@ -18,7 +18,7 @@ import type {
 	TenantReport,
 	YearEndResult,
 } from "#types/reports";
-import { expenseVendorLabel } from "../../../../supabase/functions/_shared/tax-year-reports";
+import { expenseCategoryLabel } from "../../../../supabase/functions/_shared/expense-categories";
 import { fetchOccupancyTrends } from "./analytics-keys";
 import { mapMaintenanceCosts } from "./analytics-mappers";
 import { fetchRentReceivedInYear } from "./financial-keys";
@@ -87,7 +87,7 @@ export const reportAnalyticsQueries = {
 				const supabase = createClient();
 				const user = await getCachedUser();
 				if (!user) return { expenseBreakdown: [] };
-				// The period's expenses by vendor. The exports' revenue, net income
+				// The period's expenses by category. The exports' revenue, net income
 				// and cash flow come from the income statement and the cash flow
 				// (financialQueries), never get_dashboard_stats' scheduled rent.
 				const expenseResult = await supabase.rpc("get_expense_summary", {
@@ -107,7 +107,7 @@ export const reportAnalyticsQueries = {
 					expenseBreakdown: (
 						(expenseSummary?.categories ?? []) as Array<Record<string, unknown>>
 					).map((c) => ({
-						category: expenseVendorLabel(c.category),
+						category: expenseCategoryLabel(c.category),
 						amount: Number(c.amount ?? 0),
 					})),
 				};
@@ -346,7 +346,7 @@ export const reportAnalyticsQueries = {
 								Record<string, unknown>
 							>
 						).map((c) => ({
-							category: expenseVendorLabel(c.category),
+							category: expenseCategoryLabel(c.category),
 							amount: Number(c.amount ?? 0),
 						})),
 					},

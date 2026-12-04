@@ -69,10 +69,10 @@ function report(): ReportData {
 				note: LONG_NOTE,
 			},
 			{
-				heading: "Expenses by Vendor",
+				heading: "Expenses by Category",
 				table: {
-					headers: ["Vendor", "Amount", "% of Expenses"],
-					rows: [["Acme", "$10.00", "100.0%"]],
+					headers: ["Category", "Amount", "% of Expenses"],
+					rows: [["Repairs", "$10.00", "100.0%"]],
 					emptyText: "No expenses in the period.",
 				},
 			},

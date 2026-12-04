@@ -59,6 +59,11 @@ const REVIEWED: readonly Reviewed[] = [
 		reason: ROW_WITH_CONTROLS,
 	},
 	{
+		file: "src/components/expenses/expenses-table-row.tsx",
+		tag: "tr",
+		reason: ROW_WITH_CONTROLS,
+	},
+	{
 		file: "src/components/tenants/tenant-table-row.tsx",
 		tag: "tr",
 		reason: ROW_WITH_CONTROLS,

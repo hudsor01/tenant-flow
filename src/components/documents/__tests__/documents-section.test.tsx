@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import type { ReactElement } from "react";
+import type { ComponentProps, ReactElement } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { mutationKeys } from "#hooks/api/mutation-keys";
 import {
@@ -91,13 +91,21 @@ const ENTITY_ID = "00000000-0000-0000-0000-000000000001";
 
 function renderSection(
 	entityType: DocumentEntityType = "property",
+	props: Omit<
+		ComponentProps<typeof DocumentsSection>,
+		"entityType" | "entityId"
+	> = {},
 ): ReturnType<typeof render> {
 	const queryClient = new QueryClient({
 		defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
 	});
 	const ui: ReactElement = (
 		<QueryClientProvider client={queryClient}>
-			<DocumentsSection entityType={entityType} entityId={ENTITY_ID} />
+			<DocumentsSection
+				entityType={entityType}
+				entityId={ENTITY_ID}
+				{...props}
+			/>
 		</QueryClientProvider>
 	);
 	return render(ui);
@@ -578,11 +586,50 @@ describe("DocumentsSection", () => {
 	});
 
 	// v2.4 Phase 59 widened beyond property to lease/tenant/maintenance_request.
-	// v2.5 Phase 62 added inspection — describe.each picks it up automatically
-	// via DOCUMENT_ENTITY_TYPES. Every entity type should render identically at
-	// this layer; entity-specific behavior lives in the backing RLS policies,
-	// not the component.
-	describe.each(DOCUMENT_ENTITY_TYPES)("entity type %s", (entityType) => {
+	// v2.5 Phase 62 added inspection. Phase 66.4 added expense, which has its
+	// own receipt copy (S3); every other entity keeps the strings below byte
+	// for byte (snapshotted from the pre-66.4 component).
+	const GENERIC_COPY: Record<
+		Exclude<DocumentEntityType, "expense">,
+		{ description: string; inputLabel: string }
+	> = {
+		property: {
+			description:
+				"Attach PDFs or images you want to keep alongside this property.",
+			inputLabel: "Upload property documents",
+		},
+		lease: {
+			description:
+				"Attach PDFs or images you want to keep alongside this lease.",
+			inputLabel: "Upload lease documents",
+		},
+		tenant: {
+			description:
+				"Attach PDFs or images you want to keep alongside this tenant.",
+			inputLabel: "Upload tenant documents",
+		},
+		maintenance_request: {
+			description:
+				"Attach PDFs or images you want to keep alongside this maintenance request.",
+			inputLabel: "Upload maintenance request documents",
+		},
+		inspection: {
+			description:
+				"Attach PDFs or images you want to keep alongside this inspection.",
+			inputLabel: "Upload inspection documents",
+		},
+	};
+	const GENERIC_ENTITY_TYPES = DOCUMENT_ENTITY_TYPES.filter(
+		(t): t is Exclude<DocumentEntityType, "expense"> => t !== "expense",
+	);
+
+	it("covers every entity type: the generic five plus expense", () => {
+		expect([...GENERIC_ENTITY_TYPES, "expense"].sort()).toEqual(
+			[...DOCUMENT_ENTITY_TYPES].sort(),
+		);
+	});
+
+	describe.each(GENERIC_ENTITY_TYPES)("entity type %s", (entityType) => {
 		it("renders empty state with upload CTA", () => {
 			mockUseQuery.mockReturnValue(emptyList());
 			renderSection(entityType);
@@ -590,6 +637,147 @@ describe("DocumentsSection", () => {
 			expect(
 				screen.getByRole("button", { name: /upload your first document/i }),
 			).toBeInTheDocument();
+		});
+
+		it("keeps its description, empty copy and input label byte for byte", () => {
+			mockUseQuery.mockReturnValue(emptyList());
+			const { container } = renderSection(entityType);
+			const copy = GENERIC_COPY[entityType];
+			expect(
+				container.querySelector('[data-slot="card-description"]')?.textContent,
+			).toBe(copy.description);
+			expect(screen.getByText("No documents attached")).toBeInTheDocument();
+			expect(
+				screen.getByRole("button", { name: "Upload your first document" }),
+			).toBeInTheDocument();
+			expect(screen.getByLabelText(copy.inputLabel)).toHaveAttribute(
+				"type",
+				"file",
+			);
+			expect(
+				container.querySelector('[data-slot="card-title"]')?.textContent,
+			).toBe("Documents");
+		});
+	});
+
+	describe("expense receipts (S3, UI-07)", () => {
+		it("shows the receipt copy for entityType expense", () => {
+			mockUseQuery.mockReturnValue(emptyList());
+			renderSection("expense");
+			expect(
+				screen.getByText("Photos or PDFs of the receipt, up to 10 MB each."),
+			).toBeInTheDocument();
+			expect(screen.getByText("No receipts attached")).toBeInTheDocument();
+			expect(
+				screen.getByRole("button", { name: "Upload a receipt" }),
+			).toBeInTheDocument();
+			expect(screen.getByLabelText("Upload expense receipts")).toHaveAttribute(
+				"type",
+				"file",
+			);
+			expect(
+				screen.queryByText(/no documents attached/i),
+			).not.toBeInTheDocument();
+		});
+
+		it("opens on the Receipt category when defaultCategory is receipt", async () => {
+			mockUseQuery.mockReturnValue(emptyList());
+			mockUploadMutate.mockResolvedValue({});
+			renderSection("expense", { defaultCategory: "receipt" });
+
+			expect(
+				screen.getByLabelText(/category for next upload/i),
+			).toHaveTextContent("Receipt");
+
+			const input = screen.getByLabelText("Upload expense receipts");
+			const file = new File(["fake pdf"], "receipt.pdf", {
+				type: "application/pdf",
+			});
+			fireEvent.change(input, { target: { files: [file] } });
+
+			await waitFor(() => {
+				expect(mockUploadMutate).toHaveBeenCalledTimes(1);
+			});
+			expect(mockUploadMutate).toHaveBeenCalledWith(
+				expect.objectContaining({
+					category: "receipt",
+					entityType: "expense",
+					entityId: ENTITY_ID,
+				}),
+			);
+		});
+
+		it("keeps Other as the initial category without defaultCategory", () => {
+			mockUseQuery.mockReturnValue(emptyList());
+			renderSection("expense");
+			expect(
+				screen.getByLabelText(/category for next upload/i),
+			).toHaveTextContent("Other");
+		});
+
+		it("embedded renders a section labelled by its h3 and no Card", () => {
+			mockUseQuery.mockReturnValue(emptyList());
+			const { container } = renderSection("expense", {
+				embedded: true,
+				title: "Receipts",
+				defaultCategory: "receipt",
+			});
+			const heading = screen.getByRole("heading", {
+				level: 3,
+				name: "Receipts",
+			});
+			const section = screen.getByRole("region", { name: "Receipts" });
+			expect(section.tagName).toBe("SECTION");
+			expect(section).toHaveAttribute("aria-labelledby", heading.id);
+			expect(container.querySelector('[data-slot="card"]')).toBeNull();
+			expect(container.querySelector('[data-slot="card-header"]')).toBeNull();
+			expect(container.querySelector('[data-slot="card-content"]')).toBeNull();
+			expect(
+				screen.getByText("Photos or PDFs of the receipt, up to 10 MB each."),
+			).toBeInTheDocument();
+			expect(
+				screen.getByLabelText(/category for next upload/i),
+			).toBeInTheDocument();
+			expect(
+				screen.getByRole("button", { name: "Upload" }),
+			).toBeInTheDocument();
+		});
+
+		it("embedded appends the count to the title when receipts exist", () => {
+			mockUseQuery.mockReturnValue(
+				list([
+					{
+						id: "doc-1",
+						entity_type: "expense",
+						entity_id: ENTITY_ID,
+						document_type: "receipt",
+						mime_type: "image/jpeg",
+						file_path: `expense/${ENTITY_ID}/1-receipt.jpg`,
+						storage_url: `expense/${ENTITY_ID}/1-receipt.jpg`,
+						file_size: 2048,
+						title: "receipt.jpg",
+						tags: null,
+						description: null,
+						owner_user_id: "owner-1",
+						created_at: "2026-12-04T00:00:00Z",
+						signed_url: "https://example.com/signed/receipt.jpg",
+					},
+				]),
+			);
+			renderSection("expense", { embedded: true, title: "Receipts" });
+			expect(
+				screen.getByRole("heading", { level: 3, name: "Receipts (1)" }),
+			).toBeInTheDocument();
+		});
+
+		it("without embedded keeps the Card and the Documents title", () => {
+			mockUseQuery.mockReturnValue(emptyList());
+			const { container } = renderSection("property");
+			expect(container.querySelector('[data-slot="card"]')).not.toBeNull();
+			expect(screen.queryByRole("region")).not.toBeInTheDocument();
+			expect(
+				container.querySelector('[data-slot="card-title"]')?.textContent,
+			).toBe("Documents");
 		});
 	});
 });

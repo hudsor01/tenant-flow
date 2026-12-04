@@ -1,0 +1,163 @@
+/**
+ * Expense mutation options: add, edit and soft delete (66.4 D-23). The write
+ * half of `expense-keys.ts`, split off as `rent-ledger-mutation-options.ts`
+ * is; import from the defining file, no barrel re-exports.
+ *
+ * ONE WRITE PATH: every expense form (/expenses, the property detail and the
+ * maintenance detail) writes through these factories, so the maintenance
+ * dialog's own direct insert, the factory bypass CLAUDE.md named, is gone.
+ * The hooks in `use-expense-mutations.ts` add the invalidation fan-out and
+ * the one toast.
+ *
+ * MONEY BOUNDARY: `expenses.amount` is numeric(10,2) DOLLARS. The form holds
+ * the dollars-and-cents string `expenseFormSchema` validates and the insert
+ * carries `Number(amount)`: no cents anywhere, so no scaling.
+ *
+ * OWNERSHIP: `owner_user_id` comes from the cached user (requireOwnerUserId),
+ * never from the input. RLS WITH CHECK holds it to the caller, and the
+ * BEFORE trigger `expenses_derive_and_check` refuses a property, unit or
+ * request of another account; both stay the authority.
+ *
+ * SOFT DELETE: `status = 'inactive'` is the sentinel every expense reader
+ * excludes (CLAUDE.md data access); no hard delete.
+ */
+
+import { mutationOptions } from "@tanstack/react-query";
+import { z } from "zod";
+import { omitUndefined } from "#lib/db-insert";
+import { handlePostgrestError } from "#lib/postgrest-error-handler";
+import { requireOwnerUserId } from "#lib/require-owner-user-id";
+import { createClient } from "#lib/supabase/client";
+import { getCachedUser } from "#lib/supabase/get-cached-user";
+import { uuidSchema } from "#lib/validation/common";
+import { expenseFormSchema, optionalText } from "#lib/validation/expenses";
+import { mutationKeys } from "../mutation-keys";
+
+/** An expense to add: the form's values, and the request it is a cost of. */
+const createExpenseSchema = expenseFormSchema.extend({
+	maintenance_request_id: uuidSchema.nullable().optional(),
+});
+
+/** An expense's new values: every editable field, all sent. */
+const updateExpenseSchema = expenseFormSchema.extend({ id: uuidSchema });
+
+export type CreateExpenseInput = z.input<typeof createExpenseSchema>;
+export type UpdateExpenseInput = z.input<typeof updateExpenseSchema>;
+
+function parseExpenseInput<S extends z.ZodType>(
+	schema: S,
+	input: unknown,
+): z.infer<S> {
+	const parsed = schema.safeParse(input);
+	if (!parsed.success) {
+		throw new Error(
+			parsed.error.issues.map((issue) => issue.message).join(" "),
+		);
+	}
+	return parsed.data;
+}
+
+/**
+ * The editable columns as the table stores them: amount in dollars, and an
+ * empty payee or description as NULL, so an edit that empties one clears it
+ * (`omitUndefined` keeps null; CLAUDE.md writes rule).
+ */
+function expenseColumns(values: z.infer<typeof expenseFormSchema>) {
+	return {
+		property_id: values.property_id,
+		unit_id: values.unit_id,
+		category: values.category,
+		amount: Number(values.amount),
+		expense_date: values.expense_date,
+		vendor_name: optionalText(values.vendor_name),
+		description: optionalText(values.description),
+	};
+}
+
+/** The unique index that holds one occurrence of a recurring expense per day. */
+const RECURRENCE_DATE_KEY = /unique constraint "expenses_recurrence_date_key"/;
+
+/**
+ * True for the unique violation (23505) of `expenses_recurrence_date_key`:
+ * an edit moved an entry of a recurring expense onto a day that already has
+ * one (RESEARCH Pitfall 5). A form shows it inline on its date field through
+ * `createMutationCallbacks`' `inlineError` instead of the toast.
+ */
+export function isExpenseDateTaken(error: unknown): boolean {
+	if (typeof error !== "object" || error === null) return false;
+	const { code, message } = error as { code?: unknown; message?: unknown };
+	return (
+		code === "23505" &&
+		typeof message === "string" &&
+		RECURRENCE_DATE_KEY.test(message)
+	);
+}
+
+export const expenseMutations = {
+	/** Adds an expense and returns its id (the receipts step needs it). */
+	create: () =>
+		mutationOptions<string, Error, CreateExpenseInput>({
+			mutationKey: mutationKeys.expenses.create,
+			mutationFn: async (input) => {
+				const values = parseExpenseInput(createExpenseSchema, input);
+				const supabase = createClient();
+				const user = await getCachedUser();
+				const ownerUserId = requireOwnerUserId(user?.id);
+
+				const { data, error } = await supabase
+					.from("expenses")
+					.insert(
+						omitUndefined({
+							...expenseColumns(values),
+							maintenance_request_id: values.maintenance_request_id,
+							owner_user_id: ownerUserId,
+							status: "active",
+						}),
+					)
+					.select("id")
+					.single();
+				if (error) handlePostgrestError(error, "expenses");
+				return data.id;
+			},
+		}),
+
+	/**
+	 * Saves an expense's editable fields. `.select("id").single()` makes an
+	 * edit that matched no row (another account's, or one already gone) an
+	 * error instead of a silent success.
+	 */
+	update: () =>
+		mutationOptions<void, Error, UpdateExpenseInput>({
+			mutationKey: mutationKeys.expenses.update,
+			mutationFn: async (input) => {
+				const { id, ...values } = parseExpenseInput(updateExpenseSchema, input);
+				const supabase = createClient();
+
+				const { error } = await supabase
+					.from("expenses")
+					.update(omitUndefined(expenseColumns(values)))
+					.eq("id", id)
+					.select("id")
+					.single();
+				if (error) handlePostgrestError(error, "expenses");
+			},
+		}),
+
+	/** Soft deletes an expense (`status = 'inactive'`). */
+	softDelete: () =>
+		mutationOptions<void, Error, string>({
+			mutationKey: mutationKeys.expenses.delete,
+			mutationFn: async (input) => {
+				const id = parseExpenseInput(uuidSchema, input);
+				const supabase = createClient();
+
+				const { error } = await supabase
+					.from("expenses")
+					.update({ status: "inactive" })
+					.eq("id", id)
+					.select("id")
+					.single();
+				if (error) handlePostgrestError(error, "expenses");
+			},
+		}),
+};

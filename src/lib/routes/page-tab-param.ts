@@ -19,3 +19,21 @@ export const pageTabParser = parseAsStringLiteral(PAGE_TAB_VALUES)
 export function toPageTab(value: string): PageTab {
 	return value === "insights" ? "insights" : "overview";
 }
+
+/**
+ * The Expenses / Recurring `?tab=` of the /expenses page (66.4 UI-02), shallow
+ * like the parser above. Expenses, the default, leaves no `?tab=` in the URL;
+ * an unknown value reads as it.
+ */
+const EXPENSES_TAB_VALUES = ["expenses", "recurring"] as const;
+
+type ExpensesTab = (typeof EXPENSES_TAB_VALUES)[number];
+
+export const expensesTabParser = parseAsStringLiteral(EXPENSES_TAB_VALUES)
+	.withDefault("expenses")
+	.withOptions({ scroll: false });
+
+/** Narrows a Tabs `onValueChange` value to an expenses tab (unknown: Expenses). */
+export function toExpensesTab(value: string): ExpensesTab {
+	return value === "recurring" ? "recurring" : "expenses";
+}

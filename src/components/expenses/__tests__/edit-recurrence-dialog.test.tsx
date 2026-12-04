@@ -1,0 +1,262 @@
+/**
+ * 66.4 EXP-03, UI-SPEC S4 "Edit recurring expense" (UI-15, C-8): the rule
+ * edit dialog offers exactly the columns the owner may change, shows the
+ * frequency and first date as read-only text, sends only the six editable
+ * values, and toasts nothing itself (the hook owns the one toast).
+ */
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { ExpenseRecurrenceRow } from "#hooks/api/query-keys/expense-recurrence-keys";
+import { createQueryChain } from "#test/mocks/supabase-query-mock";
+import { render } from "#test/utils/test-render";
+import { EditRecurrenceDialog } from "../edit-recurrence-dialog";
+
+const PROPERTY = "00000000-0000-4000-8000-0000000000a1";
+const UNIT = "00000000-0000-4000-8000-0000000000b1";
+const GONE_UNIT = "00000000-0000-4000-8000-0000000000b9";
+const RULE = "00000000-0000-4000-8000-0000000000e1";
+
+const mocks = vi.hoisted(() => ({
+	from: vi.fn(),
+	update: vi.fn(),
+}));
+
+vi.mock("#lib/supabase/client", () => ({
+	createClient: () => ({ from: mocks.from }),
+}));
+
+vi.mock("#hooks/api/use-expense-mutations", () => ({
+	useUpdateExpenseRecurrenceMutation: () => ({ mutateAsync: mocks.update }),
+}));
+
+function rule(
+	overrides: Partial<ExpenseRecurrenceRow> = {},
+): ExpenseRecurrenceRow {
+	return {
+		id: RULE,
+		property_id: PROPERTY,
+		unit_id: null,
+		category: "mortgage_interest",
+		vendor_name: "First Bank",
+		amount: 1450,
+		description: null,
+		frequency: "monthly",
+		start_date: "2026-01-31",
+		end_date: null,
+		next_due_date: "2026-12-31",
+		active: true,
+		created_at: "2026-11-01T00:00:00+00:00",
+		updated_at: "2026-11-01T00:00:00+00:00",
+		property_name: "Maple Court",
+		property_status: "active",
+		unit_number: null,
+		...overrides,
+	};
+}
+
+beforeEach(() => {
+	vi.clearAllMocks();
+	mocks.update.mockResolvedValue(undefined);
+	mocks.from.mockImplementation(() => {
+		const chain = createQueryChain({ data: [] });
+		chain["eq"] = vi.fn((_column: string, propertyId: string) =>
+			createQueryChain({
+				data:
+					propertyId === PROPERTY
+						? [{ id: UNIT, property_id: PROPERTY, unit_number: "4B" }]
+						: [],
+			}),
+		);
+		return chain;
+	});
+});
+
+function renderDialog(row: ExpenseRecurrenceRow = rule()) {
+	const onOpenChange = vi.fn();
+	const view = render(
+		<EditRecurrenceDialog rule={row} open onOpenChange={onOpenChange} />,
+	);
+	return { onOpenChange, ...view };
+}
+
+async function unitsLoaded() {
+	await waitFor(() =>
+		expect(screen.getByRole("combobox", { name: "Unit" })).toBeEnabled(),
+	);
+}
+
+describe("EditRecurrenceDialog", () => {
+	it("names the rule's property, frequency and first date, and focuses Amount", async () => {
+		renderDialog(rule({ frequency: "quarterly" }));
+
+		expect(
+			screen.getByRole("heading", { name: "Edit recurring expense" }),
+		).toBeInTheDocument();
+		expect(
+			screen.getByText("Maple Court. Repeats quarterly from Jan 31, 2026."),
+		).toBeInTheDocument();
+		expect(screen.getByLabelText("Amount")).toHaveFocus();
+		expect(screen.getByLabelText("Amount")).toHaveValue(1450);
+		await unitsLoaded();
+	});
+
+	it("offers only the editable fields, in order, with the read-only note", async () => {
+		renderDialog();
+
+		const labels = Array.from(document.querySelectorAll("label")).map(
+			(label) => label.textContent,
+		);
+		expect(labels).toEqual([
+			"Amount",
+			"Category",
+			"Unit",
+			"Payee (optional)",
+			"Description (optional)",
+			"Last date (optional)",
+		]);
+		expect(screen.queryByRole("combobox", { name: "Repeats" })).toBeNull();
+		expect(screen.queryByLabelText(/first date/i)).toBeNull();
+		expect(
+			screen.getByText(
+				"Changes apply to entries added from now on; entries already added keep their details. To change how often it repeats or its first date, stop it and add a new recurring expense.",
+			),
+		).toHaveClass("text-xs", "text-muted-foreground");
+		expect(
+			screen.getByRole("button", { name: "Save changes" }),
+		).toBeInTheDocument();
+		await unitsLoaded();
+	});
+
+	it("lists Whole property first, then the property's units", async () => {
+		const user = userEvent.setup();
+		renderDialog();
+		await unitsLoaded();
+		const unit = screen.getByRole("combobox", { name: "Unit" });
+		expect(unit).toHaveTextContent("Whole property");
+
+		await user.click(unit);
+		const options = await screen.findAllByRole("option");
+		expect(options.map((option) => option.textContent)).toEqual([
+			"Whole property",
+			"Unit 4B",
+		]);
+	});
+
+	it("keeps a unit the property no longer lists selectable", async () => {
+		renderDialog(rule({ unit_id: GONE_UNIT, unit_number: "9" }));
+		await unitsLoaded();
+		expect(screen.getByRole("combobox", { name: "Unit" })).toHaveTextContent(
+			"Unit 9",
+		);
+	});
+
+	it("sends only the six editable values and closes on success", async () => {
+		const user = userEvent.setup();
+		const { onOpenChange } = renderDialog(
+			rule({ unit_id: UNIT, unit_number: "4B", end_date: "2027-06-30" }),
+		);
+		await unitsLoaded();
+
+		const amount = screen.getByLabelText("Amount");
+		await user.clear(amount);
+		await user.type(amount, "1500.25");
+		await user.click(screen.getByRole("combobox", { name: "Unit" }));
+		await user.click(
+			await screen.findByRole("option", { name: "Whole property" }),
+		);
+		await user.clear(screen.getByLabelText("Payee (optional)"));
+		await user.type(
+			screen.getByLabelText("Description (optional)"),
+			"Monthly mortgage",
+		);
+		fireEvent.change(screen.getByLabelText("Last date (optional)"), {
+			target: { value: "" },
+		});
+		await user.click(screen.getByRole("button", { name: "Save changes" }));
+
+		await waitFor(() => expect(mocks.update).toHaveBeenCalledTimes(1));
+		expect(mocks.update).toHaveBeenCalledWith({
+			id: RULE,
+			amount: "1500.25",
+			category: "mortgage_interest",
+			unit_id: null,
+			vendor_name: "",
+			description: "Monthly mortgage",
+			end_date: "",
+		});
+		await waitFor(() =>
+			expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(false),
+		);
+	});
+
+	it("shows a last date before the first date inline and saves nothing", async () => {
+		const user = userEvent.setup();
+		const { onOpenChange } = renderDialog();
+		await unitsLoaded();
+
+		fireEvent.change(screen.getByLabelText("Last date (optional)"), {
+			target: { value: "2025-12-31" },
+		});
+		await user.click(screen.getByRole("button", { name: "Save changes" }));
+
+		expect(
+			await screen.findByText(
+				"The last date must be on or after the first date.",
+			),
+		).toBeInTheDocument();
+		expect(mocks.update).not.toHaveBeenCalled();
+		expect(onOpenChange).not.toHaveBeenCalled();
+	});
+
+	it("says Saving... while the save runs", async () => {
+		const user = userEvent.setup();
+		mocks.update.mockReturnValue(new Promise(() => undefined));
+		renderDialog();
+		await unitsLoaded();
+
+		await user.click(screen.getByRole("button", { name: "Save changes" }));
+		const pending = await screen.findByRole("button", { name: "Saving..." });
+		expect(pending).toBeDisabled();
+		expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled();
+	});
+
+	it("stays open when the save fails (the hook raised the toast)", async () => {
+		const user = userEvent.setup();
+		mocks.update.mockRejectedValue(new Error("refused"));
+		const { onOpenChange } = renderDialog();
+		await unitsLoaded();
+
+		await user.click(screen.getByRole("button", { name: "Save changes" }));
+		await waitFor(() => expect(mocks.update).toHaveBeenCalledTimes(1));
+		await waitFor(() =>
+			expect(
+				screen.getByRole("button", { name: "Save changes" }),
+			).toBeEnabled(),
+		);
+		expect(onOpenChange).not.toHaveBeenCalled();
+	});
+
+	it("closes on Cancel without saving", async () => {
+		const user = userEvent.setup();
+		const { onOpenChange } = renderDialog();
+		await unitsLoaded();
+
+		await user.click(screen.getByRole("button", { name: "Cancel" }));
+		expect(onOpenChange).toHaveBeenCalledWith(false);
+		expect(mocks.update).not.toHaveBeenCalled();
+	});
+
+	it("has no frequency field and raises no toast of its own", () => {
+		const source = readFileSync(
+			join(__dirname, "..", "edit-recurrence-dialog.tsx"),
+			"utf8",
+		);
+		expect(source).not.toMatch(/name="frequency"/);
+		expect(source).not.toMatch(/name="start_date"/);
+		expect(source).not.toMatch(/toast\./);
+		expect(source).not.toMatch(/from "sonner"/);
+	});
+});

@@ -254,13 +254,16 @@ describe("reportAnalyticsQueries.financial", () => {
 		vi.resetAllMocks();
 	});
 
-	it("reads the period's expenses by vendor, and no scheduled rent", async () => {
+	it("reads the period's expenses by category, and no scheduled rent", async () => {
 		// financial() calls get_expense_summary alone: the exports' revenue and
 		// cash come from the income statement and the cash flow.
 		mockRpc.mockResolvedValueOnce({
 			data: {
 				total_amount: 200000,
-				categories: [{ category: "Plumber", amount: 100000, percentage: 50 }],
+				categories: [
+					{ category: "repairs", amount: 100000, percentage: 50 },
+					{ category: "Plumber", amount: 100000, percentage: 50 },
+				],
 			},
 			error: null,
 		});
@@ -278,7 +281,11 @@ describe("reportAnalyticsQueries.financial", () => {
 		});
 
 		expect(result.current.data).toEqual({
-			expenseBreakdown: [{ category: "Plumber", amount: 100000 }],
+			// Slugs print as their labels; a value that is not a slug as Other.
+			expenseBreakdown: [
+				{ category: "Repairs", amount: 100000 },
+				{ category: "Other", amount: 100000 },
+			],
 		});
 		expect(mockRpc).toHaveBeenCalledWith("get_expense_summary", {
 			p_user_id: "user-1",

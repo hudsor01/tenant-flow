@@ -10,10 +10,13 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
+import { createLogger } from "#lib/frontend-logger";
 import {
 	handleMutationError,
 	handleMutationSuccess,
 } from "#lib/mutation-error-handler";
+
+const logger = createLogger({ component: "createMutationCallbacks" });
 
 export interface OptimisticConfig<TVariables, TContext> {
 	/** Query keys to cancel before mutation. Static array or function receiving variables. */
@@ -41,8 +44,12 @@ export interface MutationCallbackConfig<
 	invalidate:
 		| ReadonlyArray<readonly unknown[]>
 		| ((variables: TVariables) => ReadonlyArray<readonly unknown[]>);
-	/** Toast message on success */
-	successMessage?: string;
+	/**
+	 * Toast message on success, or a function of the mutation's result and
+	 * variables for a message that depends on them (a recurring expense whose
+	 * first entry is added later names its date).
+	 */
+	successMessage?: string | ((data: TData, variables: TVariables) => string);
 	/** Context for handleMutationError (e.g., "Create property") */
 	errorContext: string;
 	/**
@@ -69,12 +76,19 @@ export interface MutationCallbackConfig<
 	broadcastSuccess?: boolean;
 	/** Tier 3: optimistic update config */
 	optimistic?: OptimisticConfig<TVariables, TContext>;
+	/**
+	 * An error the form shows inline next to its field (a recurring expense's
+	 * taken date). When this returns true the toast is skipped and the error
+	 * is only logged; the form renders its own copy, never the raw message.
+	 * Every other error keeps the one sanitized toast (handleMutationError).
+	 */
+	inlineError?: (error: unknown) => boolean;
 }
 
 /** Return type when optimistic config is provided (Tier 3) */
 interface OptimisticCallbacks<TData, TVariables, TContext> {
 	onMutate: (variables: TVariables) => Promise<TContext>;
-	onSuccess: (data: TData) => void;
+	onSuccess: (data: TData, variables: TVariables) => void;
 	onError: (
 		error: unknown,
 		variables: TVariables,
@@ -128,12 +142,27 @@ export function createMutationCallbacks<
 ):
 	| OptimisticCallbacks<TData, TVariables, TContext>
 	| StandardCallbacks<TData, TVariables> {
-	const showSuccess = () => {
-		if (config.broadcastSuccess && config.successMessage) {
-			handleMutationSuccess(config.errorContext, config.successMessage);
-		} else if (config.successMessage) {
-			toast.success(config.successMessage);
+	const showSuccess = (data: TData, variables: TVariables) => {
+		const message =
+			typeof config.successMessage === "function"
+				? config.successMessage(data, variables)
+				: config.successMessage;
+		if (!message) return;
+		if (config.broadcastSuccess) {
+			handleMutationSuccess(config.errorContext, message);
+		} else {
+			toast.success(message);
 		}
+	};
+
+	const reportError = (error: unknown) => {
+		if (config.inlineError?.(error)) {
+			logger.info(`${config.errorContext} failed; shown inline`, {
+				action: config.errorContext.toLowerCase().replace(/\s+/g, "_"),
+			});
+			return;
+		}
+		handleMutationError(error, config.errorContext);
 	};
 
 	const invalidateAll = (variables: TVariables) => {
@@ -165,8 +194,8 @@ export function createMutationCallbacks<
 				opt.apply?.(queryClient, variables);
 				return context;
 			},
-			onSuccess: (data: TData) => {
-				showSuccess();
+			onSuccess: (data: TData, variables: TVariables) => {
+				showSuccess(data, variables);
 				config.onSuccessExtra?.(data);
 			},
 			onError: (
@@ -177,7 +206,7 @@ export function createMutationCallbacks<
 				if (context) {
 					opt.rollback(queryClient, context, variables);
 				}
-				handleMutationError(error, config.errorContext);
+				reportError(error);
 			},
 			onSettled: (
 				_data: TData | undefined,
@@ -203,11 +232,11 @@ export function createMutationCallbacks<
 				}
 			}
 			invalidateAll(variables);
-			showSuccess();
+			showSuccess(data, variables);
 			config.onSuccessExtra?.(data);
 		},
 		onError: (error: unknown) => {
-			handleMutationError(error, config.errorContext);
+			reportError(error);
 		},
 	};
 }

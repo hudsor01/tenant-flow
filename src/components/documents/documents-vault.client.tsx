@@ -66,6 +66,7 @@ const ENTITY_TYPE_LABELS: Record<DocumentEntityType, string> = {
 	tenant: "Tenant",
 	maintenance_request: "Maintenance request",
 	inspection: "Inspection",
+	expense: "Expense",
 };
 
 /**
@@ -545,7 +546,7 @@ export function DocumentsVaultClient() {
 									fromParam ||
 									toParam
 										? "Try a different keyword or filter."
-										: "Open a property, lease, tenant, maintenance request, or inspection to upload your first document."}
+										: "Open a property, lease, tenant, maintenance request, inspection, or expense to upload your first document."}
 								</EmptyDescription>
 							</EmptyHeader>
 						</Empty>

@@ -21,7 +21,7 @@ export const homeFaqs = [
 	{
 		question: "Where do I store lease PDFs and other documents?",
 		answer:
-			"In the document vault. Upload PDFs and images per property, lease, tenant, maintenance request, or inspection. Search across your whole portfolio, filter by category and date, and bulk-download a zip when tax season hits or your CPA asks for a folder.",
+			"In the document vault. Upload PDFs and images per property, lease, tenant, maintenance request, inspection, or expense. Search across your whole portfolio, filter by category and date, and bulk-download a zip when tax season hits or your CPA asks for a folder.",
 	},
 	{
 		question: "Can I switch from my current software?",

@@ -3,9 +3,13 @@ import { DiagnosticError } from "#lib/diagnostic-error";
 import { handlePostgrestError } from "#lib/postgrest-error-handler";
 import { createClient } from "#lib/supabase/client";
 import { getCachedUser } from "#lib/supabase/get-cached-user";
-import type { ExpenseRecord } from "#types/core";
+import type { ExpenseRecord, PropertyStatus } from "#types/core";
 import type { TaxDocumentsResult } from "#types/financial-statements";
-import { expenseVendorLabel } from "../../../../supabase/functions/_shared/tax-year-reports";
+import {
+	type ExpenseCategory,
+	expenseCategoryLabel,
+} from "../../../../supabase/functions/_shared/expense-categories";
+import { mapExpenseRow } from "./expense-mappers";
 import { fetchRentReceivedInYear, financialKeys } from "./financial-keys";
 
 export const financialTaxQueries = {
@@ -55,14 +59,15 @@ export const financialTaxQueries = {
 						},
 						taxYear: year,
 						totals: { totalIncome, totalExpenses, netIncome },
-						// Each vendor's expenses for the year, as entered: TenantFlow
-						// does not decide which are deductible (DEDUCTIBILITY_NOTE).
+						// Each category's expenses for the year, labelled from the shared
+						// list: TenantFlow does not decide which are deductible
+						// (DEDUCTIBILITY_NOTE).
 						expenseCategories: (
 							(expenseSummary?.categories ?? []) as Array<
 								Record<string, unknown>
 							>
 						).map((c) => ({
-							category: expenseVendorLabel(c.category),
+							category: expenseCategoryLabel(c.category),
 							amount: Number(c.amount ?? 0),
 							percentage: Number(c.percentage ?? 0),
 						})),
@@ -75,25 +80,26 @@ export const financialTaxQueries = {
 };
 
 // Separate root from financialKeys to preserve cache structure across consumers.
+// The recurring rules sit under the same root, so expenseFanout's
+// `expenseKeys.all` refreshes them with every expense write.
 export const expenseKeys = {
 	all: ["expenses"] as const,
 	list: () => [...expenseKeys.all, "list"] as const,
+	recurrences: () => [...expenseKeys.all, "recurrences"] as const,
 };
 
-// Real columns only (`description` was missing → the table showed "Expense" on
-// every row) plus the property linkage via the expenses → maintenance_requests
-// → units → properties join. Typed `string` so supabase-js returns a generic
-// row shape validated at the mapExpenseRow boundary (the nested-embed pattern
-// used by maintenance-keys.ts).
+// Real columns plus the property and unit through direct to-one embeds (one
+// FK each, so unambiguous: RESEARCH Pitfall 11). Typed `string` so supabase-js
+// returns a generic row shape validated at the mapExpenseRow boundary.
 const EXPENSE_SELECT: string =
-	"id, amount, description, expense_date, vendor_name, maintenance_request_id, status, created_at, maintenance_requests(units(properties(name)))";
+	"id, amount, description, expense_date, vendor_name, category, property_id, unit_id, maintenance_request_id, recurrence_id, status, created_at, properties(name, status), units(unit_number)";
 
 /**
- * Select-scoped view of an expenses row. Reuses the canonical
- * `ExpenseRecord = Tables<"expenses">` (no duplicate type, Rule #3) and adds the
- * derived `property_name` from the maintenance_requests→units→properties join.
- * `expenses` has NO `category`/`property_name`/`property_id` columns, so the
- * schema-derived Pick makes reading a fabricated field a compile error.
+ * Select-scoped view of an expenses row: a Pick of the canonical
+ * `ExpenseRecord = Tables<"expenses">` (no duplicate type, Rule #3), with
+ * `category` narrowed to the shared slugs and the derived property name and
+ * status and unit number from the embeds. `maintenance_request_id` is null
+ * for a property expense.
  */
 export type ExpenseRow = Pick<
 	ExpenseRecord,
@@ -102,53 +108,32 @@ export type ExpenseRow = Pick<
 	| "description"
 	| "expense_date"
 	| "vendor_name"
+	| "property_id"
+	| "unit_id"
+	| "maintenance_request_id"
+	| "recurrence_id"
+	| "status"
+	| "created_at"
+> & {
+	category: ExpenseCategory;
+	property_name: string | null;
+	property_status: PropertyStatus | null;
+	unit_number: string | null;
+};
+
+/** A maintenance request's Expenses card row (maintenanceQueries.expenses). */
+export type ExpenseCardRow = Pick<
+	ExpenseRow,
+	| "id"
+	| "amount"
+	| "description"
+	| "expense_date"
+	| "vendor_name"
+	| "category"
 	| "maintenance_request_id"
 	| "status"
 	| "created_at"
-> & { property_name: string | null };
-
-/**
- * Extract the first embedded record from a PostgREST to-one embed, which
- * resolves to either an object or a single-element array depending on how the
- * relationship is detected. Returns null for anything else.
- */
-function firstEmbedded(value: unknown): Record<string, unknown> | null {
-	if (Array.isArray(value)) {
-		const first = value[0];
-		return first && typeof first === "object"
-			? (first as Record<string, unknown>)
-			: null;
-	}
-	if (value && typeof value === "object") {
-		return value as Record<string, unknown>;
-	}
-	return null;
-}
-
-/**
- * Typed boundary mapper (CLAUDE.md "typed mapper at every boundary"): a raw
- * PostgREST expenses row plus its nested maintenance_requests→units→properties
- * embed → `ExpenseRow`. Derives `property_name` from the join. Never
- * `as unknown as`.
- */
-function mapExpenseRow(raw: Record<string, unknown>): ExpenseRow {
-	const maintenanceRequest = firstEmbedded(raw.maintenance_requests);
-	const unit = firstEmbedded(maintenanceRequest?.units);
-	const property = firstEmbedded(unit?.properties);
-	const propertyName =
-		property && typeof property.name === "string" ? property.name : null;
-	return {
-		id: String(raw.id ?? ""),
-		amount: Number(raw.amount ?? 0),
-		description: typeof raw.description === "string" ? raw.description : null,
-		expense_date: String(raw.expense_date ?? ""),
-		vendor_name: typeof raw.vendor_name === "string" ? raw.vendor_name : null,
-		maintenance_request_id: String(raw.maintenance_request_id ?? ""),
-		status: String(raw.status ?? ""),
-		created_at: typeof raw.created_at === "string" ? raw.created_at : null,
-		property_name: propertyName,
-	};
-}
+>;
 
 export interface PaginatedExpenses {
 	data: ExpenseRow[];
@@ -163,6 +148,26 @@ export interface PaginatedExpenses {
  * skip this fallback.
  */
 const EXPENSES_LIST_DEFAULT_LIMIT = 1000;
+
+/**
+ * The /expenses list's filters (D-22): each applied only when set. `from` and
+ * `to` are local YYYY-MM-DD days, inclusive. `limit` is required and at most
+ * PostgREST's max_rows (1000), past which it truncates silently.
+ */
+interface ExpenseListFilters {
+	propertyId?: string | null;
+	category?: ExpenseCategory | null;
+	from?: string | null;
+	to?: string | null;
+	limit: number;
+	offset?: number;
+}
+
+function mapExpenseRows(data: unknown[] | null): ExpenseRow[] {
+	return (data ?? []).map((row) =>
+		mapExpenseRow(row as Record<string, unknown>),
+	);
+}
 
 export const expenseQueries = {
 	list: (options?: { enabled?: boolean; limit?: number; offset?: number }) =>
@@ -181,7 +186,8 @@ export const expenseQueries = {
 					.from("expenses")
 					.select(EXPENSE_SELECT, { count: "exact" })
 					.neq("status", "inactive")
-					.order("expense_date", { ascending: false });
+					.order("expense_date", { ascending: false })
+					.order("id", { ascending: false });
 
 				if (options?.limit !== undefined) {
 					if (options?.offset !== undefined) {
@@ -203,16 +209,60 @@ export const expenseQueries = {
 
 				const { data, error, count } = await q;
 				if (error) handlePostgrestError(error, "expenses");
-				const rawRows: unknown[] = data ?? [];
-				return {
-					data: rawRows.map((row) =>
-						mapExpenseRow(row as Record<string, unknown>),
-					),
-					total: count ?? 0,
-				};
+				return { data: mapExpenseRows(data), total: count ?? 0 };
 			},
 			staleTime: 2 * 60 * 1000,
 			gcTime: 10 * 60 * 1000,
 			enabled: options?.enabled ?? true,
 		}),
+
+	/**
+	 * The /expenses list and a property's recent expenses, filtered on the
+	 * server (D-22): newest first, bounded by `.range()`, with the exact count
+	 * of every matching row (never `rows.length`). The filters are the key.
+	 */
+	filtered: (filters: ExpenseListFilters) => {
+		const key = {
+			propertyId: filters.propertyId ?? null,
+			category: filters.category ?? null,
+			from: filters.from ?? null,
+			to: filters.to ?? null,
+			limit: filters.limit,
+			offset: filters.offset ?? 0,
+		};
+		return queryOptions({
+			queryKey: [...expenseKeys.list(), "filtered", key] as const,
+			queryFn: async (): Promise<{ rows: ExpenseRow[]; total: number }> => {
+				if (
+					!Number.isInteger(key.limit) ||
+					key.limit < 1 ||
+					key.limit > EXPENSES_LIST_DEFAULT_LIMIT ||
+					!Number.isInteger(key.offset) ||
+					key.offset < 0
+				) {
+					throw new DiagnosticError(
+						`filtered expense list: limit must be 1-${EXPENSES_LIST_DEFAULT_LIMIT} and offset a non-negative integer`,
+					);
+				}
+				const supabase = createClient();
+				let q = supabase
+					.from("expenses")
+					.select(EXPENSE_SELECT, { count: "exact" })
+					.neq("status", "inactive");
+				if (key.propertyId !== null) q = q.eq("property_id", key.propertyId);
+				if (key.category !== null) q = q.eq("category", key.category);
+				if (key.from !== null) q = q.gte("expense_date", key.from);
+				if (key.to !== null) q = q.lte("expense_date", key.to);
+
+				const { data, error, count } = await q
+					.order("expense_date", { ascending: false })
+					.order("id", { ascending: false })
+					.range(key.offset, key.offset + key.limit - 1);
+				if (error) handlePostgrestError(error, "expenses");
+				return { rows: mapExpenseRows(data), total: count ?? 0 };
+			},
+			staleTime: 2 * 60 * 1000,
+			gcTime: 10 * 60 * 1000,
+		});
+	},
 };

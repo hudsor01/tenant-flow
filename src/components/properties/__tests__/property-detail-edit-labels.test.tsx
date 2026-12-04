@@ -18,6 +18,9 @@ import { SingleUnitCard } from "../property-units-single-view";
 vi.mock("#components/documents/documents-section", () => ({
 	DocumentsSection: () => null,
 }));
+vi.mock("#components/expenses/property-expenses-card", () => ({
+	PropertyExpensesCard: () => null,
+}));
 vi.mock("#components/properties/property-image-gallery", () => ({
 	PropertyImageGallery: () => null,
 }));

@@ -22,10 +22,11 @@ export interface OccupancyMetrics {
 }
 
 /**
- * reportAnalyticsQueries.financial: the period's expenses by vendor
- * (get_expense_summary's categories). The executive and financial-performance
- * exports read their revenue, net income and cash flow from the income
- * statement and the cash flow (financialQueries), never scheduled rent.
+ * reportAnalyticsQueries.financial: the period's expenses by category
+ * (get_expense_summary's category slugs, labelled by expenseCategoryLabel).
+ * The executive and financial-performance exports read their revenue, net
+ * income and cash flow from the income statement and the cash flow
+ * (financialQueries), never scheduled rent.
  */
 export interface FinancialReport {
 	expenseBreakdown: Array<{

@@ -1,0 +1,427 @@
+/**
+ * Recurring expense rules (66.4 D-12, C-8, UI-13): the bounded, sorted rule
+ * list through its typed mapper, the create RPC with the owner's day, the
+ * edit limited to the granted columns, the stop, and the cap-error predicate.
+ */
+
+import {
+	MutationObserver,
+	type MutationObserverOptions,
+	QueryClient,
+} from "@tanstack/react-query";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const { mockFrom, mockRpc, mockHandlePostgrestError } = vi.hoisted(() => ({
+	mockFrom: vi.fn(),
+	mockRpc: vi.fn(),
+	mockHandlePostgrestError: vi.fn((error: unknown) => {
+		throw error;
+	}),
+}));
+
+vi.mock("#lib/supabase/client", () => ({
+	createClient: () => ({ from: mockFrom, rpc: mockRpc }),
+}));
+
+vi.mock("#lib/postgrest-error-handler", () => ({
+	handlePostgrestError: mockHandlePostgrestError,
+}));
+
+import { createQueryChain } from "#test/mocks/supabase-query-mock";
+import { expenseKeys } from "../query-keys/expense-keys";
+import {
+	type ExpenseRecurrenceRow,
+	expenseRecurrenceMutations,
+	expenseRecurrenceQueries,
+	isRecurrenceCapError,
+} from "../query-keys/expense-recurrence-keys";
+
+const PROPERTY = "00000000-0000-4000-8000-0000000000c1";
+const UNIT = "00000000-0000-4000-8000-0000000000d1";
+const RULE = "00000000-0000-4000-8000-0000000000f1";
+
+/** A raw rule row as PostgREST returns it. */
+function rawRule(overrides: Record<string, unknown> = {}) {
+	return {
+		id: RULE,
+		property_id: PROPERTY,
+		unit_id: null,
+		category: "mortgage_interest",
+		vendor_name: "First Bank",
+		amount: 1450,
+		description: null,
+		frequency: "monthly",
+		start_date: "2026-01-31",
+		end_date: null,
+		next_due_date: "2026-12-31",
+		active: true,
+		created_at: "2026-11-01T00:00:00+00:00",
+		updated_at: "2026-11-01T00:00:00+00:00",
+		properties: { name: "Maple Court", status: "active" },
+		units: null,
+		...overrides,
+	};
+}
+
+/** The form's values for a monthly mortgage payment on the whole property. */
+const FORM = {
+	property_id: PROPERTY,
+	unit_id: null,
+	category: "mortgage_interest",
+	amount: "1450.00",
+	expense_date: "2026-01-31",
+	vendor_name: "  First Bank ",
+	description: "",
+	frequency: "monthly" as const,
+	end_date: "",
+};
+
+function client() {
+	return new QueryClient({ defaultOptions: { queries: { retry: false } } });
+}
+
+/** Runs a mutation factory's options once, as useMutation would. */
+function run<TData, TVariables>(
+	options: MutationObserverOptions<TData, Error, TVariables>,
+	variables: NoInfer<TVariables>,
+): Promise<TData> {
+	return new MutationObserver(client(), options).mutate(variables);
+}
+
+beforeEach(() => {
+	mockFrom.mockReset();
+	mockRpc.mockReset();
+	mockHandlePostgrestError.mockClear();
+});
+
+describe("expenseRecurrenceQueries.list", () => {
+	it("keys under the expenses root, so every expense write refreshes it", () => {
+		expect(expenseRecurrenceQueries.list().queryKey).toEqual(
+			expenseKeys.recurrences(),
+		);
+		expect(expenseKeys.recurrences()).toEqual(["expenses", "recurrences"]);
+	});
+
+	it("selects the rule columns with the property and unit embeds, bounded at 200", async () => {
+		const chain = createQueryChain({ data: [rawRule()], error: null });
+		mockFrom.mockReturnValue(chain);
+
+		const rows = await client().query(expenseRecurrenceQueries.list());
+
+		expect(mockFrom).toHaveBeenCalledWith("expense_recurrences");
+		expect(chain.select).toHaveBeenCalledWith(
+			"id, property_id, unit_id, category, vendor_name, amount, description, frequency, start_date, end_date, next_due_date, active, created_at, updated_at, properties(name, status), units(unit_number)",
+		);
+		expect(chain.limit).toHaveBeenCalledWith(200);
+		const expected: ExpenseRecurrenceRow = {
+			id: RULE,
+			property_id: PROPERTY,
+			unit_id: null,
+			category: "mortgage_interest",
+			vendor_name: "First Bank",
+			amount: 1450,
+			description: null,
+			frequency: "monthly",
+			start_date: "2026-01-31",
+			end_date: null,
+			next_due_date: "2026-12-31",
+			active: true,
+			created_at: "2026-11-01T00:00:00+00:00",
+			updated_at: "2026-11-01T00:00:00+00:00",
+			property_name: "Maple Court",
+			property_status: "active",
+			unit_number: null,
+		};
+		expect(rows).toEqual([expected]);
+	});
+
+	it("lists live rules by next date, then stopped or ended ones by latest change (UI-13)", async () => {
+		mockFrom.mockReturnValue(
+			createQueryChain({
+				data: [
+					rawRule({
+						id: "stopped-old",
+						active: false,
+						updated_at: "2026-10-01T00:00:00+00:00",
+					}),
+					rawRule({ id: "live-late", next_due_date: "2027-01-15" }),
+					rawRule({
+						id: "ended",
+						end_date: "2026-06-30",
+						next_due_date: "2026-07-31",
+						updated_at: "2026-11-20T00:00:00+00:00",
+					}),
+					rawRule({
+						id: "live-soon",
+						next_due_date: "2026-12-05",
+						unit_id: UNIT,
+						units: [{ unit_number: "2B" }],
+					}),
+					rawRule({
+						id: "live-on-last-day",
+						end_date: "2026-12-10",
+						next_due_date: "2026-12-10",
+					}),
+				],
+				error: null,
+			}),
+		);
+
+		const rows = await client().query(expenseRecurrenceQueries.list());
+
+		expect(rows.map((r) => r.id)).toEqual([
+			"live-soon",
+			"live-on-last-day",
+			"live-late",
+			"ended",
+			"stopped-old",
+		]);
+		expect(rows[0]?.unit_number).toBe("2B");
+	});
+
+	it.each([
+		["frequency", { frequency: "weekly" }, "invalid frequency 'weekly'"],
+		["category", { category: "Mortgage" }, "invalid category 'Mortgage'"],
+		["active", { active: null }, "'active'"],
+		["next_due_date", { next_due_date: null }, "'next_due_date'"],
+	])("rejects a row with a bad %s", async (_field, override, message) => {
+		mockFrom.mockReturnValue(
+			createQueryChain({ data: [rawRule(override)], error: null }),
+		);
+		await expect(
+			client().query(expenseRecurrenceQueries.list()),
+		).rejects.toMatchObject({
+			name: "DiagnosticError",
+			message: expect.stringContaining(`mapExpenseRecurrenceRow: `),
+		});
+		await expect(
+			client().query(expenseRecurrenceQueries.list()),
+		).rejects.toMatchObject({ message: expect.stringContaining(message) });
+	});
+});
+
+describe("expenseRecurrenceMutations.create", () => {
+	it("sends every argument by name, with the owner's day, and returns the rule id", async () => {
+		mockRpc.mockResolvedValue({ data: RULE, error: null });
+
+		const id = await run(expenseRecurrenceMutations.create(), {
+			...FORM,
+			unit_id: UNIT,
+			end_date: "2027-12-31",
+			description: " Loan 1234 ",
+			today: "2026-12-04",
+		});
+
+		expect(id).toBe(RULE);
+		expect(mockRpc).toHaveBeenCalledWith("create_expense_recurrence", {
+			p_property_id: PROPERTY,
+			p_unit_id: UNIT,
+			p_category: "mortgage_interest",
+			p_vendor_name: "First Bank",
+			p_amount: 1450,
+			p_description: "Loan 1234",
+			p_frequency: "monthly",
+			p_start_date: "2026-01-31",
+			p_end_date: "2027-12-31",
+			p_today: "2026-12-04",
+		});
+	});
+
+	it("sends no unit, payee, description or last date as null", async () => {
+		mockRpc.mockResolvedValue({ data: RULE, error: null });
+
+		await run(expenseRecurrenceMutations.create(), {
+			...FORM,
+			vendor_name: "",
+			today: "2026-12-04",
+		});
+
+		expect(mockRpc.mock.calls[0]?.[1]).toMatchObject({
+			p_unit_id: null,
+			p_vendor_name: null,
+			p_description: null,
+			p_end_date: null,
+		});
+	});
+
+	it("refuses a first date past the 12-month cap before calling the server", async () => {
+		await expect(
+			run(expenseRecurrenceMutations.create(), {
+				...FORM,
+				expense_date: "2025-12-03",
+				today: "2026-12-04",
+			}),
+		).rejects.toMatchObject({
+			message: expect.stringContaining(
+				"The first date can be at most 12 months ago.",
+			),
+		});
+		expect(mockRpc).not.toHaveBeenCalled();
+	});
+
+	it("refuses a malformed owner day", async () => {
+		await expect(
+			run(expenseRecurrenceMutations.create(), {
+				...FORM,
+				today: "12/04/2026",
+			}),
+		).rejects.toMatchObject({ name: "DiagnosticError" });
+		expect(mockRpc).not.toHaveBeenCalled();
+	});
+
+	it("passes the server's refusal to handlePostgrestError", async () => {
+		const error = {
+			code: "22023",
+			message: "The first date can be at most 12 months ago.",
+			details: null,
+			hint: null,
+		};
+		mockRpc.mockResolvedValue({ data: null, error });
+
+		await expect(
+			run(expenseRecurrenceMutations.create(), {
+				...FORM,
+				today: "2026-12-04",
+			}),
+		).rejects.toBe(error);
+		expect(mockHandlePostgrestError).toHaveBeenCalledWith(
+			error,
+			"recurring expenses",
+		);
+	});
+
+	it("rejects a response without the rule id", async () => {
+		mockRpc.mockResolvedValue({ data: null, error: null });
+		await expect(
+			run(expenseRecurrenceMutations.create(), {
+				...FORM,
+				today: "2026-12-04",
+			}),
+		).rejects.toMatchObject({ name: "DiagnosticError" });
+	});
+});
+
+describe("expenseRecurrenceMutations.update", () => {
+	it("sends only the granted columns (C-8) and requires the row", async () => {
+		const chain = createQueryChain({ data: { id: RULE }, error: null });
+		mockFrom.mockReturnValue(chain);
+
+		await run(expenseRecurrenceMutations.update(), {
+			id: RULE,
+			amount: "1500.00",
+			category: "mortgage_interest",
+			unit_id: null,
+			vendor_name: "",
+			description: " Refinanced ",
+			end_date: "2027-06-30",
+		});
+
+		expect(mockFrom).toHaveBeenCalledWith("expense_recurrences");
+		expect(chain.update).toHaveBeenCalledWith({
+			amount: 1500,
+			vendor_name: null,
+			category: "mortgage_interest",
+			description: "Refinanced",
+			unit_id: null,
+			end_date: "2027-06-30",
+		});
+		expect(chain.eq).toHaveBeenCalledWith("id", RULE);
+		expect(chain.single).toHaveBeenCalled();
+	});
+
+	it("clears the last date when it is emptied", async () => {
+		const chain = createQueryChain({ data: { id: RULE }, error: null });
+		mockFrom.mockReturnValue(chain);
+
+		await run(expenseRecurrenceMutations.update(), {
+			id: RULE,
+			amount: "1500.00",
+			category: "insurance",
+			unit_id: UNIT,
+			vendor_name: "State Farm",
+			description: "",
+			end_date: "",
+		});
+
+		expect(chain.update?.mock.calls[0]?.[0]).toMatchObject({
+			end_date: null,
+			unit_id: UNIT,
+		});
+	});
+
+	it("drops a column outside the grant", async () => {
+		const chain = createQueryChain({ data: { id: RULE }, error: null });
+		mockFrom.mockReturnValue(chain);
+
+		await run(expenseRecurrenceMutations.update(), {
+			id: RULE,
+			amount: "10.00",
+			category: "utilities",
+			unit_id: null,
+			vendor_name: "",
+			description: "",
+			end_date: "",
+			...{ frequency: "yearly", start_date: "2020-01-01" },
+		});
+
+		const sent = chain.update?.mock.calls[0]?.[0];
+		expect(Object.keys(sent ?? {}).sort()).toEqual([
+			"amount",
+			"category",
+			"description",
+			"end_date",
+			"unit_id",
+			"vendor_name",
+		]);
+	});
+});
+
+describe("expenseRecurrenceMutations.stop", () => {
+	it("sets active to false on the one rule", async () => {
+		const chain = createQueryChain({ data: { id: RULE }, error: null });
+		mockFrom.mockReturnValue(chain);
+
+		await run(expenseRecurrenceMutations.stop(), RULE);
+
+		expect(chain.update).toHaveBeenCalledWith({ active: false });
+		expect(chain.eq).toHaveBeenCalledWith("id", RULE);
+		expect(chain.single).toHaveBeenCalled();
+	});
+
+	it("refuses an id that is not a uuid", async () => {
+		await expect(
+			run(expenseRecurrenceMutations.stop(), "rule-1"),
+		).rejects.toBeInstanceOf(Error);
+		expect(mockFrom).not.toHaveBeenCalled();
+	});
+});
+
+describe("isRecurrenceCapError", () => {
+	it("is true only for the 22023 cap refusal", () => {
+		expect(
+			isRecurrenceCapError({
+				code: "22023",
+				message: "The first date can be at most 12 months ago.",
+			}),
+		).toBe(true);
+		expect(
+			isRecurrenceCapError({
+				code: "22023",
+				message: "The last date must be on or after the first date.",
+			}),
+		).toBe(false);
+		expect(
+			isRecurrenceCapError({
+				code: "42501",
+				message: "The first date can be at most 12 months ago.",
+			}),
+		).toBe(false);
+		expect(
+			isRecurrenceCapError(
+				new Error("The first date can be at most 12 months ago."),
+			),
+		).toBe(false);
+		expect(isRecurrenceCapError(null)).toBe(false);
+		expect(isRecurrenceCapError("22023")).toBe(false);
+	});
+});

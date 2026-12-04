@@ -27,6 +27,7 @@ import {
 } from "../_shared/cors.ts";
 import { validateEnv } from "../_shared/env.ts";
 import { captureWebhookError, errorResponse } from "../_shared/errors.ts";
+import { expenseCategoryLabel } from "../_shared/expense-categories.ts";
 import {
 	buildFinancialAnalyticsTable,
 	FINANCIAL_ANALYTICS_REPORT_TYPE,
@@ -40,7 +41,6 @@ import { reportTableToXlsx, XLSX_MIME_TYPE } from "../_shared/report-xlsx.ts";
 import { createAdminClient } from "../_shared/supabase-client.ts";
 import {
 	buildTaxYearReport,
-	expenseVendorLabel,
 	loadTaxYearSources,
 	propertyReportName,
 	TAX_YEAR_REPORT_TYPES,
@@ -204,7 +204,7 @@ export async function handleRequest(
 				table: buildFinancialAnalyticsTable(
 					load.sources,
 					propertyReportName,
-					expenseVendorLabel,
+					expenseCategoryLabel,
 				),
 			};
 		} else {
@@ -233,7 +233,12 @@ export async function handleRequest(
 						.range(page.from, page.to),
 			);
 			if (!load.ok) return rpcErrorResponse(req, load.rpc, load.error);
-			const report = buildTaxYearReport(reportType, load.sources, year);
+			const report = buildTaxYearReport(
+				reportType,
+				load.sources,
+				year,
+				expenseCategoryLabel,
+			);
 			content = {
 				title: report.title,
 				filename: taxYearReportFilename(reportType, year),

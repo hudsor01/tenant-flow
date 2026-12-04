@@ -1,5 +1,7 @@
-import type { SupabaseClient } from "@supabase/supabase-js";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { formatLocalYmd } from "#lib/formatters/date";
 import { createTestClient, getTestCredentials } from "../setup/supabase-client";
+import { REVOKED_CODES } from "./_helpers/revoked-codes";
 
 describe("RPC auth isolation — cross-user access denied", () => {
 	let clientA: SupabaseClient;
@@ -250,6 +252,96 @@ describe("RPC auth isolation — cross-user access denied", () => {
 			p_user_id: ownerBId,
 		});
 		expectAccessDenied(result);
+	});
+
+	// ---------------------------------------------------------------------------
+	// Recurring expenses (66.4, migration `_expense_recurrences`)
+	//
+	// create_expense_recurrence takes no p_user_id: the owner is auth.uid(), and
+	// the body raises 42501 'Access denied' when that is null or when the
+	// property is not the caller's. EXECUTE is granted to authenticated only,
+	// so an anonymous caller never reaches the body.
+	// ---------------------------------------------------------------------------
+
+	describe("create_expense_recurrence", () => {
+		let anonClient: SupabaseClient;
+		let propertyA: { id: string } | null = null;
+		// Rules a regressed guard would let B create; deleted in afterAll.
+		const leakedRuleIdsB: string[] = [];
+
+		function nextMonthFirstYmd(): string {
+			const now = new Date();
+			return formatLocalYmd(new Date(now.getFullYear(), now.getMonth() + 1, 1));
+		}
+
+		// A future first date: even a broken guard would add no catch-up rows.
+		function ruleArgs(propertyId: string) {
+			return {
+				p_property_id: propertyId,
+				p_unit_id: null,
+				p_category: "utilities",
+				p_vendor_name: null,
+				p_amount: 50,
+				p_description: null,
+				p_frequency: "monthly",
+				p_start_date: nextMonthFirstYmd(),
+				p_end_date: null,
+				p_today: formatLocalYmd(new Date()),
+			};
+		}
+
+		beforeAll(async () => {
+			anonClient = createClient(
+				process.env["NEXT_PUBLIC_SUPABASE_URL"]!,
+				process.env["NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY"]!,
+			);
+			const { data, error } = await clientA
+				.from("properties")
+				.insert({
+					name: "RPC Auth Recurrence Property A",
+					address_line1: "1 Recurrence St",
+					city: "Testville",
+					state: "TX",
+					postal_code: "00000",
+					country: "US",
+					property_type: "single_family",
+					owner_user_id: ownerAId,
+				})
+				.select("id")
+				.single();
+			expect(error).toBeNull();
+			propertyA = data ? { id: data.id as string } : null;
+			expect(propertyA, "property fixture failed").not.toBeNull();
+		});
+
+		afterAll(async () => {
+			for (const id of leakedRuleIdsB)
+				await clientB.from("expense_recurrences").delete().eq("id", id);
+			if (propertyA)
+				await clientA.from("properties").delete().eq("id", propertyA.id);
+		});
+
+		it("rejects owner B creating a rule on owner A's property (42501)", async () => {
+			const { data, error } = await clientB.rpc(
+				"create_expense_recurrence",
+				ruleArgs(propertyA!.id),
+			);
+			if (typeof data === "string") leakedRuleIdsB.push(data);
+			expect(data).toBeNull();
+			expect(error).not.toBeNull();
+			expect(error!.code).toBe("42501");
+			expectAccessDenied({ data, error });
+		});
+
+		it("refuses an unauthenticated caller", async () => {
+			const { data, error } = await anonClient.rpc(
+				"create_expense_recurrence",
+				ruleArgs(propertyA!.id),
+			);
+			expect(data).toBeNull();
+			expect(error).not.toBeNull();
+			expect(REVOKED_CODES).toContain(error!.code);
+		});
 	});
 
 	// ---------------------------------------------------------------------------

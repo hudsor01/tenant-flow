@@ -73,6 +73,8 @@ export const OWNER_REFLOW_ROUTES = [
 	"/documents/templates/rental-application",
 	"/documents/templates/tenant-notice",
 	"/documents/vault",
+	"/expenses",
+	"/expenses?tab=recurring",
 	"/inspections",
 	"/inspections/new",
 	"/leases",

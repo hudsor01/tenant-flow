@@ -26,11 +26,11 @@
 import { assert, assertEquals } from "jsr:@std/assert@1";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { fakeSupabaseClient } from "./fake-supabase-client.ts";
+import { expenseCategoryLabel } from "../_shared/expense-categories.ts";
 import { buildFinancialAnalyticsTable } from "../_shared/financial-analytics-report.ts";
 import { sectionedReportHtml } from "../_shared/report-html.ts";
 import {
 	buildTaxYearReport,
-	expenseVendorLabel,
 	propertyReportName,
 	TAX_DOCUMENTS_REPORT_TYPE,
 	taxYearReportCalls,
@@ -77,7 +77,8 @@ const ANSWERS: Record<string, { data: unknown; error: unknown }> = {
 	},
 	get_expense_summary: {
 		data: {
-			categories: [{ category: "<b>Vendor</b>", amount: 200 }],
+			// A category slug (66.4 D-27), printed as its label.
+			categories: [{ category: "repairs", amount: 200 }],
 			monthly_totals: [{ month: "2026-10", amount: 200 }],
 		},
 		error: null,
@@ -218,8 +219,15 @@ Deno.test("Mode 1 financial-analytics prints export-report's document", async ()
 			revenueTrends: ANSWERS.get_revenue_trends_optimized?.data,
 			expenseSummary: ANSWERS.get_expense_summary?.data,
 			billingInsights: ANSWERS.get_billing_insights?.data,
-		}, propertyReportName, expenseVendorLabel);
+		}, propertyReportName, expenseCategoryLabel);
 		const html = htmlPosts[0] ?? "";
+		assert(
+			html.includes(
+				'<h2>Expenses by Category</h2><table class="table"><thead><tr><th class="th">Item</th><th class="th num">Value</th></tr></thead><tbody><tr><td class="td">Repairs</td><td class="td num">$200.00</td></tr></tbody>',
+			),
+			"the category's label and amount",
+		);
+		assert(!html.includes("repairs"), "no category slug");
 		assert(html.includes('<td class="td num">$1,200.00</td>'), "Scheduled");
 		assert(html.includes('<td class="td num">$200.00</td>'), "an expense");
 		assert(!html.includes(">1200<"), "no bare amount");
@@ -294,8 +302,9 @@ const TAX_YEAR_ANSWERS: Record<string, { data: unknown; error: unknown }> = {
 	get_expense_summary: {
 		data: {
 			categories: [
-				{ category: "roof_and_gutter", amount: 2000, percentage: 18.0 },
-				{ category: "<b>Vendor</b>", amount: 9000.5, percentage: 82.0 },
+				// Category slugs (66.4 D-27), printed as their labels.
+				{ category: "repairs", amount: 2000, percentage: 18.0 },
+				{ category: "mortgage_interest", amount: 9000.5, percentage: 82.0 },
 			],
 			total_amount: 11000.5,
 		},
@@ -305,7 +314,8 @@ const TAX_YEAR_ANSWERS: Record<string, { data: unknown; error: unknown }> = {
 		data: [
 			{
 				property_id: "p1",
-				property_name: "Maple Court",
+				// An owner-entered name with markup, escaped in the document.
+				property_name: "<b>Maple</b> Court",
 				total_revenue: 61200,
 				total_expenses: 11000.5,
 				net_income: 50199.5,
@@ -371,8 +381,13 @@ Deno.test("Mode 1 year-end and tax documents print their page for the year asked
 					deletedProperties: [],
 				},
 				2024,
+				expenseCategoryLabel,
 			);
 			const html = htmlPosts[0] ?? "";
+			assert(html.includes("<h2>Expenses by Category</h2>"), reportType);
+			assert(html.includes('<td class="td">Mortgage interest</td>'), reportType);
+			assert(html.includes('<td class="td">Repairs</td>'), reportType);
+			assert(!html.includes("mortgage_interest"), `${reportType}: no slug`);
 			assert(
 				html.includes('<td class="td num">$61,200.00</td>'),
 				`${reportType}: rent received in dollars`,
@@ -384,7 +399,13 @@ Deno.test("Mode 1 year-end and tax documents print their page for the year asked
 				sectionedReportHtml(report.title, "2026-11-01", report.table),
 			]);
 			assert(html.includes("2024"), reportType);
-			assert(!html.includes("<b>Vendor</b>"), reportType);
+			assert(!html.includes("<b>Maple</b>"), reportType);
+			if (reportType === YEAR_END_REPORT_TYPE) {
+				assert(
+					html.includes('<td class="td">&lt;b&gt;Maple&lt;/b&gt; Court</td>'),
+					"the property's name, escaped",
+				);
+			}
 			assert(!html.includes("overview"), reportType);
 		});
 	}
@@ -475,7 +496,7 @@ Deno.test("Mode 1 financial-analytics reads the owner's day from the body", asyn
 				revenueTrends: ANSWERS.get_revenue_trends_optimized?.data,
 				expenseSummary: ANSWERS.get_expense_summary?.data,
 				billingInsights: ANSWERS.get_billing_insights?.data,
-			}, propertyReportName, expenseVendorLabel);
+			}, propertyReportName, expenseCategoryLabel);
 			assertEquals(htmlPosts, [
 				sectionedReportHtml("Financial Analytics", day, table),
 			]);

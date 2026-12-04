@@ -229,12 +229,6 @@ const TEST_SEAMS: readonly Seam[] = [
 		why: "shadcn's Sheet API, kept whole in the vendored file: the app opens its sheets from state since mobile-nav.tsx, its one caller, went (66.2-26)",
 	},
 	{
-		file: "src/hooks/api/query-keys/expense-keys.ts",
-		name: "expenseKeys",
-		reader: "src/hooks/api/__tests__/use-expenses.test.ts",
-		why: "the expense query keys the tests assert",
-	},
-	{
 		file: "src/hooks/use-mobile.ts",
 		name: "MOBILE_MEDIA_QUERY",
 		reader: "src/components/shell/__tests__/app-shell-sections.test.tsx",
@@ -287,6 +281,12 @@ const TEST_SEAMS: readonly Seam[] = [
 		name: "TAILWIND_MERGE_EXTENSION",
 		reader: "src/app/__tests__/tailwind-theme-integrity.test.ts",
 		why: "the tailwind-merge extension the theme guard derives its keys from",
+	},
+	{
+		file: "src/lib/validation/expenses.ts",
+		name: "subtractMonthsClampedYmd",
+		reader: "src/lib/validation/__tests__/expenses.test.ts",
+		why: "the recurring expense schema's 12-month bound (Postgres's clamped month arithmetic, a malformed day), tested on its own",
 	},
 	{
 		file: "src/test/utils/tailwind-engine.ts",
@@ -464,7 +464,7 @@ src/lib/validation/inspections.ts CreateInspectionPhotoInput
 src/lib/validation/lease-wizard.schemas.ts CreateLeaseWizardRequest WizardFormState
 src/lib/validation/leases.ts LeaseCreateFormData LeaseFormValues LeasePaymentSchedule LeaseQuery LeaseRenewal LeaseTermination LeaseWithSignature RejectLease SendForSignature SignLease TransformedLeaseData
 src/lib/validation/maintenance.ts MaintenanceAssignment MaintenanceAssignmentFormData MaintenanceCompletion MaintenanceCostUpdate MaintenanceInspection MaintenanceRequestFormData MaintenanceRequestInput MaintenanceRequestQuery TransformedMaintenanceRequestData maintenanceAssignmentSchema maintenanceCompletionSchema maintenanceCostUpdateSchema maintenanceInspectionSchema maintenanceRequestFormSchema maintenanceRequestInputSchema maintenanceRequestQuerySchema maintenanceRequestSchema maintenanceRequestUpdateSchema transformMaintenanceRequestFormData
-src/lib/validation/properties.ts PropertyAddress PropertyFormData PropertyInput PropertyQuery PropertySold PropertyUpdateFormData TransformedPropertyData propertyAddressSchema propertyInputSchema propertyQuerySchema propertySoldSchema propertyStatsSchema propertyStatusSchema propertyTypeSchema
+src/lib/validation/properties.ts PropertyAddress PropertyFormData PropertyInput PropertyQuery PropertySold PropertyUpdateFormData TransformedPropertyData propertyAddressSchema propertyInputSchema propertyQuerySchema propertySoldSchema propertyStatsSchema propertyTypeSchema
 src/lib/validation/rental-applications.ts RENTAL_APPLICATION_OPTIONAL_KEYS RENTAL_APPLICATION_REQUIRED_KEYS RentalApplicationInput
 src/lib/validation/tenants.ts AddTenant AddTenantRequest BulkDeleteTenants BulkUpdateTenants TenantActiveStatus TenantFormData TenantQuery TenantVerification TransformedTenantData addTenantRequestSchema bulkDeleteTenantsSchema emergencyContactSchema tenantFormSchema tenantInputSchema tenantQuerySchema tenantUpdateSchema tenantVerificationSchema
 src/lib/validation/units.ts TransformedUnitData UnitFormData UnitQuery

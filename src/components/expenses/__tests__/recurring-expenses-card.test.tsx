@@ -1,0 +1,426 @@
+/**
+ * 66.4 EXP-03, UI-SPEC S4 (UI-13, UI-14, UI-21): the Recurring tab's card.
+ *
+ * Pins the loading, error and empty states, each row's lines and columns,
+ * the Stopped / Ended badges, that a stopped or ended rule offers no Stop,
+ * and the stop confirmation: destructive, sends the rule's id, and returns
+ * focus to the card heading.
+ */
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { createQueryChain } from "#test/mocks/supabase-query-mock";
+import { render } from "#test/utils/test-render";
+import { RecurringExpensesCard } from "../recurring-expenses-card";
+
+const PROPERTY = "00000000-0000-4000-8000-0000000000a1";
+const UNIT = "00000000-0000-4000-8000-0000000000b1";
+const ACTIVE_RULE = "00000000-0000-4000-8000-0000000000e1";
+const STOPPED_RULE = "00000000-0000-4000-8000-0000000000e2";
+const ENDED_RULE = "00000000-0000-4000-8000-0000000000e3";
+
+const mocks = vi.hoisted(() => ({
+	from: vi.fn(),
+	stop: vi.fn(),
+	update: vi.fn(),
+	stopPending: false,
+}));
+
+vi.mock("#lib/supabase/client", () => ({
+	createClient: () => ({ from: mocks.from }),
+}));
+
+vi.mock("#hooks/api/use-expense-mutations", () => ({
+	useStopExpenseRecurrenceMutation: () => ({
+		mutateAsync: mocks.stop,
+		isPending: mocks.stopPending,
+	}),
+	useUpdateExpenseRecurrenceMutation: () => ({ mutateAsync: mocks.update }),
+}));
+
+vi.mock("#hooks/use-local-today", () => ({
+	useLocalToday: () => "2026-12-04",
+}));
+
+/** A rule as PostgREST returns it (the list's mapper reads this shape). */
+function rawRule(overrides: Record<string, unknown> = {}) {
+	return {
+		id: ACTIVE_RULE,
+		property_id: PROPERTY,
+		unit_id: null,
+		category: "mortgage_interest",
+		vendor_name: "First Bank",
+		amount: 1450,
+		description: null,
+		frequency: "monthly",
+		start_date: "2026-01-31",
+		end_date: null,
+		next_due_date: "2026-12-31",
+		active: true,
+		created_at: "2026-11-01T00:00:00+00:00",
+		updated_at: "2026-11-01T00:00:00+00:00",
+		properties: { name: "Maple Court", status: "active" },
+		units: null,
+		...overrides,
+	};
+}
+
+const RULES = [
+	rawRule(),
+	rawRule({
+		id: STOPPED_RULE,
+		unit_id: UNIT,
+		units: { unit_number: "4B" },
+		category: "hoa",
+		description: "HOA dues",
+		vendor_name: null,
+		amount: 210,
+		frequency: "quarterly",
+		active: false,
+		updated_at: "2026-11-20T00:00:00+00:00",
+	}),
+	rawRule({
+		id: ENDED_RULE,
+		category: "insurance",
+		vendor_name: "Acme Insurance",
+		amount: 900,
+		frequency: "yearly",
+		start_date: "2025-01-15",
+		end_date: "2026-06-30",
+		next_due_date: "2027-01-15",
+		updated_at: "2026-10-01T00:00:00+00:00",
+	}),
+];
+
+function serveRules(rows: unknown[]) {
+	mocks.from.mockImplementation((table: string) =>
+		table === "expense_recurrences"
+			? createQueryChain({ data: rows })
+			: createQueryChain({ data: [] }),
+	);
+}
+
+beforeEach(() => {
+	vi.clearAllMocks();
+	mocks.stopPending = false;
+	mocks.stop.mockResolvedValue(undefined);
+	mocks.update.mockResolvedValue(undefined);
+	serveRules(RULES);
+});
+
+function renderCard() {
+	const onAddExpense = vi.fn();
+	const view = render(<RecurringExpensesCard onAddExpense={onAddExpense} />);
+	return { onAddExpense, ...view };
+}
+
+/** The body rows, once the rules have loaded. */
+async function bodyRows() {
+	const table = await screen.findByRole("table");
+	return within(table).getAllByRole("row").slice(1);
+}
+
+async function openActions(name: string) {
+	const user = userEvent.setup();
+	await user.click(
+		await screen.findByRole("button", { name: `Actions for ${name}` }),
+	);
+	return { user, menu: await screen.findByRole("menu") };
+}
+
+describe("RecurringExpensesCard, states", () => {
+	it("names the card and explains what stopping keeps", async () => {
+		renderCard();
+		expect(
+			screen.getByRole("heading", { level: 2, name: "Recurring expenses" }),
+		).toBeInTheDocument();
+		expect(
+			screen.getByText(
+				"Each rule adds an entry on its due date. Stopping a rule keeps the entries already added.",
+			),
+		).toBeInTheDocument();
+		await bodyRows();
+	});
+
+	it("shows three skeleton rows while the rules load", () => {
+		mocks.from.mockImplementation(() => {
+			const chain = createQueryChain({ data: [] });
+			// The list's last call never settles: the query stays pending.
+			chain["limit"] = vi.fn(() => new Promise(() => undefined));
+			return chain;
+		});
+		renderCard();
+		expect(document.querySelectorAll('[data-slot="skeleton"]')).toHaveLength(3);
+		expect(screen.queryByRole("table")).toBeNull();
+	});
+
+	it("says the rules could not load and retries on Try again", async () => {
+		const user = userEvent.setup();
+		mocks.from.mockImplementation(() =>
+			createQueryChain({
+				data: null,
+				error: { code: "PGRST301", message: "boom", details: null, hint: null },
+			}),
+		);
+		renderCard();
+
+		expect(
+			await screen.findByText("Couldn't load your recurring expenses."),
+		).toBeInTheDocument();
+		expect(screen.queryByText("boom")).toBeNull();
+		const calls = mocks.from.mock.calls.length;
+
+		serveRules(RULES);
+		await user.click(screen.getByRole("button", { name: "Try again" }));
+		expect(mocks.from.mock.calls.length).toBeGreaterThan(calls);
+		expect(await screen.findByRole("table")).toBeInTheDocument();
+	});
+
+	it("explains Repeat and offers Add expense when there are no rules", async () => {
+		const user = userEvent.setup();
+		serveRules([]);
+		const { onAddExpense } = renderCard();
+
+		expect(
+			await screen.findByText("No recurring expenses"),
+		).toBeInTheDocument();
+		expect(
+			screen.getByText(
+				"Turn on Repeat when you add an expense, for costs like a mortgage, insurance or HOA fees.",
+			),
+		).toBeInTheDocument();
+		expect(screen.queryByRole("table")).toBeNull();
+
+		await user.click(screen.getByRole("button", { name: "Add expense" }));
+		expect(onAddExpense).toHaveBeenCalledTimes(1);
+	});
+});
+
+describe("RecurringExpensesCard, rows", () => {
+	it("heads the columns, with a named actions column", async () => {
+		renderCard();
+		await bodyRows();
+		const headers = screen
+			.getAllByRole("columnheader")
+			.map((header) => header.textContent);
+		expect(headers).toEqual([
+			"Expense",
+			"Property",
+			"Repeats",
+			"Next entry",
+			"Amount",
+			"Actions",
+		]);
+	});
+
+	it("keeps the factory's order and shows each rule's lines, property, frequency, next entry and amount", async () => {
+		renderCard();
+		const [active, stopped, ended] = await bodyRows();
+		if (!active || !stopped || !ended) throw new Error("three rows expected");
+
+		const activeCells = within(active).getAllByRole("cell");
+		// Line 1 is the category label when there is no description; line 2 the payee.
+		expect(activeCells[0]).toHaveTextContent("Mortgage interest");
+		expect(activeCells[0]).toHaveTextContent("First Bank");
+		// Below sm, line 2 is the frequency and the status.
+		expect(activeCells[0]).toHaveTextContent("Monthly · Next Dec 31, 2026");
+		expect(activeCells[1]).toHaveTextContent("Maple Court");
+		expect(activeCells[1]).toHaveTextContent("Whole property");
+		expect(activeCells[2]).toHaveTextContent("Monthly");
+		expect(activeCells[3]).toHaveTextContent("Dec 31, 2026");
+		expect(activeCells[4]).toHaveTextContent("$1,450.00");
+
+		const stoppedCells = within(stopped).getAllByRole("cell");
+		expect(stoppedCells[0]).toHaveTextContent("HOA dues");
+		expect(stoppedCells[0]).toHaveTextContent("Quarterly · Stopped");
+		expect(stoppedCells[1]).toHaveTextContent("Unit 4B");
+		expect(stoppedCells[2]).toHaveTextContent("Quarterly");
+		expect(stoppedCells[3]).toHaveTextContent("Stopped");
+		expect(stoppedCells[4]).toHaveTextContent("$210.00");
+
+		const endedCells = within(ended).getAllByRole("cell");
+		expect(endedCells[0]).toHaveTextContent("Insurance");
+		expect(endedCells[0]).toHaveTextContent("Yearly · Ended Jun 30, 2026");
+		expect(endedCells[3]).toHaveTextContent("Ended Jun 30, 2026");
+		expect(endedCells[3]).not.toHaveTextContent("Jan 15, 2027");
+	});
+
+	it("hides Property below md and Repeats and Next entry below sm", async () => {
+		renderCard();
+		const [active] = await bodyRows();
+		if (!active) throw new Error("a row expected");
+		const cells = within(active).getAllByRole("cell");
+		expect(cells[1]).toHaveClass("hidden", "md:table-cell");
+		expect(cells[2]).toHaveClass("hidden", "sm:table-cell");
+		expect(cells[3]).toHaveClass("hidden", "sm:table-cell");
+		expect(cells[4]).toHaveClass("text-right", "tabular-nums");
+	});
+
+	// 66.4-22 (Chrome check at 1568px): Expense held `w-full` alone, so the
+	// auto table layout squeezed Property to its longest word and "QA Maple
+	// Court Apartments / Whole property" wrapped onto five lines. The two
+	// columns now split the free width evenly (the Expenses tab's flex-1
+	// pair) and truncate inside it.
+	it("splits the free width evenly between Expense and Property from md", async () => {
+		renderCard();
+		const [active] = await bodyRows();
+		if (!active) throw new Error("a row expected");
+		const table = screen.getByRole("table", { name: "Recurring expenses" });
+		const headers = within(table).getAllByRole("columnheader");
+		const cells = within(active).getAllByRole("cell");
+		for (const expense of [headers[0], cells[0]]) {
+			expect(expense).toHaveClass("w-full", "md:w-1/2", "max-w-0");
+		}
+		for (const property of [headers[1], cells[1]]) {
+			expect(property).toHaveClass("w-1/2", "max-w-0");
+		}
+		const propertyLines = cells[1]?.querySelectorAll(":scope > div");
+		expect(propertyLines).toHaveLength(2);
+		for (const line of propertyLines ?? []) {
+			expect(line).toHaveClass("truncate");
+		}
+	});
+
+	it("offers Edit and Stop on an active rule", async () => {
+		renderCard();
+		const { menu } = await openActions("Mortgage interest");
+		expect(
+			within(menu)
+				.getAllByRole("menuitem")
+				.map((item) => item.textContent),
+		).toEqual(["Edit recurring expense", "Stop recurring expense"]);
+		expect(
+			within(menu).getByRole("menuitem", { name: "Stop recurring expense" }),
+		).toHaveAttribute("data-variant", "destructive");
+	});
+
+	it.each([
+		["a stopped rule", "HOA dues"],
+		["an ended rule", "Insurance"],
+	])("offers only Edit on %s", async (_label, name) => {
+		renderCard();
+		const { menu } = await openActions(name);
+		expect(
+			within(menu)
+				.getAllByRole("menuitem")
+				.map((item) => item.textContent),
+		).toEqual(["Edit recurring expense"]);
+	});
+});
+
+describe("RecurringExpensesCard, stop", () => {
+	it("confirms, stops the rule by id and returns focus to the card heading", async () => {
+		renderCard();
+		const { user, menu } = await openActions("Mortgage interest");
+		await user.click(
+			within(menu).getByRole("menuitem", { name: "Stop recurring expense" }),
+		);
+
+		const dialog = await screen.findByRole("alertdialog");
+		expect(
+			within(dialog).getByRole("heading", {
+				name: "Stop this recurring expense?",
+			}),
+		).toBeInTheDocument();
+		expect(
+			within(dialog).getByText(
+				"No more entries will be added for Mortgage interest. Entries already added stay in your expenses. To start again, add a new recurring expense.",
+			),
+		).toBeInTheDocument();
+
+		await user.click(
+			within(dialog).getByRole("button", { name: "Stop recurring expense" }),
+		);
+		expect(mocks.stop).toHaveBeenCalledExactlyOnceWith(ACTIVE_RULE);
+		await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+		await waitFor(() =>
+			expect(
+				screen.getByRole("heading", { level: 2, name: "Recurring expenses" }),
+			).toHaveFocus(),
+		);
+	});
+
+	it("stops nothing when the confirmation is cancelled", async () => {
+		renderCard();
+		const { user, menu } = await openActions("Mortgage interest");
+		await user.click(
+			within(menu).getByRole("menuitem", { name: "Stop recurring expense" }),
+		);
+		const dialog = await screen.findByRole("alertdialog");
+		await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+
+		await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+		expect(mocks.stop).not.toHaveBeenCalled();
+	});
+
+	it("keeps the confirmation open when the stop fails (the hook raised the toast)", async () => {
+		mocks.stop.mockRejectedValue(new Error("refused"));
+		renderCard();
+		const { user, menu } = await openActions("Mortgage interest");
+		await user.click(
+			within(menu).getByRole("menuitem", { name: "Stop recurring expense" }),
+		);
+		const dialog = await screen.findByRole("alertdialog");
+		await user.click(
+			within(dialog).getByRole("button", { name: "Stop recurring expense" }),
+		);
+
+		expect(mocks.stop).toHaveBeenCalledTimes(1);
+		expect(screen.getByRole("alertdialog")).toBeInTheDocument();
+	});
+});
+
+describe("RecurringExpensesCard, edit", () => {
+	it.each([
+		[
+			"an active rule",
+			"Mortgage interest",
+			"Repeats monthly from Jan 31, 2026.",
+		],
+		["a stopped rule", "HOA dues", "Repeats quarterly from Jan 31, 2026."],
+	])("opens the edit dialog for %s", async (_label, name, sentence) => {
+		renderCard();
+		const { user, menu } = await openActions(name);
+		await user.click(
+			within(menu).getByRole("menuitem", { name: "Edit recurring expense" }),
+		);
+
+		const dialog = await screen.findByRole("dialog");
+		expect(
+			within(dialog).getByRole("heading", { name: "Edit recurring expense" }),
+		).toBeInTheDocument();
+		expect(
+			within(dialog).getByText(`Maple Court. ${sentence}`),
+		).toBeInTheDocument();
+	});
+
+	it("saves the edit through the update hook and closes", async () => {
+		renderCard();
+		const { user, menu } = await openActions("Mortgage interest");
+		await user.click(
+			within(menu).getByRole("menuitem", { name: "Edit recurring expense" }),
+		);
+		const dialog = await screen.findByRole("dialog");
+		await waitFor(() =>
+			expect(
+				within(dialog).getByRole("combobox", { name: "Unit" }),
+			).toBeEnabled(),
+		);
+		await user.click(
+			within(dialog).getByRole("button", { name: "Save changes" }),
+		);
+
+		await waitFor(() =>
+			expect(mocks.update).toHaveBeenCalledExactlyOnceWith({
+				id: ACTIVE_RULE,
+				amount: "1450.00",
+				category: "mortgage_interest",
+				unit_id: null,
+				vendor_name: "First Bank",
+				description: "",
+				end_date: "",
+			}),
+		);
+		await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+	});
+});

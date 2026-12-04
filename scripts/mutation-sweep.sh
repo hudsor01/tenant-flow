@@ -157,7 +157,9 @@ mutate "$REPLAY" 'const duplicated = [' 'const duplicated: string[] = []; const 
                  'duplicate-row detection is removed'
 mutate "$REPLAY" 'if (trimmed === "") {' 'if (false) {' \
                  'empty billing-insights output is not reported as a broken fixture'
-mutate "$REPLAY" 'if (parsed === null) {' 'if (false) {' \
+mutate "$REPLAY" 'const parsed = parseJsonObject(trimmed);
+	if (parsed === null) {' 'const parsed = parseJsonObject(trimmed);
+	if (false) {' \
                  'unparseable billing-insights output is compared anyway'
 mutate "$REPLAY" 'if (value === null || typeof value !== "object" || Array.isArray(value)) {' \
                  'if (value === null || typeof value !== "object") {' \
@@ -190,7 +192,13 @@ mutate "$REPLAY" 'if (parsed["guard_refuses_another_owner"] !== true) {' 'if (fa
 mutate "$REPLAY" 'if (parsed["guard_refuses_another_owner"] !== true) {' \
                  'if (parsed["guard_refuses_another_owner"] === false) {' \
                  'an unreported billing-insights guard result passes'
-mutate "$REPLAY" 'if (mismatches.length > 0) {' 'if (false) {' \
+mutate "$REPLAY" '	if (mismatches.length > 0) {
+		return {
+			ok: false,
+			message: `get_billing_insights does not return' '	if (false) {
+		return {
+			ok: false,
+			message: `get_billing_insights does not return' \
                  'billing-insights mismatches are not reported'
 mutate "$REPLAY" 'if (collected + unpaid - credit !== charged) {' 'if (false) {' \
                  'the balance-sheet partition check always passes'
@@ -228,7 +236,7 @@ mutate "$REPLAY" 'if (typeof today !== "string" || trailingStart === null) {' 'i
                  'an unusable today is compared anyway'
 mutate "$REPLAY" 'return at(0) === ymd ? at(days) : null;' 'return at(days);' \
                  'a today that is no calendar day rolls over into a window'
-mutate "$REPLAY" 'shiftYmd(today, -30)' 'shiftYmd(today, -31)' \
+mutate "$REPLAY" '? shiftYmd(today, -30) : null;' '? shiftYmd(today, -31) : null;' \
                  'the trailing window is expected to start a day early'
 mutate "$REPLAY" 'taxRows.length > 0 &&' '' \
                  'an empty tax-year call is called the hard-coded body'
@@ -287,7 +295,11 @@ mutate "$REPLAY" 'Object.entries(EVERY_PROPERTY_LISTED)' 'Object.entries({})' \
                  'the full property list is not checked'
 mutate "$REPLAY" 'if (printed[key] !== value) {' 'if (false) {' \
                  'a property list cut short passes'
-mutate "$REPLAY" 'if (text === "") {' 'if (false) {' \
+mutate "$REPLAY" 'export function assertOwnerFiguresComputed(raw: string): AssertionResult {
+	const text = raw.trim();
+	if (text === "") {' 'export function assertOwnerFiguresComputed(raw: string): AssertionResult {
+	const text = raw.trim();
+	if (false) {' \
                  'empty owner-figures output is not reported as a broken fixture'
 mutate "$REPLAY" 'if (parsedFigures === null) {' 'if (false) {' \
                  'unparseable owner-figures output is compared anyway'
@@ -404,10 +416,6 @@ mutate "$REPLAY" '			tileOpen !== propertyOpen' '			false' \
                  'the open-maintenance tile is not compared with the property rows'
 mutate "$REPLAY" '		["dashboard_v2_a", "dashboard_stats_a"],' '' \
                  'owner A'"'"'s open-maintenance count is not checked'
-mutate "$REPLAY" '				amount > 20' '				amount > 1000' \
-                 'the folded-vendor expense body is not named'
-mutate "$REPLAY" '				category?.["category"] === "Other" &&' '				true &&' \
-                 'the folded-vendor diagnosis names any vendor over 20.00'
 mutate "$REPLAY" 'atPath(printed, "dashboard_v2_a.maintenance_open") === 2 &&' 'false &&' \
                  'the status-open maintenance body is not named'
 mutate "$REPLAY" 'if (typeof tileOpen === "number" && statsOpen !== tileOpen) {' 'if (false) {' \
@@ -519,6 +527,61 @@ mutate "$REPLAY" '		anon: false,
                  'the local-day-and-trim expectation stops checking anon EXECUTE'
 mutate "$REPLAY" 'if (localDayMismatches.length > 0) {' 'if (false) {' \
                  'a local-day-and-trim mismatch passes'
+
+mutate "$REPLAY" 'if (expensesText === "") {' 'if (false) {' \
+                 'empty expenses output is not reported as a broken fixture'
+mutate "$REPLAY" 'if (expensesParsed === null) {' 'if (false) {' \
+                 'unparseable expenses output is compared anyway'
+mutate "$REPLAY" 'oldClient?.["state"] === "23502" ||' 'false ||' \
+                 'the old-client expense insert refused by NOT NULL is not named'
+mutate "$REPLAY" '|| oldClient?.["state"] === "42501") {' '|| false) {' \
+                 'the old-client expense insert refused by the policy is not named'
+mutate "$REPLAY" 'if (isPositiveCount(readers?.["maintenance_delta"])) {' 'if (false) {' \
+                 'maintenance spend that counts a property expense is not named'
+mutate "$REPLAY" 'return typeof value === "number" && value > 0;' \
+                 'return typeof value === "number" && value > 1;' \
+                 'the expenses named defects ignore a count of one'
+mutate "$REPLAY" 'noResurrect !== null &&' 'false &&' \
+                 'the generator re-creating a deleted occurrence is not named'
+mutate "$REPLAY" '(noResurrect["status"] === "active" ||' '(false ||' \
+                 'the generator diagnosis ignores a reactivated soft-deleted occurrence'
+mutate "$REPLAY" 'isPositiveCount(noResurrect["first"]) ||' 'false ||' \
+                 'the generator diagnosis ignores a first run that inserted'
+mutate "$REPLAY" 'isPositiveCount(noResurrect["hard_deleted_rows"]) ||' 'false ||' \
+                 'the generator diagnosis ignores a hard-deleted occurrence brought back'
+mutate "$REPLAY" 'isPositiveCount(noResurrect["second"]))' 'false)' \
+                 'the generator diagnosis ignores a second run that inserted'
+mutate "$REPLAY" 'Object.entries(EXPECTED_EXPENSES)' 'Object.entries({})' \
+                 'no expenses case is compared'
+mutate "$REPLAY" 'return { state, constraint, message };' 'return { state };' \
+                 'an expense refusal is compared by SQLSTATE alone, not by the guard'
+mutate "$REPLAY" 'unit_is_ua1: true,
+		category: "repairs",' 'unit_is_ua1: true,
+		category: null,' \
+                 'the expenses expectation lets the old-client insert go uncategorised'
+mutate "$REPLAY" '"b-select-a": { state: "00000", rows: 0 },' \
+                 '"b-select-a": { state: "00000", rows: 1 },' \
+                 'the expenses expectation lets owner B read owner A expenses'
+mutate "$REPLAY" '"receipt-upload-b": { state: "42501" },' \
+                 '"receipt-upload-b": { state: "00000" },' \
+                 'the expenses expectation lets owner B upload to owner A receipts'
+mutate "$REPLAY" '"property-hard-delete": {
+		state: "00000",' '"property-hard-delete": {
+		state: "42501",' \
+                 'the expenses expectation lets a property hard delete fail mid-cascade'
+mutate "$REPLAY" 'expense_state: "00000",' 'expense_state: "42501",' \
+                 'the expenses expectation refuses an update of an expense whose property is gone'
+mutate "$REPLAY" 'rule_state: "00000",' 'rule_state: "42501",' \
+                 'the expenses expectation refuses an update of a rule whose property is gone'
+mutate "$REPLAY" 'lapsed_owner_rows: 3,' 'lapsed_owner_rows: 0,' \
+                 'the expenses expectation lets the generator skip a lapsed owner'
+mutate "$REPLAY" 'lease_expenses: 75,' 'lease_expenses: 1275,' \
+                 'the expenses expectation charges a lease the whole-property cost'
+mutate "$REPLAY" '"privileges-generate_recurring_expenses": localDayExecute(false),' \
+                 '"privileges-generate_recurring_expenses": localDayExecute(true),' \
+                 'the expenses expectation lets an owner run the generator'
+mutate "$REPLAY" 'if (expensesMismatches.length > 0) {' 'if (false) {' \
+                 'an expenses mismatch passes'
 
 section "platform-config assertions"
 mutate "$PLATFORM" 'if (missing.length === 0 && unexpected.length === 0) {' 'if (true) {' \
@@ -657,6 +720,9 @@ mutate "$REPLAY_CLI" 'finish(assertBlogBanlistGate(readFileSync(0, "utf8")));' \
 mutate "$REPLAY_CLI" 'finish(assertLocalDayAndTrim(readFileSync(0, "utf8")));' \
                      'finish({ ok: true, message: "local-day-and-trim" });' \
                      'the replay CLI ignores the local-day-and-trim input'
+mutate "$REPLAY_CLI" 'finish(assertExpenses(readFileSync(0, "utf8")));' \
+                     'finish({ ok: true, message: "expenses" });' \
+                     'the replay CLI ignores the expenses input'
 
 if [ "$LIST" = 1 ]; then
   if [ "$ran" -eq 0 ]; then echo "shard $SHARD/$SHARDS holds none of the $row rows"; exit 1; fi

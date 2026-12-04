@@ -203,7 +203,7 @@ describe("safeFetch", () => {
 // safeFetch's one fallback is a ledger-unavailable result, which takes the
 // unavailable sections instead: an `available` parameter here could never be
 // false, and its branch wrote a note no export could carry (cycle 2, F120).
-describe("the tax preparation export's vendor note", () => {
+describe("the tax preparation export's expense category note", () => {
 	it("is the deductibility note alone, with no failed-read branch", () => {
 		const body = functionBody(REPORT_DATA_CODE, "taxPreparationSections");
 		expect(body).toContain("note: DEDUCTIBILITY_NOTE");

@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mockToastSuccess = vi.hoisted(() => vi.fn());
 const mockHandleMutationError = vi.hoisted(() => vi.fn());
 const mockHandleMutationSuccess = vi.hoisted(() => vi.fn());
+const mockLoggerInfo = vi.hoisted(() => vi.fn());
 
 vi.mock("sonner", () => ({
 	toast: { success: mockToastSuccess },
@@ -14,7 +15,26 @@ vi.mock("#lib/mutation-error-handler", () => ({
 	handleMutationSuccess: mockHandleMutationSuccess,
 }));
 
+vi.mock("#lib/frontend-logger", () => ({
+	createLogger: () => ({
+		debug: vi.fn(),
+		info: mockLoggerInfo,
+		warn: vi.fn(),
+		error: vi.fn(),
+	}),
+}));
+
+import { isExpenseDateTaken } from "#hooks/api/query-keys/expense-mutation-options";
 import { createMutationCallbacks } from "./create-mutation-callbacks";
+
+/** A 23505 on the recurring-expense day index, as PostgREST returns it. */
+const DATE_TAKEN = {
+	code: "23505",
+	message:
+		'duplicate key value violates unique constraint "expenses_recurrence_date_key"',
+	details: "Key (recurrence_id, expense_date)=(r, 2026-11-15) already exists.",
+	hint: null,
+};
 
 function createTestQueryClient(): QueryClient {
 	const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -61,6 +81,60 @@ describe("createMutationCallbacks", () => {
 			callbacks.onSuccess({ id: "1" }, undefined);
 
 			expect(mockToastSuccess).toHaveBeenCalledWith("Created!");
+		});
+
+		it("onSuccess toasts a successMessage function's message, given the result and variables", () => {
+			const successMessage = vi.fn(
+				(data: { id: string }, variables: { first: string }) =>
+					`Saved ${data.id}; first on ${variables.first}`,
+			);
+			const callbacks = createMutationCallbacks<
+				{ id: string },
+				{ first: string }
+			>(qc, {
+				invalidate: [],
+				successMessage,
+				errorContext: "Test",
+			});
+
+			callbacks.onSuccess({ id: "r1" }, { first: "2026-12-15" });
+
+			expect(successMessage).toHaveBeenCalledWith(
+				{ id: "r1" },
+				{ first: "2026-12-15" },
+			);
+			expect(mockToastSuccess).toHaveBeenCalledWith(
+				"Saved r1; first on 2026-12-15",
+			);
+		});
+
+		it("broadcasts a successMessage function's message instead of a toast when broadcastSuccess is set", () => {
+			const callbacks = createMutationCallbacks<string, number>(qc, {
+				invalidate: [],
+				successMessage: (data, variables) => `${data} x${variables}`,
+				broadcastSuccess: true,
+				errorContext: "Broadcast",
+			});
+
+			callbacks.onSuccess("Done", 2);
+
+			expect(mockHandleMutationSuccess).toHaveBeenCalledWith(
+				"Broadcast",
+				"Done x2",
+			);
+			expect(mockToastSuccess).not.toHaveBeenCalled();
+		});
+
+		it("does not toast when a successMessage function returns an empty message", () => {
+			const callbacks = createMutationCallbacks<string, string>(qc, {
+				invalidate: [],
+				successMessage: () => "",
+				errorContext: "Test",
+			});
+
+			callbacks.onSuccess("x", "y");
+
+			expect(mockToastSuccess).not.toHaveBeenCalled();
 		});
 
 		it("onSuccess does NOT call toast when successMessage is omitted", () => {
@@ -281,6 +355,27 @@ describe("createMutationCallbacks", () => {
 			});
 		});
 
+		it("optimistic onSuccess passes the variables to a successMessage function", () => {
+			const callbacks = createMutationCallbacks<
+				{ id: string },
+				{ name: string },
+				Record<string, unknown>
+			>(qc, {
+				invalidate: [],
+				successMessage: (data, variables) => `${variables.name} ${data.id}`,
+				errorContext: "Test",
+				optimistic: {
+					cancel: [],
+					snapshot: () => ({}),
+					rollback: () => undefined,
+				},
+			});
+
+			callbacks.onSuccess({ id: "7" }, { name: "Rule" });
+
+			expect(mockToastSuccess).toHaveBeenCalledWith("Rule 7");
+		});
+
 		it("when optimistic config provided, onSuccess does NOT invalidate (onSettled handles it)", () => {
 			const callbacks = createMutationCallbacks<
 				{ id: string },
@@ -296,7 +391,7 @@ describe("createMutationCallbacks", () => {
 				},
 			});
 
-			callbacks.onSuccess({ id: "1" });
+			callbacks.onSuccess({ id: "1" }, { id: "1" });
 
 			expect(qc.invalidateQueries).not.toHaveBeenCalled();
 		});
@@ -324,6 +419,101 @@ describe("createMutationCallbacks", () => {
 			expect(qc.cancelQueries).toHaveBeenCalledWith({
 				queryKey: ["dynamic", "1"],
 			});
+		});
+	});
+	describe("inlineError (an error the form shows next to its field)", () => {
+		it("skips the toast and only logs when it returns true", () => {
+			const inlineError = vi.fn(() => true);
+			const callbacks = createMutationCallbacks(qc, {
+				invalidate: [["a"]],
+				errorContext: "Update expense",
+				inlineError,
+			});
+
+			callbacks.onError(DATE_TAKEN);
+
+			expect(inlineError).toHaveBeenCalledWith(DATE_TAKEN);
+			expect(mockHandleMutationError).not.toHaveBeenCalled();
+			expect(mockLoggerInfo).toHaveBeenCalledWith(
+				"Update expense failed; shown inline",
+				{ action: "update_expense" },
+			);
+			expect(qc.invalidateQueries).not.toHaveBeenCalled();
+		});
+
+		it("keeps the single sanitized toast when it returns false", () => {
+			const error = { code: "42501", message: "permission denied" };
+			const callbacks = createMutationCallbacks(qc, {
+				invalidate: [],
+				errorContext: "Update expense",
+				inlineError: () => false,
+			});
+
+			callbacks.onError(error);
+
+			expect(mockHandleMutationError).toHaveBeenCalledOnce();
+			expect(mockHandleMutationError).toHaveBeenCalledWith(
+				error,
+				"Update expense",
+			);
+			expect(mockLoggerInfo).not.toHaveBeenCalled();
+		});
+
+		it("applies to optimistic callbacks too, after the rollback", () => {
+			const rollback = vi.fn();
+			const callbacks = createMutationCallbacks<
+				{ id: string },
+				{ id: string },
+				{ old: boolean }
+			>(qc, {
+				invalidate: [],
+				errorContext: "Update expense",
+				inlineError: isExpenseDateTaken,
+				optimistic: {
+					cancel: [],
+					snapshot: () => ({ old: true }),
+					rollback,
+				},
+			});
+
+			callbacks.onError(DATE_TAKEN, { id: "1" }, { old: true });
+
+			expect(rollback).toHaveBeenCalledOnce();
+			expect(mockHandleMutationError).not.toHaveBeenCalled();
+			expect(mockLoggerInfo).toHaveBeenCalledOnce();
+		});
+	});
+
+	describe("isExpenseDateTaken", () => {
+		it("matches a 23505 on expenses_recurrence_date_key", () => {
+			expect(isExpenseDateTaken(DATE_TAKEN)).toBe(true);
+		});
+
+		it("rejects another unique index, another code and non-errors", () => {
+			expect(
+				isExpenseDateTaken({
+					...DATE_TAKEN,
+					message:
+						'duplicate key value violates unique constraint "units_property_unit_number_key"',
+				}),
+			).toBe(false);
+			expect(isExpenseDateTaken({ ...DATE_TAKEN, code: "23514" })).toBe(false);
+			expect(
+				isExpenseDateTaken({ ...DATE_TAKEN, code: undefined, message: 1 }),
+			).toBe(false);
+			expect(isExpenseDateTaken({ code: "23505" })).toBe(false);
+			expect(isExpenseDateTaken(new Error(DATE_TAKEN.message))).toBe(false);
+			expect(isExpenseDateTaken(null)).toBe(false);
+			expect(isExpenseDateTaken("23505")).toBe(false);
+		});
+
+		it("does not match the 12-month cap (22023), which the recurrence form maps itself", () => {
+			expect(
+				isExpenseDateTaken({
+					code: "22023",
+					message: "The first date can be at most 12 months ago.",
+				}),
+			).toBe(false);
 		});
 	});
 });
