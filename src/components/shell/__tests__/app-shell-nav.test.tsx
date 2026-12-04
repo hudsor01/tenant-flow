@@ -73,6 +73,7 @@ vi.mock("../app-shell-search", () => ({
 					<li
 						key={`${group.heading}::${item.href}`}
 						data-heading={group.heading}
+						data-label={item.label}
 					>
 						{item.href}
 					</li>
@@ -115,6 +116,7 @@ describe("AppShell command palette route table", () => {
 			// placeholder page. Delete this entry only if the queue is cut.
 			"/applications",
 			"/maintenance",
+			"/expenses",
 			"/documents",
 			"/analytics",
 			"/reports",
@@ -184,6 +186,38 @@ describe("AppShell command palette route table", () => {
 			expect(hrefs).toContain(href);
 		}
 		expect(hrefs).toContain("/reports");
+	});
+
+	// Phase 66.4 (UI-18, C-7): the twin of main-nav's coreItems, same entries
+	// in the same order, and the report row named apart from the page.
+	it("lists Expenses between Maintenance and Documents, as the sidebar does", () => {
+		render(<AppShell>Content</AppShell>);
+
+		const navigation = screen
+			.getAllByRole("listitem")
+			.filter((node) => node.getAttribute("data-heading") === "Navigation")
+			.map((node) => [node.getAttribute("data-label"), node.textContent]);
+
+		expect(navigation).toEqual([
+			["Dashboard", "/dashboard"],
+			["Properties", "/properties"],
+			["Tenants", "/tenants"],
+			["Leases", "/leases"],
+			["Applications", "/applications"],
+			["Maintenance", "/maintenance"],
+			["Expenses", "/expenses"],
+			["Documents", "/documents"],
+		]);
+	});
+
+	it("names the expense report row Expense Report", () => {
+		render(<AppShell>Content</AppShell>);
+
+		const row = screen
+			.getAllByRole("listitem")
+			.find((node) => node.textContent === "/reports/expenses");
+		expect(row).toHaveAttribute("data-label", "Expense Report");
+		expect(row).toHaveAttribute("data-heading", "Analytics & Reports");
 	});
 
 	it("groups the reporting rows under a single heading", () => {

@@ -106,22 +106,24 @@ describe("owner text is not re-cased", () => {
 		expect(transformedExpressions()).toEqual([]);
 	});
 
-	it("shows a vendor's name as entered, in one style for every vendor", () => {
+	// The chips print category labels (66.4 S8: the summary query labels each
+	// slug with expenseCategoryLabel), as given: "Mortgage interest" never
+	// becomes "Mortgage Interest", and "HOA fees" keeps its capitals.
+	it("shows a category's label as given, in one style for every category", () => {
 		render(
 			<ExpenseCategoryBreakdown
 				categories={[
-					{ category: "acme plumbing", amount: 120, percentage: 60 },
-					{ category: "maintenance", amount: 80, percentage: 40 },
+					{ category: "Mortgage interest", amount: 120, percentage: 60 },
+					{ category: "HOA fees", amount: 80, percentage: 40 },
 				]}
 			/>,
 		);
-		const acme = screen.getByText("acme plumbing");
-		const named = screen.getByText("maintenance");
-		expect(screen.queryByText("Acme plumbing")).toBeNull();
-		expect(screen.queryByText("Maintenance")).toBeNull();
-		// A vendor that happens to be named like a category gets no other style.
-		expect(named.className).toBe(acme.className);
-		expect(acme.className).not.toMatch(/capitalize|uppercase/);
+		const mortgage = screen.getByText("Mortgage interest");
+		const hoa = screen.getByText("HOA fees");
+		expect(screen.queryByText("Mortgage Interest")).toBeNull();
+		expect(screen.queryByText("Hoa fees")).toBeNull();
+		expect(hoa.className).toBe(mortgage.className);
+		expect(mortgage.className).not.toMatch(/capitalize|uppercase|lowercase/);
 	});
 
 	it("names a lease's utilities by their labels, and an owner's own as typed", () => {

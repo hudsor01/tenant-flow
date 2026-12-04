@@ -209,7 +209,7 @@ describe("sidebar sections (D-50, P10)", () => {
 			"true",
 		);
 		expect(
-			within(dialog).getByRole("link", { name: "Expenses" }),
+			within(dialog).getByRole("link", { name: "Expense Report" }),
 		).toHaveAttribute("aria-current", "page");
 	});
 });

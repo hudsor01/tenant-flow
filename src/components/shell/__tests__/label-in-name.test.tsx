@@ -75,7 +75,7 @@ const SUB_LINK_NAMES = [
 	"Income Statement",
 	"Cash Flow",
 	"Balance Sheet",
-	"Expenses",
+	"Expense Report",
 	"Tax Documents",
 	"Generate Reports",
 	"Year-End",
@@ -158,5 +158,24 @@ describe("WCAG 2.5.3 Label in Name — shell controls", () => {
 		);
 		for (const el of buttons) expectLabelInName(el);
 		for (const el of links) expectLabelInName(el);
+	});
+
+	// 66.4 C-7: the Expenses page and the Expense Report are two links with
+	// two names, and no two sidebar links share one.
+	it("gives every sidebar link its own accessible name", async () => {
+		const user = userEvent.setup();
+		const sidebar = renderSidebar();
+		for (const trigger of sidebar.querySelectorAll(
+			'[data-slot="collapsible-trigger"][aria-expanded="false"]',
+		)) {
+			await user.click(trigger);
+		}
+		const names = within(sidebar)
+			.getAllByRole("link")
+			.map((link) => link.getAttribute("aria-label") ?? visibleText(link));
+		expect(names).toEqual(
+			expect.arrayContaining(["Expenses", "Expense Report"]),
+		);
+		expect(names.filter((name, i) => names.indexOf(name) !== i)).toEqual([]);
 	});
 });
