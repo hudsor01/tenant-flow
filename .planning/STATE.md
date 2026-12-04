@@ -5,7 +5,7 @@ milestone_name: Claims Integrity + Canonical Feature Expansion
 status: executing
 last_updated: "2026-12-03T16:40:00.000Z"
 last_activity: 2026-12-03
-stopped_at: "Phase 66.3 merged 2026-12-01 as #1142; follow-ups merged as #1153. Phase 66.3.1 (owner-local dates and unit whitespace) merged 2026-12-03 as #1154 (34af21437): four migrations live (20261203000149, 20261203000405, 20261203010229, 20261203022837), export-report v154 and generate-pdf v149 redeployed from main. Follow-ups: formatDate UTC timestamptz class (~27 files), generate_lease_rent_charges in-body comment, V-2 accepts p_today undefined. Next: /gsd:discuss-phase 66.4."
+stopped_at: "Phase 66.3.1 merged 2026-12-03 as #1154 (34af21437) and closed out in #1155. Phase 66.4 (record any expense) context gathered 2026-12-03 (66.4-CONTEXT.md, 31 decisions, Claude-decided). Next: /gsd:plan-phase 66.4 (research flagged)."
 progress:
   total_phases: 22
   completed_phases: 11
