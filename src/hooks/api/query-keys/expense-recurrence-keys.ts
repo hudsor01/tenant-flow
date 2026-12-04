@@ -37,6 +37,7 @@ import {
 	makeExpenseRecurrenceFormSchema,
 	optionalText,
 } from "#lib/validation/expenses";
+import { parseInput } from "#lib/validation/parse-input";
 import type { PropertyStatus } from "#types/core";
 import type { Database, Tables } from "#types/supabase";
 import type { ExpenseCategory } from "../../../../supabase/functions/_shared/expense-categories";
@@ -132,19 +133,6 @@ function compareRules(a: ExpenseRecurrenceRow, b: ExpenseRecurrenceRow) {
 	return byDate === 0 ? a.id.localeCompare(b.id) : byDate;
 }
 
-function parseRuleInput<S extends z.ZodType>(
-	schema: S,
-	input: unknown,
-): z.infer<S> {
-	const parsed = schema.safeParse(input);
-	if (!parsed.success) {
-		throw new Error(
-			parsed.error.issues.map((issue) => issue.message).join(" "),
-		);
-	}
-	return parsed.data;
-}
-
 export const expenseRecurrenceQueries = {
 	list: () =>
 		queryOptions({
@@ -180,7 +168,7 @@ export const expenseRecurrenceMutations = {
 						"expense recurrence create: today is not a YYYY-MM-DD day",
 					);
 				}
-				const values = parseRuleInput(
+				const values = parseInput(
 					makeExpenseRecurrenceFormSchema(today),
 					input,
 				);
@@ -218,7 +206,7 @@ export const expenseRecurrenceMutations = {
 		mutationOptions<void, Error, UpdateExpenseRecurrenceInput>({
 			mutationKey: mutationKeys.expenseRecurrences.update,
 			mutationFn: async (input) => {
-				const { id, ...values } = parseRuleInput(updateRecurrenceSchema, input);
+				const { id, ...values } = parseInput(updateRecurrenceSchema, input);
 				const supabase = createClient();
 				const { error } = await supabase
 					.from("expense_recurrences")
@@ -242,7 +230,7 @@ export const expenseRecurrenceMutations = {
 		mutationOptions<void, Error, string>({
 			mutationKey: mutationKeys.expenseRecurrences.stop,
 			mutationFn: async (input) => {
-				const id = parseRuleInput(uuidSchema, input);
+				const id = parseInput(uuidSchema, input);
 				const supabase = createClient();
 				const { error } = await supabase
 					.from("expense_recurrences")

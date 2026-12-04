@@ -31,6 +31,7 @@ import { createClient } from "#lib/supabase/client";
 import { getCachedUser } from "#lib/supabase/get-cached-user";
 import { uuidSchema } from "#lib/validation/common";
 import { expenseFormSchema, optionalText } from "#lib/validation/expenses";
+import { parseInput } from "#lib/validation/parse-input";
 import { mutationKeys } from "../mutation-keys";
 
 /** An expense to add: the form's values, and the request it is a cost of. */
@@ -43,19 +44,6 @@ const updateExpenseSchema = expenseFormSchema.extend({ id: uuidSchema });
 
 export type CreateExpenseInput = z.input<typeof createExpenseSchema>;
 export type UpdateExpenseInput = z.input<typeof updateExpenseSchema>;
-
-function parseExpenseInput<S extends z.ZodType>(
-	schema: S,
-	input: unknown,
-): z.infer<S> {
-	const parsed = schema.safeParse(input);
-	if (!parsed.success) {
-		throw new Error(
-			parsed.error.issues.map((issue) => issue.message).join(" "),
-		);
-	}
-	return parsed.data;
-}
 
 /**
  * The editable columns as the table stores them: amount in dollars, and an
@@ -99,7 +87,7 @@ export const expenseMutations = {
 		mutationOptions<string, Error, CreateExpenseInput>({
 			mutationKey: mutationKeys.expenses.create,
 			mutationFn: async (input) => {
-				const values = parseExpenseInput(createExpenseSchema, input);
+				const values = parseInput(createExpenseSchema, input);
 				const supabase = createClient();
 				const user = await getCachedUser();
 				const ownerUserId = requireOwnerUserId(user?.id);
@@ -130,7 +118,7 @@ export const expenseMutations = {
 		mutationOptions<void, Error, UpdateExpenseInput>({
 			mutationKey: mutationKeys.expenses.update,
 			mutationFn: async (input) => {
-				const { id, ...values } = parseExpenseInput(updateExpenseSchema, input);
+				const { id, ...values } = parseInput(updateExpenseSchema, input);
 				const supabase = createClient();
 
 				const { error } = await supabase
@@ -148,7 +136,7 @@ export const expenseMutations = {
 		mutationOptions<void, Error, string>({
 			mutationKey: mutationKeys.expenses.delete,
 			mutationFn: async (input) => {
-				const id = parseExpenseInput(uuidSchema, input);
+				const id = parseInput(uuidSchema, input);
 				const supabase = createClient();
 
 				const { error } = await supabase
