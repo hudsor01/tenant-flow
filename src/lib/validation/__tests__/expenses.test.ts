@@ -1,0 +1,292 @@
+import { describe, expect, it } from "vitest";
+import {
+	type ExpenseFormValues,
+	type ExpenseRecurrenceFormValues,
+	type ExpenseRecurrenceUpdateValues,
+	expenseFormSchema,
+	expenseRecurrenceUpdateSchema,
+	makeExpenseRecurrenceFormSchema,
+	optionalText,
+	subtractMonthsClampedYmd,
+} from "../expenses";
+
+const PROPERTY_ID = "550e8400-e29b-41d4-a716-446655440000";
+const UNIT_ID = "660e8400-e29b-41d4-a716-446655440000";
+
+const VALID: ExpenseFormValues = {
+	amount: "1500.00",
+	expense_date: "2026-12-01",
+	property_id: PROPERTY_ID,
+	unit_id: null,
+	category: "mortgage_interest",
+	vendor_name: "",
+	description: "",
+};
+
+/** The messages a parse reports for one field path. */
+function messagesAt(
+	result: {
+		success: boolean;
+		error?: { issues: { path: PropertyKey[]; message: string }[] };
+	},
+	field: string,
+): string[] {
+	return (result.error?.issues ?? [])
+		.filter((issue) => issue.path.join(".") === field)
+		.map((issue) => issue.message);
+}
+
+describe("expenseFormSchema", () => {
+	it("accepts a complete expense with the optional fields empty", () => {
+		const result = expenseFormSchema.safeParse(VALID);
+		expect(result.success).toBe(true);
+		expect(result.data?.category).toBe("mortgage_interest");
+	});
+
+	it("accepts a unit, a payee and a description", () => {
+		expect(
+			expenseFormSchema.safeParse({
+				...VALID,
+				unit_id: UNIT_ID,
+				vendor_name: "  Gate Co  ",
+				description: "Monthly payment",
+			}).data,
+		).toMatchObject({ unit_id: UNIT_ID, vendor_name: "Gate Co" });
+	});
+
+	it.each([
+		["", "Enter the amount"],
+		["0", "Enter an amount greater than $0"],
+		["12.345", "Enter dollars and cents, like 12.34"],
+	])("rejects the amount %j with %j", (amount, message) => {
+		expect(
+			messagesAt(expenseFormSchema.safeParse({ ...VALID, amount }), "amount"),
+		).toEqual([message]);
+	});
+
+	it("rejects a missing or malformed date", () => {
+		for (const expense_date of ["", "2026-13-40", "12/01/2026"]) {
+			expect(
+				messagesAt(
+					expenseFormSchema.safeParse({ ...VALID, expense_date }),
+					"expense_date",
+				),
+			).toEqual(["Select the date of the expense"]);
+		}
+	});
+
+	it("rejects a missing property", () => {
+		expect(
+			messagesAt(
+				expenseFormSchema.safeParse({ ...VALID, property_id: "" }),
+				"property_id",
+			),
+		).toEqual(["Choose a property"]);
+	});
+
+	it("rejects a category outside the list", () => {
+		for (const category of ["mortgage", ""]) {
+			expect(
+				messagesAt(
+					expenseFormSchema.safeParse({ ...VALID, category }),
+					"category",
+				),
+			).toEqual(["Choose a category"]);
+		}
+	});
+
+	it("rejects a payee over 100 and a description over 500 characters", () => {
+		expect(
+			messagesAt(
+				expenseFormSchema.safeParse({ ...VALID, vendor_name: "a".repeat(101) }),
+				"vendor_name",
+			),
+		).toEqual(["Keep the payee under 100 characters"]);
+		expect(
+			messagesAt(
+				expenseFormSchema.safeParse({
+					...VALID,
+					description: "a".repeat(501),
+				}),
+				"description",
+			),
+		).toEqual(["Keep the description under 500 characters"]);
+		expect(
+			expenseFormSchema.safeParse({
+				...VALID,
+				vendor_name: "a".repeat(100),
+				description: "a".repeat(500),
+			}).success,
+		).toBe(true);
+	});
+});
+
+describe("optionalText", () => {
+	it("maps an empty or blank value to null and trims the rest", () => {
+		expect(optionalText("")).toBeNull();
+		expect(optionalText("   ")).toBeNull();
+		expect(optionalText("  Gate Co ")).toBe("Gate Co");
+	});
+});
+
+describe("subtractMonthsClampedYmd", () => {
+	it.each([
+		["2028-02-29", 12, "2027-02-28"],
+		["2026-03-31", 12, "2025-03-31"],
+		["2026-12-03", 12, "2025-12-03"],
+		["2026-03-31", 1, "2026-02-28"],
+		["2026-01-15", 1, "2025-12-15"],
+		["2024-05-31", 3, "2024-02-29"],
+	])("%s minus %i months is %s", (ymd, months, expected) => {
+		expect(subtractMonthsClampedYmd(ymd, months)).toBe(expected);
+	});
+
+	it("refuses a malformed date or a fractional month count", () => {
+		expect(() => subtractMonthsClampedYmd("2026-02-30", 12)).toThrow(
+			RangeError,
+		);
+		expect(() => subtractMonthsClampedYmd("12/03/2026", 12)).toThrow(
+			RangeError,
+		);
+		expect(() => subtractMonthsClampedYmd("2026-12-03", 1.5)).toThrow(
+			RangeError,
+		);
+	});
+});
+
+describe("makeExpenseRecurrenceFormSchema", () => {
+	const schema = makeExpenseRecurrenceFormSchema("2026-12-03");
+	const RULE: ExpenseRecurrenceFormValues = {
+		...VALID,
+		expense_date: "2025-12-03",
+		frequency: "monthly",
+		end_date: "",
+	};
+
+	it("accepts a first date exactly 12 months ago and a future first date", () => {
+		expect(schema.safeParse(RULE).success).toBe(true);
+		expect(
+			schema.safeParse({ ...RULE, expense_date: "2027-01-15" }).success,
+		).toBe(true);
+	});
+
+	it("rejects a first date more than 12 months ago", () => {
+		expect(
+			messagesAt(
+				schema.safeParse({ ...RULE, expense_date: "2025-12-02" }),
+				"expense_date",
+			),
+		).toEqual(["The first date can be at most 12 months ago."]);
+	});
+
+	it("bounds a leap day by Postgres month arithmetic", () => {
+		const leap = makeExpenseRecurrenceFormSchema("2028-02-29");
+		expect(
+			leap.safeParse({ ...RULE, expense_date: "2027-02-28" }).success,
+		).toBe(true);
+		expect(
+			messagesAt(
+				leap.safeParse({ ...RULE, expense_date: "2027-02-27" }),
+				"expense_date",
+			),
+		).toEqual(["The first date can be at most 12 months ago."]);
+	});
+
+	it("requires a frequency of monthly, quarterly or yearly", () => {
+		for (const frequency of ["monthly", "quarterly", "yearly"]) {
+			expect(schema.safeParse({ ...RULE, frequency }).success).toBe(true);
+		}
+		for (const frequency of ["weekly", ""]) {
+			expect(
+				messagesAt(schema.safeParse({ ...RULE, frequency }), "frequency"),
+			).toEqual(["Choose how often it repeats"]);
+		}
+	});
+
+	it("accepts no last date, or one on or after the first date", () => {
+		expect(schema.safeParse({ ...RULE, end_date: "2025-12-03" }).success).toBe(
+			true,
+		);
+		expect(schema.safeParse({ ...RULE, end_date: "2027-06-30" }).success).toBe(
+			true,
+		);
+	});
+
+	it("rejects a last date before the first date, on the last date", () => {
+		expect(
+			messagesAt(
+				schema.safeParse({ ...RULE, end_date: "2025-12-02" }),
+				"end_date",
+			),
+		).toEqual(["The last date must be on or after the first date."]);
+	});
+
+	it("reports the date order while another field is still invalid", () => {
+		const result = schema.safeParse({
+			...RULE,
+			category: "mortgage",
+			expense_date: "2026-01-10",
+			end_date: "2026-01-01",
+		});
+		expect(messagesAt(result, "category")).toEqual(["Choose a category"]);
+		expect(messagesAt(result, "end_date")).toEqual([
+			"The last date must be on or after the first date.",
+		]);
+	});
+
+	it("rejects a malformed last date", () => {
+		expect(
+			messagesAt(
+				schema.safeParse({ ...RULE, end_date: "2026-02-30" }),
+				"end_date",
+			),
+		).toEqual(["Select the last date or leave it empty"]);
+	});
+});
+
+describe("expenseRecurrenceUpdateSchema", () => {
+	const UPDATE: ExpenseRecurrenceUpdateValues = {
+		amount: "1600.00",
+		category: "insurance",
+		unit_id: null,
+		vendor_name: "",
+		description: "",
+		end_date: "",
+	};
+
+	it("validates the editable columns only", () => {
+		expect(Object.keys(expenseRecurrenceUpdateSchema.shape).sort()).toEqual([
+			"amount",
+			"category",
+			"description",
+			"end_date",
+			"unit_id",
+			"vendor_name",
+		]);
+		expect(expenseRecurrenceUpdateSchema.safeParse(UPDATE).success).toBe(true);
+	});
+
+	it("drops the fixed columns and applies the form's rules", () => {
+		const parsed = expenseRecurrenceUpdateSchema.safeParse({
+			...UPDATE,
+			frequency: "weekly",
+			expense_date: "",
+		});
+		expect(parsed.data).toEqual(UPDATE);
+		expect(
+			messagesAt(
+				expenseRecurrenceUpdateSchema.safeParse({ ...UPDATE, amount: "0" }),
+				"amount",
+			),
+		).toEqual(["Enter an amount greater than $0"]);
+		expect(
+			messagesAt(
+				expenseRecurrenceUpdateSchema.safeParse({
+					...UPDATE,
+					category: "rent",
+				}),
+				"category",
+			),
+		).toEqual(["Choose a category"]);
+	});
+});

@@ -53,6 +53,8 @@ const CORPUS =
  */
 const EXPENSE_CATEGORY_LIST =
 	"the expense category list and its labels, tested on their own until the 66.4 forms and readers read them";
+const EXPENSE_FORM_SCHEMA =
+	"the expense form schemas, tested on their own until the 66.4 expense dialogs read them";
 
 const ROTATE_PASSWORD =
 	"the test-account password rotation's allow list, password and .env.local update, pinned by the test (its CLI entry is the only production caller)";
@@ -297,6 +299,54 @@ const TEST_SEAMS: readonly Seam[] = [
 		why: "the tailwind-merge extension the theme guard derives its keys from",
 	},
 	{
+		file: "src/lib/validation/expenses.ts",
+		name: "expenseFormSchema",
+		reader: "src/lib/validation/__tests__/expenses.test.ts",
+		why: EXPENSE_FORM_SCHEMA,
+	},
+	{
+		file: "src/lib/validation/expenses.ts",
+		name: "makeExpenseRecurrenceFormSchema",
+		reader: "src/lib/validation/__tests__/expenses.test.ts",
+		why: EXPENSE_FORM_SCHEMA,
+	},
+	{
+		file: "src/lib/validation/expenses.ts",
+		name: "expenseRecurrenceUpdateSchema",
+		reader: "src/lib/validation/__tests__/expenses.test.ts",
+		why: EXPENSE_FORM_SCHEMA,
+	},
+	{
+		file: "src/lib/validation/expenses.ts",
+		name: "optionalText",
+		reader: "src/lib/validation/__tests__/expenses.test.ts",
+		why: EXPENSE_FORM_SCHEMA,
+	},
+	{
+		file: "src/lib/validation/expenses.ts",
+		name: "subtractMonthsClampedYmd",
+		reader: "src/lib/validation/__tests__/expenses.test.ts",
+		why: EXPENSE_FORM_SCHEMA,
+	},
+	{
+		file: "src/lib/validation/expenses.ts",
+		name: "ExpenseFormValues",
+		reader: "src/lib/validation/__tests__/expenses.test.ts",
+		why: EXPENSE_FORM_SCHEMA,
+	},
+	{
+		file: "src/lib/validation/expenses.ts",
+		name: "ExpenseRecurrenceFormValues",
+		reader: "src/lib/validation/__tests__/expenses.test.ts",
+		why: EXPENSE_FORM_SCHEMA,
+	},
+	{
+		file: "src/lib/validation/expenses.ts",
+		name: "ExpenseRecurrenceUpdateValues",
+		reader: "src/lib/validation/__tests__/expenses.test.ts",
+		why: EXPENSE_FORM_SCHEMA,
+	},
+	{
 		file: "src/test/utils/tailwind-engine.ts",
 		name: "loadTailwindEngine",
 		reader: ".planning/tailwind-shadcn/audit/guard-redproof.ts",
@@ -325,12 +375,6 @@ const TEST_SEAMS: readonly Seam[] = [
 		name: "personaWordPattern",
 		reader: "src/lib/seo/__tests__/banlist-parity.test.ts",
 		why: BANLIST,
-	},
-	{
-		file: "supabase/functions/_shared/expense-categories.ts",
-		name: "EXPENSE_CATEGORY_SLUGS",
-		reader: "supabase/functions/__tests__/expense-categories.test.ts",
-		why: EXPENSE_CATEGORY_LIST,
 	},
 	{
 		file: "supabase/functions/_shared/expense-categories.ts",
