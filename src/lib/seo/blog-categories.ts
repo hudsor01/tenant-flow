@@ -77,7 +77,7 @@ export const CATEGORY_COPY: Record<string, CategoryCopy> = {
 		description:
 			"Tax-season articles for landlords: getting rental income, expenses and receipts ready for Schedule E, with a free printable deduction tracker.",
 		intro:
-			"Getting a year of rental income and expenses ready for Schedule E. The posts here cover the rent ledger and year-end exports; for the deductions themselves, the free tax deduction tracker puts each one on its Schedule E line, with an example. Most of the work is keeping a clean record through the year: each payment received in the lease's ledger, each repair cost on its maintenance request, and each receipt in the document vault.",
+			"Getting a year of rental income and expenses ready for Schedule E. The posts here cover the rent ledger and year-end exports; for the deductions themselves, the free tax deduction tracker puts each one on its Schedule E line, with an example. Most of the work is keeping a clean record through the year: each payment received in the lease's ledger, each expense you record, and each receipt in the document vault. Every expense you record appears in your financial reports, by category and by property.",
 		link: {
 			label: "Landlord tax deduction tracker",
 			href: "/resources/landlord-tax-deduction-tracker",

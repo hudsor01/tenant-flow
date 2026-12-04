@@ -68,7 +68,7 @@ const FEATURES: FeatureDetail[] = [
 		id: "maintenance-tracking",
 		title: "Maintenance and inspections",
 		paragraphs: [
-			"Log each repair request, set its priority and a scheduled date, assign a vendor, and attach photos and documents. Record what the repair cost, download a work-order PDF for the vendor, and mark the request complete. Repair costs appear in your financial reports, by vendor and by property.",
+			"Log each repair request, set its priority and a scheduled date, assign a vendor, and attach photos and documents. Record what the repair cost, download a work-order PDF for the vendor, and mark the request complete. Every expense you record appears in your financial reports, by category and by property.",
 			"Move-in and move-out inspections record the property room by room, with photos, so a deposit decision rests on a dated record.",
 		],
 	},
@@ -89,7 +89,7 @@ const FEATURES: FeatureDetail[] = [
 		title: "Rent ledger and financial reports",
 		paragraphs: [
 			"Each lease has its own ledger. Once you start tracking a lease, a rent charge posts every month; you add other charges and log each payment you receive. Entries are corrected by reversal, never edited, so the history stays intact.",
-			"TenantFlow builds an income statement, cash flow statement, balance sheet and year-end report from the ledger and the repair costs on your maintenance requests. Every plan exports them as CSV; Growth and Max add PDF year-end and tax-document exports.",
+			"TenantFlow builds an income statement, cash flow statement, balance sheet and year-end report from the ledger and every expense you record, by category and by property. Every plan exports them as CSV; Growth and Max add PDF year-end and tax-document exports.",
 		],
 		guide: {
 			label: "Track rent in a lease's ledger",
