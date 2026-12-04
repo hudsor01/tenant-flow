@@ -184,7 +184,7 @@ Output a single Markdown table:
 | 3 | guard_user_self_update SECURITY INVOKER | PASS / FAIL: <reason> |
 | 4 | sign_lease_and_check_activation revoked | PASS / FAIL: <reason> |
 | 5 | admin RPC grants                   | PASS / FAIL: <reason> |
-| 6 | property-images INSERT policy      | PASS / FAIL: <reason> |
+| 6 | property-images INSERT policies    | PASS / FAIL: <reason> |
 | 7 | legacy lease-documents policies gone | PASS / FAIL: <reason> |
 | 8 | synthetic E2E owners 'active'      | PASS / FAIL: <reason> |
 | 9 | for-all-audit drift                | PASS / FAIL: <reason> |
