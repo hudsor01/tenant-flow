@@ -6,6 +6,7 @@ import {
 	expenseFormSchema,
 	expenseRecurrenceUpdateSchema,
 	makeExpenseRecurrenceFormSchema,
+	makeExpenseRecurrenceUpdateFormSchema,
 	optionalText,
 	subtractMonthsClampedYmd,
 } from "../expenses";
@@ -288,5 +289,57 @@ describe("expenseRecurrenceUpdateSchema", () => {
 				"category",
 			),
 		).toEqual(["Choose a category"]);
+	});
+});
+
+describe("makeExpenseRecurrenceUpdateFormSchema", () => {
+	const schema = makeExpenseRecurrenceUpdateFormSchema("2026-01-31");
+	const UPDATE: ExpenseRecurrenceUpdateValues = {
+		amount: "1450.00",
+		category: "mortgage_interest",
+		unit_id: null,
+		vendor_name: "First Bank",
+		description: "",
+		end_date: "",
+	};
+
+	it("accepts no last date, or one on or after the rule's first date", () => {
+		expect(schema.safeParse(UPDATE).success).toBe(true);
+		expect(
+			schema.safeParse({ ...UPDATE, end_date: "2026-01-31" }).success,
+		).toBe(true);
+		expect(
+			schema.safeParse({ ...UPDATE, end_date: "2027-12-31" }).success,
+		).toBe(true);
+	});
+
+	it("puts a last date before the first date on the last date", () => {
+		expect(
+			messagesAt(
+				schema.safeParse({ ...UPDATE, end_date: "2026-01-30" }),
+				"end_date",
+			),
+		).toEqual(["The last date must be on or after the first date."]);
+	});
+
+	it("still checks the last date while another field is invalid", () => {
+		const result = schema.safeParse({
+			...UPDATE,
+			category: "",
+			end_date: "2025-12-31",
+		});
+		expect(messagesAt(result, "category")).toEqual(["Choose a category"]);
+		expect(messagesAt(result, "end_date")).toEqual([
+			"The last date must be on or after the first date.",
+		]);
+	});
+
+	it("reports a malformed last date once, as the update schema does", () => {
+		expect(
+			messagesAt(
+				schema.safeParse({ ...UPDATE, end_date: "2026-02-30" }),
+				"end_date",
+			),
+		).toEqual(["Select the last date or leave it empty"]);
 	});
 });

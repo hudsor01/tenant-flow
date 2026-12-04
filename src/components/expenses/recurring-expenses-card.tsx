@@ -73,6 +73,7 @@ import { formatUnitLabel } from "#lib/formatters/unit-label";
 import { createLogger } from "#lib/frontend-logger";
 import { formatCurrency } from "#lib/utils/currency";
 import { expenseCategoryLabel } from "../../../supabase/functions/_shared/expense-categories";
+import { EditRecurrenceDialog } from "./edit-recurrence-dialog";
 
 const logger = createLogger({ component: "RecurringExpensesCard" });
 
@@ -145,6 +146,9 @@ export function RecurringExpensesCard({
 	const rulesQuery = useQuery(expenseRecurrenceQueries.list());
 	const stopRule = useStopExpenseRecurrenceMutation();
 	const [stopping, setStopping] = useState<ExpenseRecurrenceRow | null>(null);
+	// The rule being edited stays set while the dialog animates closed.
+	const [editing, setEditing] = useState<ExpenseRecurrenceRow | null>(null);
+	const [editOpen, setEditOpen] = useState(false);
 	// The confirmation stays open while the stop is in flight: AlertDialog's
 	// confirm button closes it on click, which this refuses until the write
 	// settles, so the button can show its pending label.
@@ -257,12 +261,27 @@ export function RecurringExpensesCard({
 						</TableHeader>
 						<TableBody>
 							{rules.map((rule) => (
-								<RuleRow key={rule.id} rule={rule} onStop={setStopping} />
+								<RuleRow
+									key={rule.id}
+									rule={rule}
+									onEdit={(row) => {
+										setEditing(row);
+										setEditOpen(true);
+									}}
+									onStop={setStopping}
+								/>
 							))}
 						</TableBody>
 					</Table>
 				)}
 			</CardContent>
+			{editing ? (
+				<EditRecurrenceDialog
+					rule={editing}
+					open={editOpen}
+					onOpenChange={setEditOpen}
+				/>
+			) : null}
 			<ConfirmDialog
 				open={stopping !== null}
 				onOpenChange={(open) => {
@@ -286,9 +305,11 @@ export function RecurringExpensesCard({
 
 function RuleRow({
 	rule,
+	onEdit,
 	onStop,
 }: {
 	rule: ExpenseRecurrenceRow;
+	onEdit: (rule: ExpenseRecurrenceRow) => void;
 	onStop: (rule: ExpenseRecurrenceRow) => void;
 }) {
 	const name = ruleName(rule);
@@ -343,7 +364,7 @@ function RuleRow({
 						</IconButton>
 					</DropdownMenuTrigger>
 					<DropdownMenuContent align="end">
-						<DropdownMenuItem>
+						<DropdownMenuItem onSelect={() => onEdit(rule)}>
 							<Pencil className="size-4" aria-hidden="true" />
 							Edit recurring expense
 						</DropdownMenuItem>

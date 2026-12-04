@@ -57,8 +57,6 @@ const EXPENSE_FORM_SCHEMA =
 	"the expense form schemas, tested on their own until the 66.4 expense dialogs read them";
 const EXPENSE_WRITE_HOOK =
 	"the expense edit and delete hooks, tested on their own until the 66.4 expense dialog and table read them";
-const EXPENSE_RECURRENCE =
-	"the recurring expense rule list and hooks, tested on their own until the 66.4 expense dialog and Recurring tab read them";
 
 const ROTATE_PASSWORD =
 	"the test-account password rotation's allow list, password and .env.local update, pinned by the test (its CLI entry is the only production caller)";
@@ -254,12 +252,6 @@ const TEST_SEAMS: readonly Seam[] = [
 		name: "useDeleteExpenseMutation",
 		reader: "src/hooks/api/__tests__/use-expense-mutations.test.tsx",
 		why: EXPENSE_WRITE_HOOK,
-	},
-	{
-		file: "src/hooks/api/use-expense-mutations.ts",
-		name: "useUpdateExpenseRecurrenceMutation",
-		reader: "src/hooks/api/__tests__/use-expense-mutations.test.tsx",
-		why: EXPENSE_RECURRENCE,
 	},
 	{
 		file: "src/hooks/use-mobile.ts",

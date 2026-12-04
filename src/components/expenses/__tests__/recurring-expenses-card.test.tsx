@@ -344,3 +344,58 @@ describe("RecurringExpensesCard, stop", () => {
 		expect(screen.getByRole("alertdialog")).toBeInTheDocument();
 	});
 });
+
+describe("RecurringExpensesCard, edit", () => {
+	it.each([
+		[
+			"an active rule",
+			"Mortgage interest",
+			"Repeats monthly from Jan 31, 2026.",
+		],
+		["a stopped rule", "HOA dues", "Repeats quarterly from Jan 31, 2026."],
+	])("opens the edit dialog for %s", async (_label, name, sentence) => {
+		renderCard();
+		const { user, menu } = await openActions(name);
+		await user.click(
+			within(menu).getByRole("menuitem", { name: "Edit recurring expense" }),
+		);
+
+		const dialog = await screen.findByRole("dialog");
+		expect(
+			within(dialog).getByRole("heading", { name: "Edit recurring expense" }),
+		).toBeInTheDocument();
+		expect(
+			within(dialog).getByText(`Maple Court. ${sentence}`),
+		).toBeInTheDocument();
+	});
+
+	it("saves the edit through the update hook and closes", async () => {
+		renderCard();
+		const { user, menu } = await openActions("Mortgage interest");
+		await user.click(
+			within(menu).getByRole("menuitem", { name: "Edit recurring expense" }),
+		);
+		const dialog = await screen.findByRole("dialog");
+		await waitFor(() =>
+			expect(
+				within(dialog).getByRole("combobox", { name: "Unit" }),
+			).toBeEnabled(),
+		);
+		await user.click(
+			within(dialog).getByRole("button", { name: "Save changes" }),
+		);
+
+		await waitFor(() =>
+			expect(mocks.update).toHaveBeenCalledExactlyOnceWith({
+				id: ACTIVE_RULE,
+				amount: "1450.00",
+				category: "mortgage_interest",
+				unit_id: null,
+				vendor_name: "First Bank",
+				description: "",
+				end_date: "",
+			}),
+		);
+		await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+	});
+});

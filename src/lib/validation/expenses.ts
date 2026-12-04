@@ -175,3 +175,22 @@ export const expenseRecurrenceUpdateSchema = expenseFormSchema
 export type ExpenseRecurrenceUpdateValues = z.input<
 	typeof expenseRecurrenceUpdateSchema
 >;
+
+/**
+ * The edit dialog's form (UI-15): the editable columns, with the last date,
+ * when set, on or after the rule's fixed first date (`startDate`), the
+ * check the add form makes against its own first date.
+ */
+export function makeExpenseRecurrenceUpdateFormSchema(startDate: string) {
+	const endDateOnly = z.object({ end_date: optionalEndDateSchema });
+	return expenseRecurrenceUpdateSchema.refine(
+		(values) => values.end_date === "" || values.end_date >= startDate,
+		{
+			path: ["end_date"],
+			message: "The last date must be on or after the first date.",
+			// Runs once the last date is valid, even while another field is
+			// invalid, unless a rule stopped the parse (`abort: true`).
+			when: (payload) => endDateOnly.safeParse(payload.value).success,
+		},
+	);
+}
