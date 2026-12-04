@@ -5,7 +5,7 @@
  * tile's label and between a figure and its label:
  * - cash flow's activity tiles read 116px tall in Chrome, 16px figure to
  *   label and 32px under it, where p-4 and mt-1 declare 16 and 4;
- * - the tax documents' summary cards read 114px, and each vendor row 101px
+ * - the tax documents' summary cards read 114px, and each expense row 101px
  *   with the name 8px off the amount column's center line;
  * - the year-end summary cards read 158px, 49px above the figure (the Card's
  *   own py-6 plus a v3 pt-6) and 41px under the label.

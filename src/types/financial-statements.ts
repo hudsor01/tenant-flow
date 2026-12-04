@@ -101,7 +101,7 @@ export interface TaxDocumentsData {
 		totalExpenses: number;
 		netIncome: number;
 	};
-	/** Each vendor's expenses for the tax year. */
+	/** Each category's expenses for the tax year. */
 	expenseCategories: ExpenseCategorySummary[];
 }
 
