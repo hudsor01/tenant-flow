@@ -28,6 +28,14 @@ export function getVirtualRowStyle(
 	// whose tenant cell stacks a 3rd line below `lg`) must NOT be pinned to a fixed
 	// height, or measurement reads the pinned value and rows overlap. Fixed rows
 	// (uniform content) keep the exact estimateSize height.
+	//
+	// A fixed row's `<td>`s carry NO vertical padding: the row is the height and
+	// VIRTUAL_ROW_CLASS's `items-center` centres each cell in it. Padding only
+	// adds to the cell, and a 44px touch-floor button plus `py-3` (68px) or
+	// `py-2` (60px) outgrew the 64px / 56px row (less the divider's 1px), so the
+	// last row hung 2px below the `<tbody>` spacer and its scroll box showed a
+	// needless scrollbar (66.4-22). Pinned by
+	// `__tests__/fixed-virtual-row-cells.test.ts`.
 	if (opts?.measured) {
 		return { transform: `translateY(${virtualRow.start}px)` };
 	}
