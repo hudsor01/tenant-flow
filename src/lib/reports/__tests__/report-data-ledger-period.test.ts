@@ -77,7 +77,7 @@ function answer(ledger: "ready" | "old") {
 			return Promise.resolve({
 				data: {
 					total_amount: 260.5,
-					categories: [{ category: "Plumber", amount: 260.5, percentage: 100 }],
+					categories: [{ category: "repairs", amount: 260.5, percentage: 100 }],
 				},
 				error: null,
 			});
@@ -312,7 +312,7 @@ describe("the financial performance export", () => {
 		);
 		expect(section(report.sections, "Expenses by Vendor").table).toEqual({
 			headers: ["Vendor", "Amount", "% of Expenses"],
-			rows: [["Plumber", "$260.50", "100.0%"]],
+			rows: [["Repairs", "$260.50", "100.0%"]],
 			emptyText: "No expenses in the period.",
 		});
 		// No literal or empty section: the monthly breakdown and the rent roll

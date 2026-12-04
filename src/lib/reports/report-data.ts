@@ -40,7 +40,7 @@ import type {
 } from "#types/reports";
 import {
 	DEDUCTIBILITY_NOTE,
-	EXPENSES_BY_VENDOR_SECTION,
+	EXPENSES_BY_CATEGORY_SECTION,
 } from "../../../supabase/functions/_shared/tax-year-reports";
 import {
 	STATEMENT_BASIS_HEADING,
@@ -908,7 +908,7 @@ function taxPreparationSections(yearEnd: YearEndSummary): ReportSection[] {
 			note: "TenantFlow doesn't map these figures to tax-form lines. Review them with your tax preparer before filing.",
 		},
 		{
-			heading: EXPENSES_BY_VENDOR_SECTION,
+			heading: EXPENSES_BY_CATEGORY_SECTION,
 			table: {
 				headers: ["Vendor", "Amount"],
 				rows: expenseRows,

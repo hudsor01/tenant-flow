@@ -395,12 +395,6 @@ const TEST_SEAMS: readonly Seam[] = [
 		why: EXPENSE_CATEGORY_LIST,
 	},
 	{
-		file: "supabase/functions/_shared/expense-categories.ts",
-		name: "expenseCategoryLabel",
-		reader: "supabase/functions/__tests__/expense-categories.test.ts",
-		why: EXPENSE_CATEGORY_LIST,
-	},
-	{
 		file: "supabase/functions/_shared/financial-analytics-report.ts",
 		name: "FINANCIAL_ANALYTICS_HEADER",
 		reader: "supabase/functions/__tests__/financial-analytics-report.test.ts",

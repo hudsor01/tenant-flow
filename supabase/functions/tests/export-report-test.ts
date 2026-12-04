@@ -36,6 +36,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { fakeSupabaseClient } from "./fake-supabase-client.ts";
 // @deno-types="../_shared/vendor/xlsx-0.20.3.d.ts"
 import * as XLSX from "../_shared/vendor/xlsx-0.20.3.mjs";
+import { expenseCategoryLabel } from "../_shared/expense-categories.ts";
 import {
 	buildFinancialAnalyticsTable,
 	FINANCIAL_ANALYTICS_HEADER,
@@ -47,7 +48,6 @@ import { sectionedReportHtml } from "../_shared/report-html.ts";
 import { XLSX_MIME_TYPE } from "../_shared/report-xlsx.ts";
 import {
 	buildTaxYearReport,
-	expenseVendorLabel,
 	propertyReportName,
 	TAX_DOCUMENTS_REPORT_TYPE,
 	taxYearReportCalls,
@@ -90,6 +90,28 @@ function answers(): RpcAnswers {
 							expenses: 0,
 							net: 5000,
 						},
+						// Owner-entered names: a formula-like one, and one with a
+						// comma and an ampersand.
+						{
+							lease_id: "l9",
+							property_name: "=HYPERLINK(1)",
+							property_deleted: false,
+							unit_number: null,
+							tenant_name: null,
+							rent_received: 1200,
+							expenses: 0,
+							net: 1200,
+						},
+						{
+							lease_id: "l10",
+							property_name: "Roof, Gutter & Co",
+							property_deleted: false,
+							unit_number: null,
+							tenant_name: null,
+							rent_received: 900,
+							expenses: 0,
+							net: 900,
+						},
 					],
 				},
 			},
@@ -104,9 +126,10 @@ function answers(): RpcAnswers {
 		},
 		get_expense_summary: {
 			data: {
+				// Category slugs (66.4 D-27), printed as their labels.
 				categories: [
-					{ category: "=HYPERLINK(1)", amount: 120, percentage: 1 },
-					{ category: "Roof, Gutter & Co", amount: 2000.5, percentage: 99 },
+					{ category: "mortgage_interest", amount: 120, percentage: 1 },
+					{ category: "repairs", amount: 2000.5, percentage: 99 },
 				],
 				monthly_totals: [{ month: "2026-10", amount: 2120.5 }],
 			},
@@ -301,7 +324,7 @@ function expectedTable(s: Scenario) {
 		revenueTrends: s.rpc.get_revenue_trends_optimized?.data,
 		expenseSummary: s.rpc.get_expense_summary?.data,
 		billingInsights: s.rpc.get_billing_insights?.data,
-	}, propertyReportName, expenseVendorLabel);
+	}, propertyReportName, expenseCategoryLabel);
 }
 
 const FA = "?type=financial-analytics";
@@ -402,8 +425,11 @@ Deno.test("financial-analytics csv is the leaf's table, from the four page RPCs"
 		lines.includes("Scheduled Rent & Expenses,2026-10,,5100,,2120.5,2979.5,"),
 		"a month's scheduled rent and scheduled net, in the scheduled columns",
 	);
-	assert(lines.includes("Expenses by Vendor,'=HYPERLINK(1),120,,,,,"));
-	assert(lines.includes('Expenses by Vendor,"Roof, Gutter & Co",2000.5,,,,,'));
+	assert(lines.includes("Expenses by Category,Mortgage interest,120,,,,,"));
+	assert(lines.includes("Expenses by Category,Repairs,2000.5,,,,,"));
+	assert(!body.includes("mortgage_interest"), "a category prints its label");
+	assert(lines.includes("Lease Profitability,'=HYPERLINK(1),,,1200,0,,1200"));
+	assert(lines.includes('Lease Profitability,"Roof, Gutter & Co",,,900,0,,900'));
 	assert(lines.includes("Lease Profitability,Period,2026-01-01 to 2026-11-01,,,,,"));
 	assert(
 		lines.includes("Lease Profitability,South House (deleted) \u00b7 S1 (Ed South),,,5000,0,,5000"),
@@ -567,7 +593,7 @@ Deno.test("financial-analytics xlsx is a real workbook with typed cells", async 
 			!address.startsWith("!") &&
 			(cell as XLSX.CellObject).v === "=HYPERLINK(1)",
 	);
-	assert(formulaText, "the formula-like category is in the sheet");
+	assert(formulaText, "the formula-like lease name is in the sheet");
 	const cell = formulaText[1] as XLSX.CellObject;
 	assertEquals(cell.t, "s");
 	assertEquals(cell.f, undefined);
@@ -588,7 +614,7 @@ Deno.test("financial-analytics pdf posts the sectioned HTML to generate-pdf", as
 			"Overview",
 			"Payment Summary",
 			"Scheduled Rent &amp; Expenses",
-			"Expenses by Vendor",
+			"Expenses by Category",
 			"Scheduled Net",
 			"Lease Profitability",
 		]) {
@@ -771,6 +797,7 @@ function expectedTaxYearReport(s: Scenario, reportType: string, year: number) {
 			deletedProperties: s.deleted,
 		},
 		year,
+		expenseCategoryLabel,
 	);
 }
 
@@ -828,7 +855,9 @@ Deno.test("year-end and tax documents csv are their page's figures for the year"
 	assertEquals(lines[0], "Section,Item,Amount,Rent Received,Expenses,Net Income");
 	assert(lines.includes("Summary,Rent Received,61200,,,"));
 	assert(lines.includes("By Property,Maple Court,,61200,2120.5,59079.5"));
-	assert(lines.includes("Expenses by Vendor,'=HYPERLINK(1),120,,,"));
+	assert(lines.includes("Expenses by Category,Mortgage interest,120,,,"));
+	assert(lines.includes("Expenses by Category,Repairs,2000.5,,,"));
+	assert(!lines.some((line) => line.includes("mortgage_interest")));
 	assert(!lines.some((line) => /1099|threshold/i.test(line)));
 });
 

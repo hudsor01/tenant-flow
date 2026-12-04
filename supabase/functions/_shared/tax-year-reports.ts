@@ -14,9 +14,15 @@
  * report types as CSV, XLSX and PDF). The app imports it too: its query
  * functions and mappers name vendors and properties through
  * `expenseVendorLabel` and `propertyReportName`, the tax documents page and
- * the generated reports print `EXPENSES_BY_VENDOR_SECTION` and
+ * the generated reports print `EXPENSES_BY_CATEGORY_SECTION` and
  * `DEDUCTIBILITY_NOTE`, and `report-keys.ts` sends the report types and names
  * the PDF with `taxYearReportFilename`.
+ *
+ * CATEGORIES. get_expense_summary's categories are expense category slugs
+ * (66.4 D-27). Both reports print each through the `categoryName` its caller
+ * passes to `buildTaxYearReport`: `expenseCategoryLabel` from
+ * `expense-categories.ts`, the one list the pages label from. It is passed in,
+ * not imported, so this module keeps its type-only import.
  *
  * THE SCREEN IS THE SPEC. Each report makes the calls its page makes, with the
  * same arguments, and derives each figure the same way:
@@ -26,12 +32,12 @@
  *     analytics for the calendar year),
  *     `src/hooks/api/query-keys/report-analytics-keys.ts`.
  *     Rows: the three summary cards, the By Property table and the Expenses
- *     by Vendor (largest first, as the page sorts it).
+ *     by Category (largest first, as the page sorts it).
  *   - `financial` is `/reports/tax-documents` (the wire name predates the
  *     page): `financialTaxQueries.taxDocuments(year, today)` (the two
  *     get_billing_insights calls, get_expense_summary for the year),
  *     `src/hooks/api/query-keys/expense-keys.ts`.
- *     Rows: the three summary cards, the Expenses by Vendor, and the note that
+ *     Rows: the three summary cards, the Expenses by Category, and the note that
  *     TenantFlow does not decide which expenses are deductible
  *     (DEDUCTIBILITY_NOTE).
  * Income is rent received, from the rent ledger: collectedTotal as of December
@@ -56,6 +62,7 @@
  */
 
 import type {
+	CategoryNamer,
 	FinancialAnalyticsTable,
 	ReportCell,
 	ReportCellFormat,
@@ -85,27 +92,24 @@ export function propertyReportName(name: string, status: string): string {
 }
 
 /**
- * The name of the expenses with no vendor recorded. get_expense_summary's
- * categories and get_maintenance_analytics' vendor_performance put an expense
- * whose vendor is NULL, empty or only spaces under a NULL vendor
- * (20261110123120, 20261110123122), a key no vendor's name can take; the body
- * before folded them into "Other", merging them with a vendor the owner named
- * "Other". Every surface that lists vendors names them through
- * `expenseVendorLabel`: the expenses, financial analytics, maintenance
- * analytics, year-end and tax-documents pages, their files, and the Edge
- * exports (financial-analytics-report.ts takes it from its caller, as it does
- * `propertyReportName`).
+ * The name of the expenses with no vendor recorded. get_maintenance_analytics'
+ * vendor_performance puts an expense whose vendor is NULL, empty or only
+ * spaces under a NULL vendor (20261110123122), a key no vendor's name can
+ * take; the body before folded them into "Other", merging them with a vendor
+ * the owner named "Other". Every surface that lists vendors names them through
+ * `expenseVendorLabel`. get_expense_summary's categories are category slugs
+ * since 66.4 (D-27), labelled by `expenseCategoryLabel`, never by this.
  */
 export const NO_VENDOR_LABEL = "No vendor recorded";
 
 /**
- * The tax-documents page and every file of it list each vendor's expenses for
- * the year, and TenantFlow does not determine which are deductible: they were
- * listed under "Deductible Expenses — Schedule E" with every expense marked
- * deductible. They are listed as "Expenses by Vendor" with this one note,
- * read by the page, its PDF and the export-report files.
+ * The tax-documents page and every file of it list each category's expenses
+ * for the year, and TenantFlow does not determine which are deductible: they
+ * were listed under "Deductible Expenses — Schedule E" with every expense
+ * marked deductible. They are listed as "Expenses by Category" with this one
+ * note, read by the page, its PDF and the export-report files.
  */
-export const EXPENSES_BY_VENDOR_SECTION = "Expenses by Vendor";
+export const EXPENSES_BY_CATEGORY_SECTION = "Expenses by Category";
 export const DEDUCTIBILITY_NOTE =
 	"TenantFlow doesn't decide which expenses are deductible; review them with your tax preparer.";
 
@@ -430,6 +434,7 @@ function expenseTotal(expenseSummary: unknown): number {
 
 function expenseCategories(
 	expenseSummary: unknown,
+	categoryName: CategoryNamer,
 ): { category: string; amount: number; percentage: number }[] {
 	return arrayOrEmpty(
 		asRecord(expenseSummary)?.["categories"],
@@ -437,7 +442,7 @@ function expenseCategories(
 	).map((entry) => {
 		const row = asRecord(entry) ?? {};
 		return {
-			category: expenseVendorLabel(row["category"]),
+			category: categoryName(row["category"]),
 			amount: Number(row["amount"] ?? 0),
 			percentage: Number(row["percentage"] ?? 0),
 		};
@@ -459,7 +464,11 @@ function yearEndRow(
 	});
 }
 
-function yearEndRows(sources: TaxYearSources, year: number): Row[] {
+function yearEndRows(
+	sources: TaxYearSources,
+	year: number,
+	categoryName: CategoryNamer,
+): Row[] {
 	const received = rentReceivedInYear(sources);
 	const operating = expenseTotal(sources.expenseSummary);
 	// Each row must state the calendar year (20261110123116); the body before
@@ -488,7 +497,7 @@ function yearEndRows(sources: TaxYearSources, year: number): Row[] {
 			net: Number(row["net_income"] ?? 0),
 		};
 	});
-	const categories = expenseCategories(sources.expenseSummary)
+	const categories = expenseCategories(sources.expenseSummary, categoryName)
 		.map(({ category, amount }) => ({ category, amount }))
 		.sort((a, b) => b.amount - a.amount);
 	return [
@@ -505,14 +514,17 @@ function yearEndRows(sources: TaxYearSources, year: number): Row[] {
 			}),
 		),
 		...categories.map((c) =>
-			yearEndRow(EXPENSES_BY_VENDOR_SECTION, c.category, {
+			yearEndRow(EXPENSES_BY_CATEGORY_SECTION, c.category, {
 				Amount: money(c.amount),
 			}),
 		),
 	];
 }
 
-function taxDocumentRows(sources: TaxYearSources): Row[] {
+function taxDocumentRows(
+	sources: TaxYearSources,
+	categoryName: CategoryNamer,
+): Row[] {
 	const income = rentReceivedInYear(sources);
 	const expenses = expenseTotal(sources.expenseSummary);
 	return [
@@ -524,11 +536,10 @@ function taxDocumentRows(sources: TaxYearSources): Row[] {
 			money(Math.round((income - expenses) * 100) / 100),
 			null,
 		],
-		...expenseCategories(sources.expenseSummary).map(
+		...expenseCategories(sources.expenseSummary, categoryName).map(
 			(c): Row => [
-				EXPENSES_BY_VENDOR_SECTION,
-				// The vendor's name as entered: a "category" is a vendor name, never
-				// a slug to reformat ("acme_plumbing" is the owner's text).
+				EXPENSES_BY_CATEGORY_SECTION,
+				// The category's label ("Mortgage interest"), never its slug.
 				c.category,
 				money(c.amount),
 				percentOneDecimal(c.percentage),
@@ -552,11 +563,15 @@ export interface TaxYearReport {
 	readonly table: FinancialAnalyticsTable;
 }
 
-/** The report's title and table. Throws on a report type this module lacks. */
+/**
+ * The report's title and table. Throws on a report type this module lacks.
+ * `categoryName` labels each expense category slug (`expenseCategoryLabel`).
+ */
 export function buildTaxYearReport(
 	reportType: string,
 	sources: TaxYearSources,
 	year: number,
+	categoryName: CategoryNamer,
 ): TaxYearReport {
 	if (reportType === YEAR_END_REPORT_TYPE) {
 		return {
@@ -564,7 +579,7 @@ export function buildTaxYearReport(
 			table: columnTable(
 				YEAR_END_HEADER,
 				YEAR_END_FORMATS,
-				yearEndRows(sources, year),
+				yearEndRows(sources, year, categoryName),
 			),
 		};
 	}
@@ -574,7 +589,7 @@ export function buildTaxYearReport(
 			table: columnTable(
 				TAX_DOCUMENTS_HEADER,
 				TAX_DOCUMENTS_FORMATS,
-				taxDocumentRows(sources),
+				taxDocumentRows(sources, categoryName),
 			),
 		};
 	}

@@ -18,7 +18,7 @@ import type {
 	TenantReport,
 	YearEndResult,
 } from "#types/reports";
-import { expenseVendorLabel } from "../../../../supabase/functions/_shared/tax-year-reports";
+import { expenseCategoryLabel } from "../../../../supabase/functions/_shared/expense-categories";
 import { fetchOccupancyTrends } from "./analytics-keys";
 import { mapMaintenanceCosts } from "./analytics-mappers";
 import { fetchRentReceivedInYear } from "./financial-keys";
@@ -107,7 +107,7 @@ export const reportAnalyticsQueries = {
 					expenseBreakdown: (
 						(expenseSummary?.categories ?? []) as Array<Record<string, unknown>>
 					).map((c) => ({
-						category: expenseVendorLabel(c.category),
+						category: expenseCategoryLabel(c.category),
 						amount: Number(c.amount ?? 0),
 					})),
 				};
@@ -346,7 +346,7 @@ export const reportAnalyticsQueries = {
 								Record<string, unknown>
 							>
 						).map((c) => ({
-							category: expenseVendorLabel(c.category),
+							category: expenseCategoryLabel(c.category),
 							amount: Number(c.amount ?? 0),
 						})),
 					},

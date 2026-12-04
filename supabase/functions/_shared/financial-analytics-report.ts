@@ -32,8 +32,9 @@
  *     with its scheduled rent (get_revenue_trends_optimized's revenue, the
  *     month's lease rent: not money received), expenses and scheduled net,
  *     under the Scheduled Rent, Expenses and Scheduled Net columns.
- *   - Expenses by Vendor: every vendor of the Expense Breakdown card's list
- *     (the page lists the first five), in the RPC's order, with its amount.
+ *   - Expenses by Category: every category of the Expense Breakdown card's
+ *     list (the page lists the first five), in the RPC's order, with its
+ *     category label and amount.
  *   - Scheduled Net: one row per month of that chart, oldest first.
  *   - Lease Profitability: the table's period ("Period", its first and last
  *     day), then one row per lease (get_financial_overview's
@@ -118,10 +119,12 @@ export function leaseProfitabilityLabel(lease: {
 export type PropertyNamer = (name: string, status: string) => string;
 
 /**
- * How the export names an expense's vendor, NULL (no vendor recorded)
- * included: tax-year-reports' `expenseVendorLabel`, passed in by the caller.
+ * How an export names an expense category slug (get_expense_summary's
+ * categories, 66.4 D-27): `expenseCategoryLabel` from `expense-categories.ts`,
+ * passed in by the caller (this leaf imports nothing). tax-year-reports.ts
+ * takes the same namer.
  */
-export type VendorNamer = (vendor: unknown) => string;
+export type CategoryNamer = (slug: unknown) => string;
 
 /** One cell: text, a number, or empty. */
 export type ReportCell = string | number | null;
@@ -396,12 +399,12 @@ function leaseProfitabilityRows(
  * The page's figures as table rows. Each figure is derived as
  * `mapFinancialOverview` and `ownerPaymentSummary` derive it. `propertyName`
  * is the report label map's namer (tax-year-reports' `propertyReportName`),
- * `vendorName` the vendor namer (tax-year-reports' `expenseVendorLabel`).
+ * `categoryName` the category namer (`expenseCategoryLabel`).
  */
 export function buildFinancialAnalyticsTable(
 	sources: FinancialAnalyticsSources,
 	propertyName: PropertyNamer,
-	vendorName: VendorNamer,
+	categoryName: CategoryNamer,
 ): FinancialAnalyticsTable {
 	const overview = asRecord(asRecord(sources.overview)?.["overview"]) ?? {};
 	const totalRevenue = Number(overview["total_revenue"] ?? 0);
@@ -443,7 +446,7 @@ export function buildFinancialAnalyticsTable(
 		(entry: unknown) => {
 			const row = asRecord(entry) ?? {};
 			return {
-				label: vendorName(row["category"]),
+				label: categoryName(row["category"]),
 				amount: Number(row["amount"] ?? 0),
 			};
 		},
@@ -492,7 +495,7 @@ export function buildFinancialAnalyticsTable(
 				}),
 		),
 		...expenseCategories.map(
-			(c): Row => valueRow("Expenses by Vendor", c.label, money(c.amount)),
+			(c): Row => valueRow("Expenses by Category", c.label, money(c.amount)),
 		),
 		...months.map(
 			(m): Row => valueRow("Scheduled Net", m.month, money(m.net)),

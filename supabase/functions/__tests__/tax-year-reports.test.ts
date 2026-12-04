@@ -38,6 +38,7 @@ import { sortExpenseCategoriesDesc } from "#components/reports/sections/year-end
 import { formatCurrency } from "#lib/utils/currency";
 import type { TaxDocumentsData } from "#types/financial-statements";
 import type { YearEndSummary } from "#types/reports";
+import { expenseCategoryLabel } from "../_shared/expense-categories";
 import type {
 	ReportCell,
 	RpcCall,
@@ -118,10 +119,11 @@ function richAnswers(): RpcAnswers {
 		},
 		get_expense_summary: {
 			data: {
+				// Category slugs (66.4 D-27); a value that is not one prints Other.
 				categories: [
 					{ category: "=HYPERLINK(1)", amount: 120, percentage: 0.65 },
-					{ category: "Acme Plumbing", amount: 9000.5, percentage: 49.05 },
-					{ category: "roof_and_gutter", amount: 2000, percentage: 0.15 },
+					{ category: "mortgage_interest", amount: 9000.5, percentage: 49.05 },
+					{ category: "repairs", amount: 2000, percentage: 0.15 },
 				],
 				monthly_totals: [],
 				total_amount: 11120.5,
@@ -247,7 +249,12 @@ async function exported(
 		},
 	);
 	if (!load.ok) throw new Error(`load failed on ${load.rpc}`);
-	const report = buildTaxYearReport(reportType, load.sources, YEAR);
+	const report = buildTaxYearReport(
+		reportType,
+		load.sources,
+		YEAR,
+		expenseCategoryLabel,
+	);
 	return {
 		rows: report.table.rows,
 		formats: report.table.formats,
@@ -286,7 +293,7 @@ function expectedYearEndRows(page: Screen): ReportCell[][] {
 			cents(p.netIncome),
 		]),
 		...sortExpenseCategoriesDesc(s.expenseByCategory).map((c): ReportCell[] => [
-			"Expenses by Vendor",
+			"Expenses by Category",
 			c.category,
 			cents(c.amount),
 			null,
@@ -303,7 +310,7 @@ function expectedTaxRows(data: TaxDocumentsData): ReportCell[][] {
 		["Summary", "Operating Expenses", cents(data.totals.totalExpenses), null],
 		["Summary", "Net Income", cents(data.totals.netIncome), null],
 		...data.expenseCategories.map((c): ReportCell[] => [
-			"Expenses by Vendor",
+			"Expenses by Category",
 			c.category,
 			cents(c.amount),
 			Number(c.percentage.toFixed(1)),
@@ -521,35 +528,38 @@ describe("tax-year reports hold their pages' figures", () => {
 		});
 	});
 
-	it('names the expenses with no vendor once, never as the vendor "Other"', async () => {
-		// get_expense_summary puts an expense with no vendor under a NULL
-		// category (20261110123120); "Other" is a vendor the owner named so.
+	it("labels each category slug from the shared list, a non-slug as Other", async () => {
+		// get_expense_summary's categories are category slugs (66.4 D-27): both
+		// reports print the label, never the slug or a vendor's name.
 		const answers = richAnswers();
 		answers.get_expense_summary = {
 			data: {
 				categories: [
-					{ category: "Other", amount: 4000.25, percentage: 80 },
-					{ category: null, amount: 1000, percentage: 20 },
+					{ category: "mortgage_interest", amount: 1500, percentage: 75 },
+					{ category: "repairs", amount: 50, percentage: 2.5 },
+					{ category: "Acme Plumbing", amount: 450, percentage: 22.5 },
 				],
 				monthly_totals: [],
-				total_amount: 5000.25,
+				total_amount: 2000,
 			},
 			error: null,
 		};
 		const page = await screen(answers);
-		expect(page.yearEnd.expenseByCategory.map((c) => c.category)).toEqual([
-			"Other",
-			"No vendor recorded",
-		]);
+		const labels = ["Mortgage interest", "Repairs", "Other"];
 		expect(page.taxDocuments.expenseCategories.map((c) => c.category)).toEqual(
-			["Other", "No vendor recorded"],
+			labels,
 		);
+		expect(
+			[...page.yearEnd.expenseByCategory.map((c) => c.category)].sort(),
+		).toEqual([...labels].sort());
 		for (const type of [YEAR_END_REPORT_TYPE, TAX_DOCUMENTS_REPORT_TYPE]) {
 			const file = await exported(type, answers);
-			const items = file.rows.map((r) => r[1]);
-			expect(items, type).toContain("No vendor recorded");
-			expect(items, type).toContain("Other");
-			expect(items, type).not.toContain("");
+			const items = file.rows
+				.filter((r) => r[0] === "Expenses by Category")
+				.map((r) => r[1]);
+			expect([...items].sort(), type).toEqual([...labels].sort());
+			const text = JSON.stringify(file.rows);
+			expect(text, type).not.toMatch(/mortgage_interest|Acme Plumbing|Vendor/);
 		}
 	});
 
@@ -635,7 +645,7 @@ describe("a property the owner deleted after the year", () => {
 		};
 		answers.get_expense_summary = {
 			data: {
-				categories: [{ category: "Acme Plumbing", amount: 11132.5, percentage: 100 }],
+				categories: [{ category: "repairs", amount: 11132.5, percentage: 100 }],
 				monthly_totals: [],
 				total_amount: 11132.5,
 			},
@@ -738,7 +748,12 @@ describe("the year-end export's By Property table", () => {
 			() => Promise.resolve({ data: [], error: null }),
 		);
 		if (!load.ok) throw new Error(`load failed on ${load.rpc}`);
-		const report = buildTaxYearReport(YEAR_END_REPORT_TYPE, load.sources, YEAR);
+		const report = buildTaxYearReport(
+			YEAR_END_REPORT_TYPE,
+			load.sources,
+			YEAR,
+			expenseCategoryLabel,
+		);
 		const byProperty = report.table.rows.filter((r) => r[0] === "By Property");
 		expect(byProperty).toHaveLength(1005);
 		expect(byProperty.at(-1)?.[1]).toBe("Lot 1004");

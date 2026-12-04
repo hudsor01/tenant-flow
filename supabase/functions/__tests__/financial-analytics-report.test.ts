@@ -34,6 +34,7 @@ import { NumberTicker } from "#components/ui/number-ticker";
 import { formatCurrency } from "#lib/utils/currency";
 import type { FinancialAnalyticsPageData } from "#types/analytics-page-data";
 import type { OwnerPaymentSummaryResponse } from "#types/api-contracts";
+import { expenseCategoryLabel } from "../_shared/expense-categories";
 import {
 	buildFinancialAnalyticsTable,
 	FINANCIAL_ANALYTICS_HEADER,
@@ -44,10 +45,7 @@ import {
 	leaseProfitabilityLabel,
 	type RpcCall,
 } from "../_shared/financial-analytics-report";
-import {
-	expenseVendorLabel,
-	propertyReportName,
-} from "../_shared/tax-year-reports";
+import { propertyReportName } from "../_shared/tax-year-reports";
 
 const { mockRpc, USER_ID } = vi.hoisted(() => ({
 	mockRpc: vi.fn(),
@@ -163,13 +161,14 @@ function richAnswers(): RpcAnswers {
 		get_revenue_trends_optimized: { data: revenueTrends(), error: null },
 		get_expense_summary: {
 			data: {
+				// Category slugs (66.4 D-27), labelled from the shared list.
 				categories: [
-					{ category: "Acme Plumbing", amount: 9000.5, percentage: 49.05 },
-					{ category: "=HYPERLINK(1)", amount: 120, percentage: 0.65 },
-					{ category: "Other", amount: 4000.25, percentage: 21.8 },
-					{ category: "Roof, Gutter & Co", amount: 2000, percentage: 10.9 },
-					{ category: "Sparky Electric", amount: 1500, percentage: 8.17 },
-					{ category: "Paint Pros", amount: 1730, percentage: 9.43 },
+					{ category: "repairs", amount: 9000.5, percentage: 49.05 },
+					{ category: "utilities", amount: 120, percentage: 0.65 },
+					{ category: "other", amount: 4000.25, percentage: 21.8 },
+					{ category: "insurance", amount: 2000, percentage: 10.9 },
+					{ category: "property_tax", amount: 1500, percentage: 8.17 },
+					{ category: "supplies", amount: 1730, percentage: 9.43 },
 				],
 				monthly_totals: [
 					{ month: "2025-11", amount: 0 },
@@ -244,7 +243,7 @@ async function exported(answers: RpcAnswers): Promise<{
 	const table = buildFinancialAnalyticsTable(
 		load.sources,
 		propertyReportName,
-		expenseVendorLabel,
+		expenseCategoryLabel,
 	);
 	return {
 		rows: table.rows,
@@ -348,7 +347,7 @@ function rowsFromScreen(
 			}),
 		),
 		...page.breakdown.expenses.map((e) =>
-			value("Expenses by Vendor", e.label, cents(e.value)),
+			value("Expenses by Category", e.label, cents(e.value)),
 		),
 		...page.netOperatingIncome.map((n) =>
 			value("Scheduled Net", n.propertyName, cents(n.noi)),
@@ -433,35 +432,36 @@ describe("every figure the page renders is a row of the file", () => {
 			payments.tenantCount,
 		]);
 		expect(section(rows, "Scheduled Rent & Expenses")).toHaveLength(12);
-		expect(section(rows, "Expenses by Vendor")).toHaveLength(6);
+		expect(section(rows, "Expenses by Category")).toHaveLength(6);
 		expect(section(rows, "Scheduled Net")).toHaveLength(12);
 	});
 
-	it('names the expenses with no vendor once, never as the vendor "Other"', async () => {
-		// get_expense_summary puts an expense with no vendor under a NULL
-		// category (20261110123120); "Other" is a vendor the owner named so.
+	it("labels each category slug from the shared list, a non-slug as Other", async () => {
+		// get_expense_summary's categories are category slugs (66.4 D-27): the
+		// file prints the label, never the slug or a vendor's name.
 		const answers = richAnswers();
 		answers.get_expense_summary = {
 			data: {
 				categories: [
-					{ category: "Other", amount: 4000.25, percentage: 80 },
-					{ category: null, amount: 1000, percentage: 20 },
+					{ category: "mortgage_interest", amount: 1500, percentage: 75 },
+					{ category: "repairs", amount: 50, percentage: 2.5 },
+					{ category: "Acme Plumbing", amount: 450, percentage: 22.5 },
 				],
 				monthly_totals: [],
-				total_amount: 5000.25,
+				total_amount: 2000,
 			},
 			error: null,
 		};
 		const { page } = await screen(answers);
 		const { rows } = await exported(answers);
-		expect(page.breakdown.expenses.map((e) => e.label)).toEqual([
-			"Other",
-			"No vendor recorded",
-		]);
-		expect(section(rows, "Expenses by Vendor").map((r) => r[1])).toEqual([
-			"Other",
-			"No vendor recorded",
-		]);
+		const labels = ["Mortgage interest", "Repairs", "Other"];
+		expect(page.breakdown.expenses.map((e) => e.label)).toEqual(labels);
+		expect(section(rows, "Expenses by Category").map((r) => r[1])).toEqual(
+			labels,
+		);
+		expect(JSON.stringify(rows)).not.toMatch(
+			/mortgage_interest|Acme Plumbing|Vendor/,
+		);
 	});
 
 	it("keeps every expense category, though the page lists the first five", async () => {
@@ -469,7 +469,7 @@ describe("every figure the page renders is a row of the file", () => {
 		const { page } = await screen(answers);
 		const { rows } = await exported(answers);
 		expect(page.breakdown.expenses.length).toBeGreaterThan(5);
-		expect(section(rows, "Expenses by Vendor").map((r) => r[1])).toEqual(
+		expect(section(rows, "Expenses by Category").map((r) => r[1])).toEqual(
 			page.breakdown.expenses.map((e) => e.label),
 		);
 	});
@@ -522,7 +522,7 @@ describe("every figure the page renders is a row of the file", () => {
 		const table = buildFinancialAnalyticsTable(
 			file.sources,
 			propertyReportName,
-			expenseVendorLabel,
+			expenseCategoryLabel,
 		);
 		expect(table.header).toEqual(FINANCIAL_ANALYTICS_HEADER);
 		for (const cells of table.rows) {
@@ -629,11 +629,11 @@ describe("each figure is rounded and formatted as the page prints it", () => {
 			"Scheduled Net",
 			"Late fees charged",
 			"Unpaid balance",
-			"Acme Plumbing",
+			"Repairs",
 		]) {
 			expect(valueFormat(item), item).toBe("money");
 		}
-		// A month's, a vendor's and a lease's figures are money; every other
+		// A month's, a category's and a lease's figures are money; every other
 		// cell of those rows, and the lease table's period, prints plain.
 		const moneyColumns: Partial<Record<string, readonly Column[]>> = {
 			"Scheduled Rent & Expenses": [
@@ -641,7 +641,7 @@ describe("each figure is rounded and formatted as the page prints it", () => {
 				"Expenses",
 				"Scheduled Net",
 			],
-			"Expenses by Vendor": ["Value"],
+			"Expenses by Category": ["Value"],
 			"Scheduled Net": ["Value"],
 			"Lease Profitability": ["Rent Received", "Expenses", "Net"],
 		};

@@ -27,6 +27,7 @@ import type {
 	MaintenanceInsightsPageData,
 	OccupancyAnalyticsPageData,
 } from "#types/analytics-page-data";
+import { expenseCategoryLabel } from "../../../../supabase/functions/_shared/expense-categories";
 import {
 	expenseVendorLabel,
 	propertyReportName,
@@ -156,7 +157,7 @@ function expenseBreakdownRows(summary: unknown): FinancialBreakdownRow[] {
 	const obj = asObject(summary);
 	const categories = Array.isArray(obj?.categories) ? obj.categories : [];
 	return (categories as Array<Record<string, unknown>>).map((c) => ({
-		label: expenseVendorLabel(c.category),
+		label: expenseCategoryLabel(c.category),
 		value: Number(c.amount ?? 0),
 	}));
 }

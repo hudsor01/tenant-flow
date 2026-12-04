@@ -29,7 +29,7 @@ import { cn } from "#lib/utils";
 import { formatCurrency } from "#lib/utils/currency";
 import {
 	DEDUCTIBILITY_NOTE,
-	EXPENSES_BY_VENDOR_SECTION,
+	EXPENSES_BY_CATEGORY_SECTION,
 } from "../../../../../supabase/functions/_shared/tax-year-reports";
 import { LedgerTotalsUnavailable } from "../ledger-totals-unavailable";
 
@@ -289,7 +289,7 @@ export default function TaxDocumentsPage() {
 										id="tax-expenses-by-vendor"
 										className="font-medium text-foreground"
 									>
-										{EXPENSES_BY_VENDOR_SECTION}
+										{EXPENSES_BY_CATEGORY_SECTION}
 									</h3>
 									{/* mb-0: the last child of the p-4 box, where the base
 									    `p` margin cannot collapse past the padding. */}

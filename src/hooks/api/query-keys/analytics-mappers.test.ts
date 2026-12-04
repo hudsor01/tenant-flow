@@ -105,7 +105,10 @@ describe("mapFinancialOverview (TYPE-02)", () => {
 				revenueRows: [{ month: "2024-01", revenue: 40000 }],
 				expenseSummary: {
 					monthly_totals: [{ month: "2024-01", amount: 10000 }],
-					categories: [{ category: "Acme", amount: 10000, percentage: 100 }],
+					categories: [
+						{ category: "mortgage_interest", amount: 9000, percentage: 90 },
+						{ category: "Acme", amount: 1000, percentage: 10 },
+					],
 				},
 			},
 		);
@@ -117,7 +120,11 @@ describe("mapFinancialOverview (TYPE-02)", () => {
 			{ propertyName: "2024-01", noi: 30000 },
 		]);
 		expect(mapped.breakdown).toEqual({
-			expenses: [{ label: "Acme", value: 10000 }],
+			// Category slugs print as their labels, a non-slug as Other.
+			expenses: [
+				{ label: "Mortgage interest", value: 9000 },
+				{ label: "Other", value: 1000 },
+			],
 		});
 	});
 

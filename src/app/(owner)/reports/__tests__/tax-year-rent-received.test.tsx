@@ -198,7 +198,9 @@ describe("the tax documents", () => {
 				],
 			},
 		});
-		const section = screen.getByRole("region", { name: "Expenses by Vendor" });
+		const section = screen.getByRole("region", {
+			name: "Expenses by Category",
+		});
 		expect(section).toHaveTextContent(
 			"TenantFlow doesn't decide which expenses are deductible; review them with your tax preparer.",
 		);

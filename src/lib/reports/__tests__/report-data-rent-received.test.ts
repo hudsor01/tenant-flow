@@ -205,7 +205,7 @@ describe("the tax preparation report", () => {
 					return Promise.resolve({
 						data: {
 							total_amount: 200.25,
-							categories: [{ category: "Plumber", amount: 200.25 }],
+							categories: [{ category: "repairs", amount: 200.25 }],
 						},
 						error: null,
 					});
@@ -247,7 +247,7 @@ describe("the tax preparation report", () => {
 		// get_expense_summary's categories are vendor names (part P): the
 		// section read "Expense by Category" over a "Category" column.
 		expect(
-			report.sections.find((s) => s.heading === "Expenses by Vendor")?.table
+			report.sections.find((s) => s.heading === "Expenses by Category")?.table
 				?.headers,
 		).toEqual(["Vendor", "Amount"]);
 		expect(report.sections.map((s) => s.heading)).not.toContain(
@@ -256,7 +256,7 @@ describe("the tax preparation report", () => {
 		// TenantFlow does not decide which expenses are deductible: the
 		// section says so, in the tax export's own words.
 		expect(
-			report.sections.find((s) => s.heading === "Expenses by Vendor")?.note,
+			report.sections.find((s) => s.heading === "Expenses by Category")?.note,
 		).toBe(
 			"TenantFlow doesn't decide which expenses are deductible; review them with your tax preparer.",
 		);
