@@ -201,6 +201,17 @@ function sweep(): DataLayerSymbol[] {
 
 const SYMBOLS = sweep();
 
+/**
+ * Hooks a phase lands before the plan that first calls them, by name, with
+ * where that caller comes from. Each entry is held to its word: one that has
+ * gained a production caller, or that names no symbol, fails below, so the
+ * plan that adds the caller deletes the entry in the same commit.
+ */
+const PENDING_CALLERS: ReadonlyMap<string, string> = new Map([
+	["useUpdateExpenseMutation", "66.4 plan 16: the expense dialog's edit mode"],
+	["useDeleteExpenseMutation", "66.4 plan 19: the expenses table's delete"],
+]);
+
 describe("src/hooks/api has no code without a production caller", () => {
 	it("examines the data layer (the sweep is not vacuous)", () => {
 		// Hundreds of hooks, leaves and key entries; a parser regression that
@@ -219,9 +230,17 @@ describe("src/hooks/api has no code without a production caller", () => {
 	});
 
 	it("every hook, leaf, key entry and mutation factory is called from production code", () => {
-		const uncalled = SYMBOLS.filter((s) => s.callers.length === 0).map(
-			(s) => `${s.name} (${s.file}:${s.line})`,
-		);
+		const uncalled = SYMBOLS.filter(
+			(s) => s.callers.length === 0 && !PENDING_CALLERS.has(s.name),
+		).map((s) => `${s.name} (${s.file}:${s.line})`);
 		expect(uncalled).toEqual([]);
+	});
+
+	it("every pending-caller entry still names an uncalled symbol", () => {
+		const stale = [...PENDING_CALLERS.keys()].filter((name) => {
+			const symbol = SYMBOLS.find((s) => s.name === name);
+			return symbol === undefined || symbol.callers.length > 0;
+		});
+		expect(stale).toEqual([]);
 	});
 });

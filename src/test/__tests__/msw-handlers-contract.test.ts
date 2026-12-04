@@ -49,6 +49,7 @@ const context = { client, meta: undefined };
 /** The request's own columns: what the list row is, less its names. */
 function ownColumns() {
 	const {
+		propertyId: _propertyId,
 		propertyName: _propertyName,
 		unitNumber: _unitNumber,
 		tenantName: _tenantName,

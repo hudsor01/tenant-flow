@@ -137,6 +137,11 @@ export function mapMaintenanceRow(raw: unknown): MaintenanceRequest {
  */
 export interface MaintenanceListRow extends MaintenanceRequest {
 	/**
+	 * The request's property (its unit's `property_id`); null with no unit
+	 * row. An expense recorded on the request is recorded on this property.
+	 */
+	propertyId: string | null;
+	/**
 	 * As a report prints it (`propertyReportName`): "Gamma Flats (deleted)"
 	 * for a property the owner deleted; null with no property row.
 	 */
@@ -227,6 +232,7 @@ export function mapMaintenanceListRow(raw: unknown): MaintenanceListRow {
 	const vendor = toOneEmbed(row, "vendor");
 	return {
 		...mapMaintenanceRow(row),
+		propertyId: unit === null ? null : requireString(unit, "property_id"),
 		propertyName:
 			property === null
 				? null

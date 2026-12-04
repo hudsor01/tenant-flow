@@ -13,17 +13,28 @@ import { AddExpenseDialog } from "./add-expense-dialog";
 
 interface ExpensesCardProps {
 	maintenanceId: string;
+	/**
+	 * The request's property (its unit's), which a new expense is recorded
+	 * on; null when the unit row is not visible, and then nothing can be added.
+	 */
+	propertyId: string | null;
+	/** The request's unit, which a new expense is recorded on. */
+	unitId: string;
+	propertyName: string | null;
+	unitNumber: string | null;
 	/** The request's assigned vendor, which prefills a new expense's vendor. */
 	vendorName: string | null;
 	expenses: ExpenseRecord[];
-	onRefresh: () => void;
 }
 
 export function ExpensesCard({
 	maintenanceId,
+	propertyId,
+	unitId,
+	propertyName,
+	unitNumber,
 	vendorName,
 	expenses,
-	onRefresh,
 }: ExpensesCardProps) {
 	const totalExpenses = expenses.reduce((sum, e) => sum + (e.amount ?? 0), 0);
 
@@ -41,11 +52,17 @@ export function ExpensesCard({
 						Track costs associated with this request
 					</CardDescription>
 				</div>
-				<AddExpenseDialog
-					maintenanceId={maintenanceId}
-					vendorName={vendorName}
-					onSuccess={onRefresh}
-				/>
+				{/* The expense write's fan-out refreshes this card; no refetch prop. */}
+				{propertyId === null ? null : (
+					<AddExpenseDialog
+						maintenanceId={maintenanceId}
+						propertyId={propertyId}
+						unitId={unitId}
+						propertyName={propertyName}
+						unitNumber={unitNumber}
+						vendorName={vendorName}
+					/>
+				)}
 			</CardHeader>
 			<CardContent>
 				{expenses.length === 0 ? (

@@ -94,6 +94,11 @@ const UNIQUE_CONSTRAINT_MESSAGES: Record<string, string> = {
 	// 20261128172746_units_unique_number_per_property.sql
 	units_property_unit_number_key:
 		"This property already has a unit with that number.",
+	// 20261204174655_expense_recurrences.sql: one entry of a recurring expense
+	// per day. The expense form shows it inline (isExpenseDateTaken); this is
+	// the toast's copy anywhere else.
+	expenses_recurrence_date_key:
+		"Another entry of this recurring expense is already on that date.",
 };
 
 const UNIQUE_CONSTRAINT_NAME = /unique constraint "([^"]+)"/;

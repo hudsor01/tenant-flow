@@ -3,7 +3,6 @@
 import { DollarSign, Plus } from "lucide-react";
 import type { SubmitEvent } from "react";
 import { useState } from "react";
-import { toast } from "sonner";
 import { Button } from "#components/ui/button";
 import {
 	Dialog,
@@ -14,32 +13,50 @@ import {
 	DialogTitle,
 	DialogTrigger,
 } from "#components/ui/dialog";
+import { useCreateExpenseMutation } from "#hooks/api/use-expense-mutations";
 import { formatLocalYmd } from "#lib/formatters/date";
+import { formatUnitLabel } from "#lib/formatters/unit-label";
 import { useAppForm } from "#lib/forms/form-hook";
 import { createLogger } from "#lib/frontend-logger";
-import { createClient } from "#lib/supabase/client";
 import { expenseFormFieldSchemas } from "#lib/validation/maintenance";
 
 const logger = createLogger({ component: "AddExpenseDialog" });
 
 interface AddExpenseDialogProps {
 	maintenanceId: string;
+	/** The request's property: the expense is recorded on it (66.4 D-02). */
+	propertyId: string;
+	/** The request's unit: the expense is recorded on it too. */
+	unitId: string;
+	/** The property's name, for the description; null when unknown. */
+	propertyName: string | null;
+	/** The unit's number, for the description; null when it has none. */
+	unitNumber: string | null;
 	/**
 	 * The request's assigned vendor, which prefills Vendor Name (still
 	 * editable): `expenses` has no vendor FK, only the free-text vendor_name
 	 * (QA 2026-11-29 F42).
 	 */
 	vendorName?: string | null | undefined;
-	onSuccess: () => void;
 }
 
 export function AddExpenseDialog({
 	maintenanceId,
+	propertyId,
+	unitId,
+	propertyName,
+	unitNumber,
 	vendorName,
-	onSuccess,
 }: AddExpenseDialogProps) {
 	const [open, setOpen] = useState(false);
 	const assignedVendor = vendorName ?? "";
+	// One write path for every expense (66.4 D-23): the factory mutation, whose
+	// fan-out refreshes this request's Expenses card and every other reader,
+	// and whose callbacks raise the one success or failure message.
+	const createExpense = useCreateExpenseMutation();
+	const location = [propertyName, formatUnitLabel(unitNumber)]
+		.filter((part): part is string => !!part)
+		.join(", ");
 	const form = useAppForm({
 		defaultValues: {
 			vendor_name: assignedVendor,
@@ -51,19 +68,20 @@ export function AddExpenseDialog({
 		},
 		// The field validators (expenseFormFieldSchemas) have passed by the time
 		// this runs, so a missing or malformed amount shows inline under the
-		// field (A-04) instead of as a toast.
+		// field (A-04), not in a toast notification.
 		onSubmit: async ({ value }) => {
 			try {
-				const supabase = createClient();
-				const { error } = await supabase.from("expenses").insert({
+				await createExpense.mutateAsync({
+					property_id: propertyId,
+					unit_id: unitId,
 					maintenance_request_id: maintenanceId,
-					vendor_name: value.vendor_name.trim() || null,
-					amount: Number.parseFloat(value.amount),
+					// A cost recorded on a maintenance request is a repair (D-17).
+					category: "repairs",
+					amount: value.amount,
 					expense_date: value.expense_date,
-					description: value.description.trim() || null,
+					vendor_name: value.vendor_name,
+					description: value.description,
 				});
-				if (error) throw error;
-				toast.success("Expense added successfully");
 				setOpen(false);
 				form.reset({
 					...form.state.values,
@@ -71,10 +89,11 @@ export function AddExpenseDialog({
 					amount: "",
 					description: "",
 				});
-				onSuccess();
 			} catch (error) {
-				logger.error("Failed to add expense", { error });
-				toast.error("Failed to add expense");
+				// The mutation's onError owns the single failure toast; only log here.
+				logger.error("Add expense failed", {
+					error: error instanceof Error ? error.message : String(error),
+				});
 			}
 		},
 	});
@@ -105,7 +124,9 @@ export function AddExpenseDialog({
 				<DialogHeader>
 					<DialogTitle>Add Expense</DialogTitle>
 					<DialogDescription className="mb-0">
-						Record an expense for this maintenance request.
+						{location
+							? `Record a cost for this maintenance request at ${location}.`
+							: "Record a cost for this maintenance request."}
 					</DialogDescription>
 				</DialogHeader>
 				{/* noValidate: the browser's own bubbles would pre-empt the inline

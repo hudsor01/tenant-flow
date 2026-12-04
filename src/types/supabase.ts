@@ -467,38 +467,130 @@ export type Database = {
 					},
 				];
 			};
+			expense_recurrences: {
+				Row: {
+					active: boolean;
+					amount: number;
+					category: string;
+					created_at: string;
+					description: string | null;
+					end_date: string | null;
+					frequency: string;
+					id: string;
+					next_due_date: string;
+					owner_user_id: string;
+					property_id: string;
+					start_date: string;
+					unit_id: string | null;
+					updated_at: string;
+					vendor_name: string | null;
+				};
+				ComputedFields: never;
+				Insert: {
+					active?: boolean;
+					amount: number;
+					category: string;
+					created_at?: string;
+					description?: string | null;
+					end_date?: string | null;
+					frequency: string;
+					id?: string;
+					next_due_date: string;
+					owner_user_id: string;
+					property_id: string;
+					start_date: string;
+					unit_id?: string | null;
+					updated_at?: string;
+					vendor_name?: string | null;
+				};
+				Update: {
+					active?: boolean;
+					amount?: number;
+					category?: string;
+					created_at?: string;
+					description?: string | null;
+					end_date?: string | null;
+					frequency?: string;
+					id?: string;
+					next_due_date?: string;
+					owner_user_id?: string;
+					property_id?: string;
+					start_date?: string;
+					unit_id?: string | null;
+					updated_at?: string;
+					vendor_name?: string | null;
+				};
+				Relationships: [
+					{
+						foreignKeyName: "expense_recurrences_owner_user_id_fkey";
+						columns: ["owner_user_id"];
+						isOneToOne: false;
+						referencedRelation: "users";
+						referencedColumns: ["id"];
+					},
+					{
+						foreignKeyName: "expense_recurrences_property_id_fkey";
+						columns: ["property_id"];
+						isOneToOne: false;
+						referencedRelation: "properties";
+						referencedColumns: ["id"];
+					},
+					{
+						foreignKeyName: "expense_recurrences_unit_id_fkey";
+						columns: ["unit_id"];
+						isOneToOne: false;
+						referencedRelation: "units";
+						referencedColumns: ["id"];
+					},
+				];
+			};
 			expenses: {
 				Row: {
 					amount: number;
+					category: string;
 					created_at: string | null;
 					description: string | null;
 					expense_date: string;
 					id: string;
-					maintenance_request_id: string;
+					maintenance_request_id: string | null;
+					owner_user_id: string;
+					property_id: string;
+					recurrence_id: string | null;
 					status: string;
+					unit_id: string | null;
 					updated_at: string | null;
 					vendor_name: string | null;
 				};
 				ComputedFields: never;
 				Insert: {
 					amount: number;
+					category: string;
 					created_at?: string | null;
 					description?: string | null;
 					expense_date: string;
 					id?: string;
-					maintenance_request_id: string;
+					maintenance_request_id?: string | null;
+					owner_user_id: string;
+					property_id: string;
+					recurrence_id?: string | null;
 					status?: string;
+					unit_id?: string | null;
 					updated_at?: string | null;
 					vendor_name?: string | null;
 				};
 				Update: {
 					amount?: number;
+					category?: string;
 					created_at?: string | null;
 					description?: string | null;
 					expense_date?: string;
 					id?: string;
-					maintenance_request_id?: string;
+					maintenance_request_id?: string | null;
+					owner_user_id?: string;
+					property_id?: string;
+					recurrence_id?: string | null;
 					status?: string;
+					unit_id?: string | null;
 					updated_at?: string | null;
 					vendor_name?: string | null;
 				};
@@ -508,6 +600,34 @@ export type Database = {
 						columns: ["maintenance_request_id"];
 						isOneToOne: false;
 						referencedRelation: "maintenance_requests";
+						referencedColumns: ["id"];
+					},
+					{
+						foreignKeyName: "expenses_owner_user_id_fkey";
+						columns: ["owner_user_id"];
+						isOneToOne: false;
+						referencedRelation: "users";
+						referencedColumns: ["id"];
+					},
+					{
+						foreignKeyName: "expenses_property_id_fkey";
+						columns: ["property_id"];
+						isOneToOne: false;
+						referencedRelation: "properties";
+						referencedColumns: ["id"];
+					},
+					{
+						foreignKeyName: "expenses_recurrence_id_fkey";
+						columns: ["recurrence_id"];
+						isOneToOne: false;
+						referencedRelation: "expense_recurrences";
+						referencedColumns: ["id"];
+					},
+					{
+						foreignKeyName: "expenses_unit_id_fkey";
+						columns: ["unit_id"];
+						isOneToOne: false;
+						referencedRelation: "units";
 						referencedColumns: ["id"];
 					},
 				];
@@ -3248,6 +3368,21 @@ export type Database = {
 					raw_token: string;
 				}[];
 			};
+			create_expense_recurrence: {
+				Args: {
+					p_amount: number;
+					p_category: string;
+					p_description: string;
+					p_end_date: string;
+					p_frequency: string;
+					p_property_id: string;
+					p_start_date: string;
+					p_today?: string;
+					p_unit_id: string;
+					p_vendor_name: string;
+				};
+				Returns: string;
+			};
 			create_notification: {
 				Args: {
 					p_action_url?: string;
@@ -3277,10 +3412,18 @@ export type Database = {
 				}[];
 			};
 			decode_error_level: { Args: { elevel: number }; Returns: string };
+			expense_occurrence_date: {
+				Args: { p_n: number; p_start: string; p_step_months: number };
+				Returns: string;
+			};
 			expire_leases: { Args: Record<PropertyKey, never>; Returns: undefined };
 			expire_trials: { Args: Record<PropertyKey, never>; Returns: number };
 			generate_lease_rent_charges: {
 				Args: { p_lease_id: string };
+				Returns: number;
+			};
+			generate_recurring_expenses: {
+				Args: Record<PropertyKey, never>;
 				Returns: number;
 			};
 			generate_rent_charges: {

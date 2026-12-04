@@ -209,6 +209,20 @@ describe("mapMaintenanceListRow", () => {
 		expect(mapped.propertyName).toBe("Gamma Flats (deleted)");
 	});
 
+	it("carries the request's property id from its unit, for an expense on the request", () => {
+		expect(mapMaintenanceListRow(listRow).propertyId).toBe(
+			"00000000-0000-0000-0000-0000000000aa",
+		);
+	});
+
+	it("throws when the unit embed dropped its property id", () => {
+		const { property_id: _omitPropertyId, ...unitWithoutProperty } =
+			listRow.units;
+		expect(() =>
+			mapMaintenanceListRow({ ...listRow, units: unitWithoutProperty }),
+		).toThrow(/property_id/);
+	});
+
 	it("falls back to the tenant's first and last name", () => {
 		expect(
 			mapMaintenanceListRow({
@@ -230,6 +244,7 @@ describe("mapMaintenanceListRow", () => {
 			units: null,
 			tenant: null,
 		});
+		expect(mapped.propertyId).toBeNull();
 		expect(mapped.propertyName).toBeNull();
 		expect(mapped.unitNumber).toBeNull();
 		expect(mapped.tenantName).toBeNull();

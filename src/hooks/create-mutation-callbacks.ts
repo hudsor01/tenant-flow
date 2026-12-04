@@ -10,10 +10,13 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
+import { createLogger } from "#lib/frontend-logger";
 import {
 	handleMutationError,
 	handleMutationSuccess,
 } from "#lib/mutation-error-handler";
+
+const logger = createLogger({ component: "createMutationCallbacks" });
 
 export interface OptimisticConfig<TVariables, TContext> {
 	/** Query keys to cancel before mutation. Static array or function receiving variables. */
@@ -69,6 +72,13 @@ export interface MutationCallbackConfig<
 	broadcastSuccess?: boolean;
 	/** Tier 3: optimistic update config */
 	optimistic?: OptimisticConfig<TVariables, TContext>;
+	/**
+	 * An error the form shows inline next to its field (a recurring expense's
+	 * taken date). When this returns true the toast is skipped and the error
+	 * is only logged; the form renders its own copy, never the raw message.
+	 * Every other error keeps the one sanitized toast (handleMutationError).
+	 */
+	inlineError?: (error: unknown) => boolean;
 }
 
 /** Return type when optimistic config is provided (Tier 3) */
@@ -136,6 +146,16 @@ export function createMutationCallbacks<
 		}
 	};
 
+	const reportError = (error: unknown) => {
+		if (config.inlineError?.(error)) {
+			logger.info(`${config.errorContext} failed; shown inline`, {
+				action: config.errorContext.toLowerCase().replace(/\s+/g, "_"),
+			});
+			return;
+		}
+		handleMutationError(error, config.errorContext);
+	};
+
 	const invalidateAll = (variables: TVariables) => {
 		const keys =
 			typeof config.invalidate === "function"
@@ -177,7 +197,7 @@ export function createMutationCallbacks<
 				if (context) {
 					opt.rollback(queryClient, context, variables);
 				}
-				handleMutationError(error, config.errorContext);
+				reportError(error);
 			},
 			onSettled: (
 				_data: TData | undefined,
@@ -207,7 +227,7 @@ export function createMutationCallbacks<
 			config.onSuccessExtra?.(data);
 		},
 		onError: (error: unknown) => {
-			handleMutationError(error, config.errorContext);
+			reportError(error);
 		},
 	};
 }

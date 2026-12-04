@@ -187,9 +187,12 @@ function MaintenanceDetailsContent({ id }: MaintenanceDetailsProps) {
 
 				<ExpensesCard
 					maintenanceId={request.id}
+					propertyId={request.propertyId}
+					unitId={request.unit_id}
+					propertyName={request.propertyName}
+					unitNumber={request.unitNumber}
 					vendorName={request.vendorName}
 					expenses={expenses}
-					onRefresh={handleRefresh}
 				/>
 
 				<PhotosCard requestId={id} />

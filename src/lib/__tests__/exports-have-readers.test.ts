@@ -55,6 +55,8 @@ const EXPENSE_CATEGORY_LIST =
 	"the expense category list and its labels, tested on their own until the 66.4 forms and readers read them";
 const EXPENSE_FORM_SCHEMA =
 	"the expense form schemas, tested on their own until the 66.4 expense dialogs read them";
+const EXPENSE_WRITE_HOOK =
+	"the expense edit and delete hooks, tested on their own until the 66.4 expense dialog and table read them";
 
 const ROTATE_PASSWORD =
 	"the test-account password rotation's allow list, password and .env.local update, pinned by the test (its CLI entry is the only production caller)";
@@ -239,10 +241,16 @@ const TEST_SEAMS: readonly Seam[] = [
 		why: "shadcn's Sheet API, kept whole in the vendored file: the app opens its sheets from state since mobile-nav.tsx, its one caller, went (66.2-26)",
 	},
 	{
-		file: "src/hooks/api/query-keys/expense-keys.ts",
-		name: "expenseKeys",
-		reader: "src/hooks/api/__tests__/use-expenses.test.ts",
-		why: "the expense query keys the tests assert",
+		file: "src/hooks/api/use-expense-mutations.ts",
+		name: "useUpdateExpenseMutation",
+		reader: "src/hooks/api/__tests__/use-expense-mutations.test.tsx",
+		why: EXPENSE_WRITE_HOOK,
+	},
+	{
+		file: "src/hooks/api/use-expense-mutations.ts",
+		name: "useDeleteExpenseMutation",
+		reader: "src/hooks/api/__tests__/use-expense-mutations.test.tsx",
+		why: EXPENSE_WRITE_HOOK,
 	},
 	{
 		file: "src/hooks/use-mobile.ts",
@@ -300,12 +308,6 @@ const TEST_SEAMS: readonly Seam[] = [
 	},
 	{
 		file: "src/lib/validation/expenses.ts",
-		name: "expenseFormSchema",
-		reader: "src/lib/validation/__tests__/expenses.test.ts",
-		why: EXPENSE_FORM_SCHEMA,
-	},
-	{
-		file: "src/lib/validation/expenses.ts",
 		name: "makeExpenseRecurrenceFormSchema",
 		reader: "src/lib/validation/__tests__/expenses.test.ts",
 		why: EXPENSE_FORM_SCHEMA,
@@ -313,12 +315,6 @@ const TEST_SEAMS: readonly Seam[] = [
 	{
 		file: "src/lib/validation/expenses.ts",
 		name: "expenseRecurrenceUpdateSchema",
-		reader: "src/lib/validation/__tests__/expenses.test.ts",
-		why: EXPENSE_FORM_SCHEMA,
-	},
-	{
-		file: "src/lib/validation/expenses.ts",
-		name: "optionalText",
 		reader: "src/lib/validation/__tests__/expenses.test.ts",
 		why: EXPENSE_FORM_SCHEMA,
 	},
