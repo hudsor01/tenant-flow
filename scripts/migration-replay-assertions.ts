@@ -2700,8 +2700,9 @@ function refusedExpenseWrite(
 
 /**
  * What scripts/migration-replay-expenses.sql prints for each label, on a chain
- * that carries the four expense migrations (_expenses_any_property_cost,
- * _expense_recurrences, _expense_receipts, _expense_readers).
+ * that carries the five expense migrations (_expenses_any_property_cost,
+ * _expense_recurrences, _expense_receipts, _expense_readers,
+ * _expense_rule_safety).
  *
  * The refusals name the guard that must refuse: the BEFORE trigger
  * expenses_derive_and_check (its own messages, no constraint), the policy's
@@ -2729,6 +2730,23 @@ function refusedExpenseWrite(
  * the lapsed owner's rule (C-2: the cron skips no lapsed owner, as rent
  * charges do not), none for the stopped, the ended and the
  * soft-deleted-property rule.
+ *
+ * The M5 cases (_expense_rule_safety): generator-isolates-failure runs the
+ * generator over owner A's rule whose entry is refused 23514 and owner B's
+ * rule due since two months back; B's three entries are the run's whole
+ * count, A's rule keeps nothing (next due still two months back), and one
+ * user_errors row names A's rule and its SQLSTATE. unit-move: owner A moves a
+ * unit to another of A's properties; its request costs (one with its unit
+ * cleared), its unit cost and its rule follow, and both request costs can
+ * then be soft-deleted and the rule stopped (each refused before M5); a unit
+ * moved onto a soft-deleted property stops its rule. rule-ended-extend: an
+ * ended rule's last date cannot be cleared or moved to its next due date or
+ * later (42501), and can move earlier, take an edit and be stopped; a running
+ * rule's last date can move later. property-soft-delete-stops-rules: the
+ * soft delete stops the property's rule, setting the property back to active
+ * does not restart it, and the next run back-fills nothing; another
+ * property's rule stays active. unit-move-cross-owner: a unit with costs
+ * cannot move onto another account's property.
  *
  * Privileges as the replayed stack grants them (localDayExecute): service_role
  * is true on every new function because the local stack's default privileges
@@ -2870,6 +2888,51 @@ const EXPECTED_EXPENSES: Readonly<
 		lapsed_owner_rows: 3,
 	},
 	"generator-auth": { state: "42501" },
+	"generator-isolates-failure": {
+		state: "00000",
+		inserted: 3,
+		failing_rows: 0,
+		other_rows: 3,
+		failing_next_due_month: -2,
+		logs: 1,
+		logged_failed: 1,
+		logged_rule_is_failing: true,
+		logged_sqlstate: "23514",
+		undone: true,
+	},
+	"unit-move": {
+		state: "00000",
+		rows: 1,
+		parked_rows: 1,
+		request_expense_moved: true,
+		unitless_request_expense_moved: true,
+		unit_expense_moved: true,
+		rule_moved: true,
+		parked_rule_moved: true,
+		parked_rule_active: false,
+		soft_delete_state: "00000",
+		soft_deleted_rows: 2,
+		stop_state: "00000",
+	},
+	"rule-ended-extend": {
+		state: "00000",
+		clear_state: "42501",
+		clear_message: "An ended recurring expense cannot be extended",
+		extend_state: "42501",
+		shorten_state: "00000",
+		amount_state: "00000",
+		running_extend_state: "00000",
+		stop_state: "00000",
+	},
+	"property-soft-delete-stops-rules": {
+		state: "00000",
+		rule_active_after_delete: false,
+		restore_state: "00000",
+		rule_active_after_restore: false,
+		rows_after_run: 0,
+		other_rule_active: true,
+	},
+	"unit-move-cross-owner": { state: "42501" },
 	"privileges-create_expense_recurrence": localDayExecute(true),
 	"privileges-generate_recurring_expenses": localDayExecute(false),
 	"privileges-expenses_derive_and_check": localDayExecute(false),
@@ -2877,6 +2940,9 @@ const EXPECTED_EXPENSES: Readonly<
 	"privileges-expense_recurrences_check": localDayExecute(false),
 	"privileges-expenses_check_recurrence_owner": localDayExecute(false),
 	"privileges-expense_occurrence_date": localDayExecute(false),
+	"privileges-propagate_unit_property_to_expenses": localDayExecute(false),
+	"privileges-stop_expense_recurrences_on_property_delete":
+		localDayExecute(false),
 	"readers-once": {
 		state: "00000",
 		summary_total: 1305,
@@ -2898,7 +2964,7 @@ function isPositiveCount(value: unknown): boolean {
 }
 
 /**
- * The four expense migrations must let an owner record any property cost,
+ * The five expense migrations must let an owner record any property cost,
  * keep every owner to its own rows, generate recurring entries when due and
  * never again, attach receipts, and count each cost once in every reader.
  *
@@ -2980,12 +3046,12 @@ export function assertExpenses(raw: string): AssertionResult {
 	if (expensesMismatches.length > 0) {
 		return {
 			ok: false,
-			message: `the expense migrations do not behave as phase 66.4 requires (_expenses_any_property_cost, _expense_recurrences, _expense_receipts, _expense_readers). EXPECTED_EXPENSES in scripts/migration-replay-assertions.ts gives each case's outcome; fix the migration (or, if the fixture changed, both files together), not this check.\n${expensesMismatches.join("\n")}`,
+			message: `the expense migrations do not behave as phase 66.4 requires (_expenses_any_property_cost, _expense_recurrences, _expense_receipts, _expense_readers, _expense_rule_safety). EXPECTED_EXPENSES in scripts/migration-replay-assertions.ts gives each case's outcome; fix the migration (or, if the fixture changed, both files together), not this check.\n${expensesMismatches.join("\n")}`,
 		};
 	}
 	return {
 		ok: true,
 		message:
-			"an authenticated owner records a property expense with no request, and the deployed client's maintenance insert is derived (owner, property, unit, category repairs); cross-owner properties, units and requests, a zero amount and an unknown category are refused by the guard meant for each; owner B can neither read, change, delete nor link to owner A's expenses, receipts or rules, and a lapsed owner is refused; a moved request moves its costs, a deleted unit keeps a whole-property cost, and a hard-deleted property takes its expenses and rules with it, and an expense or rule left without its property can still be updated but not moved to another owner's property; receipts upload under expense/<id>/ for the owner only, are charged to the owner and are cleaned up with their expense; recurrences clamp to the month's end, catch up to the owner's day within 12 months, generate when due for every owner (lapsed ones included) and never re-create a deleted entry; the client can neither insert a rule, change its schedule, restart it nor run the generator; each reader counts a property expense once, maintenance spend not at all, and a lease only its unit's costs; every new function's EXECUTE grants are as written",
+			"an authenticated owner records a property expense with no request, and the deployed client's maintenance insert is derived (owner, property, unit, category repairs); cross-owner properties, units and requests, a zero amount and an unknown category are refused by the guard meant for each; owner B can neither read, change, delete nor link to owner A's expenses, receipts or rules, and a lapsed owner is refused; a moved request moves its costs, a deleted unit keeps a whole-property cost, and a hard-deleted property takes its expenses and rules with it, and an expense or rule left without its property can still be updated but not moved to another owner's property; receipts upload under expense/<id>/ for the owner only, are charged to the owner and are cleaned up with their expense; recurrences clamp to the month's end, catch up to the owner's day within 12 months, generate when due for every owner (lapsed ones included) and never re-create a deleted entry; the client can neither insert a rule, change its schedule, restart it, extend an ended one nor run the generator; one failing rule is skipped and logged while every other rule generates; a moved unit moves its expenses and rules; soft deleting a property stops its rules for good; each reader counts a property expense once, maintenance spend not at all, and a lease only its unit's costs; every new function's EXECUTE grants are as written",
 	};
 }

@@ -22,6 +22,10 @@
 --   M3 _expense_receipts.sql: the expense branch of the tenant-documents
 --      storage policies, cleanup_orphan_documents and storage_object_owner.
 --   M4 _expense_readers.sql: the five readers on expenses directly.
+--   M5 _expense_rule_safety.sql: one failing rule no longer stops the
+--      generator's run (it is skipped and logged), a moved unit moves its
+--      expenses and rules, an ended rule cannot be extended, and soft
+--      deleting a property stops its rules.
 --
 -- Inside one transaction it rolls back:
 --   - as owner A (authenticated): a property expense with no request; the
@@ -53,6 +57,16 @@
 --     occurrence (nothing comes back), and over a due, a stopped, an ended, a
 --     soft-deleted-property and a lapsed owner's rule (only the due and the
 --     lapsed owner's generate, C-2); as A, calling the generator;
+--   - M5: as postgres, a generator run over a rule whose entry is refused
+--     and another owner's due rule (the other still generates, the failing
+--     one keeps nothing and is logged once); as A, moving a unit to another
+--     of A's properties (its request costs, unit cost and rule follow, and
+--     the request cost can then be soft-deleted and the rule stopped), and
+--     onto a soft-deleted property (its rule stops); clearing, moving later,
+--     moving earlier, editing and stopping an ended rule, and extending a
+--     running one; soft-deleting a property (its rule stops) and setting it
+--     back to active, then a generator run (nothing back-filled); as
+--     postgres, moving the unit onto owner B's property (refused);
 --   - as postgres: EXECUTE for PUBLIC, anon, authenticated and service_role
 --     on every new function;
 --   - the readers: as A, each reader before and after one whole-property,
@@ -903,6 +917,348 @@ end
 $$;
 
 -- -----------------------------------------------------------------------------
+-- M5 _expense_rule_safety.sql (as postgres): one failing rule does not stop
+-- the run
+-- -----------------------------------------------------------------------------
+-- Owner A's rule names a unit of another property (the state a unit move left
+-- before M5; made here with the rule check disabled for one UPDATE, since M5
+-- no longer lets a move leave it). Its first entry is refused 23514. Owner
+-- B's rule, due since two months back and sorting after it, must still
+-- generate its three entries, the failing rule must keep nothing (no entry,
+-- next_due_date unchanged), and the run must log it in one user_errors row.
+-- The block undoes itself, the trigger state included, by raising.
+do $$
+declare
+  v_owner_a  uuid := current_setting('replay.owner_a')::uuid;
+  v_owner_b  uuid := current_setting('replay.owner_b')::uuid;
+  v_pa1      constant uuid := 'e4000000-0000-4000-8001-00000000a001';
+  v_pb       constant uuid := 'e4000000-0000-4000-8001-00000000b001';
+  v_ua2      constant uuid := 'e4000000-0000-4000-8002-00000000a002';
+  v_failing  constant uuid := 'e4000000-0000-4000-8008-00000000c001';
+  v_other    constant uuid := 'e4000000-0000-4000-8008-00000000c002';
+  v_two_back date := date_trunc('month', current_date - interval '2 months')::date;
+  v_inserted integer;
+  v_failing_rows bigint;
+  v_other_rows   bigint;
+  v_next         date;
+  v_log          jsonb;
+  v_logs         bigint;
+begin
+  begin
+    begin
+      insert into public.expense_recurrences (id, owner_user_id, property_id, category, vendor_name, amount,
+                                              frequency, start_date, next_due_date, active)
+      values
+        (v_failing, v_owner_a, v_pa1, 'utilities', 'Failing Power Co', 100, 'monthly', v_two_back, v_two_back, true),
+        (v_other,   v_owner_b, v_pb,  'insurance', 'Other Owner Co',   100, 'monthly', v_two_back, v_two_back, true);
+      alter table public.expense_recurrences disable trigger trg_expense_recurrences_check;
+      update public.expense_recurrences set unit_id = v_ua2 where id = v_failing;
+      alter table public.expense_recurrences enable trigger trg_expense_recurrences_check;
+
+      v_inserted := public.generate_recurring_expenses();
+
+      select count(*) into v_failing_rows from public.expenses e where e.recurrence_id = v_failing;
+      select count(*) into v_other_rows from public.expenses e where e.recurrence_id = v_other;
+      select r.next_due_date into v_next from public.expense_recurrences r where r.id = v_failing;
+      select count(*), min(ue.context::text)::jsonb into v_logs, v_log
+      from public.user_errors ue where ue.error_code = 'RECURRING_EXPENSE_FAILURE';
+
+      raise exception 'replay: undo the failing rule' using errcode = 'P0001';
+    exception when others then
+      if SQLERRM <> 'replay: undo the failing rule' then
+        raise;
+      end if;
+    end;
+    insert into replay_expenses values ('generator-isolates-failure', jsonb_build_object(
+      'state', '00000', 'inserted', v_inserted, 'failing_rows', v_failing_rows,
+      'other_rows', v_other_rows,
+      'failing_next_due_month', ((date_part('year', v_next) - date_part('year', current_date)) * 12
+        + date_part('month', v_next) - date_part('month', current_date))::int,
+      'logs', v_logs,
+      'logged_failed', (v_log->>'failed')::int,
+      'logged_rule_is_failing', (v_log->'rules'->0->>'rule_id') is not distinct from v_failing::text,
+      'logged_sqlstate', v_log->'rules'->0->>'sqlstate',
+      'undone', not exists (select 1 from public.expense_recurrences r where r.id in (v_failing, v_other))
+        and (select t.tgenabled = 'O' from pg_trigger t where t.tgname = 'trg_expense_recurrences_check')));
+  exception when others then
+    insert into replay_expenses values ('generator-isolates-failure', jsonb_build_object(
+      'state', SQLSTATE, 'inserted', null, 'failing_rows', null, 'other_rows', null,
+      'failing_next_due_month', null, 'logs', null, 'logged_failed', null,
+      'logged_rule_is_failing', null, 'logged_sqlstate', null, 'undone', null));
+  end;
+end
+$$;
+
+-- -----------------------------------------------------------------------------
+-- M5 (seed, as postgres): a unit to move, an ended rule, a property to
+-- soft-delete
+-- -----------------------------------------------------------------------------
+-- unit-move: unit A6 on property A5 has a maintenance request with one cost,
+-- a second request cost whose unit was cleared, a cost of the unit with no
+-- request, and a future rule; unit A7 on A5 has a future rule and is moved
+-- onto soft-deleted property A7. rule-ended-extend: an ended rule (its next
+-- due date past its last date) and a running one with a later last date.
+-- property-soft-delete-stops-rules: property A8 with a rule due since two
+-- months back.
+do $$
+declare
+  v_owner     uuid := current_setting('replay.owner_a')::uuid;
+  v_pa1       constant uuid := 'e4000000-0000-4000-8001-00000000a001';
+  v_pa5       constant uuid := 'e4000000-0000-4000-8001-00000000a005';
+  v_pa6       constant uuid := 'e4000000-0000-4000-8001-00000000a006';
+  v_pa7       constant uuid := 'e4000000-0000-4000-8001-00000000a007';
+  v_pa8       constant uuid := 'e4000000-0000-4000-8001-00000000a008';
+  v_ua6       constant uuid := 'e4000000-0000-4000-8002-00000000a006';
+  v_ua7       constant uuid := 'e4000000-0000-4000-8002-00000000a007';
+  v_ta        constant uuid := 'e4000000-0000-4000-8003-00000000a001';
+  v_mra6      constant uuid := 'e4000000-0000-4000-8004-00000000a006';
+  v_era6      constant uuid := 'e4000000-0000-4000-8005-00000000a006';
+  v_eua6      constant uuid := 'e4000000-0000-4000-8005-00000000a007';
+  v_enull6    constant uuid := 'e4000000-0000-4000-8005-00000000a008';
+  v_rule6     constant uuid := 'e4000000-0000-4000-8008-00000000a007';
+  v_rule7     constant uuid := 'e4000000-0000-4000-8008-00000000a008';
+  v_ended     constant uuid := 'e4000000-0000-4000-8008-00000000a009';
+  v_running   constant uuid := 'e4000000-0000-4000-8008-00000000a00a';
+  v_rule8     constant uuid := 'e4000000-0000-4000-8008-00000000a00b';
+  v_two_back   date := date_trunc('month', current_date - interval '2 months')::date;
+  v_three_back date := date_trunc('month', current_date - interval '3 months')::date;
+begin
+  insert into public.properties (id, owner_user_id, name, address_line1, city, state, postal_code, property_type, status)
+  values
+    (v_pa5, v_owner, 'Expense A5', '6 Expense St', 'Austin', 'TX', '78701', 'SINGLE_FAMILY', 'active'),
+    (v_pa6, v_owner, 'Expense A6', '7 Expense St', 'Austin', 'TX', '78701', 'SINGLE_FAMILY', 'active'),
+    (v_pa7, v_owner, 'Expense A7', '8 Expense St', 'Austin', 'TX', '78701', 'SINGLE_FAMILY', 'inactive'),
+    (v_pa8, v_owner, 'Expense A8', '9 Expense St', 'Austin', 'TX', '78701', 'SINGLE_FAMILY', 'active');
+  insert into public.units (id, owner_user_id, property_id, unit_number, rent_amount)
+  values
+    (v_ua6, v_owner, v_pa5, 'A6', 900),
+    (v_ua7, v_owner, v_pa5, 'A7', 900);
+  insert into public.maintenance_requests (id, owner_user_id, unit_id, tenant_id, title, description)
+  values (v_mra6, v_owner, v_ua6, v_ta, 'Boiler', 'Boiler noise');
+  insert into public.expenses (id, maintenance_request_id, amount, expense_date, vendor_name)
+  values
+    (v_era6, v_mra6, 70, current_date - 30, 'Boiler Co'),
+    (v_enull6, v_mra6, 20, current_date - 30, 'Boiler Parts Co');
+  update public.expenses set unit_id = null where id = v_enull6;
+  insert into public.expenses (id, owner_user_id, property_id, unit_id, category, amount, expense_date, vendor_name)
+  values (v_eua6, v_owner, v_pa5, v_ua6, 'utilities', 35, current_date - 30, 'Unit Gas Co');
+  insert into public.expense_recurrences (id, owner_user_id, property_id, unit_id, category, vendor_name, amount,
+                                          frequency, start_date, end_date, next_due_date, active)
+  values
+    (v_rule6,   v_owner, v_pa5, v_ua6, 'utilities', 'Moved Rule Co',   30, 'monthly', current_date + 10, null, current_date + 10, true),
+    (v_rule7,   v_owner, v_pa5, v_ua7, 'utilities', 'Parked Rule Co',  30, 'monthly', current_date + 10, null, current_date + 10, true),
+    (v_ended,   v_owner, v_pa1, null,  'utilities', 'Ended Rule Co',   30, 'monthly', v_three_back, v_three_back + 5, v_two_back, true),
+    (v_running, v_owner, v_pa1, null,  'utilities', 'Running Rule Co', 30, 'monthly', current_date + 10, current_date + 40, current_date + 10, true),
+    (v_rule8,   v_owner, v_pa8, null,  'utilities', 'Deleted Rule Co', 30, 'monthly', v_two_back, null, v_two_back, true);
+end
+$$;
+
+-- -----------------------------------------------------------------------------
+-- M5, as owner A: move units, extend an ended rule, soft-delete a property
+-- -----------------------------------------------------------------------------
+select set_config('request.jwt.claims', json_build_object('sub', :'owner_a', 'role', 'authenticated')::text, true) as ignored \gset
+set local role authenticated;
+
+do $$
+declare
+  v_pa1       constant uuid := 'e4000000-0000-4000-8001-00000000a001';
+  v_pa6       constant uuid := 'e4000000-0000-4000-8001-00000000a006';
+  v_pa7       constant uuid := 'e4000000-0000-4000-8001-00000000a007';
+  v_pa8       constant uuid := 'e4000000-0000-4000-8001-00000000a008';
+  v_ua6       constant uuid := 'e4000000-0000-4000-8002-00000000a006';
+  v_ua7       constant uuid := 'e4000000-0000-4000-8002-00000000a007';
+  v_era6      constant uuid := 'e4000000-0000-4000-8005-00000000a006';
+  v_eua6      constant uuid := 'e4000000-0000-4000-8005-00000000a007';
+  v_enull6    constant uuid := 'e4000000-0000-4000-8005-00000000a008';
+  v_rule6     constant uuid := 'e4000000-0000-4000-8008-00000000a007';
+  v_rule7     constant uuid := 'e4000000-0000-4000-8008-00000000a008';
+  v_ended     constant uuid := 'e4000000-0000-4000-8008-00000000a009';
+  v_running   constant uuid := 'e4000000-0000-4000-8008-00000000a00a';
+  v_rule8     constant uuid := 'e4000000-0000-4000-8008-00000000a00b';
+  v_three_back date := date_trunc('month', current_date - interval '3 months')::date;
+  v_rows      bigint;
+  v_rows7     bigint;
+  v_soft      text;
+  v_soft_rows bigint;
+  v_stop      text;
+  v_clear     text;
+  v_clear_msg text;
+  v_extend    text;
+  v_shorten   text;
+  v_amount    text;
+  v_running_s text;
+  v_ended_stop text;
+  v_delete    text;
+  v_active    boolean;
+  v_restore   text;
+begin
+  -- unit-move: the owner moves unit A6 to property A6, then soft-deletes the
+  -- two request costs and stops the rule (all refused before M5; soft
+  -- deleting them also keeps readers-once's maintenance spend at the
+  -- old-client row alone); and moves unit A7 onto soft-deleted property A7,
+  -- which stops its rule.
+  begin
+    update public.units set property_id = v_pa6 where id = v_ua6;
+    get diagnostics v_rows = row_count;
+    update public.units set property_id = v_pa7 where id = v_ua7;
+    get diagnostics v_rows7 = row_count;
+    begin
+      update public.expenses set status = 'inactive' where id in (v_era6, v_enull6);
+      get diagnostics v_soft_rows = row_count;
+      v_soft := '00000';
+    exception when others then
+      v_soft := SQLSTATE;
+    end;
+    begin
+      update public.expense_recurrences set active = false where id = v_rule6;
+      v_stop := '00000';
+    exception when others then
+      v_stop := SQLSTATE;
+    end;
+    insert into replay_expenses values ('unit-move', jsonb_build_object(
+      'state', '00000', 'rows', v_rows, 'parked_rows', v_rows7,
+      'request_expense_moved', exists (select 1 from public.expenses e where e.id = v_era6 and e.property_id = v_pa6),
+      'unitless_request_expense_moved', exists (select 1 from public.expenses e where e.id = v_enull6 and e.property_id = v_pa6),
+      'unit_expense_moved', exists (select 1 from public.expenses e where e.id = v_eua6 and e.property_id = v_pa6),
+      'rule_moved', exists (select 1 from public.expense_recurrences r where r.id = v_rule6 and r.property_id = v_pa6),
+      'parked_rule_moved', exists (select 1 from public.expense_recurrences r where r.id = v_rule7 and r.property_id = v_pa7),
+      'parked_rule_active', (select r.active from public.expense_recurrences r where r.id = v_rule7),
+      'soft_delete_state', v_soft, 'soft_deleted_rows', v_soft_rows, 'stop_state', v_stop));
+  exception when others then
+    insert into replay_expenses values ('unit-move', jsonb_build_object(
+      'state', SQLSTATE, 'rows', null, 'parked_rows', null, 'request_expense_moved', null,
+      'unitless_request_expense_moved', null, 'unit_expense_moved', null, 'rule_moved', null,
+      'parked_rule_moved', null, 'parked_rule_active', null, 'soft_delete_state', null,
+      'soft_deleted_rows', null, 'stop_state', null));
+  end;
+
+  -- rule-ended-extend: an ended rule's last date cannot be cleared or moved
+  -- to on or after its next due date; it can move earlier, take an amount
+  -- edit and be stopped. A running rule's last date can move later.
+  begin
+    begin
+      update public.expense_recurrences set end_date = null where id = v_ended;
+      v_clear := '00000';
+      v_clear_msg := null;
+    exception when others then
+      v_clear := SQLSTATE;
+      v_clear_msg := SQLERRM;
+    end;
+    begin
+      update public.expense_recurrences set end_date = current_date + 30 where id = v_ended;
+      v_extend := '00000';
+    exception when others then
+      v_extend := SQLSTATE;
+    end;
+    begin
+      update public.expense_recurrences set end_date = v_three_back + 1 where id = v_ended;
+      v_shorten := '00000';
+    exception when others then
+      v_shorten := SQLSTATE;
+    end;
+    begin
+      update public.expense_recurrences set amount = 45 where id = v_ended;
+      v_amount := '00000';
+    exception when others then
+      v_amount := SQLSTATE;
+    end;
+    begin
+      update public.expense_recurrences set end_date = current_date + 400 where id = v_running;
+      v_running_s := '00000';
+    exception when others then
+      v_running_s := SQLSTATE;
+    end;
+    begin
+      update public.expense_recurrences set active = false where id = v_ended;
+      v_ended_stop := '00000';
+    exception when others then
+      v_ended_stop := SQLSTATE;
+    end;
+    insert into replay_expenses values ('rule-ended-extend', jsonb_build_object(
+      'state', '00000', 'clear_state', v_clear, 'clear_message', v_clear_msg,
+      'extend_state', v_extend, 'shorten_state', v_shorten, 'amount_state', v_amount,
+      'running_extend_state', v_running_s, 'stop_state', v_ended_stop));
+  exception when others then
+    insert into replay_expenses values ('rule-ended-extend', jsonb_build_object(
+      'state', SQLSTATE, 'clear_state', null, 'clear_message', null, 'extend_state', null,
+      'shorten_state', null, 'amount_state', null, 'running_extend_state', null,
+      'stop_state', null));
+  end;
+
+  -- property-soft-delete-stops-rules, part 1: the owner soft-deletes
+  -- property A8 (its rule stops), then sets it back to active through the
+  -- API (the app has no restore button; the policy allows it).
+  begin
+    begin
+      update public.properties set status = 'inactive' where id = v_pa8;
+      v_delete := '00000';
+    exception when others then
+      v_delete := SQLSTATE;
+    end;
+    select r.active into v_active from public.expense_recurrences r where r.id = v_rule8;
+    begin
+      update public.properties set status = 'active' where id = v_pa8;
+      v_restore := '00000';
+    exception when others then
+      v_restore := SQLSTATE;
+    end;
+    perform set_config('replay.soft_delete_state', v_delete, true);
+    perform set_config('replay.soft_delete_rule_active', coalesce(v_active::text, 'null'), true);
+    perform set_config('replay.restore_state', v_restore, true);
+  exception when others then
+    perform set_config('replay.soft_delete_state', SQLSTATE, true);
+  end;
+end
+$$;
+
+reset role;
+
+-- property-soft-delete-stops-rules, part 2 (as postgres, as pg_cron runs
+-- it): the generator adds nothing for the stopped rule of the reactivated
+-- property, and the soft delete stopped no other property's rule.
+do $$
+declare
+  v_rule8 constant uuid := 'e4000000-0000-4000-8008-00000000a00b';
+  v_active text := nullif(current_setting('replay.soft_delete_rule_active', true), '');
+begin
+  begin
+    perform public.generate_recurring_expenses();
+    insert into replay_expenses values ('property-soft-delete-stops-rules', jsonb_build_object(
+      'state', coalesce(nullif(current_setting('replay.soft_delete_state', true), ''), 'unset'),
+      'rule_active_after_delete', case v_active when 'true' then to_jsonb(true)
+                                                when 'false' then to_jsonb(false)
+                                                else 'null'::jsonb end,
+      'restore_state', nullif(current_setting('replay.restore_state', true), ''),
+      'rule_active_after_restore', (select r.active from public.expense_recurrences r where r.id = v_rule8),
+      'rows_after_run', (select count(*) from public.expenses e where e.recurrence_id = v_rule8),
+      'other_rule_active', (select r.active from public.expense_recurrences r
+                             where r.id = nullif(current_setting('replay.rule_catch_up', true), '')::uuid)));
+  exception when others then
+    insert into replay_expenses values ('property-soft-delete-stops-rules', jsonb_build_object(
+      'state', SQLSTATE, 'rule_active_after_delete', null, 'restore_state', null,
+      'rule_active_after_restore', null, 'rows_after_run', null, 'other_rule_active', null));
+  end;
+end
+$$;
+
+-- The cross-owner move (as postgres; authenticated cannot make it): moving
+-- unit A6 onto owner B's property is refused, because its costs would land on
+-- another account's property.
+do $$
+declare
+  v_pb  constant uuid := 'e4000000-0000-4000-8001-00000000b001';
+  v_ua6 constant uuid := 'e4000000-0000-4000-8002-00000000a006';
+begin
+  begin
+    update public.units set property_id = v_pb where id = v_ua6;
+    insert into replay_expenses values ('unit-move-cross-owner', jsonb_build_object('state', '00000'));
+  exception when others then
+    insert into replay_expenses values ('unit-move-cross-owner', jsonb_build_object('state', SQLSTATE));
+  end;
+end
+$$;
+
+-- -----------------------------------------------------------------------------
 -- The catalog (as postgres): EXECUTE on every new function
 -- -----------------------------------------------------------------------------
 insert into replay_expenses
@@ -922,7 +1278,9 @@ from (values
   ('propagate_maintenance_unit_to_expenses', 'public.propagate_maintenance_unit_to_expenses()'),
   ('expense_recurrences_check', 'public.expense_recurrences_check()'),
   ('expenses_check_recurrence_owner', 'public.expenses_check_recurrence_owner()'),
-  ('expense_occurrence_date', 'public.expense_occurrence_date(date,integer,integer)')
+  ('expense_occurrence_date', 'public.expense_occurrence_date(date,integer,integer)'),
+  ('propagate_unit_property_to_expenses', 'public.propagate_unit_property_to_expenses()'),
+  ('stop_expense_recurrences_on_property_delete', 'public.stop_expense_recurrences_on_property_delete()')
 ) as s(name, sig);
 
 -- -----------------------------------------------------------------------------

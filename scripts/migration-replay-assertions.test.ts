@@ -3565,7 +3565,7 @@ function refusedWrite(
 
 /**
  * What scripts/migration-replay-expenses.sql prints on a chain that carries
- * the four expense migrations. Written out by hand rather than built from
+ * the five expense migrations. Written out by hand rather than built from
  * EXPECTED_EXPENSES, so a changed expectation fails here.
  */
 const REPLAYED_EXPENSES: Readonly<Record<string, unknown>> = {
@@ -3704,6 +3704,51 @@ const REPLAYED_EXPENSES: Readonly<Record<string, unknown>> = {
 		lapsed_owner_rows: 3,
 	},
 	"generator-auth": { state: "42501" },
+	"generator-isolates-failure": {
+		state: "00000",
+		inserted: 3,
+		failing_rows: 0,
+		other_rows: 3,
+		failing_next_due_month: -2,
+		logs: 1,
+		logged_failed: 1,
+		logged_rule_is_failing: true,
+		logged_sqlstate: "23514",
+		undone: true,
+	},
+	"unit-move": {
+		state: "00000",
+		rows: 1,
+		parked_rows: 1,
+		request_expense_moved: true,
+		unitless_request_expense_moved: true,
+		unit_expense_moved: true,
+		rule_moved: true,
+		parked_rule_moved: true,
+		parked_rule_active: false,
+		soft_delete_state: "00000",
+		soft_deleted_rows: 2,
+		stop_state: "00000",
+	},
+	"rule-ended-extend": {
+		state: "00000",
+		clear_state: "42501",
+		clear_message: "An ended recurring expense cannot be extended",
+		extend_state: "42501",
+		shorten_state: "00000",
+		amount_state: "00000",
+		running_extend_state: "00000",
+		stop_state: "00000",
+	},
+	"property-soft-delete-stops-rules": {
+		state: "00000",
+		rule_active_after_delete: false,
+		restore_state: "00000",
+		rule_active_after_restore: false,
+		rows_after_run: 0,
+		other_rule_active: true,
+	},
+	"unit-move-cross-owner": { state: "42501" },
 	"privileges-create_expense_recurrence": replayedExecute(true),
 	"privileges-generate_recurring_expenses": replayedExecute(false),
 	"privileges-expenses_derive_and_check": replayedExecute(false),
@@ -3711,6 +3756,9 @@ const REPLAYED_EXPENSES: Readonly<Record<string, unknown>> = {
 	"privileges-expense_recurrences_check": replayedExecute(false),
 	"privileges-expenses_check_recurrence_owner": replayedExecute(false),
 	"privileges-expense_occurrence_date": replayedExecute(false),
+	"privileges-propagate_unit_property_to_expenses": replayedExecute(false),
+	"privileges-stop_expense_recurrences_on_property_delete":
+		replayedExecute(false),
 	"readers-once": {
 		state: "00000",
 		summary_total: 1305,

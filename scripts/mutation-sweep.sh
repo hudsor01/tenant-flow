@@ -580,6 +580,19 @@ mutate "$REPLAY" 'lease_expenses: 75,' 'lease_expenses: 1275,' \
 mutate "$REPLAY" '"privileges-generate_recurring_expenses": localDayExecute(false),' \
                  '"privileges-generate_recurring_expenses": localDayExecute(true),' \
                  'the expenses expectation lets an owner run the generator'
+mutate "$REPLAY" 'other_rows: 3,' 'other_rows: 0,' \
+                 'the expenses expectation lets one failing rule stop every other rule'
+mutate "$REPLAY" 'unitless_request_expense_moved: true,' 'unitless_request_expense_moved: false,' \
+                 'the expenses expectation leaves a moved unit'"'"'s request cost behind'
+mutate "$REPLAY" 'parked_rule_active: false,' 'parked_rule_active: true,' \
+                 'the expenses expectation keeps a rule live after its unit moves onto a soft-deleted property'
+mutate "$REPLAY" 'clear_state: "42501",' 'clear_state: "00000",' \
+                 'the expenses expectation lets an ended rule be extended'
+mutate "$REPLAY" 'rule_active_after_restore: false,' 'rule_active_after_restore: true,' \
+                 'the expenses expectation lets a reactivated property restart its rules'
+mutate "$REPLAY" '"unit-move-cross-owner": { state: "42501" },' \
+                 '"unit-move-cross-owner": { state: "00000" },' \
+                 'the expenses expectation lets a unit'"'"'s costs move onto another account'"'"'s property'
 mutate "$REPLAY" 'if (expensesMismatches.length > 0) {' 'if (false) {' \
                  'an expenses mismatch passes'
 

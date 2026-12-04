@@ -97,10 +97,11 @@ function expensesRefusal(
 }
 
 /**
- * The expenses fixture's line on a chain that carries the four expense
+ * The expenses fixture's line on a chain that carries the five expense
  * migrations (see REPLAYED_EXPENSES in the assertions' tests): the values the
- * first local replay printed (66.4-12), in the fixture's label order rather
- * than the jsonb key order Postgres prints.
+ * first local replay printed (66.4-12; the M5 labels as 66.4-22's replay
+ * printed them), in the fixture's label order rather than the jsonb key order
+ * Postgres prints.
  */
 const EXPENSES_LINE = JSON.stringify({
 	"property-expense-insert": {
@@ -238,6 +239,51 @@ const EXPENSES_LINE = JSON.stringify({
 		lapsed_owner_rows: 3,
 	},
 	"generator-auth": { state: "42501" },
+	"generator-isolates-failure": {
+		state: "00000",
+		inserted: 3,
+		failing_rows: 0,
+		other_rows: 3,
+		failing_next_due_month: -2,
+		logs: 1,
+		logged_failed: 1,
+		logged_rule_is_failing: true,
+		logged_sqlstate: "23514",
+		undone: true,
+	},
+	"unit-move": {
+		state: "00000",
+		rows: 1,
+		parked_rows: 1,
+		request_expense_moved: true,
+		unitless_request_expense_moved: true,
+		unit_expense_moved: true,
+		rule_moved: true,
+		parked_rule_moved: true,
+		parked_rule_active: false,
+		soft_delete_state: "00000",
+		soft_deleted_rows: 2,
+		stop_state: "00000",
+	},
+	"rule-ended-extend": {
+		state: "00000",
+		clear_state: "42501",
+		clear_message: "An ended recurring expense cannot be extended",
+		extend_state: "42501",
+		shorten_state: "00000",
+		amount_state: "00000",
+		running_extend_state: "00000",
+		stop_state: "00000",
+	},
+	"property-soft-delete-stops-rules": {
+		state: "00000",
+		rule_active_after_delete: false,
+		restore_state: "00000",
+		rule_active_after_restore: false,
+		rows_after_run: 0,
+		other_rule_active: true,
+	},
+	"unit-move-cross-owner": { state: "42501" },
 	"privileges-create_expense_recurrence": expensesExecute(true),
 	"privileges-generate_recurring_expenses": expensesExecute(false),
 	"privileges-expenses_derive_and_check": expensesExecute(false),
@@ -245,6 +291,9 @@ const EXPENSES_LINE = JSON.stringify({
 	"privileges-expense_recurrences_check": expensesExecute(false),
 	"privileges-expenses_check_recurrence_owner": expensesExecute(false),
 	"privileges-expense_occurrence_date": expensesExecute(false),
+	"privileges-propagate_unit_property_to_expenses": expensesExecute(false),
+	"privileges-stop_expense_recurrences_on_property_delete":
+		expensesExecute(false),
 	"readers-once": {
 		state: "00000",
 		summary_total: 1305,
@@ -447,7 +496,7 @@ describe("exit codes", () => {
 		expect(out).toContain("empty local-day-and-trim output");
 	});
 
-	it("exits 0 on the expenses line the four expense migrations should print", () => {
+	it("exits 0 on the expenses line the five expense migrations should print", () => {
 		const { status, out } = run(["expenses"], `${EXPENSES_LINE}\n`);
 		expect(status).toBe(0);
 		expect(out).not.toContain("::error::");

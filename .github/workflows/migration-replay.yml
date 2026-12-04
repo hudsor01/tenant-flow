@@ -320,9 +320,10 @@ jobs:
       - name: Assert an owner records any property expense, once, in every reader
         run: |
           set -euo pipefail
-          # Phase 66.4's four expense migrations (_expenses_any_property_cost,
-          # _expense_recurrences, _expense_receipts, _expense_readers) let an
-          # owner record a cost on a property with no maintenance request. The
+          # Phase 66.4's five expense migrations (_expenses_any_property_cost,
+          # _expense_recurrences, _expense_receipts, _expense_readers,
+          # _expense_rule_safety) let an owner record a cost on a property with
+          # no maintenance request. The
           # BEFORE trigger must still derive the deployed client's maintenance
           # insert, which sends request columns only; the recurrences must
           # generate when due and never re-create an entry the owner deleted;
