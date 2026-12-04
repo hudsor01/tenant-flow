@@ -27,6 +27,15 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
+vi.mock("../query-keys/expense-recurrence-keys", () => ({
+	expenseRecurrenceMutations: {
+		create: () => ({ mutationFn: async () => "rule-1" }),
+		update: () => ({ mutationFn: async () => undefined }),
+		stop: () => ({ mutationFn: async () => undefined }),
+	},
+	isRecurrenceCapError: () => false,
+}));
+
 vi.mock("../query-keys/expense-mutation-options", () => ({
 	expenseMutations: {
 		create: () => ({ mutationFn: async () => "expense-1" }),
@@ -38,6 +47,7 @@ vi.mock("../query-keys/expense-mutation-options", () => ({
 
 import { blogQueries } from "../query-keys/blog-keys";
 import {
+	expenseKeys,
 	expenseQueries,
 	financialTaxQueries,
 } from "../query-keys/expense-keys";
@@ -49,8 +59,11 @@ import { reportAnalyticsQueries } from "../query-keys/report-analytics-keys";
 import { analyticsQueries } from "../use-analytics";
 import {
 	useCreateExpenseMutation,
+	useCreateExpenseRecurrenceMutation,
 	useDeleteExpenseMutation,
+	useStopExpenseRecurrenceMutation,
 	useUpdateExpenseMutation,
+	useUpdateExpenseRecurrenceMutation,
 } from "../use-expense-mutations";
 
 const TODAY = "2026-12-01";
@@ -73,6 +86,11 @@ const VALUES = {
 /** Each expense-fed query, by the factory that owns its key. */
 const EXPENSE_FED: ReadonlyArray<readonly [string, readonly unknown[]]> = [
 	["expense list", expenseQueries.list().queryKey],
+	[
+		"filtered expense list",
+		expenseQueries.filtered({ propertyId: PROPERTY, limit: 5 }).queryKey,
+	],
+	["recurring expenses", expenseKeys.recurrences()],
 	["tax documents", financialTaxQueries.taxDocuments(2025, TODAY).queryKey],
 	["maintenance detail", maintenanceQueries.detail(REQUEST).queryKey],
 	["maintenance expenses", maintenanceQueries.expenses(REQUEST).queryKey],
@@ -200,13 +218,65 @@ describe("an expense write invalidates every expense-fed query", () => {
 	});
 });
 
+describe("a recurring expense write invalidates every expense-fed query", () => {
+	it("adding a recurring expense (it adds entries up to the owner's day)", async () => {
+		const queryClient = seeded();
+		const { result } = renderHook(() => useCreateExpenseRecurrenceMutation(), {
+			wrapper: wrapperFor(queryClient),
+		});
+		await result.current.mutateAsync({
+			...VALUES,
+			frequency: "monthly",
+			end_date: "",
+			today: TODAY,
+		});
+		expect(invalidatedAfterWrite(queryClient)).toEqual({
+			stale: [],
+			unrelated: false,
+		});
+	});
+
+	it("editing a recurring expense", async () => {
+		const queryClient = seeded();
+		const { result } = renderHook(() => useUpdateExpenseRecurrenceMutation(), {
+			wrapper: wrapperFor(queryClient),
+		});
+		await result.current.mutateAsync({
+			id: EXPENSE,
+			amount: "120.00",
+			category: "repairs",
+			unit_id: null,
+			vendor_name: "",
+			description: "",
+			end_date: "",
+		});
+		expect(invalidatedAfterWrite(queryClient)).toEqual({
+			stale: [],
+			unrelated: false,
+		});
+	});
+
+	it("stopping a recurring expense", async () => {
+		const queryClient = seeded();
+		const { result } = renderHook(() => useStopExpenseRecurrenceMutation(), {
+			wrapper: wrapperFor(queryClient),
+		});
+		await result.current.mutateAsync(EXPENSE);
+		expect(invalidatedAfterWrite(queryClient)).toEqual({
+			stale: [],
+			unrelated: false,
+		});
+	});
+});
+
 /** An expense-backed RPC or fetcher, or a read of the table, named in source. */
 const EXPENSE_READ =
 	/\b(?:get_expense_summary|get_financial_overview|get_maintenance_analytics|get_property_performance_analytics|calculate_monthly_metrics|fetchEveryPropertyPerformanceRow)\b|from\("expenses"\)/;
 
 /**
  * The modules that read expenses, with where their keys sit in the fan-out:
- * expense-keys' list under `expenseKeys.all` and its tax documents under
+ * expense-keys' lists (and expense-recurrence-keys' rules, which read
+ * `expense_recurrences`, not this table) under `expenseKeys.all` and its tax documents under
  * `financialKeys.all`; financial-keys under `financialKeys.all`;
  * maintenance-keys' Expenses card under `maintenanceQueries.all()`;
  * property-keys' Performance card under `propertyQueries.details()`;

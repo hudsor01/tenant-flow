@@ -80,9 +80,12 @@ export const financialTaxQueries = {
 };
 
 // Separate root from financialKeys to preserve cache structure across consumers.
+// The recurring rules sit under the same root, so expenseFanout's
+// `expenseKeys.all` refreshes them with every expense write.
 export const expenseKeys = {
 	all: ["expenses"] as const,
 	list: () => [...expenseKeys.all, "list"] as const,
+	recurrences: () => [...expenseKeys.all, "recurrences"] as const,
 };
 
 // Real columns plus the property and unit through direct to-one embeds (one

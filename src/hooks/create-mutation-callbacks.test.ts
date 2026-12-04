@@ -83,6 +83,60 @@ describe("createMutationCallbacks", () => {
 			expect(mockToastSuccess).toHaveBeenCalledWith("Created!");
 		});
 
+		it("onSuccess toasts a successMessage function's message, given the result and variables", () => {
+			const successMessage = vi.fn(
+				(data: { id: string }, variables: { first: string }) =>
+					`Saved ${data.id}; first on ${variables.first}`,
+			);
+			const callbacks = createMutationCallbacks<
+				{ id: string },
+				{ first: string }
+			>(qc, {
+				invalidate: [],
+				successMessage,
+				errorContext: "Test",
+			});
+
+			callbacks.onSuccess({ id: "r1" }, { first: "2026-12-15" });
+
+			expect(successMessage).toHaveBeenCalledWith(
+				{ id: "r1" },
+				{ first: "2026-12-15" },
+			);
+			expect(mockToastSuccess).toHaveBeenCalledWith(
+				"Saved r1; first on 2026-12-15",
+			);
+		});
+
+		it("broadcasts a successMessage function's message instead of a toast when broadcastSuccess is set", () => {
+			const callbacks = createMutationCallbacks<string, number>(qc, {
+				invalidate: [],
+				successMessage: (data, variables) => `${data} x${variables}`,
+				broadcastSuccess: true,
+				errorContext: "Broadcast",
+			});
+
+			callbacks.onSuccess("Done", 2);
+
+			expect(mockHandleMutationSuccess).toHaveBeenCalledWith(
+				"Broadcast",
+				"Done x2",
+			);
+			expect(mockToastSuccess).not.toHaveBeenCalled();
+		});
+
+		it("does not toast when a successMessage function returns an empty message", () => {
+			const callbacks = createMutationCallbacks<string, string>(qc, {
+				invalidate: [],
+				successMessage: () => "",
+				errorContext: "Test",
+			});
+
+			callbacks.onSuccess("x", "y");
+
+			expect(mockToastSuccess).not.toHaveBeenCalled();
+		});
+
 		it("onSuccess does NOT call toast when successMessage is omitted", () => {
 			const callbacks = createMutationCallbacks(qc, {
 				invalidate: [],
@@ -301,6 +355,27 @@ describe("createMutationCallbacks", () => {
 			});
 		});
 
+		it("optimistic onSuccess passes the variables to a successMessage function", () => {
+			const callbacks = createMutationCallbacks<
+				{ id: string },
+				{ name: string },
+				Record<string, unknown>
+			>(qc, {
+				invalidate: [],
+				successMessage: (data, variables) => `${variables.name} ${data.id}`,
+				errorContext: "Test",
+				optimistic: {
+					cancel: [],
+					snapshot: () => ({}),
+					rollback: () => undefined,
+				},
+			});
+
+			callbacks.onSuccess({ id: "7" }, { name: "Rule" });
+
+			expect(mockToastSuccess).toHaveBeenCalledWith("Rule 7");
+		});
+
 		it("when optimistic config provided, onSuccess does NOT invalidate (onSettled handles it)", () => {
 			const callbacks = createMutationCallbacks<
 				{ id: string },
@@ -316,7 +391,7 @@ describe("createMutationCallbacks", () => {
 				},
 			});
 
-			callbacks.onSuccess({ id: "1" });
+			callbacks.onSuccess({ id: "1" }, { id: "1" });
 
 			expect(qc.invalidateQueries).not.toHaveBeenCalled();
 		});

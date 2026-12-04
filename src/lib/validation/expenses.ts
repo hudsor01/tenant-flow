@@ -105,6 +105,15 @@ export function subtractMonthsClampedYmd(ymd: string, months: number): string {
 	return `${pad(year, 4)}-${pad(month, 2)}-${pad(day, 2)}`;
 }
 
+/**
+ * How often a rule repeats: the `expense_recurrences_frequency_check` set
+ * (D-09), read by the form and by the rule row mapper.
+ */
+export const expenseRecurrenceFrequencySchema = z.enum(
+	["monthly", "quarterly", "yearly"],
+	{ error: "Choose how often it repeats" },
+);
+
 /** How long back a new rule's first date may reach (create_expense_recurrence's cap). */
 const RECURRENCE_BACKFILL_MONTHS = 12;
 
@@ -128,9 +137,7 @@ export function makeExpenseRecurrenceFormSchema(today: string) {
 	return expenseFormSchema
 		.extend({
 			expense_date: firstDateSchema,
-			frequency: z.enum(["monthly", "quarterly", "yearly"], {
-				error: "Choose how often it repeats",
-			}),
+			frequency: expenseRecurrenceFrequencySchema,
 			end_date: optionalEndDateSchema,
 		})
 		.refine(

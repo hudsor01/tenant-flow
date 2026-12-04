@@ -214,6 +214,22 @@ const PENDING_CALLERS: ReadonlyMap<string, string> = new Map([
 		"expenseQueries.filtered",
 		"66.4 plans 18-19: the property Expenses card and the /expenses list",
 	],
+	[
+		"useCreateExpenseRecurrenceMutation",
+		"66.4 plan 16: the expense dialog's Repeat switch",
+	],
+	[
+		"expenseRecurrenceQueries.list",
+		"66.4 plan 17: the Recurring tab's rule table",
+	],
+	[
+		"useUpdateExpenseRecurrenceMutation",
+		"66.4 plan 17: the edit recurring expense dialog",
+	],
+	[
+		"useStopExpenseRecurrenceMutation",
+		"66.4 plan 17: the stop recurring expense dialog",
+	],
 ]);
 
 describe("src/hooks/api has no code without a production caller", () => {

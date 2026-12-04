@@ -2,9 +2,11 @@
  * Expense Hooks Tests (Phase 6 TEST-03; 66.4 D-23)
  *
  * Covers the page.data unwrap on useExpenses, the current-year default on
- * useTaxDocuments, and the three expense writes (`expenseMutations` through
+ * useTaxDocuments, the three expense writes (`expenseMutations` through
  * their hooks): what each sends, that a failure goes through
- * handlePostgrestError, and that only a taken recurring date skips the toast.
+ * handlePostgrestError, and that only a taken recurring date skips the toast;
+ * and the three recurring-rule hooks: their toasts, and the 12-month cap
+ * refusal left to the form.
  */
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -74,10 +76,13 @@ import { createQueryChain } from "#test/mocks/supabase-query-mock";
 import { expectConsole } from "#test/utils/expect-console";
 import {
 	useCreateExpenseMutation,
+	useCreateExpenseRecurrenceMutation,
 	useDeleteExpenseMutation,
 	useExpenses,
+	useStopExpenseRecurrenceMutation,
 	useTaxDocuments,
 	useUpdateExpenseMutation,
+	useUpdateExpenseRecurrenceMutation,
 } from "../use-expense-mutations";
 
 function renderWithClient<TReturn>(hook: () => TReturn): {
@@ -497,6 +502,203 @@ describe("expense writes", () => {
 			expect(mockHandlePostgrestError).toHaveBeenCalledWith(error, "expenses");
 			await waitFor(() => expect(mockToastError).toHaveBeenCalledOnce());
 			expect(consoleError).toHaveBeenCalledOnce();
+		});
+	});
+});
+
+const RULE = "00000000-0000-4000-8000-0000000000f1";
+
+/** A monthly HOA rule on the whole property. */
+const RULE_VALUES = {
+	property_id: PROPERTY,
+	unit_id: null,
+	category: "hoa",
+	amount: "250.00",
+	expense_date: "2026-06-01",
+	vendor_name: "Oak HOA",
+	description: "",
+	frequency: "monthly" as const,
+	end_date: "",
+	today: "2026-12-04",
+};
+
+/** The 12-month cap refusal, as PostgREST returns it. */
+const CAP = {
+	code: "22023",
+	message: "The first date can be at most 12 months ago.",
+	details: null,
+	hint: null,
+};
+
+describe("recurring expense hooks", () => {
+	beforeEach(() => {
+		mockHandlePostgrestError.mockImplementation((error: unknown) => {
+			throw error;
+		});
+	});
+
+	describe("useCreateExpenseRecurrenceMutation", () => {
+		it("sends the owner's day and toasts the save when entries were added", async () => {
+			mockRpc.mockResolvedValue({ data: RULE, error: null });
+			const { result } = renderWithClient(() =>
+				useCreateExpenseRecurrenceMutation(),
+			);
+
+			const id = await result.current.mutateAsync(RULE_VALUES);
+
+			expect(id).toBe(RULE);
+			expect(mockRpc).toHaveBeenCalledWith(
+				"create_expense_recurrence",
+				expect.objectContaining({
+					p_start_date: "2026-06-01",
+					p_today: "2026-12-04",
+				}),
+			);
+			await waitFor(() =>
+				expect(mockToastSuccess).toHaveBeenCalledWith(
+					"Recurring expense saved",
+				),
+			);
+		});
+
+		it("toasts a first date on the owner's day as saved, with no later date", async () => {
+			mockRpc.mockResolvedValue({ data: RULE, error: null });
+			const { result } = renderWithClient(() =>
+				useCreateExpenseRecurrenceMutation(),
+			);
+
+			await result.current.mutateAsync({
+				...RULE_VALUES,
+				expense_date: "2026-12-04",
+			});
+
+			await waitFor(() =>
+				expect(mockToastSuccess).toHaveBeenCalledWith(
+					"Recurring expense saved",
+				),
+			);
+		});
+
+		it("names the first entry's date when the first date is after the owner's day", async () => {
+			mockRpc.mockResolvedValue({ data: RULE, error: null });
+			const { result } = renderWithClient(() =>
+				useCreateExpenseRecurrenceMutation(),
+			);
+
+			await result.current.mutateAsync({
+				...RULE_VALUES,
+				expense_date: "2026-12-15",
+			});
+
+			await waitFor(() =>
+				expect(mockToastSuccess).toHaveBeenCalledWith(
+					"Recurring expense saved. The first entry is added on Dec 15, 2026.",
+				),
+			);
+		});
+
+		it("leaves the 12-month cap refusal to the form: no toast", async () => {
+			mockRpc.mockResolvedValue({ data: null, error: CAP });
+			const { result } = renderWithClient(() =>
+				useCreateExpenseRecurrenceMutation(),
+			);
+
+			await expect(result.current.mutateAsync(RULE_VALUES)).rejects.toBe(CAP);
+			expect(mockHandlePostgrestError).toHaveBeenCalledWith(
+				CAP,
+				"recurring expenses",
+			);
+			expect(mockToastError).not.toHaveBeenCalled();
+			expect(mockToastSuccess).not.toHaveBeenCalled();
+		});
+
+		it("toasts any other refusal once", async () => {
+			const consoleError = expectConsole("error");
+			const error = {
+				code: "22023",
+				message: "The last date must be on or after the first date.",
+				details: null,
+				hint: null,
+			};
+			mockRpc.mockResolvedValue({ data: null, error });
+			const { result } = renderWithClient(() =>
+				useCreateExpenseRecurrenceMutation(),
+			);
+
+			await expect(result.current.mutateAsync(RULE_VALUES)).rejects.toBe(error);
+			await waitFor(() => expect(mockToastError).toHaveBeenCalledOnce());
+			expect(consoleError).toHaveBeenCalledWith(
+				"[mutation] Save recurring expense failed",
+				expect.anything(),
+			);
+		});
+	});
+
+	describe("useUpdateExpenseRecurrenceMutation", () => {
+		it("saves the granted columns and toasts Changes saved", async () => {
+			const chain = createQueryChain({ data: { id: RULE }, error: null });
+			mockFrom.mockReturnValue(chain);
+			const { result } = renderWithClient(() =>
+				useUpdateExpenseRecurrenceMutation(),
+			);
+
+			await result.current.mutateAsync({
+				id: RULE,
+				amount: "275.00",
+				category: "hoa",
+				unit_id: null,
+				vendor_name: "Oak HOA",
+				description: "",
+				end_date: "",
+			});
+
+			expect(mockFrom).toHaveBeenCalledWith("expense_recurrences");
+			expect(chain.update).toHaveBeenCalledWith(
+				expect.objectContaining({ amount: 275, end_date: null }),
+			);
+			await waitFor(() =>
+				expect(mockToastSuccess).toHaveBeenCalledWith("Changes saved"),
+			);
+		});
+	});
+
+	describe("useStopExpenseRecurrenceMutation", () => {
+		it("stops the rule and toasts Recurring expense stopped", async () => {
+			const chain = createQueryChain({ data: { id: RULE }, error: null });
+			mockFrom.mockReturnValue(chain);
+			const { result } = renderWithClient(() =>
+				useStopExpenseRecurrenceMutation(),
+			);
+
+			await result.current.mutateAsync(RULE);
+
+			expect(chain.update).toHaveBeenCalledWith({ active: false });
+			await waitFor(() =>
+				expect(mockToastSuccess).toHaveBeenCalledWith(
+					"Recurring expense stopped",
+				),
+			);
+		});
+
+		it("toasts a failed stop once", async () => {
+			const consoleError = expectConsole("error");
+			const error = {
+				code: "42501",
+				message: "permission denied for table expense_recurrences",
+				details: null,
+				hint: null,
+			};
+			mockFrom.mockReturnValue(createQueryChain({ data: null, error }));
+			const { result } = renderWithClient(() =>
+				useStopExpenseRecurrenceMutation(),
+			);
+
+			await expect(result.current.mutateAsync(RULE)).rejects.toBe(error);
+			await waitFor(() => expect(mockToastError).toHaveBeenCalledOnce());
+			expect(consoleError).toHaveBeenCalledWith(
+				"[mutation] Stop recurring expense failed",
+				expect.anything(),
+			);
 		});
 	});
 });

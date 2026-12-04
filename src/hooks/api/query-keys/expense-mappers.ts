@@ -1,11 +1,13 @@
 /**
- * Expense Row Mappers: the typed PostgREST boundary for `expenses` rows
- * (CLAUDE.md "RPC / PostgREST return typing"; mirrors `mapVendorRow`).
+ * Expense Row Mappers: the typed PostgREST boundary for `expenses` and
+ * `expense_recurrences` rows (CLAUDE.md "RPC / PostgREST return typing";
+ * mirrors `mapVendorRow`).
  *
  * NOT NULL columns throw when absent, so a dropped `.select(...)` column
  * surfaces here instead of printing "undefined". `category` is checked
- * against the shared slug list (the `expenses_category_check` source), and
- * a property's `status` against `properties_status_check`, so a value outside
+ * against the shared slug list (the `expenses_category_check` source), a
+ * rule's `frequency` against `expense_recurrences_frequency_check`, and a
+ * property's `status` against `properties_status_check`, so a value outside
  * them fails loudly instead of reaching a label lookup. Nullable columns stay
  * nullable: `maintenance_request_id` is null for a property expense, never
  * "" (RESEARCH Pitfall 7).
@@ -19,6 +21,7 @@
  */
 
 import { DiagnosticError } from "#lib/diagnostic-error";
+import { expenseRecurrenceFrequencySchema } from "#lib/validation/expenses";
 import { propertyStatusSchema } from "#lib/validation/properties";
 import type { PropertyStatus } from "#types/core";
 import {
@@ -26,6 +29,7 @@ import {
 	isExpenseCategory,
 } from "../../../../supabase/functions/_shared/expense-categories";
 import type { ExpenseCardRow, ExpenseRow } from "./expense-keys";
+import type { ExpenseRecurrenceRow } from "./expense-recurrence-keys";
 
 type Raw = Record<string, unknown>;
 
@@ -158,5 +162,48 @@ export function mapExpenseCardRow(raw: Raw): ExpenseCardRow {
 		),
 		status: requireString(mapper, raw, "status"),
 		created_at: nullableString(mapper, raw, "created_at"),
+	};
+}
+
+function requireBoolean(mapper: string, raw: Raw, field: string): boolean {
+	const value = raw[field];
+	if (typeof value !== "boolean") {
+		throw new DiagnosticError(
+			`${mapper}: NOT NULL field '${field}' missing or non-boolean from PostgREST response`,
+		);
+	}
+	return value;
+}
+
+/** A raw `expense_recurrences` row, with its embeds, as an ExpenseRecurrenceRow. */
+export function mapExpenseRecurrenceRow(raw: Raw): ExpenseRecurrenceRow {
+	const mapper = "mapExpenseRecurrenceRow";
+	const property = embeddedProperty(mapper, raw.properties);
+	const unit = firstEmbedded(raw.units);
+	const frequency = expenseRecurrenceFrequencySchema.safeParse(raw.frequency);
+	if (!frequency.success) {
+		throw new DiagnosticError(
+			`${mapper}: invalid frequency '${String(raw.frequency)}' from PostgREST response`,
+		);
+	}
+	return {
+		id: requireString(mapper, raw, "id"),
+		property_id: requireString(mapper, raw, "property_id"),
+		unit_id: nullableString(mapper, raw, "unit_id"),
+		category: requireCategory(mapper, raw.category),
+		vendor_name: nullableString(mapper, raw, "vendor_name"),
+		amount: requireDollars(mapper, raw, "amount"),
+		description: nullableString(mapper, raw, "description"),
+		frequency: frequency.data,
+		start_date: requireString(mapper, raw, "start_date"),
+		end_date: nullableString(mapper, raw, "end_date"),
+		next_due_date: requireString(mapper, raw, "next_due_date"),
+		active: requireBoolean(mapper, raw, "active"),
+		created_at: requireString(mapper, raw, "created_at"),
+		updated_at: requireString(mapper, raw, "updated_at"),
+		property_name: property.name,
+		property_status: property.status,
+		unit_number:
+			unit === null ? null : nullableString(mapper, unit, "unit_number"),
 	};
 }

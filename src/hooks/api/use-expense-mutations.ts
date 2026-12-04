@@ -27,7 +27,9 @@
  *   - `propertyQueries.details()`: each property's Performance card, whose
  *     key sits under its detail key.
  * `expense-invalidation.test.tsx` seeds one key of each reader and pins the
- * modules that read expenses (EXPENSE_READERS).
+ * modules that read expenses (EXPENSE_READERS). The recurring rules list sits
+ * under `expenseKeys.all`, and a rule write uses the same fan-out: a new rule
+ * adds its entries up to the owner's day.
  *
  * The single success or failure toast is fired by `createMutationCallbacks`;
  * a form must not toast again, and logs only in its own catch.
@@ -36,6 +38,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createMutationCallbacks } from "#hooks/create-mutation-callbacks";
 import { useLocalToday } from "#hooks/use-local-today";
+import { formatDate } from "#lib/formatters/date";
 import {
 	expenseKeys,
 	expenseQueries,
@@ -45,6 +48,11 @@ import {
 	expenseMutations,
 	isExpenseDateTaken,
 } from "./query-keys/expense-mutation-options";
+import {
+	type CreateExpenseRecurrenceInput,
+	expenseRecurrenceMutations,
+	isRecurrenceCapError,
+} from "./query-keys/expense-recurrence-keys";
 import { financialKeys } from "./query-keys/financial-keys";
 import { maintenanceQueries } from "./query-keys/maintenance-keys";
 import { ownerDashboardKeys } from "./query-keys/owner-dashboard-keys";
@@ -127,6 +135,66 @@ export function useDeleteExpenseMutation() {
 			invalidate: expenseFanout(),
 			successMessage: "Expense deleted",
 			errorContext: "Delete expense",
+		}),
+	});
+}
+
+/**
+ * The create toast (UI-SPEC): a rule whose first date is after the owner's
+ * day adds nothing yet, so the toast names the day its first entry is added.
+ */
+function recurrenceSavedMessage(
+	_ruleId: string,
+	input: CreateExpenseRecurrenceInput,
+): string {
+	return input.expense_date > input.today
+		? `Recurring expense saved. The first entry is added on ${formatDate(input.expense_date)}.`
+		: "Recurring expense saved";
+}
+
+/**
+ * Adds a recurring expense and its entries up to the owner's day (pass
+ * `today` from useLocalToday); `mutateAsync` resolves to the rule id. A first
+ * date past the 12-month cap is the form's to show on its date field.
+ */
+export function useCreateExpenseRecurrenceMutation() {
+	const queryClient = useQueryClient();
+
+	return useMutation({
+		...expenseRecurrenceMutations.create(),
+		...createMutationCallbacks(queryClient, {
+			invalidate: expenseFanout(),
+			successMessage: recurrenceSavedMessage,
+			errorContext: "Save recurring expense",
+			inlineError: isRecurrenceCapError,
+		}),
+	});
+}
+
+/** Saves a recurring expense's edits; entries already added keep theirs. */
+export function useUpdateExpenseRecurrenceMutation() {
+	const queryClient = useQueryClient();
+
+	return useMutation({
+		...expenseRecurrenceMutations.update(),
+		...createMutationCallbacks(queryClient, {
+			invalidate: expenseFanout(),
+			successMessage: "Changes saved",
+			errorContext: "Update recurring expense",
+		}),
+	});
+}
+
+/** Stops a recurring expense for good; entries already added stay. */
+export function useStopExpenseRecurrenceMutation() {
+	const queryClient = useQueryClient();
+
+	return useMutation({
+		...expenseRecurrenceMutations.stop(),
+		...createMutationCallbacks(queryClient, {
+			invalidate: expenseFanout(),
+			successMessage: "Recurring expense stopped",
+			errorContext: "Stop recurring expense",
 		}),
 	});
 }
