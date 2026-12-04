@@ -209,10 +209,6 @@ const SYMBOLS = sweep();
  */
 const PENDING_CALLERS: ReadonlyMap<string, string> = new Map([
 	["useDeleteExpenseMutation", "66.4 plan 19: the expenses table's delete"],
-	[
-		"expenseQueries.filtered",
-		"66.4 plans 18-19: the property Expenses card and the /expenses list",
-	],
 ]);
 
 describe("src/hooks/api has no code without a production caller", () => {
