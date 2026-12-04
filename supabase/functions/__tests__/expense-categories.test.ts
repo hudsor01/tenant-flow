@@ -7,7 +7,6 @@
 import { describe, expect, it } from "vitest";
 import {
 	EXPENSE_CATEGORIES,
-	EXPENSE_CATEGORY_LABELS,
 	EXPENSE_CATEGORY_SLUGS,
 	type ExpenseCategory,
 	expenseCategoryLabel,
@@ -47,23 +46,18 @@ describe("EXPENSE_CATEGORY_SLUGS", () => {
 	});
 });
 
-describe("EXPENSE_CATEGORY_LABELS", () => {
+describe("the category labels", () => {
 	it("gives every slug a non-empty label and no two slugs the same one", () => {
-		const labels = EXPENSE_CATEGORY_SLUGS.map(
-			(slug) => EXPENSE_CATEGORY_LABELS[slug],
-		);
+		const labels = EXPENSE_CATEGORY_SLUGS.map(expenseCategoryLabel);
 		for (const label of labels) {
 			expect(label.trim()).not.toBe("");
 		}
 		expect(new Set(labels).size).toBe(labels.length);
-		expect(Object.keys(EXPENSE_CATEGORY_LABELS).sort()).toEqual(
-			[...D15_ORDER].sort(),
-		);
 	});
 
 	it("gives the label Other to the other slug only", () => {
 		const others = EXPENSE_CATEGORY_SLUGS.filter(
-			(slug) => EXPENSE_CATEGORY_LABELS[slug] === "Other",
+			(slug) => expenseCategoryLabel(slug) === "Other",
 		);
 		expect(others).toEqual(["other"]);
 	});
@@ -73,7 +67,7 @@ describe("EXPENSE_CATEGORIES", () => {
 	it("pairs each slug with its label, in slug order", () => {
 		expect(EXPENSE_CATEGORIES.map(([slug]) => slug)).toEqual(D15_ORDER);
 		for (const [slug, label] of EXPENSE_CATEGORIES) {
-			expect(label).toBe(EXPENSE_CATEGORY_LABELS[slug]);
+			expect(label).toBe(expenseCategoryLabel(slug));
 		}
 	});
 });

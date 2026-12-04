@@ -66,7 +66,7 @@ export const EXPENSE_CATEGORY_SLUGS = [
 export type ExpenseCategory = (typeof EXPENSE_CATEGORY_SLUGS)[number];
 
 /** The label each category prints as; a missing slug is a compile error. */
-export const EXPENSE_CATEGORY_LABELS: Readonly<Record<ExpenseCategory, string>> =
+const EXPENSE_CATEGORY_LABELS: Readonly<Record<ExpenseCategory, string>> =
 	{
 		advertising: "Advertising",
 		travel: "Travel",

@@ -63,8 +63,6 @@ export const expenseFormSchema = z.object({
 	description: descriptionSchema,
 });
 
-export type ExpenseFormValues = z.input<typeof expenseFormSchema>;
-
 /** A trimmed optional text value, or NULL when it is empty. */
 export function optionalText(value: string): string | null {
 	const trimmed = value.trim();

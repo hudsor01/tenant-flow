@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
+import type { z } from "zod";
 import {
-	type ExpenseFormValues,
 	type ExpenseRecurrenceFormValues,
 	type ExpenseRecurrenceUpdateValues,
 	expenseFormSchema,
@@ -14,7 +14,7 @@ import {
 const PROPERTY_ID = "550e8400-e29b-41d4-a716-446655440000";
 const UNIT_ID = "660e8400-e29b-41d4-a716-446655440000";
 
-const VALID: ExpenseFormValues = {
+const VALID: z.input<typeof expenseFormSchema> = {
 	amount: "1500.00",
 	expense_date: "2026-12-01",
 	property_id: PROPERTY_ID,
