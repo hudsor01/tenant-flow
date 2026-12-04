@@ -617,6 +617,26 @@ describe("ExpenseDialog, edit", () => {
 		).toBeInTheDocument();
 	});
 
+	// 66.4-22 review finding 8: the database lets an entry move, so an entry
+	// of a recurring expense could leave its rule's property. It is locked as
+	// a maintenance-linked row is, and saves the rule's property and unit.
+	it("keeps a recurring entry's property and unit, and saves them unchanged", async () => {
+		const user = userEvent.setup();
+		renderEdit(row({ recurrence_id: RULE }));
+
+		expect(
+			screen.getByText("From a recurring expense at Maple Court, Unit 4B."),
+		).toBeInTheDocument();
+		expect(screen.queryByRole("combobox", { name: "Property" })).toBeNull();
+		expect(screen.queryByRole("combobox", { name: "Unit" })).toBeNull();
+
+		await user.click(screen.getByRole("button", { name: "Save changes" }));
+		await waitFor(() => expect(mocks.updateExpense).toHaveBeenCalledOnce());
+		expect(mocks.updateExpense).toHaveBeenCalledWith(
+			expect.objectContaining({ property_id: PROPERTY_A, unit_id: UNIT_A1 }),
+		);
+	});
+
 	it("keeps a maintenance-linked row's property and unit", () => {
 		renderEdit(row({ maintenance_request_id: REQUEST }));
 

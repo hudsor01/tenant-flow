@@ -14,9 +14,10 @@
  *     request, category Repairs and payee = the assigned vendor (both
  *     editable); no Repeat (a repair is a one-off, and the rule RPC takes no
  *     request).
- *   - edit: the row's values; a maintenance-linked row or a row on an
- *     inactive property keeps its property and unit. No Repeat (D-09: an
- *     entry never becomes a rule). Receipts sit under the form.
+ *   - edit: the row's values; a maintenance-linked row, an entry of a
+ *     recurring expense (it stays on its rule's property and unit) or a row
+ *     on an inactive property keeps its property and unit. No Repeat (D-09:
+ *     an entry never becomes a rule). Receipts sit under the form.
  *
  * After a single expense is added the dialog becomes the receipts step
  * (UI-06): the expense now has an id, so DocumentsSection can store files at
@@ -206,6 +207,11 @@ function dialogDescription(props: ExpenseDialogMode): string {
 					? `Linked to a maintenance request at ${location}.`
 					: "Linked to a maintenance request.";
 			}
+			if (expense.recurrence_id !== null) {
+				return location
+					? `From a recurring expense at ${location}.`
+					: "From a recurring expense.";
+			}
 			return location ? `${location}.` : "";
 		}
 	}
@@ -252,9 +258,14 @@ function ExpenseForm({
 	const [savedExpenseId, setSavedExpenseId] = useState<string | null>(null);
 
 	const isEdit = props.mode === "edit";
+	// An entry of a recurring expense stays on its rule's property and unit:
+	// the database lets an entry's location change, so the form must not.
+	const recurringEntry =
+		props.mode === "edit" && props.expense.recurrence_id !== null;
 	const locksLocation =
 		props.mode === "maintenance" ||
 		props.mode === "property" ||
+		recurringEntry ||
 		(props.mode === "edit" &&
 			(props.expense.maintenance_request_id !== null ||
 				props.expense.property_status === "inactive"));
@@ -420,8 +431,6 @@ function ExpenseForm({
 		: repeat
 			? "Save recurring expense"
 			: "Save expense";
-	const recurringEntry =
-		props.mode === "edit" && props.expense.recurrence_id !== null;
 
 	return (
 		// A plain wrapper, not the <form>: the edit body embeds DocumentsSection,
