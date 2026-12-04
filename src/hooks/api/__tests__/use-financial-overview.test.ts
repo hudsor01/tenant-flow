@@ -91,7 +91,7 @@ describe("useExpenseSummary", () => {
 		mockRpc.mockResolvedValueOnce({
 			data: {
 				categories: [
-					{ category: "maintenance", amount: 50000, percentage: 40 },
+					{ category: "repairs", amount: 50000, percentage: 40 },
 					{ category: "utilities", amount: 25000, percentage: 20 },
 					{ category: "insurance", amount: 25000, percentage: 20 },
 					{ category: "other", amount: 25000, percentage: 20 },
@@ -116,7 +116,12 @@ describe("useExpenseSummary", () => {
 			expect(result.current.isSuccess).toBe(true);
 		});
 
-		expect(result.current.data?.categories?.length).toBe(4);
+		expect(result.current.data?.categories?.map((c) => c.category)).toEqual([
+			"Repairs",
+			"Utilities",
+			"Insurance",
+			"Other",
+		]);
 		expect(result.current.data?.total_amount).toBe(125000);
 		// No prior period: the body before 20261110123120, whose change is no
 		// figure (production's is the literal null). The snake_case key is not

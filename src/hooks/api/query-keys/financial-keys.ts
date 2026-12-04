@@ -34,7 +34,7 @@ import type {
 	IncomeStatementData,
 	IncomeStatementResult,
 } from "#types/financial-statements";
-import { expenseVendorLabel } from "../../../../supabase/functions/_shared/tax-year-reports";
+import { expenseCategoryLabel } from "../../../../supabase/functions/_shared/expense-categories";
 
 export interface ExpenseSummaryData {
 	categories: ExpenseCategorySummary[];
@@ -507,7 +507,7 @@ export const financialQueries = {
 					categories: (
 						(s?.categories ?? []) as Array<Record<string, unknown>>
 					).map((c) => ({
-						category: expenseVendorLabel(c.category),
+						category: expenseCategoryLabel(c.category),
 						amount: Number(c.amount ?? 0),
 						percentage: Number(c.percentage ?? 0),
 					})) as ExpenseCategorySummary[],

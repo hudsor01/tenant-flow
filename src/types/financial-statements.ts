@@ -243,9 +243,8 @@ export interface IncomeStatementData {
 	};
 	/**
 	 * The period's expenses: one line, as the expenses page counts them
-	 * (get_expense_summary). The data model has no expense category (a
-	 * "category" is a vendor name, and every expense is on a maintenance
-	 * request), so there is no split by type to show.
+	 * (get_expense_summary). The split by category is the Reports -> Expenses
+	 * breakdown (expenseCategoryLabel), not a line on the statement.
 	 */
 	expenses: {
 		totalExpenses: number;

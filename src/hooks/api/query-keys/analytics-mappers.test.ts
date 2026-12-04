@@ -6,6 +6,7 @@
  */
 
 import { describe, expect, it } from "vitest";
+import { NO_VENDOR_LABEL } from "../../../../supabase/functions/_shared/tax-year-reports";
 import {
 	mapFinancialOverview,
 	mapLeaseProfitability,
@@ -380,6 +381,22 @@ describe("mapMaintenanceAnalytics (TYPE-03)", () => {
 		expect(mapped.trends).toEqual([
 			{ period: "2026-09", completed: 1, pending: 4 },
 			{ period: "2026-10", completed: 1, pending: 4 },
+		]);
+	});
+
+	it("names spend by vendor, never by category (C-1)", () => {
+		const mapped = mapMaintenanceAnalytics({
+			...COMPUTED_MAINTENANCE,
+			vendor_performance: [
+				{ vendor_name: "repairs", total_spend: 300, jobs: 1 },
+				{ vendor_name: null, total_spend: 200, jobs: 2 },
+			],
+		});
+		// A vendor whose name is a category slug keeps its name; a request
+		// cost with no vendor reads as the shared no-vendor label.
+		expect(mapped.costs?.vendors).toEqual([
+			{ vendorName: "repairs", totalSpend: 300, jobs: 1 },
+			{ vendorName: NO_VENDOR_LABEL, totalSpend: 200, jobs: 2 },
 		]);
 	});
 
