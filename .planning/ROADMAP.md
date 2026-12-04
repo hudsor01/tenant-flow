@@ -39,7 +39,7 @@ None of the renumbered phases had a directory, plan, summary or PR, so nothing s
 - [x] **Phase 66.1: Postgres-backed rate limiting with trusted client-IP forwarding** *(INSERTED)* - Move the limiter off Upstash into Postgres, fail closed, with a real per-client key on `/apply/[token]` (completed 2026-08-22, #967)
 - [x] **Phase 66.2: Tailwind v4 and shadcn/ui canonical remediation** *(INSERTED)* - Fix the live styling defects (magenta secondary, mobile control deformation, unreadable dark-mode surfaces) at the root, then canonicalize tokens, classes and vendored shadcn components, and move the owner shell to the canonical shadcn Sidebar. One PR.
 - [x] **Phase 66.3: Lease and analytics fixes** *(INSERTED)* - Lease detail Terms/Timeline/Renew/Terminate, analytics trends and labels, printable application without screening claims (completed 2026-12-01, #1142; follow-ups #1153)
-- [ ] **Phase 66.3.1: Owner-local dates and unit whitespace** *(INSERTED)* - Owner date math uses the owner's local day instead of UTC; unit numbers and property names normalized on write
+- [x] **Phase 66.3.1: Owner-local dates and unit whitespace** *(INSERTED)* - Owner date math uses the owner's local day instead of UTC; unit numbers and property names normalized on write (completed 2026-12-03, #1154)
 - [ ] **Phase 66.4: Record any expense** *(INSERTED)* - Property-level expenses with categories, recurring entries and receipts
 - [ ] **Phase 66.5: Rent roll and late-rent alerts** *(INSERTED)*
 - [ ] **Phase 66.6: Security deposit tracking** *(INSERTED)*
@@ -401,7 +401,7 @@ Plans:
 - [x] 66.3.1-10-PLAN.md — Replay fixture local-day-and-trim (authenticated unit insert, day clamp, reversal date, ACLs), assertion, CLI, workflow step, mutation-sweep rows
 - [x] 66.3.1-11-PLAN.md — V-2 made absolute, full gates, local migration replay, Aikido scan
 - [x] 66.3.1-12-PLAN.md — Owner-gated production apply (A1-A3, B), ledger reconcile, md5 fidelity, ACL/DATE-03 sweeps, rolled-back probes, db:types fix + regen, integration runs
-- [ ] 66.3.1-13-PLAN.md — Claude in Chrome verification, owner go-ahead PR, CI + perfect-PR loop, post-merge export-report/generate-pdf deploy
+- [x] 66.3.1-13-PLAN.md — Claude in Chrome verification, owner go-ahead PR, CI + perfect-PR loop, post-merge export-report/generate-pdf deploy
 
 ### Phase 66.4: Record any expense (INSERTED)
 
@@ -555,7 +555,7 @@ Phases execute in this order: 52 → 53 → 54 → 55 → 56 → 65 → 66 → 6
 | 66.1 | 5/5 | Complete | 2026-08-22 |
 | 66.2 | 39/39 | Complete | 2026-11-09 |
 | 66.3 | 12/12 | Complete | 2026-12-01 |
-| 66.3.1 | 12/13 | In Progress | - |
+| 66.3.1 | 13/13 | Complete | 2026-12-03 |
 | 66.4 | 0/TBD | Not started | - |
 | 66.5 | 0/TBD | Not started | - |
 | 66.6 | 0/TBD | Not started | - |
