@@ -2700,3 +2700,280 @@ export function assertLocalDayAndTrim(raw: string): AssertionResult {
 			"owner_local_day keeps a day within one of the UTC day and falls back otherwise; get_financial_overview's window and reverse_receipt's date follow p_today inside the bound and the UTC day outside it; an authenticated owner's unit number and property name are stored js_trim-trimmed and a no-break-space variant is refused 23505 on units_property_unit_number_key; every new signature's EXECUTE grants are as written and no old identity remains",
 	};
 }
+
+/** A write the expenses fixture expects refused, and the guard that refuses it. */
+function refusedExpenseWrite(
+	state: string,
+	constraint: string | null,
+	message: string,
+): Readonly<Record<string, string | null>> {
+	return { state, constraint, message };
+}
+
+/**
+ * What scripts/migration-replay-expenses.sql prints for each label, on a chain
+ * that carries the four expense migrations (_expenses_any_property_cost,
+ * _expense_recurrences, _expense_receipts, _expense_readers).
+ *
+ * The refusals name the guard that must refuse: the BEFORE trigger
+ * expenses_derive_and_check (its own messages, no constraint), the policy's
+ * WITH CHECK (another owner's request: the trigger derives owner B, then RLS
+ * refuses), or a named CHECK. Counts, month offsets from current_date's month
+ * and days of the month, never dates (the fixture's "WHY THE DAYS ARE
+ * RELATIVE"); the clamp cases are pure, so their dates are fixed.
+ *
+ * readers-once holds before/after differences around three inserts on one day
+ * (1200 whole-property insurance and 75 utilities on the leased unit, both on
+ * property A1; 30 supplies on a unit of A2), plus two absolute figures only
+ * fixture rows decide: maintenance spend (the old-client row, 50, is the only
+ * active request-linked expense) and the new lease's attributed expenses (its
+ * unit's 75 only, D-24).
+ *
+ * generator-catch-up's first run is 6: three for the due rule and three for
+ * the lapsed owner's rule (C-2: the cron skips no lapsed owner, as rent
+ * charges do not), none for the stopped, the ended and the
+ * soft-deleted-property rule.
+ *
+ * Privileges as the replayed stack grants them (localDayExecute): service_role
+ * is true on every new function because the local stack's default privileges
+ * grant it and no migration revokes it. In production create_expense_recurrence
+ * and the trigger functions carry no service_role grant;
+ * generate_recurring_expenses carries only service_role's.
+ */
+const EXPECTED_EXPENSES: Readonly<
+	Record<string, Readonly<Record<string, number | boolean | string | null>>>
+> = {
+	"property-expense-insert": {
+		state: "00000",
+		category: "insurance",
+		unit_is_null: true,
+	},
+	"old-client-insert": {
+		state: "00000",
+		owner_is_a: true,
+		property_is_pa1: true,
+		unit_is_ua1: true,
+		category: "repairs",
+	},
+	"mismatched-property-insert": refusedExpenseWrite(
+		"42501",
+		null,
+		"The expense must match its maintenance request",
+	),
+	"cross-owner-property-insert": refusedExpenseWrite(
+		"42501",
+		null,
+		"Cannot record an expense on a property owned by a different account",
+	),
+	"foreign-unit-insert": refusedExpenseWrite(
+		"23514",
+		null,
+		"The unit is not on this property",
+	),
+	"foreign-request-insert": refusedExpenseWrite(
+		"42501",
+		null,
+		'new row violates row-level security policy for table "expenses"',
+	),
+	"amount-zero-insert": refusedExpenseWrite(
+		"23514",
+		"expenses_amount_positive_check",
+		'new row for relation "expenses" violates check constraint "expenses_amount_positive_check"',
+	),
+	"bad-category-insert": refusedExpenseWrite(
+		"23514",
+		"expenses_category_check",
+		'new row for relation "expenses" violates check constraint "expenses_category_check"',
+	),
+	"b-select-a": { state: "00000", rows: 0 },
+	"b-update-a": { state: "00000", rows: 0 },
+	"b-delete-a": { state: "00000", rows: 0 },
+	"lapsed-insert": SUBSCRIPTION_INACTIVE_REFUSAL,
+	"request-unit-move": {
+		state: "00000",
+		rows: 1,
+		unit_is_ua2: true,
+		property_is_pa2: true,
+	},
+	"unit-hard-delete": {
+		state: "00000",
+		request_expenses: 0,
+		property_expense_kept: true,
+		property_expense_unit_is_null: true,
+	},
+	"receipt-upload-a": { state: "00000", visible: 1 },
+	"receipt-upload-b": { state: "42501" },
+	"receipt-select-b": { state: "00000", rows: 0 },
+	"receipt-owner": { state: "00000", is_owner_a: true },
+	"orphan-cleanup": { state: "00000", orphan_kept: false, live_kept: true },
+	"occurrence-dates": {
+		state: "00000",
+		monthly: "2026-01-31,2026-02-28,2026-03-31,2026-04-30",
+		quarterly: "2025-11-30,2026-02-28,2026-05-30",
+		yearly: "2024-02-29,2025-02-28,2026-02-28",
+	},
+	"create-catch-up": {
+		state: "00000",
+		rows: 3,
+		months: "-2,-1,0",
+		days: "1,1,1",
+		next_due_month: 1,
+		next_due_day: 1,
+	},
+	"create-future": { state: "00000", rows: 0, next_due_offset: 10 },
+	"create-cap": {
+		state: "22023",
+		message: "The first date can be at most 12 months ago.",
+	},
+	"create-cross-owner": { state: "42501", message: "Access denied" },
+	"create-anon": { state: "42501" },
+	"direct-rule-insert": { state: "42501" },
+	"rule-update-amount": { state: "00000", rows: 1 },
+	"rule-update-frequency": { state: "42501" },
+	"rule-reactivate": {
+		stop_rows: 1,
+		state: "42501",
+		message: "A stopped recurring expense cannot be restarted",
+	},
+	"b-select-rule": { state: "00000", rows: 0 },
+	"b-squat-recurrence": { state: "42501" },
+	"generator-no-resurrect": {
+		state: "00000",
+		first: 0,
+		second: 0,
+		status: "inactive",
+		rows_on_date: 1,
+		hard_deleted_rows: 0,
+		next_due_month: 1,
+		next_due_day: 1,
+	},
+	"generator-catch-up": {
+		state: "00000",
+		first: 6,
+		second: 0,
+		active_rows: 3,
+		stopped_rows: 0,
+		ended_rows: 0,
+		inactive_property_rows: 0,
+		lapsed_owner_rows: 3,
+	},
+	"generator-auth": { state: "42501" },
+	"privileges-create_expense_recurrence": localDayExecute(true),
+	"privileges-generate_recurring_expenses": localDayExecute(false),
+	"privileges-expenses_derive_and_check": localDayExecute(false),
+	"privileges-propagate_maintenance_unit_to_expenses": localDayExecute(false),
+	"privileges-expense_recurrences_check": localDayExecute(false),
+	"privileges-expenses_check_recurrence_owner": localDayExecute(false),
+	"privileges-expense_occurrence_date": localDayExecute(false),
+	"readers-once": {
+		state: "00000",
+		summary_total: 1305,
+		summary_insurance: 1200,
+		summary_utilities: 75,
+		overview_total: 1305,
+		monthly: 1305,
+		property_pa1: 1275,
+		maintenance_total: 50,
+		maintenance_delta: 0,
+		lease_expenses: 75,
+		lease_rows: 1,
+	},
+};
+
+/** Whether `value` is a number above zero (a JSON null or absence is not). */
+function isPositiveCount(value: unknown): boolean {
+	return typeof value === "number" && value > 0;
+}
+
+/**
+ * The four expense migrations must let an owner record any property cost,
+ * keep every owner to its own rows, generate recurring entries when due and
+ * never again, attach receipts, and count each cost once in every reader.
+ *
+ * Production has no staging: this replay, as the authenticated role, is where
+ * the derive trigger, the RLS swap, the recurrences, the receipt branch and
+ * the readers are proven before the owner-gated apply. Three defects are named
+ * before the expectation loop because each has a cause a mismatch line would
+ * not say.
+ */
+export function assertExpenses(raw: string): AssertionResult {
+	const expensesText = raw.trim();
+	if (expensesText === "") {
+		return {
+			ok: false,
+			message:
+				"empty expenses output: the fixture did not run. psql ran scripts/migration-replay-expenses.sql without producing its one JSON line, so this is a broken fixture or query (an owner not seeded, or a seed insert refused outside a case), NOT a decision about expenses.",
+		};
+	}
+	const expensesParsed = parseJsonObject(expensesText);
+	if (expensesParsed === null) {
+		return {
+			ok: false,
+			message: `the expenses fixture did not print a JSON object, read ${JSON.stringify(expensesText)}. The fixture's final select or the psql flags (-t -A -q) changed, so nothing here can compare an outcome.`,
+		};
+	}
+
+	// THE DEFECT THIS CHECK EXISTS FOR (Pitfall 2): between the production
+	// apply and the Vercel deploy, the deployed client inserts a maintenance
+	// expense with the old columns only. If the BEFORE trigger does not fill
+	// owner, property, unit and category, NOT NULL (23502) or the policy's
+	// WITH CHECK (42501) refuses every maintenance expense the app records.
+	const oldClient = asJsonObject(expensesParsed["old-client-insert"]);
+	if (oldClient?.["state"] === "23502" || oldClient?.["state"] === "42501") {
+		return {
+			ok: false,
+			message: `the deployed client's maintenance expense insert is refused (${String(oldClient["state"])}): an insert sending only maintenance_request_id, amount, expense_date and vendor_name must succeed with the request's owner, property and unit and category repairs (D-04, Pitfall 2). expenses_derive_and_check in _expenses_any_property_cost.sql must run BEFORE INSERT and fill them from the request before NOT NULL and the policy's WITH CHECK are evaluated.`,
+		};
+	}
+
+	// THE DEFECT THIS CHECK EXISTS FOR (Pitfall 1, C-1): get_maintenance_analytics
+	// keyed on the owner alone counts a mortgage or insurance cost as
+	// maintenance spend and inflates the per-request average.
+	const readers = asJsonObject(expensesParsed["readers-once"]);
+	if (isPositiveCount(readers?.["maintenance_delta"])) {
+		return {
+			ok: false,
+			message: `get_maintenance_analytics counts a property expense as maintenance spend: total_cost rose by ${String(readers?.["maintenance_delta"])} when only expenses with no maintenance request were added. Every expense read in get_maintenance_analytics (_expense_readers.sql) must filter e.maintenance_request_id IS NOT NULL (C-1).`,
+		};
+	}
+
+	// THE DEFECT THIS CHECK EXISTS FOR (D-11, Anti-Patterns): a generator that
+	// works from start_date, or updates on conflict, brings back an occurrence
+	// the owner deleted; one that does not advance next_due_date inserts again
+	// on the next run.
+	const noResurrect = asJsonObject(expensesParsed["generator-no-resurrect"]);
+	if (
+		noResurrect !== null &&
+		(noResurrect["status"] === "active" ||
+			isPositiveCount(noResurrect["first"]) ||
+			isPositiveCount(noResurrect["hard_deleted_rows"]) ||
+			isPositiveCount(noResurrect["second"]))
+	) {
+		return {
+			ok: false,
+			message: `generate_recurring_expenses re-creates or duplicates occurrences: after the owner soft-deleted this month's entry and hard-deleted last month's, the runs returned ${String(noResurrect["first"])} then ${String(noResurrect["second"])}, this month's entry reads ${JSON.stringify(noResurrect["status"])} and last month's has ${String(noResurrect["hard_deleted_rows"])} row(s). The generator in _expense_recurrences.sql must insert from next_due_date only, with ON CONFLICT (recurrence_id, expense_date) DO NOTHING, and advance next_due_date past the UTC day.`,
+		};
+	}
+
+	const expensesMismatches: string[] = [];
+	for (const [label, expected] of Object.entries(EXPECTED_EXPENSES)) {
+		collectMismatches(
+			label,
+			asJsonObject(expensesParsed[label]),
+			expected,
+			expensesMismatches,
+		);
+	}
+
+	if (expensesMismatches.length > 0) {
+		return {
+			ok: false,
+			message: `the expense migrations do not behave as phase 66.4 requires (_expenses_any_property_cost, _expense_recurrences, _expense_receipts, _expense_readers). EXPECTED_EXPENSES in scripts/migration-replay-assertions.ts gives each case's outcome; fix the migration (or, if the fixture changed, both files together), not this check.\n${expensesMismatches.join("\n")}`,
+		};
+	}
+	return {
+		ok: true,
+		message:
+			"an authenticated owner records a property expense with no request, and the deployed client's maintenance insert is derived (owner, property, unit, category repairs); cross-owner properties, units and requests, a zero amount and an unknown category are refused by the guard meant for each; owner B can neither read, change, delete nor link to owner A's expenses, receipts or rules, and a lapsed owner is refused; a moved request moves its costs and a deleted unit keeps a whole-property cost; receipts upload under expense/<id>/ for the owner only, are charged to the owner and are cleaned up with their expense; recurrences clamp to the month's end, catch up to the owner's day within 12 months, generate when due for every owner (lapsed ones included) and never re-create a deleted entry; the client can neither insert a rule, change its schedule, restart it nor run the generator; each reader counts a property expense once, maintenance spend not at all, and a lease only its unit's costs; every new function's EXECUTE grants are as written",
+	};
+}

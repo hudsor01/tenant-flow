@@ -16,6 +16,7 @@ import {
 	assertBillingInsightsFromLedger,
 	assertBlogBanlistGate,
 	assertEveryMigrationApplied,
+	assertExpenses,
 	assertLocalDayAndTrim,
 	assertNoMigrationReachedTheNetwork,
 	assertOwnerFiguresComputed,
@@ -3524,6 +3525,466 @@ describe("assertLocalDayAndTrim", () => {
 		["null", "did not print a JSON object"],
 	])("refuses %j as a broken fixture", (raw, phrase) => {
 		const result = assertLocalDayAndTrim(raw);
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain(phrase);
+	});
+});
+
+/** A refused write as the expenses fixture records it. */
+function refusedWrite(
+	state: string,
+	constraint: string | null,
+	message: string,
+): Record<string, string | null> {
+	return { state, constraint, message };
+}
+
+/**
+ * What scripts/migration-replay-expenses.sql prints on a chain that carries
+ * the four expense migrations. Written out by hand rather than built from
+ * EXPECTED_EXPENSES, so a changed expectation fails here.
+ */
+const REPLAYED_EXPENSES: Readonly<Record<string, unknown>> = {
+	"property-expense-insert": {
+		state: "00000",
+		category: "insurance",
+		unit_is_null: true,
+	},
+	"old-client-insert": {
+		state: "00000",
+		owner_is_a: true,
+		property_is_pa1: true,
+		unit_is_ua1: true,
+		category: "repairs",
+	},
+	"mismatched-property-insert": refusedWrite(
+		"42501",
+		null,
+		"The expense must match its maintenance request",
+	),
+	"cross-owner-property-insert": refusedWrite(
+		"42501",
+		null,
+		"Cannot record an expense on a property owned by a different account",
+	),
+	"foreign-unit-insert": refusedWrite(
+		"23514",
+		null,
+		"The unit is not on this property",
+	),
+	"foreign-request-insert": refusedWrite(
+		"42501",
+		null,
+		'new row violates row-level security policy for table "expenses"',
+	),
+	"amount-zero-insert": refusedWrite(
+		"23514",
+		"expenses_amount_positive_check",
+		'new row for relation "expenses" violates check constraint "expenses_amount_positive_check"',
+	),
+	"bad-category-insert": refusedWrite(
+		"23514",
+		"expenses_category_check",
+		'new row for relation "expenses" violates check constraint "expenses_category_check"',
+	),
+	"b-select-a": { state: "00000", rows: 0 },
+	"b-update-a": { state: "00000", rows: 0 },
+	"b-delete-a": { state: "00000", rows: 0 },
+	"lapsed-insert": {
+		state: "42501",
+		message: "Your plan is inactive. Choose a plan to add new records.",
+		hint: "subscription_inactive",
+	},
+	"request-unit-move": {
+		state: "00000",
+		rows: 1,
+		unit_is_ua2: true,
+		property_is_pa2: true,
+	},
+	"unit-hard-delete": {
+		state: "00000",
+		request_expenses: 0,
+		property_expense_kept: true,
+		property_expense_unit_is_null: true,
+	},
+	"receipt-upload-a": { state: "00000", visible: 1 },
+	"receipt-upload-b": { state: "42501" },
+	"receipt-select-b": { state: "00000", rows: 0 },
+	"receipt-owner": { state: "00000", is_owner_a: true },
+	"orphan-cleanup": { state: "00000", orphan_kept: false, live_kept: true },
+	"occurrence-dates": {
+		state: "00000",
+		monthly: "2026-01-31,2026-02-28,2026-03-31,2026-04-30",
+		quarterly: "2025-11-30,2026-02-28,2026-05-30",
+		yearly: "2024-02-29,2025-02-28,2026-02-28",
+	},
+	"create-catch-up": {
+		state: "00000",
+		rows: 3,
+		months: "-2,-1,0",
+		days: "1,1,1",
+		next_due_month: 1,
+		next_due_day: 1,
+	},
+	"create-future": { state: "00000", rows: 0, next_due_offset: 10 },
+	"create-cap": {
+		state: "22023",
+		message: "The first date can be at most 12 months ago.",
+	},
+	"create-cross-owner": { state: "42501", message: "Access denied" },
+	"create-anon": { state: "42501" },
+	"direct-rule-insert": { state: "42501" },
+	"rule-update-amount": { state: "00000", rows: 1 },
+	"rule-update-frequency": { state: "42501" },
+	"rule-reactivate": {
+		stop_rows: 1,
+		state: "42501",
+		message: "A stopped recurring expense cannot be restarted",
+	},
+	"b-select-rule": { state: "00000", rows: 0 },
+	"b-squat-recurrence": { state: "42501" },
+	"generator-no-resurrect": {
+		state: "00000",
+		first: 0,
+		second: 0,
+		status: "inactive",
+		rows_on_date: 1,
+		hard_deleted_rows: 0,
+		next_due_month: 1,
+		next_due_day: 1,
+	},
+	"generator-catch-up": {
+		state: "00000",
+		first: 6,
+		second: 0,
+		active_rows: 3,
+		stopped_rows: 0,
+		ended_rows: 0,
+		inactive_property_rows: 0,
+		lapsed_owner_rows: 3,
+	},
+	"generator-auth": { state: "42501" },
+	"privileges-create_expense_recurrence": replayedExecute(true),
+	"privileges-generate_recurring_expenses": replayedExecute(false),
+	"privileges-expenses_derive_and_check": replayedExecute(false),
+	"privileges-propagate_maintenance_unit_to_expenses": replayedExecute(false),
+	"privileges-expense_recurrences_check": replayedExecute(false),
+	"privileges-expenses_check_recurrence_owner": replayedExecute(false),
+	"privileges-expense_occurrence_date": replayedExecute(false),
+	"readers-once": {
+		state: "00000",
+		summary_total: 1305,
+		summary_insurance: 1200,
+		summary_utilities: 75,
+		overview_total: 1305,
+		monthly: 1305,
+		property_pa1: 1275,
+		maintenance_total: 50,
+		maintenance_delta: 0,
+		lease_expenses: 75,
+		lease_rows: 1,
+	},
+};
+
+function expensesLine(patch: Record<string, unknown> = {}): string {
+	return JSON.stringify({ ...REPLAYED_EXPENSES, ...patch });
+}
+
+/** `label`'s replayed payload with `patch` applied. */
+function expensesCase(
+	label: string,
+	patch: Record<string, unknown>,
+): Record<string, unknown> {
+	return { ...(REPLAYED_EXPENSES[label] as Record<string, unknown>), ...patch };
+}
+
+/**
+ * A wrong value that reaches the expectation loop: a number goes DOWN, so a
+ * zero never turns into the positive count a named defect answers first.
+ */
+function expensesOtherThan(value: unknown): unknown {
+	return typeof value === "number" ? value - 1 : otherThan(value);
+}
+
+/** Every `[label, key, wrong value]` the replayed line could print instead. */
+const EXPENSES_WRONG_VALUES: ReadonlyArray<readonly [string, string, unknown]> =
+	Object.entries(REPLAYED_EXPENSES).flatMap(([label, payload]) =>
+		Object.entries(payload as Record<string, unknown>).map(
+			([key, value]) => [label, key, expensesOtherThan(value)] as const,
+		),
+	);
+
+const OLD_CLIENT_DEFECT =
+	"the deployed client's maintenance expense insert is refused";
+const MAINTENANCE_SPEND_DEFECT =
+	"get_maintenance_analytics counts a property expense as maintenance spend";
+const RESURRECT_DEFECT =
+	"generate_recurring_expenses re-creates or duplicates occurrences";
+
+describe("assertExpenses", () => {
+	it("passes on the line the replayed stack printed", () => {
+		const result = assertExpenses(`${expensesLine()}\n`);
+		expect(result.ok).toBe(true);
+		expect(result.message).toContain(
+			"the deployed client's maintenance insert is derived",
+		);
+	});
+
+	it("names every label the fixture prints in its SQL", () => {
+		const sql = readFileSync(
+			join(process.cwd(), "scripts/migration-replay-expenses.sql"),
+			"utf8",
+		);
+		for (const label of Object.keys(REPLAYED_EXPENSES)) {
+			const name = label.replace(/^privileges-/, "");
+			expect(sql, label).toContain(
+				label.startsWith("privileges-") ? `('${name}', ` : `'${label}'`,
+			);
+		}
+	});
+
+	it.each(EXPENSES_WRONG_VALUES)(
+		"fails when %s.%s reads %j",
+		(label, key, value) => {
+			const result = assertExpenses(
+				expensesLine({ [label]: expensesCase(label, { [key]: value }) }),
+			);
+			expect(result.ok).toBe(false);
+			expect(result.message).toContain(`${label}.${key}: expected`);
+			expect(result.message).toContain("EXPECTED_EXPENSES");
+		},
+	);
+
+	it.each(Object.keys(REPLAYED_EXPENSES))(
+		"fails when %s is missing",
+		(label) => {
+			const line = JSON.parse(expensesLine());
+			delete line[label];
+			const result = assertExpenses(JSON.stringify(line));
+			expect(result.ok).toBe(false);
+			expect(result.message).toContain(`${label}: absent or not an object`);
+		},
+	);
+
+	it.each(["23502", "42501"])(
+		"names the refused old-client insert (%s) before any other mismatch",
+		(state) => {
+			const result = assertExpenses(
+				expensesLine({
+					"old-client-insert": {
+						state,
+						owner_is_a: null,
+						property_is_pa1: null,
+						unit_is_ua1: null,
+						category: null,
+					},
+					"create-cap": { state: "00000", message: null },
+				}),
+			);
+			expect(result.ok).toBe(false);
+			expect(result.message).toContain(OLD_CLIENT_DEFECT);
+			expect(result.message).not.toContain("EXPECTED_EXPENSES");
+			expect(result.message).not.toContain("create-cap");
+		},
+	);
+
+	it("reports any other old-client failure as a mismatch, not as the deployed client", () => {
+		const result = assertExpenses(
+			expensesLine({
+				"old-client-insert": expensesCase("old-client-insert", {
+					state: "23514",
+				}),
+			}),
+		);
+		expect(result.ok).toBe(false);
+		expect(result.message).not.toContain(OLD_CLIENT_DEFECT);
+		expect(result.message).toContain(
+			'old-client-insert.state: expected "00000"',
+		);
+	});
+
+	it("fails when the old-client insert is stored on the wrong owner, property or category", () => {
+		const result = assertExpenses(
+			expensesLine({
+				"old-client-insert": expensesCase("old-client-insert", {
+					property_is_pa1: false,
+					category: null,
+				}),
+			}),
+		);
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain(
+			"old-client-insert.property_is_pa1: expected true",
+		);
+		expect(result.message).toContain(
+			'old-client-insert.category: expected "repairs"',
+		);
+	});
+
+	it("names maintenance spend that swallowed the property expense", () => {
+		const result = assertExpenses(
+			expensesLine({
+				"readers-once": expensesCase("readers-once", {
+					maintenance_total: 2585,
+					maintenance_delta: 1305,
+				}),
+				"create-cap": { state: "00000", message: null },
+			}),
+		);
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain(MAINTENANCE_SPEND_DEFECT);
+		expect(result.message).not.toContain("EXPECTED_EXPENSES");
+	});
+
+	it("reports maintenance spend that lost the request-linked row as a mismatch", () => {
+		const result = assertExpenses(
+			expensesLine({
+				"readers-once": expensesCase("readers-once", { maintenance_total: 0 }),
+			}),
+		);
+		expect(result.ok).toBe(false);
+		expect(result.message).not.toContain(MAINTENANCE_SPEND_DEFECT);
+		expect(result.message).toContain(
+			"readers-once.maintenance_total: expected 50",
+		);
+	});
+
+	it("fails when a reader counts the property expense twice or not at all", () => {
+		const result = assertExpenses(
+			expensesLine({
+				"readers-once": expensesCase("readers-once", {
+					summary_total: 2610,
+					overview_total: 105,
+					monthly: 0,
+					property_pa1: 2550,
+				}),
+			}),
+		);
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain(
+			"readers-once.summary_total: expected 1305",
+		);
+		expect(result.message).toContain(
+			"readers-once.overview_total: expected 1305",
+		);
+		expect(result.message).toContain("readers-once.monthly: expected 1305");
+		expect(result.message).toContain(
+			"readers-once.property_pa1: expected 1275",
+		);
+	});
+
+	it("fails when a lease is charged the whole-property cost (D-24)", () => {
+		const result = assertExpenses(
+			expensesLine({
+				"readers-once": expensesCase("readers-once", { lease_expenses: 1275 }),
+			}),
+		);
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain(
+			"readers-once.lease_expenses: expected 75, got 1275",
+		);
+	});
+
+	it.each([
+		["the soft-deleted occurrence is active again", { status: "active" }],
+		["the hard-deleted occurrence is back", { hard_deleted_rows: 1 }],
+		["the first run re-inserted from the first date", { first: 1 }],
+		["the second run inserted rows", { second: 2 }],
+	])("names the generator when %s", (_case, patch) => {
+		const result = assertExpenses(
+			expensesLine({
+				"generator-no-resurrect": expensesCase("generator-no-resurrect", patch),
+				"create-cap": { state: "00000", message: null },
+			}),
+		);
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain(RESURRECT_DEFECT);
+		expect(result.message).not.toContain("EXPECTED_EXPENSES");
+	});
+
+	it("fails when the generator skips the lapsed owner (C-2) or runs a stopped rule", () => {
+		const result = assertExpenses(
+			expensesLine({
+				"generator-catch-up": expensesCase("generator-catch-up", {
+					first: 6,
+					lapsed_owner_rows: 0,
+					stopped_rows: 3,
+				}),
+			}),
+		);
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain(
+			"generator-catch-up.lapsed_owner_rows: expected 3, got 0",
+		);
+		expect(result.message).toContain(
+			"generator-catch-up.stopped_rows: expected 0, got 3",
+		);
+	});
+
+	it("fails when the clamp chains from the previous date", () => {
+		const result = assertExpenses(
+			expensesLine({
+				"occurrence-dates": expensesCase("occurrence-dates", {
+					monthly: "2026-01-31,2026-02-28,2026-03-28,2026-04-28",
+				}),
+			}),
+		);
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain("occurrence-dates.monthly: expected");
+	});
+
+	it("fails when the generator or a trigger function is executable by a client role", () => {
+		const result = assertExpenses(
+			expensesLine({
+				"privileges-generate_recurring_expenses": {
+					...replayedExecute(false),
+					authenticated: true,
+				},
+				"privileges-expenses_derive_and_check": {
+					...replayedExecute(false),
+					anon: true,
+					public: true,
+				},
+			}),
+		);
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain(
+			"privileges-generate_recurring_expenses.authenticated: expected false",
+		);
+		expect(result.message).toContain(
+			"privileges-expenses_derive_and_check.anon: expected false",
+		);
+		expect(result.message).toContain(
+			"privileges-expenses_derive_and_check.public: expected false",
+		);
+	});
+
+	it("fails when owner B reaches owner A's rows, receipts or rule", () => {
+		const result = assertExpenses(
+			expensesLine({
+				"b-select-a": { state: "00000", rows: 4 },
+				"receipt-upload-b": { state: "00000" },
+				"b-squat-recurrence": { state: "00000" },
+			}),
+		);
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain("b-select-a.rows: expected 0, got 4");
+		expect(result.message).toContain(
+			'receipt-upload-b.state: expected "42501", got "00000"',
+		);
+		expect(result.message).toContain(
+			'b-squat-recurrence.state: expected "42501", got "00000"',
+		);
+	});
+
+	it.each([
+		["", "empty expenses output: the fixture did not run"],
+		["   \n", "empty expenses output: the fixture did not run"],
+		["not json", "did not print a JSON object"],
+		["[]", "did not print a JSON object"],
+		["null", "did not print a JSON object"],
+	])("refuses %j as a broken fixture", (raw, phrase) => {
+		const result = assertExpenses(raw);
 		expect(result.ok).toBe(false);
 		expect(result.message).toContain(phrase);
 	});
