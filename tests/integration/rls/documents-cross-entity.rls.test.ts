@@ -4,9 +4,12 @@
  * v2.3 shipped the document vault for property-scoped uploads only.
  * Phase 59 extended the `tenant-documents` bucket RLS to cover `lease`,
  * `tenant`, and `maintenance_request`. Phase 62 added the fifth branch:
- * `inspection`. These tests pin the ownership invariant across every
- * branch — ownerA uploads a document tied to each of their entities;
- * ownerB cannot SELECT, UPDATE, or DELETE any of them.
+ * `inspection`. Phase 66.4 (D-18, migration `_expense_receipts`) added the
+ * sixth: `expense`, so a receipt lives at `expense/<expense id>/<name>` and
+ * its `documents` row has entity_type `expense`, document_type `receipt`.
+ * These tests pin the ownership invariant across every branch — ownerA
+ * uploads a document tied to each of their entities; ownerB cannot SELECT,
+ * UPDATE, or DELETE any of them.
  *
  * The tests exercise the REAL storage RLS against prod Supabase under
  * dual-client auth — this is the integration-test coverage the
@@ -26,8 +29,12 @@ interface Fixture {
 	maintenanceRequest: { id: string } | null;
 	inspection: { id: string } | null;
 	unit: { id: string } | null;
+	// Phase 66.4: a property expense, the receipt branch's entity.
+	expense: { id: string } | null;
 	// Uploaded storage paths for cleanup.
 	uploadedPaths: string[];
+	// documents rows inserted by the receipt case, for cleanup.
+	documentIds: string[];
 }
 
 function emptyFixture(): Fixture {
@@ -38,7 +45,9 @@ function emptyFixture(): Fixture {
 		maintenanceRequest: null,
 		inspection: null,
 		unit: null,
+		expense: null,
 		uploadedPaths: [],
+		documentIds: [],
 	};
 }
 
@@ -157,6 +166,23 @@ async function createFixtures(
 		fix.inspection = insp ? { id: insp.id } : null;
 	}
 
+	if (fix.property) {
+		// Phase 66.4: a property expense with no unit and no request (D-02).
+		const { data: e, error: eErr } = await client
+			.from("expenses")
+			.insert({
+				owner_user_id: ownerId,
+				property_id: fix.property.id,
+				category: "supplies",
+				amount: 42.5,
+				expense_date: "2026-05-01",
+			})
+			.select("id")
+			.single();
+		if (eErr) console.warn(`expense insert failed for ${label}:`, eErr.message);
+		fix.expense = e ? { id: e.id } : null;
+	}
+
 	return fix;
 }
 
@@ -166,6 +192,12 @@ async function cleanupFixtures(client: SupabaseClient, fix: Fixture) {
 			.from(BUCKET)
 			.remove(fix.uploadedPaths)
 			.catch(() => {});
+	}
+	for (const id of fix.documentIds) {
+		await client.from("documents").delete().eq("id", id);
+	}
+	if (fix.expense) {
+		await client.from("expenses").delete().eq("id", fix.expense.id);
 	}
 	if (fix.inspection) {
 		await client.from("inspections").delete().eq("id", fix.inspection.id);
@@ -222,6 +254,7 @@ describe("Documents cross-entity storage RLS", () => {
 				"lease",
 				"maintenanceRequest",
 				"inspection",
+				"expense",
 			] as const) {
 				expect(
 					f[key],
@@ -246,7 +279,8 @@ describe("Documents cross-entity storage RLS", () => {
 			| "lease"
 			| "tenant"
 			| "maintenance_request"
-			| "inspection",
+			| "inspection"
+			| "expense",
 		entityIdGetter: (f: Fixture) => string | undefined,
 	) {
 		const idA = entityIdGetter(fixA)!;
@@ -313,6 +347,81 @@ describe("Documents cross-entity storage RLS", () => {
 		await assertCrossOwnerIsolation("inspection", (f) => f.inspection?.id);
 	});
 
+	it("expense branch — ownerB cannot access ownerA receipts (Phase 66.4)", async () => {
+		await assertCrossOwnerIsolation("expense", (f) => f.expense?.id);
+	});
+
+	it("expense branch — ownerA files a receipt documents row that ownerB cannot see", async () => {
+		const expenseId = fixA.expense!.id;
+		// D-21: the upload path re-creates the owner's receipt category when it
+		// was deleted, without failing when it exists. Same upsert here so the
+		// validate_document_category trigger accepts document_type "receipt".
+		const { error: catErr } = await clientA.from("document_categories").upsert(
+			{
+				owner_user_id: ownerAId,
+				slug: "receipt",
+				label: "Receipt",
+				sort_order: 20,
+				is_default: true,
+			},
+			{ onConflict: "owner_user_id,slug", ignoreDuplicates: true },
+		);
+		expect(catErr).toBeNull();
+
+		const path = `expense/${expenseId}/${Date.now()}-receipt.pdf`;
+		const pdfBlob = new Blob(["%PDF-1.4\n%%EOF"], { type: "application/pdf" });
+		const { error: upErr } = await clientA.storage
+			.from(BUCKET)
+			.upload(path, pdfBlob, { contentType: "application/pdf" });
+		expect(upErr).toBeNull();
+		fixA.uploadedPaths.push(path);
+
+		const { data: row, error: insErr } = await clientA
+			.from("documents")
+			.insert({
+				entity_type: "expense",
+				entity_id: expenseId,
+				document_type: "receipt",
+				mime_type: "application/pdf",
+				file_path: path,
+				storage_url: path,
+				file_size: pdfBlob.size,
+				title: "Expense receipt fixture",
+				owner_user_id: ownerAId,
+			})
+			.select("id, entity_type, document_type")
+			.single();
+		if (row) fixA.documentIds.push(row.id);
+		expect(insErr).toBeNull();
+		expect(row?.entity_type).toBe("expense");
+		expect(row?.document_type).toBe("receipt");
+
+		// ownerB cannot read the row, by id or by the expense it belongs to.
+		const { data: byB, error: bErr } = await clientB
+			.from("documents")
+			.select("id")
+			.eq("entity_type", "expense")
+			.eq("entity_id", expenseId);
+		expect(bErr).toBeNull();
+		expect(byB).toEqual([]);
+
+		// ownerB cannot upload a file under ownerA's expense folder.
+		const { error: bUpErr } = await clientB.storage
+			.from(BUCKET)
+			.upload(`expense/${expenseId}/${Date.now()}-b.pdf`, pdfBlob, {
+				contentType: "application/pdf",
+			});
+		expect(bUpErr).not.toBeNull();
+
+		// ownerA still reads its row.
+		const { data: byA } = await clientA
+			.from("documents")
+			.select("id")
+			.eq("entity_type", "expense")
+			.eq("entity_id", expenseId);
+		expect(byA ?? []).toHaveLength(1);
+	});
+
 	// Parameterize the path-guard tests across every entity type. A future
 	// migration that accidentally drops the array_length or UUID regex on
 	// just one branch should fail CI instead of silently allowing path
@@ -326,6 +435,7 @@ describe("Documents cross-entity storage RLS", () => {
 			getId: (f: Fixture) => f.maintenanceRequest?.id,
 		},
 		{ type: "inspection" as const, getId: (f: Fixture) => f.inspection?.id },
+		{ type: "expense" as const, getId: (f: Fixture) => f.expense?.id },
 	];
 
 	for (const { type, getId } of entityBranches) {
