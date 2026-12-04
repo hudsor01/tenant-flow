@@ -1,0 +1,901 @@
+-- Fixture for the migration-replay gate's expenses assertion (phase 66.4).
+--
+-- Run by .github/workflows/migration-replay.yml after the test cast is seeded,
+-- against the replayed EMPTY database only:
+--
+--   docker exec -i supabase_db_tenant-flow psql -U postgres -X -q -t -A \
+--     -v ON_ERROR_STOP=1 < scripts/migration-replay-expenses.sql
+--
+-- The four expense migrations (found by suffix; plan 13 renames them to their
+-- production versions):
+--   M1 _expenses_any_property_cost.sql: expenses.owner_user_id, property_id,
+--      unit_id, category, recurrence_id; the BEFORE trigger
+--      expenses_derive_and_check (derives owner, property, unit and category
+--      `repairs` from a maintenance request, refuses cross-owner links);
+--      propagate_maintenance_unit_to_expenses (a moved request moves its
+--      costs); owner_user_id policies; amount > 0 and the 15-slug category
+--      CHECK.
+--   M2 _expense_recurrences.sql: expense_recurrences, the owner RPC
+--      create_expense_recurrence (catch-up to the owner's day, 12-month cap),
+--      the service_role generator generate_recurring_expenses, the clamp
+--      expense_occurrence_date and the two guard triggers.
+--   M3 _expense_receipts.sql: the expense branch of the tenant-documents
+--      storage policies, cleanup_orphan_documents and storage_object_owner.
+--   M4 _expense_readers.sql: the five readers on expenses directly.
+--
+-- Inside one transaction it rolls back:
+--   - as owner A (authenticated): a property expense with no request; the
+--     deployed client's maintenance insert (request columns only), which must
+--     be derived and categorised repairs; a request/property mismatch, another
+--     owner's property, a unit of another property, another owner's request,
+--     a zero amount and an unknown category (all refused); a receipt upload
+--     under expense/<id>/; moving a maintenance request to another unit;
+--   - as owner B: reading, changing and deleting A's expenses, uploading to
+--     and listing A's expense folder (all refused or empty); B lapsed: an
+--     expense insert (refused with the plan hint);
+--   - as postgres: a unit hard delete (its request's costs go with the
+--     request, a whole-property cost on it keeps the row with no unit), the
+--     receipt's storage owner, and the orphan cleanup of a receipt whose
+--     expense is gone;
+--   - the recurrences: occurrence dates for a day-31 monthly, a day-30
+--     quarterly and a leap-day yearly rule (as postgres); as A, a rule
+--     starting two months back (three catch-up rows), one starting in ten
+--     days (none), one 13 months back (22023), one on B's property (42501), a
+--     direct insert into expense_recurrences, an amount edit, a frequency
+--     edit and a restart of a stopped rule; the same call as anon; as B,
+--     reading A's rules and squatting A's next slot with A's recurrence_id;
+--     as postgres, the generator after a soft-deleted and a hard-deleted
+--     occurrence (nothing comes back), and over a due, a stopped, an ended, a
+--     soft-deleted-property and a lapsed owner's rule (only the due and the
+--     lapsed owner's generate, C-2); as A, calling the generator;
+--   - as postgres: EXECUTE for PUBLIC, anon, authenticated and service_role
+--     on every new function;
+--   - the readers: as A, each reader before and after one whole-property,
+--     one same-unit and one other-property expense.
+-- It prints ONE line of JSON. scripts/migration-replay-assertions.ts
+-- (assertExpenses) holds the expected outcome of every case; keep the two in
+-- step.
+--
+-- WHY THE DAYS ARE RELATIVE. create_expense_recurrence bounds p_today with
+-- public.owner_local_day, which falls back to the UTC day for any date more
+-- than one day away, and its 12-month cap is measured from that day. A fixed
+-- historical day cannot drive a catch-up here, so every day below is
+-- current_date plus or minus an offset (the rules start on the 1st of a month
+-- counted back from current_date), and every payload records counts, month
+-- offsets from current_date's month and days of the month, never a date. The
+-- clamp cases are the exception: expense_occurrence_date is a pure function of
+-- its arguments, so they use fixed dates.
+--
+-- THE READERS CASE SUBTRACTS, IT DOES NOT WINDOW. By the time it runs, owner A
+-- also has the catch-up and generated rows (1st of the month, two months back
+-- to this month) and the earlier cases' rows. A window cannot exclude them:
+-- current_date - 10 can itself be the 1st of a month, and
+-- calculate_monthly_metrics reads whole months. So readers-once reads every
+-- reader before and after its own three inserts and records the difference
+-- (the other rows are subtracted explicitly), plus two absolute figures that
+-- only fixture rows decide: maintenance spend (only the one request-linked
+-- row, 50, is active) and the new lease's attributed expenses.
+--
+-- service_role reads true on every new function here, unlike production: the
+-- local stack's default privileges grant EXECUTE on each new public function
+-- to anon, authenticated and service_role, and the migrations revoke only
+-- PUBLIC, anon and authenticated (granting authenticated back on
+-- create_expense_recurrence). Production has no function default privileges,
+-- so there create_expense_recurrence and the trigger functions carry no
+-- service_role grant and generate_recurring_expenses carries only its explicit
+-- one.
+--
+-- Pure ASCII.
+
+\set ON_ERROR_STOP on
+\set QUIET on
+
+begin;
+
+select id as owner_a from auth.users where email = 'e2e-owner-a@tenantflow.app' \gset
+select id as owner_b from auth.users where email = 'e2e-owner-b@tenantflow.app' \gset
+
+create temp table replay_expenses (label text primary key, payload jsonb not null)
+  on commit drop;
+-- anon writes one case (create-anon).
+grant insert, select on replay_expenses to authenticated, anon;
+
+-- Both owners on an active Max plan: the plan-limit triggers stay out of the
+-- way of the properties and units below, and the write guard admits them.
+update public.users set subscription_plan = 'max', subscription_status = 'active'
+where id in (:'owner_a', :'owner_b');
+
+-- The receipt category the orphan-cleanup documents use (idempotent).
+select public.seed_default_document_categories(:'owner_a') as ignored \gset
+
+-- -----------------------------------------------------------------------------
+-- Seed, as postgres. Ids: properties ...8001-, units ...8002-, tenants
+-- ...8003-, requests ...8004-, expenses ...8005-, leases ...8006-, documents
+-- ...8007-, rules ...8008-.
+-- -----------------------------------------------------------------------------
+insert into public.properties (id, owner_user_id, name, address_line1, city, state, postal_code, property_type)
+values
+  ('e4000000-0000-4000-8001-00000000a001', :'owner_a', 'Expense A1', '1 Expense St', 'Austin', 'TX', '78701', 'SINGLE_FAMILY'),
+  ('e4000000-0000-4000-8001-00000000a002', :'owner_a', 'Expense A2', '2 Expense St', 'Austin', 'TX', '78701', 'SINGLE_FAMILY'),
+  ('e4000000-0000-4000-8001-00000000b001', :'owner_b', 'Expense B1', '3 Expense St', 'Austin', 'TX', '78701', 'SINGLE_FAMILY');
+
+insert into public.units (id, owner_user_id, property_id, unit_number, rent_amount)
+values
+  ('e4000000-0000-4000-8002-00000000a001', :'owner_a', 'e4000000-0000-4000-8001-00000000a001', 'A1', 1000),
+  ('e4000000-0000-4000-8002-00000000a002', :'owner_a', 'e4000000-0000-4000-8001-00000000a002', 'A2', 1000),
+  ('e4000000-0000-4000-8002-00000000b001', :'owner_b', 'e4000000-0000-4000-8001-00000000b001', 'B1', 900);
+
+insert into public.tenants (id, owner_user_id, first_name, last_name)
+values
+  ('e4000000-0000-4000-8003-00000000a001', :'owner_a', 'Ada', 'Expense'),
+  ('e4000000-0000-4000-8003-00000000b001', :'owner_b', 'Bo', 'Expense');
+
+insert into public.maintenance_requests (id, owner_user_id, unit_id, tenant_id, title, description)
+values
+  ('e4000000-0000-4000-8004-00000000a001', :'owner_a', 'e4000000-0000-4000-8002-00000000a001',
+   'e4000000-0000-4000-8003-00000000a001', 'Leak', 'Kitchen leak'),
+  ('e4000000-0000-4000-8004-00000000b001', :'owner_b', 'e4000000-0000-4000-8002-00000000b001',
+   'e4000000-0000-4000-8003-00000000b001', 'Heater', 'Water heater');
+
+select set_config('replay.owner_a', :'owner_a', true) as ignored \gset
+select set_config('replay.owner_b', :'owner_b', true) as ignored \gset
+
+-- -----------------------------------------------------------------------------
+-- Owner A, as PostgREST would call for the app: the write paths
+-- -----------------------------------------------------------------------------
+select set_config('request.jwt.claims', json_build_object('sub', :'owner_a', 'role', 'authenticated')::text, true) as ignored \gset
+set local role authenticated;
+
+do $$
+declare
+  v_owner      uuid := current_setting('replay.owner_a')::uuid;
+  v_pa1        constant uuid := 'e4000000-0000-4000-8001-00000000a001';
+  v_pa2        constant uuid := 'e4000000-0000-4000-8001-00000000a002';
+  v_pb         constant uuid := 'e4000000-0000-4000-8001-00000000b001';
+  v_ua1        constant uuid := 'e4000000-0000-4000-8002-00000000a001';
+  v_ua2        constant uuid := 'e4000000-0000-4000-8002-00000000a002';
+  v_mra        constant uuid := 'e4000000-0000-4000-8004-00000000a001';
+  v_mrb        constant uuid := 'e4000000-0000-4000-8004-00000000b001';
+  v_epa        constant uuid := 'e4000000-0000-4000-8005-00000000a001';
+  v_category   text;
+  v_unit       uuid;
+  v_row_owner  uuid;
+  v_property   uuid;
+  v_constraint text;
+  v_visible    bigint;
+  c            record;
+begin
+  -- A cost of the property itself: no request, no unit.
+  begin
+    insert into public.expenses (id, owner_user_id, property_id, category, amount, expense_date, vendor_name)
+    values (v_epa, v_owner, v_pa1, 'insurance', 1200, current_date - 10, 'Policy Insurance Co')
+    returning category, unit_id into v_category, v_unit;
+    insert into replay_expenses values ('property-expense-insert',
+      jsonb_build_object('state', '00000', 'category', v_category, 'unit_is_null', v_unit is null));
+  exception when others then
+    insert into replay_expenses values ('property-expense-insert',
+      jsonb_build_object('state', SQLSTATE, 'category', null, 'unit_is_null', null));
+  end;
+
+  -- The deployed client's maintenance insert: the old columns only (D-04,
+  -- Pitfall 2). The BEFORE trigger must fill owner, property, unit and
+  -- category before NOT NULL and the policy's WITH CHECK run.
+  begin
+    insert into public.expenses (maintenance_request_id, amount, expense_date, vendor_name)
+    values (v_mra, 50, current_date - 20, 'Old Client Co')
+    returning owner_user_id, property_id, unit_id, category
+    into v_row_owner, v_property, v_unit, v_category;
+    insert into replay_expenses values ('old-client-insert',
+      jsonb_build_object('state', '00000',
+        'owner_is_a', v_row_owner is not distinct from v_owner,
+        'property_is_pa1', v_property is not distinct from v_pa1,
+        'unit_is_ua1', v_unit is not distinct from v_ua1,
+        'category', v_category));
+  exception when others then
+    insert into replay_expenses values ('old-client-insert',
+      jsonb_build_object('state', SQLSTATE, 'owner_is_a', null, 'property_is_pa1', null,
+        'unit_is_ua1', null, 'category', null));
+  end;
+
+  -- Writes that must be refused, with the guard that refuses each.
+  for c in
+    select * from (values
+      -- A supplied property that disagrees with the request's.
+      ('mismatched-property-insert',
+       format('insert into public.expenses (maintenance_request_id, property_id, amount, expense_date) values (%L, %L, 10, current_date)',
+              v_mra, v_pa2)),
+      -- Another owner's property.
+      ('cross-owner-property-insert',
+       format('insert into public.expenses (owner_user_id, property_id, category, amount, expense_date) values (%L, %L, %L, 10, current_date)',
+              v_owner, v_pb, 'insurance')),
+      -- A unit of another property.
+      ('foreign-unit-insert',
+       format('insert into public.expenses (owner_user_id, property_id, unit_id, category, amount, expense_date) values (%L, %L, %L, %L, 10, current_date)',
+              v_owner, v_pa1, v_ua2, 'utilities')),
+      -- Another owner's request: the trigger derives owner B, and the
+      -- policy's WITH CHECK refuses it.
+      ('foreign-request-insert',
+       format('insert into public.expenses (maintenance_request_id, amount, expense_date) values (%L, 10, current_date)',
+              v_mrb)),
+      ('amount-zero-insert',
+       format('insert into public.expenses (owner_user_id, property_id, category, amount, expense_date) values (%L, %L, %L, 0, current_date)',
+              v_owner, v_pa1, 'insurance')),
+      ('bad-category-insert',
+       format('insert into public.expenses (owner_user_id, property_id, category, amount, expense_date) values (%L, %L, %L, 10, current_date)',
+              v_owner, v_pa1, 'mortgage'))
+    ) as t(label, stmt)
+  loop
+    begin
+      execute c.stmt;
+      insert into replay_expenses values (c.label,
+        jsonb_build_object('state', '00000', 'constraint', null, 'message', null));
+    exception when others then
+      get stacked diagnostics v_constraint = constraint_name;
+      insert into replay_expenses values (c.label,
+        jsonb_build_object('state', SQLSTATE, 'constraint', nullif(v_constraint, ''), 'message', SQLERRM));
+    end;
+  end loop;
+
+  -- A receipt under the property expense's folder, and A sees it.
+  begin
+    insert into storage.objects (bucket_id, name, owner)
+    values ('tenant-documents', 'expense/' || v_epa || '/r.pdf', v_owner);
+    select count(*) into v_visible
+    from storage.objects o
+    where o.bucket_id = 'tenant-documents' and o.name like 'expense/' || v_epa || '/%';
+    insert into replay_expenses values ('receipt-upload-a',
+      jsonb_build_object('state', '00000', 'visible', v_visible));
+  exception when others then
+    insert into replay_expenses values ('receipt-upload-a',
+      jsonb_build_object('state', SQLSTATE, 'visible', null));
+  end;
+end
+$$;
+
+reset role;
+
+-- -----------------------------------------------------------------------------
+-- Owner B against owner A's rows and receipts
+-- -----------------------------------------------------------------------------
+select set_config('request.jwt.claims', json_build_object('sub', :'owner_b', 'role', 'authenticated')::text, true) as ignored \gset
+set local role authenticated;
+
+do $$
+declare
+  v_owner_a uuid := current_setting('replay.owner_a')::uuid;
+  v_owner_b uuid := current_setting('replay.owner_b')::uuid;
+  v_epa     constant uuid := 'e4000000-0000-4000-8005-00000000a001';
+  v_rows    bigint;
+begin
+  begin
+    select count(*) into v_rows from public.expenses e where e.owner_user_id = v_owner_a;
+    insert into replay_expenses values ('b-select-a', jsonb_build_object('state', '00000', 'rows', v_rows));
+  exception when others then
+    insert into replay_expenses values ('b-select-a', jsonb_build_object('state', SQLSTATE, 'rows', null));
+  end;
+
+  begin
+    update public.expenses set amount = amount + 1 where owner_user_id = v_owner_a;
+    get diagnostics v_rows = row_count;
+    insert into replay_expenses values ('b-update-a', jsonb_build_object('state', '00000', 'rows', v_rows));
+  exception when others then
+    insert into replay_expenses values ('b-update-a', jsonb_build_object('state', SQLSTATE, 'rows', null));
+  end;
+
+  begin
+    delete from public.expenses where owner_user_id = v_owner_a;
+    get diagnostics v_rows = row_count;
+    insert into replay_expenses values ('b-delete-a', jsonb_build_object('state', '00000', 'rows', v_rows));
+  exception when others then
+    insert into replay_expenses values ('b-delete-a', jsonb_build_object('state', SQLSTATE, 'rows', null));
+  end;
+
+  begin
+    insert into storage.objects (bucket_id, name, owner)
+    values ('tenant-documents', 'expense/' || v_epa || '/b.pdf', v_owner_b);
+    insert into replay_expenses values ('receipt-upload-b', jsonb_build_object('state', '00000'));
+  exception when others then
+    insert into replay_expenses values ('receipt-upload-b', jsonb_build_object('state', SQLSTATE));
+  end;
+
+  begin
+    select count(*) into v_rows
+    from storage.objects o
+    where o.bucket_id = 'tenant-documents' and o.name like 'expense/' || v_epa || '/%';
+    insert into replay_expenses values ('receipt-select-b', jsonb_build_object('state', '00000', 'rows', v_rows));
+  exception when others then
+    insert into replay_expenses values ('receipt-select-b', jsonb_build_object('state', SQLSTATE, 'rows', null));
+  end;
+end
+$$;
+
+reset role;
+
+-- -----------------------------------------------------------------------------
+-- Owner B lapsed: the RESTRICTIVE expenses_insert_requires_active_plan refuses
+-- -----------------------------------------------------------------------------
+update public.users set subscription_status = 'canceled' where id = :'owner_b';
+set local role authenticated;
+
+do $$
+declare
+  v_owner_b uuid := current_setting('replay.owner_b')::uuid;
+  v_pb      constant uuid := 'e4000000-0000-4000-8001-00000000b001';
+  v_hint    text;
+begin
+  begin
+    insert into public.expenses (owner_user_id, property_id, category, amount, expense_date)
+    values (v_owner_b, v_pb, 'insurance', 10, current_date);
+    insert into replay_expenses values ('lapsed-insert',
+      jsonb_build_object('state', '00000', 'message', null, 'hint', null));
+  exception when others then
+    get stacked diagnostics v_hint = pg_exception_hint;
+    insert into replay_expenses values ('lapsed-insert',
+      jsonb_build_object('state', SQLSTATE, 'message', SQLERRM, 'hint', nullif(v_hint, '')));
+  end;
+end
+$$;
+
+reset role;
+update public.users set subscription_status = 'active' where id = :'owner_b';
+
+-- -----------------------------------------------------------------------------
+-- Owner A moves the request to a unit on its other property (C-5)
+-- -----------------------------------------------------------------------------
+select set_config('request.jwt.claims', json_build_object('sub', :'owner_a', 'role', 'authenticated')::text, true) as ignored \gset
+set local role authenticated;
+
+do $$
+declare
+  v_pa2      constant uuid := 'e4000000-0000-4000-8001-00000000a002';
+  v_ua2      constant uuid := 'e4000000-0000-4000-8002-00000000a002';
+  v_mra      constant uuid := 'e4000000-0000-4000-8004-00000000a001';
+  v_rows     bigint;
+  v_unit     uuid;
+  v_property uuid;
+begin
+  begin
+    update public.maintenance_requests set unit_id = v_ua2 where id = v_mra;
+    get diagnostics v_rows = row_count;
+    select e.unit_id, e.property_id into v_unit, v_property
+    from public.expenses e where e.vendor_name = 'Old Client Co';
+    insert into replay_expenses values ('request-unit-move',
+      jsonb_build_object('state', '00000', 'rows', v_rows,
+        'unit_is_ua2', v_unit is not distinct from v_ua2,
+        'property_is_pa2', v_property is not distinct from v_pa2));
+  exception when others then
+    insert into replay_expenses values ('request-unit-move',
+      jsonb_build_object('state', SQLSTATE, 'rows', null, 'unit_is_ua2', null, 'property_is_pa2', null));
+  end;
+end
+$$;
+
+reset role;
+
+-- -----------------------------------------------------------------------------
+-- As postgres: a unit hard delete, the receipt's storage owner, orphan cleanup
+-- -----------------------------------------------------------------------------
+do $$
+declare
+  v_owner    uuid := current_setting('replay.owner_a')::uuid;
+  v_pa1      constant uuid := 'e4000000-0000-4000-8001-00000000a001';
+  v_ua3      constant uuid := 'e4000000-0000-4000-8002-00000000a003';
+  v_ta       constant uuid := 'e4000000-0000-4000-8003-00000000a001';
+  v_mra3     constant uuid := 'e4000000-0000-4000-8004-00000000a003';
+  v_epa      constant uuid := 'e4000000-0000-4000-8005-00000000a001';
+  v_eua3     constant uuid := 'e4000000-0000-4000-8005-00000000a003';
+  v_etmp     constant uuid := 'e4000000-0000-4000-8005-00000000a009';
+  v_doc_tmp  constant uuid := 'e4000000-0000-4000-8007-00000000a009';
+  v_doc_live constant uuid := 'e4000000-0000-4000-8007-00000000a001';
+  v_rows     bigint;
+begin
+  -- A unit with a request and its cost, and a whole-property cost recorded
+  -- against the unit. Deleting the unit cascades the request and its cost;
+  -- the units FK's SET NULL keeps the property cost with no unit.
+  begin
+    insert into public.units (id, owner_user_id, property_id, unit_number, rent_amount)
+    values (v_ua3, v_owner, v_pa1, 'A3', 900);
+    insert into public.maintenance_requests (id, owner_user_id, unit_id, tenant_id, title, description)
+    values (v_mra3, v_owner, v_ua3, v_ta, 'Roof', 'Roof leak');
+    insert into public.expenses (maintenance_request_id, amount, expense_date, vendor_name)
+    values (v_mra3, 80, current_date - 30, 'Roof Co');
+    insert into public.expenses (id, owner_user_id, property_id, unit_id, category, amount, expense_date, vendor_name)
+    values (v_eua3, v_owner, v_pa1, v_ua3, 'utilities', 40, current_date - 30, 'Unit Power Co');
+
+    delete from public.units where id = v_ua3;
+
+    select count(*) into v_rows from public.expenses e where e.maintenance_request_id = v_mra3;
+    insert into replay_expenses values ('unit-hard-delete',
+      jsonb_build_object('state', '00000', 'request_expenses', v_rows,
+        'property_expense_kept', exists (select 1 from public.expenses e where e.id = v_eua3),
+        'property_expense_unit_is_null',
+          exists (select 1 from public.expenses e where e.id = v_eua3 and e.unit_id is null)));
+  exception when others then
+    insert into replay_expenses values ('unit-hard-delete',
+      jsonb_build_object('state', SQLSTATE, 'request_expenses', null,
+        'property_expense_kept', null, 'property_expense_unit_is_null', null));
+  end;
+
+  -- The quota lookup charges a receipt with no storage owner to the
+  -- expense's owner (C-6).
+  begin
+    insert into replay_expenses values ('receipt-owner',
+      jsonb_build_object('state', '00000', 'is_owner_a',
+        public.storage_object_owner('tenant-documents', 'expense/' || v_epa || '/r.pdf')
+          is not distinct from v_owner));
+  exception when others then
+    insert into replay_expenses values ('receipt-owner',
+      jsonb_build_object('state', SQLSTATE, 'is_owner_a', null));
+  end;
+
+  -- A receipt whose expense is hard-deleted is an orphan; one on a live
+  -- expense is not.
+  begin
+    insert into public.expenses (id, owner_user_id, property_id, category, amount, expense_date, vendor_name)
+    values (v_etmp, v_owner, v_pa1, 'supplies', 5, current_date - 40, 'Throwaway Co');
+    insert into public.documents (id, entity_type, entity_id, owner_user_id, document_type, file_path, storage_url, title)
+    values
+      (v_doc_tmp, 'expense', v_etmp, v_owner, 'receipt',
+       'expense/' || v_etmp || '/t.pdf', 'expense/' || v_etmp || '/t.pdf', 'Throwaway receipt'),
+      (v_doc_live, 'expense', v_epa, v_owner, 'receipt',
+       'expense/' || v_epa || '/r.pdf', 'expense/' || v_epa || '/r.pdf', 'Insurance receipt');
+    delete from public.expenses where id = v_etmp;
+    perform public.cleanup_orphan_documents();
+    insert into replay_expenses values ('orphan-cleanup',
+      jsonb_build_object('state', '00000',
+        'orphan_kept', exists (select 1 from public.documents d where d.id = v_doc_tmp),
+        'live_kept', exists (select 1 from public.documents d where d.id = v_doc_live)));
+  exception when others then
+    insert into replay_expenses values ('orphan-cleanup',
+      jsonb_build_object('state', SQLSTATE, 'orphan_kept', null, 'live_kept', null));
+  end;
+end
+$$;
+
+-- -----------------------------------------------------------------------------
+-- The clamp (as postgres: expense_occurrence_date has no client grant). The
+-- anchor day, capped at each month's last day, computed from the start every
+-- time (never chained), as generate_lease_rent_charges clamps (D-13).
+-- -----------------------------------------------------------------------------
+do $$
+begin
+  begin
+    insert into replay_expenses values ('occurrence-dates', jsonb_build_object(
+      'state', '00000',
+      'monthly', (select string_agg(to_char(public.expense_occurrence_date('2026-01-31', 1, n), 'YYYY-MM-DD'), ',' order by n)
+                  from generate_series(0, 3) as n),
+      'quarterly', (select string_agg(to_char(public.expense_occurrence_date('2025-11-30', 3, n), 'YYYY-MM-DD'), ',' order by n)
+                    from generate_series(0, 2) as n),
+      'yearly', (select string_agg(to_char(public.expense_occurrence_date('2024-02-29', 12, n), 'YYYY-MM-DD'), ',' order by n)
+                 from generate_series(0, 2) as n)));
+  exception when others then
+    insert into replay_expenses values ('occurrence-dates', jsonb_build_object(
+      'state', SQLSTATE, 'monthly', null, 'quarterly', null, 'yearly', null));
+  end;
+end
+$$;
+
+-- -----------------------------------------------------------------------------
+-- Owner A: rules through the RPC and the table
+-- -----------------------------------------------------------------------------
+set local role authenticated;
+
+do $$
+declare
+  v_owner   uuid := current_setting('replay.owner_a')::uuid;
+  v_pa1     constant uuid := 'e4000000-0000-4000-8001-00000000a001';
+  v_pb      constant uuid := 'e4000000-0000-4000-8001-00000000b001';
+  v_rule    uuid;
+  v_rows    bigint;
+  v_months  text;
+  v_days    text;
+  v_next    date;
+begin
+  -- First date the 1st of the month two months back: three catch-up rows
+  -- (that month, last month, this month), next due the 1st of next month.
+  begin
+    v_rule := public.create_expense_recurrence(v_pa1, null, 'mortgage_interest', 'Chase', 1500, null,
+      'monthly', date_trunc('month', current_date - interval '2 months')::date, null, current_date);
+    perform set_config('replay.rule_catch_up', v_rule::text, true);
+    select count(*),
+      string_agg(((date_part('year', e.expense_date) - date_part('year', current_date)) * 12
+        + date_part('month', e.expense_date) - date_part('month', current_date))::int::text, ','
+        order by e.expense_date),
+      string_agg(date_part('day', e.expense_date)::int::text, ',' order by e.expense_date)
+    into v_rows, v_months, v_days
+    from public.expenses e where e.recurrence_id = v_rule;
+    select r.next_due_date into v_next from public.expense_recurrences r where r.id = v_rule;
+    insert into replay_expenses values ('create-catch-up', jsonb_build_object(
+      'state', '00000', 'rows', v_rows, 'months', v_months, 'days', v_days,
+      'next_due_month', ((date_part('year', v_next) - date_part('year', current_date)) * 12
+        + date_part('month', v_next) - date_part('month', current_date))::int,
+      'next_due_day', date_part('day', v_next)::int));
+  exception when others then
+    insert into replay_expenses values ('create-catch-up', jsonb_build_object(
+      'state', SQLSTATE, 'rows', null, 'months', null, 'days', null,
+      'next_due_month', null, 'next_due_day', null));
+  end;
+
+  -- A future first date: no rows, next due the first date.
+  begin
+    v_rule := public.create_expense_recurrence(v_pa1, null, 'insurance', 'Future Insurance Co', 300, null,
+      'monthly', current_date + 10, null, current_date);
+    perform set_config('replay.rule_future', v_rule::text, true);
+    select count(*) into v_rows from public.expenses e where e.recurrence_id = v_rule;
+    select r.next_due_date into v_next from public.expense_recurrences r where r.id = v_rule;
+    insert into replay_expenses values ('create-future', jsonb_build_object(
+      'state', '00000', 'rows', v_rows, 'next_due_offset', v_next - current_date));
+  exception when others then
+    insert into replay_expenses values ('create-future', jsonb_build_object(
+      'state', SQLSTATE, 'rows', null, 'next_due_offset', null));
+  end;
+
+  -- A first date 13 months back: past the 12-month cap.
+  begin
+    perform public.create_expense_recurrence(v_pa1, null, 'insurance', null, 100, null,
+      'monthly', (current_date - interval '13 months')::date, null, current_date);
+    insert into replay_expenses values ('create-cap', jsonb_build_object('state', '00000', 'message', null));
+  exception when others then
+    insert into replay_expenses values ('create-cap', jsonb_build_object('state', SQLSTATE, 'message', SQLERRM));
+  end;
+
+  -- Owner B's property.
+  begin
+    perform public.create_expense_recurrence(v_pb, null, 'insurance', null, 100, null,
+      'monthly', current_date, null, current_date);
+    insert into replay_expenses values ('create-cross-owner', jsonb_build_object('state', '00000', 'message', null));
+  exception when others then
+    insert into replay_expenses values ('create-cross-owner', jsonb_build_object('state', SQLSTATE, 'message', SQLERRM));
+  end;
+
+  -- The RPC is the only insert path (C-8).
+  begin
+    insert into public.expense_recurrences (owner_user_id, property_id, category, amount, frequency, start_date, next_due_date)
+    values (v_owner, v_pa1, 'insurance', 100, 'monthly', current_date, current_date);
+    insert into replay_expenses values ('direct-rule-insert', jsonb_build_object('state', '00000'));
+  exception when others then
+    insert into replay_expenses values ('direct-rule-insert', jsonb_build_object('state', SQLSTATE));
+  end;
+
+  -- The amount is editable; the frequency is not (column grant, C-8).
+  begin
+    update public.expense_recurrences set amount = 1600
+    where id = nullif(current_setting('replay.rule_catch_up', true), '')::uuid;
+    get diagnostics v_rows = row_count;
+    insert into replay_expenses values ('rule-update-amount', jsonb_build_object('state', '00000', 'rows', v_rows));
+  exception when others then
+    insert into replay_expenses values ('rule-update-amount', jsonb_build_object('state', SQLSTATE, 'rows', null));
+  end;
+
+  begin
+    update public.expense_recurrences set frequency = 'yearly'
+    where id = nullif(current_setting('replay.rule_catch_up', true), '')::uuid;
+    insert into replay_expenses values ('rule-update-frequency', jsonb_build_object('state', '00000'));
+  exception when others then
+    insert into replay_expenses values ('rule-update-frequency', jsonb_build_object('state', SQLSTATE));
+  end;
+
+  -- Stopping the future rule works; restarting it is refused (UI-14 in the
+  -- database). The catch-up rule stays active for the generator cases.
+  begin
+    update public.expense_recurrences set active = false
+    where id = nullif(current_setting('replay.rule_future', true), '')::uuid;
+    get diagnostics v_rows = row_count;
+  exception when others then
+    v_rows := null;
+  end;
+  begin
+    update public.expense_recurrences set active = true
+    where id = nullif(current_setting('replay.rule_future', true), '')::uuid;
+    insert into replay_expenses values ('rule-reactivate', jsonb_build_object(
+      'stop_rows', v_rows, 'state', '00000', 'message', null));
+  exception when others then
+    insert into replay_expenses values ('rule-reactivate', jsonb_build_object(
+      'stop_rows', v_rows, 'state', SQLSTATE, 'message', SQLERRM));
+  end;
+
+  -- The generator is service_role only.
+  begin
+    perform public.generate_recurring_expenses();
+    insert into replay_expenses values ('generator-auth', jsonb_build_object('state', '00000'));
+  exception when others then
+    insert into replay_expenses values ('generator-auth', jsonb_build_object('state', SQLSTATE));
+  end;
+end
+$$;
+
+reset role;
+
+-- -----------------------------------------------------------------------------
+-- anon: no EXECUTE on the RPC
+-- -----------------------------------------------------------------------------
+select set_config('request.jwt.claims', json_build_object('role', 'anon')::text, true) as ignored \gset
+set local role anon;
+
+do $$
+begin
+  begin
+    perform public.create_expense_recurrence('e4000000-0000-4000-8001-00000000a001'::uuid, null, 'insurance',
+      null, 100, null, 'monthly', current_date, null, current_date);
+    insert into replay_expenses values ('create-anon', jsonb_build_object('state', '00000'));
+  exception when others then
+    insert into replay_expenses values ('create-anon', jsonb_build_object('state', SQLSTATE));
+  end;
+end
+$$;
+
+reset role;
+
+-- -----------------------------------------------------------------------------
+-- Owner B against owner A's rule
+-- -----------------------------------------------------------------------------
+select set_config('request.jwt.claims', json_build_object('sub', :'owner_b', 'role', 'authenticated')::text, true) as ignored \gset
+set local role authenticated;
+
+do $$
+declare
+  v_owner_a uuid := current_setting('replay.owner_a')::uuid;
+  v_owner_b uuid := current_setting('replay.owner_b')::uuid;
+  v_pb      constant uuid := 'e4000000-0000-4000-8001-00000000b001';
+  v_rows    bigint;
+begin
+  begin
+    select count(*) into v_rows from public.expense_recurrences r where r.owner_user_id = v_owner_a;
+    insert into replay_expenses values ('b-select-rule', jsonb_build_object('state', '00000', 'rows', v_rows));
+  exception when others then
+    insert into replay_expenses values ('b-select-rule', jsonb_build_object('state', SQLSTATE, 'rows', null));
+  end;
+
+  -- Squatting A's next slot (recurrence_id, the 1st of next month) would make
+  -- the generator's ON CONFLICT DO NOTHING skip A's entry.
+  begin
+    insert into public.expenses (owner_user_id, property_id, category, amount, expense_date, recurrence_id)
+    values (v_owner_b, v_pb, 'insurance', 10,
+      date_trunc('month', current_date + interval '1 month')::date,
+      nullif(current_setting('replay.rule_catch_up', true), '')::uuid);
+    insert into replay_expenses values ('b-squat-recurrence', jsonb_build_object('state', '00000'));
+  exception when others then
+    insert into replay_expenses values ('b-squat-recurrence', jsonb_build_object('state', SQLSTATE));
+  end;
+end
+$$;
+
+reset role;
+
+-- -----------------------------------------------------------------------------
+-- The generator, as pg_cron runs it (postgres)
+-- -----------------------------------------------------------------------------
+do $$
+declare
+  v_rule   uuid := nullif(current_setting('replay.rule_catch_up', true), '')::uuid;
+  v_latest date := date_trunc('month', current_date)::date;
+  v_middle date := date_trunc('month', current_date - interval '1 month')::date;
+  v_first  integer;
+  v_second integer;
+  v_status text;
+  v_rows   bigint;
+  v_hard   bigint;
+  v_next   date;
+begin
+  -- The owner soft-deletes this month's entry and hard-deletes last month's;
+  -- next due is set back to this month's date. The generator works from next
+  -- due only, and the soft-deleted row still holds its slot (D-11), so
+  -- neither comes back.
+  begin
+    update public.expenses set status = 'inactive'
+    where recurrence_id = v_rule and expense_date = v_latest;
+    delete from public.expenses where recurrence_id = v_rule and expense_date = v_middle;
+    update public.expense_recurrences set next_due_date = v_latest where id = v_rule;
+    v_first := public.generate_recurring_expenses();
+    v_second := public.generate_recurring_expenses();
+    select e.status into v_status
+    from public.expenses e where e.recurrence_id = v_rule and e.expense_date = v_latest;
+    select count(*) into v_rows
+    from public.expenses e where e.recurrence_id = v_rule and e.expense_date = v_latest;
+    select count(*) into v_hard
+    from public.expenses e where e.recurrence_id = v_rule and e.expense_date = v_middle;
+    select r.next_due_date into v_next from public.expense_recurrences r where r.id = v_rule;
+    insert into replay_expenses values ('generator-no-resurrect', jsonb_build_object(
+      'state', '00000', 'first', v_first, 'second', v_second, 'status', v_status,
+      'rows_on_date', v_rows, 'hard_deleted_rows', v_hard,
+      'next_due_month', ((date_part('year', v_next) - date_part('year', current_date)) * 12
+        + date_part('month', v_next) - date_part('month', current_date))::int,
+      'next_due_day', date_part('day', v_next)::int));
+  exception when others then
+    insert into replay_expenses values ('generator-no-resurrect', jsonb_build_object(
+      'state', SQLSTATE, 'first', null, 'second', null, 'status', null,
+      'rows_on_date', null, 'hard_deleted_rows', null, 'next_due_month', null, 'next_due_day', null));
+  end;
+end
+$$;
+
+do $$
+declare
+  v_owner_a    uuid := current_setting('replay.owner_a')::uuid;
+  v_owner_b    uuid := current_setting('replay.owner_b')::uuid;
+  v_pa1        constant uuid := 'e4000000-0000-4000-8001-00000000a001';
+  v_pa2        constant uuid := 'e4000000-0000-4000-8001-00000000a002';
+  v_pb         constant uuid := 'e4000000-0000-4000-8001-00000000b001';
+  v_due        constant uuid := 'e4000000-0000-4000-8008-00000000a001';
+  v_stopped    constant uuid := 'e4000000-0000-4000-8008-00000000a002';
+  v_ended      constant uuid := 'e4000000-0000-4000-8008-00000000a003';
+  v_deleted    constant uuid := 'e4000000-0000-4000-8008-00000000a004';
+  v_lapsed     constant uuid := 'e4000000-0000-4000-8008-00000000b001';
+  v_two_back   date := date_trunc('month', current_date - interval '2 months')::date;
+  v_three_back date := date_trunc('month', current_date - interval '3 months')::date;
+  v_first      integer;
+  v_second     integer;
+begin
+  -- Five rules, all due since two months back: an active one, a stopped one,
+  -- one that ended before its next due date, one on a soft-deleted property,
+  -- and an active one of a lapsed owner (C-2: not skipped, as rent charges
+  -- are not).
+  begin
+    update public.properties set status = 'inactive' where id = v_pa2;
+    update public.users set subscription_status = 'canceled' where id = v_owner_b;
+    insert into public.expense_recurrences (id, owner_user_id, property_id, category, vendor_name, amount,
+                                            frequency, start_date, end_date, next_due_date, active)
+    values
+      (v_due,     v_owner_a, v_pa1, 'utilities', 'Due Power Co',        100, 'monthly', v_two_back,   null,             v_two_back, true),
+      (v_stopped, v_owner_a, v_pa1, 'utilities', 'Stopped Power Co',    100, 'monthly', v_two_back,   null,             v_two_back, false),
+      (v_ended,   v_owner_a, v_pa1, 'utilities', 'Ended Power Co',      100, 'monthly', v_three_back, v_three_back + 5, v_two_back, true),
+      (v_deleted, v_owner_a, v_pa2, 'utilities', 'Deleted Property Co', 100, 'monthly', v_two_back,   null,             v_two_back, true),
+      (v_lapsed,  v_owner_b, v_pb,  'insurance', 'Lapsed Owner Co',     100, 'monthly', v_two_back,   null,             v_two_back, true);
+    v_first := public.generate_recurring_expenses();
+    v_second := public.generate_recurring_expenses();
+    insert into replay_expenses values ('generator-catch-up', jsonb_build_object(
+      'state', '00000', 'first', v_first, 'second', v_second,
+      'active_rows', (select count(*) from public.expenses e where e.recurrence_id = v_due),
+      'stopped_rows', (select count(*) from public.expenses e where e.recurrence_id = v_stopped),
+      'ended_rows', (select count(*) from public.expenses e where e.recurrence_id = v_ended),
+      'inactive_property_rows', (select count(*) from public.expenses e where e.recurrence_id = v_deleted),
+      'lapsed_owner_rows', (select count(*) from public.expenses e where e.recurrence_id = v_lapsed)));
+    update public.users set subscription_status = 'active' where id = v_owner_b;
+  exception when others then
+    insert into replay_expenses values ('generator-catch-up', jsonb_build_object(
+      'state', SQLSTATE, 'first', null, 'second', null, 'active_rows', null, 'stopped_rows', null,
+      'ended_rows', null, 'inactive_property_rows', null, 'lapsed_owner_rows', null));
+  end;
+end
+$$;
+
+-- -----------------------------------------------------------------------------
+-- The catalog (as postgres): EXECUTE on every new function
+-- -----------------------------------------------------------------------------
+insert into replay_expenses
+select 'privileges-' || s.name,
+  case when to_regprocedure(s.sig) is null then jsonb_build_object('exists', false)
+  else jsonb_build_object(
+    'exists', true,
+    'public', has_function_privilege('public', to_regprocedure(s.sig), 'execute'),
+    'anon', has_function_privilege('anon', to_regprocedure(s.sig), 'execute'),
+    'authenticated', has_function_privilege('authenticated', to_regprocedure(s.sig), 'execute'),
+    'service_role', has_function_privilege('service_role', to_regprocedure(s.sig), 'execute'))
+  end
+from (values
+  ('create_expense_recurrence', 'public.create_expense_recurrence(uuid,uuid,text,text,numeric,text,text,date,date,date)'),
+  ('generate_recurring_expenses', 'public.generate_recurring_expenses()'),
+  ('expenses_derive_and_check', 'public.expenses_derive_and_check()'),
+  ('propagate_maintenance_unit_to_expenses', 'public.propagate_maintenance_unit_to_expenses()'),
+  ('expense_recurrences_check', 'public.expense_recurrences_check()'),
+  ('expenses_check_recurrence_owner', 'public.expenses_check_recurrence_owner()'),
+  ('expense_occurrence_date', 'public.expense_occurrence_date(date,integer,integer)')
+) as s(name, sig);
+
+-- -----------------------------------------------------------------------------
+-- The readers (EXP-06): each counts a property expense once, maintenance
+-- analytics counts it not at all, and a lease gets only its unit's costs
+-- (D-24). Before/after differences: see THE READERS CASE SUBTRACTS above.
+-- -----------------------------------------------------------------------------
+do $$
+declare
+  v_owner uuid := current_setting('replay.owner_a')::uuid;
+begin
+  begin
+    update public.properties set status = 'active' where id = 'e4000000-0000-4000-8001-00000000a002';
+    -- An active lease on UA1 whose dates cover the readers' day.
+    insert into public.leases (id, owner_user_id, unit_id, primary_tenant_id, start_date, end_date,
+                               rent_amount, security_deposit, lease_status)
+    values ('e4000000-0000-4000-8006-00000000a001', v_owner, 'e4000000-0000-4000-8002-00000000a001',
+            'e4000000-0000-4000-8003-00000000a001', current_date - 60, current_date + 300, 1000, 1000, 'active');
+  exception when others then
+    insert into replay_expenses values ('readers-once', jsonb_build_object(
+      'state', SQLSTATE, 'summary_total', null, 'summary_insurance', null, 'summary_utilities', null,
+      'overview_total', null, 'monthly', null, 'property_pa1', null, 'maintenance_total', null,
+      'maintenance_delta', null, 'lease_expenses', null, 'lease_rows', null));
+  end;
+end
+$$;
+
+select set_config('request.jwt.claims', json_build_object('sub', :'owner_a', 'role', 'authenticated')::text, true) as ignored \gset
+set local role authenticated;
+
+do $$
+declare
+  v_owner  uuid := current_setting('replay.owner_a')::uuid;
+  v_pa1    constant uuid := 'e4000000-0000-4000-8001-00000000a001';
+  v_pa2    constant uuid := 'e4000000-0000-4000-8001-00000000a002';
+  v_ua1    constant uuid := 'e4000000-0000-4000-8002-00000000a001';
+  v_ua2    constant uuid := 'e4000000-0000-4000-8002-00000000a002';
+  v_lease  constant text := 'e4000000-0000-4000-8006-00000000a001';
+  v_day    date := current_date - 10;
+  v_range  text := to_char(current_date - 10, 'YYYY-MM-DD') || '..' || to_char(current_date - 10, 'YYYY-MM-DD');
+  v_month  text := to_char(current_date - 10, 'YYYY-MM');
+  v_s0 jsonb; v_s1 jsonb;
+  v_o0 jsonb; v_o1 jsonb;
+  v_m0 jsonb; v_m1 jsonb;
+  v_a0 jsonb; v_a1 jsonb;
+  v_p0 numeric; v_p1 numeric;
+begin
+  if exists (select 1 from replay_expenses where label = 'readers-once') then
+    return;
+  end if;
+  begin
+    v_s0 := public.get_expense_summary(v_owner, v_day, v_day, current_date);
+    v_o0 := public.get_financial_overview(v_owner, v_day, v_day, current_date);
+    v_m0 := public.calculate_monthly_metrics(v_owner, current_date);
+    v_a0 := public.get_maintenance_analytics(v_owner, current_date);
+    select coalesce(sum(pp.total_expenses), 0) into v_p0
+    from public.get_property_performance_analytics(v_owner, v_pa1, v_range, null, current_date) pp;
+
+    -- A whole-property cost, a cost of the leased unit, and a cost of a unit
+    -- on the other property, all on the readers' day.
+    insert into public.expenses (owner_user_id, property_id, unit_id, category, amount, expense_date, vendor_name)
+    values
+      (v_owner, v_pa1, null,  'insurance', 1200, v_day, 'Readers Insurance Co'),
+      (v_owner, v_pa1, v_ua1, 'utilities',   75, v_day, 'Readers Power Co'),
+      (v_owner, v_pa2, v_ua2, 'supplies',    30, v_day, 'Readers Supply Co');
+
+    v_s1 := public.get_expense_summary(v_owner, v_day, v_day, current_date);
+    v_o1 := public.get_financial_overview(v_owner, v_day, v_day, current_date);
+    v_m1 := public.calculate_monthly_metrics(v_owner, current_date);
+    v_a1 := public.get_maintenance_analytics(v_owner, current_date);
+    select coalesce(sum(pp.total_expenses), 0) into v_p1
+    from public.get_property_performance_analytics(v_owner, v_pa1, v_range, null, current_date) pp;
+
+    insert into replay_expenses values ('readers-once', jsonb_build_object(
+      'state', '00000',
+      'summary_total', (v_s1->>'total_amount')::numeric - (v_s0->>'total_amount')::numeric,
+      'summary_insurance',
+        (select coalesce(sum((c->>'amount')::numeric), 0) from jsonb_array_elements(v_s1->'categories') c
+          where c->>'category' = 'insurance')
+        - (select coalesce(sum((c->>'amount')::numeric), 0) from jsonb_array_elements(v_s0->'categories') c
+          where c->>'category' = 'insurance'),
+      'summary_utilities',
+        (select coalesce(sum((c->>'amount')::numeric), 0) from jsonb_array_elements(v_s1->'categories') c
+          where c->>'category' = 'utilities')
+        - (select coalesce(sum((c->>'amount')::numeric), 0) from jsonb_array_elements(v_s0->'categories') c
+          where c->>'category' = 'utilities'),
+      'overview_total',
+        (v_o1->'overview'->>'total_expenses')::numeric - (v_o0->'overview'->>'total_expenses')::numeric,
+      'monthly',
+        (select coalesce(sum((m->>'expenses')::numeric), 0) from jsonb_array_elements(v_m1) m
+          where m->>'month' = v_month)
+        - (select coalesce(sum((m->>'expenses')::numeric), 0) from jsonb_array_elements(v_m0) m
+          where m->>'month' = v_month),
+      'property_pa1', v_p1 - v_p0,
+      -- Only the old-client row (50) is an active request-linked expense now.
+      'maintenance_total', (v_a1->>'total_cost')::numeric,
+      'maintenance_delta', (v_a1->>'total_cost')::numeric - (v_a0->>'total_cost')::numeric,
+      'lease_expenses',
+        (select sum((l->>'expenses')::numeric)
+         from jsonb_array_elements(v_o1->'lease_profitability'->'leases') l
+         where l->>'lease_id' = v_lease),
+      'lease_rows',
+        (select count(*)
+         from jsonb_array_elements(v_o1->'lease_profitability'->'leases') l
+         where l->>'lease_id' = v_lease)));
+  exception when others then
+    insert into replay_expenses values ('readers-once', jsonb_build_object(
+      'state', SQLSTATE, 'summary_total', null, 'summary_insurance', null, 'summary_utilities', null,
+      'overview_total', null, 'monthly', null, 'property_pa1', null, 'maintenance_total', null,
+      'maintenance_delta', null, 'lease_expenses', null, 'lease_rows', null));
+  end;
+end
+$$;
+
+reset role;
+
+select jsonb_object_agg(label, payload)::text from replay_expenses;
+
+rollback;
