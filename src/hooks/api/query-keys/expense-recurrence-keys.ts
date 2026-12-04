@@ -29,6 +29,7 @@ import { parseLocalYmd } from "#lib/formatters/date";
 import { handlePostgrestError } from "#lib/postgrest-error-handler";
 import { createClient } from "#lib/supabase/client";
 import { uuidSchema } from "#lib/validation/common";
+import { RECURRENCE_FIRST_DATE_CAP_MESSAGE } from "#lib/validation/expense-messages";
 import {
 	type ExpenseRecurrenceFormValues,
 	type ExpenseRecurrenceUpdateValues,
@@ -98,9 +99,6 @@ type CreateExpenseRecurrenceArgs =
 const RULE_SELECT =
 	"id, property_id, unit_id, category, vendor_name, amount, description, frequency, start_date, end_date, next_due_date, active, created_at, updated_at, properties(name, status), units(unit_number)";
 
-/** The server's 12-month cap on a new rule's first date (D-12). */
-const CAP_MESSAGE = "The first date can be at most 12 months ago.";
-
 /**
  * True for create_expense_recurrence's refusal of a first date more than 12
  * months before the owner's day (22023 with the cap message): the form
@@ -111,7 +109,7 @@ const CAP_MESSAGE = "The first date can be at most 12 months ago.";
 export function isRecurrenceCapError(error: unknown): boolean {
 	if (typeof error !== "object" || error === null) return false;
 	const { code, message } = error as { code?: unknown; message?: unknown };
-	return code === "22023" && message === CAP_MESSAGE;
+	return code === "22023" && message === RECURRENCE_FIRST_DATE_CAP_MESSAGE;
 }
 
 /** Whether a rule will still add entries: active and not past its last date. */

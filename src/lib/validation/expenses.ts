@@ -18,6 +18,10 @@ import {
 	requiredUuidSelectionSchema,
 	uuidSchema,
 } from "./common";
+import {
+	RECURRENCE_FIRST_DATE_CAP_MESSAGE,
+	RECURRENCE_LAST_DATE_ORDER_MESSAGE,
+} from "./expense-messages";
 
 /** A real calendar day as YYYY-MM-DD, or fails with `message`. */
 function ymdSchema(message: string) {
@@ -126,7 +130,7 @@ export function makeExpenseRecurrenceFormSchema(today: string) {
 	const earliest = subtractMonthsClampedYmd(today, RECURRENCE_BACKFILL_MONTHS);
 	const firstDateSchema = ymdSchema("Select the date of the expense").refine(
 		(value) => value >= earliest,
-		"The first date can be at most 12 months ago.",
+		RECURRENCE_FIRST_DATE_CAP_MESSAGE,
 	);
 	const datesSchema = z.object({
 		expense_date: firstDateSchema,
@@ -143,7 +147,7 @@ export function makeExpenseRecurrenceFormSchema(today: string) {
 				values.end_date === "" || values.end_date >= values.expense_date,
 			{
 				path: ["end_date"],
-				message: "The last date must be on or after the first date.",
+				message: RECURRENCE_LAST_DATE_ORDER_MESSAGE,
 				// Runs once both dates are valid, even while another field is invalid,
 				// unless a rule stopped the parse (`abort: true`, as an empty amount does).
 				when: (payload) => datesSchema.safeParse(payload.value).success,
@@ -185,7 +189,7 @@ export function makeExpenseRecurrenceUpdateFormSchema(startDate: string) {
 		(values) => values.end_date === "" || values.end_date >= startDate,
 		{
 			path: ["end_date"],
-			message: "The last date must be on or after the first date.",
+			message: RECURRENCE_LAST_DATE_ORDER_MESSAGE,
 			// Runs once the last date is valid, even while another field is
 			// invalid, unless a rule stopped the parse (`abort: true`).
 			when: (payload) => endDateOnly.safeParse(payload.value).success,

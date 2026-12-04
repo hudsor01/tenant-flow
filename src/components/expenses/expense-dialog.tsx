@@ -62,6 +62,10 @@ import { formatUnitLabel } from "#lib/formatters/unit-label";
 import { useAppForm } from "#lib/forms/form-hook";
 import { createLogger } from "#lib/frontend-logger";
 import {
+	RECURRENCE_DATE_TAKEN_MESSAGE,
+	RECURRENCE_FIRST_DATE_CAP_MESSAGE,
+} from "#lib/validation/expense-messages";
+import {
 	type ExpenseRecurrenceFormValues,
 	expenseFormSchema,
 	makeExpenseRecurrenceFormSchema,
@@ -79,11 +83,6 @@ import {
 } from "./expense-form-fields";
 
 const logger = createLogger({ component: "ExpenseDialog" });
-
-/** The inline copy for the two errors a field shows instead of a toast message. */
-const DATE_TAKEN_MESSAGE =
-	"Another entry of this recurring expense is already on that date.";
-const FIRST_DATE_CAP_MESSAGE = "The first date can be at most 12 months ago.";
 
 type ExpenseDialogMode =
 	| { mode: "standalone" }
@@ -319,9 +318,9 @@ function ExpenseForm({
 				// toast for them); every other failure got the mutation's one
 				// sanitized toast message. Either way, only log here.
 				const inline = isExpenseDateTaken(error)
-					? DATE_TAKEN_MESSAGE
+					? RECURRENCE_DATE_TAKEN_MESSAGE
 					: isRecurrenceCapError(error)
-						? FIRST_DATE_CAP_MESSAGE
+						? RECURRENCE_FIRST_DATE_CAP_MESSAGE
 						: null;
 				if (inline !== null) {
 					// The date's listener clears it on the next change.

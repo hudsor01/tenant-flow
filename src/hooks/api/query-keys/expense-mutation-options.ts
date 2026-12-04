@@ -30,6 +30,7 @@ import { requireOwnerUserId } from "#lib/require-owner-user-id";
 import { createClient } from "#lib/supabase/client";
 import { getCachedUser } from "#lib/supabase/get-cached-user";
 import { uuidSchema } from "#lib/validation/common";
+import { EXPENSE_RECURRENCE_DATE_KEY } from "#lib/validation/expense-messages";
 import { expenseFormSchema, optionalText } from "#lib/validation/expenses";
 import { parseInput } from "#lib/validation/parse-input";
 import { mutationKeys } from "../mutation-keys";
@@ -62,9 +63,6 @@ function expenseColumns(values: z.infer<typeof expenseFormSchema>) {
 	};
 }
 
-/** The unique index that holds one occurrence of a recurring expense per day. */
-const RECURRENCE_DATE_KEY = /unique constraint "expenses_recurrence_date_key"/;
-
 /**
  * True for the unique violation (23505) of `expenses_recurrence_date_key`:
  * an edit moved an entry of a recurring expense onto a day that already has
@@ -77,7 +75,7 @@ export function isExpenseDateTaken(error: unknown): boolean {
 	return (
 		code === "23505" &&
 		typeof message === "string" &&
-		RECURRENCE_DATE_KEY.test(message)
+		message.includes(`unique constraint "${EXPENSE_RECURRENCE_DATE_KEY}"`)
 	);
 }
 
