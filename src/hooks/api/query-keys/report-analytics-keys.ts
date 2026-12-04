@@ -87,7 +87,7 @@ export const reportAnalyticsQueries = {
 				const supabase = createClient();
 				const user = await getCachedUser();
 				if (!user) return { expenseBreakdown: [] };
-				// The period's expenses by vendor. The exports' revenue, net income
+				// The period's expenses by category. The exports' revenue, net income
 				// and cash flow come from the income statement and the cash flow
 				// (financialQueries), never get_dashboard_stats' scheduled rent.
 				const expenseResult = await supabase.rpc("get_expense_summary", {
