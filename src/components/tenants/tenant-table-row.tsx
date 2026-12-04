@@ -63,14 +63,14 @@ export function TenantTableRow({
 				isSelected && "bg-primary/5",
 			)}
 		>
-			<td className={cn(TENANT_COLUMN_CLASS.checkbox, "px-4")} role="cell">
+			<td className={cn(TENANT_COLUMN_CLASS.checkbox, "px-4 py-0")} role="cell">
 				<Checkbox
 					checked={isSelected}
 					onCheckedChange={() => onSelect(tenant.id)}
 					aria-label={`Select ${tenant.fullName}`}
 				/>
 			</td>
-			<td className={cn(TENANT_COLUMN_CLASS.name, "px-4")} role="cell">
+			<td className={cn(TENANT_COLUMN_CLASS.name, "px-4 py-0")} role="cell">
 				<button
 					onClick={() => onView(tenant.id)}
 					className="font-medium text-foreground hover:text-primary-text hover:underline transition-colors text-left truncate"
@@ -78,17 +78,17 @@ export function TenantTableRow({
 					{tenant.fullName}
 				</button>
 			</td>
-			<td className={cn(TENANT_COLUMN_CLASS.email, "px-4")} role="cell">
+			<td className={cn(TENANT_COLUMN_CLASS.email, "px-4 py-0")} role="cell">
 				<span className="text-sm text-muted-foreground truncate">
 					{tenant.email}
 				</span>
 			</td>
-			<td className={cn(TENANT_COLUMN_CLASS.phone, "px-4")} role="cell">
+			<td className={cn(TENANT_COLUMN_CLASS.phone, "px-4 py-0")} role="cell">
 				<span className="text-sm text-muted-foreground truncate">
 					{tenant.phone ? formatPhone(tenant.phone) : "—"}
 				</span>
 			</td>
-			<td className={cn(TENANT_COLUMN_CLASS.property, "px-4")} role="cell">
+			<td className={cn(TENANT_COLUMN_CLASS.property, "px-4 py-0")} role="cell">
 				{tenant.currentProperty ? (
 					<div className="text-left min-w-0">
 						<p className="mb-0 text-sm text-foreground truncate">
@@ -104,10 +104,10 @@ export function TenantTableRow({
 					<span className="text-sm text-muted-foreground">—</span>
 				)}
 			</td>
-			<td className={cn(TENANT_COLUMN_CLASS.status, "px-4")} role="cell">
+			<td className={cn(TENANT_COLUMN_CLASS.status, "px-4 py-0")} role="cell">
 				<TenantLeaseStatusBadge status={tenant.leaseStatus} />
 			</td>
-			<td className={cn(TENANT_COLUMN_CLASS.lease, "px-4")} role="cell">
+			<td className={cn(TENANT_COLUMN_CLASS.lease, "px-4 py-0")} role="cell">
 				{tenant.leaseStatus === "active" && leaseId ? (
 					<Button
 						variant="ghost"
@@ -122,7 +122,7 @@ export function TenantTableRow({
 					<span className="text-sm text-muted-foreground">—</span>
 				)}
 			</td>
-			<td className={cn(TENANT_COLUMN_CLASS.actions, "px-4")} role="cell">
+			<td className={cn(TENANT_COLUMN_CLASS.actions, "px-4 py-0")} role="cell">
 				{/* One "more" menu per row, as the units table's rows have (QA
 				    2026-11-29 F34: a pencil and a trash icon here, a menu
 				    there). Its button names its tenant ("Actions for Jane Doe",

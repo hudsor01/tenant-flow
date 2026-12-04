@@ -60,7 +60,10 @@ export function PropertyTableRow({
 				isSelected && "bg-primary/5",
 			)}
 		>
-			<td className={cn(PROPERTY_COLUMN_CLASS.checkbox, "px-4")} role="cell">
+			<td
+				className={cn(PROPERTY_COLUMN_CLASS.checkbox, "px-4 py-0")}
+				role="cell"
+			>
 				<Checkbox
 					aria-label={`Select ${property.name}`}
 					checked={isSelected}
@@ -68,7 +71,10 @@ export function PropertyTableRow({
 				/>
 			</td>
 			{isColumnVisible("property") && (
-				<td className={cn(PROPERTY_COLUMN_CLASS.property, "px-4")} role="cell">
+				<td
+					className={cn(PROPERTY_COLUMN_CLASS.property, "px-4 py-0")}
+					role="cell"
+				>
 					<div className="flex items-center gap-3 min-w-0">
 						<div className="w-10 h-10 rounded-sm overflow-hidden bg-muted shrink-0">
 							{property.imageUrl ? (
@@ -105,7 +111,10 @@ export function PropertyTableRow({
 				</td>
 			)}
 			{isColumnVisible("address") && (
-				<td className={cn(PROPERTY_COLUMN_CLASS.address, "px-4")} role="cell">
+				<td
+					className={cn(PROPERTY_COLUMN_CLASS.address, "px-4 py-0")}
+					role="cell"
+				>
 					<div className="flex items-center gap-1.5 text-sm text-muted-foreground min-w-0">
 						<MapPin className="w-3.5 h-3.5 shrink-0" />
 						<span className="truncate">
@@ -115,14 +124,20 @@ export function PropertyTableRow({
 				</td>
 			)}
 			{isColumnVisible("units") && (
-				<td className={cn(PROPERTY_COLUMN_CLASS.units, "px-4")} role="cell">
+				<td
+					className={cn(PROPERTY_COLUMN_CLASS.units, "px-4 py-0")}
+					role="cell"
+				>
 					<span className="text-sm font-medium text-foreground">
 						{property.occupiedUnits}/{property.totalUnits}
 					</span>
 				</td>
 			)}
 			{isColumnVisible("occupancy") && (
-				<td className={cn(PROPERTY_COLUMN_CLASS.occupancy, "px-4")} role="cell">
+				<td
+					className={cn(PROPERTY_COLUMN_CLASS.occupancy, "px-4 py-0")}
+					role="cell"
+				>
 					<div className="flex items-center gap-2">
 						<div className="w-16 h-2 bg-muted rounded-full overflow-hidden">
 							<div
@@ -145,7 +160,10 @@ export function PropertyTableRow({
 				</td>
 			)}
 			{isColumnVisible("status") && (
-				<td className={cn(PROPERTY_COLUMN_CLASS.status, "px-4")} role="cell">
+				<td
+					className={cn(PROPERTY_COLUMN_CLASS.status, "px-4 py-0")}
+					role="cell"
+				>
 					{/* B-04: occupancy from occupied/total units, the dashboard's
 					    badge. "Full" showed whenever no unit was available or in
 					    maintenance: at zero units, or with a reserved one. */}
@@ -167,13 +185,19 @@ export function PropertyTableRow({
 				</td>
 			)}
 			{isColumnVisible("revenue") && (
-				<td className={cn(PROPERTY_COLUMN_CLASS.revenue, "px-4")} role="cell">
+				<td
+					className={cn(PROPERTY_COLUMN_CLASS.revenue, "px-4 py-0")}
+					role="cell"
+				>
 					<span className="text-sm font-medium text-success-text">
 						{formatCurrency(property.monthlyRevenue)}
 					</span>
 				</td>
 			)}
-			<td className={cn(PROPERTY_COLUMN_CLASS.actions, "px-4")} role="cell">
+			<td
+				className={cn(PROPERTY_COLUMN_CLASS.actions, "px-4 py-0")}
+				role="cell"
+			>
 				<div className="flex items-center justify-end gap-1">
 					<Tooltip>
 						<TooltipTrigger asChild>

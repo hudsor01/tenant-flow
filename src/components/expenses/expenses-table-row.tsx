@@ -81,10 +81,10 @@ export function ExpensesTableRow({
 			style={getVirtualRowStyle(virtualRow)}
 			className={cn(VIRTUAL_ROW_CLASS, "hover:bg-muted/50 transition-colors")}
 		>
-			<td className={cn(EXPENSE_COLUMN_CLASS.date, "px-4")} role="cell">
+			<td className={cn(EXPENSE_COLUMN_CLASS.date, "px-4 py-0")} role="cell">
 				<span className="text-sm text-foreground">{date}</span>
 			</td>
-			<td className={cn(EXPENSE_COLUMN_CLASS.expense, "px-4")} role="cell">
+			<td className={cn(EXPENSE_COLUMN_CLASS.expense, "px-4 py-0")} role="cell">
 				<div className="min-w-0 flex-1">
 					<div className="flex min-w-0 items-center">
 						{/* The visible text leads the name (label in name); the date
@@ -117,7 +117,10 @@ export function ExpensesTableRow({
 					</div>
 				</div>
 			</td>
-			<td className={cn(EXPENSE_COLUMN_CLASS.property, "px-4")} role="cell">
+			<td
+				className={cn(EXPENSE_COLUMN_CLASS.property, "px-4 py-0")}
+				role="cell"
+			>
 				<div className="min-w-0">
 					<div className="truncate text-sm text-foreground">{property}</div>
 					<div className="truncate text-xs text-muted-foreground">
@@ -125,17 +128,20 @@ export function ExpensesTableRow({
 					</div>
 				</div>
 			</td>
-			<td className={cn(EXPENSE_COLUMN_CLASS.category, "px-4")} role="cell">
+			<td
+				className={cn(EXPENSE_COLUMN_CLASS.category, "px-4 py-0")}
+				role="cell"
+			>
 				<span className="truncate text-sm text-muted-foreground">
 					{expenseCategoryLabel(expense.category)}
 				</span>
 			</td>
-			<td className={cn(EXPENSE_COLUMN_CLASS.amount, "px-4")} role="cell">
+			<td className={cn(EXPENSE_COLUMN_CLASS.amount, "px-4 py-0")} role="cell">
 				<span className="text-sm font-medium tabular-nums text-foreground">
 					{amount}
 				</span>
 			</td>
-			<td className={cn(EXPENSE_COLUMN_CLASS.actions, "px-4")} role="cell">
+			<td className={cn(EXPENSE_COLUMN_CLASS.actions, "px-4 py-0")} role="cell">
 				{/* A confirmed delete's focus is the page's (useDeleteFocusReturn,
 				    C-01): the menu leaves with the row. */}
 				<DropdownMenu>
