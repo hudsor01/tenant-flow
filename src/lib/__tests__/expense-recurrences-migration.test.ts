@@ -22,6 +22,10 @@
  * - T-66.4-17: anonymize_deleted_user is production's body plus the one
  *   statement that stops the departing owner's rules, under the same header
  *   (CREATE OR REPLACE keeps production's ACL).
+ * - Property hard delete: expense_recurrences_check returns an UPDATE that
+ *   keeps property_id unchecked when the property is gone, before its
+ *   ownership check, so the units cascade's set null on a unit-linked rule
+ *   cannot fail the delete; any other write is still checked.
  * - The MCP apply decodes `\uXXXX` text, so the file stays pure ASCII.
  * Planted negatives prove each check reports its defect.
  *
@@ -241,6 +245,45 @@ function anonymizeDefects(sql: string, baselineSql: string): string[] {
 	return defects;
 }
 
+/**
+ * The vanished-property return: an UPDATE that keeps property_id, whose
+ * property no longer exists, mid-cascade.
+ */
+const VANISHED_PROPERTY_RETURN =
+	"if new.property_id = old.property_id and not exists (select 1 from public.properties p where p.id = new.property_id) then return new; end if;";
+
+/**
+ * Every defect in expense_recurrences_check's vanished-property return
+ * (comment-free, normalised body): it must exist once, inside the UPDATE
+ * branch, and before the ownership check.
+ */
+function vanishedPropertyDefects(sql: string): string[] {
+	const code = normalise(
+		withoutComments(fn(sql, "expense_recurrences_check").body),
+	).toLowerCase();
+	const guardAt = code.indexOf(VANISHED_PROPERTY_RETURN);
+	const updateAt = code.indexOf("if tg_op = 'update' then");
+	const ownershipAt = code.indexOf(
+		"and p.owner_user_id = new.owner_user_id) then raise exception 'access denied'",
+	);
+	if (ownershipAt === -1) return ["the ownership check is missing"];
+	if (guardAt === -1) {
+		return ["no vanished-property return on an update that keeps property_id"];
+	}
+	const defects: string[] = [];
+	if (code.split(VANISHED_PROPERTY_RETURN).length - 1 !== 1) {
+		defects.push("the vanished-property return appears more than once");
+	}
+	const updateEnd = code.indexOf("end if; end if;", updateAt);
+	if (updateAt === -1 || guardAt < updateAt || guardAt > updateEnd) {
+		defects.push("the vanished-property return is outside the UPDATE branch");
+	}
+	if (guardAt > ownershipAt) {
+		defects.push("the vanished-property return follows the ownership check");
+	}
+	return defects;
+}
+
 /** create_expense_recurrence's guard order (comment-free body). */
 function rpcDefects(sql: string): string[] {
 	const code = withoutComments(
@@ -315,6 +358,10 @@ describe("expense recurrences migration (M2)", () => {
 		);
 	});
 
+	it("lets a property hard delete clear a rule's unit, and checks every other write", () => {
+		expect(vanishedPropertyDefects(sql)).toEqual([]);
+	});
+
 	it("is pure ASCII", () => {
 		const nonAscii = [...sql].filter((ch) => (ch.codePointAt(0) ?? 0) > 0x7f);
 		expect(nonAscii).toEqual([]);
@@ -384,6 +431,42 @@ describe("expense recurrences migration (M2)", () => {
 			const planted = plant(DEACTIVATE_RULES, "");
 			expect(anonymizeDefects(planted, anonymizeBaseline)).toEqual([
 				"deactivation statement appears 0 times",
+			]);
+		});
+
+		it("a rule check with no vanished-property return", () => {
+			const planted = plant(
+				/\n\s*if new\.property_id = old\.property_id\n[^\n]*\n\s*return new;\n\s*end if;\n/,
+				"\n",
+			);
+			expect(vanishedPropertyDefects(planted)).toEqual([
+				"no vanished-property return on an update that keeps property_id",
+			]);
+		});
+
+		it("a vanished-property return that also skips a moved property", () => {
+			const planted = plant(
+				"if new.property_id = old.property_id\n       and ",
+				"if ",
+			);
+			expect(vanishedPropertyDefects(planted)).toEqual([
+				"no vanished-property return on an update that keeps property_id",
+			]);
+		});
+
+		it("a vanished-property return after the ownership check", () => {
+			const body = fn(sql, "expense_recurrences_check").body;
+			const block = body.match(
+				/\n\s*if new\.property_id = old\.property_id\n[^\n]*\n\s*return new;\n\s*end if;\n/,
+			)?.[0];
+			expect(block).toBeDefined();
+			const moved = body
+				.replace(block as string, "\n")
+				.replace(/(\n\s*return new;\nend;)/, `${block as string}$1`);
+			expect(moved).not.toBe(body);
+			expect(vanishedPropertyDefects(sql.replace(body, moved))).toEqual([
+				"the vanished-property return is outside the UPDATE branch",
+				"the vanished-property return follows the ownership check",
 			]);
 		});
 

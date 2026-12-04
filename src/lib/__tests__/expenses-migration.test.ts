@@ -15,8 +15,14 @@
  *   neither dropped nor altered (comments may name it).
  * - D-07: every policy the file creates keys on `(select auth.uid())`, never
  *   a bare `auth.uid()` (re-evaluated per row).
+ * - Property hard delete: expenses_derive_and_check returns an UPDATE that
+ *   keeps property_id unchecked when the property is gone, before its
+ *   ownership check, so a units or rule cascade's set null cannot fail the
+ *   delete (deferred-items.md); an INSERT, or an UPDATE that changes
+ *   property_id, is still checked.
  * - The MCP apply decodes `\uXXXX` text, so the file stays pure ASCII.
- * Planted negatives prove the order check reports each reordering.
+ * Planted negatives prove the order check reports each reordering and the
+ * vanished-property check each misplaced or widened return.
  *
  * The file is found by suffix, not version: plan 13 renames it to its
  * production version. A later migration that replaces M1's trigger or
@@ -55,6 +61,60 @@ function withoutComments(sql: string): string {
 		.split("\n")
 		.filter((line) => !line.trimStart().startsWith("--"))
 		.join("\n");
+}
+
+/** Collapse whitespace runs and drop whitespace just inside parentheses. */
+function normalise(sql: string): string {
+	return sql
+		.replace(/\s+/g, " ")
+		.replace(/\(\s+/g, "(")
+		.replace(/\s+\)/g, ")")
+		.trim();
+}
+
+/** The `$function$ ... $function$` body of `create function public.<name>()`. */
+function functionBody(sql: string, name: string): string {
+	const from = sql.indexOf(`create function public.${name}()`);
+	const open = sql.indexOf("$function$", from);
+	const close = sql.indexOf("$function$", open + 1);
+	if (from === -1 || open === -1 || close === -1) {
+		throw new Error(`${name}: no $function$ body`);
+	}
+	return sql.slice(open + "$function$".length, close);
+}
+
+/**
+ * The vanished-property return: an UPDATE that keeps property_id, whose
+ * property no longer exists, mid-cascade.
+ */
+const VANISHED_PROPERTY_RETURN =
+	"if tg_op = 'update' then if new.property_id = old.property_id and not exists (select 1 from public.properties p where p.id = new.property_id) then return new; end if; end if;";
+
+/**
+ * Every defect in expenses_derive_and_check's vanished-property return
+ * (comment-free, normalised body): it must exist once, gated on UPDATE and an
+ * unchanged property_id, and come before the ownership check.
+ */
+function vanishedPropertyDefects(sql: string): string[] {
+	const code = normalise(
+		withoutComments(functionBody(sql, "expenses_derive_and_check")),
+	).toLowerCase();
+	const guardAt = code.indexOf(VANISHED_PROPERTY_RETURN);
+	const ownershipAt = code.indexOf(
+		"and p.owner_user_id = new.owner_user_id) then raise exception 'cannot record an expense on a property owned by a different account'",
+	);
+	if (ownershipAt === -1) return ["the ownership check is missing"];
+	if (guardAt === -1) {
+		return ["no vanished-property return on an update that keeps property_id"];
+	}
+	const defects: string[] = [];
+	if (code.split(VANISHED_PROPERTY_RETURN).length - 1 !== 1) {
+		defects.push("the vanished-property return appears more than once");
+	}
+	if (guardAt > ownershipAt) {
+		defects.push("the vanished-property return follows the ownership check");
+	}
+	return defects;
 }
 
 function firstIndex(sql: string, pattern: RegExp): number {
@@ -201,8 +261,65 @@ describe("M1 (_expenses_any_property_cost.sql)", () => {
 		expect(bare).toBe(wrapped);
 	});
 
+	it("lets a property hard delete update its expenses, and checks every other write", () => {
+		expect(vanishedPropertyDefects(sql)).toEqual([]);
+	});
+
 	it("is pure ASCII", () => {
 		const nonAscii = [...sql].filter((ch) => (ch.codePointAt(0) ?? 0) > 127);
 		expect(nonAscii).toEqual([]);
+	});
+
+	describe("the vanished-property check reports each planted defect", () => {
+		const body = functionBody(sql, "expenses_derive_and_check");
+		const block = body.match(
+			/\n\s*-- OLD is read only on UPDATE\.\n\s*if tg_op = 'UPDATE' then\n\s*if new\.property_id = old\.property_id\n[^\n]*\n\s*return new;\n\s*end if;\n\s*end if;\n/,
+		)?.[0];
+
+		function planted(next: string): string {
+			expect(next).not.toBe(body);
+			return sql.replace(body, next);
+		}
+
+		it("finds the return block it plants against", () => {
+			expect(block).toBeDefined();
+		});
+
+		it("a trigger with no vanished-property return", () => {
+			expect(
+				vanishedPropertyDefects(planted(body.replace(block as string, "\n"))),
+			).toEqual([
+				"no vanished-property return on an update that keeps property_id",
+			]);
+		});
+
+		it("a return that also skips an UPDATE moving the expense to another property", () => {
+			const widened = body.replace(
+				"if new.property_id = old.property_id\n       and ",
+				"if ",
+			);
+			expect(vanishedPropertyDefects(planted(widened))).toEqual([
+				"no vanished-property return on an update that keeps property_id",
+			]);
+		});
+
+		it("a return that also skips an INSERT", () => {
+			const insert = body.replace(
+				"if tg_op = 'UPDATE' then\n    if new.property_id",
+				"if tg_op in ('INSERT', 'UPDATE') then\n    if new.property_id",
+			);
+			expect(vanishedPropertyDefects(planted(insert))).toEqual([
+				"no vanished-property return on an update that keeps property_id",
+			]);
+		});
+
+		it("a return after the ownership check", () => {
+			const moved = body
+				.replace(block as string, "\n")
+				.replace(/(\n\s*return new;\nend;)/, `${block as string}$1`);
+			expect(vanishedPropertyDefects(planted(moved))).toEqual([
+				"the vanished-property return follows the ownership check",
+			]);
+		});
 	});
 });

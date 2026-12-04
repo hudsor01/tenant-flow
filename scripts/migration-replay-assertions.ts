@@ -2717,6 +2717,13 @@ function refusedExpenseWrite(
  * active request-linked expense) and the new lease's attributed expenses (its
  * unit's 75 only, D-24).
  *
+ * property-hard-delete seeds three expenses on a property (a request cost, a
+ * unit-linked cost and a unit-linked rule's one generated entry) and must
+ * delete it, its rule and all three. property-vanished-update is the
+ * cascade's leaf in every trigger order: an expense and a rule whose property
+ * is gone take a SET NULL (00000), and neither may move to owner B's
+ * property (42501); the block then undoes itself (orphans_undone).
+ *
  * generator-catch-up's first run is 6: three for the due rule and three for
  * the lapsed owner's rule (C-2: the cron skips no lapsed owner, as rent
  * charges do not), none for the stopped, the ended and the
@@ -2788,6 +2795,21 @@ const EXPECTED_EXPENSES: Readonly<
 		request_expenses: 0,
 		property_expense_kept: true,
 		property_expense_unit_is_null: true,
+	},
+	"property-hard-delete": {
+		state: "00000",
+		generated: 1,
+		seeded_expenses: 3,
+		expenses_left: 0,
+		rules_left: 0,
+	},
+	"property-vanished-update": {
+		state: "00000",
+		expense_state: "00000",
+		rule_state: "00000",
+		expense_move_state: "42501",
+		rule_move_state: "42501",
+		orphans_undone: true,
 	},
 	"receipt-upload-a": { state: "00000", visible: 1 },
 	"receipt-upload-b": { state: "42501" },
@@ -2962,6 +2984,6 @@ export function assertExpenses(raw: string): AssertionResult {
 	return {
 		ok: true,
 		message:
-			"an authenticated owner records a property expense with no request, and the deployed client's maintenance insert is derived (owner, property, unit, category repairs); cross-owner properties, units and requests, a zero amount and an unknown category are refused by the guard meant for each; owner B can neither read, change, delete nor link to owner A's expenses, receipts or rules, and a lapsed owner is refused; a moved request moves its costs and a deleted unit keeps a whole-property cost; receipts upload under expense/<id>/ for the owner only, are charged to the owner and are cleaned up with their expense; recurrences clamp to the month's end, catch up to the owner's day within 12 months, generate when due for every owner (lapsed ones included) and never re-create a deleted entry; the client can neither insert a rule, change its schedule, restart it nor run the generator; each reader counts a property expense once, maintenance spend not at all, and a lease only its unit's costs; every new function's EXECUTE grants are as written",
+			"an authenticated owner records a property expense with no request, and the deployed client's maintenance insert is derived (owner, property, unit, category repairs); cross-owner properties, units and requests, a zero amount and an unknown category are refused by the guard meant for each; owner B can neither read, change, delete nor link to owner A's expenses, receipts or rules, and a lapsed owner is refused; a moved request moves its costs, a deleted unit keeps a whole-property cost, and a hard-deleted property takes its expenses and rules with it whatever order its cascades run in; receipts upload under expense/<id>/ for the owner only, are charged to the owner and are cleaned up with their expense; recurrences clamp to the month's end, catch up to the owner's day within 12 months, generate when due for every owner (lapsed ones included) and never re-create a deleted entry; the client can neither insert a rule, change its schedule, restart it nor run the generator; each reader counts a property expense once, maintenance spend not at all, and a lease only its unit's costs; every new function's EXECUTE grants are as written",
 	};
 }

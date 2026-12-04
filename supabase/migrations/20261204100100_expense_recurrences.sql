@@ -196,6 +196,13 @@ create trigger set_expense_recurrences_updated_at
 -- b. The property must be owned by the rule's owner (42501), for the RPC, the
 --    generator and a postgres write alike.
 -- c. A unit must be on the rule's property (23514).
+-- d. An UPDATE that keeps property_id when that property no longer exists
+--    returns the row unchecked: hard-deleting a property can run the units
+--    cascade before this table's property cascade, and the units FK's set
+--    null then updates a unit-linked rule after the property row is gone (b
+--    would raise 42501 and fail the whole delete). The property's own cascade
+--    then deletes the rule. Outside a cascade the FK guarantees the property
+--    exists; an INSERT or an UPDATE that changes property_id gets b and c.
 -- SECURITY DEFINER so the property and unit can be read whatever RLS allows
 -- the caller; it compares with NEW.owner_user_id, never the caller.
 create function public.expense_recurrences_check()
@@ -211,6 +218,11 @@ begin
       raise exception 'A stopped recurring expense cannot be restarted'
         using errcode = '42501',
           detail = 'Add a new recurring expense instead.';
+    end if;
+
+    if new.property_id = old.property_id
+       and not exists (select 1 from public.properties p where p.id = new.property_id) then
+      return new;
     end if;
   end if;
 

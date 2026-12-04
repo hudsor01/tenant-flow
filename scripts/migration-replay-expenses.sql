@@ -37,6 +37,11 @@
 --     request, a whole-property cost on it keeps the row with no unit), the
 --     receipt's storage owner, and the orphan cleanup of a receipt whose
 --     expense is gone;
+--   - as postgres: a property hard delete with a unit, a request cost, a
+--     unit-linked cost and a unit-linked rule with one generated entry
+--     (nothing of the property is left), and the cascade's leaf in every
+--     trigger order: an expense and a rule whose property is gone take a
+--     cascade's SET NULL, and neither may move to another owner's property;
 --   - the recurrences: occurrence dates for a day-31 monthly, a day-30
 --     quarterly and a leap-day yearly rule (as postgres); as A, a rule
 --     starting two months back (three catch-up rows), one starting in ten
@@ -448,6 +453,136 @@ begin
   exception when others then
     insert into replay_expenses values ('orphan-cleanup',
       jsonb_build_object('state', SQLSTATE, 'orphan_kept', null, 'live_kept', null));
+  end;
+end
+$$;
+
+-- -----------------------------------------------------------------------------
+-- As postgres: a property hard delete, and its cascade's leaf in either order
+-- -----------------------------------------------------------------------------
+-- Hard-deleting a property fires one cascade per child foreign key, in
+-- trigger-name order (the constraint OIDs decide it), each cascade's own
+-- cascades first. When the units cascade runs before expenses' and
+-- expense_recurrences' property cascades, the units FK's SET NULL updates a
+-- unit-linked expense and a unit-linked rule after the property row is gone;
+-- when the rule cascade runs first, the rule FK's SET NULL updates its
+-- entries. property-hard-delete runs whichever order this database has.
+-- property-vanished-update runs the leaf of every order: it deletes a
+-- property with session_replication_role = replica (no trigger, RI cascade
+-- included, fires), updates the orphans as a cascade would, then undoes it
+-- all by raising inside its own block. An UPDATE that moves a row to another
+-- property must still be checked.
+do $$
+declare
+  v_owner        uuid := current_setting('replay.owner_a')::uuid;
+  v_pa3          constant uuid := 'e4000000-0000-4000-8001-00000000a003';
+  v_pa4          constant uuid := 'e4000000-0000-4000-8001-00000000a004';
+  v_pb           constant uuid := 'e4000000-0000-4000-8001-00000000b001';
+  v_ua4          constant uuid := 'e4000000-0000-4000-8002-00000000a004';
+  v_ua5          constant uuid := 'e4000000-0000-4000-8002-00000000a005';
+  v_ta           constant uuid := 'e4000000-0000-4000-8003-00000000a001';
+  v_mra4         constant uuid := 'e4000000-0000-4000-8004-00000000a004';
+  v_eua4         constant uuid := 'e4000000-0000-4000-8005-00000000a004';
+  v_eua5         constant uuid := 'e4000000-0000-4000-8005-00000000a005';
+  v_rule4        constant uuid := 'e4000000-0000-4000-8008-00000000a005';
+  v_rule5        constant uuid := 'e4000000-0000-4000-8008-00000000a006';
+  v_month        date := date_trunc('month', current_date)::date;
+  v_seeded       bigint;
+  v_generated    bigint;
+  v_expense      text;
+  v_rule         text;
+  v_expense_move text;
+  v_rule_move    text;
+begin
+  -- A property with a unit, a request on the unit and its cost, a
+  -- whole-property cost recorded against the unit, and a unit-linked monthly
+  -- rule with this month's entry generated.
+  begin
+    insert into public.properties (id, owner_user_id, name, address_line1, city, state, postal_code, property_type)
+    values (v_pa3, v_owner, 'Expense A3', '4 Expense St', 'Austin', 'TX', '78701', 'SINGLE_FAMILY');
+    insert into public.units (id, owner_user_id, property_id, unit_number, rent_amount)
+    values (v_ua4, v_owner, v_pa3, 'A4', 900);
+    insert into public.maintenance_requests (id, owner_user_id, unit_id, tenant_id, title, description)
+    values (v_mra4, v_owner, v_ua4, v_ta, 'Gutter', 'Gutter leak');
+    insert into public.expenses (maintenance_request_id, amount, expense_date, vendor_name)
+    values (v_mra4, 60, current_date - 30, 'Gutter Co');
+    insert into public.expenses (id, owner_user_id, property_id, unit_id, category, amount, expense_date, vendor_name)
+    values (v_eua4, v_owner, v_pa3, v_ua4, 'utilities', 45, current_date - 30, 'Unit Water Co');
+    insert into public.expense_recurrences (id, owner_user_id, property_id, unit_id, category, vendor_name, amount,
+                                            frequency, start_date, next_due_date, active)
+    values (v_rule4, v_owner, v_pa3, v_ua4, 'utilities', 'Rule Water Co', 30, 'monthly', v_month, v_month, true);
+    perform public.generate_recurring_expenses();
+    select count(*) into v_generated from public.expenses e where e.recurrence_id = v_rule4;
+    select count(*) into v_seeded from public.expenses e where e.property_id = v_pa3;
+
+    delete from public.properties where id = v_pa3;
+
+    insert into replay_expenses values ('property-hard-delete', jsonb_build_object(
+      'state', '00000', 'generated', v_generated, 'seeded_expenses', v_seeded,
+      'expenses_left', (select count(*) from public.expenses e where e.property_id = v_pa3),
+      'rules_left', (select count(*) from public.expense_recurrences r where r.property_id = v_pa3)));
+  exception when others then
+    insert into replay_expenses values ('property-hard-delete', jsonb_build_object(
+      'state', SQLSTATE, 'generated', null, 'seeded_expenses', null,
+      'expenses_left', null, 'rules_left', null));
+  end;
+
+  begin
+    begin
+      insert into public.properties (id, owner_user_id, name, address_line1, city, state, postal_code, property_type)
+      values (v_pa4, v_owner, 'Expense A4', '5 Expense St', 'Austin', 'TX', '78701', 'SINGLE_FAMILY');
+      insert into public.units (id, owner_user_id, property_id, unit_number, rent_amount)
+      values (v_ua5, v_owner, v_pa4, 'A5', 900);
+      insert into public.expenses (id, owner_user_id, property_id, unit_id, category, amount, expense_date, vendor_name)
+      values (v_eua5, v_owner, v_pa4, v_ua5, 'utilities', 45, current_date - 30, 'Orphan Water Co');
+      insert into public.expense_recurrences (id, owner_user_id, property_id, unit_id, category, vendor_name, amount,
+                                              frequency, start_date, next_due_date, active)
+      values (v_rule5, v_owner, v_pa4, v_ua5, 'utilities', 'Orphan Rule Co', 30, 'monthly',
+              current_date + 10, current_date + 10, true);
+
+      perform set_config('session_replication_role', 'replica', true);
+      delete from public.properties where id = v_pa4;
+      perform set_config('session_replication_role', 'origin', true);
+
+      begin
+        update public.expenses set unit_id = null where id = v_eua5;
+        v_expense := '00000';
+      exception when others then
+        v_expense := SQLSTATE;
+      end;
+      begin
+        update public.expense_recurrences set unit_id = null where id = v_rule5;
+        v_rule := '00000';
+      exception when others then
+        v_rule := SQLSTATE;
+      end;
+      begin
+        update public.expenses set property_id = v_pb where id = v_eua5;
+        v_expense_move := '00000';
+      exception when others then
+        v_expense_move := SQLSTATE;
+      end;
+      begin
+        update public.expense_recurrences set property_id = v_pb where id = v_rule5;
+        v_rule_move := '00000';
+      exception when others then
+        v_rule_move := SQLSTATE;
+      end;
+
+      raise exception 'replay: undo the vanished property' using errcode = 'P0001';
+    exception when others then
+      if SQLERRM <> 'replay: undo the vanished property' then
+        raise;
+      end if;
+    end;
+    insert into replay_expenses values ('property-vanished-update', jsonb_build_object(
+      'state', '00000', 'expense_state', v_expense, 'rule_state', v_rule,
+      'expense_move_state', v_expense_move, 'rule_move_state', v_rule_move,
+      'orphans_undone', not exists (select 1 from public.expenses e where e.id = v_eua5)));
+  exception when others then
+    insert into replay_expenses values ('property-vanished-update', jsonb_build_object(
+      'state', SQLSTATE, 'expense_state', null, 'rule_state', null,
+      'expense_move_state', null, 'rule_move_state', null, 'orphans_undone', null));
   end;
 end
 $$;

@@ -192,9 +192,20 @@ create index idx_expenses_unit_id on public.expenses (unit_id);
 --    units FK's set null on this row and the cascade that deletes its
 --    request, in either order, and neither may raise; the request's cascade
 --    then deletes the row. The FK still refuses a request that never existed.
--- c. Every write: the property must be owned by the row's owner (42501) and a
---    unit must be on the row's property (23514). A NULL owner or property is
---    left to the NOT NULL constraints, which run after this trigger.
+-- c. An UPDATE that keeps property_id when that property no longer exists
+--    returns the row unchecked. Hard-deleting a property fires one cascade
+--    per child foreign key, in trigger-name order, each cascade's own
+--    cascades first; if the units cascade (or M2's rule cascade) runs before
+--    expenses_property_id_fkey's, the units FK's set null (or the rule FK's)
+--    updates this row after the property row is gone, and the ownership check
+--    below would raise 42501 and fail the whole delete. The property's own
+--    cascade then deletes the row. Outside a cascade the FK guarantees the
+--    property exists, and an INSERT or an UPDATE that changes property_id
+--    always gets the full check.
+-- d. Every other write: the property must be owned by the row's owner (42501)
+--    and a unit must be on the row's property (23514). A NULL owner or
+--    property is left to the NOT NULL constraints, which run after this
+--    trigger.
 -- SECURITY DEFINER so the request, unit and property of another owner can be
 -- read (and the mismatch refused) under RLS; it compares with
 -- NEW.owner_user_id, and the policies' WITH CHECK then holds that to the
@@ -259,6 +270,14 @@ begin
 
   if new.owner_user_id is null or new.property_id is null then
     return new;
+  end if;
+
+  -- OLD is read only on UPDATE.
+  if tg_op = 'UPDATE' then
+    if new.property_id = old.property_id
+       and not exists (select 1 from public.properties p where p.id = new.property_id) then
+      return new;
+    end if;
   end if;
 
   if not exists (
