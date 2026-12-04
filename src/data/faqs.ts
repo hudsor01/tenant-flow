@@ -25,7 +25,7 @@ export const faqData: FAQCategory[] = [
 			{
 				question: "Can I import my existing property data?",
 				answer:
-					"Yes. CSV import covers properties, units, tenants, and leases. Existing documents (PDFs, images) upload directly into the document vault under the right entity (property, lease, tenant, maintenance, or inspection). Reach out to support if your portfolio is non-trivial and you want help validating the import.",
+					"Yes. CSV import covers properties, units, tenants, and leases. Existing documents (PDFs, images) upload directly into the document vault under the right entity (property, lease, tenant, maintenance, inspection, or expense). Reach out to support if your portfolio is non-trivial and you want help validating the import.",
 			},
 			{
 				question: "What does TenantFlow help me do that a spreadsheet doesn't?",

@@ -44,7 +44,7 @@ const FEATURES: FeatureDetail[] = [
 		id: "document-vault",
 		title: "Document vault",
 		paragraphs: [
-			"Upload PDFs and images, up to 10 MB each, to the Documents section of a property, lease, tenant, maintenance request or inspection. Every file, each e-signed lease included, appears in one vault list.",
+			"Upload PDFs and images, up to 10 MB each, to the Documents section of a property, lease, tenant, maintenance request or inspection, or as a receipt on an expense. Every file, each e-signed lease included, appears in one vault list.",
 			"Search it by file name, and filter by the kind of record a file belongs to, by category and by upload date. Define your own categories, then download up to 500 files as one ZIP, such as a year of receipts for your accountant.",
 		],
 		guide: {

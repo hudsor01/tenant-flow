@@ -264,7 +264,7 @@ describe("the export copy names what export-user-data returns", () => {
 		renderWith(createElement(AccountDataSection), null);
 		expect(
 			screen.getByText(
-				"Download your profile, properties, units, tenants, leases, maintenance requests, expenses and document list as a JSON file.",
+				"Download your profile, properties, units, tenants, leases, maintenance requests, expenses, recurring expenses and document list as a JSON file.",
 			),
 		).toBeInTheDocument();
 	});
@@ -330,7 +330,7 @@ describe("the legal pages say what the deletion job and the export do", () => {
 
 	it("the privacy policy's export is the function's tables", () => {
 		expect(privacy).toContain(
-			"You can download your profile, properties, units, tenants, leases, maintenance requests, expenses and document list as a JSON file from your account settings",
+			"You can download your profile, properties, units, tenants, leases, maintenance requests, expenses, recurring expenses and document list as a JSON file from your account settings",
 		);
 	});
 

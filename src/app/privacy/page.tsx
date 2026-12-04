@@ -18,7 +18,7 @@ export default function PrivacyPage() {
 			<div className="mx-auto min-h-screen max-w-4xl px-6 lg:px-8 section-spacing">
 				<h1 className="mb-8 typography-h1">Privacy Policy</h1>
 				<p className="mb-6 text-muted-foreground">
-					Last Updated: November 25, 2026
+					Last Updated: December 4, 2026
 				</p>
 
 				<div className="prose prose-gray dark:prose-invert max-w-none">
@@ -347,10 +347,10 @@ export default function PrivacyPage() {
 						<h3 className="mb-3 typography-h4">7.1 Access and Portability</h3>
 						<p>
 							You can download your profile, properties, units, tenants, leases,
-							maintenance requests, expenses and document list as a JSON file
-							from your account settings at any time, including after your
-							subscription or trial ends. You can also request your data by
-							contacting us at{" "}
+							maintenance requests, expenses, recurring expenses and document
+							list as a JSON file from your account settings at any time,
+							including after your subscription or trial ends. You can also
+							request your data by contacting us at{" "}
 							<a
 								href="mailto:privacy@tenantflow.app"
 								className="text-primary-text underline"

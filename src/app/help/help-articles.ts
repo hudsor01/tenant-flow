@@ -251,11 +251,11 @@ export const HELP_ARTICLES: HelpArticle[] = [
 		title: "Upload and organize documents",
 		metaTitle: "Upload and Organize Rental Documents",
 		description:
-			"Upload PDFs and images to a property, lease, tenant, maintenance request or inspection in TenantFlow, sort them by category, and find them in the vault.",
+			"Upload PDFs and images to a property, lease, tenant, maintenance request, inspection or expense, sort them by category, and find them in the vault.",
 		summary:
 			"Attach files to the record they belong to, sort them by category, and find any of them in the vault.",
 		intro:
-			"Every document lives on the record it belongs to: a property, lease, tenant, maintenance request or inspection. The document vault lists all of them in one place, with search and filters.",
+			"Every document lives on the record it belongs to: a property, lease, tenant, maintenance request, inspection or expense. The document vault lists all of them in one place, with search and filters.",
 		sections: [
 			{
 				heading: "Upload files to a record",
@@ -266,6 +266,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
 				],
 				after: [
 					"Files can be PDF, JPG, PNG or WebP, up to 10 MB each. Anything else is skipped, and the message after the upload says which files were skipped and why. A file's name becomes its title, so name files the way you'll want to search for them.",
+					"An expense's receipts go in the Receipts section of its dialog on the Expenses page, where the category starts at Receipt.",
 				],
 			},
 			{
