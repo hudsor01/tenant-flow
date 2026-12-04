@@ -1,0 +1,364 @@
+"use client";
+
+/**
+ * The Recurring tab (66.4 EXP-03, UI-SPEC S4): the owner's recurring expense
+ * rules, with Edit and Stop.
+ *
+ * The table is a plain shadcn `Table`, deliberately NOT virtualized (UI-13):
+ * an owner's rules are a handful per property (a mortgage, insurance,
+ * property tax, HOA fees), and the list query stops at 200, so the
+ * virtualized rail stays reserved for the unbounded owner lists. The Table's
+ * own container is a ScrollRegion, so the table stays keyboard-scrollable
+ * when it is wider than the card.
+ *
+ * Rows arrive sorted (UI-13): rules that still add entries by their next
+ * date, then stopped or ended rules, most recently changed first.
+ *
+ * Stop is final (UI-14): the database refuses a restart, so a stopped or
+ * ended rule offers Edit only, and Stop asks first (UI-21). There is no
+ * Delete: a rule's entries stay in the owner's expenses either way.
+ */
+
+import { useQuery } from "@tanstack/react-query";
+import {
+	AlertTriangle,
+	CircleStop,
+	MoreHorizontal,
+	Pencil,
+	Plus,
+	Repeat,
+} from "lucide-react";
+import { useId, useRef, useState } from "react";
+import { Badge } from "#components/ui/badge";
+import { Button } from "#components/ui/button";
+import {
+	Card,
+	CardContent,
+	CardDescription,
+	CardHeader,
+} from "#components/ui/card";
+import { ConfirmDialog } from "#components/ui/confirm-dialog";
+import {
+	DropdownMenu,
+	DropdownMenuContent,
+	DropdownMenuItem,
+	DropdownMenuTrigger,
+} from "#components/ui/dropdown-menu";
+import {
+	Empty,
+	EmptyContent,
+	EmptyDescription,
+	EmptyHeader,
+	EmptyMedia,
+	EmptyTitle,
+} from "#components/ui/empty";
+import { IconButton } from "#components/ui/icon-button";
+import { Skeleton } from "#components/ui/skeleton";
+import {
+	Table,
+	TableBody,
+	TableCell,
+	TableHead,
+	TableHeader,
+	TableRow,
+} from "#components/ui/table";
+import {
+	type ExpenseRecurrenceRow,
+	expenseRecurrenceQueries,
+} from "#hooks/api/query-keys/expense-recurrence-keys";
+import { useStopExpenseRecurrenceMutation } from "#hooks/api/use-expense-mutations";
+import { useDeleteFocusReturn } from "#hooks/use-delete-focus-return";
+import { formatDate } from "#lib/formatters/date";
+import { formatUnitLabel } from "#lib/formatters/unit-label";
+import { createLogger } from "#lib/frontend-logger";
+import { formatCurrency } from "#lib/utils/currency";
+import { expenseCategoryLabel } from "../../../supabase/functions/_shared/expense-categories";
+
+const logger = createLogger({ component: "RecurringExpensesCard" });
+
+const FREQUENCY_LABELS: Record<ExpenseRecurrenceRow["frequency"], string> = {
+	monthly: "Monthly",
+	quarterly: "Quarterly",
+	yearly: "Yearly",
+};
+
+/**
+ * The columns before Actions, each class applied to its header and its
+ * cells (UI-SPEC S4: Property from md, Repeats and Next entry from sm).
+ * Expense takes the room left over and truncates; the rest keep one line.
+ */
+const COLUMNS = [
+	{ label: "Expense", className: "w-full max-w-0 px-4" },
+	{ label: "Property", className: "hidden md:table-cell px-4" },
+	{
+		label: "Repeats",
+		className: "hidden sm:table-cell px-4 whitespace-nowrap",
+	},
+	{
+		label: "Next entry",
+		className: "hidden sm:table-cell px-4 whitespace-nowrap",
+	},
+	{ label: "Amount", className: "px-4 text-right whitespace-nowrap" },
+] as const;
+
+/** Where a rule stands: adding entries, stopped by the owner, or past its last date. */
+type RuleState =
+	| { kind: "active"; nextDate: string }
+	| { kind: "stopped" }
+	| { kind: "ended"; endDate: string };
+
+function ruleState(rule: ExpenseRecurrenceRow): RuleState {
+	if (!rule.active) return { kind: "stopped" };
+	if (rule.end_date !== null && rule.next_due_date > rule.end_date) {
+		return { kind: "ended", endDate: rule.end_date };
+	}
+	return { kind: "active", nextDate: rule.next_due_date };
+}
+
+function stateText(state: RuleState): string {
+	switch (state.kind) {
+		case "active":
+			return `Next ${formatDate(state.nextDate)}`;
+		case "stopped":
+			return "Stopped";
+		case "ended":
+			return `Ended ${formatDate(state.endDate)}`;
+	}
+}
+
+/** The row's visible name: its description, or its category's label. */
+function ruleName(rule: ExpenseRecurrenceRow): string {
+	return rule.description ?? expenseCategoryLabel(rule.category);
+}
+
+export function RecurringExpensesCard({
+	onAddExpense,
+}: {
+	onAddExpense: () => void;
+}) {
+	const headingId = useId();
+	// Where focus lands after a confirmed stop (Accessibility Contract): the
+	// menu that opened the confirmation has closed, and the row's menu
+	// changes under it.
+	const headingRef = useRef<HTMLHeadingElement>(null);
+	const stopFocus = useDeleteFocusReturn(headingRef);
+	const rulesQuery = useQuery(expenseRecurrenceQueries.list());
+	const stopRule = useStopExpenseRecurrenceMutation();
+	const [stopping, setStopping] = useState<ExpenseRecurrenceRow | null>(null);
+	// The confirmation stays open while the stop is in flight: AlertDialog's
+	// confirm button closes it on click, which this refuses until the write
+	// settles, so the button can show its pending label.
+	const stopInFlight = useRef(false);
+
+	const confirmStop = async () => {
+		if (!stopping || stopInFlight.current) return;
+		stopInFlight.current = true;
+		try {
+			await stopRule.mutateAsync(stopping.id);
+			stopFocus.markConfirmed();
+			stopInFlight.current = false;
+			setStopping(null);
+		} catch (error) {
+			// The mutation raised its one sanitized toast message; only log here.
+			// The confirmation stays open so the owner can try again or cancel.
+			stopInFlight.current = false;
+			logger.error("Stop recurring expense failed", {
+				error: error instanceof Error ? error.message : String(error),
+			});
+		}
+	};
+
+	const rules = rulesQuery.data ?? [];
+
+	return (
+		<Card>
+			<CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3 space-y-0">
+				<div className="grid min-w-0 gap-1.5">
+					{/* A real heading (CardTitle renders a div). tabIndex -1: where
+					    focus lands after a confirmed stop. */}
+					<h2
+						ref={headingRef}
+						id={headingId}
+						tabIndex={-1}
+						data-slot="card-title"
+						className="text-base leading-none outline-none"
+					>
+						Recurring expenses
+					</h2>
+					<CardDescription>
+						Each rule adds an entry on its due date. Stopping a rule keeps the
+						entries already added.
+					</CardDescription>
+				</div>
+			</CardHeader>
+			<CardContent>
+				{rulesQuery.isLoading ? (
+					<div className="space-y-2">
+						{[0, 1, 2].map((row) => (
+							<Skeleton key={row} className="h-12 w-full" />
+						))}
+					</div>
+				) : rulesQuery.isError ? (
+					<Empty>
+						<EmptyMedia className="bg-destructive/10 text-destructive-text size-16 rounded-sm mb-6 [&_svg]:size-8">
+							<AlertTriangle aria-hidden="true" />
+						</EmptyMedia>
+						<EmptyHeader>
+							{/* Never a raw PostgREST string: handlePostgrestError logged it. */}
+							<EmptyTitle>Couldn't load your recurring expenses.</EmptyTitle>
+						</EmptyHeader>
+						<EmptyContent>
+							<Button
+								type="button"
+								variant="outline"
+								size="sm"
+								onClick={() => {
+									void rulesQuery.refetch();
+								}}
+							>
+								Try again
+							</Button>
+						</EmptyContent>
+					</Empty>
+				) : rules.length === 0 ? (
+					<Empty>
+						<EmptyMedia className="bg-primary/10 text-primary size-16 rounded-sm mb-6 [&_svg]:size-8">
+							<Repeat aria-hidden="true" />
+						</EmptyMedia>
+						<EmptyHeader>
+							<EmptyTitle>No recurring expenses</EmptyTitle>
+							<EmptyDescription className="mb-0">
+								Turn on Repeat when you add an expense, for costs like a
+								mortgage, insurance or HOA fees.
+							</EmptyDescription>
+						</EmptyHeader>
+						<EmptyContent>
+							<Button type="button" onClick={onAddExpense}>
+								<Plus aria-hidden="true" className="size-4" />
+								Add expense
+							</Button>
+						</EmptyContent>
+					</Empty>
+				) : (
+					<Table aria-labelledby={headingId}>
+						<TableHeader>
+							<TableRow>
+								{COLUMNS.map((column) => (
+									<TableHead key={column.label} className={column.className}>
+										{column.label}
+									</TableHead>
+								))}
+								{/* A real cell holding visually hidden text, so the header
+								    row names the actions column (ledger F39 precedent). */}
+								<TableHead className="w-14 text-right">
+									<span className="sr-only">Actions</span>
+								</TableHead>
+							</TableRow>
+						</TableHeader>
+						<TableBody>
+							{rules.map((rule) => (
+								<RuleRow key={rule.id} rule={rule} onStop={setStopping} />
+							))}
+						</TableBody>
+					</Table>
+				)}
+			</CardContent>
+			<ConfirmDialog
+				open={stopping !== null}
+				onOpenChange={(open) => {
+					if (!open && !stopInFlight.current) setStopping(null);
+				}}
+				title="Stop this recurring expense?"
+				description={`No more entries will be added for ${
+					stopping ? ruleName(stopping) : "this recurring expense"
+				}. Entries already added stay in your expenses. To start again, add a new recurring expense.`}
+				confirmText="Stop recurring expense"
+				confirmVariant="destructive"
+				loading={stopRule.isPending}
+				onConfirm={() => {
+					void confirmStop();
+				}}
+				{...stopFocus.contentProps}
+			/>
+		</Card>
+	);
+}
+
+function RuleRow({
+	rule,
+	onStop,
+}: {
+	rule: ExpenseRecurrenceRow;
+	onStop: (rule: ExpenseRecurrenceRow) => void;
+}) {
+	const name = ruleName(rule);
+	const state = ruleState(rule);
+	const frequency = FREQUENCY_LABELS[rule.frequency];
+	const unitLabel =
+		rule.unit_id === null
+			? "Whole property"
+			: (formatUnitLabel(rule.unit_number) ?? "Unnamed unit");
+
+	return (
+		<TableRow>
+			<TableCell className={`${COLUMNS[0].className} py-3`}>
+				<div className="truncate text-sm font-medium text-foreground">
+					{name}
+				</div>
+				<div className="truncate text-xs text-muted-foreground">
+					{rule.vendor_name ? (
+						<span className="hidden sm:inline">{rule.vendor_name}</span>
+					) : null}
+					<span className="sm:hidden">
+						{frequency} · {stateText(state)}
+					</span>
+				</div>
+			</TableCell>
+			<TableCell className={`${COLUMNS[1].className} py-3`}>
+				<div className="text-sm text-foreground">{rule.property_name}</div>
+				<div className="text-xs text-muted-foreground">{unitLabel}</div>
+			</TableCell>
+			<TableCell
+				className={`${COLUMNS[2].className} py-3 text-sm text-foreground`}
+			>
+				{frequency}
+			</TableCell>
+			<TableCell className={`${COLUMNS[3].className} py-3 text-sm`}>
+				{state.kind === "active" ? (
+					formatDate(state.nextDate)
+				) : (
+					<Badge variant="outline">{stateText(state)}</Badge>
+				)}
+			</TableCell>
+			<TableCell
+				className={`${COLUMNS[4].className} py-3 text-sm font-medium tabular-nums text-foreground`}
+			>
+				{formatCurrency(rule.amount)}
+			</TableCell>
+			<TableCell className="w-14 py-3 text-right">
+				<DropdownMenu>
+					<DropdownMenuTrigger asChild>
+						<IconButton variant="ghost" label={`Actions for ${name}`}>
+							<MoreHorizontal className="size-4" aria-hidden="true" />
+						</IconButton>
+					</DropdownMenuTrigger>
+					<DropdownMenuContent align="end">
+						<DropdownMenuItem>
+							<Pencil className="size-4" aria-hidden="true" />
+							Edit recurring expense
+						</DropdownMenuItem>
+						{state.kind === "active" ? (
+							<DropdownMenuItem
+								variant="destructive"
+								onSelect={() => onStop(rule)}
+							>
+								<CircleStop className="size-4" aria-hidden="true" />
+								Stop recurring expense
+							</DropdownMenuItem>
+						) : null}
+					</DropdownMenuContent>
+				</DropdownMenu>
+			</TableCell>
+		</TableRow>
+	);
+}

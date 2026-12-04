@@ -243,16 +243,11 @@ const TEST_SEAMS: readonly Seam[] = [
 		why: "shadcn's Sheet API, kept whole in the vendored file: the app opens its sheets from state since mobile-nav.tsx, its one caller, went (66.2-26)",
 	},
 	{
-		file: "src/hooks/api/query-keys/expense-recurrence-keys.ts",
-		name: "expenseRecurrenceQueries",
-		reader: "src/hooks/api/__tests__/expense-recurrence-keys.test.ts",
-		why: EXPENSE_RECURRENCE,
-	},
-	{
-		file: "src/hooks/api/use-expense-mutations.ts",
-		name: "useStopExpenseRecurrenceMutation",
-		reader: "src/hooks/api/__tests__/use-expense-mutations.test.tsx",
-		why: EXPENSE_RECURRENCE,
+		file: "src/components/expenses/recurring-expenses-card.tsx",
+		name: "RecurringExpensesCard",
+		reader:
+			"src/components/expenses/__tests__/recurring-expenses-card.test.tsx",
+		why: "the Recurring tab's card, tested on its own until the 66.4 /expenses page (plan 19) mounts it",
 	},
 	{
 		file: "src/hooks/api/use-expense-mutations.ts",

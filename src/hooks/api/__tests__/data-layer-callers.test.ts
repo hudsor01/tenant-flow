@@ -214,16 +214,8 @@ const PENDING_CALLERS: ReadonlyMap<string, string> = new Map([
 		"66.4 plans 18-19: the property Expenses card and the /expenses list",
 	],
 	[
-		"expenseRecurrenceQueries.list",
-		"66.4 plan 17: the Recurring tab's rule table",
-	],
-	[
 		"useUpdateExpenseRecurrenceMutation",
 		"66.4 plan 17: the edit recurring expense dialog",
-	],
-	[
-		"useStopExpenseRecurrenceMutation",
-		"66.4 plan 17: the stop recurring expense dialog",
 	],
 ]);
 
