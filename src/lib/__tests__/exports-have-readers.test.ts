@@ -60,6 +60,8 @@ const EXPENSE_WRITE_HOOK =
 const EXPENSE_RECURRENCE =
 	"the recurring expense rule list and hooks, tested on their own until the 66.4 expense dialog and Recurring tab read them";
 
+const EXPENSE_DIALOG =
+	"the one expense dialog, tested on its own until the 66.4 Expenses cards and page open it";
 const ROTATE_PASSWORD =
 	"the test-account password rotation's allow list, password and .env.local update, pinned by the test (its CLI entry is the only production caller)";
 
@@ -243,6 +245,12 @@ const TEST_SEAMS: readonly Seam[] = [
 		why: "shadcn's Sheet API, kept whole in the vendored file: the app opens its sheets from state since mobile-nav.tsx, its one caller, went (66.2-26)",
 	},
 	{
+		file: "src/components/expenses/expense-dialog.tsx",
+		name: "ExpenseDialog",
+		reader: "src/components/expenses/__tests__/expense-dialog.test.tsx",
+		why: EXPENSE_DIALOG,
+	},
+	{
 		file: "src/hooks/api/query-keys/expense-recurrence-keys.ts",
 		name: "expenseRecurrenceQueries",
 		reader: "src/hooks/api/__tests__/expense-recurrence-keys.test.ts",
@@ -250,21 +258,9 @@ const TEST_SEAMS: readonly Seam[] = [
 	},
 	{
 		file: "src/hooks/api/use-expense-mutations.ts",
-		name: "useCreateExpenseRecurrenceMutation",
-		reader: "src/hooks/api/__tests__/use-expense-mutations.test.tsx",
-		why: EXPENSE_RECURRENCE,
-	},
-	{
-		file: "src/hooks/api/use-expense-mutations.ts",
 		name: "useStopExpenseRecurrenceMutation",
 		reader: "src/hooks/api/__tests__/use-expense-mutations.test.tsx",
 		why: EXPENSE_RECURRENCE,
-	},
-	{
-		file: "src/hooks/api/use-expense-mutations.ts",
-		name: "useUpdateExpenseMutation",
-		reader: "src/hooks/api/__tests__/use-expense-mutations.test.tsx",
-		why: EXPENSE_WRITE_HOOK,
 	},
 	{
 		file: "src/hooks/api/use-expense-mutations.ts",
@@ -377,12 +373,6 @@ const TEST_SEAMS: readonly Seam[] = [
 	{
 		file: "supabase/functions/_shared/expense-categories.ts",
 		name: "EXPENSE_CATEGORY_LABELS",
-		reader: "supabase/functions/__tests__/expense-categories.test.ts",
-		why: EXPENSE_CATEGORY_LIST,
-	},
-	{
-		file: "supabase/functions/_shared/expense-categories.ts",
-		name: "EXPENSE_CATEGORIES",
 		reader: "supabase/functions/__tests__/expense-categories.test.ts",
 		why: EXPENSE_CATEGORY_LIST,
 	},
