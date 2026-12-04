@@ -54,7 +54,7 @@ export const reportCards: ReportCard[] = [
 		id: "financial-performance",
 		title: "Financial Performance",
 		description:
-			"Rent and fees charged, expenses, net income and cash flow for the period, with the charges by type and the expenses by vendor",
+			"Rent and fees charged, expenses, net income and cash flow for the period, with the charges by type and the expenses by category",
 		icon: TrendingUp,
 		formats: ["pdf", "excel"],
 		category: "financial",

@@ -69,24 +69,26 @@ function section(props: {
 }
 
 describe("the year-end summary", () => {
-	// get_expense_summary's categories are vendor names (66.2-39 part P): the
-	// card said "Operating expenses by category" over a "Category" column.
-	it("names its expense breakdown by vendor, each vendor as entered", () => {
+	// get_expense_summary's categories are expense categories (66.4): before
+	// every expense carried one they were vendor names, and the card said so.
+	it("names its expense breakdown by category, each row as given", () => {
 		render(
 			section({
 				yearEndData: {
 					...SUMMARY,
-					expenseByCategory: [{ category: "acme_plumbing", amount: 11120.5 }],
+					expenseByCategory: [{ category: "Repairs", amount: 11120.5 }],
 				},
 				ledgerUnavailable: false,
 			}),
 		);
-		expect(screen.getByText("Expenses by vendor for 2025")).toBeInTheDocument();
 		expect(
-			screen.getByRole("columnheader", { name: "Vendor" }),
+			screen.getByText("Expenses by category for 2025"),
 		).toBeInTheDocument();
-		expect(screen.getByText("acme_plumbing")).toBeInTheDocument();
-		expect(screen.queryByText(/by category/i)).not.toBeInTheDocument();
+		expect(
+			screen.getByRole("columnheader", { name: "Category" }),
+		).toBeInTheDocument();
+		expect(screen.getByText("Repairs")).toBeInTheDocument();
+		expect(screen.queryByText(/vendor/i)).not.toBeInTheDocument();
 	});
 
 	it("shows the year's rent received and each property's", () => {

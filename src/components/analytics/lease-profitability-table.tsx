@@ -14,6 +14,11 @@ import { leaseProfitabilityLabel } from "../../../supabase/functions/_shared/fin
 
 const NO_LEASES: LeaseProfitabilityRow[] = [];
 
+// A unit-less expense is in the owner's totals, but no lease row can claim it
+// (get_financial_overview attributes an expense to a lease by unit and date).
+const WHOLE_PROPERTY_NOTE =
+	"Expenses recorded for a whole property (no unit) count in your totals but not on any lease.";
+
 /**
  * Each lease's rent received less its expenses over the period
  * (get_financial_overview's `lease_profitability`, 20261110123124), largest
@@ -135,6 +140,9 @@ export function LeaseProfitabilityTable({
 		<div className="flex flex-col gap-2">
 			<p className="mb-0 text-sm text-muted-foreground">
 				Rent received less expenses, {period}
+			</p>
+			<p className="mb-0 text-xs text-muted-foreground">
+				{WHOLE_PROPERTY_NOTE}
 			</p>
 			<DataTable table={table}>
 				<DataTableToolbar table={table} />
