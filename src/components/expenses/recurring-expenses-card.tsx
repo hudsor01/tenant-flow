@@ -86,11 +86,17 @@ const FREQUENCY_LABELS: Record<ExpenseRecurrenceRow["frequency"], string> = {
 /**
  * The columns before Actions, each class applied to its header and its
  * cells (UI-SPEC S4: Property from md, Repeats and Next entry from sm).
- * Expense takes the room left over and truncates; the rest keep one line.
+ * Repeats, Next entry and Amount keep one line at their content's width.
+ * Expense and Property split the room left over evenly, as the Expenses
+ * tab's two flex-1 columns do, and truncate within it: `max-w-0` drops
+ * their minimum to zero so a long name can't widen the table, and below md,
+ * where Property is hidden, Expense takes all of it. Without its own share,
+ * the auto table layout squeezed Property to its longest word, and a
+ * property name wrapped onto one line per word.
  */
 const COLUMNS = [
-	{ label: "Expense", className: "w-full max-w-0 px-4" },
-	{ label: "Property", className: "hidden md:table-cell px-4" },
+	{ label: "Expense", className: "w-full md:w-1/2 max-w-0 px-4" },
+	{ label: "Property", className: "hidden md:table-cell w-1/2 max-w-0 px-4" },
 	{
 		label: "Repeats",
 		className: "hidden sm:table-cell px-4 whitespace-nowrap",
@@ -336,8 +342,12 @@ function RuleRow({
 				</div>
 			</TableCell>
 			<TableCell className={`${COLUMNS[1].className} py-3`}>
-				<div className="text-sm text-foreground">{rule.property_name}</div>
-				<div className="text-xs text-muted-foreground">{unitLabel}</div>
+				<div className="truncate text-sm text-foreground">
+					{rule.property_name}
+				</div>
+				<div className="truncate text-xs text-muted-foreground">
+					{unitLabel}
+				</div>
 			</TableCell>
 			<TableCell
 				className={`${COLUMNS[2].className} py-3 text-sm text-foreground`}

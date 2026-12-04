@@ -256,6 +256,31 @@ describe("RecurringExpensesCard, rows", () => {
 		expect(cells[4]).toHaveClass("text-right", "tabular-nums");
 	});
 
+	// 66.4-22 (Chrome check at 1568px): Expense held `w-full` alone, so the
+	// auto table layout squeezed Property to its longest word and "QA Maple
+	// Court Apartments / Whole property" wrapped onto five lines. The two
+	// columns now split the free width evenly (the Expenses tab's flex-1
+	// pair) and truncate inside it.
+	it("splits the free width evenly between Expense and Property from md", async () => {
+		renderCard();
+		const [active] = await bodyRows();
+		if (!active) throw new Error("a row expected");
+		const table = screen.getByRole("table", { name: "Recurring expenses" });
+		const headers = within(table).getAllByRole("columnheader");
+		const cells = within(active).getAllByRole("cell");
+		for (const expense of [headers[0], cells[0]]) {
+			expect(expense).toHaveClass("w-full", "md:w-1/2", "max-w-0");
+		}
+		for (const property of [headers[1], cells[1]]) {
+			expect(property).toHaveClass("w-1/2", "max-w-0");
+		}
+		const propertyLines = cells[1]?.querySelectorAll(":scope > div");
+		expect(propertyLines).toHaveLength(2);
+		for (const line of propertyLines ?? []) {
+			expect(line).toHaveClass("truncate");
+		}
+	});
+
 	it("offers Edit and Stop on an active rule", async () => {
 		renderCard();
 		const { menu } = await openActions("Mortgage interest");
