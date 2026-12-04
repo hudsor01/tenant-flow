@@ -135,19 +135,12 @@ export type ExpenseCardRow = Pick<
 	| "created_at"
 >;
 
-export interface PaginatedExpenses {
-	data: ExpenseRow[];
-	total: number;
-}
-
 /**
- * Default ceiling applied when a caller doesn't specify `limit`. Matches the
- * PostgREST `max-rows` ceiling we run with project-wide and satisfies CLAUDE.md's
- * "all list queries MUST have .limit() or .range()" rule even on the legacy
- * useExpenses() path. Paginated callers pass an explicit limit + offset and
- * skip this fallback.
+ * PostgREST's `max_rows`: one read returns at most this many rows and
+ * truncates silently past it. The filtered list's page size is capped at it,
+ * and the full list pages by it.
  */
-const EXPENSES_LIST_DEFAULT_LIMIT = 1000;
+const EXPENSES_PAGE_SIZE = 1000;
 
 /**
  * The /expenses list's filters (D-22): each applied only when set. `from` and
@@ -170,46 +163,38 @@ function mapExpenseRows(data: unknown[] | null): ExpenseRow[] {
 }
 
 export const expenseQueries = {
-	list: (options?: { enabled?: boolean; limit?: number; offset?: number }) =>
+	/**
+	 * Every active expense, newest first (the Expense Report's table, search
+	 * and CSV). Paged by `.range()` in EXPENSES_PAGE_SIZE reads until a short
+	 * page, as `tenantQueries.allTenants` is, so nothing past PostgREST's
+	 * max_rows is dropped while the stat cards (get_expense_summary) count
+	 * every row. Ordered by date then id, so the pages neither overlap nor
+	 * skip.
+	 */
+	list: (options?: { enabled?: boolean }) =>
 		queryOptions({
-			queryKey: [
-				...expenseKeys.list(),
-				{ limit: options?.limit ?? null, offset: options?.offset ?? null },
-			] as const,
-			queryFn: async (): Promise<PaginatedExpenses> => {
+			queryKey: [...expenseKeys.list(), "all"] as const,
+			queryFn: async (): Promise<ExpenseRow[]> => {
 				const supabase = createClient();
+				const collected: ExpenseRow[] = [];
+				let from = 0;
 
-				// Always request the exact count so `total` is the true row count on
-				// every path (CLAUDE.md: use `count`, never `data.length`). This is
-				// the same unconditional COUNT(*) every other list factory pays.
-				let q = supabase
-					.from("expenses")
-					.select(EXPENSE_SELECT, { count: "exact" })
-					.neq("status", "inactive")
-					.order("expense_date", { ascending: false })
-					.order("id", { ascending: false });
-
-				if (options?.limit !== undefined) {
-					if (options?.offset !== undefined) {
-						q = q.range(options.offset, options.offset + options.limit - 1);
-					} else {
-						q = q.limit(options.limit);
-					}
-				} else if (options?.offset !== undefined) {
-					// CLAUDE.md: list queries MUST be bounded. Refuse offset-without-limit
-					// rather than silently returning the full table under a paginated key.
-					throw new DiagnosticError(
-						"expenseQueries.list: offset requires limit (unbounded list queries are not allowed)",
-					);
-				} else {
-					// No caller-supplied bound: apply the default ceiling so the SELECT
-					// is never unbounded, even on the legacy non-paginated path.
-					q = q.limit(EXPENSES_LIST_DEFAULT_LIMIT);
+				while (true) {
+					const { data, error } = await supabase
+						.from("expenses")
+						.select(EXPENSE_SELECT)
+						.neq("status", "inactive")
+						.order("expense_date", { ascending: false })
+						.order("id", { ascending: false })
+						.range(from, from + EXPENSES_PAGE_SIZE - 1);
+					if (error) handlePostgrestError(error, "expenses");
+					const rows = mapExpenseRows(data);
+					collected.push(...rows);
+					if (rows.length < EXPENSES_PAGE_SIZE) break;
+					from += EXPENSES_PAGE_SIZE;
 				}
 
-				const { data, error, count } = await q;
-				if (error) handlePostgrestError(error, "expenses");
-				return { data: mapExpenseRows(data), total: count ?? 0 };
+				return collected;
 			},
 			staleTime: 2 * 60 * 1000,
 			gcTime: 10 * 60 * 1000,
@@ -236,12 +221,12 @@ export const expenseQueries = {
 				if (
 					!Number.isInteger(key.limit) ||
 					key.limit < 1 ||
-					key.limit > EXPENSES_LIST_DEFAULT_LIMIT ||
+					key.limit > EXPENSES_PAGE_SIZE ||
 					!Number.isInteger(key.offset) ||
 					key.offset < 0
 				) {
 					throw new DiagnosticError(
-						`filtered expense list: limit must be 1-${EXPENSES_LIST_DEFAULT_LIMIT} and offset a non-negative integer`,
+						`filtered expense list: limit must be 1-${EXPENSES_PAGE_SIZE} and offset a non-negative integer`,
 					);
 				}
 				const supabase = createClient();

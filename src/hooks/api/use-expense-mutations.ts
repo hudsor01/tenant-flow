@@ -74,17 +74,13 @@ function expenseFanout(): ReadonlyArray<readonly unknown[]> {
 }
 
 /**
- * Returns the active (non-soft-deleted) expense list. Bounded by
- * EXPENSES_LIST_DEFAULT_LIMIT inside `expenseQueries.list` so the SELECT is
- * never unbounded. Callers that need server-side pagination should call
- * `expenseQueries.list({ limit, offset })` directly via useQuery — there is
- * no separate paginated hook because no caller currently needs one (YAGNI).
+ * Every active (non-soft-deleted) expense, newest first, paged past
+ * PostgREST's max_rows inside `expenseQueries.list` (the Expense Report's
+ * table, search and CSV). A bounded, filtered list is
+ * `expenseQueries.filtered`.
  */
 export function useExpenses(options?: { enabled?: boolean }) {
-	return useQuery({
-		...expenseQueries.list(options),
-		select: (page) => page.data,
-	});
+	return useQuery(expenseQueries.list(options));
 }
 
 export function useTaxDocuments(taxYear?: number) {

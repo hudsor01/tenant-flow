@@ -95,10 +95,9 @@ describe("expenseKeys", () => {
 });
 
 describe("useExpenses", () => {
-	it("reads the new columns through the direct embeds, newest first, capped at 1000", async () => {
+	it("reads the new columns through the direct embeds, newest first, in 1000-row pages", async () => {
 		const chain = createQueryChain({
 			data: [PROPERTY_EXPENSE, REPAIR],
-			count: 2,
 			error: null,
 		});
 		mockFrom.mockReturnValue(chain);
@@ -109,17 +108,19 @@ describe("useExpenses", () => {
 		await waitFor(() => expect(result.current.isSuccess).toBe(true));
 
 		expect(mockFrom).toHaveBeenCalledWith("expenses");
-		const [columns, options] = chain.select?.mock.calls[0] ?? [];
-		expect(columns).toBe(
-			"id, amount, description, expense_date, vendor_name, category, property_id, unit_id, maintenance_request_id, recurrence_id, status, created_at, properties(name, status), units(unit_number)",
-		);
-		expect(options).toEqual({ count: "exact" });
+		expect(chain.select?.mock.calls).toEqual([
+			[
+				"id, amount, description, expense_date, vendor_name, category, property_id, unit_id, maintenance_request_id, recurrence_id, status, created_at, properties(name, status), units(unit_number)",
+			],
+		]);
 		expect(chain.neq).toHaveBeenCalledWith("status", "inactive");
 		expect(chain.order?.mock.calls).toEqual([
 			["expense_date", { ascending: false }],
 			["id", { ascending: false }],
 		]);
-		expect(chain.limit).toHaveBeenCalledWith(1000);
+		// A short first page is the last one.
+		expect(chain.range?.mock.calls).toEqual([[0, 999]]);
+		expect(chain.limit).not.toHaveBeenCalled();
 
 		expect(result.current.data).toEqual([
 			{
@@ -161,11 +162,10 @@ describe("useExpenses", () => {
 
 	it("keeps a property expense's request null, never an empty string (Pitfall 7)", async () => {
 		mockFrom.mockReturnValue(
-			createQueryChain({ data: [PROPERTY_EXPENSE], count: 1, error: null }),
+			createQueryChain({ data: [PROPERTY_EXPENSE], error: null }),
 		);
-		const page = await client().query(expenseQueries.list());
-		expect(page.data[0]?.maintenance_request_id).toBeNull();
-		expect(page.total).toBe(1);
+		const rows = await client().query(expenseQueries.list());
+		expect(rows[0]?.maintenance_request_id).toBeNull();
 	});
 
 	it("names a property hidden from the embed as null", async () => {
@@ -175,9 +175,9 @@ describe("useExpenses", () => {
 				error: null,
 			}),
 		);
-		const page = await client().query(expenseQueries.list());
-		expect(page.data[0]?.property_name).toBeNull();
-		expect(page.data[0]?.property_status).toBeNull();
+		const rows = await client().query(expenseQueries.list());
+		expect(rows[0]?.property_name).toBeNull();
+		expect(rows[0]?.property_status).toBeNull();
 	});
 
 	it("rejects a category outside the shared list", async () => {
@@ -229,13 +229,58 @@ describe("useExpenses", () => {
 		expect(mockFrom).not.toHaveBeenCalled();
 	});
 
-	it("refuses an offset without a limit", async () => {
-		mockFrom.mockReturnValue(createQueryChain({ data: [], error: null }));
-		await expect(
-			client().query(expenseQueries.list({ offset: 5 })),
-		).rejects.toMatchObject({
-			message: expect.stringContaining("offset requires limit"),
+	// 66.4-22 review finding 5: the Expense Report's table, search and CSV
+	// read this list, so it must hold every row, not PostgREST's first 1000.
+	it("pages past PostgREST's 1000-row max until a short page", async () => {
+		const fullPage = Array.from({ length: 1000 }, (_, i) => ({
+			...PROPERTY_EXPENSE,
+			id: `exp-a${i}`,
+		}));
+		const first = createQueryChain({ data: fullPage, error: null });
+		const second = createQueryChain({
+			data: [{ ...PROPERTY_EXPENSE, id: "exp-last" }],
+			error: null,
 		});
+		mockFrom.mockReturnValueOnce(first).mockReturnValueOnce(second);
+
+		const rows = await client().query(expenseQueries.list());
+
+		expect(rows).toHaveLength(1001);
+		expect(rows.at(-1)?.id).toBe("exp-last");
+		expect(first.range?.mock.calls).toEqual([[0, 999]]);
+		expect(second.range?.mock.calls).toEqual([[1000, 1999]]);
+		expect(mockFrom).toHaveBeenCalledTimes(2);
+	});
+
+	it("reads a third page when the second is full too", async () => {
+		const fullPage = Array.from({ length: 1000 }, (_, i) => ({
+			...PROPERTY_EXPENSE,
+			id: `exp-${i}`,
+		}));
+		const third = createQueryChain({ data: [], error: null });
+		mockFrom
+			.mockReturnValueOnce(createQueryChain({ data: fullPage, error: null }))
+			.mockReturnValueOnce(createQueryChain({ data: fullPage, error: null }))
+			.mockReturnValueOnce(third);
+
+		const rows = await client().query(expenseQueries.list());
+
+		expect(rows).toHaveLength(2000);
+		expect(third.range?.mock.calls).toEqual([[2000, 2999]]);
+	});
+
+	it("fails the whole list when a later page fails", async () => {
+		const fullPage = Array.from({ length: 1000 }, (_, i) => ({
+			...PROPERTY_EXPENSE,
+			id: `exp-${i}`,
+		}));
+		const error = { code: "57014", message: "canceling statement" };
+		mockFrom
+			.mockReturnValueOnce(createQueryChain({ data: fullPage, error: null }))
+			.mockReturnValueOnce(createQueryChain({ data: null, error }));
+
+		await expect(client().query(expenseQueries.list())).rejects.toBe(error);
+		expect(mockHandlePostgrestError).toHaveBeenCalledWith(error, "expenses");
 	});
 });
 

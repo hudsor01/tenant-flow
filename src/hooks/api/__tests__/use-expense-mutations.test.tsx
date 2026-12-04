@@ -1,7 +1,7 @@
 /**
  * Expense Hooks Tests (Phase 6 TEST-03; 66.4 D-23)
  *
- * Covers the page.data unwrap on useExpenses, the current-year default on
+ * Covers useExpenses' bare row array, the current-year default on
  * useTaxDocuments, the three expense writes (`expenseMutations` through
  * their hooks): what each sends, that a failure goes through
  * handlePostgrestError, and that only a taken recurring date skips the toast;
@@ -110,10 +110,8 @@ afterEach(() => {
 	vi.resetAllMocks();
 });
 
-describe("useExpenses select unwrap", () => {
-	it("unwraps page.data so the hook returns the bare expense array", async () => {
-		// expenseQueries.list queryFn returns { data, total }; the hook's select
-		// must surface only `data`.
+describe("useExpenses", () => {
+	it("returns the bare expense array", async () => {
 		const row = {
 			id: "exp-1",
 			amount: 100.5,
@@ -131,7 +129,6 @@ describe("useExpenses select unwrap", () => {
 		mockFrom.mockReturnValue(
 			createQueryChain({
 				data: [row, { ...row, id: "exp-2", amount: 250.25 }],
-				count: 2,
 				error: null,
 			}),
 		);
@@ -140,15 +137,11 @@ describe("useExpenses select unwrap", () => {
 
 		await waitFor(() => expect(result.current.isSuccess).toBe(true));
 
-		// page.data unwrapped: an ARRAY, not the { data, total } envelope.
 		expect(Array.isArray(result.current.data)).toBe(true);
 		expect(result.current.data).toHaveLength(2);
 		expect(result.current.data?.[0]?.id).toBe("exp-1");
 		// Dollar magnitude preserved through the read boundary — no cents math.
 		expect(result.current.data?.[0]?.amount).toBe(100.5);
-		// select() drops the { data, total } envelope: the bare array carries no
-		// `total`. Had select been a no-op the hook would expose `total`.
-		expect(Object.hasOwn(result.current.data ?? [], "total")).toBe(false);
 	});
 });
 

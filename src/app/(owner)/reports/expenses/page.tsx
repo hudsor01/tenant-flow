@@ -29,6 +29,8 @@ export default function ExpenseReportPage() {
 	const [currentPage, setCurrentPage] = useState(1);
 	const itemsPerPage = 15;
 
+	// Every expense, paged past PostgREST's 1000-row max, so the table, the
+	// search and the CSV count the rows the stat cards count.
 	const { data: expenses, isLoading, error, refetch } = useExpenses();
 	const { data: summary, isLoading: summaryLoading } = useExpenseSummary();
 
