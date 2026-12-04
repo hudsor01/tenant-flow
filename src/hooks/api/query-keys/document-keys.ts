@@ -74,6 +74,18 @@ export const DOCUMENT_ENTITY_TYPES: readonly DocumentEntityType[] = [
 	"expense",
 ] as const;
 
+/**
+ * The category an upload for `entityType` re-creates before it writes when
+ * the owner's taxonomy lacks it (D-21): `receipt` for an expense, else none.
+ * The upload below and DocumentsSection's category Select both read it, so
+ * the Select offers what the upload guarantees.
+ */
+export function ensuredUploadCategory(
+	entityType: DocumentEntityType,
+): "receipt" | null {
+	return entityType === "expense" ? "receipt" : null;
+}
+
 export interface DocumentRow {
 	id: string;
 	entity_type: string;
@@ -270,7 +282,9 @@ export const documentMutations = {
 				// D-21: an owner can delete the seeded receipt category through
 				// the API, and validate_document_category then rejects the row.
 				// Re-create it before the upload so no blob is written first.
-				if (entityType === "expense") await ensureReceiptCategory(ownerId);
+				if (ensuredUploadCategory(entityType) === "receipt") {
+					await ensureReceiptCategory(ownerId);
+				}
 
 				// Path: {entity_type}/{entity_id}/{timestamp}-{safeName}.
 				// Path-based storage RLS inspects the first two segments to
