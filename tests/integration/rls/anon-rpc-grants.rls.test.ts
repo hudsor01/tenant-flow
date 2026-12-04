@@ -25,9 +25,7 @@
  *      whole control. An anon caller who can reach the limiter can burn any
  *      victim's bucket to zero and deny service to real applicants on the
  *      product's only public unauthenticated write surface.)
- *   - <version>_expense_recurrences.sql (Phase 66.4 M2; repo file
- *     20261204100100_expense_recurrences.sql until it is renamed to the
- *     production version after apply)
+ *   - 20261204174655_expense_recurrences.sql (Phase 66.4 M2)
  *     (revoke all FROM PUBLIC, anon and authenticated on
  *      `create_expense_recurrence`, re-granting authenticated only -- an owner
  *      RPC whose owner is auth.uid(); and on `generate_recurring_expenses`,

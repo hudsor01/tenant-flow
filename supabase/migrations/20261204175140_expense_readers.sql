@@ -4,7 +4,7 @@
 -- An expense used to exist only as the cost of a maintenance request, so
 -- every reader reached expenses through maintenance_requests (and
 -- get_financial_overview through the request's unit and property as well).
--- Since 20261204100000_expenses_any_property_cost an expense belongs to an
+-- Since 20261204174528_expenses_any_property_cost an expense belongs to an
 -- owner and a property directly, with an optional unit and request; an
 -- expense with no request is invisible to every join through requests. The
 -- five readers below now read expenses by e.owner_user_id (and
