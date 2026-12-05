@@ -17,6 +17,7 @@ import {
 } from "#components/ui/dropdown-menu";
 import { IconButton } from "#components/ui/icon-button";
 import type { ExpenseRow } from "#hooks/api/query-keys/expense-keys";
+import { expensePropertyName } from "#hooks/api/query-keys/expense-mappers";
 import { formatDate } from "#lib/formatters/date";
 import { formatUnitLabel } from "#lib/formatters/unit-label";
 import { cn } from "#lib/utils";
@@ -64,7 +65,7 @@ export function ExpensesTableRow({
 	const date = formatDate(expense.expense_date);
 	const amount = formatCurrency(expense.amount);
 	const payee = expense.vendor_name;
-	const property = expense.property_name;
+	const property = expensePropertyName(expense);
 	const unitLabel =
 		expense.unit_id === null
 			? "Whole property"

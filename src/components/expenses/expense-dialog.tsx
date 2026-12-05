@@ -48,6 +48,7 @@ import {
 } from "#components/ui/dialog";
 import { Separator } from "#components/ui/separator";
 import type { ExpenseRow } from "#hooks/api/query-keys/expense-keys";
+import { expensePropertyName } from "#hooks/api/query-keys/expense-mappers";
 import { isExpenseDateTaken } from "#hooks/api/query-keys/expense-mutation-options";
 import { isRecurrenceCapError } from "#hooks/api/query-keys/expense-recurrence-keys";
 import { propertyQueries } from "#hooks/api/query-keys/property-keys";
@@ -201,7 +202,7 @@ function dialogDescription(props: ExpenseDialogMode): string {
 				expense.unit_id === null
 					? "Whole property"
 					: formatUnitLabel(expense.unit_number);
-			const location = joinLocation([expense.property_name, unit]);
+			const location = joinLocation([expensePropertyName(expense), unit]);
 			if (expense.maintenance_request_id !== null) {
 				return location
 					? `Linked to a maintenance request at ${location}.`

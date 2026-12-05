@@ -239,6 +239,32 @@ describe("Expense Report, search", () => {
 	});
 });
 
+// 66.4-22 review cycle 2, finding 7: an expense on a soft-deleted property
+// names it as every report does, "Name (deleted)", and the search matches
+// what the table shows.
+describe("Expense Report, a soft-deleted property", () => {
+	it("shows the property as deleted and finds it by that name", async () => {
+		mocks.expenses = [
+			row({ property_name: "Old Duplex", property_status: "inactive" }),
+			row({ id: "exp-2", description: "Gutter cleaning" }),
+		];
+		const user = userEvent.setup();
+		render(<ExpenseReportPage />);
+		const [deleted] = bodyRows();
+		if (!deleted) throw new Error("expected a row");
+		expect(within(deleted).getAllByRole("cell")[3]).toHaveTextContent(
+			"Old Duplex (deleted)",
+		);
+
+		await user.type(
+			screen.getByRole("textbox", { name: "Search expenses" }),
+			"(deleted)",
+		);
+		expect(bodyRows()).toHaveLength(1);
+		expect(bodyRows()[0]).toHaveTextContent("Old Duplex (deleted)");
+	});
+});
+
 describe("Expense Report, CSV", () => {
 	it("exports the rows with the category, payee and unit columns", async () => {
 		const user = userEvent.setup();

@@ -28,10 +28,27 @@ import {
 	type ExpenseCategory,
 	isExpenseCategory,
 } from "../../../../supabase/functions/_shared/expense-categories";
+import { propertyReportName } from "../../../../supabase/functions/_shared/tax-year-reports";
 import type { ExpenseCardRow, ExpenseRow } from "./expense-keys";
 import type { ExpenseRecurrenceRow } from "./expense-recurrence-keys";
 
 type Raw = Record<string, unknown>;
+
+/**
+ * An expense's or a rule's property as every expense surface prints it (the
+ * Expenses tab, the Recurring tab, the Expense Report's table, search and
+ * CSV, the edit dialog): through `propertyReportName`, so a soft-deleted
+ * property reads "Gamma Flats (deleted)" as it does in every report. Null
+ * when the row's property embed came back empty.
+ */
+export function expensePropertyName(
+	row: Pick<ExpenseRow, "property_name" | "property_status">,
+): string | null {
+	if (row.property_name === null) return null;
+	return row.property_status === null
+		? row.property_name
+		: propertyReportName(row.property_name, row.property_status);
+}
 
 function requireString(mapper: string, raw: Raw, field: string): string {
 	const value = raw[field];

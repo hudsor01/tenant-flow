@@ -66,6 +66,7 @@ import {
 	TableHeader,
 	TableRow,
 } from "#components/ui/table";
+import { expensePropertyName } from "#hooks/api/query-keys/expense-mappers";
 import {
 	type ExpenseRecurrenceRow,
 	expenseRecurrenceQueries,
@@ -349,7 +350,7 @@ function RuleRow({
 			</TableCell>
 			<TableCell className={`${COLUMNS[1].className} py-3`}>
 				<div className="truncate text-sm text-foreground">
-					{rule.property_name}
+					{expensePropertyName(rule)}
 				</div>
 				<div className="truncate text-xs text-muted-foreground">
 					{unitLabel}

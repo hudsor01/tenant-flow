@@ -649,6 +649,18 @@ describe("ExpenseDialog, edit", () => {
 		expect(screen.queryByRole("combobox", { name: "Unit" })).toBeNull();
 	});
 
+	// 66.4-22 review cycle 2, finding 7: named as every report names it.
+	it("names a soft-deleted property as deleted and locks the location", () => {
+		renderEdit(
+			row({ property_name: "Old Duplex", property_status: "inactive" }),
+		);
+		expect(
+			screen.getByText("Old Duplex (deleted), Unit 4B."),
+		).toBeInTheDocument();
+		expect(screen.queryByRole("combobox", { name: "Property" })).toBeNull();
+		expect(screen.queryByRole("combobox", { name: "Unit" })).toBeNull();
+	});
+
 	it("names Whole property for a row with no unit", () => {
 		renderEdit(row({ unit_id: null, unit_number: null }));
 		expect(

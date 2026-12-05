@@ -93,6 +93,16 @@ describe("buildExpensesCsv", () => {
 		);
 	});
 
+	// 66.4-22 review cycle 2, finding 7: an expense on a soft-deleted property
+	// names it as every report does (`propertyReportName`).
+	it("names a soft-deleted property as deleted", () => {
+		expect(
+			buildExpensesCsv([row({ property_status: "inactive" })]).split("\r\n")[1],
+		).toBe(
+			"2026-07-11,Plumbing repair,Repairs,Acme Plumbing,Maple Court (deleted),Whole property,1500.00",
+		);
+	});
+
 	it("escapes commas and quotes in text fields", () => {
 		const csv = buildExpensesCsv([
 			row({ description: 'HVAC, "emergency"', vendor_name: "Bob, Inc" }),

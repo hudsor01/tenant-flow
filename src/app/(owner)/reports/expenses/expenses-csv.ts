@@ -1,4 +1,5 @@
 import type { ExpenseRow } from "#hooks/api/query-keys/expense-keys";
+import { expensePropertyName } from "#hooks/api/query-keys/expense-mappers";
 import { formatUnitLabel } from "#lib/formatters/unit-label";
 import { csvNumber, toCsv } from "#lib/reports/csv";
 import { expenseCategoryLabel } from "../../../../../supabase/functions/_shared/expense-categories";
@@ -30,7 +31,7 @@ export function buildExpensesCsv(rows: ExpenseRow[]): string {
 			expense.description ?? "",
 			expenseCategoryLabel(expense.category),
 			expense.vendor_name ?? "",
-			expense.property_name ?? "",
+			expensePropertyName(expense) ?? "",
 			expense.unit_id === null
 				? "Whole property"
 				: (formatUnitLabel(expense.unit_number) ?? ""),

@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { BlurFade } from "#components/ui/blur-fade";
 import { Button } from "#components/ui/button";
 import { Skeleton } from "#components/ui/skeleton";
+import { expensePropertyName } from "#hooks/api/query-keys/expense-mappers";
 import { useExpenses } from "#hooks/api/use-expense-mutations";
 import { useExpenseSummary } from "#hooks/api/use-financials";
 import { formatLocalYmd } from "#lib/formatters/date";
@@ -42,7 +43,7 @@ export default function ExpenseReportPage() {
 			(expense) =>
 				expense.description?.toLowerCase().includes(query) ||
 				expense.vendor_name?.toLowerCase().includes(query) ||
-				expense.property_name?.toLowerCase().includes(query) ||
+				expensePropertyName(expense)?.toLowerCase().includes(query) ||
 				expenseCategoryLabel(expense.category).toLowerCase().includes(query),
 		);
 	})();

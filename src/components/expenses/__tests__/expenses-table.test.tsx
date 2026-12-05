@@ -187,6 +187,19 @@ describe("ExpensesTable, a row", () => {
 		);
 	});
 
+	// 66.4-22 review cycle 2, finding 7: as every report names it.
+	it("names a soft-deleted property as deleted, in the column and line 2", () => {
+		renderTable([
+			expense({ property_name: "Old Duplex", property_status: "inactive" }),
+		]);
+		const row = screen.getAllByRole("row")[1]!;
+		const cells = within(row).getAllByRole("cell");
+		expect(cells[2]).toHaveTextContent("Old Duplex (deleted)");
+		expect(
+			within(cells[1]!).getByText("First Bank · Old Duplex (deleted)"),
+		).toHaveClass("lg:hidden");
+	});
+
 	it("opens the edit dialog from the row button", async () => {
 		const user = userEvent.setup();
 		renderTable();

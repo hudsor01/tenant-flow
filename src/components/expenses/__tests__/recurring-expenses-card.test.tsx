@@ -339,6 +339,8 @@ describe("RecurringExpensesCard, rows", () => {
 		expect(cells[0]).toHaveTextContent("Monthly · Stopped");
 		expect(cells[3]).toHaveTextContent("Stopped");
 		expect(cells[3]).not.toHaveTextContent("Dec 31, 2026");
+		// Named as every report names it (66.4-22 cycle 2, finding 7).
+		expect(cells[1]).toHaveTextContent("Old Duplex (deleted)");
 		expect(within(row).queryByRole("button")).toBeNull();
 	});
 });
