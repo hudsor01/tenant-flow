@@ -283,12 +283,6 @@ const TEST_SEAMS: readonly Seam[] = [
 		why: "the tailwind-merge extension the theme guard derives its keys from",
 	},
 	{
-		file: "src/lib/validation/expenses.ts",
-		name: "subtractMonthsClampedYmd",
-		reader: "src/lib/validation/__tests__/expenses.test.ts",
-		why: "the recurring expense schema's 12-month bound (Postgres's clamped month arithmetic, a malformed day), tested on its own",
-	},
-	{
 		file: "src/test/utils/tailwind-engine.ts",
 		name: "loadTailwindEngine",
 		reader: ".planning/tailwind-shadcn/audit/guard-redproof.ts",

@@ -8,7 +8,6 @@ import {
 	makeExpenseRecurrenceFormSchema,
 	makeExpenseRecurrenceUpdateFormSchema,
 	optionalText,
-	subtractMonthsClampedYmd,
 } from "../expenses";
 
 const PROPERTY_ID = "550e8400-e29b-41d4-a716-446655440000";
@@ -130,26 +129,36 @@ describe("optionalText", () => {
 	});
 });
 
-describe("subtractMonthsClampedYmd", () => {
-	it.each([
-		["2028-02-29", 12, "2027-02-28"],
-		["2026-03-31", 12, "2025-03-31"],
-		["2026-12-03", 12, "2025-12-03"],
-		["2026-03-31", 1, "2026-02-28"],
-		["2026-01-15", 1, "2025-12-15"],
-		["2024-05-31", 3, "2024-02-29"],
-	])("%s minus %i months is %s", (ymd, months, expected) => {
-		expect(subtractMonthsClampedYmd(ymd, months)).toBe(expected);
+// The earliest first date is `today` minus 12 months with the day clamped to
+// the target month's last day, as Postgres's `date - interval '12 months'`
+// (create_expense_recurrence's own cap) computes it.
+describe("the recurring expense schema's 12-month bound", () => {
+	const ruleOn = (expense_date: string) => ({
+		...VALID,
+		expense_date,
+		frequency: "monthly",
+		end_date: "",
 	});
 
-	it("refuses a malformed date or a fractional month count", () => {
-		expect(() => subtractMonthsClampedYmd("2026-02-30", 12)).toThrow(
+	it.each([
+		["2028-02-29", "2027-02-28", "2027-02-27"],
+		["2026-03-31", "2025-03-31", "2025-03-30"],
+		["2026-12-03", "2025-12-03", "2025-12-02"],
+		["2026-01-15", "2025-01-15", "2025-01-14"],
+		["2024-02-29", "2023-02-28", "2023-02-27"],
+	])("on %s the earliest first date is %s", (today, earliest, dayBefore) => {
+		const schema = makeExpenseRecurrenceFormSchema(today);
+		expect(schema.safeParse(ruleOn(earliest)).success).toBe(true);
+		expect(
+			messagesAt(schema.safeParse(ruleOn(dayBefore)), "expense_date"),
+		).toEqual(["The first date can be at most 12 months ago."]);
+	});
+
+	it("refuses a malformed day", () => {
+		expect(() => makeExpenseRecurrenceFormSchema("2026-02-30")).toThrow(
 			RangeError,
 		);
-		expect(() => subtractMonthsClampedYmd("12/03/2026", 12)).toThrow(
-			RangeError,
-		);
-		expect(() => subtractMonthsClampedYmd("2026-12-03", 1.5)).toThrow(
+		expect(() => makeExpenseRecurrenceFormSchema("12/03/2026")).toThrow(
 			RangeError,
 		);
 	});

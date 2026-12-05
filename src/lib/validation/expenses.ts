@@ -10,8 +10,9 @@
  * path so the inline FieldError renders (A-04). Messages are the UI-SPEC
  * copy.
  */
+import { subMonths } from "date-fns";
 import { z } from "zod";
-import { parseLocalYmd } from "#lib/formatters/date";
+import { formatLocalYmd, parseLocalYmd } from "#lib/formatters/date";
 import { EXPENSE_CATEGORY_SLUGS } from "../../../supabase/functions/_shared/expense-categories";
 import {
 	requiredCentsAmountStringSchema,
@@ -73,40 +74,6 @@ export function optionalText(value: string): string | null {
 	return trimmed === "" ? null : trimmed;
 }
 
-const pad = (value: number, width: number) =>
-	String(value).padStart(width, "0");
-
-/** The number of days in a month (1-12) of a year. */
-function daysInMonth(year: number, month: number): number {
-	if (month === 2) {
-		const leap = (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
-		return leap ? 29 : 28;
-	}
-	return month === 4 || month === 6 || month === 9 || month === 11 ? 30 : 31;
-}
-
-/**
- * A YYYY-MM-DD day minus whole months, with the day clamped to the target
- * month's last day: Postgres's `date - interval 'N months'`, so 2028-02-29
- * minus 12 months is 2027-02-28. Computed on the year, month and day numbers,
- * never through a UTC Date. Throws a RangeError for a malformed day or a
- * fractional month count.
- */
-export function subtractMonthsClampedYmd(ymd: string, months: number): string {
-	const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(ymd);
-	if (!match || parseLocalYmd(ymd) === undefined) {
-		throw new RangeError(`Not a YYYY-MM-DD day: ${ymd}`);
-	}
-	if (!Number.isInteger(months)) {
-		throw new RangeError(`Not a whole number of months: ${months}`);
-	}
-	const total = Number(match[1]) * 12 + (Number(match[2]) - 1) - months;
-	const year = Math.floor(total / 12);
-	const month = total - year * 12 + 1;
-	const day = Math.min(Number(match[3]), daysInMonth(year, month));
-	return `${pad(year, 4)}-${pad(month, 2)}-${pad(day, 2)}`;
-}
-
 /**
  * How often a rule repeats: the `expense_recurrences_frequency_check` set
  * (D-09), read by the form and by the rule row mapper.
@@ -124,10 +91,17 @@ const RECURRENCE_BACKFILL_MONTHS = 12;
  * local day (`useLocalToday()`, the same day the RPC's `p_today` carries).
  * The first date (`expense_date`) may be at most 12 months before `today`,
  * the RPC's own cap, and any later day; the last date, when set, is on or
- * after the first.
+ * after the first. Throws a RangeError when `today` is not a real
+ * YYYY-MM-DD day.
  */
 export function makeExpenseRecurrenceFormSchema(today: string) {
-	const earliest = subtractMonthsClampedYmd(today, RECURRENCE_BACKFILL_MONTHS);
+	const day = parseLocalYmd(today);
+	if (day === undefined) {
+		throw new RangeError(`Not a YYYY-MM-DD day: ${today}`);
+	}
+	// date-fns clamps to the target month's last day, as Postgres's
+	// `date - interval '12 months'` does: 2028-02-29 gives 2027-02-28.
+	const earliest = formatLocalYmd(subMonths(day, RECURRENCE_BACKFILL_MONTHS));
 	const firstDateSchema = ymdSchema("Select the date of the expense").refine(
 		(value) => value >= earliest,
 		RECURRENCE_FIRST_DATE_CAP_MESSAGE,
