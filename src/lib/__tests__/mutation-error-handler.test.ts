@@ -781,7 +781,9 @@ describe("userFacingErrorMessage — a unique violation of a named index", () =>
 	it("says a recurring expense already has an entry that day, for its day index", () => {
 		expect(
 			userFacingErrorMessage(uniqueViolation("expenses_recurrence_date_key")),
-		).toBe("Another entry of this recurring expense is already on that date.");
+		).toBe(
+			"This recurring expense already has an entry on that date, or had one you deleted. Pick another date.",
+		);
 	});
 
 	it("keeps the generic copy for an index with no copy of its own", () => {

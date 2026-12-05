@@ -30,6 +30,11 @@ export const RECURRENCE_LAST_DATE_ORDER_MESSAGE =
  */
 export const EXPENSE_RECURRENCE_DATE_KEY = "expenses_recurrence_date_key";
 
-/** The copy for a 23505 on `EXPENSE_RECURRENCE_DATE_KEY`. */
+/**
+ * The copy for a 23505 on `EXPENSE_RECURRENCE_DATE_KEY`. The index covers
+ * every entry, a deleted one included (`status = 'inactive'` keeps its row),
+ * so that the generator never re-creates an entry the owner deleted: the day
+ * may be held by an entry the owner can no longer see, and the copy says so.
+ */
 export const RECURRENCE_DATE_TAKEN_MESSAGE =
-	"Another entry of this recurring expense is already on that date.";
+	"This recurring expense already has an entry on that date, or had one you deleted. Pick another date.";

@@ -389,7 +389,7 @@ describe("expense writes", () => {
 			);
 			await waitFor(() => expect(mockToastError).toHaveBeenCalledOnce());
 			expect(mockToastError.mock.calls[0]?.[0]).toBe(
-				"Another entry of this recurring expense is already on that date.",
+				"This recurring expense already has an entry on that date, or had one you deleted. Pick another date.",
 			);
 			expect(consoleError).toHaveBeenCalledOnce();
 		});

@@ -700,7 +700,7 @@ describe("ExpenseDialog, edit", () => {
 
 		expect(
 			await screen.findByText(
-				"Another entry of this recurring expense is already on that date.",
+				"This recurring expense already has an entry on that date, or had one you deleted. Pick another date.",
 			),
 		).toBeInTheDocument();
 		fireEvent.change(screen.getByLabelText("Date"), {
@@ -709,7 +709,7 @@ describe("ExpenseDialog, edit", () => {
 		await waitFor(() =>
 			expect(
 				screen.queryByText(
-					"Another entry of this recurring expense is already on that date.",
+					"This recurring expense already has an entry on that date, or had one you deleted. Pick another date.",
 				),
 			).toBeNull(),
 		);
