@@ -10,11 +10,106 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { createMutationCallbacks } from "#hooks/create-mutation-callbacks";
 
+import type { PropertyUpdateInput } from "#lib/validation/properties";
 import type { Property } from "#types/core";
 import { expenseKeys } from "./query-keys/expense-keys";
+import { inspectionQueries } from "./query-keys/inspection-keys";
+import { leaseQueries } from "./query-keys/lease-keys";
+import { maintenanceQueries } from "./query-keys/maintenance-keys";
 import { ownerDashboardKeys } from "./query-keys/owner-dashboard-keys";
 import { propertyMutations, propertyQueries } from "./query-keys/property-keys";
+import { reportKeys } from "./query-keys/report-keys";
+import { tenantQueries } from "./query-keys/tenant-keys";
 import { unitQueries } from "./query-keys/unit-keys";
+import { analyticsQueries } from "./use-analytics";
+
+/**
+ * The columns that name a property wherever it is shown (a picker, a row, a
+ * report): its name and its address.
+ */
+const PROPERTY_LABEL_COLUMNS = [
+	"name",
+	"address_line1",
+	"address_line2",
+	"city",
+	"state",
+	"postal_code",
+] as const satisfies ReadonlyArray<keyof PropertyUpdateInput>;
+
+/**
+ * Every query that prints a property's name or address (66.4-22 review
+ * cycle 2): the property lists, pickers (`allProperties`, `selectOptions`)
+ * and details (`nameById`); the unit lists (`properties(name, status)`);
+ * the leases, their expiring list and each lease's detail (`properties(name,
+ * address_line1)`); maintenance requests (`properties(name, status)`);
+ * inspections (`properties(name, address_line1)`); tenants, through their
+ * leases' units; expense and recurring rows; the reports (property
+ * performance, year-end) and the analytics pages
+ * (get_property_performance_analytics, get_financial_overview); the
+ * dashboard's portfolio (get_dashboard_data_v2).
+ */
+function propertyLabelReaders(): ReadonlyArray<readonly unknown[]> {
+	return [
+		propertyQueries.all(),
+		unitQueries.all(),
+		leaseQueries.all(),
+		maintenanceQueries.all(),
+		inspectionQueries.all(),
+		tenantQueries.all(),
+		expenseKeys.all,
+		reportKeys.all,
+		analyticsQueries.all(),
+		ownerDashboardKeys.all,
+	];
+}
+
+/**
+ * Every query a property's soft delete (`status = 'inactive'`) changes: the
+ * lists and pickers that hide it; the unit, maintenance and expense rows that
+ * name it "(deleted)" (`propertyReportName`) and the recurring rules it stops
+ * (`trg_property_delete_stops_expense_recurrences`); the reports and
+ * analytics that drop it or its units from their property lists, counts and
+ * trends (get_property_performance_analytics, get_financial_overview,
+ * get_occupancy_trends_optimized, get_revenue_trends_optimized,
+ * get_dashboard_stats); the dashboard (get_dashboard_data_v2). Leases,
+ * tenants and inspections print its name but never read its status.
+ */
+function propertyLifecycleReaders(): ReadonlyArray<readonly unknown[]> {
+	return [
+		propertyQueries.lists(),
+		propertyQueries.selectOptions().queryKey,
+		unitQueries.all(),
+		maintenanceQueries.all(),
+		expenseKeys.all,
+		reportKeys.all,
+		analyticsQueries.all(),
+		ownerDashboardKeys.all,
+	];
+}
+
+/**
+ * What a property update refreshes, by what it sends: its name or address
+ * (the edit form sends them) every reader that prints them; the soft delete
+ * (the bulk edit's Inactive) every reader of its status; anything else (the
+ * bulk edit's type or another status, the acquisition fields) the property
+ * lists and the dashboard, which show them. The app never sends a status
+ * that reactivates a property: the list it edits from hides inactive ones.
+ */
+function propertyUpdateInvalidation({
+	data,
+}: {
+	data: PropertyUpdateInput;
+}): ReadonlyArray<readonly unknown[]> {
+	const keys: Array<readonly unknown[]> = [
+		propertyQueries.lists(),
+		ownerDashboardKeys.all,
+	];
+	if (PROPERTY_LABEL_COLUMNS.some((column) => data[column] !== undefined)) {
+		keys.push(...propertyLabelReaders());
+	}
+	if (data.status === "inactive") keys.push(...propertyLifecycleReaders());
+	return keys;
+}
 
 /** Create property mutation */
 export function useCreatePropertyMutation() {
@@ -31,43 +126,37 @@ export function useCreatePropertyMutation() {
 }
 
 /**
- * Update property mutation. The bulk edit can set a property Inactive, the
- * soft delete, which stops its recurring expenses
- * (`_expense_rule_safety.sql`); and expense rows show the property's name
- * and status. So the expense lists and the recurring list
- * (`expenseKeys.all`) refresh too.
+ * Update property mutation: the edit form and the bulk edit. Refreshes the
+ * readers its change reaches (`propertyUpdateInvalidation`). PROP-02: the
+ * dashboard queries ownerDashboardKeys.analytics.pageData(today), so the
+ * broad prefix, never the stats key alone.
  */
 export function useUpdatePropertyMutation() {
 	const queryClient = useQueryClient();
 
 	return useMutation({
 		...propertyMutations.update(),
-		...createMutationCallbacks<Property>(queryClient, {
-			invalidate: [
-				propertyQueries.lists(),
-				unitQueries.lists(),
-				expenseKeys.all,
-				// PROP-02: the dashboard queries ownerDashboardKeys.analytics
-				// .pageData(today); the never-queried stats key this once named left a
-				// rename unrefreshed. Use the broad prefix like create/delete.
-				ownerDashboardKeys.all,
-			],
-			updateDetail: (property) => ({
-				queryKey: propertyQueries.detail(property.id).queryKey,
-				data: property,
-			}),
-			successMessage: "Property updated successfully",
-			errorContext: "Update property",
-		}),
+		...createMutationCallbacks<Property, { data: PropertyUpdateInput }>(
+			queryClient,
+			{
+				invalidate: propertyUpdateInvalidation,
+				updateDetail: (property) => ({
+					queryKey: propertyQueries.detail(property.id).queryKey,
+					data: property,
+				}),
+				successMessage: "Property updated successfully",
+				errorContext: "Update property",
+			},
+		),
 	});
 }
 
 /**
- * Delete property mutation
- * Soft-delete: sets status to 'inactive' (7-year data retention policy),
- * which stops the property's recurring expenses (`_expense_rule_safety.sql`)
- * and locks its expenses' edit form, so the expense lists and the recurring
- * list (`expenseKeys.all`) refresh too.
+ * Delete property mutation: the detail page, the list row and the bulk
+ * delete. A soft delete (`status = 'inactive'`, 7-year data retention), so
+ * every reader of the property's status refreshes
+ * (`propertyLifecycleReaders`); selectOptions sits outside lists(), and
+ * without it the lease wizard kept offering the deleted property.
  */
 export function useDeletePropertyMutation() {
 	const queryClient = useQueryClient();
@@ -75,15 +164,7 @@ export function useDeletePropertyMutation() {
 	return useMutation({
 		...propertyMutations.delete(),
 		...createMutationCallbacks<void, string>(queryClient, {
-			// selectOptions sits outside lists(): without it the lease wizard
-			// kept offering the deleted property.
-			invalidate: [
-				propertyQueries.lists(),
-				propertyQueries.selectOptions().queryKey,
-				unitQueries.lists(),
-				ownerDashboardKeys.all,
-				expenseKeys.all,
-			],
+			invalidate: propertyLifecycleReaders(),
 			removeDetail: (_data, deletedId) => [
 				propertyQueries.detail(deletedId).queryKey,
 			],

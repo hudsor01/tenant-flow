@@ -289,7 +289,7 @@ describe("useDeletePropertyMutation", () => {
 		});
 	});
 
-	it("refreshes the property lists, the select options and the unit lists (A-05)", async () => {
+	it("refreshes the property lists, the select options and the units (A-05)", async () => {
 		const queryClient = new QueryClient({
 			defaultOptions: { mutations: { retry: false } },
 		});
@@ -310,7 +310,9 @@ describe("useDeletePropertyMutation", () => {
 				expect.arrayContaining([
 					["properties", "list"],
 					["properties", "select-options"],
-					["units", "list"],
+					// Every unit query: the unit lists name a deleted property
+					// "(deleted)" (property-invalidation.test.tsx has the rest).
+					["units"],
 					// 66.4-22: a soft delete stops the property's recurring
 					// expenses, and expense rows show its status.
 					["expenses"],

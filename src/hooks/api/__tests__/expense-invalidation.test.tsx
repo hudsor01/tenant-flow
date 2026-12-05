@@ -676,11 +676,11 @@ const EXPENSE_WRITE_PATHS: ReadonlyArray<readonly [string, string]> = [
 	],
 	[
 		"src/hooks/api/query-keys/property-keys.ts properties.update",
-		"expenseKeys.all: useUpdatePropertyMutation (rows show the name; the bulk edit's Inactive stops rules)",
+		"expenseKeys.all when a name, address or Inactive is sent: useUpdatePropertyMutation (property-invalidation.test.tsx)",
 	],
 	[
 		"src/hooks/api/query-keys/property-keys.ts properties.update",
-		"expenseKeys.all: useDeletePropertyMutation (soft delete stops rules)",
+		"expenseKeys.all: useDeletePropertyMutation (soft delete stops rules; property-invalidation.test.tsx)",
 	],
 	[
 		"src/hooks/api/query-keys/rent-ledger-mutation-options.ts rpc reverse_charge",
