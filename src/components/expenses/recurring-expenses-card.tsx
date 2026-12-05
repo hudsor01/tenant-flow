@@ -6,8 +6,8 @@
  *
  * The table is a plain shadcn `Table`, deliberately NOT virtualized (UI-13):
  * an owner's rules are a handful per property (a mortgage, insurance,
- * property tax, HOA fees), and the list query stops at 200, so the
- * virtualized rail stays reserved for the unbounded owner lists. The Table's
+ * property tax, HOA fees), so the virtualized rail stays reserved for the
+ * owner lists that grow without bound. The Table's
  * own container is a ScrollRegion, so the table stays keyboard-scrollable
  * when it is wider than the card.
  *

@@ -16,10 +16,12 @@
  * Frequency and the first date are fixed. STOP sets `active = false` and is
  * final (UI-14): the database refuses a restart.
  *
- * LIST (UI-13): bounded at 200 (an owner's rules are a handful per property),
- * active rules first by their next date, then stopped or ended rules, most
- * recently changed first. The key sits under `expenseKeys.all`, so every
- * expense write's fan-out refreshes it.
+ * LIST (UI-13): every rule, live rules first by their next date, then
+ * stopped or ended rules, most recently changed first. The order is the
+ * client's (`compareRules`, which reads the property's status), so the list
+ * reads every rule in pages before it sorts: a server-side cut would drop
+ * rules by an order the list does not show. The key sits under
+ * `expenseKeys.all`, so every expense write's fan-out refreshes it.
  */
 
 import { mutationOptions, queryOptions } from "@tanstack/react-query";
@@ -96,6 +98,9 @@ const updateRecurrenceSchema = expenseRecurrenceUpdateSchema.extend({
 type CreateExpenseRecurrenceArgs =
 	Database["public"]["Functions"]["create_expense_recurrence"]["Args"];
 
+/** PostgREST's max_rows: one read returns at most this many rules. */
+const RULES_PAGE_SIZE = 1000;
+
 const RULE_SELECT =
 	"id, property_id, unit_id, category, vendor_name, amount, description, frequency, start_date, end_date, next_due_date, active, created_at, updated_at, properties(name, status), units(unit_number)";
 
@@ -148,18 +153,29 @@ export const expenseRecurrenceQueries = {
 			queryKey: expenseKeys.recurrences(),
 			queryFn: async (): Promise<ExpenseRecurrenceRow[]> => {
 				const supabase = createClient();
-				const { data, error } = await supabase
-					.from("expense_recurrences")
-					.select(RULE_SELECT)
-					.order("active", { ascending: false })
-					.order("next_due_date", { ascending: true })
-					// UI-13: an owner's rules are a handful per property.
-					.limit(200);
-				if (error) handlePostgrestError(error, "recurring expenses");
-				const rows: unknown[] = data ?? [];
-				return rows
-					.map((row) => mapExpenseRecurrenceRow(row as Record<string, unknown>))
-					.sort(compareRules);
+				const collected: ExpenseRecurrenceRow[] = [];
+				let from = 0;
+
+				// Paged by id until a short page, as `expenseQueries.list` is, so
+				// the pages neither overlap nor skip and none is cut at max_rows.
+				while (true) {
+					const { data, error } = await supabase
+						.from("expense_recurrences")
+						.select(RULE_SELECT)
+						.order("id", { ascending: true })
+						.range(from, from + RULES_PAGE_SIZE - 1);
+					if (error) handlePostgrestError(error, "recurring expenses");
+					const rows: unknown[] = data ?? [];
+					collected.push(
+						...rows.map((row) =>
+							mapExpenseRecurrenceRow(row as Record<string, unknown>),
+						),
+					);
+					if (rows.length < RULES_PAGE_SIZE) break;
+					from += RULES_PAGE_SIZE;
+				}
+
+				return collected.sort(compareRules);
 			},
 			staleTime: 2 * 60 * 1000,
 			gcTime: 10 * 60 * 1000,

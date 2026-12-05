@@ -1,5 +1,5 @@
 /**
- * Recurring expense rules (66.4 D-12, C-8, UI-13): the bounded, sorted rule
+ * Recurring expense rules (66.4 D-12, C-8, UI-13): the paged, sorted rule
  * list through its typed mapper, the create RPC with the owner's day, the
  * edit limited to the granted columns, the stop, and the cap-error predicate.
  */
@@ -103,7 +103,7 @@ describe("expenseRecurrenceQueries.list", () => {
 		expect(expenseKeys.recurrences()).toEqual(["expenses", "recurrences"]);
 	});
 
-	it("selects the rule columns with the property and unit embeds, bounded at 200", async () => {
+	it("selects the rule columns with the property and unit embeds, paged by id", async () => {
 		const chain = createQueryChain({ data: [rawRule()], error: null });
 		mockFrom.mockReturnValue(chain);
 
@@ -113,7 +113,11 @@ describe("expenseRecurrenceQueries.list", () => {
 		expect(chain.select).toHaveBeenCalledWith(
 			"id, property_id, unit_id, category, vendor_name, amount, description, frequency, start_date, end_date, next_due_date, active, created_at, updated_at, properties(name, status), units(unit_number)",
 		);
-		expect(chain.limit).toHaveBeenCalledWith(200);
+		expect(chain.order).toHaveBeenCalledExactlyOnceWith("id", {
+			ascending: true,
+		});
+		expect(chain.range).toHaveBeenCalledExactlyOnceWith(0, 999);
+		expect(chain.limit).not.toHaveBeenCalled();
 		const expected: ExpenseRecurrenceRow = {
 			id: RULE,
 			property_id: PROPERTY,
@@ -186,6 +190,45 @@ describe("expenseRecurrenceQueries.list", () => {
 			"stopped-old",
 		]);
 		expect(rows[0]?.unit_number).toBe("2B");
+	});
+
+	// 66.4-22 review cycle 2, finding 8: the list's order is the client's, so a
+	// server cut by another order dropped the wrong rules. Every page is read
+	// and the full set sorted: the newest change, on the second page, leads
+	// the stopped rules.
+	it("reads every page before it sorts, so no rule is cut by another order", async () => {
+		const firstPage = Array.from({ length: 1000 }, (_, i) =>
+			rawRule({
+				id: `stopped-${String(i).padStart(4, "0")}`,
+				active: false,
+				updated_at: "2026-01-01T00:00:00+00:00",
+			}),
+		);
+		const first = createQueryChain({ data: firstPage, error: null });
+		const second = createQueryChain({
+			data: [
+				rawRule({
+					id: "stopped-newest",
+					active: false,
+					updated_at: "2026-11-30T00:00:00+00:00",
+				}),
+				rawRule({ id: "live", next_due_date: "2026-12-31" }),
+			],
+			error: null,
+		});
+		mockFrom.mockReturnValueOnce(first).mockReturnValueOnce(second);
+
+		const rows = await client().query(expenseRecurrenceQueries.list());
+
+		expect(first.range).toHaveBeenCalledWith(0, 999);
+		expect(second.range).toHaveBeenCalledWith(1000, 1999);
+		expect(mockFrom).toHaveBeenCalledTimes(2);
+		expect(rows).toHaveLength(1002);
+		expect(rows.slice(0, 3).map((r) => r.id)).toEqual([
+			"live",
+			"stopped-newest",
+			"stopped-0000",
+		]);
 	});
 
 	it.each([
