@@ -28,13 +28,11 @@ import {
 	SelectValue,
 } from "#components/ui/select";
 import { Skeleton } from "#components/ui/skeleton";
-import { documentCategoryQueries } from "#hooks/api/query-keys/document-category-keys";
 import {
 	type DocumentEntityType,
 	type DocumentRow as DocumentRowData,
 	documentMutations,
 	documentQueries,
-	ensuredUploadCategory,
 	LIST_DISPLAY_LIMIT,
 } from "#hooks/api/query-keys/document-keys";
 import { documentSearchQueries } from "#hooks/api/query-keys/document-search-keys";
@@ -137,10 +135,9 @@ export function DocumentsSection({
 	// per-file categorization would force a dialog roundtrip we want to
 	// avoid. Starts at `defaultCategory` ('other' unless the host passes one,
 	// e.g. 'receipt' for expenses) — every owner is seeded with both at
-	// signup (Phase 65 migration) so this is a valid slug at first render.
-	// The effect below re-syncs if the user has somehow removed it from
-	// their taxonomy by the time the categories query lands, unless the
-	// upload re-creates it (`ensuredCategory`).
+	// signup (Phase 65 migration), and a seeded category cannot be deleted
+	// (`_expense_lifecycle_safety.sql`), so this is a valid slug at first
+	// render. The effect below re-syncs a slug the loaded set lacks.
 	const [category, setCategory] = useState<DocumentCategory>(defaultCategory);
 	// Phase 65: Select options come from the per-owner taxonomy. On
 	// query error, fall back to the seven seeded defaults so the upload
@@ -148,16 +145,6 @@ export function DocumentsSection({
 	// floor of every owner's category set.
 	const { categories: ownedCategories, isLoading: categoriesLoading } =
 		useDocumentCategories();
-	// The category the upload re-creates when it is missing (D-21: an
-	// expense's receipt). An owner who deleted it through the API still sees
-	// it offered and chosen, rather than the effect below swapping the upload
-	// to the first other category, and the batch's ensure brings the real row
-	// back (refetched below).
-	const ensuredCategory = ensuredUploadCategory(entityType);
-	const ensuredCategoryMissing =
-		!categoriesLoading &&
-		ensuredCategory !== null &&
-		!ownedCategories.some((c) => c.slug === ensuredCategory);
 	const selectOptions = useMemo(() => {
 		// Fall back to the seven seeded defaults whenever the owned set
 		// is empty AND we're not still loading. Covers BOTH the explicit
@@ -173,27 +160,12 @@ export function DocumentsSection({
 				key: slug,
 			}));
 		}
-		const owned = ownedCategories.map((c) => ({
+		return ownedCategories.map((c) => ({
 			slug: c.slug,
 			label: c.label,
 			key: c.id,
 		}));
-		return ensuredCategory !== null && ensuredCategoryMissing
-			? [
-					...owned,
-					{
-						slug: ensuredCategory,
-						label: DEFAULT_CATEGORY_LABELS[ensuredCategory],
-						key: ensuredCategory,
-					},
-				]
-			: owned;
-	}, [
-		ownedCategories,
-		categoriesLoading,
-		ensuredCategory,
-		ensuredCategoryMissing,
-	]);
+	}, [ownedCategories, categoriesLoading]);
 	// Re-sync `category` if the loaded set doesn't include the current
 	// state value. Prevents the form from submitting an orphaned slug
 	// (which would 23514 at the trigger boundary).
@@ -298,14 +270,6 @@ export function DocumentsSection({
 					);
 				}
 			}
-		}
-
-		// The batch's first upload re-created the missing category: load the
-		// real row in place of the Select's stand-in.
-		if (ensuredCategoryMissing && valid.length > 0) {
-			queryClient.invalidateQueries({
-				queryKey: documentCategoryQueries.all(),
-			});
 		}
 
 		// Single invalidation after the whole batch (not once per file).

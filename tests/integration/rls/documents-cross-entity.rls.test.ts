@@ -353,9 +353,10 @@ describe("Documents cross-entity storage RLS", () => {
 
 	it("expense branch — ownerA files a receipt documents row that ownerB cannot see", async () => {
 		const expenseId = fixA.expense!.id;
-		// D-21: the upload path re-creates the owner's receipt category when it
-		// was deleted, without failing when it exists. Same upsert here so the
-		// validate_document_category trigger accepts document_type "receipt".
+		// The validate_document_category trigger accepts document_type "receipt"
+		// only when the owner has that category. It is seeded and cannot be
+		// deleted (`_expense_lifecycle_safety.sql`); the upsert, which leaves an
+		// existing row alone, keeps this fixture independent of the seed.
 		const { error: catErr } = await clientA.from("document_categories").upsert(
 			{
 				owner_user_id: ownerAId,

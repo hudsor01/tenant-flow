@@ -288,7 +288,7 @@ describe("single operations refuse a path that fails the check", () => {
 	});
 });
 
-describe("expense receipts ride the documents rail (EXP-04, D-21)", () => {
+describe("expense receipts ride the documents rail (EXP-04)", () => {
 	const file = new File(["%PDF-1.4"], "receipt.pdf", {
 		type: "application/pdf",
 	});
@@ -334,18 +334,12 @@ describe("expense receipts ride the documents rail (EXP-04, D-21)", () => {
 		);
 	});
 
-	it("re-creates the receipt category before the storage upload", async () => {
+	// 66.4-22 review cycle 2, finding 6: the seeded categories cannot be
+	// deleted (`_expense_lifecycle_safety.sql` H), so an expense upload
+	// writes the file and the row without touching document_categories.
+	it("uploads a receipt to expense/<id>/ without touching categories", async () => {
 		const categories = createQueryChain({ data: null });
 		routeTables(categories);
-		const order: string[] = [];
-		categories.upsert?.mockImplementation(() => {
-			order.push("upsert");
-			return categories;
-		});
-		uploadMock.mockImplementation(async () => {
-			order.push("upload");
-			return { data: { path: "uploaded" }, error: null };
-		});
 
 		const row = await documentMutations.upload().mutationFn?.(
 			{
@@ -357,61 +351,14 @@ describe("expense receipts ride the documents rail (EXP-04, D-21)", () => {
 			MUTATION_CONTEXT,
 		);
 
-		expect(categories.upsert).toHaveBeenCalledWith(
-			{
-				owner_user_id: OWNER_ID,
-				slug: "receipt",
-				label: "Receipt",
-				sort_order: 20,
-				is_default: true,
-			},
-			{ onConflict: "owner_user_id,slug", ignoreDuplicates: true },
-		);
-		expect(order).toEqual(["upsert", "upload"]);
-		expect(uploadMock).toHaveBeenCalledWith(
+		expect(supabaseFromMock).not.toHaveBeenCalledWith("document_categories");
+		expect(categories.upsert).not.toHaveBeenCalled();
+		expect(uploadMock).toHaveBeenCalledExactlyOnceWith(
 			expect.stringMatching(new RegExp(`^expense/${ID}/\\d+-receipt\\.pdf$`)),
 			file,
 			{ contentType: "application/pdf", upsert: false },
 		);
 		expect(row?.entity_type).toBe("expense");
-	});
-
-	it("does not touch categories for another entity type", async () => {
-		const categories = createQueryChain({ data: null });
-		routeTables(categories);
-
-		await documentMutations
-			.upload()
-			.mutationFn?.(
-				{ entityType: "property", entityId: ID, file, category: "other" },
-				MUTATION_CONTEXT,
-			);
-
-		expect(supabaseFromMock).not.toHaveBeenCalledWith("document_categories");
-		expect(categories.upsert).not.toHaveBeenCalled();
-		expect(uploadMock).toHaveBeenCalledTimes(1);
-	});
-
-	it("a failed category upsert throws the PostgREST error and uploads nothing", async () => {
-		const failure = {
-			code: "42501",
-			message: "new row violates row-level security policy",
-			details: "",
-			hint: "",
-		};
-		routeTables(createQueryChain({ error: failure }));
-
-		await expect(
-			documentMutations
-				.upload()
-				.mutationFn?.(
-					{ entityType: "expense", entityId: ID, file, category: "receipt" },
-					MUTATION_CONTEXT,
-				),
-		).rejects.toMatchObject({ code: "42501" });
-
-		expect(storageFromMock).not.toHaveBeenCalled();
-		expect(uploadMock).not.toHaveBeenCalled();
-		expect(supabaseFromMock).not.toHaveBeenCalledWith("documents");
+		expect(row?.document_type).toBe("receipt");
 	});
 });
