@@ -40,27 +40,41 @@ const createExpenseSchema = expenseFormSchema.extend({
 	maintenance_request_id: uuidSchema.nullable().optional(),
 });
 
-/** An expense's new values: every editable field, all sent. */
-const updateExpenseSchema = expenseFormSchema.extend({ id: uuidSchema });
+/**
+ * An expense's new values: every editable field. `locationLocked` is true
+ * when the form showed no Property or Unit control (a maintenance-linked
+ * row, an entry of a recurring expense, a row on a soft-deleted property):
+ * the update then sends neither column, so a stale cached row cannot write
+ * an old location back over the one the database derived or moved
+ * (`expenses_derive_and_check` would refuse it, 42501 or 23514).
+ */
+const updateExpenseSchema = expenseFormSchema.extend({
+	id: uuidSchema,
+	locationLocked: z.boolean().optional(),
+});
 
 export type CreateExpenseInput = z.input<typeof createExpenseSchema>;
 export type UpdateExpenseInput = z.input<typeof updateExpenseSchema>;
 
 /**
- * The editable columns as the table stores them: amount in dollars, and an
- * empty payee or description as NULL, so an edit that empties one clears it
- * (`omitUndefined` keeps null; CLAUDE.md writes rule).
+ * The editable columns as the table stores them, the location apart:
+ * amount in dollars, and an empty payee or description as NULL, so an edit
+ * that empties one clears it (`omitUndefined` keeps null; CLAUDE.md writes
+ * rule).
  */
 function expenseColumns(values: z.infer<typeof expenseFormSchema>) {
 	return {
-		property_id: values.property_id,
-		unit_id: values.unit_id,
 		category: values.category,
 		amount: Number(values.amount),
 		expense_date: values.expense_date,
 		vendor_name: optionalText(values.vendor_name),
 		description: optionalText(values.description),
 	};
+}
+
+/** Where the expense is: its property, and its unit or NULL for the whole property. */
+function locationColumns(values: z.infer<typeof expenseFormSchema>) {
+	return { property_id: values.property_id, unit_id: values.unit_id };
 }
 
 /**
@@ -95,6 +109,7 @@ export const expenseMutations = {
 					.from("expenses")
 					.insert(
 						omitUndefined({
+							...locationColumns(values),
 							...expenseColumns(values),
 							maintenance_request_id: values.maintenance_request_id,
 							owner_user_id: ownerUserId,
@@ -109,20 +124,29 @@ export const expenseMutations = {
 		}),
 
 	/**
-	 * Saves an expense's editable fields. `.select("id").single()` makes an
-	 * edit that matched no row (another account's, or one already gone) an
-	 * error instead of a silent success.
+	 * Saves an expense's editable fields, its property and unit only when the
+	 * form could change them (`locationLocked`). `.select("id").single()`
+	 * makes an edit that matched no row (another account's, or one already
+	 * gone) an error instead of a silent success.
 	 */
 	update: () =>
 		mutationOptions<void, Error, UpdateExpenseInput>({
 			mutationKey: mutationKeys.expenses.update,
 			mutationFn: async (input) => {
-				const { id, ...values } = parseInput(updateExpenseSchema, input);
+				const { id, locationLocked, ...values } = parseInput(
+					updateExpenseSchema,
+					input,
+				);
 				const supabase = createClient();
 
 				const { error } = await supabase
 					.from("expenses")
-					.update(omitUndefined(expenseColumns(values)))
+					.update(
+						omitUndefined({
+							...(locationLocked ? {} : locationColumns(values)),
+							...expenseColumns(values),
+						}),
+					)
 					.eq("id", id)
 					.select("id")
 					.single();

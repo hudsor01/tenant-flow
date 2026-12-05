@@ -426,6 +426,30 @@ describe("expense writes", () => {
 			);
 		});
 
+		// 66.4-22 review cycle 2, finding 2: a locked location (a maintenance
+		// row, a recurring entry, a deleted property) is the database's; a stale
+		// cached row must not write an old property or unit back.
+		it("leaves property and unit out when the location is locked", async () => {
+			const chain = createQueryChain({ data: { id: EXPENSE }, error: null });
+			mockFrom.mockReturnValue(chain);
+			const { result } = renderWithClient(() => useUpdateExpenseMutation());
+
+			await result.current.mutateAsync({
+				...FORM_VALUES,
+				id: EXPENSE,
+				unit_id: UNIT,
+				locationLocked: true,
+			});
+
+			expect(chain.update).toHaveBeenCalledExactlyOnceWith({
+				category: "insurance",
+				amount: 1234.5,
+				expense_date: "2026-11-15",
+				vendor_name: "State Farm",
+				description: "Annual premium",
+			});
+		});
+
 		it("leaves a taken recurring date to the form: no toast", async () => {
 			mockFrom.mockReturnValue(
 				createQueryChain({ data: null, error: DATE_TAKEN }),

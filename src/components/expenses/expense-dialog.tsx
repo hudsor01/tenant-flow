@@ -297,9 +297,12 @@ function ExpenseForm({
 				if (props.mode === "edit") {
 					const parsed = expenseFormSchema.safeParse(value);
 					if (!parsed.success) return;
+					// A locked location is the database's to keep: the update
+					// leaves property and unit out (locationLocked).
 					await updateExpense.mutateAsync({
 						...parsed.data,
 						id: props.expense.id,
+						locationLocked: locksLocation,
 					});
 					// The saved values stay and the form is clean, so Cancel reads
 					// Close and the receipts below stay in reach. The defaults stay
