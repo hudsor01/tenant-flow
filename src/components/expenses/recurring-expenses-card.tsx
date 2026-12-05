@@ -14,12 +14,13 @@
  * Rows arrive sorted (UI-13): rules that still add entries by their next
  * date, then stopped or ended rules, most recently changed first.
  *
- * Stop is final (UI-14): the database refuses a restart, so a stopped rule
- * offers Edit only, and Stop asks first (UI-21). An ended rule offers
- * nothing: it adds no more entries for an edit to change, and the database
- * refuses a later last date (`_expense_rule_safety.sql`). A rule on a
- * soft-deleted property is stopped (`recurrenceStatus`). There is no
- * Delete: a rule's entries stay in the owner's expenses either way.
+ * Only a live rule has actions, Edit and Stop, and Stop asks first (UI-21).
+ * An edit changes the entries a rule adds from then on, so a rule that adds
+ * no more offers nothing: a stopped rule cannot restart (UI-14, the database
+ * refuses it) and an ended one cannot get a later last date
+ * (`_expense_rule_safety.sql`). A rule on a soft-deleted property is
+ * stopped (`recurrenceStatus`). There is no Delete: a rule's entries stay in
+ * the owner's expenses either way.
  */
 
 import { useQuery } from "@tanstack/react-query";
@@ -372,8 +373,8 @@ function RuleRow({
 				{formatCurrency(rule.amount)}
 			</TableCell>
 			<TableCell className="w-14 py-3 text-right">
-				{/* An ended rule has no action (see the file comment). */}
-				{state.kind === "ended" ? null : (
+				{/* Only a live rule has actions (see the file comment). */}
+				{state.kind !== "active" ? null : (
 					<DropdownMenu>
 						<DropdownMenuTrigger asChild>
 							<IconButton variant="ghost" label={`Actions for ${name}`}>
@@ -385,15 +386,13 @@ function RuleRow({
 								<Pencil className="size-4" aria-hidden="true" />
 								Edit recurring expense
 							</DropdownMenuItem>
-							{state.kind === "active" ? (
-								<DropdownMenuItem
-									variant="destructive"
-									onSelect={() => onStop(rule)}
-								>
-									<CircleStop className="size-4" aria-hidden="true" />
-									Stop recurring expense
-								</DropdownMenuItem>
-							) : null}
+							<DropdownMenuItem
+								variant="destructive"
+								onSelect={() => onStop(rule)}
+							>
+								<CircleStop className="size-4" aria-hidden="true" />
+								Stop recurring expense
+							</DropdownMenuItem>
 						</DropdownMenuContent>
 					</DropdownMenu>
 				)}

@@ -2,10 +2,10 @@
  * 66.4 EXP-03, UI-SPEC S4 (UI-13, UI-14, UI-21): the Recurring tab's card.
  *
  * Pins the loading, error and empty states, each row's lines and columns,
- * the Stopped / Ended badges, that a stopped rule offers Edit only and an
- * ended rule no action, that a rule on a soft-deleted property reads as
- * stopped, and the stop confirmation: destructive, sends the rule's id, and
- * returns focus to the card heading.
+ * the Stopped / Ended badges, that only a live rule has actions (a stopped
+ * or ended rule adds no more entries for an edit to change), that a rule on a
+ * soft-deleted property reads as stopped, and the stop confirmation:
+ * destructive, sends the rule's id, and returns focus to the card heading.
  */
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -295,14 +295,17 @@ describe("RecurringExpensesCard, rows", () => {
 		).toHaveAttribute("data-variant", "destructive");
 	});
 
-	it("offers only Edit on a stopped rule", async () => {
+	// 66.4-22 review cycle 2, finding 10: an edit changes the entries a rule
+	// adds from then on, and a stopped rule adds none (it cannot restart).
+	it("offers no action on a stopped rule", async () => {
 		renderCard();
-		const { menu } = await openActions("HOA dues");
+		const [, stopped] = await bodyRows();
+		if (!stopped) throw new Error("three rows expected");
+		expect(within(stopped).queryByRole("button")).toBeNull();
 		expect(
-			within(menu)
-				.getAllByRole("menuitem")
-				.map((item) => item.textContent),
-		).toEqual(["Edit recurring expense"]);
+			screen.queryByRole("button", { name: "Actions for HOA dues" }),
+		).toBeNull();
+		expect(within(stopped).getAllByRole("cell")).toHaveLength(6);
 	});
 
 	// An ended rule adds no more entries for an edit to change, and the
@@ -322,7 +325,7 @@ describe("RecurringExpensesCard, rows", () => {
 	// 66.4-22 review finding 6: soft deleting a property stops its rules
 	// (`_expense_rule_safety.sql`); a rule whose property is soft-deleted
 	// never shows as live, even before its `active` flag catches up.
-	it("shows a rule on a soft-deleted property as stopped, with Edit only", async () => {
+	it("shows a rule on a soft-deleted property as stopped, with no action", async () => {
 		serveRules([
 			rawRule({
 				description: "Duplex mortgage",
@@ -336,12 +339,7 @@ describe("RecurringExpensesCard, rows", () => {
 		expect(cells[0]).toHaveTextContent("Monthly · Stopped");
 		expect(cells[3]).toHaveTextContent("Stopped");
 		expect(cells[3]).not.toHaveTextContent("Dec 31, 2026");
-		const { menu } = await openActions("Duplex mortgage");
-		expect(
-			within(menu)
-				.getAllByRole("menuitem")
-				.map((item) => item.textContent),
-		).toEqual(["Edit recurring expense"]);
+		expect(within(row).queryByRole("button")).toBeNull();
 	});
 });
 
@@ -408,16 +406,9 @@ describe("RecurringExpensesCard, stop", () => {
 });
 
 describe("RecurringExpensesCard, edit", () => {
-	it.each([
-		[
-			"an active rule",
-			"Mortgage interest",
-			"Repeats monthly from Jan 31, 2026.",
-		],
-		["a stopped rule", "HOA dues", "Repeats quarterly from Jan 31, 2026."],
-	])("opens the edit dialog for %s", async (_label, name, sentence) => {
+	it("opens the edit dialog for a live rule", async () => {
 		renderCard();
-		const { user, menu } = await openActions(name);
+		const { user, menu } = await openActions("Mortgage interest");
 		await user.click(
 			within(menu).getByRole("menuitem", { name: "Edit recurring expense" }),
 		);
@@ -427,7 +418,9 @@ describe("RecurringExpensesCard, edit", () => {
 			within(dialog).getByRole("heading", { name: "Edit recurring expense" }),
 		).toBeInTheDocument();
 		expect(
-			within(dialog).getByText(`Maple Court. ${sentence}`),
+			within(dialog).getByText(
+				"Maple Court. Repeats monthly from Jan 31, 2026.",
+			),
 		).toBeInTheDocument();
 	});
 
