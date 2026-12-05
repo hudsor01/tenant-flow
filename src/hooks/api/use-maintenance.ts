@@ -11,6 +11,7 @@
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { createMutationCallbacks } from "#hooks/create-mutation-callbacks";
+import type { MaintenanceUpdateMutationVariables } from "./query-keys/maintenance-keys";
 // Import query keys from separate file to avoid circular dependency
 import {
 	maintenanceMutations,
@@ -18,9 +19,33 @@ import {
 } from "./query-keys/maintenance-keys";
 import type { MaintenanceDetailRow } from "./query-keys/maintenance-mappers";
 import { ownerDashboardKeys } from "./query-keys/owner-dashboard-keys";
+import { expenseFanout } from "./use-expense-mutations";
 
 /** Variables for update mutation including optional optimistic locking version */
 export type { MaintenanceUpdateMutationVariables } from "./query-keys/maintenance-keys";
+
+/**
+ * What a request update refreshes. Every update changes the lists, the stats
+ * and the dashboard; a status change writes a status-history row (the vendor
+ * trigger's too), which the request's timeline reads. One that sends
+ * `unit_id` (the edit form sends it only when the unit changes) moves the
+ * request's expenses to that unit and its property
+ * (`trg_maintenance_unit_to_expenses`), so every expense reader too
+ * (`expenseFanout`).
+ */
+function maintenanceUpdateInvalidation({
+	data,
+}: Pick<MaintenanceUpdateMutationVariables, "data">): ReadonlyArray<
+	readonly unknown[]
+> {
+	const base = [
+		maintenanceQueries.lists(),
+		maintenanceQueries.stats().queryKey,
+		maintenanceQueries.statusHistories(),
+		ownerDashboardKeys.all,
+	];
+	return data.unit_id === undefined ? base : [...base, ...expenseFanout()];
+}
 
 /**
  * Create maintenance request mutation
@@ -44,8 +69,10 @@ export function useMaintenanceRequestCreateMutation() {
 }
 
 /**
- * Delete maintenance request mutation
- * Hard delete — maintenance requests are not financial records requiring 7-year retention
+ * Delete maintenance request mutation. A hard delete: the request's expenses
+ * cascade with it (`expenses_maintenance_request_id_fkey`), so every expense
+ * reader refreshes too (`expenseFanout`). The detail page and the table's row
+ * action both delete through this hook.
  */
 export function useDeleteMaintenanceRequest() {
 	const queryClient = useQueryClient();
@@ -57,6 +84,7 @@ export function useDeleteMaintenanceRequest() {
 				maintenanceQueries.lists(),
 				maintenanceQueries.stats().queryKey,
 				ownerDashboardKeys.all,
+				...expenseFanout(),
 			],
 			errorContext: "Delete maintenance request",
 		}),
@@ -71,15 +99,11 @@ export function useMaintenanceRequestUpdateMutation() {
 
 	return useMutation({
 		...maintenanceMutations.update(),
-		...createMutationCallbacks<MaintenanceDetailRow>(queryClient, {
-			invalidate: [
-				maintenanceQueries.lists(),
-				maintenanceQueries.stats().queryKey,
-				// A status change writes a status-history row (the vendor trigger's
-				// too), which the request's timeline reads.
-				maintenanceQueries.statusHistories(),
-				ownerDashboardKeys.all,
-			],
+		...createMutationCallbacks<
+			MaintenanceDetailRow,
+			Pick<MaintenanceUpdateMutationVariables, "data">
+		>(queryClient, {
+			invalidate: maintenanceUpdateInvalidation,
 			updateDetail: (request) => ({
 				queryKey: maintenanceQueries.detail(request.id).queryKey,
 				data: request,
@@ -101,15 +125,11 @@ export function useMaintenanceVendorMutation() {
 
 	return useMutation({
 		...maintenanceMutations.update(),
-		...createMutationCallbacks<MaintenanceDetailRow>(queryClient, {
-			invalidate: [
-				maintenanceQueries.lists(),
-				maintenanceQueries.stats().queryKey,
-				// A status change writes a status-history row (the vendor trigger's
-				// too), which the request's timeline reads.
-				maintenanceQueries.statusHistories(),
-				ownerDashboardKeys.all,
-			],
+		...createMutationCallbacks<
+			MaintenanceDetailRow,
+			Pick<MaintenanceUpdateMutationVariables, "data">
+		>(queryClient, {
+			invalidate: maintenanceUpdateInvalidation,
 			updateDetail: (request) => ({
 				queryKey: maintenanceQueries.detail(request.id).queryKey,
 				data: request,

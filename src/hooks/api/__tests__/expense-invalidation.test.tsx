@@ -36,11 +36,12 @@ vi.mock("../query-keys/expense-recurrence-keys", () => ({
 	isRecurrenceCapError: () => false,
 }));
 
-const { UNIT_ID } = vi.hoisted(() => ({
+const { UNIT_ID, REQUEST_ID } = vi.hoisted(() => ({
 	UNIT_ID: "00000000-0000-4000-8000-0000000000d1",
+	REQUEST_ID: "00000000-0000-4000-8000-0000000000b1",
 }));
 
-// A unit write's own factory, with a no-op update (the moved-unit case).
+// A unit write's own factory, with no-op writes (move, renumber, delete).
 vi.mock("../query-keys/unit-keys", async (importOriginal) => {
 	const actual =
 		await importOriginal<typeof import("../query-keys/unit-keys")>();
@@ -51,6 +52,31 @@ vi.mock("../query-keys/unit-keys", async (importOriginal) => {
 			update: () => ({
 				mutationKey: ["units", "update"],
 				mutationFn: async () => ({ id: UNIT_ID }),
+			}),
+			delete: () => ({
+				mutationKey: ["units", "delete"],
+				mutationFn: async () => undefined,
+			}),
+		},
+	};
+});
+
+// A maintenance write's own factory, with no-op writes (a unit move, a
+// status change, the hard delete).
+vi.mock("../query-keys/maintenance-keys", async (importOriginal) => {
+	const actual =
+		await importOriginal<typeof import("../query-keys/maintenance-keys")>();
+	return {
+		...actual,
+		maintenanceMutations: {
+			...actual.maintenanceMutations,
+			update: () => ({
+				mutationKey: ["maintenance", "update"],
+				mutationFn: async () => ({ id: REQUEST_ID }),
+			}),
+			delete: () => ({
+				mutationKey: ["maintenance", "delete"],
+				mutationFn: async () => undefined,
 			}),
 		},
 	};
@@ -85,10 +111,15 @@ import {
 	useUpdateExpenseMutation,
 	useUpdateExpenseRecurrenceMutation,
 } from "../use-expense-mutations";
-import { useUpdateUnitMutation } from "../use-unit";
+import {
+	useDeleteMaintenanceRequest,
+	useMaintenanceRequestUpdateMutation,
+	useMaintenanceVendorMutation,
+} from "../use-maintenance";
+import { useDeleteUnitMutation, useUpdateUnitMutation } from "../use-unit";
 
 const TODAY = "2026-12-01";
-const REQUEST = "00000000-0000-4000-8000-0000000000b1";
+const REQUEST = REQUEST_ID;
 const PROPERTY = "00000000-0000-4000-8000-0000000000c1";
 const EXPENSE = "00000000-0000-4000-8000-0000000000e1";
 const PERIOD = { start_date: "2026-01-01", end_date: "2026-03-31" };
@@ -239,11 +270,38 @@ describe("an expense write invalidates every expense-fed query", () => {
 	});
 });
 
-// 66.4-22: moving a unit to another property moves its expenses and
-// recurring expenses (`_expense_rule_safety.sql`), and expense rows show the
-// unit's number, so a unit edit refreshes every expense-fed query.
-describe("a unit edit invalidates every expense-fed query", () => {
-	it("moving a unit", async () => {
+/** The expense-fed queries a write left invalidated, by name. */
+function invalidatedNames(queryClient: QueryClient): string[] {
+	return EXPENSE_FED.filter(
+		([, key]) => queryClient.getQueryState(key)?.isInvalidated,
+	).map(([name]) => name);
+}
+
+/** The lists under `expenseKeys.all`: rows that show a unit's number. */
+const EXPENSE_LISTS = [
+	"expense list",
+	"filtered expense list",
+	"recurring expenses",
+] as const;
+
+/** Every expense-fed query in EXPENSE_FED order, for the subset checks. */
+function inFedOrder(names: readonly string[]): string[] {
+	return EXPENSE_FED.map(([name]) => name).filter((name) =>
+		names.includes(name),
+	);
+}
+
+const UNIT_FIELDS = { bedrooms: 2, rent_amount: 1500 };
+
+// 66.4-22: a unit write changes expenses by what it sends. Moving a unit to
+// another property moves its expenses and recurring expenses
+// (`trg_unit_property_to_expenses`), so every reader refreshes; a new unit
+// number shows in the expense and recurring rows; a soft delete stops the
+// unit's rules (`trg_unit_delete_stops_expense_recurrences`, M6). Anything
+// else changes no expense, so the fan-out stays out (review cycle 2,
+// finding 5).
+describe("a unit write invalidates the expense readers it changes", () => {
+	it("moving a unit refreshes every expense-fed query", async () => {
 		const queryClient = seeded();
 		const { result } = renderHook(() => useUpdateUnitMutation(), {
 			wrapper: wrapperFor(queryClient),
@@ -256,6 +314,103 @@ describe("a unit edit invalidates every expense-fed query", () => {
 			stale: [],
 			unrelated: false,
 		});
+	});
+
+	it("renumbering a unit refreshes the expense and recurring lists only", async () => {
+		const queryClient = seeded();
+		const { result } = renderHook(() => useUpdateUnitMutation(), {
+			wrapper: wrapperFor(queryClient),
+		});
+		await result.current.mutateAsync({
+			id: UNIT_ID,
+			data: { ...UNIT_FIELDS, unit_number: "4C" },
+		});
+		expect(invalidatedNames(queryClient)).toEqual(
+			inFedOrder([...EXPENSE_LISTS, "dashboard chart"]),
+		);
+	});
+
+	it("an edit that neither moves nor renumbers leaves the expense readers alone", async () => {
+		const queryClient = seeded();
+		const { result } = renderHook(() => useUpdateUnitMutation(), {
+			wrapper: wrapperFor(queryClient),
+		});
+		await result.current.mutateAsync({ id: UNIT_ID, data: UNIT_FIELDS });
+		expect(invalidatedNames(queryClient)).toEqual(["dashboard chart"]);
+	});
+
+	it("deleting a unit refreshes the recurring list its rules stop in", async () => {
+		const queryClient = seeded();
+		const { result } = renderHook(() => useDeleteUnitMutation(), {
+			wrapper: wrapperFor(queryClient),
+		});
+		await result.current.mutateAsync(UNIT_ID);
+		expect(invalidatedNames(queryClient)).toEqual(
+			inFedOrder([...EXPENSE_LISTS, "dashboard chart"]),
+		);
+	});
+});
+
+const REQUEST_FIELDS = { title: "Leaking faucet", priority: "high" as const };
+
+// 66.4-22 review cycle 2: a maintenance request's hard delete cascades to
+// its expenses (`expenses_maintenance_request_id_fkey`), and a new unit moves
+// them (`trg_maintenance_unit_to_expenses`); a status, schedule or vendor
+// change moves none.
+describe("a maintenance write invalidates the expense readers it changes", () => {
+	it("deleting a request refreshes every expense-fed query", async () => {
+		const queryClient = seeded();
+		const { result } = renderHook(() => useDeleteMaintenanceRequest(), {
+			wrapper: wrapperFor(queryClient),
+		});
+		await result.current.mutateAsync(REQUEST);
+		expect(invalidatedAfterWrite(queryClient)).toEqual({
+			stale: [],
+			unrelated: false,
+		});
+	});
+
+	it("moving a request to another unit refreshes every expense-fed query", async () => {
+		const queryClient = seeded();
+		const { result } = renderHook(() => useMaintenanceRequestUpdateMutation(), {
+			wrapper: wrapperFor(queryClient),
+		});
+		await result.current.mutateAsync({
+			id: REQUEST,
+			data: { ...REQUEST_FIELDS, unit_id: UNIT_ID },
+		});
+		expect(invalidatedAfterWrite(queryClient)).toEqual({
+			stale: [],
+			unrelated: false,
+		});
+	});
+
+	it.each([
+		["an edit that keeps the unit", REQUEST_FIELDS],
+		["a status change", { status: "in_progress" as const }],
+	])("%s leaves the expense readers alone", async (_name, data) => {
+		const queryClient = seeded();
+		const { result } = renderHook(() => useMaintenanceRequestUpdateMutation(), {
+			wrapper: wrapperFor(queryClient),
+		});
+		await result.current.mutateAsync({ id: REQUEST, data });
+		expect(invalidatedNames(queryClient)).toEqual(
+			inFedOrder(["maintenance stats", "dashboard chart"]),
+		);
+	});
+
+	it("a vendor assignment leaves the expense readers alone", async () => {
+		const queryClient = seeded();
+		const { result } = renderHook(() => useMaintenanceVendorMutation(), {
+			wrapper: wrapperFor(queryClient),
+		});
+		await result.current.mutateAsync({
+			id: REQUEST,
+			data: { vendor_id: null },
+		});
+		expect(invalidatedNames(queryClient)).toEqual(
+			inFedOrder(["maintenance stats", "dashboard chart"]),
+		);
 	});
 });
 
@@ -385,5 +540,288 @@ describe("the expense readers the fan-out covers", () => {
 			expect(EXPENSE_READ.test(line), line).toBe(true);
 		}
 		expect(EXPENSE_READ.test('.from("expense_recurrences")')).toBe(false);
+	});
+});
+
+/**
+ * 66.4-22 review cycle 2: every client write whose database effect can
+ * change `expenses` or `expense_recurrences`, directly or through a trigger
+ * or a cascade, refreshes the expense readers it changes. The scan below
+ * finds each write to a table whose write can reach them (the two tables;
+ * maintenance_requests, whose delete cascades and whose unit change moves
+ * expenses; units, whose property change moves them and whose soft delete
+ * stops rules; properties, whose soft delete stops rules and whose name the
+ * rows show; a users delete, which would cascade), each write RPC (any
+ * `.rpc()` that is not a get_/search_/calculate_ read), and each use of a
+ * write factory of those tables outside its defining file. A new path fails
+ * here until it is classified, and a path with an effect until its hook has
+ * a behaviour test above.
+ */
+const WRITE_TO_EXPENSE_PARENT =
+	/\.from\("(expenses|expense_recurrences|maintenance_requests|units|properties|users)"\)\s*\.(insert|update|upsert|delete)\(/g;
+const WRITE_RPC = /\.rpc\(\s*"([a-z_0-9]+)"/g;
+const READ_RPC = /^(get_|search_|calculate_)/;
+const WRITE_FACTORY_USE =
+	/\b(expenseMutations|expenseRecurrenceMutations|maintenanceMutations|unitMutations|propertyMutations)\.(\w+)\(/g;
+
+/** Each write path, with what it does to expenses and what it refreshes. */
+const EXPENSE_WRITE_PATHS: ReadonlyArray<readonly [string, string]> = [
+	[
+		"src/components/leases/bulk-import-config.ts rpc bulk_import_create_lease",
+		"none: writes leases, tenants and lease_tenants",
+	],
+	[
+		"src/components/maintenance/detail/photos-card.tsx maintenanceMutations.deletePhoto",
+		"none: a request photo",
+	],
+	[
+		"src/components/maintenance/detail/photos-card.tsx maintenanceMutations.uploadPhoto",
+		"none: a request photo",
+	],
+	[
+		"src/components/maintenance/kanban/maintenance-kanban.client.tsx maintenance_requests.update",
+		"none: status and completed_at only; the unit trigger needs a unit change",
+	],
+	[
+		"src/components/properties/bulk-import-config.ts properties.insert",
+		"none: a new property has no expenses",
+	],
+	[
+		"src/components/settings/account-data-section.tsx rpc cancel_account_deletion",
+		"none: clears deletion_requested_at",
+	],
+	[
+		"src/components/settings/account-data-section.tsx rpc request_account_deletion",
+		"none: stamps deletion_requested_at; anonymization runs nightly and keeps expenses",
+	],
+	[
+		"src/components/settings/gdpr-data-actions.tsx rpc cancel_account_deletion",
+		"none: clears deletion_requested_at",
+	],
+	[
+		"src/components/settings/gdpr-data-actions.tsx rpc request_account_deletion",
+		"none: stamps deletion_requested_at; anonymization runs nightly and keeps expenses",
+	],
+	[
+		"src/components/units/bulk-import-config.ts units.insert",
+		"none: a new unit has no expenses",
+	],
+	[
+		"src/hooks/api/query-keys/application-keys.ts rpc record_application_conversion",
+		"none: rental applications",
+	],
+	[
+		"src/hooks/api/query-keys/application-keys.ts rpc set_application_notes",
+		"none: rental applications",
+	],
+	[
+		"src/hooks/api/query-keys/application-keys.ts rpc set_application_status",
+		"none: rental applications",
+	],
+	[
+		"src/hooks/api/query-keys/application-link-keys.ts rpc create_application_link",
+		"none: application links",
+	],
+	[
+		"src/hooks/api/query-keys/application-link-keys.ts rpc revoke_application_link",
+		"none: application links",
+	],
+	[
+		"src/hooks/api/query-keys/document-category-keys.ts rpc reassign_document_category",
+		"none: documents and categories; no expense reader reads receipts",
+	],
+	[
+		"src/hooks/api/query-keys/document-category-keys.ts rpc reorder_document_categories",
+		"none: category order",
+	],
+	[
+		"src/hooks/api/query-keys/expense-mutation-options.ts expenses.insert",
+		"fan-out: useCreateExpenseMutation",
+	],
+	[
+		"src/hooks/api/query-keys/expense-mutation-options.ts expenses.update",
+		"fan-out: useUpdateExpenseMutation",
+	],
+	[
+		"src/hooks/api/query-keys/expense-mutation-options.ts expenses.update",
+		"fan-out: useDeleteExpenseMutation (soft delete)",
+	],
+	[
+		"src/hooks/api/query-keys/expense-recurrence-keys.ts expense_recurrences.update",
+		"fan-out: useUpdateExpenseRecurrenceMutation",
+	],
+	[
+		"src/hooks/api/query-keys/expense-recurrence-keys.ts expense_recurrences.update",
+		"fan-out: useStopExpenseRecurrenceMutation",
+	],
+	[
+		"src/hooks/api/query-keys/expense-recurrence-keys.ts rpc create_expense_recurrence",
+		"fan-out: useCreateExpenseRecurrenceMutation (adds entries up to today)",
+	],
+	[
+		"src/hooks/api/query-keys/maintenance-keys.ts maintenance_requests.delete",
+		"fan-out: useDeleteMaintenanceRequest (expenses cascade); the table row and the detail page use it",
+	],
+	[
+		"src/hooks/api/query-keys/maintenance-keys.ts maintenance_requests.insert",
+		"none: a new request has no expenses",
+	],
+	[
+		"src/hooks/api/query-keys/maintenance-keys.ts maintenance_requests.update",
+		"fan-out when unit_id is sent (trg_maintenance_unit_to_expenses): useMaintenanceRequestUpdateMutation, useMaintenanceVendorMutation",
+	],
+	[
+		"src/hooks/api/query-keys/property-keys.ts properties.insert",
+		"none: a new property has no expenses",
+	],
+	[
+		"src/hooks/api/query-keys/property-keys.ts properties.update",
+		"expenseKeys.all: useUpdatePropertyMutation (rows show the name; the bulk edit's Inactive stops rules)",
+	],
+	[
+		"src/hooks/api/query-keys/property-keys.ts properties.update",
+		"expenseKeys.all: useDeletePropertyMutation (soft delete stops rules)",
+	],
+	[
+		"src/hooks/api/query-keys/rent-ledger-mutation-options.ts rpc reverse_charge",
+		"none: the rent ledger",
+	],
+	[
+		"src/hooks/api/query-keys/rent-ledger-mutation-options.ts rpc reverse_receipt",
+		"none: the rent ledger",
+	],
+	[
+		"src/hooks/api/query-keys/rent-ledger-mutation-options.ts rpc start_lease_ledger",
+		"none: the rent ledger",
+	],
+	[
+		"src/hooks/api/query-keys/unit-keys.ts units.insert",
+		"none: a new unit has no expenses",
+	],
+	[
+		"src/hooks/api/query-keys/unit-keys.ts units.update",
+		"fan-out when property_id is sent, expenseKeys.all when unit_number is: useUpdateUnitMutation",
+	],
+	[
+		"src/hooks/api/query-keys/unit-keys.ts units.update",
+		"expenseKeys.all: useDeleteUnitMutation (soft delete stops rules)",
+	],
+	[
+		"src/hooks/api/use-expense-mutations.ts expenseMutations.create",
+		"the hook",
+	],
+	[
+		"src/hooks/api/use-expense-mutations.ts expenseMutations.softDelete",
+		"the hook",
+	],
+	[
+		"src/hooks/api/use-expense-mutations.ts expenseMutations.update",
+		"the hook",
+	],
+	[
+		"src/hooks/api/use-expense-mutations.ts expenseRecurrenceMutations.create",
+		"the hook",
+	],
+	[
+		"src/hooks/api/use-expense-mutations.ts expenseRecurrenceMutations.stop",
+		"the hook",
+	],
+	[
+		"src/hooks/api/use-expense-mutations.ts expenseRecurrenceMutations.update",
+		"the hook",
+	],
+	["src/hooks/api/use-maintenance.ts maintenanceMutations.create", "the hook"],
+	["src/hooks/api/use-maintenance.ts maintenanceMutations.delete", "the hook"],
+	["src/hooks/api/use-maintenance.ts maintenanceMutations.update", "the hook"],
+	["src/hooks/api/use-maintenance.ts maintenanceMutations.update", "the hook"],
+	[
+		"src/hooks/api/use-property-mutations.ts propertyMutations.create",
+		"the hook",
+	],
+	[
+		"src/hooks/api/use-property-mutations.ts propertyMutations.delete",
+		"the hook",
+	],
+	[
+		"src/hooks/api/use-property-mutations.ts propertyMutations.deleteImage",
+		"the hook (a property image)",
+	],
+	[
+		"src/hooks/api/use-property-mutations.ts propertyMutations.update",
+		"the hook",
+	],
+	[
+		"src/hooks/api/use-sessions.ts rpc revoke_user_session",
+		"none: an auth session",
+	],
+	["src/hooks/api/use-unit.ts unitMutations.create", "the hook"],
+	["src/hooks/api/use-unit.ts unitMutations.delete", "the hook"],
+	["src/hooks/api/use-unit.ts unitMutations.update", "the hook"],
+];
+
+/** Every write path in production src/, one entry per call site, sorted. */
+function scanWritePaths(): string[] {
+	return productionFiles(join(process.cwd(), "src"))
+		.filter((file) => !file.startsWith("src/test/"))
+		.flatMap((file) => {
+			const text = readFileSync(file, "utf8");
+			return [
+				...[...text.matchAll(WRITE_TO_EXPENSE_PARENT)]
+					.filter(([, table, op]) => table !== "users" || op === "delete")
+					.map(([, table, op]) => `${file} ${table}.${op}`),
+				...[...text.matchAll(WRITE_RPC)]
+					.filter(([, name]) => !READ_RPC.test(name ?? ""))
+					.map(([, name]) => `${file} rpc ${name}`),
+				...[...text.matchAll(WRITE_FACTORY_USE)].map(
+					([, factory, op]) => `${file} ${factory}.${op}`,
+				),
+			];
+		})
+		.sort();
+}
+
+describe("the write paths that can change expenses", () => {
+	it("classifies every write path in src/ (a new one fails until it is)", () => {
+		expect(scanWritePaths()).toEqual(
+			EXPENSE_WRITE_PATHS.map(([path]) => path).sort(),
+		);
+	});
+
+	it("matches each write form it is meant to catch, and no read", () => {
+		const match = (line: string) =>
+			[
+				...line.matchAll(WRITE_TO_EXPENSE_PARENT),
+				...line.matchAll(WRITE_FACTORY_USE),
+			].length > 0 ||
+			[...line.matchAll(WRITE_RPC)].some(
+				([, name]) => !READ_RPC.test(name ?? ""),
+			);
+		for (const line of [
+			'.from("expenses")\n\t\t\t.insert(',
+			'supabase.from("units").update({ status: "inactive" })',
+			'.from("maintenance_requests")\n\t.delete()',
+			'.from("properties").upsert(',
+			'.from("users").delete()',
+			'.rpc(\n\t\t"create_expense_recurrence",',
+			"...unitMutations.delete(),",
+		]) {
+			expect(match(line), line).toBe(true);
+		}
+		for (const line of [
+			'.from("expenses").select("id")',
+			'.rpc("get_expense_summary", {',
+			'.from("vendors").delete()',
+		]) {
+			expect(match(line), line).toBe(false);
+		}
+	});
+
+	it("names no maintenance table delete outside the hook's factory", () => {
+		const direct = scanWritePaths().filter(
+			(path) =>
+				path.endsWith(" maintenance_requests.delete") &&
+				!path.startsWith("src/hooks/api/query-keys/maintenance-keys.ts "),
+		);
+		expect(direct).toEqual([]);
 	});
 });

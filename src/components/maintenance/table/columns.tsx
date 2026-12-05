@@ -1,10 +1,8 @@
 "use client";
 
-import { useQueryClient } from "@tanstack/react-query";
 import { ColumnDef } from "@tanstack/react-table";
 import { MapPin, Trash2 } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
 import { toast } from "sonner";
 import {
 	MaintenanceAgingBadge,
@@ -23,11 +21,12 @@ import {
 	AlertDialogTrigger,
 } from "#components/ui/alert-dialog";
 import { Button } from "#components/ui/button";
-import { maintenanceQueries } from "#hooks/api/query-keys/maintenance-keys";
 import type { MaintenanceListRow } from "#hooks/api/query-keys/maintenance-mappers";
-import { ownerDashboardKeys } from "#hooks/api/query-keys/owner-dashboard-keys";
+import { useDeleteMaintenanceRequest } from "#hooks/api/use-maintenance";
 import { formatUnitLabel } from "#lib/formatters/unit-label";
-import { createClient } from "#lib/supabase/client";
+import { createLogger } from "#lib/frontend-logger";
+
+const logger = createLogger({ component: "MaintenanceTableColumns" });
 
 export const columns: ColumnDef<MaintenanceListRow>[] = [
 	{
@@ -109,32 +108,24 @@ export const columns: ColumnDef<MaintenanceListRow>[] = [
 	},
 ];
 
+/**
+ * The row's Edit link and Delete. The delete goes through
+ * useDeleteMaintenanceRequest, as the detail page's does: the request's
+ * expenses cascade with it, and the hook refreshes every expense reader.
+ */
 function MaintenanceActionsCell({ request }: { request: MaintenanceListRow }) {
-	const queryClient = useQueryClient();
-	const [isDeleting, setIsDeleting] = useState(false);
+	const deleteRequest = useDeleteMaintenanceRequest();
+	const isDeleting = deleteRequest.isPending;
 
 	const handleDelete = async () => {
-		setIsDeleting(true);
 		try {
-			const supabase = createClient();
-			const { error } = await supabase
-				.from("maintenance_requests")
-				.delete()
-				.eq("id", request.id);
-			if (error) throw error;
+			await deleteRequest.mutateAsync(request.id);
 			toast.success("Request deleted");
-
-			await Promise.all([
-				queryClient.invalidateQueries({ queryKey: maintenanceQueries.lists() }),
-				queryClient.invalidateQueries({
-					queryKey: maintenanceQueries.stats().queryKey,
-				}),
-				queryClient.invalidateQueries({ queryKey: ownerDashboardKeys.all }),
-			]);
-		} catch {
-			toast.error("Failed to delete");
-		} finally {
-			setIsDeleting(false);
+		} catch (error) {
+			// The hook's onError raised the one sanitized toast; only log here.
+			logger.error("Delete maintenance request failed", {
+				error: error instanceof Error ? error.message : String(error),
+			});
 		}
 	};
 

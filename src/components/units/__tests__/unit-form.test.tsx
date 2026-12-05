@@ -156,12 +156,41 @@ describe("UnitForm", () => {
 						square_feet: null,
 						// NOT-NULL columns stay non-null
 						rent_amount: expect.any(Number),
-						unit_number: expect.any(String),
 					}),
 				}),
 			);
 			// The create mutation must not fire in edit mode.
 			expect(mockCreateUnit).not.toHaveBeenCalled();
+		});
+
+		// 66.4-22 review cycle 2: the property and the number go only when they
+		// change; a move takes the unit's expenses with it, and the update hook
+		// refreshes the expense readers by what it sends.
+		test("leaves an unchanged property and number out of the update", async () => {
+			const user = userEvent.setup();
+			renderWithQueryClient(<UnitForm mode="edit" unit={DEFAULT_UNIT} />);
+			await user.click(screen.getByRole("button", { name: /save changes/i }));
+
+			await waitFor(() => expect(mockUpdateUnit).toHaveBeenCalledTimes(1));
+			const [variables] = mockUpdateUnit.mock.calls[0] ?? [];
+			const { data } = variables as { data: Record<string, unknown> };
+			expect(data).not.toHaveProperty("property_id");
+			expect(data).not.toHaveProperty("unit_number");
+		});
+
+		test("sends a changed unit number", async () => {
+			const user = userEvent.setup();
+			renderWithQueryClient(<UnitForm mode="edit" unit={DEFAULT_UNIT} />);
+			const number = screen.getByLabelText(/unit number/i);
+			await user.clear(number);
+			await user.type(number, "7C");
+			await user.click(screen.getByRole("button", { name: /save changes/i }));
+
+			await waitFor(() => expect(mockUpdateUnit).toHaveBeenCalledTimes(1));
+			const [variables] = mockUpdateUnit.mock.calls[0] ?? [];
+			const { data } = variables as { data: Record<string, unknown> };
+			expect(data.unit_number).toBe("7C");
+			expect(data).not.toHaveProperty("property_id");
 		});
 
 		test("editing Square feet to a new value sends that number", async () => {

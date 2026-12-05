@@ -678,8 +678,9 @@ describe("MaintenanceForm", () => {
 
 	// PROP-05: clearing an optional edit field previously OMITTED the key, so the
 	// column kept its old value. The edit branch must now send explicit null on
-	// clear (nullable columns only) while NOT-NULL fields (title/unit_id/tenant_id)
-	// stay populated.
+	// clear (nullable columns only) while NOT-NULL fields (title/tenant_id) stay
+	// populated. unit_id goes only when it changes (66.4-22 review cycle 2): a
+	// new unit moves the request's expenses, and the hook refreshes them by it.
 	describe("PROP-05: clearing optional fields nulls the columns", () => {
 		const requestWithSchedule: MaintenanceRequest = {
 			...mockMaintenanceRequest,
@@ -723,10 +724,12 @@ describe("MaintenanceForm", () => {
 						estimated_cost: null,
 						scheduled_date: null,
 						title: "Kitchen Faucet Issue",
-						unit_id: UNIT_1,
 						tenant_id: TENANT_1,
 					}),
 				}),
+			);
+			expect(mockUpdateMutateAsync.mock.calls[0]?.[0]).not.toHaveProperty(
+				"data.unit_id",
 			);
 
 			// NOT-NULL title stays a non-empty string (never nulled).

@@ -61,10 +61,13 @@ import { reportKeys } from "./query-keys/report-keys";
 import { analyticsQueries } from "./use-analytics";
 
 /**
- * Every query an expense write can change (INVALIDATION FANOUT). A unit
- * write uses it too: moving a unit to another property moves its expenses
- * and recurring expenses with it (`_expense_rule_safety.sql`), and the rows
- * show the unit's number.
+ * Every query an expense write can change (INVALIDATION FANOUT). The writes
+ * that change expenses through the database use it too: a unit moved to
+ * another property (`useUpdateUnitMutation`), a maintenance request moved to
+ * another unit or deleted (`use-maintenance.ts`). A write that only stops
+ * rules or relabels rows refreshes `expenseKeys.all` instead. Every client
+ * write path is classified in `expense-invalidation.test.tsx`
+ * (EXPENSE_WRITE_PATHS).
  */
 export function expenseFanout(): ReadonlyArray<readonly unknown[]> {
 	return [
