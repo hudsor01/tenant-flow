@@ -593,6 +593,23 @@ mutate "$REPLAY" 'rule_active_after_restore: false,' 'rule_active_after_restore:
 mutate "$REPLAY" '"unit-move-cross-owner": { state: "42501" },' \
                  '"unit-move-cross-owner": { state: "00000" },' \
                  'the expenses expectation lets a unit'"'"'s costs move onto another account'"'"'s property'
+mutate "$REPLAY" $'\t\trows: 1,\n\t\trule_active_after_delete: false,' \
+                 $'\t\trows: 1,\n\t\trule_active_after_delete: true,' \
+                 'the expenses expectation keeps a rule live after its unit is soft-deleted'
+mutate "$REPLAY" 'create_state: "23514",' 'create_state: "00000",' \
+                 'the expenses expectation lets a rule be created on a soft-deleted unit'
+mutate "$REPLAY" 'point_state: "23514",' 'point_state: "00000",' \
+                 'the expenses expectation lets a live rule move onto a soft-deleted unit'
+mutate "$REPLAY" $'\t\trule_unit_is_null: true,\n\t\trule_active: false,' \
+                 $'\t\trule_unit_is_null: true,\n\t\trule_active: true,' \
+                 'the expenses expectation keeps a hard-deleted unit'"'"'s rule live as a whole-property rule'
+mutate "$REPLAY" $'"generator-skips-deleted-unit": {\n\t\tstate: "00000",\n\t\trows: 0,' \
+                 $'"generator-skips-deleted-unit": {\n\t\tstate: "00000",\n\t\trows: 3,' \
+                 'the expenses expectation lets the generator run a rule on a soft-deleted unit'
+mutate "$REPLAY" 'delete_default_rows: 0,' 'delete_default_rows: 1,' \
+                 'the expenses expectation lets an owner delete a default document category'
+mutate "$REPLAY" 'flip_state: "42501",' 'flip_state: "00000",' \
+                 'the expenses expectation lets an owner unmark a default document category'
 mutate "$REPLAY" 'if (expensesMismatches.length > 0) {' 'if (false) {' \
                  'an expenses mismatch passes'
 

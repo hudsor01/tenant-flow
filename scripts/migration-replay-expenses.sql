@@ -6,8 +6,8 @@
 --   docker exec -i supabase_db_tenant-flow psql -U postgres -X -q -t -A \
 --     -v ON_ERROR_STOP=1 < scripts/migration-replay-expenses.sql
 --
--- The four expense migrations (found by suffix; plan 13 renames them to their
--- production versions):
+-- The expense migrations (found by suffix; each is renamed to its production
+-- version after the apply):
 --   M1 _expenses_any_property_cost.sql: expenses.owner_user_id, property_id,
 --      unit_id, category, recurrence_id; the BEFORE trigger
 --      expenses_derive_and_check (derives owner, property, unit and category
@@ -26,6 +26,10 @@
 --      generator's run (it is skipped and logged), a moved unit moves its
 --      expenses and rules, an ended rule cannot be extended, and soft
 --      deleting a property stops its rules.
+--   M6 _expense_lifecycle_safety.sql: soft or hard deleting a unit stops its
+--      rules, the generator skips a rule on a soft-deleted unit, an active
+--      rule cannot name one, and a default document category cannot be
+--      deleted, unmarked or renamed.
 --
 -- Inside one transaction it rolls back:
 --   - as owner A (authenticated): a property expense with no request; the
@@ -67,6 +71,16 @@
 --     running one; soft-deleting a property (its rule stops) and setting it
 --     back to active, then a generator run (nothing back-filled); as
 --     postgres, moving the unit onto owner B's property (refused);
+--   - M6: as A, soft-deleting a unit (its rule stops, a whole-property rule
+--     does not), setting it back to available (the rule stays stopped and
+--     cannot be restarted), then a generator run (nothing back-filled); a
+--     rule created on, or moved onto, a soft-deleted unit (refused) and onto
+--     a live one (allowed); deleting, unmarking and renaming the slug of the
+--     default receipt category (refused), renaming its label, reordering it
+--     and adding and deleting a custom category (allowed); as postgres, a
+--     unit hard delete (its rule stops, with no unit), and a generator run
+--     over a live rule on a soft-deleted unit with the rule check off (no
+--     entry);
 --   - as postgres: EXECUTE for PUBLIC, anon, authenticated and service_role
 --     on every new function;
 --   - the readers: as A, each reader before and after one whole-property,
@@ -1259,6 +1273,274 @@ end
 $$;
 
 -- -----------------------------------------------------------------------------
+-- M6 _expense_lifecycle_safety.sql (seed, as postgres): units to delete, a
+-- soft-deleted unit, rules on them
+-- -----------------------------------------------------------------------------
+-- On property A1: unit L8 with a rule due since two months back (not yet
+-- generated) and a future whole-property rule; unit L9 with a future rule;
+-- unit L10, already soft-deleted.
+do $$
+declare
+  v_owner      uuid := current_setting('replay.owner_a')::uuid;
+  v_pa1        constant uuid := 'e4000000-0000-4000-8001-00000000a001';
+  v_ua8        constant uuid := 'e4000000-0000-4000-8002-00000000a008';
+  v_ua9        constant uuid := 'e4000000-0000-4000-8002-00000000a009';
+  v_ua10       constant uuid := 'e4000000-0000-4000-8002-00000000a00a';
+  v_rule_soft  constant uuid := 'e4000000-0000-4000-8008-00000000a00c';
+  v_rule_other constant uuid := 'e4000000-0000-4000-8008-00000000a00d';
+  v_rule_hard  constant uuid := 'e4000000-0000-4000-8008-00000000a00e';
+  v_two_back   date := date_trunc('month', current_date - interval '2 months')::date;
+begin
+  insert into public.units (id, owner_user_id, property_id, unit_number, rent_amount, status)
+  values
+    (v_ua8,  v_owner, v_pa1, 'L8',  900, 'available'),
+    (v_ua9,  v_owner, v_pa1, 'L9',  900, 'available'),
+    (v_ua10, v_owner, v_pa1, 'L10', 900, 'inactive');
+  insert into public.expense_recurrences (id, owner_user_id, property_id, unit_id, category, vendor_name, amount,
+                                          frequency, start_date, end_date, next_due_date, active)
+  values
+    (v_rule_soft,  v_owner, v_pa1, v_ua8, 'utilities', 'Unit Deleted Co', 30, 'monthly', v_two_back, null, v_two_back, true),
+    (v_rule_other, v_owner, v_pa1, null,  'utilities', 'Whole Place Co',  30, 'monthly', current_date + 10, null, current_date + 10, true),
+    (v_rule_hard,  v_owner, v_pa1, v_ua9, 'utilities', 'Unit Gone Co',    30, 'monthly', current_date + 10, null, current_date + 10, true);
+end
+$$;
+
+-- -----------------------------------------------------------------------------
+-- M6, as owner A: soft-delete a unit, point rules at a soft-deleted unit,
+-- try to delete or unlock a default document category
+-- -----------------------------------------------------------------------------
+select set_config('request.jwt.claims', json_build_object('sub', :'owner_a', 'role', 'authenticated')::text, true) as ignored \gset
+set local role authenticated;
+
+do $$
+declare
+  v_pa1         constant uuid := 'e4000000-0000-4000-8001-00000000a001';
+  v_ua8         constant uuid := 'e4000000-0000-4000-8002-00000000a008';
+  v_ua10        constant uuid := 'e4000000-0000-4000-8002-00000000a00a';
+  v_rule_soft   constant uuid := 'e4000000-0000-4000-8008-00000000a00c';
+  v_rule_other  constant uuid := 'e4000000-0000-4000-8008-00000000a00d';
+  v_owner       uuid := (select auth.uid());
+  v_rows        bigint;
+  v_active      boolean;
+  v_restore     text;
+  v_restart     text;
+  v_create      text;
+  v_create_msg  text;
+  v_point       text;
+  v_point_msg   text;
+  v_live        text;
+  v_receipt     uuid;
+  v_del_default bigint;
+  v_flip        text;
+  v_slug        text;
+  v_label_rows  bigint;
+  v_reorder     text;
+  v_custom      uuid;
+  v_del_custom  bigint;
+begin
+  -- unit-soft-delete-stops-rules, part 1: the owner deletes unit L8 as the
+  -- app does (status inactive); its rule stops and the whole-property rule
+  -- does not. Setting the unit back to available through the API does not
+  -- restart the rule, and neither can the owner.
+  begin
+    update public.units set status = 'inactive' where id = v_ua8;
+    get diagnostics v_rows = row_count;
+    select r.active into v_active from public.expense_recurrences r where r.id = v_rule_soft;
+    begin
+      update public.units set status = 'available' where id = v_ua8;
+      v_restore := '00000';
+    exception when others then
+      v_restore := SQLSTATE;
+    end;
+    begin
+      update public.expense_recurrences set active = true where id = v_rule_soft;
+      v_restart := '00000';
+    exception when others then
+      v_restart := SQLSTATE;
+    end;
+    perform set_config('replay.unit_soft_delete', jsonb_build_object(
+      'state', '00000', 'rows', v_rows, 'rule_active_after_delete', v_active,
+      'restore_state', v_restore, 'restart_state', v_restart,
+      'other_rule_active', (select r.active from public.expense_recurrences r where r.id = v_rule_other))::text, true);
+  exception when others then
+    perform set_config('replay.unit_soft_delete', jsonb_build_object('state', SQLSTATE)::text, true);
+  end;
+
+  -- rule-on-deleted-unit: a new rule on soft-deleted unit L10, and moving a
+  -- live rule onto it, are refused; moving that rule onto a live unit (L8,
+  -- back to available above) is not.
+  begin
+    begin
+      perform public.create_expense_recurrence(
+        v_pa1, v_ua10, 'utilities', 'Deleted Unit Co', 30, null, 'monthly',
+        current_date + 10, null, current_date);
+      v_create := '00000';
+      v_create_msg := null;
+    exception when others then
+      v_create := SQLSTATE;
+      v_create_msg := SQLERRM;
+    end;
+    begin
+      update public.expense_recurrences set unit_id = v_ua10 where id = v_rule_other;
+      v_point := '00000';
+      v_point_msg := null;
+    exception when others then
+      v_point := SQLSTATE;
+      v_point_msg := SQLERRM;
+    end;
+    begin
+      update public.expense_recurrences set unit_id = v_ua8 where id = v_rule_other;
+      v_live := '00000';
+    exception when others then
+      v_live := SQLSTATE;
+    end;
+    insert into replay_expenses values ('rule-on-deleted-unit', jsonb_build_object(
+      'state', '00000', 'create_state', v_create, 'create_message', v_create_msg,
+      'point_state', v_point, 'point_message', v_point_msg, 'live_unit_state', v_live,
+      'rules_on_deleted_unit', (select count(*) from public.expense_recurrences r where r.unit_id = v_ua10)));
+  exception when others then
+    insert into replay_expenses values ('rule-on-deleted-unit', jsonb_build_object(
+      'state', SQLSTATE, 'create_state', null, 'create_message', null, 'point_state', null,
+      'point_message', null, 'live_unit_state', null, 'rules_on_deleted_unit', null));
+  end;
+
+  -- category-defaults: the owner cannot delete the seeded receipt category,
+  -- unmark it as a default or rename its slug; can rename its label, reorder
+  -- it through the RPC, and add and delete a custom category.
+  begin
+    select c.id into v_receipt from public.document_categories c
+     where c.owner_user_id = v_owner and c.slug = 'receipt';
+    delete from public.document_categories where id = v_receipt;
+    get diagnostics v_del_default = row_count;
+    begin
+      update public.document_categories set is_default = false where id = v_receipt;
+      v_flip := '00000';
+    exception when others then
+      v_flip := SQLSTATE;
+    end;
+    begin
+      update public.document_categories set slug = 'receipt_old' where id = v_receipt;
+      v_slug := '00000';
+    exception when others then
+      v_slug := SQLSTATE;
+    end;
+    update public.document_categories set label = 'Receipts' where id = v_receipt;
+    get diagnostics v_label_rows = row_count;
+    begin
+      perform public.reorder_document_categories(
+        jsonb_build_array(jsonb_build_object('id', v_receipt, 'sort_order', 25)));
+      v_reorder := '00000';
+    exception when others then
+      v_reorder := SQLSTATE;
+    end;
+    insert into public.document_categories (owner_user_id, slug, label, sort_order, is_default)
+    values (v_owner, 'replay_custom', 'Replay custom', 1000, false)
+    returning id into v_custom;
+    delete from public.document_categories where id = v_custom;
+    get diagnostics v_del_custom = row_count;
+    insert into replay_expenses values ('category-defaults', jsonb_build_object(
+      'state', '00000', 'found', v_receipt is not null,
+      'delete_default_rows', v_del_default, 'flip_state', v_flip, 'slug_state', v_slug,
+      'label_rows', v_label_rows, 'reorder_state', v_reorder,
+      'delete_custom_rows', v_del_custom,
+      'receipt_kept', exists (select 1 from public.document_categories c
+                               where c.id = v_receipt and c.slug = 'receipt' and c.is_default)));
+  exception when others then
+    insert into replay_expenses values ('category-defaults', jsonb_build_object(
+      'state', SQLSTATE, 'found', null, 'delete_default_rows', null, 'flip_state', null,
+      'slug_state', null, 'label_rows', null, 'reorder_state', null,
+      'delete_custom_rows', null, 'receipt_kept', null));
+  end;
+end
+$$;
+
+reset role;
+
+-- M6, as postgres (as pg_cron runs the generator; authenticated may delete a
+-- unit, but the replay's owner policies on units are not guaranteed).
+do $$
+declare
+  v_owner      uuid := current_setting('replay.owner_a')::uuid;
+  v_pa1        constant uuid := 'e4000000-0000-4000-8001-00000000a001';
+  v_ua9        constant uuid := 'e4000000-0000-4000-8002-00000000a009';
+  v_ua10       constant uuid := 'e4000000-0000-4000-8002-00000000a00a';
+  v_rule_soft  constant uuid := 'e4000000-0000-4000-8008-00000000a00c';
+  v_rule_hard  constant uuid := 'e4000000-0000-4000-8008-00000000a00e';
+  v_skipped    constant uuid := 'e4000000-0000-4000-8008-00000000c003';
+  v_two_back   date := date_trunc('month', current_date - interval '2 months')::date;
+  v_soft       jsonb := nullif(current_setting('replay.unit_soft_delete', true), '')::jsonb;
+  v_rows       bigint;
+  v_next       date;
+begin
+  -- unit-soft-delete-stops-rules, part 2: the next run adds nothing for the
+  -- stopped rule of the reactivated unit.
+  begin
+    perform public.generate_recurring_expenses();
+    insert into replay_expenses values ('unit-soft-delete-stops-rules',
+      coalesce(v_soft, jsonb_build_object('state', 'unset'))
+      || jsonb_build_object(
+        'rule_active_after_restore', (select r.active from public.expense_recurrences r where r.id = v_rule_soft),
+        'rows_after_run', (select count(*) from public.expenses e where e.recurrence_id = v_rule_soft)));
+  exception when others then
+    insert into replay_expenses values ('unit-soft-delete-stops-rules', jsonb_build_object(
+      'state', SQLSTATE, 'rows', null, 'rule_active_after_delete', null, 'restore_state', null,
+      'restart_state', null, 'other_rule_active', null, 'rule_active_after_restore', null,
+      'rows_after_run', null));
+  end;
+
+  -- unit-hard-delete-stops-rules: deleting unit L9 stops its rule, and the
+  -- FK's set null still clears the unit (it is not widened to a live
+  -- whole-property rule).
+  begin
+    delete from public.units where id = v_ua9;
+    get diagnostics v_rows = row_count;
+    insert into replay_expenses values ('unit-hard-delete-stops-rules', jsonb_build_object(
+      'state', '00000', 'rows', v_rows,
+      'rule_kept', exists (select 1 from public.expense_recurrences r where r.id = v_rule_hard),
+      'rule_unit_is_null', exists (select 1 from public.expense_recurrences r
+                                    where r.id = v_rule_hard and r.unit_id is null),
+      'rule_active', (select r.active from public.expense_recurrences r where r.id = v_rule_hard)));
+  exception when others then
+    insert into replay_expenses values ('unit-hard-delete-stops-rules', jsonb_build_object(
+      'state', SQLSTATE, 'rows', null, 'rule_kept', null, 'rule_unit_is_null', null,
+      'rule_active', null));
+  end;
+
+  -- generator-skips-deleted-unit: the generator's own skip, with the rule
+  -- check off for the whole block so it alone keeps a live rule on
+  -- soft-deleted unit L10 (due since two months back) from generating. The
+  -- block undoes itself, the trigger state included, by raising.
+  begin
+    begin
+      alter table public.expense_recurrences disable trigger trg_expense_recurrences_check;
+      insert into public.expense_recurrences (id, owner_user_id, property_id, unit_id, category, vendor_name, amount,
+                                              frequency, start_date, next_due_date, active)
+      values (v_skipped, v_owner, v_pa1, v_ua10, 'utilities', 'Skipped Unit Co', 30, 'monthly',
+              v_two_back, v_two_back, true);
+      perform public.generate_recurring_expenses();
+      select count(*) into v_rows from public.expenses e where e.recurrence_id = v_skipped;
+      select r.next_due_date into v_next from public.expense_recurrences r where r.id = v_skipped;
+      alter table public.expense_recurrences enable trigger trg_expense_recurrences_check;
+      raise exception 'replay: undo the skipped rule' using errcode = 'P0001';
+    exception when others then
+      if SQLERRM <> 'replay: undo the skipped rule' then
+        raise;
+      end if;
+    end;
+    insert into replay_expenses values ('generator-skips-deleted-unit', jsonb_build_object(
+      'state', '00000', 'rows', v_rows,
+      'next_due_month', ((date_part('year', v_next) - date_part('year', current_date)) * 12
+        + date_part('month', v_next) - date_part('month', current_date))::int,
+      'undone', not exists (select 1 from public.expense_recurrences r where r.id = v_skipped)
+        and (select t.tgenabled = 'O' from pg_trigger t where t.tgname = 'trg_expense_recurrences_check')));
+  exception when others then
+    insert into replay_expenses values ('generator-skips-deleted-unit', jsonb_build_object(
+      'state', SQLSTATE, 'rows', null, 'next_due_month', null, 'undone', null));
+  end;
+end
+$$;
+
+-- -----------------------------------------------------------------------------
 -- The catalog (as postgres): EXECUTE on every new function
 -- -----------------------------------------------------------------------------
 insert into replay_expenses
@@ -1280,7 +1562,8 @@ from (values
   ('expenses_check_recurrence_owner', 'public.expenses_check_recurrence_owner()'),
   ('expense_occurrence_date', 'public.expense_occurrence_date(date,integer,integer)'),
   ('propagate_unit_property_to_expenses', 'public.propagate_unit_property_to_expenses()'),
-  ('stop_expense_recurrences_on_property_delete', 'public.stop_expense_recurrences_on_property_delete()')
+  ('stop_expense_recurrences_on_property_delete', 'public.stop_expense_recurrences_on_property_delete()'),
+  ('stop_expense_recurrences_on_unit_delete', 'public.stop_expense_recurrences_on_unit_delete()')
 ) as s(name, sig);
 
 -- -----------------------------------------------------------------------------

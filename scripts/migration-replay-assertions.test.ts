@@ -3565,7 +3565,7 @@ function refusedWrite(
 
 /**
  * What scripts/migration-replay-expenses.sql prints on a chain that carries
- * the five expense migrations. Written out by hand rather than built from
+ * the six expense migrations. Written out by hand rather than built from
  * EXPECTED_EXPENSES, so a changed expectation fails here.
  */
 const REPLAYED_EXPENSES: Readonly<Record<string, unknown>> = {
@@ -3749,6 +3749,49 @@ const REPLAYED_EXPENSES: Readonly<Record<string, unknown>> = {
 		other_rule_active: true,
 	},
 	"unit-move-cross-owner": { state: "42501" },
+	"unit-soft-delete-stops-rules": {
+		state: "00000",
+		rows: 1,
+		rule_active_after_delete: false,
+		restore_state: "00000",
+		restart_state: "42501",
+		other_rule_active: true,
+		rule_active_after_restore: false,
+		rows_after_run: 0,
+	},
+	"rule-on-deleted-unit": {
+		state: "00000",
+		create_state: "23514",
+		create_message: "The unit has been deleted",
+		point_state: "23514",
+		point_message: "The unit has been deleted",
+		live_unit_state: "00000",
+		rules_on_deleted_unit: 0,
+	},
+	"unit-hard-delete-stops-rules": {
+		state: "00000",
+		rows: 1,
+		rule_kept: true,
+		rule_unit_is_null: true,
+		rule_active: false,
+	},
+	"generator-skips-deleted-unit": {
+		state: "00000",
+		rows: 0,
+		next_due_month: -2,
+		undone: true,
+	},
+	"category-defaults": {
+		state: "00000",
+		found: true,
+		delete_default_rows: 0,
+		flip_state: "42501",
+		slug_state: "42501",
+		label_rows: 1,
+		reorder_state: "00000",
+		delete_custom_rows: 1,
+		receipt_kept: true,
+	},
 	"privileges-create_expense_recurrence": replayedExecute(true),
 	"privileges-generate_recurring_expenses": replayedExecute(false),
 	"privileges-expenses_derive_and_check": replayedExecute(false),
@@ -3759,6 +3802,7 @@ const REPLAYED_EXPENSES: Readonly<Record<string, unknown>> = {
 	"privileges-propagate_unit_property_to_expenses": replayedExecute(false),
 	"privileges-stop_expense_recurrences_on_property_delete":
 		replayedExecute(false),
+	"privileges-stop_expense_recurrences_on_unit_delete": replayedExecute(false),
 	"readers-once": {
 		state: "00000",
 		summary_total: 1305,
