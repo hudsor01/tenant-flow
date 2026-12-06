@@ -133,7 +133,7 @@ const REFUSAL_DATE = /^[A-Z][a-z]{2} [1-9]\d?, \d{4}$/;
 
 /**
  * The edit form's copy for the invariants trigger's refusal of a last date
- * before the latest entry the rule has added (20261206170000, 22023 with
+ * before the latest entry the rule has added (20261206174533, 22023 with
  * `recurrenceLastDateBeforeEntryMessage(<that entry's date>)`), or null for
  * any other error. The copy is rebuilt from the shared template with the
  * refused date, so only the form's own words reach the screen.

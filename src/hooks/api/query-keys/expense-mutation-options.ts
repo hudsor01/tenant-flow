@@ -58,7 +58,7 @@ const createExpenseSchema = expenseFormSchema.extend({
  * the update then sends neither column, so a stale cached row cannot write
  * an old location back over the one the database derived or moved
  * (`expenses_derive_and_check` would refuse it, 42501 or 23514, and for an
- * entry of a recurring expense the 20261206170000 invariants trigger
+ * entry of a recurring expense the 20261206174533 invariants trigger
  * refuses any move off its rule's property and unit, 23514 "An entry of a
  * recurring expense stays on its property and unit").
  */

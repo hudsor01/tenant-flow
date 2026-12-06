@@ -435,7 +435,7 @@ describe("expenseRecurrenceMutations.update", () => {
 	});
 });
 
-// 20261206170000 (M7): the invariants trigger refuses a last date before the
+// 20261206174533 (M7): the invariants trigger refuses a last date before the
 // latest entry the rule has added, 22023, with the edit form's own words and
 // the date from to_char(..., 'Mon FMDD, YYYY').
 const LAST_DATE_REFUSAL = {

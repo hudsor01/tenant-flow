@@ -692,7 +692,7 @@ describe("recurring expense hooks", () => {
 			);
 		});
 
-		// 20261206170000 (M7): a last date before an entry the rule added is
+		// 20261206174533 (M7): a last date before an entry the rule added is
 		// the dialog's to show on its field, so the hook raises no toast.
 		it("leaves the last-date refusal to the form: no toast", async () => {
 			const refusal = {
