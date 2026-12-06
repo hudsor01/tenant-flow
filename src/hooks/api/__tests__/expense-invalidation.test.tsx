@@ -120,6 +120,7 @@ import { useDeleteUnitMutation, useUpdateUnitMutation } from "../use-unit";
 
 const TODAY = "2026-12-01";
 const REQUEST = REQUEST_ID;
+const OTHER_REQUEST = "00000000-0000-4000-8000-0000000000a9";
 const PROPERTY = "00000000-0000-4000-8000-0000000000c1";
 const EXPENSE = "00000000-0000-4000-8000-0000000000e1";
 const PERIOD = { start_date: "2026-01-01", end_date: "2026-03-31" };
@@ -358,16 +359,37 @@ const REQUEST_FIELDS = { title: "Leaking faucet", priority: "high" as const };
 // them (`trg_maintenance_unit_to_expenses`); a status, schedule or vendor
 // change moves none.
 describe("a maintenance write invalidates the expense readers it changes", () => {
-	it("deleting a request refreshes every expense-fed query", async () => {
+	// Review cycle 4: the deleted request's own queries (detail, expenses,
+	// status history, photos) are removed, not invalidated, so the fan-out's
+	// `maintenanceQueries.all()` refetches no row that is gone; every other
+	// expense-fed query refreshes, and another request's stay cached.
+	it("deleting a request removes its own queries and refreshes every other expense-fed query", async () => {
 		const queryClient = seeded();
+		const own = [
+			maintenanceQueries.statusHistory(REQUEST).queryKey,
+			maintenanceQueries.photos(REQUEST).queryKey,
+		];
+		for (const key of own) queryClient.setQueryData(key, []);
+		const other = maintenanceQueries.expenses(OTHER_REQUEST).queryKey;
+		queryClient.setQueryData(other, []);
 		const { result } = renderHook(() => useDeleteMaintenanceRequest(), {
 			wrapper: wrapperFor(queryClient),
 		});
 		await result.current.mutateAsync(REQUEST);
+
+		const removed = [
+			maintenanceQueries.detail(REQUEST).queryKey,
+			maintenanceQueries.expenses(REQUEST).queryKey,
+			...own,
+		];
+		for (const key of removed) {
+			expect(queryClient.getQueryState(key)).toBeUndefined();
+		}
 		expect(invalidatedAfterWrite(queryClient)).toEqual({
-			stale: [],
+			stale: ["maintenance detail", "maintenance expenses"],
 			unrelated: false,
 		});
+		expect(queryClient.getQueryState(other)?.isInvalidated).toBe(true);
 	});
 
 	it("moving a request to another unit refreshes every expense-fed query", async () => {

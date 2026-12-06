@@ -69,17 +69,35 @@ export function useMaintenanceRequestCreateMutation() {
 }
 
 /**
+ * The queries of one request: its detail, expenses, status history and
+ * photos. A deleted request's are removed, not invalidated, so nothing
+ * refetches a row that is gone.
+ */
+function requestQueryKeys(id: string): ReadonlyArray<readonly unknown[]> {
+	return [
+		maintenanceQueries.detail(id).queryKey,
+		maintenanceQueries.expenses(id).queryKey,
+		maintenanceQueries.statusHistory(id).queryKey,
+		maintenanceQueries.photos(id).queryKey,
+	];
+}
+
+/**
  * Delete maintenance request mutation. A hard delete: the request's expenses
  * cascade with it (`expenses_maintenance_request_id_fkey`), so every expense
- * reader refreshes too (`expenseFanout`). The detail page and the table's row
- * action both delete through this hook.
+ * reader refreshes too (`expenseFanout`). The deleted request's own queries
+ * are removed first (`removeDetail` runs before the invalidation), so the
+ * fan-out's `maintenanceQueries.all()` does not refetch them (66.4-22 review
+ * cycle 4). The detail page and the table's row action both delete through
+ * this hook.
  */
 export function useDeleteMaintenanceRequest() {
 	const queryClient = useQueryClient();
 
 	return useMutation({
 		...maintenanceMutations.delete(),
-		...createMutationCallbacks(queryClient, {
+		...createMutationCallbacks<void, string>(queryClient, {
+			removeDetail: (_data, deletedId) => requestQueryKeys(deletedId),
 			invalidate: [
 				maintenanceQueries.lists(),
 				maintenanceQueries.stats().queryKey,
