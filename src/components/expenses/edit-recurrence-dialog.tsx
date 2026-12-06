@@ -17,7 +17,7 @@
  * unmounts it on close, so each opening starts from the rule's values.
  */
 
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
 import { Button } from "#components/ui/button";
 import {
@@ -29,8 +29,13 @@ import {
 	DialogHeader,
 	DialogTitle,
 } from "#components/ui/dialog";
+import { expenseKeys } from "#hooks/api/query-keys/expense-keys";
 import { expensePropertyName } from "#hooks/api/query-keys/expense-mappers";
-import type { ExpenseRecurrenceRow } from "#hooks/api/query-keys/expense-recurrence-keys";
+import {
+	type ExpenseRecurrenceRow,
+	expenseRecurrenceQueries,
+	recurrenceLastDateRefusal,
+} from "#hooks/api/query-keys/expense-recurrence-keys";
 import { unitQueries } from "#hooks/api/query-keys/unit-keys";
 import { useUpdateExpenseRecurrenceMutation } from "#hooks/api/use-expense-mutations";
 import { formatDate } from "#lib/formatters/date";
@@ -102,8 +107,18 @@ function EditRecurrenceForm({
 	rule: ExpenseRecurrenceRow;
 	onClose: () => void;
 }) {
+	const queryClient = useQueryClient();
 	const updateRule = useUpdateExpenseRecurrenceMutation();
-	const schema = makeExpenseRecurrenceUpdateFormSchema(rule);
+	// The rule as the list holds it now: the last-date bound follows its
+	// current next date, which moves as the generator adds entries, while the
+	// form's values stay the ones it opened with. The prop is the fallback
+	// until the list loads.
+	const liveRule =
+		useQuery({
+			...expenseRecurrenceQueries.list(),
+			select: (rules) => rules.find((row) => row.id === rule.id),
+		}).data ?? rule;
+	const schema = makeExpenseRecurrenceUpdateFormSchema(liveRule);
 	const form = useAppForm({
 		defaultValues: defaultValues(rule),
 		// onChange ONLY (the expense dialog's reasoning): the Selects set values
@@ -114,7 +129,7 @@ function EditRecurrenceForm({
 		// only once it passes); the mutation's `parseInput` is the write
 		// boundary, and a value it refuses throws into the catch (logged, and
 		// the hook's toast), never a silent return (66.4-22 review cycle 4).
-		onSubmit: async ({ value }) => {
+		onSubmit: async ({ value, formApi }) => {
 			const { amount, category, unit_id, vendor_name, description, end_date } =
 				value;
 			try {
@@ -130,6 +145,30 @@ function EditRecurrenceForm({
 				});
 				onClose();
 			} catch (error) {
+				// The database refuses a last date before the latest entry the
+				// rule has added (20261206170000), which this form's own rule
+				// misses when the rule added an entry since the list loaded. The
+				// mutation skipped its toast for it: show it on the last date,
+				// and reload the list so the form's bound uses the current next
+				// date.
+				const lastDateRefusal = recurrenceLastDateRefusal(error);
+				if (lastDateRefusal !== null) {
+					// The last date's listener clears it on the next change.
+					formApi.setFieldMeta("end_date", (meta) => ({
+						...meta,
+						isTouched: true,
+						errorMap: { ...meta.errorMap, onServer: lastDateRefusal },
+					}));
+					// An expected refusal the owner fixes on the field, not a
+					// failure: logged at info, so it opens no Sentry issue.
+					logger.info("Update recurring expense refused on its last date", {
+						reason: "last_date_before_entry",
+					});
+					void queryClient.invalidateQueries({
+						queryKey: expenseKeys.recurrences(),
+					});
+					return;
+				}
 				// The mutation raised its one sanitized toast message; only log
 				// here. The dialog stays open with the owner's values.
 				logger.error("Update recurring expense failed", {
@@ -186,7 +225,22 @@ function EditRecurrenceForm({
 					<form.AppField name="description">
 						{() => <ExpenseDescriptionInput />}
 					</form.AppField>
-					<form.AppField name="end_date">
+					<form.AppField
+						name="end_date"
+						listeners={{
+							// A refusal the server put on the last date is about the
+							// old date; a new one clears it.
+							onChange: ({ fieldApi }) => {
+								if (fieldApi.state.meta.errorMap.onServer === undefined) {
+									return;
+								}
+								fieldApi.setMeta((meta) => ({
+									...meta,
+									errorMap: { ...meta.errorMap, onServer: undefined },
+								}));
+							},
+						}}
+					>
 						{() => <ExpenseLastDateInput />}
 					</form.AppField>
 					{/* A div, not a <p>: the last child of a space-y stack, where the

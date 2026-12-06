@@ -13,7 +13,9 @@
  * EDIT (C-8): authenticated holds a column UPDATE grant on amount,
  * vendor_name, category, description, unit_id, end_date and active only; an
  * edit sends no other column, and applies to entries added from then on.
- * Frequency and the first date are fixed. STOP sets `active = false` and is
+ * Frequency and the first date are fixed. A last date before the latest
+ * entry the rule has added is refused (22023, `isRecurrenceLastDateError`),
+ * which the dialog shows on its last date. STOP sets `active = false` and is
  * final (UI-14): the database refuses a restart.
  *
  * LIST (UI-13): every rule, live rules first by their next date, then
@@ -31,7 +33,10 @@ import { parseLocalYmd } from "#lib/formatters/date";
 import { handlePostgrestError } from "#lib/postgrest-error-handler";
 import { createClient } from "#lib/supabase/client";
 import { uuidSchema } from "#lib/validation/common";
-import { RECURRENCE_FIRST_DATE_CAP_MESSAGE } from "#lib/validation/expense-messages";
+import {
+	RECURRENCE_FIRST_DATE_CAP_MESSAGE,
+	recurrenceLastDateBeforeEntryMessage,
+} from "#lib/validation/expense-messages";
 import {
 	type ExpenseRecurrenceFormValues,
 	type ExpenseRecurrenceUpdateValues,
@@ -117,6 +122,49 @@ export function isRecurrenceCapError(error: unknown): boolean {
 	if (typeof error !== "object" || error === null) return false;
 	const { code, message } = error as { code?: unknown; message?: unknown };
 	return code === "22023" && message === RECURRENCE_FIRST_DATE_CAP_MESSAGE;
+}
+
+/** The refusal's text around its date, split on a marker no copy holds. */
+const [LAST_DATE_PREFIX = "", LAST_DATE_SUFFIX = ""] =
+	recurrenceLastDateBeforeEntryMessage("\u0000").split("\u0000");
+
+/** Postgres's `to_char(day, 'Mon FMDD, YYYY')`, as the refusal prints it. */
+const REFUSAL_DATE = /^[A-Z][a-z]{2} [1-9]\d?, \d{4}$/;
+
+/**
+ * The edit form's copy for the invariants trigger's refusal of a last date
+ * before the latest entry the rule has added (20261206170000, 22023 with
+ * `recurrenceLastDateBeforeEntryMessage(<that entry's date>)`), or null for
+ * any other error. The copy is rebuilt from the shared template with the
+ * refused date, so only the form's own words reach the screen.
+ */
+export function recurrenceLastDateRefusal(error: unknown): string | null {
+	if (typeof error !== "object" || error === null) return null;
+	const { code, message } = error as { code?: unknown; message?: unknown };
+	if (code !== "22023" || typeof message !== "string") return null;
+	if (
+		!message.startsWith(LAST_DATE_PREFIX) ||
+		!message.endsWith(LAST_DATE_SUFFIX) ||
+		message.length <= LAST_DATE_PREFIX.length + LAST_DATE_SUFFIX.length
+	) {
+		return null;
+	}
+	const date = message.slice(
+		LAST_DATE_PREFIX.length,
+		message.length - LAST_DATE_SUFFIX.length,
+	);
+	return REFUSAL_DATE.test(date)
+		? recurrenceLastDateBeforeEntryMessage(date)
+		: null;
+}
+
+/**
+ * True for that refusal: the edit dialog shows it inline on its last date
+ * through `createMutationCallbacks`' `inlineError`, not a toast, and the
+ * update throws it unreported (`handlePostgrestError`'s `expected`).
+ */
+export function isRecurrenceLastDateError(error: unknown): boolean {
+	return recurrenceLastDateRefusal(error) !== null;
 }
 
 /**
@@ -245,7 +293,11 @@ export const expenseRecurrenceMutations = {
 					.eq("id", id)
 					.select("id")
 					.single();
-				if (error) handlePostgrestError(error, "recurring expenses");
+				if (error) {
+					handlePostgrestError(error, "recurring expenses", {
+						expected: isRecurrenceLastDateError,
+					});
+				}
 			},
 		}),
 

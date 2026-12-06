@@ -691,6 +691,36 @@ describe("recurring expense hooks", () => {
 				expect(mockToastSuccess).toHaveBeenCalledWith("Changes saved"),
 			);
 		});
+
+		// 20261206170000 (M7): a last date before an entry the rule added is
+		// the dialog's to show on its field, so the hook raises no toast.
+		it("leaves the last-date refusal to the form: no toast", async () => {
+			const refusal = {
+				code: "22023",
+				message:
+					"The last date must be on or after Dec 6, 2026, the date of the last entry already added.",
+			};
+			mockFrom.mockReturnValue(
+				createQueryChain({ data: null, error: refusal }),
+			);
+			const { result } = renderWithClient(() =>
+				useUpdateExpenseRecurrenceMutation(),
+			);
+
+			await expect(
+				result.current.mutateAsync({
+					id: RULE,
+					amount: "275.00",
+					category: "hoa",
+					unit_id: null,
+					vendor_name: "",
+					description: "",
+					end_date: "2026-11-01",
+				}),
+			).rejects.toBe(refusal);
+			expect(mockToastError).not.toHaveBeenCalled();
+			expect(mockToastSuccess).not.toHaveBeenCalled();
+		});
 	});
 
 	describe("useStopExpenseRecurrenceMutation", () => {

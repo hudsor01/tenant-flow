@@ -34,6 +34,7 @@ vi.mock("../query-keys/expense-recurrence-keys", () => ({
 		stop: () => ({ mutationFn: async () => undefined }),
 	},
 	isRecurrenceCapError: () => false,
+	isRecurrenceLastDateError: () => false,
 }));
 
 const { UNIT_ID, REQUEST_ID } = vi.hoisted(() => ({

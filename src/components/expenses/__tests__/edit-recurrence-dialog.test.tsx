@@ -24,6 +24,8 @@ const mocks = vi.hoisted(() => ({
 	update: vi.fn(),
 	logError: vi.fn(),
 	logInfo: vi.fn(),
+	/** The rule list's rows, as PostgREST returns them. */
+	listRows: [] as Array<Record<string, unknown>>,
 }));
 
 vi.mock("#lib/frontend-logger", () => ({
@@ -68,10 +70,25 @@ function rule(
 	};
 }
 
+/** A rule as the list query reads it (the RULE_SELECT columns and embeds). */
+function rawListRule(overrides: Record<string, unknown> = {}) {
+	const { property_name, property_status, unit_number, ...row } = rule();
+	return {
+		...row,
+		properties: { name: property_name, status: property_status },
+		units: unit_number === null ? null : { unit_number },
+		...overrides,
+	};
+}
+
 beforeEach(() => {
 	vi.clearAllMocks();
 	mocks.update.mockResolvedValue(undefined);
-	mocks.from.mockImplementation(() => {
+	mocks.listRows = [];
+	mocks.from.mockImplementation((table: string) => {
+		if (table === "expense_recurrences") {
+			return createQueryChain({ data: mocks.listRows, error: null });
+		}
 		const chain = createQueryChain({ data: [] });
 		chain["eq"] = vi.fn((_column: string, propertyId: string) =>
 			createQueryChain({
@@ -319,6 +336,57 @@ describe("EditRecurrenceDialog", () => {
 			),
 		);
 		expect(onOpenChange).not.toHaveBeenCalled();
+	});
+
+	// 20261206170000 (M7): the database refuses a last date before the
+	// latest entry the rule has added. The form's own rule misses it when the
+	// rule added an entry after the list loaded; the refusal shows on the last
+	// date (no toast, no Sentry issue), clears on the next change, and the
+	// reloaded list moves the form's bound to the rule's current next date.
+	it("shows the server's last-date refusal inline, clears it on change, and reloads the rule", async () => {
+		const user = userEvent.setup();
+		const refusal =
+			"The last date must be on or after Dec 31, 2026, the date of the last entry already added.";
+		mocks.update.mockRejectedValue({ code: "22023", message: refusal });
+		const { onOpenChange } = renderDialog();
+		await unitsLoaded();
+		const listReads = () =>
+			mocks.from.mock.calls.filter(([table]) => table === "expense_recurrences")
+				.length;
+		const readsBefore = listReads();
+		// Since the list loaded, the rule added its Dec 31 entry.
+		mocks.listRows = [rawListRule({ next_due_date: "2027-01-31" })];
+
+		fireEvent.change(screen.getByLabelText("Last date (optional)"), {
+			target: { value: "2026-12-15" },
+		});
+		await user.click(screen.getByRole("button", { name: "Save changes" }));
+
+		expect(await screen.findByText(refusal)).toBeInTheDocument();
+		expect(mocks.logError).not.toHaveBeenCalled();
+		expect(mocks.logInfo).toHaveBeenCalledWith(
+			"Update recurring expense refused on its last date",
+			{ reason: "last_date_before_entry" },
+		);
+		expect(onOpenChange).not.toHaveBeenCalled();
+		await waitFor(() => expect(listReads()).toBeGreaterThan(readsBefore));
+
+		// A new date clears the server's message.
+		fireEvent.change(screen.getByLabelText("Last date (optional)"), {
+			target: { value: "2027-01-15" },
+		});
+		await waitFor(() => expect(screen.queryByText(refusal)).toBeNull());
+		// The form's own bound now reads the reloaded next date: Dec 30 passed
+		// the stale bound (Nov 30) and is refused before any save.
+		fireEvent.change(screen.getByLabelText("Last date (optional)"), {
+			target: { value: "2026-12-30" },
+		});
+		expect(await screen.findByText(refusal)).toBeInTheDocument();
+		fireEvent.change(screen.getByLabelText("Last date (optional)"), {
+			target: { value: "2026-12-31" },
+		});
+		await waitFor(() => expect(screen.queryByText(refusal)).toBeNull());
+		expect(mocks.update).toHaveBeenCalledTimes(1);
 	});
 
 	it("closes on Cancel without saving", async () => {

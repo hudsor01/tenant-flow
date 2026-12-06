@@ -34,6 +34,8 @@ import {
 	expenseRecurrenceMutations,
 	expenseRecurrenceQueries,
 	isRecurrenceCapError,
+	isRecurrenceLastDateError,
+	recurrenceLastDateRefusal,
 	recurrenceStatus,
 } from "../query-keys/expense-recurrence-keys";
 
@@ -430,6 +432,98 @@ describe("expenseRecurrenceMutations.update", () => {
 			"unit_id",
 			"vendor_name",
 		]);
+	});
+});
+
+// 20261206170000 (M7): the invariants trigger refuses a last date before the
+// latest entry the rule has added, 22023, with the edit form's own words and
+// the date from to_char(..., 'Mon FMDD, YYYY').
+const LAST_DATE_REFUSAL = {
+	code: "22023",
+	message:
+		"The last date must be on or after Dec 6, 2026, the date of the last entry already added.",
+};
+
+describe("expenseRecurrenceMutations.update, the last-date refusal", () => {
+	it("throws it unreported (expected) for the dialog to show inline", async () => {
+		mockFrom.mockReturnValue(
+			createQueryChain({ data: null, error: LAST_DATE_REFUSAL }),
+		);
+
+		await expect(
+			run(expenseRecurrenceMutations.update(), {
+				id: RULE,
+				amount: "10.00",
+				category: "utilities",
+				unit_id: null,
+				vendor_name: "",
+				description: "",
+				end_date: "2026-11-01",
+			}),
+		).rejects.toBe(LAST_DATE_REFUSAL);
+		expect(mockHandlePostgrestError).toHaveBeenCalledWith(
+			LAST_DATE_REFUSAL,
+			"recurring expenses",
+			{ expected: isRecurrenceLastDateError },
+		);
+	});
+});
+
+describe("recurrenceLastDateRefusal", () => {
+	it("rebuilds the form's copy with the refused date", () => {
+		expect(recurrenceLastDateRefusal(LAST_DATE_REFUSAL)).toBe(
+			LAST_DATE_REFUSAL.message,
+		);
+		expect(isRecurrenceLastDateError(LAST_DATE_REFUSAL)).toBe(true);
+		expect(
+			recurrenceLastDateRefusal({
+				code: "22023",
+				message:
+					"The last date must be on or after Jan 31, 2027, the date of the last entry already added.",
+			}),
+		).toBe(
+			"The last date must be on or after Jan 31, 2027, the date of the last entry already added.",
+		);
+	});
+
+	it.each([
+		[
+			"another 22023",
+			{
+				code: "22023",
+				message: "The last date must be on or after the first date.",
+			},
+		],
+		[
+			"the cap refusal",
+			{
+				code: "22023",
+				message: "The first date can be at most 12 months ago.",
+			},
+		],
+		["another code", { ...LAST_DATE_REFUSAL, code: "42501" }],
+		[
+			"a date that is not Postgres's Mon FMDD, YYYY",
+			{
+				code: "22023",
+				message:
+					"The last date must be on or after <b>soon</b>, the date of the last entry already added.",
+			},
+		],
+		[
+			"no date",
+			{
+				code: "22023",
+				message:
+					"The last date must be on or after , the date of the last entry already added.",
+			},
+		],
+		["an Error with the text", new Error(LAST_DATE_REFUSAL.message)],
+		["null", null],
+		["a string", "22023"],
+	])("is null for %s", (_name, error) => {
+		expect(recurrenceLastDateRefusal(error)).toBeNull();
+		expect(isRecurrenceLastDateError(error)).toBe(false);
 	});
 });
 

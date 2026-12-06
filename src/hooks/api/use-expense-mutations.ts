@@ -52,6 +52,7 @@ import {
 	type CreateExpenseRecurrenceInput,
 	expenseRecurrenceMutations,
 	isRecurrenceCapError,
+	isRecurrenceLastDateError,
 } from "./query-keys/expense-recurrence-keys";
 import { financialKeys } from "./query-keys/financial-keys";
 import { maintenanceQueries } from "./query-keys/maintenance-keys";
@@ -185,6 +186,8 @@ export function useUpdateExpenseRecurrenceMutation() {
 			invalidate: expenseFanout(),
 			successMessage: "Changes saved",
 			errorContext: "Update recurring expense",
+			// The dialog shows a last date before an added entry on its field.
+			inlineError: isRecurrenceLastDateError,
 		}),
 	});
 }
