@@ -34,7 +34,6 @@ import { useEffect, useRef, useState } from "react";
 import { EXPENSE_CATEGORY_OPTIONS } from "#components/expenses/expense-category-options";
 import { ExpenseDialog } from "#components/expenses/expense-dialog";
 import { ExpensesTable } from "#components/expenses/expenses-table";
-import { expenseName } from "#components/expenses/expenses-table-row";
 import { RecurringExpensesCard } from "#components/expenses/recurring-expenses-card";
 import { DateRangePicker } from "#components/shared/date-range-picker";
 import { BlurFade } from "#components/ui/blur-fade";
@@ -62,6 +61,7 @@ import {
 	type ExpenseRow,
 	expenseQueries,
 } from "#hooks/api/query-keys/expense-keys";
+import { expenseName } from "#hooks/api/query-keys/expense-mappers";
 import { propertyQueries } from "#hooks/api/query-keys/property-keys";
 import { useDeleteExpenseMutation } from "#hooks/api/use-expense-mutations";
 import { useDeleteFocusReturn } from "#hooks/use-delete-focus-return";

@@ -29,6 +29,7 @@ import {
 	DialogHeader,
 	DialogTitle,
 } from "#components/ui/dialog";
+import { expensePropertyName } from "#hooks/api/query-keys/expense-mappers";
 import type { ExpenseRecurrenceRow } from "#hooks/api/query-keys/expense-recurrence-keys";
 import { unitQueries } from "#hooks/api/query-keys/unit-keys";
 import { useUpdateExpenseRecurrenceMutation } from "#hooks/api/use-expense-mutations";
@@ -47,16 +48,20 @@ import {
 	ExpensePayeeInput,
 	ExpenseUnitSelect,
 } from "./expense-form-fields";
+import { EXPENSE_FREQUENCY_LABELS } from "./expense-frequency-options";
 
 const logger = createLogger({ component: "EditRecurrenceDialog" });
 
 /**
- * "Maple Court. Repeats monthly from Jan 31, 2026." The frequency slugs
- * (monthly, quarterly, yearly) are the words the sentence uses.
+ * "Maple Court. Repeats monthly from Jan 31, 2026." The frequency is its
+ * label (EXPENSE_FREQUENCY_LABELS) in lower case, mid-sentence; the property
+ * is named as every expense surface names it (expensePropertyName).
  */
 function ruleDescription(rule: ExpenseRecurrenceRow): string {
-	const repeats = `Repeats ${rule.frequency} from ${formatDate(rule.start_date)}.`;
-	return rule.property_name ? `${rule.property_name}. ${repeats}` : repeats;
+	const frequency = EXPENSE_FREQUENCY_LABELS[rule.frequency].toLowerCase();
+	const repeats = `Repeats ${frequency} from ${formatDate(rule.start_date)}.`;
+	const property = expensePropertyName(rule);
+	return property ? `${property}. ${repeats}` : repeats;
 }
 
 function defaultValues(

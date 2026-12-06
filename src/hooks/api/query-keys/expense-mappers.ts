@@ -26,6 +26,7 @@ import { propertyStatusSchema } from "#lib/validation/properties";
 import type { PropertyStatus } from "#types/core";
 import {
 	type ExpenseCategory,
+	expenseCategoryLabel,
 	isExpenseCategory,
 } from "../../../../supabase/functions/_shared/expense-categories";
 import { propertyReportName } from "../../../../supabase/functions/_shared/tax-year-reports";
@@ -48,6 +49,18 @@ export function expensePropertyName(
 	return row.property_status === null
 		? row.property_name
 		: propertyReportName(row.property_name, row.property_status);
+}
+
+/**
+ * An expense's or a rule's visible name on every expense surface (the
+ * Expenses and Recurring tabs, a property's Expenses card, the Expense
+ * Report's table, the delete and stop confirmations): its description, else
+ * its category's label. A blank description (a legacy "") reads as none.
+ */
+export function expenseName(
+	row: Pick<ExpenseRow, "description" | "category">,
+): string {
+	return row.description?.trim() || expenseCategoryLabel(row.category);
 }
 
 function requireString(mapper: string, raw: Raw, field: string): string {

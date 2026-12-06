@@ -17,7 +17,10 @@ import {
 } from "#components/ui/dropdown-menu";
 import { IconButton } from "#components/ui/icon-button";
 import type { ExpenseRow } from "#hooks/api/query-keys/expense-keys";
-import { expensePropertyName } from "#hooks/api/query-keys/expense-mappers";
+import {
+	expenseName,
+	expensePropertyName,
+} from "#hooks/api/query-keys/expense-mappers";
 import { formatDate } from "#lib/formatters/date";
 import { formatUnitLabel } from "#lib/formatters/unit-label";
 import { cn } from "#lib/utils";
@@ -37,11 +40,6 @@ export const EXPENSE_COLUMN_CLASS = {
 	amount: "flex w-24 sm:w-28 shrink-0 items-center justify-end",
 	actions: "flex w-14 shrink-0 items-center justify-end",
 } as const;
-
-/** The row's visible name: its description, or its category's label. */
-export function expenseName(expense: ExpenseRow): string {
-	return expense.description || expenseCategoryLabel(expense.category);
-}
 
 /** Line 2 joins what is recorded, skipping what is not. */
 function joinParts(parts: ReadonlyArray<string | null | undefined>): string {

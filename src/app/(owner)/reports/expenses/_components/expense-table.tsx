@@ -22,7 +22,10 @@ import {
 	TableRow,
 } from "#components/ui/table";
 import type { ExpenseRow } from "#hooks/api/query-keys/expense-keys";
-import { expensePropertyName } from "#hooks/api/query-keys/expense-mappers";
+import {
+	expenseName,
+	expensePropertyName,
+} from "#hooks/api/query-keys/expense-mappers";
 import { formatDate } from "#lib/formatters/date";
 import { formatCurrency } from "#lib/utils/currency";
 import { expenseCategoryLabel } from "../../../../../../supabase/functions/_shared/expense-categories";
@@ -121,8 +124,7 @@ export function ExpenseTable({
 								<TableCell>
 									<div>
 										<p className="mb-0 font-medium text-foreground text-sm">
-											{expense.description ||
-												expenseCategoryLabel(expense.category)}
+											{expenseName(expense)}
 										</p>
 										{expense.vendor_name && (
 											<p className="mb-0 text-xs text-muted-foreground">

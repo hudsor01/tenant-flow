@@ -28,6 +28,7 @@ import {
 	type ExpenseRow,
 	expenseQueries,
 } from "#hooks/api/query-keys/expense-keys";
+import { expenseName } from "#hooks/api/query-keys/expense-mappers";
 import { formatDate } from "#lib/formatters/date";
 import { formatCurrency } from "#lib/utils/currency";
 import { expenseCategoryLabel } from "../../../supabase/functions/_shared/expense-categories";
@@ -129,8 +130,7 @@ export function PropertyExpensesCard({
 							>
 								<div className="min-w-0">
 									<p className="mb-0 truncate text-sm font-medium">
-										{expense.description ||
-											expenseCategoryLabel(expense.category)}
+										{expenseName(expense)}
 									</p>
 									<p className="mb-0 truncate text-xs text-muted-foreground">
 										{rowDetails(expense)}

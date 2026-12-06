@@ -66,10 +66,14 @@ import {
 	TableHeader,
 	TableRow,
 } from "#components/ui/table";
-import { expensePropertyName } from "#hooks/api/query-keys/expense-mappers";
+import {
+	expenseName,
+	expensePropertyName,
+} from "#hooks/api/query-keys/expense-mappers";
 import {
 	type ExpenseRecurrenceRow,
 	expenseRecurrenceQueries,
+	type RecurrenceStatus,
 	recurrenceStatus,
 } from "#hooks/api/query-keys/expense-recurrence-keys";
 import { useStopExpenseRecurrenceMutation } from "#hooks/api/use-expense-mutations";
@@ -78,16 +82,10 @@ import { formatDate } from "#lib/formatters/date";
 import { formatUnitLabel } from "#lib/formatters/unit-label";
 import { createLogger } from "#lib/frontend-logger";
 import { formatCurrency } from "#lib/utils/currency";
-import { expenseCategoryLabel } from "../../../supabase/functions/_shared/expense-categories";
 import { EditRecurrenceDialog } from "./edit-recurrence-dialog";
+import { EXPENSE_FREQUENCY_LABELS } from "./expense-frequency-options";
 
 const logger = createLogger({ component: "RecurringExpensesCard" });
-
-const FREQUENCY_LABELS: Record<ExpenseRecurrenceRow["frequency"], string> = {
-	monthly: "Monthly",
-	quarterly: "Quarterly",
-	yearly: "Yearly",
-};
 
 /**
  * The columns before Actions, each class applied to its header and its
@@ -114,35 +112,25 @@ const COLUMNS = [
 	{ label: "Amount", className: "px-4 text-right whitespace-nowrap" },
 ] as const;
 
-/** Where a rule stands: adding entries, stopped by the owner, or past its last date. */
-type RuleState =
-	| { kind: "active"; nextDate: string }
-	| { kind: "stopped" }
-	| { kind: "ended"; endDate: string };
-
-function ruleState(rule: ExpenseRecurrenceRow): RuleState {
-	const status = recurrenceStatus(rule);
-	if (status === "stopped") return { kind: "stopped" };
-	if (status === "ended" && rule.end_date !== null) {
-		return { kind: "ended", endDate: rule.end_date };
-	}
-	return { kind: "active", nextDate: rule.next_due_date };
-}
-
-function stateText(state: RuleState): string {
-	switch (state.kind) {
-		case "active":
-			return `Next ${formatDate(state.nextDate)}`;
+/**
+ * The rule's state as its row prints it: the next date for a live rule
+ * (shown as a plain date in the Next entry column), else a badge's text.
+ */
+function stateText(
+	rule: ExpenseRecurrenceRow,
+	status: RecurrenceStatus,
+): string {
+	switch (status) {
+		case "live":
+			return `Next ${formatDate(rule.next_due_date)}`;
 		case "stopped":
 			return "Stopped";
 		case "ended":
-			return `Ended ${formatDate(state.endDate)}`;
+			// An ended rule has a last date: it is past it (recurrenceStatus).
+			return rule.end_date === null
+				? "Ended"
+				: `Ended ${formatDate(rule.end_date)}`;
 	}
-}
-
-/** The row's visible name: its description, or its category's label. */
-function ruleName(rule: ExpenseRecurrenceRow): string {
-	return rule.description ?? expenseCategoryLabel(rule.category);
 }
 
 export function RecurringExpensesCard({
@@ -302,7 +290,7 @@ export function RecurringExpensesCard({
 				}}
 				title="Stop this recurring expense?"
 				description={`No more entries will be added for ${
-					stopping ? ruleName(stopping) : "this recurring expense"
+					stopping ? expenseName(stopping) : "this recurring expense"
 				}. Entries already added stay in your expenses. To start again, add a new recurring expense.`}
 				confirmText="Stop recurring expense"
 				confirmVariant="destructive"
@@ -325,9 +313,9 @@ function RuleRow({
 	onEdit: (rule: ExpenseRecurrenceRow) => void;
 	onStop: (rule: ExpenseRecurrenceRow) => void;
 }) {
-	const name = ruleName(rule);
-	const state = ruleState(rule);
-	const frequency = FREQUENCY_LABELS[rule.frequency];
+	const name = expenseName(rule);
+	const status = recurrenceStatus(rule);
+	const frequency = EXPENSE_FREQUENCY_LABELS[rule.frequency];
 	const unitLabel =
 		rule.unit_id === null
 			? "Whole property"
@@ -344,7 +332,7 @@ function RuleRow({
 						<span className="hidden sm:inline">{rule.vendor_name}</span>
 					) : null}
 					<span className="sm:hidden">
-						{frequency} · {stateText(state)}
+						{frequency} · {stateText(rule, status)}
 					</span>
 				</div>
 			</TableCell>
@@ -362,10 +350,10 @@ function RuleRow({
 				{frequency}
 			</TableCell>
 			<TableCell className={`${COLUMNS[3].className} py-3 text-sm`}>
-				{state.kind === "active" ? (
-					formatDate(state.nextDate)
+				{status === "live" ? (
+					formatDate(rule.next_due_date)
 				) : (
-					<Badge variant="outline">{stateText(state)}</Badge>
+					<Badge variant="outline">{stateText(rule, status)}</Badge>
 				)}
 			</TableCell>
 			<TableCell
@@ -375,7 +363,7 @@ function RuleRow({
 			</TableCell>
 			<TableCell className="w-14 py-3 text-right">
 				{/* Only a live rule has actions (see the file comment). */}
-				{state.kind !== "active" ? null : (
+				{status !== "live" ? null : (
 					<DropdownMenu>
 						<DropdownMenuTrigger asChild>
 							<IconButton variant="ghost" label={`Actions for ${name}`}>

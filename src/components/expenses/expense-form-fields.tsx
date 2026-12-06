@@ -29,6 +29,7 @@ import { TextareaField } from "#lib/forms/fields/textarea-field";
 import { useFieldContext } from "#lib/forms/form-contexts";
 import type { Unit } from "#types/core";
 import { EXPENSE_CATEGORY_OPTIONS } from "./expense-category-options";
+import { EXPENSE_FREQUENCY_OPTIONS } from "./expense-frequency-options";
 
 /**
  * The Unit Select's "no unit" option (UI-10). Radix Select cannot hold "",
@@ -37,12 +38,6 @@ import { EXPENSE_CATEGORY_OPTIONS } from "./expense-category-options";
 const WHOLE_PROPERTY = "whole_property";
 
 const LOADING_PLACEHOLDER = "Loading…";
-
-const FREQUENCY_OPTIONS = [
-	{ value: "monthly", label: "Monthly" },
-	{ value: "quarterly", label: "Quarterly" },
-	{ value: "yearly", label: "Yearly" },
-] as const;
 
 /** Amount in dollars and cents; the primary field, so it takes focus. */
 export function ExpenseAmountInput() {
@@ -217,7 +212,7 @@ export function ExpenseDescriptionInput() {
 
 /** How often a recurring expense repeats. */
 export function ExpenseFrequencySelect() {
-	return <SelectField label="Repeats" options={FREQUENCY_OPTIONS} />;
+	return <SelectField label="Repeats" options={EXPENSE_FREQUENCY_OPTIONS} />;
 }
 
 /** A recurring expense's last date; empty repeats until stopped. */
