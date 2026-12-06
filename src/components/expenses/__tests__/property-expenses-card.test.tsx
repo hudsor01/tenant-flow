@@ -184,6 +184,8 @@ describe("PropertyExpensesCard, query", () => {
 			ascending: false,
 		});
 		expect(chain?.["range"]).toHaveBeenCalledWith(0, 4);
+		// The card never prints a total, so no count runs (review cycle 3).
+		expect(chain?.["select"]?.mock.calls[0]?.[1]).toBeUndefined();
 	});
 });
 

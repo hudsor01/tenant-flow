@@ -71,6 +71,8 @@ export function PropertyExpensesCard({
 			propertyId,
 			limit: RECENT_EXPENSES_LIMIT,
 			offset: 0,
+			// The card lists the 5 newest and never prints a total.
+			withTotal: false,
 		}),
 	);
 	const expenses = expensesQuery.data?.rows ?? [];

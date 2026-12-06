@@ -333,6 +333,8 @@ describe("ExpensesPage, filters", () => {
 			ascending: false,
 		});
 		expect(chain.range).toHaveBeenCalledWith(0, 999);
+		// The page prints the exact count of every match.
+		expect(chain.select?.mock.calls[0]?.[1]).toEqual({ count: "exact" });
 	});
 
 	it("filters nothing on values that are not a property, category or day, and drops them from the URL", async () => {

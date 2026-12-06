@@ -145,7 +145,10 @@ const EXPENSES_PAGE_SIZE = 1000;
 /**
  * The /expenses list's filters (D-22): each applied only when set. `from` and
  * `to` are local YYYY-MM-DD days, inclusive. `limit` is required and at most
- * PostgREST's max_rows (1000), past which it truncates silently.
+ * PostgREST's max_rows (1000), past which it truncates silently. `withTotal`
+ * (default true) asks for the exact count of every match, which /expenses
+ * prints; a reader that never shows it (a property's 5 newest) turns it off
+ * and skips the count.
  */
 interface ExpenseListFilters {
 	propertyId?: string | null;
@@ -154,6 +157,7 @@ interface ExpenseListFilters {
 	to?: string | null;
 	limit: number;
 	offset?: number;
+	withTotal?: boolean;
 }
 
 function mapExpenseRows(data: unknown[] | null): ExpenseRow[] {
@@ -203,8 +207,11 @@ export const expenseQueries = {
 
 	/**
 	 * The /expenses list and a property's recent expenses, filtered on the
-	 * server (D-22): newest first, bounded by `.range()`, with the exact count
-	 * of every matching row (never `rows.length`). The filters are the key.
+	 * server (D-22): newest first, bounded by `.range()`. With `withTotal`
+	 * (the default) `total` is the exact count of every matching row (never
+	 * `rows.length`); without it no count runs and `total` is null. Every
+	 * option is in the key, so a counted and an uncounted read never share a
+	 * cache entry.
 	 */
 	filtered: (filters: ExpenseListFilters) => {
 		const key = {
@@ -214,10 +221,14 @@ export const expenseQueries = {
 			to: filters.to ?? null,
 			limit: filters.limit,
 			offset: filters.offset ?? 0,
+			withTotal: filters.withTotal ?? true,
 		};
 		return queryOptions({
 			queryKey: [...expenseKeys.list(), "filtered", key] as const,
-			queryFn: async (): Promise<{ rows: ExpenseRow[]; total: number }> => {
+			queryFn: async (): Promise<{
+				rows: ExpenseRow[];
+				total: number | null;
+			}> => {
 				if (
 					!Number.isInteger(key.limit) ||
 					key.limit < 1 ||
@@ -232,7 +243,10 @@ export const expenseQueries = {
 				const supabase = createClient();
 				let q = supabase
 					.from("expenses")
-					.select(EXPENSE_SELECT, { count: "exact" })
+					.select(
+						EXPENSE_SELECT,
+						key.withTotal ? { count: "exact" } : undefined,
+					)
 					.neq("status", "inactive");
 				if (key.propertyId !== null) q = q.eq("property_id", key.propertyId);
 				if (key.category !== null) q = q.eq("category", key.category);
@@ -244,7 +258,10 @@ export const expenseQueries = {
 					.order("id", { ascending: false })
 					.range(key.offset, key.offset + key.limit - 1);
 				if (error) handlePostgrestError(error, "expenses");
-				return { rows: mapExpenseRows(data), total: count ?? 0 };
+				return {
+					rows: mapExpenseRows(data),
+					total: key.withTotal ? (count ?? 0) : null,
+				};
 			},
 			staleTime: 2 * 60 * 1000,
 			gcTime: 10 * 60 * 1000,

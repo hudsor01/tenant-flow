@@ -353,11 +353,41 @@ describe("expenseQueries.filtered", () => {
 				to: null,
 				limit: 5,
 				offset: 0,
+				withTotal: true,
 			},
 		]);
 		expect(
 			expenseQueries.filtered({ category: "hoa", limit: 1000 }).queryKey,
 		).not.toEqual(expenseQueries.filtered({ limit: 1000 }).queryKey);
+	});
+
+	// 66.4-22 review cycle 3: a property's 5 newest never print a total, so
+	// the card skips the count; the option is in the key.
+	it("skips the count without withTotal, and keys on it", async () => {
+		const chain = createQueryChain({ data: [PROPERTY_EXPENSE], error: null });
+		mockFrom.mockReturnValue(chain);
+
+		const result = await client().query(
+			expenseQueries.filtered({
+				propertyId: PROPERTY,
+				limit: 5,
+				withTotal: false,
+			}),
+		);
+
+		expect(chain.select?.mock.calls[0]?.[1]).toBeUndefined();
+		expect(chain.range).toHaveBeenCalledWith(0, 4);
+		expect(result.total).toBeNull();
+		expect(result.rows.map((r) => r.id)).toEqual(["exp-1"]);
+		expect(
+			expenseQueries.filtered({
+				propertyId: PROPERTY,
+				limit: 5,
+				withTotal: false,
+			}).queryKey,
+		).not.toEqual(
+			expenseQueries.filtered({ propertyId: PROPERTY, limit: 5 }).queryKey,
+		);
 	});
 
 	it.each([
