@@ -302,7 +302,12 @@ describe("expenseRecurrenceUpdateSchema", () => {
 });
 
 describe("makeExpenseRecurrenceUpdateFormSchema", () => {
-	const schema = makeExpenseRecurrenceUpdateFormSchema("2026-01-31");
+	// A rule that has added no entry yet: its next date is its first.
+	const schema = makeExpenseRecurrenceUpdateFormSchema({
+		start_date: "2026-01-31",
+		next_due_date: "2026-01-31",
+		frequency: "monthly",
+	});
 	const UPDATE: ExpenseRecurrenceUpdateValues = {
 		amount: "1450.00",
 		category: "mortgage_interest",
@@ -350,5 +355,117 @@ describe("makeExpenseRecurrenceUpdateFormSchema", () => {
 				"end_date",
 			),
 		).toEqual(["Select the last date or leave it empty"]);
+	});
+});
+
+/**
+ * 66.4-22 review cycle 3: an edit's last date before an entry the rule
+ * already added left that entry counted past the rule's own last date.
+ */
+describe("the latest entry a rule has added (the edit's last-date floor)", () => {
+	/** The edit schema's message for a last date long before any entry. */
+	function floorMessage(
+		rule: Parameters<typeof makeExpenseRecurrenceUpdateFormSchema>[0],
+	): string[] {
+		return messagesAt(
+			makeExpenseRecurrenceUpdateFormSchema(rule).safeParse({
+				amount: "10.00",
+				category: "insurance",
+				unit_id: null,
+				vendor_name: "",
+				description: "",
+				end_date: "2000-01-01",
+			}),
+			"end_date",
+		);
+	}
+	const after = (date: string) => [
+		`The last date must be on or after ${date}, the date of the last entry already added.`,
+	];
+
+	it("is the first date while the rule has added nothing", () => {
+		expect(
+			floorMessage({
+				start_date: "2026-03-15",
+				next_due_date: "2026-03-15",
+				frequency: "monthly",
+			}),
+		).toEqual(["The last date must be on or after the first date."]);
+	});
+
+	it("is the occurrence before the next date, clamped to the month's end", () => {
+		expect(
+			floorMessage({
+				start_date: "2026-01-31",
+				next_due_date: "2026-03-31",
+				frequency: "monthly",
+			}),
+		).toEqual(after("Feb 28, 2026"));
+		expect(
+			floorMessage({
+				start_date: "2026-01-31",
+				next_due_date: "2026-12-31",
+				frequency: "monthly",
+			}),
+		).toEqual(after("Nov 30, 2026"));
+	});
+
+	it("steps by the frequency, from the first date every time", () => {
+		expect(
+			floorMessage({
+				start_date: "2025-11-30",
+				next_due_date: "2026-05-30",
+				frequency: "quarterly",
+			}),
+		).toEqual(after("Feb 28, 2026"));
+		expect(
+			floorMessage({
+				start_date: "2024-02-29",
+				next_due_date: "2026-02-28",
+				frequency: "yearly",
+			}),
+		).toEqual(after("Feb 28, 2025"));
+	});
+});
+
+describe("makeExpenseRecurrenceUpdateFormSchema, entries already added", () => {
+	// Monthly from Jan 31; the next entry is Dec 31, so Nov 30 was the last.
+	const schema = makeExpenseRecurrenceUpdateFormSchema({
+		start_date: "2026-01-31",
+		next_due_date: "2026-12-31",
+		frequency: "monthly",
+	});
+	const UPDATE: ExpenseRecurrenceUpdateValues = {
+		amount: "1450.00",
+		category: "mortgage_interest",
+		unit_id: null,
+		vendor_name: "",
+		description: "",
+		end_date: "",
+	};
+	const MESSAGE =
+		"The last date must be on or after Nov 30, 2026, the date of the last entry already added.";
+
+	it("refuses a last date before the latest entry, on the last date", () => {
+		expect(
+			messagesAt(
+				schema.safeParse({ ...UPDATE, end_date: "2026-11-29" }),
+				"end_date",
+			),
+		).toEqual([MESSAGE]);
+		expect(
+			messagesAt(
+				schema.safeParse({ ...UPDATE, end_date: "2026-01-31" }),
+				"end_date",
+			),
+		).toEqual([MESSAGE]);
+	});
+
+	it("allows the latest entry's own date, today and later days", () => {
+		for (const end_date of ["2026-11-30", "2026-12-05", "2026-12-31", ""]) {
+			expect(schema.safeParse({ ...UPDATE, end_date }).success, end_date).toBe(
+				true,
+			);
+		}
 	});
 });

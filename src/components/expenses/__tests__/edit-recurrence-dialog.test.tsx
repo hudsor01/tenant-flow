@@ -194,11 +194,14 @@ describe("EditRecurrenceDialog", () => {
 
 	it("shows a last date before the first date inline and saves nothing", async () => {
 		const user = userEvent.setup();
-		const { onOpenChange } = renderDialog();
+		// A rule that has added nothing yet: its next date is its first.
+		const { onOpenChange } = renderDialog(
+			rule({ start_date: "2027-01-31", next_due_date: "2027-01-31" }),
+		);
 		await unitsLoaded();
 
 		fireEvent.change(screen.getByLabelText("Last date (optional)"), {
-			target: { value: "2025-12-31" },
+			target: { value: "2026-12-31" },
 		});
 		await user.click(screen.getByRole("button", { name: "Save changes" }));
 
@@ -209,6 +212,48 @@ describe("EditRecurrenceDialog", () => {
 		).toBeInTheDocument();
 		expect(mocks.update).not.toHaveBeenCalled();
 		expect(onOpenChange).not.toHaveBeenCalled();
+	});
+
+	// 66.4-22 review cycle 3: the rule (monthly from Jan 31, next Dec 31)
+	// already added Nov 30; an earlier last date would leave that entry
+	// counted past the rule's own last date.
+	it("refuses a last date before the latest entry already added", async () => {
+		const user = userEvent.setup();
+		const { onOpenChange } = renderDialog();
+		await unitsLoaded();
+
+		fireEvent.change(screen.getByLabelText("Last date (optional)"), {
+			target: { value: "2026-11-29" },
+		});
+		await user.click(screen.getByRole("button", { name: "Save changes" }));
+
+		expect(
+			await screen.findByText(
+				"The last date must be on or after Nov 30, 2026, the date of the last entry already added.",
+			),
+		).toBeInTheDocument();
+		expect(mocks.update).not.toHaveBeenCalled();
+		expect(onOpenChange).not.toHaveBeenCalled();
+	});
+
+	it("saves a last date on the latest entry already added", async () => {
+		const user = userEvent.setup();
+		const { onOpenChange } = renderDialog();
+		await unitsLoaded();
+
+		fireEvent.change(screen.getByLabelText("Last date (optional)"), {
+			target: { value: "2026-11-30" },
+		});
+		await user.click(screen.getByRole("button", { name: "Save changes" }));
+
+		await waitFor(() =>
+			expect(mocks.update).toHaveBeenCalledWith(
+				expect.objectContaining({ id: RULE, end_date: "2026-11-30" }),
+			),
+		);
+		await waitFor(() =>
+			expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(false),
+		);
 	});
 
 	it("says Saving... while the save runs", async () => {

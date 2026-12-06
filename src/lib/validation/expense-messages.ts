@@ -25,6 +25,17 @@ export const RECURRENCE_LAST_DATE_ORDER_MESSAGE =
 	"The last date must be on or after the first date.";
 
 /**
+ * The edit dialog's refusal of a last date before the latest entry the rule
+ * has already added (66.4-22 review cycle 3): that entry would stay counted
+ * after the rule's own last date. `lastEntry` is the formatted date.
+ */
+export function recurrenceLastDateBeforeEntryMessage(
+	lastEntry: string,
+): string {
+	return `The last date must be on or after ${lastEntry}, the date of the last entry already added.`;
+}
+
+/**
  * The unique index holding one entry of a recurring expense per day. Postgres
  * names it in the 23505 message, which is how a refusal is matched to it.
  */

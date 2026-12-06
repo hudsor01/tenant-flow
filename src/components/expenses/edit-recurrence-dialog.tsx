@@ -103,7 +103,7 @@ function EditRecurrenceForm({
 	onClose: () => void;
 }) {
 	const updateRule = useUpdateExpenseRecurrenceMutation();
-	const schema = makeExpenseRecurrenceUpdateFormSchema(rule.start_date);
+	const schema = makeExpenseRecurrenceUpdateFormSchema(rule);
 	const form = useAppForm({
 		defaultValues: defaultValues(rule),
 		// onChange ONLY (the expense dialog's reasoning): the Selects set values

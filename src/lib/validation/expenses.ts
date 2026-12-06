@@ -10,9 +10,14 @@
  * path so the inline FieldError renders (A-04). Messages are the UI-SPEC
  * copy.
  */
-import { subMonths } from "date-fns";
+import { addMonths, subMonths } from "date-fns";
 import { z } from "zod";
-import { formatLocalYmd, parseLocalYmd } from "#lib/formatters/date";
+import {
+	formatDate,
+	formatLocalYmd,
+	parseLocalYmd,
+} from "#lib/formatters/date";
+import type { Tables } from "#types/supabase";
 import { EXPENSE_CATEGORY_SLUGS } from "../../../supabase/functions/_shared/expense-categories";
 import {
 	requiredCentsAmountStringSchema,
@@ -22,6 +27,7 @@ import {
 import {
 	RECURRENCE_FIRST_DATE_CAP_MESSAGE,
 	RECURRENCE_LAST_DATE_ORDER_MESSAGE,
+	recurrenceLastDateBeforeEntryMessage,
 } from "./expense-messages";
 
 /** A real calendar day as YYYY-MM-DD, or fails with `message`. */
@@ -152,18 +158,68 @@ export type ExpenseRecurrenceUpdateValues = z.input<
 	typeof expenseRecurrenceUpdateSchema
 >;
 
+/** The schedule columns of a rule that fix its occurrence dates. */
+type RecurrenceSchedule = Pick<
+	Tables<"expense_recurrences">,
+	"start_date" | "next_due_date"
+> & { frequency: z.infer<typeof expenseRecurrenceFrequencySchema> };
+
+const FREQUENCY_STEP_MONTHS: Record<RecurrenceSchedule["frequency"], number> = {
+	monthly: 1,
+	quarterly: 3,
+	yearly: 12,
+};
+
+/**
+ * The date of the latest entry a rule has added, or null when it has added
+ * none (its next date is still its first). Every occurrence before
+ * `next_due_date` has been added, so this is the occurrence before it,
+ * computed as `expense_occurrence_date` does: the first date's day, capped
+ * at the month's last day, from the first date every time (date-fns'
+ * `addMonths` clamps the same way: 2026-01-31 + 1 month is 2026-02-28). The
+ * occurrence index is the generator's: whole months from the first date's
+ * month, divided by the step.
+ */
+function lastAddedOccurrenceDate(rule: RecurrenceSchedule): string | null {
+	const start = parseLocalYmd(rule.start_date);
+	const next = parseLocalYmd(rule.next_due_date);
+	if (start === undefined || next === undefined) return null;
+	const step = FREQUENCY_STEP_MONTHS[rule.frequency];
+	const months =
+		(next.getFullYear() - start.getFullYear()) * 12 +
+		next.getMonth() -
+		start.getMonth();
+	const index = Math.floor(months / step);
+	if (index < 1) return null;
+	return formatLocalYmd(addMonths(start, (index - 1) * step));
+}
+
 /**
  * The edit dialog's form (UI-15): the editable columns, with the last date,
- * when set, on or after the rule's fixed first date (`startDate`), the
- * check the add form makes against its own first date.
+ * when set, on or after the rule's fixed first date and on or after the
+ * latest entry it has already added (`lastAddedOccurrenceDate`): an earlier
+ * last date would leave that entry counted past the rule's own last date.
+ * A last date of today, or any day from that entry on, stays allowed; the
+ * rule then ends once its next date passes it.
  */
-export function makeExpenseRecurrenceUpdateFormSchema(startDate: string) {
+export function makeExpenseRecurrenceUpdateFormSchema(
+	rule: RecurrenceSchedule,
+) {
+	const lastEntry = lastAddedOccurrenceDate(rule);
+	const earliest =
+		lastEntry !== null && lastEntry > rule.start_date
+			? lastEntry
+			: rule.start_date;
+	const message =
+		lastEntry === null
+			? RECURRENCE_LAST_DATE_ORDER_MESSAGE
+			: recurrenceLastDateBeforeEntryMessage(formatDate(lastEntry));
 	const endDateOnly = z.object({ end_date: optionalEndDateSchema });
 	return expenseRecurrenceUpdateSchema.refine(
-		(values) => values.end_date === "" || values.end_date >= startDate,
+		(values) => values.end_date === "" || values.end_date >= earliest,
 		{
 			path: ["end_date"],
-			message: RECURRENCE_LAST_DATE_ORDER_MESSAGE,
+			message,
 			// Runs once the last date is valid, even while another field is
 			// invalid, unless a rule stopped the parse (`abort: true`).
 			when: (payload) => endDateOnly.safeParse(payload.value).success,
