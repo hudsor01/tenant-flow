@@ -34,7 +34,7 @@
 import { useSelector } from "@tanstack/react-form";
 import { useQuery } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { z } from "zod";
 import { DocumentsSection } from "#components/documents/documents-section";
 import { Button } from "#components/ui/button";
@@ -416,17 +416,6 @@ function ExpenseForm({
 		}
 	}, [properties, form]);
 
-	// The receipts step takes focus on its Upload button (Accessibility
-	// Contract): the button that pressed Save is gone.
-	const receiptsRef = useRef<HTMLDivElement>(null);
-	useEffect(() => {
-		if (savedExpenseId === null) return;
-		const upload = Array.from(
-			receiptsRef.current?.querySelectorAll("button") ?? [],
-		).find((button) => button.textContent?.trim() === "Upload");
-		upload?.focus();
-	}, [savedExpenseId]);
-
 	if (savedExpenseId !== null) {
 		return (
 			<div>
@@ -438,12 +427,16 @@ function ExpenseForm({
 					</DialogDescription>
 				</DialogHeader>
 				<DialogBody>
-					<div ref={receiptsRef} className="mt-4">
+					<div className="mt-4">
+						{/* The receipts step takes focus on its Upload control
+						    (Accessibility Contract): the button that pressed Save is
+						    gone. */}
 						<DocumentsSection
 							entityType="expense"
 							entityId={savedExpenseId}
 							defaultCategory="receipt"
 							embedded
+							autoFocusUpload
 							title="Receipts"
 						/>
 					</div>

@@ -74,6 +74,14 @@ interface DocumentsSectionProps {
 	 * host that is already a surface, such as the expense dialog.
 	 */
 	embedded?: boolean;
+	/**
+	 * Focus the Upload control once mounted: for a host whose own focused
+	 * control is gone (the expense dialog's receipts step replaces its Save
+	 * button). The section owns which control that is, so the host neither
+	 * searches its DOM nor depends on the button's label (66.4-22 review
+	 * cycle 4).
+	 */
+	autoFocusUpload?: boolean;
 }
 
 // Human-readable labels for each entity type. Drives the
@@ -120,10 +128,17 @@ export function DocumentsSection({
 	defaultCategory = "other",
 	title = "Documents",
 	embedded = false,
+	autoFocusUpload = false,
 }: DocumentsSectionProps) {
 	const queryClient = useQueryClient();
 	const headingId = useId();
 	const fileInputRef = useRef<HTMLInputElement>(null);
+	const uploadButtonRef = useRef<HTMLButtonElement>(null);
+	// On mount only: a later change of the prop must not pull focus back.
+	const initialAutoFocus = useRef(autoFocusUpload);
+	useEffect(() => {
+		if (initialAutoFocus.current) uploadButtonRef.current?.focus();
+	}, []);
 	const [openId, setOpenId] = useState<string | null>(null);
 	const [deletingIds, setDeletingIds] = useState<Set<string>>(() => new Set());
 	// DASH-10: document deletion (DB row + storage blob) is irreversible — gate
@@ -352,6 +367,7 @@ export function DocumentsSection({
 				</SelectContent>
 			</Select>
 			<Button
+				ref={uploadButtonRef}
 				size="sm"
 				variant="outline"
 				onClick={() => fileInputRef.current?.click()}

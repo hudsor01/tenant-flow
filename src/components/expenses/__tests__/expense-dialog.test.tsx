@@ -8,7 +8,7 @@
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ExpenseRow } from "#hooks/api/query-keys/expense-keys";
@@ -68,6 +68,7 @@ vi.mock("#components/documents/documents-section", () => ({
 		entityId: string;
 		defaultCategory?: string;
 		embedded?: boolean;
+		autoFocusUpload?: boolean;
 		title?: string;
 	}) => (
 		<section
@@ -76,6 +77,7 @@ vi.mock("#components/documents/documents-section", () => ({
 			data-entity-id={props.entityId}
 			data-default-category={props.defaultCategory}
 			data-embedded={String(props.embedded)}
+			data-auto-focus-upload={String(props.autoFocusUpload ?? false)}
 		>
 			<button type="button">Upload</button>
 		</section>
@@ -322,11 +324,9 @@ describe("ExpenseDialog, standalone", () => {
 		expect(receipts).toHaveAttribute("data-entity-id", EXPENSE);
 		expect(receipts).toHaveAttribute("data-default-category", "receipt");
 		expect(receipts).toHaveAttribute("data-embedded", "true");
-		await waitFor(() =>
-			expect(
-				within(receipts).getByRole("button", { name: "Upload" }),
-			).toHaveFocus(),
-		);
+		// The section focuses its own Upload control (its test pins that);
+		// the dialog asks for it rather than searching the section's DOM.
+		expect(receipts).toHaveAttribute("data-auto-focus-upload", "true");
 		expect(screen.queryByLabelText("Amount")).toBeNull();
 		expect(
 			screen.queryByRole("button", { name: /^Save/ }),
@@ -660,6 +660,8 @@ describe("ExpenseDialog, edit", () => {
 		const receipts = screen.getByRole("region", { name: "Receipts" });
 		expect(receipts).toHaveAttribute("data-entity-id", EXPENSE);
 		expect(receipts).toHaveAttribute("data-default-category", "receipt");
+		// The edit form keeps focus on its own fields.
+		expect(receipts).toHaveAttribute("data-auto-focus-upload", "false");
 		expect(receipts.previousElementSibling?.getAttribute("data-slot")).toBe(
 			"separator",
 		);

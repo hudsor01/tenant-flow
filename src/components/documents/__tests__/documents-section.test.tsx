@@ -770,6 +770,30 @@ describe("DocumentsSection", () => {
 			).toBeInTheDocument();
 		});
 
+		// 66.4-22 review cycle 4: the expense dialog found the button to focus
+		// by its text ("Upload") inside the section's DOM. The section now
+		// takes `autoFocusUpload` and focuses its own control through a ref:
+		// the focused element is the one that opens the file picker, whatever
+		// it reads.
+		it("autoFocusUpload focuses the control that opens the file picker", () => {
+			mockUseQuery.mockReturnValue(emptyList());
+			renderSection("expense", { embedded: true, autoFocusUpload: true });
+			const focused = document.activeElement;
+			expect(focused).toBeInstanceOf(HTMLButtonElement);
+			// The header control, not the empty state's "Upload a receipt".
+			expect(focused).toBe(screen.getByRole("button", { name: "Upload" }));
+			const input = screen.getByLabelText("Upload expense receipts");
+			const pick = vi.spyOn(input, "click").mockImplementation(() => {});
+			if (focused instanceof HTMLButtonElement) fireEvent.click(focused);
+			expect(pick).toHaveBeenCalledOnce();
+		});
+
+		it("takes no focus without autoFocusUpload", () => {
+			mockUseQuery.mockReturnValue(emptyList());
+			renderSection("expense", { embedded: true });
+			expect(document.activeElement).toBe(document.body);
+		});
+
 		it("without embedded keeps the Card and the Documents title", () => {
 			mockUseQuery.mockReturnValue(emptyList());
 			const { container } = renderSection("property");
