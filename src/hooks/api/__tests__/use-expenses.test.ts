@@ -111,6 +111,7 @@ describe("useExpenses", () => {
 		expect(chain.select?.mock.calls).toEqual([
 			[
 				"id, amount, description, expense_date, vendor_name, category, property_id, unit_id, maintenance_request_id, recurrence_id, status, created_at, properties(name, status), units(unit_number)",
+				{ count: "exact" },
 			],
 		]);
 		expect(chain.neq).toHaveBeenCalledWith("status", "inactive");
@@ -267,6 +268,55 @@ describe("useExpenses", () => {
 
 		expect(rows).toHaveLength(2000);
 		expect(third.range?.mock.calls).toEqual([[2000, 2999]]);
+	});
+
+	// 66.4-22 review cycle 3: the pages after the first are known from its
+	// count and read in parallel, then joined in page order.
+	it("reads the pages after a counted first page in parallel, in page order", async () => {
+		const page = (prefix: string, length: number) =>
+			Array.from({ length }, (_, i) => ({
+				...PROPERTY_EXPENSE,
+				id: `${prefix}${i}`,
+			}));
+		const first = createQueryChain({
+			data: page("a", 1000),
+			count: 2500,
+			error: null,
+		});
+		const releases: Array<() => void> = [];
+		const deferred = (data: unknown[]) => {
+			const chain = createQueryChain({ data, error: null });
+			chain.range = vi.fn(
+				() =>
+					new Promise((resolve) => {
+						releases.push(() => resolve({ data, error: null, count: null }));
+					}),
+			);
+			return chain;
+		};
+		const second = deferred(page("b", 1000));
+		const third = deferred(page("c", 500));
+		mockFrom
+			.mockReturnValueOnce(first)
+			.mockReturnValueOnce(second)
+			.mockReturnValueOnce(third);
+
+		const pending = client().query(expenseQueries.list());
+		// Both later pages are in flight before either settles.
+		await waitFor(() => expect(releases).toHaveLength(2));
+		expect(second.range).toHaveBeenCalledWith(1000, 1999);
+		expect(third.range).toHaveBeenCalledWith(2000, 2999);
+		expect(second.select?.mock.calls[0]?.[1]).toBeUndefined();
+		// The last page settles first; the order is still the pages'.
+		releases[1]?.();
+		releases[0]?.();
+		const rows = await pending;
+
+		expect(rows).toHaveLength(2500);
+		expect(rows[999]?.id).toBe("a999");
+		expect(rows[1000]?.id).toBe("b0");
+		expect(rows[2000]?.id).toBe("c0");
+		expect(mockFrom).toHaveBeenCalledTimes(3);
 	});
 
 	it("fails the whole list when a later page fails", async () => {

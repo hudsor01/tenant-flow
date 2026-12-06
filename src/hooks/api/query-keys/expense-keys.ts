@@ -1,6 +1,7 @@
 import { queryOptions } from "@tanstack/react-query";
 import { DiagnosticError } from "#lib/diagnostic-error";
 import { handlePostgrestError } from "#lib/postgrest-error-handler";
+import { readAllPages } from "#lib/read-all-pages";
 import { createClient } from "#lib/supabase/client";
 import { getCachedUser } from "#lib/supabase/get-cached-user";
 import type { ExpenseRecord, PropertyStatus } from "#types/core";
@@ -143,6 +144,12 @@ export type ExpenseCardRow = Pick<
 const EXPENSES_PAGE_SIZE = 1000;
 
 /**
+ * How many of the full list's later pages read at once: enough to cut the
+ * wait of one-at-a-time reads, few enough not to flood PostgREST.
+ */
+const EXPENSES_PAGE_CONCURRENCY = 4;
+
+/**
  * The /expenses list's filters (D-22): each applied only when set. `from` and
  * `to` are local YYYY-MM-DD days, inclusive. `limit` is required and at most
  * PostgREST's max_rows (1000), past which it truncates silently. `withTotal`
@@ -169,36 +176,39 @@ function mapExpenseRows(data: unknown[] | null): ExpenseRow[] {
 export const expenseQueries = {
 	/**
 	 * Every active expense, newest first (the Expense Report's table, search
-	 * and CSV). Paged by `.range()` in EXPENSES_PAGE_SIZE reads until a short
-	 * page, as `tenantQueries.allTenants` is, so nothing past PostgREST's
-	 * max_rows is dropped while the stat cards (get_expense_summary) count
-	 * every row. Ordered by date then id, so the pages neither overlap nor
-	 * skip.
+	 * and CSV), so nothing past PostgREST's max_rows is dropped while the stat
+	 * cards (get_expense_summary) count every row. `readAllPages` reads the
+	 * first page with the exact count, then the rest in parallel, at most
+	 * EXPENSES_PAGE_CONCURRENCY at a time, in page order. Ordered by date
+	 * then id, so the pages neither overlap nor skip.
+	 *
+	 * The report keeps every row in the browser on purpose: its search spans
+	 * description, payee, the "(deleted)" property name and the category
+	 * label, and its CSV exports every match, so server paging would need a
+	 * second search and an export path; bounded parallel pages cut the wait
+	 * of the sequential reads with neither.
 	 */
 	list: (options?: { enabled?: boolean }) =>
 		queryOptions({
 			queryKey: [...expenseKeys.list(), "all"] as const,
 			queryFn: async (): Promise<ExpenseRow[]> => {
 				const supabase = createClient();
-				const collected: ExpenseRow[] = [];
-				let from = 0;
-
-				while (true) {
-					const { data, error } = await supabase
+				const readPage = async (from: number, withCount: boolean) => {
+					const { data, error, count } = await supabase
 						.from("expenses")
-						.select(EXPENSE_SELECT)
+						.select(EXPENSE_SELECT, withCount ? { count: "exact" } : undefined)
 						.neq("status", "inactive")
 						.order("expense_date", { ascending: false })
 						.order("id", { ascending: false })
 						.range(from, from + EXPENSES_PAGE_SIZE - 1);
 					if (error) handlePostgrestError(error, "expenses");
-					const rows = mapExpenseRows(data);
-					collected.push(...rows);
-					if (rows.length < EXPENSES_PAGE_SIZE) break;
-					from += EXPENSES_PAGE_SIZE;
-				}
+					return { rows: mapExpenseRows(data), count };
+				};
 
-				return collected;
+				return readAllPages(readPage, {
+					pageSize: EXPENSES_PAGE_SIZE,
+					concurrency: EXPENSES_PAGE_CONCURRENCY,
+				});
 			},
 			staleTime: 2 * 60 * 1000,
 			gcTime: 10 * 60 * 1000,

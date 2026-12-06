@@ -156,8 +156,9 @@ export const expenseRecurrenceQueries = {
 				const collected: ExpenseRecurrenceRow[] = [];
 				let from = 0;
 
-				// Paged by id until a short page, as `expenseQueries.list` is, so
-				// the pages neither overlap nor skip and none is cut at max_rows.
+				// Paged by id until a short page, so the pages neither overlap
+				// nor skip and none is cut at max_rows. An owner's rules are a
+				// handful per property: one page in practice.
 				while (true) {
 					const { data, error } = await supabase
 						.from("expense_recurrences")
