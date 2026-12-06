@@ -12,7 +12,7 @@
  */
 
 import { useQuery } from "@tanstack/react-query";
-import { Plus } from "lucide-react";
+import { Plus, Receipt } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { ExpenseDialog } from "#components/expenses/expense-dialog";
@@ -23,6 +23,12 @@ import {
 	CardDescription,
 	CardHeader,
 } from "#components/ui/card";
+import {
+	Empty,
+	EmptyDescription,
+	EmptyHeader,
+	EmptyMedia,
+} from "#components/ui/empty";
 import { Skeleton } from "#components/ui/skeleton";
 import {
 	type ExpenseRow,
@@ -118,9 +124,16 @@ export function PropertyExpensesCard({
 						</Button>
 					</div>
 				) : expenses.length === 0 ? (
-					<p className="mb-0 py-6 text-center text-sm text-muted-foreground">
-						No expenses recorded for this property yet.
-					</p>
+					<Empty className="p-6 md:p-6">
+						<EmptyMedia variant="icon">
+							<Receipt aria-hidden="true" />
+						</EmptyMedia>
+						<EmptyHeader>
+							<EmptyDescription className="mb-0">
+								No expenses recorded for this property yet.
+							</EmptyDescription>
+						</EmptyHeader>
+					</Empty>
 				) : (
 					<ul className="divide-y divide-border pl-0 my-0 [&>li]:mb-0">
 						{expenses.map((expense) => (

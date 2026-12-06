@@ -161,7 +161,11 @@ describe("ExpensesCard rows", () => {
 
 	it("keeps its empty state", () => {
 		renderRows([]);
-		expect(screen.getByText("No expenses recorded yet")).toBeInTheDocument();
+		expect(
+			screen
+				.getByText("No expenses recorded yet")
+				.closest('[data-slot="empty"]'),
+		).not.toBeNull();
 		expect(screen.getByText("Expenses")).toBeInTheDocument();
 		expect(
 			screen.getByText("Track costs associated with this request"),

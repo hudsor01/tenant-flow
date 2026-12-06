@@ -179,9 +179,11 @@ describe("PropertyExpensesCard, states", () => {
 	it("says when the property has no expenses", async () => {
 		serve({ data: [], count: 0 });
 		renderCard();
-		expect(
-			await screen.findByText("No expenses recorded for this property yet."),
-		).toBeInTheDocument();
+		const message = await screen.findByText(
+			"No expenses recorded for this property yet.",
+		);
+		// The list empty state is the Empty primitive (CLAUDE.md), not a bare <p>.
+		expect(message.closest('[data-slot="empty"]')).not.toBeNull();
 		expect(screen.queryByRole("list")).toBeNull();
 	});
 

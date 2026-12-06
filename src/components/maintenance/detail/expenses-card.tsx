@@ -11,6 +11,12 @@ import {
 	CardHeader,
 	CardTitle,
 } from "#components/ui/card";
+import {
+	Empty,
+	EmptyDescription,
+	EmptyHeader,
+	EmptyMedia,
+} from "#components/ui/empty";
 import type { ExpenseCardRow } from "#hooks/api/query-keys/expense-keys";
 import { formatDate } from "#lib/formatters/date";
 import { formatCurrency } from "#lib/utils/currency";
@@ -88,10 +94,16 @@ export function ExpensesCard({
 			</CardHeader>
 			<CardContent>
 				{expenses.length === 0 ? (
-					<div className="text-center py-8 text-muted-foreground">
-						<DollarSign className="size-8 mx-auto mb-2 opacity-50" />
-						<p className="mb-0">No expenses recorded yet</p>
-					</div>
+					<Empty className="p-6 md:p-6">
+						<EmptyMedia variant="icon">
+							<DollarSign aria-hidden="true" />
+						</EmptyMedia>
+						<EmptyHeader>
+							<EmptyDescription className="mb-0">
+								No expenses recorded yet
+							</EmptyDescription>
+						</EmptyHeader>
+					</Empty>
 				) : (
 					<div className="space-y-3">
 						{expenses.map((expense) => (
