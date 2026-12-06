@@ -185,6 +185,35 @@ function scenario(overrides: Partial<Scenario> = {}): Scenario {
 	};
 }
 
+/**
+ * PostgREST's keyset page of an RPC answer: rows whose `.gt()` column comes
+ * after the cursor, by the `.order()` column, at most `.limit()` (the
+ * year-end reports page the property rows this way, `readAllPages`).
+ */
+function keysetAnswer(
+	answer: Promise<{ data: unknown; error: unknown }>,
+	page: { after?: [string, string]; order?: string; limit: number },
+): Promise<{ data: unknown; error: unknown }> {
+	return answer.then((result) => {
+		if (result.error || !Array.isArray(result.data)) return result;
+		const value = (row: unknown, column: string) =>
+			typeof row === "object" && row !== null
+				? String(Reflect.get(row, column) ?? "")
+				: "";
+		const { after, order } = page;
+		const rows = result.data
+			.filter((row) => !after || value(row, after[0]) > after[1])
+			.sort((a, b) => {
+				if (!order) return 0;
+				const x = value(a, order);
+				const y = value(b, order);
+				return x === y ? 0 : x < y ? -1 : 1;
+			})
+			.slice(0, page.limit);
+		return { ...result, data: rows };
+	});
+}
+
 interface Calls {
 	rpcs: Array<{ name: string; args: Record<string, unknown> }>;
 	gateEvents: number;
@@ -202,9 +231,10 @@ function makeClient(s: Scenario): { client: SupabaseClient; calls: Calls } {
 				filters.push([column, value]);
 				return b;
 			},
+			gt: () => b,
 			order: () => b,
 			// The year-end report's read of the owner's deleted property ids.
-			range: async () => {
+			limit: async () => {
 				if (table !== "properties") return { data: null, error: null };
 				calls.propertyReads.push(filters);
 				return { data: s.deleted, error: null };
@@ -240,15 +270,24 @@ function makeClient(s: Scenario): { client: SupabaseClient; calls: Calls } {
 			calls.rpcs.push({ name, args });
 			// An answer keyed by the as-of date first (the tax-year reports read
 			// the ledger as of two), then by name. Awaitable, and after
-			// .order()/.range() as well: the year-end reports page through the
-			// property rows, and a fixture of fewer than a page is read in one.
+			// .gt()/.order()/.limit() as well: the year-end reports read the
+			// property rows in keyset pages, and a fixture of fewer than a page
+			// is read in one.
 			const answer = Promise.resolve(
 				s.rpc[`${name}@${String(args?.end_date_param)}`] ??
 					s.rpc[name] ?? { data: null, error: { message: `no ${name}` } },
 			);
+			const page: { after?: [string, string]; order?: string } = {};
 			const query = Object.assign(answer, {
-				order: () => query,
-				range: () => answer,
+				gt: (column: string, value: string) => {
+					page.after = [column, value];
+					return query;
+				},
+				order: (column: string) => {
+					page.order = column;
+					return query;
+				},
+				limit: (limit: number) => keysetAnswer(answer, { ...page, limit }),
 			});
 			return query;
 		},

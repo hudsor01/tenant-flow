@@ -69,6 +69,7 @@ import type {
 	RpcCall,
 	RpcCaller,
 } from "./financial-analytics-report.ts";
+import type { readAllPages } from "./read-all-pages.ts";
 
 /** PostgREST's max-rows: one request reads at most this many rows. */
 const PROPERTY_PAGE_SIZE = 1000;
@@ -121,67 +122,128 @@ export function expenseVendorLabel(vendor: unknown): string {
 }
 
 /**
- * One page of the owner's deleted property ids, as
+ * One keyset page of the owner's deleted property ids, as
  * `supabase.from("properties").select("id").eq("owner_user_id", <the
- * validated owner>).eq("status", "inactive").order("id").range(from, to)`
- * reads it.
+ * validated owner>).eq("status", "inactive")[.gt("id", afterId)].order("id")
+ * .limit(limit)` reads it.
  */
 export type DeletedPropertyReader = (page: {
-	readonly from: number;
-	readonly to: number;
+	readonly afterId: string | null;
+	readonly limit: number;
 }) => PromiseLike<{ data: unknown; error: unknown }>;
 
+/** The shared pager (`read-all-pages.ts`), which the callers pass in. */
+export type Pager = typeof readAllPages;
+
+/** Ends a paged read early with what it has: an error, or a payload to refuse. */
+class PagedReadEnd {
+	constructor(readonly result: { data: unknown; error: unknown }) {}
+}
+
 /**
- * Every deleted property id of the owner's, page by page, until a page comes
- * back short: the year-end page reads them the same way
- * (fetchDeletedPropertyIds). A payload that is not an array ends the read as
- * it is, so the table's own check refuses it.
+ * Every row of a paged read, in keyset pages on `key` (66.4-22 review cycle
+ * 4): offset pages over the name order repeated or skipped a row when a
+ * property was renamed, added or deleted between two page reads. The rows
+ * come back in `key` order; the caller sorts them for the screen. The first
+ * error ends the read with it. A payload that is not an array, or a row
+ * without a string `key`, ends the read with that payload, so the table's
+ * own check refuses it; a page out of `key` order fails the read.
  */
-async function loadDeletedPropertyIds(
-	read: DeletedPropertyReader,
+async function readEveryRow(
+	pager: Pager,
+	readPage: (afterId: string | null) => PromiseLike<{
+		data: unknown;
+		error: unknown;
+	}>,
+	key: string,
 ): Promise<{ data: unknown; error: unknown }> {
-	const rows: unknown[] = [];
-	for (let from = 0; ; from += PROPERTY_PAGE_SIZE) {
-		const result = await read({ from, to: from + PROPERTY_PAGE_SIZE - 1 });
-		if (!result || result.error) return { data: null, error: result?.error };
-		if (!Array.isArray(result.data)) {
-			return { data: from === 0 ? result.data : rows, error: null };
-		}
-		rows.push(...result.data);
-		if (result.data.length < PROPERTY_PAGE_SIZE) {
-			return { data: rows, error: null };
-		}
+	try {
+		const keyed = await pager(async (afterId) => {
+			const result = await readPage(afterId);
+			if (!result || result.error) {
+				throw new PagedReadEnd({ data: null, error: result?.error });
+			}
+			const rows = result.data;
+			if (!Array.isArray(rows)) {
+				throw new PagedReadEnd({ data: rows, error: null });
+			}
+			return rows.map((row: unknown) => {
+				const id = asRecord(row)?.[key];
+				if (typeof id !== "string") {
+					throw new PagedReadEnd({ data: rows, error: null });
+				}
+				return { id, row };
+			});
+		}, PROPERTY_PAGE_SIZE);
+		return { data: keyed.map(({ row }) => row), error: null };
+	} catch (error) {
+		if (error instanceof PagedReadEnd) return error.result;
+		return { data: null, error };
 	}
 }
 
 /**
- * Every row of get_property_performance_analytics, page by page, as the
- * year-end page reads it (fetchEveryPropertyPerformanceRow): ordered by name
- * and id, until a page comes back short. The By Property table must hold the
- * whole year: the function lists every property (20261110123116), but one
- * request returns at most max-rows of them. A payload that is not an array
- * ends the read as it is, so the table's own check refuses it.
+ * Property performance rows in the order the year-end table, the property
+ * export and the analytics page list them: by name, then by id. Both the
+ * pages (fetchEveryPropertyPerformanceRow) and this module sort with it, so
+ * the screen and its export agree row for row.
+ */
+export function comparePropertyPerformanceRows(a: unknown, b: unknown): number {
+	const name = (row: unknown) => {
+		const value = asRecord(row)?.["property_name"];
+		return typeof value === "string" ? value : "";
+	};
+	const id = (row: unknown) => {
+		const value = asRecord(row)?.["property_id"];
+		return typeof value === "string" ? value : "";
+	};
+	const byName = name(a).localeCompare(name(b), "en-US");
+	if (byName !== 0) return byName;
+	const idA = id(a);
+	const idB = id(b);
+	return idA === idB ? 0 : idA < idB ? -1 : 1;
+}
+
+/**
+ * Every deleted property id of the owner's, in keyset pages on id: the
+ * year-end page reads them the same way (fetchDeletedPropertyIds).
+ */
+function loadDeletedPropertyIds(
+	pager: Pager,
+	read: DeletedPropertyReader,
+): Promise<{ data: unknown; error: unknown }> {
+	return readEveryRow(
+		pager,
+		(afterId) => read({ afterId, limit: PROPERTY_PAGE_SIZE }),
+		"id",
+	);
+}
+
+/**
+ * Every row of get_property_performance_analytics, in keyset pages on
+ * property_id (one row per property), then by name and id, as the year-end
+ * page reads it (fetchEveryPropertyPerformanceRow). The By Property table must
+ * hold the whole year: the function lists every property (20261110123116),
+ * but one request returns at most max-rows of them.
  */
 async function loadEveryPropertyRow(
+	pager: Pager,
 	rpc: RpcCaller,
 	call: RpcCall,
 ): Promise<{ data: unknown; error: unknown }> {
-	const rows: unknown[] = [];
-	for (let from = 0; ; from += PROPERTY_PAGE_SIZE) {
-		const result = await rpc(call.name, call.args, {
-			from,
-			to: from + PROPERTY_PAGE_SIZE - 1,
-			order: ["property_name", "property_id"],
-		});
-		if (!result || result.error) return { data: null, error: result?.error };
-		if (!Array.isArray(result.data)) {
-			return { data: from === 0 ? result.data : rows, error: null };
-		}
-		rows.push(...result.data);
-		if (result.data.length < PROPERTY_PAGE_SIZE) {
-			return { data: rows, error: null };
-		}
-	}
+	const result = await readEveryRow(
+		pager,
+		(afterId) =>
+			rpc(call.name, call.args, {
+				key: "property_id",
+				afterId,
+				limit: PROPERTY_PAGE_SIZE,
+			}),
+		"property_id",
+	);
+	return Array.isArray(result.data)
+		? { data: [...result.data].sort(comparePropertyPerformanceRows), error: null }
+		: result;
 }
 
 export const YEAR_END_REPORT_TYPE = "year-end";
@@ -325,7 +387,9 @@ const DELETED_PROPERTIES_READ = "properties";
 
 /**
  * Call the report's RPCs, and for the year-end report read the owner's
- * deleted property ids with `readDeletedProperties`. Any `error` fails the
+ * deleted property ids with `readDeletedProperties`, each set paged by
+ * `pager` (the shared `readAllPages`, passed in: this module imports no
+ * value, so tsc and Vitest load it beside Deno). Any `error` fails the
  * whole load, naming the read, so a failed read can never be written out as
  * an empty or zeroed report.
  */
@@ -336,6 +400,7 @@ export async function loadTaxYearSources(
 	year: number,
 	today: string,
 	readDeletedProperties: DeletedPropertyReader,
+	pager: Pager,
 ): Promise<TaxYearLoad> {
 	const keys = SOURCES_BY_REPORT[reportType];
 	if (!keys) {
@@ -349,7 +414,7 @@ export async function loadTaxYearSources(
 	const results = await Promise.all(
 		keys.map((key) =>
 			key === "propertyPerformance"
-				? loadEveryPropertyRow(rpc, calls[key])
+				? loadEveryPropertyRow(pager, rpc, calls[key])
 				: rpc(calls[key].name, calls[key].args),
 		),
 	);
@@ -368,7 +433,10 @@ export async function loadTaxYearSources(
 		data[key] = result.data;
 	}
 	if (keys.includes("propertyPerformance")) {
-		const deleted = await loadDeletedPropertyIds(readDeletedProperties);
+		const deleted = await loadDeletedPropertyIds(
+			pager,
+			readDeletedProperties,
+		);
 		if (deleted.error) {
 			return { ok: false, rpc: DELETED_PROPERTIES_READ, error: deleted.error };
 		}

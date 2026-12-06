@@ -195,13 +195,15 @@ function financialAnalyticsRpcCalls(
 }
 
 /**
- * One page of a set-returning RPC, as `supabase.rpc(...).order(...).range()`
- * reads it: rows `from`..`to` (both included) in the order of `order`.
+ * One keyset page of a set-returning RPC (`readAllPages`), as
+ * `supabase.rpc(...)[.gt(key, afterId)].order(key).limit(limit)` reads it:
+ * the first `limit` rows whose `key` comes after `afterId` (every row when it
+ * is null), by `key`. `key` is a column unique to a row and never changed.
  */
 export interface RpcPage {
-	readonly from: number;
-	readonly to: number;
-	readonly order: readonly string[];
+	readonly key: string;
+	readonly afterId: string | null;
+	readonly limit: number;
 }
 
 /** `supabase.rpc`, as the loaders need it; `page` reads one page of a set. */
