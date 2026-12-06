@@ -2700,9 +2700,9 @@ function refusedExpenseWrite(
 
 /**
  * What scripts/migration-replay-expenses.sql prints for each label, on a chain
- * that carries the six expense migrations (_expenses_any_property_cost,
+ * that carries the seven expense migrations (_expenses_any_property_cost,
  * _expense_recurrences, _expense_receipts, _expense_readers,
- * _expense_rule_safety, _expense_lifecycle_safety).
+ * _expense_rule_safety, _expense_lifecycle_safety, _expense_invariants).
  *
  * The refusals name the guard that must refuse: the BEFORE trigger
  * expenses_derive_and_check (its own messages, no constraint), the policy's
@@ -2762,6 +2762,26 @@ function refusedExpenseWrite(
  * the owner cannot delete the default receipt category (0 rows), unmark it or
  * rename its slug (42501, no column grant); can rename its label, reorder it
  * through the RPC and delete a custom category.
+ *
+ * The M7 cases (_expense_invariants): rule-last-date-before-entry: a monthly
+ * rule that has added this month's entry refuses a last date the day before
+ * it (22023, the edit form's words with the entry's date as the app prints
+ * it) and takes that date; a quarterly rule refuses a last date before last
+ * month's entry; a rule that has added nothing takes its first date (the
+ * table CHECK still refuses an earlier one, 23514); a rule already past the
+ * invariant takes an edit that sends its unchanged last date, and a stop.
+ * entry-location-locked: an entry cannot lose or change its unit, a
+ * whole-property entry cannot move property (23514), and an entry cannot
+ * take a maintenance request (the CHECK, 23514); an edit that sends the
+ * unchanged location passes, and after the rule moves to another unit its
+ * older entries can still be edited and soft-deleted; clearing the link
+ * frees the location, and setting it again or inserting with it is refused
+ * (42501, "Only a recurring expense adds its own entries"); two entries stay
+ * on the first unit. entry-follows-unit-move: a moved unit takes its rule's
+ * two entries and the rule along, and an entry can be edited after.
+ * entry-unit-hard-delete: a hard-deleted unit's rule keeps both entries, with
+ * no unit, and stops. privileged-entry-link: a privileged insert may link an
+ * entry, but only on the rule's property and unit (23514 otherwise).
  *
  * Privileges as the replayed stack grants them (localDayExecute): service_role
  * is true on every new function because the local stack's default privileges
@@ -2991,6 +3011,62 @@ const EXPECTED_EXPENSES: Readonly<
 		delete_custom_rows: 1,
 		receipt_kept: true,
 	},
+	"rule-last-date-before-entry": {
+		state: "00000",
+		monthly_rows: 3,
+		before_state: "22023",
+		before_message:
+			"The last date must be on or after <date>, the date of the last entry already added.",
+		before_message_date_is_entry: true,
+		on_entry_state: "00000",
+		quarterly_rows: 2,
+		quarterly_before_state: "22023",
+		quarterly_on_entry_state: "00000",
+		no_entry_state: "00000",
+		no_entry_before_start_state: "23514",
+		legacy_edit_state: "00000",
+	},
+	"entry-location-locked": {
+		state: "00000",
+		unit_clear_state: "23514",
+		unit_clear_message:
+			"An entry of a recurring expense stays on its property and unit",
+		unit_change_state: "23514",
+		property_change_state: "23514",
+		property_change_message:
+			"An entry of a recurring expense stays on its property and unit",
+		same_location_state: "00000",
+		request_state: "23514",
+		rule_unit_state: "00000",
+		old_entry_edit_state: "00000",
+		old_entry_delete_state: "00000",
+		clear_state: "00000",
+		move_after_clear_state: "00000",
+		relink_state: "42501",
+		relink_message: "Only a recurring expense adds its own entries",
+		insert_link_state: "42501",
+		entries_on_l11: 2,
+	},
+	"entry-follows-unit-move": {
+		state: "00000",
+		rows: 1,
+		entries: 2,
+		entries_moved: 2,
+		rule_moved: true,
+		edit_state: "00000",
+	},
+	"entry-unit-hard-delete": {
+		state: "00000",
+		rows: 1,
+		entries_kept: 2,
+		entries_unit_is_null: 2,
+		rule_active: false,
+	},
+	"privileged-entry-link": {
+		state: "00000",
+		mismatch_state: "23514",
+		link_state: "00000",
+	},
 	"privileges-create_expense_recurrence": localDayExecute(true),
 	"privileges-generate_recurring_expenses": localDayExecute(false),
 	"privileges-expenses_derive_and_check": localDayExecute(false),
@@ -3002,6 +3078,7 @@ const EXPECTED_EXPENSES: Readonly<
 	"privileges-stop_expense_recurrences_on_property_delete":
 		localDayExecute(false),
 	"privileges-stop_expense_recurrences_on_unit_delete": localDayExecute(false),
+	"privileges-expenses_check_recurrence_writer": localDayExecute(false),
 	"readers-once": {
 		state: "00000",
 		summary_total: 1305,
@@ -3023,7 +3100,7 @@ function isPositiveCount(value: unknown): boolean {
 }
 
 /**
- * The six expense migrations must let an owner record any property cost,
+ * The seven expense migrations must let an owner record any property cost,
  * keep every owner to its own rows, generate recurring entries when due and
  * never again, attach receipts, and count each cost once in every reader.
  *
@@ -3105,12 +3182,12 @@ export function assertExpenses(raw: string): AssertionResult {
 	if (expensesMismatches.length > 0) {
 		return {
 			ok: false,
-			message: `the expense migrations do not behave as phase 66.4 requires (_expenses_any_property_cost, _expense_recurrences, _expense_receipts, _expense_readers, _expense_rule_safety, _expense_lifecycle_safety). EXPECTED_EXPENSES in scripts/migration-replay-assertions.ts gives each case's outcome; fix the migration (or, if the fixture changed, both files together), not this check.\n${expensesMismatches.join("\n")}`,
+			message: `the expense migrations do not behave as phase 66.4 requires (_expenses_any_property_cost, _expense_recurrences, _expense_receipts, _expense_readers, _expense_rule_safety, _expense_lifecycle_safety, _expense_invariants). EXPECTED_EXPENSES in scripts/migration-replay-assertions.ts gives each case's outcome; fix the migration (or, if the fixture changed, both files together), not this check.\n${expensesMismatches.join("\n")}`,
 		};
 	}
 	return {
 		ok: true,
 		message:
-			"an authenticated owner records a property expense with no request, and the deployed client's maintenance insert is derived (owner, property, unit, category repairs); cross-owner properties, units and requests, a zero amount and an unknown category are refused by the guard meant for each; owner B can neither read, change, delete nor link to owner A's expenses, receipts or rules, and a lapsed owner is refused; a moved request moves its costs, a deleted unit keeps a whole-property cost, and a hard-deleted property takes its expenses and rules with it, and an expense or rule left without its property can still be updated but not moved to another owner's property; receipts upload under expense/<id>/ for the owner only, are charged to the owner and are cleaned up with their expense; recurrences clamp to the month's end, catch up to the owner's day within 12 months, generate when due for every owner (lapsed ones included) and never re-create a deleted entry; the client can neither insert a rule, change its schedule, restart it, extend an ended one nor run the generator; one failing rule is skipped and logged while every other rule generates; a moved unit moves its expenses and rules; soft deleting a property stops its rules for good, and so does soft or hard deleting a unit, while the generator skips and the rule check refuses a live rule on a soft-deleted unit; a default document category cannot be deleted, unmarked or renamed; each reader counts a property expense once, maintenance spend not at all, and a lease only its unit's costs; every new function's EXECUTE grants are as written",
+			"an authenticated owner records a property expense with no request, and the deployed client's maintenance insert is derived (owner, property, unit, category repairs); cross-owner properties, units and requests, a zero amount and an unknown category are refused by the guard meant for each; owner B can neither read, change, delete nor link to owner A's expenses, receipts or rules, and a lapsed owner is refused; a moved request moves its costs, a deleted unit keeps a whole-property cost, and a hard-deleted property takes its expenses and rules with it, and an expense or rule left without its property can still be updated but not moved to another owner's property; receipts upload under expense/<id>/ for the owner only, are charged to the owner and are cleaned up with their expense; recurrences clamp to the month's end, catch up to the owner's day within 12 months, generate when due for every owner (lapsed ones included) and never re-create a deleted entry; the client can neither insert a rule, change its schedule, restart it, extend an ended one nor run the generator; one failing rule is skipped and logged while every other rule generates; a moved unit moves its expenses and rules; soft deleting a property stops its rules for good, and so does soft or hard deleting a unit, while the generator skips and the rule check refuses a live rule on a soft-deleted unit; a default document category cannot be deleted, unmarked or renamed; a rule's last date cannot fall before an entry it added, an entry keeps the property and unit it was added at (moving only with its unit, clearing its unit only when the unit is deleted) and takes no maintenance request, and only the recurring expense itself links an entry to it; each reader counts a property expense once, maintenance spend not at all, and a lease only its unit's costs; every new function's EXECUTE grants are as written",
 	};
 }

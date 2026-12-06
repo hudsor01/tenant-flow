@@ -30,6 +30,11 @@
 --      rules, the generator skips a rule on a soft-deleted unit, an active
 --      rule cannot name one, and a default document category cannot be
 --      deleted, unmarked or renamed.
+--   M7 _expense_invariants.sql: a rule's last date cannot fall before an
+--      entry it added, an entry keeps the property and unit it was added at
+--      (moving only with its unit, clearing its unit only when the unit is
+--      deleted), an entry takes no maintenance request, and only the
+--      recurring expense itself links an entry to it.
 --
 -- Inside one transaction it rolls back:
 --   - as owner A (authenticated): a property expense with no request; the
@@ -81,6 +86,16 @@
 --     unit hard delete (its rule stops, with no unit), and a generator run
 --     over a live rule on a soft-deleted unit with the rule check off (no
 --     entry);
+--   - M7: as A, last dates before, on and after a monthly and a quarterly
+--     rule's latest entry, on a rule that has added nothing, and an edit of a
+--     rule already past that limit that leaves its last date alone; moving an
+--     entry off its unit or property, giving it a maintenance request,
+--     editing it with its unchanged location, editing and soft-deleting the
+--     older entries of a rule moved to another unit, clearing an entry's link
+--     and moving it, setting the link again and inserting with it; moving a
+--     unit whose rule has entries; as postgres, hard-deleting a unit whose
+--     rule has entries, and a privileged insert of an entry off and on its
+--     rule's location;
 --   - as postgres: EXECUTE for PUBLIC, anon, authenticated and service_role
 --     on every new function;
 --   - the readers: as A, each reader before and after one whole-property,
@@ -1541,6 +1556,410 @@ end
 $$;
 
 -- -----------------------------------------------------------------------------
+-- M7 _expense_invariants.sql (seed, as postgres): a property with four units,
+-- a second property, a maintenance request, a legacy rule
+-- -----------------------------------------------------------------------------
+-- Property A11 with units L11 (a maintenance request on it), L12, L13 (hard
+-- deleted below) and L14 (moved to property A12 below). The legacy rule's
+-- last date is already before the entries it added (this month's): a state
+-- M7 refuses to write, inserted here past the UPDATE-only check, so the case
+-- shows an edit that leaves end_date alone still goes through.
+do $$
+declare
+  v_owner    uuid := current_setting('replay.owner_a')::uuid;
+  v_pa11     constant uuid := 'e4000000-0000-4000-8001-00000000a011';
+  v_pa12     constant uuid := 'e4000000-0000-4000-8001-00000000a012';
+  v_ua11     constant uuid := 'e4000000-0000-4000-8002-00000000a011';
+  v_ua12     constant uuid := 'e4000000-0000-4000-8002-00000000a012';
+  v_ua13     constant uuid := 'e4000000-0000-4000-8002-00000000a013';
+  v_ua14     constant uuid := 'e4000000-0000-4000-8002-00000000a014';
+  v_ta       constant uuid := 'e4000000-0000-4000-8003-00000000a001';
+  v_mra11    constant uuid := 'e4000000-0000-4000-8004-00000000a011';
+  v_legacy   constant uuid := 'e4000000-0000-4000-8008-00000000a011';
+  v_two_back date := date_trunc('month', current_date - interval '2 months')::date;
+begin
+  insert into public.properties (id, owner_user_id, name, address_line1, city, state, postal_code, property_type, status)
+  values
+    (v_pa11, v_owner, 'Expense A11', '11 Expense St', 'Austin', 'TX', '78701', 'SINGLE_FAMILY', 'active'),
+    (v_pa12, v_owner, 'Expense A12', '12 Expense St', 'Austin', 'TX', '78701', 'SINGLE_FAMILY', 'active');
+  insert into public.units (id, owner_user_id, property_id, unit_number, rent_amount, status)
+  values
+    (v_ua11, v_owner, v_pa11, 'L11', 900, 'available'),
+    (v_ua12, v_owner, v_pa11, 'L12', 900, 'available'),
+    (v_ua13, v_owner, v_pa11, 'L13', 900, 'available'),
+    (v_ua14, v_owner, v_pa11, 'L14', 900, 'available');
+  insert into public.maintenance_requests (id, owner_user_id, unit_id, tenant_id, title, description)
+  values (v_mra11, v_owner, v_ua11, v_ta, 'Gutter', 'Gutter repair');
+  insert into public.expense_recurrences (id, owner_user_id, property_id, unit_id, category, vendor_name, amount,
+                                          frequency, start_date, end_date, next_due_date, active)
+  values (v_legacy, v_owner, v_pa11, null, 'utilities', 'Legacy Rule Co', 30, 'monthly',
+          v_two_back, v_two_back + 3, date_trunc('month', current_date + interval '1 month')::date, true);
+end
+$$;
+
+-- -----------------------------------------------------------------------------
+-- M7, as owner A: last dates, entry locations, links
+-- -----------------------------------------------------------------------------
+select set_config('request.jwt.claims', json_build_object('sub', :'owner_a', 'role', 'authenticated')::text, true) as ignored \gset
+set local role authenticated;
+
+do $$
+declare
+  v_pa11       constant uuid := 'e4000000-0000-4000-8001-00000000a011';
+  v_pa12       constant uuid := 'e4000000-0000-4000-8001-00000000a012';
+  v_ua11       constant uuid := 'e4000000-0000-4000-8002-00000000a011';
+  v_ua12       constant uuid := 'e4000000-0000-4000-8002-00000000a012';
+  v_ua13       constant uuid := 'e4000000-0000-4000-8002-00000000a013';
+  v_ua14       constant uuid := 'e4000000-0000-4000-8002-00000000a014';
+  v_mra11      constant uuid := 'e4000000-0000-4000-8004-00000000a011';
+  v_legacy     constant uuid := 'e4000000-0000-4000-8008-00000000a011';
+  v_owner      uuid := (select auth.uid());
+  v_two_back   date := date_trunc('month', current_date - interval '2 months')::date;
+  v_one_back   date := date_trunc('month', current_date - interval '1 month')::date;
+  v_four_back  date := date_trunc('month', current_date - interval '4 months')::date;
+  v_this       date := date_trunc('month', current_date)::date;
+  v_monthly    uuid;
+  v_quarterly  uuid;
+  v_future     uuid;
+  v_located    uuid;
+  v_moving     uuid;
+  v_doomed     uuid;
+  v_entry      uuid;
+  v_other      uuid;
+  v_rows       bigint;
+  v_before     text;
+  v_before_msg text;
+  v_on_entry   text;
+  v_q_before   text;
+  v_q_on_entry text;
+  v_none       text;
+  v_none_start text;
+  v_legacy_s   text;
+  v_unit_clear text;
+  v_unit_msg   text;
+  v_unit_move  text;
+  v_prop_move  text;
+  v_prop_msg   text;
+  v_same       text;
+  v_request    text;
+  v_rule_unit  text;
+  v_old_edit   text;
+  v_old_delete text;
+  v_clear      text;
+  v_after      text;
+  v_relink     text;
+  v_relink_msg text;
+  v_insert     text;
+  v_move_rows  bigint;
+  v_move_edit  text;
+begin
+  -- rule-last-date-before-entry: a monthly rule from two months back has
+  -- added this month's entry (its next due date is next month's), so a last
+  -- date the day before it is refused (22023, with the entry's date as the
+  -- app prints it) and that entry's own date is not. A quarterly rule from
+  -- four months back has added last month's entry: the step is honoured. A
+  -- rule that has added nothing takes a last date on its first date (and
+  -- the table CHECK still refuses one before it). The legacy rule takes an
+  -- edit that sends its unchanged last date, and a stop.
+  begin
+    v_monthly := public.create_expense_recurrence(v_pa11, null, 'utilities', 'Last Date Co', 25, null,
+      'monthly', v_two_back, null, current_date);
+    v_quarterly := public.create_expense_recurrence(v_pa11, null, 'insurance', 'Quarter Co', 90, null,
+      'quarterly', v_four_back, null, current_date);
+    v_future := public.create_expense_recurrence(v_pa11, null, 'utilities', 'Future Co', 25, null,
+      'monthly', current_date + 10, null, current_date);
+    begin
+      update public.expense_recurrences set end_date = v_this - 1 where id = v_monthly;
+      v_before := '00000';
+      v_before_msg := null;
+    exception when others then
+      v_before := SQLSTATE;
+      v_before_msg := SQLERRM;
+    end;
+    begin
+      update public.expense_recurrences set end_date = v_this where id = v_monthly;
+      v_on_entry := '00000';
+    exception when others then
+      v_on_entry := SQLSTATE;
+    end;
+    begin
+      update public.expense_recurrences set end_date = v_one_back - 1 where id = v_quarterly;
+      v_q_before := '00000';
+    exception when others then
+      v_q_before := SQLSTATE;
+    end;
+    begin
+      update public.expense_recurrences set end_date = v_one_back where id = v_quarterly;
+      v_q_on_entry := '00000';
+    exception when others then
+      v_q_on_entry := SQLSTATE;
+    end;
+    begin
+      update public.expense_recurrences set end_date = current_date + 10 where id = v_future;
+      v_none := '00000';
+    exception when others then
+      v_none := SQLSTATE;
+    end;
+    begin
+      update public.expense_recurrences set end_date = current_date + 9 where id = v_future;
+      v_none_start := '00000';
+    exception when others then
+      v_none_start := SQLSTATE;
+    end;
+    begin
+      update public.expense_recurrences
+         set amount = 31, end_date = v_two_back + 3
+       where id = v_legacy;
+      update public.expense_recurrences set active = false where id = v_legacy;
+      v_legacy_s := '00000';
+    exception when others then
+      v_legacy_s := SQLSTATE;
+    end;
+    insert into replay_expenses values ('rule-last-date-before-entry', jsonb_build_object(
+      'state', '00000',
+      'monthly_rows', (select count(*) from public.expenses e where e.recurrence_id = v_monthly),
+      'before_state', v_before,
+      'before_message', regexp_replace(v_before_msg, '[A-Z][a-z]{2} [0-9]{1,2}, [0-9]{4}', '<date>'),
+      'before_message_date_is_entry', position(to_char(v_this, 'Mon FMDD, YYYY') in v_before_msg) > 0,
+      'on_entry_state', v_on_entry,
+      'quarterly_rows', (select count(*) from public.expenses e where e.recurrence_id = v_quarterly),
+      'quarterly_before_state', v_q_before,
+      'quarterly_on_entry_state', v_q_on_entry,
+      'no_entry_state', v_none,
+      'no_entry_before_start_state', v_none_start,
+      'legacy_edit_state', v_legacy_s));
+  exception when others then
+    insert into replay_expenses values ('rule-last-date-before-entry', jsonb_build_object(
+      'state', SQLSTATE, 'monthly_rows', null, 'before_state', null, 'before_message', null,
+      'before_message_date_is_entry', null, 'on_entry_state', null, 'quarterly_rows', null,
+      'quarterly_before_state', null, 'quarterly_on_entry_state', null, 'no_entry_state', null,
+      'no_entry_before_start_state', null, 'legacy_edit_state', null));
+  end;
+
+  -- entry-location-locked: an entry of a rule on unit L11 cannot lose its
+  -- unit or change unit, a whole-property entry cannot move to another
+  -- property, and neither can take a maintenance request; an
+  -- edit that sends its unchanged location can. After the owner moves the
+  -- rule to unit L12, the older entries (still on L11) can be edited and
+  -- soft-deleted. Clearing an entry's link frees its location; setting the
+  -- link again, or inserting an expense with it, is refused.
+  begin
+    v_located := public.create_expense_recurrence(v_pa11, v_ua11, 'utilities', 'Located Co', 25, null,
+      'monthly', v_two_back, null, current_date);
+    select e.id into v_entry from public.expenses e
+     where e.recurrence_id = v_located and e.expense_date = v_two_back;
+    select e.id into v_other from public.expenses e
+     where e.recurrence_id = v_located and e.expense_date = v_one_back;
+    begin
+      update public.expenses set unit_id = null where id = v_entry;
+      v_unit_clear := '00000';
+      v_unit_msg := null;
+    exception when others then
+      v_unit_clear := SQLSTATE;
+      v_unit_msg := SQLERRM;
+    end;
+    begin
+      update public.expenses set unit_id = v_ua12 where id = v_entry;
+      v_unit_move := '00000';
+    exception when others then
+      v_unit_move := SQLSTATE;
+    end;
+    -- A whole-property entry (the monthly rule's first) moved to property
+    -- A12: the unit check has nothing to refuse, the entry check does.
+    begin
+      update public.expenses set property_id = v_pa12
+       where recurrence_id = v_monthly and expense_date = v_two_back;
+      v_prop_move := '00000';
+      v_prop_msg := null;
+    exception when others then
+      v_prop_move := SQLSTATE;
+      v_prop_msg := SQLERRM;
+    end;
+    begin
+      update public.expenses set property_id = v_pa11, unit_id = v_ua11, amount = 41 where id = v_entry;
+      v_same := '00000';
+    exception when others then
+      v_same := SQLSTATE;
+    end;
+    begin
+      update public.expenses set maintenance_request_id = v_mra11 where id = v_entry;
+      v_request := '00000';
+    exception when others then
+      v_request := SQLSTATE;
+    end;
+    begin
+      update public.expense_recurrences set unit_id = v_ua12 where id = v_located;
+      v_rule_unit := '00000';
+    exception when others then
+      v_rule_unit := SQLSTATE;
+    end;
+    begin
+      update public.expenses set amount = 43 where id = v_entry;
+      v_old_edit := '00000';
+    exception when others then
+      v_old_edit := SQLSTATE;
+    end;
+    begin
+      update public.expenses set status = 'inactive' where id = v_other;
+      v_old_delete := '00000';
+    exception when others then
+      v_old_delete := SQLSTATE;
+    end;
+    begin
+      update public.expenses set recurrence_id = null where id = v_entry;
+      v_clear := '00000';
+    exception when others then
+      v_clear := SQLSTATE;
+    end;
+    begin
+      update public.expenses set unit_id = v_ua12 where id = v_entry;
+      v_after := '00000';
+    exception when others then
+      v_after := SQLSTATE;
+    end;
+    begin
+      update public.expenses set unit_id = v_ua12, recurrence_id = v_located where id = v_entry;
+      v_relink := '00000';
+      v_relink_msg := null;
+    exception when others then
+      v_relink := SQLSTATE;
+      v_relink_msg := SQLERRM;
+    end;
+    begin
+      insert into public.expenses (owner_user_id, property_id, unit_id, category, amount, expense_date, recurrence_id)
+      values (v_owner, v_pa11, v_ua12, 'utilities', 25,
+              date_trunc('month', current_date + interval '1 month')::date, v_located);
+      v_insert := '00000';
+    exception when others then
+      v_insert := SQLSTATE;
+    end;
+    perform set_config('replay.located_rule', v_located::text, true);
+    insert into replay_expenses values ('entry-location-locked', jsonb_build_object(
+      'state', '00000',
+      'unit_clear_state', v_unit_clear, 'unit_clear_message', v_unit_msg,
+      'unit_change_state', v_unit_move,
+      'property_change_state', v_prop_move, 'property_change_message', v_prop_msg,
+      'same_location_state', v_same,
+      'request_state', v_request,
+      'rule_unit_state', v_rule_unit,
+      'old_entry_edit_state', v_old_edit,
+      'old_entry_delete_state', v_old_delete,
+      'clear_state', v_clear,
+      'move_after_clear_state', v_after,
+      'relink_state', v_relink, 'relink_message', v_relink_msg,
+      'insert_link_state', v_insert,
+      'entries_on_l11', (select count(*) from public.expenses e
+                          where e.recurrence_id = v_located and e.unit_id = v_ua11 and e.property_id = v_pa11)));
+  exception when others then
+    insert into replay_expenses values ('entry-location-locked', jsonb_build_object(
+      'state', SQLSTATE, 'unit_clear_state', null, 'unit_clear_message', null, 'unit_change_state', null,
+      'property_change_state', null, 'property_change_message', null, 'same_location_state', null,
+      'request_state', null, 'rule_unit_state', null, 'old_entry_edit_state', null,
+      'old_entry_delete_state', null, 'clear_state', null, 'move_after_clear_state', null,
+      'relink_state', null, 'relink_message', null, 'insert_link_state', null, 'entries_on_l11', null));
+  end;
+
+  -- entry-follows-unit-move: moving unit L14, whose rule has added two
+  -- entries, to property A12 moves the entries and the rule (M5), and an
+  -- entry can be edited after the move.
+  begin
+    v_moving := public.create_expense_recurrence(v_pa11, v_ua14, 'utilities', 'Moving Co', 25, null,
+      'monthly', v_one_back, null, current_date);
+    update public.units set property_id = v_pa12 where id = v_ua14;
+    get diagnostics v_move_rows = row_count;
+    begin
+      update public.expenses set amount = 26
+       where recurrence_id = v_moving and expense_date = v_one_back;
+      v_move_edit := '00000';
+    exception when others then
+      v_move_edit := SQLSTATE;
+    end;
+    insert into replay_expenses values ('entry-follows-unit-move', jsonb_build_object(
+      'state', '00000', 'rows', v_move_rows,
+      'entries', (select count(*) from public.expenses e where e.recurrence_id = v_moving),
+      'entries_moved', (select count(*) from public.expenses e
+                         where e.recurrence_id = v_moving and e.property_id = v_pa12 and e.unit_id = v_ua14),
+      'rule_moved', exists (select 1 from public.expense_recurrences r where r.id = v_moving and r.property_id = v_pa12),
+      'edit_state', v_move_edit));
+  exception when others then
+    insert into replay_expenses values ('entry-follows-unit-move', jsonb_build_object(
+      'state', SQLSTATE, 'rows', null, 'entries', null, 'entries_moved', null, 'rule_moved', null,
+      'edit_state', null));
+  end;
+
+  -- entry-unit-hard-delete, part 1: a rule on unit L13 with two entries; the
+  -- unit is hard-deleted as postgres below.
+  begin
+    v_doomed := public.create_expense_recurrence(v_pa11, v_ua13, 'utilities', 'Doomed Co', 25, null,
+      'monthly', v_one_back, null, current_date);
+    perform set_config('replay.doomed_rule', v_doomed::text, true);
+  exception when others then
+    perform set_config('replay.doomed_rule', '', true);
+  end;
+end
+$$;
+
+reset role;
+
+-- M7, as postgres (as pg_cron and a privileged write run).
+do $$
+declare
+  v_owner    uuid := current_setting('replay.owner_a')::uuid;
+  v_pa11     constant uuid := 'e4000000-0000-4000-8001-00000000a011';
+  v_ua11     constant uuid := 'e4000000-0000-4000-8002-00000000a011';
+  v_ua12     constant uuid := 'e4000000-0000-4000-8002-00000000a012';
+  v_ua13     constant uuid := 'e4000000-0000-4000-8002-00000000a013';
+  v_located  uuid := nullif(current_setting('replay.located_rule', true), '')::uuid;
+  v_doomed   uuid := nullif(current_setting('replay.doomed_rule', true), '')::uuid;
+  v_rows     bigint;
+  v_mismatch text;
+  v_link     text;
+begin
+  -- entry-unit-hard-delete, part 2: deleting unit L13 keeps the rule's two
+  -- entries with no unit (the FK's set null passes the entry check) and
+  -- stops the rule (M6).
+  begin
+    delete from public.units where id = v_ua13;
+    get diagnostics v_rows = row_count;
+    insert into replay_expenses values ('entry-unit-hard-delete', jsonb_build_object(
+      'state', '00000', 'rows', v_rows,
+      'entries_kept', (select count(*) from public.expenses e where e.recurrence_id = v_doomed),
+      'entries_unit_is_null', (select count(*) from public.expenses e
+                                where e.recurrence_id = v_doomed and e.unit_id is null and e.property_id = v_pa11),
+      'rule_active', (select r.active from public.expense_recurrences r where r.id = v_doomed)));
+  exception when others then
+    insert into replay_expenses values ('entry-unit-hard-delete', jsonb_build_object(
+      'state', SQLSTATE, 'rows', null, 'entries_kept', null, 'entries_unit_is_null', null,
+      'rule_active', null));
+  end;
+
+  -- privileged-entry-link: a privileged write may add an entry, but only on
+  -- the rule's property and unit (the rule is on L12 since the case above).
+  begin
+    begin
+      insert into public.expenses (owner_user_id, property_id, unit_id, category, amount, expense_date, recurrence_id)
+      values (v_owner, v_pa11, v_ua11, 'utilities', 25, current_date + 400, v_located);
+      v_mismatch := '00000';
+    exception when others then
+      v_mismatch := SQLSTATE;
+    end;
+    begin
+      insert into public.expenses (owner_user_id, property_id, unit_id, category, amount, expense_date, recurrence_id)
+      values (v_owner, v_pa11, v_ua12, 'utilities', 25, current_date + 400, v_located);
+      v_link := '00000';
+    exception when others then
+      v_link := SQLSTATE;
+    end;
+    insert into replay_expenses values ('privileged-entry-link', jsonb_build_object(
+      'state', '00000', 'mismatch_state', v_mismatch, 'link_state', v_link));
+  exception when others then
+    insert into replay_expenses values ('privileged-entry-link', jsonb_build_object(
+      'state', SQLSTATE, 'mismatch_state', null, 'link_state', null));
+  end;
+end
+$$;
+
+-- -----------------------------------------------------------------------------
 -- The catalog (as postgres): EXECUTE on every new function
 -- -----------------------------------------------------------------------------
 insert into replay_expenses
@@ -1563,7 +1982,8 @@ from (values
   ('expense_occurrence_date', 'public.expense_occurrence_date(date,integer,integer)'),
   ('propagate_unit_property_to_expenses', 'public.propagate_unit_property_to_expenses()'),
   ('stop_expense_recurrences_on_property_delete', 'public.stop_expense_recurrences_on_property_delete()'),
-  ('stop_expense_recurrences_on_unit_delete', 'public.stop_expense_recurrences_on_unit_delete()')
+  ('stop_expense_recurrences_on_unit_delete', 'public.stop_expense_recurrences_on_unit_delete()'),
+  ('expenses_check_recurrence_writer', 'public.expenses_check_recurrence_writer()')
 ) as s(name, sig);
 
 -- -----------------------------------------------------------------------------

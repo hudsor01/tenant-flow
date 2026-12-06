@@ -610,6 +610,26 @@ mutate "$REPLAY" 'delete_default_rows: 0,' 'delete_default_rows: 1,' \
                  'the expenses expectation lets an owner delete a default document category'
 mutate "$REPLAY" 'flip_state: "42501",' 'flip_state: "00000",' \
                  'the expenses expectation lets an owner unmark a default document category'
+mutate "$REPLAY" $'\t\tbefore_state: "22023",' $'\t\tbefore_state: "00000",' \
+                 'the expenses expectation lets a rule'"'"'s last date fall before an entry it added'
+mutate "$REPLAY" 'legacy_edit_state: "00000",' 'legacy_edit_state: "22023",' \
+                 'the expenses expectation refuses a rule edit that leaves its last date alone'
+mutate "$REPLAY" 'unit_clear_state: "23514",' 'unit_clear_state: "00000",' \
+                 'the expenses expectation lets an entry of a recurring expense drop its unit'
+mutate "$REPLAY" 'property_change_state: "23514",' 'property_change_state: "00000",' \
+                 'the expenses expectation lets an entry of a recurring expense move property'
+mutate "$REPLAY" 'request_state: "23514",' 'request_state: "00000",' \
+                 'the expenses expectation lets an entry of a recurring expense take a maintenance request'
+mutate "$REPLAY" 'old_entry_edit_state: "00000",' 'old_entry_edit_state: "23514",' \
+                 'the expenses expectation locks the older entries of a rule moved to another unit'
+mutate "$REPLAY" 'relink_state: "42501",' 'relink_state: "00000",' \
+                 'the expenses expectation lets the owner link an expense to a recurring expense'
+mutate "$REPLAY" 'insert_link_state: "42501",' 'insert_link_state: "00000",' \
+                 'the expenses expectation lets the owner insert an entry of a recurring expense'
+mutate "$REPLAY" 'entries_moved: 2,' 'entries_moved: 0,' \
+                 'the expenses expectation leaves a moved unit'"'"'s recurring entries behind'
+mutate "$REPLAY" 'mismatch_state: "23514",' 'mismatch_state: "00000",' \
+                 'the expenses expectation lets a privileged write link an entry off its rule'"'"'s location'
 mutate "$REPLAY" 'if (expensesMismatches.length > 0) {' 'if (false) {' \
                  'an expenses mismatch passes'
 

@@ -3565,7 +3565,7 @@ function refusedWrite(
 
 /**
  * What scripts/migration-replay-expenses.sql prints on a chain that carries
- * the six expense migrations. Written out by hand rather than built from
+ * the seven expense migrations. Written out by hand rather than built from
  * EXPECTED_EXPENSES, so a changed expectation fails here.
  */
 const REPLAYED_EXPENSES: Readonly<Record<string, unknown>> = {
@@ -3792,6 +3792,62 @@ const REPLAYED_EXPENSES: Readonly<Record<string, unknown>> = {
 		delete_custom_rows: 1,
 		receipt_kept: true,
 	},
+	"rule-last-date-before-entry": {
+		state: "00000",
+		monthly_rows: 3,
+		before_state: "22023",
+		before_message:
+			"The last date must be on or after <date>, the date of the last entry already added.",
+		before_message_date_is_entry: true,
+		on_entry_state: "00000",
+		quarterly_rows: 2,
+		quarterly_before_state: "22023",
+		quarterly_on_entry_state: "00000",
+		no_entry_state: "00000",
+		no_entry_before_start_state: "23514",
+		legacy_edit_state: "00000",
+	},
+	"entry-location-locked": {
+		state: "00000",
+		unit_clear_state: "23514",
+		unit_clear_message:
+			"An entry of a recurring expense stays on its property and unit",
+		unit_change_state: "23514",
+		property_change_state: "23514",
+		property_change_message:
+			"An entry of a recurring expense stays on its property and unit",
+		same_location_state: "00000",
+		request_state: "23514",
+		rule_unit_state: "00000",
+		old_entry_edit_state: "00000",
+		old_entry_delete_state: "00000",
+		clear_state: "00000",
+		move_after_clear_state: "00000",
+		relink_state: "42501",
+		relink_message: "Only a recurring expense adds its own entries",
+		insert_link_state: "42501",
+		entries_on_l11: 2,
+	},
+	"entry-follows-unit-move": {
+		state: "00000",
+		rows: 1,
+		entries: 2,
+		entries_moved: 2,
+		rule_moved: true,
+		edit_state: "00000",
+	},
+	"entry-unit-hard-delete": {
+		state: "00000",
+		rows: 1,
+		entries_kept: 2,
+		entries_unit_is_null: 2,
+		rule_active: false,
+	},
+	"privileged-entry-link": {
+		state: "00000",
+		mismatch_state: "23514",
+		link_state: "00000",
+	},
 	"privileges-create_expense_recurrence": replayedExecute(true),
 	"privileges-generate_recurring_expenses": replayedExecute(false),
 	"privileges-expenses_derive_and_check": replayedExecute(false),
@@ -3803,6 +3859,7 @@ const REPLAYED_EXPENSES: Readonly<Record<string, unknown>> = {
 	"privileges-stop_expense_recurrences_on_property_delete":
 		replayedExecute(false),
 	"privileges-stop_expense_recurrences_on_unit_delete": replayedExecute(false),
+	"privileges-expenses_check_recurrence_writer": replayedExecute(false),
 	"readers-once": {
 		state: "00000",
 		summary_total: 1305,

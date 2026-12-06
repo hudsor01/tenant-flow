@@ -97,9 +97,9 @@ function expensesRefusal(
 }
 
 /**
- * The expenses fixture's line on a chain that carries the six expense
+ * The expenses fixture's line on a chain that carries the seven expense
  * migrations (see REPLAYED_EXPENSES in the assertions' tests): the values the
- * first local replay printed (66.4-12; the M5 and M6 labels as 66.4-22's
+ * first local replay printed (66.4-12; the M5, M6 and M7 labels as 66.4-22's
  * replays printed them), in the fixture's label order rather than the jsonb
  * key order Postgres prints.
  */
@@ -327,6 +327,62 @@ const EXPENSES_LINE = JSON.stringify({
 		delete_custom_rows: 1,
 		delete_default_rows: 0,
 	},
+	"rule-last-date-before-entry": {
+		state: "00000",
+		before_state: "22023",
+		monthly_rows: 3,
+		before_message:
+			"The last date must be on or after <date>, the date of the last entry already added.",
+		no_entry_state: "00000",
+		on_entry_state: "00000",
+		quarterly_rows: 2,
+		legacy_edit_state: "00000",
+		quarterly_before_state: "22023",
+		quarterly_on_entry_state: "00000",
+		no_entry_before_start_state: "23514",
+		before_message_date_is_entry: true,
+	},
+	"entry-location-locked": {
+		state: "00000",
+		clear_state: "00000",
+		relink_state: "42501",
+		request_state: "23514",
+		entries_on_l11: 2,
+		relink_message: "Only a recurring expense adds its own entries",
+		rule_unit_state: "00000",
+		unit_clear_state: "23514",
+		insert_link_state: "42501",
+		unit_change_state: "23514",
+		unit_clear_message:
+			"An entry of a recurring expense stays on its property and unit",
+		same_location_state: "00000",
+		old_entry_edit_state: "00000",
+		property_change_state: "23514",
+		move_after_clear_state: "00000",
+		old_entry_delete_state: "00000",
+		property_change_message:
+			"An entry of a recurring expense stays on its property and unit",
+	},
+	"entry-follows-unit-move": {
+		rows: 1,
+		state: "00000",
+		entries: 2,
+		edit_state: "00000",
+		rule_moved: true,
+		entries_moved: 2,
+	},
+	"entry-unit-hard-delete": {
+		rows: 1,
+		state: "00000",
+		rule_active: false,
+		entries_kept: 2,
+		entries_unit_is_null: 2,
+	},
+	"privileged-entry-link": {
+		state: "00000",
+		link_state: "00000",
+		mismatch_state: "23514",
+	},
 	"privileges-create_expense_recurrence": expensesExecute(true),
 	"privileges-generate_recurring_expenses": expensesExecute(false),
 	"privileges-expenses_derive_and_check": expensesExecute(false),
@@ -338,6 +394,7 @@ const EXPENSES_LINE = JSON.stringify({
 	"privileges-stop_expense_recurrences_on_property_delete":
 		expensesExecute(false),
 	"privileges-stop_expense_recurrences_on_unit_delete": expensesExecute(false),
+	"privileges-expenses_check_recurrence_writer": expensesExecute(false),
 	"readers-once": {
 		state: "00000",
 		summary_total: 1305,
@@ -540,7 +597,7 @@ describe("exit codes", () => {
 		expect(out).toContain("empty local-day-and-trim output");
 	});
 
-	it("exits 0 on the expenses line the six expense migrations should print", () => {
+	it("exits 0 on the expenses line the seven expense migrations should print", () => {
 		const { status, out } = run(["expenses"], `${EXPENSES_LINE}\n`);
 		expect(status).toBe(0);
 		expect(out).not.toContain("::error::");
