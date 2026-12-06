@@ -89,7 +89,8 @@ function propertyLifecycleReaders(): ReadonlyArray<readonly unknown[]> {
 
 /**
  * What a property update refreshes, by what it sends: its name or address
- * (the edit form sends them) every reader that prints them; the soft delete
+ * (the edit form sends each only when it changes) every reader that prints
+ * them; the soft delete
  * (the bulk edit's Inactive) every reader of its status; anything else (the
  * bulk edit's type or another status, the acquisition fields) the property
  * lists and the dashboard, which show them. The app never sends a status

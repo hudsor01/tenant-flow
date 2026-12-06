@@ -192,7 +192,9 @@ function inOrder(names: readonly Reader[]): Reader[] {
 	);
 }
 
-async function update(data: Record<string, string>): Promise<Reader[]> {
+async function update(
+	data: Record<string, string | number | null>,
+): Promise<Reader[]> {
 	const queryClient = seeded();
 	const { result } = renderHook(() => useUpdatePropertyMutation(), {
 		wrapper: wrapperFor(queryClient),
@@ -225,6 +227,20 @@ describe("a property write invalidates the readers its change reaches", () => {
 		expect(await update({ status: "inactive" })).toEqual(
 			inOrder(LIFECYCLE_READERS),
 		);
+	});
+
+	// 66.4-22 review cycle 3: the edit form sends the name and address only
+	// when they change (property-form.test.tsx pins the payload), so a save
+	// that changes neither reaches only the narrow set.
+	it("the edit form's save with no name or address change refreshes only the lists and the dashboard", async () => {
+		expect(
+			await update({
+				country: "US",
+				property_type: "SINGLE_FAMILY",
+				acquisition_cost: 250000,
+				acquisition_date: null,
+			}),
+		).toEqual(inOrder(["propertyList", "propertyPicker", "dashboard"]));
 	});
 
 	it("the bulk edit's type refreshes only the property lists and the dashboard", async () => {

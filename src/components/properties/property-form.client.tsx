@@ -212,17 +212,26 @@ export function PropertyForm({
 			toast.error("Property ID is missing");
 			return;
 		}
+		// The name and the address go only when they change: they name the
+		// property on every page, and the update hook refreshes every reader
+		// that prints them only when it sends one (propertyUpdateInvalidation).
+		// A cleared Address line 2 is null, never "", so it clears the column.
+		const addressLine2 = value.address_line2 ? value.address_line2 : null;
 		const updateData = {
-			name: value.name,
-			address_line1: value.address_line1,
-			city: value.city,
-			state: value.state,
-			postal_code: value.postal_code,
+			...(value.name === property.name ? {} : { name: value.name }),
+			...(value.address_line1 === property.address_line1
+				? {}
+				: { address_line1: value.address_line1 }),
+			...(addressLine2 === (property.address_line2 ?? null)
+				? {}
+				: { address_line2: addressLine2 }),
+			...(value.city === property.city ? {} : { city: value.city }),
+			...(value.state === property.state ? {} : { state: value.state }),
+			...(value.postal_code === property.postal_code
+				? {}
+				: { postal_code: value.postal_code }),
 			country: "US" as const,
 			property_type: value.property_type,
-			...(value.address_line2
-				? { address_line2: value.address_line2 }
-				: { address_line2: null }),
 			...(value.acquisition_cost !== null
 				? { acquisition_cost: value.acquisition_cost }
 				: { acquisition_cost: null }),

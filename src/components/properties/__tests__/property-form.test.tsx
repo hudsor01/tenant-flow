@@ -315,11 +315,13 @@ describe("PropertyForm", () => {
 					data: expect.objectContaining({
 						// cleared optional field → explicit null
 						address_line2: null,
-						// NOT-NULL column stays a string (never null)
-						name: expect.any(String),
 					}),
 				}),
 			);
+			// The unchanged name is not sent (66.4-22 review cycle 3), so a
+			// NOT-NULL column is never sent as null either.
+			const [variables] = mockUpdateProperty.mock.calls[0] ?? [];
+			expect((variables as { data: object }).data).not.toHaveProperty("name");
 		});
 
 		test("editing a non-empty Address line 2 sends the string (PROP-05)", async () => {
@@ -347,6 +349,91 @@ describe("PropertyForm", () => {
 					data: expect.objectContaining({ address_line2: "Suite 305" }),
 				}),
 			);
+		});
+	});
+
+	// 66.4-22 review cycle 3: the update hook refreshes every reader of a
+	// property's name and address only when the update sends one, so the
+	// form sends each only when it changes.
+	describe("Edit Mode, changed fields only", () => {
+		const LABEL_COLUMNS = [
+			"name",
+			"address_line1",
+			"address_line2",
+			"city",
+			"state",
+			"postal_code",
+		];
+
+		async function submittedData(): Promise<Record<string, unknown>> {
+			await waitFor(() => expect(mockUpdateProperty).toHaveBeenCalled());
+			const [variables] = mockUpdateProperty.mock.calls[0] ?? [];
+			return (variables as { data: Record<string, unknown> }).data;
+		}
+
+		test("a save with no name or address change sends neither", async () => {
+			const user = userEvent.setup();
+			renderWithQueryClient(
+				<PropertyForm
+					mode="edit"
+					property={{ ...DEFAULT_PROPERTY, property_type: "SINGLE_FAMILY" }}
+				/>,
+			);
+			await user.click(
+				screen.getByRole("button", { name: /update property/i }),
+			);
+
+			const data = await submittedData();
+			for (const column of LABEL_COLUMNS) {
+				expect(data, column).not.toHaveProperty(column);
+			}
+			expect(data).toEqual(
+				expect.objectContaining({ property_type: "SINGLE_FAMILY" }),
+			);
+		});
+
+		test("a rename sends the name and no unchanged address column", async () => {
+			const user = userEvent.setup();
+			renderWithQueryClient(
+				<PropertyForm
+					mode="edit"
+					property={{ ...DEFAULT_PROPERTY, property_type: "SINGLE_FAMILY" }}
+				/>,
+			);
+			const nameInput = screen.getByLabelText(/property name/i);
+			await user.clear(nameInput);
+			await user.type(nameInput, "Sunset Lofts");
+			await user.click(
+				screen.getByRole("button", { name: /update property/i }),
+			);
+
+			const data = await submittedData();
+			expect(data.name).toBe("Sunset Lofts");
+			for (const column of LABEL_COLUMNS.slice(1)) {
+				expect(data, column).not.toHaveProperty(column);
+			}
+		});
+
+		test("a new city sends the city alone among the address columns", async () => {
+			const user = userEvent.setup();
+			renderWithQueryClient(
+				<PropertyForm
+					mode="edit"
+					property={{ ...DEFAULT_PROPERTY, property_type: "SINGLE_FAMILY" }}
+				/>,
+			);
+			const city = screen.getByLabelText(/^city/i);
+			await user.clear(city);
+			await user.type(city, "Oakland");
+			await user.click(
+				screen.getByRole("button", { name: /update property/i }),
+			);
+
+			const data = await submittedData();
+			expect(data.city).toBe("Oakland");
+			for (const column of LABEL_COLUMNS.filter((c) => c !== "city")) {
+				expect(data, column).not.toHaveProperty(column);
+			}
 		});
 	});
 
