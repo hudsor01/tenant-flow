@@ -32,6 +32,7 @@ import {
 	Plus,
 	Repeat,
 } from "lucide-react";
+import Link from "next/link";
 import { useId, useRef, useState } from "react";
 import { Badge } from "#components/ui/badge";
 import { Button } from "#components/ui/button";
@@ -136,7 +137,11 @@ function stateText(
 export function RecurringExpensesCard({
 	onAddExpense,
 }: {
-	onAddExpense: () => void;
+	/**
+	 * Opens the expense dialog; null with no active property, where the empty
+	 * state offers the property first (a rule is recorded on one).
+	 */
+	onAddExpense: (() => void) | null;
 }) {
 	const headingId = useId();
 	// Where focus lands after a confirmed stop (Accessibility Contract): the
@@ -233,15 +238,25 @@ export function RecurringExpensesCard({
 						<EmptyHeader>
 							<EmptyTitle>No recurring expenses</EmptyTitle>
 							<EmptyDescription className="mb-0">
-								Turn on Repeat when you add an expense, for costs like a
-								mortgage, insurance or HOA fees.
+								{onAddExpense === null
+									? "Add a property first: a recurring expense is recorded against one of your properties."
+									: "Turn on Repeat when you add an expense, for costs like a mortgage, insurance or HOA fees."}
 							</EmptyDescription>
 						</EmptyHeader>
 						<EmptyContent>
-							<Button type="button" onClick={onAddExpense}>
-								<Plus aria-hidden="true" className="size-4" />
-								Add expense
-							</Button>
+							{onAddExpense === null ? (
+								<Button asChild>
+									<Link href="/properties/new">
+										<Plus aria-hidden="true" className="size-4" />
+										Add property
+									</Link>
+								</Button>
+							) : (
+								<Button type="button" onClick={onAddExpense}>
+									<Plus aria-hidden="true" className="size-4" />
+									Add expense
+								</Button>
+							)}
 						</EmptyContent>
 					</Empty>
 				) : (

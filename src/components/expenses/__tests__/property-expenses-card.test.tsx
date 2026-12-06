@@ -99,7 +99,11 @@ beforeEach(() => {
 
 function renderCard() {
 	return render(
-		<PropertyExpensesCard propertyId={PROPERTY} propertyName="Maple Court" />,
+		<PropertyExpensesCard
+			propertyId={PROPERTY}
+			propertyName="Maple Court"
+			propertyStatus="active"
+		/>,
 	);
 }
 
@@ -137,12 +141,32 @@ describe("PropertyExpensesCard, header", () => {
 				mode: "property",
 				propertyId: PROPERTY,
 				propertyName: "Maple Court",
+				propertyStatus: "active",
 				open: true,
 			}),
 		);
 
 		await user.click(within(dialog).getByRole("button", { name: "Close" }));
 		expect(screen.queryByRole("dialog")).toBeNull();
+	});
+
+	// 66.4-22 review cycle 3: a soft-deleted property's page is reachable by
+	// its URL; the card hands the dialog its status, which names it
+	// "(deleted)" and offers no Repeat.
+	it("hands the dialog a soft-deleted property's status", async () => {
+		const user = userEvent.setup();
+		render(
+			<PropertyExpensesCard
+				propertyId={PROPERTY}
+				propertyName="Maple Court"
+				propertyStatus="inactive"
+			/>,
+		);
+		await screen.findByRole("list");
+		await user.click(screen.getByRole("button", { name: "Add expense" }));
+		expect(mocks.dialogProps).toHaveBeenLastCalledWith(
+			expect.objectContaining({ propertyStatus: "inactive", open: true }),
+		);
 	});
 });
 

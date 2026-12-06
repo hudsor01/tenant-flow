@@ -231,6 +231,44 @@ describe("Query Hooks", () => {
 	});
 });
 
+describe("propertyQueries.deletedSelectOptions (66.4-22 review cycle 3)", () => {
+	beforeEach(() => {
+		vi.clearAllMocks();
+	});
+
+	it("reads only soft-deleted properties, bounded, sorted by name", async () => {
+		const chain = createQueryChain({
+			data: [
+				{ id: "p2", name: "Oak House" },
+				{ id: "p1", name: "Gamma Flats" },
+			],
+			error: null,
+		});
+		mockFrom.mockReturnValue(chain);
+
+		const { result } = renderHook(
+			() => useQuery(propertyQueries.deletedSelectOptions()),
+			{ wrapper: createWrapper() },
+		);
+		await waitFor(() => expect(result.current.isSuccess).toBe(true));
+
+		expect(mockFrom).toHaveBeenCalledWith("properties");
+		expect(chain.select).toHaveBeenCalledWith("id, name");
+		expect(chain.eq).toHaveBeenCalledWith("status", "inactive");
+		expect(chain.range).toHaveBeenCalledWith(0, 999);
+		expect(result.current.data?.map((p) => p.name)).toEqual([
+			"Gamma Flats",
+			"Oak House",
+		]);
+	});
+
+	it("sits under the pickers' key, so the soft delete and a rename reach it", () => {
+		const key = propertyQueries.deletedSelectOptions().queryKey;
+		const pickers = propertyQueries.selectOptions().queryKey;
+		expect(key.slice(0, pickers.length)).toEqual([...pickers]);
+	});
+});
+
 describe("Utility Hooks", () => {
 	beforeEach(() => {
 		vi.clearAllMocks();

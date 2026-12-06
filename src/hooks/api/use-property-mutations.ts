@@ -111,14 +111,24 @@ function propertyUpdateInvalidation({
 	return keys;
 }
 
-/** Create property mutation */
+/**
+ * Create property mutation. Refreshes the property lists, the dashboard and
+ * the pickers (`selectOptions` sits outside lists()): without them the
+ * expense dialog, the /expenses property filter and the lease wizard left
+ * the new property out until the cache went stale, and /expenses dropped a
+ * `?property=` of it as no property of the owner's.
+ */
 export function useCreatePropertyMutation() {
 	const queryClient = useQueryClient();
 
 	return useMutation({
 		...propertyMutations.create(),
 		...createMutationCallbacks(queryClient, {
-			invalidate: [propertyQueries.lists(), ownerDashboardKeys.all],
+			invalidate: [
+				propertyQueries.lists(),
+				propertyQueries.selectOptions().queryKey,
+				ownerDashboardKeys.all,
+			],
 			successMessage: "Property created successfully",
 			errorContext: "Create property",
 		}),

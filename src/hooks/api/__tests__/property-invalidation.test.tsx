@@ -39,6 +39,10 @@ vi.mock("../query-keys/property-keys", async (importOriginal) => {
 				mutationKey: ["properties", "delete"],
 				mutationFn: async () => undefined,
 			}),
+			create: () => ({
+				mutationKey: ["properties", "create"],
+				mutationFn: async () => ({ id: PROPERTY_ID }),
+			}),
 		},
 	};
 });
@@ -55,6 +59,7 @@ import { tenantQueries } from "../query-keys/tenant-keys";
 import { unitQueries } from "../query-keys/unit-keys";
 import { analyticsQueries } from "../use-analytics";
 import {
+	useCreatePropertyMutation,
 	useDeletePropertyMutation,
 	useUpdatePropertyMutation,
 } from "../use-property-mutations";
@@ -68,6 +73,7 @@ const READERS = {
 	propertyList: propertyQueries.list().queryKey,
 	propertyPicker: propertyQueries.allProperties().queryKey,
 	propertySelectOptions: propertyQueries.selectOptions().queryKey,
+	deletedPropertyOptions: propertyQueries.deletedSelectOptions().queryKey,
 	propertyName: propertyQueries.nameById(OTHER).queryKey,
 	unitList: unitQueries.list().queryKey,
 	unitPicker: unitQueries.allUnits().queryKey,
@@ -106,6 +112,7 @@ const LABEL_READERS: readonly Reader[] = [
 	"propertyList",
 	"propertyPicker",
 	"propertySelectOptions",
+	"deletedPropertyOptions",
 	"propertyName",
 	"unitList",
 	"unitPicker",
@@ -138,6 +145,7 @@ const LIFECYCLE_READERS: readonly Reader[] = [
 	"propertyList",
 	"propertyPicker",
 	"propertySelectOptions",
+	"deletedPropertyOptions",
 	"unitList",
 	"unitPicker",
 	"unitsOfProperty",
@@ -222,6 +230,34 @@ describe("a property write invalidates the readers its change reaches", () => {
 	it("the bulk edit's type refreshes only the property lists and the dashboard", async () => {
 		expect(await update({ property_type: "condo" })).toEqual(
 			inOrder(["propertyList", "propertyPicker", "dashboard"]),
+		);
+	});
+
+	// 66.4-22 review cycle 3: the pickers sit outside lists(); without them a
+	// new property was missing from the expense dialog and /expenses filter.
+	it("creating a property refreshes the lists, the pickers and the dashboard", async () => {
+		const queryClient = seeded();
+		const { result } = renderHook(() => useCreatePropertyMutation(), {
+			wrapper: wrapperFor(queryClient),
+		});
+		await result.current.mutateAsync({
+			name: "New Place",
+			address_line1: "1 Main St",
+			city: "Austin",
+			state: "TX",
+			postal_code: "78701",
+			country: "US",
+			property_type: "SINGLE_FAMILY",
+			status: "active",
+		});
+		expect(invalidated(queryClient)).toEqual(
+			inOrder([
+				"propertyList",
+				"propertyPicker",
+				"propertySelectOptions",
+				"deletedPropertyOptions",
+				"dashboard",
+			]),
 		);
 	});
 

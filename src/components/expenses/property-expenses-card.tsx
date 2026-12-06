@@ -37,6 +37,7 @@ import {
 import { expenseName } from "#hooks/api/query-keys/expense-mappers";
 import { formatDate } from "#lib/formatters/date";
 import { formatCurrency } from "#lib/utils/currency";
+import type { Property } from "#types/core";
 import { expenseCategoryLabel } from "../../../supabase/functions/_shared/expense-categories";
 
 /** How many of the property's newest expenses the card lists (UI-16). */
@@ -45,6 +46,12 @@ const RECENT_EXPENSES_LIMIT = 5;
 interface PropertyExpensesCardProps {
 	propertyId: string;
 	propertyName: string;
+	/**
+	 * The property's status. A soft-deleted property's page is reachable by
+	 * its URL: its expenses still list here, and Add expense records a
+	 * single cost on it (no Repeat).
+	 */
+	propertyStatus: Property["status"];
 }
 
 /** Line 2 of a row: the date, the category and, when recorded, the payee. */
@@ -56,6 +63,7 @@ function rowDetails(expense: ExpenseRow): string {
 export function PropertyExpensesCard({
 	propertyId,
 	propertyName,
+	propertyStatus,
 }: PropertyExpensesCardProps) {
 	const [dialogOpen, setDialogOpen] = useState(false);
 	const expensesQuery = useQuery(
@@ -161,6 +169,7 @@ export function PropertyExpensesCard({
 				mode="property"
 				propertyId={propertyId}
 				propertyName={propertyName}
+				propertyStatus={propertyStatus}
 				open={dialogOpen}
 				onOpenChange={setDialogOpen}
 			/>

@@ -161,6 +161,7 @@ export function PropertyDetails({ property }: PropertyDetailsProps) {
 			<PropertyExpensesCard
 				propertyId={property.id}
 				propertyName={property.name}
+				propertyStatus={property.status}
 			/>
 
 			{/* Property Images Gallery */}

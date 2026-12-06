@@ -367,6 +367,45 @@ export const propertyQueries = {
 		}),
 
 	/**
+	 * Every soft-deleted property (`status = 'inactive'`), by name: the
+	 * /expenses property filter offers them after the active ones, so the
+	 * expenses a deleted property keeps (D-28) stay reachable by property and
+	 * a `?property=` id of one reads "Name (deleted)", never "All properties".
+	 * Under the `selectOptions()` key, so the soft delete and a rename (which
+	 * refresh it) reach this list too. Paged by id, as `allProperties` is.
+	 */
+	deletedSelectOptions: () =>
+		queryOptions({
+			queryKey: [...propertyQueries.selectOptions().queryKey, "deleted"],
+			queryFn: async (): Promise<PropertyNameSnapshot[]> => {
+				const supabase = createClient();
+				const collected: PropertyNameSnapshot[] = [];
+				let from = 0;
+
+				while (true) {
+					const { data, error } = await supabase
+						.from("properties")
+						.select("id, name")
+						.eq("status", "inactive")
+						.order("id", { ascending: true })
+						.range(from, from + ALL_PROPERTIES_PAGE_SIZE - 1);
+					if (error) handlePostgrestError(error, "properties");
+					const rows: PropertyNameSnapshot[] = data ?? [];
+					collected.push(...rows);
+					if (rows.length < ALL_PROPERTIES_PAGE_SIZE) break;
+					from += ALL_PROPERTIES_PAGE_SIZE;
+				}
+
+				return collected.sort((a, b) =>
+					a.name.localeCompare(b.name, undefined, {
+						numeric: true,
+						sensitivity: "base",
+					}),
+				);
+			},
+		}),
+
+	/**
 	 * Lightweight property name snapshot for the lease-wizard review step.
 	 * Nested under `details()` so property mutations that invalidate details reach it.
 	 */

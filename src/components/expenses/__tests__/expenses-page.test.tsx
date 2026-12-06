@@ -123,11 +123,19 @@ vi.mock("#components/expenses/expense-dialog", () => ({
 }));
 
 vi.mock("#components/expenses/recurring-expenses-card", () => ({
-	RecurringExpensesCard: ({ onAddExpense }: { onAddExpense: () => void }) => (
+	RecurringExpensesCard: ({
+		onAddExpense,
+	}: {
+		onAddExpense: (() => void) | null;
+	}) => (
 		<section aria-label="Recurring expenses card">
-			<button type="button" onClick={onAddExpense}>
-				Add a recurring expense
-			</button>
+			{onAddExpense === null ? (
+				<p>No add without a property</p>
+			) : (
+				<button type="button" onClick={onAddExpense}>
+					Add a recurring expense
+				</button>
+			)}
 		</section>
 	),
 }));
@@ -192,14 +200,27 @@ const EXPENSES = [
 
 type Served = { data: unknown; error?: unknown; count?: number };
 
+/** A soft-deleted property: its expenses stay (D-28). */
+const DELETED_PROPERTY = "00000000-0000-4000-8000-0000000000a3";
+const DELETED_PROPERTIES = [{ id: DELETED_PROPERTY, name: "Gamma Flats" }];
+
 function serve({
 	properties = { data: PROPERTIES } as Served,
+	deletedProperties = { data: [] } as Served,
 	expenses = { data: EXPENSES, count: EXPENSES.length } as Served,
 } = {}) {
 	mocks.from.mockImplementation((table: string) => {
 		const chain = createQueryChain(
 			table === "properties" ? properties : expenses,
 		);
+		if (table === "properties") {
+			// The deleted-property list is the read that asks for
+			// status = inactive; the active list excludes it.
+			const deleted = createQueryChain(deletedProperties);
+			chain.eq = vi.fn((column: string, value: unknown) =>
+				column === "status" && value === "inactive" ? deleted : chain,
+			);
+		}
 		mocks.chains.push({ table, chain });
 		return chain;
 	});
@@ -455,8 +476,8 @@ describe("ExpensesPage, the list", () => {
 });
 
 describe("ExpensesPage, states", () => {
-	it("asks for a property first when the owner has none, keeping the h1", async () => {
-		serve({ properties: { data: [] } });
+	it("asks for a property first when the owner has no property and no expense", async () => {
+		serve({ properties: { data: [] }, expenses: { data: [], count: 0 } });
 		renderPage();
 		expect(await screen.findByText("Add a property first")).toBeInTheDocument();
 		expect(
@@ -465,14 +486,16 @@ describe("ExpensesPage, states", () => {
 		expect(
 			screen.getByText("Expenses are recorded against one of your properties."),
 		).toBeInTheDocument();
-		expect(screen.getByRole("link", { name: "Add property" })).toHaveAttribute(
-			"href",
-			"/properties/new",
-		);
+		// The header's and the empty state's: adding starts with a property.
+		const links = screen.getAllByRole("link", { name: "Add property" });
+		expect(links).toHaveLength(2);
+		for (const link of links) {
+			expect(link).toHaveAttribute("href", "/properties/new");
+		}
 		expect(
 			screen.queryByRole("button", { name: "Add expense" }),
 		).not.toBeInTheDocument();
-		expect(screen.queryByRole("tablist")).not.toBeInTheDocument();
+		expect(screen.queryByText("No expenses yet")).not.toBeInTheDocument();
 	});
 
 	it("invites the first expense when there are none and no filters", async () => {
@@ -607,5 +630,117 @@ describe("ExpensesPage, delete", () => {
 		await waitFor(() =>
 			expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument(),
 		);
+	});
+});
+
+/**
+ * 66.4-22 review cycle 3, the soft-deleted property class: a deleted
+ * property's expenses are kept and counted (D-28), so the page lists, filters,
+ * edits and deletes them, names the property "(deleted)", and never hides
+ * them behind "Add a property first".
+ */
+describe("ExpensesPage, expenses on soft-deleted properties", () => {
+	const ON_DELETED = [
+		rawExpense({
+			property_id: DELETED_PROPERTY,
+			properties: { name: "Gamma Flats", status: "inactive" },
+		}),
+	];
+
+	it("lists a deleted property's expenses when no property is active, with Add property", async () => {
+		const user = userEvent.setup();
+		serve({
+			properties: { data: [] },
+			deletedProperties: { data: DELETED_PROPERTIES },
+			expenses: { data: ON_DELETED, count: 1 },
+		});
+		renderPage();
+		expect(await findCount()).toHaveTextContent("1 expense");
+		expect(screen.getAllByText("Gamma Flats (deleted)").length).toBeGreaterThan(
+			0,
+		);
+		expect(screen.queryByText("Add a property first")).not.toBeInTheDocument();
+		expect(screen.getByRole("link", { name: "Add property" })).toHaveAttribute(
+			"href",
+			"/properties/new",
+		);
+		expect(
+			screen.queryByRole("button", { name: "Add expense" }),
+		).not.toBeInTheDocument();
+
+		// Edit and delete still reach the row.
+		await user.click(
+			screen.getByRole("button", {
+				name: "Actions for December mortgage, Dec 1, 2026",
+			}),
+		);
+		expect(
+			screen.getByRole("menuitem", { name: "Edit expense" }),
+		).toBeInTheDocument();
+		expect(
+			screen.getByRole("menuitem", { name: "Delete expense" }),
+		).toBeInTheDocument();
+
+		await user.keyboard("{Escape}");
+
+		// The Recurring tab is there, and its card offers no Add expense.
+		await user.click(await screen.findByRole("tab", { name: "Recurring" }));
+		expect(
+			await screen.findByText("No add without a property"),
+		).toBeInTheDocument();
+	});
+
+	it("offers each deleted property in the filter after the active ones, named deleted", async () => {
+		const user = userEvent.setup();
+		serve({ deletedProperties: { data: DELETED_PROPERTIES } });
+		renderPage();
+		await findCount();
+		await user.click(
+			screen.getByRole("combobox", { name: "Filter by property" }),
+		);
+		expect(
+			screen.getAllByRole("option").map((option) => option.textContent),
+		).toEqual([
+			"All properties",
+			"Maple Court",
+			"Oak House",
+			"Gamma Flats (deleted)",
+		]);
+		await user.click(
+			screen.getByRole("option", { name: "Gamma Flats (deleted)" }),
+		);
+		expect(mocks.url.get("property")).toBe(DELETED_PROPERTY);
+		await waitFor(() =>
+			expect(lastExpensesChain().eq).toHaveBeenCalledWith(
+				"property_id",
+				DELETED_PROPERTY,
+			),
+		);
+	});
+
+	it("labels a ?property= of a deleted property truthfully and keeps it", async () => {
+		serve({
+			deletedProperties: { data: DELETED_PROPERTIES },
+			expenses: { data: ON_DELETED, count: 1 },
+		});
+		renderPage({ property: DELETED_PROPERTY });
+		await findCount();
+		expect(
+			screen.getByRole("combobox", { name: "Filter by property" }),
+		).toHaveTextContent("Gamma Flats (deleted)");
+		expect(lastExpensesChain().eq).toHaveBeenCalledWith(
+			"property_id",
+			DELETED_PROPERTY,
+		);
+		expect(mocks.url.get("property")).toBe(DELETED_PROPERTY);
+	});
+
+	it("drops a ?property= that is none of the owner's properties", async () => {
+		renderPage({ property: "00000000-0000-4000-8000-0000000000ff" });
+		await findCount();
+		await waitFor(() => expect(mocks.url.has("property")).toBe(false));
+		expect(
+			screen.getByRole("combobox", { name: "Filter by property" }),
+		).toHaveTextContent("All properties");
 	});
 });

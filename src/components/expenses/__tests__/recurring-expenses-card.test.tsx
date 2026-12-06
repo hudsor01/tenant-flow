@@ -195,6 +195,24 @@ describe("RecurringExpensesCard, states", () => {
 		await user.click(screen.getByRole("button", { name: "Add expense" }));
 		expect(onAddExpense).toHaveBeenCalledTimes(1);
 	});
+
+	// 66.4-22 review cycle 3: with no active property there is nothing to
+	// record a rule against, so the empty state offers the property first.
+	it("offers Add property instead of Add expense with no active property", async () => {
+		serveRules([]);
+		render(<RecurringExpensesCard onAddExpense={null} />);
+
+		expect(
+			await screen.findByText(
+				"Add a property first: a recurring expense is recorded against one of your properties.",
+			),
+		).toBeInTheDocument();
+		expect(screen.getByRole("link", { name: "Add property" })).toHaveAttribute(
+			"href",
+			"/properties/new",
+		);
+		expect(screen.queryByRole("button", { name: "Add expense" })).toBeNull();
+	});
 });
 
 describe("RecurringExpensesCard, rows", () => {

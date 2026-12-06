@@ -375,6 +375,7 @@ describe("ExpenseDialog, Repeat", () => {
 				mode="property"
 				propertyId={PROPERTY_A}
 				propertyName="Maple Court"
+				propertyStatus="active"
 				open
 				onOpenChange={onOpenChange}
 			/>,
@@ -384,6 +385,31 @@ describe("ExpenseDialog, Repeat", () => {
 		);
 		return { user, onOpenChange };
 	}
+
+	// 66.4-22 review cycle 3: create_expense_recurrence refuses a rule on a
+	// soft-deleted property, so its page's dialog names it "(deleted)" and
+	// offers no Repeat; a single cost is still recorded on it.
+	it("offers no Repeat on a soft-deleted property and names it deleted", async () => {
+		render(
+			<ExpenseDialog
+				mode="property"
+				propertyId={PROPERTY_A}
+				propertyName="Maple Court"
+				propertyStatus="inactive"
+				open
+				onOpenChange={vi.fn()}
+			/>,
+		);
+		expect(
+			await screen.findByText("Record a cost for Maple Court (deleted)."),
+		).toBeInTheDocument();
+		expect(
+			screen.queryByRole("switch", { name: "Repeat this expense" }),
+		).toBeNull();
+		expect(
+			screen.getByRole("button", { name: "Save expense" }),
+		).toBeInTheDocument();
+	});
 
 	it("relabels Date to First date and reveals Repeats (Monthly) and Last date", async () => {
 		await renderWithRepeat();

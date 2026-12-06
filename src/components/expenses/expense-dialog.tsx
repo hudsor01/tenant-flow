@@ -9,7 +9,8 @@
  * MODES (the host owns the trigger and the open state):
  *   - standalone (/expenses): Property and Unit selects; Repeat allowed.
  *   - property (property detail): the property is locked; Unit select;
- *     Repeat allowed.
+ *     Repeat allowed, except on a soft-deleted property (no rule can be
+ *     added to one).
  *   - maintenance (maintenance detail): property and unit locked from the
  *     request, category Repairs and payee = the assigned vendor (both
  *     editable); no Repeat (a repair is a one-off, and the rule RPC takes no
@@ -72,6 +73,8 @@ import {
 	expenseFormSchema,
 	makeExpenseRecurrenceFormSchema,
 } from "#lib/validation/expenses";
+import type { Property } from "#types/core";
+import { propertyReportName } from "../../../supabase/functions/_shared/tax-year-reports";
 import {
 	ExpenseAmountInput,
 	ExpenseCategorySelect,
@@ -88,7 +91,17 @@ const logger = createLogger({ component: "ExpenseDialog" });
 
 type ExpenseDialogMode =
 	| { mode: "standalone" }
-	| { mode: "property"; propertyId: string; propertyName: string }
+	| {
+			mode: "property";
+			propertyId: string;
+			propertyName: string;
+			/**
+			 * The property's status: a soft-deleted one (reachable by its detail
+			 * URL) is named "(deleted)" and takes no Repeat, which
+			 * create_expense_recurrence refuses on it.
+			 */
+			propertyStatus: Property["status"];
+	  }
 	| {
 			mode: "maintenance";
 			maintenanceRequestId: string;
@@ -186,7 +199,7 @@ function dialogDescription(props: ExpenseDialogMode): string {
 		case "standalone":
 			return "Record a cost for one of your rentals.";
 		case "property":
-			return `Record a cost for ${props.propertyName}.`;
+			return `Record a cost for ${propertyReportName(props.propertyName, props.propertyStatus)}.`;
 		case "maintenance": {
 			const location = joinLocation([
 				props.propertyName,
@@ -276,7 +289,9 @@ function ExpenseForm({
 		props.mode === "standalone" ||
 		props.mode === "property" ||
 		(isEdit && !locksLocation);
-	const allowsRepeat = props.mode === "standalone" || props.mode === "property";
+	const allowsRepeat =
+		props.mode === "standalone" ||
+		(props.mode === "property" && props.propertyStatus !== "inactive");
 
 	const schema = makeDialogSchema(today);
 	const form = useAppForm({

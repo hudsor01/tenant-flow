@@ -14,6 +14,12 @@
  *   soft-deletes (UI-21). There are no totals here: they belong to the
  *   Expense Report, which the header links to (UI-01).
  *
+ * - A soft-deleted property keeps its expenses (D-28): they stay listed,
+ *   editable and deletable here, named "Name (deleted)", and the property
+ *   filter offers each deleted property after the active ones. With no
+ *   active property the page still lists them; only adding asks for a
+ *   property first.
+ *
  * Data loads in the browser; the (owner) route group renders no gate, so
  * `/expenses` is private only through PRIVATE_ROUTE_PREFIXES.
  */
@@ -77,6 +83,7 @@ import { expensesTabParser, toExpensesTab } from "#lib/routes/page-tab-param";
 import { formatCurrency, formatNumber } from "#lib/utils/currency";
 import { uuidSchema } from "#lib/validation/common";
 import { isExpenseCategory } from "../../../../supabase/functions/_shared/expense-categories";
+import { propertyReportName } from "../../../../supabase/functions/_shared/tax-year-reports";
 
 const logger = createLogger({ component: "ExpensesPage" });
 
@@ -169,17 +176,40 @@ export default function ExpensesPage() {
 	const hasFilters =
 		propertyId !== null || category !== null || from !== null || to !== null;
 
+	const propertiesQuery = useQuery(propertyQueries.selectOptions());
+	const properties = propertiesQuery.data ?? [];
+	const deletedPropertiesQuery = useQuery(
+		propertyQueries.deletedSelectOptions(),
+	);
+	const deletedProperties = deletedPropertiesQuery.data ?? [];
+	// New expenses are recorded on an active property; with none, the add
+	// buttons offer a property first. Expenses kept on deleted properties
+	// still list, filter, edit and delete.
+	const noActiveProperty = propertiesQuery.isSuccess && properties.length === 0;
+
 	const propertyRejected = propertyParam !== null && propertyId === null;
+	// A `?property=` id that is none of the owner's properties, active or
+	// deleted, would filter to nothing under an "All properties" label: it is
+	// dropped once both lists have settled.
+	const propertyUnknown =
+		propertyId !== null &&
+		propertiesQuery.isSuccess &&
+		deletedPropertiesQuery.isSuccess &&
+		!propertiesQuery.isFetching &&
+		!deletedPropertiesQuery.isFetching &&
+		!properties.some((property) => property.id === propertyId) &&
+		!deletedProperties.some((property) => property.id === propertyId);
 	const categoryRejected = categoryParam !== null && category === null;
 	const fromRejected = fromParam !== null && from === null;
 	const toRejected = toParam !== null && to === null;
 	useEffect(() => {
-		if (propertyRejected) void setPropertyParam(null);
+		if (propertyRejected || propertyUnknown) void setPropertyParam(null);
 		if (categoryRejected) void setCategoryParam(null);
 		if (fromRejected) void setFromParam(null);
 		if (toRejected) void setToParam(null);
 	}, [
 		propertyRejected,
+		propertyUnknown,
 		categoryRejected,
 		fromRejected,
 		toRejected,
@@ -196,8 +226,6 @@ export default function ExpensesPage() {
 		void setToParam(null);
 	};
 
-	const propertiesQuery = useQuery(propertyQueries.selectOptions());
-	const properties = propertiesQuery.data ?? [];
 	const expensesQuery = useQuery({
 		...expenseQueries.filtered({
 			propertyId,
@@ -263,38 +291,16 @@ export default function ExpensesPage() {
 		</div>
 	);
 
-	// An expense belongs to a property, so with none there is nothing to
-	// record against: the page keeps its h1 and offers the property first.
-	if (propertiesQuery.isSuccess && properties.length === 0) {
-		return (
-			<div className="p-6 lg:p-8 bg-background min-h-full">
-				<BlurFade delay={0.1}>
-					<div className="mb-6">{pageTitle}</div>
-				</BlurFade>
-				<Empty>
-					<EmptyMedia className="bg-primary/10 text-primary size-16 rounded-sm mb-6 [&_svg]:size-8">
-						<Building2 aria-hidden="true" />
-					</EmptyMedia>
-					<EmptyHeader>
-						<EmptyTitle>Add a property first</EmptyTitle>
-						<EmptyDescription className="mb-0">
-							Expenses are recorded against one of your properties.
-						</EmptyDescription>
-					</EmptyHeader>
-					<EmptyContent>
-						<Button asChild>
-							<Link href="/properties/new">
-								<Plus className="size-4" aria-hidden="true" />
-								Add property
-							</Link>
-						</Button>
-					</EmptyContent>
-				</Empty>
-			</div>
-		);
-	}
-
 	const openAdd = () => setAddOpen(true);
+	// Where adding starts with no active property: the property first.
+	const addPropertyButton = (
+		<Button asChild>
+			<Link href="/properties/new">
+				<Plus className="size-4" aria-hidden="true" />
+				Add property
+			</Link>
+		</Button>
+	);
 
 	return (
 		<div className="p-6 lg:p-8 bg-background min-h-full">
@@ -308,10 +314,14 @@ export default function ExpensesPage() {
 								Expense Report
 							</Link>
 						</Button>
-						<Button type="button" onClick={openAdd}>
-							<Plus className="size-4" aria-hidden="true" />
-							Add expense
-						</Button>
+						{noActiveProperty ? (
+							addPropertyButton
+						) : (
+							<Button type="button" onClick={openAdd}>
+								<Plus className="size-4" aria-hidden="true" />
+								Add expense
+							</Button>
+						)}
 					</div>
 				</div>
 			</BlurFade>
@@ -346,6 +356,11 @@ export default function ExpensesPage() {
 										{properties.map((property) => (
 											<SelectItem key={property.id} value={property.id}>
 												{property.name}
+											</SelectItem>
+										))}
+										{deletedProperties.map((property) => (
+											<SelectItem key={property.id} value={property.id}>
+												{propertyReportName(property.name, "inactive")}
 											</SelectItem>
 										))}
 									</SelectContent>
@@ -454,6 +469,24 @@ export default function ExpensesPage() {
 										</Button>
 									</EmptyContent>
 								</Empty>
+							) : settled &&
+								rows.length === 0 &&
+								!hasFilters &&
+								noActiveProperty ? (
+								// An expense is recorded on a property: with no expenses
+								// and no active property, the property first.
+								<Empty>
+									<EmptyMedia className="bg-primary/10 text-primary size-16 rounded-sm mb-6 [&_svg]:size-8">
+										<Building2 aria-hidden="true" />
+									</EmptyMedia>
+									<EmptyHeader>
+										<EmptyTitle>Add a property first</EmptyTitle>
+										<EmptyDescription className="mb-0">
+											Expenses are recorded against one of your properties.
+										</EmptyDescription>
+									</EmptyHeader>
+									<EmptyContent>{addPropertyButton}</EmptyContent>
+								</Empty>
 							) : settled && rows.length === 0 && !hasFilters ? (
 								<Empty>
 									<EmptyMedia className="bg-primary/10 text-primary size-16 rounded-sm mb-6 [&_svg]:size-8">
@@ -505,7 +538,9 @@ export default function ExpensesPage() {
 				</TabsContent>
 
 				<TabsContent value="recurring">
-					<RecurringExpensesCard onAddExpense={openAdd} />
+					<RecurringExpensesCard
+						onAddExpense={noActiveProperty ? null : openAdd}
+					/>
 				</TabsContent>
 			</Tabs>
 
