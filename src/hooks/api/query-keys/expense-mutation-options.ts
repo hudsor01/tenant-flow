@@ -33,7 +33,18 @@ import { uuidSchema } from "#lib/validation/common";
 import { EXPENSE_RECURRENCE_DATE_KEY } from "#lib/validation/expense-messages";
 import { expenseFormSchema, optionalText } from "#lib/validation/expenses";
 import { parseInput } from "#lib/validation/parse-input";
+import type { TablesInsert } from "#types/supabase";
 import { mutationKeys } from "../mutation-keys";
+
+type ExpenseInsert = TablesInsert<"expenses">;
+
+/**
+ * A request's cost as it is inserted: no property or unit, which the
+ * derive trigger takes from the request.
+ */
+type RequestCostInsert = Omit<ExpenseInsert, "property_id" | "unit_id"> & {
+	maintenance_request_id: string;
+};
 
 /** An expense to add: the form's values, and the request it is a cost of. */
 const createExpenseSchema = expenseFormSchema.extend({
@@ -46,7 +57,10 @@ const createExpenseSchema = expenseFormSchema.extend({
  * row, an entry of a recurring expense, a row on a soft-deleted property):
  * the update then sends neither column, so a stale cached row cannot write
  * an old location back over the one the database derived or moved
- * (`expenses_derive_and_check` would refuse it, 42501 or 23514).
+ * (`expenses_derive_and_check` would refuse it, 42501 or 23514, and for an
+ * entry of a recurring expense the 20261206170000 invariants trigger
+ * refuses any move off its rule's property and unit, 23514 "An entry of a
+ * recurring expense stays on its property and unit").
  */
 const updateExpenseSchema = expenseFormSchema.extend({
 	id: uuidSchema,
@@ -105,17 +119,28 @@ export const expenseMutations = {
 				const user = await getCachedUser();
 				const ownerUserId = requireOwnerUserId(user?.id);
 
+				// A request's cost takes its property and unit from the request:
+				// `expenses_derive_and_check` derives both, and refuses (42501)
+				// any that differ, so the form's cached copy (the request may have
+				// moved since it loaded) is not sent. The generated Insert type
+				// marks property_id required, as the column is NOT NULL; the
+				// BEFORE trigger fills it before that check runs.
+				const requestId = values.maintenance_request_id ?? null;
+				const row = {
+					...expenseColumns(values),
+					owner_user_id: ownerUserId,
+					status: "active",
+				};
+				const insert: ExpenseInsert =
+					requestId === null
+						? { ...row, ...locationColumns(values) }
+						: ({
+								...row,
+								maintenance_request_id: requestId,
+							} satisfies RequestCostInsert as ExpenseInsert);
 				const { data, error } = await supabase
 					.from("expenses")
-					.insert(
-						omitUndefined({
-							...locationColumns(values),
-							...expenseColumns(values),
-							maintenance_request_id: values.maintenance_request_id,
-							owner_user_id: ownerUserId,
-							status: "active",
-						}),
-					)
+					.insert(insert)
 					.select("id")
 					.single();
 				if (error) handlePostgrestError(error, "expenses");

@@ -302,7 +302,11 @@ describe("expense writes", () => {
 			);
 		});
 
-		it("links a maintenance request's cost to the request", async () => {
+		// 66.4-22 review cycle 4: the form's property and unit come from the
+		// cached request; if it moved since, sending them made the derive
+		// trigger refuse the insert (42501). The trigger takes both from the
+		// request, so a request's cost sends neither.
+		it("links a maintenance request's cost to the request, and leaves its property and unit to the request", async () => {
 			const chain = createQueryChain({ data: { id: EXPENSE }, error: null });
 			mockFrom.mockReturnValue(chain);
 			const request = "00000000-0000-4000-8000-0000000000b1";
@@ -317,15 +321,16 @@ describe("expense writes", () => {
 				description: "",
 			});
 
-			expect(chain.insert).toHaveBeenCalledWith(
-				expect.objectContaining({
-					maintenance_request_id: request,
-					unit_id: UNIT,
-					category: "repairs",
-					vendor_name: null,
-					description: null,
-				}),
-			);
+			expect(chain.insert).toHaveBeenCalledExactlyOnceWith({
+				maintenance_request_id: request,
+				category: "repairs",
+				amount: 1234.5,
+				expense_date: "2026-11-15",
+				vendor_name: null,
+				description: null,
+				owner_user_id: OWNER,
+				status: "active",
+			});
 		});
 
 		it("never takes the owner from the input", async () => {

@@ -152,7 +152,9 @@ describe("ExpensesCard: Add expense", () => {
 		expect(mockFrom).not.toHaveBeenCalled();
 	});
 
-	it("saves a repair with cents on the request's property and unit through the factory", async () => {
+	// The property and unit are the request's: the insert sends neither and
+	// the derive trigger takes them from it (66.4-22 review cycle 4).
+	it("saves a repair with cents on the request, leaving its property and unit to the request", async () => {
 		const { user, submit } = await openDialog();
 
 		await user.type(screen.getByLabelText("Amount"), "12.34");
@@ -164,8 +166,6 @@ describe("ExpensesCard: Add expense", () => {
 		expect(inserted()).toEqual([
 			expect.objectContaining({
 				maintenance_request_id: REQUEST,
-				property_id: PROPERTY,
-				unit_id: UNIT,
 				category: "repairs",
 				owner_user_id: OWNER,
 				status: "active",
@@ -174,6 +174,8 @@ describe("ExpensesCard: Add expense", () => {
 				description: null,
 			}),
 		]);
+		expect(inserted()[0]).not.toHaveProperty("property_id");
+		expect(inserted()[0]).not.toHaveProperty("unit_id");
 		expect(toastError).not.toHaveBeenCalled();
 		// The dialog moved on to the new expense's receipts.
 		expect(
