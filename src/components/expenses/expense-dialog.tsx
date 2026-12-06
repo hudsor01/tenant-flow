@@ -289,7 +289,7 @@ function ExpenseForm({
 	const isEdit = props.mode === "edit";
 	// An entry of a recurring expense stays on its rule's property and unit:
 	// the database refuses a move (23514 "An entry of a recurring expense
-	// stays on its property and unit", 20261206170000), so the form offers
+	// stays on its property and unit", 20261206174533), so the form offers
 	// none, and its update sends neither column (locationLocked).
 	const recurringEntry =
 		props.mode === "edit" && props.expense.recurrence_id !== null;

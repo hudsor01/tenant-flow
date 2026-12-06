@@ -338,7 +338,7 @@ describe("EditRecurrenceDialog", () => {
 		expect(onOpenChange).not.toHaveBeenCalled();
 	});
 
-	// 20261206170000 (M7): the database refuses a last date before the
+	// 20261206174533 (M7): the database refuses a last date before the
 	// latest entry the rule has added. The form's own rule misses it when the
 	// rule added an entry after the list loaded; the refusal shows on the last
 	// date (no toast, no Sentry issue), clears on the next change, and the
