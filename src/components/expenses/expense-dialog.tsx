@@ -347,7 +347,8 @@ function ExpenseForm({
 				// Two refusals belong on the date field (the mutation skipped its
 				// toast for them); every other failure got the mutation's one
 				// sanitized toast message. Either way, only log here.
-				const inline = isExpenseDateTaken(error)
+				const dateTaken = isExpenseDateTaken(error);
+				const inline = dateTaken
 					? RECURRENCE_DATE_TAKEN_MESSAGE
 					: isRecurrenceCapError(error)
 						? RECURRENCE_FIRST_DATE_CAP_MESSAGE
@@ -359,6 +360,12 @@ function ExpenseForm({
 						isTouched: true,
 						errorMap: { ...meta.errorMap, onServer: inline },
 					}));
+					// An expected refusal the owner fixes on the field, not a
+					// failure: logged at info, so it opens no Sentry issue.
+					logger.info("Save expense refused on its date", {
+						reason: dateTaken ? "date_taken" : "first_date_cap",
+					});
+					return;
 				}
 				logger.error("Save expense failed", {
 					error: error instanceof Error ? error.message : String(error),

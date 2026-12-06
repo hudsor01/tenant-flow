@@ -25,6 +25,8 @@ const EXPENSE = "00000000-0000-4000-8000-0000000000d1";
 const RULE = "00000000-0000-4000-8000-0000000000e1";
 
 const mocks = vi.hoisted(() => ({
+	logError: vi.fn(),
+	logInfo: vi.fn(),
 	createExpense: vi.fn(),
 	updateExpense: vi.fn(),
 	createRecurrence: vi.fn(),
@@ -38,6 +40,17 @@ vi.mock("#hooks/api/use-expense-mutations", () => ({
 	useUpdateExpenseMutation: () => ({ mutateAsync: mocks.updateExpense }),
 	useCreateExpenseRecurrenceMutation: () => ({
 		mutateAsync: mocks.createRecurrence,
+	}),
+}));
+
+// The dialog's catch: an expected inline refusal logs at info (no Sentry
+// issue), a genuine failure at error.
+vi.mock("#lib/frontend-logger", () => ({
+	createLogger: () => ({
+		debug: vi.fn(),
+		info: mocks.logInfo,
+		warn: vi.fn(),
+		error: mocks.logError,
 	}),
 }));
 
@@ -515,6 +528,31 @@ describe("ExpenseDialog, Repeat", () => {
 			await screen.findByText("The first date can be at most 12 months ago."),
 		).toBeInTheDocument();
 		expect(onOpenChange).not.toHaveBeenCalled();
+		// 66.4-22 review cycle 3: an expected refusal opens no Sentry issue.
+		expect(mocks.logError).not.toHaveBeenCalled();
+		expect(mocks.logInfo).toHaveBeenCalledWith(
+			"Save expense refused on its date",
+			{ reason: "first_date_cap" },
+		);
+	});
+
+	it("logs a genuine save failure at error", async () => {
+		mocks.createRecurrence.mockRejectedValue(new Error("network down"));
+		const { user, onOpenChange } = await renderWithRepeat();
+
+		await user.type(screen.getByLabelText("Amount"), "80");
+		await choose("Category", "Insurance");
+		await user.click(
+			screen.getByRole("button", { name: "Save recurring expense" }),
+		);
+
+		await waitFor(() =>
+			expect(mocks.logError).toHaveBeenCalledWith("Save expense failed", {
+				error: "network down",
+			}),
+		);
+		expect(mocks.logInfo).not.toHaveBeenCalled();
+		expect(onOpenChange).not.toHaveBeenCalled();
 	});
 });
 
@@ -758,6 +796,11 @@ describe("ExpenseDialog, edit", () => {
 				"This recurring expense already has an entry on that date, or had one you deleted. Pick another date.",
 			),
 		).toBeInTheDocument();
+		expect(mocks.logError).not.toHaveBeenCalled();
+		expect(mocks.logInfo).toHaveBeenCalledWith(
+			"Save expense refused on its date",
+			{ reason: "date_taken" },
+		);
 		fireEvent.change(screen.getByLabelText("Date"), {
 			target: { value: "2026-11-21" },
 		});
