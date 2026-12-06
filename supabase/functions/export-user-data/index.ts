@@ -18,6 +18,8 @@ import {
 } from "../_shared/cors.ts";
 import { validateEnv } from "../_shared/env.ts";
 import { errorResponse } from "../_shared/errors.ts";
+import { readOwnerExportTables } from "../_shared/owner-data-export.ts";
+import { readAllPages } from "../_shared/read-all-pages.ts";
 import { createAdminClient } from "../_shared/supabase-client.ts";
 
 interface UserRecord {
@@ -121,83 +123,24 @@ async function collectOwnerData(
 	userId: string,
 	profile: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
-	const [
-		propertiesResult,
-		unitsResult,
-		leasesResult,
-		tenantsResult,
-		maintenanceResult,
-		documentsResult,
-		expensesResult,
-		expenseRecurrencesResult,
-	] = await Promise.all([
-		supabase
-			.from("properties")
-			.select(
-				"id, name, address_line1, address_line2, city, state, postal_code, property_type, status, created_at",
-			)
-			.eq("owner_user_id", userId)
-			.limit(10000),
-		supabase
-			.from("units")
-			.select(
-				"id, unit_number, bedrooms, bathrooms, rent_amount, status, property_id",
-			)
-			.eq("owner_user_id", userId)
-			.limit(10000),
-		supabase
-			.from("leases")
-			.select(
-				"id, lease_status, start_date, end_date, rent_amount, security_deposit, created_at",
-			)
-			.eq("owner_user_id", userId)
-			.limit(10000),
-		supabase
-			.from("tenants")
-			.select(
-				"id, first_name, last_name, name, email, phone, status, date_of_birth, emergency_contact_name, emergency_contact_phone, emergency_contact_relationship, created_at",
-			)
-			.eq("owner_user_id", userId)
-			.limit(10000),
-		supabase
-			.from("maintenance_requests")
-			.select("id, title, description, status, priority, created_at")
-			.eq("owner_user_id", userId)
-			.limit(10000),
-		supabase
-			.from("documents")
-			.select("id, document_type, file_path, created_at")
-			.eq("owner_user_id", userId)
-			.limit(10000),
-		// Every expense by owner, not through maintenance requests: since 66.4 an
-		// expense need not belong to a request (a tax bill, a mortgage payment).
-		supabase
-			.from("expenses")
-			.select(
-				"id, amount, vendor_name, category, description, expense_date, property_id, unit_id, maintenance_request_id, recurrence_id, status, created_at",
-			)
-			.eq("owner_user_id", userId)
-			.limit(10000),
-		supabase
-			.from("expense_recurrences")
-			.select(
-				"id, property_id, unit_id, category, vendor_name, amount, description, frequency, start_date, end_date, next_due_date, active, created_at, updated_at",
-			)
-			.eq("owner_user_id", userId)
-			.limit(10000),
-	]);
+	// Every row of every owner table, in keyset pages on id past max_rows; a
+	// failed page throws to the handler's 500 (`readOwnerExportTables`).
+	const tables = await readOwnerExportTables(
+		readAllPages,
+		async ({ table, columns, afterId, limit }) => {
+			let query = supabase
+				.from(table)
+				.select(columns)
+				.eq("owner_user_id", userId);
+			if (afterId !== null) query = query.gt("id", afterId);
+			return await query.order("id", { ascending: true }).limit(limit);
+		},
+	);
 
 	return {
 		exported_at: new Date().toISOString(),
 		user_id: userId,
 		profile,
-		properties: propertiesResult.data ?? [],
-		units: unitsResult.data ?? [],
-		leases: leasesResult.data ?? [],
-		tenants: tenantsResult.data ?? [],
-		maintenance_requests: maintenanceResult.data ?? [],
-		documents: documentsResult.data ?? [],
-		expenses: expensesResult.data ?? [],
-		expense_recurrences: expenseRecurrencesResult.data ?? [],
+		...tables,
 	};
 }

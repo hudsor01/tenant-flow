@@ -65,6 +65,8 @@ import { createElement, type ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ACCOUNT_DELETION_COPY } from "#components/settings/deletion-scheduled-notice";
 import { authKeys } from "#hooks/api/use-auth";
+import { readOwnerExportTables } from "../../../../supabase/functions/_shared/owner-data-export";
+import { readAllPages } from "../../../../supabase/functions/_shared/read-all-pages";
 
 vi.mock("#lib/supabase/client", () => ({
 	createClient: () => ({
@@ -239,17 +241,34 @@ describe("both Danger Zones say it", () => {
 	});
 });
 
+/** Each exported owner table's columns, as readOwnerExportTables asks for them. */
+async function exportedColumns(): Promise<Map<string, string>> {
+	const columns = new Map<string, string>();
+	await readOwnerExportTables(
+		readAllPages,
+		async ({ table, columns: cols }) => {
+			columns.set(table, cols);
+			return { data: [], error: null };
+		},
+	);
+	return columns;
+}
+
 describe("the export copy names what export-user-data returns", () => {
 	// It said "Export all your account data including properties, tenants,
 	// leases, and payment history"; the function reads no rent ledger,
 	// inspections, vendors or applications, and lists documents without files.
-	it("lists the function's tables and nothing it leaves out", () => {
+	it("lists the function's tables and nothing it leaves out", async () => {
 		const fn = readFileSync(
 			join(ROOT, "supabase/functions/export-user-data/index.ts"),
 			"utf8",
 		);
-		const tables = [...fn.matchAll(/\.from\("([a-z_]+)"\)/g)].map((m) => m[1]);
-		expect([...new Set(tables)].sort()).toEqual([
+		// The profile is the one table the function reads itself; every owner
+		// table it exports is read through readOwnerExportTables (66.4-22
+		// review cycle 4), each with its columns.
+		const direct = [...fn.matchAll(/\.from\("([a-z_]+)"\)/g)].map((m) => m[1]);
+		const columns = await exportedColumns();
+		expect([...new Set([...direct, ...columns.keys()])].sort()).toEqual([
 			"documents",
 			"expense_recurrences",
 			"expenses",
@@ -260,8 +279,8 @@ describe("the export copy names what export-user-data returns", () => {
 			"units",
 			"users",
 		]);
-		expect(fn).toMatch(
-			/\.select\("id, document_type, file_path, created_at"\)/,
+		expect(columns.get("documents")).toBe(
+			"id, document_type, file_path, created_at",
 		);
 		renderWith(createElement(AccountDataSection), null);
 		expect(
@@ -275,22 +294,26 @@ describe("the export copy names what export-user-data returns", () => {
 	// maintenance requests, so every expense with no request (a property tax
 	// bill, a mortgage payment) was silently left out of a GDPR export. It now
 	// reads them by owner, as every sibling table is read, and adds the
-	// recurring rules.
-	it("reads every expense and recurring expense by owner", () => {
+	// recurring rules; review cycle 4 pages each past max_rows.
+	it("reads every expense and recurring expense by owner", async () => {
 		const fn = readFileSync(
 			join(ROOT, "supabase/functions/export-user-data/index.ts"),
 			"utf8",
 		);
 		expect(fn).not.toContain('.in("maintenance_request_id"');
+		// Every exported table is read by the validated owner, in keyset pages.
 		expect(fn).toMatch(
-			/\.from\("expenses"\)\s*\.select\(\s*"id, amount, vendor_name, category, description, expense_date, property_id, unit_id, maintenance_request_id, recurrence_id, status, created_at",?\s*\)\s*\.eq\("owner_user_id", userId\)\s*\.limit\(10000\)/,
+			/\.from\(table\)\s*\.select\(columns\)\s*\.eq\("owner_user_id", userId\);\s*if \(afterId !== null\) query = query\.gt\("id", afterId\);\s*return await query\.order\("id", \{ ascending: true \}\)\.limit\(limit\);/,
 		);
-		expect(fn).toMatch(
-			/\.from\("expense_recurrences"\)\s*\.select\(\s*"id, property_id, unit_id, category, vendor_name, amount, description, frequency, start_date, end_date, next_due_date, active, created_at, updated_at",?\s*\)\s*\.eq\("owner_user_id", userId\)\s*\.limit\(10000\)/,
+		expect(fn).not.toContain(".limit(10000)");
+		const columns = await exportedColumns();
+		expect(columns.get("expenses")).toBe(
+			"id, amount, vendor_name, category, description, expense_date, property_id, unit_id, maintenance_request_id, recurrence_id, status, created_at",
 		);
-		expect(fn).toMatch(
-			/expense_recurrences: expenseRecurrencesResult\.data \?\? \[\]/,
+		expect(columns.get("expense_recurrences")).toBe(
+			"id, property_id, unit_id, category, vendor_name, amount, description, frequency, start_date, end_date, next_due_date, active, created_at, updated_at",
 		);
+		expect(fn).toMatch(/\.\.\.tables,/);
 	});
 
 	it("the help article lists expenses and recurring expenses in the export", () => {
