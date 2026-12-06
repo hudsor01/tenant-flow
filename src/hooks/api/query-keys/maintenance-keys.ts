@@ -33,8 +33,15 @@ import type {
 	VendorCreateInput,
 	VendorUpdateInput,
 } from "#types/domain";
+import {
+	POSTGREST_MAX_ROWS,
+	readAllPages,
+} from "../../../../supabase/functions/_shared/read-all-pages";
 import { mutationKeys } from "../mutation-keys";
-import type { ExpenseCardRow } from "./expense-keys";
+import {
+	compareExpensesNewestFirst,
+	type ExpenseCardRow,
+} from "./expense-keys";
 import { mapExpenseCardRow } from "./expense-mappers";
 import {
 	type MaintenanceDetailRow,
@@ -295,24 +302,31 @@ export const maintenanceQueries = {
 	 * Expenses for a single maintenance request, each through the typed
 	 * mapExpenseCardRow boundary (category validated). Soft-deleted rows
 	 * filtered so the detail page agrees with expenseQueries.* + the expenses
-	 * page. Bounded at PostgREST's max_rows like every list read.
+	 * page. Every one, newest first: the card sums them, so a read cut at
+	 * PostgREST's max_rows would understate the spend. Keyset pages on id
+	 * (`readAllPages`), then sorted as every expense list is.
 	 */
 	expenses: (id: string) =>
 		queryOptions({
 			queryKey: [...maintenanceQueries.all(), id, "expenses"],
 			queryFn: async (): Promise<ExpenseCardRow[]> => {
 				const supabase = createClient();
-				const { data, error } = await supabase
-					.from("expenses")
-					.select(
-						"id, amount, description, expense_date, vendor_name, category, maintenance_request_id, status, created_at",
-					)
-					.neq("status", "inactive")
-					.eq("maintenance_request_id", id)
-					.order("expense_date", { ascending: false })
-					.limit(1000);
-				if (error) handlePostgrestError(error, "expenses");
-				return (data ?? []).map((row) => mapExpenseCardRow(row));
+				const rows = await readAllPages(async (afterId) => {
+					let q = supabase
+						.from("expenses")
+						.select(
+							"id, amount, description, expense_date, vendor_name, category, maintenance_request_id, status, created_at",
+						)
+						.neq("status", "inactive")
+						.eq("maintenance_request_id", id);
+					if (afterId !== null) q = q.gt("id", afterId);
+					const { data, error } = await q
+						.order("id", { ascending: true })
+						.limit(POSTGREST_MAX_ROWS);
+					if (error) handlePostgrestError(error, "expenses");
+					return (data ?? []).map((row) => mapExpenseCardRow(row));
+				});
+				return rows.sort(compareExpensesNewestFirst);
 			},
 			enabled: !!id,
 		}),

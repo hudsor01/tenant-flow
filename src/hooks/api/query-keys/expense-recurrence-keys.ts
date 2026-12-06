@@ -44,6 +44,10 @@ import { parseInput } from "#lib/validation/parse-input";
 import type { PropertyStatus } from "#types/core";
 import type { Database, Tables } from "#types/supabase";
 import type { ExpenseCategory } from "../../../../supabase/functions/_shared/expense-categories";
+import {
+	POSTGREST_MAX_ROWS,
+	readAllPages,
+} from "../../../../supabase/functions/_shared/read-all-pages";
 import { mutationKeys } from "../mutation-keys";
 import { expenseKeys } from "./expense-keys";
 import { mapExpenseRecurrenceRow } from "./expense-mappers";
@@ -98,9 +102,6 @@ const updateRecurrenceSchema = expenseRecurrenceUpdateSchema.extend({
 type CreateExpenseRecurrenceArgs =
 	Database["public"]["Functions"]["create_expense_recurrence"]["Args"];
 
-/** PostgREST's max_rows: one read returns at most this many rules. */
-const RULES_PAGE_SIZE = 1000;
-
 const RULE_SELECT =
 	"id, property_id, unit_id, category, vendor_name, amount, description, frequency, start_date, end_date, next_due_date, active, created_at, updated_at, properties(name, status), units(unit_number)";
 
@@ -153,30 +154,23 @@ export const expenseRecurrenceQueries = {
 			queryKey: expenseKeys.recurrences(),
 			queryFn: async (): Promise<ExpenseRecurrenceRow[]> => {
 				const supabase = createClient();
-				const collected: ExpenseRecurrenceRow[] = [];
-				let from = 0;
-
-				// Paged by id until a short page, so the pages neither overlap
-				// nor skip and none is cut at max_rows. An owner's rules are a
-				// handful per property: one page in practice.
-				while (true) {
-					const { data, error } = await supabase
-						.from("expense_recurrences")
-						.select(RULE_SELECT)
+				// Keyset pages on id (`readAllPages`), so none is cut at max_rows
+				// and none repeats or skips a rule written meanwhile. An owner's
+				// rules are a handful per property: one page in practice.
+				const rules = await readAllPages(async (afterId) => {
+					let q = supabase.from("expense_recurrences").select(RULE_SELECT);
+					if (afterId !== null) q = q.gt("id", afterId);
+					const { data, error } = await q
 						.order("id", { ascending: true })
-						.range(from, from + RULES_PAGE_SIZE - 1);
+						.limit(POSTGREST_MAX_ROWS);
 					if (error) handlePostgrestError(error, "recurring expenses");
 					const rows: unknown[] = data ?? [];
-					collected.push(
-						...rows.map((row) =>
-							mapExpenseRecurrenceRow(row as Record<string, unknown>),
-						),
+					return rows.map((row) =>
+						mapExpenseRecurrenceRow(row as Record<string, unknown>),
 					);
-					if (rows.length < RULES_PAGE_SIZE) break;
-					from += RULES_PAGE_SIZE;
-				}
+				});
 
-				return collected.sort(compareRules);
+				return rules.sort(compareRules);
 			},
 			staleTime: 2 * 60 * 1000,
 			gcTime: 10 * 60 * 1000,

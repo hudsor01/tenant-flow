@@ -236,11 +236,11 @@ describe("propertyQueries.deletedSelectOptions (66.4-22 review cycle 3)", () => 
 		vi.clearAllMocks();
 	});
 
-	it("reads only soft-deleted properties, bounded, sorted by name", async () => {
+	it("reads only soft-deleted properties, in keyset pages, sorted by name", async () => {
 		const chain = createQueryChain({
 			data: [
-				{ id: "p2", name: "Oak House" },
-				{ id: "p1", name: "Gamma Flats" },
+				{ id: "p1", name: "Oak House" },
+				{ id: "p2", name: "Gamma Flats" },
 			],
 			error: null,
 		});
@@ -255,7 +255,8 @@ describe("propertyQueries.deletedSelectOptions (66.4-22 review cycle 3)", () => 
 		expect(mockFrom).toHaveBeenCalledWith("properties");
 		expect(chain.select).toHaveBeenCalledWith("id, name");
 		expect(chain.eq).toHaveBeenCalledWith("status", "inactive");
-		expect(chain.range).toHaveBeenCalledWith(0, 999);
+		expect(chain.order).toHaveBeenCalledWith("id", { ascending: true });
+		expect(chain.limit).toHaveBeenCalledWith(1000);
 		expect(result.current.data?.map((p) => p.name)).toEqual([
 			"Gamma Flats",
 			"Oak House",

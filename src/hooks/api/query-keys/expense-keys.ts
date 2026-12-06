@@ -1,7 +1,6 @@
 import { queryOptions } from "@tanstack/react-query";
 import { DiagnosticError } from "#lib/diagnostic-error";
 import { handlePostgrestError } from "#lib/postgrest-error-handler";
-import { readAllPages } from "#lib/read-all-pages";
 import { createClient } from "#lib/supabase/client";
 import { getCachedUser } from "#lib/supabase/get-cached-user";
 import type { ExpenseRecord, PropertyStatus } from "#types/core";
@@ -10,6 +9,10 @@ import {
 	type ExpenseCategory,
 	expenseCategoryLabel,
 } from "../../../../supabase/functions/_shared/expense-categories";
+import {
+	POSTGREST_MAX_ROWS,
+	readAllPages,
+} from "../../../../supabase/functions/_shared/read-all-pages";
 import { mapExpenseRow } from "./expense-mappers";
 import { fetchRentReceivedInYear, financialKeys } from "./financial-keys";
 
@@ -137,22 +140,26 @@ export type ExpenseCardRow = Pick<
 >;
 
 /**
- * PostgREST's `max_rows`: one read returns at most this many rows and
- * truncates silently past it. The filtered list's page size is capped at it,
- * and the full list pages by it.
+ * Newest first, as every expense list shows them: by date, then by id, the
+ * order the server-side reads use (`expense_date desc, id desc`). Ids are
+ * uuids, whose text order is Postgres's order for them, so they compare as
+ * strings (not `localeCompare`, which may weigh the hyphens differently).
  */
-const EXPENSES_PAGE_SIZE = 1000;
-
-/**
- * How many of the full list's later pages read at once: enough to cut the
- * wait of one-at-a-time reads, few enough not to flood PostgREST.
- */
-const EXPENSES_PAGE_CONCURRENCY = 4;
+export function compareExpensesNewestFirst(
+	a: Pick<ExpenseRow, "expense_date" | "id">,
+	b: Pick<ExpenseRow, "expense_date" | "id">,
+): number {
+	if (a.expense_date !== b.expense_date) {
+		return a.expense_date < b.expense_date ? 1 : -1;
+	}
+	return a.id === b.id ? 0 : a.id < b.id ? 1 : -1;
+}
 
 /**
  * The /expenses list's filters (D-22): each applied only when set. `from` and
  * `to` are local YYYY-MM-DD days, inclusive. `limit` is required and at most
- * PostgREST's max_rows (1000), past which it truncates silently. `withTotal`
+ * PostgREST's max_rows (POSTGREST_MAX_ROWS), past which it truncates
+ * silently. `withTotal`
  * (default true) asks for the exact count of every match, which /expenses
  * prints; a reader that never shows it (a property's 5 newest) turns it off
  * and skips the count.
@@ -177,38 +184,39 @@ export const expenseQueries = {
 	/**
 	 * Every active expense, newest first (the Expense Report's table, search
 	 * and CSV), so nothing past PostgREST's max_rows is dropped while the stat
-	 * cards (get_expense_summary) count every row. `readAllPages` reads the
-	 * first page with the exact count, then the rest in parallel, at most
-	 * EXPENSES_PAGE_CONCURRENCY at a time, in page order. Ordered by date
-	 * then id, so the pages neither overlap nor skip.
+	 * cards (get_expense_summary) count every row. `readAllPages` reads it in
+	 * keyset pages on id, one after another, then the rows are sorted newest
+	 * first (`compareExpensesNewestFirst`). A row that exists for the whole
+	 * read is in it exactly once, whatever the owner adds, edits or deletes
+	 * meanwhile: offset pages over the date order, read in parallel (review
+	 * cycle 3), repeated or skipped a row when one was added or deleted
+	 * before a page boundary, or when an edit moved a row's date across one
+	 * (review cycle 4). An owner's expenses fit one page in practice, so the
+	 * one-at-a-time pages cost a request only past 1000 rows.
 	 *
 	 * The report keeps every row in the browser on purpose: its search spans
 	 * description, payee, the "(deleted)" property name and the category
 	 * label, and its CSV exports every match, so server paging would need a
-	 * second search and an export path; bounded parallel pages cut the wait
-	 * of the sequential reads with neither.
+	 * second search and an export path.
 	 */
 	list: (options?: { enabled?: boolean }) =>
 		queryOptions({
 			queryKey: [...expenseKeys.list(), "all"] as const,
 			queryFn: async (): Promise<ExpenseRow[]> => {
 				const supabase = createClient();
-				const readPage = async (from: number, withCount: boolean) => {
-					const { data, error, count } = await supabase
+				const rows = await readAllPages(async (afterId) => {
+					let q = supabase
 						.from("expenses")
-						.select(EXPENSE_SELECT, withCount ? { count: "exact" } : undefined)
-						.neq("status", "inactive")
-						.order("expense_date", { ascending: false })
-						.order("id", { ascending: false })
-						.range(from, from + EXPENSES_PAGE_SIZE - 1);
+						.select(EXPENSE_SELECT)
+						.neq("status", "inactive");
+					if (afterId !== null) q = q.gt("id", afterId);
+					const { data, error } = await q
+						.order("id", { ascending: true })
+						.limit(POSTGREST_MAX_ROWS);
 					if (error) handlePostgrestError(error, "expenses");
-					return { rows: mapExpenseRows(data), count };
-				};
-
-				return readAllPages(readPage, {
-					pageSize: EXPENSES_PAGE_SIZE,
-					concurrency: EXPENSES_PAGE_CONCURRENCY,
+					return mapExpenseRows(data);
 				});
+				return rows.sort(compareExpensesNewestFirst);
 			},
 			staleTime: 2 * 60 * 1000,
 			gcTime: 10 * 60 * 1000,
@@ -242,12 +250,12 @@ export const expenseQueries = {
 				if (
 					!Number.isInteger(key.limit) ||
 					key.limit < 1 ||
-					key.limit > EXPENSES_PAGE_SIZE ||
+					key.limit > POSTGREST_MAX_ROWS ||
 					!Number.isInteger(key.offset) ||
 					key.offset < 0
 				) {
 					throw new DiagnosticError(
-						`filtered expense list: limit must be 1-${EXPENSES_PAGE_SIZE} and offset a non-negative integer`,
+						`filtered expense list: limit must be 1-${POSTGREST_MAX_ROWS} and offset a non-negative integer`,
 					);
 				}
 				const supabase = createClient();

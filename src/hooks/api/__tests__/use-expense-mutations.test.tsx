@@ -128,7 +128,10 @@ describe("useExpenses", () => {
 		};
 		mockFrom.mockReturnValue(
 			createQueryChain({
-				data: [row, { ...row, id: "exp-2", amount: 250.25 }],
+				data: [
+					row,
+					{ ...row, id: "exp-2", expense_date: "2023-12-31", amount: 250.25 },
+				],
 				error: null,
 			}),
 		);

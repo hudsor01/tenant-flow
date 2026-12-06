@@ -15,6 +15,10 @@ import type {
 import type { PaginatedResponse } from "#types/api-contracts";
 import type { Property, PropertyStatus, PropertyType, Unit } from "#types/core";
 import type { Tables } from "#types/supabase";
+import {
+	POSTGREST_MAX_ROWS,
+	readAllPages,
+} from "../../../../supabase/functions/_shared/read-all-pages";
 import { mutationKeys } from "../mutation-keys";
 import {
 	mapPropertyPerformance,
@@ -32,9 +36,6 @@ export interface PropertyFilters {
 const PROPERTY_SELECT_COLUMNS =
 	"id, owner_user_id, name, address_line1, address_line2, city, state, postal_code, country, property_type, status, date_sold, sale_price, acquisition_cost, acquisition_date, created_at, updated_at";
 
-/** Page size for `allProperties`: PostgREST's max_rows. */
-const ALL_PROPERTIES_PAGE_SIZE = 1000;
-
 /** Minimal property shape for lease-wizard select options. */
 type PropertySelectOption = Pick<
 	Property,
@@ -44,6 +45,14 @@ type PropertySelectOption = Pick<
 /** Property name snapshot for the lease-wizard review step. */
 type PropertyNameSnapshot = Pick<Property, "id" | "name">;
 
+/** A picker's order: by name, numbers counted as numbers, case aside. */
+function compareByName(a: { name: string }, b: { name: string }): number {
+	return a.name.localeCompare(b.name, undefined, {
+		numeric: true,
+		sensitivity: "base",
+	});
+}
+
 export const propertyQueries = {
 	all: () => ["properties"] as const,
 
@@ -52,39 +61,27 @@ export const propertyQueries = {
 	/**
 	 * Every active property, by name, for a picker. `list()` holds a page (50
 	 * by default, newest first), so a picker built on it left out the rest
-	 * (QA 2026-11-29). Pages by id so no row is skipped or repeated.
+	 * (QA 2026-11-29). Keyset pages on id (`readAllPages`), so no row is
+	 * skipped or repeated, then sorted by name.
 	 */
 	allProperties: () =>
 		queryOptions({
 			queryKey: [...propertyQueries.lists(), "all"],
 			queryFn: async (): Promise<Property[]> => {
 				const supabase = createClient();
-				const collected: Property[] = [];
-				let from = 0;
-
-				while (true) {
-					const { data, error } = await supabase
+				const properties = await readAllPages(async (afterId) => {
+					let q = supabase
 						.from("properties")
 						.select(PROPERTY_SELECT_COLUMNS)
-						.neq("status", "inactive")
+						.neq("status", "inactive");
+					if (afterId !== null) q = q.gt("id", afterId);
+					const { data, error } = await q
 						.order("id", { ascending: true })
-						.range(from, from + ALL_PROPERTIES_PAGE_SIZE - 1);
-
+						.limit(POSTGREST_MAX_ROWS);
 					if (error) handlePostgrestError(error, "properties");
-
-					const rows = (data as Property[] | null) ?? [];
-					collected.push(...rows);
-
-					if (rows.length < ALL_PROPERTIES_PAGE_SIZE) break;
-					from += ALL_PROPERTIES_PAGE_SIZE;
-				}
-
-				return collected.sort((a, b) =>
-					a.name.localeCompare(b.name, undefined, {
-						numeric: true,
-						sensitivity: "base",
-					}),
-				);
+					return (data as Property[] | null) ?? [];
+				});
+				return properties.sort(compareByName);
 			},
 			...QUERY_CACHE_TIMES.DETAIL,
 		}),
@@ -348,21 +345,29 @@ export const propertyQueries = {
 		}),
 
 	/**
-	 * Minimal property list for lease-wizard selection. Keyed OFF `lists()` so
-	 * its partial-column shape never collides with the paginated `list()` cache.
+	 * Every active property for a picker (the lease wizard, the expense
+	 * dialog), by name. Keyed OFF `lists()` so its partial-column shape never
+	 * collides with the paginated `list()` cache. Keyset pages on id
+	 * (`readAllPages`): one unbounded read stopped at PostgREST's max_rows.
 	 */
 	selectOptions: () =>
 		queryOptions({
 			queryKey: [...propertyQueries.all(), "select-options"],
 			queryFn: async (): Promise<PropertySelectOption[]> => {
 				const supabase = createClient();
-				const { data, error } = await supabase
-					.from("properties")
-					.select("id, name, address_line1, city, state")
-					.neq("status", "inactive")
-					.order("name");
-				if (error) handlePostgrestError(error, "properties");
-				return (data as PropertySelectOption[]) ?? [];
+				const options = await readAllPages(async (afterId) => {
+					let q = supabase
+						.from("properties")
+						.select("id, name, address_line1, city, state")
+						.neq("status", "inactive");
+					if (afterId !== null) q = q.gt("id", afterId);
+					const { data, error } = await q
+						.order("id", { ascending: true })
+						.limit(POSTGREST_MAX_ROWS);
+					if (error) handlePostgrestError(error, "properties");
+					return (data as PropertySelectOption[] | null) ?? [];
+				});
+				return options.sort(compareByName);
 			},
 		}),
 
@@ -372,36 +377,26 @@ export const propertyQueries = {
 	 * expenses a deleted property keeps (D-28) stay reachable by property and
 	 * a `?property=` id of one reads "Name (deleted)", never "All properties".
 	 * Under the `selectOptions()` key, so the soft delete and a rename (which
-	 * refresh it) reach this list too. Paged by id, as `allProperties` is.
+	 * refresh it) reach this list too. Keyset pages on id, as `allProperties`.
 	 */
 	deletedSelectOptions: () =>
 		queryOptions({
 			queryKey: [...propertyQueries.selectOptions().queryKey, "deleted"],
 			queryFn: async (): Promise<PropertyNameSnapshot[]> => {
 				const supabase = createClient();
-				const collected: PropertyNameSnapshot[] = [];
-				let from = 0;
-
-				while (true) {
-					const { data, error } = await supabase
+				const deleted = await readAllPages(async (afterId) => {
+					let q = supabase
 						.from("properties")
 						.select("id, name")
-						.eq("status", "inactive")
+						.eq("status", "inactive");
+					if (afterId !== null) q = q.gt("id", afterId);
+					const { data, error } = await q
 						.order("id", { ascending: true })
-						.range(from, from + ALL_PROPERTIES_PAGE_SIZE - 1);
+						.limit(POSTGREST_MAX_ROWS);
 					if (error) handlePostgrestError(error, "properties");
-					const rows: PropertyNameSnapshot[] = data ?? [];
-					collected.push(...rows);
-					if (rows.length < ALL_PROPERTIES_PAGE_SIZE) break;
-					from += ALL_PROPERTIES_PAGE_SIZE;
-				}
-
-				return collected.sort((a, b) =>
-					a.name.localeCompare(b.name, undefined, {
-						numeric: true,
-						sensitivity: "base",
-					}),
-				);
+					return data ?? [];
+				});
+				return deleted.sort(compareByName);
 			},
 		}),
 

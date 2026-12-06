@@ -65,6 +65,11 @@ const REPAIR = {
 	units: [{ unit_number: "2B" }],
 };
 
+/** A uuid-shaped expense id whose text order is `n`'s order. */
+function expenseId(n: number): string {
+	return `00000000-0000-4000-8000-${n.toString(16).padStart(12, "0")}`;
+}
+
 function createWrapper() {
 	const queryClient = new QueryClient({
 		defaultOptions: { queries: { retry: false, gcTime: 0 } },
@@ -95,7 +100,7 @@ describe("expenseKeys", () => {
 });
 
 describe("useExpenses", () => {
-	it("reads the new columns through the direct embeds, newest first, in 1000-row pages", async () => {
+	it("reads the new columns through the direct embeds, in 1000-row keyset pages, sorted newest first", async () => {
 		const chain = createQueryChain({
 			data: [PROPERTY_EXPENSE, REPAIR],
 			error: null,
@@ -111,36 +116,18 @@ describe("useExpenses", () => {
 		expect(chain.select?.mock.calls).toEqual([
 			[
 				"id, amount, description, expense_date, vendor_name, category, property_id, unit_id, maintenance_request_id, recurrence_id, status, created_at, properties(name, status), units(unit_number)",
-				{ count: "exact" },
 			],
 		]);
 		expect(chain.neq).toHaveBeenCalledWith("status", "inactive");
-		expect(chain.order?.mock.calls).toEqual([
-			["expense_date", { ascending: false }],
-			["id", { ascending: false }],
-		]);
+		// Keyset pages on the unique, immutable id; the first has no cursor.
+		expect(chain.gt).not.toHaveBeenCalled();
+		expect(chain.order?.mock.calls).toEqual([["id", { ascending: true }]]);
 		// A short first page is the last one.
-		expect(chain.range?.mock.calls).toEqual([[0, 999]]);
-		expect(chain.limit).not.toHaveBeenCalled();
+		expect(chain.limit?.mock.calls).toEqual([[1000]]);
+		expect(chain.range).not.toHaveBeenCalled();
 
 		expect(result.current.data).toEqual([
-			{
-				id: "exp-1",
-				amount: 1234.5,
-				description: "Annual premium",
-				expense_date: "2026-11-15",
-				vendor_name: "State Farm",
-				category: "insurance",
-				property_id: PROPERTY,
-				unit_id: null,
-				maintenance_request_id: null,
-				recurrence_id: null,
-				status: "active",
-				created_at: "2026-11-15T10:00:00Z",
-				property_name: "Maple Court",
-				property_status: "active",
-				unit_number: null,
-			},
+			// Same date: the larger id first (newest first is date, then id, descending).
 			{
 				id: "exp-2",
 				amount: 412.37,
@@ -157,6 +144,23 @@ describe("useExpenses", () => {
 				property_name: "Maple Court",
 				property_status: "inactive",
 				unit_number: "2B",
+			},
+			{
+				id: "exp-1",
+				amount: 1234.5,
+				description: "Annual premium",
+				expense_date: "2026-11-15",
+				vendor_name: "State Farm",
+				category: "insurance",
+				property_id: PROPERTY,
+				unit_id: null,
+				maintenance_request_id: null,
+				recurrence_id: null,
+				status: "active",
+				created_at: "2026-11-15T10:00:00Z",
+				property_name: "Maple Court",
+				property_status: "active",
+				unit_number: null,
 			},
 		]);
 	});
@@ -232,14 +236,16 @@ describe("useExpenses", () => {
 
 	// 66.4-22 review finding 5: the Expense Report's table, search and CSV
 	// read this list, so it must hold every row, not PostgREST's first 1000.
-	it("pages past PostgREST's 1000-row max until a short page", async () => {
+	// Review cycle 4: keyset pages on id, one after another, so a row added
+	// or deleted between pages repeats or skips no other row.
+	it("pages past PostgREST's 1000-row max from the last id read, until a short page", async () => {
 		const fullPage = Array.from({ length: 1000 }, (_, i) => ({
 			...PROPERTY_EXPENSE,
-			id: `exp-a${i}`,
+			id: expenseId(i),
 		}));
 		const first = createQueryChain({ data: fullPage, error: null });
 		const second = createQueryChain({
-			data: [{ ...PROPERTY_EXPENSE, id: "exp-last" }],
+			data: [{ ...PROPERTY_EXPENSE, id: expenseId(1000) }],
 			error: null,
 		});
 		mockFrom.mockReturnValueOnce(first).mockReturnValueOnce(second);
@@ -247,82 +253,57 @@ describe("useExpenses", () => {
 		const rows = await client().query(expenseQueries.list());
 
 		expect(rows).toHaveLength(1001);
-		expect(rows.at(-1)?.id).toBe("exp-last");
-		expect(first.range?.mock.calls).toEqual([[0, 999]]);
-		expect(second.range?.mock.calls).toEqual([[1000, 1999]]);
+		expect(first.gt).not.toHaveBeenCalled();
+		expect(second.gt?.mock.calls).toEqual([["id", expenseId(999)]]);
+		expect(second.limit?.mock.calls).toEqual([[1000]]);
 		expect(mockFrom).toHaveBeenCalledTimes(2);
 	});
 
 	it("reads a third page when the second is full too", async () => {
-		const fullPage = Array.from({ length: 1000 }, (_, i) => ({
-			...PROPERTY_EXPENSE,
-			id: `exp-${i}`,
-		}));
+		const page = (from: number) =>
+			Array.from({ length: 1000 }, (_, i) => ({
+				...PROPERTY_EXPENSE,
+				id: expenseId(from + i),
+			}));
 		const third = createQueryChain({ data: [], error: null });
 		mockFrom
-			.mockReturnValueOnce(createQueryChain({ data: fullPage, error: null }))
-			.mockReturnValueOnce(createQueryChain({ data: fullPage, error: null }))
+			.mockReturnValueOnce(createQueryChain({ data: page(0), error: null }))
+			.mockReturnValueOnce(createQueryChain({ data: page(1000), error: null }))
 			.mockReturnValueOnce(third);
 
 		const rows = await client().query(expenseQueries.list());
 
 		expect(rows).toHaveLength(2000);
-		expect(third.range?.mock.calls).toEqual([[2000, 2999]]);
+		expect(third.gt?.mock.calls).toEqual([["id", expenseId(1999)]]);
 	});
 
-	// 66.4-22 review cycle 3: the pages after the first are known from its
-	// count and read in parallel, then joined in page order.
-	it("reads the pages after a counted first page in parallel, in page order", async () => {
-		const page = (prefix: string, length: number) =>
-			Array.from({ length }, (_, i) => ({
-				...PROPERTY_EXPENSE,
-				id: `${prefix}${i}`,
-			}));
-		const first = createQueryChain({
-			data: page("a", 1000),
-			count: 2500,
-			error: null,
-		});
-		const releases: Array<() => void> = [];
-		const deferred = (data: unknown[]) => {
-			const chain = createQueryChain({ data, error: null });
-			chain.range = vi.fn(
-				() =>
-					new Promise((resolve) => {
-						releases.push(() => resolve({ data, error: null, count: null }));
-					}),
-			);
-			return chain;
-		};
-		const second = deferred(page("b", 1000));
-		const third = deferred(page("c", 500));
-		mockFrom
-			.mockReturnValueOnce(first)
-			.mockReturnValueOnce(second)
-			.mockReturnValueOnce(third);
+	it("sorts the rows newest first, by date then id descending, whatever order the pages read them in", async () => {
+		mockFrom.mockReturnValue(
+			createQueryChain({
+				data: [
+					{ ...PROPERTY_EXPENSE, id: expenseId(1), expense_date: "2026-10-01" },
+					{ ...PROPERTY_EXPENSE, id: expenseId(2), expense_date: "2026-11-15" },
+					{ ...PROPERTY_EXPENSE, id: expenseId(3), expense_date: "2026-11-15" },
+					{ ...PROPERTY_EXPENSE, id: expenseId(4), expense_date: "2025-12-31" },
+				],
+				error: null,
+			}),
+		);
 
-		const pending = client().query(expenseQueries.list());
-		// Both later pages are in flight before either settles.
-		await waitFor(() => expect(releases).toHaveLength(2));
-		expect(second.range).toHaveBeenCalledWith(1000, 1999);
-		expect(third.range).toHaveBeenCalledWith(2000, 2999);
-		expect(second.select?.mock.calls[0]?.[1]).toBeUndefined();
-		// The last page settles first; the order is still the pages'.
-		releases[1]?.();
-		releases[0]?.();
-		const rows = await pending;
+		const rows = await client().query(expenseQueries.list());
 
-		expect(rows).toHaveLength(2500);
-		expect(rows[999]?.id).toBe("a999");
-		expect(rows[1000]?.id).toBe("b0");
-		expect(rows[2000]?.id).toBe("c0");
-		expect(mockFrom).toHaveBeenCalledTimes(3);
+		expect(rows.map((row) => row.id)).toEqual([
+			expenseId(3),
+			expenseId(2),
+			expenseId(1),
+			expenseId(4),
+		]);
 	});
 
-	it("fails the whole list when a later page fails", async () => {
+	it("fails the whole list when a later page fails, and reads no page after it", async () => {
 		const fullPage = Array.from({ length: 1000 }, (_, i) => ({
 			...PROPERTY_EXPENSE,
-			id: `exp-${i}`,
+			id: expenseId(i),
 		}));
 		const error = { code: "57014", message: "canceling statement" };
 		mockFrom
@@ -331,6 +312,7 @@ describe("useExpenses", () => {
 
 		await expect(client().query(expenseQueries.list())).rejects.toBe(error);
 		expect(mockHandlePostgrestError).toHaveBeenCalledWith(error, "expenses");
+		expect(mockFrom).toHaveBeenCalledTimes(2);
 	});
 });
 
@@ -489,6 +471,7 @@ describe("maintenanceQueries.expenses", () => {
 		expect(String(chain.select?.mock.calls[0]?.[0])).toContain("category");
 		expect(chain.eq).toHaveBeenCalledWith("maintenance_request_id", "req-1");
 		expect(chain.neq).toHaveBeenCalledWith("status", "inactive");
+		expect(chain.order?.mock.calls).toEqual([["id", { ascending: true }]]);
 		expect(chain.limit).toHaveBeenCalledWith(1000);
 		expect(rows).toEqual([
 			{
@@ -503,6 +486,39 @@ describe("maintenanceQueries.expenses", () => {
 				created_at: "2026-11-15T10:00:00Z",
 			},
 		]);
+	});
+
+	// Review cycle 4: the card sums the request's expenses, so it reads every
+	// one past max_rows, newest first.
+	it("reads every page past max_rows and sorts newest first", async () => {
+		const card = (n: number, expense_date: string) => ({
+			id: expenseId(n),
+			amount: 1,
+			description: null,
+			expense_date,
+			vendor_name: null,
+			category: "repairs",
+			maintenance_request_id: "req-1",
+			status: "active",
+			created_at: "2026-11-15T10:00:00Z",
+		});
+		const fullPage = Array.from({ length: 1000 }, (_, i) =>
+			card(i, "2026-01-01"),
+		);
+		const second = createQueryChain({
+			data: [card(1000, "2026-11-20")],
+			error: null,
+		});
+		mockFrom
+			.mockReturnValueOnce(createQueryChain({ data: fullPage, error: null }))
+			.mockReturnValueOnce(second);
+
+		const rows = await client().query(maintenanceQueries.expenses("req-1"));
+
+		expect(rows).toHaveLength(1001);
+		expect(second.gt?.mock.calls).toEqual([["id", expenseId(999)]]);
+		expect(rows[0]?.id).toBe(expenseId(1000));
+		expect(rows[1]?.id).toBe(expenseId(999));
 	});
 
 	it("rejects a row without its category", async () => {

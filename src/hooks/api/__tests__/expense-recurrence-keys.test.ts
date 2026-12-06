@@ -103,7 +103,7 @@ describe("expenseRecurrenceQueries.list", () => {
 		expect(expenseKeys.recurrences()).toEqual(["expenses", "recurrences"]);
 	});
 
-	it("selects the rule columns with the property and unit embeds, paged by id", async () => {
+	it("selects the rule columns with the property and unit embeds, in keyset pages on id", async () => {
 		const chain = createQueryChain({ data: [rawRule()], error: null });
 		mockFrom.mockReturnValue(chain);
 
@@ -116,8 +116,9 @@ describe("expenseRecurrenceQueries.list", () => {
 		expect(chain.order).toHaveBeenCalledExactlyOnceWith("id", {
 			ascending: true,
 		});
-		expect(chain.range).toHaveBeenCalledExactlyOnceWith(0, 999);
-		expect(chain.limit).not.toHaveBeenCalled();
+		expect(chain.limit).toHaveBeenCalledExactlyOnceWith(1000);
+		expect(chain.gt).not.toHaveBeenCalled();
+		expect(chain.range).not.toHaveBeenCalled();
 		const expected: ExpenseRecurrenceRow = {
 			id: RULE,
 			property_id: PROPERTY,
@@ -143,18 +144,27 @@ describe("expenseRecurrenceQueries.list", () => {
 	it("lists live rules by next date, then stopped or ended ones by latest change (UI-13)", async () => {
 		mockFrom.mockReturnValue(
 			createQueryChain({
+				// In id order, as the keyset pages read them; the list's order is
+				// the client's.
 				data: [
+					// Active, but its property is soft-deleted: not live.
 					rawRule({
-						id: "stopped-old",
-						active: false,
-						updated_at: "2026-10-01T00:00:00+00:00",
+						id: "deleted-property",
+						next_due_date: "2026-12-01",
+						updated_at: "2026-10-15T00:00:00+00:00",
+						properties: { name: "Old Duplex", status: "inactive" },
 					}),
-					rawRule({ id: "live-late", next_due_date: "2027-01-15" }),
 					rawRule({
 						id: "ended",
 						end_date: "2026-06-30",
 						next_due_date: "2026-07-31",
 						updated_at: "2026-11-20T00:00:00+00:00",
+					}),
+					rawRule({ id: "live-late", next_due_date: "2027-01-15" }),
+					rawRule({
+						id: "live-on-last-day",
+						end_date: "2026-12-10",
+						next_due_date: "2026-12-10",
 					}),
 					rawRule({
 						id: "live-soon",
@@ -163,16 +173,9 @@ describe("expenseRecurrenceQueries.list", () => {
 						units: [{ unit_number: "2B" }],
 					}),
 					rawRule({
-						id: "live-on-last-day",
-						end_date: "2026-12-10",
-						next_due_date: "2026-12-10",
-					}),
-					// Active, but its property is soft-deleted: not live.
-					rawRule({
-						id: "deleted-property",
-						next_due_date: "2026-12-01",
-						updated_at: "2026-10-15T00:00:00+00:00",
-						properties: { name: "Old Duplex", status: "inactive" },
+						id: "stopped-old",
+						active: false,
+						updated_at: "2026-10-01T00:00:00+00:00",
 					}),
 				],
 				error: null,
@@ -212,7 +215,7 @@ describe("expenseRecurrenceQueries.list", () => {
 					active: false,
 					updated_at: "2026-11-30T00:00:00+00:00",
 				}),
-				rawRule({ id: "live", next_due_date: "2026-12-31" }),
+				rawRule({ id: "u-live", next_due_date: "2026-12-31" }),
 			],
 			error: null,
 		});
@@ -220,12 +223,12 @@ describe("expenseRecurrenceQueries.list", () => {
 
 		const rows = await client().query(expenseRecurrenceQueries.list());
 
-		expect(first.range).toHaveBeenCalledWith(0, 999);
-		expect(second.range).toHaveBeenCalledWith(1000, 1999);
+		expect(first.gt).not.toHaveBeenCalled();
+		expect(second.gt).toHaveBeenCalledWith("id", "stopped-0999");
 		expect(mockFrom).toHaveBeenCalledTimes(2);
 		expect(rows).toHaveLength(1002);
 		expect(rows.slice(0, 3).map((r) => r.id)).toEqual([
-			"live",
+			"u-live",
 			"stopped-newest",
 			"stopped-0000",
 		]);
