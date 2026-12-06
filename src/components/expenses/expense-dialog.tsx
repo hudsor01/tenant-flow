@@ -189,6 +189,21 @@ function makeDefaultValues(
 	}
 }
 
+/** One expense's fields of the form's values, the Repeat block's apart. */
+function expenseValues(
+	value: ExpenseDialogValues,
+): Omit<ExpenseDialogValues, "repeat" | "frequency" | "end_date"> {
+	return {
+		amount: value.amount,
+		expense_date: value.expense_date,
+		property_id: value.property_id,
+		unit_id: value.unit_id,
+		category: value.category,
+		vendor_name: value.vendor_name,
+		description: value.description,
+	};
+}
+
 /** "Maple Court, Unit 4B", dropping a part that is unknown. */
 function joinLocation(parts: ReadonlyArray<string | null>): string {
 	return parts.filter((part): part is string => !!part).join(", ");
@@ -307,15 +322,18 @@ function ExpenseForm({
 		// `FieldError` only renders for touched fields, and `handleSubmit`
 		// touches every field, so an untouched form stays quiet until submit.
 		validators: { onChange: schema },
+		// The validator above is the form's one check: `handleSubmit` reaches
+		// here only once it passes. The values go to the mutation as they are,
+		// whose `parseInput` is the write boundary; a value it refuses throws
+		// into the catch below (logged, and the hook's toast), never a silent
+		// return (66.4-22 review cycle 4).
 		onSubmit: async ({ value, formApi }) => {
 			try {
 				if (props.mode === "edit") {
-					const parsed = expenseFormSchema.safeParse(value);
-					if (!parsed.success) return;
 					// A locked location is the database's to keep: the update
 					// leaves property and unit out (locationLocked).
 					await updateExpense.mutateAsync({
-						...parsed.data,
+						...expenseValues(value),
 						id: props.expense.id,
 						locationLocked: locksLocation,
 					});
@@ -328,17 +346,17 @@ function ExpenseForm({
 					return;
 				}
 				if (value.repeat) {
-					const parsed =
-						makeExpenseRecurrenceFormSchema(today).safeParse(value);
-					if (!parsed.success) return;
-					await createRecurrence.mutateAsync({ ...parsed.data, today });
+					await createRecurrence.mutateAsync({
+						...expenseValues(value),
+						frequency: value.frequency,
+						end_date: value.end_date,
+						today,
+					});
 					onClose();
 					return;
 				}
-				const parsed = expenseFormSchema.safeParse(value);
-				if (!parsed.success) return;
 				const id = await createExpense.mutateAsync({
-					...parsed.data,
+					...expenseValues(value),
 					maintenance_request_id:
 						props.mode === "maintenance" ? props.maintenanceRequestId : null,
 				});

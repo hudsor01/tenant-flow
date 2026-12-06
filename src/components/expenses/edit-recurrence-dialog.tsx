@@ -110,11 +110,13 @@ function EditRecurrenceForm({
 		// without blurring, and TanStack's `handleSubmit` returns early on a
 		// stale `canSubmit` before it revalidates.
 		validators: { onChange: schema },
+		// The validator is the form's one check (`handleSubmit` reaches here
+		// only once it passes); the mutation's `parseInput` is the write
+		// boundary, and a value it refuses throws into the catch (logged, and
+		// the hook's toast), never a silent return (66.4-22 review cycle 4).
 		onSubmit: async ({ value }) => {
-			const parsed = schema.safeParse(value);
-			if (!parsed.success) return;
 			const { amount, category, unit_id, vendor_name, description, end_date } =
-				parsed.data;
+				value;
 			try {
 				// The six editable columns (C-8) and the rule's id, nothing else.
 				await updateRule.mutateAsync({

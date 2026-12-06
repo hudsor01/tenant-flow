@@ -780,6 +780,34 @@ describe("ExpenseDialog, edit", () => {
 		expect(onOpenChange).not.toHaveBeenCalled();
 	});
 
+	// 66.4-22 review cycle 4: the dialog re-parsed values its validator had
+	// passed and returned silently when that parse failed (nothing saved,
+	// logged or toasted). The validator is now its one check: the values go
+	// to the mutation as typed, whose parse is the write boundary, and a
+	// value it refuses is logged here (the hook raises the toast).
+	it("hands the values to the mutation as typed and logs its refusal of them at error", async () => {
+		const user = userEvent.setup();
+		mocks.updateExpense.mockRejectedValue(
+			new Error("Keep the payee under 100 characters"),
+		);
+		const { onOpenChange } = renderEdit(row());
+
+		await user.type(screen.getByLabelText("Payee (optional)"), "  ");
+		await user.click(screen.getByRole("button", { name: "Save changes" }));
+
+		await waitFor(() => expect(mocks.updateExpense).toHaveBeenCalledOnce());
+		// Untrimmed: the dialog parsed nothing itself; the factory trims.
+		expect(mocks.updateExpense).toHaveBeenCalledWith(
+			expect.objectContaining({ vendor_name: "Ace Gutters  " }),
+		);
+		await waitFor(() =>
+			expect(mocks.logError).toHaveBeenCalledWith("Save expense failed", {
+				error: "Keep the payee under 100 characters",
+			}),
+		);
+		expect(onOpenChange).not.toHaveBeenCalled();
+	});
+
 	it("shows a taken recurring slot on Date, cleared by the next date change", async () => {
 		const user = userEvent.setup();
 		mocks.updateExpense.mockRejectedValue({

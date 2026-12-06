@@ -22,6 +22,17 @@ const RULE = "00000000-0000-4000-8000-0000000000e1";
 const mocks = vi.hoisted(() => ({
 	from: vi.fn(),
 	update: vi.fn(),
+	logError: vi.fn(),
+	logInfo: vi.fn(),
+}));
+
+vi.mock("#lib/frontend-logger", () => ({
+	createLogger: () => ({
+		debug: vi.fn(),
+		info: mocks.logInfo,
+		warn: vi.fn(),
+		error: mocks.logError,
+	}),
 }));
 
 vi.mock("#lib/supabase/client", () => ({
@@ -280,6 +291,32 @@ describe("EditRecurrenceDialog", () => {
 			expect(
 				screen.getByRole("button", { name: "Save changes" }),
 			).toBeEnabled(),
+		);
+		expect(onOpenChange).not.toHaveBeenCalled();
+	});
+
+	// 66.4-22 review cycle 4: the dialog re-parsed values its validator had
+	// passed and returned silently when that parse failed. The values now go
+	// to the mutation as typed (its parse is the write boundary), and a value
+	// it refuses is logged at error (the hook raises the toast).
+	it("hands the values to the mutation as typed and logs its refusal of them at error", async () => {
+		const user = userEvent.setup();
+		mocks.update.mockRejectedValue(new Error("Enter the amount"));
+		const { onOpenChange } = renderDialog();
+		await unitsLoaded();
+
+		await user.type(screen.getByLabelText("Payee (optional)"), "  ");
+		await user.click(screen.getByRole("button", { name: "Save changes" }));
+
+		await waitFor(() => expect(mocks.update).toHaveBeenCalledTimes(1));
+		expect(mocks.update).toHaveBeenCalledWith(
+			expect.objectContaining({ id: RULE, vendor_name: "First Bank  " }),
+		);
+		await waitFor(() =>
+			expect(mocks.logError).toHaveBeenCalledWith(
+				"Update recurring expense failed",
+				{ error: "Enter the amount" },
+			),
 		);
 		expect(onOpenChange).not.toHaveBeenCalled();
 	});
