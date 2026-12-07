@@ -154,7 +154,7 @@ function EditRecurrenceForm({
 				onClose();
 			} catch (error) {
 				// The database refuses a last date before the rule's latest entry
-				// (20261206174533, _expense_entry_date_guard.sql), which this
+				// (20261207135413_expense_entry_date_guard.sql), which this
 				// form's own rule misses when an entry was added or moved since
 				// the list and the latest entry date loaded. The mutation skipped
 				// its toast for it: show it on the last date, and reload both
