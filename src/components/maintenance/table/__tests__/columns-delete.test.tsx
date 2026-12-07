@@ -85,7 +85,7 @@ describe("the maintenance table's row Delete", () => {
 		const dialog = await screen.findByRole("alertdialog");
 		expect(
 			within(dialog).getByText(
-				"This permanently deletes the maintenance request with its expenses and photos. This can't be undone.",
+				"This permanently deletes the maintenance request with its expenses, receipts, photos and documents. This can't be undone.",
 			),
 		).toBeInTheDocument();
 		await user.click(within(dialog).getByRole("button", { name: "Delete" }));

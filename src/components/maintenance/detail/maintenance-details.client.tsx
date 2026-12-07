@@ -279,7 +279,7 @@ function MaintenanceDetailsContent({ id }: MaintenanceDetailsProps) {
 					open={confirmDeleteOpen}
 					onOpenChange={setConfirmDeleteOpen}
 					title={`Delete request "${request.title || request.description}"?`}
-					description="This permanently deletes the maintenance request with its expenses and photos. This can't be undone."
+					description="This permanently deletes the maintenance request with its expenses, receipts, photos and documents. This can't be undone."
 					confirmText="Delete request"
 					loading={deleteMutation.isPending}
 					onConfirm={() => void handleConfirmDelete()}

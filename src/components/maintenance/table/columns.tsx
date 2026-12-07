@@ -151,10 +151,11 @@ function MaintenanceActionsCell({ request }: { request: MaintenanceListRow }) {
 						<AlertDialogTitle>
 							Delete request "{request.title ?? request.description}"?
 						</AlertDialogTitle>
-						{/* A hard delete: its expenses and photos cascade with it. */}
+						{/* A hard delete: its expenses and photos cascade with it, and its
+						files (receipts, photos, documents) are removed first. */}
 						<AlertDialogDescription className="mb-0">
-							This permanently deletes the maintenance request with its expenses
-							and photos. This can't be undone.
+							This permanently deletes the maintenance request with its
+							expenses, receipts, photos and documents. This can't be undone.
 						</AlertDialogDescription>
 					</AlertDialogHeader>
 					<AlertDialogFooter>

@@ -18,6 +18,7 @@ import {
 	createMutationCallbacks,
 	sendsChange,
 } from "#hooks/create-mutation-callbacks";
+import { documentQueries } from "./query-keys/document-keys";
 import type { MaintenanceUpdateMutationVariables } from "./query-keys/maintenance-keys";
 // Import query keys from separate file to avoid circular dependency
 import {
@@ -26,6 +27,7 @@ import {
 } from "./query-keys/maintenance-keys";
 import type { MaintenanceDetailRow } from "./query-keys/maintenance-mappers";
 import { ownerDashboardKeys } from "./query-keys/owner-dashboard-keys";
+import { usageKeys } from "./query-keys/usage-keys";
 import { expenseFanout } from "./use-expense-mutations";
 
 /** Variables for update mutation including optional optimistic locking version */
@@ -121,8 +123,12 @@ function requestQueryKeys(id: string): ReadonlyArray<readonly unknown[]> {
  * reader refreshes too (`expenseFanout`). The deleted request's own queries
  * are removed first (`removeDetail` runs before the invalidation), so the
  * fan-out's `maintenanceQueries.expenseCards()` does not refetch its
- * Expenses card (66.4-22 review cycle 4). The detail page and the table's row action both delete through
- * this hook.
+ * Expenses card (66.4-22 review cycle 4). The request's files go first: its
+ * photos, its documents and its expenses' receipts are removed and their
+ * documents rows dropped (`removeRequestFiles`, 66.4-22 review cycle 7), so
+ * every document list and the vault (`documentQueries.all()`) and the
+ * storage usage (`usageKeys.storage()`) refresh as well. The detail page and
+ * the table's row action both delete through this hook.
  */
 export function useDeleteMaintenanceRequest() {
 	const queryClient = useQueryClient();
@@ -135,6 +141,8 @@ export function useDeleteMaintenanceRequest() {
 				maintenanceQueries.lists(),
 				maintenanceQueries.stats().queryKey,
 				ownerDashboardKeys.all,
+				documentQueries.all(),
+				usageKeys.storage(),
 				...expenseFanout(),
 			],
 			errorContext: "Delete maintenance request",

@@ -114,7 +114,7 @@ describe("MaintenanceDetails delete confirmation", () => {
 		).toBeVisible();
 		expect(
 			within(dialog).getByText(
-				"This permanently deletes the maintenance request with its expenses and photos. This can't be undone.",
+				"This permanently deletes the maintenance request with its expenses, receipts, photos and documents. This can't be undone.",
 			),
 		).toBeVisible();
 		expect(mockDelete).not.toHaveBeenCalled();
