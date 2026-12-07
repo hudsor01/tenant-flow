@@ -35,6 +35,9 @@
 --      (moving only with its unit, clearing its unit only when the unit is
 --      deleted), an entry takes no maintenance request, and only the
 --      recurring expense itself links an entry to it.
+--   M8 _expense_entry_date_guard.sql: an entry of a live rule cannot move
+--      onto its rule's next due date or later, the slots the generator still
+--      fills.
 --
 -- Inside one transaction it rolls back:
 --   - as owner A (authenticated): a property expense with no request; the
@@ -96,6 +99,11 @@
 --     unit whose rule has entries; as postgres, hard-deleting a unit whose
 --     rule has entries, and a privileged insert of an entry off and on its
 --     rule's location;
+--   - M8: as A, moving an entry of a live rule onto its next due date, after
+--     it, past the rule's last date, to the day before, before the rule's
+--     first date and onto a taken slot, an edit that keeps the date, and
+--     moving a stopped and an ended rule's entries later; as postgres, the
+--     same move, an insert past the next due date and that entry's edits;
 --   - as postgres: EXECUTE for PUBLIC, anon, authenticated and service_role
 --     on every new function;
 --   - the readers: as A, each reader before and after one whole-property,
@@ -1955,6 +1963,214 @@ begin
   exception when others then
     insert into replay_expenses values ('privileged-entry-link', jsonb_build_object(
       'state', SQLSTATE, 'mismatch_state', null, 'link_state', null));
+  end;
+end
+$$;
+
+-- -----------------------------------------------------------------------------
+-- M8 _expense_entry_date_guard.sql, as owner A: an entry's date and its rule's
+-- next due date
+-- -----------------------------------------------------------------------------
+select set_config('request.jwt.claims', json_build_object('sub', :'owner_a', 'role', 'authenticated')::text, true) as ignored \gset
+set local role authenticated;
+
+do $$
+declare
+  v_pa11       constant uuid := 'e4000000-0000-4000-8001-00000000a011';
+  v_two_back   date := date_trunc('month', current_date - interval '2 months')::date;
+  v_one_back   date := date_trunc('month', current_date - interval '1 month')::date;
+  v_this       date := date_trunc('month', current_date)::date;
+  v_next       date := date_trunc('month', current_date + interval '1 month')::date;
+  v_live       uuid;
+  v_bounded    uuid;
+  v_stopped    uuid;
+  v_ended      uuid;
+  v_entry      uuid;
+  v_older      uuid;
+  v_on_next    text;
+  v_on_msg     text;
+  v_after      text;
+  v_eve        text;
+  v_pre_start  text;
+  v_taken      text;
+  v_same_date  text;
+  v_past_end   text;
+  v_stop_move  text;
+  v_end_move   text;
+begin
+  -- entry-date-before-next-due: a monthly rule from two months back has added
+  -- this month's entry and its next due date is next month's first. Moving
+  -- an entry onto that date or after it is refused (22023, with the date as
+  -- the app prints it), so the generator's next slot stays free; the day
+  -- before it, a date before the rule's first date and an edit that keeps
+  -- the date are not; a taken slot is refused by the unique index (23505). A
+  -- live rule with a last date refuses a date past it too. A stopped rule
+  -- and an ended rule add nothing more, so their entries may move later.
+  begin
+    v_live := public.create_expense_recurrence(v_pa11, null, 'utilities', 'Next Due Co', 25, null,
+      'monthly', v_two_back, null, current_date);
+    select e.id into v_entry from public.expenses e
+     where e.recurrence_id = v_live and e.expense_date = v_this;
+    select e.id into v_older from public.expenses e
+     where e.recurrence_id = v_live and e.expense_date = v_one_back;
+    begin
+      update public.expenses set expense_date = v_next where id = v_entry;
+      v_on_next := '00000';
+      v_on_msg := null;
+    exception when others then
+      v_on_next := SQLSTATE;
+      v_on_msg := SQLERRM;
+    end;
+    begin
+      update public.expenses set expense_date = v_next + 5 where id = v_entry;
+      v_after := '00000';
+    exception when others then
+      v_after := SQLSTATE;
+    end;
+    begin
+      update public.expenses set expense_date = v_next - 1 where id = v_entry;
+      v_eve := '00000';
+    exception when others then
+      v_eve := SQLSTATE;
+    end;
+    begin
+      update public.expenses set expense_date = v_two_back - 10 where id = v_older;
+      v_pre_start := '00000';
+    exception when others then
+      v_pre_start := SQLSTATE;
+    end;
+    begin
+      update public.expenses set expense_date = v_two_back where id = v_entry;
+      v_taken := '00000';
+    exception when others then
+      v_taken := SQLSTATE;
+    end;
+    begin
+      update public.expenses set amount = 27, expense_date = v_next - 1 where id = v_entry;
+      v_same_date := '00000';
+    exception when others then
+      v_same_date := SQLSTATE;
+    end;
+    v_bounded := public.create_expense_recurrence(v_pa11, null, 'utilities', 'Bounded Co', 25, null,
+      'monthly', v_one_back, v_next + 60, current_date);
+    begin
+      update public.expenses set expense_date = v_next + 70
+       where recurrence_id = v_bounded and expense_date = v_one_back;
+      v_past_end := '00000';
+    exception when others then
+      v_past_end := SQLSTATE;
+    end;
+    v_stopped := public.create_expense_recurrence(v_pa11, null, 'utilities', 'Stopped Co', 25, null,
+      'monthly', v_one_back, null, current_date);
+    update public.expense_recurrences set active = false where id = v_stopped;
+    begin
+      update public.expenses set expense_date = v_next
+       where recurrence_id = v_stopped and expense_date = v_this;
+      v_stop_move := '00000';
+    exception when others then
+      v_stop_move := SQLSTATE;
+    end;
+    v_ended := public.create_expense_recurrence(v_pa11, null, 'utilities', 'Ended Co', 25, null,
+      'monthly', v_one_back, v_this, current_date);
+    begin
+      update public.expenses set expense_date = v_next
+       where recurrence_id = v_ended and expense_date = v_this;
+      v_end_move := '00000';
+    exception when others then
+      v_end_move := SQLSTATE;
+    end;
+    perform set_config('replay.next_due_rule', v_live::text, true);
+    insert into replay_expenses values ('entry-date-before-next-due', jsonb_build_object(
+      'state', '00000',
+      'rule_next_is_next_month', (select r.next_due_date = v_next from public.expense_recurrences r where r.id = v_live),
+      'on_next_state', v_on_next,
+      'on_next_message', regexp_replace(v_on_msg, '[A-Z][a-z]{2} [0-9]{1,2}, [0-9]{4}', '<date>'),
+      'on_next_message_date_is_next', position(to_char(v_next, 'Mon FMDD, YYYY') in v_on_msg) > 0,
+      'after_next_state', v_after,
+      'day_before_state', v_eve,
+      'before_first_date_state', v_pre_start,
+      'taken_slot_state', v_taken,
+      'same_date_state', v_same_date,
+      'past_last_date_state', v_past_end,
+      'stopped_rule_state', v_stop_move,
+      'ended_rule_state', v_end_move,
+      'entries', (select count(*) from public.expenses e where e.recurrence_id = v_live),
+      'entries_on_or_after_next', (select count(*) from public.expenses e
+                                    where e.recurrence_id = v_live and e.expense_date >= v_next)));
+  exception when others then
+    insert into replay_expenses values ('entry-date-before-next-due', jsonb_build_object(
+      'state', SQLSTATE, 'rule_next_is_next_month', null, 'on_next_state', null, 'on_next_message', null,
+      'on_next_message_date_is_next', null, 'after_next_state', null, 'day_before_state', null,
+      'before_first_date_state', null, 'taken_slot_state', null, 'same_date_state', null,
+      'past_last_date_state', null, 'stopped_rule_state', null, 'ended_rule_state', null,
+      'entries', null, 'entries_on_or_after_next', null));
+  end;
+end
+$$;
+
+reset role;
+
+-- M8, as postgres (as a privileged write runs).
+do $$
+declare
+  v_owner     uuid := current_setting('replay.owner_a')::uuid;
+  v_pa11      constant uuid := 'e4000000-0000-4000-8001-00000000a011';
+  v_two_back  date := date_trunc('month', current_date - interval '2 months')::date;
+  v_next      date := date_trunc('month', current_date + interval '1 month')::date;
+  v_live      uuid := nullif(current_setting('replay.next_due_rule', true), '')::uuid;
+  v_late      uuid;
+  v_move      text;
+  v_insert    text;
+  v_edit      text;
+  v_later     text;
+  v_back      text;
+begin
+  -- entry-date-privileged: the refusal holds for every role, postgres
+  -- included. A privileged insert past the next due date is not a date
+  -- change and goes through (the generator inserts there); that entry then
+  -- takes an edit that keeps its date, is refused a later date, and may move
+  -- back before the next due date.
+  begin
+    begin
+      update public.expenses set expense_date = v_next
+       where recurrence_id = v_live and expense_date = v_two_back;
+      v_move := '00000';
+    exception when others then
+      v_move := SQLSTATE;
+    end;
+    begin
+      insert into public.expenses (owner_user_id, property_id, unit_id, category, amount, expense_date, recurrence_id)
+      values (v_owner, v_pa11, null, 'utilities', 25, v_next + 40, v_live)
+      returning id into v_late;
+      v_insert := '00000';
+    exception when others then
+      v_insert := SQLSTATE;
+    end;
+    begin
+      update public.expenses set amount = 28 where id = v_late;
+      v_edit := '00000';
+    exception when others then
+      v_edit := SQLSTATE;
+    end;
+    begin
+      update public.expenses set expense_date = v_next + 41 where id = v_late;
+      v_later := '00000';
+    exception when others then
+      v_later := SQLSTATE;
+    end;
+    begin
+      update public.expenses set expense_date = v_next - 2 where id = v_late;
+      v_back := '00000';
+    exception when others then
+      v_back := SQLSTATE;
+    end;
+    insert into replay_expenses values ('entry-date-privileged', jsonb_build_object(
+      'state', '00000', 'move_state', v_move, 'insert_state', v_insert, 'same_date_state', v_edit,
+      'later_state', v_later, 'back_state', v_back));
+  exception when others then
+    insert into replay_expenses values ('entry-date-privileged', jsonb_build_object(
+      'state', SQLSTATE, 'move_state', null, 'insert_state', null, 'same_date_state', null,
+      'later_state', null, 'back_state', null));
   end;
 end
 $$;

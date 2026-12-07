@@ -97,11 +97,11 @@ function expensesRefusal(
 }
 
 /**
- * The expenses fixture's line on a chain that carries the seven expense
+ * The expenses fixture's line on a chain that carries the eight expense
  * migrations (see REPLAYED_EXPENSES in the assertions' tests): the values the
- * first local replay printed (66.4-12; the M5, M6 and M7 labels as 66.4-22's
- * replays printed them), in the fixture's label order rather than the jsonb
- * key order Postgres prints.
+ * first local replay printed (66.4-12; the M5, M6, M7 and M8 labels as
+ * 66.4-22's replays printed them), in the fixture's label order rather than
+ * the jsonb key order Postgres prints.
  */
 const EXPENSES_LINE = JSON.stringify({
 	"property-expense-insert": {
@@ -383,6 +383,32 @@ const EXPENSES_LINE = JSON.stringify({
 		link_state: "00000",
 		mismatch_state: "23514",
 	},
+	"entry-date-before-next-due": {
+		state: "00000",
+		entries: 3,
+		on_next_state: "22023",
+		on_next_message:
+			"The date must be before <date>, the date of the next entry this recurring expense adds.",
+		same_date_state: "00000",
+		after_next_state: "22023",
+		day_before_state: "00000",
+		ended_rule_state: "00000",
+		taken_slot_state: "23505",
+		stopped_rule_state: "00000",
+		past_last_date_state: "22023",
+		before_first_date_state: "00000",
+		rule_next_is_next_month: true,
+		entries_on_or_after_next: 0,
+		on_next_message_date_is_next: true,
+	},
+	"entry-date-privileged": {
+		state: "00000",
+		back_state: "00000",
+		move_state: "22023",
+		later_state: "22023",
+		insert_state: "00000",
+		same_date_state: "00000",
+	},
 	"privileges-create_expense_recurrence": expensesExecute(true),
 	"privileges-generate_recurring_expenses": expensesExecute(false),
 	"privileges-expenses_derive_and_check": expensesExecute(false),
@@ -597,7 +623,7 @@ describe("exit codes", () => {
 		expect(out).toContain("empty local-day-and-trim output");
 	});
 
-	it("exits 0 on the expenses line the seven expense migrations should print", () => {
+	it("exits 0 on the expenses line the eight expense migrations should print", () => {
 		const { status, out } = run(["expenses"], `${EXPENSES_LINE}\n`);
 		expect(status).toBe(0);
 		expect(out).not.toContain("::error::");

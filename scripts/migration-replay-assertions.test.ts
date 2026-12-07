@@ -3565,7 +3565,7 @@ function refusedWrite(
 
 /**
  * What scripts/migration-replay-expenses.sql prints on a chain that carries
- * the seven expense migrations. Written out by hand rather than built from
+ * the eight expense migrations. Written out by hand rather than built from
  * EXPECTED_EXPENSES, so a changed expectation fails here.
  */
 const REPLAYED_EXPENSES: Readonly<Record<string, unknown>> = {
@@ -3847,6 +3847,32 @@ const REPLAYED_EXPENSES: Readonly<Record<string, unknown>> = {
 		state: "00000",
 		mismatch_state: "23514",
 		link_state: "00000",
+	},
+	"entry-date-before-next-due": {
+		state: "00000",
+		rule_next_is_next_month: true,
+		on_next_state: "22023",
+		on_next_message:
+			"The date must be before <date>, the date of the next entry this recurring expense adds.",
+		on_next_message_date_is_next: true,
+		after_next_state: "22023",
+		day_before_state: "00000",
+		before_first_date_state: "00000",
+		taken_slot_state: "23505",
+		same_date_state: "00000",
+		past_last_date_state: "22023",
+		stopped_rule_state: "00000",
+		ended_rule_state: "00000",
+		entries: 3,
+		entries_on_or_after_next: 0,
+	},
+	"entry-date-privileged": {
+		state: "00000",
+		move_state: "22023",
+		insert_state: "00000",
+		same_date_state: "00000",
+		later_state: "22023",
+		back_state: "00000",
 	},
 	"privileges-create_expense_recurrence": replayedExecute(true),
 	"privileges-generate_recurring_expenses": replayedExecute(false),

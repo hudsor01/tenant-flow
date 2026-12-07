@@ -630,6 +630,16 @@ mutate "$REPLAY" 'entries_moved: 2,' 'entries_moved: 0,' \
                  'the expenses expectation leaves a moved unit'"'"'s recurring entries behind'
 mutate "$REPLAY" 'mismatch_state: "23514",' 'mismatch_state: "00000",' \
                  'the expenses expectation lets a privileged write link an entry off its rule'"'"'s location'
+mutate "$REPLAY" 'on_next_state: "22023",' 'on_next_state: "00000",' \
+                 'the expenses expectation lets an entry of a live recurring expense take its next due date'
+mutate "$REPLAY" 'past_last_date_state: "22023",' 'past_last_date_state: "00000",' \
+                 'the expenses expectation lets an entry of a live recurring expense move past its last date'
+mutate "$REPLAY" 'stopped_rule_state: "00000",' 'stopped_rule_state: "22023",' \
+                 'the expenses expectation refuses a later date to an entry of a stopped recurring expense'
+mutate "$REPLAY" 'move_state: "22023",' 'move_state: "00000",' \
+                 'the expenses expectation lets a privileged write move an entry onto its next due date'
+mutate "$REPLAY" 'insert_state: "00000",' 'insert_state: "22023",' \
+                 'the expenses expectation refuses an insert past the next due date as a date change'
 mutate "$REPLAY" 'if (expensesMismatches.length > 0) {' 'if (false) {' \
                  'an expenses mismatch passes'
 

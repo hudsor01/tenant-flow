@@ -2700,9 +2700,10 @@ function refusedExpenseWrite(
 
 /**
  * What scripts/migration-replay-expenses.sql prints for each label, on a chain
- * that carries the seven expense migrations (_expenses_any_property_cost,
+ * that carries the eight expense migrations (_expenses_any_property_cost,
  * _expense_recurrences, _expense_receipts, _expense_readers,
- * _expense_rule_safety, _expense_lifecycle_safety, _expense_invariants).
+ * _expense_rule_safety, _expense_lifecycle_safety, _expense_invariants,
+ * _expense_entry_date_guard).
  *
  * The refusals name the guard that must refuse: the BEFORE trigger
  * expenses_derive_and_check (its own messages, no constraint), the policy's
@@ -2782,6 +2783,17 @@ function refusedExpenseWrite(
  * entry-unit-hard-delete: a hard-deleted unit's rule keeps both entries, with
  * no unit, and stops. privileged-entry-link: a privileged insert may link an
  * entry, but only on the rule's property and unit (23514 otherwise).
+ *
+ * The M8 case (_expense_entry_date_guard): entry-date-before-next-due: an
+ * entry of a live rule cannot move onto its rule's next due date or later,
+ * past the rule's last date included (22023, the dialog's words with the
+ * next due date as the app prints it), so no entry is left there; it can
+ * move to the day before, before the rule's first date, and take an edit
+ * that keeps its date; a taken slot is refused by the unique index (23505);
+ * a stopped and an ended rule's entries may move later. entry-date-privileged:
+ * postgres is refused the same move; its insert past the next due date is not
+ * a date change and goes through, and that entry takes an edit that keeps its
+ * date, is refused a later date and may move back before the next due date.
  *
  * Privileges as the replayed stack grants them (localDayExecute): service_role
  * is true on every new function because the local stack's default privileges
@@ -3067,6 +3079,32 @@ const EXPECTED_EXPENSES: Readonly<
 		mismatch_state: "23514",
 		link_state: "00000",
 	},
+	"entry-date-before-next-due": {
+		state: "00000",
+		rule_next_is_next_month: true,
+		on_next_state: "22023",
+		on_next_message:
+			"The date must be before <date>, the date of the next entry this recurring expense adds.",
+		on_next_message_date_is_next: true,
+		after_next_state: "22023",
+		day_before_state: "00000",
+		before_first_date_state: "00000",
+		taken_slot_state: "23505",
+		same_date_state: "00000",
+		past_last_date_state: "22023",
+		stopped_rule_state: "00000",
+		ended_rule_state: "00000",
+		entries: 3,
+		entries_on_or_after_next: 0,
+	},
+	"entry-date-privileged": {
+		state: "00000",
+		move_state: "22023",
+		insert_state: "00000",
+		same_date_state: "00000",
+		later_state: "22023",
+		back_state: "00000",
+	},
 	"privileges-create_expense_recurrence": localDayExecute(true),
 	"privileges-generate_recurring_expenses": localDayExecute(false),
 	"privileges-expenses_derive_and_check": localDayExecute(false),
@@ -3100,7 +3138,7 @@ function isPositiveCount(value: unknown): boolean {
 }
 
 /**
- * The seven expense migrations must let an owner record any property cost,
+ * The eight expense migrations must let an owner record any property cost,
  * keep every owner to its own rows, generate recurring entries when due and
  * never again, attach receipts, and count each cost once in every reader.
  *
@@ -3182,12 +3220,12 @@ export function assertExpenses(raw: string): AssertionResult {
 	if (expensesMismatches.length > 0) {
 		return {
 			ok: false,
-			message: `the expense migrations do not behave as phase 66.4 requires (_expenses_any_property_cost, _expense_recurrences, _expense_receipts, _expense_readers, _expense_rule_safety, _expense_lifecycle_safety, _expense_invariants). EXPECTED_EXPENSES in scripts/migration-replay-assertions.ts gives each case's outcome; fix the migration (or, if the fixture changed, both files together), not this check.\n${expensesMismatches.join("\n")}`,
+			message: `the expense migrations do not behave as phase 66.4 requires (_expenses_any_property_cost, _expense_recurrences, _expense_receipts, _expense_readers, _expense_rule_safety, _expense_lifecycle_safety, _expense_invariants, _expense_entry_date_guard). EXPECTED_EXPENSES in scripts/migration-replay-assertions.ts gives each case's outcome; fix the migration (or, if the fixture changed, both files together), not this check.\n${expensesMismatches.join("\n")}`,
 		};
 	}
 	return {
 		ok: true,
 		message:
-			"an authenticated owner records a property expense with no request, and the deployed client's maintenance insert is derived (owner, property, unit, category repairs); cross-owner properties, units and requests, a zero amount and an unknown category are refused by the guard meant for each; owner B can neither read, change, delete nor link to owner A's expenses, receipts or rules, and a lapsed owner is refused; a moved request moves its costs, a deleted unit keeps a whole-property cost, and a hard-deleted property takes its expenses and rules with it, and an expense or rule left without its property can still be updated but not moved to another owner's property; receipts upload under expense/<id>/ for the owner only, are charged to the owner and are cleaned up with their expense; recurrences clamp to the month's end, catch up to the owner's day within 12 months, generate when due for every owner (lapsed ones included) and never re-create a deleted entry; the client can neither insert a rule, change its schedule, restart it, extend an ended one nor run the generator; one failing rule is skipped and logged while every other rule generates; a moved unit moves its expenses and rules; soft deleting a property stops its rules for good, and so does soft or hard deleting a unit, while the generator skips and the rule check refuses a live rule on a soft-deleted unit; a default document category cannot be deleted, unmarked or renamed; a rule's last date cannot fall before an entry it added, an entry keeps the property and unit it was added at (moving only with its unit, clearing its unit only when the unit is deleted) and takes no maintenance request, and only the recurring expense itself links an entry to it; each reader counts a property expense once, maintenance spend not at all, and a lease only its unit's costs; every new function's EXECUTE grants are as written",
+			"an authenticated owner records a property expense with no request, and the deployed client's maintenance insert is derived (owner, property, unit, category repairs); cross-owner properties, units and requests, a zero amount and an unknown category are refused by the guard meant for each; owner B can neither read, change, delete nor link to owner A's expenses, receipts or rules, and a lapsed owner is refused; a moved request moves its costs, a deleted unit keeps a whole-property cost, and a hard-deleted property takes its expenses and rules with it, and an expense or rule left without its property can still be updated but not moved to another owner's property; receipts upload under expense/<id>/ for the owner only, are charged to the owner and are cleaned up with their expense; recurrences clamp to the month's end, catch up to the owner's day within 12 months, generate when due for every owner (lapsed ones included) and never re-create a deleted entry; the client can neither insert a rule, change its schedule, restart it, extend an ended one nor run the generator; one failing rule is skipped and logged while every other rule generates; a moved unit moves its expenses and rules; soft deleting a property stops its rules for good, and so does soft or hard deleting a unit, while the generator skips and the rule check refuses a live rule on a soft-deleted unit; a default document category cannot be deleted, unmarked or renamed; a rule's last date cannot fall before an entry it added, an entry keeps the property and unit it was added at (moving only with its unit, clearing its unit only when the unit is deleted) and takes no maintenance request, and only the recurring expense itself links an entry to it, and an entry of a live rule never takes a date its rule still adds; each reader counts a property expense once, maintenance spend not at all, and a lease only its unit's costs; every new function's EXECUTE grants are as written",
 	};
 }
