@@ -161,13 +161,16 @@ export const propertyQueries = {
 			enabled: !!id,
 		}),
 
+	/**
+	 * Every property's Performance card (`performance`): the property reader
+	 * an expense or rent ledger write changes. Off `details()`, so those
+	 * writes refresh no property detail, which reads neither.
+	 */
+	performances: () => [...propertyQueries.all(), "performance"] as const,
+
 	performance: (property_id: string, today: string) =>
 		queryOptions({
-			queryKey: [
-				...propertyQueries.detail(property_id).queryKey,
-				"performance",
-				today,
-			],
+			queryKey: [...propertyQueries.performances(), property_id, today],
 			queryFn: async (): Promise<PropertyPerformanceResult | null> => {
 				const supabase = createClient();
 				const user = await getCachedUser();

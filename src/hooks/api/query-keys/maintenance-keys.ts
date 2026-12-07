@@ -299,6 +299,12 @@ export const maintenanceQueries = {
 		}),
 
 	/**
+	 * Every request's Expenses card (`expenses`): the one maintenance reader an
+	 * expense write changes (`expenseFanout`).
+	 */
+	expenseCards: () => [...maintenanceQueries.all(), "expenses"] as const,
+
+	/**
 	 * Expenses for a single maintenance request, each through the typed
 	 * mapExpenseCardRow boundary (category validated). Soft-deleted rows
 	 * filtered so the detail page agrees with expenseQueries.* + the expenses
@@ -308,7 +314,7 @@ export const maintenanceQueries = {
 	 */
 	expenses: (id: string) =>
 		queryOptions({
-			queryKey: [...maintenanceQueries.all(), id, "expenses"],
+			queryKey: [...maintenanceQueries.expenseCards(), id],
 			queryFn: async (): Promise<ExpenseCardRow[]> => {
 				const supabase = createClient();
 				const rows = await readAllPages(async (afterId) => {

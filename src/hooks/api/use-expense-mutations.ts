@@ -6,29 +6,35 @@
  * the write factories in query-keys/expense-mutation-options.ts.
  *
  * INVALIDATION FANOUT (`expenseFanout`): every expense write invalidates each
- * query that reads expenses, so a saved, edited or deleted expense never
- * leaves a stale figure behind for a query's staleTime:
- *   - `expenseKeys.all`: the expense list (/expenses);
- *   - `maintenanceQueries.all()`: a request's Expenses card
- *     (`[maintenance, id, "expenses"]`), its detail's spend to date and the
- *     maintenance stats;
+ * query that reads expenses, and only those, so a saved, edited or deleted
+ * expense never leaves a stale figure behind for a query's staleTime and
+ * refetches nothing that reads no expense:
+ *   - `expenseKeys.all`: the expense lists (/expenses) and the recurring
+ *     rules;
+ *   - `maintenanceQueries.expenseCards()`: each request's Expenses card and
+ *     the spend to date it sums (a request's detail, stats, photos and status
+ *     history read no expense: get_maintenance_stats counts requests);
  *   - `financialKeys.all`: the expense summary, the income statement, cash
  *     flow and balance sheet (get_expense_summary) and the tax documents,
  *     whose key shares the `financials` root;
- *   - `reportKeys.all`: the financial report's expense breakdown, the
- *     property and maintenance reports and the year-end summary
- *     (get_expense_summary, get_maintenance_analytics,
- *     get_property_performance_analytics);
- *   - `analyticsQueries.all()`: the financial, maintenance, lease
- *     profitability and property performance pages (get_financial_overview,
- *     get_expense_summary, get_maintenance_analytics);
- *   - `ownerDashboardKeys.all`: the dashboard's revenue and expenses chart
- *     (get_expense_summary) and its stats;
- *   - `propertyQueries.details()`: each property's Performance card, whose
- *     key sits under its detail key.
- * `expense-invalidation.test.tsx` seeds one key of each reader and pins the
- * modules that read expenses (EXPENSE_READERS). The recurring rules list sits
- * under `expenseKeys.all`, and a rule write uses the same fan-out: a new rule
+ *   - the financial, property, maintenance and year-end reports
+ *     (`reportKeys.financialReports()`, `propertyReports()`,
+ *     `maintenanceReports()`, `yearEndReports()`: get_expense_summary,
+ *     get_property_performance_analytics, get_maintenance_analytics); the
+ *     revenue, occupancy and tenant reports read none;
+ *   - the financial, lease profitability, maintenance, overview and property
+ *     performance pages (`analyticsQueries.financial()`, `lease()`,
+ *     `maintenance()`, `overview()`, `propertyPerformance()`:
+ *     get_financial_overview, get_expense_summary, get_maintenance_analytics);
+ *     the occupancy page and the payment summary read none;
+ *   - `ownerDashboardKeys.financial.charts()`: the dashboard's revenue and
+ *     expenses chart (get_expense_summary); get_dashboard_data_v2 and the
+ *     collection rate read none;
+ *   - `propertyQueries.performances()`: each property's Performance card
+ *     (get_property_performance_analytics); a property's detail reads none.
+ * `expense-invalidation.test.tsx` seeds one key of each reader, and of each
+ * query beside them that reads no expense, and pins the modules that read
+ * expenses (EXPENSE_READERS). A rule write uses the same fan-out: a new rule
  * adds its entries up to the owner's day.
  *
  * The single success or failure toast is fired by `createMutationCallbacks`;
@@ -73,12 +79,19 @@ import { analyticsQueries } from "./use-analytics";
 export function expenseFanout(): ReadonlyArray<readonly unknown[]> {
 	return [
 		expenseKeys.all,
-		maintenanceQueries.all(),
+		maintenanceQueries.expenseCards(),
 		financialKeys.all,
-		reportKeys.all,
-		analyticsQueries.all(),
-		ownerDashboardKeys.all,
-		propertyQueries.details(),
+		reportKeys.financialReports(),
+		reportKeys.propertyReports(),
+		reportKeys.maintenanceReports(),
+		reportKeys.yearEndReports(),
+		analyticsQueries.financial(),
+		analyticsQueries.lease(),
+		analyticsQueries.maintenance(),
+		analyticsQueries.overview(),
+		analyticsQueries.propertyPerformance(),
+		ownerDashboardKeys.financial.charts(),
+		propertyQueries.performances(),
 	];
 }
 

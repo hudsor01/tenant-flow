@@ -19,9 +19,12 @@ import {
 import type { UnitUpdateInput } from "#lib/validation/units";
 import type { Unit } from "#types/core";
 import { expenseKeys } from "./query-keys/expense-keys";
+import { inspectionQueries } from "./query-keys/inspection-keys";
 import { leaseQueries } from "./query-keys/lease-keys";
+import { maintenanceQueries } from "./query-keys/maintenance-keys";
 import { ownerDashboardKeys } from "./query-keys/owner-dashboard-keys";
 import { propertyQueries } from "./query-keys/property-keys";
+import { tenantQueries } from "./query-keys/tenant-keys";
 // Import query keys from separate file to avoid circular dependency
 import { unitMutations, unitQueries } from "./query-keys/unit-keys";
 import { expenseFanout } from "./use-expense-mutations";
@@ -71,6 +74,24 @@ interface UnitUpdateVariables {
 }
 
 /**
+ * Every query outside the unit factory that prints a unit's number or its
+ * property through the unit: maintenance requests and inspections
+ * (`units(unit_number, ...)`), leases and their details, tenants through
+ * their leases' units, and the expense and recurring rows (`expenseKeys.all`).
+ */
+function unitLabelReaders(): ReadonlyArray<readonly unknown[]> {
+	return [
+		maintenanceQueries.lists(),
+		maintenanceQueries.details(),
+		inspectionQueries.lists(),
+		inspectionQueries.details(),
+		leaseQueries.all(),
+		tenantQueries.all(),
+		expenseKeys.all,
+	];
+}
+
+/**
  * What a unit update refreshes beyond the unit itself, by what it changes:
  * the unit form sends its whole payload, and the hook compares it with the
  * unit as cached before the write (`capture`, the detail the form was loaded
@@ -78,10 +99,9 @@ interface UnitUpdateVariables {
  *   - a new `property_id`: the unit moves to another property and takes its
  *     expenses and recurring expenses with it (`trg_unit_property_to_
  *     expenses`, `_expense_rule_safety.sql`), so every expense reader
- *     (`expenseFanout`);
- *   - a new `unit_number`: expense and recurring expense rows show it, so the
- *     expense and recurring lists (`expenseKeys.all`);
- *   - anything else changes no expense.
+ *     (`expenseFanout`), and every reader that prints its property;
+ *   - a new `unit_number`: every reader that prints it (`unitLabelReaders`);
+ *   - anything else changes no expense and no label.
  */
 function unitUpdateInvalidation(
 	{ data }: UnitUpdateVariables,
@@ -94,10 +114,10 @@ function unitUpdateInvalidation(
 		ownerDashboardKeys.all,
 	];
 	if (sendsChange(data.property_id, before?.property_id)) {
-		return [...base, ...expenseFanout()];
+		return [...base, ...unitLabelReaders(), ...expenseFanout()];
 	}
 	if (sendsChange(data.unit_number, before?.unit_number)) {
-		return [...base, expenseKeys.all];
+		return [...base, ...unitLabelReaders()];
 	}
 	return base;
 }

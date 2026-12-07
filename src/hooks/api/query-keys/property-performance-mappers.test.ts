@@ -366,8 +366,8 @@ describe("the property page's performance query", () => {
 		mockRpc.mockResolvedValue({ data: [row()], error: null });
 		const options = propertyQueries.performance("p1", TODAY);
 		expect(options.queryKey).toEqual([
-			...propertyQueries.detail("p1").queryKey,
-			"performance",
+			...propertyQueries.performances(),
+			"p1",
 			TODAY,
 		]);
 		const result = await new QueryClient().query(options);

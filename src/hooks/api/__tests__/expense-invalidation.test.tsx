@@ -11,8 +11,9 @@
  * leave none of them showing the figures from before it.
  *
  * Each key below comes from its own factory, seeded into the cache; a write
- * must leave every one invalidated and a query that reads no expense (the
- * blog list) as it was. `EXPENSE_READERS` pins the modules in src/hooks/api
+ * must leave every one invalidated and each query beside them that reads no
+ * expense (NOT_EXPENSE_FED: a request's detail, photos and status history, a
+ * property's detail, the reports and pages that read none) as it was. `EXPENSE_READERS` pins the modules in src/hooks/api
  * that call an expense-backed RPC or fetcher or read the expenses table, so a
  * new reader fails here until its keys join `expenseFanout` and this list.
  */
@@ -106,6 +107,7 @@ import type { MaintenanceDetailRow } from "../query-keys/maintenance-mappers";
 import { ownerDashboardKeys } from "../query-keys/owner-dashboard-keys";
 import { propertyQueries } from "../query-keys/property-keys";
 import { reportAnalyticsQueries } from "../query-keys/report-analytics-keys";
+import { reportKeys } from "../query-keys/report-keys";
 import { unitQueries } from "../query-keys/unit-keys";
 import { analyticsQueries } from "../use-analytics";
 import {
@@ -150,9 +152,7 @@ const EXPENSE_FED: ReadonlyArray<readonly [string, readonly unknown[]]> = [
 	],
 	["recurring expenses", expenseKeys.recurrences()],
 	["tax documents", financialTaxQueries.taxDocuments(2025, TODAY).queryKey],
-	["maintenance detail", maintenanceQueries.detail(REQUEST).queryKey],
 	["maintenance expenses", maintenanceQueries.expenses(REQUEST).queryKey],
-	["maintenance stats", maintenanceQueries.stats().queryKey],
 	["expense summary", financialQueries.expenseSummary(TODAY).queryKey],
 	[
 		"income statement",
@@ -184,6 +184,7 @@ const EXPENSE_FED: ReadonlyArray<readonly [string, readonly unknown[]]> = [
 		analyticsQueries.maintenancePageData(TODAY).queryKey,
 	],
 	["lease profitability", analyticsQueries.leaseProfitability(TODAY).queryKey],
+	["analytics overview", analyticsQueries.overviewPageData(TODAY).queryKey],
 	[
 		"property performance page",
 		analyticsQueries.propertyPerformancePageData(TODAY).queryKey,
@@ -192,23 +193,50 @@ const EXPENSE_FED: ReadonlyArray<readonly [string, readonly unknown[]]> = [
 		"dashboard chart",
 		ownerDashboardKeys.financial.chartData(2026, "6m", 6, TODAY),
 	],
-	["property detail", propertyQueries.detail(PROPERTY).queryKey],
 	[
 		"property Performance card",
 		propertyQueries.performance(PROPERTY, TODAY).queryKey,
 	],
 ];
 
-/** A query no expense write can change. */
-const UNRELATED = blogQueries.reviewQueue().queryKey;
+/**
+ * Queries beside the expense readers that read no expense (66.4-22 review
+ * cycle 5): an expense write must leave each one as it was, so the fan-out
+ * refetches no request detail, photo or status history, no property detail
+ * and no report or page that reads no expense.
+ */
+const NOT_EXPENSE_FED: ReadonlyArray<readonly [string, readonly unknown[]]> = [
+	["maintenance list", maintenanceQueries.list().queryKey],
+	["maintenance detail", maintenanceQueries.detail(REQUEST).queryKey],
+	["maintenance stats", maintenanceQueries.stats().queryKey],
+	["maintenance photos", maintenanceQueries.photos(REQUEST).queryKey],
+	[
+		"maintenance status history",
+		maintenanceQueries.statusHistory(REQUEST).queryKey,
+	],
+	["property detail", propertyQueries.detail(PROPERTY).queryKey],
+	["property name", propertyQueries.nameById(PROPERTY).queryKey],
+	["report revenue", reportKeys.revenue(12, TODAY)],
+	["report occupancy", reportAnalyticsQueries.occupancyMetrics(TODAY).queryKey],
+	[
+		"report tenants",
+		reportAnalyticsQueries.tenants(PERIOD.start_date, PERIOD.end_date, TODAY)
+			.queryKey,
+	],
+	["analytics occupancy", analyticsQueries.occupancyPageData(TODAY).queryKey],
+	["payment summary", analyticsQueries.ownerPaymentSummary().queryKey],
+	["dashboard page data", ownerDashboardKeys.analytics.pageData(TODAY)],
+	["collection rate", ownerDashboardKeys.financial.collectionRate(TODAY)],
+	["blog review queue", blogQueries.reviewQueue().queryKey],
+];
 
 function seeded(): QueryClient {
 	const queryClient = new QueryClient({
 		defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
 	});
-	for (const [, key] of EXPENSE_FED)
+	for (const [, key] of [...EXPENSE_FED, ...NOT_EXPENSE_FED]) {
 		queryClient.setQueryData(key, { seeded: 1 });
-	queryClient.setQueryData(UNRELATED, []);
+	}
 	return queryClient;
 }
 
@@ -217,22 +245,36 @@ function wrapperFor(queryClient: QueryClient) {
 		createElement(QueryClientProvider, { client: queryClient }, children);
 }
 
+/**
+ * The expense readers a write left stale and the queries that read no
+ * expense it invalidated, by name.
+ */
 function invalidatedAfterWrite(queryClient: QueryClient) {
 	return {
 		stale: EXPENSE_FED.filter(
 			([, key]) => !queryClient.getQueryState(key)?.isInvalidated,
 		).map(([name]) => name),
-		unrelated: queryClient.getQueryState(UNRELATED)?.isInvalidated,
+		unrelated: NOT_EXPENSE_FED.filter(
+			([, key]) => queryClient.getQueryState(key)?.isInvalidated,
+		).map(([name]) => name),
 	};
 }
 
 describe("an expense write invalidates every expense-fed query", () => {
 	it("seeds a distinct key for every reader (the check is not vacuous)", () => {
-		const keys = EXPENSE_FED.map(([, key]) => JSON.stringify(key));
-		expect(new Set(keys).size).toBe(EXPENSE_FED.length);
+		const all = [...EXPENSE_FED, ...NOT_EXPENSE_FED];
+		const keys = all.map(([, key]) => JSON.stringify(key));
+		expect(new Set(keys).size).toBe(all.length);
 		const queryClient = seeded();
-		expect(invalidatedAfterWrite(queryClient).stale).toHaveLength(
-			EXPENSE_FED.length,
+		expect(invalidatedAfterWrite(queryClient)).toEqual({
+			stale: EXPENSE_FED.map(([name]) => name),
+			unrelated: [],
+		});
+		for (const [, key] of NOT_EXPENSE_FED) {
+			queryClient.invalidateQueries({ queryKey: key });
+		}
+		expect(invalidatedAfterWrite(queryClient).unrelated).toEqual(
+			NOT_EXPENSE_FED.map(([name]) => name),
 		);
 	});
 
@@ -247,7 +289,7 @@ describe("an expense write invalidates every expense-fed query", () => {
 		});
 		expect(invalidatedAfterWrite(queryClient)).toEqual({
 			stale: [],
-			unrelated: false,
+			unrelated: [],
 		});
 	});
 
@@ -259,7 +301,7 @@ describe("an expense write invalidates every expense-fed query", () => {
 		await result.current.mutateAsync({ ...VALUES, id: EXPENSE });
 		expect(invalidatedAfterWrite(queryClient)).toEqual({
 			stale: [],
-			unrelated: false,
+			unrelated: [],
 		});
 	});
 
@@ -271,7 +313,7 @@ describe("an expense write invalidates every expense-fed query", () => {
 		await result.current.mutateAsync(EXPENSE);
 		expect(invalidatedAfterWrite(queryClient)).toEqual({
 			stale: [],
-			unrelated: false,
+			unrelated: [],
 		});
 	});
 });
@@ -319,7 +361,12 @@ describe("a unit write invalidates the expense readers it changes", () => {
 		});
 		expect(invalidatedAfterWrite(queryClient)).toEqual({
 			stale: [],
-			unrelated: false,
+			unrelated: [
+				"maintenance list",
+				"maintenance detail",
+				"dashboard page data",
+				"collection rate",
+			],
 		});
 	});
 
@@ -382,8 +429,11 @@ describe("a unit write invalidates the expense readers it changes", () => {
 		}
 
 		it("an unchanged property and number leave the expense readers alone", async () => {
-			expect(invalidatedNames(await updateCached(PAYLOAD))).toEqual([
-				"dashboard chart",
+			const queryClient = await updateCached(PAYLOAD);
+			expect(invalidatedNames(queryClient)).toEqual(["dashboard chart"]);
+			expect(invalidatedAfterWrite(queryClient).unrelated).toEqual([
+				"dashboard page data",
+				"collection rate",
 			]);
 		});
 
@@ -392,6 +442,13 @@ describe("a unit write invalidates the expense readers it changes", () => {
 			expect(invalidatedNames(queryClient)).toEqual(
 				inFedOrder([...EXPENSE_LISTS, "dashboard chart"]),
 			);
+			// The request rows print the number too (unitLabelReaders).
+			expect(invalidatedAfterWrite(queryClient).unrelated).toEqual([
+				"maintenance list",
+				"maintenance detail",
+				"dashboard page data",
+				"collection rate",
+			]);
 		});
 
 		it("a new property refreshes every expense-fed query", async () => {
@@ -401,7 +458,12 @@ describe("a unit write invalidates the expense readers it changes", () => {
 			});
 			expect(invalidatedAfterWrite(queryClient)).toEqual({
 				stale: [],
-				unrelated: false,
+				unrelated: [
+					"maintenance list",
+					"maintenance detail",
+					"dashboard page data",
+					"collection rate",
+				],
 			});
 		});
 	});
@@ -427,15 +489,10 @@ const REQUEST_FIELDS = { title: "Leaking faucet", priority: "high" as const };
 describe("a maintenance write invalidates the expense readers it changes", () => {
 	// Review cycle 4: the deleted request's own queries (detail, expenses,
 	// status history, photos) are removed, not invalidated, so the fan-out's
-	// `maintenanceQueries.all()` refetches no row that is gone; every other
-	// expense-fed query refreshes, and another request's stay cached.
+	// `maintenanceQueries.expenseCards()` refetches no row that is gone; every
+	// other expense-fed query refreshes, another request's Expenses card too.
 	it("deleting a request removes its own queries and refreshes every other expense-fed query", async () => {
 		const queryClient = seeded();
-		const own = [
-			maintenanceQueries.statusHistory(REQUEST).queryKey,
-			maintenanceQueries.photos(REQUEST).queryKey,
-		];
-		for (const key of own) queryClient.setQueryData(key, []);
 		const other = maintenanceQueries.expenses(OTHER_REQUEST).queryKey;
 		queryClient.setQueryData(other, []);
 		const { result } = renderHook(() => useDeleteMaintenanceRequest(), {
@@ -446,14 +503,20 @@ describe("a maintenance write invalidates the expense readers it changes", () =>
 		const removed = [
 			maintenanceQueries.detail(REQUEST).queryKey,
 			maintenanceQueries.expenses(REQUEST).queryKey,
-			...own,
+			maintenanceQueries.statusHistory(REQUEST).queryKey,
+			maintenanceQueries.photos(REQUEST).queryKey,
 		];
 		for (const key of removed) {
 			expect(queryClient.getQueryState(key)).toBeUndefined();
 		}
 		expect(invalidatedAfterWrite(queryClient)).toEqual({
-			stale: ["maintenance detail", "maintenance expenses"],
-			unrelated: false,
+			stale: ["maintenance expenses"],
+			unrelated: [
+				"maintenance list",
+				"maintenance stats",
+				"dashboard page data",
+				"collection rate",
+			],
 		});
 		expect(queryClient.getQueryState(other)?.isInvalidated).toBe(true);
 	});
@@ -469,7 +532,13 @@ describe("a maintenance write invalidates the expense readers it changes", () =>
 		});
 		expect(invalidatedAfterWrite(queryClient)).toEqual({
 			stale: [],
-			unrelated: false,
+			unrelated: [
+				"maintenance list",
+				"maintenance stats",
+				"maintenance status history",
+				"dashboard page data",
+				"collection rate",
+			],
 		});
 	});
 
@@ -482,9 +551,7 @@ describe("a maintenance write invalidates the expense readers it changes", () =>
 			wrapper: wrapperFor(queryClient),
 		});
 		await result.current.mutateAsync({ id: REQUEST, data });
-		expect(invalidatedNames(queryClient)).toEqual(
-			inFedOrder(["maintenance stats", "dashboard chart"]),
-		);
+		expect(invalidatedNames(queryClient)).toEqual(["dashboard chart"]);
 	});
 
 	// Review cycle 5: the edit form sends the unit on every save; the hook
@@ -519,16 +586,22 @@ describe("a maintenance write invalidates the expense readers it changes", () =>
 		}
 
 		it("an unchanged unit leaves the expense readers alone", async () => {
-			expect(invalidatedNames(await updateCached(UNIT_ID))).toEqual(
-				inFedOrder(["maintenance stats", "dashboard chart"]),
-			);
+			expect(invalidatedNames(await updateCached(UNIT_ID))).toEqual([
+				"dashboard chart",
+			]);
 		});
 
 		it("a new unit refreshes every expense-fed query", async () => {
 			const queryClient = await updateCached(OTHER_REQUEST);
 			expect(invalidatedAfterWrite(queryClient)).toEqual({
 				stale: [],
-				unrelated: false,
+				unrelated: [
+					"maintenance list",
+					"maintenance stats",
+					"maintenance status history",
+					"dashboard page data",
+					"collection rate",
+				],
 			});
 		});
 	});
@@ -542,9 +615,7 @@ describe("a maintenance write invalidates the expense readers it changes", () =>
 			id: REQUEST,
 			data: { vendor_id: null },
 		});
-		expect(invalidatedNames(queryClient)).toEqual(
-			inFedOrder(["maintenance stats", "dashboard chart"]),
-		);
+		expect(invalidatedNames(queryClient)).toEqual(["dashboard chart"]);
 	});
 });
 
@@ -562,7 +633,7 @@ describe("a recurring expense write invalidates every expense-fed query", () => 
 		});
 		expect(invalidatedAfterWrite(queryClient)).toEqual({
 			stale: [],
-			unrelated: false,
+			unrelated: [],
 		});
 	});
 
@@ -582,7 +653,7 @@ describe("a recurring expense write invalidates every expense-fed query", () => 
 		});
 		expect(invalidatedAfterWrite(queryClient)).toEqual({
 			stale: [],
-			unrelated: false,
+			unrelated: [],
 		});
 	});
 
@@ -594,7 +665,7 @@ describe("a recurring expense write invalidates every expense-fed query", () => 
 		await result.current.mutateAsync(EXPENSE);
 		expect(invalidatedAfterWrite(queryClient)).toEqual({
 			stale: [],
-			unrelated: false,
+			unrelated: [],
 		});
 	});
 });
@@ -608,12 +679,14 @@ const EXPENSE_READ =
  * expense-keys' lists (and expense-recurrence-keys' rules, which read
  * `expense_recurrences`, not this table) under `expenseKeys.all` and its tax documents under
  * `financialKeys.all`; financial-keys under `financialKeys.all`;
- * maintenance-keys' Expenses card under `maintenanceQueries.all()`;
- * property-keys' Performance card under `propertyQueries.details()`;
+ * maintenance-keys' Expenses card under `maintenanceQueries.expenseCards()`;
+ * property-keys' Performance card under `propertyQueries.performances()`;
  * property-performance-mappers (read by the report and analytics queries)
- * and report-analytics-keys under `reportKeys.all` and
- * `analyticsQueries.all()`; use-analytics under `analyticsQueries.all()`;
- * use-owner-dashboard-financial under `ownerDashboardKeys.all`.
+ * and report-analytics-keys under the financial, property, maintenance and
+ * year-end report prefixes (`reportKeys.financialReports()` …) and the
+ * analytics page prefixes; use-analytics under `analyticsQueries.financial()`,
+ * `lease()`, `maintenance()`, `overview()` and `propertyPerformance()`;
+ * use-owner-dashboard-financial under `ownerDashboardKeys.financial.charts()`.
  * expense-mutation-options is the writer: it reads the table only to return
  * the new row's id.
  */

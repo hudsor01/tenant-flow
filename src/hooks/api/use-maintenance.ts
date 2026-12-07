@@ -120,8 +120,8 @@ function requestQueryKeys(id: string): ReadonlyArray<readonly unknown[]> {
  * cascade with it (`expenses_maintenance_request_id_fkey`), so every expense
  * reader refreshes too (`expenseFanout`). The deleted request's own queries
  * are removed first (`removeDetail` runs before the invalidation), so the
- * fan-out's `maintenanceQueries.all()` does not refetch them (66.4-22 review
- * cycle 4). The detail page and the table's row action both delete through
+ * fan-out's `maintenanceQueries.expenseCards()` does not refetch its
+ * Expenses card (66.4-22 review cycle 4). The detail page and the table's row action both delete through
  * this hook.
  */
 export function useDeleteMaintenanceRequest() {
