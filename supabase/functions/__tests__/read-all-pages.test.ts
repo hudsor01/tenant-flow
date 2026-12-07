@@ -9,7 +9,10 @@
  * before it was deleted.
  */
 import { describe, expect, it, vi } from "vitest";
+import { readdirSync, readFileSync } from "node:fs";
+import { join, relative } from "node:path";
 import {
+	compareUuids,
 	type PageRead,
 	POSTGREST_MAX_ROWS,
 	readAllPages,
@@ -203,5 +206,43 @@ describe("readAllPagesOrEnd", () => {
 		await expect(
 			readAllPagesOrEnd<Row, never>(async () => ({ rows: [] }), 0),
 		).rejects.toBeInstanceOf(RangeError);
+	});
+});
+
+// 66.4-22 review cycle 5: one uuid comparator, Postgres's byte order, for
+// every client sort that ties on an id.
+describe("compareUuids", () => {
+	it("orders uuids as Postgres does: by their text's code units", () => {
+		const ids = [id(10), id(2), id(255), id(2)];
+		expect([...ids].sort(compareUuids)).toEqual([
+			id(2),
+			id(2),
+			id(10),
+			id(255),
+		]);
+		expect(compareUuids(id(1), id(1))).toBe(0);
+		expect(compareUuids(id(1), id(2))).toBe(-1);
+		expect(compareUuids(id(2), id(1))).toBe(1);
+		// Where a locale order differs, the bytes win.
+		expect(compareUuids("A1", "a0")).toBe(-1);
+		expect("A1".localeCompare("a0")).toBeGreaterThan(0);
+	});
+
+	it("is the only id order in src/hooks/api: no localeCompare on an id", () => {
+		const files = (dir: string): string[] =>
+			readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+				const path = join(dir, entry.name);
+				if (entry.isDirectory()) return files(path);
+				return /\.tsx?$/.test(entry.name) ? [path] : [];
+			});
+		const offenders = files(join(process.cwd(), "src/hooks/api")).filter(
+			(file) =>
+				/\b(?:id|[a-z]+_id)\.localeCompare\(/.test(
+					readFileSync(file, "utf8"),
+				),
+		);
+		expect(offenders.map((file) => relative(process.cwd(), file))).toEqual(
+			[],
+		);
 	});
 });

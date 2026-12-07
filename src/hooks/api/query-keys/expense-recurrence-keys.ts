@@ -50,6 +50,7 @@ import type { PropertyStatus } from "#types/core";
 import type { Database, Tables } from "#types/supabase";
 import type { ExpenseCategory } from "../../../../supabase/functions/_shared/expense-categories";
 import {
+	compareUuids,
 	POSTGREST_MAX_ROWS,
 	readAllPages,
 } from "../../../../supabase/functions/_shared/read-all-pages";
@@ -185,7 +186,11 @@ export function recurrenceStatus(rule: ExpenseRecurrenceRow): RecurrenceStatus {
 	return "live";
 }
 
-/** UI-13: live rules by next date, then the rest by most recent change. */
+/**
+ * UI-13: live rules by next date, then the rest by most recent change; a tie
+ * by id in Postgres's order for uuids (`compareUuids`), as the expense lists
+ * break theirs.
+ */
 function compareRules(a: ExpenseRecurrenceRow, b: ExpenseRecurrenceRow) {
 	const aLive = recurrenceStatus(a) === "live";
 	const bLive = recurrenceStatus(b) === "live";
@@ -193,7 +198,7 @@ function compareRules(a: ExpenseRecurrenceRow, b: ExpenseRecurrenceRow) {
 	const byDate = aLive
 		? a.next_due_date.localeCompare(b.next_due_date)
 		: Date.parse(b.updated_at) - Date.parse(a.updated_at);
-	return byDate === 0 ? a.id.localeCompare(b.id) : byDate;
+	return byDate === 0 ? compareUuids(a.id, b.id) : byDate;
 }
 
 export const expenseRecurrenceQueries = {

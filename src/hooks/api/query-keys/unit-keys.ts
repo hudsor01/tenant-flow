@@ -22,6 +22,7 @@ import type { UnitInput, UnitUpdateInput } from "#lib/validation/units";
 import type { PaginatedResponse } from "#types/api-contracts";
 import type { Unit } from "#types/core";
 import type { UnitStats } from "#types/stats";
+import { compareUuids } from "../../../../supabase/functions/_shared/read-all-pages";
 import { propertyReportName } from "../../../../supabase/functions/_shared/tax-year-reports";
 import { mutationKeys } from "../mutation-keys";
 import { mapUnitStats } from "./unit-mappers";
@@ -110,7 +111,7 @@ function byUnitNumber<Row extends Pick<Unit, "unit_number">>(
 function compareUnitListRows(a: UnitListRow, b: UnitListRow): number {
 	return (
 		compareUnitNumbers(a.propertyName, b.propertyName) ||
-		a.property_id.localeCompare(b.property_id) ||
+		compareUuids(a.property_id, b.property_id) ||
 		compareUnitNumbers(a.unit_number, b.unit_number)
 	);
 }

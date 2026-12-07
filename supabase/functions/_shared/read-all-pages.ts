@@ -39,6 +39,19 @@
  * it out. `readAllPages` is that read with no early end.
  */
 
+/**
+ * Two uuids in Postgres's order for them: byte by byte, which for the
+ * lower-case hex-and-hyphen text PostgREST returns is the order of its UTF-16
+ * code units, so they compare as plain strings. Never `localeCompare`, which
+ * may weigh the hyphens or the letters differently from Postgres. Every
+ * client sort that ties on an id (the expense lists, the recurring rules, the
+ * units, the property performance rows) breaks the tie with it, the order the
+ * keyset cursor above walks.
+ */
+export function compareUuids(a: string, b: string): number {
+	return a === b ? 0 : a < b ? -1 : 1;
+}
+
 /** PostgREST's `max_rows`: one read returns at most this many rows. */
 export const POSTGREST_MAX_ROWS = 1000;
 

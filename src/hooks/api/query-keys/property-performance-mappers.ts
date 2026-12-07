@@ -23,6 +23,7 @@ import { createClient } from "#lib/supabase/client";
 import type { DateWindow } from "#types/analytics";
 import type { Database } from "#types/supabase";
 import {
+	compareUuids,
 	POSTGREST_MAX_ROWS,
 	readAllPagesOrEnd,
 } from "../../../../supabase/functions/_shared/read-all-pages";
@@ -168,7 +169,7 @@ function compareMostRecentlyUpdated(
 		const byUpdate = Date.parse(b.updated_at) - Date.parse(a.updated_at);
 		if (byUpdate !== 0 && !Number.isNaN(byUpdate)) return byUpdate;
 	}
-	return a.id === b.id ? 0 : a.id < b.id ? -1 : 1;
+	return compareUuids(a.id, b.id);
 }
 
 /** Each property's counted units: all of them, and the occupied ones. */

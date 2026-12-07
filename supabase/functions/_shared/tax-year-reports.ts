@@ -198,6 +198,7 @@ export function comparePropertyPerformanceRows(a: unknown, b: unknown): number {
 	};
 	const byName = name(a).localeCompare(name(b), "en-US");
 	if (byName !== 0) return byName;
+	// `compareUuids`'s order, inline: this module imports no value.
 	const idA = id(a);
 	const idB = id(b);
 	return idA === idB ? 0 : idA < idB ? -1 : 1;

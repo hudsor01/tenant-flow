@@ -7,6 +7,7 @@ import type { ExpenseRecord, PropertyStatus } from "#types/core";
 import type { TaxDocumentsResult } from "#types/financial-statements";
 import type { ExpenseCategory } from "../../../../supabase/functions/_shared/expense-categories";
 import {
+	compareUuids,
 	POSTGREST_MAX_ROWS,
 	readAllPages,
 } from "../../../../supabase/functions/_shared/read-all-pages";
@@ -127,9 +128,8 @@ export type ExpenseCardRow = Pick<
 
 /**
  * Newest first, as every expense list shows them: by date, then by id, the
- * order the server-side reads use (`expense_date desc, id desc`). Ids are
- * uuids, whose text order is Postgres's order for them, so they compare as
- * strings (not `localeCompare`, which may weigh the hyphens differently).
+ * order the server-side reads use (`expense_date desc, id desc`), the ids in
+ * Postgres's order for uuids (`compareUuids`).
  */
 export function compareExpensesNewestFirst(
 	a: Pick<ExpenseRow, "expense_date" | "id">,
@@ -138,7 +138,7 @@ export function compareExpensesNewestFirst(
 	if (a.expense_date !== b.expense_date) {
 		return a.expense_date < b.expense_date ? 1 : -1;
 	}
-	return a.id === b.id ? 0 : a.id < b.id ? 1 : -1;
+	return compareUuids(b.id, a.id);
 }
 
 /**

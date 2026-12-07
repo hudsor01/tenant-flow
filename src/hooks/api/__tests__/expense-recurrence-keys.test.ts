@@ -197,6 +197,26 @@ describe("expenseRecurrenceQueries.list", () => {
 		expect(rows[0]?.unit_number).toBe("2B");
 	});
 
+	// 66.4-22 review cycle 5: a tie breaks by id in Postgres's byte order
+	// (compareUuids), the order the expense lists use, never localeCompare,
+	// which puts "a0" before "A1" where the bytes put "A1" first.
+	it("breaks a tie by id in byte order, as the expense lists do", async () => {
+		mockFrom.mockReturnValue(
+			createQueryChain({
+				data: [
+					rawRule({ id: "A1", next_due_date: "2026-12-05" }),
+					rawRule({ id: "a0", next_due_date: "2026-12-05" }),
+				],
+				error: null,
+			}),
+		);
+
+		const rows = await client().query(expenseRecurrenceQueries.list());
+
+		expect(rows.map((r) => r.id)).toEqual(["A1", "a0"]);
+		expect("a0".localeCompare("A1")).toBeLessThan(0);
+	});
+
 	// 66.4-22 review cycle 2, finding 8: the list's order is the client's, so a
 	// server cut by another order dropped the wrong rules. Every page is read
 	// and the full set sorted: the newest change, on the second page, leads
