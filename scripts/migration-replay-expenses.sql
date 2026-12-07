@@ -40,6 +40,10 @@
 --      fills; no entry moves after its rule's last date, whatever the rule's
 --      state; and a rule's last date cannot fall before an entry's date
 --      either (an entry the owner moved, a soft-deleted one included).
+--   M9 _expense_recurrence_bounds.sql: the two date limits move into
+--      helpers the triggers call (expense_recurrence_running,
+--      expense_recurrence_latest_entry_date), and the owner RPC
+--      get_expense_recurrence_bounds returns them for one rule.
 --
 -- Inside one transaction it rolls back:
 --   - as owner A (authenticated): a property expense with no request; the
@@ -110,6 +114,10 @@
 --     as A, last dates against an entry moved to the day before the next
 --     due date (between the last occurrence and it, on it, and again after
 --     soft-deleting it) and against an entry moved earlier;
+--   - M9: as A, the bounds of a running, a stopped (with and without a last
+--     date), an ended and a not-yet-started rule, an entry moved to the
+--     running rule's limit and one day past it, last dates against the moved
+--     entry, a missing id; as B, A's rule; with no user, any rule;
 --   - as postgres: EXECUTE for PUBLIC, anon, authenticated and service_role
 --     on every new function;
 --   - the readers: as A, each reader before and after one whole-property,
@@ -142,10 +150,11 @@
 -- local stack's default privileges grant EXECUTE on each new public function
 -- to anon, authenticated and service_role, and the migrations revoke only
 -- PUBLIC, anon and authenticated (granting authenticated back on
--- create_expense_recurrence). Production has no function default privileges,
--- so there create_expense_recurrence and the trigger functions carry no
--- service_role grant and generate_recurring_expenses carries only its explicit
--- one.
+-- create_expense_recurrence and get_expense_recurrence_bounds). Production has
+-- no function default privileges, so there create_expense_recurrence,
+-- get_expense_recurrence_bounds, the M9 helpers and the trigger functions carry
+-- no service_role grant and generate_recurring_expenses carries only its
+-- explicit one.
 --
 -- Pure ASCII.
 
@@ -2320,6 +2329,171 @@ end
 $$;
 
 -- -----------------------------------------------------------------------------
+-- M9 _expense_recurrence_bounds.sql, as owner A: the date limits the RPC hands
+-- the form, against the refusals the triggers make
+-- -----------------------------------------------------------------------------
+select set_config('request.jwt.claims', json_build_object('sub', :'owner_a', 'role', 'authenticated')::text, true) as ignored \gset
+set local role authenticated;
+
+do $$
+declare
+  v_owner_a    constant text := current_setting('replay.owner_a');
+  v_owner_b    constant text := current_setting('replay.owner_b');
+  v_pa11       constant uuid := 'e4000000-0000-4000-8001-00000000a011';
+  v_two_back   date := date_trunc('month', current_date - interval '2 months')::date;
+  v_one_back   date := date_trunc('month', current_date - interval '1 month')::date;
+  v_this       date := date_trunc('month', current_date)::date;
+  v_next       date := date_trunc('month', current_date + interval '1 month')::date;
+  v_running    uuid;
+  v_stop_end   uuid;
+  v_stop_open  uuid;
+  v_ended      uuid;
+  v_future     uuid;
+  v_run        jsonb;
+  v_moved      jsonb;
+  v_last       jsonb;
+  v_open       jsonb;
+  v_end        jsonb;
+  v_fut        jsonb;
+  v_missing    jsonb;
+  v_other      jsonb;
+  v_at_bound   text;
+  v_past_bound text;
+  v_end_before text;
+  v_end_on     text;
+  v_no_auth    text;
+  v_no_auth_msg text;
+begin
+  -- recurrence-bounds: get_expense_recurrence_bounds reads the helpers the
+  -- triggers read, so its limits are the refusals'. A running monthly rule
+  -- from two months back (this month's entry added, next due next month's
+  -- first): entry_bound next_entry, entry_latest_date the day before the next
+  -- due date, entry_bound_date the next due date, latest_entry_date this
+  -- month's occurrence. An entry moved to entry_latest_date is accepted and
+  -- one day later refused (22023); latest_entry_date then reads the moved
+  -- date, a last date the day before it is refused (22023) and on it is
+  -- accepted. A stopped rule with a last date bounds by it (last_date); a
+  -- stopped rule without one bounds nothing (nulls); an ended rule bounds by
+  -- its last date; a rule that has added nothing has no latest_entry_date.
+  -- Another owner's rule and a missing id answer null; no session is refused
+  -- (42501, 'Access denied').
+  begin
+    v_running := public.create_expense_recurrence(v_pa11, null, 'utilities', 'Bounds Running Co', 25, null,
+      'monthly', v_two_back, null, current_date);
+    v_run := public.get_expense_recurrence_bounds(v_running);
+    begin
+      update public.expenses set expense_date = (v_run->>'entry_latest_date')::date
+       where recurrence_id = v_running and expense_date = v_this;
+      v_at_bound := '00000';
+    exception when others then
+      v_at_bound := SQLSTATE;
+    end;
+    begin
+      update public.expenses set expense_date = (v_run->>'entry_latest_date')::date + 1
+       where recurrence_id = v_running and expense_date = (v_run->>'entry_latest_date')::date;
+      v_past_bound := '00000';
+    exception when others then
+      v_past_bound := SQLSTATE;
+    end;
+    v_moved := public.get_expense_recurrence_bounds(v_running);
+    begin
+      update public.expense_recurrences set end_date = (v_moved->>'latest_entry_date')::date - 1
+       where id = v_running;
+      v_end_before := '00000';
+    exception when others then
+      v_end_before := SQLSTATE;
+    end;
+    begin
+      update public.expense_recurrences set end_date = (v_moved->>'latest_entry_date')::date
+       where id = v_running;
+      v_end_on := '00000';
+    exception when others then
+      v_end_on := SQLSTATE;
+    end;
+
+    v_stop_end := public.create_expense_recurrence(v_pa11, null, 'utilities', 'Bounds Stopped End Co', 25, null,
+      'monthly', v_one_back, v_next + 60, current_date);
+    update public.expense_recurrences set active = false where id = v_stop_end;
+    v_last := public.get_expense_recurrence_bounds(v_stop_end);
+
+    v_stop_open := public.create_expense_recurrence(v_pa11, null, 'utilities', 'Bounds Stopped Open Co', 25, null,
+      'monthly', v_one_back, null, current_date);
+    update public.expense_recurrences set active = false where id = v_stop_open;
+    v_open := public.get_expense_recurrence_bounds(v_stop_open);
+
+    v_ended := public.create_expense_recurrence(v_pa11, null, 'utilities', 'Bounds Ended Co', 25, null,
+      'monthly', v_one_back, v_this, current_date);
+    v_end := public.get_expense_recurrence_bounds(v_ended);
+
+    v_future := public.create_expense_recurrence(v_pa11, null, 'utilities', 'Bounds Future Co', 25, null,
+      'monthly', v_next, null, current_date);
+    v_fut := public.get_expense_recurrence_bounds(v_future);
+
+    v_missing := public.get_expense_recurrence_bounds('e4000000-0000-4000-8008-00000000f999');
+
+    perform set_config('request.jwt.claims',
+      json_build_object('sub', v_owner_b, 'role', 'authenticated')::text, true);
+    v_other := public.get_expense_recurrence_bounds(v_stop_end);
+    perform set_config('request.jwt.claims', json_build_object('role', 'authenticated')::text, true);
+    begin
+      perform public.get_expense_recurrence_bounds(v_stop_end);
+      v_no_auth := '00000';
+      v_no_auth_msg := null;
+    exception when others then
+      v_no_auth := SQLSTATE;
+      v_no_auth_msg := SQLERRM;
+    end;
+    perform set_config('request.jwt.claims',
+      json_build_object('sub', v_owner_a, 'role', 'authenticated')::text, true);
+
+    insert into replay_expenses values ('recurrence-bounds', jsonb_build_object(
+      'state', '00000',
+      'keys', (select string_agg(k, ',' order by k) from jsonb_object_keys(v_run) k),
+      'running_bound', v_run->>'entry_bound',
+      'running_latest_is_eve', (v_run->>'entry_latest_date')::date = v_next - 1,
+      'running_bound_date_is_next', (v_run->>'entry_bound_date')::date = v_next,
+      'running_latest_entry_is_occurrence', (v_run->>'latest_entry_date')::date = v_this,
+      'entry_at_bound_state', v_at_bound,
+      'entry_past_bound_state', v_past_bound,
+      'moved_latest_entry_is_moved', (v_moved->>'latest_entry_date')::date = v_next - 1,
+      'end_before_latest_state', v_end_before,
+      'end_on_latest_state', v_end_on,
+      'stopped_end_bound', v_last->>'entry_bound',
+      'stopped_end_latest_is_end', (v_last->>'entry_latest_date')::date = v_next + 60,
+      'stopped_end_bound_date_is_end', (v_last->>'entry_bound_date')::date = v_next + 60,
+      'stopped_open_bound', jsonb_typeof(v_open->'entry_bound'),
+      'stopped_open_latest', jsonb_typeof(v_open->'entry_latest_date'),
+      'stopped_open_bound_date', jsonb_typeof(v_open->'entry_bound_date'),
+      'stopped_open_latest_entry_is_occurrence', (v_open->>'latest_entry_date')::date = v_this,
+      'ended_bound', v_end->>'entry_bound',
+      'ended_latest_is_end', (v_end->>'entry_latest_date')::date = v_this,
+      'ended_bound_date_is_end', (v_end->>'entry_bound_date')::date = v_this,
+      'future_bound', v_fut->>'entry_bound',
+      'future_latest_is_eve', (v_fut->>'entry_latest_date')::date = v_next - 1,
+      'future_latest_entry', jsonb_typeof(v_fut->'latest_entry_date'),
+      'missing_is_null', v_missing is null,
+      'other_owner_is_null', v_other is null,
+      'no_auth_state', v_no_auth,
+      'no_auth_message', v_no_auth_msg));
+  exception when others then
+    insert into replay_expenses values ('recurrence-bounds', jsonb_build_object(
+      'state', SQLSTATE, 'keys', null, 'running_bound', null, 'running_latest_is_eve', null,
+      'running_bound_date_is_next', null, 'running_latest_entry_is_occurrence', null,
+      'entry_at_bound_state', null, 'entry_past_bound_state', null, 'moved_latest_entry_is_moved', null,
+      'end_before_latest_state', null, 'end_on_latest_state', null, 'stopped_end_bound', null,
+      'stopped_end_latest_is_end', null, 'stopped_end_bound_date_is_end', null,
+      'stopped_open_bound', null, 'stopped_open_latest', null, 'stopped_open_bound_date', null,
+      'stopped_open_latest_entry_is_occurrence', null, 'ended_bound', null, 'ended_latest_is_end', null,
+      'ended_bound_date_is_end', null, 'future_bound', null, 'future_latest_is_eve', null,
+      'future_latest_entry', null, 'missing_is_null', null, 'other_owner_is_null', null,
+      'no_auth_state', null, 'no_auth_message', null));
+  end;
+end
+$$;
+
+reset role;
+
+-- -----------------------------------------------------------------------------
 -- The catalog (as postgres): EXECUTE on every new function
 -- -----------------------------------------------------------------------------
 insert into replay_expenses
@@ -2343,7 +2517,10 @@ from (values
   ('propagate_unit_property_to_expenses', 'public.propagate_unit_property_to_expenses()'),
   ('stop_expense_recurrences_on_property_delete', 'public.stop_expense_recurrences_on_property_delete()'),
   ('stop_expense_recurrences_on_unit_delete', 'public.stop_expense_recurrences_on_unit_delete()'),
-  ('expenses_check_recurrence_writer', 'public.expenses_check_recurrence_writer()')
+  ('expenses_check_recurrence_writer', 'public.expenses_check_recurrence_writer()'),
+  ('expense_recurrence_running', 'public.expense_recurrence_running(boolean,date,date)'),
+  ('expense_recurrence_latest_entry_date', 'public.expense_recurrence_latest_entry_date(uuid,date,text,date)'),
+  ('get_expense_recurrence_bounds', 'public.get_expense_recurrence_bounds(uuid)')
 ) as s(name, sig);
 
 -- -----------------------------------------------------------------------------

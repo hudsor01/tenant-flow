@@ -3565,7 +3565,7 @@ function refusedWrite(
 
 /**
  * What scripts/migration-replay-expenses.sql prints on a chain that carries
- * the eight expense migrations. Written out by hand rather than built from
+ * the nine expense migrations. Written out by hand rather than built from
  * EXPECTED_EXPENSES, so a changed expectation fails here.
  */
 const REPLAYED_EXPENSES: Readonly<Record<string, unknown>> = {
@@ -3896,6 +3896,36 @@ const REPLAYED_EXPENSES: Readonly<Record<string, unknown>> = {
 		later_state: "22023",
 		back_state: "00000",
 	},
+	"recurrence-bounds": {
+		keys: "entry_bound,entry_bound_date,entry_latest_date,latest_entry_date",
+		state: "00000",
+		ended_bound: "last_date",
+		future_bound: "next_entry",
+		no_auth_state: "42501",
+		running_bound: "next_entry",
+		missing_is_null: true,
+		no_auth_message: "Access denied",
+		stopped_end_bound: "last_date",
+		stopped_open_bound: "null",
+		end_on_latest_state: "00000",
+		ended_latest_is_end: true,
+		future_latest_entry: "null",
+		other_owner_is_null: true,
+		stopped_open_latest: "null",
+		entry_at_bound_state: "00000",
+		future_latest_is_eve: true,
+		running_latest_is_eve: true,
+		entry_past_bound_state: "22023",
+		end_before_latest_state: "22023",
+		ended_bound_date_is_end: true,
+		stopped_open_bound_date: "null",
+		stopped_end_latest_is_end: true,
+		running_bound_date_is_next: true,
+		moved_latest_entry_is_moved: true,
+		stopped_end_bound_date_is_end: true,
+		running_latest_entry_is_occurrence: true,
+		stopped_open_latest_entry_is_occurrence: true,
+	},
 	"privileges-create_expense_recurrence": replayedExecute(true),
 	"privileges-generate_recurring_expenses": replayedExecute(false),
 	"privileges-expenses_derive_and_check": replayedExecute(false),
@@ -3908,6 +3938,9 @@ const REPLAYED_EXPENSES: Readonly<Record<string, unknown>> = {
 		replayedExecute(false),
 	"privileges-stop_expense_recurrences_on_unit_delete": replayedExecute(false),
 	"privileges-expenses_check_recurrence_writer": replayedExecute(false),
+	"privileges-expense_recurrence_running": replayedExecute(false),
+	"privileges-expense_recurrence_latest_entry_date": replayedExecute(false),
+	"privileges-get_expense_recurrence_bounds": replayedExecute(true),
 	"readers-once": {
 		state: "00000",
 		summary_total: 1305,

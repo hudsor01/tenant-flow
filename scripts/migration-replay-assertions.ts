@@ -2700,10 +2700,10 @@ function refusedExpenseWrite(
 
 /**
  * What scripts/migration-replay-expenses.sql prints for each label, on a chain
- * that carries the eight expense migrations (_expenses_any_property_cost,
+ * that carries the nine expense migrations (_expenses_any_property_cost,
  * _expense_recurrences, _expense_receipts, _expense_readers,
  * _expense_rule_safety, _expense_lifecycle_safety, _expense_invariants,
- * _expense_entry_date_guard).
+ * _expense_entry_date_guard, _expense_recurrence_bounds).
  *
  * The refusals name the guard that must refuse: the BEFORE trigger
  * expenses_derive_and_check (its own messages, no constraint), the policy's
@@ -2806,11 +2806,25 @@ function refusedExpenseWrite(
  * a date change and goes through, and that entry takes an edit that keeps its
  * date, is refused a later date and may move back before the next due date.
  *
+ * The M9 case (_expense_recurrence_bounds): recurrence-bounds reads
+ * get_expense_recurrence_bounds as owner A. A running rule bounds its entries
+ * by its next due date (next_entry, the day before it, the date itself) and
+ * names this month's occurrence as its latest entry; an entry moved to that
+ * day is accepted and one day later refused (22023), and with it moved there
+ * the latest entry is the moved date, a last date the day before it is
+ * refused (22023) and on it accepted: the RPC's limits are the triggers'. A
+ * stopped rule with a last date and an ended rule bound by the last date
+ * (last_date); a stopped rule without one bounds nothing (all three null) and
+ * still names its occurrence; a rule that has added nothing has no latest
+ * entry. A missing id and owner B reading A's rule answer null; a session with
+ * no user is refused (42501, "Access denied").
+ *
  * Privileges as the replayed stack grants them (localDayExecute): service_role
  * is true on every new function because the local stack's default privileges
- * grant it and no migration revokes it. In production create_expense_recurrence
- * and the trigger functions carry no service_role grant;
- * generate_recurring_expenses carries only service_role's.
+ * grant it and no migration revokes it. In production create_expense_recurrence,
+ * get_expense_recurrence_bounds, the two M9 helpers and the trigger functions
+ * carry no service_role grant; generate_recurring_expenses carries only
+ * service_role's.
  */
 const EXPECTED_EXPENSES: Readonly<
 	Record<string, Readonly<Record<string, number | boolean | string | null>>>
@@ -3138,6 +3152,36 @@ const EXPECTED_EXPENSES: Readonly<
 		later_state: "22023",
 		back_state: "00000",
 	},
+	"recurrence-bounds": {
+		state: "00000",
+		keys: "entry_bound,entry_bound_date,entry_latest_date,latest_entry_date",
+		running_bound: "next_entry",
+		running_latest_is_eve: true,
+		running_bound_date_is_next: true,
+		running_latest_entry_is_occurrence: true,
+		entry_at_bound_state: "00000",
+		entry_past_bound_state: "22023",
+		moved_latest_entry_is_moved: true,
+		end_before_latest_state: "22023",
+		end_on_latest_state: "00000",
+		stopped_end_bound: "last_date",
+		stopped_end_latest_is_end: true,
+		stopped_end_bound_date_is_end: true,
+		stopped_open_bound: "null",
+		stopped_open_latest: "null",
+		stopped_open_bound_date: "null",
+		stopped_open_latest_entry_is_occurrence: true,
+		ended_bound: "last_date",
+		ended_latest_is_end: true,
+		ended_bound_date_is_end: true,
+		future_bound: "next_entry",
+		future_latest_is_eve: true,
+		future_latest_entry: "null",
+		missing_is_null: true,
+		other_owner_is_null: true,
+		no_auth_state: "42501",
+		no_auth_message: "Access denied",
+	},
 	"privileges-create_expense_recurrence": localDayExecute(true),
 	"privileges-generate_recurring_expenses": localDayExecute(false),
 	"privileges-expenses_derive_and_check": localDayExecute(false),
@@ -3150,6 +3194,9 @@ const EXPECTED_EXPENSES: Readonly<
 		localDayExecute(false),
 	"privileges-stop_expense_recurrences_on_unit_delete": localDayExecute(false),
 	"privileges-expenses_check_recurrence_writer": localDayExecute(false),
+	"privileges-expense_recurrence_running": localDayExecute(false),
+	"privileges-expense_recurrence_latest_entry_date": localDayExecute(false),
+	"privileges-get_expense_recurrence_bounds": localDayExecute(true),
 	"readers-once": {
 		state: "00000",
 		summary_total: 1305,
@@ -3171,7 +3218,7 @@ function isPositiveCount(value: unknown): boolean {
 }
 
 /**
- * The eight expense migrations must let an owner record any property cost,
+ * The nine expense migrations must let an owner record any property cost,
  * keep every owner to its own rows, generate recurring entries when due and
  * never again, attach receipts, and count each cost once in every reader.
  *
@@ -3253,12 +3300,12 @@ export function assertExpenses(raw: string): AssertionResult {
 	if (expensesMismatches.length > 0) {
 		return {
 			ok: false,
-			message: `the expense migrations do not behave as phase 66.4 requires (_expenses_any_property_cost, _expense_recurrences, _expense_receipts, _expense_readers, _expense_rule_safety, _expense_lifecycle_safety, _expense_invariants, _expense_entry_date_guard). EXPECTED_EXPENSES in scripts/migration-replay-assertions.ts gives each case's outcome; fix the migration (or, if the fixture changed, both files together), not this check.\n${expensesMismatches.join("\n")}`,
+			message: `the expense migrations do not behave as phase 66.4 requires (_expenses_any_property_cost, _expense_recurrences, _expense_receipts, _expense_readers, _expense_rule_safety, _expense_lifecycle_safety, _expense_invariants, _expense_entry_date_guard, _expense_recurrence_bounds). EXPECTED_EXPENSES in scripts/migration-replay-assertions.ts gives each case's outcome; fix the migration (or, if the fixture changed, both files together), not this check.\n${expensesMismatches.join("\n")}`,
 		};
 	}
 	return {
 		ok: true,
 		message:
-			"an authenticated owner records a property expense with no request, and the deployed client's maintenance insert is derived (owner, property, unit, category repairs); cross-owner properties, units and requests, a zero amount and an unknown category are refused by the guard meant for each; owner B can neither read, change, delete nor link to owner A's expenses, receipts or rules, and a lapsed owner is refused; a moved request moves its costs, a deleted unit keeps a whole-property cost, and a hard-deleted property takes its expenses and rules with it, and an expense or rule left without its property can still be updated but not moved to another owner's property; receipts upload under expense/<id>/ for the owner only, are charged to the owner and are cleaned up with their expense; recurrences clamp to the month's end, catch up to the owner's day within 12 months, generate when due for every owner (lapsed ones included) and never re-create a deleted entry; the client can neither insert a rule, change its schedule, restart it, extend an ended one nor run the generator; one failing rule is skipped and logged while every other rule generates; a moved unit moves its expenses and rules; soft deleting a property stops its rules for good, and so does soft or hard deleting a unit, while the generator skips and the rule check refuses a live rule on a soft-deleted unit; a default document category cannot be deleted, unmarked or renamed; a rule's last date cannot fall before an entry it added, an entry keeps the property and unit it was added at (moving only with its unit, clearing its unit only when the unit is deleted) and takes no maintenance request, and only the recurring expense itself links an entry to it, and an entry of a live rule never takes a date its rule still adds, no entry is ever dated after its rule's last date, whichever side moves; each reader counts a property expense once, maintenance spend not at all, and a lease only its unit's costs; every new function's EXECUTE grants are as written",
+			"an authenticated owner records a property expense with no request, and the deployed client's maintenance insert is derived (owner, property, unit, category repairs); cross-owner properties, units and requests, a zero amount and an unknown category are refused by the guard meant for each; owner B can neither read, change, delete nor link to owner A's expenses, receipts or rules, and a lapsed owner is refused; a moved request moves its costs, a deleted unit keeps a whole-property cost, and a hard-deleted property takes its expenses and rules with it, and an expense or rule left without its property can still be updated but not moved to another owner's property; receipts upload under expense/<id>/ for the owner only, are charged to the owner and are cleaned up with their expense; recurrences clamp to the month's end, catch up to the owner's day within 12 months, generate when due for every owner (lapsed ones included) and never re-create a deleted entry; the client can neither insert a rule, change its schedule, restart it, extend an ended one nor run the generator; one failing rule is skipped and logged while every other rule generates; a moved unit moves its expenses and rules; soft deleting a property stops its rules for good, and so does soft or hard deleting a unit, while the generator skips and the rule check refuses a live rule on a soft-deleted unit; a default document category cannot be deleted, unmarked or renamed; a rule's last date cannot fall before an entry it added, an entry keeps the property and unit it was added at (moving only with its unit, clearing its unit only when the unit is deleted) and takes no maintenance request, and only the recurring expense itself links an entry to it, and an entry of a live rule never takes a date its rule still adds, no entry is ever dated after its rule's last date, whichever side moves, and the owner reads a rule's date limits from the same helpers the triggers refuse by; each reader counts a property expense once, maintenance spend not at all, and a lease only its unit's costs; every new function's EXECUTE grants are as written",
 	};
 }

@@ -261,6 +261,10 @@ describe("RPC auth isolation — cross-user access denied", () => {
 	// the body raises 42501 'Access denied' when that is null or when the
 	// property is not the caller's. EXECUTE is granted to authenticated only,
 	// so an anonymous caller never reaches the body.
+	//
+	// get_expense_recurrence_bounds (migration `_expense_recurrence_bounds`)
+	// reads the caller's rule only: another owner's rule id answers null, as a
+	// missing one does, and EXECUTE is authenticated-only.
 	// ---------------------------------------------------------------------------
 
 	describe("create_expense_recurrence", () => {
@@ -268,6 +272,8 @@ describe("RPC auth isolation — cross-user access denied", () => {
 		let propertyA: { id: string } | null = null;
 		// Rules a regressed guard would let B create; deleted in afterAll.
 		const leakedRuleIdsB: string[] = [];
+		// Owner A's rule for the bounds checks; deleted in afterAll.
+		let ruleIdA: string | null = null;
 
 		function nextMonthFirstYmd(): string {
 			const now = new Date();
@@ -317,6 +323,8 @@ describe("RPC auth isolation — cross-user access denied", () => {
 		afterAll(async () => {
 			for (const id of leakedRuleIdsB)
 				await clientB.from("expense_recurrences").delete().eq("id", id);
+			if (ruleIdA)
+				await clientA.from("expense_recurrences").delete().eq("id", ruleIdA);
 			if (propertyA)
 				await clientA.from("properties").delete().eq("id", propertyA.id);
 		});
@@ -337,6 +345,48 @@ describe("RPC auth isolation — cross-user access denied", () => {
 			const { data, error } = await anonClient.rpc(
 				"create_expense_recurrence",
 				ruleArgs(propertyA!.id),
+			);
+			expect(data).toBeNull();
+			expect(error).not.toBeNull();
+			expect(REVOKED_CODES).toContain(error!.code);
+		});
+
+		it("get_expense_recurrence_bounds: owner A reads its own rule's limits", async () => {
+			// A future first date: the rule adds nothing, so it is running with
+			// its first date as its next one and has no latest entry.
+			const created = await clientA.rpc(
+				"create_expense_recurrence",
+				ruleArgs(propertyA!.id),
+			);
+			expect(created.error).toBeNull();
+			expect(typeof created.data).toBe("string");
+			ruleIdA = created.data as string;
+			const { data, error } = await clientA.rpc(
+				"get_expense_recurrence_bounds",
+				{ p_recurrence_id: ruleIdA },
+			);
+			expect(error).toBeNull();
+			expect(data).toMatchObject({
+				entry_bound: "next_entry",
+				entry_bound_date: nextMonthFirstYmd(),
+				latest_entry_date: null,
+			});
+		});
+
+		it("get_expense_recurrence_bounds: owner B gets null for owner A's rule", async () => {
+			expect(ruleIdA, "owner A's rule fixture failed").not.toBeNull();
+			const { data, error } = await clientB.rpc(
+				"get_expense_recurrence_bounds",
+				{ p_recurrence_id: ruleIdA },
+			);
+			expect(error).toBeNull();
+			expect(data).toBeNull();
+		});
+
+		it("get_expense_recurrence_bounds: refuses an unauthenticated caller", async () => {
+			const { data, error } = await anonClient.rpc(
+				"get_expense_recurrence_bounds",
+				{ p_recurrence_id: ruleIdA ?? "00000000-0000-0000-0000-000000000000" },
 			);
 			expect(data).toBeNull();
 			expect(error).not.toBeNull();

@@ -97,9 +97,9 @@ function expensesRefusal(
 }
 
 /**
- * The expenses fixture's line on a chain that carries the eight expense
+ * The expenses fixture's line on a chain that carries the nine expense
  * migrations (see REPLAYED_EXPENSES in the assertions' tests): the values the
- * first local replay printed (66.4-12; the M5, M6, M7 and M8 labels as
+ * first local replay printed (66.4-12; the M5 to M9 labels as
  * 66.4-22's replays printed them), in the fixture's label order rather than
  * the jsonb key order Postgres prints.
  */
@@ -431,6 +431,36 @@ const EXPENSES_LINE = JSON.stringify({
 		insert_state: "00000",
 		same_date_state: "00000",
 	},
+	"recurrence-bounds": {
+		keys: "entry_bound,entry_bound_date,entry_latest_date,latest_entry_date",
+		state: "00000",
+		ended_bound: "last_date",
+		future_bound: "next_entry",
+		no_auth_state: "42501",
+		running_bound: "next_entry",
+		missing_is_null: true,
+		no_auth_message: "Access denied",
+		stopped_end_bound: "last_date",
+		stopped_open_bound: "null",
+		end_on_latest_state: "00000",
+		ended_latest_is_end: true,
+		future_latest_entry: "null",
+		other_owner_is_null: true,
+		stopped_open_latest: "null",
+		entry_at_bound_state: "00000",
+		future_latest_is_eve: true,
+		running_latest_is_eve: true,
+		entry_past_bound_state: "22023",
+		end_before_latest_state: "22023",
+		ended_bound_date_is_end: true,
+		stopped_open_bound_date: "null",
+		stopped_end_latest_is_end: true,
+		running_bound_date_is_next: true,
+		moved_latest_entry_is_moved: true,
+		stopped_end_bound_date_is_end: true,
+		running_latest_entry_is_occurrence: true,
+		stopped_open_latest_entry_is_occurrence: true,
+	},
 	"privileges-create_expense_recurrence": expensesExecute(true),
 	"privileges-generate_recurring_expenses": expensesExecute(false),
 	"privileges-expenses_derive_and_check": expensesExecute(false),
@@ -443,6 +473,9 @@ const EXPENSES_LINE = JSON.stringify({
 		expensesExecute(false),
 	"privileges-stop_expense_recurrences_on_unit_delete": expensesExecute(false),
 	"privileges-expenses_check_recurrence_writer": expensesExecute(false),
+	"privileges-expense_recurrence_running": expensesExecute(false),
+	"privileges-expense_recurrence_latest_entry_date": expensesExecute(false),
+	"privileges-get_expense_recurrence_bounds": expensesExecute(true),
 	"readers-once": {
 		state: "00000",
 		summary_total: 1305,
@@ -645,7 +678,7 @@ describe("exit codes", () => {
 		expect(out).toContain("empty local-day-and-trim output");
 	});
 
-	it("exits 0 on the expenses line the eight expense migrations should print", () => {
+	it("exits 0 on the expenses line the nine expense migrations should print", () => {
 		const { status, out } = run(["expenses"], `${EXPENSES_LINE}\n`);
 		expect(status).toBe(0);
 		expect(out).not.toContain("::error::");

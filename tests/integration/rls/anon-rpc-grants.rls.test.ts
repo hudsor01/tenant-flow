@@ -31,11 +31,17 @@
  *      RPC whose owner is auth.uid(); and on `generate_recurring_expenses`,
  *      granting service_role only -- the daily cron's generator, which writes
  *      for every owner and must never be reachable from a session.)
+ *   - the Phase 66.4 `_expense_recurrence_bounds` migration (M9)
+ *     (revoke all FROM PUBLIC, anon and authenticated on
+ *      `get_expense_recurrence_bounds`, re-granting authenticated only -- an
+ *      owner RPC that reads the caller's rule only; its two helpers carry no
+ *      client grant and are not exposed as RPCs worth probing: their callers
+ *      are SECURITY DEFINER.)
  *
  * Four contracts pinned here:
  *
- *   1. ANON cannot reach any of the 26 revoked functions (incl. is_admin after
- *      pass 3, and the two Phase 66.4 recurrence functions). PostgREST surfaces a revoked EXECUTE as 42501 in current
+ *   1. ANON cannot reach any of the 27 revoked functions (incl. is_admin after
+ *      pass 3, and the three Phase 66.4 recurrence functions). PostgREST surfaces a revoked EXECUTE as 42501 in current
  *      versions; older variants returned 42883 / PGRST202. Accept any of the
  *      three so the test pins "function is unreachable from anon", not a code.
  *
@@ -62,6 +68,10 @@
  *      recurrence functions carry the same contract: each has a service-role
  *      existence control below, and `create_expense_recurrence` also has an
  *      authenticated control that reaches its body without writing anything.
+ *      `get_expense_recurrence_bounds` has an authenticated control that
+ *      reaches its body (a null answer for an id that is no rule of the
+ *      caller), which an absent function (PGRST202) or a missing grant
+ *      (42501) cannot pass.
  *
  * The classification spreadsheet lives at
  * `.planning/anon-exec-audit/CYCLE-1.md` and is the source of truth for
@@ -138,8 +148,8 @@ function firstRowAllowed(data: unknown): unknown {
 }
 
 /**
- * Functions revoked from anon (26 total: 2 IDOR + 19 defense-in-depth + is_admin
- * via pass 3 + 2 rate-limit + 2 recurring-expense).
+ * Functions revoked from anon (27 total: 2 IDOR + 19 defense-in-depth + is_admin
+ * via pass 3 + 2 rate-limit + 3 recurring-expense).
  */
 const REVOKED_FROM_ANON: Array<{
 	name: string;
@@ -259,6 +269,11 @@ const REVOKED_FROM_ANON: Array<{
 		args: recurrenceProbeArgs(),
 	},
 	{ name: "generate_recurring_expenses" },
+	// Phase 66.4 M9. The authenticated control below pins the argument name.
+	{
+		name: "get_expense_recurrence_bounds",
+		args: { p_recurrence_id: "00000000-0000-0000-0000-000000000000" },
+	},
 ];
 
 // Pass 3 also revoked `log_lease_signature_activity` FROM PUBLIC, but it was
@@ -381,6 +396,20 @@ describe("anon-EXEC SECURITY DEFINER lockdown", () => {
 			expect(error?.message).toContain(
 				"The first date can be at most 12 months ago.",
 			);
+		});
+	});
+
+	describe("66.4: get_expense_recurrence_bounds is reachable by authenticated", () => {
+		it("an owner reaches the body: an id that is no rule of the caller answers null", async () => {
+			// No row is read or written. A missing function answers PGRST202, a
+			// drifted argument name PGRST202 and a missing grant 42501; only the
+			// body answers null with no error.
+			const { data, error } = await authnClient.rpc(
+				"get_expense_recurrence_bounds",
+				{ p_recurrence_id: "00000000-0000-0000-0000-000000000000" },
+			);
+			expect(error).toBeNull();
+			expect(data).toBeNull();
 		});
 	});
 
