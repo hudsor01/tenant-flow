@@ -47,6 +47,17 @@ export function recurrenceEntryDateMessage(nextEntry: string): string {
 }
 
 /**
+ * The refusal of a date after the last date of an entry's recurring expense,
+ * whatever the rule's state (66.4-22 review cycle 5): no entry is dated after
+ * its rule's last date. The entry trigger (`_expense_entry_date_guard.sql`)
+ * raises it under 22023, and the expense dialog shows it on its date field.
+ * `lastDate` is the formatted date.
+ */
+export function recurrenceEntryAfterLastDateMessage(lastDate: string): string {
+	return `The date must be on or before ${lastDate}, the last date of this recurring expense.`;
+}
+
+/**
  * The unique index holding one entry of a recurring expense per day. Postgres
  * names it in the 23505 message, which is how a refusal is matched to it.
  */

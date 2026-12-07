@@ -13,6 +13,10 @@
  *   for a rule that still adds entries (active, not ended), refuses a date on
  *   or after next_due_date and raises 22023 with that date as
  *   `to_char(..., 'Mon FMDD, YYYY')` prints it.
+ * - O: the same function then refuses, for any rule state, a kept entry's
+ *   date change to after the rule's non-null end_date (22023, its own
+ *   message, the date as `to_char(..., 'Mon FMDD, YYYY')` prints it), after
+ *   M's refusal.
  * - N: expense_recurrences_check is M7's body with the last-date refusal
  *   moved out of the occurrence branch: the bound is the later of the last
  *   added occurrence and the latest expense_date of every entry still
@@ -49,6 +53,9 @@ const M8_LOOKUP =
 
 const DATE_REFUSAL =
 	"if new.expense_date is distinct from old.expense_date and v_found and v_rule_active and (v_rule_end is null or v_rule_next <= v_rule_end) and new.expense_date >= v_rule_next then raise exception 'the date must be before %, the date of the next entry this recurring expense adds.', to_char(v_rule_next, 'mon fmdd, yyyy') using errcode = '22023', detail = 'expense_date of an expense with recurrence_id stays before its recurring expense''s next_due_date while the rule is active and not ended.'; end if;";
+
+const END_DATE_REFUSAL =
+	"if new.expense_date is distinct from old.expense_date and v_found and new.expense_date > v_rule_end then raise exception 'the date must be on or before %, the last date of this recurring expense.', to_char(v_rule_end, 'mon fmdd, yyyy') using errcode = '22023', detail = 'expense_date of an expense with recurrence_id stays on or before its recurring expense''s end_date.'; end if;";
 
 /** The new-entry branch's return: everything after it is a kept entry. */
 const NEW_ENTRY_RETURN = "(recurrence_id).'; end if; return new; end if;";
@@ -158,34 +165,49 @@ function dateDefects(m8: string, m7: string): string[] {
 	const theirs = fn(m7, NAME);
 	const body = code(ours.body);
 	const refusal = DATE_REFUSAL.toLowerCase();
+	const endRefusal = END_DATE_REFUSAL.toLowerCase();
 	const defects: string[] = [];
 	if (signature(ours.header) !== signature(theirs.header)) {
 		defects.push("header differs from M7's");
 	}
 	const count = occurrences(body, refusal);
-	if (count !== 1) {
-		return [...defects, `the date refusal appears ${count} times`];
+	const endCount = occurrences(body, endRefusal);
+	if (count !== 1 || endCount !== 1) {
+		if (count !== 1) defects.push(`the date refusal appears ${count} times`);
+		if (endCount !== 1) {
+			defects.push(`the last-date refusal appears ${endCount} times`);
+		}
+		return defects;
 	}
 	if (
 		normalise(
 			body
 				.replace(`${refusal} `, "")
+				.replace(`${endRefusal} `, "")
 				.replace(M8_DECLARE, M7_DECLARE)
 				.replace(M8_LOOKUP, M7_LOOKUP),
 		) !== code(theirs.body)
 	) {
 		defects.push(
-			"the body is not M7's plus the rule's dates and the date refusal",
+			"the body is not M7's plus the rule's dates and the date refusals",
 		);
 	}
-	if (!body.endsWith(`${PROPERTY_RULE_END} ${refusal} return new; end;`)) {
+	if (
+		!body.endsWith(
+			`${PROPERTY_RULE_END} ${refusal} ${endRefusal} return new; end;`,
+		)
+	) {
 		defects.push(
-			"the date refusal is not last, after the location rules, before the final return",
+			"the date refusals are not last, M then O, after the location rules, before the final return",
 		);
 	}
 	const returnAt = body.indexOf(NEW_ENTRY_RETURN);
-	if (returnAt === -1 || returnAt > body.indexOf(refusal)) {
-		defects.push("the date refusal runs before the new-entry return");
+	const firstRefusal = Math.min(
+		body.indexOf(refusal),
+		body.indexOf(endRefusal),
+	);
+	if (returnAt === -1 || returnAt > firstRefusal) {
+		defects.push("a date refusal runs before the new-entry return");
 	}
 	return defects;
 }
@@ -271,7 +293,8 @@ function shapeDefects(m8: string): string[] {
 		)?.[1];
 	if (
 		comment === undefined ||
-		!comment.includes("next_due_date or later (22023)")
+		!comment.includes("next_due_date or later (22023)") ||
+		!comment.includes("to after the rule''s end_date (22023)")
 	) {
 		defects.push("the function's comment does not name the date refusal");
 	}
@@ -382,7 +405,7 @@ describe("expense entry date guard migration (M8)", () => {
 				"raise exception 'An entry cannot move to another recurring expense'\n        using errcode = '42502'",
 			);
 			expect(dateDefects(planted, m7)).toEqual([
-				"the body is not M7's plus the rule's dates and the date refusal",
+				"the body is not M7's plus the rule's dates and the date refusals",
 			]);
 		});
 
@@ -400,7 +423,7 @@ describe("expense entry date guard migration (M8)", () => {
 				);
 			expect(moved).not.toBe(body);
 			expect(dateDefects(m8.replace(body, moved), m7)).toEqual([
-				"the date refusal is not last, after the location rules, before the final return",
+				"the date refusals are not last, M then O, after the location rules, before the final return",
 			]);
 		});
 
@@ -418,8 +441,66 @@ describe("expense entry date guard migration (M8)", () => {
 				);
 			expect(moved).not.toBe(body);
 			expect(dateDefects(m8.replace(body, moved), m7)).toEqual([
-				"the date refusal is not last, after the location rules, before the final return",
-				"the date refusal runs before the new-entry return",
+				"the date refusals are not last, M then O, after the location rules, before the final return",
+				"a date refusal runs before the new-entry return",
+			]);
+		});
+
+		it("an entry last-date refusal that also refuses the last date itself", () => {
+			const planted = plant(
+				"     and new.expense_date > v_rule_end then",
+				"     and new.expense_date >= v_rule_end then",
+			);
+			expect(dateDefects(planted, m7)).toEqual([
+				"the last-date refusal appears 0 times",
+			]);
+		});
+
+		it("an entry last-date refusal that also blocks an unchanged date", () => {
+			const planted = plant(
+				"  if new.expense_date is distinct from old.expense_date\n     and v_found\n     and new.expense_date > v_rule_end then",
+				"  if v_found\n     and new.expense_date > v_rule_end then",
+			);
+			expect(dateDefects(planted, m7)).toEqual([
+				"the last-date refusal appears 0 times",
+			]);
+		});
+
+		it("an entry last-date refusal under another SQLSTATE", () => {
+			const planted = plant(
+				"      using errcode = '22023',\n        detail = 'expense_date of an expense with recurrence_id stays on or before",
+				"      using errcode = '23514',\n        detail = 'expense_date of an expense with recurrence_id stays on or before",
+			);
+			expect(dateDefects(planted, m7)).toEqual([
+				"the last-date refusal appears 0 times",
+			]);
+		});
+
+		it("an entry last-date refusal before the next-due refusal", () => {
+			const body = fn(m8, NAME).body;
+			const block = body.match(
+				/\n {2}-- Nor after[^\n]*\n(?:[^\n]*\n)*? {2}end if;\n/,
+			)?.[0];
+			expect(block).toBeDefined();
+			const moved = body
+				.replace(block as string, "\n")
+				.replace(
+					"\n  -- Its date stays",
+					`${block as string}\n  -- Its date stays`,
+				);
+			expect(moved).not.toBe(body);
+			expect(dateDefects(m8.replace(body, moved), m7)).toEqual([
+				"the date refusals are not last, M then O, after the location rules, before the final return",
+			]);
+		});
+
+		it("a comment that leaves the entry last-date refusal out", () => {
+			const planted = plant(
+				", and an entry that keeps any rule may not change its date to after the rule''s end_date (22023)",
+				"",
+			);
+			expect(shapeDefects(planted)).toEqual([
+				"the function's comment does not name the date refusal",
 			]);
 		});
 

@@ -35,7 +35,8 @@
 --      - Not for a stopped or ended rule. A stopped rule cannot be restarted
 --        (42501, since M2) and an ended rule cannot be extended (42501, since
 --        M5), so neither adds an entry again: no date of theirs is the
---        generator's, and moving their entries loses nothing.
+--        generator's. Their entries stay bounded by the rule's last date
+--        (O).
 --      - Not a date before the rule's start_date: the generator never goes
 --        back before next_due_date, so the slot is no one's.
 --      - Not a past occurrence date: a slot whose entry exists (a soft-deleted
@@ -71,11 +72,10 @@
 --    M7 I refuses a new end_date before the latest entry a rule has added,
 --    but it reads that entry's date from the schedule (the occurrence before
 --    next_due_date), not from the entries. An owner may move an entry's date
---    (M allows any date before next_due_date, and any date at all for a
---    stopped or ended rule), so an entry moved after the last occurrence, into
---    the gap before next_due_date, could then sit after a last date set
---    between the two: an entry counted after its rule's own last date, which
---    is what M7 I exists to refuse.
+--    (M allows any date before next_due_date), so an entry moved after the
+--    last occurrence, into the gap before next_due_date, could then sit after
+--    a last date set between the two: an entry counted after its rule's own
+--    last date, which is what M7 I exists to refuse.
 --
 --    expense_recurrences_check now compares the new end_date with the later
 --    of the last added occurrence and the latest expense_date of the entries
@@ -97,21 +97,43 @@
 --    is a one-off). The max reads the (recurrence_id, expense_date) unique
 --    index.
 --
+-- O. An entry could move after its rule's last date.
+--    M bounds only a live rule's entries, so an entry of a stopped or ended
+--    rule could take any later date, past an end_date already set: the same
+--    entry counted after its rule's last date, reached from the entry side.
+--    expenses_check_recurrence_owner now also refuses, for every role and
+--    every rule state (active, stopped, ended), an UPDATE that changes the
+--    expense_date of an entry that keeps its rule to a date after the rule's
+--    non-null end_date. A rule with no end_date refuses nothing here (the
+--    comparison with NULL is NULL). With N, no entry is ever dated after its
+--    rule's last date, whichever side moves.
+--
+--    22023, as M, with its own words and the last date as the app prints it:
+--    'The date must be on or before <date>, the last date of this recurring
+--    expense.' It runs after M's refusal on purpose: both apply only to a
+--    live rule with a last date (a date after end_date is then also on or
+--    after next_due_date, which is on or before end_date), and M's names the
+--    tighter bound; O's would send the owner to a date between next_due_date
+--    and end_date, which M then refuses.
+--
 -- Existing rows. Both are triggers and fire only on a write. The guard below
 -- aborts before anything changes if any entry already sits on or after its
 -- rule's next_due_date, whatever the rule's state (M: the RPC and the
 -- generator never create one, so only an owner's edit could have), or if any
 -- rule's end_date is already before the latest date of an entry referencing
 -- it (N; M7's guard already refused one before the last added occurrence).
+-- That second count is also O's: a rule whose end_date is before its latest
+-- entry's date is exactly a rule with an entry dated after its end_date, so
+-- one count covers both.
 -- The apply then needs the owner's call on those rows. Production had 1
 -- expense (a maintenance repair, no rule) on 2026-12-03 and the deployed app
 -- (main) has no recurring expenses, so both counts are expected to be 0.
 --
 -- Statements, in order:
 --   1. Guard: entries dated on or after their rule's next_due_date (M), and
---      rules whose last date is before an entry's date (N).
---   2. expenses_check_recurrence_owner(): M7's body plus the date refusal (M),
---      and its comment.
+--      rules with an entry dated after their last date (N, O).
+--   2. expenses_check_recurrence_owner(): M7's body plus the two date
+--      refusals (M, then O), and its comment.
 --   3. expense_recurrences_check(): M7's body with the last-date refusal
 --      reading the entries' dates too (N), and its comment.
 --
@@ -124,7 +146,7 @@
 -- pure ASCII.
 
 -- -----------------------------------------------------------------------------
--- 1. Guard: stop before any row changes (M, N)
+-- 1. Guard: stop before any row changes (M, N, O)
 -- -----------------------------------------------------------------------------
 do $$
 declare
@@ -150,16 +172,18 @@ begin
   end if;
 
   if v_rules > 0 then
-    raise exception 'expense entry date guard aborted: % recurring expenses have a last date before the date of an entry they added', v_rules;
+    raise exception 'expense entry date guard aborted: % recurring expenses have an entry dated after their last date', v_rules;
   end if;
 end $$;
 
 -- -----------------------------------------------------------------------------
--- 2. An entry stays before the dates its rule still adds (M)
+-- 2. An entry stays before the dates its rule still adds (M) and on or
+--    before its rule's last date (O)
 -- -----------------------------------------------------------------------------
 -- M7's body (as applied) with the rule lookup reading next_due_date, active
--- and end_date too, and the date refusal last, after the location rules, so
--- every M2 and M7 refusal still comes first with its own message. The rule
+-- and end_date too, and the two date refusals last (M, then O), after the
+-- location rules, so every M2 and M7 refusal still comes first with its own
+-- message. The rule
 -- lookup needs SECURITY DEFINER for the same reason as in M2.
 create or replace function public.expenses_check_recurrence_owner()
   returns trigger
@@ -256,12 +280,24 @@ begin
         detail = 'expense_date of an expense with recurrence_id stays before its recurring expense''s next_due_date while the rule is active and not ended.';
   end if;
 
+  -- Nor after its rule's last date, whatever the rule's state (O). A NULL
+  -- end_date refuses nothing. After M's refusal: when both apply, M's names
+  -- the tighter bound.
+  if new.expense_date is distinct from old.expense_date
+     and v_found
+     and new.expense_date > v_rule_end then
+    raise exception 'The date must be on or before %, the last date of this recurring expense.',
+      to_char(v_rule_end, 'Mon FMDD, YYYY')
+      using errcode = '22023',
+        detail = 'expense_date of an expense with recurrence_id stays on or before its recurring expense''s end_date.';
+  end if;
+
   return new;
 end;
 $function$;
 
 comment on function public.expenses_check_recurrence_owner() is
-  'BEFORE INSERT OR UPDATE on expenses (after trg_expenses_derive_and_check, by name): a non-null recurrence_id must reference a rule of the expense owner, and may not change to another rule (42501); a new entry must be on its rule''s property and unit, and an entry that keeps its rule changes unit only to null when its unit is deleted and property only when its unit moves (23514); an entry that keeps an active, not-ended rule may not change its date to the rule''s next_due_date or later (22023). Trigger-only; no role may execute it.';
+  'BEFORE INSERT OR UPDATE on expenses (after trg_expenses_derive_and_check, by name): a non-null recurrence_id must reference a rule of the expense owner, and may not change to another rule (42501); a new entry must be on its rule''s property and unit, and an entry that keeps its rule changes unit only to null when its unit is deleted and property only when its unit moves (23514); an entry that keeps an active, not-ended rule may not change its date to the rule''s next_due_date or later (22023), and an entry that keeps any rule may not change its date to after the rule''s end_date (22023). Trigger-only; no role may execute it.';
 
 -- -----------------------------------------------------------------------------
 -- 3. A rule's last date is not before an entry's date (N)

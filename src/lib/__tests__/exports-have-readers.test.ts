@@ -372,6 +372,12 @@ const TEST_SEAMS: readonly Seam[] = [
 		reader: "src/lib/validation/__tests__/expense-messages-parity.test.ts",
 		why: "the entry-date refusal's copy, which the parity test holds to the _expense_entry_date_guard.sql raise; the expense dialog's date check reads it once the client change lands, and this entry then fails until it is removed",
 	},
+	{
+		file: "src/lib/validation/expense-messages.ts",
+		name: "recurrenceEntryAfterLastDateMessage",
+		reader: "src/lib/validation/__tests__/expense-messages-parity.test.ts",
+		why: "the entry-after-last-date refusal's copy, which the parity test holds to the _expense_entry_date_guard.sql raise; the expense dialog's date check reads it once the client change lands, and this entry then fails until it is removed",
+	},
 ];
 
 /**
