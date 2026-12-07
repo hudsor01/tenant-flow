@@ -10,7 +10,7 @@
  * path so the inline FieldError renders (A-04). Messages are the UI-SPEC
  * copy.
  */
-import { addMonths, subMonths } from "date-fns";
+import { addMonths, subDays, subMonths } from "date-fns";
 import { z } from "zod";
 import {
 	formatDate,
@@ -27,6 +27,8 @@ import {
 import {
 	RECURRENCE_FIRST_DATE_CAP_MESSAGE,
 	RECURRENCE_LAST_DATE_ORDER_MESSAGE,
+	recurrenceEntryAfterLastDateMessage,
+	recurrenceEntryDateMessage,
 	recurrenceLastDateBeforeEntryMessage,
 } from "./expense-messages";
 
@@ -196,16 +198,27 @@ function lastAddedOccurrenceDate(rule: RecurrenceSchedule): string | null {
 
 /**
  * The edit dialog's form (UI-15): the editable columns, with the last date,
- * when set, on or after the rule's fixed first date and on or after the
- * latest entry it has already added (`lastAddedOccurrenceDate`): an earlier
- * last date would leave that entry counted past the rule's own last date.
- * A last date of today, or any day from that entry on, stays allowed; the
- * rule then ends once its next date passes it.
+ * when set, on or after the rule's fixed first date and on or after its
+ * latest entry: the later of the last occurrence it has added
+ * (`lastAddedOccurrenceDate`) and `latestEntryDate`, the latest date of any
+ * of its entries, a deleted or moved one included
+ * (`expenseRecurrenceQueries.latestEntryDate`; null for none or not yet
+ * read). An earlier last date would leave that entry counted past the rule's
+ * own last date, which the invariants trigger refuses (22023,
+ * `_expense_entry_date_guard.sql`). A last date of today, or any day from
+ * that entry on, stays allowed; the rule then ends once its next date
+ * passes it.
  */
 export function makeExpenseRecurrenceUpdateFormSchema(
 	rule: RecurrenceSchedule,
+	latestEntryDate: string | null = null,
 ) {
-	const lastEntry = lastAddedOccurrenceDate(rule);
+	const lastAdded = lastAddedOccurrenceDate(rule);
+	const lastEntry =
+		lastAdded === null ||
+		(latestEntryDate !== null && latestEntryDate > lastAdded)
+			? latestEntryDate
+			: lastAdded;
 	const earliest =
 		lastEntry !== null && lastEntry > rule.start_date
 			? lastEntry
@@ -225,4 +238,51 @@ export function makeExpenseRecurrenceUpdateFormSchema(
 			when: (payload) => endDateOnly.safeParse(payload.value).success,
 		},
 	);
+}
+
+/** The rule columns that bound the date of one of its entries. */
+type EntryDateRule = Pick<
+	Tables<"expense_recurrences">,
+	"active" | "end_date" | "next_due_date"
+>;
+
+/** The latest date an entry may move to, and the copy refusing a later one. */
+export interface EntryDateBound {
+	latest: string;
+	message: string;
+}
+
+/**
+ * The latest date an entry of a recurring expense may move to, with the copy
+ * of its refusal, as the entry trigger refuses a later one
+ * (`_expense_entry_date_guard.sql`, 22023, on a date change only):
+ *   - a running rule (active, with no last date or its next date on or
+ *     before it) adds an entry on its next date, so the entry stays before
+ *     it (`recurrenceEntryDateMessage`);
+ *   - any other rule with a last date keeps its entries on or before it
+ *     (`recurrenceEntryAfterLastDateMessage`);
+ *   - a stopped or ended rule with no last date bounds nothing (null).
+ * Dates in the copy read as Postgres prints them (`formatDate`), so the
+ * form's message and the server's are the same words.
+ */
+export function recurrenceEntryDateBound(
+	rule: EntryDateRule,
+): EntryDateBound | null {
+	const running =
+		rule.active &&
+		(rule.end_date === null || rule.next_due_date <= rule.end_date);
+	const next = running ? parseLocalYmd(rule.next_due_date) : undefined;
+	if (next !== undefined) {
+		return {
+			latest: formatLocalYmd(subDays(next, 1)),
+			message: recurrenceEntryDateMessage(formatDate(rule.next_due_date)),
+		};
+	}
+	if (rule.end_date !== null) {
+		return {
+			latest: rule.end_date,
+			message: recurrenceEntryAfterLastDateMessage(formatDate(rule.end_date)),
+		};
+	}
+	return null;
 }

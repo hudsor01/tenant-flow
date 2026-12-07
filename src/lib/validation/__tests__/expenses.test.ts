@@ -8,6 +8,7 @@ import {
 	makeExpenseRecurrenceFormSchema,
 	makeExpenseRecurrenceUpdateFormSchema,
 	optionalText,
+	recurrenceEntryDateBound,
 } from "../expenses";
 
 const PROPERTY_ID = "550e8400-e29b-41d4-a716-446655440000";
@@ -467,5 +468,115 @@ describe("makeExpenseRecurrenceUpdateFormSchema, entries already added", () => {
 				true,
 			);
 		}
+	});
+});
+
+// 66.4-22 review cycle 5 (M8): a rule's last date may not fall before the
+// latest date of any of its entries either, a deleted or moved one included.
+describe("makeExpenseRecurrenceUpdateFormSchema, the latest entry's date", () => {
+	const RULE = {
+		start_date: "2026-01-31",
+		next_due_date: "2026-12-31",
+		frequency: "monthly" as const,
+	};
+	const UPDATE: ExpenseRecurrenceUpdateValues = {
+		amount: "1450.00",
+		category: "mortgage_interest",
+		unit_id: null,
+		vendor_name: "",
+		description: "",
+		end_date: "2026-12-01",
+	};
+	const after = (date: string) => [
+		`The last date must be on or after ${date}, the date of the last entry already added.`,
+	];
+
+	it("bounds the last date by an entry dated after the last occurrence added", () => {
+		const schema = makeExpenseRecurrenceUpdateFormSchema(RULE, "2026-12-10");
+		expect(messagesAt(schema.safeParse(UPDATE), "end_date")).toEqual(
+			after("Dec 10, 2026"),
+		);
+		expect(
+			schema.safeParse({ ...UPDATE, end_date: "2026-12-10" }).success,
+		).toBe(true);
+	});
+
+	it("keeps the last occurrence added when the entries are all earlier", () => {
+		const schema = makeExpenseRecurrenceUpdateFormSchema(RULE, "2026-06-30");
+		expect(
+			messagesAt(
+				schema.safeParse({ ...UPDATE, end_date: "2026-11-29" }),
+				"end_date",
+			),
+		).toEqual(after("Nov 30, 2026"));
+	});
+
+	it("bounds a rule that has added no occurrence by its entry", () => {
+		const schema = makeExpenseRecurrenceUpdateFormSchema(
+			{ ...RULE, next_due_date: RULE.start_date },
+			"2026-02-10",
+		);
+		expect(
+			messagesAt(
+				schema.safeParse({ ...UPDATE, end_date: "2026-02-01" }),
+				"end_date",
+			),
+		).toEqual(after("Feb 10, 2026"));
+	});
+});
+
+// 66.4-22 review cycle 5 (M8): an entry of a recurring expense moved to
+// another date stays before its running rule's next date, and on or before
+// any rule's last date (_expense_entry_date_guard.sql).
+describe("recurrenceEntryDateBound", () => {
+	it("is the day before a running rule's next date", () => {
+		expect(
+			recurrenceEntryDateBound({
+				active: true,
+				end_date: null,
+				next_due_date: "2026-12-15",
+			}),
+		).toEqual({
+			latest: "2026-12-14",
+			message:
+				"The date must be before Dec 15, 2026, the date of the next entry this recurring expense adds.",
+		});
+		// Still running on its last date: the next date bounds it.
+		expect(
+			recurrenceEntryDateBound({
+				active: true,
+				end_date: "2027-01-31",
+				next_due_date: "2027-01-01",
+			})?.latest,
+		).toBe("2026-12-31");
+	});
+
+	it("is the last date of a stopped or ended rule", () => {
+		const message =
+			"The date must be on or before Jun 30, 2026, the last date of this recurring expense.";
+		expect(
+			recurrenceEntryDateBound({
+				active: false,
+				end_date: "2026-06-30",
+				next_due_date: "2026-05-15",
+			}),
+		).toEqual({ latest: "2026-06-30", message });
+		expect(
+			recurrenceEntryDateBound({
+				active: true,
+				end_date: "2026-06-30",
+				next_due_date: "2026-07-15",
+			}),
+		).toEqual({ latest: "2026-06-30", message });
+	});
+
+	it("bounds nothing for a stopped rule with no last date", () => {
+		expect(
+			recurrenceEntryDateBound({
+				active: false,
+				end_date: null,
+				next_due_date: "2026-05-15",
+			}),
+		).toBeNull();
 	});
 });

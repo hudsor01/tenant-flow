@@ -8,12 +8,18 @@
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import {
+	fireEvent,
+	render as rtlRender,
+	screen,
+	waitFor,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ExpenseRow } from "#hooks/api/query-keys/expense-keys";
+import { expenseRecurrenceQueries } from "#hooks/api/query-keys/expense-recurrence-keys";
 import { createQueryChain } from "#test/mocks/supabase-query-mock";
-import { render } from "#test/utils/test-render";
+import { createTestWrapper, render } from "#test/utils/test-render";
 import { ExpenseDialog } from "../expense-dialog";
 
 const PROPERTY_A = "00000000-0000-4000-8000-0000000000a1";
@@ -33,6 +39,7 @@ const mocks = vi.hoisted(() => ({
 	from: vi.fn(),
 	properties: [] as Array<{ id: string; name: string }>,
 	units: {} as Record<string, Array<{ id: string; unit_number: string }>>,
+	rules: [] as Array<Record<string, unknown>>,
 }));
 
 vi.mock("#hooks/api/use-expense-mutations", () => ({
@@ -84,9 +91,15 @@ vi.mock("#components/documents/documents-section", () => ({
 	),
 }));
 
-/** Serves properties.selectOptions and units.byProperty from the fixtures. */
+/**
+ * Serves properties.selectOptions, units.byProperty and the recurring rules
+ * list from the fixtures.
+ */
 function serveTables() {
 	mocks.from.mockImplementation((table: string) => {
+		if (table === "expense_recurrences") {
+			return createQueryChain({ data: mocks.rules });
+		}
 		if (table === "properties") {
 			return createQueryChain({
 				data: mocks.properties.map((p) => ({
@@ -115,6 +128,7 @@ beforeEach(() => {
 		[PROPERTY_A]: [{ id: UNIT_A1, unit_number: "4B" }],
 		[PROPERTY_B]: [{ id: UNIT_B1, unit_number: "2" }],
 	};
+	mocks.rules = [];
 	mocks.createExpense.mockResolvedValue(EXPENSE);
 	mocks.updateExpense.mockResolvedValue(undefined);
 	mocks.createRecurrence.mockResolvedValue(RULE);
@@ -842,6 +856,142 @@ describe("ExpenseDialog, edit", () => {
 			).toBeNull(),
 		);
 	});
+});
+
+/** A rule row as the recurring rules list reads it. */
+function ruleRow(overrides: Record<string, unknown>) {
+	return {
+		id: RULE,
+		property_id: PROPERTY_A,
+		unit_id: UNIT_A1,
+		category: "cleaning_maintenance",
+		vendor_name: "Ace Gutters",
+		amount: 125.5,
+		description: null,
+		frequency: "monthly",
+		start_date: "2026-01-20",
+		end_date: null,
+		next_due_date: "2026-12-20",
+		active: true,
+		created_at: "2026-01-01T00:00:00Z",
+		updated_at: "2026-11-20T00:00:00Z",
+		properties: { name: "Maple Court", status: "active" },
+		units: { unit_number: "4B" },
+		...overrides,
+	};
+}
+
+// 66.4-22 review cycle 5 (M8): an entry of a recurring expense moved to
+// another date stays before its running rule's next date and on or before
+// any rule's last date; the form checks it from the rules list, and the
+// server's refusal lands on Date too.
+describe("ExpenseDialog, a recurring entry's date bound", () => {
+	/** Renders the entry's dialog and waits for the rules list to load. */
+	async function renderEntry(
+		expense: ExpenseRow = row({ recurrence_id: RULE }),
+	) {
+		const { Wrapper, queryClient } = createTestWrapper();
+		rtlRender(
+			<ExpenseDialog
+				mode="edit"
+				expense={expense}
+				open
+				onOpenChange={vi.fn()}
+			/>,
+			{ wrapper: Wrapper },
+		);
+		await waitFor(() =>
+			expect(
+				queryClient.getQueryData(expenseRecurrenceQueries.list().queryKey),
+			).toBeDefined(),
+		);
+	}
+	const NEXT =
+		"The date must be before Dec 20, 2026, the date of the next entry this recurring expense adds.";
+	const LAST =
+		"The date must be on or before Jun 30, 2026, the last date of this recurring expense.";
+
+	async function submitDate(date: string) {
+		const user = userEvent.setup();
+		fireEvent.change(screen.getByLabelText("Date"), {
+			target: { value: date },
+		});
+		await user.click(screen.getByRole("button", { name: "Save changes" }));
+	}
+
+	it("refuses the running rule's next date on Date and saves nothing", async () => {
+		mocks.rules = [ruleRow({})];
+		await renderEntry();
+
+		await submitDate("2026-12-20");
+
+		expect(await screen.findByText(NEXT)).toBeInTheDocument();
+		expect(mocks.updateExpense).not.toHaveBeenCalled();
+	});
+
+	it("saves the day before the running rule's next date", async () => {
+		mocks.rules = [ruleRow({})];
+		await renderEntry();
+
+		await submitDate("2026-12-19");
+
+		await waitFor(() => expect(mocks.updateExpense).toHaveBeenCalledOnce());
+		expect(mocks.updateExpense.mock.calls[0]?.[0]).toMatchObject({
+			expense_date: "2026-12-19",
+		});
+	});
+
+	it("refuses a date after a stopped rule's last date", async () => {
+		mocks.rules = [
+			ruleRow({
+				active: false,
+				end_date: "2026-06-30",
+				next_due_date: "2026-06-20",
+			}),
+		];
+		await renderEntry();
+
+		await submitDate("2026-07-01");
+
+		expect(await screen.findByText(LAST)).toBeInTheDocument();
+		expect(mocks.updateExpense).not.toHaveBeenCalled();
+	});
+
+	it("leaves an unchanged date alone, as the trigger does", async () => {
+		const user = userEvent.setup();
+		mocks.rules = [
+			ruleRow({
+				active: false,
+				end_date: "2026-06-30",
+				next_due_date: "2026-06-20",
+			}),
+		];
+		await renderEntry(row({ recurrence_id: RULE, expense_date: "2026-07-20" }));
+
+		await user.click(screen.getByRole("button", { name: "Save changes" }));
+
+		await waitFor(() => expect(mocks.updateExpense).toHaveBeenCalledOnce());
+	});
+
+	it.each([
+		["the next date", NEXT],
+		["the last date", LAST],
+	])(
+		"shows the server's refusal past %s on Date, logged at info",
+		async (_name, message) => {
+			mocks.updateExpense.mockRejectedValue({ code: "22023", message });
+			await renderEntry();
+
+			await submitDate("2026-12-25");
+
+			expect(await screen.findByText(message)).toBeInTheDocument();
+			expect(mocks.logError).not.toHaveBeenCalled();
+			expect(mocks.logInfo).toHaveBeenCalledWith(
+				"Save expense refused on its date",
+				{ reason: "entry_date_bound" },
+			);
+		},
+	);
 });
 
 describe("ExpenseDialog source", () => {

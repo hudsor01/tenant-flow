@@ -34,6 +34,7 @@ import { handlePostgrestError } from "#lib/postgrest-error-handler";
 import { createClient } from "#lib/supabase/client";
 import { uuidSchema } from "#lib/validation/common";
 import {
+	dateRefusalCopy,
 	RECURRENCE_FIRST_DATE_CAP_MESSAGE,
 	recurrenceLastDateBeforeEntryMessage,
 } from "#lib/validation/expense-messages";
@@ -125,38 +126,14 @@ export function isRecurrenceCapError(error: unknown): boolean {
 	return code === "22023" && message === RECURRENCE_FIRST_DATE_CAP_MESSAGE;
 }
 
-/** The refusal's text around its date, split on a marker no copy holds. */
-const [LAST_DATE_PREFIX = "", LAST_DATE_SUFFIX = ""] =
-	recurrenceLastDateBeforeEntryMessage("\u0000").split("\u0000");
-
-/** Postgres's `to_char(day, 'Mon FMDD, YYYY')`, as the refusal prints it. */
-const REFUSAL_DATE = /^[A-Z][a-z]{2} [1-9]\d?, \d{4}$/;
-
 /**
  * The edit form's copy for the invariants trigger's refusal of a last date
  * before the latest entry the rule has added (20261206174533, 22023 with
  * `recurrenceLastDateBeforeEntryMessage(<that entry's date>)`), or null for
- * any other error. The copy is rebuilt from the shared template with the
- * refused date, so only the form's own words reach the screen.
+ * any other error (`dateRefusalCopy`).
  */
 export function recurrenceLastDateRefusal(error: unknown): string | null {
-	if (typeof error !== "object" || error === null) return null;
-	const { code, message } = error as { code?: unknown; message?: unknown };
-	if (code !== "22023" || typeof message !== "string") return null;
-	if (
-		!message.startsWith(LAST_DATE_PREFIX) ||
-		!message.endsWith(LAST_DATE_SUFFIX) ||
-		message.length <= LAST_DATE_PREFIX.length + LAST_DATE_SUFFIX.length
-	) {
-		return null;
-	}
-	const date = message.slice(
-		LAST_DATE_PREFIX.length,
-		message.length - LAST_DATE_SUFFIX.length,
-	);
-	return REFUSAL_DATE.test(date)
-		? recurrenceLastDateBeforeEntryMessage(date)
-		: null;
+	return dateRefusalCopy(recurrenceLastDateBeforeEntryMessage, error);
 }
 
 /**
@@ -227,6 +204,36 @@ export const expenseRecurrenceQueries = {
 			},
 			staleTime: 2 * 60 * 1000,
 			gcTime: 10 * 60 * 1000,
+		}),
+
+	/**
+	 * The latest date of any entry of a rule, a deleted or moved one included
+	 * (no status filter), or null for none: the edit dialog's last date may
+	 * not fall before it, which the invariants trigger refuses
+	 * (`_expense_entry_date_guard.sql`, 22023). One row, the latest by date.
+	 * Under `expenseKeys.recurrences()`, so every expense write's
+	 * `expenseKeys.all` refreshes it.
+	 */
+	latestEntryDate: (recurrenceId: string) =>
+		queryOptions({
+			queryKey: [
+				...expenseKeys.recurrences(),
+				recurrenceId,
+				"latest-entry-date",
+			] as const,
+			queryFn: async (): Promise<string | null> => {
+				const supabase = createClient();
+				const { data, error } = await supabase
+					.from("expenses")
+					.select("expense_date")
+					.eq("recurrence_id", recurrenceId)
+					.order("expense_date", { ascending: false })
+					.limit(1);
+				if (error) handlePostgrestError(error, "recurring expenses");
+				const latest = data?.[0]?.expense_date;
+				return typeof latest === "string" ? latest : null;
+			},
+			enabled: !!recurrenceId,
 		}),
 };
 

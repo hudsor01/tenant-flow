@@ -640,3 +640,44 @@ describe("recurrenceStatus", () => {
 		expect(await statusOf(overrides)).toBe(status);
 	});
 });
+
+// 66.4-22 review cycle 5 (M8): the latest date of any entry of a rule, a
+// deleted one included, which the edit dialog's last date may not precede.
+describe("expenseRecurrenceQueries.latestEntryDate", () => {
+	it("reads one row, the latest by date, with no status filter", async () => {
+		const chain = createQueryChain({
+			data: [{ expense_date: "2026-12-10" }],
+			error: null,
+		});
+		mockFrom.mockReturnValue(chain);
+
+		const latest = await client().query(
+			expenseRecurrenceQueries.latestEntryDate(RULE),
+		);
+
+		expect(latest).toBe("2026-12-10");
+		expect(mockFrom).toHaveBeenCalledWith("expenses");
+		expect(chain.select).toHaveBeenCalledWith("expense_date");
+		expect(chain.eq).toHaveBeenCalledExactlyOnceWith("recurrence_id", RULE);
+		expect(chain.neq).not.toHaveBeenCalled();
+		expect(chain.order).toHaveBeenCalledExactlyOnceWith("expense_date", {
+			ascending: false,
+		});
+		expect(chain.limit).toHaveBeenCalledExactlyOnceWith(1);
+	});
+
+	it("is null for a rule with no entry", async () => {
+		mockFrom.mockReturnValue(createQueryChain({ data: [], error: null }));
+		expect(
+			await client().query(expenseRecurrenceQueries.latestEntryDate(RULE)),
+		).toBeNull();
+	});
+
+	it("sits under the recurring rules' key, which every expense write refreshes", () => {
+		expect(expenseRecurrenceQueries.latestEntryDate(RULE).queryKey).toEqual([
+			...expenseKeys.recurrences(),
+			RULE,
+			"latest-entry-date",
+		]);
+	});
+});

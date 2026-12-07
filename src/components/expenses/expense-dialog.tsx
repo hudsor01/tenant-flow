@@ -50,8 +50,14 @@ import {
 import { Separator } from "#components/ui/separator";
 import type { ExpenseRow } from "#hooks/api/query-keys/expense-keys";
 import { expensePropertyName } from "#hooks/api/query-keys/expense-mappers";
-import { isExpenseDateTaken } from "#hooks/api/query-keys/expense-mutation-options";
-import { isRecurrenceCapError } from "#hooks/api/query-keys/expense-recurrence-keys";
+import {
+	isExpenseDateTaken,
+	recurrenceEntryDateRefusal,
+} from "#hooks/api/query-keys/expense-mutation-options";
+import {
+	expenseRecurrenceQueries,
+	isRecurrenceCapError,
+} from "#hooks/api/query-keys/expense-recurrence-keys";
 import { propertyQueries } from "#hooks/api/query-keys/property-keys";
 import { unitQueries } from "#hooks/api/query-keys/unit-keys";
 import {
@@ -69,9 +75,11 @@ import {
 	RECURRENCE_FIRST_DATE_CAP_MESSAGE,
 } from "#lib/validation/expense-messages";
 import {
+	type EntryDateBound,
 	type ExpenseRecurrenceFormValues,
 	expenseFormSchema,
 	makeExpenseRecurrenceFormSchema,
+	recurrenceEntryDateBound,
 } from "#lib/validation/expenses";
 import type { Property } from "#types/core";
 import { propertyReportName } from "../../../supabase/functions/_shared/tax-year-reports";
@@ -122,22 +130,46 @@ type ExpenseDialogProps = ExpenseDialogMode & {
 type ExpenseDialogValues = ExpenseRecurrenceFormValues & { repeat: boolean };
 
 /**
+ * An edited entry of a recurring expense: the date it was saved with and the
+ * latest date its rule lets it move to (`recurrenceEntryDateBound`).
+ */
+interface EntryDateLimit {
+	savedDate: string;
+	bound: EntryDateBound;
+}
+
+/**
  * The form-level onChange schema: the expense schema, or the recurring one
  * (with its 12-month first-date bound on the owner's day) while Repeat is
- * on. Issues keep their field paths, so each renders under its field.
+ * on, and for an entry of a recurring expense moved to another date, its
+ * rule's bound (the entry trigger checks a changed date only). Issues keep
+ * their field paths, so each renders under its field.
  */
-function makeDialogSchema(today: string) {
+function makeDialogSchema(today: string, entryLimit: EntryDateLimit | null) {
 	const recurring = makeExpenseRecurrenceFormSchema(today);
 	return z.custom<ExpenseDialogValues>().superRefine((values, ctx) => {
 		const result = (values.repeat ? recurring : expenseFormSchema).safeParse(
 			values,
 		);
-		if (result.success) return;
-		for (const issue of result.error.issues) {
+		if (!result.success) {
+			for (const issue of result.error.issues) {
+				ctx.addIssue({
+					code: "custom",
+					message: issue.message,
+					path: issue.path,
+				});
+			}
+			return;
+		}
+		if (
+			entryLimit !== null &&
+			values.expense_date !== entryLimit.savedDate &&
+			values.expense_date > entryLimit.bound.latest
+		) {
 			ctx.addIssue({
 				code: "custom",
-				message: issue.message,
-				path: issue.path,
+				message: entryLimit.bound.message,
+				path: ["expense_date"],
 			});
 		}
 	});
@@ -310,7 +342,26 @@ function ExpenseForm({
 		props.mode === "standalone" ||
 		(props.mode === "property" && props.propertyStatus !== "inactive");
 
-	const schema = makeDialogSchema(today);
+	// The entry's rule bounds its date (`_expense_entry_date_guard.sql`): read
+	// from the rules list; until it loads, or for a rule it lacks, the
+	// server's refusal is the check (recurrenceEntryDateRefusal below).
+	const recurrenceId =
+		props.mode === "edit" ? props.expense.recurrence_id : null;
+	const rulesQuery = useQuery({
+		...expenseRecurrenceQueries.list(),
+		enabled: recurrenceId !== null,
+	});
+	const entryRule =
+		recurrenceId === null
+			? undefined
+			: rulesQuery.data?.find((rule) => rule.id === recurrenceId);
+	const entryBound = entryRule ? recurrenceEntryDateBound(entryRule) : null;
+	const entryLimit: EntryDateLimit | null =
+		props.mode === "edit" && entryBound !== null
+			? { savedDate: props.expense.expense_date, bound: entryBound }
+			: null;
+
+	const schema = makeDialogSchema(today, entryLimit);
 	const form = useAppForm({
 		defaultValues: makeDefaultValues(props, today),
 		// onChange ONLY, deliberately:
@@ -364,15 +415,19 @@ function ExpenseForm({
 				});
 				setSavedExpenseId(id);
 			} catch (error) {
-				// Two refusals belong on the date field (the mutation skipped its
-				// toast for them); every other failure got the mutation's one
-				// sanitized toast message. Either way, only log here.
+				// Three refusals belong on the date field (the mutation skipped
+				// its toast for them): a day another entry holds, an entry date
+				// past its rule's bound, a first date past the 12-month cap. Every
+				// other failure got the mutation's one sanitized toast message.
+				// Either way, only log here.
 				const dateTaken = isExpenseDateTaken(error);
+				const entryDate = recurrenceEntryDateRefusal(error);
 				const inline = dateTaken
 					? RECURRENCE_DATE_TAKEN_MESSAGE
-					: isRecurrenceCapError(error)
-						? RECURRENCE_FIRST_DATE_CAP_MESSAGE
-						: null;
+					: (entryDate ??
+						(isRecurrenceCapError(error)
+							? RECURRENCE_FIRST_DATE_CAP_MESSAGE
+							: null));
 				if (inline !== null) {
 					// The date's listener clears it on the next change.
 					formApi.setFieldMeta("expense_date", (meta) => ({
@@ -383,7 +438,11 @@ function ExpenseForm({
 					// An expected refusal the owner fixes on the field, not a
 					// failure: logged at info, so it opens no Sentry issue.
 					logger.info("Save expense refused on its date", {
-						reason: dateTaken ? "date_taken" : "first_date_cap",
+						reason: dateTaken
+							? "date_taken"
+							: entryDate !== null
+								? "entry_date_bound"
+								: "first_date_cap",
 					});
 					return;
 				}

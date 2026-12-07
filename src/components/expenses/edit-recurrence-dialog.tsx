@@ -118,7 +118,15 @@ function EditRecurrenceForm({
 			...expenseRecurrenceQueries.list(),
 			select: (rules) => rules.find((row) => row.id === rule.id),
 		}).data ?? rule;
-	const schema = makeExpenseRecurrenceUpdateFormSchema(liveRule);
+	// The rule's latest entry, a deleted or moved one included: the last date
+	// may not fall before it either. Until it loads, the occurrences the rule
+	// has added bound the date, and the server's refusal is the fallback.
+	const latestEntryDate =
+		useQuery(expenseRecurrenceQueries.latestEntryDate(rule.id)).data ?? null;
+	const schema = makeExpenseRecurrenceUpdateFormSchema(
+		liveRule,
+		latestEntryDate,
+	);
 	const form = useAppForm({
 		defaultValues: defaultValues(rule),
 		// onChange ONLY (the expense dialog's reasoning): the Selects set values
@@ -145,12 +153,12 @@ function EditRecurrenceForm({
 				});
 				onClose();
 			} catch (error) {
-				// The database refuses a last date before the latest entry the
-				// rule has added (20261206174533), which this form's own rule
-				// misses when the rule added an entry since the list loaded. The
-				// mutation skipped its toast for it: show it on the last date,
-				// and reload the list so the form's bound uses the current next
-				// date.
+				// The database refuses a last date before the rule's latest entry
+				// (20261206174533, _expense_entry_date_guard.sql), which this
+				// form's own rule misses when an entry was added or moved since
+				// the list and the latest entry date loaded. The mutation skipped
+				// its toast for it: show it on the last date, and reload both
+				// (under recurrences()) so the form's bound is current.
 				const lastDateRefusal = recurrenceLastDateRefusal(error);
 				if (lastDateRefusal !== null) {
 					// The last date's listener clears it on the next change.

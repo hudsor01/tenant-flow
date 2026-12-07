@@ -26,6 +26,8 @@ const mocks = vi.hoisted(() => ({
 	logInfo: vi.fn(),
 	/** The rule list's rows, as PostgREST returns them. */
 	listRows: [] as Array<Record<string, unknown>>,
+	/** The rule's entries' latest date (`latestEntryDate`), or none. */
+	latestEntryDate: null as string | null,
 }));
 
 vi.mock("#lib/frontend-logger", () => ({
@@ -85,9 +87,19 @@ beforeEach(() => {
 	vi.clearAllMocks();
 	mocks.update.mockResolvedValue(undefined);
 	mocks.listRows = [];
+	mocks.latestEntryDate = null;
 	mocks.from.mockImplementation((table: string) => {
 		if (table === "expense_recurrences") {
 			return createQueryChain({ data: mocks.listRows, error: null });
+		}
+		if (table === "expenses") {
+			return createQueryChain({
+				data:
+					mocks.latestEntryDate === null
+						? []
+						: [{ expense_date: mocks.latestEntryDate }],
+				error: null,
+			});
 		}
 		const chain = createQueryChain({ data: [] });
 		chain["eq"] = vi.fn((_column: string, propertyId: string) =>
@@ -282,6 +294,28 @@ describe("EditRecurrenceDialog", () => {
 		await waitFor(() =>
 			expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(false),
 		);
+	});
+
+	// 66.4-22 review cycle 5 (M8): an entry the owner moved after the last
+	// occurrence added (or deleted there) bounds the last date too.
+	it("refuses a last date before the rule's latest entry, moved or deleted", async () => {
+		const user = userEvent.setup();
+		mocks.latestEntryDate = "2026-12-10";
+		renderDialog();
+		await unitsLoaded();
+		await waitFor(() => expect(mocks.from).toHaveBeenCalledWith("expenses"));
+
+		fireEvent.change(screen.getByLabelText("Last date (optional)"), {
+			target: { value: "2026-12-05" },
+		});
+		await user.click(screen.getByRole("button", { name: "Save changes" }));
+
+		expect(
+			await screen.findByText(
+				"The last date must be on or after Dec 10, 2026, the date of the last entry already added.",
+			),
+		).toBeInTheDocument();
+		expect(mocks.update).not.toHaveBeenCalled();
 	});
 
 	it("says Saving... while the save runs", async () => {

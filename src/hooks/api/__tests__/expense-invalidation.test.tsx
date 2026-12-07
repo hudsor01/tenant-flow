@@ -90,7 +90,7 @@ vi.mock("../query-keys/expense-mutation-options", () => ({
 		update: () => ({ mutationFn: async () => undefined }),
 		softDelete: () => ({ mutationFn: async () => undefined }),
 	},
-	isExpenseDateTaken: () => false,
+	isExpenseDateRefusal: () => false,
 }));
 
 import { DEFAULT_MAINTENANCE_REQUEST } from "#test/utils/test-data";
@@ -676,8 +676,8 @@ const EXPENSE_READ =
 
 /**
  * The modules that read expenses, with where their keys sit in the fan-out:
- * expense-keys' lists (and expense-recurrence-keys' rules, which read
- * `expense_recurrences`, not this table) under `expenseKeys.all` and its tax documents under
+ * expense-keys' lists and expense-recurrence-keys' rules and a rule's
+ * latest entry date under `expenseKeys.all` and its tax documents under
  * `financialKeys.all`; financial-keys under `financialKeys.all`;
  * maintenance-keys' Expenses card under `maintenanceQueries.expenseCards()`;
  * property-keys' Performance card under `propertyQueries.performances()`;
@@ -693,6 +693,7 @@ const EXPENSE_READ =
 const EXPENSE_READERS = [
 	"src/hooks/api/query-keys/expense-keys.ts",
 	"src/hooks/api/query-keys/expense-mutation-options.ts",
+	"src/hooks/api/query-keys/expense-recurrence-keys.ts",
 	"src/hooks/api/query-keys/financial-keys.ts",
 	"src/hooks/api/query-keys/maintenance-keys.ts",
 	"src/hooks/api/query-keys/property-keys.ts",

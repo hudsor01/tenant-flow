@@ -74,7 +74,7 @@ vi.mock("#lib/postgrest-error-handler", async (importOriginal) => {
 
 import { createQueryChain } from "#test/mocks/supabase-query-mock";
 import { expectConsole } from "#test/utils/expect-console";
-import { isExpenseDateTaken } from "../query-keys/expense-mutation-options";
+import { isExpenseDateRefusal } from "../query-keys/expense-mutation-options";
 import { isRecurrenceCapError } from "../query-keys/expense-recurrence-keys";
 import {
 	useCreateExpenseMutation,
@@ -470,8 +470,30 @@ describe("expense writes", () => {
 			expect(mockHandlePostgrestError).toHaveBeenCalledWith(
 				DATE_TAKEN,
 				"expenses",
-				{ expected: isExpenseDateTaken },
+				{ expected: isExpenseDateRefusal },
 			);
+			expect(mockToastError).not.toHaveBeenCalled();
+			expect(mockToastSuccess).not.toHaveBeenCalled();
+		});
+
+		// 66.4-22 review cycle 5 (M8): an entry date past its rule's bound is
+		// the dialog's to show on Date too.
+		it("leaves an entry date past its rule's bound to the form: no toast", async () => {
+			const refusal = {
+				code: "22023",
+				message:
+					"The date must be before Dec 15, 2026, the date of the next entry this recurring expense adds.",
+				details: "",
+				hint: "",
+			};
+			mockFrom.mockReturnValue(
+				createQueryChain({ data: null, error: refusal }),
+			);
+			const { result } = renderWithClient(() => useUpdateExpenseMutation());
+
+			await expect(
+				result.current.mutateAsync({ ...FORM_VALUES, id: EXPENSE }),
+			).rejects.toBe(refusal);
 			expect(mockToastError).not.toHaveBeenCalled();
 			expect(mockToastSuccess).not.toHaveBeenCalled();
 		});
@@ -491,7 +513,7 @@ describe("expense writes", () => {
 				result.current.mutateAsync({ ...FORM_VALUES, id: EXPENSE }),
 			).rejects.toBe(error);
 			expect(mockHandlePostgrestError).toHaveBeenCalledWith(error, "expenses", {
-				expected: isExpenseDateTaken,
+				expected: isExpenseDateRefusal,
 			});
 			await waitFor(() => expect(mockToastError).toHaveBeenCalledOnce());
 			expect(consoleError).toHaveBeenCalledOnce();

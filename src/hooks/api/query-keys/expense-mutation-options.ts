@@ -30,7 +30,12 @@ import { requireOwnerUserId } from "#lib/require-owner-user-id";
 import { createClient } from "#lib/supabase/client";
 import { getCachedUser } from "#lib/supabase/get-cached-user";
 import { uuidSchema } from "#lib/validation/common";
-import { EXPENSE_RECURRENCE_DATE_KEY } from "#lib/validation/expense-messages";
+import {
+	dateRefusalCopy,
+	EXPENSE_RECURRENCE_DATE_KEY,
+	recurrenceEntryAfterLastDateMessage,
+	recurrenceEntryDateMessage,
+} from "#lib/validation/expense-messages";
 import { expenseFormSchema, optionalText } from "#lib/validation/expenses";
 import { parseInput } from "#lib/validation/parse-input";
 import type { TablesInsert } from "#types/supabase";
@@ -108,6 +113,35 @@ export function isExpenseDateTaken(error: unknown): boolean {
 	);
 }
 
+/**
+ * The expense dialog's copy for the entry-date trigger's refusal of an entry
+ * of a recurring expense moved to its running rule's next date or later
+ * (`recurrenceEntryDateMessage`), or past its rule's last date
+ * (`recurrenceEntryAfterLastDateMessage`), both 22023 from
+ * `_expense_entry_date_guard.sql`; null for any other error. The dialog
+ * bounds the date itself from the cached rule; this is the fallback when the
+ * rule changed since it was read.
+ */
+export function recurrenceEntryDateRefusal(error: unknown): string | null {
+	return (
+		dateRefusalCopy(recurrenceEntryDateMessage, error) ??
+		dateRefusalCopy(recurrenceEntryAfterLastDateMessage, error)
+	);
+}
+
+/**
+ * The refusals of an expense edit the dialog shows on its date field: a day
+ * taken by another entry (`isExpenseDateTaken`) and an entry date past its
+ * rule's bound (`recurrenceEntryDateRefusal`). The update throws them
+ * unreported (`handlePostgrestError`'s `expected`) and its hook skips the
+ * toast (`inlineError`).
+ */
+export function isExpenseDateRefusal(error: unknown): boolean {
+	return (
+		isExpenseDateTaken(error) || recurrenceEntryDateRefusal(error) !== null
+	);
+}
+
 export const expenseMutations = {
 	/** Adds an expense and returns its id (the receipts step needs it). */
 	create: () =>
@@ -177,7 +211,7 @@ export const expenseMutations = {
 					.single();
 				if (error) {
 					handlePostgrestError(error, "expenses", {
-						expected: isExpenseDateTaken,
+						expected: isExpenseDateRefusal,
 					});
 				}
 			},

@@ -52,7 +52,7 @@ import {
 } from "./query-keys/expense-keys";
 import {
 	expenseMutations,
-	isExpenseDateTaken,
+	isExpenseDateRefusal,
 } from "./query-keys/expense-mutation-options";
 import {
 	type CreateExpenseRecurrenceInput,
@@ -127,7 +127,8 @@ export function useCreateExpenseMutation() {
 
 /**
  * Saves an expense's edits. A date already taken by another entry of the same
- * recurring expense is the form's to show on its date field, not a toast.
+ * recurring expense, or past its rule's bound, is the form's to show on its
+ * date field, not a toast (`isExpenseDateRefusal`).
  */
 export function useUpdateExpenseMutation() {
 	const queryClient = useQueryClient();
@@ -138,7 +139,7 @@ export function useUpdateExpenseMutation() {
 			invalidate: expenseFanout(),
 			successMessage: "Changes saved",
 			errorContext: "Update expense",
-			inlineError: isExpenseDateTaken,
+			inlineError: isExpenseDateRefusal,
 		}),
 	});
 }
