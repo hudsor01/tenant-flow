@@ -2790,7 +2790,12 @@ function refusedExpenseWrite(
  * next due date as the app prints it), so no entry is left there; it can
  * move to the day before, before the rule's first date, and take an edit
  * that keeps its date; a taken slot is refused by the unique index (23505);
- * a stopped and an ended rule's entries may move later.
+ * past a live rule's last date the next-due refusal is the one raised (the
+ * tighter bound); a stopped rule's entries may move later, up to its last
+ * date when it has one (after it: 22023, "The date must be on or before
+ * <date>, the last date of this recurring expense.", with the last date); an
+ * ended rule's entry may not move after its last date (the same refusal) and
+ * may move earlier.
  * rule-last-date-after-moved-entry: with this month's entry moved to the day
  * before the next due date, a last date between this month's occurrence and
  * that entry is refused (22023, M7's words with the entry's date), the
@@ -3098,8 +3103,17 @@ const EXPECTED_EXPENSES: Readonly<
 		taken_slot_state: "23505",
 		same_date_state: "00000",
 		past_last_date_state: "22023",
+		past_last_date_message:
+			"The date must be before <date>, the date of the next entry this recurring expense adds.",
 		stopped_rule_state: "00000",
-		ended_rule_state: "00000",
+		ended_rule_state: "22023",
+		ended_rule_message:
+			"The date must be on or before <date>, the last date of this recurring expense.",
+		ended_rule_message_date_is_end: true,
+		ended_earlier_state: "00000",
+		stopped_end_within_state: "00000",
+		stopped_end_after_state: "22023",
+		stopped_end_after_message_date_is_end: true,
 		entries: 3,
 		entries_on_or_after_next: 0,
 	},
@@ -3245,6 +3259,6 @@ export function assertExpenses(raw: string): AssertionResult {
 	return {
 		ok: true,
 		message:
-			"an authenticated owner records a property expense with no request, and the deployed client's maintenance insert is derived (owner, property, unit, category repairs); cross-owner properties, units and requests, a zero amount and an unknown category are refused by the guard meant for each; owner B can neither read, change, delete nor link to owner A's expenses, receipts or rules, and a lapsed owner is refused; a moved request moves its costs, a deleted unit keeps a whole-property cost, and a hard-deleted property takes its expenses and rules with it, and an expense or rule left without its property can still be updated but not moved to another owner's property; receipts upload under expense/<id>/ for the owner only, are charged to the owner and are cleaned up with their expense; recurrences clamp to the month's end, catch up to the owner's day within 12 months, generate when due for every owner (lapsed ones included) and never re-create a deleted entry; the client can neither insert a rule, change its schedule, restart it, extend an ended one nor run the generator; one failing rule is skipped and logged while every other rule generates; a moved unit moves its expenses and rules; soft deleting a property stops its rules for good, and so does soft or hard deleting a unit, while the generator skips and the rule check refuses a live rule on a soft-deleted unit; a default document category cannot be deleted, unmarked or renamed; a rule's last date cannot fall before an entry it added, an entry keeps the property and unit it was added at (moving only with its unit, clearing its unit only when the unit is deleted) and takes no maintenance request, and only the recurring expense itself links an entry to it, and an entry of a live rule never takes a date its rule still adds, nor a rule a last date before any of its entries' dates; each reader counts a property expense once, maintenance spend not at all, and a lease only its unit's costs; every new function's EXECUTE grants are as written",
+			"an authenticated owner records a property expense with no request, and the deployed client's maintenance insert is derived (owner, property, unit, category repairs); cross-owner properties, units and requests, a zero amount and an unknown category are refused by the guard meant for each; owner B can neither read, change, delete nor link to owner A's expenses, receipts or rules, and a lapsed owner is refused; a moved request moves its costs, a deleted unit keeps a whole-property cost, and a hard-deleted property takes its expenses and rules with it, and an expense or rule left without its property can still be updated but not moved to another owner's property; receipts upload under expense/<id>/ for the owner only, are charged to the owner and are cleaned up with their expense; recurrences clamp to the month's end, catch up to the owner's day within 12 months, generate when due for every owner (lapsed ones included) and never re-create a deleted entry; the client can neither insert a rule, change its schedule, restart it, extend an ended one nor run the generator; one failing rule is skipped and logged while every other rule generates; a moved unit moves its expenses and rules; soft deleting a property stops its rules for good, and so does soft or hard deleting a unit, while the generator skips and the rule check refuses a live rule on a soft-deleted unit; a default document category cannot be deleted, unmarked or renamed; a rule's last date cannot fall before an entry it added, an entry keeps the property and unit it was added at (moving only with its unit, clearing its unit only when the unit is deleted) and takes no maintenance request, and only the recurring expense itself links an entry to it, and an entry of a live rule never takes a date its rule still adds, no entry is ever dated after its rule's last date, whichever side moves; each reader counts a property expense once, maintenance spend not at all, and a lease only its unit's costs; every new function's EXECUTE grants are as written",
 	};
 }

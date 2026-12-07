@@ -3861,8 +3861,17 @@ const REPLAYED_EXPENSES: Readonly<Record<string, unknown>> = {
 		taken_slot_state: "23505",
 		same_date_state: "00000",
 		past_last_date_state: "22023",
+		past_last_date_message:
+			"The date must be before <date>, the date of the next entry this recurring expense adds.",
 		stopped_rule_state: "00000",
-		ended_rule_state: "00000",
+		ended_rule_state: "22023",
+		ended_rule_message:
+			"The date must be on or before <date>, the last date of this recurring expense.",
+		ended_rule_message_date_is_end: true,
+		ended_earlier_state: "00000",
+		stopped_end_within_state: "00000",
+		stopped_end_after_state: "22023",
+		stopped_end_after_message_date_is_end: true,
 		entries: 3,
 		entries_on_or_after_next: 0,
 	},

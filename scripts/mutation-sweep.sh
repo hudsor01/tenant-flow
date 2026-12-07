@@ -646,6 +646,13 @@ mutate "$REPLAY" 'deleted_entry_state: "22023",' 'deleted_entry_state: "00000",'
                  'the expenses expectation lets a rule'"'"'s last date fall before a soft-deleted entry'
 mutate "$REPLAY" 'earlier_entry_state: "22023",' 'earlier_entry_state: "00000",' \
                  'the expenses expectation drops the occurrence bound once an entry moved earlier'
+mutate "$REPLAY" 'ended_rule_state: "22023",' 'ended_rule_state: "00000",' \
+                 'the expenses expectation lets an entry move after an ended rule'"'"'s last date'
+mutate "$REPLAY" 'stopped_end_after_state: "22023",' 'stopped_end_after_state: "00000",' \
+                 'the expenses expectation lets an entry move after a stopped rule'"'"'s last date'
+mutate "$REPLAY" $'past_last_date_message:\n\t\t\t"The date must be before <date>, the date of the next entry this recurring expense adds.",' \
+                 $'past_last_date_message:\n\t\t\t"The date must be on or before <date>, the last date of this recurring expense.",' \
+                 'the expenses expectation names the looser bound when both entry date refusals apply'
 mutate "$REPLAY" 'if (expensesMismatches.length > 0) {' 'if (false) {' \
                  'an expenses mismatch passes'
 

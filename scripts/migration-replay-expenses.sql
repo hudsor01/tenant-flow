@@ -37,7 +37,8 @@
 --      recurring expense itself links an entry to it.
 --   M8 _expense_entry_date_guard.sql: an entry of a live rule cannot move
 --      onto its rule's next due date or later, the slots the generator still
---      fills, and a rule's last date cannot fall before an entry's date
+--      fills; no entry moves after its rule's last date, whatever the rule's
+--      state; and a rule's last date cannot fall before an entry's date
 --      either (an entry the owner moved, a soft-deleted one included).
 --
 -- Inside one transaction it rolls back:
@@ -102,8 +103,9 @@
 --     rule's location;
 --   - M8: as A, moving an entry of a live rule onto its next due date, after
 --     it, past the rule's last date, to the day before, before the rule's
---     first date and onto a taken slot, an edit that keeps the date, and
---     moving a stopped and an ended rule's entries later; as postgres, the
+--     first date and onto a taken slot, an edit that keeps the date, moving
+--     a stopped rule's entries later (within and past its last date) and an
+--     ended rule's entry later (refused) and earlier; as postgres, the
 --     same move, an insert past the next due date and that entry's edits;
 --     as A, last dates against an entry moved to the day before the next
 --     due date (between the last occurrence and it, on it, and again after
@@ -2001,6 +2003,13 @@ declare
   v_past_end   text;
   v_stop_move  text;
   v_end_move   text;
+  v_end_msg    text;
+  v_end_early  text;
+  v_past_msg   text;
+  v_stop_end   uuid;
+  v_stop_in    text;
+  v_stop_out   text;
+  v_stop_msg   text;
 begin
   -- entry-date-before-next-due: a monthly rule from two months back has added
   -- this month's entry and its next due date is next month's first. Moving
@@ -2008,8 +2017,11 @@ begin
   -- the app prints it), so the generator's next slot stays free; the day
   -- before it, a date before the rule's first date and an edit that keeps
   -- the date are not; a taken slot is refused by the unique index (23505). A
-  -- live rule with a last date refuses a date past it too. A stopped rule
-  -- and an ended rule add nothing more, so their entries may move later.
+  -- live rule with a last date refuses a date past it too, with the
+  -- next-due message (the tighter bound). A stopped rule adds nothing more,
+  -- so its entries may move later, up to its last date when it has one
+  -- (after it: 22023, the last-date message); an ended rule's entry may not
+  -- move after its last date and may move earlier.
   begin
     v_live := public.create_expense_recurrence(v_pa11, null, 'utilities', 'Next Due Co', 25, null,
       'monthly', v_two_back, null, current_date);
@@ -2061,8 +2073,10 @@ begin
       update public.expenses set expense_date = v_next + 70
        where recurrence_id = v_bounded and expense_date = v_one_back;
       v_past_end := '00000';
+      v_past_msg := null;
     exception when others then
       v_past_end := SQLSTATE;
+      v_past_msg := SQLERRM;
     end;
     v_stopped := public.create_expense_recurrence(v_pa11, null, 'utilities', 'Stopped Co', 25, null,
       'monthly', v_one_back, null, current_date);
@@ -2080,8 +2094,36 @@ begin
       update public.expenses set expense_date = v_next
        where recurrence_id = v_ended and expense_date = v_this;
       v_end_move := '00000';
+      v_end_msg := null;
     exception when others then
       v_end_move := SQLSTATE;
+      v_end_msg := SQLERRM;
+    end;
+    begin
+      update public.expenses set expense_date = v_this - 3
+       where recurrence_id = v_ended and expense_date = v_this;
+      v_end_early := '00000';
+    exception when others then
+      v_end_early := SQLSTATE;
+    end;
+    v_stop_end := public.create_expense_recurrence(v_pa11, null, 'utilities', 'Stopped End Co', 25, null,
+      'monthly', v_one_back, v_next + 30, current_date);
+    update public.expense_recurrences set active = false where id = v_stop_end;
+    begin
+      update public.expenses set expense_date = v_next + 10
+       where recurrence_id = v_stop_end and expense_date = v_this;
+      v_stop_in := '00000';
+    exception when others then
+      v_stop_in := SQLSTATE;
+    end;
+    begin
+      update public.expenses set expense_date = v_next + 40
+       where recurrence_id = v_stop_end and expense_date = v_next + 10;
+      v_stop_out := '00000';
+      v_stop_msg := null;
+    exception when others then
+      v_stop_out := SQLSTATE;
+      v_stop_msg := SQLERRM;
     end;
     perform set_config('replay.next_due_rule', v_live::text, true);
     insert into replay_expenses values ('entry-date-before-next-due', jsonb_build_object(
@@ -2096,8 +2138,15 @@ begin
       'taken_slot_state', v_taken,
       'same_date_state', v_same_date,
       'past_last_date_state', v_past_end,
+      'past_last_date_message', regexp_replace(v_past_msg, '[A-Z][a-z]{2} [0-9]{1,2}, [0-9]{4}', '<date>'),
       'stopped_rule_state', v_stop_move,
       'ended_rule_state', v_end_move,
+      'ended_rule_message', regexp_replace(v_end_msg, '[A-Z][a-z]{2} [0-9]{1,2}, [0-9]{4}', '<date>'),
+      'ended_rule_message_date_is_end', position(to_char(v_this, 'Mon FMDD, YYYY') in v_end_msg) > 0,
+      'ended_earlier_state', v_end_early,
+      'stopped_end_within_state', v_stop_in,
+      'stopped_end_after_state', v_stop_out,
+      'stopped_end_after_message_date_is_end', position(to_char(v_next + 30, 'Mon FMDD, YYYY') in v_stop_msg) > 0,
       'entries', (select count(*) from public.expenses e where e.recurrence_id = v_live),
       'entries_on_or_after_next', (select count(*) from public.expenses e
                                     where e.recurrence_id = v_live and e.expense_date >= v_next)));
@@ -2106,7 +2155,10 @@ begin
       'state', SQLSTATE, 'rule_next_is_next_month', null, 'on_next_state', null, 'on_next_message', null,
       'on_next_message_date_is_next', null, 'after_next_state', null, 'day_before_state', null,
       'before_first_date_state', null, 'taken_slot_state', null, 'same_date_state', null,
-      'past_last_date_state', null, 'stopped_rule_state', null, 'ended_rule_state', null,
+      'past_last_date_state', null, 'past_last_date_message', null, 'stopped_rule_state', null,
+      'ended_rule_state', null, 'ended_rule_message', null, 'ended_rule_message_date_is_end', null,
+      'ended_earlier_state', null, 'stopped_end_within_state', null, 'stopped_end_after_state', null,
+      'stopped_end_after_message_date_is_end', null,
       'entries', null, 'entries_on_or_after_next', null));
   end;
 end
