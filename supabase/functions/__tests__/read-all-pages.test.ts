@@ -10,8 +10,10 @@
  */
 import { describe, expect, it, vi } from "vitest";
 import {
+	type PageRead,
 	POSTGREST_MAX_ROWS,
 	readAllPages,
+	readAllPagesOrEnd,
 } from "../_shared/read-all-pages";
 
 interface Row {
@@ -145,5 +147,61 @@ describe("readAllPages", () => {
 				readAllPages(async () => [], pageSize),
 			).rejects.toBeInstanceOf(RangeError);
 		}
+	});
+});
+
+// 66.4-22 review cycle 5: a reader that gets a PostgREST `{ error }` (or a
+// payload its caller refuses) ends the read with it, instead of throwing a
+// private class and catching it back.
+describe("readAllPagesOrEnd", () => {
+	it("returns every row when no page ends the read", async () => {
+		const { readPage, cursors } = table(range(0, 25));
+		const read = await readAllPagesOrEnd<Row, string>(
+			async (after) => ({ rows: await readPage(after, 10) }),
+			10,
+		);
+		expect(read).toEqual({
+			ended: false,
+			rows: range(0, 25).map((n) => ({ id: id(n) })),
+		});
+		expect(cursors).toEqual([null, id(9), id(19)]);
+	});
+
+	it("ends with a page's value and reads no page after it", async () => {
+		const error = { code: "57014", message: "canceling statement" };
+		const readPage = vi
+			.fn<(after: string | null) => Promise<PageRead<Row, typeof error>>>()
+			.mockResolvedValueOnce({
+				rows: range(0, 10).map((n) => ({ id: id(n) })),
+			})
+			.mockResolvedValueOnce({ end: error })
+			.mockResolvedValueOnce({ rows: [] });
+		const read = await readAllPagesOrEnd(readPage, 10);
+		expect(read).toEqual({ ended: true, end: error });
+		expect(readPage).toHaveBeenCalledTimes(2);
+	});
+
+	it("ends on the first page with no row read", async () => {
+		const readPage = vi.fn(async (): Promise<PageRead<Row, string>> => ({
+			end: "refused",
+		}));
+		expect(await readAllPagesOrEnd(readPage, 10)).toEqual({
+			ended: true,
+			end: "refused",
+		});
+		expect(readPage).toHaveBeenCalledTimes(1);
+	});
+
+	it("keeps readAllPages' refusals: an out-of-order page and a bad page size", async () => {
+		await expect(
+			readAllPagesOrEnd<Row, never>(async () => ({
+				rows: [{ id: id(2) }, { id: id(1) }],
+			})),
+		).rejects.toMatchObject({
+			message: expect.stringContaining("must ascend past the cursor"),
+		});
+		await expect(
+			readAllPagesOrEnd<Row, never>(async () => ({ rows: [] }), 0),
+		).rejects.toBeInstanceOf(RangeError);
 	});
 });

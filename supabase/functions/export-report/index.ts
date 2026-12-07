@@ -38,7 +38,7 @@ import { resolveOwnerToday } from "../_shared/owner-today.ts";
 import { tableToCsv } from "../_shared/report-csv.ts";
 import { sectionedReportHtml } from "../_shared/report-html.ts";
 import { reportTableToXlsx, XLSX_MIME_TYPE } from "../_shared/report-xlsx.ts";
-import { readAllPages } from "../_shared/read-all-pages.ts";
+import { readAllPagesOrEnd } from "../_shared/read-all-pages.ts";
 import { createAdminClient } from "../_shared/supabase-client.ts";
 import {
 	buildTaxYearReport,
@@ -234,7 +234,7 @@ export async function handleRequest(
 						page.afterId === null ? owned : owned.gt("id", page.afterId);
 					return after.order("id").limit(page.limit);
 				},
-				readAllPages,
+				readAllPagesOrEnd,
 			);
 			if (!load.ok) return rpcErrorResponse(req, load.rpc, load.error);
 			const report = buildTaxYearReport(

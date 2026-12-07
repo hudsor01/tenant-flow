@@ -188,7 +188,7 @@ function scenario(overrides: Partial<Scenario> = {}): Scenario {
 /**
  * PostgREST's keyset page of an RPC answer: rows whose `.gt()` column comes
  * after the cursor, by the `.order()` column, at most `.limit()` (the
- * year-end reports page the property rows this way, `readAllPages`).
+ * year-end reports page the property rows this way, `readAllPagesOrEnd`).
  */
 function keysetAnswer(
 	answer: Promise<{ data: unknown; error: unknown }>,

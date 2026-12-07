@@ -45,7 +45,7 @@ import type {
 	RpcCall,
 	RpcPage,
 } from "../_shared/financial-analytics-report";
-import { readAllPages } from "../_shared/read-all-pages";
+import { readAllPagesOrEnd } from "../_shared/read-all-pages";
 import {
 	buildTaxYearReport,
 	loadTaxYearSources,
@@ -264,7 +264,7 @@ async function exported(
 			if (!result) throw new Error("no deleted-property answer");
 			return Promise.resolve(result);
 		},
-		readAllPages,
+		readAllPagesOrEnd,
 	);
 	if (!load.ok) throw new Error(`load failed on ${load.rpc}`);
 	const report = buildTaxYearReport(
@@ -617,7 +617,7 @@ describe("tax-year reports hold their pages' figures", () => {
 				YEAR,
 				TODAY,
 				() => Promise.resolve({ data: [], error: null }),
-				readAllPages,
+				readAllPagesOrEnd,
 			);
 			expect(load).toMatchObject({ ok: false, rpc });
 		}
@@ -631,7 +631,7 @@ describe("tax-year reports hold their pages' figures", () => {
 			YEAR,
 			TODAY,
 			() => Promise.resolve({ data: null, error: { message: "denied" } }),
-			readAllPages,
+			readAllPagesOrEnd,
 		);
 		expect(load).toMatchObject({ ok: false, rpc: DELETED_READ });
 	});
@@ -645,7 +645,7 @@ describe("tax-year reports hold their pages' figures", () => {
 			YEAR,
 			TODAY,
 			read,
-			readAllPages,
+			readAllPagesOrEnd,
 		);
 		expect(load.ok).toBe(true);
 		expect(read).not.toHaveBeenCalled();
@@ -782,7 +782,7 @@ describe("the year-end export's By Property table", () => {
 				deletedPages.push(page);
 				return keysetPageOf(deleted, { key: "id", ...page });
 			},
-			readAllPages,
+			readAllPagesOrEnd,
 		);
 		if (!load.ok) throw new Error(`load failed on ${load.rpc}`);
 		const report = buildTaxYearReport(
@@ -857,7 +857,7 @@ describe("the year-end export's By Property table", () => {
 			YEAR,
 			TODAY,
 			async () => ({ data: [], error: null }),
-			readAllPages,
+			readAllPagesOrEnd,
 		);
 		expect(load).toMatchObject({
 			ok: false,

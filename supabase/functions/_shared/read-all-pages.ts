@@ -30,15 +30,30 @@
  * reader without the order, or a row read twice) fails the read rather than
  * skipping or repeating a row: no row is ever returned twice. A failed page
  * rejects the read (`readPage` throws), and no page reads after it.
+ *
+ * ENDING EARLY. A reader that gets an error it returns rather than throws
+ * (a PostgREST `{ error }`), or a payload its caller refuses, pages through
+ * `readAllPagesOrEnd`: its `readPage` returns `{ rows }` to go on or
+ * `{ end }` to stop, and the read resolves to `{ ended: true, end }` with no
+ * page read after it, so no caller throws and catches its own value to carry
+ * it out. `readAllPages` is that read with no early end.
  */
 
 /** PostgREST's `max_rows`: one read returns at most this many rows. */
 export const POSTGREST_MAX_ROWS = 1000;
 
-export async function readAllPages<T extends { readonly id: string }>(
-	readPage: (afterId: string | null) => PromiseLike<readonly T[]>,
+/** One page of `readAllPagesOrEnd`: its rows, or the value that ends the read. */
+export type PageRead<T, E> = { readonly rows: readonly T[] } | { readonly end: E };
+
+/** A `readAllPagesOrEnd` read: every row, or the value a page ended it with. */
+export type PagedRead<T, E> =
+	| { readonly ended: false; readonly rows: T[] }
+	| { readonly ended: true; readonly end: E };
+
+export async function readAllPagesOrEnd<T extends { readonly id: string }, E>(
+	readPage: (afterId: string | null) => PromiseLike<PageRead<T, E>>,
 	pageSize: number = POSTGREST_MAX_ROWS,
-): Promise<T[]> {
+): Promise<PagedRead<T, E>> {
 	// A page larger than max_rows comes back cut at max_rows, which reads as
 	// a short (last) page and would end the read early.
 	if (
@@ -55,12 +70,13 @@ export async function readAllPages<T extends { readonly id: string }>(
 	let cursor: string | null = null;
 	for (;;) {
 		const page = await readPage(cursor);
-		if (page.length > pageSize) {
+		if (!("rows" in page)) return { ended: true, end: page.end };
+		if (page.rows.length > pageSize) {
 			throw new Error(
-				`readAllPages: a page returned ${page.length} rows, more than ${pageSize}`,
+				`readAllPages: a page returned ${page.rows.length} rows, more than ${pageSize}`,
 			);
 		}
-		for (const row of page) {
+		for (const row of page.rows) {
 			if (cursor !== null && !(row.id > cursor)) {
 				throw new Error(
 					"readAllPages: a page's ids must ascend past the cursor (order by id, read ids after it)",
@@ -69,6 +85,17 @@ export async function readAllPages<T extends { readonly id: string }>(
 			rows.push(row);
 			cursor = row.id;
 		}
-		if (page.length < pageSize) return rows;
+		if (page.rows.length < pageSize) return { ended: false, rows };
 	}
+}
+
+export async function readAllPages<T extends { readonly id: string }>(
+	readPage: (afterId: string | null) => PromiseLike<readonly T[]>,
+	pageSize: number = POSTGREST_MAX_ROWS,
+): Promise<T[]> {
+	const read = await readAllPagesOrEnd<T, never>(
+		async (afterId) => ({ rows: await readPage(afterId) }),
+		pageSize,
+	);
+	return read.ended ? read.end : read.rows;
 }

@@ -24,7 +24,7 @@ import type { DateWindow } from "#types/analytics";
 import type { Database } from "#types/supabase";
 import {
 	POSTGREST_MAX_ROWS,
-	readAllPages,
+	readAllPagesOrEnd,
 } from "../../../../supabase/functions/_shared/read-all-pages";
 import {
 	comparePropertyPerformanceRows,
@@ -33,11 +33,6 @@ import {
 
 type PerformanceRow =
 	Database["public"]["Functions"]["get_property_performance_analytics"]["Returns"][number];
-
-/** A page's PostgREST error, carried out of `readAllPages` to the caller. */
-class PageError {
-	constructor(readonly error: PostgrestError) {}
-}
 
 /**
  * Every row get_property_performance_analytics returns for `args`: the
@@ -60,24 +55,20 @@ export async function fetchEveryPropertyPerformanceRow(args: {
 	| { data: null; error: PostgrestError }
 > {
 	const supabase = createClient();
-	try {
-		const keyed = await readAllPages(async (afterId) => {
-			const query = supabase.rpc("get_property_performance_analytics", args);
-			const after = afterId === null ? query : query.gt("property_id", afterId);
-			const { data, error } = await after
-				.order("property_id")
-				.limit(POSTGREST_MAX_ROWS);
-			if (error) throw new PageError(error);
-			return (data ?? []).map((row) => ({ id: row.property_id, row }));
-		});
-		return {
-			data: keyed.map(({ row }) => row).sort(comparePropertyPerformanceRows),
-			error: null,
-		};
-	} catch (error) {
-		if (error instanceof PageError) return { data: null, error: error.error };
-		throw error;
-	}
+	const read = await readAllPagesOrEnd(async (afterId) => {
+		const query = supabase.rpc("get_property_performance_analytics", args);
+		const after = afterId === null ? query : query.gt("property_id", afterId);
+		const { data, error } = await after
+			.order("property_id")
+			.limit(POSTGREST_MAX_ROWS);
+		if (error) return { end: error };
+		return { rows: (data ?? []).map((row) => ({ id: row.property_id, row })) };
+	});
+	if (read.ended) return { data: null, error: read.end };
+	return {
+		data: read.rows.map(({ row }) => row).sort(comparePropertyPerformanceRows),
+		error: null,
+	};
 }
 
 /**
@@ -92,23 +83,19 @@ export async function fetchDeletedPropertyIds(
 	| { data: null; error: PostgrestError }
 > {
 	const supabase = createClient();
-	try {
-		const rows = await readAllPages(async (afterId) => {
-			const owned = supabase
-				.from("properties")
-				.select("id")
-				.eq("owner_user_id", ownerId)
-				.eq("status", "inactive");
-			const after = afterId === null ? owned : owned.gt("id", afterId);
-			const { data, error } = await after.order("id").limit(POSTGREST_MAX_ROWS);
-			if (error) throw new PageError(error);
-			return data ?? [];
-		});
-		return { data: new Set(rows.map((row) => row.id)), error: null };
-	} catch (error) {
-		if (error instanceof PageError) return { data: null, error: error.error };
-		throw error;
-	}
+	const read = await readAllPagesOrEnd(async (afterId) => {
+		const owned = supabase
+			.from("properties")
+			.select("id")
+			.eq("owner_user_id", ownerId)
+			.eq("status", "inactive");
+		const after = afterId === null ? owned : owned.gt("id", afterId);
+		const { data, error } = await after.order("id").limit(POSTGREST_MAX_ROWS);
+		if (error) return { end: error };
+		return { rows: data ?? [] };
+	});
+	if (read.ended) return { data: null, error: read.end };
+	return { data: new Set(read.rows.map((row) => row.id)), error: null };
 }
 
 /**
@@ -138,36 +125,32 @@ export async function fetchCountedUnits(
 	{ data: CountedUnit[]; error: null } | { data: null; error: PostgrestError }
 > {
 	const supabase = createClient();
-	try {
-		const rows = await readAllPages(async (afterId) => {
-			const counted = supabase
-				.from("units")
-				.select(
-					"id, updated_at, property_id, unit_number, status, bedrooms, bathrooms, rent_amount, properties!inner(status)",
-				)
-				.eq("owner_user_id", ownerId)
-				.neq("status", "inactive")
-				.neq("properties.status", "inactive");
-			const after = afterId === null ? counted : counted.gt("id", afterId);
-			const { data, error } = await after.order("id").limit(POSTGREST_MAX_ROWS);
-			if (error) throw new PageError(error);
-			return data ?? [];
-		});
-		const units = rows.sort(compareMostRecentlyUpdated).map(
-			(row): CountedUnit => ({
-				property_id: row.property_id,
-				unit_number: row.unit_number,
-				status: row.status,
-				bedrooms: row.bedrooms,
-				bathrooms: row.bathrooms,
-				rent_amount: row.rent_amount,
-			}),
-		);
-		return { data: units, error: null };
-	} catch (error) {
-		if (error instanceof PageError) return { data: null, error: error.error };
-		throw error;
-	}
+	const read = await readAllPagesOrEnd(async (afterId) => {
+		const counted = supabase
+			.from("units")
+			.select(
+				"id, updated_at, property_id, unit_number, status, bedrooms, bathrooms, rent_amount, properties!inner(status)",
+			)
+			.eq("owner_user_id", ownerId)
+			.neq("status", "inactive")
+			.neq("properties.status", "inactive");
+		const after = afterId === null ? counted : counted.gt("id", afterId);
+		const { data, error } = await after.order("id").limit(POSTGREST_MAX_ROWS);
+		if (error) return { end: error };
+		return { rows: data ?? [] };
+	});
+	if (read.ended) return { data: null, error: read.end };
+	const units = read.rows.sort(compareMostRecentlyUpdated).map(
+		(row): CountedUnit => ({
+			property_id: row.property_id,
+			unit_number: row.unit_number,
+			status: row.status,
+			bedrooms: row.bedrooms,
+			bathrooms: row.bathrooms,
+			rent_amount: row.rent_amount,
+		}),
+	);
+	return { data: units, error: null };
 }
 
 /**

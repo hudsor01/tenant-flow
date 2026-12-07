@@ -69,7 +69,7 @@ import type {
 	RpcCall,
 	RpcCaller,
 } from "./financial-analytics-report.ts";
-import type { readAllPages } from "./read-all-pages.ts";
+import type { readAllPagesOrEnd } from "./read-all-pages.ts";
 
 /** PostgREST's max-rows: one request reads at most this many rows. */
 const PROPERTY_PAGE_SIZE = 1000;
@@ -132,13 +132,11 @@ export type DeletedPropertyReader = (page: {
 	readonly limit: number;
 }) => PromiseLike<{ data: unknown; error: unknown }>;
 
-/** The shared pager (`read-all-pages.ts`), which the callers pass in. */
-export type Pager = typeof readAllPages;
-
-/** Ends a paged read early with what it has: an error, or a payload to refuse. */
-class PagedReadEnd {
-	constructor(readonly result: { data: unknown; error: unknown }) {}
-}
+/**
+ * The shared pager (`readAllPagesOrEnd`, `read-all-pages.ts`), which the
+ * callers pass in.
+ */
+export type Pager = typeof readAllPagesOrEnd;
 
 /**
  * Every row of a paged read, in keyset pages on `key` (66.4-22 review cycle
@@ -158,26 +156,27 @@ async function readEveryRow(
 	key: string,
 ): Promise<{ data: unknown; error: unknown }> {
 	try {
-		const keyed = await pager(async (afterId) => {
+		const read = await pager<
+			{ id: string; row: unknown },
+			{ data: unknown; error: unknown }
+		>(async (afterId) => {
 			const result = await readPage(afterId);
 			if (!result || result.error) {
-				throw new PagedReadEnd({ data: null, error: result?.error });
+				return { end: { data: null, error: result?.error } };
 			}
 			const rows = result.data;
-			if (!Array.isArray(rows)) {
-				throw new PagedReadEnd({ data: rows, error: null });
-			}
-			return rows.map((row: unknown) => {
+			if (!Array.isArray(rows)) return { end: { data: rows, error: null } };
+			const keyed: { id: string; row: unknown }[] = [];
+			for (const row of rows) {
 				const id = asRecord(row)?.[key];
-				if (typeof id !== "string") {
-					throw new PagedReadEnd({ data: rows, error: null });
-				}
-				return { id, row };
-			});
+				if (typeof id !== "string") return { end: { data: rows, error: null } };
+				keyed.push({ id, row });
+			}
+			return { rows: keyed };
 		}, PROPERTY_PAGE_SIZE);
-		return { data: keyed.map(({ row }) => row), error: null };
+		if (read.ended) return read.end;
+		return { data: read.rows.map(({ row }) => row), error: null };
 	} catch (error) {
-		if (error instanceof PagedReadEnd) return error.result;
 		return { data: null, error };
 	}
 }
@@ -388,7 +387,7 @@ const DELETED_PROPERTIES_READ = "properties";
 /**
  * Call the report's RPCs, and for the year-end report read the owner's
  * deleted property ids with `readDeletedProperties`, each set paged by
- * `pager` (the shared `readAllPages`, passed in: this module imports no
+ * `pager` (the shared `readAllPagesOrEnd`, passed in: this module imports no
  * value, so tsc and Vitest load it beside Deno). Any `error` fails the
  * whole load, naming the read, so a failed read can never be written out as
  * an empty or zeroed report.
