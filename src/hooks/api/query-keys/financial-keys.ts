@@ -18,7 +18,11 @@ import { queryOptions } from "@tanstack/react-query";
 import { DiagnosticError } from "#lib/diagnostic-error";
 import { formatLocalYmd, parseLocalYmd } from "#lib/formatters/date";
 import { handlePostgrestError } from "#lib/postgrest-error-handler";
-import { jsonObjectOrEmpty } from "#lib/rpc-shape";
+import {
+	jsonArrayOrEmpty,
+	jsonObject,
+	jsonObjectOrEmpty,
+} from "#lib/rpc-shape";
 import { parseStatedWindow } from "#lib/stated-window";
 import { createClient } from "#lib/supabase/client";
 import { getCachedUser } from "#lib/supabase/get-cached-user";
@@ -34,7 +38,7 @@ import type {
 	IncomeStatementData,
 	IncomeStatementResult,
 } from "#types/financial-statements";
-import { expenseCategoryLabel } from "../../../../supabase/functions/_shared/expense-categories";
+import { mapExpenseSummaryTotals } from "./expense-mappers";
 
 export interface ExpenseSummaryData {
 	categories: ExpenseCategorySummary[];
@@ -502,23 +506,26 @@ export const financialQueries = {
 					p_today: today,
 				});
 				if (error) handlePostgrestError(error, "expense summary");
-				const s = data as Record<string, unknown> | null;
+				const s = jsonObjectOrEmpty<{
+					monthly_totals?: unknown;
+					monthly_average?: unknown;
+				}>(data, {});
+				const totals = mapExpenseSummaryTotals(data);
 				return {
-					categories: (
-						(s?.categories ?? []) as Array<Record<string, unknown>>
-					).map((c) => ({
-						category: expenseCategoryLabel(c.category),
-						amount: Number(c.amount ?? 0),
-						percentage: Number(c.percentage ?? 0),
-					})) as ExpenseCategorySummary[],
-					monthly_totals: (
-						(s?.monthly_totals ?? []) as Array<Record<string, unknown>>
-					).map((m) => ({
-						month: String(m.month ?? ""),
-						amount: Number(m.amount ?? 0),
-					})),
-					total_amount: Number(s?.total_amount ?? 0),
-					monthly_average: Number(s?.monthly_average ?? 0),
+					categories: totals.categories,
+					monthly_totals: jsonArrayOrEmpty<unknown>(s.monthly_totals).map(
+						(entry) => {
+							const m = jsonObject<{ month?: unknown; amount?: unknown }>(
+								entry,
+							);
+							return {
+								month: String(m.month ?? ""),
+								amount: Number(m.amount ?? 0),
+							};
+						},
+					),
+					total_amount: totals.totalAmount,
+					monthly_average: Number(s.monthly_average ?? 0),
 					yearOverYear: mapExpenseYearOverYear(data),
 				};
 			},

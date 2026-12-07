@@ -4,7 +4,11 @@ import {
 	EXPENSE_FREQUENCY_OPTIONS,
 } from "#components/expenses/expense-frequency-options";
 import { expenseRecurrenceFrequencySchema } from "#lib/validation/expenses";
-import { expenseName, expensePropertyName } from "./expense-mappers";
+import {
+	expenseName,
+	expensePropertyName,
+	mapExpenseSummaryTotals,
+} from "./expense-mappers";
 
 describe("expenseName (66.4-22 review cycle 3: one name for every surface)", () => {
 	it("is the description when there is one", () => {
@@ -58,6 +62,51 @@ describe("expense frequency labels (one map)", () => {
 		]);
 		expect(Object.keys(EXPENSE_FREQUENCY_LABELS).sort()).toEqual(
 			[...expenseRecurrenceFrequencySchema.options].sort(),
+		);
+	});
+});
+
+// 66.4-22 review cycle 5: the tax documents (and every get_expense_summary
+// reader) narrow the RPC's Json with #lib/rpc-shape instead of casting it.
+describe("mapExpenseSummaryTotals", () => {
+	it("reads the total and labels each category", () => {
+		expect(
+			mapExpenseSummaryTotals({
+				total_amount: 1250.5,
+				categories: [
+					{ category: "repairs", amount: 1000.5, percentage: 80 },
+					{ category: "insurance", amount: "250", percentage: 20 },
+				],
+			}),
+		).toEqual({
+			totalAmount: 1250.5,
+			categories: [
+				{ category: "Repairs", amount: 1000.5, percentage: 80 },
+				{ category: "Insurance", amount: 250, percentage: 20 },
+			],
+		});
+	});
+
+	it("reads a null return or missing figures as an empty period", () => {
+		expect(mapExpenseSummaryTotals(null)).toEqual({
+			totalAmount: 0,
+			categories: [],
+		});
+		expect(mapExpenseSummaryTotals({})).toEqual({
+			totalAmount: 0,
+			categories: [],
+		});
+	});
+
+	it("throws on a return that is not an object, or categories that are not objects", () => {
+		expect(() => mapExpenseSummaryTotals([])).toThrow(
+			"Expected JSON object from RPC return; got array",
+		);
+		expect(() => mapExpenseSummaryTotals({ categories: {} })).toThrow(
+			"Expected JSON array",
+		);
+		expect(() => mapExpenseSummaryTotals({ categories: ["repairs"] })).toThrow(
+			"Expected JSON object",
 		);
 	});
 });

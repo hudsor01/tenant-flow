@@ -5,15 +5,12 @@ import { createClient } from "#lib/supabase/client";
 import { getCachedUser } from "#lib/supabase/get-cached-user";
 import type { ExpenseRecord, PropertyStatus } from "#types/core";
 import type { TaxDocumentsResult } from "#types/financial-statements";
-import {
-	type ExpenseCategory,
-	expenseCategoryLabel,
-} from "../../../../supabase/functions/_shared/expense-categories";
+import type { ExpenseCategory } from "../../../../supabase/functions/_shared/expense-categories";
 import {
 	POSTGREST_MAX_ROWS,
 	readAllPages,
 } from "../../../../supabase/functions/_shared/read-all-pages";
-import { mapExpenseRow } from "./expense-mappers";
+import { mapExpenseRow, mapExpenseSummaryTotals } from "./expense-mappers";
 import { fetchRentReceivedInYear, financialKeys } from "./financial-keys";
 
 export const financialTaxQueries = {
@@ -46,11 +43,8 @@ export const financialTaxQueries = {
 				}
 
 				const totalIncome = rentReceived;
-				const expenseSummary = expenseResult.data as Record<
-					string,
-					unknown
-				> | null;
-				const totalExpenses = Number(expenseSummary?.total_amount ?? 0);
+				const { totalAmount: totalExpenses, categories } =
+					mapExpenseSummaryTotals(expenseResult.data);
 				const netIncome = Math.round((totalIncome - totalExpenses) * 100) / 100;
 
 				return {
@@ -66,15 +60,7 @@ export const financialTaxQueries = {
 						// Each category's expenses for the year, labelled from the shared
 						// list: TenantFlow does not decide which are deductible
 						// (DEDUCTIBILITY_NOTE).
-						expenseCategories: (
-							(expenseSummary?.categories ?? []) as Array<
-								Record<string, unknown>
-							>
-						).map((c) => ({
-							category: expenseCategoryLabel(c.category),
-							amount: Number(c.amount ?? 0),
-							percentage: Number(c.percentage ?? 0),
-						})),
+						expenseCategories: categories,
 					},
 				};
 			},

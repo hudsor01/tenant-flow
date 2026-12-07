@@ -21,8 +21,14 @@
  */
 
 import { DiagnosticError } from "#lib/diagnostic-error";
+import {
+	jsonArrayOrEmpty,
+	jsonObject,
+	jsonObjectOrEmpty,
+} from "#lib/rpc-shape";
 import { expenseRecurrenceFrequencySchema } from "#lib/validation/expenses";
 import { propertyStatusSchema } from "#lib/validation/properties";
+import type { ExpenseCategorySummary } from "#types/analytics";
 import type { PropertyStatus } from "#types/core";
 import {
 	type ExpenseCategory,
@@ -235,5 +241,41 @@ export function mapExpenseRecurrenceRow(raw: Raw): ExpenseRecurrenceRow {
 		property_status: property.status,
 		unit_number:
 			unit === null ? null : nullableString(mapper, unit, "unit_number"),
+	};
+}
+
+/** get_expense_summary's period total and its categories, by label. */
+export interface ExpenseSummaryTotals {
+	totalAmount: number;
+	categories: ExpenseCategorySummary[];
+}
+
+/**
+ * get_expense_summary's `Json` return narrowed at the boundary (`#lib/
+ * rpc-shape`): an object (null is an empty period), its `categories` an
+ * array (absent is none) of objects. Each figure is read as a number, a
+ * missing one as 0, and each category is labelled from the shared list. The
+ * tax documents, the financial report, the year-end summary and the expense
+ * summary read it.
+ */
+export function mapExpenseSummaryTotals(data: unknown): ExpenseSummaryTotals {
+	const summary = jsonObjectOrEmpty<{
+		total_amount?: unknown;
+		categories?: unknown;
+	}>(data, {});
+	return {
+		totalAmount: Number(summary.total_amount ?? 0),
+		categories: jsonArrayOrEmpty<unknown>(summary.categories).map((entry) => {
+			const category = jsonObject<{
+				category?: unknown;
+				amount?: unknown;
+				percentage?: unknown;
+			}>(entry);
+			return {
+				category: expenseCategoryLabel(category.category),
+				amount: Number(category.amount ?? 0),
+				percentage: Number(category.percentage ?? 0),
+			};
+		}),
 	};
 }

@@ -18,9 +18,9 @@ import type {
 	TenantReport,
 	YearEndResult,
 } from "#types/reports";
-import { expenseCategoryLabel } from "../../../../supabase/functions/_shared/expense-categories";
 import { fetchOccupancyTrends } from "./analytics-keys";
 import { mapMaintenanceCosts } from "./analytics-mappers";
+import { mapExpenseSummaryTotals } from "./expense-mappers";
 import { fetchRentReceivedInYear } from "./financial-keys";
 import {
 	fetchDeletedPropertyIds,
@@ -99,17 +99,10 @@ export const reportAnalyticsQueries = {
 				// BILL-04: surface an expense-RPC failure instead of reading none.
 				if (expenseResult.error)
 					handlePostgrestError(expenseResult.error, "financial report");
-				const expenseSummary = expenseResult.data as Record<
-					string,
-					unknown
-				> | null;
 				return {
-					expenseBreakdown: (
-						(expenseSummary?.categories ?? []) as Array<Record<string, unknown>>
-					).map((c) => ({
-						category: expenseCategoryLabel(c.category),
-						amount: Number(c.amount ?? 0),
-					})),
+					expenseBreakdown: mapExpenseSummaryTotals(
+						expenseResult.data,
+					).categories.map(({ category, amount }) => ({ category, amount })),
 				};
 			},
 			...CACHE,
@@ -321,11 +314,8 @@ export const reportAnalyticsQueries = {
 				if (rentReceived === null || properties.status !== "ready") {
 					return { status: "ledger-unavailable" };
 				}
-				const expenseSummary = expenseResult.data as Record<
-					string,
-					unknown
-				> | null;
-				const operatingExpenses = Number(expenseSummary?.total_amount ?? 0);
+				const { totalAmount: operatingExpenses, categories } =
+					mapExpenseSummaryTotals(expenseResult.data);
 				return {
 					status: "ready",
 					summary: {
@@ -341,13 +331,9 @@ export const reportAnalyticsQueries = {
 							expenses: p.expenses,
 							netIncome: p.netIncome,
 						})),
-						expenseByCategory: (
-							(expenseSummary?.categories ?? []) as Array<
-								Record<string, unknown>
-							>
-						).map((c) => ({
-							category: expenseCategoryLabel(c.category),
-							amount: Number(c.amount ?? 0),
+						expenseByCategory: categories.map(({ category, amount }) => ({
+							category,
+							amount,
 						})),
 					},
 				};
