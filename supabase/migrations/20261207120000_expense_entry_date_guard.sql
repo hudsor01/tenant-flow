@@ -2,8 +2,9 @@
 -- M8, after M1 _expenses_any_property_cost, M2 _expense_recurrences,
 -- M3 _expense_receipts, M4 _expense_readers, M5 _expense_rule_safety,
 -- M6 _expense_lifecycle_safety and M7 _expense_invariants. It changes none of
--- those files; the one function it replaces, expenses_check_recurrence_owner,
--- starts from its latest applied body (M7's).
+-- those files; the two functions it replaces, expenses_check_recurrence_owner
+-- and expense_recurrences_check, start from their latest applied bodies (both
+-- M7's).
 --
 -- M. An entry of a recurring expense could take a date its rule still adds.
 --    A rule adds every occurrence before its next_due_date (the RPC and the
@@ -66,33 +67,69 @@
 --    <date>, the date of the next entry this recurring expense adds.' M7's
 --    23514 refusals lock the location, which the form never offers to edit.
 --
--- Existing rows. The trigger fires only on a write. The guard below aborts
--- before anything changes if any entry already sits on or after its rule's
--- next_due_date, whatever the rule's state: the RPC and the generator never
--- create one, so only an owner's edit could have, and the apply then needs
--- the owner's call on those rows. Production had 1 expense (a maintenance
--- repair, no rule) on 2026-12-03 and the deployed app (main) has no
--- recurring expenses, so the count is expected to be 0.
+-- N. A rule's last date could fall before an entry the owner had moved.
+--    M7 I refuses a new end_date before the latest entry a rule has added,
+--    but it reads that entry's date from the schedule (the occurrence before
+--    next_due_date), not from the entries. An owner may move an entry's date
+--    (M allows any date before next_due_date, and any date at all for a
+--    stopped or ended rule), so an entry moved after the last occurrence, into
+--    the gap before next_due_date, could then sit after a last date set
+--    between the two: an entry counted after its rule's own last date, which
+--    is what M7 I exists to refuse.
+--
+--    expense_recurrences_check now compares the new end_date with the later
+--    of the last added occurrence and the latest expense_date of the entries
+--    that still reference the rule. Same condition (an UPDATE that sets
+--    end_date to a new non-null value), same 22023 and same message, with
+--    whichever date is later: 'The last date must be on or after <date>, the
+--    date of the last entry already added.' The occurrence still counts when
+--    every entry was moved earlier or deleted (the slot was added, and the
+--    unique index keeps a soft-deleted one), and a rule with no occurrence
+--    and no entry is still left to expense_recurrences_dates_check.
+--
+--    A soft-deleted entry (status inactive) counts too. It is still the
+--    rule's entry (its row keeps the slot, so the generator never re-creates
+--    it), the owner can set its status back with an UPDATE, which no check
+--    refuses, and it would then be counted after the last date; and M7 I's
+--    occurrence bound already counts a soft-deleted occurrence, so the date
+--    the message names may already be one the owner deleted. An entry whose
+--    link was cleared no longer references the rule and does not count (it
+--    is a one-off). The max reads the (recurrence_id, expense_date) unique
+--    index.
+--
+-- Existing rows. Both are triggers and fire only on a write. The guard below
+-- aborts before anything changes if any entry already sits on or after its
+-- rule's next_due_date, whatever the rule's state (M: the RPC and the
+-- generator never create one, so only an owner's edit could have), or if any
+-- rule's end_date is already before the latest date of an entry referencing
+-- it (N; M7's guard already refused one before the last added occurrence).
+-- The apply then needs the owner's call on those rows. Production had 1
+-- expense (a maintenance repair, no rule) on 2026-12-03 and the deployed app
+-- (main) has no recurring expenses, so both counts are expected to be 0.
 --
 -- Statements, in order:
---   1. Guard: entries dated on or after their rule's next_due_date.
+--   1. Guard: entries dated on or after their rule's next_due_date (M), and
+--      rules whose last date is before an entry's date (N).
 --   2. expenses_check_recurrence_owner(): M7's body plus the date refusal (M),
 --      and its comment.
+--   3. expense_recurrences_check(): M7's body with the last-date refusal
+--      reading the entries' dates too (N), and its comment.
 --
--- Grants: CREATE OR REPLACE with an unchanged signature keeps the ACL of
--- expenses_check_recurrence_owner (no role); it is not restated, and nothing
--- else is granted or revoked.
+-- Grants: CREATE OR REPLACE with unchanged signatures keeps the ACLs of
+-- expenses_check_recurrence_owner and expense_recurrences_check (no role);
+-- neither is restated, and nothing else is granted or revoked.
 --
 -- Applied only through the owner-gated MCP apply_migration, after the owner
 -- has read this file; then renamed to production's version. This file stays
 -- pure ASCII.
 
 -- -----------------------------------------------------------------------------
--- 1. Guard: stop before any row changes (M)
+-- 1. Guard: stop before any row changes (M, N)
 -- -----------------------------------------------------------------------------
 do $$
 declare
   v_entries bigint;
+  v_rules   bigint;
 begin
   select count(*)
     into v_entries
@@ -100,8 +137,20 @@ begin
     join public.expense_recurrences r on r.id = e.recurrence_id
    where e.expense_date >= r.next_due_date;
 
+  select count(*)
+    into v_rules
+    from public.expense_recurrences r
+   where r.end_date is not null
+     and r.end_date < (select max(e.expense_date)
+                         from public.expenses e
+                        where e.recurrence_id = r.id);
+
   if v_entries > 0 then
     raise exception 'expense entry date guard aborted: % entries of a recurring expense are dated on or after its next due date', v_entries;
+  end if;
+
+  if v_rules > 0 then
+    raise exception 'expense entry date guard aborted: % recurring expenses have a last date before the date of an entry they added', v_rules;
   end if;
 end $$;
 
@@ -213,3 +262,113 @@ $function$;
 
 comment on function public.expenses_check_recurrence_owner() is
   'BEFORE INSERT OR UPDATE on expenses (after trg_expenses_derive_and_check, by name): a non-null recurrence_id must reference a rule of the expense owner, and may not change to another rule (42501); a new entry must be on its rule''s property and unit, and an entry that keeps its rule changes unit only to null when its unit is deleted and property only when its unit moves (23514); an entry that keeps an active, not-ended rule may not change its date to the rule''s next_due_date or later (22023). Trigger-only; no role may execute it.';
+
+-- -----------------------------------------------------------------------------
+-- 3. A rule's last date is not before an entry's date (N)
+-- -----------------------------------------------------------------------------
+-- M7's body (as applied) with the last-date refusal moved out of the
+-- occurrence branch: the occurrence (when the rule has added one) and then
+-- the entries' latest date set v_last_added, and the refusal reads it.
+-- greatest() ignores a NULL, so with no occurrence and no entry v_last_added
+-- stays NULL and nothing is refused. The entries are read as the function's
+-- owner (SECURITY DEFINER), all of them, whatever RLS would show.
+create or replace function public.expense_recurrences_check()
+  returns trigger
+  language plpgsql
+  security definer
+  set search_path = public
+as $function$
+declare
+  v_step       integer;
+  v_n          integer;
+  v_last_added date;
+begin
+  -- OLD is read only on UPDATE.
+  if tg_op = 'UPDATE' then
+    if old.active = false and new.active = true then
+      raise exception 'A stopped recurring expense cannot be restarted'
+        using errcode = '42501',
+          detail = 'Add a new recurring expense instead.';
+    end if;
+
+    if new.active
+       and old.end_date is not null
+       and old.next_due_date > old.end_date
+       and (new.end_date is null or new.end_date >= new.next_due_date) then
+      raise exception 'An ended recurring expense cannot be extended'
+        using errcode = '42501',
+          detail = 'Add a new recurring expense instead.';
+    end if;
+
+    if new.end_date is not null
+       and new.end_date is distinct from old.end_date then
+      v_step := case old.frequency
+                  when 'monthly' then 1
+                  when 'quarterly' then 3
+                  when 'yearly' then 12
+                end;
+      v_n := ((extract(year from old.next_due_date)::integer
+               - extract(year from old.start_date)::integer) * 12
+              + extract(month from old.next_due_date)::integer
+              - extract(month from old.start_date)::integer) / v_step;
+      if v_n >= 1 then
+        v_last_added := public.expense_occurrence_date(old.start_date, v_step, v_n - 1);
+      end if;
+      -- The latest date of an entry the rule has added, wherever the owner
+      -- has moved it since (N); a soft-deleted entry counts too.
+      select greatest(v_last_added, max(e.expense_date))
+        into v_last_added
+        from public.expenses e
+       where e.recurrence_id = old.id;
+      if new.end_date < v_last_added then
+        raise exception 'The last date must be on or after %, the date of the last entry already added.',
+          to_char(v_last_added, 'Mon FMDD, YYYY')
+          using errcode = '22023';
+      end if;
+    end if;
+
+    if new.property_id = old.property_id
+       and not exists (select 1 from public.properties p where p.id = new.property_id) then
+      return new;
+    end if;
+  end if;
+
+  if not exists (
+    select 1
+      from public.properties p
+     where p.id = new.property_id
+       and p.owner_user_id = new.owner_user_id
+  ) then
+    raise exception 'Access denied'
+      using errcode = '42501',
+        detail = 'property_id must reference a property owned by the rule owner (owner_user_id).';
+  end if;
+
+  if new.unit_id is not null and not exists (
+    select 1
+      from public.units u
+     where u.id = new.unit_id
+       and u.property_id = new.property_id
+  ) then
+    raise exception 'The unit is not on this property'
+      using errcode = '23514',
+        detail = 'unit_id must reference a unit of the rule''s property (property_id).';
+  end if;
+
+  if new.active and exists (
+    select 1
+      from public.units u
+     where u.id = new.unit_id
+       and u.status = 'inactive'
+  ) then
+    raise exception 'The unit has been deleted'
+      using errcode = '23514',
+        detail = 'An active recurring expense cannot name a soft-deleted unit (status inactive).';
+  end if;
+
+  return new;
+end;
+$function$;
+
+comment on function public.expense_recurrences_check() is
+  'BEFORE INSERT OR UPDATE on expense_recurrences: refuses a restart of a stopped rule (42501), an end_date that would make an ended rule produce again (42501), a new end_date before the latest entry the rule has added, the later of its last added occurrence and the latest expense_date of its entries, soft-deleted ones included (22023), a property not owned by the rule owner (42501), a unit not on the property (23514) and an active rule on a soft-deleted unit (23514). Trigger-only; no role may execute it.';

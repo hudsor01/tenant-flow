@@ -1,7 +1,8 @@
 /**
  * Migration M8 of phase 66.4 (`*_expense_entry_date_guard.sql`), read as
- * text, against the applied body it replaces: M7's
- * expenses_check_recurrence_owner (`*_expense_invariants.sql`).
+ * text, against the applied bodies it replaces: M7's
+ * expenses_check_recurrence_owner and expense_recurrences_check
+ * (`*_expense_invariants.sql`).
  *
  * The SQL runs only in Postgres (the replay gate and the owner-gated apply),
  * so this pins the parts that would do harm if they drifted:
@@ -12,10 +13,15 @@
  *   for a rule that still adds entries (active, not ended), refuses a date on
  *   or after next_due_date and raises 22023 with that date as
  *   `to_char(..., 'Mon FMDD, YYYY')` prints it.
+ * - N: expense_recurrences_check is M7's body with the last-date refusal
+ *   moved out of the occurrence branch: the bound is the later of the last
+ *   added occurrence and the latest expense_date of every entry still
+ *   referencing the rule, soft-deleted ones included, with M7's 22023 and
+ *   message unchanged.
  * - The guard runs first and aborts on an entry already dated on or after its
- *   rule's next_due_date.
- * - The replaced function keeps its ACL (nothing granted or revoked), its
- *   comment names the new refusal, and the file is pure ASCII with no
+ *   rule's next_due_date, and on a rule whose last date is before an entry's.
+ * - The replaced functions keep their ACLs (nothing granted or revoked), their
+ *   comments name the new refusals, and the file is pure ASCII with no
  *   transaction control.
  * Planted negatives prove each check reports its defect.
  *
@@ -50,6 +56,21 @@ const NEW_ENTRY_RETURN = "(recurrence_id).'; end if; return new; end if;";
 /** The end of M7's property rule, the last location refusal. */
 const PROPERTY_RULE_END =
 	"detail = 'property_id of an expense with recurrence_id changes only when its unit moves to another property; clear recurrence_id to move it.'; end if;";
+
+const RULE_CHECK = "expense_recurrences_check";
+
+/** M7's last-date refusal: the occurrence bound only. */
+const M7_LAST_DATE_TAIL =
+	"if v_n >= 1 then v_last_added := public.expense_occurrence_date(old.start_date, v_step, v_n - 1); if new.end_date < v_last_added then raise exception 'the last date must be on or after %, the date of the last entry already added.', to_char(v_last_added, 'mon fmdd, yyyy') using errcode = '22023'; end if; end if;";
+
+/** M8's: the occurrence, then the entries' latest date, then the refusal. */
+const M8_LAST_DATE_TAIL =
+	"if v_n >= 1 then v_last_added := public.expense_occurrence_date(old.start_date, v_step, v_n - 1); end if; select greatest(v_last_added, max(e.expense_date)) into v_last_added from public.expenses e where e.recurrence_id = old.id; if new.end_date < v_last_added then raise exception 'the last date must be on or after %, the date of the last entry already added.', to_char(v_last_added, 'mon fmdd, yyyy') using errcode = '22023'; end if;";
+
+const GUARD_RULES =
+	"select count(*) into v_rules from public.expense_recurrences r where r.end_date is not null and r.end_date < (select max(e.expense_date) from public.expenses e where e.recurrence_id = r.id);";
+
+const GUARD_RULES_ABORT = "if v_rules > 0 then raise exception";
 
 const GUARD_COUNT =
 	"select count(*) into v_entries from public.expenses e join public.expense_recurrences r on r.id = e.recurrence_id where e.expense_date >= r.next_due_date;";
@@ -169,6 +190,31 @@ function dateDefects(m8: string, m7: string): string[] {
 	return defects;
 }
 
+/** Every defect in M8's expense_recurrences_check, read against M7's. */
+function lastDateDefects(m8: string, m7: string): string[] {
+	const ours = fn(m8, RULE_CHECK);
+	const theirs = fn(m7, RULE_CHECK);
+	const body = code(ours.body);
+	const defects: string[] = [];
+	if (signature(ours.header) !== signature(theirs.header)) {
+		defects.push("header differs from M7's");
+	}
+	const count = occurrences(body, M8_LAST_DATE_TAIL);
+	if (count !== 1) {
+		return [
+			...defects,
+			`the entry-aware last-date refusal appears ${count} times`,
+		];
+	}
+	if (
+		normalise(body.replace(M8_LAST_DATE_TAIL, M7_LAST_DATE_TAIL)) !==
+		code(theirs.body)
+	) {
+		defects.push("the body is not M7's with the entry-aware last-date refusal");
+	}
+	return defects;
+}
+
 /** Every defect in the guard and its place in the file. */
 function guardDefects(m8: string): string[] {
 	const text = code(m8);
@@ -181,6 +227,14 @@ function guardDefects(m8: string): string[] {
 	}
 	if (!text.includes(GUARD_ABORT)) {
 		defects.push("the guard does not abort on an entry");
+	}
+	if (!text.includes(GUARD_RULES)) {
+		defects.push(
+			"the guard does not count rules whose last date is before an entry's date",
+		);
+	}
+	if (!text.includes(GUARD_RULES_ABORT)) {
+		defects.push("the guard does not abort on a rule");
 	}
 	const firstChange = Math.min(
 		...[
@@ -221,6 +275,18 @@ function shapeDefects(m8: string): string[] {
 	) {
 		defects.push("the function's comment does not name the date refusal");
 	}
+	const ruleComment =
+		/comment on function public\.expense_recurrences_check\(\) is '((?:[^']|'')*)';/.exec(
+			text,
+		)?.[1];
+	if (
+		ruleComment === undefined ||
+		!ruleComment.includes(
+			"the later of its last added occurrence and the latest expense_date of its entries, soft-deleted ones included (22023)",
+		)
+	) {
+		defects.push("the rule check's comment does not name the entry dates");
+	}
 	return defects;
 }
 
@@ -230,6 +296,10 @@ describe("expense entry date guard migration (M8)", () => {
 
 	it("refuses a kept entry's date on or after a live rule's next due date, and changes nothing else (M)", () => {
 		expect(dateDefects(m8, m7)).toEqual([]);
+	});
+
+	it("refuses a last date before the latest entry date as well as the last occurrence, and changes nothing else (N)", () => {
+		expect(lastDateDefects(m8, m7)).toEqual([]);
 	});
 
 	it("aborts on existing entries on or after their rule's next due date before changing anything", () => {
@@ -350,6 +420,88 @@ describe("expense entry date guard migration (M8)", () => {
 			expect(dateDefects(m8.replace(body, moved), m7)).toEqual([
 				"the date refusal is not last, after the location rules, before the final return",
 				"the date refusal runs before the new-entry return",
+			]);
+		});
+
+		it("a last-date refusal that still reads the occurrence only", () => {
+			const body = fn(m8, RULE_CHECK).body;
+			const planted = body.replace(
+				/\n {6}end if;\n {6}-- The latest date[\s\S]*?\n {6}if new\.end_date < v_last_added then\n([\s\S]*?)\n {6}end if;\n/,
+				"\n        if new.end_date < v_last_added then\n$1\n        end if;\n      end if;\n",
+			);
+			expect(planted).not.toBe(body);
+			expect(lastDateDefects(m8.replace(body, planted), m7)).toEqual([
+				"the entry-aware last-date refusal appears 0 times",
+			]);
+		});
+
+		it("a last-date refusal that skips soft-deleted entries", () => {
+			const planted = plant(
+				"       where e.recurrence_id = old.id;",
+				"       where e.recurrence_id = old.id\n         and e.status <> 'inactive';",
+			);
+			expect(lastDateDefects(planted, m7)).toEqual([
+				"the entry-aware last-date refusal appears 0 times",
+			]);
+		});
+
+		it("a last-date refusal that lets the occurrence win over a later entry", () => {
+			const planted = plant(
+				"select greatest(v_last_added, max(e.expense_date))",
+				"select coalesce(v_last_added, max(e.expense_date))",
+			);
+			expect(lastDateDefects(planted, m7)).toEqual([
+				"the entry-aware last-date refusal appears 0 times",
+			]);
+		});
+
+		it("a last-date refusal that reads the earliest entry", () => {
+			const planted = plant(
+				"select greatest(v_last_added, max(e.expense_date))",
+				"select greatest(v_last_added, min(e.expense_date))",
+			);
+			expect(lastDateDefects(planted, m7)).toEqual([
+				"the entry-aware last-date refusal appears 0 times",
+			]);
+		});
+
+		it("a rule check that changes more than the refusal", () => {
+			const planted = plant(
+				"raise exception 'A stopped recurring expense cannot be restarted'\n        using errcode = '42501'",
+				"raise exception 'A stopped recurring expense cannot be restarted'\n        using errcode = '42502'",
+			);
+			expect(lastDateDefects(planted, m7)).toEqual([
+				"the body is not M7's with the entry-aware last-date refusal",
+			]);
+		});
+
+		it("a guard that skips the rules", () => {
+			const planted = plant(
+				"  if v_rules > 0 then\n",
+				"  if v_rules > 0 and false then\n",
+			);
+			expect(guardDefects(planted)).toEqual([
+				"the guard does not abort on a rule",
+			]);
+		});
+
+		it("a guard that counts a rule only past its earliest entry", () => {
+			const planted = plant(
+				"     and r.end_date < (select max(e.expense_date)",
+				"     and r.end_date < (select min(e.expense_date)",
+			);
+			expect(guardDefects(planted)).toEqual([
+				"the guard does not count rules whose last date is before an entry's date",
+			]);
+		});
+
+		it("a rule check comment that leaves the entry dates out", () => {
+			const planted = plant(
+				", the later of its last added occurrence and the latest expense_date of its entries, soft-deleted ones included (22023)",
+				" (22023)",
+			);
+			expect(shapeDefects(planted)).toEqual([
+				"the rule check's comment does not name the entry dates",
 			]);
 		});
 
