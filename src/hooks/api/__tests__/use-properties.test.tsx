@@ -119,6 +119,8 @@ const mockProperty = {
 	status: "active",
 	date_sold: null,
 	sale_price: null,
+	acquisition_cost: null,
+	acquisition_date: null,
 	created_at: "2024-01-01T00:00:00Z",
 	updated_at: "2024-01-01T00:00:00Z",
 };
@@ -226,7 +228,10 @@ describe("Query Hooks", () => {
 				expect(result.current.isSuccess).toBe(true);
 			});
 
-			expect(result.current.data).toEqual([mockProperty]);
+			// mapPropertyRow: the selected columns, with no search_vector.
+			expect(result.current.data).toEqual([
+				{ ...mockProperty, search_vector: null },
+			]);
 		});
 	});
 });

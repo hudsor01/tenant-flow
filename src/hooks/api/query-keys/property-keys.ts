@@ -21,6 +21,11 @@ import {
 } from "../../../../supabase/functions/_shared/read-all-pages";
 import { mutationKeys } from "../mutation-keys";
 import {
+	mapPropertyRow,
+	mapPropertySelectOption,
+	type PropertySelectOption,
+} from "./property-mappers";
+import {
 	mapPropertyPerformance,
 	type PropertyPerformanceResult,
 } from "./property-performance-mappers";
@@ -35,12 +40,6 @@ export interface PropertyFilters {
 
 const PROPERTY_SELECT_COLUMNS =
 	"id, owner_user_id, name, address_line1, address_line2, city, state, postal_code, country, property_type, status, date_sold, sale_price, acquisition_cost, acquisition_date, created_at, updated_at";
-
-/** Minimal property shape for lease-wizard select options. */
-type PropertySelectOption = Pick<
-	Property,
-	"id" | "name" | "address_line1" | "city" | "state"
->;
 
 /** Property name snapshot for the lease-wizard review step. */
 type PropertyNameSnapshot = Pick<Property, "id" | "name">;
@@ -79,7 +78,7 @@ export const propertyQueries = {
 						.order("id", { ascending: true })
 						.limit(POSTGREST_MAX_ROWS);
 					if (error) handlePostgrestError(error, "properties");
-					return (data as Property[] | null) ?? [];
+					return (data ?? []).map(mapPropertyRow);
 				});
 				return properties.sort(compareByName);
 			},
@@ -127,7 +126,7 @@ export const propertyQueries = {
 				const totalPages = Math.ceil(total / limit);
 
 				return {
-					data: (data as Property[]) ?? [],
+					data: (data ?? []).map(mapPropertyRow),
 					total,
 					pagination: {
 						page: Math.floor(offset / limit) + 1,
@@ -155,7 +154,7 @@ export const propertyQueries = {
 
 				if (error) handlePostgrestError(error, "properties");
 
-				return data as Property;
+				return mapPropertyRow(data);
 			},
 			...QUERY_CACHE_TIMES.DETAIL,
 			enabled: !!id,
@@ -368,7 +367,7 @@ export const propertyQueries = {
 						.order("id", { ascending: true })
 						.limit(POSTGREST_MAX_ROWS);
 					if (error) handlePostgrestError(error, "properties");
-					return (data as PropertySelectOption[] | null) ?? [];
+					return (data ?? []).map(mapPropertySelectOption);
 				});
 				return options.sort(compareByName);
 			},
@@ -440,7 +439,7 @@ export const propertyMutations = {
 
 				if (error) handlePostgrestError(error, "properties");
 
-				return created as Property;
+				return mapPropertyRow(created);
 			},
 		}),
 
@@ -465,7 +464,7 @@ export const propertyMutations = {
 
 				if (error) handlePostgrestError(error, "properties");
 
-				return updated as Property;
+				return mapPropertyRow(updated);
 			},
 		}),
 

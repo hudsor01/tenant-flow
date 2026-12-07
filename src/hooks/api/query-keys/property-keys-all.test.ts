@@ -21,8 +21,27 @@ function propertyId(n: number): string {
 	return `00000000-0000-4000-8000-${n.toString(16).padStart(12, "0")}`;
 }
 
+/** A row as PROPERTY_SELECT_COLUMNS (and the picker's subset) returns it. */
 function propertyRow(id: string, name: string) {
-	return { id, name, status: "active" };
+	return {
+		id,
+		owner_user_id: "00000000-0000-4000-8000-0000000000aa",
+		name,
+		address_line1: "1 Main St",
+		address_line2: null,
+		city: "Austin",
+		state: "TX",
+		postal_code: "78701",
+		country: "US",
+		property_type: "SINGLE_FAMILY",
+		status: "active",
+		date_sold: null,
+		sale_price: null,
+		acquisition_cost: null,
+		acquisition_date: null,
+		created_at: "2026-01-01T00:00:00Z",
+		updated_at: "2026-01-01T00:00:00Z",
+	};
 }
 
 describe("propertyQueries.allProperties", () => {
