@@ -13,8 +13,8 @@
 import { DiagnosticError } from "#lib/diagnostic-error";
 import {
 	asRow,
+	nullableNumber,
 	nullableString,
-	type PostgrestRow,
 	requireString,
 } from "#lib/row-shape";
 import { propertyStatusSchema } from "#lib/validation/properties";
@@ -25,21 +25,6 @@ export type PropertySelectOption = Pick<
 	Property,
 	"id" | "name" | "address_line1" | "city" | "state"
 >;
-
-function nullableNumber(
-	mapper: string,
-	row: PostgrestRow,
-	field: string,
-): number | null {
-	const value = row[field];
-	if (value === null || value === undefined) return null;
-	if (typeof value !== "number" || !Number.isFinite(value)) {
-		throw new DiagnosticError(
-			`${mapper}: '${field}' is not a finite number in the PostgREST response`,
-		);
-	}
-	return value;
-}
 
 /**
  * A `properties` row (`PROPERTY_SELECT_COLUMNS`, or `.select()` after a

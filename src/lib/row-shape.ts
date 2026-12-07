@@ -51,3 +51,97 @@ export function nullableString(
 	}
 	return value;
 }
+
+/**
+ * A text column read leniently: the string, or null for anything else. It
+ * never throws, so a wrong-typed value reads as empty: use it only where a
+ * mapper chose that over failing, and `nullableString` everywhere else.
+ */
+export function stringOrNull(row: PostgrestRow, field: string): string | null {
+	const value = row[field];
+	return typeof value === "string" ? value : null;
+}
+
+/** A NOT NULL number column: a finite number, or it throws. */
+export function requireNumber(
+	mapper: string,
+	row: PostgrestRow,
+	field: string,
+): number {
+	const value = row[field];
+	if (typeof value !== "number" || !Number.isFinite(value)) {
+		throw new DiagnosticError(
+			`${mapper}: NOT NULL field '${field}' missing or not a finite number from PostgREST response`,
+		);
+	}
+	return value;
+}
+
+/** A nullable number column: null when absent, a finite number, or it throws. */
+export function nullableNumber(
+	mapper: string,
+	row: PostgrestRow,
+	field: string,
+): number | null {
+	const value = row[field];
+	if (value === null || value === undefined) return null;
+	if (typeof value !== "number" || !Number.isFinite(value)) {
+		throw new DiagnosticError(
+			`${mapper}: '${field}' is not a finite number in the PostgREST response`,
+		);
+	}
+	return value;
+}
+
+/**
+ * A nullable `numeric` column, which PostgREST hands back as a JSON string on
+ * some paths: null when absent, a finite number or a non-blank string that
+ * parses to one, or it throws. A non-numeric value in a numeric column is
+ * corruption, not an empty field.
+ */
+export function nullableNumeric(
+	mapper: string,
+	row: PostgrestRow,
+	field: string,
+): number | null {
+	const value = row[field];
+	if (value === null || value === undefined) return null;
+	if (typeof value === "number" && Number.isFinite(value)) return value;
+	if (typeof value === "string" && value.trim() !== "") {
+		const parsed = Number(value);
+		if (Number.isFinite(parsed)) return parsed;
+	}
+	throw new DiagnosticError(
+		`${mapper}: numeric field '${field}' is neither a number nor a numeric string in the PostgREST response`,
+	);
+}
+
+/** A NOT NULL `numeric` column: what `nullableNumeric` reads, never null. */
+export function requireNumeric(
+	mapper: string,
+	row: PostgrestRow,
+	field: string,
+): number {
+	const value = nullableNumeric(mapper, row, field);
+	if (value === null) {
+		throw new DiagnosticError(
+			`${mapper}: NOT NULL field '${field}' missing from PostgREST response`,
+		);
+	}
+	return value;
+}
+
+/** A NOT NULL boolean column: a boolean, or it throws. */
+export function requireBoolean(
+	mapper: string,
+	row: PostgrestRow,
+	field: string,
+): boolean {
+	const value = row[field];
+	if (typeof value !== "boolean") {
+		throw new DiagnosticError(
+			`${mapper}: NOT NULL field '${field}' missing or non-boolean from PostgREST response`,
+		);
+	}
+	return value;
+}

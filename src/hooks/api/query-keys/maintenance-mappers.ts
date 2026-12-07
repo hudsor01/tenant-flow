@@ -18,6 +18,7 @@
 
 import { z } from "zod";
 import { DiagnosticError } from "#lib/diagnostic-error";
+import { nullableString, requireString } from "#lib/row-shape";
 import { maintenancePrioritySchema } from "#lib/validation/maintenance";
 import type { MaintenanceRequest } from "#types/core";
 import type { Tables } from "#types/supabase";
@@ -48,20 +49,6 @@ const maintenancePersistedStatusSchema = z.enum([
 	"cancelled",
 	"on_hold",
 ]);
-
-/**
- * Throw on a missing/non-string NOT-NULL field. Mirrors the `requireString`
- * helper in `mapDocumentRow` — surfaces a dropped column at the boundary.
- */
-function requireString(raw: Record<string, unknown>, field: string): string {
-	const value = raw[field];
-	if (typeof value !== "string") {
-		throw new DiagnosticError(
-			`mapMaintenanceRow: NOT NULL field '${field}' missing or non-string from PostgREST response`,
-		);
-	}
-	return value;
-}
 
 /**
  * Validate a PERSISTED maintenance `status` against the full 7-value DB CHECK
@@ -102,15 +89,16 @@ function requirePersistedPriority(value: unknown): string {
  * read, so the embed keys never appear on the output.
  */
 export function mapMaintenanceRow(raw: unknown): MaintenanceRequest {
+	const mapper = "mapMaintenanceRow";
 	const row = (raw ?? {}) as Record<string, unknown>;
 	return {
 		// NOT-NULL columns — throw if a dropped .select() column made them absent.
-		id: requireString(row, "id"),
-		owner_user_id: requireString(row, "owner_user_id"),
-		unit_id: requireString(row, "unit_id"),
-		tenant_id: requireString(row, "tenant_id"),
-		title: requireString(row, "title"),
-		description: requireString(row, "description"),
+		id: requireString(mapper, row, "id"),
+		owner_user_id: requireString(mapper, row, "owner_user_id"),
+		unit_id: requireString(mapper, row, "unit_id"),
+		tenant_id: requireString(mapper, row, "tenant_id"),
+		title: requireString(mapper, row, "title"),
+		description: requireString(mapper, row, "description"),
 		priority: requirePersistedPriority(row.priority),
 		status: requirePersistedStatus(row.status),
 		// Nullable-in-DB columns — pass through as value-or-null.
@@ -172,16 +160,6 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 	return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function nullableString(value: unknown, field: string): string | null {
-	if (value === null || value === undefined) return null;
-	if (typeof value !== "string") {
-		throw new DiagnosticError(
-			`maintenance row: '${field}' is not a string in the PostgREST response`,
-		);
-	}
-	return value;
-}
-
 /**
  * A to-one embed: its object, or null when no row is visible. The key itself
  * must be there: an absent one means the select dropped the embed, and every
@@ -206,12 +184,15 @@ function toOneEmbed(
 	return value;
 }
 
-function tenantDisplayName(tenant: Record<string, unknown>): string | null {
-	const name = nullableString(tenant.name, "tenant.name");
+function tenantDisplayName(
+	mapper: string,
+	tenant: Record<string, unknown>,
+): string | null {
+	const name = nullableString(mapper, tenant, "name");
 	if (name) return name;
 	const full = [
-		nullableString(tenant.first_name, "tenant.first_name"),
-		nullableString(tenant.last_name, "tenant.last_name"),
+		nullableString(mapper, tenant, "first_name"),
+		nullableString(mapper, tenant, "last_name"),
 	]
 		.filter((part): part is string => !!part)
 		.join(" ")
@@ -225,6 +206,7 @@ function tenantDisplayName(tenant: Record<string, unknown>): string | null {
  * tenant's name and its vendor's name from the embeds.
  */
 export function mapMaintenanceListRow(raw: unknown): MaintenanceListRow {
+	const mapper = "mapMaintenanceListRow";
 	const row = isRecord(raw) ? raw : {};
 	const unit = toOneEmbed(row, "units");
 	const property = unit === null ? null : toOneEmbed(unit, "properties");
@@ -232,18 +214,27 @@ export function mapMaintenanceListRow(raw: unknown): MaintenanceListRow {
 	const vendor = toOneEmbed(row, "vendor");
 	return {
 		...mapMaintenanceRow(row),
-		propertyId: unit === null ? null : requireString(unit, "property_id"),
+		propertyId:
+			unit === null
+				? null
+				: requireString(`${mapper}.units`, unit, "property_id"),
 		propertyName:
 			property === null
 				? null
 				: propertyReportName(
-						requireString(property, "name"),
-						requireString(property, "status"),
+						requireString(`${mapper}.properties`, property, "name"),
+						requireString(`${mapper}.properties`, property, "status"),
 					),
 		unitNumber:
-			unit === null ? null : nullableString(unit.unit_number, "unit_number"),
-		tenantName: tenant === null ? null : tenantDisplayName(tenant),
-		vendorName: vendor === null ? null : requireString(vendor, "name"),
+			unit === null
+				? null
+				: nullableString(`${mapper}.units`, unit, "unit_number"),
+		tenantName:
+			tenant === null ? null : tenantDisplayName(`${mapper}.tenant`, tenant),
+		vendorName:
+			vendor === null
+				? null
+				: requireString(`${mapper}.vendor`, vendor, "name"),
 	};
 }
 
@@ -253,20 +244,23 @@ export function mapMaintenanceListRow(raw: unknown): MaintenanceListRow {
  * the vendor embed.
  */
 export function mapMaintenanceDetailRow(raw: unknown): MaintenanceDetailRow {
+	const tenantMapper = "mapMaintenanceDetailRow.tenant";
+	const vendorMapper = "mapMaintenanceDetailRow.vendor";
 	const row = isRecord(raw) ? raw : {};
 	const tenant = toOneEmbed(row, "tenant");
 	const vendor = toOneEmbed(row, "vendor");
 	return {
 		...mapMaintenanceListRow(row),
 		tenantEmail:
-			tenant === null ? null : nullableString(tenant.email, "tenant.email"),
+			tenant === null ? null : nullableString(tenantMapper, tenant, "email"),
 		tenantPhone:
-			tenant === null ? null : nullableString(tenant.phone, "tenant.phone"),
-		vendorTrade: vendor === null ? null : requireString(vendor, "trade"),
+			tenant === null ? null : nullableString(tenantMapper, tenant, "phone"),
+		vendorTrade:
+			vendor === null ? null : requireString(vendorMapper, vendor, "trade"),
 		vendorPhone:
-			vendor === null ? null : nullableString(vendor.phone, "vendor.phone"),
+			vendor === null ? null : nullableString(vendorMapper, vendor, "phone"),
 		vendorEmail:
-			vendor === null ? null : nullableString(vendor.email, "vendor.email"),
+			vendor === null ? null : nullableString(vendorMapper, vendor, "email"),
 	};
 }
 
@@ -287,10 +281,11 @@ export type MaintenanceStatusActivity = Pick<
 export function mapMaintenanceStatusActivityRow(
 	raw: unknown,
 ): MaintenanceStatusActivity {
+	const mapper = "mapMaintenanceStatusActivityRow";
 	const row = isRecord(raw) ? raw : {};
 	return {
-		id: requireString(row, "id"),
-		description: nullableString(row.description, "description"),
-		created_at: requireString(row, "created_at"),
+		id: requireString(mapper, row, "id"),
+		description: nullableString(mapper, row, "description"),
+		created_at: requireString(mapper, row, "created_at"),
 	};
 }

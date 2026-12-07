@@ -37,6 +37,12 @@ import {
 } from "#lib/applications/application-copy";
 import { DiagnosticError } from "#lib/diagnostic-error";
 import { handlePostgrestError } from "#lib/postgrest-error-handler";
+import {
+	nullableNumeric,
+	requireNumeric,
+	requireString,
+	stringOrNull,
+} from "#lib/row-shape";
 import { createClient } from "#lib/supabase/client";
 import type { Database } from "#types/supabase";
 import { mutationKeys } from "../mutation-keys";
@@ -128,66 +134,6 @@ export interface ApplicationListPage {
 
 const applicationStatusSchema = z.enum(APPLICATION_STATUSES);
 
-function requireString(
-	raw: Record<string, unknown>,
-	field: string,
-	mapper: string,
-): string {
-	const value = raw[field];
-	if (typeof value !== "string") {
-		throw new DiagnosticError(
-			`${mapper}: NOT NULL field '${field}' missing or non-string from PostgREST response`,
-		);
-	}
-	return value;
-}
-
-function nullableString(
-	raw: Record<string, unknown>,
-	field: string,
-): string | null {
-	const value = raw[field];
-	return typeof value === "string" ? value : null;
-}
-
-/**
- * `numeric` and `integer` columns. PostgREST hands `numeric` back as a JSON
- * string on some paths, so a bare `raw.x as number` would produce a string
- * typed as a number and every downstream `toFixed` / comparison would be wrong.
- * A value that is neither throws — a non-numeric value in a numeric column is
- * corruption, not an empty field.
- */
-function nullableNumber(
-	raw: Record<string, unknown>,
-	field: string,
-	mapper: string,
-): number | null {
-	const value = raw[field];
-	if (value === null || value === undefined) return null;
-	if (typeof value === "number" && Number.isFinite(value)) return value;
-	if (typeof value === "string" && value.trim() !== "") {
-		const parsed = Number(value);
-		if (Number.isFinite(parsed)) return parsed;
-	}
-	throw new DiagnosticError(
-		`${mapper}: numeric field '${field}' is neither a number nor a numeric string`,
-	);
-}
-
-function requireNumber(
-	raw: Record<string, unknown>,
-	field: string,
-	mapper: string,
-): number {
-	const parsed = nullableNumber(raw, field, mapper);
-	if (parsed === null) {
-		throw new DiagnosticError(
-			`${mapper}: NOT NULL field '${field}' missing from PostgREST response`,
-		);
-	}
-	return parsed;
-}
-
 /**
  * Validated, never widened. An unknown value means the CHECK constraint and the
  * `APPLICATION_STATUSES` vocabulary have drifted apart, and a badge map keyed on
@@ -229,21 +175,21 @@ function mapApplicationLifecycle(
 	| "owner_notes"
 > {
 	return {
-		id: requireString(raw, "id", mapper),
-		owner_user_id: requireString(raw, "owner_user_id", mapper),
-		link_id: nullableString(raw, "link_id"),
-		unit_id: nullableString(raw, "unit_id"),
-		property_label: requireString(raw, "property_label", mapper),
-		unit_label: nullableString(raw, "unit_label"),
+		id: requireString(mapper, raw, "id"),
+		owner_user_id: requireString(mapper, raw, "owner_user_id"),
+		link_id: stringOrNull(raw, "link_id"),
+		unit_id: stringOrNull(raw, "unit_id"),
+		property_label: requireString(mapper, raw, "property_label"),
+		unit_label: stringOrNull(raw, "unit_label"),
 		status: requireApplicationStatus(raw.status, mapper),
-		decided_at: nullableString(raw, "decided_at"),
-		disposition_reason: nullableString(raw, "disposition_reason"),
-		converted_tenant_id: nullableString(raw, "converted_tenant_id"),
-		converted_at: nullableString(raw, "converted_at"),
-		occupant_count: requireNumber(raw, "occupant_count", mapper),
-		anonymized_at: nullableString(raw, "anonymized_at"),
-		created_at: requireString(raw, "created_at", mapper),
-		owner_notes: nullableString(raw, "owner_notes"),
+		decided_at: stringOrNull(raw, "decided_at"),
+		disposition_reason: stringOrNull(raw, "disposition_reason"),
+		converted_tenant_id: stringOrNull(raw, "converted_tenant_id"),
+		converted_at: stringOrNull(raw, "converted_at"),
+		occupant_count: requireNumeric(mapper, raw, "occupant_count"),
+		anonymized_at: stringOrNull(raw, "anonymized_at"),
+		created_at: requireString(mapper, raw, "created_at"),
+		owner_notes: stringOrNull(raw, "owner_notes"),
 	};
 }
 
@@ -256,32 +202,32 @@ function mapApplicantDetail(
 	keyof ReturnType<typeof mapApplicationLifecycle>
 > {
 	return {
-		applicant_first_name: requireString(raw, "applicant_first_name", mapper),
-		applicant_last_name: requireString(raw, "applicant_last_name", mapper),
-		applicant_email: requireString(raw, "applicant_email", mapper),
-		applicant_phone: nullableString(raw, "applicant_phone"),
-		desired_move_in_date: nullableString(raw, "desired_move_in_date"),
-		current_street: nullableString(raw, "current_street"),
-		current_city: nullableString(raw, "current_city"),
-		current_state: nullableString(raw, "current_state"),
-		current_postal_code: nullableString(raw, "current_postal_code"),
-		current_landlord_name: nullableString(raw, "current_landlord_name"),
-		current_landlord_phone: nullableString(raw, "current_landlord_phone"),
-		reason_for_moving: nullableString(raw, "reason_for_moving"),
-		gross_monthly_income: nullableNumber(raw, "gross_monthly_income", mapper),
-		employer_name: nullableString(raw, "employer_name"),
-		employer_role: nullableString(raw, "employer_role"),
-		employer_months: nullableNumber(raw, "employer_months", mapper),
-		other_income_source: nullableString(raw, "other_income_source"),
-		other_income_amount: nullableNumber(raw, "other_income_amount", mapper),
-		pet_details: nullableString(raw, "pet_details"),
-		vehicle_details: nullableString(raw, "vehicle_details"),
-		reference_1_name: nullableString(raw, "reference_1_name"),
-		reference_1_relationship: nullableString(raw, "reference_1_relationship"),
-		reference_1_phone: nullableString(raw, "reference_1_phone"),
-		reference_2_name: nullableString(raw, "reference_2_name"),
-		reference_2_relationship: nullableString(raw, "reference_2_relationship"),
-		reference_2_phone: nullableString(raw, "reference_2_phone"),
+		applicant_first_name: requireString(mapper, raw, "applicant_first_name"),
+		applicant_last_name: requireString(mapper, raw, "applicant_last_name"),
+		applicant_email: requireString(mapper, raw, "applicant_email"),
+		applicant_phone: stringOrNull(raw, "applicant_phone"),
+		desired_move_in_date: stringOrNull(raw, "desired_move_in_date"),
+		current_street: stringOrNull(raw, "current_street"),
+		current_city: stringOrNull(raw, "current_city"),
+		current_state: stringOrNull(raw, "current_state"),
+		current_postal_code: stringOrNull(raw, "current_postal_code"),
+		current_landlord_name: stringOrNull(raw, "current_landlord_name"),
+		current_landlord_phone: stringOrNull(raw, "current_landlord_phone"),
+		reason_for_moving: stringOrNull(raw, "reason_for_moving"),
+		gross_monthly_income: nullableNumeric(mapper, raw, "gross_monthly_income"),
+		employer_name: stringOrNull(raw, "employer_name"),
+		employer_role: stringOrNull(raw, "employer_role"),
+		employer_months: nullableNumeric(mapper, raw, "employer_months"),
+		other_income_source: stringOrNull(raw, "other_income_source"),
+		other_income_amount: nullableNumeric(mapper, raw, "other_income_amount"),
+		pet_details: stringOrNull(raw, "pet_details"),
+		vehicle_details: stringOrNull(raw, "vehicle_details"),
+		reference_1_name: stringOrNull(raw, "reference_1_name"),
+		reference_1_relationship: stringOrNull(raw, "reference_1_relationship"),
+		reference_1_phone: stringOrNull(raw, "reference_1_phone"),
+		reference_2_name: stringOrNull(raw, "reference_2_name"),
+		reference_2_relationship: stringOrNull(raw, "reference_2_relationship"),
+		reference_2_phone: stringOrNull(raw, "reference_2_phone"),
 	};
 }
 
@@ -306,17 +252,17 @@ export function mapRentalApplicationSummaryRow(
 ): ApplicationSummaryRow {
 	const mapper = "mapRentalApplicationSummaryRow";
 	return {
-		id: requireString(raw, "id", mapper),
-		owner_user_id: requireString(raw, "owner_user_id", mapper),
-		unit_id: nullableString(raw, "unit_id"),
-		property_label: requireString(raw, "property_label", mapper),
-		unit_label: nullableString(raw, "unit_label"),
+		id: requireString(mapper, raw, "id"),
+		owner_user_id: requireString(mapper, raw, "owner_user_id"),
+		unit_id: stringOrNull(raw, "unit_id"),
+		property_label: requireString(mapper, raw, "property_label"),
+		unit_label: stringOrNull(raw, "unit_label"),
 		status: requireApplicationStatus(raw.status, mapper),
-		created_at: requireString(raw, "created_at", mapper),
-		applicant_first_name: requireString(raw, "applicant_first_name", mapper),
-		applicant_last_name: requireString(raw, "applicant_last_name", mapper),
-		applicant_email: requireString(raw, "applicant_email", mapper),
-		anonymized_at: nullableString(raw, "anonymized_at"),
+		created_at: requireString(mapper, raw, "created_at"),
+		applicant_first_name: requireString(mapper, raw, "applicant_first_name"),
+		applicant_last_name: requireString(mapper, raw, "applicant_last_name"),
+		applicant_email: requireString(mapper, raw, "applicant_email"),
+		anonymized_at: stringOrNull(raw, "anonymized_at"),
 	};
 }
 

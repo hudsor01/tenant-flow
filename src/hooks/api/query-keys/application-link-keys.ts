@@ -26,6 +26,7 @@ import {
 import { track } from "#lib/analytics/track";
 import { DiagnosticError } from "#lib/diagnostic-error";
 import { handlePostgrestError } from "#lib/postgrest-error-handler";
+import { requireNumeric, requireString, stringOrNull } from "#lib/row-shape";
 import { createClient } from "#lib/supabase/client";
 import type { Database } from "#types/supabase";
 import { mutationKeys } from "../mutation-keys";
@@ -74,20 +75,6 @@ export const DEFAULT_LINK_EXPIRY_DAYS = 60;
  */
 const LINK_LIST_LIMIT = 200;
 
-function requireString(
-	raw: Record<string, unknown>,
-	field: string,
-	mapper: string,
-): string {
-	const value = raw[field];
-	if (typeof value !== "string") {
-		throw new DiagnosticError(
-			`${mapper}: NOT NULL field '${field}' missing or non-string from PostgREST response`,
-		);
-	}
-	return value;
-}
-
 /**
  * Typed PostgREST boundary, same idiom as `mapDocumentRow`. `submission_count`
  * is coerced rather than trusted: it is the number the cap banner reads, and a
@@ -97,30 +84,16 @@ export function mapApplicationLinkRow(
 	raw: Record<string, unknown>,
 ): ApplicationLinkRow {
 	const mapper = "mapApplicationLinkRow";
-	const rawCount = raw.submission_count;
-	const submission_count =
-		typeof rawCount === "number"
-			? rawCount
-			: typeof rawCount === "string" && rawCount.trim() !== ""
-				? Number(rawCount)
-				: Number.NaN;
-	if (!Number.isFinite(submission_count)) {
-		throw new DiagnosticError(
-			`${mapper}: NOT NULL field 'submission_count' missing or non-numeric from PostgREST response`,
-		);
-	}
-
-	const revoked_at = raw.revoked_at;
 	return {
-		id: requireString(raw, "id", mapper),
-		unit_id: requireString(raw, "unit_id", mapper),
-		raw_token: requireString(raw, "raw_token", mapper),
-		expires_at: requireString(raw, "expires_at", mapper),
+		id: requireString(mapper, raw, "id"),
+		unit_id: requireString(mapper, raw, "unit_id"),
+		raw_token: requireString(mapper, raw, "raw_token"),
+		expires_at: requireString(mapper, raw, "expires_at"),
 		// The one nullable column: null means "still live", and that null is what
 		// `applicationLinkState` keys the revoked branch on.
-		revoked_at: typeof revoked_at === "string" ? revoked_at : null,
-		submission_count,
-		created_at: requireString(raw, "created_at", mapper),
+		revoked_at: stringOrNull(raw, "revoked_at"),
+		submission_count: requireNumeric(mapper, raw, "submission_count"),
+		created_at: requireString(mapper, raw, "created_at"),
 	};
 }
 
@@ -234,9 +207,9 @@ export function createApplicationLinkMutationOptions(queryClient: QueryClient) {
 			const mapper = "createApplicationLink";
 			const raw: Record<string, unknown> = { ...row };
 			return {
-				link_id: requireString(raw, "link_id", mapper),
-				raw_token: requireString(raw, "raw_token", mapper),
-				expires_at: requireString(raw, "expires_at", mapper),
+				link_id: requireString(mapper, raw, "link_id"),
+				raw_token: requireString(mapper, raw, "raw_token"),
+				expires_at: requireString(mapper, raw, "expires_at"),
 			};
 		},
 		onSuccess: async () => {

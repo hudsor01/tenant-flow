@@ -24,6 +24,7 @@ import { DiagnosticError } from "#lib/diagnostic-error";
 import {
 	nullableString,
 	type PostgrestRow,
+	requireBoolean,
 	requireString,
 } from "#lib/row-shape";
 import {
@@ -181,20 +182,6 @@ export function mapExpenseCardRow(raw: PostgrestRow): ExpenseCardRow {
 		status: requireString(mapper, raw, "status"),
 		created_at: nullableString(mapper, raw, "created_at"),
 	};
-}
-
-function requireBoolean(
-	mapper: string,
-	raw: PostgrestRow,
-	field: string,
-): boolean {
-	const value = raw[field];
-	if (typeof value !== "boolean") {
-		throw new DiagnosticError(
-			`${mapper}: NOT NULL field '${field}' missing or non-boolean from PostgREST response`,
-		);
-	}
-	return value;
 }
 
 /** A raw `expense_recurrences` row, with its embeds, as an ExpenseRecurrenceRow. */

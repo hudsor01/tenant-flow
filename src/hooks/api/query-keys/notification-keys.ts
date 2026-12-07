@@ -17,8 +17,8 @@
  */
 
 import { queryOptions } from "@tanstack/react-query";
-import { DiagnosticError } from "#lib/diagnostic-error";
 import { handlePostgrestError } from "#lib/postgrest-error-handler";
+import { requireString } from "#lib/row-shape";
 import { createClient } from "#lib/supabase/client";
 import { getCachedUser } from "#lib/supabase/get-cached-user";
 import type { Database } from "#types/supabase";
@@ -49,21 +49,12 @@ const POPOVER_LIMIT = 10;
 export function mapNotificationRow(
 	raw: Record<string, unknown>,
 ): NotificationRow {
-	function requireString(field: string): string {
-		const value = raw[field];
-		if (typeof value !== "string") {
-			throw new DiagnosticError(
-				`mapNotificationRow: NOT NULL field '${field}' missing or non-string from PostgREST response`,
-			);
-		}
-		return value;
-	}
-
+	const mapper = "mapNotificationRow";
 	return {
-		id: requireString("id"),
-		user_id: requireString("user_id"),
-		notification_type: requireString("notification_type"),
-		title: requireString("title"),
+		id: requireString(mapper, raw, "id"),
+		user_id: requireString(mapper, raw, "user_id"),
+		notification_type: requireString(mapper, raw, "notification_type"),
+		title: requireString(mapper, raw, "title"),
 		message: (raw.message as string | null) ?? null,
 		entity_type: (raw.entity_type as string | null) ?? null,
 		entity_id: (raw.entity_id as string | null) ?? null,

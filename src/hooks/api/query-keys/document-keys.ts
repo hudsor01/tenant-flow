@@ -17,10 +17,10 @@
  */
 
 import { mutationOptions, queryOptions } from "@tanstack/react-query";
-import { DiagnosticError } from "#lib/diagnostic-error";
 import { createLogger } from "#lib/frontend-logger";
 import { handlePostgrestError } from "#lib/postgrest-error-handler";
 import { requireOwnerUserId } from "#lib/require-owner-user-id";
+import { requireString } from "#lib/row-shape";
 import {
 	isSafeStorageObjectPath,
 	requireSafeStorageObjectPath,
@@ -131,25 +131,20 @@ export interface DocumentListResult {
 export function mapDocumentRow(
 	raw: Record<string, unknown>,
 ): Omit<DocumentRow, "signed_url"> {
-	function requireString(field: string): string {
-		const value = raw[field];
-		if (typeof value !== "string") {
-			throw new DiagnosticError(
-				`mapDocumentRow: NOT NULL field '${field}' missing or non-string from PostgREST response`,
-			);
-		}
-		return value;
-	}
-
-	const document_type: DocumentCategory = requireString("document_type");
+	const mapper = "mapDocumentRow";
+	const document_type: DocumentCategory = requireString(
+		mapper,
+		raw,
+		"document_type",
+	);
 	return {
-		id: requireString("id"),
-		entity_type: requireString("entity_type"),
-		entity_id: requireString("entity_id"),
+		id: requireString(mapper, raw, "id"),
+		entity_type: requireString(mapper, raw, "entity_type"),
+		entity_id: requireString(mapper, raw, "entity_id"),
 		document_type,
 		mime_type: (raw.mime_type as string | null) ?? null,
-		file_path: requireString("file_path"),
-		storage_url: requireString("storage_url"),
+		file_path: requireString(mapper, raw, "file_path"),
+		storage_url: requireString(mapper, raw, "storage_url"),
 		file_size: (raw.file_size as number | null) ?? null,
 		title: (raw.title as string | null) ?? null,
 		tags: (raw.tags as string[] | null) ?? null,
