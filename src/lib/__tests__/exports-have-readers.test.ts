@@ -366,6 +366,12 @@ const TEST_SEAMS: readonly Seam[] = [
 		reader: "supabase/functions/__tests__/tax-year-reports.test.ts",
 		why: "the RPC calls each tax-year report makes, which the Vitest and Deno export tests answer (built from the module-private call table)",
 	},
+	{
+		file: "src/lib/validation/expense-messages.ts",
+		name: "recurrenceEntryDateMessage",
+		reader: "src/lib/validation/__tests__/expense-messages-parity.test.ts",
+		why: "the entry-date refusal's copy, which the parity test holds to the _expense_entry_date_guard.sql raise; the expense dialog's date check reads it once the client change lands, and this entry then fails until it is removed",
+	},
 ];
 
 /**

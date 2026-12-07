@@ -5,6 +5,8 @@
  * The last-date-before-entry refusal (66.4-22 review cycle 4) is raised by
  * `_expense_invariants.sql` with the edit form's words, the date filled in by
  * `to_char(..., 'Mon FMDD, YYYY')`, which must print what `formatDate` does.
+ * The entry-date refusal (66.4-22 review cycle 5) is raised by
+ * `_expense_entry_date_guard.sql` the same way, under 22023.
  * Each migration is found by its suffix, so the prod-assigned timestamp the
  * file is renamed to after `apply_migration` needs no edit here.
  */
@@ -19,6 +21,7 @@ import {
 	RECURRENCE_DATE_TAKEN_MESSAGE,
 	RECURRENCE_FIRST_DATE_CAP_MESSAGE,
 	RECURRENCE_LAST_DATE_ORDER_MESSAGE,
+	recurrenceEntryDateMessage,
 	recurrenceLastDateBeforeEntryMessage,
 } from "../expense-messages";
 
@@ -88,6 +91,15 @@ describe("recurring expense refusal copy", () => {
 			`raise exception ${sqlLiteral(recurrenceLastDateBeforeEntryMessage("%"))}, to_char(v_last_added, 'Mon FMDD, YYYY') using errcode = '22023';`,
 		);
 		expect(collapsed(migration("_expense_invariants.sql"))).toContain(raise);
+	});
+
+	it("the entry check raises the entry-date refusal with the helper's text under 22023", () => {
+		const raise = collapsed(
+			`raise exception ${sqlLiteral(recurrenceEntryDateMessage("%"))}, to_char(v_rule_next, 'Mon FMDD, YYYY') using errcode = '22023',`,
+		);
+		expect(collapsed(migration("_expense_entry_date_guard.sql"))).toContain(
+			raise,
+		);
 	});
 
 	it.each([

@@ -36,6 +36,17 @@ export function recurrenceLastDateBeforeEntryMessage(
 }
 
 /**
+ * The refusal of a date on or after the next date a live recurring expense
+ * adds an entry on (66.4-22 review cycle 5): an entry moved there would hold
+ * that slot and the generator would skip it. The entry trigger
+ * (`_expense_entry_date_guard.sql`) raises it under 22023, and the expense
+ * dialog shows it on its date field. `nextEntry` is the formatted date.
+ */
+export function recurrenceEntryDateMessage(nextEntry: string): string {
+	return `The date must be before ${nextEntry}, the date of the next entry this recurring expense adds.`;
+}
+
+/**
  * The unique index holding one entry of a recurring expense per day. Postgres
  * names it in the 23505 message, which is how a refusal is matched to it.
  */
