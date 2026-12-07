@@ -401,6 +401,19 @@ const EXPENSES_LINE = JSON.stringify({
 		entries_on_or_after_next: 0,
 		on_next_message_date_is_next: true,
 	},
+	"rule-last-date-after-moved-entry": {
+		state: "00000",
+		moved_state: "00000",
+		between_state: "22023",
+		on_entry_state: "00000",
+		between_message:
+			"The last date must be on or after <date>, the date of the last entry already added.",
+		end_date_is_entry: true,
+		deleted_entry_state: "22023",
+		earlier_entry_state: "22023",
+		between_message_date_is_entry: true,
+		earlier_message_date_is_occurrence: true,
+	},
 	"entry-date-privileged": {
 		state: "00000",
 		back_state: "00000",

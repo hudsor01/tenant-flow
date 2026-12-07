@@ -37,7 +37,8 @@
 --      recurring expense itself links an entry to it.
 --   M8 _expense_entry_date_guard.sql: an entry of a live rule cannot move
 --      onto its rule's next due date or later, the slots the generator still
---      fills.
+--      fills, and a rule's last date cannot fall before an entry's date
+--      either (an entry the owner moved, a soft-deleted one included).
 --
 -- Inside one transaction it rolls back:
 --   - as owner A (authenticated): a property expense with no request; the
@@ -104,6 +105,9 @@
 --     first date and onto a taken slot, an edit that keeps the date, and
 --     moving a stopped and an ended rule's entries later; as postgres, the
 --     same move, an insert past the next due date and that entry's edits;
+--     as A, last dates against an entry moved to the day before the next
+--     due date (between the last occurrence and it, on it, and again after
+--     soft-deleting it) and against an entry moved earlier;
 --   - as postgres: EXECUTE for PUBLIC, anon, authenticated and service_role
 --     on every new function;
 --   - the readers: as A, each reader before and after one whole-property,
@@ -2104,6 +2108,94 @@ begin
       'before_first_date_state', null, 'taken_slot_state', null, 'same_date_state', null,
       'past_last_date_state', null, 'stopped_rule_state', null, 'ended_rule_state', null,
       'entries', null, 'entries_on_or_after_next', null));
+  end;
+end
+$$;
+
+do $$
+declare
+  v_pa11       constant uuid := 'e4000000-0000-4000-8001-00000000a011';
+  v_two_back   date := date_trunc('month', current_date - interval '2 months')::date;
+  v_one_back   date := date_trunc('month', current_date - interval '1 month')::date;
+  v_this       date := date_trunc('month', current_date)::date;
+  v_next       date := date_trunc('month', current_date + interval '1 month')::date;
+  v_moved_rule uuid;
+  v_early_rule uuid;
+  v_moved      text;
+  v_between    text;
+  v_btw_msg    text;
+  v_on_entry   text;
+  v_deleted    text;
+  v_early      text;
+  v_early_msg  text;
+begin
+  -- rule-last-date-after-moved-entry: a monthly rule from two months back
+  -- has added this month's entry, which the owner moves to the day before the
+  -- next due date (M allows it). A last date between this month's occurrence
+  -- and that entry is refused (22023, M7's words with the entry's date); the
+  -- entry's own date is not. Soft-deleting the entry does not free the
+  -- earlier last date. A second rule whose entry moved earlier still refuses
+  -- a last date before this month's occurrence, with the occurrence's date.
+  begin
+    v_moved_rule := public.create_expense_recurrence(v_pa11, null, 'utilities', 'Moved Entry Co', 25, null,
+      'monthly', v_two_back, null, current_date);
+    begin
+      update public.expenses set expense_date = v_next - 1
+       where recurrence_id = v_moved_rule and expense_date = v_this;
+      v_moved := '00000';
+    exception when others then
+      v_moved := SQLSTATE;
+    end;
+    begin
+      update public.expense_recurrences set end_date = v_next - 2 where id = v_moved_rule;
+      v_between := '00000';
+      v_btw_msg := null;
+    exception when others then
+      v_between := SQLSTATE;
+      v_btw_msg := SQLERRM;
+    end;
+    begin
+      update public.expense_recurrences set end_date = v_next - 1 where id = v_moved_rule;
+      v_on_entry := '00000';
+    exception when others then
+      v_on_entry := SQLSTATE;
+    end;
+    update public.expenses set status = 'inactive'
+     where recurrence_id = v_moved_rule and expense_date = v_next - 1;
+    begin
+      update public.expense_recurrences set end_date = v_next - 2 where id = v_moved_rule;
+      v_deleted := '00000';
+    exception when others then
+      v_deleted := SQLSTATE;
+    end;
+    v_early_rule := public.create_expense_recurrence(v_pa11, null, 'utilities', 'Early Entry Co', 25, null,
+      'monthly', v_two_back, null, current_date);
+    update public.expenses set expense_date = v_one_back + 10
+     where recurrence_id = v_early_rule and expense_date = v_this;
+    begin
+      update public.expense_recurrences set end_date = v_this - 1 where id = v_early_rule;
+      v_early := '00000';
+      v_early_msg := null;
+    exception when others then
+      v_early := SQLSTATE;
+      v_early_msg := SQLERRM;
+    end;
+    insert into replay_expenses values ('rule-last-date-after-moved-entry', jsonb_build_object(
+      'state', '00000',
+      'moved_state', v_moved,
+      'between_state', v_between,
+      'between_message', regexp_replace(v_btw_msg, '[A-Z][a-z]{2} [0-9]{1,2}, [0-9]{4}', '<date>'),
+      'between_message_date_is_entry', position(to_char(v_next - 1, 'Mon FMDD, YYYY') in v_btw_msg) > 0,
+      'on_entry_state', v_on_entry,
+      'deleted_entry_state', v_deleted,
+      'earlier_entry_state', v_early,
+      'earlier_message_date_is_occurrence', position(to_char(v_this, 'Mon FMDD, YYYY') in v_early_msg) > 0,
+      'end_date_is_entry', (select r.end_date = v_next - 1 from public.expense_recurrences r where r.id = v_moved_rule)));
+  exception when others then
+    insert into replay_expenses values ('rule-last-date-after-moved-entry', jsonb_build_object(
+      'state', SQLSTATE, 'moved_state', null, 'between_state', null, 'between_message', null,
+      'between_message_date_is_entry', null, 'on_entry_state', null, 'deleted_entry_state', null,
+      'earlier_entry_state', null, 'earlier_message_date_is_occurrence', null, 'end_date_is_entry', null));
   end;
 end
 $$;

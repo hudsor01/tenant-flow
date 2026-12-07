@@ -640,6 +640,12 @@ mutate "$REPLAY" 'move_state: "22023",' 'move_state: "00000",' \
                  'the expenses expectation lets a privileged write move an entry onto its next due date'
 mutate "$REPLAY" 'insert_state: "00000",' 'insert_state: "22023",' \
                  'the expenses expectation refuses an insert past the next due date as a date change'
+mutate "$REPLAY" 'between_state: "22023",' 'between_state: "00000",' \
+                 'the expenses expectation lets a rule'"'"'s last date fall before an entry the owner moved'
+mutate "$REPLAY" 'deleted_entry_state: "22023",' 'deleted_entry_state: "00000",' \
+                 'the expenses expectation lets a rule'"'"'s last date fall before a soft-deleted entry'
+mutate "$REPLAY" 'earlier_entry_state: "22023",' 'earlier_entry_state: "00000",' \
+                 'the expenses expectation drops the occurrence bound once an entry moved earlier'
 mutate "$REPLAY" 'if (expensesMismatches.length > 0) {' 'if (false) {' \
                  'an expenses mismatch passes'
 

@@ -3866,6 +3866,19 @@ const REPLAYED_EXPENSES: Readonly<Record<string, unknown>> = {
 		entries: 3,
 		entries_on_or_after_next: 0,
 	},
+	"rule-last-date-after-moved-entry": {
+		state: "00000",
+		moved_state: "00000",
+		between_state: "22023",
+		between_message:
+			"The last date must be on or after <date>, the date of the last entry already added.",
+		between_message_date_is_entry: true,
+		on_entry_state: "00000",
+		deleted_entry_state: "22023",
+		earlier_entry_state: "22023",
+		earlier_message_date_is_occurrence: true,
+		end_date_is_entry: true,
+	},
 	"entry-date-privileged": {
 		state: "00000",
 		move_state: "22023",
