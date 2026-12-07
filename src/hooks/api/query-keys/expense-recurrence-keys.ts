@@ -8,13 +8,13 @@
  * to the owner's day, so the call passes `p_today`, the owner's local day
  * (66.3.1 DATE-01; the server bounds it to its UTC day +/- 1), and the server
  * refuses a first date more than 12 months back (22023), which the form shows
- * inline (`isRecurrenceCapError`).
+ * inline (`expenseDateRefusal`).
  *
  * EDIT (C-8): authenticated holds a column UPDATE grant on amount,
  * vendor_name, category, description, unit_id, end_date and active only; an
  * edit sends no other column, and applies to entries added from then on.
  * Frequency and the first date are fixed. A last date before the latest
- * entry the rule has added is refused (22023, `isRecurrenceLastDateError`),
+ * entry the rule has added is refused (22023, `recurrenceLastDateRefusal`),
  * which the dialog shows on its last date. STOP sets `active = false` and is
  * final (UI-14): the database refuses a restart.
  *
@@ -35,10 +35,9 @@ import { asRow, nullableString } from "#lib/row-shape";
 import { createClient } from "#lib/supabase/client";
 import { uuidSchema } from "#lib/validation/common";
 import {
-	dateRefusalCopy,
-	RECURRENCE_FIRST_DATE_CAP_MESSAGE,
-	recurrenceLastDateBeforeEntryMessage,
-} from "#lib/validation/expense-messages";
+	isExpenseDateRefusal,
+	isRecurrenceLastDateRefusal,
+} from "#lib/validation/expense-refusals";
 import {
 	type ExpenseRecurrenceBounds,
 	type ExpenseRecurrenceFormValues,
@@ -113,39 +112,6 @@ type CreateExpenseRecurrenceArgs =
 
 const RULE_SELECT =
 	"id, property_id, unit_id, category, vendor_name, amount, description, frequency, start_date, end_date, next_due_date, active, created_at, updated_at, properties(name, status), units(unit_number)";
-
-/**
- * True for create_expense_recurrence's refusal of a first date more than 12
- * months before the owner's day (22023 with the cap message): the form
- * shows it on its date field through `createMutationCallbacks`'
- * `inlineError`, not a toast, and the create throws it unreported
- * (`handlePostgrestError`'s `expected`). The RPC's other 22023 (a last date
- * before the first) is false.
- */
-export function isRecurrenceCapError(error: unknown): boolean {
-	if (typeof error !== "object" || error === null) return false;
-	const { code, message } = error as { code?: unknown; message?: unknown };
-	return code === "22023" && message === RECURRENCE_FIRST_DATE_CAP_MESSAGE;
-}
-
-/**
- * The edit form's copy for the invariants trigger's refusal of a last date
- * before the latest entry the rule has added (20261206174533, 22023 with
- * `recurrenceLastDateBeforeEntryMessage(<that entry's date>)`), or null for
- * any other error (`dateRefusalCopy`).
- */
-export function recurrenceLastDateRefusal(error: unknown): string | null {
-	return dateRefusalCopy(recurrenceLastDateBeforeEntryMessage, error);
-}
-
-/**
- * True for that refusal: the edit dialog shows it inline on its last date
- * through `createMutationCallbacks`' `inlineError`, not a toast, and the
- * update throws it unreported (`handlePostgrestError`'s `expected`).
- */
-export function isRecurrenceLastDateError(error: unknown): boolean {
-	return recurrenceLastDateRefusal(error) !== null;
-}
 
 /**
  * Where a rule stands (UI-SPEC S4):
@@ -294,7 +260,7 @@ export const expenseRecurrenceMutations = {
 				);
 				if (error) {
 					handlePostgrestError(error, "recurring expenses", {
-						expected: isRecurrenceCapError,
+						expected: isExpenseDateRefusal,
 					});
 				}
 				if (typeof data !== "string") {
@@ -331,7 +297,7 @@ export const expenseRecurrenceMutations = {
 					.single();
 				if (error) {
 					handlePostgrestError(error, "recurring expenses", {
-						expected: isRecurrenceLastDateError,
+						expected: isRecurrenceLastDateRefusal,
 					});
 				}
 			},

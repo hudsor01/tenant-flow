@@ -1,10 +1,11 @@
 /**
- * The two refusals the expense dialog shows on its date field are not
- * reported to Sentry as exceptions (66.4-22 review finding 7): the edit's
- * 23505 on `expenses_recurrence_date_key` and the recurring create's 22023
- * first-date cap. The real `handlePostgrestError` runs; only the Sentry
- * entry point is observed. Genuine errors on the same paths, the RPC's
- * other 22023 included, are still captured.
+ * The refusals the expense dialog shows on its date field are not reported
+ * to Sentry as exceptions (66.4-22 review finding 7): the edit's 23505 on
+ * `expenses_recurrence_date_key`, the entry check's two 22023 date bounds and
+ * the recurring create's 22023 first-date cap, each matched by its HINT
+ * (M10). The real `handlePostgrestError` runs; only the Sentry entry point is
+ * observed. Genuine errors on the same paths, the RPC's other 22023 included,
+ * are still captured.
  */
 
 import {
@@ -31,12 +32,9 @@ import {
 	recurrenceEntryAfterLastDateMessage,
 	recurrenceEntryDateMessage,
 } from "#lib/validation/expense-messages";
+import { EXPENSE_REFUSAL_HINTS } from "#lib/validation/expense-refusals";
 import { createQueryChain } from "#test/mocks/supabase-query-mock";
-import {
-	expenseMutations,
-	isExpenseDateRefusal,
-	recurrenceEntryDateRefusal,
-} from "../query-keys/expense-mutation-options";
+import { expenseMutations } from "../query-keys/expense-mutation-options";
 import { expenseRecurrenceMutations } from "../query-keys/expense-recurrence-keys";
 
 const EXPENSE_ID = "00000000-0000-4000-8000-0000000000e1";
@@ -52,8 +50,8 @@ const VALUES = {
 	description: "",
 };
 
-function pgError(code: string, message: string) {
-	return { code, message, details: "", hint: "" };
+function pgError(code: string, message: string, hint = "") {
+	return { code, message, details: "", hint };
 }
 
 function runMutation<TData, TVariables>(
@@ -111,16 +109,18 @@ describe("expense edit: an entry date past its rule's bound", () => {
 		[
 			"its running rule's next date",
 			recurrenceEntryDateMessage("Dec 15, 2026"),
+			`${EXPENSE_REFUSAL_HINTS.entryNotBeforeNextEntry}:2026-12-15`,
 		],
 		[
 			"its rule's last date",
 			recurrenceEntryAfterLastDateMessage("Jun 30, 2026"),
+			`${EXPENSE_REFUSAL_HINTS.entryAfterLastDate}:2026-06-30`,
 		],
 	])(
 		"rejects past %s with the 22023 and reports nothing",
-		async (_name, message) => {
+		async (_name, message, hint) => {
 			mockFrom.mockReturnValue(
-				createQueryChain({ error: pgError("22023", message) }),
+				createQueryChain({ error: pgError("22023", message, hint) }),
 			);
 			await expect(
 				runMutation(expenseMutations.update(), { ...VALUES, id: EXPENSE_ID }),
@@ -129,10 +129,10 @@ describe("expense edit: an entry date past its rule's bound", () => {
 		},
 	);
 
-	it("still reports a 22023 with a date that is not Postgres's", async () => {
+	it("still reports a 22023 with the refusal's words but no hint", async () => {
 		mockFrom.mockReturnValue(
 			createQueryChain({
-				error: pgError("22023", recurrenceEntryDateMessage("2026-12-15")),
+				error: pgError("22023", recurrenceEntryDateMessage("Dec 15, 2026")),
 			}),
 		);
 		await expect(
@@ -153,7 +153,11 @@ describe("recurring expense create: the first-date cap", () => {
 	it("rejects with the 22023 and reports nothing", async () => {
 		mockRpc.mockResolvedValue({
 			data: null,
-			error: pgError("22023", RECURRENCE_FIRST_DATE_CAP_MESSAGE),
+			error: pgError(
+				"22023",
+				RECURRENCE_FIRST_DATE_CAP_MESSAGE,
+				EXPENSE_REFUSAL_HINTS.firstDateCap,
+			),
 		});
 		await expect(
 			runMutation(expenseRecurrenceMutations.create(), input),
@@ -167,7 +171,11 @@ describe("recurring expense create: the first-date cap", () => {
 	it.each([
 		[
 			"the RPC's other 22023",
-			pgError("22023", RECURRENCE_LAST_DATE_ORDER_MESSAGE),
+			pgError(
+				"22023",
+				RECURRENCE_LAST_DATE_ORDER_MESSAGE,
+				EXPENSE_REFUSAL_HINTS.lastDateOrder,
+			),
 		],
 		["an access refusal", pgError("42501", "Access denied")],
 	])("still reports %s", async (_name, error) => {
@@ -176,51 +184,5 @@ describe("recurring expense create: the first-date cap", () => {
 			runMutation(expenseRecurrenceMutations.create(), input),
 		).rejects.toMatchObject({ code: error.code });
 		expect(captureException).toHaveBeenCalledTimes(1);
-	});
-});
-
-describe("recurrenceEntryDateRefusal", () => {
-	it("rebuilds the dialog's copy of either refusal with the refused date", () => {
-		for (const message of [
-			recurrenceEntryDateMessage("Dec 15, 2026"),
-			recurrenceEntryAfterLastDateMessage("Jun 3, 2026"),
-		]) {
-			expect(recurrenceEntryDateRefusal(pgError("22023", message))).toBe(
-				message,
-			);
-			expect(isExpenseDateRefusal(pgError("22023", message))).toBe(true);
-		}
-	});
-
-	it.each([
-		[
-			"another code",
-			pgError("23514", recurrenceEntryDateMessage("Dec 15, 2026")),
-		],
-		[
-			"a date Postgres would not print",
-			pgError("22023", recurrenceEntryDateMessage("2026-12-15")),
-		],
-		["another 22023", pgError("22023", RECURRENCE_LAST_DATE_ORDER_MESSAGE)],
-		[
-			"a template with no date",
-			pgError("22023", recurrenceEntryDateMessage("")),
-		],
-		["a non-error", "The date must be before Dec 15, 2026"],
-		["null", null],
-	])("is null for %s", (_name, error) => {
-		expect(recurrenceEntryDateRefusal(error)).toBeNull();
-	});
-
-	it("keeps the taken day among the dialog's date refusals", () => {
-		expect(
-			isExpenseDateRefusal(
-				pgError(
-					"23505",
-					'duplicate key value violates unique constraint "expenses_recurrence_date_key"',
-				),
-			),
-		).toBe(true);
-		expect(isExpenseDateRefusal(pgError("42501", "Access denied"))).toBe(false);
 	});
 });

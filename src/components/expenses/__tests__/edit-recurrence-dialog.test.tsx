@@ -374,7 +374,11 @@ describe("EditRecurrenceDialog", () => {
 		const user = userEvent.setup();
 		const refusal =
 			"The last date must be on or after Dec 31, 2026, the date of the last entry already added.";
-		mocks.update.mockRejectedValue({ code: "22023", message: refusal });
+		mocks.update.mockRejectedValue({
+			code: "22023",
+			message: "reworded: the dialog reads the hint, not these words",
+			hint: "expense_recurrence_last_date_before_entry:2026-12-31",
+		});
 		const { onOpenChange } = renderDialog();
 		await unitsLoaded();
 		await waitFor(() => expect(mocks.rpc).toHaveBeenCalled());

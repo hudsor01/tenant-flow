@@ -19,6 +19,54 @@ import {
 
 const logger = createLogger({ component: "createMutationCallbacks" });
 
+/**
+ * The deleted entities' queries a component still read when the delete
+ * landed (`removeDetail`), by client, and the one cache listener that
+ * removes each once its last reader unmounts (66.4-22 review cycle 7). One
+ * listener per client however many deletes keep a query, and it ends as soon
+ * as none is waiting: a query leaves the set when it is removed, by this
+ * listener or any other route (a `removeQueries`, garbage collection, a
+ * cleared cache). A reader that never unmounts keeps its query, and the
+ * listener, until it does.
+ */
+const waitingForUnmount = new WeakMap<
+	QueryClient,
+	{ readonly hashes: Set<string> }
+>();
+
+function removeOnceUnobserved(
+	queryClient: QueryClient,
+	hashes: Iterable<string>,
+): void {
+	let waiting = waitingForUnmount.get(queryClient);
+	if (!waiting) {
+		const cache = queryClient.getQueryCache();
+		const pending = new Set<string>();
+		const unsubscribe = cache.subscribe((event) => {
+			const hash = event.query.queryHash;
+			if (!pending.has(hash)) return;
+			if (event.type === "removed") {
+				pending.delete(hash);
+			} else if (
+				event.type === "observerRemoved" &&
+				event.query.getObserversCount() === 0
+			) {
+				pending.delete(hash);
+				cache.remove(event.query);
+			} else {
+				return;
+			}
+			if (pending.size === 0) {
+				unsubscribe();
+				waitingForUnmount.delete(queryClient);
+			}
+		});
+		waiting = { hashes: pending };
+		waitingForUnmount.set(queryClient, waiting);
+	}
+	for (const hash of hashes) waiting.hashes.add(hash);
+}
+
 export interface OptimisticConfig<TVariables, TContext> {
 	/** Query keys to cancel before mutation. Static array or function receiving variables. */
 	cancel:
@@ -241,7 +289,7 @@ export function createMutationCallbacks<
 	/**
 	 * Removes the deleted entity's queries nothing reads, and returns the
 	 * hashes of the ones still read, which are removed once their last
-	 * reader unmounts (see `removeDetail`).
+	 * reader unmounts (see `removeDetail`, `removeOnceUnobserved`).
 	 */
 	const removeDeleted = (
 		keys: ReadonlyArray<readonly unknown[]>,
@@ -263,20 +311,7 @@ export function createMutationCallbacks<
 				}
 			}
 		}
-		if (kept.size > 0) {
-			const waiting = new Set(kept);
-			const unsubscribe = cache.subscribe((event) => {
-				if (
-					event.type === "observerRemoved" &&
-					waiting.has(event.query.queryHash) &&
-					event.query.getObserversCount() === 0
-				) {
-					waiting.delete(event.query.queryHash);
-					cache.remove(event.query);
-					if (waiting.size === 0) unsubscribe();
-				}
-			});
-		}
+		if (kept.size > 0) removeOnceUnobserved(queryClient, kept);
 		return kept;
 	};
 

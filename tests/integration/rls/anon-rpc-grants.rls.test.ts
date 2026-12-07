@@ -396,6 +396,9 @@ describe("anon-EXEC SECURITY DEFINER lockdown", () => {
 			expect(error?.message).toContain(
 				"The first date can be at most 12 months ago.",
 			);
+			// M10: PostgREST passes the refusal's HINT through, which is what the
+			// form reads (expense-refusals.ts), not the message.
+			expect(error?.hint).toBe("expense_recurrence_first_date_cap");
 		});
 	});
 

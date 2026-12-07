@@ -2494,6 +2494,97 @@ $$;
 reset role;
 
 -- -----------------------------------------------------------------------------
+-- M10 _expense_refusal_hints.sql, as owner A: each date refusal carries the
+-- HINT the app reads (a token, then the refused date as YYYY-MM-DD)
+-- -----------------------------------------------------------------------------
+select set_config('request.jwt.claims', json_build_object('sub', :'owner_a', 'role', 'authenticated')::text, true) as ignored \gset
+set local role authenticated;
+
+do $$
+declare
+  v_pa11     constant uuid := 'e4000000-0000-4000-8001-00000000a011';
+  v_one_back date := date_trunc('month', current_date - interval '1 month')::date;
+  v_this     date := date_trunc('month', current_date)::date;
+  v_next     date := date_trunc('month', current_date + interval '1 month')::date;
+  v_running  uuid;
+  v_ended    uuid;
+  v_cap      text;
+  v_order    text;
+  v_on_next  text;
+  v_past_end text;
+  v_last     text;
+  v_hint     text;
+begin
+  -- refusal-hints: the RPC's two refusals name their token only; the entry
+  -- check's two name the running rule's next due date and the rule's last
+  -- date; the rule check's names the latest entry the rule has added. Each
+  -- is read with GET STACKED DIAGNOSTICS, as PostgREST reads it.
+  begin
+    begin
+      perform public.create_expense_recurrence(v_pa11, null, 'utilities', 'Hint Cap Co', 25, null,
+        'monthly', (current_date - interval '13 months')::date, null, current_date);
+      v_cap := 'none';
+    exception when others then
+      get stacked diagnostics v_hint = pg_exception_hint;
+      v_cap := SQLSTATE || ' ' || v_hint;
+    end;
+    begin
+      perform public.create_expense_recurrence(v_pa11, null, 'utilities', 'Hint Order Co', 25, null,
+        'monthly', v_this, v_one_back, current_date);
+      v_order := 'none';
+    exception when others then
+      get stacked diagnostics v_hint = pg_exception_hint;
+      v_order := SQLSTATE || ' ' || v_hint;
+    end;
+    v_running := public.create_expense_recurrence(v_pa11, null, 'utilities', 'Hint Running Co', 25, null,
+      'monthly', v_one_back, null, current_date);
+    begin
+      update public.expenses set expense_date = v_next
+       where recurrence_id = v_running and expense_date = v_this;
+      v_on_next := 'none';
+    exception when others then
+      get stacked diagnostics v_hint = pg_exception_hint;
+      v_on_next := SQLSTATE || ' ' || v_hint;
+    end;
+    begin
+      update public.expense_recurrences set end_date = v_this - 1 where id = v_running;
+      v_last := 'none';
+    exception when others then
+      get stacked diagnostics v_hint = pg_exception_hint;
+      v_last := SQLSTATE || ' ' || v_hint;
+    end;
+    v_ended := public.create_expense_recurrence(v_pa11, null, 'utilities', 'Hint Ended Co', 25, null,
+      'monthly', v_one_back, v_this, current_date);
+    begin
+      update public.expenses set expense_date = v_this + 1
+       where recurrence_id = v_ended and expense_date = v_this;
+      v_past_end := 'none';
+    exception when others then
+      get stacked diagnostics v_hint = pg_exception_hint;
+      v_past_end := SQLSTATE || ' ' || v_hint;
+    end;
+    insert into replay_expenses values ('refusal-hints', jsonb_build_object(
+      'state', '00000',
+      'first_date_cap', v_cap,
+      'last_date_order', v_order,
+      'entry_on_next_is_next',
+        v_on_next = '22023 expense_entry_not_before_next_entry:' || to_char(v_next, 'YYYY-MM-DD'),
+      'entry_past_end_is_end',
+        v_past_end = '22023 expense_entry_after_last_date:' || to_char(v_this, 'YYYY-MM-DD'),
+      'last_date_before_entry_is_entry',
+        v_last = '22023 expense_recurrence_last_date_before_entry:' || to_char(v_this, 'YYYY-MM-DD')));
+  exception when others then
+    insert into replay_expenses values ('refusal-hints', jsonb_build_object(
+      'state', SQLSTATE, 'first_date_cap', null, 'last_date_order', null,
+      'entry_on_next_is_next', null, 'entry_past_end_is_end', null,
+      'last_date_before_entry_is_entry', null));
+  end;
+end
+$$;
+
+reset role;
+
+-- -----------------------------------------------------------------------------
 -- The catalog (as postgres): EXECUTE on every new function
 -- -----------------------------------------------------------------------------
 insert into replay_expenses

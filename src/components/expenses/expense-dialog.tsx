@@ -50,14 +50,7 @@ import {
 import { Separator } from "#components/ui/separator";
 import type { ExpenseRow } from "#hooks/api/query-keys/expense-keys";
 import { expensePropertyName } from "#hooks/api/query-keys/expense-mappers";
-import {
-	isExpenseDateTaken,
-	recurrenceEntryDateRefusal,
-} from "#hooks/api/query-keys/expense-mutation-options";
-import {
-	expenseRecurrenceQueries,
-	isRecurrenceCapError,
-} from "#hooks/api/query-keys/expense-recurrence-keys";
+import { expenseRecurrenceQueries } from "#hooks/api/query-keys/expense-recurrence-keys";
 import { propertyQueries } from "#hooks/api/query-keys/property-keys";
 import { unitQueries } from "#hooks/api/query-keys/unit-keys";
 import {
@@ -70,10 +63,7 @@ import { parseLocalYmd } from "#lib/formatters/date";
 import { formatUnitLabel } from "#lib/formatters/unit-label";
 import { useAppForm } from "#lib/forms/form-hook";
 import { createLogger } from "#lib/frontend-logger";
-import {
-	RECURRENCE_DATE_TAKEN_MESSAGE,
-	RECURRENCE_FIRST_DATE_CAP_MESSAGE,
-} from "#lib/validation/expense-messages";
+import { expenseDateRefusal } from "#lib/validation/expense-refusals";
 import {
 	type EntryDateBound,
 	type ExpenseRecurrenceFormValues,
@@ -345,7 +335,7 @@ function ExpenseForm({
 	// The entry's rule bounds its date: the database hands the limit over
 	// (`expenseRecurrenceQueries.bounds`, from the helpers the trigger refuses
 	// by); until it loads, or for a rule that is not the owner's, the
-	// server's refusal is the check (recurrenceEntryDateRefusal below).
+	// server's refusal is the check (expenseDateRefusal below).
 	const recurrenceId =
 		props.mode === "edit" ? props.expense.recurrence_id : null;
 	const bounds = useQuery({
@@ -412,34 +402,23 @@ function ExpenseForm({
 				});
 				setSavedExpenseId(id);
 			} catch (error) {
-				// Three refusals belong on the date field (the mutation skipped
-				// its toast for them): a day another entry holds, an entry date
-				// past its rule's bound, a first date past the 12-month cap. Every
-				// other failure got the mutation's one sanitized toast message.
-				// Either way, only log here.
-				const dateTaken = isExpenseDateTaken(error);
-				const entryDate = recurrenceEntryDateRefusal(error);
-				const inline = dateTaken
-					? RECURRENCE_DATE_TAKEN_MESSAGE
-					: (entryDate ??
-						(isRecurrenceCapError(error)
-							? RECURRENCE_FIRST_DATE_CAP_MESSAGE
-							: null));
-				if (inline !== null) {
+				// A refusal of the date belongs on the date field: the mutation
+				// skipped its toast for it with the same reader
+				// (`isExpenseDateRefusal`). Every other failure got the
+				// mutation's one sanitized toast message. Either way, only log
+				// here.
+				const refusal = expenseDateRefusal(error);
+				if (refusal !== null) {
 					// The date's listener clears it on the next change.
 					formApi.setFieldMeta("expense_date", (meta) => ({
 						...meta,
 						isTouched: true,
-						errorMap: { ...meta.errorMap, onServer: inline },
+						errorMap: { ...meta.errorMap, onServer: refusal.copy },
 					}));
 					// An expected refusal the owner fixes on the field, not a
 					// failure: logged at info, so it opens no Sentry issue.
 					logger.info("Save expense refused on its date", {
-						reason: dateTaken
-							? "date_taken"
-							: entryDate !== null
-								? "entry_date_bound"
-								: "first_date_cap",
+						reason: refusal.reason,
 					});
 					return;
 				}

@@ -35,8 +35,11 @@
  *     (get_property_performance_analytics); a property's detail reads none.
  * `expense-invalidation.test.tsx` seeds one key of each reader, and of each
  * query beside them that reads no expense, and pins the modules that read
- * expenses (EXPENSE_READERS). A rule write uses the same fan-out: a new rule
- * adds its entries up to the owner's day.
+ * expenses (EXPENSE_READERS). Adding a rule uses the same fan-out: a new rule
+ * adds its entries up to the owner's day. Editing or stopping one changes no
+ * expense (an edit applies to entries added from then on), so it refreshes
+ * the rules under `expenseKeys.all` and the dashboard root only
+ * (`ruleWriteInvalidation`).
  *
  * The single success or failure toast is fired by `createMutationCallbacks`;
  * a form must not toast again, and logs only in its own catch.
@@ -47,19 +50,18 @@ import { createMutationCallbacks } from "#hooks/create-mutation-callbacks";
 import { useLocalToday } from "#hooks/use-local-today";
 import { formatDate } from "#lib/formatters/date";
 import {
+	isExpenseDateRefusal,
+	isRecurrenceLastDateRefusal,
+} from "#lib/validation/expense-refusals";
+import {
 	expenseKeys,
 	expenseQueries,
 	financialTaxQueries,
 } from "./query-keys/expense-keys";
-import {
-	expenseMutations,
-	isExpenseDateRefusal,
-} from "./query-keys/expense-mutation-options";
+import { expenseMutations } from "./query-keys/expense-mutation-options";
 import {
 	type CreateExpenseRecurrenceInput,
 	expenseRecurrenceMutations,
-	isRecurrenceCapError,
-	isRecurrenceLastDateError,
 } from "./query-keys/expense-recurrence-keys";
 import { financialKeys } from "./query-keys/financial-keys";
 import { maintenanceQueries } from "./query-keys/maintenance-keys";
@@ -97,6 +99,16 @@ export function expenseFanout(): ReadonlyArray<readonly unknown[]> {
 }
 
 /**
+ * What editing or stopping a recurring expense changes: the rule and its
+ * date limits, under `expenseKeys.all`, and no expense (an edit applies to
+ * entries added from then on). The dashboard root is the one every domain
+ * mutation refreshes (CLAUDE.md, Data layer).
+ */
+function ruleWriteInvalidation(): ReadonlyArray<readonly unknown[]> {
+	return [expenseKeys.all, ownerDashboardKeys.all];
+}
+
+/**
  * Every active (non-soft-deleted) expense, newest first, paged past
  * PostgREST's max_rows inside `expenseQueries.list` (the Expense Report's
  * table, search and CSV). A bounded, filtered list is
@@ -129,7 +141,7 @@ export function useCreateExpenseMutation() {
 /**
  * Saves an expense's edits. A date already taken by another entry of the same
  * recurring expense, or past its rule's bound, is the form's to show on its
- * date field, not a toast (`isExpenseDateRefusal`).
+ * date field, not a toast (`expenseDateRefusal`).
  */
 export function useUpdateExpenseMutation() {
 	const queryClient = useQueryClient();
@@ -186,7 +198,8 @@ export function useCreateExpenseRecurrenceMutation() {
 			invalidate: expenseFanout(),
 			successMessage: recurrenceSavedMessage,
 			errorContext: "Save recurring expense",
-			inlineError: isRecurrenceCapError,
+			// The dialog shows a first date past the cap on its date field.
+			inlineError: isExpenseDateRefusal,
 		}),
 	});
 }
@@ -198,11 +211,11 @@ export function useUpdateExpenseRecurrenceMutation() {
 	return useMutation({
 		...expenseRecurrenceMutations.update(),
 		...createMutationCallbacks(queryClient, {
-			invalidate: expenseFanout(),
+			invalidate: ruleWriteInvalidation(),
 			successMessage: "Changes saved",
 			errorContext: "Update recurring expense",
 			// The dialog shows a last date before an added entry on its field.
-			inlineError: isRecurrenceLastDateError,
+			inlineError: isRecurrenceLastDateRefusal,
 		}),
 	});
 }
@@ -214,7 +227,7 @@ export function useStopExpenseRecurrenceMutation() {
 	return useMutation({
 		...expenseRecurrenceMutations.stop(),
 		...createMutationCallbacks(queryClient, {
-			invalidate: expenseFanout(),
+			invalidate: ruleWriteInvalidation(),
 			successMessage: "Recurring expense stopped",
 			errorContext: "Stop recurring expense",
 		}),

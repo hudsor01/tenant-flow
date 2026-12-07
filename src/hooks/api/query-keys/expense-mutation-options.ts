@@ -30,12 +30,7 @@ import { requireOwnerUserId } from "#lib/require-owner-user-id";
 import { createClient } from "#lib/supabase/client";
 import { getCachedUser } from "#lib/supabase/get-cached-user";
 import { uuidSchema } from "#lib/validation/common";
-import {
-	dateRefusalCopy,
-	EXPENSE_RECURRENCE_DATE_KEY,
-	recurrenceEntryAfterLastDateMessage,
-	recurrenceEntryDateMessage,
-} from "#lib/validation/expense-messages";
+import { isExpenseDateRefusal } from "#lib/validation/expense-refusals";
 import { expenseFormSchema, optionalText } from "#lib/validation/expenses";
 import { parseInput } from "#lib/validation/parse-input";
 import type { TablesInsert } from "#types/supabase";
@@ -94,52 +89,6 @@ function expenseColumns(values: z.infer<typeof expenseFormSchema>) {
 /** Where the expense is: its property, and its unit or NULL for the whole property. */
 function locationColumns(values: z.infer<typeof expenseFormSchema>) {
 	return { property_id: values.property_id, unit_id: values.unit_id };
-}
-
-/**
- * True for the unique violation (23505) of `expenses_recurrence_date_key`:
- * an edit moved an entry of a recurring expense onto a day that already has
- * one (RESEARCH Pitfall 5). A form shows it inline on its date field through
- * `createMutationCallbacks`' `inlineError` instead of the toast, and the
- * update throws it unreported (`handlePostgrestError`'s `expected`).
- */
-export function isExpenseDateTaken(error: unknown): boolean {
-	if (typeof error !== "object" || error === null) return false;
-	const { code, message } = error as { code?: unknown; message?: unknown };
-	return (
-		code === "23505" &&
-		typeof message === "string" &&
-		message.includes(`unique constraint "${EXPENSE_RECURRENCE_DATE_KEY}"`)
-	);
-}
-
-/**
- * The expense dialog's copy for the entry-date trigger's refusal of an entry
- * of a recurring expense moved to its running rule's next date or later
- * (`recurrenceEntryDateMessage`), or past its rule's last date
- * (`recurrenceEntryAfterLastDateMessage`), both 22023 from
- * `_expense_entry_date_guard.sql`; null for any other error. The dialog
- * bounds the date itself from the cached rule; this is the fallback when the
- * rule changed since it was read.
- */
-export function recurrenceEntryDateRefusal(error: unknown): string | null {
-	return (
-		dateRefusalCopy(recurrenceEntryDateMessage, error) ??
-		dateRefusalCopy(recurrenceEntryAfterLastDateMessage, error)
-	);
-}
-
-/**
- * The refusals of an expense edit the dialog shows on its date field: a day
- * taken by another entry (`isExpenseDateTaken`) and an entry date past its
- * rule's bound (`recurrenceEntryDateRefusal`). The update throws them
- * unreported (`handlePostgrestError`'s `expected`) and its hook skips the
- * toast (`inlineError`).
- */
-export function isExpenseDateRefusal(error: unknown): boolean {
-	return (
-		isExpenseDateTaken(error) || recurrenceEntryDateRefusal(error) !== null
-	);
 }
 
 export const expenseMutations = {

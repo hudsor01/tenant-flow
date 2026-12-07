@@ -2819,6 +2819,16 @@ function refusedExpenseWrite(
  * entry. A missing id and owner B reading A's rule answer null; a session with
  * no user is refused (42501, "Access denied").
  *
+ * The M10 case (_expense_refusal_hints): refusal-hints reads each date
+ * refusal's HINT as owner A, as PostgREST does. create_expense_recurrence's
+ * first-date cap and last-date order carry their tokens alone; moving a
+ * running rule's entry to its next due date carries
+ * expense_entry_not_before_next_entry with that date, moving an ended rule's
+ * entry past its last date carries expense_entry_after_last_date with the
+ * last date, and a last date before this month's entry carries
+ * expense_recurrence_last_date_before_entry with the entry's date (each as
+ * YYYY-MM-DD).
+ *
  * Privileges as the replayed stack grants them (localDayExecute): service_role
  * is true on every new function because the local stack's default privileges
  * grant it and no migration revokes it. In production create_expense_recurrence,
@@ -3181,6 +3191,14 @@ const EXPECTED_EXPENSES: Readonly<
 		other_owner_is_null: true,
 		no_auth_state: "42501",
 		no_auth_message: "Access denied",
+	},
+	"refusal-hints": {
+		state: "00000",
+		first_date_cap: "22023 expense_recurrence_first_date_cap",
+		last_date_order: "22023 expense_recurrence_last_date_order",
+		entry_on_next_is_next: true,
+		entry_past_end_is_end: true,
+		last_date_before_entry_is_entry: true,
 	},
 	"privileges-create_expense_recurrence": localDayExecute(true),
 	"privileges-generate_recurring_expenses": localDayExecute(false),

@@ -99,7 +99,7 @@ const UNIQUE_CONSTRAINT_MESSAGES: Record<string, string> = {
 	units_property_unit_number_key:
 		"This property already has a unit with that number.",
 	// 20261204174655_expense_recurrences.sql: one entry of a recurring expense
-	// per day. The expense form shows it inline (isExpenseDateTaken); this is
+	// per day. The expense form shows it inline (expenseDateRefusal); this is
 	// the toast's copy anywhere else.
 	[EXPENSE_RECURRENCE_DATE_KEY]: RECURRENCE_DATE_TAKEN_MESSAGE,
 };

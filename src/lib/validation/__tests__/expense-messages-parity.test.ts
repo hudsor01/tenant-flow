@@ -9,8 +9,11 @@
  * `_expense_entry_date_guard.sql` the same way, under 22023, as is the
  * entry-after-last-date refusal, and that migration raises the last-date
  * refusal again with the same words. `_expense_recurrence_bounds.sql`
- * (66.4-22, M9) replaces both trigger bodies again and now holds the live
- * text of all three, so each is read in M8 and in M9.
+ * (66.4-22, M9) replaces both trigger bodies again, and
+ * `_expense_refusal_hints.sql` (66.4-22 review cycle 7, M10) replaces them
+ * and the RPC once more, adding only a HINT to each date refusal, so M10 now
+ * holds the live text of all five and each is read there too. The HINT
+ * tokens themselves are pinned by `expense-refusal-hints-migration.test.ts`.
  * Each migration is found by its suffix, so the prod-assigned timestamp the
  * file is renamed to after `apply_migration` needs no edit here.
  */
@@ -79,15 +82,33 @@ function sqlLiteral(text: string): string {
 
 describe("recurring expense refusal copy", () => {
 	it.each([
-		["first-date cap", RECURRENCE_FIRST_DATE_CAP_MESSAGE],
-		["last-date order", RECURRENCE_LAST_DATE_ORDER_MESSAGE],
+		[
+			"first-date cap",
+			RECURRENCE_FIRST_DATE_CAP_MESSAGE,
+			"_expense_recurrences.sql",
+		],
+		[
+			"last-date order",
+			RECURRENCE_LAST_DATE_ORDER_MESSAGE,
+			"_expense_recurrences.sql",
+		],
+		[
+			"first-date cap",
+			RECURRENCE_FIRST_DATE_CAP_MESSAGE,
+			"_expense_refusal_hints.sql",
+		],
+		[
+			"last-date order",
+			RECURRENCE_LAST_DATE_ORDER_MESSAGE,
+			"_expense_refusal_hints.sql",
+		],
 	])(
-		"the RPC raises the %s refusal with the constant's text under 22023",
-		(_name, message) => {
+		"the RPC raises the %s refusal with the constant's text under 22023 (%s)",
+		(_name, message, suffix) => {
 			const raise = new RegExp(
 				`raise exception ${sqlLiteral(message).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s+using errcode = '22023'`,
 			);
-			expect(recurrencesMigration()).toMatch(raise);
+			expect(migration(suffix)).toMatch(raise);
 		},
 	);
 
@@ -95,17 +116,22 @@ describe("recurring expense refusal copy", () => {
 		"_expense_invariants.sql",
 		"_expense_entry_date_guard.sql",
 		"_expense_recurrence_bounds.sql",
+		"_expense_refusal_hints.sql",
 	])(
 		"the rule check in %s raises the last-date-before-entry refusal with the helper's text under 22023",
 		(suffix) => {
 			const raise = collapsed(
-				`raise exception ${sqlLiteral(recurrenceLastDateBeforeEntryMessage("%"))}, to_char(v_last_added, 'Mon FMDD, YYYY') using errcode = '22023';`,
+				`raise exception ${sqlLiteral(recurrenceLastDateBeforeEntryMessage("%"))}, to_char(v_last_added, 'Mon FMDD, YYYY') using errcode = '22023'`,
 			);
 			expect(collapsed(migration(suffix))).toContain(raise);
 		},
 	);
 
-	it.each(["_expense_entry_date_guard.sql", "_expense_recurrence_bounds.sql"])(
+	it.each([
+		"_expense_entry_date_guard.sql",
+		"_expense_recurrence_bounds.sql",
+		"_expense_refusal_hints.sql",
+	])(
 		"the entry check in %s raises the entry-date refusal with the helper's text under 22023",
 		(suffix) => {
 			const raise = collapsed(
@@ -115,7 +141,11 @@ describe("recurring expense refusal copy", () => {
 		},
 	);
 
-	it.each(["_expense_entry_date_guard.sql", "_expense_recurrence_bounds.sql"])(
+	it.each([
+		"_expense_entry_date_guard.sql",
+		"_expense_recurrence_bounds.sql",
+		"_expense_refusal_hints.sql",
+	])(
 		"the entry check in %s raises the entry-after-last-date refusal with the helper's text under 22023",
 		(suffix) => {
 			const raise = collapsed(

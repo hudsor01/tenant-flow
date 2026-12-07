@@ -51,6 +51,12 @@ const ROTATE_PASSWORD =
 
 const TEST_SEAMS: readonly Seam[] = [
 	{
+		file: "src/lib/validation/expense-refusals.ts",
+		name: "EXPENSE_REFUSAL_HINTS",
+		reader: "src/lib/__tests__/expense-refusal-hints-migration.test.ts",
+		why: "the HINT tokens M10 raises, which the migration test pins against the SQL",
+	},
+	{
 		file: "scripts/rotate-test-account-password.ts",
 		name: "ACCOUNTS",
 		reader: "scripts/rotate-test-account-password.test.ts",
@@ -427,7 +433,6 @@ src/hooks/api/query-keys/rent-ledger-keys.ts mapLedgerEntryRow mapLedgerSummaryR
 src/hooks/api/query-keys/rent-ledger-mutation-options.ts toSignedLineAmount
 src/hooks/api/query-keys/session-keys.ts parseUserAgent
 src/hooks/api/query-keys/subscription-keys.ts mapSubscriptionStatus
-src/hooks/api/query-keys/usage-keys.ts usageKeys
 src/hooks/api/use-auth.ts UserWithStripe
 src/hooks/api/use-billing-mutations.ts CancelSubscriptionResponse
 src/hooks/api/use-mfa.ts EnrollmentResult

@@ -72,10 +72,12 @@ vi.mock("#lib/postgrest-error-handler", async (importOriginal) => {
 	return { ...actual, handlePostgrestError: mockHandlePostgrestError };
 });
 
+import {
+	EXPENSE_REFUSAL_HINTS,
+	isExpenseDateRefusal,
+} from "#lib/validation/expense-refusals";
 import { createQueryChain } from "#test/mocks/supabase-query-mock";
 import { expectConsole } from "#test/utils/expect-console";
-import { isExpenseDateRefusal } from "../query-keys/expense-mutation-options";
-import { isRecurrenceCapError } from "../query-keys/expense-recurrence-keys";
 import {
 	useCreateExpenseMutation,
 	useCreateExpenseRecurrenceMutation,
@@ -484,7 +486,7 @@ describe("expense writes", () => {
 				message:
 					"The date must be before Dec 15, 2026, the date of the next entry this recurring expense adds.",
 				details: "",
-				hint: "",
+				hint: `${EXPENSE_REFUSAL_HINTS.entryNotBeforeNextEntry}:2026-12-15`,
 			};
 			mockFrom.mockReturnValue(
 				createQueryChain({ data: null, error: refusal }),
@@ -579,7 +581,7 @@ const CAP = {
 	code: "22023",
 	message: "The first date can be at most 12 months ago.",
 	details: null,
-	hint: null,
+	hint: EXPENSE_REFUSAL_HINTS.firstDateCap,
 };
 
 describe("recurring expense hooks", () => {
@@ -659,7 +661,7 @@ describe("recurring expense hooks", () => {
 			expect(mockHandlePostgrestError).toHaveBeenCalledWith(
 				CAP,
 				"recurring expenses",
-				{ expected: isRecurrenceCapError },
+				{ expected: isExpenseDateRefusal },
 			);
 			expect(mockToastError).not.toHaveBeenCalled();
 			expect(mockToastSuccess).not.toHaveBeenCalled();
@@ -671,7 +673,7 @@ describe("recurring expense hooks", () => {
 				code: "22023",
 				message: "The last date must be on or after the first date.",
 				details: null,
-				hint: null,
+				hint: EXPENSE_REFUSAL_HINTS.lastDateOrder,
 			};
 			mockRpc.mockResolvedValue({ data: null, error });
 			const { result } = renderWithClient(() =>
@@ -714,13 +716,14 @@ describe("recurring expense hooks", () => {
 			);
 		});
 
-		// 20261206174533 (M7): a last date before an entry the rule added is
-		// the dialog's to show on its field, so the hook raises no toast.
+		// A last date before an entry the rule added (its HINT, M10) is the
+		// dialog's to show on its field, so the hook raises no toast.
 		it("leaves the last-date refusal to the form: no toast", async () => {
 			const refusal = {
 				code: "22023",
 				message:
 					"The last date must be on or after Dec 6, 2026, the date of the last entry already added.",
+				hint: `${EXPENSE_REFUSAL_HINTS.lastDateBeforeEntry}:2026-12-06`,
 			};
 			mockFrom.mockReturnValue(
 				createQueryChain({ data: null, error: refusal }),

@@ -530,7 +530,8 @@ describe("ExpenseDialog, Repeat", () => {
 	it("puts the server's 12-month refusal on the first date", async () => {
 		mocks.createRecurrence.mockRejectedValue({
 			code: "22023",
-			message: "The first date can be at most 12 months ago.",
+			message: "reworded: the dialog reads the hint, not these words",
+			hint: "expense_recurrence_first_date_cap",
 		});
 		const { user, onOpenChange } = await renderWithRepeat();
 
@@ -958,12 +959,16 @@ describe("ExpenseDialog, a recurring entry's date bound", () => {
 	});
 
 	it.each([
-		["the next date", NEXT],
-		["the last date", LAST],
+		["the next date", NEXT, "expense_entry_not_before_next_entry:2026-12-20"],
+		["the last date", LAST, "expense_entry_after_last_date:2026-06-30"],
 	])(
 		"shows the server's refusal past %s on Date, logged at info",
-		async (_name, message) => {
-			mocks.updateExpense.mockRejectedValue({ code: "22023", message });
+		async (_name, message, hint) => {
+			mocks.updateExpense.mockRejectedValue({
+				code: "22023",
+				message: "reworded: the dialog reads the hint, not these words",
+				hint,
+			});
 			await renderEntry();
 
 			await submitDate("2026-12-25");

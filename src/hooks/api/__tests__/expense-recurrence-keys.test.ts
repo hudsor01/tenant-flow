@@ -27,15 +27,17 @@ vi.mock("#lib/postgrest-error-handler", () => ({
 	handlePostgrestError: mockHandlePostgrestError,
 }));
 
+import {
+	EXPENSE_REFUSAL_HINTS,
+	isExpenseDateRefusal,
+	isRecurrenceLastDateRefusal,
+} from "#lib/validation/expense-refusals";
 import { createQueryChain } from "#test/mocks/supabase-query-mock";
 import { expenseKeys } from "../query-keys/expense-keys";
 import {
 	type ExpenseRecurrenceRow,
 	expenseRecurrenceMutations,
 	expenseRecurrenceQueries,
-	isRecurrenceCapError,
-	isRecurrenceLastDateError,
-	recurrenceLastDateRefusal,
 	recurrenceStatus,
 } from "../query-keys/expense-recurrence-keys";
 
@@ -351,7 +353,7 @@ describe("expenseRecurrenceMutations.create", () => {
 			code: "22023",
 			message: "The first date can be at most 12 months ago.",
 			details: null,
-			hint: null,
+			hint: EXPENSE_REFUSAL_HINTS.firstDateCap,
 		};
 		mockRpc.mockResolvedValue({ data: null, error });
 
@@ -365,7 +367,7 @@ describe("expenseRecurrenceMutations.create", () => {
 		expect(mockHandlePostgrestError).toHaveBeenCalledWith(
 			error,
 			"recurring expenses",
-			{ expected: isRecurrenceCapError },
+			{ expected: isExpenseDateRefusal },
 		);
 	});
 
@@ -455,13 +457,14 @@ describe("expenseRecurrenceMutations.update", () => {
 	});
 });
 
-// 20261206174533 (M7): the invariants trigger refuses a last date before the
-// latest entry the rule has added, 22023, with the edit form's own words and
-// the date from to_char(..., 'Mon FMDD, YYYY').
+// The rule check refuses a last date before the latest entry the rule has
+// added, 22023, with the edit form's own words and a HINT naming the refusal
+// and the date (M10).
 const LAST_DATE_REFUSAL = {
 	code: "22023",
 	message:
 		"The last date must be on or after Dec 6, 2026, the date of the last entry already added.",
+	hint: `${EXPENSE_REFUSAL_HINTS.lastDateBeforeEntry}:2026-12-06`,
 };
 
 describe("expenseRecurrenceMutations.update, the last-date refusal", () => {
@@ -484,66 +487,8 @@ describe("expenseRecurrenceMutations.update, the last-date refusal", () => {
 		expect(mockHandlePostgrestError).toHaveBeenCalledWith(
 			LAST_DATE_REFUSAL,
 			"recurring expenses",
-			{ expected: isRecurrenceLastDateError },
+			{ expected: isRecurrenceLastDateRefusal },
 		);
-	});
-});
-
-describe("recurrenceLastDateRefusal", () => {
-	it("rebuilds the form's copy with the refused date", () => {
-		expect(recurrenceLastDateRefusal(LAST_DATE_REFUSAL)).toBe(
-			LAST_DATE_REFUSAL.message,
-		);
-		expect(isRecurrenceLastDateError(LAST_DATE_REFUSAL)).toBe(true);
-		expect(
-			recurrenceLastDateRefusal({
-				code: "22023",
-				message:
-					"The last date must be on or after Jan 31, 2027, the date of the last entry already added.",
-			}),
-		).toBe(
-			"The last date must be on or after Jan 31, 2027, the date of the last entry already added.",
-		);
-	});
-
-	it.each([
-		[
-			"another 22023",
-			{
-				code: "22023",
-				message: "The last date must be on or after the first date.",
-			},
-		],
-		[
-			"the cap refusal",
-			{
-				code: "22023",
-				message: "The first date can be at most 12 months ago.",
-			},
-		],
-		["another code", { ...LAST_DATE_REFUSAL, code: "42501" }],
-		[
-			"a date that is not Postgres's Mon FMDD, YYYY",
-			{
-				code: "22023",
-				message:
-					"The last date must be on or after <b>soon</b>, the date of the last entry already added.",
-			},
-		],
-		[
-			"no date",
-			{
-				code: "22023",
-				message:
-					"The last date must be on or after , the date of the last entry already added.",
-			},
-		],
-		["an Error with the text", new Error(LAST_DATE_REFUSAL.message)],
-		["null", null],
-		["a string", "22023"],
-	])("is null for %s", (_name, error) => {
-		expect(recurrenceLastDateRefusal(error)).toBeNull();
-		expect(isRecurrenceLastDateError(error)).toBe(false);
 	});
 });
 
@@ -564,36 +509,6 @@ describe("expenseRecurrenceMutations.stop", () => {
 			run(expenseRecurrenceMutations.stop(), "rule-1"),
 		).rejects.toBeInstanceOf(Error);
 		expect(mockFrom).not.toHaveBeenCalled();
-	});
-});
-
-describe("isRecurrenceCapError", () => {
-	it("is true only for the 22023 cap refusal", () => {
-		expect(
-			isRecurrenceCapError({
-				code: "22023",
-				message: "The first date can be at most 12 months ago.",
-			}),
-		).toBe(true);
-		expect(
-			isRecurrenceCapError({
-				code: "22023",
-				message: "The last date must be on or after the first date.",
-			}),
-		).toBe(false);
-		expect(
-			isRecurrenceCapError({
-				code: "42501",
-				message: "The first date can be at most 12 months ago.",
-			}),
-		).toBe(false);
-		expect(
-			isRecurrenceCapError(
-				new Error("The first date can be at most 12 months ago."),
-			),
-		).toBe(false);
-		expect(isRecurrenceCapError(null)).toBe(false);
-		expect(isRecurrenceCapError("22023")).toBe(false);
 	});
 });
 

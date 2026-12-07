@@ -34,13 +34,13 @@ import { expensePropertyName } from "#hooks/api/query-keys/expense-mappers";
 import {
 	type ExpenseRecurrenceRow,
 	expenseRecurrenceQueries,
-	recurrenceLastDateRefusal,
 } from "#hooks/api/query-keys/expense-recurrence-keys";
 import { unitQueries } from "#hooks/api/query-keys/unit-keys";
 import { useUpdateExpenseRecurrenceMutation } from "#hooks/api/use-expense-mutations";
 import { formatDate } from "#lib/formatters/date";
 import { useAppForm } from "#lib/forms/form-hook";
 import { createLogger } from "#lib/frontend-logger";
+import { recurrenceLastDateRefusal } from "#lib/validation/expense-refusals";
 import {
 	type ExpenseRecurrenceUpdateValues,
 	makeExpenseRecurrenceUpdateFormSchema,

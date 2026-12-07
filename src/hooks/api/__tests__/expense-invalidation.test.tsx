@@ -34,8 +34,6 @@ vi.mock("../query-keys/expense-recurrence-keys", () => ({
 		update: () => ({ mutationFn: async () => undefined }),
 		stop: () => ({ mutationFn: async () => undefined }),
 	},
-	isRecurrenceCapError: () => false,
-	isRecurrenceLastDateError: () => false,
 }));
 
 const { UNIT_ID, REQUEST_ID } = vi.hoisted(() => ({
@@ -90,7 +88,6 @@ vi.mock("../query-keys/expense-mutation-options", () => ({
 		update: () => ({ mutationFn: async () => undefined }),
 		softDelete: () => ({ mutationFn: async () => undefined }),
 	},
-	isExpenseDateRefusal: () => false,
 }));
 
 import { DEFAULT_MAINTENANCE_REQUEST } from "#test/utils/test-data";
@@ -607,8 +604,8 @@ describe("a maintenance write invalidates the expense readers it changes", () =>
 	});
 });
 
-describe("a recurring expense write invalidates every expense-fed query", () => {
-	it("adding a recurring expense (it adds entries up to the owner's day)", async () => {
+describe("a recurring expense write invalidates the expense readers it changes", () => {
+	it("adding a recurring expense (it adds entries up to the owner's day) refreshes every expense-fed query", async () => {
 		const queryClient = seeded();
 		const { result } = renderHook(() => useCreateExpenseRecurrenceMutation(), {
 			wrapper: wrapperFor(queryClient),
@@ -625,7 +622,10 @@ describe("a recurring expense write invalidates every expense-fed query", () => 
 		});
 	});
 
-	it("editing a recurring expense", async () => {
+	// 66.4-22 review cycle 7: an edit applies to entries added from then on
+	// and a stop adds none, so neither changes an expense: the rules (with
+	// their date limits) under expenseKeys.all and the dashboard root only.
+	it("editing a recurring expense refreshes the rules and the dashboard root only", async () => {
 		const queryClient = seeded();
 		const { result } = renderHook(() => useUpdateExpenseRecurrenceMutation(), {
 			wrapper: wrapperFor(queryClient),
@@ -639,22 +639,22 @@ describe("a recurring expense write invalidates every expense-fed query", () => 
 			description: "",
 			end_date: "",
 		});
-		expect(invalidatedAfterWrite(queryClient)).toEqual({
-			stale: [],
-			unrelated: [],
-		});
+		expect(invalidatedNames(queryClient)).toEqual(
+			inFedOrder([...EXPENSE_LISTS, ...DASHBOARD_ROOT]),
+		);
+		expect(invalidatedAfterWrite(queryClient).unrelated).toEqual([]);
 	});
 
-	it("stopping a recurring expense", async () => {
+	it("stopping a recurring expense refreshes the rules and the dashboard root only", async () => {
 		const queryClient = seeded();
 		const { result } = renderHook(() => useStopExpenseRecurrenceMutation(), {
 			wrapper: wrapperFor(queryClient),
 		});
 		await result.current.mutateAsync(EXPENSE);
-		expect(invalidatedAfterWrite(queryClient)).toEqual({
-			stale: [],
-			unrelated: [],
-		});
+		expect(invalidatedNames(queryClient)).toEqual(
+			inFedOrder([...EXPENSE_LISTS, ...DASHBOARD_ROOT]),
+		);
+		expect(invalidatedAfterWrite(queryClient).unrelated).toEqual([]);
 	});
 });
 
@@ -844,11 +844,11 @@ const EXPENSE_WRITE_PATHS: ReadonlyArray<readonly [string, string]> = [
 	],
 	[
 		"src/hooks/api/query-keys/expense-recurrence-keys.ts expense_recurrences.update",
-		"fan-out: useUpdateExpenseRecurrenceMutation",
+		"expenseKeys.all and the dashboard root: useUpdateExpenseRecurrenceMutation (an edit changes no expense)",
 	],
 	[
 		"src/hooks/api/query-keys/expense-recurrence-keys.ts expense_recurrences.update",
-		"fan-out: useStopExpenseRecurrenceMutation",
+		"expenseKeys.all and the dashboard root: useStopExpenseRecurrenceMutation (a stop adds no entry)",
 	],
 	[
 		"src/hooks/api/query-keys/expense-recurrence-keys.ts rpc create_expense_recurrence",

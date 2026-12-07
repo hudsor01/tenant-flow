@@ -24,7 +24,7 @@ vi.mock("#lib/frontend-logger", () => ({
 	}),
 }));
 
-import { isExpenseDateTaken } from "#hooks/api/query-keys/expense-mutation-options";
+import { isExpenseDateRefusal } from "#lib/validation/expense-refusals";
 import {
 	createMutationCallbacks,
 	sendsChange,
@@ -243,6 +243,66 @@ describe("createMutationCallbacks", () => {
 			expect(
 				cache.find({ queryKey: ["items", "detail", "99"] }),
 			).toBeUndefined();
+		});
+
+		// 66.4-22 review cycle 7: one cache listener per client, however many
+		// deletes keep a query, and none once nothing waits.
+		it("waits on every kept query with one cache listener, and drops it once none is left", () => {
+			const cache = qc.getQueryCache();
+			const keep = (id: string) => {
+				qc.setQueryData(["items", "detail", id], { id });
+				return new QueryObserver(qc, {
+					queryKey: ["items", "detail", id],
+					queryFn: async () => ({ id }),
+					staleTime: Number.POSITIVE_INFINITY,
+				}).subscribe(() => {});
+			};
+			const leaveA = keep("a");
+			const leaveB = keep("b");
+			const callbacks = createMutationCallbacks<void, string>(qc, {
+				invalidate: [],
+				errorContext: "Test",
+				removeDetail: (_data, id) => [["items", "detail", id]],
+			});
+			const subscribe = vi.spyOn(cache, "subscribe");
+
+			callbacks.onSuccess(undefined, "a");
+			callbacks.onSuccess(undefined, "b");
+
+			expect(subscribe).toHaveBeenCalledOnce();
+			expect(cache.hasListeners()).toBe(true);
+			leaveA();
+			expect(
+				cache.find({ queryKey: ["items", "detail", "a"] }),
+			).toBeUndefined();
+			expect(cache.hasListeners()).toBe(true);
+			leaveB();
+			expect(
+				cache.find({ queryKey: ["items", "detail", "b"] }),
+			).toBeUndefined();
+			expect(cache.hasListeners()).toBe(false);
+		});
+
+		it("stops waiting on a kept query removed another way", () => {
+			const cache = qc.getQueryCache();
+			qc.setQueryData(["items", "detail", "c"], { id: "c" });
+			const leave = new QueryObserver(qc, {
+				queryKey: ["items", "detail", "c"],
+				queryFn: async () => ({ id: "c" }),
+				staleTime: Number.POSITIVE_INFINITY,
+			}).subscribe(() => {});
+			const callbacks = createMutationCallbacks<void, string>(qc, {
+				invalidate: [],
+				errorContext: "Test",
+				removeDetail: (_data, id) => [["items", "detail", id]],
+			});
+
+			callbacks.onSuccess(undefined, "c");
+			expect(cache.hasListeners()).toBe(true);
+			cache.clear();
+
+			expect(cache.hasListeners()).toBe(false);
+			leave();
 		});
 
 		it("onSuccess calls onSuccessExtra callback after standard operations", () => {
@@ -567,7 +627,7 @@ describe("createMutationCallbacks", () => {
 			>(qc, {
 				invalidate: [],
 				errorContext: "Update expense",
-				inlineError: isExpenseDateTaken,
+				inlineError: isExpenseDateRefusal,
 				optimistic: {
 					cancel: [],
 					snapshot: () => ({ old: true }),
@@ -580,39 +640,6 @@ describe("createMutationCallbacks", () => {
 			expect(rollback).toHaveBeenCalledOnce();
 			expect(mockHandleMutationError).not.toHaveBeenCalled();
 			expect(mockLoggerInfo).toHaveBeenCalledOnce();
-		});
-	});
-
-	describe("isExpenseDateTaken", () => {
-		it("matches a 23505 on expenses_recurrence_date_key", () => {
-			expect(isExpenseDateTaken(DATE_TAKEN)).toBe(true);
-		});
-
-		it("rejects another unique index, another code and non-errors", () => {
-			expect(
-				isExpenseDateTaken({
-					...DATE_TAKEN,
-					message:
-						'duplicate key value violates unique constraint "units_property_unit_number_key"',
-				}),
-			).toBe(false);
-			expect(isExpenseDateTaken({ ...DATE_TAKEN, code: "23514" })).toBe(false);
-			expect(
-				isExpenseDateTaken({ ...DATE_TAKEN, code: undefined, message: 1 }),
-			).toBe(false);
-			expect(isExpenseDateTaken({ code: "23505" })).toBe(false);
-			expect(isExpenseDateTaken(new Error(DATE_TAKEN.message))).toBe(false);
-			expect(isExpenseDateTaken(null)).toBe(false);
-			expect(isExpenseDateTaken("23505")).toBe(false);
-		});
-
-		it("does not match the 12-month cap (22023), which the recurrence form maps itself", () => {
-			expect(
-				isExpenseDateTaken({
-					code: "22023",
-					message: "The first date can be at most 12 months ago.",
-				}),
-			).toBe(false);
 		});
 	});
 });
