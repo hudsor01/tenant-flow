@@ -31,6 +31,7 @@ import type { z } from "zod";
 import { DiagnosticError } from "#lib/diagnostic-error";
 import { parseLocalYmd } from "#lib/formatters/date";
 import { handlePostgrestError } from "#lib/postgrest-error-handler";
+import { asRow, nullableString, requireString } from "#lib/row-shape";
 import { createClient } from "#lib/supabase/client";
 import { uuidSchema } from "#lib/validation/common";
 import {
@@ -39,6 +40,7 @@ import {
 	recurrenceLastDateBeforeEntryMessage,
 } from "#lib/validation/expense-messages";
 import {
+	type EntryDateRule,
 	type ExpenseRecurrenceFormValues,
 	type ExpenseRecurrenceUpdateValues,
 	expenseRecurrenceFrequencySchema,
@@ -232,6 +234,44 @@ export const expenseRecurrenceQueries = {
 				if (error) handlePostgrestError(error, "recurring expenses");
 				const latest = data?.[0]?.expense_date;
 				return typeof latest === "string" ? latest : null;
+			},
+			enabled: !!recurrenceId,
+		}),
+
+	/**
+	 * The three columns of one rule that bound the date of its entries
+	 * (`recurrenceEntryDateBound`), or null when RLS hides the rule: the
+	 * expense dialog's edit of a recurring entry reads this instead of the
+	 * whole rules list. Under `expenseKeys.recurrences()`, so every expense
+	 * write refreshes it, as the generator moves next_due_date.
+	 */
+	entryDateRule: (recurrenceId: string) =>
+		queryOptions({
+			queryKey: [
+				...expenseKeys.recurrences(),
+				recurrenceId,
+				"entry-date-rule",
+			] as const,
+			queryFn: async (): Promise<EntryDateRule | null> => {
+				const supabase = createClient();
+				const { data, error } = await supabase
+					.from("expense_recurrences")
+					.select("active, end_date, next_due_date")
+					.eq("id", recurrenceId)
+					.maybeSingle();
+				if (error) handlePostgrestError(error, "recurring expenses");
+				if (data === null) return null;
+				const row = asRow("entryDateRule", data);
+				if (typeof row.active !== "boolean") {
+					throw new DiagnosticError(
+						"entryDateRule: NOT NULL field 'active' missing or non-boolean from PostgREST response",
+					);
+				}
+				return {
+					active: row.active,
+					end_date: nullableString("entryDateRule", row, "end_date"),
+					next_due_date: requireString("entryDateRule", row, "next_due_date"),
+				};
 			},
 			enabled: !!recurrenceId,
 		}),

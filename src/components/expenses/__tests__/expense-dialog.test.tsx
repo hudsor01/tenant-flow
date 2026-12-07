@@ -92,13 +92,13 @@ vi.mock("#components/documents/documents-section", () => ({
 }));
 
 /**
- * Serves properties.selectOptions, units.byProperty and the recurring rules
- * list from the fixtures.
+ * Serves properties.selectOptions, units.byProperty and the entry's rule
+ * (`expenseRecurrenceQueries.entryDateRule`, one row) from the fixtures.
  */
 function serveTables() {
 	mocks.from.mockImplementation((table: string) => {
 		if (table === "expense_recurrences") {
-			return createQueryChain({ data: mocks.rules });
+			return createQueryChain({ data: mocks.rules[0] ?? null });
 		}
 		if (table === "properties") {
 			return createQueryChain({
@@ -858,7 +858,7 @@ describe("ExpenseDialog, edit", () => {
 	});
 });
 
-/** A rule row as the recurring rules list reads it. */
+/** The entry's rule row (the dialog reads its active, end_date and next_due_date). */
 function ruleRow(overrides: Record<string, unknown>) {
 	return {
 		id: RULE,
@@ -883,10 +883,10 @@ function ruleRow(overrides: Record<string, unknown>) {
 
 // 66.4-22 review cycle 5 (M8): an entry of a recurring expense moved to
 // another date stays before its running rule's next date and on or before
-// any rule's last date; the form checks it from the rules list, and the
+// any rule's last date; the form checks it from that one rule, and the
 // server's refusal lands on Date too.
 describe("ExpenseDialog, a recurring entry's date bound", () => {
-	/** Renders the entry's dialog and waits for the rules list to load. */
+	/** Renders the entry's dialog and waits for its rule to load. */
 	async function renderEntry(
 		expense: ExpenseRow = row({ recurrence_id: RULE }),
 	) {
@@ -902,7 +902,9 @@ describe("ExpenseDialog, a recurring entry's date bound", () => {
 		);
 		await waitFor(() =>
 			expect(
-				queryClient.getQueryData(expenseRecurrenceQueries.list().queryKey),
+				queryClient.getQueryData(
+					expenseRecurrenceQueries.entryDateRule(RULE).queryKey,
+				),
 			).toBeDefined(),
 		);
 	}

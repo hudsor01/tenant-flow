@@ -343,18 +343,15 @@ function ExpenseForm({
 		(props.mode === "property" && props.propertyStatus !== "inactive");
 
 	// The entry's rule bounds its date (`_expense_entry_date_guard.sql`): read
-	// from the rules list; until it loads, or for a rule it lacks, the
-	// server's refusal is the check (recurrenceEntryDateRefusal below).
+	// as that one rule's three columns; until they load, or for a rule RLS
+	// hides, the server's refusal is the check (recurrenceEntryDateRefusal
+	// below).
 	const recurrenceId =
 		props.mode === "edit" ? props.expense.recurrence_id : null;
-	const rulesQuery = useQuery({
-		...expenseRecurrenceQueries.list(),
+	const entryRule = useQuery({
+		...expenseRecurrenceQueries.entryDateRule(recurrenceId ?? ""),
 		enabled: recurrenceId !== null,
-	});
-	const entryRule =
-		recurrenceId === null
-			? undefined
-			: rulesQuery.data?.find((rule) => rule.id === recurrenceId);
+	}).data;
 	const entryBound = entryRule ? recurrenceEntryDateBound(entryRule) : null;
 	const entryLimit: EntryDateLimit | null =
 		props.mode === "edit" && entryBound !== null

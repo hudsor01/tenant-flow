@@ -241,7 +241,7 @@ export function makeExpenseRecurrenceUpdateFormSchema(
 }
 
 /** The rule columns that bound the date of one of its entries. */
-type EntryDateRule = Pick<
+export type EntryDateRule = Pick<
 	Tables<"expense_recurrences">,
 	"active" | "end_date" | "next_due_date"
 >;
