@@ -150,7 +150,7 @@ describe("the comparison reports drift (negative controls)", () => {
 	});
 
 	it("ignores a commented-out copy of the CHECK", () => {
-		const commented = `-- ${checkSql(["mortgage"]).replace("\n", "\n-- ")}\n${checkSql(LEAF)}`;
+		const commented = `-- ${checkSql(["mortgage"]).replaceAll("\n", "\n-- ")}\n${checkSql(LEAF)}`;
 		expect(
 			slugDifference(extractOne(commented, "expenses_category_check"), LEAF),
 		).toEqual(NO_DIFFERENCE);
