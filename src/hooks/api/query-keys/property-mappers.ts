@@ -11,10 +11,14 @@
  */
 
 import { DiagnosticError } from "#lib/diagnostic-error";
+import {
+	asRow,
+	nullableString,
+	type PostgrestRow,
+	requireString,
+} from "#lib/row-shape";
 import { propertyStatusSchema } from "#lib/validation/properties";
 import type { Property } from "#types/core";
-
-type Raw = Record<string, unknown>;
 
 /** A property as a picker lists it: the columns `selectOptions` reads. */
 export type PropertySelectOption = Pick<
@@ -22,43 +26,9 @@ export type PropertySelectOption = Pick<
 	"id" | "name" | "address_line1" | "city" | "state"
 >;
 
-function asRecord(mapper: string, raw: unknown): Raw {
-	if (raw === null || typeof raw !== "object" || Array.isArray(raw)) {
-		throw new DiagnosticError(
-			`${mapper}: expected a row object from the PostgREST response`,
-		);
-	}
-	return { ...raw };
-}
-
-function requireString(mapper: string, row: Raw, field: string): string {
-	const value = row[field];
-	if (typeof value !== "string") {
-		throw new DiagnosticError(
-			`${mapper}: NOT NULL field '${field}' missing or non-string from PostgREST response`,
-		);
-	}
-	return value;
-}
-
-function nullableString(
-	mapper: string,
-	row: Raw,
-	field: string,
-): string | null {
-	const value = row[field];
-	if (value === null || value === undefined) return null;
-	if (typeof value !== "string") {
-		throw new DiagnosticError(
-			`${mapper}: '${field}' is not a string in the PostgREST response`,
-		);
-	}
-	return value;
-}
-
 function nullableNumber(
 	mapper: string,
-	row: Raw,
+	row: PostgrestRow,
 	field: string,
 ): number | null {
 	const value = row[field];
@@ -78,7 +48,7 @@ function nullableNumber(
  */
 export function mapPropertyRow(raw: unknown): Property {
 	const mapper = "mapPropertyRow";
-	const row = asRecord(mapper, raw);
+	const row = asRow(mapper, raw);
 	const status = propertyStatusSchema.safeParse(row.status);
 	if (!status.success) {
 		throw new DiagnosticError(
@@ -110,7 +80,7 @@ export function mapPropertyRow(raw: unknown): Property {
 /** A picker's property (`selectOptions`: id, name, address_line1, city, state). */
 export function mapPropertySelectOption(raw: unknown): PropertySelectOption {
 	const mapper = "mapPropertySelectOption";
-	const row = asRecord(mapper, raw);
+	const row = asRow(mapper, raw);
 	return {
 		id: requireString(mapper, row, "id"),
 		name: requireString(mapper, row, "name"),

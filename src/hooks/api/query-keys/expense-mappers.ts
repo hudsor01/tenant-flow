@@ -22,6 +22,11 @@
 
 import { DiagnosticError } from "#lib/diagnostic-error";
 import {
+	nullableString,
+	type PostgrestRow,
+	requireString,
+} from "#lib/row-shape";
+import {
 	jsonArrayOrEmpty,
 	jsonObject,
 	jsonObjectOrEmpty,
@@ -38,8 +43,6 @@ import {
 import { propertyReportName } from "../../../../supabase/functions/_shared/tax-year-reports";
 import type { ExpenseCardRow, ExpenseRow } from "./expense-keys";
 import type { ExpenseRecurrenceRow } from "./expense-recurrence-keys";
-
-type Raw = Record<string, unknown>;
 
 /**
  * An expense's or a rule's property as every expense surface prints it (the
@@ -69,36 +72,15 @@ export function expenseName(
 	return row.description?.trim() || expenseCategoryLabel(row.category);
 }
 
-function requireString(mapper: string, raw: Raw, field: string): string {
-	const value = raw[field];
-	if (typeof value !== "string") {
-		throw new DiagnosticError(
-			`${mapper}: NOT NULL field '${field}' missing or non-string from PostgREST response`,
-		);
-	}
-	return value;
-}
-
-function nullableString(
-	mapper: string,
-	raw: Raw,
-	field: string,
-): string | null {
-	const value = raw[field];
-	if (value === null || value === undefined) return null;
-	if (typeof value !== "string") {
-		throw new DiagnosticError(
-			`${mapper}: '${field}' is not a string in the PostgREST response`,
-		);
-	}
-	return value;
-}
-
 /**
  * A numeric(10,2) dollar amount: a JSON number, or the numeric string some
  * clients receive, finite either way. No cents scaling.
  */
-function requireDollars(mapper: string, raw: Raw, field: string): number {
+function requireDollars(
+	mapper: string,
+	raw: PostgrestRow,
+	field: string,
+): number {
 	const value = raw[field];
 	const amount = typeof value === "string" ? Number(value) : value;
 	if (typeof amount !== "number" || !Number.isFinite(amount)) {
@@ -122,10 +104,10 @@ function requireCategory(mapper: string, value: unknown): ExpenseCategory {
  * The first record of a PostgREST to-one embed, which arrives as an object
  * or a one-element array; null for anything else (an RLS-hidden parent).
  */
-function firstEmbedded(value: unknown): Raw | null {
+function firstEmbedded(value: unknown): PostgrestRow | null {
 	const record = Array.isArray(value) ? value[0] : value;
 	return record !== null && typeof record === "object" && !Array.isArray(record)
-		? (record as Raw)
+		? (record as PostgrestRow)
 		: null;
 }
 
@@ -153,7 +135,7 @@ function embeddedProperty(
 }
 
 /** A raw `expenses` row, with its property and unit embeds, as an ExpenseRow. */
-export function mapExpenseRow(raw: Raw): ExpenseRow {
+export function mapExpenseRow(raw: PostgrestRow): ExpenseRow {
 	const mapper = "mapExpenseRow";
 	const property = embeddedProperty(mapper, raw.properties);
 	const unit = firstEmbedded(raw.units);
@@ -182,7 +164,7 @@ export function mapExpenseRow(raw: Raw): ExpenseRow {
 }
 
 /** A raw row of a maintenance request's Expenses card as an ExpenseCardRow. */
-export function mapExpenseCardRow(raw: Raw): ExpenseCardRow {
+export function mapExpenseCardRow(raw: PostgrestRow): ExpenseCardRow {
 	const mapper = "mapExpenseCardRow";
 	return {
 		id: requireString(mapper, raw, "id"),
@@ -201,7 +183,11 @@ export function mapExpenseCardRow(raw: Raw): ExpenseCardRow {
 	};
 }
 
-function requireBoolean(mapper: string, raw: Raw, field: string): boolean {
+function requireBoolean(
+	mapper: string,
+	raw: PostgrestRow,
+	field: string,
+): boolean {
 	const value = raw[field];
 	if (typeof value !== "boolean") {
 		throw new DiagnosticError(
@@ -212,7 +198,9 @@ function requireBoolean(mapper: string, raw: Raw, field: string): boolean {
 }
 
 /** A raw `expense_recurrences` row, with its embeds, as an ExpenseRecurrenceRow. */
-export function mapExpenseRecurrenceRow(raw: Raw): ExpenseRecurrenceRow {
+export function mapExpenseRecurrenceRow(
+	raw: PostgrestRow,
+): ExpenseRecurrenceRow {
 	const mapper = "mapExpenseRecurrenceRow";
 	const property = embeddedProperty(mapper, raw.properties);
 	const unit = firstEmbedded(raw.units);
