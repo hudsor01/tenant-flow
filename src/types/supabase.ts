@@ -3416,6 +3416,23 @@ export type Database = {
 				Args: { p_n: number; p_start: string; p_step_months: number };
 				Returns: string;
 			};
+			expense_recurrence_latest_entry_date: {
+				Args: {
+					p_frequency: string;
+					p_next_due_date: string;
+					p_recurrence_id: string;
+					p_start_date: string;
+				};
+				Returns: string;
+			};
+			expense_recurrence_running: {
+				Args: {
+					p_active: boolean;
+					p_end_date: string;
+					p_next_due_date: string;
+				};
+				Returns: boolean;
+			};
 			expire_leases: { Args: Record<PropertyKey, never>; Returns: undefined };
 			expire_trials: { Args: Record<PropertyKey, never>; Returns: number };
 			generate_lease_rent_charges: {
@@ -3537,6 +3554,10 @@ export type Database = {
 					unlimited: boolean;
 					used: number;
 				}[];
+			};
+			get_expense_recurrence_bounds: {
+				Args: { p_recurrence_id: string };
+				Returns: Json;
 			};
 			get_expense_summary: {
 				Args: {
