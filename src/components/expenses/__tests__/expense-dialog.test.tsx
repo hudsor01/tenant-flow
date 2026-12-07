@@ -39,7 +39,8 @@ const mocks = vi.hoisted(() => ({
 	from: vi.fn(),
 	properties: [] as Array<{ id: string; name: string }>,
 	units: {} as Record<string, Array<{ id: string; unit_number: string }>>,
-	rules: [] as Array<Record<string, unknown>>,
+	bounds: null as Record<string, unknown> | null,
+	rpc: vi.fn(),
 }));
 
 vi.mock("#hooks/api/use-expense-mutations", () => ({
@@ -66,7 +67,7 @@ vi.mock("#hooks/use-local-today", () => ({
 }));
 
 vi.mock("#lib/supabase/client", () => ({
-	createClient: () => ({ from: mocks.from }),
+	createClient: () => ({ from: mocks.from, rpc: mocks.rpc }),
 }));
 
 vi.mock("#components/documents/documents-section", () => ({
@@ -92,14 +93,11 @@ vi.mock("#components/documents/documents-section", () => ({
 }));
 
 /**
- * Serves properties.selectOptions, units.byProperty and the entry's rule
- * (`expenseRecurrenceQueries.entryDateRule`, one row) from the fixtures.
+ * Serves properties.selectOptions and units.byProperty from the fixtures
+ * (the entry's rule limits come from `mocks.rpc`).
  */
 function serveTables() {
 	mocks.from.mockImplementation((table: string) => {
-		if (table === "expense_recurrences") {
-			return createQueryChain({ data: mocks.rules[0] ?? null });
-		}
 		if (table === "properties") {
 			return createQueryChain({
 				data: mocks.properties.map((p) => ({
@@ -128,7 +126,11 @@ beforeEach(() => {
 		[PROPERTY_A]: [{ id: UNIT_A1, unit_number: "4B" }],
 		[PROPERTY_B]: [{ id: UNIT_B1, unit_number: "2" }],
 	};
-	mocks.rules = [];
+	mocks.bounds = null;
+	mocks.rpc.mockImplementation(async () => ({
+		data: mocks.bounds,
+		error: null,
+	}));
 	mocks.createExpense.mockResolvedValue(EXPENSE);
 	mocks.updateExpense.mockResolvedValue(undefined);
 	mocks.createRecurrence.mockResolvedValue(RULE);
@@ -858,35 +860,27 @@ describe("ExpenseDialog, edit", () => {
 	});
 });
 
-/** The entry's rule row (the dialog reads its active, end_date and next_due_date). */
-function ruleRow(overrides: Record<string, unknown>) {
-	return {
-		id: RULE,
-		property_id: PROPERTY_A,
-		unit_id: UNIT_A1,
-		category: "cleaning_maintenance",
-		vendor_name: "Ace Gutters",
-		amount: 125.5,
-		description: null,
-		frequency: "monthly",
-		start_date: "2026-01-20",
-		end_date: null,
-		next_due_date: "2026-12-20",
-		active: true,
-		created_at: "2026-01-01T00:00:00Z",
-		updated_at: "2026-11-20T00:00:00Z",
-		properties: { name: "Maple Court", status: "active" },
-		units: { unit_number: "4B" },
-		...overrides,
-	};
-}
+/** The entry's rule limits as get_expense_recurrence_bounds returns them. */
+const RUNNING_BOUNDS = {
+	entry_latest_date: "2026-12-19",
+	entry_bound: "next_entry",
+	entry_bound_date: "2026-12-20",
+	latest_entry_date: "2026-11-20",
+};
+const STOPPED_BOUNDS = {
+	entry_latest_date: "2026-06-30",
+	entry_bound: "last_date",
+	entry_bound_date: "2026-06-30",
+	latest_entry_date: "2026-06-20",
+};
 
-// 66.4-22 review cycle 5 (M8): an entry of a recurring expense moved to
-// another date stays before its running rule's next date and on or before
-// any rule's last date; the form checks it from that one rule, and the
-// server's refusal lands on Date too.
+// 66.4-22 review cycles 5 and 6 (M8, M9): an entry of a recurring expense
+// moved to another date stays before its running rule's next date and on or
+// before any rule's last date; the form checks the limit the database hands
+// it (get_expense_recurrence_bounds), and the server's refusal lands on Date
+// too.
 describe("ExpenseDialog, a recurring entry's date bound", () => {
-	/** Renders the entry's dialog and waits for its rule to load. */
+	/** Renders the entry's dialog and waits for its rule's limits to load. */
 	async function renderEntry(
 		expense: ExpenseRow = row({ recurrence_id: RULE }),
 	) {
@@ -902,10 +896,10 @@ describe("ExpenseDialog, a recurring entry's date bound", () => {
 		);
 		await waitFor(() =>
 			expect(
-				queryClient.getQueryData(
-					expenseRecurrenceQueries.entryDateRule(RULE).queryKey,
-				),
-			).toBeDefined(),
+				queryClient.getQueryState(
+					expenseRecurrenceQueries.bounds(RULE).queryKey,
+				)?.status,
+			).toBe("success"),
 		);
 	}
 	const NEXT =
@@ -922,7 +916,7 @@ describe("ExpenseDialog, a recurring entry's date bound", () => {
 	}
 
 	it("refuses the running rule's next date on Date and saves nothing", async () => {
-		mocks.rules = [ruleRow({})];
+		mocks.bounds = RUNNING_BOUNDS;
 		await renderEntry();
 
 		await submitDate("2026-12-20");
@@ -932,7 +926,7 @@ describe("ExpenseDialog, a recurring entry's date bound", () => {
 	});
 
 	it("saves the day before the running rule's next date", async () => {
-		mocks.rules = [ruleRow({})];
+		mocks.bounds = RUNNING_BOUNDS;
 		await renderEntry();
 
 		await submitDate("2026-12-19");
@@ -944,13 +938,7 @@ describe("ExpenseDialog, a recurring entry's date bound", () => {
 	});
 
 	it("refuses a date after a stopped rule's last date", async () => {
-		mocks.rules = [
-			ruleRow({
-				active: false,
-				end_date: "2026-06-30",
-				next_due_date: "2026-06-20",
-			}),
-		];
+		mocks.bounds = STOPPED_BOUNDS;
 		await renderEntry();
 
 		await submitDate("2026-07-01");
@@ -961,13 +949,7 @@ describe("ExpenseDialog, a recurring entry's date bound", () => {
 
 	it("leaves an unchanged date alone, as the trigger does", async () => {
 		const user = userEvent.setup();
-		mocks.rules = [
-			ruleRow({
-				active: false,
-				end_date: "2026-06-30",
-				next_due_date: "2026-06-20",
-			}),
-		];
+		mocks.bounds = STOPPED_BOUNDS;
 		await renderEntry(row({ recurrence_id: RULE, expense_date: "2026-07-20" }));
 
 		await user.click(screen.getByRole("button", { name: "Save changes" }));

@@ -31,7 +31,7 @@ import type { z } from "zod";
 import { DiagnosticError } from "#lib/diagnostic-error";
 import { parseLocalYmd } from "#lib/formatters/date";
 import { handlePostgrestError } from "#lib/postgrest-error-handler";
-import { asRow, nullableString, requireString } from "#lib/row-shape";
+import { asRow, nullableString } from "#lib/row-shape";
 import { createClient } from "#lib/supabase/client";
 import { uuidSchema } from "#lib/validation/common";
 import {
@@ -40,7 +40,7 @@ import {
 	recurrenceLastDateBeforeEntryMessage,
 } from "#lib/validation/expense-messages";
 import {
-	type EntryDateRule,
+	type ExpenseRecurrenceBounds,
 	type ExpenseRecurrenceFormValues,
 	type ExpenseRecurrenceUpdateValues,
 	expenseRecurrenceFrequencySchema,
@@ -180,6 +180,35 @@ function compareRules(a: ExpenseRecurrenceRow, b: ExpenseRecurrenceRow) {
 	return byDate === 0 ? compareUuids(a.id, b.id) : byDate;
 }
 
+/**
+ * The typed boundary for `get_expense_recurrence_bounds`: null for a rule
+ * that is not the caller's; else each date a YYYY-MM-DD string or null, and
+ * `entry_bound` one of its two values or null.
+ */
+function mapExpenseRecurrenceBounds(
+	data: unknown,
+): ExpenseRecurrenceBounds | null {
+	if (data === null) return null;
+	const mapper = "mapExpenseRecurrenceBounds";
+	const row = asRow(mapper, data);
+	const entryBound = row.entry_bound ?? null;
+	if (
+		entryBound !== null &&
+		entryBound !== "next_entry" &&
+		entryBound !== "last_date"
+	) {
+		throw new DiagnosticError(
+			`${mapper}: invalid entry_bound '${String(entryBound)}' from get_expense_recurrence_bounds`,
+		);
+	}
+	return {
+		entryLatestDate: nullableString(mapper, row, "entry_latest_date"),
+		entryBound,
+		entryBoundDate: nullableString(mapper, row, "entry_bound_date"),
+		latestEntryDate: nullableString(mapper, row, "latest_entry_date"),
+	};
+}
+
 export const expenseRecurrenceQueries = {
 	list: () =>
 		queryOptions({
@@ -209,69 +238,24 @@ export const expenseRecurrenceQueries = {
 		}),
 
 	/**
-	 * The latest date of any entry of a rule, a deleted or moved one included
-	 * (no status filter), or null for none: the edit dialog's last date may
-	 * not fall before it, which the invariants trigger refuses
-	 * (`_expense_entry_date_guard.sql`, 22023). One row, the latest by date.
-	 * Under `expenseKeys.recurrences()`, so every expense write's
-	 * `expenseKeys.all` refreshes it.
+	 * A rule's date limits as the database computes them, from the helpers
+	 * its triggers refuse by (`get_expense_recurrence_bounds`,
+	 * `_expense_recurrence_bounds.sql`): the latest date an entry may move
+	 * to, with the refusal a later one meets, and the date a new last date
+	 * may not precede. Null for a rule that is not the caller's. Under
+	 * `expenseKeys.recurrences()`, so every expense write refreshes it.
 	 */
-	latestEntryDate: (recurrenceId: string) =>
+	bounds: (recurrenceId: string) =>
 		queryOptions({
-			queryKey: [
-				...expenseKeys.recurrences(),
-				recurrenceId,
-				"latest-entry-date",
-			] as const,
-			queryFn: async (): Promise<string | null> => {
+			queryKey: [...expenseKeys.recurrences(), recurrenceId, "bounds"] as const,
+			queryFn: async (): Promise<ExpenseRecurrenceBounds | null> => {
 				const supabase = createClient();
-				const { data, error } = await supabase
-					.from("expenses")
-					.select("expense_date")
-					.eq("recurrence_id", recurrenceId)
-					.order("expense_date", { ascending: false })
-					.limit(1);
+				const { data, error } = await supabase.rpc(
+					"get_expense_recurrence_bounds",
+					{ p_recurrence_id: recurrenceId },
+				);
 				if (error) handlePostgrestError(error, "recurring expenses");
-				const latest = data?.[0]?.expense_date;
-				return typeof latest === "string" ? latest : null;
-			},
-			enabled: !!recurrenceId,
-		}),
-
-	/**
-	 * The three columns of one rule that bound the date of its entries
-	 * (`recurrenceEntryDateBound`), or null when RLS hides the rule: the
-	 * expense dialog's edit of a recurring entry reads this instead of the
-	 * whole rules list. Under `expenseKeys.recurrences()`, so every expense
-	 * write refreshes it, as the generator moves next_due_date.
-	 */
-	entryDateRule: (recurrenceId: string) =>
-		queryOptions({
-			queryKey: [
-				...expenseKeys.recurrences(),
-				recurrenceId,
-				"entry-date-rule",
-			] as const,
-			queryFn: async (): Promise<EntryDateRule | null> => {
-				const supabase = createClient();
-				const { data, error } = await supabase
-					.from("expense_recurrences")
-					.select("active, end_date, next_due_date")
-					.eq("id", recurrenceId)
-					.maybeSingle();
-				if (error) handlePostgrestError(error, "recurring expenses");
-				if (data === null) return null;
-				const row = asRow("entryDateRule", data);
-				if (typeof row.active !== "boolean") {
-					throw new DiagnosticError(
-						"entryDateRule: NOT NULL field 'active' missing or non-boolean from PostgREST response",
-					);
-				}
-				return {
-					active: row.active,
-					end_date: nullableString("entryDateRule", row, "end_date"),
-					next_due_date: requireString("entryDateRule", row, "next_due_date"),
-				};
+				return mapExpenseRecurrenceBounds(data);
 			},
 			enabled: !!recurrenceId,
 		}),

@@ -641,43 +641,95 @@ describe("recurrenceStatus", () => {
 	});
 });
 
-// 66.4-22 review cycle 5 (M8): the latest date of any entry of a rule, a
-// deleted one included, which the edit dialog's last date may not precede.
-describe("expenseRecurrenceQueries.latestEntryDate", () => {
-	it("reads one row, the latest by date, with no status filter", async () => {
-		const chain = createQueryChain({
-			data: [{ expense_date: "2026-12-10" }],
-			error: null,
-		});
-		mockFrom.mockReturnValue(chain);
+// 66.4-22 review cycle 6 (M9): the database hands both dialogs a rule's date
+// limits (get_expense_recurrence_bounds), computed by the helpers its
+// triggers refuse by; the client only maps them.
+describe("expenseRecurrenceQueries.bounds", () => {
+	const BOUNDS = {
+		entry_latest_date: "2026-12-31",
+		entry_bound: "next_entry",
+		entry_bound_date: "2027-01-01",
+		latest_entry_date: "2026-12-01",
+	};
 
-		const latest = await client().query(
-			expenseRecurrenceQueries.latestEntryDate(RULE),
+	it("calls the RPC for the rule and maps its limits", async () => {
+		mockRpc.mockResolvedValue({ data: BOUNDS, error: null });
+
+		const bounds = await client().query(expenseRecurrenceQueries.bounds(RULE));
+
+		expect(mockRpc).toHaveBeenCalledExactlyOnceWith(
+			"get_expense_recurrence_bounds",
+			{ p_recurrence_id: RULE },
 		);
-
-		expect(latest).toBe("2026-12-10");
-		expect(mockFrom).toHaveBeenCalledWith("expenses");
-		expect(chain.select).toHaveBeenCalledWith("expense_date");
-		expect(chain.eq).toHaveBeenCalledExactlyOnceWith("recurrence_id", RULE);
-		expect(chain.neq).not.toHaveBeenCalled();
-		expect(chain.order).toHaveBeenCalledExactlyOnceWith("expense_date", {
-			ascending: false,
+		expect(bounds).toEqual({
+			entryLatestDate: "2026-12-31",
+			entryBound: "next_entry",
+			entryBoundDate: "2027-01-01",
+			latestEntryDate: "2026-12-01",
 		});
-		expect(chain.limit).toHaveBeenCalledExactlyOnceWith(1);
 	});
 
-	it("is null for a rule with no entry", async () => {
-		mockFrom.mockReturnValue(createQueryChain({ data: [], error: null }));
+	it("is null for a rule that is not the caller's", async () => {
+		mockRpc.mockResolvedValue({ data: null, error: null });
 		expect(
-			await client().query(expenseRecurrenceQueries.latestEntryDate(RULE)),
+			await client().query(expenseRecurrenceQueries.bounds(RULE)),
 		).toBeNull();
 	});
 
+	/** The bounds query's result for an RPC payload. */
+	function boundsOf(data: unknown) {
+		mockRpc.mockResolvedValue({ data, error: null });
+		return client().query(expenseRecurrenceQueries.bounds(RULE));
+	}
+
+	it("maps a rule that bounds nothing to nulls", async () => {
+		expect(
+			await boundsOf({
+				entry_latest_date: null,
+				entry_bound: null,
+				entry_bound_date: null,
+				latest_entry_date: null,
+			}),
+		).toEqual({
+			entryLatestDate: null,
+			entryBound: null,
+			entryBoundDate: null,
+			latestEntryDate: null,
+		});
+	});
+
+	it("throws on an unknown bound, a non-string date or a non-object", async () => {
+		await expect(
+			boundsOf({ ...BOUNDS, entry_bound: "soon" }),
+		).rejects.toMatchObject({
+			message: expect.stringContaining("invalid entry_bound 'soon'"),
+		});
+		await expect(
+			boundsOf({ ...BOUNDS, entry_latest_date: 20261231 }),
+		).rejects.toMatchObject({
+			message: expect.stringContaining("'entry_latest_date' is not a string"),
+		});
+		await expect(boundsOf([BOUNDS])).rejects.toMatchObject({
+			message: expect.stringContaining("expected a row object"),
+		});
+	});
+
+	it("reports an RPC error through handlePostgrestError", async () => {
+		mockRpc.mockResolvedValue({ data: null, error: { code: "42501" } });
+		await expect(
+			client().query(expenseRecurrenceQueries.bounds(RULE)),
+		).rejects.toBeDefined();
+		expect(mockHandlePostgrestError).toHaveBeenCalledWith(
+			{ code: "42501" },
+			"recurring expenses",
+		);
+	});
+
 	it("sits under the recurring rules' key, which every expense write refreshes", () => {
-		expect(expenseRecurrenceQueries.latestEntryDate(RULE).queryKey).toEqual([
+		expect(expenseRecurrenceQueries.bounds(RULE).queryKey).toEqual([
 			...expenseKeys.recurrences(),
 			RULE,
-			"latest-entry-date",
+			"bounds",
 		]);
 	});
 });

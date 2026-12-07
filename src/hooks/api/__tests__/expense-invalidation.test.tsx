@@ -660,12 +660,12 @@ describe("a recurring expense write invalidates every expense-fed query", () => 
 
 /** An expense-backed RPC or fetcher, or a read of the table, named in source. */
 const EXPENSE_READ =
-	/\b(?:get_expense_summary|get_financial_overview|get_maintenance_analytics|get_property_performance_analytics|calculate_monthly_metrics|fetchEveryPropertyPerformanceRow)\b|from\("expenses"\)/;
+	/\b(?:get_expense_recurrence_bounds|get_expense_summary|get_financial_overview|get_maintenance_analytics|get_property_performance_analytics|calculate_monthly_metrics|fetchEveryPropertyPerformanceRow)\b|from\("expenses"\)/;
 
 /**
  * The modules that read expenses, with where their keys sit in the fan-out:
  * expense-keys' lists and expense-recurrence-keys' rules and a rule's
- * latest entry date under `expenseKeys.all` and its tax documents under
+ * date limits (get_expense_recurrence_bounds) under `expenseKeys.all` and its tax documents under
  * `financialKeys.all`; financial-keys under `financialKeys.all`;
  * maintenance-keys' Expenses card under `maintenanceQueries.expenseCards()`;
  * property-keys' Performance card under `propertyQueries.performances()`;

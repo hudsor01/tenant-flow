@@ -109,24 +109,15 @@ function EditRecurrenceForm({
 }) {
 	const queryClient = useQueryClient();
 	const updateRule = useUpdateExpenseRecurrenceMutation();
-	// The rule as the list holds it now: the last-date bound follows its
-	// current next date, which moves as the generator adds entries, while the
-	// form's values stay the ones it opened with. The prop is the fallback
-	// until the list loads.
-	const liveRule =
-		useQuery({
-			...expenseRecurrenceQueries.list(),
-			select: (rules) => rules.find((row) => row.id === rule.id),
-		}).data ?? rule;
-	// The rule's latest entry, a deleted or moved one included: the last date
-	// may not fall before it either. Until it loads, the occurrences the rule
-	// has added bound the date, and the server's refusal is the fallback.
+	// The rule's latest entry as the database computes it (the later of the
+	// last occurrence it has added and any entry's date, a deleted or moved
+	// one included; `expenseRecurrenceQueries.bounds`): the last date may not
+	// fall before it. Until it loads, the first date bounds the field and the
+	// server's refusal is the fallback.
 	const latestEntryDate =
-		useQuery(expenseRecurrenceQueries.latestEntryDate(rule.id)).data ?? null;
-	const schema = makeExpenseRecurrenceUpdateFormSchema(
-		liveRule,
-		latestEntryDate,
-	);
+		useQuery(expenseRecurrenceQueries.bounds(rule.id)).data?.latestEntryDate ??
+		null;
+	const schema = makeExpenseRecurrenceUpdateFormSchema(rule, latestEntryDate);
 	const form = useAppForm({
 		defaultValues: defaultValues(rule),
 		// onChange ONLY (the expense dialog's reasoning): the Selects set values

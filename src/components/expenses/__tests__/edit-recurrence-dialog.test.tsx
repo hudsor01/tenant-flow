@@ -24,10 +24,12 @@ const mocks = vi.hoisted(() => ({
 	update: vi.fn(),
 	logError: vi.fn(),
 	logInfo: vi.fn(),
-	/** The rule list's rows, as PostgREST returns them. */
-	listRows: [] as Array<Record<string, unknown>>,
-	/** The rule's entries' latest date (`latestEntryDate`), or none. */
+	/**
+	 * The rule's latest entry date as get_expense_recurrence_bounds returns
+	 * it (the later of the last occurrence added and any entry), or none.
+	 */
 	latestEntryDate: null as string | null,
+	rpc: vi.fn(),
 }));
 
 vi.mock("#lib/frontend-logger", () => ({
@@ -40,7 +42,7 @@ vi.mock("#lib/frontend-logger", () => ({
 }));
 
 vi.mock("#lib/supabase/client", () => ({
-	createClient: () => ({ from: mocks.from }),
+	createClient: () => ({ from: mocks.from, rpc: mocks.rpc }),
 }));
 
 vi.mock("#hooks/api/use-expense-mutations", () => ({
@@ -72,35 +74,21 @@ function rule(
 	};
 }
 
-/** A rule as the list query reads it (the RULE_SELECT columns and embeds). */
-function rawListRule(overrides: Record<string, unknown> = {}) {
-	const { property_name, property_status, unit_number, ...row } = rule();
-	return {
-		...row,
-		properties: { name: property_name, status: property_status },
-		units: unit_number === null ? null : { unit_number },
-		...overrides,
-	};
-}
-
 beforeEach(() => {
 	vi.clearAllMocks();
 	mocks.update.mockResolvedValue(undefined);
-	mocks.listRows = [];
-	mocks.latestEntryDate = null;
-	mocks.from.mockImplementation((table: string) => {
-		if (table === "expense_recurrences") {
-			return createQueryChain({ data: mocks.listRows, error: null });
-		}
-		if (table === "expenses") {
-			return createQueryChain({
-				data:
-					mocks.latestEntryDate === null
-						? []
-						: [{ expense_date: mocks.latestEntryDate }],
-				error: null,
-			});
-		}
+	// The fixture rule (monthly from Jan 31, next Dec 31) has added Nov 30.
+	mocks.latestEntryDate = "2026-11-30";
+	mocks.rpc.mockImplementation(async () => ({
+		data: {
+			entry_latest_date: null,
+			entry_bound: null,
+			entry_bound_date: null,
+			latest_entry_date: mocks.latestEntryDate,
+		},
+		error: null,
+	}));
+	mocks.from.mockImplementation(() => {
 		const chain = createQueryChain({ data: [] });
 		chain["eq"] = vi.fn((_column: string, propertyId: string) =>
 			createQueryChain({
@@ -234,7 +222,8 @@ describe("EditRecurrenceDialog", () => {
 
 	it("shows a last date before the first date inline and saves nothing", async () => {
 		const user = userEvent.setup();
-		// A rule that has added nothing yet: its next date is its first.
+		// A rule that has added nothing yet: no latest entry date.
+		mocks.latestEntryDate = null;
 		const { onOpenChange } = renderDialog(
 			rule({ start_date: "2027-01-31", next_due_date: "2027-01-31" }),
 		);
@@ -303,7 +292,11 @@ describe("EditRecurrenceDialog", () => {
 		mocks.latestEntryDate = "2026-12-10";
 		renderDialog();
 		await unitsLoaded();
-		await waitFor(() => expect(mocks.from).toHaveBeenCalledWith("expenses"));
+		await waitFor(() =>
+			expect(mocks.rpc).toHaveBeenCalledWith("get_expense_recurrence_bounds", {
+				p_recurrence_id: RULE,
+			}),
+		);
 
 		fireEvent.change(screen.getByLabelText("Last date (optional)"), {
 			target: { value: "2026-12-05" },
@@ -384,12 +377,11 @@ describe("EditRecurrenceDialog", () => {
 		mocks.update.mockRejectedValue({ code: "22023", message: refusal });
 		const { onOpenChange } = renderDialog();
 		await unitsLoaded();
-		const listReads = () =>
-			mocks.from.mock.calls.filter(([table]) => table === "expense_recurrences")
-				.length;
-		const readsBefore = listReads();
-		// Since the list loaded, the rule added its Dec 31 entry.
-		mocks.listRows = [rawListRule({ next_due_date: "2027-01-31" })];
+		await waitFor(() => expect(mocks.rpc).toHaveBeenCalled());
+		const boundsReads = () => mocks.rpc.mock.calls.length;
+		const readsBefore = boundsReads();
+		// Since the limits loaded, the rule added its Dec 31 entry.
+		mocks.latestEntryDate = "2026-12-31";
 
 		fireEvent.change(screen.getByLabelText("Last date (optional)"), {
 			target: { value: "2026-12-15" },
@@ -403,15 +395,15 @@ describe("EditRecurrenceDialog", () => {
 			{ reason: "last_date_before_entry" },
 		);
 		expect(onOpenChange).not.toHaveBeenCalled();
-		await waitFor(() => expect(listReads()).toBeGreaterThan(readsBefore));
+		await waitFor(() => expect(boundsReads()).toBeGreaterThan(readsBefore));
 
 		// A new date clears the server's message.
 		fireEvent.change(screen.getByLabelText("Last date (optional)"), {
 			target: { value: "2027-01-15" },
 		});
 		await waitFor(() => expect(screen.queryByText(refusal)).toBeNull());
-		// The form's own bound now reads the reloaded next date: Dec 30 passed
-		// the stale bound (Nov 30) and is refused before any save.
+		// The form's own bound now reads the reloaded limit: Dec 30 passed the
+		// stale one (Nov 30) and is refused before any save.
 		fireEvent.change(screen.getByLabelText("Last date (optional)"), {
 			target: { value: "2026-12-30" },
 		});
