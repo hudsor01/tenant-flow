@@ -6,9 +6,9 @@
  * the write factories in query-keys/expense-mutation-options.ts.
  *
  * INVALIDATION FANOUT (`expenseFanout`): every expense write invalidates each
- * query that reads expenses, and only those, so a saved, edited or deleted
- * expense never leaves a stale figure behind for a query's staleTime and
- * refetches nothing that reads no expense:
+ * query that reads expenses, so a saved, edited or deleted expense never
+ * leaves a stale figure behind for a query's staleTime, and beside them only
+ * the dashboard root every domain mutation refreshes:
  *   - `expenseKeys.all`: the expense lists (/expenses) and the recurring
  *     rules;
  *   - `maintenanceQueries.expenseCards()`: each request's Expenses card and
@@ -27,9 +27,10 @@
  *     `maintenance()`, `overview()`, `propertyPerformance()`:
  *     get_financial_overview, get_expense_summary, get_maintenance_analytics);
  *     the occupancy page and the payment summary read none;
- *   - `ownerDashboardKeys.financial.charts()`: the dashboard's revenue and
- *     expenses chart (get_expense_summary); get_dashboard_data_v2 and the
- *     collection rate read none;
+ *   - `ownerDashboardKeys.all`: the dashboard's revenue and expenses chart
+ *     (get_expense_summary); get_dashboard_data_v2 and the collection rate
+ *     read none, and refresh under it because every domain mutation includes
+ *     the dashboard root (CLAUDE.md, Data layer);
  *   - `propertyQueries.performances()`: each property's Performance card
  *     (get_property_performance_analytics); a property's detail reads none.
  * `expense-invalidation.test.tsx` seeds one key of each reader, and of each
@@ -90,7 +91,7 @@ export function expenseFanout(): ReadonlyArray<readonly unknown[]> {
 		analyticsQueries.maintenance(),
 		analyticsQueries.overview(),
 		analyticsQueries.propertyPerformance(),
-		ownerDashboardKeys.financial.charts(),
+		ownerDashboardKeys.all,
 		propertyQueries.performances(),
 	];
 }

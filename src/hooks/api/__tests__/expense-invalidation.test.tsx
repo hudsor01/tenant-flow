@@ -193,6 +193,10 @@ const EXPENSE_FED: ReadonlyArray<readonly [string, readonly unknown[]]> = [
 		"dashboard chart",
 		ownerDashboardKeys.financial.chartData(2026, "6m", 6, TODAY),
 	],
+	// Read no expense, but every domain mutation refreshes the dashboard
+	// root (CLAUDE.md, Data layer: `ownerDashboardKeys.all`).
+	["dashboard page data", ownerDashboardKeys.analytics.pageData(TODAY)],
+	["collection rate", ownerDashboardKeys.financial.collectionRate(TODAY)],
 	[
 		"property Performance card",
 		propertyQueries.performance(PROPERTY, TODAY).queryKey,
@@ -225,8 +229,6 @@ const NOT_EXPENSE_FED: ReadonlyArray<readonly [string, readonly unknown[]]> = [
 	],
 	["analytics occupancy", analyticsQueries.occupancyPageData(TODAY).queryKey],
 	["payment summary", analyticsQueries.ownerPaymentSummary().queryKey],
-	["dashboard page data", ownerDashboardKeys.analytics.pageData(TODAY)],
-	["collection rate", ownerDashboardKeys.financial.collectionRate(TODAY)],
 	["blog review queue", blogQueries.reviewQueue().queryKey],
 ];
 
@@ -332,6 +334,16 @@ const EXPENSE_LISTS = [
 	"recurring expenses",
 ] as const;
 
+/**
+ * The dashboard queries every domain mutation refreshes through
+ * `ownerDashboardKeys.all`, in EXPENSE_FED order.
+ */
+const DASHBOARD_ROOT = [
+	"dashboard chart",
+	"dashboard page data",
+	"collection rate",
+] as const;
+
 /** Every expense-fed query in EXPENSE_FED order, for the subset checks. */
 function inFedOrder(names: readonly string[]): string[] {
 	return EXPENSE_FED.map(([name]) => name).filter((name) =>
@@ -361,12 +373,7 @@ describe("a unit write invalidates the expense readers it changes", () => {
 		});
 		expect(invalidatedAfterWrite(queryClient)).toEqual({
 			stale: [],
-			unrelated: [
-				"maintenance list",
-				"maintenance detail",
-				"dashboard page data",
-				"collection rate",
-			],
+			unrelated: ["maintenance list", "maintenance detail"],
 		});
 	});
 
@@ -380,7 +387,7 @@ describe("a unit write invalidates the expense readers it changes", () => {
 			data: { ...UNIT_FIELDS, unit_number: "4C" },
 		});
 		expect(invalidatedNames(queryClient)).toEqual(
-			inFedOrder([...EXPENSE_LISTS, "dashboard chart"]),
+			inFedOrder([...EXPENSE_LISTS, ...DASHBOARD_ROOT]),
 		);
 	});
 
@@ -390,7 +397,7 @@ describe("a unit write invalidates the expense readers it changes", () => {
 			wrapper: wrapperFor(queryClient),
 		});
 		await result.current.mutateAsync({ id: UNIT_ID, data: UNIT_FIELDS });
-		expect(invalidatedNames(queryClient)).toEqual(["dashboard chart"]);
+		expect(invalidatedNames(queryClient)).toEqual([...DASHBOARD_ROOT]);
 	});
 
 	// Review cycle 5: the unit form sends its whole payload; the hook compares
@@ -430,24 +437,19 @@ describe("a unit write invalidates the expense readers it changes", () => {
 
 		it("an unchanged property and number leave the expense readers alone", async () => {
 			const queryClient = await updateCached(PAYLOAD);
-			expect(invalidatedNames(queryClient)).toEqual(["dashboard chart"]);
-			expect(invalidatedAfterWrite(queryClient).unrelated).toEqual([
-				"dashboard page data",
-				"collection rate",
-			]);
+			expect(invalidatedNames(queryClient)).toEqual([...DASHBOARD_ROOT]);
+			expect(invalidatedAfterWrite(queryClient).unrelated).toEqual([]);
 		});
 
 		it("a new number refreshes the expense and recurring lists only", async () => {
 			const queryClient = await updateCached({ ...PAYLOAD, unit_number: "4C" });
 			expect(invalidatedNames(queryClient)).toEqual(
-				inFedOrder([...EXPENSE_LISTS, "dashboard chart"]),
+				inFedOrder([...EXPENSE_LISTS, ...DASHBOARD_ROOT]),
 			);
 			// The request rows print the number too (unitLabelReaders).
 			expect(invalidatedAfterWrite(queryClient).unrelated).toEqual([
 				"maintenance list",
 				"maintenance detail",
-				"dashboard page data",
-				"collection rate",
 			]);
 		});
 
@@ -458,12 +460,7 @@ describe("a unit write invalidates the expense readers it changes", () => {
 			});
 			expect(invalidatedAfterWrite(queryClient)).toEqual({
 				stale: [],
-				unrelated: [
-					"maintenance list",
-					"maintenance detail",
-					"dashboard page data",
-					"collection rate",
-				],
+				unrelated: ["maintenance list", "maintenance detail"],
 			});
 		});
 	});
@@ -475,7 +472,7 @@ describe("a unit write invalidates the expense readers it changes", () => {
 		});
 		await result.current.mutateAsync(UNIT_ID);
 		expect(invalidatedNames(queryClient)).toEqual(
-			inFedOrder([...EXPENSE_LISTS, "dashboard chart"]),
+			inFedOrder([...EXPENSE_LISTS, ...DASHBOARD_ROOT]),
 		);
 	});
 });
@@ -511,12 +508,7 @@ describe("a maintenance write invalidates the expense readers it changes", () =>
 		}
 		expect(invalidatedAfterWrite(queryClient)).toEqual({
 			stale: ["maintenance expenses"],
-			unrelated: [
-				"maintenance list",
-				"maintenance stats",
-				"dashboard page data",
-				"collection rate",
-			],
+			unrelated: ["maintenance list", "maintenance stats"],
 		});
 		expect(queryClient.getQueryState(other)?.isInvalidated).toBe(true);
 	});
@@ -536,8 +528,6 @@ describe("a maintenance write invalidates the expense readers it changes", () =>
 				"maintenance list",
 				"maintenance stats",
 				"maintenance status history",
-				"dashboard page data",
-				"collection rate",
 			],
 		});
 	});
@@ -551,7 +541,7 @@ describe("a maintenance write invalidates the expense readers it changes", () =>
 			wrapper: wrapperFor(queryClient),
 		});
 		await result.current.mutateAsync({ id: REQUEST, data });
-		expect(invalidatedNames(queryClient)).toEqual(["dashboard chart"]);
+		expect(invalidatedNames(queryClient)).toEqual([...DASHBOARD_ROOT]);
 	});
 
 	// Review cycle 5: the edit form sends the unit on every save; the hook
@@ -587,7 +577,7 @@ describe("a maintenance write invalidates the expense readers it changes", () =>
 
 		it("an unchanged unit leaves the expense readers alone", async () => {
 			expect(invalidatedNames(await updateCached(UNIT_ID))).toEqual([
-				"dashboard chart",
+				...DASHBOARD_ROOT,
 			]);
 		});
 
@@ -599,8 +589,6 @@ describe("a maintenance write invalidates the expense readers it changes", () =>
 					"maintenance list",
 					"maintenance stats",
 					"maintenance status history",
-					"dashboard page data",
-					"collection rate",
 				],
 			});
 		});
@@ -615,7 +603,7 @@ describe("a maintenance write invalidates the expense readers it changes", () =>
 			id: REQUEST,
 			data: { vendor_id: null },
 		});
-		expect(invalidatedNames(queryClient)).toEqual(["dashboard chart"]);
+		expect(invalidatedNames(queryClient)).toEqual([...DASHBOARD_ROOT]);
 	});
 });
 
@@ -686,7 +674,7 @@ const EXPENSE_READ =
  * year-end report prefixes (`reportKeys.financialReports()` …) and the
  * analytics page prefixes; use-analytics under `analyticsQueries.financial()`,
  * `lease()`, `maintenance()`, `overview()` and `propertyPerformance()`;
- * use-owner-dashboard-financial under `ownerDashboardKeys.financial.charts()`.
+ * use-owner-dashboard-financial under `ownerDashboardKeys.all`.
  * expense-mutation-options is the writer: it reads the table only to return
  * the new row's id.
  */
