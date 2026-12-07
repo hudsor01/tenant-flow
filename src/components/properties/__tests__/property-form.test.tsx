@@ -318,10 +318,11 @@ describe("PropertyForm", () => {
 					}),
 				}),
 			);
-			// The unchanged name is not sent (66.4-22 review cycle 3), so a
-			// NOT-NULL column is never sent as null either.
+			// The unchanged NOT-NULL name goes as it is, never as null.
 			const [variables] = mockUpdateProperty.mock.calls[0] ?? [];
-			expect((variables as { data: object }).data).not.toHaveProperty("name");
+			expect((variables as { data: { name: unknown } }).data.name).toBe(
+				"Sunset Apartments",
+			);
 		});
 
 		test("editing a non-empty Address line 2 sends the string (PROP-05)", async () => {
@@ -352,26 +353,18 @@ describe("PropertyForm", () => {
 		});
 	});
 
-	// 66.4-22 review cycle 3: the update hook refreshes every reader of a
-	// property's name and address only when the update sends one, so the
-	// form sends each only when it changes.
-	describe("Edit Mode, changed fields only", () => {
-		const LABEL_COLUMNS = [
-			"name",
-			"address_line1",
-			"address_line2",
-			"city",
-			"state",
-			"postal_code",
-		];
-
+	// 66.4-22 review cycle 5: the form sends its whole payload on every save,
+	// so a form loaded before another edit still saves what the owner sees
+	// (no column is dropped because it matched a stale copy); the update hook
+	// decides what to refresh (property-invalidation.test.tsx).
+	describe("Edit Mode, the whole payload", () => {
 		async function submittedData(): Promise<Record<string, unknown>> {
 			await waitFor(() => expect(mockUpdateProperty).toHaveBeenCalled());
 			const [variables] = mockUpdateProperty.mock.calls[0] ?? [];
 			return (variables as { data: Record<string, unknown> }).data;
 		}
 
-		test("a save with no name or address change sends neither", async () => {
+		test("a save with no change sends every column as the form shows it", async () => {
 			const user = userEvent.setup();
 			renderWithQueryClient(
 				<PropertyForm
@@ -383,16 +376,21 @@ describe("PropertyForm", () => {
 				screen.getByRole("button", { name: /update property/i }),
 			);
 
-			const data = await submittedData();
-			for (const column of LABEL_COLUMNS) {
-				expect(data, column).not.toHaveProperty(column);
-			}
-			expect(data).toEqual(
-				expect.objectContaining({ property_type: "SINGLE_FAMILY" }),
-			);
+			expect(await submittedData()).toEqual({
+				name: "Sunset Apartments",
+				address_line1: "123 Main St",
+				address_line2: null,
+				city: "San Francisco",
+				state: "CA",
+				postal_code: "94105",
+				country: "US",
+				property_type: "SINGLE_FAMILY",
+				acquisition_cost: null,
+				acquisition_date: null,
+			});
 		});
 
-		test("a rename sends the name and no unchanged address column", async () => {
+		test("a rename sends the new name with the unchanged address", async () => {
 			const user = userEvent.setup();
 			renderWithQueryClient(
 				<PropertyForm
@@ -407,33 +405,15 @@ describe("PropertyForm", () => {
 				screen.getByRole("button", { name: /update property/i }),
 			);
 
-			const data = await submittedData();
-			expect(data.name).toBe("Sunset Lofts");
-			for (const column of LABEL_COLUMNS.slice(1)) {
-				expect(data, column).not.toHaveProperty(column);
-			}
-		});
-
-		test("a new city sends the city alone among the address columns", async () => {
-			const user = userEvent.setup();
-			renderWithQueryClient(
-				<PropertyForm
-					mode="edit"
-					property={{ ...DEFAULT_PROPERTY, property_type: "SINGLE_FAMILY" }}
-				/>,
+			expect(await submittedData()).toEqual(
+				expect.objectContaining({
+					name: "Sunset Lofts",
+					address_line1: "123 Main St",
+					city: "San Francisco",
+					state: "CA",
+					postal_code: "94105",
+				}),
 			);
-			const city = screen.getByLabelText(/^city/i);
-			await user.clear(city);
-			await user.type(city, "Oakland");
-			await user.click(
-				screen.getByRole("button", { name: /update property/i }),
-			);
-
-			const data = await submittedData();
-			expect(data.city).toBe("Oakland");
-			for (const column of LABEL_COLUMNS.filter((c) => c !== "city")) {
-				expect(data, column).not.toHaveProperty(column);
-			}
 		});
 	});
 

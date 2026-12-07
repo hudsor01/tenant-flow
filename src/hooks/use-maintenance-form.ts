@@ -128,17 +128,15 @@ export function useMaintenanceForm({
 					// FORMFIX-05: include unit_id/tenant_id so reassigning the unit or
 					// tenant on edit actually persists (previously omitted → silently
 					// dropped). maintenanceRequestUpdateSchema accepts them (partial input).
-					// unit_id goes only when it changes: a new unit moves the request's
-					// expenses with it, and the update hook refreshes the expense
-					// readers by what it sends.
+					// The update hook compares unit_id with the cached request to
+					// decide whether the expense readers refresh (a new unit moves
+					// the request's expenses with it).
 					const payload: MaintenanceRequestUpdateInput = {
 						title: value.title,
 						description: value.description,
 						priority: value.priority,
+						unit_id: value.unit_id,
 						tenant_id: value.tenant_id,
-						...(value.unit_id === defaultValues.unit_id
-							? {}
-							: { unit_id: value.unit_id }),
 					};
 
 					// PROP-05: send explicit null on clear (edit branch only) so the

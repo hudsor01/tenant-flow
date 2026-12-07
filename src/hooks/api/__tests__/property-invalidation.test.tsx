@@ -47,6 +47,7 @@ vi.mock("../query-keys/property-keys", async (importOriginal) => {
 	};
 });
 
+import type { Property } from "#types/core";
 import { blogQueries } from "../query-keys/blog-keys";
 import { expenseKeys, expenseQueries } from "../query-keys/expense-keys";
 import { inspectionQueries } from "../query-keys/inspection-keys";
@@ -194,8 +195,15 @@ function inOrder(names: readonly Reader[]): Reader[] {
 
 async function update(
 	data: Record<string, string | number | null>,
+	cached?: Property,
 ): Promise<Reader[]> {
 	const queryClient = seeded();
+	if (cached) {
+		queryClient.setQueryData(
+			propertyQueries.detail(PROPERTY_ID).queryKey,
+			cached,
+		);
+	}
 	const { result } = renderHook(() => useUpdatePropertyMutation(), {
 		wrapper: wrapperFor(queryClient),
 	});
@@ -229,10 +237,7 @@ describe("a property write invalidates the readers its change reaches", () => {
 		);
 	});
 
-	// 66.4-22 review cycle 3: the edit form sends the name and address only
-	// when they change (property-form.test.tsx pins the payload), so a save
-	// that changes neither reaches only the narrow set.
-	it("the edit form's save with no name or address change refreshes only the lists and the dashboard", async () => {
+	it("a save that sends no name or address refreshes only the lists and the dashboard", async () => {
 		expect(
 			await update({
 				country: "US",
@@ -247,6 +252,73 @@ describe("a property write invalidates the readers its change reaches", () => {
 		expect(await update({ property_type: "condo" })).toEqual(
 			inOrder(["propertyList", "propertyPicker", "dashboard"]),
 		);
+	});
+
+	// 66.4-22 review cycle 5: the edit form sends its whole payload (a stale
+	// form never drops the owner's value); the hook compares it with the
+	// property cached before the write and refreshes by what changes.
+	describe("the edit form's whole payload, compared with the cached property", () => {
+		const CACHED: Property = {
+			id: PROPERTY_ID,
+			owner_user_id: OTHER,
+			name: "Maple Court",
+			address_line1: "1 Main St",
+			address_line2: null,
+			city: "Austin",
+			state: "TX",
+			postal_code: "78701",
+			country: "US",
+			property_type: "SINGLE_FAMILY",
+			status: "active",
+			date_sold: null,
+			sale_price: null,
+			acquisition_cost: null,
+			acquisition_date: null,
+			created_at: "2026-01-01T00:00:00Z",
+			updated_at: "2026-01-01T00:00:00Z",
+			search_vector: null,
+		};
+		const PAYLOAD = {
+			name: "Maple Court",
+			address_line1: "1 Main St",
+			address_line2: null,
+			city: "Austin",
+			state: "TX",
+			postal_code: "78701",
+			country: "US",
+			property_type: "SINGLE_FAMILY",
+			acquisition_cost: 250000,
+			acquisition_date: null,
+		};
+
+		it("an unchanged name and address refresh only the lists and the dashboard", async () => {
+			expect(await update(PAYLOAD, CACHED)).toEqual(
+				inOrder(["propertyList", "propertyPicker", "dashboard"]),
+			);
+		});
+
+		it.each([
+			["name", "Maple Court East"],
+			["address_line2", "Suite 2"],
+			["city", "Round Rock"],
+		])(
+			"a new %s refreshes every reader that prints it",
+			async (column, value) => {
+				expect(await update({ ...PAYLOAD, [column]: value }, CACHED)).toEqual(
+					inOrder(LABEL_READERS),
+				);
+			},
+		);
+
+		it("a payload that differs from a newer cached name refreshes the label readers", async () => {
+			expect(
+				await update(PAYLOAD, { ...CACHED, name: "Maple Court (renamed)" }),
+			).toEqual(inOrder(LABEL_READERS));
+		});
+
+		it("with no cached property every sent name or address counts as a change", async () => {
+			expect(await update(PAYLOAD)).toEqual(inOrder(LABEL_READERS));
+		});
 	});
 
 	// 66.4-22 review cycle 3: the pickers sit outside lists(); without them a

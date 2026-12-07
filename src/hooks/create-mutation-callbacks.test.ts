@@ -25,7 +25,10 @@ vi.mock("#lib/frontend-logger", () => ({
 }));
 
 import { isExpenseDateTaken } from "#hooks/api/query-keys/expense-mutation-options";
-import { createMutationCallbacks } from "./create-mutation-callbacks";
+import {
+	createMutationCallbacks,
+	sendsChange,
+} from "./create-mutation-callbacks";
 
 /** A 23505 on the recurring-expense day index, as PostgREST returns it. */
 const DATE_TAKEN = {
@@ -235,6 +238,63 @@ describe("createMutationCallbacks", () => {
 				"Saved!",
 			);
 			expect(mockToastSuccess).not.toHaveBeenCalled();
+		});
+	});
+
+	// 66.4-22 review cycle 5: a hook reads the cached row before the write and
+	// refreshes by what the write changes, not by what the form sends.
+	describe("capture (a read of the cache before the write)", () => {
+		it("reads before updateDetail overwrites the row and hands the read to invalidate", () => {
+			qc.setQueryData(["items", "42"], { id: "42", name: "Old" });
+			const callbacks = createMutationCallbacks<
+				{ id: string; name: string },
+				{ id: string; name: string },
+				{ id: string; name: string } | undefined
+			>(qc, {
+				capture: (client, { id }) => client.getQueryData(["items", id]),
+				invalidate: (vars, before) =>
+					before?.name === vars.name ? [["unchanged"]] : [["changed"]],
+				updateDetail: (data) => ({ queryKey: ["items", data.id], data }),
+				errorContext: "Test",
+			});
+
+			const vars = { id: "42", name: "New" };
+			const before = callbacks.onMutate(vars);
+			expect(before).toEqual({ id: "42", name: "Old" });
+			callbacks.onSuccess(vars, vars, before);
+
+			expect(qc.getQueryData(["items", "42"])).toEqual(vars);
+			expect(qc.invalidateQueries).toHaveBeenCalledTimes(1);
+			expect(qc.invalidateQueries).toHaveBeenCalledWith({
+				queryKey: ["changed"],
+			});
+		});
+
+		it("adds no onMutate without capture", () => {
+			const callbacks = createMutationCallbacks(qc, {
+				invalidate: [],
+				errorContext: "Test",
+			});
+			expect(callbacks).not.toHaveProperty("onMutate");
+		});
+	});
+
+	describe("sendsChange", () => {
+		it("counts a sent value that differs from the cached one", () => {
+			expect(sendsChange("B", "A")).toBe(true);
+			expect(sendsChange(null, "A")).toBe(true);
+		});
+
+		it("does not count an unsent column or an equal value", () => {
+			expect(sendsChange(undefined, "A")).toBe(false);
+			expect(sendsChange("A", "A")).toBe(false);
+			expect(sendsChange(null, null)).toBe(false);
+		});
+
+		it("counts any sent value when nothing was cached", () => {
+			expect(sendsChange("A", undefined)).toBe(true);
+			expect(sendsChange(null, undefined)).toBe(true);
+			expect(sendsChange(undefined, undefined)).toBe(false);
 		});
 	});
 

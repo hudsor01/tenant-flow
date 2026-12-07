@@ -92,6 +92,8 @@ vi.mock("../query-keys/expense-mutation-options", () => ({
 	isExpenseDateTaken: () => false,
 }));
 
+import { DEFAULT_MAINTENANCE_REQUEST } from "#test/utils/test-data";
+import type { Unit } from "#types/core";
 import { blogQueries } from "../query-keys/blog-keys";
 import {
 	expenseKeys,
@@ -100,9 +102,11 @@ import {
 } from "../query-keys/expense-keys";
 import { financialQueries } from "../query-keys/financial-keys";
 import { maintenanceQueries } from "../query-keys/maintenance-keys";
+import type { MaintenanceDetailRow } from "../query-keys/maintenance-mappers";
 import { ownerDashboardKeys } from "../query-keys/owner-dashboard-keys";
 import { propertyQueries } from "../query-keys/property-keys";
 import { reportAnalyticsQueries } from "../query-keys/report-analytics-keys";
+import { unitQueries } from "../query-keys/unit-keys";
 import { analyticsQueries } from "../use-analytics";
 import {
 	useCreateExpenseMutation,
@@ -295,7 +299,8 @@ function inFedOrder(names: readonly string[]): string[] {
 
 const UNIT_FIELDS = { bedrooms: 2, rent_amount: 1500 };
 
-// 66.4-22: a unit write changes expenses by what it sends. Moving a unit to
+// 66.4-22: a unit write changes expenses by what it changes (compared with
+// the cached unit; with none cached, by what it sends). Moving a unit to
 // another property moves its expenses and recurring expenses
 // (`trg_unit_property_to_expenses`), so every reader refreshes; a new unit
 // number shows in the expense and recurring rows; a soft delete stops the
@@ -339,6 +344,66 @@ describe("a unit write invalidates the expense readers it changes", () => {
 		});
 		await result.current.mutateAsync({ id: UNIT_ID, data: UNIT_FIELDS });
 		expect(invalidatedNames(queryClient)).toEqual(["dashboard chart"]);
+	});
+
+	// Review cycle 5: the unit form sends its whole payload; the hook compares
+	// the property and the number with the unit cached before the write.
+	describe("the unit form's whole payload, compared with the cached unit", () => {
+		const OLD_PROPERTY = "00000000-0000-4000-8000-0000000000c9";
+		const CACHED: Unit = {
+			id: UNIT_ID,
+			owner_user_id: "00000000-0000-4000-8000-0000000000aa",
+			property_id: OLD_PROPERTY,
+			unit_number: "4B",
+			bedrooms: 2,
+			bathrooms: 1,
+			square_feet: null,
+			rent_amount: 1500,
+			rent_currency: "USD",
+			rent_period: "monthly",
+			status: "available",
+			created_at: "2026-01-01T00:00:00Z",
+			updated_at: "2026-01-01T00:00:00Z",
+		};
+		const PAYLOAD = {
+			...UNIT_FIELDS,
+			property_id: OLD_PROPERTY,
+			unit_number: "4B",
+		};
+
+		async function updateCached(data: typeof PAYLOAD): Promise<QueryClient> {
+			const queryClient = seeded();
+			queryClient.setQueryData(unitQueries.detail(UNIT_ID).queryKey, CACHED);
+			const { result } = renderHook(() => useUpdateUnitMutation(), {
+				wrapper: wrapperFor(queryClient),
+			});
+			await result.current.mutateAsync({ id: UNIT_ID, data });
+			return queryClient;
+		}
+
+		it("an unchanged property and number leave the expense readers alone", async () => {
+			expect(invalidatedNames(await updateCached(PAYLOAD))).toEqual([
+				"dashboard chart",
+			]);
+		});
+
+		it("a new number refreshes the expense and recurring lists only", async () => {
+			const queryClient = await updateCached({ ...PAYLOAD, unit_number: "4C" });
+			expect(invalidatedNames(queryClient)).toEqual(
+				inFedOrder([...EXPENSE_LISTS, "dashboard chart"]),
+			);
+		});
+
+		it("a new property refreshes every expense-fed query", async () => {
+			const queryClient = await updateCached({
+				...PAYLOAD,
+				property_id: PROPERTY,
+			});
+			expect(invalidatedAfterWrite(queryClient)).toEqual({
+				stale: [],
+				unrelated: false,
+			});
+		});
 	});
 
 	it("deleting a unit refreshes the recurring list its rules stop in", async () => {
@@ -420,6 +485,52 @@ describe("a maintenance write invalidates the expense readers it changes", () =>
 		expect(invalidatedNames(queryClient)).toEqual(
 			inFedOrder(["maintenance stats", "dashboard chart"]),
 		);
+	});
+
+	// Review cycle 5: the edit form sends the unit on every save; the hook
+	// compares it with the request cached before the write.
+	describe("the edit form's unit, compared with the cached request", () => {
+		const CACHED: MaintenanceDetailRow = {
+			...DEFAULT_MAINTENANCE_REQUEST,
+			id: REQUEST,
+			unit_id: UNIT_ID,
+			tenantEmail: null,
+			tenantPhone: null,
+			vendorTrade: null,
+			vendorPhone: null,
+			vendorEmail: null,
+		};
+
+		async function updateCached(unitId: string): Promise<QueryClient> {
+			const queryClient = seeded();
+			queryClient.setQueryData(
+				maintenanceQueries.detail(REQUEST).queryKey,
+				CACHED,
+			);
+			const { result } = renderHook(
+				() => useMaintenanceRequestUpdateMutation(),
+				{ wrapper: wrapperFor(queryClient) },
+			);
+			await result.current.mutateAsync({
+				id: REQUEST,
+				data: { ...REQUEST_FIELDS, unit_id: unitId },
+			});
+			return queryClient;
+		}
+
+		it("an unchanged unit leaves the expense readers alone", async () => {
+			expect(invalidatedNames(await updateCached(UNIT_ID))).toEqual(
+				inFedOrder(["maintenance stats", "dashboard chart"]),
+			);
+		});
+
+		it("a new unit refreshes every expense-fed query", async () => {
+			const queryClient = await updateCached(OTHER_REQUEST);
+			expect(invalidatedAfterWrite(queryClient)).toEqual({
+				stale: [],
+				unrelated: false,
+			});
+		});
 	});
 
 	it("a vendor assignment leaves the expense readers alone", async () => {
@@ -691,7 +802,7 @@ const EXPENSE_WRITE_PATHS: ReadonlyArray<readonly [string, string]> = [
 	],
 	[
 		"src/hooks/api/query-keys/maintenance-keys.ts maintenance_requests.update",
-		"fan-out when unit_id is sent (trg_maintenance_unit_to_expenses): useMaintenanceRequestUpdateMutation, useMaintenanceVendorMutation",
+		"fan-out when unit_id changes from the cached request (trg_maintenance_unit_to_expenses): useMaintenanceRequestUpdateMutation, useMaintenanceVendorMutation",
 	],
 	[
 		"src/hooks/api/query-keys/property-keys.ts properties.insert",
@@ -699,7 +810,7 @@ const EXPENSE_WRITE_PATHS: ReadonlyArray<readonly [string, string]> = [
 	],
 	[
 		"src/hooks/api/query-keys/property-keys.ts properties.update",
-		"expenseKeys.all when a name, address or Inactive is sent: useUpdatePropertyMutation (property-invalidation.test.tsx)",
+		"expenseKeys.all when a name or address changes from the cached property or Inactive is sent: useUpdatePropertyMutation (property-invalidation.test.tsx)",
 	],
 	[
 		"src/hooks/api/query-keys/property-keys.ts properties.update",
@@ -723,7 +834,7 @@ const EXPENSE_WRITE_PATHS: ReadonlyArray<readonly [string, string]> = [
 	],
 	[
 		"src/hooks/api/query-keys/unit-keys.ts units.update",
-		"fan-out when property_id is sent, expenseKeys.all when unit_number is: useUpdateUnitMutation",
+		"fan-out when property_id changes from the cached unit, expenseKeys.all when unit_number does: useUpdateUnitMutation",
 	],
 	[
 		"src/hooks/api/query-keys/unit-keys.ts units.update",

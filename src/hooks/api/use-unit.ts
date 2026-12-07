@@ -12,7 +12,10 @@
  */
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { createMutationCallbacks } from "#hooks/create-mutation-callbacks";
+import {
+	createMutationCallbacks,
+	sendsChange,
+} from "#hooks/create-mutation-callbacks";
 import type { UnitUpdateInput } from "#lib/validation/units";
 import type { Unit } from "#types/core";
 import { expenseKeys } from "./query-keys/expense-keys";
@@ -60,30 +63,42 @@ export function useCreateUnitMutation() {
 	});
 }
 
+/** A unit update's variables (`unitMutations.update`). */
+interface UnitUpdateVariables {
+	id: string;
+	data: UnitUpdateInput;
+	version?: number;
+}
+
 /**
- * What a unit update refreshes beyond the unit itself, by what it sends (the
- * unit form sends `property_id` and `unit_number` only when they change):
- *   - `property_id`: the unit moves to another property and takes its
+ * What a unit update refreshes beyond the unit itself, by what it changes:
+ * the unit form sends its whole payload, and the hook compares it with the
+ * unit as cached before the write (`capture`, the detail the form was loaded
+ * from; with none, a sent column counts as a change):
+ *   - a new `property_id`: the unit moves to another property and takes its
  *     expenses and recurring expenses with it (`trg_unit_property_to_
  *     expenses`, `_expense_rule_safety.sql`), so every expense reader
  *     (`expenseFanout`);
- *   - `unit_number`: expense and recurring expense rows show it, so the
+ *   - a new `unit_number`: expense and recurring expense rows show it, so the
  *     expense and recurring lists (`expenseKeys.all`);
  *   - anything else changes no expense.
  */
-function unitUpdateInvalidation({
-	data,
-}: {
-	data: UnitUpdateInput;
-}): ReadonlyArray<readonly unknown[]> {
+function unitUpdateInvalidation(
+	{ data }: UnitUpdateVariables,
+	before: Unit | undefined,
+): ReadonlyArray<readonly unknown[]> {
 	const base = [
 		unitQueries.all(),
 		propertyQueries.lists(),
 		leaseQueries.lists(),
 		ownerDashboardKeys.all,
 	];
-	if (data.property_id !== undefined) return [...base, ...expenseFanout()];
-	if (data.unit_number !== undefined) return [...base, expenseKeys.all];
+	if (sendsChange(data.property_id, before?.property_id)) {
+		return [...base, ...expenseFanout()];
+	}
+	if (sendsChange(data.unit_number, before?.unit_number)) {
+		return [...base, expenseKeys.all];
+	}
 	return base;
 }
 
@@ -96,15 +111,20 @@ export function useUpdateUnitMutation() {
 
 	return useMutation({
 		...unitMutations.update(),
-		...createMutationCallbacks<Unit, { data: UnitUpdateInput }>(queryClient, {
-			invalidate: unitUpdateInvalidation,
-			updateDetail: (unit) => ({
-				queryKey: unitQueries.detail(unit.id).queryKey,
-				data: unit,
-			}),
-			successMessage: "Unit updated successfully",
-			errorContext: "Update unit",
-		}),
+		...createMutationCallbacks<Unit, UnitUpdateVariables, Unit | undefined>(
+			queryClient,
+			{
+				capture: (client, { id }) =>
+					client.getQueryData(unitQueries.detail(id).queryKey),
+				invalidate: unitUpdateInvalidation,
+				updateDetail: (unit) => ({
+					queryKey: unitQueries.detail(unit.id).queryKey,
+					data: unit,
+				}),
+				successMessage: "Unit updated successfully",
+				errorContext: "Update unit",
+			},
+		),
 	});
 }
 

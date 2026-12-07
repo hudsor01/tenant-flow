@@ -137,21 +137,15 @@ export function UnitForm({
 						toast.error("Unit ID is missing");
 						return;
 					}
-					// The property and the number go only when they change: a move
-					// takes the unit's expenses with it, and the update hook
-					// refreshes the expense readers by what it sends.
-					const { property_id, unit_number, ...otherFields } = unitData;
+					// The whole payload goes on every save; the update hook compares
+					// it with the cached unit to decide which expense readers a move
+					// or a renumber changes (unitUpdateInvalidation).
 					await updateUnitMutation.mutateAsync({
 						id: unit.id,
 						// PROP-05: the shared unitData omits square_feet on clear
 						// (square_feet ?? undefined); the edit path must send explicit
 						// null so a cleared optional column is actually nulled.
-						data: {
-							...otherFields,
-							square_feet,
-							...(property_id === unit.property_id ? {} : { property_id }),
-							...(unit_number === unit.unit_number ? {} : { unit_number }),
-						},
+						data: { ...unitData, square_feet },
 					});
 					// FORMFIX-08: the update mutation's createMutationCallbacks fires the
 					// single success toast; no form-level duplicate.

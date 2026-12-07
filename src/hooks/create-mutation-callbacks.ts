@@ -3,7 +3,8 @@
  * Creates onSuccess/onError/onMutate/onSettled callbacks for useMutation.
  *
  * Tier 1: Simple invalidation + toast
- * Tier 2: + setQueryData for detail cache (updateDetail) or removeQueries (removeDetail)
+ * Tier 2: + setQueryData for detail cache (updateDetail) or removeQueries (removeDetail),
+ *         + a read of the cache before the write (capture) that invalidation can use
  * Tier 3: + optimistic updates with cancel/snapshot/rollback/apply
  */
 
@@ -40,10 +41,25 @@ export interface MutationCallbackConfig<
 	TVariables = unknown,
 	TContext = unknown,
 > {
-	/** Query keys to invalidate on success. Static array, or function of variables for optimistic mode. */
+	/**
+	 * Query keys to invalidate on success (on settle in optimistic mode).
+	 * Static array, or a function of the variables and of what `capture`
+	 * (Tier 2) or `optimistic.snapshot` (Tier 3) read before the write.
+	 */
 	invalidate:
 		| ReadonlyArray<readonly unknown[]>
-		| ((variables: TVariables) => ReadonlyArray<readonly unknown[]>);
+		| ((
+				variables: TVariables,
+				context: TContext | undefined,
+		  ) => ReadonlyArray<readonly unknown[]>);
+	/**
+	 * Tier 2: reads the cache before the write (`onMutate`), e.g. the cached
+	 * row an update is about to change. Its result reaches `invalidate`, so a
+	 * hook can refresh by what the write changed rather than by what it sent:
+	 * a form sends its whole payload, and the hook compares it with the row.
+	 * Ignored with `optimistic` (its `snapshot` plays this part).
+	 */
+	capture?: (queryClient: QueryClient, variables: TVariables) => TContext;
 	/**
 	 * Toast message on success, or a function of the mutation's result and
 	 * variables for a message that depends on them (a recurring expense whose
@@ -101,12 +117,24 @@ interface OptimisticCallbacks<TData, TVariables, TContext> {
 		data: TData | undefined,
 		error: unknown,
 		variables: TVariables,
+		context?: TContext | undefined,
 	) => void;
 }
 
 /** Return type for standard callbacks (Tier 1 / Tier 2) */
 interface StandardCallbacks<TData, TVariables> {
 	onSuccess: (data: TData, variables: TVariables) => void;
+	onError: (error: unknown) => void;
+}
+
+/** Return type when `capture` is provided (Tier 2) */
+interface CapturingCallbacks<TData, TVariables, TContext> {
+	onMutate: (variables: TVariables) => TContext;
+	onSuccess: (
+		data: TData,
+		variables: TVariables,
+		context: TContext | undefined,
+	) => void;
 	onError: (error: unknown) => void;
 }
 
@@ -119,6 +147,17 @@ export function createMutationCallbacks<TData, TVariables, TContext>(
 		optimistic: OptimisticConfig<TVariables, TContext>;
 	},
 ): OptimisticCallbacks<TData, TVariables, TContext>;
+
+/**
+ * Creates mutation callback objects for useMutation (Tier 2 with a read of
+ * the cache before the write).
+ */
+export function createMutationCallbacks<TData, TVariables, TContext>(
+	queryClient: QueryClient,
+	config: MutationCallbackConfig<TData, TVariables, TContext> & {
+		capture: (queryClient: QueryClient, variables: TVariables) => TContext;
+	},
+): CapturingCallbacks<TData, TVariables, TContext>;
 
 /**
  * Creates mutation callback objects for useMutation (Tier 1 / Tier 2).
@@ -144,6 +183,7 @@ export function createMutationCallbacks<
 	config: MutationCallbackConfig<TData, TVariables, TContext>,
 ):
 	| OptimisticCallbacks<TData, TVariables, TContext>
+	| CapturingCallbacks<TData, TVariables, TContext>
 	| StandardCallbacks<TData, TVariables> {
 	const showSuccess = (data: TData, variables: TVariables) => {
 		const message =
@@ -168,10 +208,13 @@ export function createMutationCallbacks<
 		handleMutationError(error, config.errorContext);
 	};
 
-	const invalidateAll = (variables: TVariables) => {
+	const invalidateAll = (
+		variables: TVariables,
+		context: TContext | undefined,
+	) => {
 		const keys =
 			typeof config.invalidate === "function"
-				? config.invalidate(variables)
+				? config.invalidate(variables, context)
 				: config.invalidate;
 		for (const key of keys) {
 			queryClient.invalidateQueries({ queryKey: key });
@@ -215,15 +258,27 @@ export function createMutationCallbacks<
 				_data: TData | undefined,
 				_error: unknown,
 				variables: TVariables,
+				context?: TContext | undefined,
 			) => {
-				invalidateAll(variables);
+				invalidateAll(variables, context);
 			},
 		};
 	}
 
 	// Tier 1 + Tier 2: standard callbacks
+	const capture = config.capture;
 	return {
-		onSuccess: (data: TData, variables: TVariables) => {
+		...(capture
+			? {
+					onMutate: (variables: TVariables): TContext =>
+						capture(queryClient, variables),
+				}
+			: {}),
+		onSuccess: (
+			data: TData,
+			variables: TVariables,
+			context?: TContext | undefined,
+		) => {
 			if (config.updateDetail) {
 				const result = config.updateDetail(data);
 				queryClient.setQueryData(result.queryKey, result.data);
@@ -234,7 +289,7 @@ export function createMutationCallbacks<
 					queryClient.removeQueries({ queryKey });
 				}
 			}
-			invalidateAll(variables);
+			invalidateAll(variables, context);
 			showSuccess(data, variables);
 			config.onSuccessExtra?.(data);
 		},
@@ -242,4 +297,15 @@ export function createMutationCallbacks<
 			reportError(error);
 		},
 	};
+}
+
+/**
+ * Whether an update that sends `sent` for a column changes it from `current`,
+ * the value in the cached row a `capture` read before the write. An unsent
+ * column (`undefined`) changes nothing; with no cached row (`current`
+ * undefined) any sent value counts as a change, so a refresh errs toward too
+ * much, never too little.
+ */
+export function sendsChange(sent: unknown, current: unknown): boolean {
+	return sent !== undefined && (current === undefined || sent !== current);
 }

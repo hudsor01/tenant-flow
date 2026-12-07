@@ -163,10 +163,11 @@ describe("UnitForm", () => {
 			expect(mockCreateUnit).not.toHaveBeenCalled();
 		});
 
-		// 66.4-22 review cycle 2: the property and the number go only when they
-		// change; a move takes the unit's expenses with it, and the update hook
-		// refreshes the expense readers by what it sends.
-		test("leaves an unchanged property and number out of the update", async () => {
+		// 66.4-22 review cycle 5: the property and the number go on every save,
+		// so a form loaded before another edit still saves what the owner sees;
+		// the update hook compares them with the cached unit to decide which
+		// expense readers refresh (expense-invalidation.test.tsx).
+		test("sends the unchanged property and number with the rest of the unit", async () => {
 			const user = userEvent.setup();
 			renderWithQueryClient(<UnitForm mode="edit" unit={DEFAULT_UNIT} />);
 			await user.click(screen.getByRole("button", { name: /save changes/i }));
@@ -174,11 +175,15 @@ describe("UnitForm", () => {
 			await waitFor(() => expect(mockUpdateUnit).toHaveBeenCalledTimes(1));
 			const [variables] = mockUpdateUnit.mock.calls[0] ?? [];
 			const { data } = variables as { data: Record<string, unknown> };
-			expect(data).not.toHaveProperty("property_id");
-			expect(data).not.toHaveProperty("unit_number");
+			expect(data).toEqual(
+				expect.objectContaining({
+					property_id: "property-1",
+					unit_number: "101",
+				}),
+			);
 		});
 
-		test("sends a changed unit number", async () => {
+		test("sends a changed unit number with the unchanged property", async () => {
 			const user = userEvent.setup();
 			renderWithQueryClient(<UnitForm mode="edit" unit={DEFAULT_UNIT} />);
 			const number = screen.getByLabelText(/unit number/i);
@@ -190,7 +195,7 @@ describe("UnitForm", () => {
 			const [variables] = mockUpdateUnit.mock.calls[0] ?? [];
 			const { data } = variables as { data: Record<string, unknown> };
 			expect(data.unit_number).toBe("7C");
-			expect(data).not.toHaveProperty("property_id");
+			expect(data.property_id).toBe("property-1");
 		});
 
 		test("editing Square feet to a new value sends that number", async () => {
