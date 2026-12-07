@@ -81,7 +81,16 @@ export interface MutationCallbackConfig<
 	 * queryFn refetches the full shape.
 	 */
 	updateDetail?: (data: TData) => { queryKey: readonly unknown[]; data: TData };
-	/** Remove detail cache entries on success (for deletes). Returns one or more keys. */
+	/**
+	 * Remove a deleted entity's cache entries on success. Returns one or more
+	 * keys (each removes every query under it). A query nothing reads is
+	 * removed at once. One a mounted component still reads (the detail page
+	 * that ran the delete, until its navigation lands) is kept as it is,
+	 * skipped by `invalidate` and removed when its last reader unmounts:
+	 * removing it under a mounted `useSuspenseQuery` makes the next render
+	 * build and fetch it again, the deleted row's read errors, and the page
+	 * falls to its error boundary before it navigates away.
+	 */
 	removeDetail?: (
 		data: TData,
 		variables: TVariables,
@@ -211,14 +220,64 @@ export function createMutationCallbacks<
 	const invalidateAll = (
 		variables: TVariables,
 		context: TContext | undefined,
+		kept: ReadonlySet<string> = new Set(),
 	) => {
 		const keys =
 			typeof config.invalidate === "function"
 				? config.invalidate(variables, context)
 				: config.invalidate;
 		for (const key of keys) {
-			queryClient.invalidateQueries({ queryKey: key });
+			queryClient.invalidateQueries(
+				kept.size === 0
+					? { queryKey: key }
+					: {
+							queryKey: key,
+							predicate: (query) => !kept.has(query.queryHash),
+						},
+			);
 		}
+	};
+
+	/**
+	 * Removes the deleted entity's queries nothing reads, and returns the
+	 * hashes of the ones still read, which are removed once their last
+	 * reader unmounts (see `removeDetail`).
+	 */
+	const removeDeleted = (
+		keys: ReadonlyArray<readonly unknown[]>,
+	): ReadonlySet<string> => {
+		const cache = queryClient.getQueryCache();
+		const kept = new Set<string>();
+		for (const queryKey of keys) {
+			const queries = cache.findAll({ queryKey });
+			if (queries.every((query) => query.getObserversCount() === 0)) {
+				queryClient.removeQueries({ queryKey });
+				continue;
+			}
+			for (const query of queries) {
+				if (query.getObserversCount() > 0) {
+					kept.add(query.queryHash);
+					void query.cancel();
+				} else {
+					cache.remove(query);
+				}
+			}
+		}
+		if (kept.size > 0) {
+			const waiting = new Set(kept);
+			const unsubscribe = cache.subscribe((event) => {
+				if (
+					event.type === "observerRemoved" &&
+					waiting.has(event.query.queryHash) &&
+					event.query.getObserversCount() === 0
+				) {
+					waiting.delete(event.query.queryHash);
+					cache.remove(event.query);
+					if (waiting.size === 0) unsubscribe();
+				}
+			});
+		}
+		return kept;
 	};
 
 	// Tier 3: optimistic updates
@@ -283,13 +342,10 @@ export function createMutationCallbacks<
 				const result = config.updateDetail(data);
 				queryClient.setQueryData(result.queryKey, result.data);
 			}
-			if (config.removeDetail) {
-				const keys = config.removeDetail(data, variables);
-				for (const queryKey of keys) {
-					queryClient.removeQueries({ queryKey });
-				}
-			}
-			invalidateAll(variables, context);
+			const kept = config.removeDetail
+				? removeDeleted(config.removeDetail(data, variables))
+				: undefined;
+			invalidateAll(variables, context, kept);
 			showSuccess(data, variables);
 			config.onSuccessExtra?.(data);
 		},

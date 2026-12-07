@@ -1,4 +1,4 @@
-import { QueryClient } from "@tanstack/react-query";
+import { QueryClient, QueryObserver } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mockToastSuccess = vi.hoisted(() => vi.fn());
@@ -204,6 +204,45 @@ describe("createMutationCallbacks", () => {
 			expect(qc.removeQueries).toHaveBeenCalledWith({
 				queryKey: ["items", "with-lease", "99"],
 			});
+		});
+
+		it("keeps a deleted entity's query a mounted reader still reads, skips its refresh and removes it when the reader leaves", () => {
+			const queryFn = vi.fn(async () => ({ id: "99" }));
+			qc.setQueryData(["items", "detail", "99"], { id: "99" });
+			qc.setQueryData(["items", "photos", "99"], { id: "99" });
+			qc.setQueryData(["items", "list"], { id: "99" });
+			const observer = new QueryObserver(qc, {
+				queryKey: ["items", "detail", "99"],
+				queryFn,
+				staleTime: Number.POSITIVE_INFINITY,
+			});
+			const unsubscribe = observer.subscribe(() => {});
+			const callbacks = createMutationCallbacks<void, string>(qc, {
+				invalidate: [["items"]],
+				errorContext: "Test",
+				removeDetail: (_data, id) => [
+					["items", "detail", id],
+					["items", "photos", id],
+				],
+			});
+
+			callbacks.onSuccess(undefined, "99");
+
+			const cache = qc.getQueryCache();
+			const detail = cache.find({ queryKey: ["items", "detail", "99"] });
+			expect(detail?.state.isInvalidated).toBe(false);
+			expect(
+				cache.find({ queryKey: ["items", "photos", "99"] }),
+			).toBeUndefined();
+			expect(
+				cache.find({ queryKey: ["items", "list"] })?.state.isInvalidated,
+			).toBe(true);
+			expect(queryFn).not.toHaveBeenCalled();
+
+			unsubscribe();
+			expect(
+				cache.find({ queryKey: ["items", "detail", "99"] }),
+			).toBeUndefined();
 		});
 
 		it("onSuccess calls onSuccessExtra callback after standard operations", () => {
