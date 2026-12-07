@@ -422,6 +422,13 @@ export const propertyQueries = {
 		}),
 };
 
+/** A property update's variables (`propertyMutations.update`). */
+export interface PropertyUpdateMutationVariables {
+	id: string;
+	data: PropertyUpdateInput;
+	version?: number;
+}
+
 export const propertyMutations = {
 	create: () =>
 		mutationOptions<Property, unknown, PropertyCreate>({
@@ -444,11 +451,7 @@ export const propertyMutations = {
 		}),
 
 	update: () =>
-		mutationOptions<
-			Property,
-			unknown,
-			{ id: string; data: PropertyUpdateInput; version?: number }
-		>({
+		mutationOptions<Property, unknown, PropertyUpdateMutationVariables>({
 			mutationKey: mutationKeys.properties.update,
 			mutationFn: async ({ id, data, version }): Promise<Property> => {
 				const supabase = createClient();

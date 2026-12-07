@@ -16,7 +16,6 @@ import {
 	createMutationCallbacks,
 	sendsChange,
 } from "#hooks/create-mutation-callbacks";
-import type { UnitUpdateInput } from "#lib/validation/units";
 import type { Unit } from "#types/core";
 import { expenseKeys } from "./query-keys/expense-keys";
 import { inspectionQueries } from "./query-keys/inspection-keys";
@@ -26,7 +25,11 @@ import { ownerDashboardKeys } from "./query-keys/owner-dashboard-keys";
 import { propertyQueries } from "./query-keys/property-keys";
 import { tenantQueries } from "./query-keys/tenant-keys";
 // Import query keys from separate file to avoid circular dependency
-import { unitMutations, unitQueries } from "./query-keys/unit-keys";
+import {
+	type UnitUpdateMutationVariables,
+	unitMutations,
+	unitQueries,
+} from "./query-keys/unit-keys";
 import { expenseFanout } from "./use-expense-mutations";
 
 /**
@@ -66,13 +69,6 @@ export function useCreateUnitMutation() {
 	});
 }
 
-/** A unit update's variables (`unitMutations.update`). */
-interface UnitUpdateVariables {
-	id: string;
-	data: UnitUpdateInput;
-	version?: number;
-}
-
 /**
  * Every query outside the unit factory that prints a unit's number or its
  * property through the unit: maintenance requests and inspections
@@ -104,7 +100,7 @@ function unitLabelReaders(): ReadonlyArray<readonly unknown[]> {
  *   - anything else changes no expense and no label.
  */
 function unitUpdateInvalidation(
-	{ data }: UnitUpdateVariables,
+	{ data }: UnitUpdateMutationVariables,
 	before: Unit | undefined,
 ): ReadonlyArray<readonly unknown[]> {
 	const base = [
@@ -131,20 +127,21 @@ export function useUpdateUnitMutation() {
 
 	return useMutation({
 		...unitMutations.update(),
-		...createMutationCallbacks<Unit, UnitUpdateVariables, Unit | undefined>(
-			queryClient,
-			{
-				capture: (client, { id }) =>
-					client.getQueryData(unitQueries.detail(id).queryKey),
-				invalidate: unitUpdateInvalidation,
-				updateDetail: (unit) => ({
-					queryKey: unitQueries.detail(unit.id).queryKey,
-					data: unit,
-				}),
-				successMessage: "Unit updated successfully",
-				errorContext: "Update unit",
-			},
-		),
+		...createMutationCallbacks<
+			Unit,
+			UnitUpdateMutationVariables,
+			Unit | undefined
+		>(queryClient, {
+			capture: (client, { id }) =>
+				client.getQueryData(unitQueries.detail(id).queryKey),
+			invalidate: unitUpdateInvalidation,
+			updateDetail: (unit) => ({
+				queryKey: unitQueries.detail(unit.id).queryKey,
+				data: unit,
+			}),
+			successMessage: "Unit updated successfully",
+			errorContext: "Update unit",
+		}),
 	});
 }
 

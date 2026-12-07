@@ -360,6 +360,13 @@ export const unitQueries = {
 		}),
 };
 
+/** A unit update's variables (`unitMutations.update`). */
+export interface UnitUpdateMutationVariables {
+	id: string;
+	data: UnitUpdateInput;
+	version?: number;
+}
+
 export const unitMutations = {
 	create: () =>
 		mutationOptions({
@@ -388,11 +395,7 @@ export const unitMutations = {
 				id,
 				data,
 				version,
-			}: {
-				id: string;
-				data: UnitUpdateInput;
-				version?: number;
-			}): Promise<Unit> => {
+			}: UnitUpdateMutationVariables): Promise<Unit> => {
 				const supabase = createClient();
 				const updatePayload = omitUndefined(
 					version ? { ...data, version } : { ...data },

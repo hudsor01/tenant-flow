@@ -20,7 +20,11 @@ import { inspectionQueries } from "./query-keys/inspection-keys";
 import { leaseQueries } from "./query-keys/lease-keys";
 import { maintenanceQueries } from "./query-keys/maintenance-keys";
 import { ownerDashboardKeys } from "./query-keys/owner-dashboard-keys";
-import { propertyMutations, propertyQueries } from "./query-keys/property-keys";
+import {
+	type PropertyUpdateMutationVariables,
+	propertyMutations,
+	propertyQueries,
+} from "./query-keys/property-keys";
 import { reportKeys } from "./query-keys/report-keys";
 import { tenantQueries } from "./query-keys/tenant-keys";
 import { unitQueries } from "./query-keys/unit-keys";
@@ -90,13 +94,6 @@ function propertyLifecycleReaders(): ReadonlyArray<readonly unknown[]> {
 	];
 }
 
-/** A property update's variables (`propertyMutations.update`). */
-interface PropertyUpdateVariables {
-	id: string;
-	data: PropertyUpdateInput;
-	version?: number;
-}
-
 /**
  * What a property update refreshes, by what it changes: the edit form sends
  * its whole payload, and the hook compares it with the property as cached
@@ -110,7 +107,7 @@ interface PropertyUpdateVariables {
  * ones.
  */
 function propertyUpdateInvalidation(
-	{ data }: PropertyUpdateVariables,
+	{ data }: PropertyUpdateMutationVariables,
 	before: Property | undefined,
 ): ReadonlyArray<readonly unknown[]> {
 	const keys: Array<readonly unknown[]> = [
@@ -166,7 +163,7 @@ export function useUpdatePropertyMutation() {
 		...propertyMutations.update(),
 		...createMutationCallbacks<
 			Property,
-			PropertyUpdateVariables,
+			PropertyUpdateMutationVariables,
 			Property | undefined
 		>(queryClient, {
 			capture: (client, { id }) =>
