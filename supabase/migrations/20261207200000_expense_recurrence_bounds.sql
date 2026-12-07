@@ -1,4 +1,4 @@
--- Expense recurrence bounds (phase 66.4, PR #1156 review cycle 5). Migration
+-- Expense recurrence bounds (phase 66.4, PR #1156 review cycle 6). Migration
 -- M9, after M1 _expenses_any_property_cost, M2 _expense_recurrences,
 -- M3 _expense_receipts, M4 _expense_readers, M5 _expense_rule_safety,
 -- M6 _expense_lifecycle_safety, M7 _expense_invariants and
@@ -382,8 +382,9 @@ comment on function public.expense_recurrences_check() is
 -- -----------------------------------------------------------------------------
 -- 5. get_expense_recurrence_bounds: the owner RPC
 -- -----------------------------------------------------------------------------
--- The caller is auth.uid() (no p_user_id): no caller is refused (42501), and
--- a rule that is not the caller's answers NULL, as a missing one does. Every
+-- The caller is auth.uid() (no p_user_id): a call with no session is refused
+-- (42501), and a rule that is not the caller's answers NULL, as a missing one
+-- does. Every
 -- value comes from the two helpers the triggers read, so the form's limits
 -- are the triggers' by construction. Dates are JSON strings (YYYY-MM-DD).
 create function public.get_expense_recurrence_bounds(p_recurrence_id uuid)
