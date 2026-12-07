@@ -77,13 +77,19 @@
 -- keeps each function's OID, ACL (postgres, authenticated, service_role) and
 -- comment; this file therefore drops, revokes and grants nothing.
 --
--- Rollout: applied LAST of the four 66.4 migrations (plan 21), just before
--- the client merge. Until the new client deploys, the old client labels
--- category slugs as vendor names on Reports -> Expenses (cosmetic, minutes),
--- and Edge PDFs and CSVs do the same until export-report, generate-pdf and
--- export-user-data are redeployed (RESEARCH Pitfall 3). Never roll this back
--- while the new client is live. After apply: md5(prosrc) against this file
--- and an ACL sweep of the five functions.
+-- Rollout: applied LAST of the four 66.4 migrations (plan 21), on
+-- 2026-12-04, ahead of the client merge. From the apply until the new client
+-- deploys, main's client reads get_expense_summary's categories (now
+-- category slugs) as vendor names: Reports -> Expenses, Tax Documents, the
+-- year-end table and the analytics breakdown list slugs such as 'repairs'
+-- under "Expenses by Vendor", and the vendor breakdown is gone. The deployed
+-- export-report, generate-pdf and export-user-data write the same labels into
+-- CSV, XLSX and PDF files until they are redeployed from main (RESEARCH
+-- Pitfall 3). The window is the whole time from this apply to the merge and
+-- those deploys, not minutes: the PR stayed open in review after the apply
+-- (66.4-22 review cycle 7). Never roll this back while the new client is
+-- live. After apply: md5(prosrc) against this file and an ACL sweep of the
+-- five functions.
 --
 -- This file is pure ASCII (the MCP apply decodes \uXXXX escapes).
 
