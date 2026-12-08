@@ -191,14 +191,8 @@ export async function handleRequest(
 				);
 			} else {
 				const load = await loadTaxYearSources(
-					// A keyset page when the loader asks for one: every property row.
-					(name, args, page) => {
-						const query = supabase.rpc(name, args);
-						if (!page) return query;
-						const after =
-							page.afterId === null ? query : query.gt(page.key, page.afterId);
-						return after.order(page.key).limit(page.limit);
-					},
+					// The property rows page through the RPC's own keyset arguments.
+					(name, args) => supabase.rpc(name, args),
 					body.reportType,
 					user.id,
 					body.year,

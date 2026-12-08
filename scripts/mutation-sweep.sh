@@ -295,6 +295,10 @@ mutate "$REPLAY" 'Object.entries(EVERY_PROPERTY_LISTED)' 'Object.entries({})' \
                  'the full property list is not checked'
 mutate "$REPLAY" 'if (printed[key] !== value) {' 'if (false) {' \
                  'a property list cut short passes'
+mutate "$REPLAY" 'Object.entries(EXPECTED_KEYSET_PAGES)' 'Object.entries({})' \
+                 'no keyset page of the property list is compared'
+mutate "$REPLAY" 'printed["keyset_cursor_without_keyset_sqlstate"] !== KEYSET_CURSOR_SQLSTATE' 'false' \
+                 'a keyset cursor the function ignores without p_keyset passes'
 mutate "$REPLAY" 'export function assertOwnerFiguresComputed(raw: string): AssertionResult {
 	const text = raw.trim();
 	if (text === "") {' 'export function assertOwnerFiguresComputed(raw: string): AssertionResult {
@@ -577,6 +581,17 @@ mutate "$REPLAY" 'lapsed_owner_rows: 3,' 'lapsed_owner_rows: 0,' \
                  'the expenses expectation lets the generator skip a lapsed owner'
 mutate "$REPLAY" 'lease_expenses: 75,' 'lease_expenses: 1275,' \
                  'the expenses expectation charges a lease the whole-property cost'
+mutate "$REPLAY" 'queued_receipt: 1,' 'queued_receipt: 0,' \
+                 'the expenses expectation lets a cascaded expense keep its receipt unqueued'
+mutate "$REPLAY" 'backoff_count: 0,' 'backoff_count: 2,' \
+                 'the expenses expectation lets a storage-cleanup run retake the rows it just claimed'
+mutate "$REPLAY" 'document_queued: 0,' 'document_queued: 1,' \
+                 'the expenses expectation lets a document row queue another owner'"'"'s object'
+mutate "$REPLAY" 'photo_queued: 0,' 'photo_queued: 1,' \
+                 'the expenses expectation lets a photo row queue another owner'"'"'s object'
+mutate "$REPLAY" '"privileges-claim_storage_object_deletions": localDayExecute(false),' \
+                 '"privileges-claim_storage_object_deletions": localDayExecute(true),' \
+                 'the expenses expectation lets an owner claim the storage-cleanup queue'
 mutate "$REPLAY" '"privileges-generate_recurring_expenses": localDayExecute(false),' \
                  '"privileges-generate_recurring_expenses": localDayExecute(true),' \
                  'the expenses expectation lets an owner run the generator'

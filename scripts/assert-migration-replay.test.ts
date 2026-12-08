@@ -41,8 +41,15 @@ const BILLING_LINE =
 
 /** What the replay's property-performance fixture printed, and printed against
  * production's body (see the assertions' tests). */
-const PERFORMANCE_LINE =
+const PERFORMANCE_LINE_2026_11_02 =
 	'{"today": "2026-11-02", "execute": {"anon": false, "service_role": true, "authenticated": true}, "owner_a_30d": [{"timeframe": "2026-10-03/2026-11-02", "net_income": -119.75, "property_id": "c1000000-0000-4000-8000-00000000a001", "property_name": "Alpha Court", "total_revenue": -79.75, "occupancy_rate": 50.00, "total_expenses": 40.00}, {"timeframe": "2026-10-03/2026-11-02", "net_income": 175.00, "property_id": "c1000000-0000-4000-8000-00000000a002", "property_name": "Beta House", "total_revenue": 200.00, "occupancy_rate": 100.00, "total_expenses": 25.00}, {"timeframe": "2026-10-03/2026-11-02", "net_income": 0, "property_id": "c1000000-0000-4000-8000-00000000a003", "property_name": "Delta Lot", "total_revenue": 0, "occupancy_rate": 0.00, "total_expenses": 0}], "owner_a_tie": {"table_total": 3833.50, "expense_total": 312.25, "table_expenses": 312.25, "collected_2024_end": 1044.00, "collected_2025_end": 4877.50}, "owner_b_tie": {"table_total": 1350.00, "expense_total": 10.00, "table_expenses": 10.00, "collected_2024_end": 55.00, "collected_2025_end": 1405.00}, "owner_a_default": [{"timeframe": "2026-10-03/2026-11-02", "net_income": -119.75, "property_id": "c1000000-0000-4000-8000-00000000a001", "property_name": "Alpha Court", "total_revenue": -79.75, "occupancy_rate": 50.00, "total_expenses": 40.00}, {"timeframe": "2026-10-03/2026-11-02", "net_income": 175.00, "property_id": "c1000000-0000-4000-8000-00000000a002", "property_name": "Beta House", "total_revenue": 200.00, "occupancy_rate": 100.00, "total_expenses": 25.00}, {"timeframe": "2026-10-03/2026-11-02", "net_income": 0, "property_id": "c1000000-0000-4000-8000-00000000a003", "property_name": "Delta Lot", "total_revenue": 0, "occupancy_rate": 0.00, "total_expenses": 0}], "owner_a_limit_1": [{"timeframe": "2025-01-01/2025-12-31", "net_income": 2550.25, "property_id": "c1000000-0000-4000-8000-00000000a001", "property_name": "Alpha Court", "total_revenue": 2750.50, "occupancy_rate": 50.00, "total_expenses": 200.25}], "owner_a_tax_2025": [{"timeframe": "2025-01-01/2025-12-31", "net_income": 2550.25, "property_id": "c1000000-0000-4000-8000-00000000a001", "property_name": "Alpha Court", "total_revenue": 2750.50, "occupancy_rate": 50.00, "total_expenses": 200.25}, {"timeframe": "2025-01-01/2025-12-31", "net_income": 650.00, "property_id": "c1000000-0000-4000-8000-00000000a002", "property_name": "Beta House", "total_revenue": 750.00, "occupancy_rate": 100.00, "total_expenses": 100.00}, {"timeframe": "2025-01-01/2025-12-31", "net_income": 0, "property_id": "c1000000-0000-4000-8000-00000000a003", "property_name": "Delta Lot", "total_revenue": 0, "occupancy_rate": 0.00, "total_expenses": 0}, {"timeframe": "2025-01-01/2025-12-31", "net_income": -12.00, "property_id": "c1000000-0000-4000-8000-00000000a005", "property_name": "Echo Barn", "total_revenue": 0, "occupancy_rate": 0.00, "total_expenses": 12.00}, {"timeframe": "2025-01-01/2025-12-31", "net_income": 333.00, "property_id": "c1000000-0000-4000-8000-00000000a004", "property_name": "Gamma Flats", "total_revenue": 333.00, "occupancy_rate": 100.00, "total_expenses": 0}], "owner_b_tax_2025": [{"timeframe": "2025-01-01/2025-12-31", "net_income": 690.00, "property_id": "c1000000-0000-4000-8000-00000000b001", "property_name": "Bravo Place", "total_revenue": 700.00, "occupancy_rate": 100.00, "total_expenses": 10.00}, {"timeframe": "2025-01-01/2025-12-31", "net_income": 650.00, "property_id": "c1000000-0000-4000-8000-00000000b002", "property_name": "Cedar Row", "total_revenue": 650.00, "occupancy_rate": 100.00, "total_expenses": 0}], "owner_a_beta_2025": [{"timeframe": "2025-01-01/2025-12-31", "net_income": 650.00, "property_id": "c1000000-0000-4000-8000-00000000a002", "property_name": "Beta House", "total_revenue": 750.00, "occupancy_rate": 100.00, "total_expenses": 100.00}], "owner_c_all_count": 101, "owner_c_last_name": "Lot 101", "owner_c_limit_5_count": 5, "execute_ledger_helpers": {"public.rent_ledger_leases(uuid)": {"anon": false, "service_role": false, "authenticated": false}, "public.rent_ledger_receipts(uuid)": {"anon": false, "service_role": false, "authenticated": false}}, "backwards_range_sqlstate": "22023", "guard_refuses_another_owner": true}';
+/** The keyset cases it prints since 20261208125834 (the assertions' tests). */
+const KEYSET_PAGES_2026_12_08 =
+	'{"owner_c_keyset_1": {"rows": 101, "calls": 102, "distinct": 101, "last_page": 1, "in_id_order": true, "largest_page": 1, "every_property_once": true}, "owner_c_keyset_50": {"rows": 101, "calls": 4, "distinct": 101, "last_page": 1, "in_id_order": true, "largest_page": 50, "every_property_once": true}, "owner_a_keyset": {"rows": 5, "one_page_matches_default": true, "one_a_page_matches_default": true}, "keyset_cursor_without_keyset_sqlstate": "22023"}';
+const PERFORMANCE_LINE = JSON.stringify({
+	...JSON.parse(PERFORMANCE_LINE_2026_11_02),
+	...JSON.parse(KEYSET_PAGES_2026_12_08),
+});
 const PRODUCTION_PERFORMANCE_LINE =
 	'{"today": "2026-11-02", "execute": {"anon": true, "service_role": true, "authenticated": true}, "owner_a_30d": [{"timeframe": "30d", "net_income": -106.00, "property_id": "c1000000-0000-4000-8000-00000000a001", "property_name": "Alpha Court", "total_revenue": 0, "occupancy_rate": 50.00, "total_expenses": 106.00}, {"timeframe": "30d", "net_income": -25.00, "property_id": "c1000000-0000-4000-8000-00000000a002", "property_name": "Beta House", "total_revenue": 0, "occupancy_rate": 100.00, "total_expenses": 25.00}, {"timeframe": "30d", "net_income": 0, "property_id": "c1000000-0000-4000-8000-00000000a003", "property_name": "Delta Lot", "total_revenue": 0, "occupancy_rate": 0.00, "total_expenses": 0}], "owner_a_tie": {"table_total": 0, "expense_total": 312.25, "table_expenses": 131.00, "collected_2024_end": 1044.00, "collected_2025_end": 4877.50}, "owner_b_tie": {"table_total": 0, "expense_total": 10.00, "table_expenses": 0, "collected_2024_end": 55.00, "collected_2025_end": 1405.00}, "owner_a_default": [{"timeframe": "30d", "net_income": -106.00, "property_id": "c1000000-0000-4000-8000-00000000a001", "property_name": "Alpha Court", "total_revenue": 0, "occupancy_rate": 50.00, "total_expenses": 106.00}, {"timeframe": "30d", "net_income": -25.00, "property_id": "c1000000-0000-4000-8000-00000000a002", "property_name": "Beta House", "total_revenue": 0, "occupancy_rate": 100.00, "total_expenses": 25.00}, {"timeframe": "30d", "net_income": 0, "property_id": "c1000000-0000-4000-8000-00000000a003", "property_name": "Delta Lot", "total_revenue": 0, "occupancy_rate": 0.00, "total_expenses": 0}], "owner_a_limit_1": [{"timeframe": "2025-01-01..2025-12-31", "net_income": -106.00, "property_id": "c1000000-0000-4000-8000-00000000a001", "property_name": "Alpha Court", "total_revenue": 0, "occupancy_rate": 50.00, "total_expenses": 106.00}], "owner_a_tax_2025": [{"timeframe": "2025-01-01..2025-12-31", "net_income": -106.00, "property_id": "c1000000-0000-4000-8000-00000000a001", "property_name": "Alpha Court", "total_revenue": 0, "occupancy_rate": 50.00, "total_expenses": 106.00}, {"timeframe": "2025-01-01..2025-12-31", "net_income": -25.00, "property_id": "c1000000-0000-4000-8000-00000000a002", "property_name": "Beta House", "total_revenue": 0, "occupancy_rate": 100.00, "total_expenses": 25.00}, {"timeframe": "2025-01-01..2025-12-31", "net_income": 0, "property_id": "c1000000-0000-4000-8000-00000000a003", "property_name": "Delta Lot", "total_revenue": 0, "occupancy_rate": 0.00, "total_expenses": 0}], "owner_b_tax_2025": [{"timeframe": "2025-01-01..2025-12-31", "net_income": 0, "property_id": "c1000000-0000-4000-8000-00000000b001", "property_name": "Bravo Place", "total_revenue": 0, "occupancy_rate": 100.00, "total_expenses": 0}, {"timeframe": "2025-01-01..2025-12-31", "net_income": 0, "property_id": "c1000000-0000-4000-8000-00000000b002", "property_name": "Cedar Row", "total_revenue": 0, "occupancy_rate": 100.00, "total_expenses": 0}], "owner_a_beta_2025": [{"timeframe": "2025-01-01..2025-12-31", "net_income": -25.00, "property_id": "c1000000-0000-4000-8000-00000000a002", "property_name": "Beta House", "total_revenue": 0, "occupancy_rate": 100.00, "total_expenses": 25.00}], "owner_c_all_count": 100, "owner_c_last_name": "Lot 100", "owner_c_limit_5_count": 5, "execute_ledger_helpers": {"public.rent_ledger_leases(uuid)": {"anon": false, "service_role": false, "authenticated": false}, "public.rent_ledger_receipts(uuid)": {"anon": false, "service_role": false, "authenticated": false}}, "backwards_range_sqlstate": null, "guard_refuses_another_owner": true}';
 
@@ -484,6 +491,101 @@ const EXPENSES_LINE = JSON.stringify({
 	"privileges-expense_recurrence_running": expensesExecute(false),
 	"privileges-expense_recurrence_latest_entry_date": expensesExecute(false),
 	"privileges-get_expense_recurrence_bounds": expensesExecute(true),
+	"privileges-enqueue_deleted_document_files": expensesExecute(false),
+	"privileges-enqueue_deleted_maintenance_photo_files": expensesExecute(false),
+	"privileges-delete_documents_of_deleted_parents": expensesExecute(false),
+	"privileges-claim_storage_object_deletions": expensesExecute(false),
+	"privileges-settle_storage_object_deletions": expensesExecute(false),
+	"privileges-invoke_storage_cleanup": expensesExecute(false),
+	"storage-queue-document-delete": { state: "00000", deleted: 1, queued: 1 },
+	"storage-queue-blank-path": { state: "00000", deleted: 1 },
+	"storage-queue-photo-delete": { state: "00000", deleted: 1, queued: 1 },
+	"storage-queue-request-delete": {
+		state: "00000",
+		deleted: 1,
+		expenses_left: 0,
+		photos_left: 0,
+		documents_left: 0,
+		queued_request_document: 1,
+		queued_receipt: 1,
+		queued_photo: 1,
+		other_document_kept: true,
+	},
+	"storage-queue-cross-owner": {
+		document_state: "00000",
+		document_deleted: 1,
+		document_queued: 0,
+		document_object_kept: true,
+		photo_state: "00000",
+		photo_deleted: 1,
+		photo_queued: 0,
+		photo_object_kept: true,
+	},
+	"storage-queue-server-actor": {
+		actor_is_null: true,
+		photo_deleted: 1,
+		photo_queued: 1,
+		document_deleted: 1,
+		document_queued: 1,
+	},
+	"storage-queue-ownerless": {
+		state: "00000",
+		deleted: 4,
+		path_owner_is_actor_queued: 1,
+		path_owner_is_other_queued: 0,
+		owner_id_is_actor_queued: 1,
+		unparseable_path_queued: 0,
+	},
+	"storage-queue-missing-object": { state: "00000", deleted: 1, queued: 0 },
+	"storage-queue-rolled-back": {
+		rolled_back: true,
+		object_exists: true,
+		document_kept: true,
+		queued: 0,
+	},
+	"storage-claim": {
+		first_count: 2,
+		first_paths: "claim/one.pdf,claim/two.jpg",
+		first_buckets_match: true,
+		live_paths_left: 0,
+		backoff_count: 0,
+		due_count: 1,
+		due_path: "claim/one.pdf",
+		limit_0: "22023",
+		limit_1001: "22023",
+		limit_null: "22023",
+	},
+	"storage-settle": {
+		state: "00000",
+		done_gone: true,
+		failed_kept: true,
+		failed_attempts: 1,
+		failed_error: "boom",
+		blank_error: "storage remove failed",
+	},
+	"storage-invoke": {
+		url_seeded_blank: true,
+		secret_is_64_hex: true,
+		blank_url_requests: 0,
+		set_url_requests: 1,
+		request_is_bearer_post: true,
+		empty_queue_requests: 0,
+	},
+	"storage-queue-access": {
+		rls: true,
+		policies: 0,
+		client_table_privileges: 0,
+		client_sequence_privileges: 0,
+	},
+	"storage-queue-triggers": {
+		statement_level_with_old_table:
+			"trg_documents_enqueue_deleted_files documents enqueue_deleted_document_files, trg_expenses_delete_documents expenses delete_documents_of_deleted_parents, trg_maintenance_request_photos_enqueue_deleted_files maintenance_request_photos enqueue_deleted_maintenance_photo_files, trg_maintenance_requests_delete_documents maintenance_requests delete_documents_of_deleted_parents",
+	},
+	"storage-cleanup-job": {
+		schedule: "2-59/10 * * * *",
+		command: "select public.invoke_storage_cleanup()",
+		active: true,
+	},
 	"readers-once": {
 		state: "00000",
 		summary_total: 1305,

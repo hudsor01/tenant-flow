@@ -1,20 +1,20 @@
 /**
  * `supabase.rpc` for a test whose code under test may page the result.
  *
- * The real builder is awaitable and also takes `.gt()`, `.order()` and
- * `.limit()`: fetchEveryPropertyPerformanceRow reads
- * get_property_performance_analytics in keyset pages on property_id
- * (`readAllPages`). This wraps a mocked `rpc` so that awaiting the call as
- * is yields what the mock returned, and awaiting it after `.limit()` yields
- * that page of it, as PostgREST would: the rows whose `.gt()` column comes
- * after the cursor, ordered by the `.order()` column, at most `limit`. The
- * mock still records each call's name and arguments. A fixture of fewer rows
- * than a page is read in one call.
+ * get_property_performance_analytics pages itself (20261208125834):
+ * fetchEveryPropertyPerformanceRow and the year-end export call it with
+ * p_keyset, p_limit and, after the first page, p_after_property_id
+ * (`readAllPages`). This wraps a mocked `rpc` so that a call with p_keyset
+ * yields that page of what the mock returned, as the function would: the rows
+ * whose property_id comes after the cursor, by property_id, at most p_limit.
+ * A call without p_keyset yields what the mock returned. The mock still
+ * records each call's name and arguments. A fixture of fewer rows than a page
+ * is read in one call.
  */
 
 type RpcResult = { data: unknown; error: unknown };
 
-/** PostgREST's answer to a keyset page of `result`. */
+/** A keyset page of `result`: after the cursor, ordered, at most `limit`. */
 export function keysetPage(
 	result: RpcResult,
 	page: {
@@ -42,25 +42,30 @@ export function keysetPage(
 	return { ...result, data: rows.slice(0, page.limit) };
 }
 
+/**
+ * get_property_performance_analytics' answer to its keyset arguments: with
+ * p_keyset, the rows after p_after_property_id (all when it is absent), by
+ * property_id, at most p_limit (every row when it is absent). Without
+ * p_keyset, the answer as it is.
+ */
+export function keysetAnswerTo(result: RpcResult, args: unknown): RpcResult {
+	if (typeof args !== "object" || args === null) return result;
+	if (Reflect.get(args, "p_keyset") !== true) return result;
+	const after = Reflect.get(args, "p_after_property_id");
+	const limit = Reflect.get(args, "p_limit");
+	return keysetPage(result, {
+		...(typeof after === "string"
+			? { after: { column: "property_id", value: after } }
+			: {}),
+		order: "property_id",
+		limit: typeof limit === "number" ? limit : Number.POSITIVE_INFINITY,
+	});
+}
+
 export function pagedRpc(rpc: (...args: unknown[]) => unknown) {
-	return (...args: unknown[]) => {
-		const result = Promise.resolve(rpc(...args) as RpcResult);
-		const state: {
-			after?: { column: string; value: string };
-			order?: string;
-		} = {};
-		const builder = Object.assign(result, {
-			gt: (column: string, value: string) => {
-				state.after = { column, value };
-				return builder;
-			},
-			order: (column: string) => {
-				state.order = column;
-				return builder;
-			},
-			limit: (limit: number) =>
-				result.then((answer) => keysetPage(answer, { ...state, limit })),
-		});
-		return builder;
-	};
+	return async (...args: unknown[]) =>
+		keysetAnswerTo(
+			await (rpc(...args) as Promise<RpcResult> | RpcResult),
+			args[1],
+		);
 }

@@ -222,9 +222,11 @@ function loadDeletedPropertyIds(
 /**
  * Every row of get_property_performance_analytics, in keyset pages on
  * property_id (one row per property), then by name and id, as the year-end
- * page reads it (fetchEveryPropertyPerformanceRow). The By Property table must
- * hold the whole year: the function lists every property (20261110123116),
- * but one request returns at most max-rows of them.
+ * page shows it. The By Property table must hold the whole year: the function
+ * lists every property (20261110123116), but one request returns at most
+ * max-rows of them. The function pages itself (20261208125834): `call` asks
+ * for p_keyset and PROPERTY_PAGE_SIZE rows, and each later page adds
+ * p_after_property_id, so a page computes only the properties it returns.
  */
 async function loadEveryPropertyRow(
 	pager: Pager,
@@ -234,11 +236,12 @@ async function loadEveryPropertyRow(
 	const result = await readEveryRow(
 		pager,
 		(afterId) =>
-			rpc(call.name, call.args, {
-				key: "property_id",
-				afterId,
-				limit: PROPERTY_PAGE_SIZE,
-			}),
+			rpc(
+				call.name,
+				afterId === null
+					? call.args
+					: { ...call.args, p_after_property_id: afterId },
+			),
 		"property_id",
 	);
 	return Array.isArray(result.data)
@@ -327,11 +330,13 @@ export const TAX_YEAR_REPORT_TYPES: readonly string[] = [
 ];
 
 /**
- * Every RPC a tax-year report may read, with the arguments its page passes.
- * `today` is the owner's local day, passed as p_today so the arguments are the
- * page's. Both owner-day RPCs get the year as an explicit range, so neither
- * reads p_today for the period: the page and the file agree because they send
- * the same dates.
+ * Every RPC a tax-year report may read, with the arguments its page passes,
+ * get_property_performance_analytics' keyset arguments (p_keyset, p_limit)
+ * included: the page reads it in the same keyset pages. `today` is the
+ * owner's local day, passed as p_today so the arguments are the page's. Both
+ * owner-day RPCs get the year as an explicit range, so neither reads p_today
+ * for the period: the page and the file agree because they send the same
+ * dates.
  */
 function taxYearRpcCalls(
 	userId: string,
@@ -356,12 +361,16 @@ function taxYearRpcCalls(
 				p_today: today,
 			},
 		},
+		// The first keyset page; loadEveryPropertyRow adds
+		// p_after_property_id for each later one.
 		propertyPerformance: {
 			name: "get_property_performance_analytics",
 			args: {
 				p_user_id: userId,
 				p_timeframe: `${year}-01-01..${year}-12-31`,
 				p_today: today,
+				p_keyset: true,
+				p_limit: PROPERTY_PAGE_SIZE,
 			},
 		},
 	};

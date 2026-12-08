@@ -44,6 +44,13 @@
 --      helpers the triggers call (expense_recurrence_running,
 --      expense_recurrence_latest_entry_date), and the owner RPC
 --      get_expense_recurrence_bounds returns them for one rule.
+--   M10 _expense_refusal_hints.sql: each date refusal carries a HINT token
+--      the forms read.
+--   M11 _storage_cleanup_queue.sql: deleting a documents or a
+--      maintenance_request_photos row queues its file in
+--      storage_object_deletions, deleting a maintenance request or an
+--      expense drops its documents rows in the same transaction, and the
+--      storage-cleanup claim, settle and cron invoker.
 --
 -- Inside one transaction it rolls back:
 --   - as owner A (authenticated): a property expense with no request; the
@@ -118,6 +125,19 @@
 --     date), an ended and a not-yet-started rule, an entry moved to the
 --     running rule's limit and one day past it, last dates against the moved
 --     entry, a missing id; as B, A's rule; with no user, any rule;
+--   - M11: as A, deleting a document, a document with a blank path, a photo,
+--     a maintenance request with a document, a photo and an expense with a
+--     receipt (one statement), rows naming owner B's objects (a document,
+--     a photo on A's request: nothing queued), objects with no recorded
+--     owner (queued only when the path resolves to A), owner_id alone, an
+--     unparseable path and a row with no object (nothing queued), and a
+--     document delete rolled back; as postgres with no user, a photo naming
+--     B's object and a server-written document (queued: trusted); as
+--     service_role, claims (paths a live document, lease or photo names are
+--     dropped; a row just claimed is not taken again; p_limit 0, 1001 and
+--     NULL are refused) and a settle; as postgres, the invoker with a blank
+--     URL, with a URL and with an empty queue, and the queue's grants,
+--     policies, triggers and cron job;
 --   - as postgres: EXECUTE for PUBLIC, anon, authenticated and service_role
 --     on every new function;
 --   - the readers: as A, each reader before and after one whole-property,
@@ -2585,6 +2605,552 @@ $$;
 reset role;
 
 -- -----------------------------------------------------------------------------
+-- M11 _storage_cleanup_queue.sql (seed, as postgres): a request with a
+-- document, an expense with a receipt and a photo; documents and photos to
+-- delete one by one; a document to keep; rows naming owner B's objects,
+-- objects with no recorded owner and a path with no object.
+-- -----------------------------------------------------------------------------
+-- Ids: request ...8004-...c1, expense ...8005-...c1, documents ...8007-...c1
+-- to cd, photos ...8009-...c1 to c5, lease ...8006-...c1. Every path is
+-- unique to its case, so each payload counts only its own queue rows.
+--
+-- A path is queued only when its object exists and the deleting actor owns
+-- it (or the actor is the server), so every object a case expects queued is
+-- inserted here with its owner set as Storage sets it on an upload (owner and
+-- owner_id, the uploader). The cases that must queue nothing name owner B's
+-- objects, an object with no recorded owner, or no object at all.
+do $$
+declare
+  v_owner uuid := current_setting('replay.owner_a')::uuid;
+  v_pa1   constant uuid := 'e4000000-0000-4000-8001-00000000a001';
+  v_ua2   constant uuid := 'e4000000-0000-4000-8002-00000000a002';
+  v_ua1   constant uuid := 'e4000000-0000-4000-8002-00000000a001';
+  v_ta    constant uuid := 'e4000000-0000-4000-8003-00000000a001';
+  v_mra   constant uuid := 'e4000000-0000-4000-8004-00000000a001';
+  v_mrc   constant uuid := 'e4000000-0000-4000-8004-0000000000c1';
+  v_ec    constant uuid := 'e4000000-0000-4000-8005-0000000000c1';
+  v_owner_b uuid := current_setting('replay.owner_b')::uuid;
+  v_pb    constant uuid := 'e4000000-0000-4000-8001-00000000b001';
+  v_mrb   constant uuid := 'e4000000-0000-4000-8004-00000000b001';
+begin
+  insert into public.maintenance_requests (id, owner_user_id, unit_id, tenant_id, title, description)
+  values (v_mrc, v_owner, v_ua1, v_ta, 'Storage queue', 'A request with files');
+  insert into public.expenses (id, maintenance_request_id, amount, expense_date, vendor_name)
+  values (v_ec, v_mrc, 20, current_date - 5, 'Queue Co');
+  insert into public.documents (id, entity_type, entity_id, owner_user_id, document_type, file_path, storage_url, title)
+  values
+    ('e4000000-0000-4000-8007-0000000000c1', 'property', v_pa1, v_owner, 'receipt',
+     'property/' || v_pa1 || '/storage-q1.pdf', 'property/' || v_pa1 || '/storage-q1.pdf', 'Queue one'),
+    ('e4000000-0000-4000-8007-0000000000c2', 'maintenance_request', v_mrc, v_owner, 'receipt',
+     'maintenance_request/' || v_mrc || '/quote.pdf', 'maintenance_request/' || v_mrc || '/quote.pdf', 'Quote'),
+    ('e4000000-0000-4000-8007-0000000000c3', 'expense', v_ec, v_owner, 'receipt',
+     'expense/' || v_ec || '/receipt.pdf', 'expense/' || v_ec || '/receipt.pdf', 'Receipt'),
+    ('e4000000-0000-4000-8007-0000000000c4', 'property', v_pa1, v_owner, 'receipt',
+     'property/' || v_pa1 || '/storage-keep.pdf', 'property/' || v_pa1 || '/storage-keep.pdf', 'Kept'),
+    ('e4000000-0000-4000-8007-0000000000c5', 'property', v_pa1, v_owner, 'receipt',
+     '', '', 'No path'),
+    ('e4000000-0000-4000-8007-0000000000c6', 'property', v_pa1, v_owner, 'receipt',
+     'property/' || v_pa1 || '/storage-rollback.pdf', 'property/' || v_pa1 || '/storage-rollback.pdf', 'Rolled back');
+  insert into public.maintenance_request_photos (id, maintenance_request_id, storage_path, file_name, mime_type, uploaded_by)
+  values
+    ('e4000000-0000-4000-8009-0000000000c1', v_mrc, v_mrc || '/leak.jpg', 'leak.jpg', 'image/jpeg', v_owner),
+    ('e4000000-0000-4000-8009-0000000000c2', v_mra, v_mra || '/storage-single.jpg', 'single.jpg', 'image/jpeg', v_owner),
+    ('e4000000-0000-4000-8009-0000000000c3', v_mra, v_mra || '/storage-live.jpg', 'live.jpg', 'image/jpeg', v_owner);
+  -- Rows naming objects owned by another account, or with no recorded owner,
+  -- or with no object (the cases ownership and existence decide).
+  insert into public.documents (id, entity_type, entity_id, owner_user_id, document_type, file_path, storage_url, title)
+  values
+    -- Owner A's row naming owner B's object.
+    ('e4000000-0000-4000-8007-0000000000c7', 'property', v_pa1, v_owner, 'receipt',
+     'property/' || v_pb || '/b-private.pdf', 'property/' || v_pb || '/b-private.pdf', 'Not mine'),
+    -- A server-written row (no owner) naming owner B's object.
+    ('e4000000-0000-4000-8007-0000000000c8', 'property', v_pa1, null, 'receipt',
+     'property/' || v_pb || '/b-legacy.pdf', 'property/' || v_pb || '/b-legacy.pdf', 'Legacy'),
+    -- Objects with no owner recorded: one under A's property, one under B's.
+    ('e4000000-0000-4000-8007-0000000000c9', 'property', v_pa1, v_owner, 'receipt',
+     'property/' || v_pa1 || '/a-ownerless.pdf', 'property/' || v_pa1 || '/a-ownerless.pdf', 'Ownerless A'),
+    ('e4000000-0000-4000-8007-0000000000ca', 'property', v_pa1, v_owner, 'receipt',
+     'property/' || v_pb || '/b-ownerless.pdf', 'property/' || v_pb || '/b-ownerless.pdf', 'Ownerless B'),
+    -- An object with owner_id alone (owner NULL), A's.
+    ('e4000000-0000-4000-8007-0000000000cb', 'property', v_pa1, v_owner, 'receipt',
+     'property/' || v_pa1 || '/a-owner-id.pdf', 'property/' || v_pa1 || '/a-owner-id.pdf', 'Owner id only'),
+    -- An ownerless object whose path does not parse (storage_object_owner raises).
+    ('e4000000-0000-4000-8007-0000000000cc', 'property', v_pa1, v_owner, 'receipt',
+     'property/not-a-uuid/odd.pdf', 'property/not-a-uuid/odd.pdf', 'Odd path'),
+    -- A row whose object does not exist.
+    ('e4000000-0000-4000-8007-0000000000cd', 'property', v_pa1, v_owner, 'receipt',
+     'property/' || v_pa1 || '/storage-missing.pdf', 'property/' || v_pa1 || '/storage-missing.pdf', 'Missing');
+  insert into public.maintenance_request_photos (id, maintenance_request_id, storage_path, file_name, mime_type, uploaded_by)
+  values
+    -- On A's request, naming owner B's object: deleted by A, then by a server session.
+    ('e4000000-0000-4000-8009-0000000000c4', v_mra, v_mrb || '/b-photo.jpg', 'b.jpg', 'image/jpeg', v_owner),
+    ('e4000000-0000-4000-8009-0000000000c5', v_mra, v_mrb || '/b-server.jpg', 'b2.jpg', 'image/jpeg', v_owner);
+
+  -- The objects, as Storage records an upload (owner and owner_id the uploader).
+  insert into storage.objects (bucket_id, name, owner, owner_id)
+  values
+    ('tenant-documents', 'property/' || v_pa1 || '/storage-q1.pdf', v_owner, v_owner::text),
+    ('tenant-documents', 'maintenance_request/' || v_mrc || '/quote.pdf', v_owner, v_owner::text),
+    ('tenant-documents', 'expense/' || v_ec || '/receipt.pdf', v_owner, v_owner::text),
+    ('tenant-documents', 'property/' || v_pa1 || '/storage-rollback.pdf', v_owner, v_owner::text),
+    ('tenant-documents', 'property/' || v_pb || '/b-private.pdf', v_owner_b, v_owner_b::text),
+    ('tenant-documents', 'property/' || v_pb || '/b-legacy.pdf', v_owner_b, v_owner_b::text),
+    ('tenant-documents', 'property/' || v_pa1 || '/a-ownerless.pdf', null, null),
+    ('tenant-documents', 'property/' || v_pb || '/b-ownerless.pdf', null, null),
+    ('tenant-documents', 'property/' || v_pa1 || '/a-owner-id.pdf', null, v_owner::text),
+    ('tenant-documents', 'property/not-a-uuid/odd.pdf', null, null),
+    ('maintenance-photos', v_mrc || '/leak.jpg', v_owner, v_owner::text),
+    ('maintenance-photos', v_mra || '/storage-single.jpg', v_owner, v_owner::text),
+    ('maintenance-photos', v_mrb || '/b-photo.jpg', v_owner_b, v_owner_b::text),
+    ('maintenance-photos', v_mrb || '/b-server.jpg', v_owner_b, v_owner_b::text);
+
+  -- A draft lease naming its signed copy (claim keeps a path a lease names).
+  insert into public.leases (id, owner_user_id, unit_id, primary_tenant_id, start_date, end_date,
+                             rent_amount, security_deposit, lease_status, signed_document_path)
+  values ('e4000000-0000-4000-8006-0000000000c1', v_owner, v_ua2, v_ta, current_date + 400, current_date + 765,
+          1000, 1000, 'draft', 'lease/e4000000-0000-4000-8006-0000000000c1/signed-lease.pdf');
+end
+$$;
+
+-- -----------------------------------------------------------------------------
+-- M11, as owner A: the deletes the app makes. Each records its SQLSTATE and
+-- row count; the queue is read as postgres below (no client role can).
+-- -----------------------------------------------------------------------------
+select set_config('request.jwt.claims', json_build_object('sub', :'owner_a', 'role', 'authenticated')::text, true) as ignored \gset
+set local role authenticated;
+
+do $$
+declare
+  v_rows bigint;
+  v_rolled_back boolean := false;
+begin
+  -- One document.
+  begin
+    delete from public.documents where id = 'e4000000-0000-4000-8007-0000000000c1';
+    get diagnostics v_rows = row_count;
+    perform set_config('replay.sq_doc', '00000:' || v_rows, true);
+  exception when others then
+    perform set_config('replay.sq_doc', SQLSTATE || ':0', true);
+  end;
+
+  -- A document with a blank path: deleted, and nothing queued (no object has
+  -- a blank name, and a blank path would break the queue's CHECK).
+  begin
+    delete from public.documents where id = 'e4000000-0000-4000-8007-0000000000c5';
+    get diagnostics v_rows = row_count;
+    perform set_config('replay.sq_blank', '00000:' || v_rows, true);
+  exception when others then
+    perform set_config('replay.sq_blank', SQLSTATE || ':0', true);
+  end;
+
+  -- One photo.
+  begin
+    delete from public.maintenance_request_photos where id = 'e4000000-0000-4000-8009-0000000000c2';
+    get diagnostics v_rows = row_count;
+    perform set_config('replay.sq_photo', '00000:' || v_rows, true);
+  exception when others then
+    perform set_config('replay.sq_photo', SQLSTATE || ':0', true);
+  end;
+
+  -- The request: one statement. Its photo and expense cascade; its document
+  -- and the expense's receipt go with them.
+  begin
+    delete from public.maintenance_requests where id = 'e4000000-0000-4000-8004-0000000000c1';
+    get diagnostics v_rows = row_count;
+    perform set_config('replay.sq_request', '00000:' || v_rows, true);
+  exception when others then
+    perform set_config('replay.sq_request', SQLSTATE || ':0', true);
+  end;
+
+  -- Rows naming owner B's objects (a document, a photo on A's own request),
+  -- objects with no recorded owner, owner_id alone, a path that does not
+  -- parse, and a row with no object: each delete succeeds; ownership and
+  -- existence decide what is queued.
+  begin
+    delete from public.documents where id = 'e4000000-0000-4000-8007-0000000000c7';
+    get diagnostics v_rows = row_count;
+    perform set_config('replay.sq_cross_doc', '00000:' || v_rows, true);
+  exception when others then
+    perform set_config('replay.sq_cross_doc', SQLSTATE || ':0', true);
+  end;
+  begin
+    delete from public.maintenance_request_photos where id = 'e4000000-0000-4000-8009-0000000000c4';
+    get diagnostics v_rows = row_count;
+    perform set_config('replay.sq_cross_photo', '00000:' || v_rows, true);
+  exception when others then
+    perform set_config('replay.sq_cross_photo', SQLSTATE || ':0', true);
+  end;
+  begin
+    delete from public.documents
+    where id in ('e4000000-0000-4000-8007-0000000000c9', 'e4000000-0000-4000-8007-0000000000ca',
+                 'e4000000-0000-4000-8007-0000000000cb', 'e4000000-0000-4000-8007-0000000000cc');
+    get diagnostics v_rows = row_count;
+    perform set_config('replay.sq_ownerless', '00000:' || v_rows, true);
+  exception when others then
+    perform set_config('replay.sq_ownerless', SQLSTATE || ':0', true);
+  end;
+  begin
+    delete from public.documents where id = 'e4000000-0000-4000-8007-0000000000cd';
+    get diagnostics v_rows = row_count;
+    perform set_config('replay.sq_missing', '00000:' || v_rows, true);
+  exception when others then
+    perform set_config('replay.sq_missing', SQLSTATE || ':0', true);
+  end;
+
+  -- A delete rolled back (its subtransaction raises after it): nothing queued.
+  begin
+    delete from public.documents where id = 'e4000000-0000-4000-8007-0000000000c6';
+    raise exception 'roll the delete back' using errcode = 'P0001';
+  exception when sqlstate 'P0001' then
+    v_rolled_back := true;
+  end;
+  perform set_config('replay.sq_rollback', v_rolled_back::text, true);
+end
+$$;
+
+reset role;
+
+-- A server session (no user: cron, the service role, postgres): its photo
+-- delete is trusted whoever owns the object, and so is the delete of a
+-- server-written document (owner_user_id NULL).
+select set_config('request.jwt.claims', '', true) as ignored \gset
+
+do $$
+declare
+  v_rows bigint;
+  v_actor uuid := (select auth.uid());
+begin
+  delete from public.maintenance_request_photos where id = 'e4000000-0000-4000-8009-0000000000c5';
+  get diagnostics v_rows = row_count;
+  perform set_config('replay.sq_server_photo', v_rows::text, true);
+  delete from public.documents where id = 'e4000000-0000-4000-8007-0000000000c8';
+  get diagnostics v_rows = row_count;
+  perform set_config('replay.sq_server_doc', v_rows::text, true);
+  perform set_config('replay.sq_server_actor_null', (v_actor is null)::text, true);
+end
+$$;
+
+do $$
+declare
+  v_pa1  constant uuid := 'e4000000-0000-4000-8001-00000000a001';
+  v_pb   constant uuid := 'e4000000-0000-4000-8001-00000000b001';
+  v_mrb  constant uuid := 'e4000000-0000-4000-8004-00000000b001';
+  v_mra  constant uuid := 'e4000000-0000-4000-8004-00000000a001';
+  v_mrc  constant uuid := 'e4000000-0000-4000-8004-0000000000c1';
+  v_ec   constant uuid := 'e4000000-0000-4000-8005-0000000000c1';
+  v_doc  text := current_setting('replay.sq_doc', true);
+  v_bl   text := current_setting('replay.sq_blank', true);
+  v_ph   text := current_setting('replay.sq_photo', true);
+  v_rq   text := current_setting('replay.sq_request', true);
+begin
+  insert into replay_expenses values ('storage-queue-document-delete', jsonb_build_object(
+    'state', split_part(v_doc, ':', 1),
+    'deleted', split_part(v_doc, ':', 2)::bigint,
+    'queued', (select count(*) from public.storage_object_deletions q
+               where q.bucket_id = 'tenant-documents'
+                 and q.object_path = 'property/' || v_pa1 || '/storage-q1.pdf'
+                 and q.attempts = 0 and q.last_attempt_at is null)));
+
+  insert into replay_expenses values ('storage-queue-blank-path', jsonb_build_object(
+    'state', split_part(v_bl, ':', 1),
+    'deleted', split_part(v_bl, ':', 2)::bigint));
+
+  insert into replay_expenses values ('storage-queue-photo-delete', jsonb_build_object(
+    'state', split_part(v_ph, ':', 1),
+    'deleted', split_part(v_ph, ':', 2)::bigint,
+    'queued', (select count(*) from public.storage_object_deletions q
+               where q.bucket_id = 'maintenance-photos'
+                 and q.object_path = v_mra || '/storage-single.jpg')));
+
+  insert into replay_expenses values ('storage-queue-request-delete', jsonb_build_object(
+    'state', split_part(v_rq, ':', 1),
+    'deleted', split_part(v_rq, ':', 2)::bigint,
+    'expenses_left', (select count(*) from public.expenses e where e.id = v_ec),
+    'photos_left', (select count(*) from public.maintenance_request_photos p
+                    where p.maintenance_request_id = v_mrc),
+    'documents_left', (select count(*) from public.documents d
+                       where d.id in ('e4000000-0000-4000-8007-0000000000c2',
+                                      'e4000000-0000-4000-8007-0000000000c3')),
+    'queued_request_document', (select count(*) from public.storage_object_deletions q
+      where q.bucket_id = 'tenant-documents'
+        and q.object_path = 'maintenance_request/' || v_mrc || '/quote.pdf'),
+    'queued_receipt', (select count(*) from public.storage_object_deletions q
+      where q.bucket_id = 'tenant-documents'
+        and q.object_path = 'expense/' || v_ec || '/receipt.pdf'),
+    'queued_photo', (select count(*) from public.storage_object_deletions q
+      where q.bucket_id = 'maintenance-photos'
+        and q.object_path = v_mrc || '/leak.jpg'),
+    'other_document_kept', exists (select 1 from public.documents d
+                                   where d.id = 'e4000000-0000-4000-8007-0000000000c4')));
+
+  insert into replay_expenses values ('storage-queue-cross-owner', jsonb_build_object(
+    'document_state', split_part(current_setting('replay.sq_cross_doc', true), ':', 1),
+    'document_deleted', split_part(current_setting('replay.sq_cross_doc', true), ':', 2)::bigint,
+    'document_queued', (select count(*) from public.storage_object_deletions q
+                        where q.object_path = 'property/' || v_pb || '/b-private.pdf'),
+    'document_object_kept', exists (select 1 from storage.objects o
+                                    where o.bucket_id = 'tenant-documents'
+                                      and o.name = 'property/' || v_pb || '/b-private.pdf'),
+    'photo_state', split_part(current_setting('replay.sq_cross_photo', true), ':', 1),
+    'photo_deleted', split_part(current_setting('replay.sq_cross_photo', true), ':', 2)::bigint,
+    'photo_queued', (select count(*) from public.storage_object_deletions q
+                     where q.object_path = v_mrb || '/b-photo.jpg'),
+    'photo_object_kept', exists (select 1 from storage.objects o
+                                 where o.bucket_id = 'maintenance-photos'
+                                   and o.name = v_mrb || '/b-photo.jpg')));
+
+  insert into replay_expenses values ('storage-queue-server-actor', jsonb_build_object(
+    'actor_is_null', current_setting('replay.sq_server_actor_null', true) = 'true',
+    'photo_deleted', current_setting('replay.sq_server_photo', true)::bigint,
+    'photo_queued', (select count(*) from public.storage_object_deletions q
+                     where q.bucket_id = 'maintenance-photos' and q.object_path = v_mrb || '/b-server.jpg'),
+    'document_deleted', current_setting('replay.sq_server_doc', true)::bigint,
+    'document_queued', (select count(*) from public.storage_object_deletions q
+                        where q.bucket_id = 'tenant-documents'
+                          and q.object_path = 'property/' || v_pb || '/b-legacy.pdf')));
+
+  insert into replay_expenses values ('storage-queue-ownerless', jsonb_build_object(
+    'state', split_part(current_setting('replay.sq_ownerless', true), ':', 1),
+    'deleted', split_part(current_setting('replay.sq_ownerless', true), ':', 2)::bigint,
+    'path_owner_is_actor_queued', (select count(*) from public.storage_object_deletions q
+      where q.object_path = 'property/' || v_pa1 || '/a-ownerless.pdf'),
+    'path_owner_is_other_queued', (select count(*) from public.storage_object_deletions q
+      where q.object_path = 'property/' || v_pb || '/b-ownerless.pdf'),
+    'owner_id_is_actor_queued', (select count(*) from public.storage_object_deletions q
+      where q.object_path = 'property/' || v_pa1 || '/a-owner-id.pdf'),
+    'unparseable_path_queued', (select count(*) from public.storage_object_deletions q
+      where q.object_path = 'property/not-a-uuid/odd.pdf')));
+
+  insert into replay_expenses values ('storage-queue-missing-object', jsonb_build_object(
+    'state', split_part(current_setting('replay.sq_missing', true), ':', 1),
+    'deleted', split_part(current_setting('replay.sq_missing', true), ':', 2)::bigint,
+    'queued', (select count(*) from public.storage_object_deletions q
+               where q.object_path = 'property/' || v_pa1 || '/storage-missing.pdf')));
+
+  insert into replay_expenses values ('storage-queue-rolled-back', jsonb_build_object(
+    'rolled_back', current_setting('replay.sq_rollback', true) = 'true',
+    'object_exists', exists (select 1 from storage.objects o
+                             where o.bucket_id = 'tenant-documents'
+                               and o.name = 'property/' || v_pa1 || '/storage-rollback.pdf'),
+    'document_kept', exists (select 1 from public.documents d
+                             where d.id = 'e4000000-0000-4000-8007-0000000000c6'),
+    'queued', (select count(*) from public.storage_object_deletions q
+               where q.object_path = 'property/' || v_pa1 || '/storage-rollback.pdf')));
+end
+$$;
+
+-- -----------------------------------------------------------------------------
+-- M11, the claim and the settle (as storage-cleanup calls them, service_role)
+-- -----------------------------------------------------------------------------
+-- A clean queue holding: two paths to remove, and three a live row names
+-- again (a document, a lease's signed copy, a photo), which the claim drops.
+create temp table replay_storage_claims (round text, id bigint, bucket_id text, object_path text)
+  on commit drop;
+grant insert, select on replay_storage_claims to service_role;
+
+do $$
+declare
+  v_pa1  constant uuid := 'e4000000-0000-4000-8001-00000000a001';
+  v_mra  constant uuid := 'e4000000-0000-4000-8004-00000000a001';
+begin
+  delete from public.storage_object_deletions;
+  insert into public.storage_object_deletions (bucket_id, object_path)
+  values
+    ('tenant-documents', 'claim/one.pdf'),
+    ('maintenance-photos', 'claim/two.jpg'),
+    ('tenant-documents', 'property/' || v_pa1 || '/storage-keep.pdf'),
+    ('tenant-documents', 'lease/e4000000-0000-4000-8006-0000000000c1/signed-lease.pdf'),
+    ('maintenance-photos', v_mra || '/storage-live.jpg');
+end
+$$;
+
+set local role service_role;
+
+do $$
+declare
+  v_state text;
+  v_limits jsonb := '{}'::jsonb;
+  v_limit integer;
+begin
+  insert into replay_storage_claims
+  select 'first', c.id, c.bucket_id, c.object_path from public.claim_storage_object_deletions(10) c;
+  -- Claimed a moment ago: not taken again.
+  insert into replay_storage_claims
+  select 'backoff', c.id, c.bucket_id, c.object_path from public.claim_storage_object_deletions(10) c;
+  foreach v_limit in array array[0, 1001] loop
+    v_state := '00000';
+    begin
+      perform public.claim_storage_object_deletions(v_limit);
+    exception when others then
+      v_state := SQLSTATE;
+    end;
+    v_limits := v_limits || jsonb_build_object(v_limit::text, v_state);
+  end loop;
+  v_state := '00000';
+  begin
+    perform public.claim_storage_object_deletions(null);
+  exception when others then
+    v_state := SQLSTATE;
+  end;
+  v_limits := v_limits || jsonb_build_object('null', v_state);
+  perform set_config('replay.sq_limits', v_limits::text, true);
+end
+$$;
+
+reset role;
+
+do $$
+begin
+  -- Both claimed rows are due again.
+  update public.storage_object_deletions
+  set last_attempt_at = now() - interval '10 minutes';
+end
+$$;
+
+set local role service_role;
+
+do $$
+declare
+  v_one bigint := (select id from public.storage_object_deletions where object_path = 'claim/one.pdf');
+  v_two bigint := (select id from public.storage_object_deletions where object_path = 'claim/two.jpg');
+  v_state text := '00000';
+begin
+  insert into replay_storage_claims
+  select 'due', c.id, c.bucket_id, c.object_path from public.claim_storage_object_deletions(1) c;
+  begin
+    perform public.settle_storage_object_deletions(array[v_one], array[v_two], 'boom');
+  exception when others then
+    v_state := SQLSTATE;
+  end;
+  perform set_config('replay.sq_settle', v_state, true);
+end
+$$;
+
+reset role;
+
+do $$
+declare
+  v_limits jsonb := current_setting('replay.sq_limits', true)::jsonb;
+  v_error text;
+  v_blank text;
+begin
+  select last_error into v_error from public.storage_object_deletions where object_path = 'claim/two.jpg';
+  perform public.settle_storage_object_deletions(null,
+    array[(select id from public.storage_object_deletions where object_path = 'claim/two.jpg')], '   ');
+  select last_error into v_blank from public.storage_object_deletions where object_path = 'claim/two.jpg';
+
+  insert into replay_expenses values ('storage-claim', jsonb_build_object(
+    'first_count', (select count(*) from replay_storage_claims where round = 'first'),
+    'first_paths', (select string_agg(object_path, ',' order by object_path)
+                    from replay_storage_claims where round = 'first'),
+    'first_buckets_match', not exists (
+      select 1 from replay_storage_claims r
+      where r.round = 'first'
+        and (r.object_path, r.bucket_id) not in (('claim/one.pdf', 'tenant-documents'),
+                                                 ('claim/two.jpg', 'maintenance-photos'))),
+    'live_paths_left', (select count(*) from public.storage_object_deletions q
+                        where q.object_path not in ('claim/one.pdf', 'claim/two.jpg')),
+    'backoff_count', (select count(*) from replay_storage_claims where round = 'backoff'),
+    'due_count', (select count(*) from replay_storage_claims where round = 'due'),
+    'due_path', (select string_agg(object_path, ',') from replay_storage_claims where round = 'due'),
+    'limit_0', v_limits->>'0',
+    'limit_1001', v_limits->>'1001',
+    'limit_null', v_limits->>'null'));
+
+  insert into replay_expenses values ('storage-settle', jsonb_build_object(
+    'state', current_setting('replay.sq_settle', true),
+    'done_gone', not exists (select 1 from public.storage_object_deletions where object_path = 'claim/one.pdf'),
+    'failed_kept', exists (select 1 from public.storage_object_deletions where object_path = 'claim/two.jpg'),
+    'failed_attempts', (select attempts from public.storage_object_deletions where object_path = 'claim/two.jpg'),
+    'failed_error', v_error,
+    'blank_error', v_blank));
+end
+$$;
+
+-- -----------------------------------------------------------------------------
+-- M11, the invoker (as pg_cron runs it). pg_net only queues a request in
+-- net.http_request_queue, which its worker reads after commit; this
+-- transaction rolls back, so nothing is sent.
+-- -----------------------------------------------------------------------------
+do $$
+declare
+  v_url_seeded text := (select value from public.app_config where key = 'storage_cleanup.url');
+  v_secret     text := (select value from public.app_config where key = 'storage_cleanup.secret');
+  v_before     bigint;
+  v_blank_url  bigint;
+  v_set_url    bigint;
+  v_empty      bigint;
+  v_auth_ok    boolean;
+begin
+  -- The queue holds claim/two.jpg here.
+  select count(*) into v_before from net.http_request_queue;
+  perform public.invoke_storage_cleanup();
+  select count(*) - v_before into v_blank_url from net.http_request_queue;
+
+  update public.app_config set value = 'http://127.0.0.1:9/functions/v1/storage-cleanup'
+  where key = 'storage_cleanup.url';
+  select count(*) into v_before from net.http_request_queue;
+  perform public.invoke_storage_cleanup();
+  select count(*) - v_before into v_set_url from net.http_request_queue;
+  select coalesce(bool_and(r.headers->>'Authorization' = 'Bearer ' || v_secret
+                           and r.method = 'POST'
+                           and r.url = 'http://127.0.0.1:9/functions/v1/storage-cleanup'
+                           and r.timeout_milliseconds = 5000), false)
+  into v_auth_ok
+  from (select * from net.http_request_queue order by id desc limit 1) r;
+
+  delete from public.storage_object_deletions;
+  select count(*) into v_before from net.http_request_queue;
+  perform public.invoke_storage_cleanup();
+  select count(*) - v_before into v_empty from net.http_request_queue;
+
+  insert into replay_expenses values ('storage-invoke', jsonb_build_object(
+    'url_seeded_blank', v_url_seeded = '',
+    'secret_is_64_hex', v_secret ~ '^[0-9a-f]{64}$',
+    'blank_url_requests', v_blank_url,
+    'set_url_requests', v_set_url,
+    'request_is_bearer_post', v_auth_ok,
+    'empty_queue_requests', v_empty));
+end
+$$;
+
+-- -----------------------------------------------------------------------------
+-- M11, the catalog: the queue's access, the four triggers and the job
+-- -----------------------------------------------------------------------------
+insert into replay_expenses values ('storage-queue-access', jsonb_build_object(
+  'rls', (select c.relrowsecurity from pg_class c where c.oid = 'public.storage_object_deletions'::regclass),
+  'policies', (select count(*) from pg_policy p where p.polrelid = 'public.storage_object_deletions'::regclass),
+  'client_table_privileges', (
+    select count(*) from unnest(array['anon', 'authenticated']) r(role),
+      unnest(array['select', 'insert', 'update', 'delete', 'truncate', 'references', 'trigger']) p(priv)
+    where has_table_privilege(r.role, 'public.storage_object_deletions', p.priv)),
+  'client_sequence_privileges', (
+    select count(*) from unnest(array['anon', 'authenticated']) r(role),
+      unnest(array['usage', 'select', 'update']) p(priv)
+    where has_sequence_privilege(r.role, 'public.storage_object_deletions_id_seq', p.priv))));
+
+insert into replay_expenses values ('storage-queue-triggers', jsonb_build_object(
+  'statement_level_with_old_table', (
+    select string_agg(t.tgname || ' ' || c.relname || ' ' || p.proname, ', ' order by t.tgname)
+    from pg_trigger t
+    join pg_class c on c.oid = t.tgrelid
+    join pg_proc p on p.oid = t.tgfoid
+    where t.tgname in ('trg_documents_enqueue_deleted_files',
+                       'trg_maintenance_request_photos_enqueue_deleted_files',
+                       'trg_maintenance_requests_delete_documents',
+                       'trg_expenses_delete_documents')
+      and (t.tgtype & 1) = 0          -- FOR EACH STATEMENT
+      and (t.tgtype & 2) = 0          -- AFTER
+      and (t.tgtype & 8) = 8          -- DELETE
+      and t.tgoldtable is not null
+      and t.tgenabled = 'O')));
+
+insert into replay_expenses values ('storage-cleanup-job', coalesce((
+  select jsonb_build_object('schedule', j.schedule, 'command', j.command, 'active', j.active)
+  from cron.job j where j.jobname = 'storage-cleanup'),
+  jsonb_build_object('schedule', null, 'command', null, 'active', null)));
+
+-- -----------------------------------------------------------------------------
 -- The catalog (as postgres): EXECUTE on every new function
 -- -----------------------------------------------------------------------------
 insert into replay_expenses
@@ -2611,7 +3177,13 @@ from (values
   ('expenses_check_recurrence_writer', 'public.expenses_check_recurrence_writer()'),
   ('expense_recurrence_running', 'public.expense_recurrence_running(boolean,date,date)'),
   ('expense_recurrence_latest_entry_date', 'public.expense_recurrence_latest_entry_date(uuid,date,text,date)'),
-  ('get_expense_recurrence_bounds', 'public.get_expense_recurrence_bounds(uuid)')
+  ('get_expense_recurrence_bounds', 'public.get_expense_recurrence_bounds(uuid)'),
+  ('enqueue_deleted_document_files', 'public.enqueue_deleted_document_files()'),
+  ('enqueue_deleted_maintenance_photo_files', 'public.enqueue_deleted_maintenance_photo_files()'),
+  ('delete_documents_of_deleted_parents', 'public.delete_documents_of_deleted_parents()'),
+  ('claim_storage_object_deletions', 'public.claim_storage_object_deletions(integer)'),
+  ('settle_storage_object_deletions', 'public.settle_storage_object_deletions(bigint[],bigint[],text)'),
+  ('invoke_storage_cleanup', 'public.invoke_storage_cleanup()')
 ) as s(name, sig);
 
 -- -----------------------------------------------------------------------------

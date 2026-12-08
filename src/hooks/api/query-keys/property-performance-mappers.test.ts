@@ -332,6 +332,8 @@ describe("the property performance page's query", () => {
 			p_user_id: "owner-1",
 			p_timeframe: "30d",
 			p_today: TODAY,
+			p_keyset: true,
+			p_limit: 1000,
 		});
 		expect(data.metrics.rentReceived).toBe(2670.75);
 		expect(data.metrics.rentReceivedWindow).toEqual({

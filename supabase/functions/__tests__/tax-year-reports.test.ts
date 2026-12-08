@@ -38,12 +38,11 @@ import { sortExpenseCategoriesDesc } from "#components/reports/sections/year-end
 import { formatCurrency } from "#lib/utils/currency";
 import type { TaxDocumentsData } from "#types/financial-statements";
 import type { YearEndSummary } from "#types/reports";
-import { keysetPage } from "#test/mocks/paged-rpc";
+import { keysetAnswerTo, keysetPage } from "#test/mocks/paged-rpc";
 import { expenseCategoryLabel } from "../_shared/expense-categories";
 import type {
 	ReportCell,
 	RpcCall,
-	RpcPage,
 } from "../_shared/financial-analytics-report";
 import { readAllPagesOrEnd } from "../_shared/read-all-pages";
 import {
@@ -171,16 +170,8 @@ function answer(answers: RpcAnswers) {
 	};
 }
 
-/** PostgREST's answer to the loader's keyset page of `result`. */
-function keysetPageOf(result: RpcResult, page: RpcPage): RpcResult {
-	return keysetPage(result, {
-		...(page.afterId === null
-			? {}
-			: { after: { column: page.key, value: page.afterId } }),
-		order: page.key,
-		limit: page.limit,
-	});
-}
+/** The keyset arguments of a get_property_performance_analytics call. */
+const KEYSET_ARGS = ["p_keyset", "p_limit", "p_after_property_id"] as const;
 
 function queryClient(): QueryClient {
 	return new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -245,10 +236,9 @@ async function exported(
 }> {
 	const calls: RpcCall[] = [];
 	const load = await loadTaxYearSources(
-		(name, args, page) => {
+		(name, args) => {
 			calls.push({ name, args });
-			const result = answer(answers)(name, args);
-			return page ? result.then((r) => keysetPageOf(r, page)) : result;
+			return answer(answers)(name, args).then((r) => keysetAnswerTo(r, args));
 		},
 		reportType,
 		USER_ID,
@@ -285,8 +275,11 @@ async function exported(
 /** An amount as the pages print it (`formatCurrency`), back as a number. */
 const cents = (value: number) =>
 	Number(formatCurrency(value).replace(/[$,]/g, ""));
+/** A call as JSON with its arguments in name order, so the order sent is moot. */
+const callKey = (call: RpcCall) =>
+	JSON.stringify([call.name, Object.entries(call.args).sort()]);
 const distinct = (calls: readonly RpcCall[]) =>
-	[...new Set(calls.map((c) => JSON.stringify(c)))].sort();
+	[...new Set(calls.map(callKey))].sort();
 
 /** The year-end page's figures as rows, top to bottom. */
 function expectedYearEndRows(page: Screen): ReportCell[][] {
@@ -477,6 +470,8 @@ describe("tax-year reports hold their pages' figures", () => {
 					p_user_id: USER_ID,
 					p_timeframe: "2019-01-01..2019-12-31",
 					p_today: TODAY,
+					p_keyset: true,
+					p_limit: 1000,
 				},
 			},
 		]);
@@ -758,18 +753,30 @@ describe("the year-end export's By Property table", () => {
 		between: (pageIndex: number) => void = () => {},
 		deleted: RpcResult = { data: [], error: null },
 	) {
-		const pages: RpcPage[] = [];
+		const pages: Array<Readonly<Record<string, unknown>>> = [];
 		const deletedPages: Array<{ afterId: string | null; limit: number }> = [];
 		const load = await loadTaxYearSources(
-			async (name, args, page) => {
+			async (name, args) => {
 				if (name !== "get_property_performance_analytics") {
 					return answer(answers)(name, args);
 				}
-				if (!page) return { data: rows.slice(0, 100), error: null };
-				pages.push(page);
-				const answer_ = keysetPageOf(
+				// Only the RPC's keyset arguments page it: a call without them
+				// is answered with a short table, which the tests would see.
+				if (args["p_keyset"] !== true) {
+					return { data: rows.slice(0, 100), error: null };
+				}
+				const keyset = Object.fromEntries(
+					KEYSET_ARGS.flatMap((key) =>
+						key in args ? [[key, args[key]]] : [],
+					),
+				);
+				pages.push(keyset);
+				const answer_ = keysetAnswerTo(
 					{ data: rows.map((row) => ({ ...row })), error: null },
-					{ ...page, limit: Math.min(page.limit, 1000) },
+					{
+						...args,
+						p_limit: Math.min(Number(args["p_limit"] ?? 1000), 1000),
+					},
 				);
 				between(pages.length - 1);
 				return answer_;
@@ -780,7 +787,13 @@ describe("the year-end export's By Property table", () => {
 			TODAY,
 			async (page) => {
 				deletedPages.push(page);
-				return keysetPageOf(deleted, { key: "id", ...page });
+				return keysetPage(deleted, {
+					...(page.afterId === null
+						? {}
+						: { after: { column: "id", value: page.afterId } }),
+					order: "id",
+					limit: page.limit,
+				});
 			},
 			readAllPagesOrEnd,
 		);
@@ -807,8 +820,8 @@ describe("the year-end export's By Property table", () => {
 		expect(names).toHaveLength(1005);
 		expect(names.at(-1)).toBe("Lot 1004");
 		expect(pages).toEqual([
-			{ key: "property_id", afterId: null, limit: 1000 },
-			{ key: "property_id", afterId: "p0999", limit: 1000 },
+			{ p_keyset: true, p_limit: 1000 },
+			{ p_keyset: true, p_limit: 1000, p_after_property_id: "p0999" },
 		]);
 	});
 
@@ -846,8 +859,8 @@ describe("the year-end export's By Property table", () => {
 
 	it("fails the load on a property page out of id order, never a short table", async () => {
 		const load = await loadTaxYearSources(
-			async (name, args, page) => {
-				if (name !== "get_property_performance_analytics" || !page) {
+			async (name, args) => {
+				if (name !== "get_property_performance_analytics") {
 					return answer(answers)(name, args);
 				}
 				return { data: [...portfolio(2)].reverse(), error: null };

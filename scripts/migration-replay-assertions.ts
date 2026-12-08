@@ -749,6 +749,47 @@ const EVERY_PROPERTY_LISTED: Readonly<Record<string, number | string>> = {
 };
 
 /**
+ * The keyset pages (20261208125834), as export-report and generate-pdf read
+ * them: p_keyset with p_limit, then p_after_property_id set to each page's
+ * last id until a page is empty. Owner C's 101 properties come once each, in
+ * id order, and the same set as the default call: one a page (101 pages and
+ * the empty one) and fifty a page (50, 50, 1 and the empty one). Owner A's
+ * five tax-year rows (two soft-deleted properties with activity in 2025
+ * among them) read with p_keyset, in one page and one a page, equal the
+ * default call's, every column.
+ */
+const EXPECTED_KEYSET_PAGES: Readonly<
+	Record<string, Readonly<Record<string, number | boolean>>>
+> = {
+	owner_c_keyset_1: {
+		rows: 101,
+		distinct: 101,
+		calls: 102,
+		largest_page: 1,
+		last_page: 1,
+		in_id_order: true,
+		every_property_once: true,
+	},
+	owner_c_keyset_50: {
+		rows: 101,
+		distinct: 101,
+		calls: 4,
+		largest_page: 50,
+		last_page: 1,
+		in_id_order: true,
+		every_property_once: true,
+	},
+	owner_a_keyset: {
+		rows: 5,
+		one_page_matches_default: true,
+		one_a_page_matches_default: true,
+	},
+};
+
+/** What a cursor without p_keyset must raise: invalid_parameter_value. */
+const KEYSET_CURSOR_SQLSTATE = "22023";
+
+/**
  * Each owner's 2025 rent received and expenses, to the cent, from the year-end
  * summary and from its table. Owner A: 2750.50 + 750.00 + 333.00 (Gamma
  * Flats, deleted after the year) received, 200.25 + 100.00 + 12.00 (Echo
@@ -825,7 +866,9 @@ const BACKWARDS_RANGE_SQLSTATE = "22023";
  * checks every column of every row for the tax year, the trailing window and
  * the default, the window's edges, reversals, the owner scoping, soft-deleted
  * leases and properties, p_property_id, p_limit, a refused range, the guard
- * and the grants, against the fixture's seeded portfolio.
+ * and the grants, against the fixture's seeded portfolio; and, since
+ * 20261208125834, the keyset pages (each property once, by id, with the
+ * default call's figures) and the refused cursor without p_keyset.
  */
 export function assertPropertyPerformanceRentReceived(
 	raw: string,
@@ -923,6 +966,16 @@ export function assertPropertyPerformanceRentReceived(
 			);
 		}
 	}
+	for (const [label, page] of Object.entries(EXPECTED_KEYSET_PAGES)) {
+		collectMismatches(label, asJsonObject(printed[label]), page, problems);
+	}
+	if (
+		printed["keyset_cursor_without_keyset_sqlstate"] !== KEYSET_CURSOR_SQLSTATE
+	) {
+		problems.push(
+			`keyset_cursor_without_keyset_sqlstate: expected ${JSON.stringify(KEYSET_CURSOR_SQLSTATE)}, got ${JSON.stringify(printed["keyset_cursor_without_keyset_sqlstate"])}. A p_after_property_id without p_keyset must be refused, never ignored (20261208125834).`,
+		);
+	}
 	if (printed["backwards_range_sqlstate"] !== BACKWARDS_RANGE_SQLSTATE) {
 		problems.push(
 			`backwards_range_sqlstate: expected ${JSON.stringify(BACKWARDS_RANGE_SQLSTATE)}, got ${JSON.stringify(printed["backwards_range_sqlstate"])}. A range that starts after it ends (2025-12-31..2025-01-01) must be refused, not read as some other window.`,
@@ -943,7 +996,7 @@ export function assertPropertyPerformanceRentReceived(
 	}
 	return {
 		ok: true,
-		message: `get_property_performance_analytics reports rent received (owner A in 2025: Alpha Court 2750.50 received, 200.25 spent, 2550.25 net; Beta House 750.00, 100.00, 650.00; Gamma Flats, deleted, 333.00; Echo Barn, deleted, 12.00 spent; tying to the year-end summary's 3833.50 and 312.25; over ${trailingStart}/${today}: Alpha Court -79.75, Beta House 200.00, no deleted property; owner B 700.00 and 650.00, tying to the year-end summary's 1350.00 and 10.00), lists all 101 of owner C's properties, states each window, refuses a backwards range and another owner, and is executable by authenticated and service_role only; the ledger helpers by no client role`,
+		message: `get_property_performance_analytics reports rent received (owner A in 2025: Alpha Court 2750.50 received, 200.25 spent, 2550.25 net; Beta House 750.00, 100.00, 650.00; Gamma Flats, deleted, 333.00; Echo Barn, deleted, 12.00 spent; tying to the year-end summary's 3833.50 and 312.25; over ${trailingStart}/${today}: Alpha Court -79.75, Beta House 200.00, no deleted property; owner B 700.00 and 650.00, tying to the year-end summary's 1350.00 and 10.00), lists all 101 of owner C's properties, pages them by id with p_keyset (each once, one or fifty a page) with owner A's figures unchanged, states each window, refuses a backwards range, a cursor without p_keyset and another owner, and is executable by authenticated and service_role only; the ledger helpers by no client role`,
 	};
 }
 
@@ -2700,10 +2753,12 @@ function refusedExpenseWrite(
 
 /**
  * What scripts/migration-replay-expenses.sql prints for each label, on a chain
- * that carries the nine expense migrations (_expenses_any_property_cost,
+ * that carries the expense migrations (_expenses_any_property_cost,
  * _expense_recurrences, _expense_receipts, _expense_readers,
  * _expense_rule_safety, _expense_lifecycle_safety, _expense_invariants,
- * _expense_entry_date_guard, _expense_recurrence_bounds).
+ * _expense_entry_date_guard, _expense_recurrence_bounds,
+ * _expense_refusal_hints) and the storage cleanup queue
+ * (_storage_cleanup_queue).
  *
  * The refusals name the guard that must refuse: the BEFORE trigger
  * expenses_derive_and_check (its own messages, no constraint), the policy's
@@ -2829,12 +2884,44 @@ function refusedExpenseWrite(
  * expense_recurrence_last_date_before_entry with the entry's date (each as
  * YYYY-MM-DD).
  *
+ * The M11 cases (_storage_cleanup_queue): owner A deletes a document (its
+ * path queued once, never attempted), a document with a blank path (deleted,
+ * nothing queued), a photo (queued in maintenance-photos), and a maintenance request
+ * in one statement (its photo and expense cascade; its document and the
+ * expense's receipt are dropped by the delete triggers; all three files
+ * queued, another document of the owner kept); a document delete rolled back
+ * queues nothing. Every queued path has an object owned by A (the drainer
+ * removes with the service role, so the queue never trusts a client-written
+ * path): storage-queue-cross-owner, A's document row and A's photo row (on
+ * A's own request) naming owner B's objects queue nothing and B's objects
+ * stay; storage-queue-server-actor, a session with no user deleting a photo
+ * that names B's object and a server-written document (owner_user_id NULL)
+ * queues both (trusted); storage-queue-ownerless, objects with no owner
+ * recorded queue when the path resolves to A (storage_object_owner) or
+ * owner_id is A's, and not when it resolves to B or does not parse (the
+ * delete still succeeds); storage-queue-missing-object, a row with no
+ * object queues nothing. As service_role, storage-claim seeds a clean queue with two
+ * paths to remove and three a live document, lease and photo name again: the
+ * first claim returns the two, with their buckets, and drops the three; a
+ * second claim at once returns nothing (claimed a moment ago); once both are
+ * due again claim(1) returns the lower id; p_limit 0, 1001 and NULL are
+ * refused 22023. storage-settle deletes the done row and keeps the failed
+ * one with its error ("boom", and the default for a blank one).
+ * storage-invoke: the seeded URL is blank and the secret 64 hex characters;
+ * with a queue but no URL nothing is requested, with a URL one POST carrying
+ * Bearer <the secret> and a 5 s timeout, with an empty queue nothing.
+ * storage-queue-access: RLS on, no policy, no anon or authenticated
+ * privilege on the table or its sequence. storage-queue-triggers names the
+ * four AFTER DELETE FOR EACH STATEMENT triggers with an OLD TABLE, and
+ * storage-cleanup-job the job every 10 minutes.
+ *
  * Privileges as the replayed stack grants them (localDayExecute): service_role
  * is true on every new function because the local stack's default privileges
  * grant it and no migration revokes it. In production create_expense_recurrence,
  * get_expense_recurrence_bounds, the two M9 helpers and the trigger functions
  * carry no service_role grant; generate_recurring_expenses carries only
- * service_role's.
+ * service_role's, and of M11's functions only claim_storage_object_deletions
+ * and settle_storage_object_deletions carry it.
  */
 const EXPECTED_EXPENSES: Readonly<
 	Record<string, Readonly<Record<string, number | boolean | string | null>>>
@@ -3215,6 +3302,101 @@ const EXPECTED_EXPENSES: Readonly<
 	"privileges-expense_recurrence_running": localDayExecute(false),
 	"privileges-expense_recurrence_latest_entry_date": localDayExecute(false),
 	"privileges-get_expense_recurrence_bounds": localDayExecute(true),
+	"privileges-enqueue_deleted_document_files": localDayExecute(false),
+	"privileges-enqueue_deleted_maintenance_photo_files": localDayExecute(false),
+	"privileges-delete_documents_of_deleted_parents": localDayExecute(false),
+	"privileges-claim_storage_object_deletions": localDayExecute(false),
+	"privileges-settle_storage_object_deletions": localDayExecute(false),
+	"privileges-invoke_storage_cleanup": localDayExecute(false),
+	"storage-queue-document-delete": { state: "00000", deleted: 1, queued: 1 },
+	"storage-queue-blank-path": { state: "00000", deleted: 1 },
+	"storage-queue-photo-delete": { state: "00000", deleted: 1, queued: 1 },
+	"storage-queue-request-delete": {
+		state: "00000",
+		deleted: 1,
+		expenses_left: 0,
+		photos_left: 0,
+		documents_left: 0,
+		queued_request_document: 1,
+		queued_receipt: 1,
+		queued_photo: 1,
+		other_document_kept: true,
+	},
+	"storage-queue-cross-owner": {
+		document_state: "00000",
+		document_deleted: 1,
+		document_queued: 0,
+		document_object_kept: true,
+		photo_state: "00000",
+		photo_deleted: 1,
+		photo_queued: 0,
+		photo_object_kept: true,
+	},
+	"storage-queue-server-actor": {
+		actor_is_null: true,
+		photo_deleted: 1,
+		photo_queued: 1,
+		document_deleted: 1,
+		document_queued: 1,
+	},
+	"storage-queue-ownerless": {
+		state: "00000",
+		deleted: 4,
+		path_owner_is_actor_queued: 1,
+		path_owner_is_other_queued: 0,
+		owner_id_is_actor_queued: 1,
+		unparseable_path_queued: 0,
+	},
+	"storage-queue-missing-object": { state: "00000", deleted: 1, queued: 0 },
+	"storage-queue-rolled-back": {
+		rolled_back: true,
+		object_exists: true,
+		document_kept: true,
+		queued: 0,
+	},
+	"storage-claim": {
+		first_count: 2,
+		first_paths: "claim/one.pdf,claim/two.jpg",
+		first_buckets_match: true,
+		live_paths_left: 0,
+		backoff_count: 0,
+		due_count: 1,
+		due_path: "claim/one.pdf",
+		limit_0: "22023",
+		limit_1001: "22023",
+		limit_null: "22023",
+	},
+	"storage-settle": {
+		state: "00000",
+		done_gone: true,
+		failed_kept: true,
+		failed_attempts: 1,
+		failed_error: "boom",
+		blank_error: "storage remove failed",
+	},
+	"storage-invoke": {
+		url_seeded_blank: true,
+		secret_is_64_hex: true,
+		blank_url_requests: 0,
+		set_url_requests: 1,
+		request_is_bearer_post: true,
+		empty_queue_requests: 0,
+	},
+	"storage-queue-access": {
+		rls: true,
+		policies: 0,
+		client_table_privileges: 0,
+		client_sequence_privileges: 0,
+	},
+	"storage-queue-triggers": {
+		statement_level_with_old_table:
+			"trg_documents_enqueue_deleted_files documents enqueue_deleted_document_files, trg_expenses_delete_documents expenses delete_documents_of_deleted_parents, trg_maintenance_request_photos_enqueue_deleted_files maintenance_request_photos enqueue_deleted_maintenance_photo_files, trg_maintenance_requests_delete_documents maintenance_requests delete_documents_of_deleted_parents",
+	},
+	"storage-cleanup-job": {
+		schedule: "2-59/10 * * * *",
+		command: "select public.invoke_storage_cleanup()",
+		active: true,
+	},
 	"readers-once": {
 		state: "00000",
 		summary_total: 1305,
@@ -3318,12 +3500,12 @@ export function assertExpenses(raw: string): AssertionResult {
 	if (expensesMismatches.length > 0) {
 		return {
 			ok: false,
-			message: `the expense migrations do not behave as phase 66.4 requires (_expenses_any_property_cost, _expense_recurrences, _expense_receipts, _expense_readers, _expense_rule_safety, _expense_lifecycle_safety, _expense_invariants, _expense_entry_date_guard, _expense_recurrence_bounds). EXPECTED_EXPENSES in scripts/migration-replay-assertions.ts gives each case's outcome; fix the migration (or, if the fixture changed, both files together), not this check.\n${expensesMismatches.join("\n")}`,
+			message: `the expense migrations do not behave as phase 66.4 requires (_expenses_any_property_cost, _expense_recurrences, _expense_receipts, _expense_readers, _expense_rule_safety, _expense_lifecycle_safety, _expense_invariants, _expense_entry_date_guard, _expense_recurrence_bounds, _expense_refusal_hints, _storage_cleanup_queue). EXPECTED_EXPENSES in scripts/migration-replay-assertions.ts gives each case's outcome; fix the migration (or, if the fixture changed, both files together), not this check.\n${expensesMismatches.join("\n")}`,
 		};
 	}
 	return {
 		ok: true,
 		message:
-			"an authenticated owner records a property expense with no request, and the deployed client's maintenance insert is derived (owner, property, unit, category repairs); cross-owner properties, units and requests, a zero amount and an unknown category are refused by the guard meant for each; owner B can neither read, change, delete nor link to owner A's expenses, receipts or rules, and a lapsed owner is refused; a moved request moves its costs, a deleted unit keeps a whole-property cost, and a hard-deleted property takes its expenses and rules with it, and an expense or rule left without its property can still be updated but not moved to another owner's property; receipts upload under expense/<id>/ for the owner only, are charged to the owner and are cleaned up with their expense; recurrences clamp to the month's end, catch up to the owner's day within 12 months, generate when due for every owner (lapsed ones included) and never re-create a deleted entry; the client can neither insert a rule, change its schedule, restart it, extend an ended one nor run the generator; one failing rule is skipped and logged while every other rule generates; a moved unit moves its expenses and rules; soft deleting a property stops its rules for good, and so does soft or hard deleting a unit, while the generator skips and the rule check refuses a live rule on a soft-deleted unit; a default document category cannot be deleted, unmarked or renamed; a rule's last date cannot fall before an entry it added, an entry keeps the property and unit it was added at (moving only with its unit, clearing its unit only when the unit is deleted) and takes no maintenance request, and only the recurring expense itself links an entry to it, and an entry of a live rule never takes a date its rule still adds, no entry is ever dated after its rule's last date, whichever side moves, and the owner reads a rule's date limits from the same helpers the triggers refuse by; each reader counts a property expense once, maintenance spend not at all, and a lease only its unit's costs; every new function's EXECUTE grants are as written",
+			"an authenticated owner records a property expense with no request, and the deployed client's maintenance insert is derived (owner, property, unit, category repairs); cross-owner properties, units and requests, a zero amount and an unknown category are refused by the guard meant for each; owner B can neither read, change, delete nor link to owner A's expenses, receipts or rules, and a lapsed owner is refused; a moved request moves its costs, a deleted unit keeps a whole-property cost, and a hard-deleted property takes its expenses and rules with it, and an expense or rule left without its property can still be updated but not moved to another owner's property; receipts upload under expense/<id>/ for the owner only, are charged to the owner and are cleaned up with their expense; recurrences clamp to the month's end, catch up to the owner's day within 12 months, generate when due for every owner (lapsed ones included) and never re-create a deleted entry; the client can neither insert a rule, change its schedule, restart it, extend an ended one nor run the generator; one failing rule is skipped and logged while every other rule generates; a moved unit moves its expenses and rules; soft deleting a property stops its rules for good, and so does soft or hard deleting a unit, while the generator skips and the rule check refuses a live rule on a soft-deleted unit; a default document category cannot be deleted, unmarked or renamed; a rule's last date cannot fall before an entry it added, an entry keeps the property and unit it was added at (moving only with its unit, clearing its unit only when the unit is deleted) and takes no maintenance request, and only the recurring expense itself links an entry to it, and an entry of a live rule never takes a date its rule still adds, no entry is ever dated after its rule's last date, whichever side moves, and the owner reads a rule's date limits from the same helpers the triggers refuse by; each reader counts a property expense once, maintenance spend not at all, and a lease only its unit's costs; deleting a document or a photo queues its file only when the object exists and the deleting owner owns it (another owner's object, an unprovable owner, a missing object or a blank path queue nothing; a server actor is trusted), deleting a maintenance request drops its documents and its cascaded expenses' receipts and queues all three files in the one statement, and a rolled-back delete queues nothing; the storage-cleanup claim drops a path a live document, lease or photo names again, refuses a p_limit outside 1..1000 and does not retake a row it just claimed, the settle removes what was removed and records the error on the rest, the invoker sends nothing without a URL or a queue and otherwise one Bearer POST, and the queue is service_role only; every new function's EXECUTE grants are as written",
 	};
 }

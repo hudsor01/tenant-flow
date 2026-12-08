@@ -8,7 +8,9 @@
  * received. 20261110123116 lists every property; these callers page through
  * them in keyset pages on property_id until a page comes back short, then
  * sort by name and id (66.4-22 review cycle 4: offset pages over the name
- * order repeated or skipped a renamed property).
+ * order repeated or skipped a renamed property). The function pages itself
+ * (20261208125834): each page asks for p_keyset and p_limit, and each later
+ * one for p_after_property_id.
  */
 import { QueryClient } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -16,7 +18,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const { state } = vi.hoisted(() => ({
 	state: {
 		rows: [] as Record<string, unknown>[],
-		pages: [] as Array<{ after: string | null; order: string; limit: number }>,
+		pages: [] as Array<{ after: string | null; limit: unknown }>,
 		other: {} as Record<string, unknown>,
 		/** Runs after each page is read: a write landing between two reads. */
 		between: null as null | ((page: number) => void),
@@ -24,10 +26,10 @@ const { state } = vi.hoisted(() => ({
 }));
 
 /**
- * `supabase.rpc` over a server that caps a request at 1000 rows: awaited as
- * is, the property call returns what the body before returned (100 rows);
- * after .gt()/.order()/.limit() it returns that keyset page. Other RPCs answer from
- * `state.other`.
+ * `supabase.rpc` over a server that caps a request at 1000 rows: without
+ * p_keyset the property call returns what the body before returned (100
+ * rows); with it, that keyset page (the rows after p_after_property_id, by
+ * property_id, at most p_limit). Other RPCs answer from `state.other`.
  */
 vi.mock("#lib/supabase/client", async () => {
 	const { deletedPropertiesFrom } = await import(
@@ -36,52 +38,39 @@ vi.mock("#lib/supabase/client", async () => {
 	return {
 		createClient: () => ({
 			from: deletedPropertiesFrom(),
-			rpc: (name: string) => {
+			rpc: (name: string, args: Record<string, unknown>) => {
 				if (name !== "get_property_performance_analytics") {
 					return Promise.resolve({
 						data: state.other[name] ?? null,
 						error: null,
 					});
 				}
-				let after: string | null = null;
-				let order = "";
-				const first = Promise.resolve({
-					data: state.rows.slice(0, 100),
+				if (args["p_keyset"] !== true) {
+					return Promise.resolve({
+						data: state.rows.slice(0, 100),
+						error: null,
+					});
+				}
+				const cursor = args["p_after_property_id"];
+				const after = typeof cursor === "string" ? cursor : null;
+				const limit = args["p_limit"];
+				state.pages.push({ after, limit });
+				return Promise.resolve({
+					data: state.rows
+						.filter(
+							(row) => after === null || String(row["property_id"]) > after,
+						)
+						.sort((a, b) =>
+							String(a["property_id"]) < String(b["property_id"]) ? -1 : 1,
+						)
+						.slice(0, Math.min(Number(limit ?? 1000), 1000))
+						// A copy per answer, as a response is.
+						.map((row) => ({ ...row })),
 					error: null,
+				}).then((answer) => {
+					state.between?.(state.pages.length);
+					return answer;
 				});
-				const query = Object.assign(first, {
-					gt: (column: string, value: string) => {
-						if (column !== "property_id") throw new Error(column);
-						after = value;
-						return query;
-					},
-					order: (column: string) => {
-						order = column;
-						return query;
-					},
-					limit: (limit: number) => {
-						state.pages.push({ after, order, limit });
-						const cursor = after;
-						return Promise.resolve({
-							data: state.rows
-								.filter(
-									(row) =>
-										cursor === null || String(row["property_id"]) > cursor,
-								)
-								.sort((a, b) =>
-									String(a["property_id"]) < String(b["property_id"]) ? -1 : 1,
-								)
-								.slice(0, Math.min(limit, 1000))
-								// A copy per answer, as a response is.
-								.map((row) => ({ ...row })),
-							error: null,
-						}).then((answer) => {
-							state.between?.(state.pages.length);
-							return answer;
-						});
-					},
-				});
-				return query;
 			},
 		}),
 	};
@@ -125,8 +114,8 @@ describe("the year-end report's By Property table", () => {
 		expect(result.summary.byProperty).toHaveLength(1005);
 		expect(result.summary.byProperty.at(-1)?.propertyName).toBe("Lot 1004");
 		expect(state.pages).toEqual([
-			{ after: null, order: "property_id", limit: 1000 },
-			{ after: "p0999", order: "property_id", limit: 1000 },
+			{ after: null, limit: 1000 },
+			{ after: "p0999", limit: 1000 },
 		]);
 	});
 

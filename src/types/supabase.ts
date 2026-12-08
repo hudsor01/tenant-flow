@@ -2330,6 +2330,37 @@ export type Database = {
 				};
 				Relationships: [];
 			};
+			storage_object_deletions: {
+				Row: {
+					attempts: number;
+					bucket_id: string;
+					enqueued_at: string;
+					id: number;
+					last_attempt_at: string | null;
+					last_error: string | null;
+					object_path: string;
+				};
+				ComputedFields: never;
+				Insert: {
+					attempts?: number;
+					bucket_id: string;
+					enqueued_at?: string;
+					id?: never;
+					last_attempt_at?: string | null;
+					last_error?: string | null;
+					object_path: string;
+				};
+				Update: {
+					attempts?: number;
+					bucket_id?: string;
+					enqueued_at?: string;
+					id?: never;
+					last_attempt_at?: string | null;
+					last_error?: string | null;
+					object_path?: string;
+				};
+				Relationships: [];
+			};
 			stripe_webhook_events: {
 				Row: {
 					data: Json | null;
@@ -3311,6 +3342,14 @@ export type Database = {
 					isSetofReturn: true;
 				};
 			};
+			claim_storage_object_deletions: {
+				Args: { p_limit: number };
+				Returns: {
+					bucket_id: string;
+					id: number;
+					object_path: string;
+				}[];
+			};
 			cleanup_analytics_events: {
 				Args: Record<PropertyKey, never>;
 				Returns: undefined;
@@ -3671,6 +3710,8 @@ export type Database = {
 			get_owner_storage_usage: { Args: { p_owner: string }; Returns: number };
 			get_property_performance_analytics: {
 				Args: {
+					p_after_property_id?: string;
+					p_keyset?: boolean;
 					p_limit?: number;
 					p_property_id?: string;
 					p_timeframe?: string;
@@ -3799,6 +3840,10 @@ export type Database = {
 				Returns: Record<string, unknown>[];
 			};
 			invoke_send_lease_reminders: {
+				Args: Record<PropertyKey, never>;
+				Returns: undefined;
+			};
+			invoke_storage_cleanup: {
 				Args: Record<PropertyKey, never>;
 				Returns: undefined;
 			};
@@ -4031,6 +4076,10 @@ export type Database = {
 					p_disposition_reason?: string;
 					p_status: string;
 				};
+				Returns: undefined;
+			};
+			settle_storage_object_deletions: {
+				Args: { p_done: number[]; p_error: string; p_failed: number[] };
 				Returns: undefined;
 			};
 			sign_lease_with_token: {

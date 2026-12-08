@@ -145,7 +145,7 @@ export interface FinancialAnalyticsTable {
 
 export interface RpcCall {
 	readonly name: string;
-	readonly args: Readonly<Record<string, string | number>>;
+	readonly args: Readonly<Record<string, string | number | boolean>>;
 }
 
 /** The raw `data` of each of the four RPCs. */
@@ -195,22 +195,13 @@ function financialAnalyticsRpcCalls(
 }
 
 /**
- * One keyset page of a set-returning RPC (`readAllPages`), as
- * `supabase.rpc(...)[.gt(key, afterId)].order(key).limit(limit)` reads it:
- * the first `limit` rows whose `key` comes after `afterId` (every row when it
- * is null), by `key`. `key` is a column unique to a row and never changed.
+ * `supabase.rpc`, as the loaders need it. A paged read pages through the
+ * RPC's own arguments (get_property_performance_analytics' p_keyset and
+ * p_after_property_id), never through PostgREST filters over its output.
  */
-export interface RpcPage {
-	readonly key: string;
-	readonly afterId: string | null;
-	readonly limit: number;
-}
-
-/** `supabase.rpc`, as the loaders need it; `page` reads one page of a set. */
 export type RpcCaller = (
 	name: string,
-	args: Readonly<Record<string, string | number>>,
-	page?: RpcPage,
+	args: Readonly<Record<string, string | number | boolean>>,
 ) => PromiseLike<{ data: unknown; error: unknown }>;
 
 export type FinancialAnalyticsLoad =

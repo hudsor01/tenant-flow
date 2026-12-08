@@ -90,6 +90,8 @@ describe("the property portfolio report", () => {
 			p_user_id: "owner-1",
 			p_timeframe: "2025-01-01..2025-12-31",
 			p_today: TODAY,
+			p_keyset: true,
+			p_limit: 1000,
 		});
 		expect(mockRpc).toHaveBeenCalledWith("get_occupancy_trends_optimized", {
 			p_owner_id: "owner-1",
@@ -266,6 +268,8 @@ describe("the tax preparation report", () => {
 			p_user_id: "owner-1",
 			p_timeframe: "2025-01-01..2025-12-31",
 			p_today: TODAY,
+			p_keyset: true,
+			p_limit: 1000,
 		});
 		expect(mockRpc).toHaveBeenCalledWith("get_expense_summary", {
 			p_user_id: "owner-1",

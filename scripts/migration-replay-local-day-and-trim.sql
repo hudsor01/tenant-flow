@@ -207,7 +207,9 @@ from (values
   ('get_revenue_trends_optimized', 'public.get_revenue_trends_optimized(uuid,integer,date)'),
   ('get_occupancy_trends_optimized', 'public.get_occupancy_trends_optimized(uuid,integer,date)'),
   ('get_maintenance_analytics', 'public.get_maintenance_analytics(uuid,date)'),
-  ('get_property_performance_analytics', 'public.get_property_performance_analytics(uuid,uuid,text,integer,date)'),
+  -- 20261208125834 replaced the p_today signature with one that adds the
+  -- keyset arguments; its grants are the p_today one's.
+  ('get_property_performance_analytics', 'public.get_property_performance_analytics(uuid,uuid,text,integer,date,boolean,uuid)'),
   ('get_collection_rate', 'public.get_collection_rate(uuid,date,date)'),
   ('get_lease_ledger_summary', 'public.get_lease_ledger_summary(uuid,date)'),
   ('reverse_charge', 'public.reverse_charge(uuid,date)'),
@@ -234,6 +236,7 @@ from (values
   ('public.get_occupancy_trends_optimized(uuid,integer)'),
   ('public.get_maintenance_analytics(uuid)'),
   ('public.get_property_performance_analytics(uuid,uuid,text,integer)'),
+  ('public.get_property_performance_analytics(uuid,uuid,text,integer,date)'),
   ('public.get_collection_rate(uuid,date)'),
   ('public.get_lease_ledger_summary(uuid)'),
   ('public.reverse_charge(uuid)'),

@@ -87,32 +87,31 @@ const ANSWERS: Record<string, { data: unknown; error: unknown }> = {
 };
 
 /**
- * PostgREST's keyset page of an RPC answer: rows whose `.gt()` column comes
- * after the cursor, by the `.order()` column, at most `.limit()` (the
- * year-end reports page the property rows this way, `readAllPagesOrEnd`).
+ * get_property_performance_analytics' answer to its keyset arguments
+ * (20261208125834), which the year-end reports page the property rows with
+ * (`readAllPagesOrEnd`): with p_keyset, the rows after p_after_property_id
+ * (all when it is absent), by property_id, at most p_limit. Any other call
+ * gets its answer as it is.
  */
 function keysetAnswer(
-	answer: Promise<{ data: unknown; error: unknown }>,
-	page: { after?: [string, string]; order?: string; limit: number },
-): Promise<{ data: unknown; error: unknown }> {
-	return answer.then((result) => {
-		if (result.error || !Array.isArray(result.data)) return result;
-		const value = (row: unknown, column: string) =>
-			typeof row === "object" && row !== null
-				? String(Reflect.get(row, column) ?? "")
-				: "";
-		const { after, order } = page;
-		const rows = result.data
-			.filter((row) => !after || value(row, after[0]) > after[1])
-			.sort((a, b) => {
-				if (!order) return 0;
-				const x = value(a, order);
-				const y = value(b, order);
-				return x === y ? 0 : x < y ? -1 : 1;
-			})
-			.slice(0, page.limit);
-		return { ...result, data: rows };
-	});
+	answer: { data: unknown; error: unknown },
+	args: unknown,
+): { data: unknown; error: unknown } {
+	const arg = (key: string) =>
+		args && typeof args === "object" ? Reflect.get(args, key) : undefined;
+	if (arg("p_keyset") !== true) return answer;
+	if (answer.error || !Array.isArray(answer.data)) return answer;
+	const id = (row: unknown) =>
+		typeof row === "object" && row !== null
+			? String(Reflect.get(row, "property_id") ?? "")
+			: "";
+	const after = arg("p_after_property_id");
+	const limit = arg("p_limit");
+	const rows = answer.data
+		.filter((row) => typeof after !== "string" || id(row) > after)
+		.sort((a, b) => (id(a) === id(b) ? 0 : id(a) < id(b) ? -1 : 1))
+		.slice(0, typeof limit === "number" ? limit : Infinity);
+	return { ...answer, data: rows };
 }
 
 function makeClient(
@@ -164,31 +163,21 @@ function makeClient(
 			rpcs.push(name);
 			calls.push({ name, args });
 			// An answer keyed by the as-of date first (the tax-year reports read
-			// the ledger as of two), then by name. Awaitable, and after
-			// .gt()/.order()/.limit() as well: the year-end reports read the
-			// property rows in keyset pages, and a fixture of fewer than a page
-			// is read in one.
+			// the ledger as of two), then by name. The year-end reports read the
+			// property rows in keyset pages through the RPC's own arguments (no
+			// PostgREST filter: this builder has none), and a fixture of fewer
+			// than a page is read in one.
 			const asOf =
 				args && typeof args === "object" && "end_date_param" in args
 					? String(args.end_date_param)
 					: "";
-			const answer = Promise.resolve(
-				rpc[`${name}@${asOf}`] ??
-					rpc[name] ?? { data: null, error: { message: `no ${name}` } },
+			return Promise.resolve(
+				keysetAnswer(
+					rpc[`${name}@${asOf}`] ??
+						rpc[name] ?? { data: null, error: { message: `no ${name}` } },
+					args,
+				),
 			);
-			const page: { after?: [string, string]; order?: string } = {};
-			const query = Object.assign(answer, {
-				gt: (column: string, value: string) => {
-					page.after = [column, value];
-					return query;
-				},
-				order: (column: string) => {
-					page.order = column;
-					return query;
-				},
-				limit: (limit: number) => keysetAnswer(answer, { ...page, limit }),
-			});
-			return query;
 		},
 	});
 	return { client, rpcs, calls };

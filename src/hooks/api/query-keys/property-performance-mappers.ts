@@ -44,8 +44,10 @@ type PerformanceRow =
  * property_id (`readAllPages`), then sorts by name and id
  * (`comparePropertyPerformanceRows`, which the exports sort with too). Offset
  * pages over the name order repeated or skipped a row when a property was
- * renamed, added or deleted between two reads (66.4-22 review cycle 4). Its
- * first error ends the read.
+ * renamed, added or deleted between two reads (66.4-22 review cycle 4). The
+ * function pages itself (20261208125834): each request asks for p_keyset and
+ * max-rows rows, and each later page adds p_after_property_id, so a page
+ * computes only the properties it returns. Its first error ends the read.
  */
 export async function fetchEveryPropertyPerformanceRow(args: {
 	p_user_id: string;
@@ -57,11 +59,17 @@ export async function fetchEveryPropertyPerformanceRow(args: {
 > {
 	const supabase = createClient();
 	const read = await readAllPagesOrEnd(async (afterId) => {
-		const query = supabase.rpc("get_property_performance_analytics", args);
-		const after = afterId === null ? query : query.gt("property_id", afterId);
-		const { data, error } = await after
-			.order("property_id")
-			.limit(POSTGREST_MAX_ROWS);
+		const { data, error } = await supabase.rpc(
+			"get_property_performance_analytics",
+			{
+				p_user_id: args.p_user_id,
+				p_timeframe: args.p_timeframe,
+				p_today: args.p_today,
+				p_keyset: true,
+				p_limit: POSTGREST_MAX_ROWS,
+				...(afterId === null ? {} : { p_after_property_id: afterId }),
+			},
+		);
 		if (error) return { end: error };
 		return { rows: (data ?? []).map((row) => ({ id: row.property_id, row })) };
 	});

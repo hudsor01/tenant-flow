@@ -504,6 +504,8 @@ describe("useYearEndSummary", () => {
 			p_user_id: "user-1",
 			p_timeframe: "2024-01-01..2024-12-31",
 			p_today: TODAY,
+			p_keyset: true,
+			p_limit: 1000,
 		});
 		expect(mockRpc).toHaveBeenCalledWith("get_expense_summary", {
 			p_user_id: "user-1",
@@ -617,6 +619,8 @@ describe("reportAnalyticsQueries.properties", () => {
 			p_user_id: "user-1",
 			p_timeframe: "2024-01-01..2024-12-31",
 			p_today: TODAY,
+			p_keyset: true,
+			p_limit: 1000,
 		});
 	});
 
@@ -682,6 +686,8 @@ describe("reportAnalyticsQueries.properties", () => {
 			p_user_id: "user-1",
 			p_timeframe: "30d",
 			p_today: TODAY,
+			p_keyset: true,
+			p_limit: 1000,
 		});
 	});
 
