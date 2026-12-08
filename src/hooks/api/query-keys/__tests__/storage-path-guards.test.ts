@@ -252,7 +252,7 @@ describe("single operations refuse a path that fails the check", () => {
 		expect(removeMock).not.toHaveBeenCalled();
 	});
 
-	it("documentMutations.delete drops the row, never removes the path, and logs the orphan", async () => {
+	it("documentMutations.delete drops the row, never removes the path, and logs the queued file", async () => {
 		supabaseFromMock.mockReturnValue(
 			createQueryChain({ data: [{ id: "doc-1" }] }),
 		);
@@ -269,7 +269,7 @@ describe("single operations refuse a path that fails the check", () => {
 		expect(supabaseFromMock).toHaveBeenCalledWith("documents");
 		expect(removeMock).not.toHaveBeenCalled();
 		expect(loggerWarnMock).toHaveBeenCalledWith(
-			"Storage remove failed after DB delete; blob is now orphaned",
+			"Storage remove failed after DB delete; the file is queued for storage-cleanup",
 			expect.objectContaining({ path: UNSAFE_PATH }),
 		);
 	});

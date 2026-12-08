@@ -14,10 +14,7 @@ import {
 	useMutation,
 	useQueryClient,
 } from "@tanstack/react-query";
-import {
-	createMutationCallbacks,
-	sendsChange,
-} from "#hooks/create-mutation-callbacks";
+import { createMutationCallbacks } from "#hooks/create-mutation-callbacks";
 import { documentQueries } from "./query-keys/document-keys";
 import type { MaintenanceUpdateMutationVariables } from "./query-keys/maintenance-keys";
 // Import query keys from separate file to avoid circular dependency
@@ -36,27 +33,24 @@ export type { MaintenanceUpdateMutationVariables } from "./query-keys/maintenanc
 /**
  * What a request update refreshes. Every update changes the lists, the stats
  * and the dashboard; a status change writes a status-history row (the vendor
- * trigger's too), which the request's timeline reads. One that changes
- * `unit_id` moves the request's expenses to that unit and its property
+ * trigger's too), which the request's timeline reads. One that sends
+ * `unit_id` may move the request's expenses to that unit and its property
  * (`trg_maintenance_unit_to_expenses`), so every expense reader too
- * (`expenseFanout`). The edit form sends its whole payload; the unit is
- * compared with the request as cached before the write (`capture`, the
- * detail the form was loaded from; with none, a sent unit counts as a
- * change).
+ * (`expenseFanout`). A sent unit counts as a change: the edit form sends its
+ * whole payload, and only the database knows the old value (a cached row can
+ * be stale, from another tab or the persisted cache), so the refresh errs
+ * toward too much, never too little.
  */
-function maintenanceUpdateInvalidation(
-	{ data }: MaintenanceUpdateMutationVariables,
-	before: MaintenanceDetailRow | undefined,
-): ReadonlyArray<readonly unknown[]> {
+function maintenanceUpdateInvalidation({
+	data,
+}: MaintenanceUpdateMutationVariables): ReadonlyArray<readonly unknown[]> {
 	const base = [
 		maintenanceQueries.lists(),
 		maintenanceQueries.stats().queryKey,
 		maintenanceQueries.statusHistories(),
 		ownerDashboardKeys.all,
 	];
-	return sendsChange(data.unit_id, before?.unit_id)
-		? [...base, ...expenseFanout()]
-		: base;
+	return data.unit_id !== undefined ? [...base, ...expenseFanout()] : base;
 }
 
 /** The update callbacks both request update hooks share, by toast. */
@@ -67,11 +61,8 @@ function maintenanceUpdateCallbacks(
 ) {
 	return createMutationCallbacks<
 		MaintenanceDetailRow,
-		MaintenanceUpdateMutationVariables,
-		MaintenanceDetailRow | undefined
+		MaintenanceUpdateMutationVariables
 	>(queryClient, {
-		capture: (client, { id }) =>
-			client.getQueryData(maintenanceQueries.detail(id).queryKey),
 		invalidate: maintenanceUpdateInvalidation,
 		updateDetail: (request) => ({
 			queryKey: maintenanceQueries.detail(request.id).queryKey,
@@ -123,12 +114,14 @@ function requestQueryKeys(id: string): ReadonlyArray<readonly unknown[]> {
  * reader refreshes too (`expenseFanout`). The deleted request's own queries
  * are removed first (`removeDetail` runs before the invalidation), so the
  * fan-out's `maintenanceQueries.expenseCards()` does not refetch its
- * Expenses card (66.4-22 review cycle 4). The request's files go first: its
- * photos, its documents and its expenses' receipts are removed and their
- * documents rows dropped (`removeRequestFiles`, 66.4-22 review cycle 7), so
- * every document list and the vault (`documentQueries.all()`) and the
- * storage usage (`usageKeys.storage()`) refresh as well. The detail page and
- * the table's row action both delete through this hook.
+ * Expenses card (66.4-22 review cycle 4). The delete triggers drop the
+ * documents rows of the request and of its expenses in the same transaction
+ * (66.4-22 review cycle 8), so every document list and the vault
+ * (`documentQueries.all()`) refresh as well. Each dropped document and photo
+ * queues its file, and the storage-cleanup function removes the files within
+ * minutes; the storage usage (`usageKeys.storage()`) counts files, so it
+ * shows the freed space once they are gone. The detail page and the table's
+ * row action both delete through this hook.
  */
 export function useDeleteMaintenanceRequest() {
 	const queryClient = useQueryClient();

@@ -30,7 +30,7 @@ import { tenantQueries } from "#hooks/api/query-keys/tenant-keys";
 import { tenantMutations } from "#hooks/api/query-keys/tenant-mutation-options";
 import { unitMutations, unitQueries } from "#hooks/api/query-keys/unit-keys";
 import { setQueryClientRef } from "#lib/supabase/get-cached-user";
-import { enableMswServer } from "#test/mocks/msw/server";
+import { enableMswServer, server } from "#test/mocks/msw/server";
 import {
 	DEFAULT_LEASE,
 	DEFAULT_MAINTENANCE_REQUEST,
@@ -117,10 +117,23 @@ describe("the maintenance MSW handlers against the maintenance mappers", () => {
 		});
 	});
 
-	it("answer a delete with no row", async () => {
-		await expect(
-			maintenanceMutations.delete().mutationFn?.("maintenance-1", context),
-		).resolves.toBeUndefined();
+	it("answer a delete with no row, the request's DELETE its only request", async () => {
+		const sent: string[] = [];
+		const record = ({ request }: { request: Request }) => {
+			const url = new URL(request.url);
+			sent.push(`${request.method} ${url.pathname}${url.search}`);
+		};
+		server.events.on("request:start", record);
+		try {
+			await expect(
+				maintenanceMutations.delete().mutationFn?.("maintenance-1", context),
+			).resolves.toBeUndefined();
+		} finally {
+			server.events.removeListener("request:start", record);
+		}
+		expect(sent).toEqual([
+			"DELETE /rest/v1/maintenance_requests?id=eq.maintenance-1",
+		]);
 	});
 });
 

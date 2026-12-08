@@ -344,9 +344,9 @@ export const documentMutations = {
 				// DB-first delete. If RLS blocks the row (zero affected rows)
 				// we abort before touching storage, so the user can retry or
 				// get help without having a broken preview of a deleted blob.
-				// If storage remove fails AFTER a successful DB delete, the
-				// orphan-cleanup cron eventually GCs the blob (per the
-				// cleanup_orphan_documents function scope).
+				// Deleting the row queues its file (storage_object_deletions),
+				// and the storage-cleanup function removes it within minutes,
+				// so a storage remove that fails here leaves no file behind.
 				const { data: deletedRows, error: dbError } = await supabase
 					.from("documents")
 					.delete()
@@ -368,11 +368,11 @@ export const documentMutations = {
 						.remove([requireSafeStorageObjectPath(storagePath)]);
 					if (storageError) throw storageError;
 				} catch (storageError) {
-					// DB row is gone; orphaned blob now — log for operator
-					// visibility but don't surface to the user (the row is
-					// already gone from their view).
+					// DB row is gone and its file is queued for storage-cleanup;
+					// log for operator visibility but don't surface to the user
+					// (the row is already gone from their view).
 					logger.warn(
-						"Storage remove failed after DB delete; blob is now orphaned",
+						"Storage remove failed after DB delete; the file is queued for storage-cleanup",
 						{
 							path: storagePath,
 							error: storageError,

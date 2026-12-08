@@ -37,17 +37,27 @@
  *      owner RPC that reads the caller's rule only; its two helpers carry no
  *      client grant and are not exposed as RPCs worth probing: their callers
  *      are SECURITY DEFINER.)
+ *   - the Phase 66.4 `_storage_cleanup_queue` migration (M11)
+ *     (revoke all FROM PUBLIC, anon and authenticated on
+ *      `claim_storage_object_deletions` and `settle_storage_object_deletions`,
+ *      granting service_role only -- the storage-cleanup Edge Function's
+ *      claim and settle, which read and delete the queue of every owner's
+ *      file paths; and on `invoke_storage_cleanup`, the cron's caller, with no
+ *      grant at all. Its three trigger functions carry no client grant and
+ *      PostgREST cannot call a trigger function.)
  *
  * Four contracts pinned here:
  *
- *   1. ANON cannot reach any of the 27 revoked functions (incl. is_admin after
- *      pass 3, and the three Phase 66.4 recurrence functions). PostgREST surfaces a revoked EXECUTE as 42501 in current
+ *   1. ANON cannot reach any of the 30 revoked functions (incl. is_admin after
+ *      pass 3, the three Phase 66.4 recurrence functions and the three
+ *      storage-cleanup functions). PostgREST surfaces a revoked EXECUTE as 42501 in current
  *      versions; older variants returned 42883 / PGRST202. Accept any of the
  *      three so the test pins "function is unreachable from anon", not a code.
  *
  *   2. AUTHENTICATED cannot reach the two IDOR functions
  *      (`confirm_lease_subscription`, `get_user_plan_limits`), the two rate-limit
- *      functions, or `generate_recurring_expenses`. Same code set.
+ *      functions, `generate_recurring_expenses`, or the three storage-cleanup
+ *      functions. Same code set.
  *
  *   3. `is_admin()` remains executable by AUTHENTICATED (the RLS policy
  *      contract -- 6 {authenticated}-scoped policies call it) and returns false
@@ -148,8 +158,8 @@ function firstRowAllowed(data: unknown): unknown {
 }
 
 /**
- * Functions revoked from anon (27 total: 2 IDOR + 19 defense-in-depth + is_admin
- * via pass 3 + 2 rate-limit + 3 recurring-expense).
+ * Functions revoked from anon (30 total: 2 IDOR + 19 defense-in-depth + is_admin
+ * via pass 3 + 2 rate-limit + 3 recurring-expense + 3 storage-cleanup).
  */
 const REVOKED_FROM_ANON: Array<{
 	name: string;
@@ -274,6 +284,15 @@ const REVOKED_FROM_ANON: Array<{
 		name: "get_expense_recurrence_bounds",
 		args: { p_recurrence_id: "00000000-0000-0000-0000-000000000000" },
 	},
+	// Phase 66.4 M11. Argument names must match the migration's parameter
+	// names exactly; the existence control at the bottom of this file pins
+	// claim's, and settle's resolve only with all three.
+	{ name: "claim_storage_object_deletions", args: { p_limit: 1 } },
+	{
+		name: "settle_storage_object_deletions",
+		args: { p_done: [], p_failed: [], p_error: null },
+	},
+	{ name: "invoke_storage_cleanup" },
 ];
 
 // Pass 3 also revoked `log_lease_signature_activity` FROM PUBLIC, but it was
@@ -285,8 +304,8 @@ const REVOKED_FROM_ANON: Array<{
 
 /**
  * Functions also revoked from authenticated (the two IDOR fixes, the two
- * Phase 66.1 rate-limit functions, and the Phase 66.4 recurring-expense
- * generator).
+ * Phase 66.1 rate-limit functions, the Phase 66.4 recurring-expense
+ * generator, and the Phase 66.4 storage-cleanup claim, settle and invoker).
  *
  * The rate-limit pair is revoked from `authenticated` as well as `anon`
  * because an owner session reaching a limiter it can call at will is the same
@@ -317,6 +336,15 @@ const REVOKED_FROM_AUTHENTICATED: Array<{
 	},
 	{ name: "cleanup_rate_limit_counters" },
 	{ name: "generate_recurring_expenses" },
+	// Phase 66.4 M11. Argument names must match the migration's parameter
+	// names exactly; the existence control at the bottom of this file pins
+	// claim's, and settle's resolve only with all three.
+	{ name: "claim_storage_object_deletions", args: { p_limit: 1 } },
+	{
+		name: "settle_storage_object_deletions",
+		args: { p_done: [], p_failed: [], p_error: null },
+	},
+	{ name: "invoke_storage_cleanup" },
 ];
 
 /**
@@ -368,7 +396,7 @@ describe("anon-EXEC SECURITY DEFINER lockdown", () => {
 		}
 	});
 
-	describe("authenticated cannot reach the IDOR + rate-limit functions", () => {
+	describe("authenticated cannot reach the IDOR, rate-limit and service-role-only functions", () => {
 		for (const fn of REVOKED_FROM_AUTHENTICATED) {
 			it(`${fn.name}: authenticated REVOKE'd`, async () => {
 				const { error } = fn.args
@@ -572,6 +600,48 @@ describe("anon-EXEC SECURITY DEFINER lockdown", () => {
 				);
 				expect(error).toBeNull();
 				expect(typeof data).toBe("number");
+			});
+		},
+	);
+
+	// -----------------------------------------------------------------------
+	// 66.4 M11 POSITIVE CONTROL for the three storage-cleanup revokes above,
+	// for the same reason as RATE-02: PGRST202 (absent function, or drifted
+	// argument names) is in REVOKED_CODES. None of these calls writes: claim
+	// refuses p_limit 0 before it reads the queue, settle with no ids changes
+	// nothing, and the invoker carries no grant at all.
+	// -----------------------------------------------------------------------
+	describe.skipIf(rateLimitControlSkipReason)(
+		"66.4 positive control: the storage-cleanup functions exist and resolve",
+		() => {
+			let serviceClient: SupabaseClient;
+
+			beforeAll(() => {
+				serviceClient = createClient(SUPABASE_URL!, SERVICE_ROLE_KEY!, {
+					auth: { persistSession: false, autoRefreshToken: false },
+				});
+			});
+
+			it("claim_storage_object_deletions: service_role reaches the body (22023 on p_limit 0)", async () => {
+				const { data, error } = await serviceClient.rpc(
+					"claim_storage_object_deletions",
+					{ p_limit: 0 },
+				);
+				expect(data).toBeNull();
+				expect(error?.code).toBe("22023");
+			});
+
+			it("settle_storage_object_deletions: service_role reaches it with nothing to settle", async () => {
+				const { error } = await serviceClient.rpc(
+					"settle_storage_object_deletions",
+					{ p_done: [], p_failed: [], p_error: null },
+				);
+				expect(error).toBeNull();
+			});
+
+			it("invoke_storage_cleanup: resolves, and not even service_role may call it (42501)", async () => {
+				const { error } = await serviceClient.rpc("invoke_storage_cleanup");
+				expect(error?.code).toBe("42501");
 			});
 		},
 	);

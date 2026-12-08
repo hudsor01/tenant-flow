@@ -3,8 +3,13 @@
  * request with its own PostgREST call and refreshed only the maintenance
  * lists, stats and dashboard, while the request's expenses cascade with it.
  * It now deletes through useDeleteMaintenanceRequest, the detail page's hook,
- * which refreshes every expense reader (expense-invalidation.test.tsx).
+ * which refreshes every expense reader (expense-invalidation.test.tsx). The
+ * delete is the request's DELETE alone (66.4-22 review cycle 8): the database
+ * drops the request's documents and queues every file, so the client reads no
+ * other table and touches no file.
  */
+
+import { QueryClient } from "@tanstack/react-query";
 import {
 	flexRender,
 	getCoreRowModel,
@@ -13,11 +18,19 @@ import {
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
+import { maintenanceMutations } from "#hooks/api/query-keys/maintenance-keys";
 import type { MaintenanceListRow } from "#hooks/api/query-keys/maintenance-mappers";
+import { createQueryChain } from "#test/mocks/supabase-query-mock";
 
 const mocks = vi.hoisted(() => ({
-	mutateAsync: vi.fn(async (_id: string) => undefined),
+	mutateAsync: vi.fn(async (_id: string): Promise<void> => undefined),
 	toastSuccess: vi.fn(),
+	from: vi.fn(),
+}));
+
+// No Storage API: a file removal would reject the delete.
+vi.mock("#lib/supabase/client", () => ({
+	createClient: () => ({ from: mocks.from }),
 }));
 
 vi.mock("#hooks/api/use-maintenance", () => ({
@@ -78,6 +91,14 @@ function ActionsCell() {
 
 describe("the maintenance table's row Delete", () => {
 	it("deletes through useDeleteMaintenanceRequest, after the confirmation", async () => {
+		const chain = createQueryChain({ data: null, error: null });
+		mocks.from.mockReturnValue(chain);
+		// The hook's own delete, against this file's client.
+		mocks.mutateAsync.mockImplementation(async (id: string) => {
+			await maintenanceMutations
+				.delete()
+				.mutationFn?.(id, { client: new QueryClient(), meta: undefined });
+		});
 		const user = userEvent.setup();
 		render(<ActionsCell />);
 
@@ -96,5 +117,9 @@ describe("the maintenance table's row Delete", () => {
 		await waitFor(() =>
 			expect(mocks.toastSuccess).toHaveBeenCalledWith("Request deleted"),
 		);
+		// The request's DELETE is the only database call the delete made.
+		expect(mocks.from.mock.calls).toEqual([["maintenance_requests"]]);
+		expect(chain.delete).toHaveBeenCalledTimes(1);
+		expect(chain.eq).toHaveBeenCalledExactlyOnceWith("id", REQUEST.id);
 	});
 });

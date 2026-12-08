@@ -375,128 +375,6 @@ export interface MaintenanceUpdateMutationVariables {
 	version?: number;
 }
 
-/** The private bucket of every document, a receipt included. */
-const DOCUMENTS_BUCKET = "tenant-documents";
-
-/** The bucket of a request's photos. */
-const PHOTOS_BUCKET = "maintenance-photos";
-
-/** Ids per `.in()` filter, which travels in the URL: 100 uuids, ~3.7 KB. */
-const IN_FILTER_CHUNK = 100;
-
-/** Paths per Storage `remove` call, its bulk limit. */
-const STORAGE_REMOVE_CHUNK = 1000;
-
-function chunks<T>(items: readonly T[], size: number): T[][] {
-	const out: T[][] = [];
-	for (let i = 0; i < items.length; i += size) {
-		out.push(items.slice(i, i + size));
-	}
-	return out;
-}
-
-type SupabaseBrowserClient = ReturnType<typeof createClient>;
-
-/**
- * Every file a request holds (66.4-22 review cycle 7): its photos, its
- * documents and the receipts of each of its expenses, a soft-deleted one
- * included. Deleting the request cascades the photo and expense rows, and
- * the nightly cleanup_orphan_documents drops the documents rows, but neither
- * can delete a file: Postgres refuses a DELETE on storage.objects
- * (storage.protect_delete), so only the Storage API removes one, and its
- * policies key each file on its parent row (the request for a photo or a
- * request document, the expense for a receipt). Once the request is gone no
- * one can read or remove them, and the owner's storage usage keeps counting
- * them. So the files go first, while their parents exist.
- */
-async function removeRequestFiles(
-	supabase: SupabaseBrowserClient,
-	requestId: string,
-): Promise<void> {
-	const expenseIds = (
-		await readAllPages(async (afterId) => {
-			let q = supabase
-				.from("expenses")
-				.select("id")
-				.eq("maintenance_request_id", requestId);
-			if (afterId !== null) q = q.gt("id", afterId);
-			const { data, error } = await q
-				.order("id", { ascending: true })
-				.limit(POSTGREST_MAX_ROWS);
-			if (error) handlePostgrestError(error, "expenses");
-			return data ?? [];
-		})
-	).map((row) => row.id);
-
-	const readDocuments = (entityType: string, entityIds: readonly string[]) =>
-		readAllPages(async (afterId) => {
-			let q = supabase
-				.from("documents")
-				.select("id, file_path")
-				.eq("entity_type", entityType)
-				.in("entity_id", [...entityIds]);
-			if (afterId !== null) q = q.gt("id", afterId);
-			const { data, error } = await q
-				.order("id", { ascending: true })
-				.limit(POSTGREST_MAX_ROWS);
-			if (error) handlePostgrestError(error, "documents");
-			return data ?? [];
-		});
-	const documents = (
-		await readDocuments("maintenance_request", [requestId])
-	).concat(
-		...(await Promise.all(
-			chunks(expenseIds, IN_FILTER_CHUNK).map((ids) =>
-				readDocuments("expense", ids),
-			),
-		)),
-	);
-
-	const photos = await readAllPages(async (afterId) => {
-		let q = supabase
-			.from("maintenance_request_photos")
-			.select("id, storage_path")
-			.eq("maintenance_request_id", requestId);
-		if (afterId !== null) q = q.gt("id", afterId);
-		const { data, error } = await q
-			.order("id", { ascending: true })
-			.limit(POSTGREST_MAX_ROWS);
-		if (error) handlePostgrestError(error, "maintenance_request_photos");
-		return data ?? [];
-	});
-
-	// A path that fails the storage path check was never written by the app
-	// and cannot be removed through it; the rest go in bulk. A failed remove
-	// stops the delete before any row is gone, so a retry finishes the job.
-	const removeAll = async (bucket: string, paths: readonly string[]) => {
-		for (const batch of chunks(
-			paths.filter(isSafeStorageObjectPath),
-			STORAGE_REMOVE_CHUNK,
-		)) {
-			const { error } = await supabase.storage.from(bucket).remove(batch);
-			if (error) throw error;
-		}
-	};
-	await removeAll(
-		DOCUMENTS_BUCKET,
-		documents.map((row) => row.file_path),
-	);
-	await removeAll(
-		PHOTOS_BUCKET,
-		photos.map((row) => row.storage_path),
-	);
-
-	// The documents rows now name no file: drop them now rather than leave
-	// them in the vault until the nightly cleanup.
-	for (const ids of chunks(
-		documents.map((row) => row.id),
-		IN_FILTER_CHUNK,
-	)) {
-		const { error } = await supabase.from("documents").delete().in("id", ids);
-		if (error) handlePostgrestError(error, "documents");
-	}
-}
-
 export const maintenanceMutations = {
 	create: () =>
 		mutationOptions({
@@ -553,8 +431,11 @@ export const maintenanceMutations = {
 			mutationKey: mutationKeys.maintenance.delete,
 			mutationFn: async (id: string): Promise<void> => {
 				const supabase = createClient();
-				// Its files first, while the rows their policies key on exist.
-				await removeRequestFiles(supabase, id);
+				// One database delete. It cascades the request's photos and
+				// expenses, and the delete triggers drop the documents of the
+				// request and of each expense in the same transaction; every
+				// dropped photo or document queues its file, which the
+				// storage-cleanup function removes within minutes.
 				const { error } = await supabase
 					.from("maintenance_requests")
 					.delete()

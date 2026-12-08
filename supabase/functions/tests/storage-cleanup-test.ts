@@ -1,0 +1,343 @@
+// Unit tests for the storage-cleanup Edge Function
+// (supabase/functions/storage-cleanup/index.ts), in process against a
+// hand-rolled fake SupabaseClient: no network, no `functions serve`, no
+// deploy.
+//
+//   - not POST -> 405, nothing read
+//   - secret missing or blank in app_config -> 401 whatever the header
+//   - Bearer mismatch -> 401, nothing claimed
+//   - claim -> remove per bucket -> settle done; stops on a short claim
+//   - a failed remove settles its batch as failed with a sanitized error,
+//     never the raw message, and the other bucket's batch still settles done
+//   - a full claim claims again, up to the round cap
+//   - a claim error or a malformed claim is a generic 500
+//
+// Run: deno test --allow-all --no-check \
+//   --import-map=supabase/functions/deno.json \
+//   supabase/functions/tests/storage-cleanup-test.ts
+
+import { assert, assertEquals } from "jsr:@std/assert@1";
+import { fakeSupabaseClient } from "./fake-supabase-client.ts";
+
+Deno.env.set("DENO_TEST_NO_SERVE", "1");
+Deno.env.set("SUPABASE_URL", "http://localhost");
+Deno.env.set("SUPABASE_SERVICE_ROLE_KEY", "service-role-key");
+
+const { handleRequest } = await import("../storage-cleanup/index.ts");
+
+const SECRET = "a".repeat(64);
+
+interface Row {
+	id: number;
+	bucket_id: string;
+	object_path: string;
+}
+
+interface Scenario {
+	secret: string | null;
+	/** Each claim's answer, in order; past the end, an empty claim. */
+	claims: Array<{ data: unknown; error: unknown }>;
+	/** Buckets whose remove fails. */
+	failingBuckets?: ReadonlySet<string>;
+}
+
+interface Recorded {
+	claims: unknown[];
+	removes: Array<{ bucket: string; paths: string[] }>;
+	settles: Array<Record<string, unknown>>;
+	configReads: number;
+}
+
+function makeClient(s: Scenario) {
+	const rec: Recorded = { claims: [], removes: [], settles: [], configReads: 0 };
+	let claimIndex = 0;
+	const client = fakeSupabaseClient({
+		from: (table: string) => {
+			const filters: Record<string, unknown> = {};
+			const b = {
+				select: () => b,
+				eq: (column: string, value: unknown) => {
+					filters[column] = value;
+					return b;
+				},
+				maybeSingle: async () => {
+					rec.configReads++;
+					if (table !== "app_config" || filters.key !== "storage_cleanup.secret") {
+						return { data: null, error: { message: "unexpected read" } };
+					}
+					return {
+						data: s.secret === null ? null : { value: s.secret },
+						error: null,
+					};
+				},
+			};
+			return b;
+		},
+		rpc: async (name: string, args: Record<string, unknown>) => {
+			if (name === "claim_storage_object_deletions") {
+				rec.claims.push(args);
+				const answer = s.claims[claimIndex] ?? { data: [], error: null };
+				claimIndex++;
+				return answer;
+			}
+			if (name === "settle_storage_object_deletions") {
+				rec.settles.push(args);
+				return { data: null, error: null };
+			}
+			return { data: null, error: { message: `no ${name}` } };
+		},
+		storage: {
+			from: (bucket: string) => ({
+				remove: async (paths: string[]) => {
+					rec.removes.push({ bucket, paths });
+					if (s.failingBuckets?.has(bucket)) {
+						const error = new Error(
+							`Object at tenant-documents/${paths[0]} could not be removed`,
+						);
+						error.name = "StorageApiError";
+						Reflect.set(error, "statusCode", "403");
+						return { data: null, error };
+					}
+					return { data: paths.map((name) => ({ name })), error: null };
+				},
+			}),
+		},
+	});
+	return { client, rec };
+}
+
+function post(authorization: string | null): Request {
+	const headers = new Headers({ "Content-Type": "application/json" });
+	if (authorization !== null) headers.set("Authorization", authorization);
+	return new Request("https://supabase.test/functions/v1/storage-cleanup", {
+		method: "POST",
+		headers,
+		body: "{}",
+	});
+}
+
+function rows(count: number, bucket: string, from = 1): Row[] {
+	return Array.from({ length: count }, (_, at) => ({
+		id: from + at,
+		bucket_id: bucket,
+		object_path: `${bucket === "maintenance-photos" ? "" : "expense/"}x/${from + at}.pdf`,
+	}));
+}
+
+Deno.test("refuses a method other than POST before reading anything", async () => {
+	const { client, rec } = makeClient({ secret: SECRET, claims: [] });
+	const res = await handleRequest(
+		new Request("https://supabase.test/functions/v1/storage-cleanup", {
+			method: "GET",
+			headers: { Authorization: `Bearer ${SECRET}` },
+		}),
+		{ createClient: () => client },
+	);
+	assertEquals(res.status, 405);
+	assertEquals(rec.configReads, 0);
+	assertEquals(rec.claims.length, 0);
+});
+
+Deno.test("a missing or blank secret admits nobody", async () => {
+	for (const secret of [null, "", "   "]) {
+		const { client, rec } = makeClient({ secret, claims: [] });
+		for (const header of [null, "Bearer ", `Bearer ${secret ?? ""}`, `Bearer ${SECRET}`]) {
+			const res = await handleRequest(post(header), {
+				createClient: () => client,
+			});
+			assertEquals(res.status, 401, `${String(secret)} / ${String(header)}`);
+		}
+		assertEquals(rec.claims.length, 0);
+	}
+});
+
+Deno.test("a wrong Bearer is a 401 and claims nothing", async () => {
+	const { client, rec } = makeClient({ secret: SECRET, claims: [] });
+	for (const header of [null, SECRET, `Bearer ${SECRET}x`, `bearer ${SECRET}`]) {
+		const res = await handleRequest(post(header), {
+			createClient: () => client,
+		});
+		assertEquals(res.status, 401, String(header));
+	}
+	assertEquals(rec.claims.length, 0);
+});
+
+Deno.test("removes each bucket's paths, settles them done, and stops on a short claim", async () => {
+	const claimed = [
+		...rows(2, "tenant-documents"),
+		...rows(1, "maintenance-photos", 3),
+	];
+	const { client, rec } = makeClient({
+		secret: SECRET,
+		claims: [{ data: claimed, error: null }],
+	});
+	const res = await handleRequest(post(`Bearer ${SECRET}`), {
+		createClient: () => client,
+	});
+	assertEquals(res.status, 200);
+	assertEquals(await res.json(), {
+		ok: true,
+		rounds: 1,
+		claimed: 3,
+		removed: 3,
+		failed: 0,
+	});
+	assertEquals(rec.claims, [{ p_limit: 1000 }]);
+	assertEquals(rec.removes, [
+		{ bucket: "tenant-documents", paths: ["expense/x/1.pdf", "expense/x/2.pdf"] },
+		{ bucket: "maintenance-photos", paths: ["x/3.pdf"] },
+	]);
+	assertEquals(rec.settles, [
+		{ p_done: [1, 2], p_failed: [], p_error: null },
+		{ p_done: [3], p_failed: [], p_error: null },
+	]);
+});
+
+Deno.test("a failed remove keeps its batch queued with a sanitized error", async () => {
+	const { client, rec } = makeClient({
+		secret: SECRET,
+		claims: [
+			{
+				data: [...rows(2, "tenant-documents"), ...rows(1, "maintenance-photos", 3)],
+				error: null,
+			},
+		],
+		failingBuckets: new Set(["tenant-documents"]),
+	});
+	const res = await handleRequest(post(`Bearer ${SECRET}`), {
+		createClient: () => client,
+	});
+	assertEquals(res.status, 200);
+	const body = await res.json();
+	assertEquals(body, { ok: true, rounds: 1, claimed: 3, removed: 1, failed: 2 });
+	assertEquals(rec.settles, [
+		{
+			p_done: [],
+			p_failed: [1, 2],
+			p_error: "storage remove failed: StorageApiError: status 403",
+		},
+		{ p_done: [3], p_failed: [], p_error: null },
+	]);
+	for (const settle of rec.settles) {
+		assert(!String(settle.p_error ?? "").includes("expense/"), "no path recorded");
+	}
+});
+
+Deno.test("never hands Storage a name that is not a plain relative path", async () => {
+	const unsafe = [
+		"../other-owner/lease.pdf",
+		"/leading/slash.pdf",
+		"doubled//slash.pdf",
+		"lease/./x.pdf",
+		"tab\tname.pdf",
+	];
+	const { client, rec } = makeClient({
+		secret: SECRET,
+		claims: [
+			{
+				data: [
+					...rows(1, "tenant-documents"),
+					...unsafe.map((object_path, at) => ({
+						id: 10 + at,
+						bucket_id: "tenant-documents",
+						object_path,
+					})),
+				],
+				error: null,
+			},
+		],
+	});
+	const res = await handleRequest(post(`Bearer ${SECRET}`), {
+		createClient: () => client,
+	});
+	assertEquals(res.status, 200);
+	assertEquals(await res.json(), {
+		ok: true,
+		rounds: 1,
+		claimed: 6,
+		removed: 1,
+		failed: 5,
+	});
+	assertEquals(rec.removes, [
+		{ bucket: "tenant-documents", paths: ["expense/x/1.pdf"] },
+	]);
+	assertEquals(rec.settles, [
+		{
+			p_done: [],
+			p_failed: [10, 11, 12, 13, 14],
+			p_error: "unsafe object path, not removed",
+		},
+		{ p_done: [1], p_failed: [], p_error: null },
+	]);
+});
+
+Deno.test("claims again after a full claim, up to the round cap", async () => {
+	const full = (round: number) => ({
+		data: rows(1000, "tenant-documents", round * 1000 + 1),
+		error: null,
+	});
+	const short = makeClient({
+		secret: SECRET,
+		claims: [full(0), full(1), { data: rows(5, "maintenance-photos", 9001), error: null }],
+	});
+	const shortRes = await handleRequest(post(`Bearer ${SECRET}`), {
+		createClient: () => short.client,
+	});
+	assertEquals(await shortRes.json(), {
+		ok: true,
+		rounds: 3,
+		claimed: 2005,
+		removed: 2005,
+		failed: 0,
+	});
+	for (const remove of short.rec.removes) assert(remove.paths.length <= 1000);
+
+	const endless = makeClient({
+		secret: SECRET,
+		claims: Array.from({ length: 50 }, (_, at) => full(at)),
+	});
+	const endlessRes = await handleRequest(post(`Bearer ${SECRET}`), {
+		createClient: () => endless.client,
+	});
+	const body = await endlessRes.json();
+	assertEquals(body.rounds, 20);
+	assertEquals(endless.rec.claims.length, 20);
+});
+
+Deno.test("stops claiming once the time budget is spent", async () => {
+	let clock = 0;
+	const { client, rec } = makeClient({
+		secret: SECRET,
+		claims: Array.from({ length: 50 }, (_, at) => ({
+			data: rows(1000, "tenant-documents", at * 1000 + 1),
+			error: null,
+		})),
+	});
+	const res = await handleRequest(post(`Bearer ${SECRET}`), {
+		createClient: () => client,
+		now: () => {
+			clock += 25_000;
+			return clock;
+		},
+	});
+	assertEquals(res.status, 200);
+	assert(rec.claims.length < 20, `claimed ${rec.claims.length} times`);
+});
+
+Deno.test("a claim error or a malformed claim is a generic 500", async () => {
+	for (const claim of [
+		{ data: null, error: { message: "permission denied for function claim" } },
+		{ data: { not: "an array" }, error: null },
+		{ data: [{ id: 1, bucket_id: "avatars", object_path: "a/b.png" }], error: null },
+		{ data: [{ id: "1", bucket_id: "tenant-documents", object_path: "a" }], error: null },
+	]) {
+		const { client, rec } = makeClient({ secret: SECRET, claims: [claim] });
+		const res = await handleRequest(post(`Bearer ${SECRET}`), {
+			createClient: () => client,
+		});
+		assertEquals(res.status, 500);
+		assertEquals(await res.json(), { error: "An error occurred" });
+		assertEquals(rec.removes.length, 0);
+		assertEquals(rec.settles.length, 0);
+	}
+});
