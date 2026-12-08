@@ -21,6 +21,7 @@ import {
 } from "#components/ui/input-group";
 import { useChangePasswordMutation } from "#hooks/api/use-auth-mutations";
 import { VALIDATION_LIMITS } from "#lib/constants/billing";
+import { isExpectedRefusal } from "#lib/expected-refusal-error";
 import { logger } from "#lib/frontend-logger";
 import { PASSWORD_COMPLEXITY_RE } from "#lib/validation/auth";
 
@@ -145,7 +146,10 @@ export function ChangePasswordDialog({
 			setValidationErrors([]);
 			onOpenChange(false);
 		} catch (error) {
-			logger.error("Failed to change password", {
+			// A wrong current password or a refused new one is for the person to
+			// fix: a warning, not an issue (#lib/expected-refusal-error).
+			const log = isExpectedRefusal(error) ? logger.warn : logger.error;
+			log("Failed to change password", {
 				action: "change_password",
 				metadata: {
 					error: error instanceof Error ? error.message : "Unknown error",

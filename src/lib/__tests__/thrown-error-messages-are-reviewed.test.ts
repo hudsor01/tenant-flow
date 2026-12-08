@@ -65,7 +65,6 @@ const REVIEWED: ReadonlyMap<string, Reason> = new Map<string, Reason>([
 	['"Too many requests. Please wait a moment before trying again."', "COPY"],
 	['"Failed to create checkout session"', "COPY"],
 	['"Unable to verify user"', "COPY"],
-	['"Current password is incorrect"', "COPY"],
 	[
 		'"Application not found or you do not have permission to delete it."',
 		"COPY",
