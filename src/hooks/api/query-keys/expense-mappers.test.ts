@@ -7,6 +7,9 @@ import { expenseRecurrenceFrequencySchema } from "#lib/validation/expenses";
 import {
 	expenseName,
 	expensePropertyName,
+	mapExpenseCardRow,
+	mapExpenseRecurrenceRow,
+	mapExpenseRow,
 	mapExpenseSummaryTotals,
 } from "./expense-mappers";
 
@@ -109,4 +112,70 @@ describe("mapExpenseSummaryTotals", () => {
 			"Expected JSON object",
 		);
 	});
+});
+
+// 66.4-22 review cycle 8: the amount is read by the shared `requireNumeric`
+// (#lib/row-shape), which refuses a blank string; `Number("")` is 0, so a
+// blank amount once mapped to $0.00.
+describe("the expense mappers' amount", () => {
+	const EXPENSE = {
+		id: "00000000-0000-4000-8000-000000000001",
+		description: null,
+		expense_date: "2026-11-15",
+		vendor_name: null,
+		category: "repairs",
+		property_id: "00000000-0000-4000-8000-000000000002",
+		unit_id: null,
+		maintenance_request_id: null,
+		recurrence_id: null,
+		status: "active",
+		created_at: null,
+		properties: { name: "Maple Court", status: "active" },
+		units: null,
+	};
+	const RULE = {
+		id: "00000000-0000-4000-8000-000000000003",
+		property_id: "00000000-0000-4000-8000-000000000002",
+		unit_id: null,
+		category: "repairs",
+		vendor_name: null,
+		description: null,
+		frequency: "monthly",
+		start_date: "2026-11-01",
+		end_date: null,
+		next_due_date: "2026-12-01",
+		active: true,
+		created_at: "2026-11-01T00:00:00Z",
+		updated_at: "2026-11-01T00:00:00Z",
+		properties: { name: "Maple Court", status: "active" },
+		units: null,
+	};
+	const MAPPERS = [
+		[
+			"mapExpenseRow",
+			(amount: unknown) => mapExpenseRow({ ...EXPENSE, amount }).amount,
+		],
+		[
+			"mapExpenseCardRow",
+			(amount: unknown) => mapExpenseCardRow({ ...EXPENSE, amount }).amount,
+		],
+		[
+			"mapExpenseRecurrenceRow",
+			(amount: unknown) => mapExpenseRecurrenceRow({ ...RULE, amount }).amount,
+		],
+	] as const;
+
+	it.each(MAPPERS)("%s reads a number or a numeric string", (_name, read) => {
+		expect(read(1250.5)).toBe(1250.5);
+		expect(read("89.50")).toBe(89.5);
+	});
+
+	it.each(MAPPERS)(
+		"%s throws on a blank, whitespace, missing or non-numeric amount",
+		(name, read) => {
+			for (const amount of ["", "   ", null, undefined, "abc", Number.NaN]) {
+				expect(() => read(amount)).toThrow(name);
+			}
+		},
+	);
 });

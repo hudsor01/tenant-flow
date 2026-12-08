@@ -254,10 +254,11 @@ describe("a property write invalidates the readers its change reaches", () => {
 		);
 	});
 
-	// 66.4-22 review cycle 5: the edit form sends its whole payload (a stale
-	// form never drops the owner's value); the hook compares it with the
-	// property cached before the write and refreshes by what changes.
-	describe("the edit form's whole payload, compared with the cached property", () => {
+	// 66.4-22 review cycle 8: the edit form sends its whole payload (a stale
+	// form never drops the owner's value), and only the database knows the
+	// old value: a cached row can be stale (another tab, the persisted cache),
+	// so a sent name or address counts as a change whatever the cache holds.
+	describe("the edit form's whole payload, counted by what it sends", () => {
 		const CACHED: Property = {
 			id: PROPERTY_ID,
 			owner_user_id: OTHER,
@@ -291,10 +292,8 @@ describe("a property write invalidates the readers its change reaches", () => {
 			acquisition_date: null,
 		};
 
-		it("an unchanged name and address refresh only the lists and the dashboard", async () => {
-			expect(await update(PAYLOAD, CACHED)).toEqual(
-				inOrder(["propertyList", "propertyPicker", "dashboard"]),
-			);
+		it("a cached property equal to the payload still refreshes the label readers", async () => {
+			expect(await update(PAYLOAD, CACHED)).toEqual(inOrder(LABEL_READERS));
 		});
 
 		it.each([
@@ -318,6 +317,18 @@ describe("a property write invalidates the readers its change reaches", () => {
 
 		it("with no cached property every sent name or address counts as a change", async () => {
 			expect(await update(PAYLOAD)).toEqual(inOrder(LABEL_READERS));
+		});
+
+		it("a payload with no name or address column refreshes only the lists and the dashboard, whatever the cache holds", async () => {
+			const rest = {
+				country: PAYLOAD.country,
+				property_type: PAYLOAD.property_type,
+				acquisition_cost: PAYLOAD.acquisition_cost,
+				acquisition_date: PAYLOAD.acquisition_date,
+			};
+			expect(await update(rest, { ...CACHED, name: "Other" })).toEqual(
+				inOrder(["propertyList", "propertyPicker", "dashboard"]),
+			);
 		});
 	});
 

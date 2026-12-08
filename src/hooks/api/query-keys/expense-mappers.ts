@@ -25,6 +25,7 @@ import {
 	nullableString,
 	type PostgrestRow,
 	requireBoolean,
+	requireNumeric,
 	requireString,
 } from "#lib/row-shape";
 import {
@@ -71,25 +72,6 @@ export function expenseName(
 	row: Pick<ExpenseRow, "description" | "category">,
 ): string {
 	return row.description?.trim() || expenseCategoryLabel(row.category);
-}
-
-/**
- * A numeric(10,2) dollar amount: a JSON number, or the numeric string some
- * clients receive, finite either way. No cents scaling.
- */
-function requireDollars(
-	mapper: string,
-	raw: PostgrestRow,
-	field: string,
-): number {
-	const value = raw[field];
-	const amount = typeof value === "string" ? Number(value) : value;
-	if (typeof amount !== "number" || !Number.isFinite(amount)) {
-		throw new DiagnosticError(
-			`${mapper}: '${field}' is not a finite dollar amount in the PostgREST response`,
-		);
-	}
-	return amount;
 }
 
 function requireCategory(mapper: string, value: unknown): ExpenseCategory {
@@ -142,7 +124,7 @@ export function mapExpenseRow(raw: PostgrestRow): ExpenseRow {
 	const unit = firstEmbedded(raw.units);
 	return {
 		id: requireString(mapper, raw, "id"),
-		amount: requireDollars(mapper, raw, "amount"),
+		amount: requireNumeric(mapper, raw, "amount"),
 		description: nullableString(mapper, raw, "description"),
 		expense_date: requireString(mapper, raw, "expense_date"),
 		vendor_name: nullableString(mapper, raw, "vendor_name"),
@@ -169,7 +151,7 @@ export function mapExpenseCardRow(raw: PostgrestRow): ExpenseCardRow {
 	const mapper = "mapExpenseCardRow";
 	return {
 		id: requireString(mapper, raw, "id"),
-		amount: requireDollars(mapper, raw, "amount"),
+		amount: requireNumeric(mapper, raw, "amount"),
 		description: nullableString(mapper, raw, "description"),
 		expense_date: requireString(mapper, raw, "expense_date"),
 		vendor_name: nullableString(mapper, raw, "vendor_name"),
@@ -203,7 +185,7 @@ export function mapExpenseRecurrenceRow(
 		unit_id: nullableString(mapper, raw, "unit_id"),
 		category: requireCategory(mapper, raw.category),
 		vendor_name: nullableString(mapper, raw, "vendor_name"),
-		amount: requireDollars(mapper, raw, "amount"),
+		amount: requireNumeric(mapper, raw, "amount"),
 		description: nullableString(mapper, raw, "description"),
 		frequency: frequency.data,
 		start_date: requireString(mapper, raw, "start_date"),

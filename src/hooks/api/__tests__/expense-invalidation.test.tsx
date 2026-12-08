@@ -350,13 +350,13 @@ function inFedOrder(names: readonly string[]): string[] {
 
 const UNIT_FIELDS = { bedrooms: 2, rent_amount: 1500 };
 
-// 66.4-22: a unit write changes expenses by what it changes (compared with
-// the cached unit; with none cached, by what it sends). Moving a unit to
-// another property moves its expenses and recurring expenses
-// (`trg_unit_property_to_expenses`), so every reader refreshes; a new unit
-// number shows in the expense and recurring rows; a soft delete stops the
-// unit's rules (`trg_unit_delete_stops_expense_recurrences`, M6). Anything
-// else changes no expense, so the fan-out stays out (review cycle 2,
+// 66.4-22: a unit write refreshes the expense readers by what it sends (a
+// sent column counts as a change; only the database knows the old value).
+// Moving a unit to another property moves its expenses and recurring
+// expenses (`trg_unit_property_to_expenses`), so every reader refreshes; a
+// unit number shows in the expense and recurring rows; a soft delete stops
+// the unit's rules (`trg_unit_delete_stops_expense_recurrences`, M6).
+// Anything else changes no expense, so the fan-out stays out (review cycle 2,
 // finding 5).
 describe("a unit write invalidates the expense readers it changes", () => {
 	it("moving a unit refreshes every expense-fed query", async () => {
@@ -397,9 +397,12 @@ describe("a unit write invalidates the expense readers it changes", () => {
 		expect(invalidatedNames(queryClient)).toEqual([...DASHBOARD_ROOT]);
 	});
 
-	// Review cycle 5: the unit form sends its whole payload; the hook compares
-	// the property and the number with the unit cached before the write.
-	describe("the unit form's whole payload, compared with the cached unit", () => {
+	// Review cycle 8: the unit form sends its whole payload, and a cached unit
+	// can be stale (another tab, the persisted cache): moved to another
+	// property elsewhere, an unrelated edit that re-sends the cached property
+	// moves the unit and its expenses back, so a sent property or number
+	// counts as a change even when it equals the cached unit.
+	describe("the unit form's whole payload, counted by what it sends", () => {
 		const OLD_PROPERTY = "00000000-0000-4000-8000-0000000000c9";
 		const CACHED: Unit = {
 			id: UNIT_ID,
@@ -422,7 +425,9 @@ describe("a unit write invalidates the expense readers it changes", () => {
 			unit_number: "4B",
 		};
 
-		async function updateCached(data: typeof PAYLOAD): Promise<QueryClient> {
+		async function updateCached(
+			data: Partial<typeof PAYLOAD>,
+		): Promise<QueryClient> {
 			const queryClient = seeded();
 			queryClient.setQueryData(unitQueries.detail(UNIT_ID).queryKey, CACHED);
 			const { result } = renderHook(() => useUpdateUnitMutation(), {
@@ -432,14 +437,29 @@ describe("a unit write invalidates the expense readers it changes", () => {
 			return queryClient;
 		}
 
-		it("an unchanged property and number leave the expense readers alone", async () => {
+		it("a property equal to the cached unit's still refreshes every expense-fed query", async () => {
 			const queryClient = await updateCached(PAYLOAD);
-			expect(invalidatedNames(queryClient)).toEqual([...DASHBOARD_ROOT]);
-			expect(invalidatedAfterWrite(queryClient).unrelated).toEqual([]);
+			expect(invalidatedAfterWrite(queryClient)).toEqual({
+				stale: [],
+				unrelated: ["maintenance list", "maintenance detail"],
+			});
+		});
+
+		it("a number equal to the cached unit's still refreshes the expense and recurring lists", async () => {
+			const queryClient = await updateCached({
+				...UNIT_FIELDS,
+				unit_number: "4B",
+			});
+			expect(invalidatedNames(queryClient)).toEqual(
+				inFedOrder([...EXPENSE_LISTS, ...DASHBOARD_ROOT]),
+			);
 		});
 
 		it("a new number refreshes the expense and recurring lists only", async () => {
-			const queryClient = await updateCached({ ...PAYLOAD, unit_number: "4C" });
+			const queryClient = await updateCached({
+				...UNIT_FIELDS,
+				unit_number: "4C",
+			});
 			expect(invalidatedNames(queryClient)).toEqual(
 				inFedOrder([...EXPENSE_LISTS, ...DASHBOARD_ROOT]),
 			);
@@ -460,6 +480,12 @@ describe("a unit write invalidates the expense readers it changes", () => {
 				unrelated: ["maintenance list", "maintenance detail"],
 			});
 		});
+
+		it("a payload with neither leaves the expense readers alone", async () => {
+			const queryClient = await updateCached(UNIT_FIELDS);
+			expect(invalidatedNames(queryClient)).toEqual([...DASHBOARD_ROOT]);
+			expect(invalidatedAfterWrite(queryClient).unrelated).toEqual([]);
+		});
 	});
 
 	it("deleting a unit refreshes the recurring list its rules stop in", async () => {
@@ -478,8 +504,8 @@ const REQUEST_FIELDS = { title: "Leaking faucet", priority: "high" as const };
 
 // 66.4-22 review cycle 2: a maintenance request's hard delete cascades to
 // its expenses (`expenses_maintenance_request_id_fkey`), and a new unit moves
-// them (`trg_maintenance_unit_to_expenses`); a status, schedule or vendor
-// change moves none.
+// them (`trg_maintenance_unit_to_expenses`), so a sent unit counts as a move
+// (review cycle 8); a status, schedule or vendor change moves none.
 describe("a maintenance write invalidates the expense readers it changes", () => {
 	// Review cycle 4: the deleted request's own queries (detail, expenses,
 	// status history, photos) are removed, not invalidated, so the fan-out's
@@ -530,7 +556,7 @@ describe("a maintenance write invalidates the expense readers it changes", () =>
 	});
 
 	it.each([
-		["an edit that keeps the unit", REQUEST_FIELDS],
+		["an edit that sends no unit", REQUEST_FIELDS],
 		["a status change", { status: "in_progress" as const }],
 	])("%s leaves the expense readers alone", async (_name, data) => {
 		const queryClient = seeded();
@@ -541,9 +567,11 @@ describe("a maintenance write invalidates the expense readers it changes", () =>
 		expect(invalidatedNames(queryClient)).toEqual([...DASHBOARD_ROOT]);
 	});
 
-	// Review cycle 5: the edit form sends the unit on every save; the hook
-	// compares it with the request cached before the write.
-	describe("the edit form's unit, compared with the cached request", () => {
+	// Review cycle 8: the edit form sends the unit on every save, and a cached
+	// request can be stale: moved to U2 in another tab, an unrelated edit that
+	// re-sends the cached U1 moves it and its expenses back to U1, so a sent
+	// unit counts as a move even when it equals the cached request's.
+	describe("the edit form's unit, counted by what it sends", () => {
 		const CACHED: MaintenanceDetailRow = {
 			...DEFAULT_MAINTENANCE_REQUEST,
 			id: REQUEST,
@@ -572,10 +600,16 @@ describe("a maintenance write invalidates the expense readers it changes", () =>
 			return queryClient;
 		}
 
-		it("an unchanged unit leaves the expense readers alone", async () => {
-			expect(invalidatedNames(await updateCached(UNIT_ID))).toEqual([
-				...DASHBOARD_ROOT,
-			]);
+		it("a unit equal to the cached request's still refreshes every expense-fed query", async () => {
+			const queryClient = await updateCached(UNIT_ID);
+			expect(invalidatedAfterWrite(queryClient)).toEqual({
+				stale: [],
+				unrelated: [
+					"maintenance list",
+					"maintenance stats",
+					"maintenance status history",
+				],
+			});
 		});
 
 		it("a new unit refreshes every expense-fed query", async () => {

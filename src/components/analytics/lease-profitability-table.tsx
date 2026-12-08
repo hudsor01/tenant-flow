@@ -14,10 +14,14 @@ import { leaseProfitabilityLabel } from "../../../supabase/functions/_shared/fin
 
 const NO_LEASES: LeaseProfitabilityRow[] = [];
 
-// A unit-less expense is in the owner's totals, but no lease row can claim it
-// (get_financial_overview attributes an expense to a lease by unit and date).
-const WHOLE_PROPERTY_NOTE =
-	"Expenses recorded for a whole property (no unit) count in your totals but not on any lease.";
+// get_financial_overview charges an expense to a lease only when the expense
+// has a unit and a lease on that unit (active, ended, expired or terminated)
+// covers its date. Every other expense is in the owner's totals but on no
+// lease row: a whole-property expense, and a unit expense dated in a vacancy,
+// a gap between leases or the term of a lease in any other status (a draft,
+// one pending signature).
+const UNATTRIBUTED_EXPENSES_NOTE =
+	"Expenses with no lease to charge them to count in your totals but not on any lease: whole-property expenses, and unit expenses dated when no lease covered the unit.";
 
 /**
  * Each lease's rent received less its expenses over the period
@@ -142,7 +146,7 @@ export function LeaseProfitabilityTable({
 				Rent received less expenses, {period}
 			</p>
 			<p className="mb-0 text-xs text-muted-foreground">
-				{WHOLE_PROPERTY_NOTE}
+				{UNATTRIBUTED_EXPENSES_NOTE}
 			</p>
 			<DataTable table={table}>
 				<DataTableToolbar table={table} />

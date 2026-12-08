@@ -8,10 +8,7 @@
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
-import {
-	createMutationCallbacks,
-	sendsChange,
-} from "#hooks/create-mutation-callbacks";
+import { createMutationCallbacks } from "#hooks/create-mutation-callbacks";
 
 import type { PropertyUpdateInput } from "#lib/validation/properties";
 import type { Property } from "#types/core";
@@ -95,30 +92,25 @@ function propertyLifecycleReaders(): ReadonlyArray<readonly unknown[]> {
 }
 
 /**
- * What a property update refreshes, by what it changes: the edit form sends
- * its whole payload, and the hook compares it with the property as cached
- * before the write (`capture`, the detail the form was loaded from). A new
- * name or address refreshes every reader that prints them; the soft delete
- * (the bulk edit's Inactive) every reader of its status; anything else (the
- * bulk edit's type or another status, the acquisition fields) the property
- * lists and the dashboard, which show them. With no cached property every
- * sent name or address column counts as a change. The app never sends a
+ * What a property update refreshes, by what it sends. A sent column counts as
+ * a change: the edit form sends its whole payload, and only the database
+ * knows the old value (a cached row can be stale, from another tab or the
+ * persisted cache), so the refresh errs toward too much, never too little. A
+ * sent name or address column refreshes every reader that prints them; the
+ * soft delete (the bulk edit's Inactive) every reader of its status; anything
+ * else (the bulk edit's type or another status, the acquisition fields) the
+ * property lists and the dashboard, which show them. The app never sends a
  * status that reactivates a property: the list it edits from hides inactive
  * ones.
  */
-function propertyUpdateInvalidation(
-	{ data }: PropertyUpdateMutationVariables,
-	before: Property | undefined,
-): ReadonlyArray<readonly unknown[]> {
+function propertyUpdateInvalidation({
+	data,
+}: PropertyUpdateMutationVariables): ReadonlyArray<readonly unknown[]> {
 	const keys: Array<readonly unknown[]> = [
 		propertyQueries.lists(),
 		ownerDashboardKeys.all,
 	];
-	if (
-		PROPERTY_LABEL_COLUMNS.some((column) =>
-			sendsChange(data[column], before?.[column]),
-		)
-	) {
+	if (PROPERTY_LABEL_COLUMNS.some((column) => data[column] !== undefined)) {
 		keys.push(...propertyLabelReaders());
 	}
 	if (data.status === "inactive") keys.push(...propertyLifecycleReaders());
@@ -151,8 +143,7 @@ export function useCreatePropertyMutation() {
 
 /**
  * Update property mutation: the edit form and the bulk edit. Refreshes the
- * readers its change reaches (`propertyUpdateInvalidation`), compared with
- * the cached property read before the write (`capture`). PROP-02: the
+ * readers of every column it sends (`propertyUpdateInvalidation`). PROP-02: the
  * dashboard queries ownerDashboardKeys.analytics.pageData(today), so the
  * broad prefix, never the stats key alone.
  */
@@ -161,21 +152,18 @@ export function useUpdatePropertyMutation() {
 
 	return useMutation({
 		...propertyMutations.update(),
-		...createMutationCallbacks<
-			Property,
-			PropertyUpdateMutationVariables,
-			Property | undefined
-		>(queryClient, {
-			capture: (client, { id }) =>
-				client.getQueryData(propertyQueries.detail(id).queryKey),
-			invalidate: propertyUpdateInvalidation,
-			updateDetail: (property) => ({
-				queryKey: propertyQueries.detail(property.id).queryKey,
-				data: property,
-			}),
-			successMessage: "Property updated successfully",
-			errorContext: "Update property",
-		}),
+		...createMutationCallbacks<Property, PropertyUpdateMutationVariables>(
+			queryClient,
+			{
+				invalidate: propertyUpdateInvalidation,
+				updateDetail: (property) => ({
+					queryKey: propertyQueries.detail(property.id).queryKey,
+					data: property,
+				}),
+				successMessage: "Property updated successfully",
+				errorContext: "Update property",
+			},
+		),
 	});
 }
 

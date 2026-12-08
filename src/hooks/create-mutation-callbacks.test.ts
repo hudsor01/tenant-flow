@@ -25,10 +25,7 @@ vi.mock("#lib/frontend-logger", () => ({
 }));
 
 import { isExpenseDateRefusal } from "#lib/validation/expense-refusals";
-import {
-	createMutationCallbacks,
-	sendsChange,
-} from "./create-mutation-callbacks";
+import { createMutationCallbacks } from "./create-mutation-callbacks";
 
 /** A 23505 on the recurring-expense day index, as PostgREST returns it. */
 const DATE_TAKEN = {
@@ -340,60 +337,34 @@ describe("createMutationCallbacks", () => {
 		});
 	});
 
-	// 66.4-22 review cycle 5: a hook reads the cached row before the write and
-	// refreshes by what the write changes, not by what the form sends.
-	describe("capture (a read of the cache before the write)", () => {
-		it("reads before updateDetail overwrites the row and hands the read to invalidate", () => {
-			qc.setQueryData(["items", "42"], { id: "42", name: "Old" });
+	// 66.4-22 review cycle 8: an update hook refreshes by the columns it sends,
+	// never by a diff against the cached row (a stale cache hides a change), so
+	// below Tier 3 `invalidate` sees the variables and no context.
+	describe("a function invalidate", () => {
+		it("reads the variables, with no context and no onMutate", () => {
+			const invalidate = vi.fn(
+				(vars: { id: string; name?: string }, context: unknown) => {
+					expect(context).toBeUndefined();
+					return vars.name !== undefined ? [["named"]] : [["unnamed"]];
+				},
+			);
 			const callbacks = createMutationCallbacks<
 				{ id: string; name: string },
-				{ id: string; name: string },
-				{ id: string; name: string } | undefined
+				{ id: string; name?: string }
 			>(qc, {
-				capture: (client, { id }) => client.getQueryData(["items", id]),
-				invalidate: (vars, before) =>
-					before?.name === vars.name ? [["unchanged"]] : [["changed"]],
-				updateDetail: (data) => ({ queryKey: ["items", data.id], data }),
+				invalidate,
 				errorContext: "Test",
 			});
 
 			const vars = { id: "42", name: "New" };
-			const before = callbacks.onMutate(vars);
-			expect(before).toEqual({ id: "42", name: "Old" });
-			callbacks.onSuccess(vars, vars, before);
+			callbacks.onSuccess(vars, vars);
 
-			expect(qc.getQueryData(["items", "42"])).toEqual(vars);
+			expect(invalidate).toHaveBeenCalledTimes(1);
 			expect(qc.invalidateQueries).toHaveBeenCalledTimes(1);
 			expect(qc.invalidateQueries).toHaveBeenCalledWith({
-				queryKey: ["changed"],
-			});
-		});
-
-		it("adds no onMutate without capture", () => {
-			const callbacks = createMutationCallbacks(qc, {
-				invalidate: [],
-				errorContext: "Test",
+				queryKey: ["named"],
 			});
 			expect(callbacks).not.toHaveProperty("onMutate");
-		});
-	});
-
-	describe("sendsChange", () => {
-		it("counts a sent value that differs from the cached one", () => {
-			expect(sendsChange("B", "A")).toBe(true);
-			expect(sendsChange(null, "A")).toBe(true);
-		});
-
-		it("does not count an unsent column or an equal value", () => {
-			expect(sendsChange(undefined, "A")).toBe(false);
-			expect(sendsChange("A", "A")).toBe(false);
-			expect(sendsChange(null, null)).toBe(false);
-		});
-
-		it("counts any sent value when nothing was cached", () => {
-			expect(sendsChange("A", undefined)).toBe(true);
-			expect(sendsChange(null, undefined)).toBe(true);
-			expect(sendsChange(undefined, undefined)).toBe(false);
 		});
 	});
 

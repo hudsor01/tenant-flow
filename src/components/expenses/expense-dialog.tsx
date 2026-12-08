@@ -311,17 +311,20 @@ function ExpenseForm({
 	const isEdit = props.mode === "edit";
 	// An entry of a recurring expense stays on its rule's property and unit:
 	// the database refuses a move (23514 "An entry of a recurring expense
-	// stays on its property and unit", 20261206174533), so the form offers
-	// none, and its update sends neither column (locationLocked).
+	// stays on its property and unit", 20261206174533).
 	const recurringEntry =
 		props.mode === "edit" && props.expense.recurrence_id !== null;
+	// The edit form's lock on the location: a recurring entry, a
+	// maintenance-linked row (its location follows the request) and a row on
+	// a soft-deleted property show no Property or Unit control, and the
+	// update sends neither column (locationLocked). The maintenance and
+	// property modes never show the property select through their own mode
+	// checks below.
 	const locksLocation =
-		props.mode === "maintenance" ||
-		props.mode === "property" ||
-		recurringEntry ||
-		(props.mode === "edit" &&
-			(props.expense.maintenance_request_id !== null ||
-				props.expense.property_status === "inactive"));
+		props.mode === "edit" &&
+		(recurringEntry ||
+			props.expense.maintenance_request_id !== null ||
+			props.expense.property_status === "inactive");
 	const showPropertySelect =
 		props.mode === "standalone" || (isEdit && !locksLocation);
 	const showUnitSelect =

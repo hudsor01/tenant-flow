@@ -213,10 +213,9 @@ export function PropertyForm({
 			return;
 		}
 		// The whole payload goes on every save, so a form loaded before another
-		// edit still saves what the owner sees; the update hook compares it with
-		// the cached property to decide what to refresh
-		// (propertyUpdateInvalidation). A cleared Address line 2 is null, never
-		// "", so it clears the column.
+		// edit still saves what the owner sees, and the update hook counts the
+		// sent name and address as changes (propertyUpdateInvalidation). A
+		// cleared Address line 2 is null, never "", so it clears the column.
 		const updateData = {
 			name: value.name,
 			address_line1: value.address_line1,

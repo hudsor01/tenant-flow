@@ -12,10 +12,7 @@
  */
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-	createMutationCallbacks,
-	sendsChange,
-} from "#hooks/create-mutation-callbacks";
+import { createMutationCallbacks } from "#hooks/create-mutation-callbacks";
 import type { Unit } from "#types/core";
 import { expenseKeys } from "./query-keys/expense-keys";
 import { inspectionQueries } from "./query-keys/inspection-keys";
@@ -88,52 +85,46 @@ function unitLabelReaders(): ReadonlyArray<readonly unknown[]> {
 }
 
 /**
- * What a unit update refreshes beyond the unit itself, by what it changes:
- * the unit form sends its whole payload, and the hook compares it with the
- * unit as cached before the write (`capture`, the detail the form was loaded
- * from; with none, a sent column counts as a change):
- *   - a new `property_id`: the unit moves to another property and takes its
- *     expenses and recurring expenses with it (`trg_unit_property_to_
+ * What a unit update refreshes beyond the unit itself, by what it sends. A
+ * sent column counts as a change: the unit form sends its whole payload, and
+ * only the database knows the old value (a cached row can be stale, from
+ * another tab or the persisted cache), so the refresh errs toward too much,
+ * never too little:
+ *   - a sent `property_id`: the unit may move to another property and take
+ *     its expenses and recurring expenses with it (`trg_unit_property_to_
  *     expenses`, `_expense_rule_safety.sql`), so every expense reader
  *     (`expenseFanout`), and every reader that prints its property;
- *   - a new `unit_number`: every reader that prints it (`unitLabelReaders`);
+ *   - a sent `unit_number`: every reader that prints it (`unitLabelReaders`);
  *   - anything else changes no expense and no label.
  */
-function unitUpdateInvalidation(
-	{ data }: UnitUpdateMutationVariables,
-	before: Unit | undefined,
-): ReadonlyArray<readonly unknown[]> {
+function unitUpdateInvalidation({
+	data,
+}: UnitUpdateMutationVariables): ReadonlyArray<readonly unknown[]> {
 	const base = [
 		unitQueries.all(),
 		propertyQueries.lists(),
 		leaseQueries.lists(),
 		ownerDashboardKeys.all,
 	];
-	if (sendsChange(data.property_id, before?.property_id)) {
+	if (data.property_id !== undefined) {
 		return [...base, ...unitLabelReaders(), ...expenseFanout()];
 	}
-	if (sendsChange(data.unit_number, before?.unit_number)) {
+	if (data.unit_number !== undefined) {
 		return [...base, ...unitLabelReaders()];
 	}
 	return base;
 }
 
 /**
- * Update unit mutation. Refreshes the expense readers a move or a renumber
- * changes (`unitUpdateInvalidation`).
+ * Update unit mutation. Refreshes the expense and label readers whenever it
+ * sends the unit's property or number (`unitUpdateInvalidation`).
  */
 export function useUpdateUnitMutation() {
 	const queryClient = useQueryClient();
 
 	return useMutation({
 		...unitMutations.update(),
-		...createMutationCallbacks<
-			Unit,
-			UnitUpdateMutationVariables,
-			Unit | undefined
-		>(queryClient, {
-			capture: (client, { id }) =>
-				client.getQueryData(unitQueries.detail(id).queryKey),
+		...createMutationCallbacks<Unit, UnitUpdateMutationVariables>(queryClient, {
 			invalidate: unitUpdateInvalidation,
 			updateDetail: (unit) => ({
 				queryKey: unitQueries.detail(unit.id).queryKey,

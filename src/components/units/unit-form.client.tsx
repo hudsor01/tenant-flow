@@ -137,9 +137,9 @@ export function UnitForm({
 						toast.error("Unit ID is missing");
 						return;
 					}
-					// The whole payload goes on every save; the update hook compares
-					// it with the cached unit to decide which expense readers a move
-					// or a renumber changes (unitUpdateInvalidation).
+					// The whole payload goes on every save, so the update hook counts
+					// the sent property and number as changes and refreshes their
+					// expense and label readers (unitUpdateInvalidation).
 					await updateUnitMutation.mutateAsync({
 						id: unit.id,
 						// PROP-05: the shared unitData omits square_feet on clear
