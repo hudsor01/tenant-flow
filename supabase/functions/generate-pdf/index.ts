@@ -32,13 +32,12 @@ import {
 	FINANCIAL_ANALYTICS_REPORT_TYPE,
 	loadFinancialAnalyticsSources,
 } from "../_shared/financial-analytics-report.ts";
+import { loadOwnerTaxYearSources } from "../_shared/owner-tax-year-sources.ts";
 import { resolveOwnerToday } from "../_shared/owner-today.ts";
 import { sectionedReportHtml } from "../_shared/report-html.ts";
-import { readAllPagesOrEnd } from "../_shared/read-all-pages.ts";
 import { createAdminClient } from "../_shared/supabase-client.ts";
 import {
 	buildTaxYearReport,
-	loadTaxYearSources,
 	propertyReportName,
 	TAX_YEAR_REPORT_TYPES,
 } from "../_shared/tax-year-reports.ts";
@@ -190,26 +189,12 @@ export async function handleRequest(
 					),
 				);
 			} else {
-				const load = await loadTaxYearSources(
-					// The property rows page through the RPC's own keyset arguments.
-					(name, args) => supabase.rpc(name, args),
+				const load = await loadOwnerTaxYearSources(
+					supabase,
 					body.reportType,
 					user.id,
 					body.year,
 					today,
-					// The owner's deleted property ids, scoped by the validated id: the
-					// admin client bypasses RLS, so this filter is the boundary.
-					(page) => {
-						const owned = supabase
-							.from("properties")
-							.select("id")
-							.eq("owner_user_id", user.id)
-							.eq("status", "inactive");
-						const after =
-							page.afterId === null ? owned : owned.gt("id", page.afterId);
-						return after.order("id").limit(page.limit);
-					},
-					readAllPagesOrEnd,
 				);
 				if (!load.ok) {
 					return errorResponse(req, 500, load.error, {

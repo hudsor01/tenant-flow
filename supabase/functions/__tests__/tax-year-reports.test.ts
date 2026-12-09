@@ -470,8 +470,6 @@ describe("tax-year reports hold their pages' figures", () => {
 					p_user_id: USER_ID,
 					p_timeframe: "2019-01-01..2019-12-31",
 					p_today: TODAY,
-					p_keyset: true,
-					p_limit: 1000,
 				},
 			},
 		]);
