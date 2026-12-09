@@ -17,6 +17,7 @@ import {
 	useMfaUnenrollMutation,
 	useMfaVerifyMutation,
 } from "#hooks/api/use-mfa";
+import { isExpectedRefusal } from "#lib/expected-refusal-error";
 import { logger } from "#lib/frontend-logger";
 import { QrStep, SuccessStep, VerifyStep } from "./two-factor-setup-steps";
 
@@ -101,7 +102,10 @@ export function TwoFactorSetupDialog({
 			});
 			setStep("success");
 		} catch (error) {
-			logger.error("MFA verification failed", {
+			// A wrong or expired code is for the person to retry: a warning, not an
+			// issue (#lib/supabase/auth-refusal).
+			const log = isExpectedRefusal(error) ? logger.warn : logger.error;
+			log("MFA verification failed", {
 				action: "mfa_verify",
 				metadata: {
 					error: error instanceof Error ? error.message : "Unknown error",

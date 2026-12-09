@@ -15,11 +15,13 @@ import {
 } from "@supabase/supabase-js";
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
+import { ExpectedRefusalError } from "#lib/expected-refusal-error";
 import { logger } from "#lib/frontend-logger";
 import {
 	handleMutationError,
 	handleMutationSuccess,
 } from "#lib/mutation-error-handler";
+import { isWrongPassword } from "#lib/supabase/auth-refusal";
 import { createClient } from "#lib/supabase/client";
 import { getCachedUser } from "#lib/supabase/get-cached-user";
 import { mutationKeys } from "./mutation-keys";
@@ -166,7 +168,10 @@ const authMutationFactories = {
 					password: currentPassword,
 				});
 				if (signInError) {
-					throw new Error("Current password is incorrect");
+					if (isWrongPassword(signInError)) {
+						throw new ExpectedRefusalError("Current password is incorrect");
+					}
+					throw signInError;
 				}
 
 				const { data, error } = await supabase.auth.updateUser({

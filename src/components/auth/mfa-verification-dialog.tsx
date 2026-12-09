@@ -19,6 +19,7 @@ import {
 	InputOTPSeparator,
 	InputOTPSlot,
 } from "#components/ui/input-otp";
+import { isExpectedRefusal } from "#lib/expected-refusal-error";
 import { logger } from "#lib/frontend-logger";
 import { createClient } from "#lib/supabase/client";
 
@@ -76,7 +77,10 @@ export function MfaVerificationDialog({
 			logger.info("MFA verification successful during login");
 			onSuccess();
 		} catch (err) {
-			logger.error("MFA verification failed during login", {
+			// A wrong or expired code is for the person to retry: a warning, not an
+			// issue (#lib/supabase/auth-refusal).
+			const log = isExpectedRefusal(err) ? logger.warn : logger.error;
+			log("MFA verification failed during login", {
 				action: "mfa_login_verify",
 				metadata: {
 					error: err instanceof Error ? err.message : "Unknown error",

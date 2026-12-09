@@ -9,6 +9,7 @@ import { useEffect, useState } from "react";
 import { ForgotPasswordModal } from "#components/auth/forgot-password-modal";
 import { MfaVerificationDialog } from "#components/auth/mfa-verification-dialog";
 import { authKeys } from "#hooks/api/use-auth";
+import { isExpectedRefusal } from "#lib/expected-refusal-error";
 import { createLogger } from "#lib/frontend-logger";
 import { userFacingErrorMessage } from "#lib/mutation-error-handler";
 import { createClient } from "#lib/supabase/client";
@@ -136,7 +137,16 @@ function LoginPageContent() {
 			});
 
 			if (error) {
-				logger.error("[LOGIN_FAILED]", { error: error.message });
+				// A wrong password or an unconfirmed email is for the person to fix,
+				// and the page says how: a warning, not a Sentry issue.
+				if (isExpectedRefusal(error)) {
+					logger.warn("[LOGIN_REFUSED]", { code: error.code });
+				} else {
+					logger.error("[LOGIN_FAILED]", {
+						error: error.message,
+						code: error.code,
+					});
+				}
 				if (error.message.includes("Email not confirmed")) {
 					// AUTH-03: hand the exact address to the confirm-email page so its
 					// session-free resend works (the page's audience is by definition

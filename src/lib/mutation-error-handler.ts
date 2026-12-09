@@ -16,6 +16,7 @@
 
 import { toast } from "sonner";
 import { DiagnosticError } from "#lib/diagnostic-error";
+import { isExpectedRefusal } from "#lib/expected-refusal-error";
 import { createLogger } from "#lib/frontend-logger";
 import { addBreadcrumb, captureException } from "#lib/sentry-lazy";
 import { isStoragePlanLimitError } from "#lib/storage-plan-limit";
@@ -455,22 +456,14 @@ function readPlanLimit(error: unknown): PlanLimitRejection | null {
 	return rejection;
 }
 
-/**
- * Handle mutation errors with consistent logging and user feedback
- *
- * @param error - The error from mutation onError callback
- * @param context - Human-readable context (e.g., "Create tenant", "Update property")
- * @param customMessage - Optional custom message to show to user instead of error message
- */
-export function handleMutationError(
+/** Sends a mutation failure to Sentry, and prints it outside production. */
+function reportMutationFailure(
 	error: unknown,
 	context: string,
-	customMessage?: string,
+	action: string,
+	status: number | undefined,
+	message: string,
 ): void {
-	const message = extractErrorMessage(error);
-	const status = getErrorStatus(error);
-	const action = context.toLowerCase().replace(/\s+/g, "_");
-
 	// Route the real error (with stack + class) to Sentry. Using
 	// `captureException` here is intentional — `logger.error` would
 	// fall through to `captureMessage` and ship a duplicate event for
@@ -500,6 +493,33 @@ export function handleMutationError(
 			error: message,
 			status,
 		});
+	}
+}
+
+/**
+ * Handle mutation errors with consistent logging and user feedback
+ *
+ * @param error - The error from mutation onError callback
+ * @param context - Human-readable context (e.g., "Create tenant", "Update property")
+ * @param customMessage - Optional custom message to show to user instead of error message
+ */
+export function handleMutationError(
+	error: unknown,
+	context: string,
+	customMessage?: string,
+): void {
+	const message = extractErrorMessage(error);
+	const status = getErrorStatus(error);
+	const action = context.toLowerCase().replace(/\s+/g, "_");
+
+	// A refusal the person caused (a wrong current password or two-factor
+	// code, a new password Auth's policy refuses): the toast below says what
+	// to fix, and nothing in the app failed, so it is a warning log and opens
+	// no Sentry issue.
+	if (isExpectedRefusal(error)) {
+		logger.warn(`${context} refused`, { action, reason: message });
+	} else {
+		reportMutationFailure(error, context, action, status, message);
 	}
 
 	// The toast's copy: the caller's, else the sanitized message, else the
