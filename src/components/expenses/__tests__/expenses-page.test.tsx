@@ -355,6 +355,16 @@ describe("ExpensesPage, filters", () => {
 		).not.toBeInTheDocument();
 	});
 
+	it("reads a range given backwards as the days between, and swaps it in the URL", async () => {
+		renderPage({ from: "2026-12-01", to: "2026-01-01" });
+		await findCount();
+		const chain = lastExpensesChain();
+		expect(chain.gte).toHaveBeenCalledWith("expense_date", "2026-01-01");
+		expect(chain.lte).toHaveBeenCalledWith("expense_date", "2026-12-01");
+		await waitFor(() => expect(mocks.url.get("from")).toBe("2026-01-01"));
+		expect(mocks.url.get("to")).toBe("2026-12-01");
+	});
+
 	it("writes the chosen property and category to the URL, and All clears them", async () => {
 		const user = userEvent.setup();
 		renderPage();

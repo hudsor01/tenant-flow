@@ -298,8 +298,17 @@ export function ExpenseDialog({
 
 function ExpenseForm({
 	onClose,
-	...props
+	...given
 }: ExpenseDialogMode & { onClose: () => void }) {
+	// The row an edit saved, as the server returned it. The dialog stays open
+	// after a save, and the row it was opened with can be stale: a save that
+	// moves the row out of the page's filtered list leaves the page holding
+	// the row as it was before (its property, its date).
+	const [savedRow, setSavedRow] = useState<ExpenseRow | null>(null);
+	const props: ExpenseDialogMode =
+		given.mode === "edit" && savedRow?.id === given.expense.id
+			? { mode: "edit", expense: savedRow }
+			: given;
 	const today = useLocalToday();
 	const formId = useId();
 	const createExpense = useCreateExpenseMutation();
@@ -378,17 +387,18 @@ function ExpenseForm({
 				if (props.mode === "edit") {
 					// A locked location is the database's to keep: the update
 					// leaves property and unit out (locationLocked).
-					await updateExpense.mutateAsync({
+					const saved = await updateExpense.mutateAsync({
 						...expenseValues(value),
 						id: props.expense.id,
 						locationLocked: locksLocation,
 					});
 					// The saved values stay and the form is clean, so Cancel reads
 					// Close and the receipts below stay in reach. The defaults stay
-					// the row's: replacing them would make the next render's
-					// options (the row prop, unchanged until the list refetches)
-					// look new, and TanStack would load them over a clean form.
+					// the row's: the next render builds them from the saved row
+					// (savedRow), which holds these values, so TanStack loads
+					// nothing older over the clean form.
 					formApi.reset(value, { keepDefaultValues: true });
+					setSavedRow(saved);
 					return;
 				}
 				if (value.repeat) {

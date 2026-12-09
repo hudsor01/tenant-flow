@@ -78,6 +78,7 @@ import {
 } from "#lib/validation/expense-refusals";
 import { createQueryChain } from "#test/mocks/supabase-query-mock";
 import { expectConsole } from "#test/utils/expect-console";
+import { EXPENSE_SELECT } from "../query-keys/expense-keys";
 import {
 	useCreateExpenseMutation,
 	useCreateExpenseRecurrenceMutation,
@@ -414,12 +415,30 @@ describe("expense writes", () => {
 	});
 
 	describe("useUpdateExpenseMutation", () => {
+		// The saved row as the update's select returns it (EXPENSE_SELECT).
+		const SAVED_ROW = {
+			id: EXPENSE,
+			amount: "1234.50",
+			description: null,
+			expense_date: "2026-11-15",
+			vendor_name: null,
+			category: "insurance",
+			property_id: PROPERTY,
+			unit_id: UNIT,
+			maintenance_request_id: null,
+			recurrence_id: null,
+			status: "active",
+			created_at: "2026-11-15T12:00:00Z",
+			properties: { name: "Maple Court", status: "active" },
+			units: { unit_number: "4B" },
+		};
+
 		it("sends every editable field, null for an emptied payee and description", async () => {
-			const chain = createQueryChain({ data: { id: EXPENSE }, error: null });
+			const chain = createQueryChain({ data: SAVED_ROW, error: null });
 			mockFrom.mockReturnValue(chain);
 			const { result } = renderWithClient(() => useUpdateExpenseMutation());
 
-			await result.current.mutateAsync({
+			const saved = await result.current.mutateAsync({
 				...FORM_VALUES,
 				id: EXPENSE,
 				unit_id: UNIT,
@@ -439,6 +458,16 @@ describe("expense writes", () => {
 			expect(chain.eq).toHaveBeenCalledWith("id", EXPENSE);
 			// An edit that matched no row is an error, not a silent success.
 			expect(chain.single).toHaveBeenCalled();
+			// The saved row, as the lists read it: an edit dialog left open
+			// shows it even once a filter hides the row.
+			expect(chain.select).toHaveBeenCalledExactlyOnceWith(EXPENSE_SELECT);
+			expect(saved).toMatchObject({
+				id: EXPENSE,
+				amount: 1234.5,
+				property_id: PROPERTY,
+				property_name: "Maple Court",
+				unit_number: "4B",
+			});
 			await waitFor(() =>
 				expect(mockToastSuccess).toHaveBeenCalledWith("Changes saved"),
 			);
@@ -448,7 +477,7 @@ describe("expense writes", () => {
 		// row, a recurring entry, a deleted property) is the database's; a stale
 		// cached row must not write an old property or unit back.
 		it("leaves property and unit out when the location is locked", async () => {
-			const chain = createQueryChain({ data: { id: EXPENSE }, error: null });
+			const chain = createQueryChain({ data: SAVED_ROW, error: null });
 			mockFrom.mockReturnValue(chain);
 			const { result } = renderWithClient(() => useUpdateExpenseMutation());
 

@@ -171,8 +171,13 @@ export default function ExpensesPage() {
 			: null;
 	const fromDate = parseLocalYmd(fromParam);
 	const toDate = parseLocalYmd(toParam);
-	const from = fromDate ? formatLocalYmd(fromDate) : null;
-	const to = toDate ? formatLocalYmd(toDate) : null;
+	const fromDay = fromDate ? formatLocalYmd(fromDate) : null;
+	const toDay = toDate ? formatLocalYmd(toDate) : null;
+	// A range given backwards (from after to) filters the days between the
+	// two, and the effect below swaps them in the address bar.
+	const rangeReversed = fromDay !== null && toDay !== null && fromDay > toDay;
+	const from = rangeReversed ? toDay : fromDay;
+	const to = rangeReversed ? fromDay : toDay;
 	const hasFilters =
 		propertyId !== null || category !== null || from !== null || to !== null;
 
@@ -200,19 +205,26 @@ export default function ExpensesPage() {
 		!properties.some((property) => property.id === propertyId) &&
 		!deletedProperties.some((property) => property.id === propertyId);
 	const categoryRejected = categoryParam !== null && category === null;
-	const fromRejected = fromParam !== null && from === null;
-	const toRejected = toParam !== null && to === null;
+	const fromRejected = fromParam !== null && fromDay === null;
+	const toRejected = toParam !== null && toDay === null;
 	useEffect(() => {
 		if (propertyRejected || propertyUnknown) void setPropertyParam(null);
 		if (categoryRejected) void setCategoryParam(null);
 		if (fromRejected) void setFromParam(null);
 		if (toRejected) void setToParam(null);
+		if (rangeReversed) {
+			void setFromParam(from);
+			void setToParam(to);
+		}
 	}, [
 		propertyRejected,
 		propertyUnknown,
 		categoryRejected,
 		fromRejected,
 		toRejected,
+		rangeReversed,
+		from,
+		to,
 		setPropertyParam,
 		setCategoryParam,
 		setFromParam,

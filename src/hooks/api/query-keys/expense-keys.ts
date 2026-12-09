@@ -82,7 +82,7 @@ export const expenseKeys = {
 // Real columns plus the property and unit through direct to-one embeds (one
 // FK each, so unambiguous: RESEARCH Pitfall 11). Typed `string` so supabase-js
 // returns a generic row shape validated at the mapExpenseRow boundary.
-const EXPENSE_SELECT: string =
+export const EXPENSE_SELECT: string =
 	"id, amount, description, expense_date, vendor_name, category, property_id, unit_id, maintenance_request_id, recurrence_id, status, created_at, properties(name, status), units(unit_number)";
 
 /**

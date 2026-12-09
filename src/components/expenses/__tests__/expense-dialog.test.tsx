@@ -846,6 +846,35 @@ describe("ExpenseDialog, edit", () => {
 		expect(onOpenChange).not.toHaveBeenCalled();
 	});
 
+	// 66.4-22 review cycle 10: a save that moves the row out of the host's
+	// filtered list leaves the host holding the row as it was; the open
+	// dialog reads the row the save returned instead.
+	it("reads the saved row after a save, not the row it was opened with", async () => {
+		const user = userEvent.setup();
+		mocks.updateExpense.mockResolvedValueOnce(
+			row({
+				amount: 130,
+				property_id: PROPERTY_B,
+				property_name: "Oak Terrace",
+				unit_id: null,
+				unit_number: null,
+			}),
+		);
+		renderEdit(row());
+
+		const amount = screen.getByLabelText("Amount");
+		await user.clear(amount);
+		await user.type(amount, "130");
+		await user.click(screen.getByRole("button", { name: "Save changes" }));
+
+		expect(
+			await screen.findByText("Oak Terrace, Whole property."),
+		).toBeInTheDocument();
+		expect(screen.queryByText("Maple Court, Unit 4B.")).toBeNull();
+		expect(screen.getByLabelText("Amount")).toHaveValue(130);
+		expect(footerButtons()).toEqual(["Close", "Save changes"]);
+	});
+
 	// 66.4-22 review cycle 4: the dialog re-parsed values its validator had
 	// passed and returned silently when that parse failed (nothing saved,
 	// logged or toasted). The validator is now its one check: the values go

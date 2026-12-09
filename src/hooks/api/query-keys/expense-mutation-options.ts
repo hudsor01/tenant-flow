@@ -27,6 +27,7 @@ import { z } from "zod";
 import { omitUndefined } from "#lib/db-insert";
 import { handlePostgrestError } from "#lib/postgrest-error-handler";
 import { requireOwnerUserId } from "#lib/require-owner-user-id";
+import { asRow } from "#lib/row-shape";
 import { createClient } from "#lib/supabase/client";
 import { getCachedUser } from "#lib/supabase/get-cached-user";
 import { uuidSchema } from "#lib/validation/common";
@@ -35,6 +36,8 @@ import { expenseFormSchema, optionalText } from "#lib/validation/expenses";
 import { parseInput } from "#lib/validation/parse-input";
 import type { TablesInsert } from "#types/supabase";
 import { mutationKeys } from "../mutation-keys";
+import { EXPENSE_SELECT, type ExpenseRow } from "./expense-keys";
+import { mapExpenseRow } from "./expense-mappers";
 
 type ExpenseInsert = TablesInsert<"expenses">;
 
@@ -153,12 +156,13 @@ export const expenseMutations = {
 
 	/**
 	 * Saves an expense's editable fields, its property and unit only when the
-	 * form could change them (`locationLocked`). `.select("id").single()`
-	 * makes an edit that matched no row (another account's, or one already
-	 * gone) an error instead of a silent success.
+	 * form could change them (`locationLocked`), and returns the saved row as
+	 * the lists read it (an edit dialog left open shows it even once a filter
+	 * hides the row). `.single()` makes an edit that matched no row (another
+	 * account's, or one already gone) an error instead of a silent success.
 	 */
 	update: () =>
-		mutationOptions<void, Error, UpdateExpenseInput>({
+		mutationOptions<ExpenseRow, Error, UpdateExpenseInput>({
 			mutationKey: mutationKeys.expenses.update,
 			mutationFn: async (input) => {
 				const { id, locationLocked, ...values } = parseInput(
@@ -167,7 +171,7 @@ export const expenseMutations = {
 				);
 				const supabase = createClient();
 
-				const { error } = await supabase
+				const { data, error } = await supabase
 					.from("expenses")
 					.update(
 						omitUndefined({
@@ -176,13 +180,14 @@ export const expenseMutations = {
 						}),
 					)
 					.eq("id", id)
-					.select("id")
+					.select(EXPENSE_SELECT)
 					.single();
 				if (error) {
 					handlePostgrestError(error, "expenses", {
 						expected: isExpenseDateRefusal,
 					});
 				}
+				return mapExpenseRow(asRow("expenseMutations.update", data));
 			},
 		}),
 

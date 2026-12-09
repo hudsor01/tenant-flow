@@ -245,12 +245,13 @@ export async function handleRequest(
 				// is never sent. It is settled failed with its error, reported,
 				// sinks below every other row (attempts order) and is parked by
 				// the settle of its tenth attempt, for a person to look at.
-				const group = claimedGroup.filter((row) =>
-					isSafeStorageObjectPath(row.object_path),
-				);
-				const unsafeRows = claimedGroup.filter(
-					(row) => !isSafeStorageObjectPath(row.object_path),
-				);
+				const group: ClaimedRow[] = [];
+				const unsafeRows: ClaimedRow[] = [];
+				for (const row of claimedGroup) {
+					(isSafeStorageObjectPath(row.object_path) ? group : unsafeRows).push(
+						row,
+					);
+				}
 				if (unsafeRows.length > 0) {
 					const { data: unsafeParked, error: unsafeError } = await supabase.rpc(
 						"settle_storage_object_deletions",
@@ -273,47 +274,47 @@ export async function handleRequest(
 					});
 					parked += reportParked(bucket, parseParked(unsafeParked));
 				}
-				for (let at = 0; at < group.length; at += CLAIM_LIMIT) {
-					const batch = group.slice(at, at + CLAIM_LIMIT);
-					const ids = batch.map((row) => row.id);
-					let removeError: unknown = null;
-					try {
-						const { error } = await supabase.storage
-							.from(bucket)
-							.remove(batch.map((row) => row.object_path));
-						removeError = error;
-					} catch (thrown) {
-						removeError = thrown ?? new Error("storage remove threw");
-					}
-					const { data: settleParked, error: settleError } = await supabase.rpc(
-						"settle_storage_object_deletions",
-						removeError
-							? {
-									p_done: [],
-									p_failed: ids,
-									p_error: sanitizeRemoveError(removeError),
-								}
-							: { p_done: ids, p_failed: [], p_error: null },
-					);
-					if (settleError) {
-						return errorResponse(req, 500, settleError, {
-							action: "settle",
-						});
-					}
-					const settledParked = parseParked(settleParked);
-					if (removeError) {
-						failed += ids.length;
-						// The sanitized text, never Storage's message, which may
-						// name an object path.
-						captureWebhookError(new Error(sanitizeRemoveError(removeError)), {
-							action: "storage_cleanup_remove",
-							bucket,
-							count: ids.length,
-						});
-						parked += reportParked(bucket, settledParked);
-					} else {
-						removed += ids.length;
-					}
+				// One claim returns at most CLAIM_LIMIT rows, so a bucket's safe
+				// rows go to Storage in one remove call.
+				if (group.length === 0) continue;
+				const ids = group.map((row) => row.id);
+				let removeError: unknown = null;
+				try {
+					const { error } = await supabase.storage
+						.from(bucket)
+						.remove(group.map((row) => row.object_path));
+					removeError = error;
+				} catch (thrown) {
+					removeError = thrown ?? new Error("storage remove threw");
+				}
+				const { data: settleParked, error: settleError } = await supabase.rpc(
+					"settle_storage_object_deletions",
+					removeError
+						? {
+								p_done: [],
+								p_failed: ids,
+								p_error: sanitizeRemoveError(removeError),
+							}
+						: { p_done: ids, p_failed: [], p_error: null },
+				);
+				if (settleError) {
+					return errorResponse(req, 500, settleError, {
+						action: "settle",
+					});
+				}
+				const settledParked = parseParked(settleParked);
+				if (removeError) {
+					failed += ids.length;
+					// The sanitized text, never Storage's message, which may
+					// name an object path.
+					captureWebhookError(new Error(sanitizeRemoveError(removeError)), {
+						action: "storage_cleanup_remove",
+						bucket,
+						count: ids.length,
+					});
+					parked += reportParked(bucket, settledParked);
+				} else {
+					removed += ids.length;
 				}
 			}
 			if (rows.length < CLAIM_LIMIT) break;

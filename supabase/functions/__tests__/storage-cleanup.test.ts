@@ -171,7 +171,9 @@ describe("the function's auth and failure paths", () => {
 	it("claims and removes at most 1000 at a time, and stops on a short claim or its budgets", () => {
 		expect(CODE).toContain("const CLAIM_LIMIT = 1000;");
 		expect(CODE).toContain("{ p_limit: CLAIM_LIMIT }");
-		expect(CODE).toContain("group.slice(at, at + CLAIM_LIMIT)");
+		// One claim holds at most CLAIM_LIMIT rows: one remove call per bucket.
+		expect(CODE).toContain(".remove(group.map((row) => row.object_path));");
+		expect(CODE).not.toContain("group.slice(");
 		expect(CODE).toContain("if (rows.length < CLAIM_LIMIT) break;");
 		expect(CODE).toContain(
 			"while (rounds < MAX_ROUNDS && now() - startedAt < TIME_BUDGET_MS) {",
