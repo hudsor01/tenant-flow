@@ -181,8 +181,11 @@ export function useDeletePropertyMutation() {
 		...propertyMutations.delete(),
 		...createMutationCallbacks<void, string>(queryClient, {
 			invalidate: propertyLifecycleReaders(),
+			// Its Performance card lives under performances(), not detail(id):
+			// remove it with the detail, every day's entry.
 			removeDetail: (_data, deletedId) => [
 				propertyQueries.detail(deletedId).queryKey,
+				[...propertyQueries.performances(), deletedId],
 			],
 			successMessage: "Property deleted successfully",
 			errorContext: "Delete property",

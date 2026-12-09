@@ -368,6 +368,36 @@ describe("a property write invalidates the readers its change reaches", () => {
 		await result.current.mutateAsync(PROPERTY_ID);
 		expect(invalidated(queryClient)).toEqual(inOrder(LIFECYCLE_READERS));
 	});
+
+	// Its Performance card is keyed under performances(), not detail(id), so
+	// removing the detail alone left it in the (persisted) cache.
+	it("deleting a property drops its Performance card, every day's, and no other", async () => {
+		const queryClient = seeded();
+		const performance = (id: string, today: string) => [
+			...propertyQueries.performances(),
+			id,
+			today,
+		];
+		expect(
+			propertyQueries.performance(PROPERTY_ID, "2026-12-08").queryKey,
+		).toEqual(performance(PROPERTY_ID, "2026-12-08"));
+		queryClient.setQueryData(performance(PROPERTY_ID, "2026-12-08"), {});
+		queryClient.setQueryData(performance(PROPERTY_ID, "2026-12-07"), {});
+		queryClient.setQueryData(performance("other-property", "2026-12-08"), {});
+		const { result } = renderHook(() => useDeletePropertyMutation(), {
+			wrapper: wrapperFor(queryClient),
+		});
+		await result.current.mutateAsync(PROPERTY_ID);
+		expect(
+			queryClient.getQueryState(performance(PROPERTY_ID, "2026-12-08")),
+		).toBeUndefined();
+		expect(
+			queryClient.getQueryState(performance(PROPERTY_ID, "2026-12-07")),
+		).toBeUndefined();
+		expect(
+			queryClient.getQueryData(performance("other-property", "2026-12-08")),
+		).toEqual({});
+	});
 });
 
 /**

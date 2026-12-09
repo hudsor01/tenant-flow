@@ -170,10 +170,11 @@ describe("ExpensesCard: Add expense", () => {
 				owner_user_id: OWNER,
 				status: "active",
 				amount: 12.34,
-				vendor_name: null,
-				description: null,
 			}),
 		]);
+		// Empty payee and description are left out of the INSERT, not NULL.
+		expect(inserted()[0]).not.toHaveProperty("vendor_name");
+		expect(inserted()[0]).not.toHaveProperty("description");
 		expect(inserted()[0]).not.toHaveProperty("property_id");
 		expect(inserted()[0]).not.toHaveProperty("unit_id");
 		expect(toastError).not.toHaveBeenCalled();

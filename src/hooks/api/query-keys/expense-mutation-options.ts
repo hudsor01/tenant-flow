@@ -74,7 +74,7 @@ export type UpdateExpenseInput = z.input<typeof updateExpenseSchema>;
  * The editable columns as the table stores them, the location apart:
  * amount in dollars, and an empty payee or description as NULL, so an edit
  * that empties one clears it (`omitUndefined` keeps null; CLAUDE.md writes
- * rule).
+ * rule). An insert leaves the empty ones out instead (`insertedColumns`).
  */
 function expenseColumns(values: z.infer<typeof expenseFormSchema>) {
 	return {
@@ -83,6 +83,20 @@ function expenseColumns(values: z.infer<typeof expenseFormSchema>) {
 		expense_date: values.expense_date,
 		vendor_name: optionalText(values.vendor_name),
 		description: optionalText(values.description),
+	};
+}
+
+/**
+ * The editable columns of a new expense: as `expenseColumns`, but an empty
+ * payee or description is left out, not sent as NULL, so a column default
+ * applies (CLAUDE.md writes rule: on INSERT omit empties).
+ */
+function insertedColumns(values: z.infer<typeof expenseFormSchema>) {
+	const { vendor_name, description, ...columns } = expenseColumns(values);
+	return {
+		...columns,
+		...(vendor_name === null ? {} : { vendor_name }),
+		...(description === null ? {} : { description }),
 	};
 }
 
@@ -110,7 +124,7 @@ export const expenseMutations = {
 				// BEFORE trigger fills it before that check runs.
 				const requestId = values.maintenance_request_id ?? null;
 				const row = {
-					...expenseColumns(values),
+					...insertedColumns(values),
 					owner_user_id: ownerUserId,
 					status: "active",
 				};

@@ -53,11 +53,16 @@
 --    function and reads what it read. PostgREST reloads its schema cache on
 --    the DDL (pgrst_ddl_watch).
 --
--- Rollout: apply before the Edge Functions that pass p_keyset are deployed
--- (export-report, generate-pdf): until then the deployed ones keep paging
--- with PostgREST filters over the default call, which still works. The
--- year-end page keeps its PostgREST paging until src/types/supabase.ts is
--- regenerated with the new arguments; it works against either function.
+-- Rollout: apply before the client and the Edge Functions of the same PR
+-- ship. Both page with p_keyset, p_limit and p_after_property_id: the
+-- client's fetchEveryPropertyPerformanceRow (the year-end report, the
+-- property reports, the analytics page's property performance) and
+-- export-report and generate-pdf (_shared/tax-year-reports.ts). Against the
+-- 5-argument function those calls name no function PostgREST knows
+-- (PGRST202) and those pages fail, so this migration goes first, and is not
+-- rolled back while that client is live. The Edge Functions deployed before
+-- it keep paging with PostgREST filters over the default call, which works
+-- against either function. Applied 2026-12-08, before the PR merged.
 --
 -- After apply: md5(prosrc) against this file, the ACL
 -- {postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres},

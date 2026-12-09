@@ -328,8 +328,8 @@ describe("expense writes", () => {
 				category: "repairs",
 				amount: 1234.5,
 				expense_date: "2026-11-15",
-				vendor_name: null,
-				description: null,
+				// An empty payee and description are left out of the INSERT, not
+				// sent as NULL, so a column default applies (CLAUDE.md writes rule).
 				owner_user_id: OWNER,
 				status: "active",
 			});
