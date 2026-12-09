@@ -195,8 +195,10 @@ export default function ExpensesPage() {
 	const propertyRejected = propertyParam !== null && propertyId === null;
 	// A `?property=` id that is none of the owner's properties, active or
 	// deleted, would filter to nothing under an "All properties" label: it is
-	// dropped once both lists have settled.
-	const propertyUnknown =
+	// dropped once both lists have settled. Cached lists can predate a
+	// property added since (another tab): they are read again first, and the
+	// id is dropped only if the lists read since this page opened miss it.
+	const propertyMissing =
 		propertyId !== null &&
 		propertiesQuery.isSuccess &&
 		deletedPropertiesQuery.isSuccess &&
@@ -204,6 +206,22 @@ export default function ExpensesPage() {
 		!deletedPropertiesQuery.isFetching &&
 		!properties.some((property) => property.id === propertyId) &&
 		!deletedProperties.some((property) => property.id === propertyId);
+	const listsReadHere =
+		propertiesQuery.isFetchedAfterMount &&
+		deletedPropertiesQuery.isFetchedAfterMount;
+	const propertyUnknown = propertyMissing && listsReadHere;
+	const refetchProperties = propertiesQuery.refetch;
+	const refetchDeletedProperties = deletedPropertiesQuery.refetch;
+	useEffect(() => {
+		if (!propertyMissing || listsReadHere) return;
+		void refetchProperties();
+		void refetchDeletedProperties();
+	}, [
+		propertyMissing,
+		listsReadHere,
+		refetchProperties,
+		refetchDeletedProperties,
+	]);
 	const categoryRejected = categoryParam !== null && category === null;
 	const fromRejected = fromParam !== null && fromDay === null;
 	const toRejected = toParam !== null && toDay === null;

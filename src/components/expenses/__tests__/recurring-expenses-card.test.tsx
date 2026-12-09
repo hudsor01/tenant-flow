@@ -26,10 +26,15 @@ const STOPPED_RULE = "00000000-0000-4000-8000-0000000000e2";
 const ENDED_RULE = "00000000-0000-4000-8000-0000000000e3";
 
 const mocks = vi.hoisted(() => ({
+	toastInfo: vi.fn(),
 	from: vi.fn(),
 	stop: vi.fn(),
 	update: vi.fn(),
 	stopPending: false,
+}));
+
+vi.mock("sonner", () => ({
+	toast: { info: mocks.toastInfo, success: vi.fn(), error: vi.fn() },
 }));
 
 vi.mock("#lib/supabase/client", () => ({
@@ -452,7 +457,7 @@ describe("RecurringExpensesCard, edit", () => {
 	// 66.4-22 review cycle 12: the dialog reads the refetched rule, as the
 	// expenses page reads its refetched row; a rule stopped meanwhile has no
 	// Edit, so its dialog closes.
-	it("reads the refetched rule, and closes once the rule is stopped", async () => {
+	it("reads the refetched rule, and closes saying why once the rule is stopped", async () => {
 		const { Wrapper, queryClient } = createTestWrapper();
 		rtlRender(<RecurringExpensesCard onAddExpense={vi.fn()} />, {
 			wrapper: Wrapper,
@@ -474,6 +479,9 @@ describe("RecurringExpensesCard, edit", () => {
 		serveRules([rawRule({ active: false })]);
 		await queryClient.refetchQueries();
 		await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+		expect(mocks.toastInfo).toHaveBeenCalledWith(
+			"This recurring expense was stopped, so it can't be edited.",
+		);
 	});
 
 	it("saves the edit through the update hook and closes", async () => {

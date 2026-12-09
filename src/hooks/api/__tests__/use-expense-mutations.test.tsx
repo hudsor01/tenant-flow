@@ -456,6 +456,8 @@ describe("expense writes", () => {
 				description: null,
 			});
 			expect(chain.eq).toHaveBeenCalledWith("id", EXPENSE);
+			// A row deleted meanwhile matches nothing (66.4-22 review cycle 13).
+			expect(chain.neq).toHaveBeenCalledWith("status", "inactive");
 			// An edit that matched no row is an error, not a silent success.
 			expect(chain.single).toHaveBeenCalled();
 			// The saved row, as the lists read it: an edit dialog left open
@@ -572,6 +574,9 @@ describe("expense writes", () => {
 				status: "inactive",
 			});
 			expect(chain.eq).toHaveBeenCalledWith("id", EXPENSE);
+			// An expense already deleted is no delete (66.4-22 review cycle 13).
+			expect(chain.neq).toHaveBeenCalledWith("status", "inactive");
+			expect(chain.single).toHaveBeenCalled();
 			expect(chain.delete).not.toHaveBeenCalled();
 			await waitFor(() =>
 				expect(mockToastSuccess).toHaveBeenCalledWith("Expense deleted"),

@@ -9,12 +9,20 @@
  * nuqs is replaced by an in-memory URL so a write re-renders the page with
  * the new value, as the real adapter does.
  */
+
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { VirtualItem } from "@tanstack/react-virtual";
-import { screen, waitFor, within } from "@testing-library/react";
+import {
+	render as rtlRender,
+	screen,
+	waitFor,
+	within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import ExpensesPage from "#app/(owner)/expenses/page";
 import type { ExpenseRow } from "#hooks/api/query-keys/expense-keys";
+import { propertyQueries } from "#hooks/api/query-keys/property-keys";
 import { createQueryChain } from "#test/mocks/supabase-query-mock";
 import { render } from "#test/utils/test-render";
 
@@ -745,6 +753,34 @@ describe("ExpensesPage, expenses on soft-deleted properties", () => {
 			DELETED_PROPERTY,
 		);
 		expect(mocks.url.get("property")).toBe(DELETED_PROPERTY);
+	});
+
+	// 66.4-22 review cycle 13: a property added in another tab is missing
+	// from lists cached before it; they are read again before the id goes.
+	it("keeps a ?property= that fresh cached lists predate, once they are read again", async () => {
+		const queryClient = new QueryClient({
+			defaultOptions: {
+				queries: { retry: false, staleTime: Number.POSITIVE_INFINITY },
+			},
+		});
+		queryClient.setQueryData(propertyQueries.selectOptions().queryKey, []);
+		queryClient.setQueryData(
+			propertyQueries.deletedSelectOptions().queryKey,
+			[],
+		);
+		mocks.url.set("property", PROPERTY);
+		rtlRender(
+			<QueryClientProvider client={queryClient}>
+				<ExpensesPage />
+			</QueryClientProvider>,
+		);
+
+		await waitFor(() =>
+			expect(
+				screen.getByRole("combobox", { name: "Filter by property" }),
+			).toHaveTextContent("Maple Court"),
+		);
+		expect(mocks.url.get("property")).toBe(PROPERTY);
 	});
 
 	it("drops a ?property= that is none of the owner's properties", async () => {

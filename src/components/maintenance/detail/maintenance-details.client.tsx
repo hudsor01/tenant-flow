@@ -80,6 +80,9 @@ function MaintenanceDetailsContent({ id }: MaintenanceDetailsProps) {
 		: statusHistoryQuery.data;
 
 	const expenses = expensesData ?? [];
+	// Until the expenses load, the spend, the export and the work order would
+	// read none: they wait for them.
+	const expensesLoaded = expensesData !== undefined;
 
 	const handleRefresh = () => {
 		queryClient.invalidateQueries({
@@ -187,9 +190,10 @@ function MaintenanceDetailsContent({ id }: MaintenanceDetailsProps) {
 			<div className="lg:col-span-2 space-y-6">
 				<MaintenanceHeaderCard
 					request={request}
-					spentToDate={spentToDate}
+					spentToDate={expensesLoaded ? spentToDate : null}
 					onRefresh={handleRefresh}
 					onExport={handleExport}
+					exportDisabled={!expensesLoaded}
 				/>
 
 				<ExpensesCard
@@ -199,7 +203,11 @@ function MaintenanceDetailsContent({ id }: MaintenanceDetailsProps) {
 					propertyName={request.propertyName}
 					unitNumber={request.unitNumber}
 					vendorName={request.vendorName}
-					expenses={expenses}
+					expenses={expensesData}
+					loadFailed={expensesQuery.isError}
+					onRetry={() => {
+						void expensesQuery.refetch();
+					}}
 				/>
 
 				<PhotosCard requestId={id} />
@@ -257,7 +265,7 @@ function MaintenanceDetailsContent({ id }: MaintenanceDetailsProps) {
 							variant="outline"
 							className="w-full justify-start gap-2"
 							onClick={handleDownloadWorkOrder}
-							disabled={isGeneratingPdf}
+							disabled={isGeneratingPdf || !expensesLoaded}
 						>
 							{isGeneratingPdf ? (
 								<>

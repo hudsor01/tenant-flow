@@ -72,7 +72,12 @@ import type {
 import type { readAllPagesOrEnd } from "./read-all-pages.ts";
 
 /** PostgREST's max-rows: one request reads at most this many rows. */
-const PROPERTY_PAGE_SIZE = 1000;
+/**
+ * The rows one keyset page of get_property_performance_analytics asks for
+ * (`propertyPerformancePageArgs`). A pager reading those pages takes it as
+ * its page size: it reads a shorter page as the last one.
+ */
+export const PROPERTY_PAGE_SIZE = 1000;
 
 /**
  * The label map for a property's status in a report: a property the owner

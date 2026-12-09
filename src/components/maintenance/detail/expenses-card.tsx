@@ -17,6 +17,7 @@ import {
 	EmptyHeader,
 	EmptyMedia,
 } from "#components/ui/empty";
+import { Skeleton } from "#components/ui/skeleton";
 import type { ExpenseCardRow } from "#hooks/api/query-keys/expense-keys";
 import { formatDate } from "#lib/formatters/date";
 import { formatCurrency } from "#lib/utils/currency";
@@ -35,7 +36,11 @@ interface ExpensesCardProps {
 	unitNumber: string | null;
 	/** The request's assigned vendor, which prefills a new expense's payee. */
 	vendorName: string | null;
-	expenses: ExpenseCardRow[];
+	/** The request's expenses; undefined until they load. */
+	expenses: ExpenseCardRow[] | undefined;
+	/** The load failed with none loaded: say so, with Try again. */
+	loadFailed: boolean;
+	onRetry: () => void;
 }
 
 export function ExpensesCard({
@@ -46,9 +51,14 @@ export function ExpensesCard({
 	unitNumber,
 	vendorName,
 	expenses,
+	loadFailed,
+	onRetry,
 }: ExpensesCardProps) {
 	const [dialogOpen, setDialogOpen] = useState(false);
-	const totalExpenses = expenses.reduce((sum, e) => sum + (e.amount ?? 0), 0);
+	const totalExpenses = (expenses ?? []).reduce(
+		(sum, e) => sum + (e.amount ?? 0),
+		0,
+	);
 
 	return (
 		<Card>
@@ -93,7 +103,30 @@ export function ExpensesCard({
 				)}
 			</CardHeader>
 			<CardContent>
-				{expenses.length === 0 ? (
+				{expenses === undefined ? (
+					loadFailed ? (
+						<div className="flex flex-wrap items-center gap-3">
+							{/* Never a raw PostgREST string: handlePostgrestError logged it. */}
+							<p className="mb-0 text-sm text-muted-foreground">
+								Couldn't load expenses.
+							</p>
+							<Button
+								type="button"
+								variant="outline"
+								size="sm"
+								onClick={onRetry}
+							>
+								Try again
+							</Button>
+						</div>
+					) : (
+						<div className="space-y-3">
+							{[0, 1, 2].map((row) => (
+								<Skeleton key={row} className="h-14 w-full" />
+							))}
+						</div>
+					)
+				) : expenses.length === 0 ? (
 					<Empty className="p-6 md:p-6">
 						<EmptyMedia variant="icon">
 							<DollarSign aria-hidden="true" />

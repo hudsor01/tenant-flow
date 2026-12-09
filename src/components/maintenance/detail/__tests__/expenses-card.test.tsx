@@ -78,6 +78,8 @@ function renderCard(vendorName: string | null = null) {
 			unitNumber="4B"
 			vendorName={vendorName}
 			expenses={[]}
+			loadFailed={false}
+			onRetry={() => undefined}
 		/>,
 	);
 }
@@ -100,6 +102,8 @@ describe("ExpensesCard: Add expense", () => {
 				unitNumber={null}
 				vendorName={null}
 				expenses={[]}
+				loadFailed={false}
+				onRetry={() => undefined}
 			/>,
 		);
 		expect(screen.queryByRole("button", { name: "Add expense" })).toBeNull();

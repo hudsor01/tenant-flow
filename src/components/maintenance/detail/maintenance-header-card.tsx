@@ -44,10 +44,13 @@ interface MaintenanceHeaderCardProps {
 	 * The request's spend to date: its expenses (not soft-deleted) dated
 	 * through today, as get_maintenance_analytics counts total_cost
 	 * (20261110123122). `actual_cost` is shown nowhere: nothing writes it.
+	 * Null until the expenses load.
 	 */
-	spentToDate: number;
+	spentToDate: number | null;
 	onRefresh: () => void;
 	onExport: () => void;
+	/** Export waits for the expenses it writes out. */
+	exportDisabled: boolean;
 }
 
 export function MaintenanceHeaderCard({
@@ -55,6 +58,7 @@ export function MaintenanceHeaderCard({
 	spentToDate,
 	onRefresh,
 	onExport,
+	exportDisabled,
 }: MaintenanceHeaderCardProps) {
 	const statusConfig =
 		STATUS_CONFIG[request.status as MaintenanceStatus] ?? STATUS_CONFIG.open;
@@ -67,7 +71,8 @@ export function MaintenanceHeaderCard({
 	// QA 2026-11-29 F42: spend past the estimate ($412.37 against $350) read
 	// as two unrelated figures; the overrun is named under the spend.
 	const estimate = request.estimated_cost ?? 0;
-	const overEstimate = estimate > 0 ? spentToDate - estimate : 0;
+	const overEstimate =
+		estimate > 0 && spentToDate !== null ? spentToDate - estimate : 0;
 
 	return (
 		<Card>
@@ -113,6 +118,7 @@ export function MaintenanceHeaderCard({
 						variant="outline"
 						size="sm"
 						onClick={onExport}
+						disabled={exportDisabled}
 						aria-label="Export request"
 					>
 						<Download className="size-4" />
@@ -205,7 +211,9 @@ export function MaintenanceHeaderCard({
 							Spent to Date
 						</div>
 						<p className="mt-1 mb-0 whitespace-nowrap font-medium text-lg">
-							{spentToDate > 0 ? formatCurrency(spentToDate) : "-"}
+							{spentToDate !== null && spentToDate > 0
+								? formatCurrency(spentToDate)
+								: "-"}
 						</p>
 						{overEstimate > 0 ? (
 							<p className="mb-0 text-sm font-medium text-destructive-text">

@@ -29,6 +29,7 @@ import {
 } from "../../../../supabase/functions/_shared/read-all-pages";
 import {
 	comparePropertyPerformanceRows,
+	PROPERTY_PAGE_SIZE,
 	propertyPerformancePageArgs,
 	propertyReportName,
 } from "../../../../supabase/functions/_shared/tax-year-reports";
@@ -66,7 +67,7 @@ export async function fetchEveryPropertyPerformanceRow(args: {
 		);
 		if (error) return { end: error };
 		return { rows: (data ?? []).map((row) => ({ id: row.property_id, row })) };
-	});
+	}, PROPERTY_PAGE_SIZE);
 	if (read.ended) return { data: null, error: read.end };
 	return {
 		data: read.rows.map(({ row }) => row).sort(comparePropertyPerformanceRows),

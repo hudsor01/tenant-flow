@@ -7,6 +7,7 @@
  * then "{category} · {date}", then the description (66.4 UI-SPEC S6).
  */
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { ExpenseCardRow } from "#hooks/api/query-keys/expense-keys";
 import { ExpensesCard } from "../expenses-card";
@@ -52,6 +53,7 @@ describe("MaintenanceHeaderCard", () => {
 				spentToDate={250.5}
 				onRefresh={() => undefined}
 				onExport={() => undefined}
+				exportDisabled={false}
 			/>,
 		);
 		expect(screen.getByText("Estimated Cost")).toBeInTheDocument();
@@ -61,6 +63,36 @@ describe("MaintenanceHeaderCard", () => {
 		expect(screen.queryByText("Actual Cost")).toBeNull();
 		expect(screen.queryByText("Total Expenses")).toBeNull();
 		expect(screen.queryByText(/over the estimate/)).toBeNull();
+	});
+
+	// 66.4-22 review cycle 13: before the expenses load, no spend and no export.
+	it("shows no spend and disables Export until the expenses load", () => {
+		render(
+			<MaintenanceHeaderCard
+				request={{
+					id: "r1",
+					title: "Leak",
+					description: "Kitchen leak",
+					status: "open",
+					priority: "normal",
+					scheduled_date: null,
+					estimated_cost: 100,
+					propertyName: "Maple Court",
+					unitNumber: "4B",
+				}}
+				spentToDate={null}
+				onRefresh={() => undefined}
+				onExport={() => undefined}
+				exportDisabled
+			/>,
+		);
+		expect(
+			screen.getByText("Spent to Date").nextElementSibling,
+		).toHaveTextContent("-");
+		expect(screen.queryByText(/over the estimate/)).toBeNull();
+		expect(
+			screen.getByRole("button", { name: "Export request" }),
+		).toBeDisabled();
 	});
 
 	const header = (status: string, spentToDate: number) => (
@@ -79,6 +111,7 @@ describe("MaintenanceHeaderCard", () => {
 			spentToDate={spentToDate}
 			onRefresh={() => undefined}
 			onExport={() => undefined}
+			exportDisabled={false}
 		/>
 	);
 
@@ -127,6 +160,8 @@ describe("ExpensesCard rows", () => {
 				unitNumber="4B"
 				vendorName={null}
 				expenses={expenses}
+				loadFailed={false}
+				onRetry={() => undefined}
 			/>,
 		);
 	}
@@ -157,6 +192,49 @@ describe("ExpensesCard rows", () => {
 		expect(second.nextElementSibling?.nextElementSibling).toBeNull();
 		expect(screen.queryByText("Unknown Vendor")).toBeNull();
 		expect(screen.getByText("$200.50")).toBeInTheDocument();
+	});
+
+	// 66.4-22 review cycle 13: unloaded expenses are not "none recorded".
+	it("shows skeleton rows, not the empty state, until the expenses load", () => {
+		render(
+			<ExpensesCard
+				maintenanceId="r1"
+				propertyId={null}
+				unitId="u1"
+				propertyName="Maple Court"
+				unitNumber="4B"
+				vendorName={null}
+				expenses={undefined}
+				loadFailed={false}
+				onRetry={() => undefined}
+			/>,
+		);
+		expect(screen.queryByText("No expenses recorded yet")).toBeNull();
+		expect(screen.queryByText("Total")).toBeNull();
+		expect(document.querySelectorAll('[data-slot="skeleton"]').length).toBe(3);
+	});
+
+	it("says the expenses could not load, and Try again retries", async () => {
+		const onRetry = vi.fn();
+		render(
+			<ExpensesCard
+				maintenanceId="r1"
+				propertyId={null}
+				unitId="u1"
+				propertyName="Maple Court"
+				unitNumber="4B"
+				vendorName={null}
+				expenses={undefined}
+				loadFailed
+				onRetry={onRetry}
+			/>,
+		);
+		expect(screen.getByText("Couldn't load expenses.")).toBeInTheDocument();
+		expect(screen.queryByText("No expenses recorded yet")).toBeNull();
+		await userEvent
+			.setup()
+			.click(screen.getByRole("button", { name: "Try again" }));
+		expect(onRetry).toHaveBeenCalledTimes(1);
 	});
 
 	it("keeps its empty state", () => {

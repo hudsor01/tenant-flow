@@ -133,7 +133,10 @@ beforeEach(() => {
 		error: null,
 	}));
 	mocks.createExpense.mockResolvedValue(EXPENSE);
-	mocks.updateExpense.mockResolvedValue(undefined);
+	// The update returns the saved row (expenseMutations.update).
+	mocks.updateExpense.mockImplementation(async (input: { id: string }) =>
+		row({ id: input.id }),
+	);
 	mocks.createRecurrence.mockResolvedValue(RULE);
 	serveTables();
 });
@@ -902,6 +905,44 @@ describe("ExpenseDialog, edit", () => {
 		expect(screen.queryByText("Maple Court, Unit 4B.")).toBeNull();
 		expect(screen.getByLabelText("Amount")).toHaveValue(130);
 		expect(footerButtons()).toEqual(["Close", "Save changes"]);
+	});
+
+	// 66.4-22 review cycle 13: the saved row stands in only for the row the
+	// page held at the save; a row the page refetched since is read as given.
+	it("reads a row the page refetched after the save over the saved one", async () => {
+		const user = userEvent.setup();
+		mocks.updateExpense.mockResolvedValueOnce(row({ amount: 130 }));
+		const view = render(
+			<ExpenseDialog mode="edit" expense={row()} open onOpenChange={vi.fn()} />,
+		);
+		const amount = screen.getByLabelText("Amount");
+		await user.clear(amount);
+		await user.type(amount, "130");
+		await user.click(screen.getByRole("button", { name: "Save changes" }));
+		await waitFor(() =>
+			expect(footerButtons()).toEqual(["Close", "Save changes"]),
+		);
+
+		// The unit moved to another property elsewhere; the list refetched.
+		view.rerender(
+			<ExpenseDialog
+				mode="edit"
+				expense={row({
+					amount: 130,
+					property_id: PROPERTY_B,
+					property_name: "Oak Terrace",
+					unit_id: null,
+					unit_number: null,
+				})}
+				open
+				onOpenChange={vi.fn()}
+			/>,
+		);
+
+		expect(
+			await screen.findByText("Oak Terrace, Whole property."),
+		).toBeInTheDocument();
+		expect(screen.queryByText("Maple Court, Unit 4B.")).toBeNull();
 	});
 
 	// 66.4-22 review cycle 4: the dialog re-parsed values its validator had

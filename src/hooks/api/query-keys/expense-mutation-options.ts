@@ -180,6 +180,9 @@ export const expenseMutations = {
 						}),
 					)
 					.eq("id", id)
+					// A row deleted meanwhile (another tab) is no edit: no row
+					// matches, and .single() fails the save.
+					.neq("status", "inactive")
 					.select(EXPENSE_SELECT)
 					.single();
 				if (error) {
@@ -203,6 +206,8 @@ export const expenseMutations = {
 					.from("expenses")
 					.update({ status: "inactive" })
 					.eq("id", id)
+					// Already deleted: no row matches, and the delete fails.
+					.neq("status", "inactive")
 					.select("id")
 					.single();
 				if (error) handlePostgrestError(error, "expenses");

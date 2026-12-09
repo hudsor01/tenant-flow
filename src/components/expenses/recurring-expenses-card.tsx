@@ -33,7 +33,8 @@ import {
 	Repeat,
 } from "lucide-react";
 import Link from "next/link";
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
+import { toast } from "sonner";
 import { Badge } from "#components/ui/badge";
 import { Button } from "#components/ui/button";
 import {
@@ -179,11 +180,21 @@ export function RecurringExpensesCard({
 	};
 
 	const rules = rulesQuery.data ?? [];
-	// The dialog reads the rule's current values after the list refetches; a
-	// rule stopped meanwhile has no Edit, so its dialog closes.
+	// The dialog reads the rule's current values after the list refetches.
 	const editingRule = editing
 		? (rules.find((rule) => rule.id === editing.id) ?? editing)
 		: null;
+	// A rule stopped meanwhile (another tab, or its property deleted) has no
+	// Edit: its dialog closes and says why, since the typed edits go with it.
+	const editedRuleStopped =
+		editOpen &&
+		editingRule !== null &&
+		recurrenceStatus(editingRule) === "stopped";
+	useEffect(() => {
+		if (!editedRuleStopped) return;
+		setEditOpen(false);
+		toast.info("This recurring expense was stopped, so it can't be edited.");
+	}, [editedRuleStopped]);
 
 	return (
 		<Card>
@@ -299,7 +310,7 @@ export function RecurringExpensesCard({
 			{editingRule ? (
 				<EditRecurrenceDialog
 					rule={editingRule}
-					open={editOpen && recurrenceStatus(editingRule) === "live"}
+					open={editOpen}
 					onOpenChange={setEditOpen}
 				/>
 			) : null}
