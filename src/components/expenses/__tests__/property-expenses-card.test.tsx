@@ -7,11 +7,16 @@
  * opens the shared dialog with this property locked.
  */
 import { keepPreviousData } from "@tanstack/react-query";
-import { screen, within } from "@testing-library/react";
+import {
+	act,
+	render as rtlRender,
+	screen,
+	within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createQueryChain } from "#test/mocks/supabase-query-mock";
-import { render } from "#test/utils/test-render";
+import { createTestWrapper, render } from "#test/utils/test-render";
 import { PropertyExpensesCard } from "../property-expenses-card";
 
 const PROPERTY = "00000000-0000-4000-8000-0000000000a1";
@@ -271,6 +276,40 @@ describe("PropertyExpensesCard, states", () => {
 		await user.click(screen.getByRole("button", { name: "Try again" }));
 		expect(await screen.findByRole("list")).toBeInTheDocument();
 		expect(mocks.from.mock.calls.length).toBeGreaterThan(calls);
+	});
+});
+
+describe("PropertyExpensesCard, a failed refetch", () => {
+	// 66.4-22 review cycle 12: TanStack keeps the loaded rows when a refetch
+	// fails; the card keeps showing them.
+	it("keeps the loaded rows instead of the error", async () => {
+		const { Wrapper, queryClient } = createTestWrapper();
+		rtlRender(
+			<PropertyExpensesCard
+				propertyId={PROPERTY}
+				propertyName="Maple Court"
+				propertyStatus="active"
+			/>,
+			{ wrapper: Wrapper },
+		);
+		expect(await screen.findByRole("list")).toBeInTheDocument();
+
+		serve({
+			data: null,
+			error: { code: "PGRST301", message: "boom", details: null, hint: null },
+		});
+		await act(() => queryClient.refetchQueries());
+
+		expect(
+			queryClient
+				.getQueryCache()
+				.getAll()
+				.map((query) => query.state.status),
+		).toContain("error");
+		// TanStack notifies its observers on a timer: let the card render it.
+		await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+		expect(screen.getByRole("list")).toBeInTheDocument();
+		expect(screen.queryByText("Couldn't load expenses.")).toBeNull();
 	});
 });
 

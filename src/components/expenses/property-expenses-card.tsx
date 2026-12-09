@@ -120,7 +120,7 @@ export function PropertyExpensesCard({
 							<Skeleton key={row} className="h-12 w-full" />
 						))}
 					</div>
-				) : expensesQuery.isError ? (
+				) : expensesQuery.isError && expensesQuery.data === undefined ? (
 					<div className="flex flex-wrap items-center gap-3">
 						{/* Never a raw PostgREST string: handlePostgrestError logged it. */}
 						<p className="mb-0 text-sm text-muted-foreground">

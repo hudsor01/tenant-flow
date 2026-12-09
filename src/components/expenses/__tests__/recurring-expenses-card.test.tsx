@@ -7,11 +7,16 @@
  * soft-deleted property reads as stopped, and the stop confirmation:
  * destructive, sends the rule's id, and returns focus to the card heading.
  */
-import { screen, waitFor, within } from "@testing-library/react";
+import {
+	render as rtlRender,
+	screen,
+	waitFor,
+	within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createQueryChain } from "#test/mocks/supabase-query-mock";
-import { render } from "#test/utils/test-render";
+import { createTestWrapper, render } from "#test/utils/test-render";
 import { RecurringExpensesCard } from "../recurring-expenses-card";
 
 const PROPERTY = "00000000-0000-4000-8000-0000000000a1";
@@ -442,6 +447,33 @@ describe("RecurringExpensesCard, edit", () => {
 				"Maple Court. Repeats monthly from Jan 31, 2026.",
 			),
 		).toBeInTheDocument();
+	});
+
+	// 66.4-22 review cycle 12: the dialog reads the refetched rule, as the
+	// expenses page reads its refetched row; a rule stopped meanwhile has no
+	// Edit, so its dialog closes.
+	it("reads the refetched rule, and closes once the rule is stopped", async () => {
+		const { Wrapper, queryClient } = createTestWrapper();
+		rtlRender(<RecurringExpensesCard onAddExpense={vi.fn()} />, {
+			wrapper: Wrapper,
+		});
+		const { user, menu } = await openActions("Mortgage interest");
+		await user.click(
+			within(menu).getByRole("menuitem", { name: "Edit recurring expense" }),
+		);
+		const dialog = await screen.findByRole("dialog");
+
+		serveRules([rawRule({ start_date: "2026-02-28" })]);
+		await queryClient.refetchQueries();
+		expect(
+			await within(dialog).findByText(
+				"Maple Court. Repeats monthly from Feb 28, 2026.",
+			),
+		).toBeInTheDocument();
+
+		serveRules([rawRule({ active: false })]);
+		await queryClient.refetchQueries();
+		await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 	});
 
 	it("saves the edit through the update hook and closes", async () => {

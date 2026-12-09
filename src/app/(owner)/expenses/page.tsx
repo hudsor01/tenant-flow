@@ -458,7 +458,7 @@ export default function ExpensesPage() {
 										<Skeleton key={row} className="h-14 w-full" />
 									))}
 								</div>
-							) : expensesQuery.isError ? (
+							) : expensesQuery.isError && expensesQuery.data === undefined ? (
 								<Empty>
 									<EmptyMedia className="bg-destructive/10 text-destructive-text size-16 rounded-sm mb-6 [&_svg]:size-8">
 										<AlertTriangle aria-hidden="true" />

@@ -403,7 +403,7 @@ export function DocumentsSection({
 				<Skeleton key={i} className="h-12 w-full" />
 			))}
 		</div>
-	) : isError ? (
+	) : isError && listResult === undefined ? (
 		<div className="text-center py-8">
 			<AlertTriangle className="size-8 mx-auto mb-2 text-destructive" />
 			<p className="mb-3 text-sm text-muted-foreground">

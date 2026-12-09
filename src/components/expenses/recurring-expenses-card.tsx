@@ -179,6 +179,11 @@ export function RecurringExpensesCard({
 	};
 
 	const rules = rulesQuery.data ?? [];
+	// The dialog reads the rule's current values after the list refetches; a
+	// rule stopped meanwhile has no Edit, so its dialog closes.
+	const editingRule = editing
+		? (rules.find((rule) => rule.id === editing.id) ?? editing)
+		: null;
 
 	return (
 		<Card>
@@ -208,7 +213,7 @@ export function RecurringExpensesCard({
 							<Skeleton key={row} className="h-12 w-full" />
 						))}
 					</div>
-				) : rulesQuery.isError ? (
+				) : rulesQuery.isError && rulesQuery.data === undefined ? (
 					<Empty>
 						<EmptyMedia className="bg-destructive/10 text-destructive-text size-16 rounded-sm mb-6 [&_svg]:size-8">
 							<AlertTriangle aria-hidden="true" />
@@ -291,10 +296,10 @@ export function RecurringExpensesCard({
 					</Table>
 				)}
 			</CardContent>
-			{editing ? (
+			{editingRule ? (
 				<EditRecurrenceDialog
-					rule={editing}
-					open={editOpen}
+					rule={editingRule}
+					open={editOpen && recurrenceStatus(editingRule) === "live"}
 					onOpenChange={setEditOpen}
 				/>
 			) : null}

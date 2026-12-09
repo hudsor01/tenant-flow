@@ -165,8 +165,8 @@ describe("UnitForm", () => {
 
 		// 66.4-22 review cycle 5: the property and the number go on every save,
 		// so a form loaded before another edit still saves what the owner sees;
-		// the update hook compares them with the cached unit to decide which
-		// expense readers refresh (expense-invalidation.test.tsx).
+		// a sent property refreshes every expense reader, whether or not it
+		// changed (unitUpdateInvalidation, expense-invalidation.test.tsx).
 		test("sends the unchanged property and number with the rest of the unit", async () => {
 			const user = userEvent.setup();
 			renderWithQueryClient(<UnitForm mode="edit" unit={DEFAULT_UNIT} />);

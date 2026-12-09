@@ -162,16 +162,23 @@ export function withServerRefusal(message: string) {
 }
 
 /**
+ * Drops a refusal `withServerRefusal` put on a field. While one is there,
+ * TanStack's handleSubmit stops before onSubmit, so Save does nothing.
+ */
+export function withoutServerRefusal(
+	meta: AnyFieldLikeMetaBase,
+): AnyFieldLikeMetaBase {
+	return { ...meta, errorMap: { ...meta.errorMap, onServer: undefined } };
+}
+
+/**
  * Field listeners for a field `withServerRefusal` writes to: the refusal is
  * about the old value, so a new one clears it.
  */
 export const clearServerRefusal = {
 	onChange: ({ fieldApi }: { fieldApi: AnyFieldApi }) => {
 		if (fieldApi.state.meta.errorMap.onServer === undefined) return;
-		fieldApi.setMeta((meta) => ({
-			...meta,
-			errorMap: { ...meta.errorMap, onServer: undefined },
-		}));
+		fieldApi.setMeta(withoutServerRefusal);
 	},
 };
 

@@ -600,6 +600,35 @@ describe("ExpenseDialog, Repeat", () => {
 		);
 	});
 
+	// 66.4-22 review cycle 12: a refusal held on the date stops TanStack's
+	// handleSubmit before onSubmit, so turning Repeat off must drop it.
+	it("drops the first date's refusal when Repeat is turned off, and saves the one-off", async () => {
+		mocks.createRecurrence.mockRejectedValue({
+			code: "22023",
+			message: "reworded: the dialog reads the hint, not these words",
+			hint: "expense_recurrence_first_date_cap",
+		});
+		const { user } = await renderWithRepeat();
+		await user.type(screen.getByLabelText("Amount"), "80");
+		await choose("Category", "Insurance");
+		await user.click(
+			screen.getByRole("button", { name: "Save recurring expense" }),
+		);
+		expect(
+			await screen.findByText("The first date can be at most 12 months ago."),
+		).toBeInTheDocument();
+
+		await user.click(
+			screen.getByRole("switch", { name: "Repeat this expense" }),
+		);
+
+		expect(
+			screen.queryByText("The first date can be at most 12 months ago."),
+		).not.toBeInTheDocument();
+		await user.click(screen.getByRole("button", { name: "Save expense" }));
+		await waitFor(() => expect(mocks.createExpense).toHaveBeenCalledTimes(1));
+	});
+
 	it("logs a genuine save failure at error", async () => {
 		mocks.createRecurrence.mockRejectedValue(new Error("network down"));
 		const { user, onOpenChange } = await renderWithRepeat();

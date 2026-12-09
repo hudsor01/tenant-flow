@@ -76,8 +76,10 @@ function removeOnceUnobserved(
  * (`["properties", "list"]` under `["properties"]`), or listed twice, adds no
  * query, and a second `invalidateQueries` over a query cancels the refetch
  * the first one started (its default `cancelRefetch`) and sends the request
- * again. Two keys reach a common query only when one is a prefix of the
- * other, so this leaves each query reached by exactly one key.
+ * again. Keys that are not prefixes of each other can still share a query:
+ * `["x", { a: 1 }]` and `["x", { b: 2 }]` both reach `["x", { a: 1, b: 2 }]`
+ * (filter objects match partially). `invalidateAll` leaves such a query to
+ * the first of them (`mayShareQuery`).
  */
 function coveringKeys(
 	keys: ReadonlyArray<readonly unknown[]>,
@@ -91,6 +93,27 @@ function coveringKeys(
 					// Equal keys: the first one stays.
 					(at < index || !partialMatchKey(other, key)),
 			),
+	);
+}
+
+/**
+ * Whether some query key can match both keys partially, as `invalidateQueries`
+ * matches (`partialMatchKey`): no position or property both keys name holds
+ * values that differ, objects compared property by property.
+ */
+function mayShareQuery(a: unknown, b: unknown): boolean {
+	if (a === b) return true;
+	if (
+		typeof a !== "object" ||
+		a === null ||
+		typeof b !== "object" ||
+		b === null
+	) {
+		return false;
+	}
+	const left = new Map(Object.entries(a));
+	return Object.entries(b).every(
+		([name, value]) => !left.has(name) || mayShareQuery(left.get(name), value),
 	);
 }
 
@@ -273,16 +296,25 @@ export function createMutationCallbacks<
 			typeof config.invalidate === "function"
 				? config.invalidate(variables, context)
 				: config.invalidate;
-		for (const key of coveringKeys(keys)) {
+		const covering = coveringKeys(keys);
+		covering.forEach((key, index) => {
+			// A query an earlier key reached was invalidated by it already.
+			const earlier = covering
+				.slice(0, index)
+				.filter((other) => mayShareQuery(key, other));
 			queryClient.invalidateQueries(
-				skipped.size === 0
+				skipped.size === 0 && earlier.length === 0
 					? { queryKey: key }
 					: {
 							queryKey: key,
-							predicate: (query) => !skipped.has(query.queryHash),
+							predicate: (query) =>
+								!skipped.has(query.queryHash) &&
+								!earlier.some((other) =>
+									partialMatchKey(query.queryKey, other),
+								),
 						},
 			);
-		}
+		});
 	};
 
 	/**

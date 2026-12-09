@@ -85,6 +85,7 @@ import {
 	ExpensePropertySelect,
 	ExpenseUnitSelect,
 	expenseUnitChoices,
+	withoutServerRefusal,
 	withServerRefusal,
 } from "./expense-form-fields";
 
@@ -601,7 +602,21 @@ function ExpenseForm({
 							{() => <ExpenseDescriptionInput />}
 						</form.AppField>
 						{allowsRepeat ? (
-							<form.AppField name="repeat">
+							<form.AppField
+								name="repeat"
+								listeners={{
+									// The date's refusal was about the other mode (a first
+									// date, or a one-off date): this one decides afresh.
+									onChange: () => {
+										if (
+											form.getFieldMeta("expense_date")?.errorMap.onServer !==
+											undefined
+										) {
+											form.setFieldMeta("expense_date", withoutServerRefusal);
+										}
+									},
+								}}
+							>
 								{(field) => (
 									<field.SwitchField
 										label="Repeat this expense"

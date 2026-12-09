@@ -203,6 +203,55 @@ describe("createMutationCallbacks", () => {
 			]);
 		});
 
+		// 66.4-22 review cycle 12: sibling filter keys share the query that
+		// matches both; the second leaves it to the first.
+		it("refetches a query two sibling filter keys both reach once", async () => {
+			const fetches = { both: 0, onlyA: 0, onlyB: 0 };
+			const watch = (
+				queryKey: readonly unknown[],
+				name: keyof typeof fetches,
+			) =>
+				new QueryObserver(qc, {
+					queryKey,
+					queryFn: async () => {
+						fetches[name] += 1;
+						return name;
+					},
+				}).subscribe(() => {});
+			const unsubscribe = [
+				watch(["x", { a: 1, b: 2 }], "both"),
+				watch(["x", { a: 1 }], "onlyA"),
+				watch(["x", { b: 2 }], "onlyB"),
+			];
+			await vi.waitFor(() =>
+				expect(
+					qc
+						.getQueryCache()
+						.getAll()
+						.map((query) => query.state.status),
+				).toEqual(["success", "success", "success"]),
+			);
+			expect(fetches).toEqual({ both: 1, onlyA: 1, onlyB: 1 });
+			const callbacks = createMutationCallbacks(qc, {
+				invalidate: [
+					["x", { a: 1 }],
+					["x", { b: 2 }],
+					["y", { a: 2 }],
+				],
+				errorContext: "Test",
+			});
+
+			callbacks.onSuccess({ id: "1" }, undefined);
+
+			await vi.waitFor(() =>
+				expect(fetches).toEqual({ both: 2, onlyA: 2, onlyB: 2 }),
+			);
+			expect(vi.mocked(qc.invalidateQueries).mock.calls[2]).toEqual([
+				{ queryKey: ["y", { a: 2 }] },
+			]);
+			for (const stop of unsubscribe) stop();
+		});
+
 		it("skips the detail entry updateDetail just wrote, and refreshes the rest under its key", async () => {
 			const callbacks = createMutationCallbacks<{ id: string }>(qc, {
 				invalidate: [["items"]],
