@@ -21,6 +21,14 @@
 // error recorded, for a later run. The run stops when a claim returns fewer
 // than CLAIM_LIMIT rows, after MAX_ROUNDS rounds, or once TIME_BUDGET_MS has
 // passed. It answers with counts only.
+//
+// A row is attempted at most 10 times (migration 20261209010526): the claim
+// marks the tenth attempt final_attempt, and a row that fails it is parked,
+// kept in the queue with its error and never claimed again, until a person
+// sets its attempts back to 0. Every parked row is reported to Sentry once,
+// by bucket and count (action storage_cleanup_parked), and every unsafe name
+// each time it is claimed (action storage_cleanup_unsafe_path); neither
+// report carries a path.
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getJsonHeaders, handleCorsOptions } from "../_shared/cors.ts";
@@ -49,6 +57,8 @@ interface ClaimedRow {
 	id: number;
 	bucket_id: string;
 	object_path: string;
+	/** The row's tenth attempt: if it fails, the row is parked. */
+	final_attempt: boolean;
 }
 
 /** Dependency seams for the in-process Deno test. */
@@ -81,20 +91,37 @@ function isClaimedRow(row: unknown): row is ClaimedRow {
 	const id = Reflect.get(row, "id");
 	const bucket = Reflect.get(row, "bucket_id");
 	const path = Reflect.get(row, "object_path");
+	const finalAttempt = Reflect.get(row, "final_attempt");
 	return (
 		typeof id === "number" &&
 		Number.isSafeInteger(id) &&
 		typeof bucket === "string" &&
 		BUCKETS.has(bucket) &&
 		typeof path === "string" &&
-		path.trim() !== ""
+		path.trim() !== "" &&
+		typeof finalAttempt === "boolean"
 	);
 }
 
-/** The claim's rows, or an error naming what is wrong with them. */
 /** The error a queued name that is not a plain relative path is settled with. */
 const UNSAFE_PATH_ERROR = "unsafe object path, not removed";
 
+/**
+ * Report the rows of `bucket` that failed their final attempt, once, by
+ * count: they are parked and wait for a person. Never a path.
+ */
+function reportParked(bucket: string, failedRows: ClaimedRow[]): number {
+	const parked = failedRows.filter((row) => row.final_attempt).length;
+	if (parked > 0) {
+		captureWebhookError(
+			new Error("storage cleanup parked rows after their final attempt"),
+			{ action: "storage_cleanup_parked", bucket, count: parked },
+		);
+	}
+	return parked;
+}
+
+/** The claim's rows, or an error naming what is wrong with them. */
 function parseClaimed(data: unknown): ClaimedRow[] {
 	if (!Array.isArray(data)) {
 		throw new Error("claim_storage_object_deletions did not return an array");
@@ -169,6 +196,7 @@ export async function handleRequest(
 		let claimed = 0;
 		let removed = 0;
 		let failed = 0;
+		let parked = 0;
 		while (rounds < MAX_ROUNDS && now() - startedAt < TIME_BUDGET_MS) {
 			rounds++;
 			const { data, error: claimError } = await supabase.rpc(
@@ -192,20 +220,21 @@ export async function handleRequest(
 				// read them from storage.objects), but the service role removes
 				// whatever it is handed: a name that is not a plain relative path
 				// (a dot segment, a leading or doubled "/", a control character)
-				// is never sent. It stays queued with its error for a person to
-				// look at, and sinks below every other row (attempts order).
+				// is never sent. It is settled failed with its error, reported,
+				// sinks below every other row (attempts order) and is parked at
+				// its final attempt, for a person to look at.
 				const group = claimedGroup.filter((row) =>
 					isSafeStorageObjectPath(row.object_path),
 				);
-				const unsafe = claimedGroup
-					.filter((row) => !isSafeStorageObjectPath(row.object_path))
-					.map((row) => row.id);
-				if (unsafe.length > 0) {
+				const unsafeRows = claimedGroup.filter(
+					(row) => !isSafeStorageObjectPath(row.object_path),
+				);
+				if (unsafeRows.length > 0) {
 					const { error: unsafeError } = await supabase.rpc(
 						"settle_storage_object_deletions",
 						{
 							p_done: [],
-							p_failed: unsafe,
+							p_failed: unsafeRows.map((row) => row.id),
 							p_error: UNSAFE_PATH_ERROR,
 						},
 					);
@@ -214,7 +243,13 @@ export async function handleRequest(
 							action: "settle",
 						});
 					}
-					failed += unsafe.length;
+					failed += unsafeRows.length;
+					captureWebhookError(new Error(UNSAFE_PATH_ERROR), {
+						action: "storage_cleanup_unsafe_path",
+						bucket,
+						count: unsafeRows.length,
+					});
+					parked += reportParked(bucket, unsafeRows);
 				}
 				for (let at = 0; at < group.length; at += CLAIM_LIMIT) {
 					const batch = group.slice(at, at + CLAIM_LIMIT);
@@ -245,11 +280,14 @@ export async function handleRequest(
 					}
 					if (removeError) {
 						failed += ids.length;
-						captureWebhookError(removeError, {
+						// The sanitized text, never Storage's message, which may
+						// name an object path.
+						captureWebhookError(new Error(sanitizeRemoveError(removeError)), {
 							action: "storage_cleanup_remove",
 							bucket,
 							count: ids.length,
 						});
+						parked += reportParked(bucket, batch);
 					} else {
 						removed += ids.length;
 					}
@@ -263,8 +301,16 @@ export async function handleRequest(
 			claimed,
 			removed,
 			failed,
+			parked,
 		});
-		return json(req, 200, { ok: true, rounds, claimed, removed, failed });
+		return json(req, 200, {
+			ok: true,
+			rounds,
+			claimed,
+			removed,
+			failed,
+			parked,
+		});
 	} catch (err) {
 		return errorResponse(req, 500, err, { fn: "storage-cleanup" });
 	}

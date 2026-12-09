@@ -3641,7 +3641,8 @@ function refusedWrite(
 
 /**
  * What scripts/migration-replay-expenses.sql prints on a chain that carries
- * the nine expense migrations. Written out by hand rather than built from
+ * the expense migrations (M1 to M10), the storage cleanup queue (M11) and its
+ * attempt cap (M13). Written out by hand rather than built from
  * EXPECTED_EXPENSES, so a changed expectation fails here.
  */
 const REPLAYED_EXPENSES: Readonly<Record<string, unknown>> = {
@@ -4088,6 +4089,7 @@ const REPLAYED_EXPENSES: Readonly<Record<string, unknown>> = {
 		limit_0: "22023",
 		limit_1001: "22023",
 		limit_null: "22023",
+		first_any_final: false,
 	},
 	"storage-settle": {
 		state: "00000",
@@ -4104,6 +4106,26 @@ const REPLAYED_EXPENSES: Readonly<Record<string, unknown>> = {
 		set_url_requests: 1,
 		request_is_bearer_post: true,
 		empty_queue_requests: 0,
+	},
+	"storage-attempt-cap": {
+		claim_result:
+			"TABLE(id bigint, bucket_id text, object_path text, final_attempt boolean)",
+		first_paths: "cap/fresh.jpg,cap/nine.pdf",
+		nine_final: true,
+		fresh_final: false,
+		nine_attempts: 10,
+		second_paths: "cap/fresh.jpg",
+		nine_second_claims: 0,
+		parked_claims: 0,
+		parked_kept: 2,
+		live_parked_left: 0,
+	},
+	"storage-invoke-parked": {
+		parked_queued: 1,
+		parked_only_requests: 0,
+		retry_requests: 1,
+		retry_claimed: "cap/parked.pdf",
+		retry_final: false,
 	},
 	"storage-queue-access": {
 		rls: true,
@@ -4424,6 +4446,37 @@ describe("assertExpenses", () => {
 		expect(result.message).toContain(
 			'b-squat-recurrence.state: expected "42501", got "00000"',
 		);
+	});
+
+	it("fails when a parked storage row is claimed again or still calls the drainer (M13)", () => {
+		const result = assertExpenses(
+			expensesLine({
+				"storage-attempt-cap": expensesCase("storage-attempt-cap", {
+					claim_result: "TABLE(id bigint, bucket_id text, object_path text)",
+					nine_final: false,
+					second_paths: "cap/fresh.jpg,cap/nine.pdf,cap/parked.pdf",
+					nine_second_claims: 1,
+					parked_claims: 1,
+				}),
+				"storage-invoke-parked": expensesCase("storage-invoke-parked", {
+					parked_only_requests: 1,
+				}),
+			}),
+		);
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain(
+			"storage-attempt-cap.nine_final: expected true, got false",
+		);
+		expect(result.message).toContain(
+			"storage-attempt-cap.nine_second_claims: expected 0, got 1",
+		);
+		expect(result.message).toContain(
+			"storage-attempt-cap.parked_claims: expected 0, got 1",
+		);
+		expect(result.message).toContain(
+			"storage-invoke-parked.parked_only_requests: expected 0, got 1",
+		);
+		expect(result.message).toContain("_storage_cleanup_attempt_cap");
 	});
 
 	it.each([

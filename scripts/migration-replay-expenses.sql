@@ -51,6 +51,12 @@
 --      storage_object_deletions, deleting a maintenance request or an
 --      expense drops its documents rows in the same transaction, and the
 --      storage-cleanup claim, settle and cron invoker.
+--   M13 _storage_cleanup_attempt_cap.sql: a queued row is attempted at most
+--      10 times (the claim returns final_attempt on the tenth, then never
+--      takes the row again), the invoker sends nothing for a queue of
+--      parked rows, and the claim's sweep reads each live-path set once.
+-- (M12 _property_performance_keyset.sql is driven by
+-- scripts/migration-replay-property-performance.sql, not here.)
 --
 -- Inside one transaction it rolls back:
 --   - as owner A (authenticated): a property expense with no request; the
@@ -138,6 +144,12 @@
 --     NULL are refused) and a settle; as postgres, the invoker with a blank
 --     URL, with a URL and with an empty queue, and the queue's grants,
 --     policies, triggers and cron job;
+--   - M13: as service_role, claims of a queue holding a row at 9 attempts
+--     (claimed with final_attempt, then never again), a parked row (never
+--     claimed), a fresh row and a parked row a live document names again
+--     (dropped by the sweep); as postgres, the invoker with only parked rows
+--     queued (no request), then after the documented retry (attempts reset
+--     to 0: one request, and the row is claimed again);
 --   - as postgres: EXECUTE for PUBLIC, anon, authenticated and service_role
 --     on every new function;
 --   - the readers: as A, each reader before and after one whole-property,
@@ -2944,7 +2956,8 @@ $$;
 -- -----------------------------------------------------------------------------
 -- A clean queue holding: two paths to remove, and three a live row names
 -- again (a document, a lease's signed copy, a photo), which the claim drops.
-create temp table replay_storage_claims (round text, id bigint, bucket_id text, object_path text)
+create temp table replay_storage_claims (round text, id bigint, bucket_id text, object_path text,
+                                         final_attempt boolean)
   on commit drop;
 grant insert, select on replay_storage_claims to service_role;
 
@@ -2973,10 +2986,12 @@ declare
   v_limit integer;
 begin
   insert into replay_storage_claims
-  select 'first', c.id, c.bucket_id, c.object_path from public.claim_storage_object_deletions(10) c;
+  select 'first', c.id, c.bucket_id, c.object_path, c.final_attempt
+  from public.claim_storage_object_deletions(10) c;
   -- Claimed a moment ago: not taken again.
   insert into replay_storage_claims
-  select 'backoff', c.id, c.bucket_id, c.object_path from public.claim_storage_object_deletions(10) c;
+  select 'backoff', c.id, c.bucket_id, c.object_path, c.final_attempt
+  from public.claim_storage_object_deletions(10) c;
   foreach v_limit in array array[0, 1001] loop
     v_state := '00000';
     begin
@@ -3016,7 +3031,8 @@ declare
   v_state text := '00000';
 begin
   insert into replay_storage_claims
-  select 'due', c.id, c.bucket_id, c.object_path from public.claim_storage_object_deletions(1) c;
+  select 'due', c.id, c.bucket_id, c.object_path, c.final_attempt
+  from public.claim_storage_object_deletions(1) c;
   begin
     perform public.settle_storage_object_deletions(array[v_one], array[v_two], 'boom');
   exception when others then
@@ -3050,6 +3066,8 @@ begin
                                                  ('claim/two.jpg', 'maintenance-photos'))),
     'live_paths_left', (select count(*) from public.storage_object_deletions q
                         where q.object_path not in ('claim/one.pdf', 'claim/two.jpg')),
+    -- A first attempt is never a final one (M13).
+    'first_any_final', (select bool_or(final_attempt) from replay_storage_claims where round = 'first'),
     'backoff_count', (select count(*) from replay_storage_claims where round = 'backoff'),
     'due_count', (select count(*) from replay_storage_claims where round = 'due'),
     'due_path', (select string_agg(object_path, ',') from replay_storage_claims where round = 'due'),
@@ -3113,6 +3131,130 @@ begin
     'empty_queue_requests', v_empty));
 end
 $$;
+
+-- -----------------------------------------------------------------------------
+-- M13 _storage_cleanup_attempt_cap.sql, the cap (as storage-cleanup calls the
+-- claim, service_role). A row is attempted at most 10 times: the claim marks
+-- the tenth final_attempt and never takes the row again (parked).
+-- -----------------------------------------------------------------------------
+-- A clean queue holding: a row at 9 attempts (its next claim is its last), a
+-- row already parked at 10, a fresh row, and a parked row whose path a live
+-- document names again (the sweep drops it all the same). All are due.
+create temp table replay_storage_cap (round text, object_path text, final_attempt boolean)
+  on commit drop;
+grant insert, select on replay_storage_cap to service_role;
+
+do $$
+declare
+  v_pa1 constant uuid := 'e4000000-0000-4000-8001-00000000a001';
+begin
+  delete from public.storage_object_deletions;
+  insert into public.storage_object_deletions (bucket_id, object_path, attempts, last_attempt_at, last_error)
+  values
+    ('tenant-documents', 'cap/nine.pdf', 9, now() - interval '10 minutes', 'boom'),
+    ('tenant-documents', 'cap/parked.pdf', 10, now() - interval '10 minutes', 'boom'),
+    ('maintenance-photos', 'cap/fresh.jpg', 0, null, null),
+    ('tenant-documents', 'property/' || v_pa1 || '/storage-keep.pdf', 10, now() - interval '10 minutes', 'boom');
+end
+$$;
+
+set local role service_role;
+
+do $$
+begin
+  insert into replay_storage_cap
+  select 'first', c.object_path, c.final_attempt from public.claim_storage_object_deletions(10) c;
+end
+$$;
+
+reset role;
+
+do $$
+begin
+  -- Every row is due again: only the 5-minute rule is lifted, never the cap.
+  update public.storage_object_deletions
+  set last_attempt_at = now() - interval '10 minutes';
+end
+$$;
+
+set local role service_role;
+
+do $$
+begin
+  insert into replay_storage_cap
+  select 'second', c.object_path, c.final_attempt from public.claim_storage_object_deletions(10) c;
+end
+$$;
+
+reset role;
+
+insert into replay_expenses values ('storage-attempt-cap', jsonb_build_object(
+  'claim_result', pg_get_function_result('public.claim_storage_object_deletions(integer)'::regprocedure),
+  'first_paths', (select string_agg(object_path, ',' order by object_path)
+                  from replay_storage_cap where round = 'first'),
+  'nine_final', (select final_attempt from replay_storage_cap
+                 where round = 'first' and object_path = 'cap/nine.pdf'),
+  'fresh_final', (select final_attempt from replay_storage_cap
+                  where round = 'first' and object_path = 'cap/fresh.jpg'),
+  'nine_attempts', (select attempts from public.storage_object_deletions where object_path = 'cap/nine.pdf'),
+  'second_paths', (select string_agg(object_path, ',' order by object_path)
+                   from replay_storage_cap where round = 'second'),
+  'nine_second_claims', (select count(*) from replay_storage_cap
+                         where round = 'second' and object_path = 'cap/nine.pdf'),
+  'parked_claims', (select count(*) from replay_storage_cap where object_path = 'cap/parked.pdf'),
+  'parked_kept', (select count(*) from public.storage_object_deletions
+                  where attempts = 10 and last_error = 'boom'),
+  'live_parked_left', (select count(*) from public.storage_object_deletions
+                       where object_path like 'property/%/storage-keep.pdf')));
+
+-- -----------------------------------------------------------------------------
+-- M13, the invoker over parked rows (as pg_cron runs it; nothing is sent, as
+-- in M11's invoker case), then the retry a person makes: attempts back to 0.
+-- -----------------------------------------------------------------------------
+do $$
+declare
+  v_before bigint;
+  v_parked bigint;
+  v_retry  bigint;
+begin
+  update public.app_config set value = 'http://127.0.0.1:9/functions/v1/storage-cleanup'
+  where key = 'storage_cleanup.url';
+  -- Only the two parked rows stay queued.
+  delete from public.storage_object_deletions where attempts < 10;
+  select count(*) into v_before from net.http_request_queue;
+  perform public.invoke_storage_cleanup();
+  select count(*) - v_before into v_parked from net.http_request_queue;
+
+  update public.storage_object_deletions
+  set attempts = 0, last_error = null
+  where object_path = 'cap/parked.pdf';
+  select count(*) into v_before from net.http_request_queue;
+  perform public.invoke_storage_cleanup();
+  select count(*) - v_before into v_retry from net.http_request_queue;
+
+  perform set_config('replay.sq_parked_requests', v_parked::text, true);
+  perform set_config('replay.sq_retry_requests', v_retry::text, true);
+end
+$$;
+
+set local role service_role;
+
+do $$
+begin
+  insert into replay_storage_cap
+  select 'retry', c.object_path, c.final_attempt from public.claim_storage_object_deletions(10) c;
+end
+$$;
+
+reset role;
+
+insert into replay_expenses values ('storage-invoke-parked', jsonb_build_object(
+  'parked_queued', (select count(*) from public.storage_object_deletions where attempts = 10),
+  'parked_only_requests', current_setting('replay.sq_parked_requests', true)::integer,
+  'retry_requests', current_setting('replay.sq_retry_requests', true)::integer,
+  'retry_claimed', (select string_agg(object_path, ',' order by object_path)
+                    from replay_storage_cap where round = 'retry'),
+  'retry_final', (select bool_or(final_attempt) from replay_storage_cap where round = 'retry')));
 
 -- -----------------------------------------------------------------------------
 -- M11, the catalog: the queue's access, the four triggers and the job

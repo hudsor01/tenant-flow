@@ -332,13 +332,22 @@ jobs:
           # each reader must count an expense once, with maintenance spend
           # limited to request-linked costs; and the rules' lifecycle, the
           # entries' invariants and date bounds, the bounds RPC and each date
-          # refusal's HINT must hold. The fixture seeds properties, units,
-          # tenants and a maintenance request for each of the seeded owners A
-          # and B (so it runs after the cast step), exercises every write path,
-          # owner isolation, the recurrences, the receipt storage branch, the
-          # readers and every M5-M10 case as the authenticated role, prints ONE
-          # JSON line and rolls back. The expected outcome of every case lives
-          # in scripts/migration-replay-assertions.ts. A herestring, as above.
+          # refusal's HINT must hold. The same fixture asserts the storage
+          # cleanup queue, M11 _storage_cleanup_queue (a deleted document's or
+          # photo's file is queued only when its object exists and the deleting
+          # owner owns it; the claim, settle and invoker) and its attempt cap,
+          # M13 _storage_cleanup_attempt_cap (a row is claimed at most 10
+          # times, then parked; the invoker sends nothing for parked rows).
+          # M12 _property_performance_keyset is the property-performance
+          # step's. The fixture seeds properties, units, tenants and a
+          # maintenance request for each of the seeded owners A and B (so it
+          # runs after the cast step), exercises every write path, owner
+          # isolation, the recurrences, the receipt storage branch, the
+          # readers and every M5-M11 and M13 case (as the authenticated role,
+          # and as service_role and postgres where the storage cleanup runs),
+          # prints ONE JSON line and rolls back. The expected outcome of every
+          # case lives in scripts/migration-replay-assertions.ts. A herestring,
+          # as above.
           result=$(docker exec -i supabase_db_tenant-flow psql -U postgres -X -q -t -A \
             -v ON_ERROR_STOP=1 < scripts/migration-replay-expenses.sql)
           printf '%s\n' "$result"

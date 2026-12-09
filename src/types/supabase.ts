@@ -3346,6 +3346,7 @@ export type Database = {
 				Args: { p_limit: number };
 				Returns: {
 					bucket_id: string;
+					final_attempt: boolean;
 					id: number;
 					object_path: string;
 				}[];

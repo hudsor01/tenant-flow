@@ -104,9 +104,10 @@ function expensesRefusal(
 }
 
 /**
- * The expenses fixture's line on a chain that carries the nine expense
- * migrations (see REPLAYED_EXPENSES in the assertions' tests): the values the
- * first local replay printed (66.4-12; the M5 to M9 labels as
+ * The expenses fixture's line on a chain that carries the expense
+ * migrations (M1 to M10), the storage cleanup queue (M11) and its attempt cap
+ * (M13) (see REPLAYED_EXPENSES in the assertions' tests): the values the
+ * first local replay printed (66.4-12; the M5 to M13 labels as
  * 66.4-22's replays printed them), in the fixture's label order rather than
  * the jsonb key order Postgres prints.
  */
@@ -554,6 +555,7 @@ const EXPENSES_LINE = JSON.stringify({
 		limit_0: "22023",
 		limit_1001: "22023",
 		limit_null: "22023",
+		first_any_final: false,
 	},
 	"storage-settle": {
 		state: "00000",
@@ -570,6 +572,26 @@ const EXPENSES_LINE = JSON.stringify({
 		set_url_requests: 1,
 		request_is_bearer_post: true,
 		empty_queue_requests: 0,
+	},
+	"storage-attempt-cap": {
+		claim_result:
+			"TABLE(id bigint, bucket_id text, object_path text, final_attempt boolean)",
+		first_paths: "cap/fresh.jpg,cap/nine.pdf",
+		nine_final: true,
+		fresh_final: false,
+		nine_attempts: 10,
+		second_paths: "cap/fresh.jpg",
+		nine_second_claims: 0,
+		parked_claims: 0,
+		parked_kept: 2,
+		live_parked_left: 0,
+	},
+	"storage-invoke-parked": {
+		parked_queued: 1,
+		parked_only_requests: 0,
+		retry_requests: 1,
+		retry_claimed: "cap/parked.pdf",
+		retry_final: false,
 	},
 	"storage-queue-access": {
 		rls: true,
@@ -788,7 +810,7 @@ describe("exit codes", () => {
 		expect(out).toContain("empty local-day-and-trim output");
 	});
 
-	it("exits 0 on the expenses line the nine expense migrations should print", () => {
+	it("exits 0 on the expenses line the expense and storage cleanup migrations should print", () => {
 		const { status, out } = run(["expenses"], `${EXPENSES_LINE}\n`);
 		expect(status).toBe(0);
 		expect(out).not.toContain("::error::");
