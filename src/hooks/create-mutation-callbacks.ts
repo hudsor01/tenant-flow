@@ -7,7 +7,11 @@
  * Tier 3: + optimistic updates with cancel/snapshot/rollback/apply
  */
 
-import type { QueryClient } from "@tanstack/react-query";
+import {
+	hashKey,
+	partialMatchKey,
+	type QueryClient,
+} from "@tanstack/react-query";
 import { toast } from "sonner";
 
 import { createLogger } from "#lib/frontend-logger";
@@ -66,6 +70,30 @@ function removeOnceUnobserved(
 	for (const hash of hashes) waiting.hashes.add(hash);
 }
 
+/**
+ * The keys of an invalidate list that reach a query no other key of the list
+ * reaches already (66.4-22 review cycle 10). A key under another key's prefix
+ * (`["properties", "list"]` under `["properties"]`), or listed twice, adds no
+ * query, and a second `invalidateQueries` over a query cancels the refetch
+ * the first one started (its default `cancelRefetch`) and sends the request
+ * again. Two keys reach a common query only when one is a prefix of the
+ * other, so this leaves each query reached by exactly one key.
+ */
+function coveringKeys(
+	keys: ReadonlyArray<readonly unknown[]>,
+): ReadonlyArray<readonly unknown[]> {
+	return keys.filter(
+		(key, index) =>
+			!keys.some(
+				(other, at) =>
+					at !== index &&
+					partialMatchKey(key, other) &&
+					// Equal keys: the first one stays.
+					(at < index || !partialMatchKey(other, key)),
+			),
+	);
+}
+
 export interface OptimisticConfig<TVariables, TContext> {
 	/** Query keys to cancel before mutation. Static array or function receiving variables. */
 	cancel:
@@ -118,7 +146,9 @@ export interface MutationCallbackConfig<
 	 * detail cache silently drops the missing fields for the whole staleTime.
 	 * If the mutation returns a narrower shape than the detail queryFn, do NOT
 	 * use `updateDetail` — add the detail key to `invalidate` instead so the
-	 * queryFn refetches the full shape.
+	 * queryFn refetches the full shape. The entry it writes is skipped by
+	 * `invalidate` (an `all()` key there would otherwise refetch the row just
+	 * written).
 	 */
 	updateDetail?: (data: TData) => { queryKey: readonly unknown[]; data: TData };
 	/**
@@ -237,19 +267,19 @@ export function createMutationCallbacks<
 	const invalidateAll = (
 		variables: TVariables,
 		context: TContext | undefined,
-		kept: ReadonlySet<string> = new Set(),
+		skipped: ReadonlySet<string> = new Set(),
 	) => {
 		const keys =
 			typeof config.invalidate === "function"
 				? config.invalidate(variables, context)
 				: config.invalidate;
-		for (const key of keys) {
+		for (const key of coveringKeys(keys)) {
 			queryClient.invalidateQueries(
-				kept.size === 0
+				skipped.size === 0
 					? { queryKey: key }
 					: {
 							queryKey: key,
-							predicate: (query) => !kept.has(query.queryHash),
+							predicate: (query) => !skipped.has(query.queryHash),
 						},
 			);
 		}
@@ -331,14 +361,23 @@ export function createMutationCallbacks<
 	// Tier 1 + Tier 2: standard callbacks
 	return {
 		onSuccess: (data: TData, variables: TVariables) => {
+			// Queries the invalidation skips: the detail entry just written from
+			// the server's row, and a deleted entity's queries a mounted
+			// component still reads.
+			const skipped = new Set<string>();
 			if (config.updateDetail) {
 				const result = config.updateDetail(data);
 				queryClient.setQueryData(result.queryKey, result.data);
+				skipped.add(hashKey(result.queryKey));
 			}
-			const kept = config.removeDetail
-				? removeDeleted(config.removeDetail(data, variables))
-				: undefined;
-			invalidateAll(variables, undefined, kept);
+			if (config.removeDetail) {
+				for (const hash of removeDeleted(
+					config.removeDetail(data, variables),
+				)) {
+					skipped.add(hash);
+				}
+			}
+			invalidateAll(variables, undefined, skipped);
 			showSuccess(data, variables);
 			config.onSuccessExtra?.(data);
 		},

@@ -3,7 +3,6 @@
 import { ColumnDef } from "@tanstack/react-table";
 import { MapPin, Trash2 } from "lucide-react";
 import Link from "next/link";
-import { toast } from "sonner";
 import {
 	MaintenanceAgingBadge,
 	MaintenancePriorityBadge,
@@ -119,8 +118,8 @@ function MaintenanceActionsCell({ request }: { request: MaintenanceListRow }) {
 
 	const handleDelete = async () => {
 		try {
+			// The hook raises the one success toast, as on the detail page.
 			await deleteRequest.mutateAsync(request.id);
-			toast.success("Request deleted");
 		} catch (error) {
 			// The hook's onError raised the one sanitized toast; only log here.
 			logger.error("Delete maintenance request failed", {

@@ -179,6 +179,51 @@ describe("createMutationCallbacks", () => {
 			expect(qc.setQueryData).toHaveBeenCalledWith(["items", "42"], data);
 		});
 
+		// 66.4-22 review cycle 10: a second invalidateQueries over a query
+		// cancels the refetch the first one started and sends it again.
+		it("invalidates each query once: a key under another key, or listed twice, is dropped", () => {
+			const callbacks = createMutationCallbacks(qc, {
+				invalidate: [
+					["items", "list"],
+					["items"],
+					["dashboard"],
+					["dashboard"],
+					["items", "list", { page: 1 }],
+					["other", "list"],
+				],
+				errorContext: "Test",
+			});
+
+			callbacks.onSuccess({ id: "1" }, undefined);
+
+			expect(vi.mocked(qc.invalidateQueries).mock.calls).toEqual([
+				[{ queryKey: ["items"] }],
+				[{ queryKey: ["dashboard"] }],
+				[{ queryKey: ["other", "list"] }],
+			]);
+		});
+
+		it("skips the detail entry updateDetail just wrote, and refreshes the rest under its key", async () => {
+			const callbacks = createMutationCallbacks<{ id: string }>(qc, {
+				invalidate: [["items"]],
+				errorContext: "Test",
+				updateDetail: (data) => ({
+					queryKey: ["items", "detail", data.id],
+					data,
+				}),
+			});
+			qc.setQueryData(["items", "list"], []);
+
+			callbacks.onSuccess({ id: "42" }, undefined);
+			await Promise.resolve();
+
+			expect(qc.getQueryState(["items", "detail", "42"])?.isInvalidated).toBe(
+				false,
+			);
+			expect(qc.getQueryData(["items", "detail", "42"])).toEqual({ id: "42" });
+			expect(qc.getQueryState(["items", "list"])?.isInvalidated).toBe(true);
+		});
+
 		it("onSuccess calls removeQueries once per key when removeDetail returns an array of keys", () => {
 			const callbacks = createMutationCallbacks<
 				{ id: string },

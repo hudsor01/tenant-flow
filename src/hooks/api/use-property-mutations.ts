@@ -95,7 +95,8 @@ function propertyLifecycleReaders(): ReadonlyArray<readonly unknown[]> {
  * What a property update refreshes, by what it sends. A sent column counts as
  * a change: the edit form sends its whole payload, and only the database
  * knows the old value (a cached row can be stale, from another tab or the
- * persisted cache), so the refresh errs toward too much, never too little. A
+ * persisted cache), so the refresh errs toward too much, never too little
+ * (only the readers on screen refetch, each query once: `coveringKeys`). A
  * sent name or address column refreshes every reader that prints them; the
  * soft delete (the bulk edit's Inactive) every reader of its status; anything
  * else (the bulk edit's type or another status, the acquisition fields) the

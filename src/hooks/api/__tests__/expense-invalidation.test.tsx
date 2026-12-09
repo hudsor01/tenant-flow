@@ -24,6 +24,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderHook } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { createElement } from "react";
+import { toast } from "sonner";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
@@ -519,6 +520,9 @@ describe("a maintenance write invalidates the expense readers it changes", () =>
 			wrapper: wrapperFor(queryClient),
 		});
 		await result.current.mutateAsync(REQUEST);
+		// The hook raises the one success toast for the table row and the
+		// detail page alike.
+		expect(toast.success).toHaveBeenCalledWith("Request deleted");
 
 		const removed = [
 			maintenanceQueries.detail(REQUEST).queryKey,

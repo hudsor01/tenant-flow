@@ -114,9 +114,9 @@ describe("the maintenance table's row Delete", () => {
 		await waitFor(() =>
 			expect(mocks.mutateAsync).toHaveBeenCalledExactlyOnceWith(REQUEST.id),
 		);
-		await waitFor(() =>
-			expect(mocks.toastSuccess).toHaveBeenCalledWith("Request deleted"),
-		);
+		// The hook raises the success toast (its successMessage), as on the
+		// detail page: the cell adds none of its own.
+		expect(mocks.toastSuccess).not.toHaveBeenCalled();
 		// The request's DELETE is the only database call the delete made.
 		expect(mocks.from.mock.calls).toEqual([["maintenance_requests"]]);
 		expect(chain.delete).toHaveBeenCalledTimes(1);

@@ -39,7 +39,9 @@ export type { MaintenanceUpdateMutationVariables } from "./query-keys/maintenanc
  * (`expenseFanout`). A sent unit counts as a change: the edit form sends its
  * whole payload, and only the database knows the old value (a cached row can
  * be stale, from another tab or the persisted cache), so the refresh errs
- * toward too much, never too little.
+ * toward too much, never too little. The cost is bounded: only the readers on
+ * screen refetch (the rest are marked stale), and each query is refreshed once
+ * (`coveringKeys`).
  */
 function maintenanceUpdateInvalidation({
 	data,
@@ -138,6 +140,7 @@ export function useDeleteMaintenanceRequest() {
 				usageKeys.storage(),
 				...expenseFanout(),
 			],
+			successMessage: "Request deleted",
 			errorContext: "Delete maintenance request",
 		}),
 	});

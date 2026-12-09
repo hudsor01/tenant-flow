@@ -96,6 +96,8 @@ function unitLabelReaders(): ReadonlyArray<readonly unknown[]> {
  *     (`expenseFanout`), and every reader that prints its property;
  *   - a sent `unit_number`: every reader that prints it (`unitLabelReaders`);
  *   - anything else changes no expense and no label.
+ * The cost is bounded: only the readers on screen refetch (the rest are marked
+ * stale), and each query is refreshed once (`coveringKeys`).
  */
 function unitUpdateInvalidation({
 	data,
