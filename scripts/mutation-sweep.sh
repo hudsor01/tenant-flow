@@ -592,14 +592,16 @@ mutate "$REPLAY" 'photo_queued: 0,' 'photo_queued: 1,' \
 mutate "$REPLAY" '"privileges-claim_storage_object_deletions": localDayExecute(false),' \
                  '"privileges-claim_storage_object_deletions": localDayExecute(true),' \
                  'the expenses expectation lets an owner claim the storage-cleanup queue'
-mutate "$REPLAY" 'nine_final: true,' 'nine_final: false,' \
-                 'the expenses expectation lets a storage-cleanup tenth attempt go unmarked as final'
+mutate "$REPLAY" 'settle_parked: 1,' 'settle_parked: 0,' \
+                 'the expenses expectation lets a storage-cleanup settle leave a failed tenth attempt unparked'
 mutate "$REPLAY" 'parked_claims: 0,' 'parked_claims: 1,' \
                  'the expenses expectation lets a storage-cleanup claim retake a parked row'
 mutate "$REPLAY" 'parked_only_requests: 0,' 'parked_only_requests: 1,' \
                  'the expenses expectation lets the storage-cleanup invoker POST for parked rows alone'
 mutate "$REPLAY" 'live_parked_left: 0,' 'live_parked_left: 1,' \
                  'the expenses expectation lets a parked path a live row names survive the claim'"'"'s sweep'
+mutate "$REPLAY" 'foreign_document_queued: true,' 'foreign_document_queued: false,' \
+                 'the expenses expectation lets another owner'"'"'s live row keep a queued file from removal'
 mutate "$REPLAY" '"privileges-generate_recurring_expenses": localDayExecute(false),' \
                  '"privileges-generate_recurring_expenses": localDayExecute(true),' \
                  'the expenses expectation lets an owner run the generator'

@@ -335,15 +335,19 @@ jobs:
           # refusal's HINT must hold. The same fixture asserts the storage
           # cleanup queue, M11 _storage_cleanup_queue (a deleted document's or
           # photo's file is queued only when its object exists and the deleting
-          # owner owns it; the claim, settle and invoker) and its attempt cap,
-          # M13 _storage_cleanup_attempt_cap (a row is claimed at most 10
-          # times, then parked; the invoker sends nothing for parked rows).
+          # owner owns it; the claim, settle and invoker), M13
+          # _storage_cleanup_attempt_cap (the invoker sends nothing for parked
+          # rows; the sweep reads each live set once) and M14
+          # _storage_cleanup_parking (a row is parked only by the settle that
+          # records its tenth failed attempt, never by a lost claim; the queue
+          # records each object's owner, and a live row keeps a queued file
+          # only when it is that owner's).
           # M12 _property_performance_keyset is the property-performance
           # step's. The fixture seeds properties, units, tenants and a
           # maintenance request for each of the seeded owners A and B (so it
           # runs after the cast step), exercises every write path, owner
           # isolation, the recurrences, the receipt storage branch, the
-          # readers and every M5-M11 and M13 case (as the authenticated role,
+          # readers and every M5-M11, M13 and M14 case (as the authenticated role,
           # and as service_role and postgres where the storage cleanup runs),
           # prints ONE JSON line and rolls back. The expected outcome of every
           # case lives in scripts/migration-replay-assertions.ts. A herestring,

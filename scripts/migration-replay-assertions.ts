@@ -2758,8 +2758,8 @@ function refusedExpenseWrite(
  * _expense_rule_safety, _expense_lifecycle_safety, _expense_invariants,
  * _expense_entry_date_guard, _expense_recurrence_bounds,
  * _expense_refusal_hints), the storage cleanup queue
- * (_storage_cleanup_queue) and its attempt cap
- * (_storage_cleanup_attempt_cap).
+ * (_storage_cleanup_queue), its attempt cap (_storage_cleanup_attempt_cap)
+ * and its parking (_storage_cleanup_parking).
  *
  * The refusals name the guard that must refuse: the BEFORE trigger
  * expenses_derive_and_check (its own messages, no constraint), the policy's
@@ -2907,7 +2907,8 @@ function refusedExpenseWrite(
  * second claim at once returns nothing (claimed a moment ago); once both are
  * due again claim(1) returns the lower id; p_limit 0, 1001 and NULL are
  * refused 22023. storage-settle deletes the done row and keeps the failed
- * one with its error ("boom", and the default for a blank one).
+ * one with its error ("boom", and the default for a blank one), and (M14)
+ * returns 0 parked: a first attempt's failure parks nothing.
  * storage-invoke: the seeded URL is blank and the secret 64 hex characters;
  * with a queue but no URL nothing is requested, with a URL one POST carrying
  * Bearer <the secret> and a 5 s timeout, with an empty queue nothing.
@@ -2916,18 +2917,31 @@ function refusedExpenseWrite(
  * four AFTER DELETE FOR EACH STATEMENT triggers with an OLD TABLE, and
  * storage-cleanup-job the job every 10 minutes.
  *
- * The M13 cases (_storage_cleanup_attempt_cap): storage-claim also reads
- * final_attempt false on every first attempt. storage-attempt-cap seeds a
- * clean queue with a row at 9 attempts, a parked row (10), a fresh row and a
- * parked row a live document names again; the claim returns the fourth
- * column final_attempt (claim_result), the first claim takes the fresh row
- * (final_attempt false) and the row at 9 (final_attempt true, now at 10),
- * and drops the live-named parked row; with every row due again the second
- * claim takes the fresh row alone: neither parked row is ever claimed, and
- * both stay queued with their error. storage-invoke-parked: with only the
- * two parked rows queued and a URL set the invoker requests nothing; after
- * the documented retry (attempts = 0) it requests once and the claim takes
- * that row again (not final), leaving one parked row.
+ * M13 (_storage_cleanup_attempt_cap) parked a row at claim time; M14
+ * (_storage_cleanup_parking) replaces that, so its cases assert M14's rules.
+ * storage-queue-owner: every queued row records its object's owner, A's for
+ * owner A's deletes (the object's owner, owner_id, or the path's), B's for a
+ * server actor's delete of B's object (recorded, or derived from the path of
+ * an ownerless object), and NULL, still queued, for a server actor's
+ * ownerless object whose path does not parse. storage-parking seeds a clean
+ * queue with a row at 9 attempts, a row at 10 whose last claim was lost (not
+ * parked), a parked row, a fresh row and a parked row a live document names
+ * again; the claim returns three columns (claim_result) and the settle an
+ * integer (settle_result); the first claim takes the fresh, the lost and the
+ * nine row and drops the live-named one; settling the nine row (now at 10)
+ * and the fresh row failed parks the nine row alone (settle_parked 1), and
+ * settling it again parks nothing new (resettle_parked 0); with every row
+ * due again the second claim takes the fresh and the lost row (now at 12
+ * attempts, never parked: a lost claim parks nothing), never the parked
+ * ones, which stay queued with their error. storage-invoke-parked: with only
+ * the two parked rows queued and a URL set the invoker requests nothing;
+ * after the documented retry (parked_at and attempts cleared) it requests
+ * once and the claim takes that row again (now at 1 attempt), leaving one
+ * parked row. storage-claim-owner: queued paths named by live rows; owner
+ * A's document, lease and photo (on A's request) naming paths queued with
+ * owner B keep them queued (and the claim takes them), while B's own
+ * document and photo, A's own lease, a server-written document (no owner)
+ * and any live row naming a path queued with no owner drop theirs.
  *
  * Privileges as the replayed stack grants them (localDayExecute): service_role
  * is true on every new function because the local stack's default privileges
@@ -3362,6 +3376,18 @@ const EXPECTED_EXPENSES: Readonly<
 		unparseable_path_queued: 0,
 	},
 	"storage-queue-missing-object": { state: "00000", deleted: 1, queued: 0 },
+	"storage-queue-owner": {
+		user_document_owner_is_a: true,
+		user_photo_owner_is_a: true,
+		user_path_owner_is_a: true,
+		user_owner_id_is_a: true,
+		server_photo_owner_is_b: true,
+		server_document_owner_is_b: true,
+		server_ownerless_deleted: 2,
+		server_path_owner_is_b: true,
+		server_unparseable_queued: 1,
+		server_unparseable_owner_is_null: true,
+	},
 	"storage-queue-rolled-back": {
 		rolled_back: true,
 		object_exists: true,
@@ -3379,13 +3405,14 @@ const EXPECTED_EXPENSES: Readonly<
 		limit_0: "22023",
 		limit_1001: "22023",
 		limit_null: "22023",
-		first_any_final: false,
 	},
 	"storage-settle": {
 		state: "00000",
 		done_gone: true,
 		failed_kept: true,
 		failed_attempts: 1,
+		parked: 0,
+		failed_parked_at_is_null: true,
 		failed_error: "boom",
 		blank_error: "storage remove failed",
 	},
@@ -3397,14 +3424,18 @@ const EXPECTED_EXPENSES: Readonly<
 		request_is_bearer_post: true,
 		empty_queue_requests: 0,
 	},
-	"storage-attempt-cap": {
-		claim_result:
-			"TABLE(id bigint, bucket_id text, object_path text, final_attempt boolean)",
-		first_paths: "cap/fresh.jpg,cap/nine.pdf",
-		nine_final: true,
-		fresh_final: false,
+	"storage-parking": {
+		claim_result: "TABLE(id bigint, bucket_id text, object_path text)",
+		settle_result: "integer",
+		first_paths: "cap/fresh.jpg,cap/lost.pdf,cap/nine.pdf",
+		settle_parked: 1,
+		resettle_parked: 0,
 		nine_attempts: 10,
-		second_paths: "cap/fresh.jpg",
+		nine_parked: true,
+		fresh_parked: false,
+		second_paths: "cap/fresh.jpg,cap/lost.pdf",
+		lost_attempts: 12,
+		lost_parked: false,
 		nine_second_claims: 0,
 		parked_claims: 0,
 		parked_kept: 2,
@@ -3415,7 +3446,20 @@ const EXPECTED_EXPENSES: Readonly<
 		parked_only_requests: 0,
 		retry_requests: 1,
 		retry_claimed: "cap/parked.pdf",
-		retry_final: false,
+		retry_attempts: 1,
+	},
+	"storage-claim-owner": {
+		claimed: 3,
+		foreign_document_queued: true,
+		foreign_document_claimed: true,
+		own_document_queued: false,
+		unknown_owner_queued: false,
+		server_document_queued: false,
+		foreign_lease_queued: true,
+		own_lease_queued: false,
+		foreign_photo_queued: true,
+		own_photo_queued: false,
+		unknown_photo_queued: false,
 	},
 	"storage-queue-access": {
 		rls: true,
@@ -3457,7 +3501,8 @@ function isPositiveCount(value: unknown): boolean {
  * every owner to its own rows, generate recurring entries when due and never
  * again, attach receipts, and count each cost once in every reader; the
  * storage cleanup migrations must queue a deleted row's file and drain it,
- * giving up on a row after 10 attempts.
+ * parking a row whose remove failed on its tenth attempt or later, and
+ * keeping a file only for a live row of its owner.
  *
  * Production has no staging: this replay, as the authenticated role, is where
  * the derive trigger, the RLS swap, the recurrences, the receipt branch and
@@ -3537,12 +3582,12 @@ export function assertExpenses(raw: string): AssertionResult {
 	if (expensesMismatches.length > 0) {
 		return {
 			ok: false,
-			message: `the expense migrations do not behave as phase 66.4 requires (_expenses_any_property_cost, _expense_recurrences, _expense_receipts, _expense_readers, _expense_rule_safety, _expense_lifecycle_safety, _expense_invariants, _expense_entry_date_guard, _expense_recurrence_bounds, _expense_refusal_hints, _storage_cleanup_queue, _storage_cleanup_attempt_cap). EXPECTED_EXPENSES in scripts/migration-replay-assertions.ts gives each case's outcome; fix the migration (or, if the fixture changed, both files together), not this check.\n${expensesMismatches.join("\n")}`,
+			message: `the expense migrations do not behave as phase 66.4 requires (_expenses_any_property_cost, _expense_recurrences, _expense_receipts, _expense_readers, _expense_rule_safety, _expense_lifecycle_safety, _expense_invariants, _expense_entry_date_guard, _expense_recurrence_bounds, _expense_refusal_hints, _storage_cleanup_queue, _storage_cleanup_attempt_cap, _storage_cleanup_parking). EXPECTED_EXPENSES in scripts/migration-replay-assertions.ts gives each case's outcome; fix the migration (or, if the fixture changed, both files together), not this check.\n${expensesMismatches.join("\n")}`,
 		};
 	}
 	return {
 		ok: true,
 		message:
-			"an authenticated owner records a property expense with no request, and the deployed client's maintenance insert is derived (owner, property, unit, category repairs); cross-owner properties, units and requests, a zero amount and an unknown category are refused by the guard meant for each; owner B can neither read, change, delete nor link to owner A's expenses, receipts or rules, and a lapsed owner is refused; a moved request moves its costs, a deleted unit keeps a whole-property cost, and a hard-deleted property takes its expenses and rules with it, and an expense or rule left without its property can still be updated but not moved to another owner's property; receipts upload under expense/<id>/ for the owner only, are charged to the owner and are cleaned up with their expense; recurrences clamp to the month's end, catch up to the owner's day within 12 months, generate when due for every owner (lapsed ones included) and never re-create a deleted entry; the client can neither insert a rule, change its schedule, restart it, extend an ended one nor run the generator; one failing rule is skipped and logged while every other rule generates; a moved unit moves its expenses and rules; soft deleting a property stops its rules for good, and so does soft or hard deleting a unit, while the generator skips and the rule check refuses a live rule on a soft-deleted unit; a default document category cannot be deleted, unmarked or renamed; a rule's last date cannot fall before an entry it added, an entry keeps the property and unit it was added at (moving only with its unit, clearing its unit only when the unit is deleted) and takes no maintenance request, and only the recurring expense itself links an entry to it, and an entry of a live rule never takes a date its rule still adds, no entry is ever dated after its rule's last date, whichever side moves, and the owner reads a rule's date limits from the same helpers the triggers refuse by; each reader counts a property expense once, maintenance spend not at all, and a lease only its unit's costs; deleting a document or a photo queues its file only when the object exists and the deleting owner owns it (another owner's object, an unprovable owner, a missing object or a blank path queue nothing; a server actor is trusted), deleting a maintenance request drops its documents and its cascaded expenses' receipts and queues all three files in the one statement, and a rolled-back delete queues nothing; the storage-cleanup claim drops a path a live document, lease or photo names again, refuses a p_limit outside 1..1000 and does not retake a row it just claimed, the settle removes what was removed and records the error on the rest, the invoker sends nothing without a URL or a queue and otherwise one Bearer POST, and the queue is service_role only; a row is attempted at most 10 times: the claim marks the tenth final_attempt and never takes the row again, still drops it when a live row names its path, the invoker sends nothing for a queue of parked rows, and resetting a parked row's attempts to 0 makes it claimable again; every new function's EXECUTE grants are as written",
+			"an authenticated owner records a property expense with no request, and the deployed client's maintenance insert is derived (owner, property, unit, category repairs); cross-owner properties, units and requests, a zero amount and an unknown category are refused by the guard meant for each; owner B can neither read, change, delete nor link to owner A's expenses, receipts or rules, and a lapsed owner is refused; a moved request moves its costs, a deleted unit keeps a whole-property cost, and a hard-deleted property takes its expenses and rules with it, and an expense or rule left without its property can still be updated but not moved to another owner's property; receipts upload under expense/<id>/ for the owner only, are charged to the owner and are cleaned up with their expense; recurrences clamp to the month's end, catch up to the owner's day within 12 months, generate when due for every owner (lapsed ones included) and never re-create a deleted entry; the client can neither insert a rule, change its schedule, restart it, extend an ended one nor run the generator; one failing rule is skipped and logged while every other rule generates; a moved unit moves its expenses and rules; soft deleting a property stops its rules for good, and so does soft or hard deleting a unit, while the generator skips and the rule check refuses a live rule on a soft-deleted unit; a default document category cannot be deleted, unmarked or renamed; a rule's last date cannot fall before an entry it added, an entry keeps the property and unit it was added at (moving only with its unit, clearing its unit only when the unit is deleted) and takes no maintenance request, and only the recurring expense itself links an entry to it, and an entry of a live rule never takes a date its rule still adds, no entry is ever dated after its rule's last date, whichever side moves, and the owner reads a rule's date limits from the same helpers the triggers refuse by; each reader counts a property expense once, maintenance spend not at all, and a lease only its unit's costs; deleting a document or a photo queues its file only when the object exists and the deleting owner owns it (another owner's object, an unprovable owner, a missing object or a blank path queue nothing; a server actor is trusted), deleting a maintenance request drops its documents and its cascaded expenses' receipts and queues all three files in the one statement, and a rolled-back delete queues nothing; the storage-cleanup claim drops a path a live document, lease or photo names again, refuses a p_limit outside 1..1000 and does not retake a row it just claimed, the settle removes what was removed and records the error on the rest, the invoker sends nothing without a URL or a queue and otherwise one Bearer POST, and the queue is service_role only; a row is parked only by the settle that records its failure on its tenth attempt or later (the settle counts it once), never by a claim, so a run lost between claim and settle parks nothing; a parked row is never claimed again, is still dropped when a live row names its path, the invoker sends nothing for a queue of parked rows, and clearing parked_at makes it claimable again; the queue records each object's owner and the claim keeps a queued file only for a live document, lease or photo of that owner (any live row when the owner is unknown, and a server-written document); every new function's EXECUTE grants are as written",
 	};
 }

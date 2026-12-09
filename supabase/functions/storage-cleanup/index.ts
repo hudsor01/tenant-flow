@@ -22,13 +22,20 @@
 // than CLAIM_LIMIT rows, after MAX_ROUNDS rounds, or once TIME_BUDGET_MS has
 // passed. It answers with counts only.
 //
-// A row is attempted at most 10 times (migration 20261209010526): the claim
-// marks the tenth attempt final_attempt, and a row that fails it is parked,
-// kept in the queue with its error and never claimed again, until a person
-// sets its attempts back to 0. Every parked row is reported to Sentry once,
-// by bucket and count (action storage_cleanup_parked), and every unsafe name
-// each time it is claimed (action storage_cleanup_unsafe_path); neither
-// report carries a path.
+// Parking is decided at the settle (migration *_storage_cleanup_parking):
+// the settle that records a failure on a row's tenth attempt or later parks
+// it (parked_at), keeps it in the queue with its error, never claimed again
+// until a person clears parked_at, and returns how many rows it parked. A run
+// that stops between its claim and its settle parks nothing: the claimed rows
+// are claimed again by a later run. Each settle's parked count is reported to
+// Sentry once, by bucket and count (action storage_cleanup_parked), and every
+// unsafe name each time it is claimed (action storage_cleanup_unsafe_path);
+// neither report carries a path.
+//
+// The Authorization header is checked for its shape before anything is
+// read: a request without `Bearer <token>` is refused without creating a
+// client or reading app_config, so an anonymous POST to this public endpoint
+// costs no database query.
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getJsonHeaders, handleCorsOptions } from "../_shared/cors.ts";
@@ -57,8 +64,6 @@ interface ClaimedRow {
 	id: number;
 	bucket_id: string;
 	object_path: string;
-	/** The row's tenth attempt: if it fails, the row is parked. */
-	final_attempt: boolean;
 }
 
 /** Dependency seams for the in-process Deno test. */
@@ -91,15 +96,13 @@ function isClaimedRow(row: unknown): row is ClaimedRow {
 	const id = Reflect.get(row, "id");
 	const bucket = Reflect.get(row, "bucket_id");
 	const path = Reflect.get(row, "object_path");
-	const finalAttempt = Reflect.get(row, "final_attempt");
 	return (
 		typeof id === "number" &&
 		Number.isSafeInteger(id) &&
 		typeof bucket === "string" &&
 		BUCKETS.has(bucket) &&
 		typeof path === "string" &&
-		path.trim() !== "" &&
-		typeof finalAttempt === "boolean"
+		path.trim() !== ""
 	);
 }
 
@@ -107,11 +110,24 @@ function isClaimedRow(row: unknown): row is ClaimedRow {
 const UNSAFE_PATH_ERROR = "unsafe object path, not removed";
 
 /**
- * Report the rows of `bucket` that failed their final attempt, once, by
- * count: they are parked and wait for a person. Never a path.
+ * The settle's answer: how many rows that call parked. Anything but a
+ * non-negative whole number is an error (a settle that returns nothing, as
+ * before the parking migration, would hide a parked row).
  */
-function reportParked(bucket: string, failedRows: ClaimedRow[]): number {
-	const parked = failedRows.filter((row) => row.final_attempt).length;
+function parseParked(data: unknown): number {
+	if (typeof data !== "number" || !Number.isSafeInteger(data) || data < 0) {
+		throw new Error(
+			"settle_storage_object_deletions did not return a parked count",
+		);
+	}
+	return data;
+}
+
+/**
+ * Report the rows of `bucket` one settle parked, once, by count: they wait
+ * for a person. Never a path.
+ */
+function reportParked(bucket: string, parked: number): number {
 	if (parked > 0) {
 		captureWebhookError(
 			new Error("storage cleanup parked rows after their final attempt"),
@@ -171,6 +187,13 @@ export async function handleRequest(
 		return json(req, 405, { error: "method not allowed" });
 	}
 
+	// 1. Machine-caller auth, first. A header that is not `Bearer <token>` is
+	//    refused before any client exists or any row is read.
+	const authHeader = req.headers.get("Authorization") ?? "";
+	if (!/^Bearer \S/.test(authHeader)) {
+		return json(req, 401, { error: "unauthorized" });
+	}
+
 	try {
 		const env = validateEnv({
 			required: ["SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY"],
@@ -180,10 +203,9 @@ export async function handleRequest(
 			env["SUPABASE_SERVICE_ROLE_KEY"],
 		);
 
-		// 1. Machine-caller auth, first: constant-time compare against the
-		//    database's secret. A missing or blank secret admits nobody.
+		//    Then a constant-time compare against the database's secret. A
+		//    missing or blank secret admits nobody.
 		const secret = await readSecret(supabase);
-		const authHeader = req.headers.get("Authorization") ?? "";
 		if (!secret || !timingSafeEqualStr(authHeader, `Bearer ${secret}`)) {
 			return json(req, 401, { error: "unauthorized" });
 		}
@@ -221,8 +243,8 @@ export async function handleRequest(
 				// whatever it is handed: a name that is not a plain relative path
 				// (a dot segment, a leading or doubled "/", a control character)
 				// is never sent. It is settled failed with its error, reported,
-				// sinks below every other row (attempts order) and is parked at
-				// its final attempt, for a person to look at.
+				// sinks below every other row (attempts order) and is parked by
+				// the settle of its tenth attempt, for a person to look at.
 				const group = claimedGroup.filter((row) =>
 					isSafeStorageObjectPath(row.object_path),
 				);
@@ -230,7 +252,7 @@ export async function handleRequest(
 					(row) => !isSafeStorageObjectPath(row.object_path),
 				);
 				if (unsafeRows.length > 0) {
-					const { error: unsafeError } = await supabase.rpc(
+					const { data: unsafeParked, error: unsafeError } = await supabase.rpc(
 						"settle_storage_object_deletions",
 						{
 							p_done: [],
@@ -249,7 +271,7 @@ export async function handleRequest(
 						bucket,
 						count: unsafeRows.length,
 					});
-					parked += reportParked(bucket, unsafeRows);
+					parked += reportParked(bucket, parseParked(unsafeParked));
 				}
 				for (let at = 0; at < group.length; at += CLAIM_LIMIT) {
 					const batch = group.slice(at, at + CLAIM_LIMIT);
@@ -263,7 +285,7 @@ export async function handleRequest(
 					} catch (thrown) {
 						removeError = thrown ?? new Error("storage remove threw");
 					}
-					const { error: settleError } = await supabase.rpc(
+					const { data: settleParked, error: settleError } = await supabase.rpc(
 						"settle_storage_object_deletions",
 						removeError
 							? {
@@ -278,6 +300,7 @@ export async function handleRequest(
 							action: "settle",
 						});
 					}
+					const settledParked = parseParked(settleParked);
 					if (removeError) {
 						failed += ids.length;
 						// The sanitized text, never Storage's message, which may
@@ -287,7 +310,7 @@ export async function handleRequest(
 							bucket,
 							count: ids.length,
 						});
-						parked += reportParked(bucket, batch);
+						parked += reportParked(bucket, settledParked);
 					} else {
 						removed += ids.length;
 					}

@@ -4,6 +4,8 @@
 // deploy.
 //
 //   - not POST -> 405, nothing read
+//   - no Authorization header, or one that is not `Bearer <token>` -> 401
+//     before a client is created or app_config is read
 //   - secret missing or blank in app_config -> 401 whatever the header
 //   - Bearer mismatch -> 401, nothing claimed
 //   - claim -> remove per bucket -> settle done; stops on a short claim
@@ -11,12 +13,15 @@
 //     never the raw message, and the other bucket's batch still settles done
 //   - an unsafe name is never sent to Storage, is settled failed and is
 //     reported (storage_cleanup_unsafe_path) by bucket and count, no path
-//   - a failed row on its final attempt (a failed remove or an unsafe name)
-//     is reported parked (storage_cleanup_parked) once, by bucket and count;
-//     a failed row that is not on its final attempt is not
+//   - the rows a settle parks (its returned count, for a failed remove or an
+//     unsafe name) are reported parked (storage_cleanup_parked) once, by
+//     bucket and count; a settle that parks none reports nothing
+//   - a run that stops between its claim and its settle (a settle error)
+//     reports nothing parked: parking is the settle's, and the database side
+//     (a lost claim never parks a row) is the replay's
 //   - a full claim claims again, up to the round cap
-//   - a claim error or a malformed claim (final_attempt missing or not a
-//     boolean included) is a generic 500
+//   - a claim error or a malformed claim is a generic 500, and so is a
+//     settle that returns no parked count
 //
 // Run: deno test --allow-all --no-check \
 //   --import-map=supabase/functions/deno.json \
@@ -37,7 +42,6 @@ interface Row {
 	id: number;
 	bucket_id: string;
 	object_path: string;
-	final_attempt: boolean;
 }
 
 interface Scenario {
@@ -46,6 +50,11 @@ interface Scenario {
 	claims: Array<{ data: unknown; error: unknown }>;
 	/** Buckets whose remove fails. */
 	failingBuckets?: ReadonlySet<string>;
+	/**
+	 * Each settle's answer, in order; past the end, 0 parked and no error. A
+	 * number is the parked count the settle returns.
+	 */
+	settles?: Array<{ data: unknown; error: unknown }>;
 }
 
 interface Recorded {
@@ -53,12 +62,21 @@ interface Recorded {
 	removes: Array<{ bucket: string; paths: string[] }>;
 	settles: Array<Record<string, unknown>>;
 	configReads: number;
+	/** Calls of the createClient seam that handed this client out. */
+	created: number;
 }
 
 function makeClient(s: Scenario) {
-	const rec: Recorded = { claims: [], removes: [], settles: [], configReads: 0 };
+	const rec: Recorded = {
+		claims: [],
+		removes: [],
+		settles: [],
+		configReads: 0,
+		created: 0,
+	};
 	let claimIndex = 0;
-	const client = fakeSupabaseClient({
+	let settleIndex = 0;
+	const fake = fakeSupabaseClient({
 		from: (table: string) => {
 			const filters: Record<string, unknown> = {};
 			const b = {
@@ -89,7 +107,9 @@ function makeClient(s: Scenario) {
 			}
 			if (name === "settle_storage_object_deletions") {
 				rec.settles.push(args);
-				return { data: null, error: null };
+				const answer = s.settles?.[settleIndex] ?? { data: 0, error: null };
+				settleIndex++;
+				return answer;
 			}
 			return { data: null, error: { message: `no ${name}` } };
 		},
@@ -110,6 +130,11 @@ function makeClient(s: Scenario) {
 			}),
 		},
 	});
+	/** The createClient seam: counts each call, then hands out the fake. */
+	const client = () => {
+		rec.created++;
+		return fake;
+	};
 	return { client, rec };
 }
 
@@ -123,17 +148,11 @@ function post(authorization: string | null): Request {
 	});
 }
 
-function rows(
-	count: number,
-	bucket: string,
-	from = 1,
-	finalAttempt = false,
-): Row[] {
+function rows(count: number, bucket: string, from = 1): Row[] {
 	return Array.from({ length: count }, (_, at) => ({
 		id: from + at,
 		bucket_id: bucket,
 		object_path: `${bucket === "maintenance-photos" ? "" : "expense/"}x/${from + at}.pdf`,
-		final_attempt: finalAttempt,
 	}));
 }
 
@@ -179,10 +198,52 @@ Deno.test("refuses a method other than POST before reading anything", async () =
 			method: "GET",
 			headers: { Authorization: `Bearer ${SECRET}` },
 		}),
-		{ createClient: () => client },
+		{ createClient: client },
 	);
 	assertEquals(res.status, 405);
 	assertEquals(rec.configReads, 0);
+	assertEquals(rec.claims.length, 0);
+});
+
+Deno.test("refuses a request with no Authorization header before creating a client or reading app_config", async () => {
+	const { client, rec } = makeClient({ secret: SECRET, claims: [] });
+	const res = await handleRequest(post(null), { createClient: client });
+	assertEquals(res.status, 401);
+	assertEquals(await res.json(), { error: "unauthorized" });
+	assertEquals(rec.created, 0);
+	assertEquals(rec.configReads, 0);
+	assertEquals(rec.claims.length, 0);
+});
+
+Deno.test("refuses a header that is not `Bearer <token>` before creating a client or reading app_config", async () => {
+	for (const header of [
+		"",
+		SECRET,
+		`bearer ${SECRET}`,
+		`Basic ${SECRET}`,
+		"Bearer",
+		"Bearer ",
+		"Bearer  ",
+		`Bearer\t${SECRET}`,
+		`BearerX${SECRET}`,
+	]) {
+		const { client, rec } = makeClient({ secret: SECRET, claims: [] });
+		const res = await handleRequest(post(header), { createClient: client });
+		assertEquals(res.status, 401, JSON.stringify(header));
+		assertEquals(await res.json(), { error: "unauthorized" });
+		assertEquals(rec.created, 0, JSON.stringify(header));
+		assertEquals(rec.configReads, 0, JSON.stringify(header));
+	}
+});
+
+Deno.test("a well-formed Bearer reads the secret once, then compares", async () => {
+	const { client, rec } = makeClient({ secret: SECRET, claims: [] });
+	const res = await handleRequest(post(`Bearer ${SECRET}x`), {
+		createClient: client,
+	});
+	assertEquals(res.status, 401);
+	assertEquals(rec.created, 1);
+	assertEquals(rec.configReads, 1);
 	assertEquals(rec.claims.length, 0);
 });
 
@@ -191,7 +252,7 @@ Deno.test("a missing or blank secret admits nobody", async () => {
 		const { client, rec } = makeClient({ secret, claims: [] });
 		for (const header of [null, "Bearer ", `Bearer ${secret ?? ""}`, `Bearer ${SECRET}`]) {
 			const res = await handleRequest(post(header), {
-				createClient: () => client,
+				createClient: client,
 			});
 			assertEquals(res.status, 401, `${String(secret)} / ${String(header)}`);
 		}
@@ -203,7 +264,7 @@ Deno.test("a wrong Bearer is a 401 and claims nothing", async () => {
 	const { client, rec } = makeClient({ secret: SECRET, claims: [] });
 	for (const header of [null, SECRET, `Bearer ${SECRET}x`, `bearer ${SECRET}`]) {
 		const res = await handleRequest(post(header), {
-			createClient: () => client,
+			createClient: client,
 		});
 		assertEquals(res.status, 401, String(header));
 	}
@@ -220,7 +281,7 @@ Deno.test("removes each bucket's paths, settles them done, and stops on a short 
 		claims: [{ data: claimed, error: null }],
 	});
 	const res = await handleRequest(post(`Bearer ${SECRET}`), {
-		createClient: () => client,
+		createClient: client,
 	});
 	assertEquals(res.status, 200);
 	assertEquals(await res.json(), {
@@ -256,7 +317,7 @@ Deno.test("a failed remove keeps its batch queued with a sanitized error, not pa
 	let res = new Response(null, { status: 599 });
 	const logged = await capturingErrors(async () => {
 		res = await handleRequest(post(`Bearer ${SECRET}`), {
-			createClient: () => client,
+			createClient: client,
 		});
 	});
 	assertEquals(res.status, 200);
@@ -280,7 +341,8 @@ Deno.test("a failed remove keeps its batch queued with a sanitized error, not pa
 	for (const settle of rec.settles) {
 		assert(!String(settle.p_error ?? "").includes("expense/"), "no path recorded");
 	}
-	// The failure is reported; no row was on its final attempt, so none parks.
+	// The failure is reported; its settle parked nothing (it answered 0), so
+	// no parked report.
 	assertEquals(reports(logged, "storage_cleanup_remove").length, 1);
 	// Storage's message names a path; nothing logged or reported carries it.
 	for (const line of logged) {
@@ -289,25 +351,30 @@ Deno.test("a failed remove keeps its batch queued with a sanitized error, not pa
 	assertEquals(reports(logged, "storage_cleanup_parked"), []);
 });
 
-Deno.test("a failed remove on a final attempt is reported parked, once, by count", async () => {
+Deno.test("the rows a failed remove's settle parks are reported parked, once, by its count", async () => {
 	const { client, rec } = makeClient({
 		secret: SECRET,
 		claims: [
 			{
 				data: [
-					...rows(2, "tenant-documents", 1, true),
-					...rows(1, "tenant-documents", 3),
-					...rows(1, "maintenance-photos", 4, true),
+					...rows(3, "tenant-documents", 1),
+					...rows(1, "maintenance-photos", 4),
 				],
 				error: null,
 			},
 		],
 		failingBuckets: new Set(["tenant-documents"]),
+		// The failed batch's settle parks two of its three rows (their tenth
+		// attempt or later); the photo batch's settle, done, parks none.
+		settles: [
+			{ data: 2, error: null },
+			{ data: 0, error: null },
+		],
 	});
 	let res = new Response(null, { status: 599 });
 	const logged = await capturingErrors(async () => {
 		res = await handleRequest(post(`Bearer ${SECRET}`), {
-			createClient: () => client,
+			createClient: client,
 		});
 	});
 	assertEquals(res.status, 200);
@@ -327,9 +394,9 @@ Deno.test("a failed remove on a final attempt is reported parked, once, by count
 		},
 		{ p_done: [4], p_failed: [], p_error: null },
 	]);
-	// Two of the three failed rows were on their tenth attempt: one report of
-	// two, for their bucket. The photo removed on its final attempt is not
-	// parked: it is gone from the queue.
+	// The settle parked two of the three failed rows: one report of two, for
+	// their bucket, from the settle's count alone (the drainer does not know a
+	// row's attempts). The removed photo is gone from the queue.
 	const parked = reports(logged, "storage_cleanup_parked");
 	assertEquals(parked.length, 1);
 	assertEquals(parked[0]?.bucket, "tenant-documents");
@@ -357,18 +424,21 @@ Deno.test("never hands Storage a name that is not a plain relative path", async 
 						id: 10 + at,
 						bucket_id: "tenant-documents",
 						object_path,
-						// The last one is on its tenth attempt.
-						final_attempt: at === unsafe.length - 1,
 					})),
 				],
 				error: null,
 			},
 		],
+		// The unsafe names' settle parks one of them (on its tenth attempt).
+		settles: [
+			{ data: 1, error: null },
+			{ data: 0, error: null },
+		],
 	});
 	let res = new Response(null, { status: 599 });
 	const logged = await capturingErrors(async () => {
 		res = await handleRequest(post(`Bearer ${SECRET}`), {
-			createClient: () => client,
+			createClient: client,
 		});
 	});
 	assertEquals(res.status, 200);
@@ -391,8 +461,8 @@ Deno.test("never hands Storage a name that is not a plain relative path", async 
 		},
 		{ p_done: [1], p_failed: [], p_error: null },
 	]);
-	// Reported by bucket and count, once per claim, and the one on its final
-	// attempt reported parked; no report names a path.
+	// Reported by bucket and count, once per claim, and the one its settle
+	// parked reported parked; no report names a path.
 	const unsafeReports = reports(logged, "storage_cleanup_unsafe_path");
 	assertEquals(unsafeReports.length, 1);
 	assertEquals(unsafeReports[0]?.bucket, "tenant-documents");
@@ -408,7 +478,7 @@ Deno.test("never hands Storage a name that is not a plain relative path", async 
 	}
 });
 
-Deno.test("an unsafe name not on its final attempt is reported but not parked", async () => {
+Deno.test("an unsafe name its settle does not park is reported but not parked", async () => {
 	const { client, rec } = makeClient({
 		secret: SECRET,
 		claims: [
@@ -418,17 +488,17 @@ Deno.test("an unsafe name not on its final attempt is reported but not parked", 
 						id: 7,
 						bucket_id: "maintenance-photos",
 						object_path: "../x.jpg",
-						final_attempt: false,
 					},
 				],
 				error: null,
 			},
 		],
+		settles: [{ data: 0, error: null }],
 	});
 	let res = new Response(null, { status: 599 });
 	const logged = await capturingErrors(async () => {
 		res = await handleRequest(post(`Bearer ${SECRET}`), {
-			createClient: () => client,
+			createClient: client,
 		});
 	});
 	assertEquals(await res.json(), {
@@ -444,6 +514,50 @@ Deno.test("an unsafe name not on its final attempt is reported but not parked", 
 	assertEquals(reports(logged, "storage_cleanup_parked"), []);
 });
 
+Deno.test("a run that stops between its claim and its settle reports nothing parked", async () => {
+	for (const failingBuckets of [new Set<string>(), new Set(["tenant-documents"])]) {
+		const { client, rec } = makeClient({
+			secret: SECRET,
+			claims: [{ data: rows(2, "tenant-documents"), error: null }],
+			failingBuckets,
+			settles: [{ data: null, error: { message: "settle failed" } }],
+		});
+		let res = new Response(null, { status: 599 });
+		const logged = await capturingErrors(async () => {
+			res = await handleRequest(post(`Bearer ${SECRET}`), {
+				createClient: client,
+			});
+		});
+		assertEquals(res.status, 500);
+		assertEquals(await res.json(), { error: "An error occurred" });
+		assertEquals(rec.settles.length, 1);
+		// Parking is the settle's: a settle that never answered parked nothing,
+		// so nothing is reported parked (the rows are claimed again later).
+		assertEquals(reports(logged, "storage_cleanup_parked"), []);
+	}
+});
+
+Deno.test("a settle that returns no parked count is a generic 500, and nothing is reported parked", async () => {
+	for (const data of [null, undefined, "1", -1, 1.5, true, [1], { parked: 1 }]) {
+		const { client, rec } = makeClient({
+			secret: SECRET,
+			claims: [{ data: rows(1, "tenant-documents"), error: null }],
+			failingBuckets: new Set(["tenant-documents"]),
+			settles: [{ data, error: null }],
+		});
+		let res = new Response(null, { status: 599 });
+		const logged = await capturingErrors(async () => {
+			res = await handleRequest(post(`Bearer ${SECRET}`), {
+				createClient: client,
+			});
+		});
+		assertEquals(res.status, 500, JSON.stringify(data));
+		assertEquals(await res.json(), { error: "An error occurred" });
+		assertEquals(rec.settles.length, 1);
+		assertEquals(reports(logged, "storage_cleanup_parked"), []);
+	}
+});
+
 Deno.test("claims again after a full claim, up to the round cap", async () => {
 	const full = (round: number) => ({
 		data: rows(1000, "tenant-documents", round * 1000 + 1),
@@ -454,7 +568,7 @@ Deno.test("claims again after a full claim, up to the round cap", async () => {
 		claims: [full(0), full(1), { data: rows(5, "maintenance-photos", 9001), error: null }],
 	});
 	const shortRes = await handleRequest(post(`Bearer ${SECRET}`), {
-		createClient: () => short.client,
+		createClient: short.client,
 	});
 	assertEquals(await shortRes.json(), {
 		ok: true,
@@ -471,7 +585,7 @@ Deno.test("claims again after a full claim, up to the round cap", async () => {
 		claims: Array.from({ length: 50 }, (_, at) => full(at)),
 	});
 	const endlessRes = await handleRequest(post(`Bearer ${SECRET}`), {
-		createClient: () => endless.client,
+		createClient: endless.client,
 	});
 	const body = await endlessRes.json();
 	assertEquals(body.rounds, 20);
@@ -488,7 +602,7 @@ Deno.test("stops claiming once the time budget is spent", async () => {
 		})),
 	});
 	const res = await handleRequest(post(`Bearer ${SECRET}`), {
-		createClient: () => client,
+		createClient: client,
 		now: () => {
 			clock += 25_000;
 			return clock;
@@ -502,28 +616,16 @@ Deno.test("a claim error or a malformed claim is a generic 500", async () => {
 	for (const claim of [
 		{ data: null, error: { message: "permission denied for function claim" } },
 		{ data: { not: "an array" }, error: null },
-		{
-			data: [{ id: 1, bucket_id: "avatars", object_path: "a/b.png", final_attempt: false }],
-			error: null,
-		},
-		{
-			data: [{ id: "1", bucket_id: "tenant-documents", object_path: "a", final_attempt: false }],
-			error: null,
-		},
-		// M11's row shape, before the attempt cap: no final_attempt.
-		{ data: [{ id: 1, bucket_id: "tenant-documents", object_path: "a" }], error: null },
-		{
-			data: [{ id: 1, bucket_id: "tenant-documents", object_path: "a", final_attempt: "true" }],
-			error: null,
-		},
-		{
-			data: [{ id: 1, bucket_id: "tenant-documents", object_path: "a", final_attempt: null }],
-			error: null,
-		},
+		{ data: [{ id: 1, bucket_id: "avatars", object_path: "a/b.png" }], error: null },
+		{ data: [{ id: "1", bucket_id: "tenant-documents", object_path: "a" }], error: null },
+		{ data: [{ id: 1.5, bucket_id: "tenant-documents", object_path: "a" }], error: null },
+		{ data: [{ id: 1, bucket_id: "tenant-documents", object_path: "  " }], error: null },
+		{ data: [{ id: 1, bucket_id: "tenant-documents" }], error: null },
+		{ data: [null], error: null },
 	]) {
 		const { client, rec } = makeClient({ secret: SECRET, claims: [claim] });
 		const res = await handleRequest(post(`Bearer ${SECRET}`), {
-			createClient: () => client,
+			createClient: client,
 		});
 		assertEquals(res.status, 500);
 		assertEquals(await res.json(), { error: "An error occurred" });

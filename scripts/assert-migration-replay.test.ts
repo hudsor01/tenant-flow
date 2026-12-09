@@ -105,11 +105,11 @@ function expensesRefusal(
 
 /**
  * The expenses fixture's line on a chain that carries the expense
- * migrations (M1 to M10), the storage cleanup queue (M11) and its attempt cap
- * (M13) (see REPLAYED_EXPENSES in the assertions' tests): the values the
- * first local replay printed (66.4-12; the M5 to M13 labels as
- * 66.4-22's replays printed them), in the fixture's label order rather than
- * the jsonb key order Postgres prints.
+ * migrations (M1 to M10), the storage cleanup queue (M11), its attempt cap
+ * (M13) and its parking (M14) (see REPLAYED_EXPENSES in the assertions'
+ * tests): the values the first local replay printed (66.4-12; the M5 to M14
+ * labels as 66.4-22's replays printed them), in the fixture's label order
+ * rather than the jsonb key order Postgres prints.
  */
 const EXPENSES_LINE = JSON.stringify({
 	"property-expense-insert": {
@@ -538,6 +538,18 @@ const EXPENSES_LINE = JSON.stringify({
 		unparseable_path_queued: 0,
 	},
 	"storage-queue-missing-object": { state: "00000", deleted: 1, queued: 0 },
+	"storage-queue-owner": {
+		user_document_owner_is_a: true,
+		user_photo_owner_is_a: true,
+		user_path_owner_is_a: true,
+		user_owner_id_is_a: true,
+		server_photo_owner_is_b: true,
+		server_document_owner_is_b: true,
+		server_ownerless_deleted: 2,
+		server_path_owner_is_b: true,
+		server_unparseable_queued: 1,
+		server_unparseable_owner_is_null: true,
+	},
 	"storage-queue-rolled-back": {
 		rolled_back: true,
 		object_exists: true,
@@ -555,13 +567,14 @@ const EXPENSES_LINE = JSON.stringify({
 		limit_0: "22023",
 		limit_1001: "22023",
 		limit_null: "22023",
-		first_any_final: false,
 	},
 	"storage-settle": {
 		state: "00000",
 		done_gone: true,
 		failed_kept: true,
 		failed_attempts: 1,
+		parked: 0,
+		failed_parked_at_is_null: true,
 		failed_error: "boom",
 		blank_error: "storage remove failed",
 	},
@@ -573,14 +586,18 @@ const EXPENSES_LINE = JSON.stringify({
 		request_is_bearer_post: true,
 		empty_queue_requests: 0,
 	},
-	"storage-attempt-cap": {
-		claim_result:
-			"TABLE(id bigint, bucket_id text, object_path text, final_attempt boolean)",
-		first_paths: "cap/fresh.jpg,cap/nine.pdf",
-		nine_final: true,
-		fresh_final: false,
+	"storage-parking": {
+		claim_result: "TABLE(id bigint, bucket_id text, object_path text)",
+		settle_result: "integer",
+		first_paths: "cap/fresh.jpg,cap/lost.pdf,cap/nine.pdf",
+		settle_parked: 1,
+		resettle_parked: 0,
 		nine_attempts: 10,
-		second_paths: "cap/fresh.jpg",
+		nine_parked: true,
+		fresh_parked: false,
+		second_paths: "cap/fresh.jpg,cap/lost.pdf",
+		lost_attempts: 12,
+		lost_parked: false,
 		nine_second_claims: 0,
 		parked_claims: 0,
 		parked_kept: 2,
@@ -591,7 +608,20 @@ const EXPENSES_LINE = JSON.stringify({
 		parked_only_requests: 0,
 		retry_requests: 1,
 		retry_claimed: "cap/parked.pdf",
-		retry_final: false,
+		retry_attempts: 1,
+	},
+	"storage-claim-owner": {
+		claimed: 3,
+		foreign_document_queued: true,
+		foreign_document_claimed: true,
+		own_document_queued: false,
+		unknown_owner_queued: false,
+		server_document_queued: false,
+		foreign_lease_queued: true,
+		own_lease_queued: false,
+		foreign_photo_queued: true,
+		own_photo_queued: false,
+		unknown_photo_queued: false,
 	},
 	"storage-queue-access": {
 		rls: true,

@@ -3641,9 +3641,9 @@ function refusedWrite(
 
 /**
  * What scripts/migration-replay-expenses.sql prints on a chain that carries
- * the expense migrations (M1 to M10), the storage cleanup queue (M11) and its
- * attempt cap (M13). Written out by hand rather than built from
- * EXPECTED_EXPENSES, so a changed expectation fails here.
+ * the expense migrations (M1 to M10), the storage cleanup queue (M11), its
+ * attempt cap (M13) and its parking (M14). Written out by hand rather than
+ * built from EXPECTED_EXPENSES, so a changed expectation fails here.
  */
 const REPLAYED_EXPENSES: Readonly<Record<string, unknown>> = {
 	"property-expense-insert": {
@@ -4072,6 +4072,18 @@ const REPLAYED_EXPENSES: Readonly<Record<string, unknown>> = {
 		unparseable_path_queued: 0,
 	},
 	"storage-queue-missing-object": { state: "00000", deleted: 1, queued: 0 },
+	"storage-queue-owner": {
+		user_document_owner_is_a: true,
+		user_photo_owner_is_a: true,
+		user_path_owner_is_a: true,
+		user_owner_id_is_a: true,
+		server_photo_owner_is_b: true,
+		server_document_owner_is_b: true,
+		server_ownerless_deleted: 2,
+		server_path_owner_is_b: true,
+		server_unparseable_queued: 1,
+		server_unparseable_owner_is_null: true,
+	},
 	"storage-queue-rolled-back": {
 		rolled_back: true,
 		object_exists: true,
@@ -4089,13 +4101,14 @@ const REPLAYED_EXPENSES: Readonly<Record<string, unknown>> = {
 		limit_0: "22023",
 		limit_1001: "22023",
 		limit_null: "22023",
-		first_any_final: false,
 	},
 	"storage-settle": {
 		state: "00000",
 		done_gone: true,
 		failed_kept: true,
 		failed_attempts: 1,
+		parked: 0,
+		failed_parked_at_is_null: true,
 		failed_error: "boom",
 		blank_error: "storage remove failed",
 	},
@@ -4107,14 +4120,18 @@ const REPLAYED_EXPENSES: Readonly<Record<string, unknown>> = {
 		request_is_bearer_post: true,
 		empty_queue_requests: 0,
 	},
-	"storage-attempt-cap": {
-		claim_result:
-			"TABLE(id bigint, bucket_id text, object_path text, final_attempt boolean)",
-		first_paths: "cap/fresh.jpg,cap/nine.pdf",
-		nine_final: true,
-		fresh_final: false,
+	"storage-parking": {
+		claim_result: "TABLE(id bigint, bucket_id text, object_path text)",
+		settle_result: "integer",
+		first_paths: "cap/fresh.jpg,cap/lost.pdf,cap/nine.pdf",
+		settle_parked: 1,
+		resettle_parked: 0,
 		nine_attempts: 10,
-		second_paths: "cap/fresh.jpg",
+		nine_parked: true,
+		fresh_parked: false,
+		second_paths: "cap/fresh.jpg,cap/lost.pdf",
+		lost_attempts: 12,
+		lost_parked: false,
 		nine_second_claims: 0,
 		parked_claims: 0,
 		parked_kept: 2,
@@ -4125,7 +4142,20 @@ const REPLAYED_EXPENSES: Readonly<Record<string, unknown>> = {
 		parked_only_requests: 0,
 		retry_requests: 1,
 		retry_claimed: "cap/parked.pdf",
-		retry_final: false,
+		retry_attempts: 1,
+	},
+	"storage-claim-owner": {
+		claimed: 3,
+		foreign_document_queued: true,
+		foreign_document_claimed: true,
+		own_document_queued: false,
+		unknown_owner_queued: false,
+		server_document_queued: false,
+		foreign_lease_queued: true,
+		own_lease_queued: false,
+		foreign_photo_queued: true,
+		own_photo_queued: false,
+		unknown_photo_queued: false,
 	},
 	"storage-queue-access": {
 		rls: true,
@@ -4448,14 +4478,20 @@ describe("assertExpenses", () => {
 		);
 	});
 
-	it("fails when a parked storage row is claimed again or still calls the drainer (M13)", () => {
+	it("fails when a claim parks a row, a settled failure does not, or a parked row is claimed again or still calls the drainer (M14)", () => {
 		const result = assertExpenses(
 			expensesLine({
-				"storage-attempt-cap": expensesCase("storage-attempt-cap", {
-					claim_result: "TABLE(id bigint, bucket_id text, object_path text)",
-					nine_final: false,
-					second_paths: "cap/fresh.jpg,cap/nine.pdf,cap/parked.pdf",
-					nine_second_claims: 1,
+				"storage-parking": expensesCase("storage-parking", {
+					// M13's claim-time cap: the lost row parked by its claims, the
+					// tenth failure not parked by its settle.
+					claim_result:
+						"TABLE(id bigint, bucket_id text, object_path text, final_attempt boolean)",
+					settle_result: "void",
+					settle_parked: null,
+					nine_parked: false,
+					second_paths: "cap/fresh.jpg",
+					lost_attempts: 10,
+					lost_parked: true,
 					parked_claims: 1,
 				}),
 				"storage-invoke-parked": expensesCase("storage-invoke-parked", {
@@ -4465,18 +4501,92 @@ describe("assertExpenses", () => {
 		);
 		expect(result.ok).toBe(false);
 		expect(result.message).toContain(
-			"storage-attempt-cap.nine_final: expected true, got false",
+			"storage-parking.settle_parked: expected 1, got null",
 		);
 		expect(result.message).toContain(
-			"storage-attempt-cap.nine_second_claims: expected 0, got 1",
+			"storage-parking.nine_parked: expected true, got false",
 		);
 		expect(result.message).toContain(
-			"storage-attempt-cap.parked_claims: expected 0, got 1",
+			"storage-parking.lost_parked: expected false, got true",
+		);
+		expect(result.message).toContain(
+			"storage-parking.lost_attempts: expected 12, got 10",
+		);
+		expect(result.message).toContain(
+			"storage-parking.parked_claims: expected 0, got 1",
 		);
 		expect(result.message).toContain(
 			"storage-invoke-parked.parked_only_requests: expected 0, got 1",
 		);
-		expect(result.message).toContain("_storage_cleanup_attempt_cap");
+		expect(result.message).toContain("_storage_cleanup_parking");
+	});
+
+	it("fails when another owner's live row keeps a queued file, or the queue drops the object's owner (M14)", () => {
+		const result = assertExpenses(
+			expensesLine({
+				// M13's sweep: any live row naming the path drops it.
+				"storage-claim-owner": expensesCase("storage-claim-owner", {
+					claimed: 0,
+					foreign_document_queued: false,
+					foreign_document_claimed: false,
+					foreign_lease_queued: false,
+					foreign_photo_queued: false,
+				}),
+				// M11's enqueue: no owner recorded.
+				"storage-queue-owner": expensesCase("storage-queue-owner", {
+					user_document_owner_is_a: null,
+					server_photo_owner_is_b: null,
+					server_path_owner_is_b: null,
+					server_unparseable_owner_is_null: true,
+				}),
+			}),
+		);
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain(
+			"storage-claim-owner.foreign_document_queued: expected true, got false",
+		);
+		expect(result.message).toContain(
+			"storage-claim-owner.foreign_lease_queued: expected true, got false",
+		);
+		expect(result.message).toContain(
+			"storage-claim-owner.foreign_photo_queued: expected true, got false",
+		);
+		expect(result.message).toContain(
+			"storage-queue-owner.user_document_owner_is_a: expected true, got null",
+		);
+		expect(result.message).toContain(
+			"storage-queue-owner.server_photo_owner_is_b: expected true, got null",
+		);
+		expect(result.message).not.toContain("server_unparseable_owner_is_null");
+	});
+
+	it("fails when the sweep removes a file a live row of its own owner, or a server-written row, names (M14)", () => {
+		const result = assertExpenses(
+			expensesLine({
+				"storage-claim-owner": expensesCase("storage-claim-owner", {
+					claimed: 9,
+					own_document_queued: true,
+					unknown_owner_queued: true,
+					server_document_queued: true,
+					own_lease_queued: true,
+					own_photo_queued: true,
+					unknown_photo_queued: true,
+				}),
+			}),
+		);
+		expect(result.ok).toBe(false);
+		for (const key of [
+			"own_document_queued",
+			"unknown_owner_queued",
+			"server_document_queued",
+			"own_lease_queued",
+			"own_photo_queued",
+			"unknown_photo_queued",
+		]) {
+			expect(result.message).toContain(
+				`storage-claim-owner.${key}: expected false, got true`,
+			);
+		}
 	});
 
 	it.each([

@@ -1,14 +1,16 @@
 /**
  * The storage-cleanup Edge Function and the queue it drains (66.4-22 review
- * cycle 8, migrations 20261208125801 and the attempt cap,
- * `*_storage_cleanup_attempt_cap.sql`). The function is Deno and the
- * migrations SQL, so they are read from disk as text, as
- * `trial-lifecycle.test.ts` reads its function, to pin what no unit here can
- * run: that it is declared and deployed public with its own auth, that the
- * Bearer is the database's secret compared in constant time before anything
- * else, that it fails closed, that it calls the queue's functions by the
- * names and with the row shape the migrations create, and that it reports
- * unsafe and parked rows by count, never by path.
+ * cycles 8 and 9, migrations 20261208125801, the attempt cap
+ * `*_storage_cleanup_attempt_cap.sql` and the parking
+ * `*_storage_cleanup_parking.sql`). The function is Deno and the migrations
+ * SQL, so they are read from disk as text, as `trial-lifecycle.test.ts` reads
+ * its function, to pin what no unit here can run: that it is declared and
+ * deployed public with its own auth, that a request without a well-formed
+ * Bearer is refused before any client or read, that the Bearer is the
+ * database's secret compared in constant time before any claim, that it fails
+ * closed, that it calls the queue's functions by the names and with the row
+ * shape the latest migration creates, and that it reports unsafe and parked
+ * rows by count, never by path.
  * `supabase/functions/tests/storage-cleanup-test.ts` drives the handler in
  * Deno.
  */
@@ -42,7 +44,7 @@ function migration(suffix: string): string {
 }
 
 const MIGRATION = migration("_storage_cleanup_queue.sql");
-const CAP_MIGRATION = migration("_storage_cleanup_attempt_cap.sql");
+const PARKING_MIGRATION = migration("_storage_cleanup_parking.sql");
 
 /** The function's code without its comments (they name what it must not do). */
 const CODE = FN.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
@@ -123,6 +125,20 @@ describe("the function's auth and failure paths", () => {
 		expect(CODE).not.toMatch(/Deno\.env\.get\("(?!DENO_TEST_NO_SERVE)/);
 	});
 
+	it("refuses a header that is not `Bearer <token>` before creating a client or reading the secret", () => {
+		const shape = CODE.indexOf("if (!/^Bearer \\S/.test(authHeader)) {");
+		expect(shape).toBeGreaterThan(CODE.indexOf('req.method !== "POST"'));
+		expect(shape).toBeLessThan(CODE.indexOf("validateEnv("));
+		expect(shape).toBeLessThan(CODE.indexOf("createAdminClient)("));
+		expect(shape).toBeLessThan(CODE.indexOf("await readSecret(supabase)"));
+		// The same 401 body as the secret check.
+		const refusal = 'return json(req, 401, { error: "unauthorized" });';
+		expect(CODE.indexOf(refusal, shape)).toBeLessThan(
+			CODE.indexOf("validateEnv("),
+		);
+		expect(CODE.match(/const authHeader = /g)).toHaveLength(1);
+	});
+
 	it("checks the Bearer against the database's secret in constant time, before any claim, and admits nobody without one", () => {
 		const secretRead = CODE.indexOf('.eq("key", "storage_cleanup.secret")');
 		const compare = CODE.indexOf(
@@ -201,19 +217,40 @@ describe("the function and the migration agree", () => {
 	});
 });
 
-describe("the attempt cap: the claim's final_attempt, parked and unsafe rows", () => {
-	it("parses the claim's final_attempt as a required boolean, the column the cap migration returns", () => {
-		expect(CAP_MIGRATION).toContain(
-			"returns table(id bigint, bucket_id text, object_path text, final_attempt boolean)",
+describe("parking: the settle's parked count, parked and unsafe rows", () => {
+	it("reads the claim's three columns, the row the parking migration returns, and no final_attempt", () => {
+		expect(PARKING_MIGRATION).toContain(
+			"returns table(id bigint, bucket_id text, object_path text)",
 		);
-		expect(CAP_MIGRATION).toContain(
-			"returning q.id, q.bucket_id, q.object_path, q.attempts >= 10;",
+		expect(PARKING_MIGRATION).toContain(
+			"returning q.id, q.bucket_id, q.object_path;",
 		);
-		expect(CODE).toContain("final_attempt: boolean;");
+		expect(FN).not.toContain("final_attempt");
+		expect(CODE).toMatch(
+			/interface ClaimedRow \{\s*id: number;\s*bucket_id: string;\s*object_path: string;\s*\}/,
+		);
+	});
+
+	it("reads the settle's integer as the parked count, failing closed on anything else", () => {
+		expect(PARKING_MIGRATION).toMatch(
+			/create function public\.settle_storage_object_deletions\(\s*p_done bigint\[\],\s*p_failed bigint\[\],\s*p_error text\s*\)\s*returns integer/,
+		);
 		expect(CODE).toContain(
-			'const finalAttempt = Reflect.get(row, "final_attempt");',
+			'if (typeof data !== "number" || !Number.isSafeInteger(data) || data < 0) {',
 		);
-		expect(CODE).toContain('typeof finalAttempt === "boolean"');
+		expect(CODE).toContain(
+			"const { data: unsafeParked, error: unsafeError } = await supabase.rpc(",
+		);
+		expect(CODE).toContain(
+			"const { data: settleParked, error: settleError } = await supabase.rpc(",
+		);
+		expect(CODE).toContain(
+			"const settledParked = parseParked(settleParked);",
+		);
+		// Read only after the settle error is checked.
+		expect(CODE.indexOf("const settledParked = parseParked(settleParked);")).toBeGreaterThan(
+			CODE.indexOf("return errorResponse(req, 500, settleError, {"),
+		);
 	});
 
 	it("reports every unsafe name by bucket and count, after settling it failed", () => {
@@ -228,18 +265,22 @@ describe("the attempt cap: the claim's final_attempt, parked and unsafe rows", (
 		);
 	});
 
-	it("reports the failed rows on their final attempt as parked, for unsafe names and failed removes", () => {
+	it("reports the rows each settle parked, by its count, for unsafe names and failed removes", () => {
 		expect(CODE).toContain(
-			"const parked = failedRows.filter((row) => row.final_attempt).length;",
+			"function reportParked(bucket: string, parked: number): number {",
 		);
 		expect(CODE).toMatch(
 			/\{ action: "storage_cleanup_parked", bucket, count: parked \}/,
 		);
-		expect(CODE).toContain("parked += reportParked(bucket, unsafeRows);");
-		expect(CODE).toContain("parked += reportParked(bucket, batch);");
+		expect(CODE).toContain(
+			"parked += reportParked(bucket, parseParked(unsafeParked));",
+		);
+		expect(CODE).toContain("parked += reportParked(bucket, settledParked);");
 		// Only after a failed remove: a removed row is gone, not parked.
 		const failedBranch = CODE.indexOf("failed += ids.length;");
-		const parkedCall = CODE.indexOf("parked += reportParked(bucket, batch);");
+		const parkedCall = CODE.indexOf(
+			"parked += reportParked(bucket, settledParked);",
+		);
 		const removedBranch = CODE.indexOf("removed += ids.length;");
 		expect(failedBranch).toBeGreaterThan(-1);
 		expect(parkedCall).toBeGreaterThan(failedBranch);

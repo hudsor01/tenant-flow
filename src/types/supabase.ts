@@ -2338,7 +2338,9 @@ export type Database = {
 					id: number;
 					last_attempt_at: string | null;
 					last_error: string | null;
+					object_owner: string | null;
 					object_path: string;
+					parked_at: string | null;
 				};
 				ComputedFields: never;
 				Insert: {
@@ -2348,7 +2350,9 @@ export type Database = {
 					id?: never;
 					last_attempt_at?: string | null;
 					last_error?: string | null;
+					object_owner?: string | null;
 					object_path: string;
+					parked_at?: string | null;
 				};
 				Update: {
 					attempts?: number;
@@ -2357,7 +2361,9 @@ export type Database = {
 					id?: never;
 					last_attempt_at?: string | null;
 					last_error?: string | null;
+					object_owner?: string | null;
 					object_path?: string;
+					parked_at?: string | null;
 				};
 				Relationships: [];
 			};
@@ -3346,7 +3352,6 @@ export type Database = {
 				Args: { p_limit: number };
 				Returns: {
 					bucket_id: string;
-					final_attempt: boolean;
 					id: number;
 					object_path: string;
 				}[];
@@ -4081,7 +4086,7 @@ export type Database = {
 			};
 			settle_storage_object_deletions: {
 				Args: { p_done: number[]; p_error: string; p_failed: number[] };
-				Returns: undefined;
+				Returns: number;
 			};
 			sign_lease_with_token: {
 				Args: {
