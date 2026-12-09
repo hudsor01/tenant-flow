@@ -1,6 +1,7 @@
 import { queryOptions } from "@tanstack/react-query";
 import { DiagnosticError } from "#lib/diagnostic-error";
 import { handlePostgrestError } from "#lib/postgrest-error-handler";
+import { asRow } from "#lib/row-shape";
 import { createClient } from "#lib/supabase/client";
 import { getCachedUser } from "#lib/supabase/get-cached-user";
 import type { ExpenseRecord, PropertyStatus } from "#types/core";
@@ -161,9 +162,7 @@ interface ExpenseListFilters {
 }
 
 function mapExpenseRows(data: unknown[] | null): ExpenseRow[] {
-	return (data ?? []).map((row) =>
-		mapExpenseRow(row as Record<string, unknown>),
-	);
+	return (data ?? []).map((row) => mapExpenseRow(asRow("mapExpenseRow", row)));
 }
 
 export const expenseQueries = {

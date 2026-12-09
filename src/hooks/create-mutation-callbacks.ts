@@ -304,7 +304,9 @@ export function createMutationCallbacks<
 			for (const query of queries) {
 				if (query.getObserversCount() > 0) {
 					kept.add(query.queryHash);
-					void query.cancel();
+					// revert: the fetch ends with the query's state from before it,
+					// not a CancelledError its readers would show.
+					void query.cancel({ revert: true });
 				} else {
 					cache.remove(query);
 				}

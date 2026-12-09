@@ -46,12 +46,15 @@ import {
 	makeExpenseRecurrenceUpdateFormSchema,
 } from "#lib/validation/expenses";
 import {
+	clearServerRefusal,
 	ExpenseAmountInput,
 	ExpenseCategorySelect,
 	ExpenseDescriptionInput,
 	ExpenseLastDateInput,
 	ExpensePayeeInput,
 	ExpenseUnitSelect,
+	expenseUnitChoices,
+	withServerRefusal,
 } from "./expense-form-fields";
 import { EXPENSE_FREQUENCY_LABELS } from "./expense-frequency-options";
 
@@ -156,11 +159,7 @@ function EditRecurrenceForm({
 				const lastDateRefusal = recurrenceLastDateRefusal(error);
 				if (lastDateRefusal !== null) {
 					// The last date's listener clears it on the next change.
-					formApi.setFieldMeta("end_date", (meta) => ({
-						...meta,
-						isTouched: true,
-						errorMap: { ...meta.errorMap, onServer: lastDateRefusal },
-					}));
+					formApi.setFieldMeta("end_date", withServerRefusal(lastDateRefusal));
 					// An expected refusal the owner fixes on the field, not a
 					// failure: logged at info, so it opens no Sentry issue.
 					logger.info("Update recurring expense refused on its last date", {
@@ -181,15 +180,12 @@ function EditRecurrenceForm({
 	});
 
 	const unitsQuery = useQuery(unitQueries.byProperty(rule.property_id));
-	// Keyed by the property: another property's units never stand in.
-	const unitsPending = unitsQuery.isLoading || unitsQuery.isPlaceholderData;
-	const units = unitsPending ? [] : (unitsQuery.data ?? []);
-	// The rule's unit may since have left the property's active units; keep it
-	// selectable so the form still shows it.
-	const unitOptions =
-		rule.unit_id !== null && !units.some((unit) => unit.id === rule.unit_id)
-			? [...units, { id: rule.unit_id, unit_number: rule.unit_number }]
-			: units;
+	const { unitsPending, unitOptions } = expenseUnitChoices(
+		unitsQuery,
+		rule.unit_id !== null
+			? { id: rule.unit_id, unit_number: rule.unit_number }
+			: null,
+	);
 
 	return (
 		<form
@@ -229,22 +225,7 @@ function EditRecurrenceForm({
 					<form.AppField name="description">
 						{() => <ExpenseDescriptionInput />}
 					</form.AppField>
-					<form.AppField
-						name="end_date"
-						listeners={{
-							// A refusal the server put on the last date is about the
-							// old date; a new one clears it.
-							onChange: ({ fieldApi }) => {
-								if (fieldApi.state.meta.errorMap.onServer === undefined) {
-									return;
-								}
-								fieldApi.setMeta((meta) => ({
-									...meta,
-									errorMap: { ...meta.errorMap, onServer: undefined },
-								}));
-							},
-						}}
-					>
+					<form.AppField name="end_date" listeners={clearServerRefusal}>
 						{() => <ExpenseLastDateInput />}
 					</form.AppField>
 					{/* A div, not a <p>: the last child of a space-y stack, where the

@@ -193,7 +193,7 @@ export const expenseRecurrenceQueries = {
 					if (error) handlePostgrestError(error, "recurring expenses");
 					const rows: unknown[] = data ?? [];
 					return rows.map((row) =>
-						mapExpenseRecurrenceRow(row as Record<string, unknown>),
+						mapExpenseRecurrenceRow(asRow("mapExpenseRecurrenceRow", row)),
 					);
 				});
 

@@ -11,6 +11,7 @@
  * Required fields carry no mark; optional ones say "(optional)" (UI-09).
  */
 
+import type { AnyFieldApi, AnyFieldLikeMetaBase } from "@tanstack/react-form";
 import { DollarSign } from "lucide-react";
 import { Field, FieldError, FieldLabel } from "#components/ui/field";
 import {
@@ -120,6 +121,59 @@ export function ExpensePropertySelect({
 		</Field>
 	);
 }
+
+type UnitOption = Pick<Unit, "id" | "unit_number">;
+
+/**
+ * The unit choices for a property, from its `unitQueries.byProperty` query.
+ * Keyed by the property, and the app keeps previous data: until this
+ * property's units load, the list is the last property's, so it offers none
+ * (a unit of another property would be refused on save). `kept` is the unit
+ * the record already names, which may since have left the property's active
+ * units: it stays selectable so the form still shows it.
+ */
+export function expenseUnitChoices(
+	unitsQuery: {
+		data: ReadonlyArray<UnitOption> | undefined;
+		isLoading: boolean;
+		isPlaceholderData: boolean;
+	},
+	kept: UnitOption | null,
+): { unitsPending: boolean; unitOptions: ReadonlyArray<UnitOption> } {
+	const unitsPending = unitsQuery.isLoading || unitsQuery.isPlaceholderData;
+	const units = unitsPending ? [] : (unitsQuery.data ?? []);
+	const unitOptions =
+		kept !== null && !units.some((unit) => unit.id === kept.id)
+			? [...units, kept]
+			: units;
+	return { unitsPending, unitOptions };
+}
+
+/**
+ * Shows a refusal the server gave on a field, touched so it renders, until
+ * the field next changes (`clearServerRefusal`). Pass to `setFieldMeta`.
+ */
+export function withServerRefusal(message: string) {
+	return (meta: AnyFieldLikeMetaBase): AnyFieldLikeMetaBase => ({
+		...meta,
+		isTouched: true,
+		errorMap: { ...meta.errorMap, onServer: message },
+	});
+}
+
+/**
+ * Field listeners for a field `withServerRefusal` writes to: the refusal is
+ * about the old value, so a new one clears it.
+ */
+export const clearServerRefusal = {
+	onChange: ({ fieldApi }: { fieldApi: AnyFieldApi }) => {
+		if (fieldApi.state.meta.errorMap.onServer === undefined) return;
+		fieldApi.setMeta((meta) => ({
+			...meta,
+			errorMap: { ...meta.errorMap, onServer: undefined },
+		}));
+	},
+};
 
 /**
  * The unit, or Whole property (null). Disabled until there is a property to

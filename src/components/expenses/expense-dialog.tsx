@@ -74,6 +74,7 @@ import {
 import type { Property } from "#types/core";
 import { propertyReportName } from "../../../supabase/functions/_shared/tax-year-reports";
 import {
+	clearServerRefusal,
 	ExpenseAmountInput,
 	ExpenseCategorySelect,
 	ExpenseDateInput,
@@ -83,6 +84,8 @@ import {
 	ExpensePayeeInput,
 	ExpensePropertySelect,
 	ExpenseUnitSelect,
+	expenseUnitChoices,
+	withServerRefusal,
 } from "./expense-form-fields";
 
 const logger = createLogger({ component: "ExpenseDialog" });
@@ -426,11 +429,7 @@ function ExpenseForm({
 				const refusal = expenseDateRefusal(error);
 				if (refusal !== null) {
 					// The date's listener clears it on the next change.
-					formApi.setFieldMeta("expense_date", (meta) => ({
-						...meta,
-						isTouched: true,
-						errorMap: { ...meta.errorMap, onServer: refusal.copy },
-					}));
+					formApi.setFieldMeta("expense_date", withServerRefusal(refusal.copy));
 					// An expected refusal the owner fixes on the field, not a
 					// failure: logged at info, so it opens no Sentry issue.
 					logger.info("Save expense refused on its date", {
@@ -503,23 +502,15 @@ function ExpenseForm({
 		);
 	}
 
-	// Keyed by the property, and the app keeps previous data: until this
-	// property's units load, the list is the last property's, so it offers
-	// none (a unit of another property would be refused on save).
-	const unitsPending = unitsQuery.isLoading || unitsQuery.isPlaceholderData;
-	const units = unitsPending ? [] : (unitsQuery.data ?? []);
-	// An edited row's unit may since have been removed from the property's
-	// active units; keep it selectable so the form still shows it.
-	const unitOptions =
+	// An edited row keeps its unit while its own property is chosen.
+	const { unitsPending, unitOptions } = expenseUnitChoices(
+		unitsQuery,
 		props.mode === "edit" &&
-		props.expense.unit_id !== null &&
-		propertyId === props.expense.property_id &&
-		!units.some((unit) => unit.id === props.expense.unit_id)
-			? [
-					...units,
-					{ id: props.expense.unit_id, unit_number: props.expense.unit_number },
-				]
-			: units;
+			props.expense.unit_id !== null &&
+			propertyId === props.expense.property_id
+			? { id: props.expense.unit_id, unit_number: props.expense.unit_number }
+			: null,
+	);
 	const submitLabel = isEdit
 		? "Save changes"
 		: repeat
@@ -561,22 +552,7 @@ function ExpenseForm({
 							<form.AppField name="amount">
 								{() => <ExpenseAmountInput />}
 							</form.AppField>
-							<form.AppField
-								name="expense_date"
-								listeners={{
-									// A refusal the server put on the date is about the
-									// old date; a new one clears it.
-									onChange: ({ fieldApi }) => {
-										if (fieldApi.state.meta.errorMap.onServer === undefined) {
-											return;
-										}
-										fieldApi.setMeta((meta) => ({
-											...meta,
-											errorMap: { ...meta.errorMap, onServer: undefined },
-										}));
-									},
-								}}
-							>
+							<form.AppField name="expense_date" listeners={clearServerRefusal}>
 								{() => (
 									<ExpenseDateInput
 										label={repeat ? "First date" : "Date"}

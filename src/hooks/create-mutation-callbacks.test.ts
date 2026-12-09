@@ -287,6 +287,36 @@ describe("createMutationCallbacks", () => {
 			).toBeUndefined();
 		});
 
+		// 66.4-22 review cycle 11: a kept query caught mid-fetch keeps the data
+		// it had, never a CancelledError in its error state.
+		it("cancels a kept query's fetch back to its data, not to an error", async () => {
+			qc.setQueryData(["items", "detail", "99"], { id: "99" });
+			const observer = new QueryObserver(qc, {
+				queryKey: ["items", "detail", "99"],
+				queryFn: () => new Promise<{ id: string }>(() => {}),
+				staleTime: Number.POSITIVE_INFINITY,
+			});
+			const unsubscribe = observer.subscribe(() => {});
+			const fetching = qc
+				.getQueryCache()
+				.find({ queryKey: ["items", "detail", "99"] });
+			void fetching?.fetch();
+			expect(fetching?.state.fetchStatus).toBe("fetching");
+			const callbacks = createMutationCallbacks<void, string>(qc, {
+				invalidate: [["items"]],
+				errorContext: "Test",
+				removeDetail: (_data, id) => [["items", "detail", id]],
+			});
+
+			callbacks.onSuccess(undefined, "99");
+			await vi.waitFor(() => expect(fetching?.state.fetchStatus).toBe("idle"));
+
+			expect(fetching?.state.status).toBe("success");
+			expect(fetching?.state.error).toBeNull();
+			expect(fetching?.state.data).toEqual({ id: "99" });
+			unsubscribe();
+		});
+
 		// 66.4-22 review cycle 7: one cache listener per client, however many
 		// deletes keep a query, and none once nothing waits.
 		it("waits on every kept query with one cache listener, and drops it once none is left", () => {
