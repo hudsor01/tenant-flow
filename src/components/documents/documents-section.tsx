@@ -191,12 +191,12 @@ export function DocumentsSection({
 		if (fallback) setCategory(fallback);
 	}, [selectOptions, category]);
 
-	const {
-		data: listResult,
-		isLoading,
-		isError,
-		refetch,
-	} = useQuery(documentQueries.list({ entityType, entityId }));
+	const listQuery = useQuery(documentQueries.list({ entityType, entityId }));
+	const { isError, refetch } = listQuery;
+	// Keyed by the entity, and the app keeps previous data (keepPreviousData):
+	// another entity's documents never stand in while this one's load.
+	const isLoading = listQuery.isLoading || listQuery.isPlaceholderData;
+	const listResult = listQuery.isPlaceholderData ? undefined : listQuery.data;
 	const documents = listResult?.rows;
 	const totalCount = listResult?.totalCount ?? 0;
 

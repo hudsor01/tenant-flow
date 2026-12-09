@@ -124,7 +124,11 @@ export function useTaxDocuments(taxYear?: number) {
 	return useQuery(financialTaxQueries.taxDocuments(year, today));
 }
 
-/** Adds an expense; `mutateAsync` resolves to the new expense's id. */
+/**
+ * Adds an expense; `mutateAsync` resolves to the new expense's id. A refused
+ * date is the form's to show on its date field, not a toast
+ * (`expenseDateRefusal`), with the same predicate as the update.
+ */
 export function useCreateExpenseMutation() {
 	const queryClient = useQueryClient();
 
@@ -134,6 +138,7 @@ export function useCreateExpenseMutation() {
 			invalidate: expenseFanout(),
 			successMessage: "Expense saved",
 			errorContext: "Save expense",
+			inlineError: isExpenseDateRefusal,
 		}),
 	});
 }

@@ -127,6 +127,9 @@ describe("useExpenses", () => {
 			recurrence_id: null,
 			status: "active",
 			created_at: null,
+			// The select's embeds: the property's row, and no unit.
+			properties: { name: "Maple Court", status: "active" },
+			units: null,
 		};
 		mockFrom.mockReturnValue(
 			createQueryChain({
@@ -335,6 +338,26 @@ describe("expense writes", () => {
 			});
 		});
 
+		// 66.4-22 review cycle 9: the create reads a date refusal with the same
+		// predicate as the dialog, so the two never both report it.
+		it("leaves a refused date to the form: no toast, and not reported", async () => {
+			mockFrom.mockReturnValue(
+				createQueryChain({ data: null, error: DATE_TAKEN }),
+			);
+			const { result } = renderWithClient(() => useCreateExpenseMutation());
+
+			await expect(result.current.mutateAsync(FORM_VALUES)).rejects.toBe(
+				DATE_TAKEN,
+			);
+			expect(mockHandlePostgrestError).toHaveBeenCalledWith(
+				DATE_TAKEN,
+				"expenses",
+				{ expected: isExpenseDateRefusal },
+			);
+			expect(mockToastError).not.toHaveBeenCalled();
+			expect(mockToastSuccess).not.toHaveBeenCalled();
+		});
+
 		it("never takes the owner from the input", async () => {
 			const chain = createQueryChain({ data: { id: EXPENSE }, error: null });
 			mockFrom.mockReturnValue(chain);
@@ -379,27 +402,12 @@ describe("expense writes", () => {
 			const { result } = renderWithClient(() => useCreateExpenseMutation());
 
 			await expect(result.current.mutateAsync(FORM_VALUES)).rejects.toBe(error);
-			expect(mockHandlePostgrestError).toHaveBeenCalledWith(error, "expenses");
+			expect(mockHandlePostgrestError).toHaveBeenCalledWith(error, "expenses", {
+				expected: isExpenseDateRefusal,
+			});
 			await waitFor(() => expect(mockToastError).toHaveBeenCalledOnce());
 			expect(mockToastError.mock.calls[0]?.[0]).toBe(
 				"You don't have permission to perform this action.",
-			);
-			expect(consoleError).toHaveBeenCalledOnce();
-		});
-
-		it("toasts a taken recurring date on create (no inline field for it there)", async () => {
-			const consoleError = expectConsole("error");
-			mockFrom.mockReturnValue(
-				createQueryChain({ data: null, error: DATE_TAKEN }),
-			);
-			const { result } = renderWithClient(() => useCreateExpenseMutation());
-
-			await expect(result.current.mutateAsync(FORM_VALUES)).rejects.toBe(
-				DATE_TAKEN,
-			);
-			await waitFor(() => expect(mockToastError).toHaveBeenCalledOnce());
-			expect(mockToastError.mock.calls[0]?.[0]).toBe(
-				"This recurring expense already has an entry on that date, or had one you deleted. Pick another date.",
 			);
 			expect(consoleError).toHaveBeenCalledOnce();
 		});

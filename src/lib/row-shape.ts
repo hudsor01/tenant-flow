@@ -145,3 +145,30 @@ export function requireBoolean(
 	}
 	return value;
 }
+
+/**
+ * A to-one PostgREST embed (a many-to-one join, which PostgREST returns as an
+ * object): its row, or null when no parent row is visible (absent, or hidden
+ * by RLS). The key itself must be there: an absent one means the select
+ * dropped the embed, and every row would show without its names, so it
+ * throws, as does any other shape (an array is a to-many embed).
+ */
+export function toOneEmbed(
+	mapper: string,
+	row: PostgrestRow,
+	key: string,
+): PostgrestRow | null {
+	if (!(key in row)) {
+		throw new DiagnosticError(
+			`${mapper}: embed '${key}' missing from PostgREST response`,
+		);
+	}
+	const value = row[key];
+	if (value === null) return null;
+	if (typeof value !== "object" || Array.isArray(value)) {
+		throw new DiagnosticError(
+			`${mapper}: embed '${key}' is not a single row in the PostgREST response`,
+		);
+	}
+	return { ...value };
+}

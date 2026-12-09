@@ -114,9 +114,12 @@ function EditRecurrenceForm({
 	// one included; `expenseRecurrenceQueries.bounds`): the last date may not
 	// fall before it. Until it loads, the first date bounds the field and the
 	// server's refusal is the fallback.
-	const latestEntryDate =
-		useQuery(expenseRecurrenceQueries.bounds(rule.id)).data?.latestEntryDate ??
-		null;
+	// Keyed by the rule, and the app keeps previous data (keepPreviousData):
+	// another rule's bounds never stand in while this one's load.
+	const boundsQuery = useQuery(expenseRecurrenceQueries.bounds(rule.id));
+	const latestEntryDate = boundsQuery.isPlaceholderData
+		? null
+		: (boundsQuery.data?.latestEntryDate ?? null);
 	const schema = makeExpenseRecurrenceUpdateFormSchema(rule, latestEntryDate);
 	const form = useAppForm({
 		defaultValues: defaultValues(rule),
@@ -178,7 +181,9 @@ function EditRecurrenceForm({
 	});
 
 	const unitsQuery = useQuery(unitQueries.byProperty(rule.property_id));
-	const units = unitsQuery.data ?? [];
+	// Keyed by the property: another property's units never stand in.
+	const unitsPending = unitsQuery.isLoading || unitsQuery.isPlaceholderData;
+	const units = unitsPending ? [] : (unitsQuery.data ?? []);
 	// The rule's unit may since have left the property's active units; keep it
 	// selectable so the form still shows it.
 	const unitOptions =
@@ -214,7 +219,7 @@ function EditRecurrenceForm({
 							<ExpenseUnitSelect
 								units={unitOptions}
 								disabled={false}
-								isLoading={unitsQuery.isLoading}
+								isLoading={unitsPending}
 							/>
 						)}
 					</form.AppField>

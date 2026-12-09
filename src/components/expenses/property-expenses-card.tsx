@@ -75,7 +75,11 @@ export function PropertyExpensesCard({
 			withTotal: false,
 		}),
 	);
-	const expenses = expensesQuery.data?.rows ?? [];
+	// The query is keyed by property id and the app keeps previous data
+	// (keepPreviousData): until this property's rows land, the data is the
+	// last property's, so the card shows the skeleton, never those rows.
+	const pending = expensesQuery.isLoading || expensesQuery.isPlaceholderData;
+	const expenses = pending ? [] : (expensesQuery.data?.rows ?? []);
 
 	return (
 		<Card>
@@ -110,7 +114,7 @@ export function PropertyExpensesCard({
 				</div>
 			</CardHeader>
 			<CardContent>
-				{expensesQuery.isLoading ? (
+				{pending ? (
 					<div className="space-y-2">
 						{[0, 1, 2].map((row) => (
 							<Skeleton key={row} className="h-12 w-full" />

@@ -174,7 +174,7 @@ describe("expenseRecurrenceQueries.list", () => {
 						id: "live-soon",
 						next_due_date: "2026-12-05",
 						unit_id: UNIT,
-						units: [{ unit_number: "2B" }],
+						units: { unit_number: "2B" },
 					}),
 					rawRule({
 						id: "stopped-old",

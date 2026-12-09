@@ -9,6 +9,7 @@ import {
 	requireNumeric,
 	requireString,
 	stringOrNull,
+	toOneEmbed,
 } from "#lib/row-shape";
 
 describe("row-shape guards", () => {
@@ -114,6 +115,33 @@ describe("row-shape guards", () => {
 			expect(() =>
 				requireBoolean("mapThing", { active: bad }, "active"),
 			).toThrow("mapThing: NOT NULL field 'active' missing or non-boolean");
+		}
+	});
+});
+
+describe("toOneEmbed", () => {
+	it("returns the embedded row, a copy", () => {
+		const unit = { unit_number: "2B" };
+		const embedded = toOneEmbed("m", { units: unit }, "units");
+		expect(embedded).toEqual(unit);
+		expect(embedded).not.toBe(unit);
+	});
+
+	it("is null when no parent row is visible", () => {
+		expect(toOneEmbed("m", { units: null }, "units")).toBeNull();
+	});
+
+	it("throws when the select dropped the embed", () => {
+		expect(() => toOneEmbed("m", {}, "units")).toThrow(
+			"m: embed 'units' missing from PostgREST response",
+		);
+	});
+
+	it("throws on a to-many shape or a scalar", () => {
+		for (const value of [[{ unit_number: "2B" }], "2B", 1]) {
+			expect(() => toOneEmbed("m", { units: value }, "units")).toThrow(
+				"m: embed 'units' is not a single row in the PostgREST response",
+			);
 		}
 	});
 });

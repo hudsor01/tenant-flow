@@ -67,10 +67,17 @@ function MaintenanceDetailsContent({ id }: MaintenanceDetailsProps) {
 	// no capped or filtered unit or property list can name every request.
 	const { data: request } = useSuspenseQuery(maintenanceQueries.detail(id));
 
-	const { data: expensesData } = useQuery(maintenanceQueries.expenses(id));
-	const { data: statusChanges } = useQuery(
-		maintenanceQueries.statusHistory(id),
-	);
+	// Both are keyed by the request, and the app keeps previous data
+	// (keepPreviousData): another request's never stand in while this one's
+	// load.
+	const expensesQuery = useQuery(maintenanceQueries.expenses(id));
+	const statusHistoryQuery = useQuery(maintenanceQueries.statusHistory(id));
+	const expensesData = expensesQuery.isPlaceholderData
+		? undefined
+		: expensesQuery.data;
+	const statusChanges = statusHistoryQuery.isPlaceholderData
+		? undefined
+		: statusHistoryQuery.data;
 
 	const expenses = expensesData ?? [];
 

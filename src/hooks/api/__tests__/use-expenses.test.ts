@@ -52,7 +52,7 @@ const PROPERTY_EXPENSE = {
 	units: null,
 };
 
-/** A repair on a unit, from a maintenance request, embeds as arrays. */
+/** A repair on a unit, from a maintenance request: both embeds are rows. */
 const REPAIR = {
 	...PROPERTY_EXPENSE,
 	id: "exp-2",
@@ -61,8 +61,8 @@ const REPAIR = {
 	unit_id: UNIT,
 	maintenance_request_id: "req-1",
 	recurrence_id: null,
-	properties: [{ name: "Maple Court", status: "inactive" }],
-	units: [{ unit_number: "2B" }],
+	properties: { name: "Maple Court", status: "inactive" },
+	units: { unit_number: "2B" },
 };
 
 /** A uuid-shaped expense id whose text order is `n`'s order. */

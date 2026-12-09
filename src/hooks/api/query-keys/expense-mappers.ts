@@ -27,6 +27,7 @@ import {
 	requireBoolean,
 	requireNumeric,
 	requireString,
+	toOneEmbed,
 } from "#lib/row-shape";
 import {
 	jsonArrayOrEmpty,
@@ -84,26 +85,15 @@ function requireCategory(mapper: string, value: unknown): ExpenseCategory {
 }
 
 /**
- * The first record of a PostgREST to-one embed, which arrives as an object
- * or a one-element array; null for anything else (an RLS-hidden parent).
- */
-function firstEmbedded(value: unknown): PostgrestRow | null {
-	const record = Array.isArray(value) ? value[0] : value;
-	return record !== null && typeof record === "object" && !Array.isArray(record)
-		? (record as PostgrestRow)
-		: null;
-}
-
-/**
- * An embedded property's name and status, null when the embed is absent. The
- * status is NOT NULL on properties, so a present embed without a valid one
- * throws.
+ * An embedded property's name and status, null when no property row is
+ * visible (`toOneEmbed`: a dropped embed throws). The status is NOT NULL on
+ * properties, so a present embed without a valid one throws.
  */
 function embeddedProperty(
 	mapper: string,
-	value: unknown,
+	raw: PostgrestRow,
 ): { name: string | null; status: PropertyStatus | null } {
-	const property = firstEmbedded(value);
+	const property = toOneEmbed(mapper, raw, "properties");
 	if (property === null) return { name: null, status: null };
 	const parsed = propertyStatusSchema.safeParse(property.status);
 	if (!parsed.success) {
@@ -120,8 +110,8 @@ function embeddedProperty(
 /** A raw `expenses` row, with its property and unit embeds, as an ExpenseRow. */
 export function mapExpenseRow(raw: PostgrestRow): ExpenseRow {
 	const mapper = "mapExpenseRow";
-	const property = embeddedProperty(mapper, raw.properties);
-	const unit = firstEmbedded(raw.units);
+	const property = embeddedProperty(mapper, raw);
+	const unit = toOneEmbed(mapper, raw, "units");
 	return {
 		id: requireString(mapper, raw, "id"),
 		amount: requireNumeric(mapper, raw, "amount"),
@@ -171,8 +161,8 @@ export function mapExpenseRecurrenceRow(
 	raw: PostgrestRow,
 ): ExpenseRecurrenceRow {
 	const mapper = "mapExpenseRecurrenceRow";
-	const property = embeddedProperty(mapper, raw.properties);
-	const unit = firstEmbedded(raw.units);
+	const property = embeddedProperty(mapper, raw);
+	const unit = toOneEmbed(mapper, raw, "units");
 	const frequency = expenseRecurrenceFrequencySchema.safeParse(raw.frequency);
 	if (!frequency.success) {
 		throw new DiagnosticError(

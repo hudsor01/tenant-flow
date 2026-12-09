@@ -6,6 +6,7 @@
  * View all expenses link to the filtered /expenses page, and that Add expense
  * opens the shared dialog with this property locked.
  */
+import { keepPreviousData } from "@tanstack/react-query";
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -15,6 +16,7 @@ import { PropertyExpensesCard } from "../property-expenses-card";
 
 const PROPERTY = "00000000-0000-4000-8000-0000000000a1";
 const UNIT = "00000000-0000-4000-8000-0000000000b1";
+const OTHER_PROPERTY = "00000000-0000-4000-8000-0000000000a2";
 
 const mocks = vi.hoisted(() => ({
 	from: vi.fn(),
@@ -199,6 +201,44 @@ describe("PropertyExpensesCard, states", () => {
 		});
 		renderCard();
 		expect(document.querySelectorAll('[data-slot="skeleton"]')).toHaveLength(3);
+		expect(screen.queryByRole("list")).toBeNull();
+	});
+
+	// The app keeps previous data (keepPreviousData) and the query is keyed by
+	// property id: moving to another property must not show the last one's
+	// rows under this card while its own load.
+	it("never shows the previous property's rows while the next one loads", async () => {
+		const { rerender } = render(
+			<PropertyExpensesCard
+				propertyId={PROPERTY}
+				propertyName="Maple Court"
+				propertyStatus="active"
+			/>,
+			{
+				queryClientConfig: {
+					defaultOptions: {
+						queries: { retry: false, placeholderData: keepPreviousData },
+					},
+				},
+			},
+		);
+		expect(await screen.findByText("December mortgage")).toBeInTheDocument();
+
+		mocks.from.mockImplementation(() => {
+			const chain = createQueryChain({ data: [] });
+			chain["range"] = vi.fn(() => new Promise(() => undefined));
+			return chain;
+		});
+		rerender(
+			<PropertyExpensesCard
+				propertyId={OTHER_PROPERTY}
+				propertyName="Birch Hall"
+				propertyStatus="active"
+			/>,
+		);
+
+		expect(document.querySelectorAll('[data-slot="skeleton"]')).toHaveLength(3);
+		expect(screen.queryByText("December mortgage")).toBeNull();
 		expect(screen.queryByRole("list")).toBeNull();
 	});
 

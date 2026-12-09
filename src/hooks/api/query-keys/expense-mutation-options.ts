@@ -140,7 +140,13 @@ export const expenseMutations = {
 					.insert(insert)
 					.select("id")
 					.single();
-				if (error) handlePostgrestError(error, "expenses");
+				// A date refusal is the form's to show on its date field, as on
+				// update: the hook's inlineError reads the same predicate.
+				if (error) {
+					handlePostgrestError(error, "expenses", {
+						expected: isExpenseDateRefusal,
+					});
+				}
 				return data.id;
 			},
 		}),

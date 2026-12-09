@@ -8,6 +8,7 @@
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { keepPreviousData } from "@tanstack/react-query";
 import {
 	fireEvent,
 	render as rtlRender,
@@ -235,6 +236,52 @@ describe("ExpenseDialog, standalone", () => {
 		expect(screen.getByRole("combobox", { name: "Unit" })).toHaveTextContent(
 			"Whole property",
 		);
+	});
+
+	// The app keeps previous data (keepPreviousData) and the unit list is keyed
+	// by property: while Oak Terrace's units load, Maple Court's must not be
+	// offered (a unit of another property is refused on save).
+	it("offers no unit of the previous property while the next one's load", async () => {
+		render(<ExpenseDialog mode="standalone" open onOpenChange={vi.fn()} />, {
+			queryClientConfig: {
+				defaultOptions: {
+					queries: { retry: false, placeholderData: keepPreviousData },
+				},
+			},
+		});
+		await waitFor(() =>
+			expect(screen.getByRole("combobox", { name: "Property" })).toBeEnabled(),
+		);
+		await choose("Property", "Maple Court");
+		await waitFor(() =>
+			expect(screen.getByRole("combobox", { name: "Unit" })).toBeEnabled(),
+		);
+
+		// Oak Terrace's units never arrive: the query stays pending.
+		const pending: Record<string, unknown> = new Proxy(
+			{},
+			{
+				get: (_target, prop) =>
+					prop === "then" ? () => undefined : () => pending,
+			},
+		);
+		mocks.from.mockImplementation((table: string) => {
+			if (table === "properties") {
+				return createQueryChain({
+					data: mocks.properties.map((p) => ({
+						...p,
+						address_line1: "1 Main St",
+						city: "Springfield",
+						state: "IL",
+					})),
+				});
+			}
+			return pending;
+		});
+		await choose("Property", "Oak Terrace");
+
+		expect(screen.getByRole("combobox", { name: "Unit" })).toBeDisabled();
+		expect(screen.queryByRole("option", { name: "Unit 4B" })).toBeNull();
 	});
 
 	it("preselects the only active property", async () => {

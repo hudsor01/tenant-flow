@@ -18,7 +18,7 @@
 
 import { z } from "zod";
 import { DiagnosticError } from "#lib/diagnostic-error";
-import { nullableString, requireString } from "#lib/row-shape";
+import { nullableString, requireString, toOneEmbed } from "#lib/row-shape";
 import { maintenancePrioritySchema } from "#lib/validation/maintenance";
 import type { MaintenanceRequest } from "#types/core";
 import type { Tables } from "#types/supabase";
@@ -160,30 +160,6 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 	return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-/**
- * A to-one embed: its object, or null when no row is visible. The key itself
- * must be there: an absent one means the select dropped the embed, and every
- * request would be shown without its names, so it throws instead.
- */
-function toOneEmbed(
-	row: Record<string, unknown>,
-	key: string,
-): Record<string, unknown> | null {
-	if (!(key in row)) {
-		throw new DiagnosticError(
-			`maintenance row: embed '${key}' missing from PostgREST response`,
-		);
-	}
-	const value = row[key];
-	if (value === null) return null;
-	if (!isRecord(value)) {
-		throw new DiagnosticError(
-			`maintenance row: embed '${key}' is not a single row in the PostgREST response`,
-		);
-	}
-	return value;
-}
-
 function tenantDisplayName(
 	mapper: string,
 	tenant: Record<string, unknown>,
@@ -208,10 +184,11 @@ function tenantDisplayName(
 export function mapMaintenanceListRow(raw: unknown): MaintenanceListRow {
 	const mapper = "mapMaintenanceListRow";
 	const row = isRecord(raw) ? raw : {};
-	const unit = toOneEmbed(row, "units");
-	const property = unit === null ? null : toOneEmbed(unit, "properties");
-	const tenant = toOneEmbed(row, "tenant");
-	const vendor = toOneEmbed(row, "vendor");
+	const unit = toOneEmbed(mapper, row, "units");
+	const property =
+		unit === null ? null : toOneEmbed(mapper, unit, "properties");
+	const tenant = toOneEmbed(mapper, row, "tenant");
+	const vendor = toOneEmbed(mapper, row, "vendor");
 	return {
 		...mapMaintenanceRow(row),
 		propertyId:
@@ -247,8 +224,8 @@ export function mapMaintenanceDetailRow(raw: unknown): MaintenanceDetailRow {
 	const tenantMapper = "mapMaintenanceDetailRow.tenant";
 	const vendorMapper = "mapMaintenanceDetailRow.vendor";
 	const row = isRecord(raw) ? raw : {};
-	const tenant = toOneEmbed(row, "tenant");
-	const vendor = toOneEmbed(row, "vendor");
+	const tenant = toOneEmbed(tenantMapper, row, "tenant");
+	const vendor = toOneEmbed(vendorMapper, row, "vendor");
 	return {
 		...mapMaintenanceListRow(row),
 		tenantEmail:

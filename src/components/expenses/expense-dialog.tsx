@@ -341,10 +341,13 @@ function ExpenseForm({
 	// server's refusal is the check (expenseDateRefusal below).
 	const recurrenceId =
 		props.mode === "edit" ? props.expense.recurrence_id : null;
-	const bounds = useQuery({
+	// Keyed by the rule, and the app keeps previous data (keepPreviousData):
+	// another rule's bounds never stand in while this one's load.
+	const boundsQuery = useQuery({
 		...expenseRecurrenceQueries.bounds(recurrenceId ?? ""),
 		enabled: recurrenceId !== null,
-	}).data;
+	});
+	const bounds = boundsQuery.isPlaceholderData ? undefined : boundsQuery.data;
 	const entryBound = bounds ? recurrenceEntryDateBound(bounds) : null;
 	const entryLimit: EntryDateLimit | null =
 		props.mode === "edit" && entryBound !== null
@@ -490,7 +493,11 @@ function ExpenseForm({
 		);
 	}
 
-	const units = unitsQuery.data ?? [];
+	// Keyed by the property, and the app keeps previous data: until this
+	// property's units load, the list is the last property's, so it offers
+	// none (a unit of another property would be refused on save).
+	const unitsPending = unitsQuery.isLoading || unitsQuery.isPlaceholderData;
+	const units = unitsPending ? [] : (unitsQuery.data ?? []);
 	// An edited row's unit may since have been removed from the property's
 	// active units; keep it selectable so the form still shows it.
 	const unitOptions =
@@ -593,7 +600,7 @@ function ExpenseForm({
 									<ExpenseUnitSelect
 										units={unitOptions}
 										disabled={propertyId === ""}
-										isLoading={unitsQuery.isLoading}
+										isLoading={unitsPending}
 									/>
 								)}
 							</form.AppField>

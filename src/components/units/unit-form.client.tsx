@@ -74,10 +74,13 @@ export function UnitForm({
 	// Fetch unit if id provided (for client-side edit mode)
 	// Only fetch if we don't have a unit prop and we're in edit mode
 	const shouldFetch = mode === "edit" && !!id && !unitProp;
-	const { data: fetchedUnit } = useQuery({
+	const unitQuery = useQuery({
 		...unitQueries.detail(shouldFetch ? id! : ""),
 		enabled: shouldFetch,
 	});
+	// Keyed by the unit, and the app keeps previous data (keepPreviousData):
+	// another unit's values never fill this unit's form.
+	const fetchedUnit = unitQuery.isPlaceholderData ? undefined : unitQuery.data;
 
 	// Use provided unit or fetched unit
 	const unit = unitProp || fetchedUnit;
