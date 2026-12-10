@@ -98,13 +98,15 @@ function propertyLifecycleReaders(): ReadonlyArray<readonly unknown[]> {
  * persisted cache), so the refresh errs toward too much, never too little
  * (only the readers on screen refetch, each query once: `coveringKeys`). A
  * sent name or address column refreshes every reader that prints them; the
- * soft delete (the bulk edit's Inactive) every reader of its status; anything
+ * soft delete (the bulk edit's Inactive) every reader of its status, its
+ * Performance card (under performances(), not detail(id)) included; anything
  * else (the bulk edit's type or another status, the acquisition fields) the
  * property lists and the dashboard, which show them. The app never sends a
  * status that reactivates a property: the list it edits from hides inactive
  * ones.
  */
 function propertyUpdateInvalidation({
+	id,
 	data,
 }: PropertyUpdateMutationVariables): ReadonlyArray<readonly unknown[]> {
 	const keys: Array<readonly unknown[]> = [
@@ -114,7 +116,12 @@ function propertyUpdateInvalidation({
 	if (PROPERTY_LABEL_COLUMNS.some((column) => data[column] !== undefined)) {
 		keys.push(...propertyLabelReaders());
 	}
-	if (data.status === "inactive") keys.push(...propertyLifecycleReaders());
+	if (data.status === "inactive") {
+		keys.push(...propertyLifecycleReaders(), [
+			...propertyQueries.performances(),
+			id,
+		]);
+	}
 	return keys;
 }
 

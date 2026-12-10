@@ -398,6 +398,29 @@ describe("a property write invalidates the readers its change reaches", () => {
 			queryClient.getQueryData(performance("other-property", "2026-12-08")),
 		).toEqual({});
 	});
+
+	// 66.4-22 review cycle 14: the bulk edit's Inactive is the same soft
+	// delete, sent through the update; its Performance card goes stale too.
+	it("the bulk edit's Inactive refreshes its Performance card, every day's, and no other", async () => {
+		const queryClient = seeded();
+		const performance = (id: string, today: string) =>
+			propertyQueries.performance(id, today).queryKey;
+		queryClient.setQueryData(performance(PROPERTY_ID, "2026-12-08"), null);
+		queryClient.setQueryData(performance(PROPERTY_ID, "2026-12-07"), null);
+		queryClient.setQueryData(performance("other-property", "2026-12-08"), null);
+		const { result } = renderHook(() => useUpdatePropertyMutation(), {
+			wrapper: wrapperFor(queryClient),
+		});
+		await result.current.mutateAsync({
+			id: PROPERTY_ID,
+			data: { status: "inactive" },
+		});
+		const stale = (id: string, today: string) =>
+			queryClient.getQueryState(performance(id, today))?.isInvalidated;
+		expect(stale(PROPERTY_ID, "2026-12-08")).toBe(true);
+		expect(stale(PROPERTY_ID, "2026-12-07")).toBe(true);
+		expect(stale("other-property", "2026-12-08")).toBe(false);
+	});
 });
 
 /**

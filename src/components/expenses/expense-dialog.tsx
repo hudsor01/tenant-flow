@@ -309,7 +309,9 @@ function ExpenseForm({
 	// moves the row out of the page's filtered list leaves the page holding
 	// the row as it was before (its property, its date): the saved row stands
 	// in for that one only. A row the page refetched since is newer than
-	// both, a change made elsewhere included, and is read as given.
+	// both, a change made elsewhere included, and is read as given. The page
+	// hands in the latest row it has read, so the row held at a save is the
+	// one it keeps handing in until a refetch replaces it.
 	const [saved, setSaved] = useState<{
 		row: ExpenseRow;
 		over: ExpenseRow;

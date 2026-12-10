@@ -493,6 +493,45 @@ describe("ExpensesPage, the list", () => {
 			}),
 		);
 	});
+
+	// 66.4-22 review cycle 14: once a save moves the row out of the filtered
+	// list, the dialog keeps the latest row read, not the one first clicked.
+	it("keeps the latest row read in the edit dialog once the row leaves the list", async () => {
+		const user = userEvent.setup();
+		const queryClient = new QueryClient({
+			defaultOptions: { queries: { retry: false } },
+		});
+		rtlRender(
+			<QueryClientProvider client={queryClient}>
+				<ExpensesPage />
+			</QueryClientProvider>,
+		);
+		await user.click(
+			await screen.findByRole("button", { name: /^Water heater,/ }),
+		);
+		const dialog = () =>
+			screen.getByRole("dialog", { name: "edit expense dialog" });
+		expect(dialog()).toHaveTextContent("Water heater");
+
+		const resaved = [
+			EXPENSES[0]!,
+			{ ...EXPENSES[1]!, description: "Water heater, resaved" },
+		];
+		serve({ expenses: { data: resaved, count: resaved.length } });
+		await queryClient.refetchQueries();
+		await waitFor(() =>
+			expect(dialog()).toHaveTextContent("Water heater, resaved"),
+		);
+
+		serve({ expenses: { data: [EXPENSES[0]!], count: 1 } });
+		await queryClient.refetchQueries();
+		await waitFor(() =>
+			expect(
+				screen.queryByRole("button", { name: /^Water heater/ }),
+			).toBeNull(),
+		);
+		expect(dialog()).toHaveTextContent("Water heater, resaved");
+	});
 });
 
 describe("ExpensesPage, states", () => {

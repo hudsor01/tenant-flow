@@ -125,7 +125,15 @@ function MaintenanceDetailsContent({ id }: MaintenanceDetailsProps) {
 		toast.success("Export downloaded");
 	};
 
-	const timeline = generateTimeline(request, expenses, statusChanges ?? []);
+	// The timeline merges both: it waits for both, so a partial one never
+	// reads as the whole history.
+	const timeline =
+		expensesData !== undefined && statusChanges !== undefined
+			? generateTimeline(request, expensesData, statusChanges)
+			: undefined;
+	const timelineLoadFailed =
+		(expensesData === undefined && expensesQuery.isError) ||
+		(statusChanges === undefined && statusHistoryQuery.isError);
 	const totalExpenses = expenses.reduce((sum, e) => sum + (e.amount ?? 0), 0);
 	// The work order lists every expense, so its total is totalExpenses; the
 	// header shows the spend to date, as the analytics count it.
@@ -243,7 +251,14 @@ function MaintenanceDetailsContent({ id }: MaintenanceDetailsProps) {
 
 				<VendorCard request={request} />
 
-				<TimelineCard timeline={timeline} />
+				<TimelineCard
+					timeline={timeline}
+					loadFailed={timelineLoadFailed}
+					onRetry={() => {
+						if (expensesData === undefined) void expensesQuery.refetch();
+						if (statusChanges === undefined) void statusHistoryQuery.refetch();
+					}}
+				/>
 
 				<DocumentsSection entityType="maintenance_request" entityId={id} />
 

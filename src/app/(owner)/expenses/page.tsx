@@ -278,9 +278,14 @@ export default function ExpensesPage() {
 	const [editing, setEditing] = useState<ExpenseRow | null>(null);
 	const [editOpen, setEditOpen] = useState(false);
 	// The dialog reads the row's current values after a save refetches it.
-	const editingRow = editing
-		? (rows.find((row) => row.id === editing.id) ?? editing)
-		: null;
+	// The latest row read is kept: once a save moves the row out of the
+	// filtered list, the dialog is handed that row, never the one Edit was
+	// clicked on, which a later save would write back.
+	const listed = editing
+		? rows.find((row) => row.id === editing.id)
+		: undefined;
+	if (listed !== undefined && listed !== editing) setEditing(listed);
+	const editingRow = listed ?? editing;
 
 	// C-01: the deleted row and its menu leave the list, so a confirmed delete
 	// sends focus to the list's heading, which stays through every state.
