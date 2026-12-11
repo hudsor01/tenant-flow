@@ -26,28 +26,37 @@ export const reportKeys = {
 		[...reportKeys.all, "revenue", "monthly", months, today] as const,
 	occupancyMetrics: (today: string) =>
 		[...reportKeys.all, "analytics", "occupancy", today] as const,
+	/** Every financial report (`financial`), for invalidation. */
+	financialReports: () => [...reportKeys.all, "financial"] as const,
 	financial: (
 		start_date: string | undefined,
 		end_date: string | undefined,
 		today: string,
-	) => [...reportKeys.all, "financial", start_date, end_date, today] as const,
+	) => [...reportKeys.financialReports(), start_date, end_date, today] as const,
+	/** Every property report (`properties`), for invalidation. */
+	propertyReports: () => [...reportKeys.all, "properties"] as const,
 	properties: (
 		start_date: string | undefined,
 		end_date: string | undefined,
 		today: string,
-	) => [...reportKeys.all, "properties", start_date, end_date, today] as const,
+	) => [...reportKeys.propertyReports(), start_date, end_date, today] as const,
 	tenants: (
 		start_date: string | undefined,
 		end_date: string | undefined,
 		today: string,
 	) => [...reportKeys.all, "tenants", start_date, end_date, today] as const,
+	/** Every maintenance report (`maintenance`), for invalidation. */
+	maintenanceReports: () => [...reportKeys.all, "maintenance"] as const,
 	maintenance: (
 		start_date: string | undefined,
 		end_date: string | undefined,
 		today: string,
-	) => [...reportKeys.all, "maintenance", start_date, end_date, today] as const,
+	) =>
+		[...reportKeys.maintenanceReports(), start_date, end_date, today] as const,
+	/** Every year-end summary (`yearEnd`), for invalidation. */
+	yearEndReports: () => [...reportKeys.all, "year-end"] as const,
 	yearEnd: (year: number, today: string) =>
-		[...reportKeys.all, "year-end", year, today] as const,
+		[...reportKeys.yearEndReports(), year, today] as const,
 };
 
 export const reportQueries = {

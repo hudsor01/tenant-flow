@@ -9,6 +9,7 @@ import {
 import type { ComponentProps, ReactNode } from "react";
 import { createElement } from "react";
 import type { Badge } from "#components/ui/badge";
+import type { ExpenseCardRow } from "#hooks/api/query-keys/expense-keys";
 import type { MaintenanceStatusActivity } from "#hooks/api/query-keys/maintenance-mappers";
 import { formatCount } from "#lib/formatters/count";
 import { formatDate } from "#lib/formatters/date";
@@ -18,11 +19,7 @@ import {
 	maintenancePrioritySchema,
 	maintenanceStatusSchema,
 } from "#lib/validation/maintenance";
-import type {
-	ExpenseRecord,
-	MaintenancePriority,
-	MaintenanceStatus,
-} from "#types/core";
+import type { MaintenancePriority, MaintenanceStatus } from "#types/core";
 import type { TimelineEvent } from "#types/sections/maintenance";
 
 type BadgeVariant = NonNullable<ComponentProps<typeof Badge>["variant"]>;
@@ -140,7 +137,7 @@ export function generateTimeline(
 		completed_at: string | null;
 	},
 	expenses: readonly Pick<
-		ExpenseRecord,
+		ExpenseCardRow,
 		"id" | "amount" | "vendor_name" | "expense_date" | "created_at"
 	>[] = [],
 	statusChanges: readonly MaintenanceStatusActivity[] = [],

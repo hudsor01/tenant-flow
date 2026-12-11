@@ -20,6 +20,10 @@ import { createLogger } from "#lib/frontend-logger";
 import { addBreadcrumb, captureException } from "#lib/sentry-lazy";
 import { isStoragePlanLimitError } from "#lib/storage-plan-limit";
 import { isApiError } from "#lib/utils/api-error";
+import {
+	EXPENSE_RECURRENCE_DATE_KEY,
+	RECURRENCE_DATE_TAKEN_MESSAGE,
+} from "#lib/validation/expense-messages";
 
 const logger = createLogger({ component: "MutationErrorHandler" });
 
@@ -94,6 +98,10 @@ const UNIQUE_CONSTRAINT_MESSAGES: Record<string, string> = {
 	// 20261128172746_units_unique_number_per_property.sql
 	units_property_unit_number_key:
 		"This property already has a unit with that number.",
+	// 20261204174655_expense_recurrences.sql: one entry of a recurring expense
+	// per day. The expense form shows it inline (expenseDateRefusal); this is
+	// the toast's copy anywhere else.
+	[EXPENSE_RECURRENCE_DATE_KEY]: RECURRENCE_DATE_TAKEN_MESSAGE,
 };
 
 const UNIQUE_CONSTRAINT_NAME = /unique constraint "([^"]+)"/;

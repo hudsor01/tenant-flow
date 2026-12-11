@@ -1,6 +1,7 @@
 "use client";
 
 import { ChevronLeft, ChevronRight, Receipt, Search, X } from "lucide-react";
+import Link from "next/link";
 import { BlurFade } from "#components/ui/blur-fade";
 import { Button } from "#components/ui/button";
 import {
@@ -21,8 +22,13 @@ import {
 	TableRow,
 } from "#components/ui/table";
 import type { ExpenseRow } from "#hooks/api/query-keys/expense-keys";
+import {
+	expenseName,
+	expensePropertyName,
+} from "#hooks/api/query-keys/expense-mappers";
 import { formatDate } from "#lib/formatters/date";
 import { formatCurrency } from "#lib/utils/currency";
+import { expenseCategoryLabel } from "../../../../../../supabase/functions/_shared/expense-categories";
 
 interface ExpenseTableProps {
 	expenses: ExpenseRow[];
@@ -96,6 +102,9 @@ export function ExpenseTable({
 								Description
 							</TableHead>
 							<TableHead className="hidden md:table-cell text-xs font-medium text-muted-foreground uppercase tracking-wider">
+								Category
+							</TableHead>
+							<TableHead className="hidden lg:table-cell text-xs font-medium text-muted-foreground uppercase tracking-wider">
 								Property
 							</TableHead>
 							<TableHead className="text-xs font-medium text-muted-foreground uppercase tracking-wider text-right">
@@ -109,10 +118,13 @@ export function ExpenseTable({
 								<TableCell className="text-sm">
 									{formatDate(expense.expense_date, { fallback: "—" })}
 								</TableCell>
+								{/* Line 1 names the expense (its description, else its
+								    category, as every expense surface does); line 2 is
+								    the payee (66.4 S8). */}
 								<TableCell>
 									<div>
 										<p className="mb-0 font-medium text-foreground text-sm">
-											{expense.description || "Expense"}
+											{expenseName(expense)}
 										</p>
 										{expense.vendor_name && (
 											<p className="mb-0 text-xs text-muted-foreground">
@@ -122,7 +134,10 @@ export function ExpenseTable({
 									</div>
 								</TableCell>
 								<TableCell className="hidden md:table-cell text-sm text-muted-foreground">
-									{expense.property_name || "—"}
+									{expenseCategoryLabel(expense.category)}
+								</TableCell>
+								<TableCell className="hidden lg:table-cell text-sm text-muted-foreground">
+									{expensePropertyName(expense) ?? "—"}
 								</TableCell>
 								<TableCell className="text-right tabular-nums font-medium text-foreground">
 									{formatCurrency(expense.amount)}
@@ -146,18 +161,24 @@ export function ExpenseTable({
 					</Empty>
 				)}
 
-				{/* Empty state - no expenses at all */}
+				{/* Empty state - no expenses at all. The report is read-only
+				    (66.4 UI-19): expenses are added on the Expenses page. */}
 				{expenses.length === 0 && (
 					<Empty>
 						<EmptyMedia className="bg-primary/10 text-primary size-16 rounded-sm mb-6 [&_svg]:size-8">
-							<Receipt />
+							<Receipt aria-hidden="true" />
 						</EmptyMedia>
 						<EmptyHeader>
 							<EmptyTitle>No expenses yet</EmptyTitle>
 							<EmptyDescription className="mb-0">
-								Expenses from maintenance requests will appear here.
+								Expenses you add on the Expenses page appear here.
 							</EmptyDescription>
 						</EmptyHeader>
+						<EmptyContent>
+							<Button asChild>
+								<Link href="/expenses">Go to Expenses</Link>
+							</Button>
+						</EmptyContent>
 					</Empty>
 				)}
 

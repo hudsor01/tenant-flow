@@ -495,6 +495,16 @@ import_map = "./functions/deno.json"
 verify_jwt = false
 import_map = "./functions/deno.json"
 
+# Storage cleanup — cron-invoked every 10 minutes. verify_jwt=false; the auth
+# boundary is the function's constant-time Bearer check against
+# app_config.storage_cleanup.secret (generated in the database, read by the
+# function with the service role). pg_cron invokes it through
+# invoke_storage_cleanup(), which sends nothing while
+# app_config.storage_cleanup.url is blank or the queue is empty.
+[functions.storage-cleanup]
+verify_jwt = false
+import_map = "./functions/deno.json"
+
 # Trial lifecycle emails — cron-invoked, hourly. verify_jwt=false; the auth
 # boundary is the function's constant-time Bearer check against
 # app_config.trial_lifecycle.secret (generated in the database, read by the

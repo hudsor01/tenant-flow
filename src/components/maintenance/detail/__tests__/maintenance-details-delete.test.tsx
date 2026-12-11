@@ -1,16 +1,21 @@
 /**
  * A maintenance request's Delete Request asks through the app's ConfirmDialog,
  * not the browser's `confirm()` (66.2-39 fix round 4, Part 8g). The button
- * only opens it, naming the request; the hard delete (its expenses and photos
- * go with it, by cascade) runs only from its Delete request, and the page
- * leaves for the list only once the delete succeeded.
+ * only opens it, naming the request; the hard delete runs only from its
+ * Delete request, and the page leaves for the list only once the delete
+ * succeeded. The delete is the request's DELETE alone (66.4-22 review cycle
+ * 8): its expenses and photos cascade, the database drops their documents and
+ * queues every file, so the client reads no other table and touches no file.
  *
  * @vitest-environment jsdom
  */
+
+import { QueryClient } from "@tanstack/react-query";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Suspense } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { maintenanceMutations } from "#hooks/api/query-keys/maintenance-keys";
 import { createQueryChain } from "#test/mocks/supabase-query-mock";
 import { render } from "#test/utils/test-render";
 
@@ -114,7 +119,7 @@ describe("MaintenanceDetails delete confirmation", () => {
 		).toBeVisible();
 		expect(
 			within(dialog).getByText(
-				"This permanently deletes the maintenance request with its expenses and photos. This can't be undone.",
+				"This permanently deletes the maintenance request with its expenses, receipts, photos and documents. This can't be undone.",
 			),
 		).toBeVisible();
 		expect(mockDelete).not.toHaveBeenCalled();
@@ -122,7 +127,15 @@ describe("MaintenanceDetails delete confirmation", () => {
 	});
 
 	it("deletes once from the confirmation's Delete request, then leaves for the list", async () => {
+		// The hook's own delete, against this file's client: it has no Storage
+		// API, so a file removal would reject the delete.
+		mockDelete.mockImplementation((id: string) =>
+			maintenanceMutations
+				.delete()
+				.mutationFn?.(id, { client: new QueryClient(), meta: undefined }),
+		);
 		await userEvent.click(await renderPage());
+		mockFrom.mockClear();
 		await userEvent.click(
 			within(screen.getByRole("alertdialog")).getByRole("button", {
 				name: "Delete request",
@@ -132,6 +145,11 @@ describe("MaintenanceDetails delete confirmation", () => {
 		expect(mockDelete).toHaveBeenCalledWith("req-1");
 		await waitFor(() => expect(mockPush).toHaveBeenCalledWith("/maintenance"));
 		expect(screen.queryByRole("alertdialog")).toBeNull();
+		// The request's DELETE is the only database call the delete made.
+		expect(mockFrom.mock.calls).toEqual([["maintenance_requests"]]);
+		const chain = mockFrom.mock.results[0]?.value;
+		expect(chain.delete).toHaveBeenCalledTimes(1);
+		expect(chain.eq).toHaveBeenCalledExactlyOnceWith("id", "req-1");
 	});
 
 	it("deletes nothing on Cancel", async () => {

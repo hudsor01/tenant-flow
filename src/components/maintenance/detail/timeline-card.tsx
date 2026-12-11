@@ -1,4 +1,5 @@
 import { Calendar, CheckCircle, Clock, Receipt, UserCheck } from "lucide-react";
+import { CardLoadState } from "#components/shared/card-load-state";
 import { Card, CardContent, CardHeader, CardTitle } from "#components/ui/card";
 import { formatTimelineTime } from "#lib/formatters/timeline-time";
 import type { TimelineEvent } from "#types/sections/maintenance";
@@ -19,17 +20,36 @@ function TimelineIcon({ type }: { type: TimelineEvent["type"] }) {
 }
 
 interface TimelineCardProps {
-	timeline: TimelineEvent[];
+	/**
+	 * The request's events; undefined until its expenses and status history
+	 * load, so a partial timeline never stands in for the whole one.
+	 */
+	timeline: TimelineEvent[] | undefined;
+	/** A load failed with none loaded: say so, with Try again. */
+	loadFailed: boolean;
+	onRetry: () => void;
 }
 
-export function TimelineCard({ timeline }: TimelineCardProps) {
+export function TimelineCard({
+	timeline,
+	loadFailed,
+	onRetry,
+}: TimelineCardProps) {
 	return (
 		<Card>
 			<CardHeader>
 				<CardTitle className="text-base">Timeline</CardTitle>
 			</CardHeader>
 			<CardContent>
-				{timeline.length === 0 ? (
+				{timeline === undefined ? (
+					<CardLoadState
+						failed={loadFailed}
+						failedMessage="Couldn't load the timeline."
+						onRetry={onRetry}
+						rowClassName="h-10"
+						className="space-y-4"
+					/>
+				) : timeline.length === 0 ? (
 					<p className="mb-0 text-sm text-muted-foreground">No activity yet</p>
 				) : (
 					<div className="relative">

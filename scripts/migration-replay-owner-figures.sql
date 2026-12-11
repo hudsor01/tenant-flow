@@ -80,8 +80,9 @@
 --             T's month (both dated in the future); R5 400.00 (Roof Co) on
 --             M0-12mo (before the 12-month series).
 --   and a request RX on N1 that owner C's id is on (a row the app never
---   writes), with an expense of 9.00 on T+200, a day L1 and L3 run: no
---   lease's of owner A's. And LXC, a lease of OWNER C's on N1 (likewise),
+--   writes), with no expense: since _expenses_any_property_cost the derive
+--   trigger refuses one (owner C, owner A's property), which the expenses
+--   fixture proves. And LXC, a lease of OWNER C's on N1 (likewise),
 --   ended, M0-2mo-5d .. M0-1mo, rent 0, Ann's: it runs on the days of R1's
 --   and R2's expenses and starts after L1, and no expense of owner A's is
 --   its (it changes no occupancy, rent or tenant count: N1 and Ann are
@@ -109,8 +110,10 @@
 --   (in the future), 200.00 on January 1 of the year before and 40.00 on T a
 --   year earlier, and four more on January 1 of T's year: 12.00 with an empty
 --   vendor, 3.00 with none (NULL), 2.50 with a vendor of spaces, and 20.00
---   from a vendor the owner named "Other" (the three with no vendor are one
---   category, never the vendor "Other"'s).
+--   from a vendor the owner named "Other". None names a category, so the
+--   derive trigger files each under repairs, whatever its vendor. And 30.00
+--   on January 1 of T's year filed under supplies, so the year to date groups
+--   two categories, largest first.
 -- NOBODY: an owner id with no rows at all, as the helper and the service role
 --   see it.
 
@@ -268,8 +271,13 @@ values
   ('d7000000-0000-4000-8000-0000000000c1',  12.00, date_trunc('year', current_date)::date, '', 'active'),
   ('d7000000-0000-4000-8000-0000000000c1',   3.00, date_trunc('year', current_date)::date, null, 'active'),
   ('d7000000-0000-4000-8000-0000000000c1',   2.50, date_trunc('year', current_date)::date, '   ', 'active'),
-  ('d7000000-0000-4000-8000-0000000000c1',  20.00, date_trunc('year', current_date)::date, 'Other', 'active'),
-  ('d7000000-0000-4000-8000-0000000000c9',   9.00, current_date + 200, 'Cross Co', 'active');
+  ('d7000000-0000-4000-8000-0000000000c1',  20.00, date_trunc('year', current_date)::date, 'Other', 'active');
+
+-- A category the owner chose on a request-linked expense: the trigger keeps
+-- it (it supplies repairs only when none is given).
+insert into public.expenses (maintenance_request_id, amount, expense_date, vendor_name, status, category)
+values
+  ('d7000000-0000-4000-8000-0000000000c1',  30.00, date_trunc('year', current_date)::date, 'Shop Co', 'active', 'supplies');
 
 -- The rent ledger the lease profitability reads: one charge per lease, and
 -- the receipts the header lists.
@@ -407,13 +415,11 @@ insert into replay_figures values
 select set_config('request.jwt.claims', json_build_object('sub', :'owner_c', 'role', 'authenticated')::text, true) as ignored \gset
 -- As the expenses page asks: no dates, the year to date.
 insert into replay_figures values
-  -- Its categories largest first (the function aggregates them in no order).
-  ('expenses_c_year_to_date', (
-     select (e - array['monthly_totals', 'monthly_average'])
-       || jsonb_build_object('categories', (
-            select jsonb_agg(c order by (c->>'amount')::numeric desc)
-            from jsonb_array_elements(e->'categories') c))
-     from (select public.get_expense_summary(current_setting('replay.owner_c')::uuid) as e) x));
+  -- Its categories in the function's own order (largest first, then by
+  -- slug, _expense_readers), so the order is compared too.
+  ('expenses_c_year_to_date',
+     public.get_expense_summary(current_setting('replay.owner_c')::uuid)
+       - array['monthly_totals', 'monthly_average']);
 insert into replay_figures
 select 'dashboard_stats_c', jsonb_build_object('units', s->'units', 'revenue', s->'revenue')
 from (select public.get_dashboard_stats(current_setting('replay.owner_c')::uuid)::jsonb as s) x;

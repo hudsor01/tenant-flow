@@ -20,14 +20,22 @@ const {
 	createSignedUrlsMock,
 	removeMock,
 	storageFromMock,
+	uploadMock,
 	loggerWarnMock,
+	getCachedUserMock,
 } = vi.hoisted(() => ({
 	supabaseFromMock: vi.fn(),
 	supabaseRpcMock: vi.fn(),
 	createSignedUrlsMock: vi.fn(),
 	removeMock: vi.fn(),
 	storageFromMock: vi.fn(),
+	uploadMock: vi.fn(),
 	loggerWarnMock: vi.fn(),
+	getCachedUserMock: vi.fn(),
+}));
+
+vi.mock("#lib/supabase/get-cached-user", () => ({
+	getCachedUser: getCachedUserMock,
 }));
 
 vi.mock("#lib/supabase/client", () => ({
@@ -48,13 +56,15 @@ vi.mock("#lib/frontend-logger", () => {
 	return { logger, createLogger: () => logger };
 });
 
-import { documentMutations } from "../document-keys";
+import { storageObjectPath } from "#lib/storage-path";
+import { DOCUMENT_ENTITY_TYPES, documentMutations } from "../document-keys";
 import { documentSearchQueries } from "../document-search-keys";
 import { inspectionQueries } from "../inspection-keys";
 import { inspectionMutations } from "../inspection-mutation-options";
 import { maintenanceMutations, maintenanceQueries } from "../maintenance-keys";
 
 const MUTATION_CONTEXT = { client: new QueryClient(), meta: undefined };
+const OWNER_ID = "00000000-0000-0000-0000-000000000003";
 
 const ID = "3f2b8c1e-9d4a-4e6b-8f1c-2a7d5e9b0c34";
 const SAFE_PATH = `property/${ID}/1700000000000-lease.pdf`;
@@ -77,8 +87,11 @@ beforeEach(() => {
 	storageFromMock.mockReturnValue({
 		createSignedUrls: createSignedUrlsMock,
 		remove: removeMock,
+		upload: uploadMock,
 	});
 	removeMock.mockResolvedValue({ data: [], error: null });
+	uploadMock.mockResolvedValue({ data: { path: "uploaded" }, error: null });
+	getCachedUserMock.mockResolvedValue({ id: OWNER_ID });
 	signEveryPath();
 });
 
@@ -239,7 +252,7 @@ describe("single operations refuse a path that fails the check", () => {
 		expect(removeMock).not.toHaveBeenCalled();
 	});
 
-	it("documentMutations.delete drops the row, never removes the path, and logs the orphan", async () => {
+	it("documentMutations.delete drops the row, never removes the path, and logs the queued file", async () => {
 		supabaseFromMock.mockReturnValue(
 			createQueryChain({ data: [{ id: "doc-1" }] }),
 		);
@@ -256,7 +269,7 @@ describe("single operations refuse a path that fails the check", () => {
 		expect(supabaseFromMock).toHaveBeenCalledWith("documents");
 		expect(removeMock).not.toHaveBeenCalled();
 		expect(loggerWarnMock).toHaveBeenCalledWith(
-			"Storage remove failed after DB delete; blob is now orphaned",
+			"Storage remove failed after DB delete; the file is queued for storage-cleanup",
 			expect.objectContaining({ path: UNSAFE_PATH }),
 		);
 	});
@@ -272,5 +285,80 @@ describe("single operations refuse a path that fails the check", () => {
 
 		expect(removeMock).toHaveBeenCalledWith([SAFE_PATH]);
 		expect(loggerWarnMock).not.toHaveBeenCalled();
+	});
+});
+
+describe("expense receipts ride the documents rail (EXP-04)", () => {
+	const file = new File(["%PDF-1.4"], "receipt.pdf", {
+		type: "application/pdf",
+	});
+
+	const documentRow = {
+		id: "00000000-0000-0000-0000-000000000010",
+		entity_type: "expense",
+		entity_id: ID,
+		document_type: "receipt",
+		mime_type: "application/pdf",
+		file_path: `expense/${ID}/1700000000000-receipt.pdf`,
+		storage_url: `expense/${ID}/1700000000000-receipt.pdf`,
+		file_size: 8,
+		title: "receipt.pdf",
+		tags: [],
+		description: null,
+		owner_user_id: OWNER_ID,
+		created_at: "2026-12-04T00:00:00Z",
+	};
+
+	/** One chain per table, so each call can be asserted on its own table. */
+	function routeTables(categories: ReturnType<typeof createQueryChain>) {
+		const documents = createQueryChain({ data: documentRow });
+		supabaseFromMock.mockImplementation((table: string) =>
+			table === "document_categories" ? categories : documents,
+		);
+		return documents;
+	}
+
+	it("lists expense as a document entity type", () => {
+		expect(DOCUMENT_ENTITY_TYPES).toContain("expense");
+	});
+
+	it("builds expense/<id>/<name> and refuses an id that adds or climbs a segment", () => {
+		expect(storageObjectPath("expense", ID, "1700-receipt.pdf")).toBe(
+			`expense/${ID}/1700-receipt.pdf`,
+		);
+		expect(() => storageObjectPath("expense", `${ID}/x`, "a.pdf")).toThrow(
+			DiagnosticError,
+		);
+		expect(() => storageObjectPath("expense", "%2e%2e", "a.pdf")).toThrow(
+			DiagnosticError,
+		);
+	});
+
+	// 66.4-22 review cycle 2, finding 6: the seeded categories cannot be
+	// deleted (`_expense_lifecycle_safety.sql` H), so an expense upload
+	// writes the file and the row without touching document_categories.
+	it("uploads a receipt to expense/<id>/ without touching categories", async () => {
+		const categories = createQueryChain({ data: null });
+		routeTables(categories);
+
+		const row = await documentMutations.upload().mutationFn?.(
+			{
+				entityType: "expense",
+				entityId: ID,
+				file,
+				category: "receipt",
+			},
+			MUTATION_CONTEXT,
+		);
+
+		expect(supabaseFromMock).not.toHaveBeenCalledWith("document_categories");
+		expect(categories.upsert).not.toHaveBeenCalled();
+		expect(uploadMock).toHaveBeenCalledExactlyOnceWith(
+			expect.stringMatching(new RegExp(`^expense/${ID}/\\d+-receipt\\.pdf$`)),
+			file,
+			{ contentType: "application/pdf", upsert: false },
+		);
+		expect(row?.entity_type).toBe("expense");
+		expect(row?.document_type).toBe("receipt");
 	});
 });

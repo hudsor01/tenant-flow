@@ -156,12 +156,46 @@ describe("UnitForm", () => {
 						square_feet: null,
 						// NOT-NULL columns stay non-null
 						rent_amount: expect.any(Number),
-						unit_number: expect.any(String),
 					}),
 				}),
 			);
 			// The create mutation must not fire in edit mode.
 			expect(mockCreateUnit).not.toHaveBeenCalled();
+		});
+
+		// 66.4-22 review cycle 5: the property and the number go on every save,
+		// so a form loaded before another edit still saves what the owner sees;
+		// a sent property refreshes every expense reader, whether or not it
+		// changed (unitUpdateInvalidation, expense-invalidation.test.tsx).
+		test("sends the unchanged property and number with the rest of the unit", async () => {
+			const user = userEvent.setup();
+			renderWithQueryClient(<UnitForm mode="edit" unit={DEFAULT_UNIT} />);
+			await user.click(screen.getByRole("button", { name: /save changes/i }));
+
+			await waitFor(() => expect(mockUpdateUnit).toHaveBeenCalledTimes(1));
+			const [variables] = mockUpdateUnit.mock.calls[0] ?? [];
+			const { data } = variables as { data: Record<string, unknown> };
+			expect(data).toEqual(
+				expect.objectContaining({
+					property_id: "property-1",
+					unit_number: "101",
+				}),
+			);
+		});
+
+		test("sends a changed unit number with the unchanged property", async () => {
+			const user = userEvent.setup();
+			renderWithQueryClient(<UnitForm mode="edit" unit={DEFAULT_UNIT} />);
+			const number = screen.getByLabelText(/unit number/i);
+			await user.clear(number);
+			await user.type(number, "7C");
+			await user.click(screen.getByRole("button", { name: /save changes/i }));
+
+			await waitFor(() => expect(mockUpdateUnit).toHaveBeenCalledTimes(1));
+			const [variables] = mockUpdateUnit.mock.calls[0] ?? [];
+			const { data } = variables as { data: Record<string, unknown> };
+			expect(data.unit_number).toBe("7C");
+			expect(data.property_id).toBe("property-1");
 		});
 
 		test("editing Square feet to a new value sends that number", async () => {
@@ -201,6 +235,24 @@ describe("UnitForm", () => {
 			).toBeInTheDocument();
 			expect(mockUpdateUnit).not.toHaveBeenCalled();
 			expect(toast.error).not.toHaveBeenCalled();
+		});
+	});
+
+	// 66.4-22: moving a unit to another property moves its expenses and
+	// recurring expenses (`_expense_rule_safety.sql`); the edit form says so.
+	describe("the property field's note", () => {
+		test("says in edit mode that the unit's expenses move with it", () => {
+			renderWithQueryClient(<UnitForm mode="edit" unit={DEFAULT_UNIT} />);
+			expect(
+				screen.getByText("Its expenses and recurring expenses move with it."),
+			).toBeInTheDocument();
+		});
+
+		test("is absent in create mode", () => {
+			renderWithQueryClient(<UnitForm mode="create" />);
+			expect(
+				screen.queryByText("Its expenses and recurring expenses move with it."),
+			).toBeNull();
 		});
 	});
 

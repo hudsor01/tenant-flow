@@ -90,6 +90,14 @@ const SINGULAR_LABELS: Readonly<Record<string, string>> = {
 	documents: "Document",
 };
 
+// Whole paths whose crumb differs from their last segment's label. The
+// `expenses` segment is the Expenses page at /expenses, while the report at
+// /reports/expenses is the Expense Report (66.4 C-7: the sidebar names them
+// apart, so the crumb does too).
+const PATH_LABEL_MAP: Readonly<Record<string, string>> = {
+	"/reports/expenses": "Expense Report",
+};
+
 function singularOf(segment: string | undefined): string | undefined {
 	return segment !== undefined && Object.hasOwn(SINGULAR_LABELS, segment)
 		? SINGULAR_LABELS[segment]
@@ -137,9 +145,11 @@ export function generateBreadcrumbs(pathname: string): BreadcrumbItem[] {
 		// crafted URL. `constructor` and `toString` resolve to functions the same
 		// way. Same defect class as `categoryLabel` in `recent-documents-panel.tsx`;
 		// fixed in both rather than one at a time.
-		const mapped = Object.hasOwn(LABEL_MAP, segment)
-			? LABEL_MAP[segment]
-			: undefined;
+		const mapped = Object.hasOwn(PATH_LABEL_MAP, currentPath)
+			? PATH_LABEL_MAP[currentPath]
+			: Object.hasOwn(LABEL_MAP, segment)
+				? LABEL_MAP[segment]
+				: undefined;
 		const singular = singularOf(segments[index - 1]);
 		if (segment === "new") {
 			// A create page: "New Tenant", or "New" under a segment with no

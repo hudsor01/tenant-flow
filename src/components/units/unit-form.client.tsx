@@ -74,10 +74,13 @@ export function UnitForm({
 	// Fetch unit if id provided (for client-side edit mode)
 	// Only fetch if we don't have a unit prop and we're in edit mode
 	const shouldFetch = mode === "edit" && !!id && !unitProp;
-	const { data: fetchedUnit } = useQuery({
+	const unitQuery = useQuery({
 		...unitQueries.detail(shouldFetch ? id! : ""),
 		enabled: shouldFetch,
 	});
+	// Keyed by the unit, and the app keeps previous data (keepPreviousData):
+	// another unit's values never fill this unit's form.
+	const fetchedUnit = unitQuery.isPlaceholderData ? undefined : unitQuery.data;
 
 	// Use provided unit or fetched unit
 	const unit = unitProp || fetchedUnit;
@@ -137,6 +140,9 @@ export function UnitForm({
 						toast.error("Unit ID is missing");
 						return;
 					}
+					// The whole payload goes on every save, so the update hook counts
+					// the sent property and number as changes and refreshes their
+					// expense and label readers (unitUpdateInvalidation).
 					await updateUnitMutation.mutateAsync({
 						id: unit.id,
 						// PROP-05: the shared unitData omits square_feet on clear

@@ -30,6 +30,12 @@ export const ownerDashboardKeys = {
 	financial: {
 		all: () => [...ownerDashboardKeys.all, "financial"] as const,
 		/**
+		 * Every revenue/expense chart (`chartData`): the dashboard reader an
+		 * expense write changes (get_expense_summary).
+		 */
+		charts: () =>
+			[...ownerDashboardKeys.financial.all(), "revenue-trends"] as const,
+		/**
 		 * The revenue/expense chart for the owner's local day (`YYYY-MM-DD`, the
 		 * last element): both RPCs resolve their month windows from it.
 		 */
@@ -40,8 +46,7 @@ export const ownerDashboardKeys = {
 			today: string,
 		) =>
 			[
-				...ownerDashboardKeys.financial.all(),
-				"revenue-trends",
+				...ownerDashboardKeys.financial.charts(),
 				year,
 				timeRange,
 				months,

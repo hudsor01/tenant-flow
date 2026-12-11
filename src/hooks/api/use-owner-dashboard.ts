@@ -7,6 +7,7 @@
 
 import { DiagnosticError } from "#lib/diagnostic-error";
 import { handlePostgrestError } from "#lib/postgrest-error-handler";
+import { requireString } from "#lib/row-shape";
 import { jsonObject } from "#lib/rpc-shape";
 import { createClient } from "#lib/supabase/client";
 import { getCachedUser } from "#lib/supabase/get-cached-user";
@@ -93,20 +94,12 @@ type RawDashboardActivityRow = Database["public"]["Tables"]["activity"]["Row"];
 export function mapDashboardActivityRow(
 	raw: Record<string, unknown>,
 ): ActivityItem {
-	function requireString(field: string): string {
-		const value = raw[field];
-		if (typeof value !== "string") {
-			throw new DiagnosticError(
-				`mapDashboardActivityRow: NOT NULL field '${field}' missing or non-string from get_dashboard_data_v2 response`,
-			);
-		}
-		return value;
-	}
+	const mapper = "mapDashboardActivityRow";
 	const description = (raw.description as string | null) ?? null;
 	return {
-		id: requireString("id"),
-		user_id: requireString("user_id"),
-		action: requireString("title"),
+		id: requireString(mapper, raw, "id"),
+		user_id: requireString(mapper, raw, "user_id"),
+		action: requireString(mapper, raw, "title"),
 		entityType: (raw.entity_type as string | null) ?? "",
 		entityId: (raw.entity_id as string | null) ?? "",
 		entityName: description ?? "",

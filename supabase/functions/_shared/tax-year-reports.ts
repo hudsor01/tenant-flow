@@ -14,9 +14,15 @@
  * report types as CSV, XLSX and PDF). The app imports it too: its query
  * functions and mappers name vendors and properties through
  * `expenseVendorLabel` and `propertyReportName`, the tax documents page and
- * the generated reports print `EXPENSES_BY_VENDOR_SECTION` and
+ * the generated reports print `EXPENSES_BY_CATEGORY_SECTION` and
  * `DEDUCTIBILITY_NOTE`, and `report-keys.ts` sends the report types and names
  * the PDF with `taxYearReportFilename`.
+ *
+ * CATEGORIES. get_expense_summary's categories are expense category slugs
+ * (66.4 D-27). Both reports print each through the `categoryName` its caller
+ * passes to `buildTaxYearReport`: `expenseCategoryLabel` from
+ * `expense-categories.ts`, the one list the pages label from. It is passed in,
+ * not imported, so this module keeps its type-only import.
  *
  * THE SCREEN IS THE SPEC. Each report makes the calls its page makes, with the
  * same arguments, and derives each figure the same way:
@@ -26,12 +32,12 @@
  *     analytics for the calendar year),
  *     `src/hooks/api/query-keys/report-analytics-keys.ts`.
  *     Rows: the three summary cards, the By Property table and the Expenses
- *     by Vendor (largest first, as the page sorts it).
+ *     by Category (largest first, as the page sorts it).
  *   - `financial` is `/reports/tax-documents` (the wire name predates the
  *     page): `financialTaxQueries.taxDocuments(year, today)` (the two
  *     get_billing_insights calls, get_expense_summary for the year),
  *     `src/hooks/api/query-keys/expense-keys.ts`.
- *     Rows: the three summary cards, the Expenses by Vendor, and the note that
+ *     Rows: the three summary cards, the Expenses by Category, and the note that
  *     TenantFlow does not decide which expenses are deductible
  *     (DEDUCTIBILITY_NOTE).
  * Income is rent received, from the rent ledger: collectedTotal as of December
@@ -56,15 +62,21 @@
  */
 
 import type {
+	CategoryNamer,
 	FinancialAnalyticsTable,
 	ReportCell,
 	ReportCellFormat,
 	RpcCall,
 	RpcCaller,
 } from "./financial-analytics-report.ts";
+import type { readAllPagesOrEnd } from "./read-all-pages.ts";
 
-/** PostgREST's max-rows: one request reads at most this many rows. */
-const PROPERTY_PAGE_SIZE = 1000;
+/**
+ * The rows one keyset page of get_property_performance_analytics asks for
+ * (`propertyPerformancePageArgs`). A pager reading those pages takes it as
+ * its page size: it reads a shorter page as the last one.
+ */
+export const PROPERTY_PAGE_SIZE = 1000;
 
 /**
  * The label map for a property's status in a report: a property the owner
@@ -85,27 +97,24 @@ export function propertyReportName(name: string, status: string): string {
 }
 
 /**
- * The name of the expenses with no vendor recorded. get_expense_summary's
- * categories and get_maintenance_analytics' vendor_performance put an expense
- * whose vendor is NULL, empty or only spaces under a NULL vendor
- * (20261110123120, 20261110123122), a key no vendor's name can take; the body
- * before folded them into "Other", merging them with a vendor the owner named
- * "Other". Every surface that lists vendors names them through
- * `expenseVendorLabel`: the expenses, financial analytics, maintenance
- * analytics, year-end and tax-documents pages, their files, and the Edge
- * exports (financial-analytics-report.ts takes it from its caller, as it does
- * `propertyReportName`).
+ * The name of the expenses with no vendor recorded. get_maintenance_analytics'
+ * vendor_performance puts an expense whose vendor is NULL, empty or only
+ * spaces under a NULL vendor (20261110123122), a key no vendor's name can
+ * take; the body before folded them into "Other", merging them with a vendor
+ * the owner named "Other". Every surface that lists vendors names them through
+ * `expenseVendorLabel`. get_expense_summary's categories are category slugs
+ * since 66.4 (D-27), labelled by `expenseCategoryLabel`, never by this.
  */
 export const NO_VENDOR_LABEL = "No vendor recorded";
 
 /**
- * The tax-documents page and every file of it list each vendor's expenses for
- * the year, and TenantFlow does not determine which are deductible: they were
- * listed under "Deductible Expenses — Schedule E" with every expense marked
- * deductible. They are listed as "Expenses by Vendor" with this one note,
- * read by the page, its PDF and the export-report files.
+ * The tax-documents page and every file of it list each category's expenses
+ * for the year, and TenantFlow does not determine which are deductible: they
+ * were listed under "Deductible Expenses — Schedule E" with every expense
+ * marked deductible. They are listed as "Expenses by Category" with this one
+ * note, read by the page, its PDF and the export-report files.
  */
-export const EXPENSES_BY_VENDOR_SECTION = "Expenses by Vendor";
+export const EXPENSES_BY_CATEGORY_SECTION = "Expenses by Category";
 export const DEDUCTIBILITY_NOTE =
 	"TenantFlow doesn't decide which expenses are deductible; review them with your tax preparer.";
 
@@ -117,67 +126,144 @@ export function expenseVendorLabel(vendor: unknown): string {
 }
 
 /**
- * One page of the owner's deleted property ids, as
+ * One keyset page of the owner's deleted property ids, as
  * `supabase.from("properties").select("id").eq("owner_user_id", <the
- * validated owner>).eq("status", "inactive").order("id").range(from, to)`
- * reads it.
+ * validated owner>).eq("status", "inactive")[.gt("id", afterId)].order("id")
+ * .limit(limit)` reads it.
  */
 export type DeletedPropertyReader = (page: {
-	readonly from: number;
-	readonly to: number;
+	readonly afterId: string | null;
+	readonly limit: number;
 }) => PromiseLike<{ data: unknown; error: unknown }>;
 
 /**
- * Every deleted property id of the owner's, page by page, until a page comes
- * back short: the year-end page reads them the same way
- * (fetchDeletedPropertyIds). A payload that is not an array ends the read as
- * it is, so the table's own check refuses it.
+ * The shared pager (`readAllPagesOrEnd`, `read-all-pages.ts`), which the
+ * callers pass in.
  */
-async function loadDeletedPropertyIds(
-	read: DeletedPropertyReader,
+export type Pager = typeof readAllPagesOrEnd;
+
+/**
+ * Every row of a paged read, in keyset pages on `key` (66.4-22 review cycle
+ * 4): offset pages over the name order repeated or skipped a row when a
+ * property was renamed, added or deleted between two page reads. The rows
+ * come back in `key` order; the caller sorts them for the screen. The first
+ * error ends the read with it. A payload that is not an array ends the read
+ * with that payload, so the table's own check refuses it. A row without a
+ * string `key`, on any page, fails the read: the pages before it never stand
+ * in for the whole table. A page out of `key` order fails the read.
+ */
+async function readEveryRow(
+	pager: Pager,
+	readPage: (afterId: string | null) => PromiseLike<{
+		data: unknown;
+		error: unknown;
+	}>,
+	key: string,
 ): Promise<{ data: unknown; error: unknown }> {
-	const rows: unknown[] = [];
-	for (let from = 0; ; from += PROPERTY_PAGE_SIZE) {
-		const result = await read({ from, to: from + PROPERTY_PAGE_SIZE - 1 });
-		if (!result || result.error) return { data: null, error: result?.error };
-		if (!Array.isArray(result.data)) {
-			return { data: from === 0 ? result.data : rows, error: null };
-		}
-		rows.push(...result.data);
-		if (result.data.length < PROPERTY_PAGE_SIZE) {
-			return { data: rows, error: null };
-		}
+	try {
+		const read = await pager<
+			{ id: string; row: unknown },
+			{ data: unknown; error: unknown }
+		>(async (afterId) => {
+			const result = await readPage(afterId);
+			if (!result || result.error) {
+				return { end: { data: null, error: result?.error } };
+			}
+			const rows = result.data;
+			if (!Array.isArray(rows)) return { end: { data: rows, error: null } };
+			const keyed: { id: string; row: unknown }[] = [];
+			for (const row of rows) {
+				const id = asRecord(row)?.[key];
+				if (typeof id !== "string") {
+					return {
+						end: { data: null, error: new Error(`A row has no ${key}`) },
+					};
+				}
+				keyed.push({ id, row });
+			}
+			return { rows: keyed };
+		}, PROPERTY_PAGE_SIZE);
+		if (read.ended) return read.end;
+		return { data: read.rows.map(({ row }) => row), error: null };
+	} catch (error) {
+		return { data: null, error };
 	}
 }
 
 /**
- * Every row of get_property_performance_analytics, page by page, as the
- * year-end page reads it (fetchEveryPropertyPerformanceRow): ordered by name
- * and id, until a page comes back short. The By Property table must hold the
- * whole year: the function lists every property (20261110123116), but one
- * request returns at most max-rows of them. A payload that is not an array
- * ends the read as it is, so the table's own check refuses it.
+ * Property performance rows in the order the year-end table, the property
+ * export and the analytics page list them: by name, then by id. Both the
+ * pages (fetchEveryPropertyPerformanceRow) and this module sort with it, so
+ * the screen and its export agree row for row.
+ */
+export function comparePropertyPerformanceRows(a: unknown, b: unknown): number {
+	const name = (row: unknown) => {
+		const value = asRecord(row)?.["property_name"];
+		return typeof value === "string" ? value : "";
+	};
+	const id = (row: unknown) => {
+		const value = asRecord(row)?.["property_id"];
+		return typeof value === "string" ? value : "";
+	};
+	const byName = name(a).localeCompare(name(b), "en-US");
+	if (byName !== 0) return byName;
+	// `compareUuids`'s order, inline: this module imports no value.
+	const idA = id(a);
+	const idB = id(b);
+	return idA === idB ? 0 : idA < idB ? -1 : 1;
+}
+
+/**
+ * Every deleted property id of the owner's, in keyset pages on id: the
+ * year-end page reads them the same way (fetchDeletedPropertyIds).
+ */
+function loadDeletedPropertyIds(
+	pager: Pager,
+	read: DeletedPropertyReader,
+): Promise<{ data: unknown; error: unknown }> {
+	return readEveryRow(
+		pager,
+		(afterId) => read({ afterId, limit: PROPERTY_PAGE_SIZE }),
+		"id",
+	);
+}
+
+/**
+ * One keyset page of get_property_performance_analytics (20261208125834):
+ * `args` with p_keyset and PROPERTY_PAGE_SIZE rows, and after the first page
+ * p_after_property_id. The analytics pages (fetchEveryPropertyPerformanceRow)
+ * and the tax-year exports page with it, so both read the same pages.
+ */
+export function propertyPerformancePageArgs<T extends object>(
+	args: T,
+	afterId: string | null,
+): T & { p_keyset: true; p_limit: number; p_after_property_id?: string } {
+	const page = { ...args, p_keyset: true as const, p_limit: PROPERTY_PAGE_SIZE };
+	return afterId === null ? page : { ...page, p_after_property_id: afterId };
+}
+
+/**
+ * Every row of get_property_performance_analytics, in keyset pages on
+ * property_id (one row per property), then by name and id, as the year-end
+ * page shows it. The By Property table must hold the whole year: the function
+ * lists every property (20261110123116), but one request returns at most
+ * max-rows of them. The function pages itself (20261208125834): each page
+ * is `propertyPerformancePageArgs` of `call`, so a page computes only the
+ * properties it returns.
  */
 async function loadEveryPropertyRow(
+	pager: Pager,
 	rpc: RpcCaller,
 	call: RpcCall,
 ): Promise<{ data: unknown; error: unknown }> {
-	const rows: unknown[] = [];
-	for (let from = 0; ; from += PROPERTY_PAGE_SIZE) {
-		const result = await rpc(call.name, call.args, {
-			from,
-			to: from + PROPERTY_PAGE_SIZE - 1,
-			order: ["property_name", "property_id"],
-		});
-		if (!result || result.error) return { data: null, error: result?.error };
-		if (!Array.isArray(result.data)) {
-			return { data: from === 0 ? result.data : rows, error: null };
-		}
-		rows.push(...result.data);
-		if (result.data.length < PROPERTY_PAGE_SIZE) {
-			return { data: rows, error: null };
-		}
-	}
+	const result = await readEveryRow(
+		pager,
+		(afterId) => rpc(call.name, propertyPerformancePageArgs(call.args, afterId)),
+		"property_id",
+	);
+	return Array.isArray(result.data)
+		? { data: [...result.data].sort(comparePropertyPerformanceRows), error: null }
+		: result;
 }
 
 export const YEAR_END_REPORT_TYPE = "year-end";
@@ -261,11 +347,13 @@ export const TAX_YEAR_REPORT_TYPES: readonly string[] = [
 ];
 
 /**
- * Every RPC a tax-year report may read, with the arguments its page passes.
- * `today` is the owner's local day, passed as p_today so the arguments are the
- * page's. Both owner-day RPCs get the year as an explicit range, so neither
- * reads p_today for the period: the page and the file agree because they send
- * the same dates.
+ * Every RPC a tax-year report may read, with the arguments its page passes;
+ * get_property_performance_analytics is read in keyset pages of them
+ * (`propertyPerformancePageArgs`), as the page reads it. `today` is the
+ * owner's local day, passed as p_today so the arguments are the page's. Both
+ * owner-day RPCs get the year as an explicit range, so neither reads p_today
+ * for the period: the page and the file agree because they send the same
+ * dates.
  */
 function taxYearRpcCalls(
 	userId: string,
@@ -290,6 +378,7 @@ function taxYearRpcCalls(
 				p_today: today,
 			},
 		},
+		// loadEveryPropertyRow reads it in keyset pages of these arguments.
 		propertyPerformance: {
 			name: "get_property_performance_analytics",
 			args: {
@@ -321,7 +410,9 @@ const DELETED_PROPERTIES_READ = "properties";
 
 /**
  * Call the report's RPCs, and for the year-end report read the owner's
- * deleted property ids with `readDeletedProperties`. Any `error` fails the
+ * deleted property ids with `readDeletedProperties`, each set paged by
+ * `pager` (the shared `readAllPagesOrEnd`, passed in: this module imports no
+ * value, so tsc and Vitest load it beside Deno). Any `error` fails the
  * whole load, naming the read, so a failed read can never be written out as
  * an empty or zeroed report.
  */
@@ -332,6 +423,7 @@ export async function loadTaxYearSources(
 	year: number,
 	today: string,
 	readDeletedProperties: DeletedPropertyReader,
+	pager: Pager,
 ): Promise<TaxYearLoad> {
 	const keys = SOURCES_BY_REPORT[reportType];
 	if (!keys) {
@@ -345,7 +437,7 @@ export async function loadTaxYearSources(
 	const results = await Promise.all(
 		keys.map((key) =>
 			key === "propertyPerformance"
-				? loadEveryPropertyRow(rpc, calls[key])
+				? loadEveryPropertyRow(pager, rpc, calls[key])
 				: rpc(calls[key].name, calls[key].args),
 		),
 	);
@@ -364,7 +456,10 @@ export async function loadTaxYearSources(
 		data[key] = result.data;
 	}
 	if (keys.includes("propertyPerformance")) {
-		const deleted = await loadDeletedPropertyIds(readDeletedProperties);
+		const deleted = await loadDeletedPropertyIds(
+			pager,
+			readDeletedProperties,
+		);
 		if (deleted.error) {
 			return { ok: false, rpc: DELETED_PROPERTIES_READ, error: deleted.error };
 		}
@@ -430,6 +525,7 @@ function expenseTotal(expenseSummary: unknown): number {
 
 function expenseCategories(
 	expenseSummary: unknown,
+	categoryName: CategoryNamer,
 ): { category: string; amount: number; percentage: number }[] {
 	return arrayOrEmpty(
 		asRecord(expenseSummary)?.["categories"],
@@ -437,7 +533,7 @@ function expenseCategories(
 	).map((entry) => {
 		const row = asRecord(entry) ?? {};
 		return {
-			category: expenseVendorLabel(row["category"]),
+			category: categoryName(row["category"]),
 			amount: Number(row["amount"] ?? 0),
 			percentage: Number(row["percentage"] ?? 0),
 		};
@@ -459,7 +555,11 @@ function yearEndRow(
 	});
 }
 
-function yearEndRows(sources: TaxYearSources, year: number): Row[] {
+function yearEndRows(
+	sources: TaxYearSources,
+	year: number,
+	categoryName: CategoryNamer,
+): Row[] {
 	const received = rentReceivedInYear(sources);
 	const operating = expenseTotal(sources.expenseSummary);
 	// Each row must state the calendar year (20261110123116); the body before
@@ -488,7 +588,7 @@ function yearEndRows(sources: TaxYearSources, year: number): Row[] {
 			net: Number(row["net_income"] ?? 0),
 		};
 	});
-	const categories = expenseCategories(sources.expenseSummary)
+	const categories = expenseCategories(sources.expenseSummary, categoryName)
 		.map(({ category, amount }) => ({ category, amount }))
 		.sort((a, b) => b.amount - a.amount);
 	return [
@@ -505,14 +605,17 @@ function yearEndRows(sources: TaxYearSources, year: number): Row[] {
 			}),
 		),
 		...categories.map((c) =>
-			yearEndRow(EXPENSES_BY_VENDOR_SECTION, c.category, {
+			yearEndRow(EXPENSES_BY_CATEGORY_SECTION, c.category, {
 				Amount: money(c.amount),
 			}),
 		),
 	];
 }
 
-function taxDocumentRows(sources: TaxYearSources): Row[] {
+function taxDocumentRows(
+	sources: TaxYearSources,
+	categoryName: CategoryNamer,
+): Row[] {
 	const income = rentReceivedInYear(sources);
 	const expenses = expenseTotal(sources.expenseSummary);
 	return [
@@ -524,11 +627,10 @@ function taxDocumentRows(sources: TaxYearSources): Row[] {
 			money(Math.round((income - expenses) * 100) / 100),
 			null,
 		],
-		...expenseCategories(sources.expenseSummary).map(
+		...expenseCategories(sources.expenseSummary, categoryName).map(
 			(c): Row => [
-				EXPENSES_BY_VENDOR_SECTION,
-				// The vendor's name as entered: a "category" is a vendor name, never
-				// a slug to reformat ("acme_plumbing" is the owner's text).
+				EXPENSES_BY_CATEGORY_SECTION,
+				// The category's label ("Mortgage interest"), never its slug.
 				c.category,
 				money(c.amount),
 				percentOneDecimal(c.percentage),
@@ -552,11 +654,15 @@ export interface TaxYearReport {
 	readonly table: FinancialAnalyticsTable;
 }
 
-/** The report's title and table. Throws on a report type this module lacks. */
+/**
+ * The report's title and table. Throws on a report type this module lacks.
+ * `categoryName` labels each expense category slug (`expenseCategoryLabel`).
+ */
 export function buildTaxYearReport(
 	reportType: string,
 	sources: TaxYearSources,
 	year: number,
+	categoryName: CategoryNamer,
 ): TaxYearReport {
 	if (reportType === YEAR_END_REPORT_TYPE) {
 		return {
@@ -564,7 +670,7 @@ export function buildTaxYearReport(
 			table: columnTable(
 				YEAR_END_HEADER,
 				YEAR_END_FORMATS,
-				yearEndRows(sources, year),
+				yearEndRows(sources, year, categoryName),
 			),
 		};
 	}
@@ -574,7 +680,7 @@ export function buildTaxYearReport(
 			table: columnTable(
 				TAX_DOCUMENTS_HEADER,
 				TAX_DOCUMENTS_FORMATS,
-				taxDocumentRows(sources),
+				taxDocumentRows(sources, categoryName),
 			),
 		};
 	}

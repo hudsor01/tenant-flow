@@ -34,7 +34,10 @@ import type {
 	IncomeStatementData,
 	IncomeStatementResult,
 } from "#types/financial-statements";
-import { expenseVendorLabel } from "../../../../supabase/functions/_shared/tax-year-reports";
+import {
+	mapExpenseMonthlyTotals,
+	mapExpenseSummaryTotals,
+} from "./expense-mappers";
 
 export interface ExpenseSummaryData {
 	categories: ExpenseCategorySummary[];
@@ -502,23 +505,13 @@ export const financialQueries = {
 					p_today: today,
 				});
 				if (error) handlePostgrestError(error, "expense summary");
-				const s = data as Record<string, unknown> | null;
+				const s = jsonObjectOrEmpty<{ monthly_average?: unknown }>(data, {});
+				const totals = mapExpenseSummaryTotals(data);
 				return {
-					categories: (
-						(s?.categories ?? []) as Array<Record<string, unknown>>
-					).map((c) => ({
-						category: expenseVendorLabel(c.category),
-						amount: Number(c.amount ?? 0),
-						percentage: Number(c.percentage ?? 0),
-					})) as ExpenseCategorySummary[],
-					monthly_totals: (
-						(s?.monthly_totals ?? []) as Array<Record<string, unknown>>
-					).map((m) => ({
-						month: String(m.month ?? ""),
-						amount: Number(m.amount ?? 0),
-					})),
-					total_amount: Number(s?.total_amount ?? 0),
-					monthly_average: Number(s?.monthly_average ?? 0),
+					categories: totals.categories,
+					monthly_totals: mapExpenseMonthlyTotals(data),
+					total_amount: totals.total_amount,
+					monthly_average: Number(s.monthly_average ?? 0),
 					yearOverYear: mapExpenseYearOverYear(data),
 				};
 			},

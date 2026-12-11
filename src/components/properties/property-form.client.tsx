@@ -212,23 +212,21 @@ export function PropertyForm({
 			toast.error("Property ID is missing");
 			return;
 		}
+		// The whole payload goes on every save, so a form loaded before another
+		// edit still saves what the owner sees, and the update hook counts the
+		// sent name and address as changes (propertyUpdateInvalidation). A
+		// cleared Address line 2 is null, never "", so it clears the column.
 		const updateData = {
 			name: value.name,
 			address_line1: value.address_line1,
+			address_line2: value.address_line2 ? value.address_line2 : null,
 			city: value.city,
 			state: value.state,
 			postal_code: value.postal_code,
 			country: "US" as const,
 			property_type: value.property_type,
-			...(value.address_line2
-				? { address_line2: value.address_line2 }
-				: { address_line2: null }),
-			...(value.acquisition_cost !== null
-				? { acquisition_cost: value.acquisition_cost }
-				: { acquisition_cost: null }),
-			...(value.acquisition_date
-				? { acquisition_date: value.acquisition_date }
-				: { acquisition_date: null }),
+			acquisition_cost: value.acquisition_cost,
+			acquisition_date: value.acquisition_date ? value.acquisition_date : null,
 		};
 		logger.info("Updating property", {
 			action: "formSubmission",

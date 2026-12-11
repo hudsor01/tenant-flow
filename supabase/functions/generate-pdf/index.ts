@@ -26,18 +26,18 @@ import {
 } from "../_shared/cors.ts";
 import { validateEnv } from "../_shared/env.ts";
 import { captureWebhookError, errorResponse } from "../_shared/errors.ts";
+import { expenseCategoryLabel } from "../_shared/expense-categories.ts";
 import {
 	buildFinancialAnalyticsTable,
 	FINANCIAL_ANALYTICS_REPORT_TYPE,
 	loadFinancialAnalyticsSources,
 } from "../_shared/financial-analytics-report.ts";
+import { loadOwnerTaxYearSources } from "../_shared/owner-tax-year-sources.ts";
 import { resolveOwnerToday } from "../_shared/owner-today.ts";
 import { sectionedReportHtml } from "../_shared/report-html.ts";
 import { createAdminClient } from "../_shared/supabase-client.ts";
 import {
 	buildTaxYearReport,
-	expenseVendorLabel,
-	loadTaxYearSources,
 	propertyReportName,
 	TAX_YEAR_REPORT_TYPES,
 } from "../_shared/tax-year-reports.ts";
@@ -185,33 +185,16 @@ export async function handleRequest(
 					buildFinancialAnalyticsTable(
 						load.sources,
 						propertyReportName,
-						expenseVendorLabel,
+						expenseCategoryLabel,
 					),
 				);
 			} else {
-				const load = await loadTaxYearSources(
-					// A page when the loader asks for one: every property row.
-					(name, args, page) => {
-						const query = supabase.rpc(name, args);
-						if (!page) return query;
-						let ordered = query;
-						for (const column of page.order) ordered = ordered.order(column);
-						return ordered.range(page.from, page.to);
-					},
+				const load = await loadOwnerTaxYearSources(
+					supabase,
 					body.reportType,
 					user.id,
 					body.year,
 					today,
-					// The owner's deleted property ids, scoped by the validated id: the
-					// admin client bypasses RLS, so this filter is the boundary.
-					(page) =>
-						supabase
-							.from("properties")
-							.select("id")
-							.eq("owner_user_id", user.id)
-							.eq("status", "inactive")
-							.order("id")
-							.range(page.from, page.to),
 				);
 				if (!load.ok) {
 					return errorResponse(req, 500, load.error, {
@@ -223,6 +206,7 @@ export async function handleRequest(
 					body.reportType,
 					load.sources,
 					body.year,
+					expenseCategoryLabel,
 				);
 				html = sectionedReportHtml(report.title, today, report.table);
 			}

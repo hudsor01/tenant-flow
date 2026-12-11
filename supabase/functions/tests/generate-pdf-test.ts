@@ -26,11 +26,11 @@
 import { assert, assertEquals } from "jsr:@std/assert@1";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { fakeSupabaseClient } from "./fake-supabase-client.ts";
+import { expenseCategoryLabel } from "../_shared/expense-categories.ts";
 import { buildFinancialAnalyticsTable } from "../_shared/financial-analytics-report.ts";
 import { sectionedReportHtml } from "../_shared/report-html.ts";
 import {
 	buildTaxYearReport,
-	expenseVendorLabel,
 	propertyReportName,
 	TAX_DOCUMENTS_REPORT_TYPE,
 	taxYearReportCalls,
@@ -77,13 +77,42 @@ const ANSWERS: Record<string, { data: unknown; error: unknown }> = {
 	},
 	get_expense_summary: {
 		data: {
-			categories: [{ category: "<b>Vendor</b>", amount: 200 }],
+			// A category slug (66.4 D-27), printed as its label.
+			categories: [{ category: "repairs", amount: 200 }],
 			monthly_totals: [{ month: "2026-10", amount: 200 }],
 		},
 		error: null,
 	},
 	get_billing_insights: { data: { tenantCount: 1 }, error: null },
 };
+
+/**
+ * get_property_performance_analytics' answer to its keyset arguments
+ * (20261208125834), which the year-end reports page the property rows with
+ * (`readAllPagesOrEnd`): with p_keyset, the rows after p_after_property_id
+ * (all when it is absent), by property_id, at most p_limit. Any other call
+ * gets its answer as it is.
+ */
+function keysetAnswer(
+	answer: { data: unknown; error: unknown },
+	args: unknown,
+): { data: unknown; error: unknown } {
+	const arg = (key: string) =>
+		args && typeof args === "object" ? Reflect.get(args, key) : undefined;
+	if (arg("p_keyset") !== true) return answer;
+	if (answer.error || !Array.isArray(answer.data)) return answer;
+	const id = (row: unknown) =>
+		typeof row === "object" && row !== null
+			? String(Reflect.get(row, "property_id") ?? "")
+			: "";
+	const after = arg("p_after_property_id");
+	const limit = arg("p_limit");
+	const rows = answer.data
+		.filter((row) => typeof after !== "string" || id(row) > after)
+		.sort((a, b) => (id(a) === id(b) ? 0 : id(a) < id(b) ? -1 : 1))
+		.slice(0, typeof limit === "number" ? limit : Infinity);
+	return { ...answer, data: rows };
+}
 
 function makeClient(
 	plan: string,
@@ -103,10 +132,11 @@ function makeClient(
 				filters.push([column, value]);
 				return b;
 			},
+			gt: () => b,
 			order: () => b,
 			// The year-end report's read of the owner's deleted property ids:
 			// none deleted, and recorded like an RPC with its filters.
-			range: async () => {
+			limit: async () => {
 				if (table !== "properties") return { data: null, error: null };
 				calls.push({ name: "properties", args: filters });
 				return { data: [], error: null };
@@ -133,22 +163,21 @@ function makeClient(
 			rpcs.push(name);
 			calls.push({ name, args });
 			// An answer keyed by the as-of date first (the tax-year reports read
-			// the ledger as of two), then by name. Awaitable, and after
-			// .order()/.range() as well: the year-end reports page through the
-			// property rows, and a fixture of fewer than a page is read in one.
+			// the ledger as of two), then by name. The year-end reports read the
+			// property rows in keyset pages through the RPC's own arguments (no
+			// PostgREST filter: this builder has none), and a fixture of fewer
+			// than a page is read in one.
 			const asOf =
 				args && typeof args === "object" && "end_date_param" in args
 					? String(args.end_date_param)
 					: "";
-			const answer = Promise.resolve(
-				rpc[`${name}@${asOf}`] ??
-					rpc[name] ?? { data: null, error: { message: `no ${name}` } },
+			return Promise.resolve(
+				keysetAnswer(
+					rpc[`${name}@${asOf}`] ??
+						rpc[name] ?? { data: null, error: { message: `no ${name}` } },
+					args,
+				),
 			);
-			const query = Object.assign(answer, {
-				order: () => query,
-				range: () => answer,
-			});
-			return query;
 		},
 	});
 	return { client, rpcs, calls };
@@ -218,8 +247,15 @@ Deno.test("Mode 1 financial-analytics prints export-report's document", async ()
 			revenueTrends: ANSWERS.get_revenue_trends_optimized?.data,
 			expenseSummary: ANSWERS.get_expense_summary?.data,
 			billingInsights: ANSWERS.get_billing_insights?.data,
-		}, propertyReportName, expenseVendorLabel);
+		}, propertyReportName, expenseCategoryLabel);
 		const html = htmlPosts[0] ?? "";
+		assert(
+			html.includes(
+				'<h2>Expenses by Category</h2><table class="table"><thead><tr><th class="th">Item</th><th class="th num">Value</th></tr></thead><tbody><tr><td class="td">Repairs</td><td class="td num">$200.00</td></tr></tbody>',
+			),
+			"the category's label and amount",
+		);
+		assert(!html.includes("repairs"), "no category slug");
 		assert(html.includes('<td class="td num">$1,200.00</td>'), "Scheduled");
 		assert(html.includes('<td class="td num">$200.00</td>'), "an expense");
 		assert(!html.includes(">1200<"), "no bare amount");
@@ -294,8 +330,9 @@ const TAX_YEAR_ANSWERS: Record<string, { data: unknown; error: unknown }> = {
 	get_expense_summary: {
 		data: {
 			categories: [
-				{ category: "roof_and_gutter", amount: 2000, percentage: 18.0 },
-				{ category: "<b>Vendor</b>", amount: 9000.5, percentage: 82.0 },
+				// Category slugs (66.4 D-27), printed as their labels.
+				{ category: "repairs", amount: 2000, percentage: 18.0 },
+				{ category: "mortgage_interest", amount: 9000.5, percentage: 82.0 },
 			],
 			total_amount: 11000.5,
 		},
@@ -305,7 +342,8 @@ const TAX_YEAR_ANSWERS: Record<string, { data: unknown; error: unknown }> = {
 		data: [
 			{
 				property_id: "p1",
-				property_name: "Maple Court",
+				// An owner-entered name with markup, escaped in the document.
+				property_name: "<b>Maple</b> Court",
 				total_revenue: 61200,
 				total_expenses: 11000.5,
 				net_income: 50199.5,
@@ -371,8 +409,13 @@ Deno.test("Mode 1 year-end and tax documents print their page for the year asked
 					deletedProperties: [],
 				},
 				2024,
+				expenseCategoryLabel,
 			);
 			const html = htmlPosts[0] ?? "";
+			assert(html.includes("<h2>Expenses by Category</h2>"), reportType);
+			assert(html.includes('<td class="td">Mortgage interest</td>'), reportType);
+			assert(html.includes('<td class="td">Repairs</td>'), reportType);
+			assert(!html.includes("mortgage_interest"), `${reportType}: no slug`);
 			assert(
 				html.includes('<td class="td num">$61,200.00</td>'),
 				`${reportType}: rent received in dollars`,
@@ -384,7 +427,13 @@ Deno.test("Mode 1 year-end and tax documents print their page for the year asked
 				sectionedReportHtml(report.title, "2026-11-01", report.table),
 			]);
 			assert(html.includes("2024"), reportType);
-			assert(!html.includes("<b>Vendor</b>"), reportType);
+			assert(!html.includes("<b>Maple</b>"), reportType);
+			if (reportType === YEAR_END_REPORT_TYPE) {
+				assert(
+					html.includes('<td class="td">&lt;b&gt;Maple&lt;/b&gt; Court</td>'),
+					"the property's name, escaped",
+				);
+			}
 			assert(!html.includes("overview"), reportType);
 		});
 	}
@@ -475,7 +524,7 @@ Deno.test("Mode 1 financial-analytics reads the owner's day from the body", asyn
 				revenueTrends: ANSWERS.get_revenue_trends_optimized?.data,
 				expenseSummary: ANSWERS.get_expense_summary?.data,
 				billingInsights: ANSWERS.get_billing_insights?.data,
-			}, propertyReportName, expenseVendorLabel);
+			}, propertyReportName, expenseCategoryLabel);
 			assertEquals(htmlPosts, [
 				sectionedReportHtml("Financial Analytics", day, table),
 			]);

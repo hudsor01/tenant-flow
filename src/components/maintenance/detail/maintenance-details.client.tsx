@@ -67,12 +67,22 @@ function MaintenanceDetailsContent({ id }: MaintenanceDetailsProps) {
 	// no capped or filtered unit or property list can name every request.
 	const { data: request } = useSuspenseQuery(maintenanceQueries.detail(id));
 
-	const { data: expensesData } = useQuery(maintenanceQueries.expenses(id));
-	const { data: statusChanges } = useQuery(
-		maintenanceQueries.statusHistory(id),
-	);
+	// Both are keyed by the request, and the app keeps previous data
+	// (keepPreviousData): another request's never stand in while this one's
+	// load.
+	const expensesQuery = useQuery(maintenanceQueries.expenses(id));
+	const statusHistoryQuery = useQuery(maintenanceQueries.statusHistory(id));
+	const expensesData = expensesQuery.isPlaceholderData
+		? undefined
+		: expensesQuery.data;
+	const statusChanges = statusHistoryQuery.isPlaceholderData
+		? undefined
+		: statusHistoryQuery.data;
 
 	const expenses = expensesData ?? [];
+	// Until the expenses load, the spend, the export and the work order would
+	// read none: they wait for them.
+	const expensesLoaded = expensesData !== undefined;
 
 	const handleRefresh = () => {
 		queryClient.invalidateQueries({
@@ -115,7 +125,15 @@ function MaintenanceDetailsContent({ id }: MaintenanceDetailsProps) {
 		toast.success("Export downloaded");
 	};
 
-	const timeline = generateTimeline(request, expenses, statusChanges ?? []);
+	// The timeline merges both: it waits for both, so a partial one never
+	// reads as the whole history.
+	const timeline =
+		expensesData !== undefined && statusChanges !== undefined
+			? generateTimeline(request, expensesData, statusChanges)
+			: undefined;
+	const timelineLoadFailed =
+		(expensesData === undefined && expensesQuery.isError) ||
+		(statusChanges === undefined && statusHistoryQuery.isError);
 	const totalExpenses = expenses.reduce((sum, e) => sum + (e.amount ?? 0), 0);
 	// The work order lists every expense, so its total is totalExpenses; the
 	// header shows the spend to date, as the analytics count it.
@@ -180,16 +198,24 @@ function MaintenanceDetailsContent({ id }: MaintenanceDetailsProps) {
 			<div className="lg:col-span-2 space-y-6">
 				<MaintenanceHeaderCard
 					request={request}
-					spentToDate={spentToDate}
+					spentToDate={expensesLoaded ? spentToDate : null}
 					onRefresh={handleRefresh}
 					onExport={handleExport}
+					exportDisabled={!expensesLoaded}
 				/>
 
 				<ExpensesCard
 					maintenanceId={request.id}
+					propertyId={request.propertyId}
+					unitId={request.unit_id}
+					propertyName={request.propertyName}
+					unitNumber={request.unitNumber}
 					vendorName={request.vendorName}
-					expenses={expenses}
-					onRefresh={handleRefresh}
+					expenses={expensesData}
+					loadFailed={expensesQuery.isError}
+					onRetry={() => {
+						void expensesQuery.refetch();
+					}}
 				/>
 
 				<PhotosCard requestId={id} />
@@ -225,7 +251,14 @@ function MaintenanceDetailsContent({ id }: MaintenanceDetailsProps) {
 
 				<VendorCard request={request} />
 
-				<TimelineCard timeline={timeline} />
+				<TimelineCard
+					timeline={timeline}
+					loadFailed={timelineLoadFailed}
+					onRetry={() => {
+						if (expensesData === undefined) void expensesQuery.refetch();
+						if (statusChanges === undefined) void statusHistoryQuery.refetch();
+					}}
+				/>
 
 				<DocumentsSection entityType="maintenance_request" entityId={id} />
 
@@ -247,7 +280,7 @@ function MaintenanceDetailsContent({ id }: MaintenanceDetailsProps) {
 							variant="outline"
 							className="w-full justify-start gap-2"
 							onClick={handleDownloadWorkOrder}
-							disabled={isGeneratingPdf}
+							disabled={isGeneratingPdf || !expensesLoaded}
 						>
 							{isGeneratingPdf ? (
 								<>
@@ -276,7 +309,7 @@ function MaintenanceDetailsContent({ id }: MaintenanceDetailsProps) {
 					open={confirmDeleteOpen}
 					onOpenChange={setConfirmDeleteOpen}
 					title={`Delete request "${request.title || request.description}"?`}
-					description="This permanently deletes the maintenance request with its expenses and photos. This can't be undone."
+					description="This permanently deletes the maintenance request with its expenses, receipts, photos and documents. This can't be undone."
 					confirmText="Delete request"
 					loading={deleteMutation.isPending}
 					onConfirm={() => void handleConfirmDelete()}

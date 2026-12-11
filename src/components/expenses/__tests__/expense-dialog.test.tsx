@@ -1,0 +1,1196 @@
+/**
+ * 66.4 D-23, UI-SPEC S2/S3: the one expense dialog every entry point opens.
+ *
+ * Pins the field order and copy, the Whole property sentinel, the category
+ * order, the Repeat block with its owner-day 12-month bound, the receipts
+ * step after a single add, the edit mode with its inline slot error, and that
+ * the dialog toasts nothing itself (the mutation hooks own the toast).
+ */
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { keepPreviousData } from "@tanstack/react-query";
+import {
+	fireEvent,
+	render as rtlRender,
+	screen,
+	waitFor,
+} from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { ExpenseRow } from "#hooks/api/query-keys/expense-keys";
+import { expenseRecurrenceQueries } from "#hooks/api/query-keys/expense-recurrence-keys";
+import { createQueryChain } from "#test/mocks/supabase-query-mock";
+import { createTestWrapper, render } from "#test/utils/test-render";
+import { ExpenseDialog } from "../expense-dialog";
+
+const PROPERTY_A = "00000000-0000-4000-8000-0000000000a1";
+const PROPERTY_B = "00000000-0000-4000-8000-0000000000a2";
+const UNIT_A1 = "00000000-0000-4000-8000-0000000000b1";
+const UNIT_B1 = "00000000-0000-4000-8000-0000000000b2";
+const REQUEST = "00000000-0000-4000-8000-0000000000c1";
+const EXPENSE = "00000000-0000-4000-8000-0000000000d1";
+const RULE = "00000000-0000-4000-8000-0000000000e1";
+
+const mocks = vi.hoisted(() => ({
+	logError: vi.fn(),
+	logInfo: vi.fn(),
+	createExpense: vi.fn(),
+	updateExpense: vi.fn(),
+	createRecurrence: vi.fn(),
+	from: vi.fn(),
+	properties: [] as Array<{ id: string; name: string }>,
+	units: {} as Record<string, Array<{ id: string; unit_number: string }>>,
+	bounds: null as Record<string, unknown> | null,
+	rpc: vi.fn(),
+}));
+
+vi.mock("#hooks/api/use-expense-mutations", async () => ({
+	// The hook's own predicate: the dialog closes on what the hook settles.
+	isExpenseEditGone: (await import("#lib/postgrest-error-handler"))
+		.isPostgrestNotFound,
+	useCreateExpenseMutation: () => ({ mutateAsync: mocks.createExpense }),
+	useUpdateExpenseMutation: () => ({ mutateAsync: mocks.updateExpense }),
+	useCreateExpenseRecurrenceMutation: () => ({
+		mutateAsync: mocks.createRecurrence,
+	}),
+}));
+
+// The dialog's catch: an expected inline refusal logs at info (no Sentry
+// issue), a genuine failure at error.
+vi.mock("#lib/frontend-logger", () => ({
+	createLogger: () => ({
+		debug: vi.fn(),
+		info: mocks.logInfo,
+		warn: vi.fn(),
+		error: mocks.logError,
+	}),
+}));
+
+vi.mock("#hooks/use-local-today", () => ({
+	useLocalToday: () => "2026-12-04",
+}));
+
+vi.mock("#lib/supabase/client", () => ({
+	createClient: () => ({ from: mocks.from, rpc: mocks.rpc }),
+}));
+
+vi.mock("#components/documents/documents-section", () => ({
+	DocumentsSection: (props: {
+		entityType: string;
+		entityId: string;
+		defaultCategory?: string;
+		embedded?: boolean;
+		autoFocusUpload?: boolean;
+		title?: string;
+	}) => (
+		<section
+			aria-label={props.title}
+			data-entity-type={props.entityType}
+			data-entity-id={props.entityId}
+			data-default-category={props.defaultCategory}
+			data-embedded={String(props.embedded)}
+			data-auto-focus-upload={String(props.autoFocusUpload ?? false)}
+		>
+			<button type="button">Upload</button>
+		</section>
+	),
+}));
+
+/**
+ * Serves properties.selectOptions and units.byProperty from the fixtures
+ * (the entry's rule limits come from `mocks.rpc`).
+ */
+function serveTables() {
+	mocks.from.mockImplementation((table: string) => {
+		if (table === "properties") {
+			return createQueryChain({
+				data: mocks.properties.map((p) => ({
+					...p,
+					address_line1: "1 Main St",
+					city: "Springfield",
+					state: "IL",
+				})),
+			});
+		}
+		const chain = createQueryChain({ data: [] });
+		chain["eq"] = vi.fn((_column: string, propertyId: string) =>
+			createQueryChain({ data: mocks.units[propertyId] ?? [] }),
+		);
+		return chain;
+	});
+}
+
+beforeEach(() => {
+	vi.clearAllMocks();
+	mocks.properties = [
+		{ id: PROPERTY_A, name: "Maple Court" },
+		{ id: PROPERTY_B, name: "Oak Terrace" },
+	];
+	mocks.units = {
+		[PROPERTY_A]: [{ id: UNIT_A1, unit_number: "4B" }],
+		[PROPERTY_B]: [{ id: UNIT_B1, unit_number: "2" }],
+	};
+	mocks.bounds = null;
+	mocks.rpc.mockImplementation(async () => ({
+		data: mocks.bounds,
+		error: null,
+	}));
+	mocks.createExpense.mockResolvedValue(EXPENSE);
+	// The update returns the saved row (expenseMutations.update).
+	mocks.updateExpense.mockImplementation(async (input: { id: string }) =>
+		row({ id: input.id }),
+	);
+	mocks.createRecurrence.mockResolvedValue(RULE);
+	serveTables();
+});
+
+function row(overrides: Partial<ExpenseRow> = {}): ExpenseRow {
+	return {
+		id: EXPENSE,
+		amount: 125.5,
+		description: "Gutter cleaning",
+		expense_date: "2026-11-20",
+		vendor_name: "Ace Gutters",
+		property_id: PROPERTY_A,
+		unit_id: UNIT_A1,
+		maintenance_request_id: null,
+		recurrence_id: null,
+		status: "active",
+		created_at: "2026-11-20T10:00:00Z",
+		category: "cleaning_maintenance",
+		property_name: "Maple Court",
+		property_status: "active",
+		unit_number: "4B",
+		...overrides,
+	};
+}
+
+async function choose(name: string, option: string) {
+	const user = userEvent.setup();
+	await user.click(screen.getByRole("combobox", { name }));
+	await user.click(await screen.findByRole("option", { name: option }));
+}
+
+/** The footer's button labels, in order (the X close button sits outside it). */
+function footerButtons(): string[] {
+	const footer = document.querySelector('[data-slot="dialog-footer"]');
+	return Array.from(footer?.querySelectorAll("button") ?? []).map(
+		(button) => button.textContent ?? "",
+	);
+}
+
+function submitButton(name: string | RegExp) {
+	return screen.getByRole("button", { name });
+}
+
+describe("ExpenseDialog, standalone", () => {
+	function renderStandalone() {
+		const onOpenChange = vi.fn();
+		const view = render(
+			<ExpenseDialog mode="standalone" open onOpenChange={onOpenChange} />,
+		);
+		return { onOpenChange, ...view };
+	}
+
+	it("opens on Add expense with Amount focused and the fields in UI-08 order", async () => {
+		renderStandalone();
+
+		expect(
+			screen.getByRole("heading", { name: "Add expense" }),
+		).toBeInTheDocument();
+		expect(
+			screen.getByText("Record a cost for one of your rentals."),
+		).toBeInTheDocument();
+		expect(screen.getByLabelText("Amount")).toHaveFocus();
+		expect(screen.getByLabelText("Date")).toHaveValue("2026-12-04");
+
+		const labels = Array.from(document.querySelectorAll("label")).map(
+			(label) => label.textContent,
+		);
+		expect(labels).toEqual([
+			"Amount",
+			"Date",
+			"Property",
+			"Unit",
+			"Category",
+			"Payee (optional)",
+			"Description (optional)",
+			"Repeat this expense",
+		]);
+		await screen.findByRole("combobox", { name: "Property" });
+	});
+
+	it("keeps Unit at Whole property, disabled until a property is chosen, and resets it on a property change", async () => {
+		renderStandalone();
+		const unit = screen.getByRole("combobox", { name: "Unit" });
+		expect(unit).toBeDisabled();
+		expect(unit).toHaveTextContent("Whole property");
+
+		await waitFor(() =>
+			expect(screen.getByRole("combobox", { name: "Property" })).toBeEnabled(),
+		);
+		await choose("Property", "Maple Court");
+		await waitFor(() =>
+			expect(screen.getByRole("combobox", { name: "Unit" })).toBeEnabled(),
+		);
+		await choose("Unit", "Unit 4B");
+		expect(screen.getByRole("combobox", { name: "Unit" })).toHaveTextContent(
+			"Unit 4B",
+		);
+
+		await choose("Property", "Oak Terrace");
+		expect(screen.getByRole("combobox", { name: "Unit" })).toHaveTextContent(
+			"Whole property",
+		);
+	});
+
+	// The app keeps previous data (keepPreviousData) and the unit list is keyed
+	// by property: while Oak Terrace's units load, Maple Court's must not be
+	// offered (a unit of another property is refused on save).
+	it("offers no unit of the previous property while the next one's load", async () => {
+		render(<ExpenseDialog mode="standalone" open onOpenChange={vi.fn()} />, {
+			queryClientConfig: {
+				defaultOptions: {
+					queries: { retry: false, placeholderData: keepPreviousData },
+				},
+			},
+		});
+		await waitFor(() =>
+			expect(screen.getByRole("combobox", { name: "Property" })).toBeEnabled(),
+		);
+		await choose("Property", "Maple Court");
+		await waitFor(() =>
+			expect(screen.getByRole("combobox", { name: "Unit" })).toBeEnabled(),
+		);
+
+		// Oak Terrace's units never arrive: the query stays pending.
+		const pending: Record<string, unknown> = new Proxy(
+			{},
+			{
+				get: (_target, prop) =>
+					prop === "then" ? () => undefined : () => pending,
+			},
+		);
+		mocks.from.mockImplementation((table: string) => {
+			if (table === "properties") {
+				return createQueryChain({
+					data: mocks.properties.map((p) => ({
+						...p,
+						address_line1: "1 Main St",
+						city: "Springfield",
+						state: "IL",
+					})),
+				});
+			}
+			return pending;
+		});
+		await choose("Property", "Oak Terrace");
+
+		expect(screen.getByRole("combobox", { name: "Unit" })).toBeDisabled();
+		expect(screen.queryByRole("option", { name: "Unit 4B" })).toBeNull();
+	});
+
+	it("preselects the only active property", async () => {
+		mocks.properties = [{ id: PROPERTY_A, name: "Maple Court" }];
+		renderStandalone();
+
+		await waitFor(() =>
+			expect(
+				screen.getByRole("combobox", { name: "Property" }),
+			).toHaveTextContent("Maple Court"),
+		);
+	});
+
+	it("says so under Property when the properties cannot load", async () => {
+		mocks.from.mockImplementation(() =>
+			createQueryChain({
+				data: null,
+				error: { code: "PGRST301", message: "boom", details: null, hint: null },
+			}),
+		);
+		renderStandalone();
+
+		expect(
+			await screen.findByText("Couldn't load your properties."),
+		).toBeInTheDocument();
+	});
+
+	it("lists the 15 categories alphabetically with Other last", async () => {
+		const user = userEvent.setup();
+		renderStandalone();
+
+		await user.click(screen.getByRole("combobox", { name: "Category" }));
+		const options = await screen.findAllByRole("option");
+		expect(options.map((option) => option.textContent)).toEqual([
+			"Advertising",
+			"Cleaning and maintenance",
+			"Commissions",
+			"HOA fees",
+			"Insurance",
+			"Legal and professional fees",
+			"Management fees",
+			"Mortgage interest",
+			"Other interest",
+			"Property tax",
+			"Repairs",
+			"Supplies",
+			"Travel",
+			"Utilities",
+			"Other",
+		]);
+	});
+
+	it("shows the field messages on an empty submit and saves nothing", async () => {
+		const user = userEvent.setup();
+		renderStandalone();
+
+		await user.click(submitButton("Save expense"));
+
+		await screen.findByText("Enter the amount");
+		// "Choose a property" and "Choose a category" are also the Selects'
+		// placeholders; the alerts are the FieldErrors.
+		expect(
+			screen.getAllByRole("alert").map((alert) => alert.textContent),
+		).toEqual(["Enter the amount", "Choose a property", "Choose a category"]);
+		expect(mocks.createExpense).not.toHaveBeenCalled();
+	});
+
+	it("saves a whole-property expense, then shows the receipts step for the new id", async () => {
+		const user = userEvent.setup();
+		const { onOpenChange } = renderStandalone();
+
+		await user.type(screen.getByLabelText("Amount"), "12.34");
+		await waitFor(() =>
+			expect(screen.getByRole("combobox", { name: "Property" })).toBeEnabled(),
+		);
+		await choose("Property", "Maple Court");
+		await choose("Category", "Utilities");
+		await user.click(submitButton("Save expense"));
+
+		await waitFor(() => expect(mocks.createExpense).toHaveBeenCalledOnce());
+		expect(mocks.createExpense).toHaveBeenCalledWith({
+			amount: "12.34",
+			expense_date: "2026-12-04",
+			property_id: PROPERTY_A,
+			unit_id: null,
+			category: "utilities",
+			// The factory stores an empty payee and description as NULL.
+			vendor_name: "",
+			description: "",
+			maintenance_request_id: null,
+		});
+
+		expect(
+			await screen.findByRole("heading", { name: "Attach receipts" }),
+		).toBeInTheDocument();
+		expect(
+			screen.getByText(
+				"Expense saved. Add a photo or PDF of the receipt, or select Done if you don't have one.",
+			),
+		).toBeInTheDocument();
+		const receipts = screen.getByRole("region", { name: "Receipts" });
+		expect(receipts).toHaveAttribute("data-entity-type", "expense");
+		expect(receipts).toHaveAttribute("data-entity-id", EXPENSE);
+		expect(receipts).toHaveAttribute("data-default-category", "receipt");
+		expect(receipts).toHaveAttribute("data-embedded", "true");
+		// The section focuses its own Upload control (its test pins that);
+		// the dialog asks for it rather than searching the section's DOM.
+		expect(receipts).toHaveAttribute("data-auto-focus-upload", "true");
+		expect(screen.queryByLabelText("Amount")).toBeNull();
+		expect(
+			screen.queryByRole("button", { name: /^Save/ }),
+		).not.toBeInTheDocument();
+
+		await user.click(screen.getByRole("button", { name: "Done" }));
+		expect(onOpenChange).toHaveBeenCalledWith(false);
+	});
+
+	it("shows Saving... with a spinner while the save is pending, never gated on canSubmit", async () => {
+		const user = userEvent.setup();
+		mocks.createExpense.mockReturnValue(new Promise(() => undefined));
+		renderStandalone();
+
+		expect(submitButton("Save expense")).toBeEnabled();
+		await user.type(screen.getByLabelText("Amount"), "40");
+		await waitFor(() =>
+			expect(screen.getByRole("combobox", { name: "Property" })).toBeEnabled(),
+		);
+		await choose("Property", "Maple Court");
+		await choose("Category", "Repairs");
+		await user.click(submitButton("Save expense"));
+
+		const pending = await screen.findByRole("button", { name: "Saving..." });
+		expect(pending).toBeDisabled();
+		expect(pending.querySelector(".animate-spin")).not.toBeNull();
+	});
+
+	it("starts over when it is closed and opened again", async () => {
+		const user = userEvent.setup();
+		const onOpenChange = vi.fn();
+		const { rerender } = render(
+			<ExpenseDialog mode="standalone" open onOpenChange={onOpenChange} />,
+		);
+		await user.type(screen.getByLabelText("Amount"), "99");
+
+		rerender(
+			<ExpenseDialog
+				mode="standalone"
+				open={false}
+				onOpenChange={onOpenChange}
+			/>,
+		);
+		await waitFor(() => expect(screen.queryByLabelText("Amount")).toBeNull());
+		rerender(
+			<ExpenseDialog mode="standalone" open onOpenChange={onOpenChange} />,
+		);
+
+		expect(await screen.findByLabelText("Amount")).toHaveValue(null);
+	});
+});
+
+describe("ExpenseDialog, Repeat", () => {
+	async function renderWithRepeat() {
+		const user = userEvent.setup();
+		const onOpenChange = vi.fn();
+		render(
+			<ExpenseDialog
+				mode="property"
+				propertyId={PROPERTY_A}
+				propertyName="Maple Court"
+				propertyStatus="active"
+				open
+				onOpenChange={onOpenChange}
+			/>,
+		);
+		await user.click(
+			screen.getByRole("switch", { name: "Repeat this expense" }),
+		);
+		return { user, onOpenChange };
+	}
+
+	// 66.4-22 review cycle 3: create_expense_recurrence refuses a rule on a
+	// soft-deleted property, so its page's dialog names it "(deleted)" and
+	// offers no Repeat; a single cost is still recorded on it.
+	it("offers no Repeat on a soft-deleted property and names it deleted", async () => {
+		render(
+			<ExpenseDialog
+				mode="property"
+				propertyId={PROPERTY_A}
+				propertyName="Maple Court"
+				propertyStatus="inactive"
+				open
+				onOpenChange={vi.fn()}
+			/>,
+		);
+		expect(
+			await screen.findByText("Record a cost for Maple Court (deleted)."),
+		).toBeInTheDocument();
+		expect(
+			screen.queryByRole("switch", { name: "Repeat this expense" }),
+		).toBeNull();
+		expect(
+			screen.getByRole("button", { name: "Save expense" }),
+		).toBeInTheDocument();
+	});
+
+	it("relabels Date to First date and reveals Repeats (Monthly) and Last date", async () => {
+		await renderWithRepeat();
+
+		expect(screen.getByLabelText("First date")).toBeInTheDocument();
+		expect(screen.queryByLabelText("Date")).toBeNull();
+		expect(screen.getByRole("combobox", { name: "Repeats" })).toHaveTextContent(
+			"Monthly",
+		);
+		expect(screen.getByLabelText("Last date (optional)")).toHaveValue("");
+		expect(
+			screen.getByRole("button", { name: "Save recurring expense" }),
+		).toBeInTheDocument();
+	});
+
+	it("refuses a first date more than 12 months before the owner's day", async () => {
+		await renderWithRepeat();
+
+		fireEvent.change(screen.getByLabelText("First date"), {
+			target: { value: "2025-12-03" },
+		});
+		expect(
+			await screen.findByText("The first date can be at most 12 months ago."),
+		).toBeInTheDocument();
+
+		fireEvent.change(screen.getByLabelText("First date"), {
+			target: { value: "2025-12-04" },
+		});
+		await waitFor(() =>
+			expect(
+				screen.queryByText("The first date can be at most 12 months ago."),
+			).toBeNull(),
+		);
+	});
+
+	it("explains a past first date and a day past the 28th", async () => {
+		await renderWithRepeat();
+
+		fireEvent.change(screen.getByLabelText("First date"), {
+			target: { value: "2026-10-31" },
+		});
+		expect(
+			await screen.findByText(
+				/Entries from this date up to today are added now\./,
+			),
+		).toBeInTheDocument();
+		expect(
+			screen.getByText(
+				/In shorter months, the entry falls on the month's last day\./,
+			),
+		).toBeInTheDocument();
+
+		fireEvent.change(screen.getByLabelText("First date"), {
+			target: { value: "2026-12-10" },
+		});
+		await waitFor(() =>
+			expect(screen.queryByText(/Entries from this date/)).toBeNull(),
+		);
+		expect(screen.queryByText(/In shorter months/)).toBeNull();
+	});
+
+	it("saves the rule with the owner's day and closes", async () => {
+		const { user, onOpenChange } = await renderWithRepeat();
+
+		await user.type(screen.getByLabelText("Amount"), "1450");
+		await choose("Category", "Mortgage interest");
+		await choose("Repeats", "Quarterly");
+		await user.click(
+			screen.getByRole("button", { name: "Save recurring expense" }),
+		);
+
+		await waitFor(() => expect(mocks.createRecurrence).toHaveBeenCalledOnce());
+		expect(mocks.createRecurrence).toHaveBeenCalledWith({
+			amount: "1450",
+			expense_date: "2026-12-04",
+			property_id: PROPERTY_A,
+			unit_id: null,
+			category: "mortgage_interest",
+			vendor_name: "",
+			description: "",
+			frequency: "quarterly",
+			end_date: "",
+			today: "2026-12-04",
+		});
+		expect(mocks.createExpense).not.toHaveBeenCalled();
+		await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
+	});
+
+	it("puts the server's 12-month refusal on the first date", async () => {
+		mocks.createRecurrence.mockRejectedValue({
+			code: "22023",
+			message: "reworded: the dialog reads the hint, not these words",
+			hint: "expense_recurrence_first_date_cap",
+		});
+		const { user, onOpenChange } = await renderWithRepeat();
+
+		await user.type(screen.getByLabelText("Amount"), "80");
+		await choose("Category", "Insurance");
+		await user.click(
+			screen.getByRole("button", { name: "Save recurring expense" }),
+		);
+
+		expect(
+			await screen.findByText("The first date can be at most 12 months ago."),
+		).toBeInTheDocument();
+		expect(onOpenChange).not.toHaveBeenCalled();
+		// 66.4-22 review cycle 3: an expected refusal opens no Sentry issue.
+		expect(mocks.logError).not.toHaveBeenCalled();
+		expect(mocks.logInfo).toHaveBeenCalledWith(
+			"Save expense refused on its date",
+			{ reason: "first_date_cap" },
+		);
+	});
+
+	// 66.4-22 review cycle 12: a refusal held on the date stops TanStack's
+	// handleSubmit before onSubmit, so turning Repeat off must drop it.
+	it("drops the first date's refusal when Repeat is turned off, and saves the one-off", async () => {
+		mocks.createRecurrence.mockRejectedValue({
+			code: "22023",
+			message: "reworded: the dialog reads the hint, not these words",
+			hint: "expense_recurrence_first_date_cap",
+		});
+		const { user } = await renderWithRepeat();
+		await user.type(screen.getByLabelText("Amount"), "80");
+		await choose("Category", "Insurance");
+		await user.click(
+			screen.getByRole("button", { name: "Save recurring expense" }),
+		);
+		expect(
+			await screen.findByText("The first date can be at most 12 months ago."),
+		).toBeInTheDocument();
+
+		await user.click(
+			screen.getByRole("switch", { name: "Repeat this expense" }),
+		);
+
+		expect(
+			screen.queryByText("The first date can be at most 12 months ago."),
+		).not.toBeInTheDocument();
+		await user.click(screen.getByRole("button", { name: "Save expense" }));
+		await waitFor(() => expect(mocks.createExpense).toHaveBeenCalledTimes(1));
+	});
+
+	it("logs a genuine save failure at error", async () => {
+		mocks.createRecurrence.mockRejectedValue(new Error("network down"));
+		const { user, onOpenChange } = await renderWithRepeat();
+
+		await user.type(screen.getByLabelText("Amount"), "80");
+		await choose("Category", "Insurance");
+		await user.click(
+			screen.getByRole("button", { name: "Save recurring expense" }),
+		);
+
+		await waitFor(() =>
+			expect(mocks.logError).toHaveBeenCalledWith("Save expense failed", {
+				error: "network down",
+			}),
+		);
+		expect(mocks.logInfo).not.toHaveBeenCalled();
+		expect(onOpenChange).not.toHaveBeenCalled();
+	});
+});
+
+describe("ExpenseDialog, maintenance", () => {
+	function renderMaintenance(vendorName: string | null = "Ace Plumbing") {
+		render(
+			<ExpenseDialog
+				mode="maintenance"
+				maintenanceRequestId={REQUEST}
+				propertyId={PROPERTY_A}
+				unitId={UNIT_A1}
+				propertyName="Maple Court"
+				unitNumber="4B"
+				vendorName={vendorName}
+				open
+				onOpenChange={vi.fn()}
+			/>,
+		);
+	}
+
+	it("locks property and unit from the request and offers no Repeat", () => {
+		renderMaintenance();
+
+		expect(
+			screen.getByText(
+				"Record a cost for this maintenance request at Maple Court, Unit 4B.",
+			),
+		).toBeInTheDocument();
+		expect(screen.queryByRole("combobox", { name: "Property" })).toBeNull();
+		expect(screen.queryByRole("combobox", { name: "Unit" })).toBeNull();
+		expect(screen.queryByRole("switch")).toBeNull();
+		expect(screen.getByLabelText("Amount")).toHaveFocus();
+	});
+
+	it("defaults the category to Repairs and the payee to the vendor, both editable", async () => {
+		const user = userEvent.setup();
+		renderMaintenance();
+
+		expect(
+			screen.getByRole("combobox", { name: "Category" }),
+		).toHaveTextContent("Repairs");
+		const payee = screen.getByLabelText("Payee (optional)");
+		expect(payee).toHaveValue("Ace Plumbing");
+
+		await user.clear(payee);
+		await user.type(payee, "Ace Plumbing and Drain");
+		await choose("Category", "Supplies");
+		await user.type(screen.getByLabelText("Amount"), "40.5");
+		await user.click(screen.getByRole("button", { name: "Save expense" }));
+
+		await waitFor(() => expect(mocks.createExpense).toHaveBeenCalledOnce());
+		expect(mocks.createExpense).toHaveBeenCalledWith({
+			amount: "40.5",
+			expense_date: "2026-12-04",
+			property_id: PROPERTY_A,
+			unit_id: UNIT_A1,
+			category: "supplies",
+			vendor_name: "Ace Plumbing and Drain",
+			description: "",
+			maintenance_request_id: REQUEST,
+		});
+	});
+
+	it("leaves the payee empty when no vendor is assigned", () => {
+		renderMaintenance(null);
+		expect(screen.getByLabelText("Payee (optional)")).toHaveValue("");
+	});
+});
+
+describe("ExpenseDialog, edit", () => {
+	function renderEdit(expense: ExpenseRow) {
+		const onOpenChange = vi.fn();
+		render(
+			<ExpenseDialog
+				mode="edit"
+				expense={expense}
+				open
+				onOpenChange={onOpenChange}
+			/>,
+		);
+		return { onOpenChange };
+	}
+
+	// 66.4-22 review cycle 16: leaving the saved property and coming back
+	// cleared the saved unit, and a save made the cost whole-property.
+	it("chooses the saved unit again when the saved property is picked again", async () => {
+		const user = userEvent.setup();
+		renderEdit(row());
+		await waitFor(() =>
+			expect(screen.getByRole("combobox", { name: "Property" })).toBeEnabled(),
+		);
+
+		await choose("Property", "Oak Terrace");
+		expect(
+			screen.getByRole("combobox", { name: "Unit" }),
+		).not.toHaveTextContent("Unit 4B");
+		await choose("Property", "Maple Court");
+		await waitFor(() =>
+			expect(screen.getByRole("combobox", { name: "Unit" })).toHaveTextContent(
+				"Unit 4B",
+			),
+		);
+		await user.click(screen.getByRole("button", { name: "Save changes" }));
+
+		await waitFor(() =>
+			expect(mocks.updateExpense).toHaveBeenCalledWith(
+				expect.objectContaining({ property_id: PROPERTY_A, unit_id: UNIT_A1 }),
+			),
+		);
+	});
+
+	it("prefills the row and shows its receipts under a separator", async () => {
+		renderEdit(row());
+
+		expect(
+			screen.getByRole("heading", { name: "Edit expense" }),
+		).toBeInTheDocument();
+		expect(screen.getByText("Maple Court, Unit 4B.")).toBeInTheDocument();
+		expect(screen.getByLabelText("Amount")).toHaveValue(125.5);
+		expect(screen.getByLabelText("Date")).toHaveValue("2026-11-20");
+		expect(screen.getByLabelText("Payee (optional)")).toHaveValue(
+			"Ace Gutters",
+		);
+		expect(screen.getByLabelText("Description (optional)")).toHaveValue(
+			"Gutter cleaning",
+		);
+		expect(
+			screen.getByRole("combobox", { name: "Category" }),
+		).toHaveTextContent("Cleaning and maintenance");
+		expect(screen.queryByRole("switch")).toBeNull();
+		expect(screen.getByRole("button", { name: "Save changes" })).toBeEnabled();
+
+		const receipts = screen.getByRole("region", { name: "Receipts" });
+		expect(receipts).toHaveAttribute("data-entity-id", EXPENSE);
+		expect(receipts).toHaveAttribute("data-default-category", "receipt");
+		// The edit form keeps focus on its own fields.
+		expect(receipts).toHaveAttribute("data-auto-focus-upload", "false");
+		expect(receipts.previousElementSibling?.getAttribute("data-slot")).toBe(
+			"separator",
+		);
+		// The receipts sit outside the <form>: their buttons cannot submit it.
+		expect(receipts.closest("form")).toBeNull();
+		await waitFor(() =>
+			expect(screen.getByRole("combobox", { name: "Unit" })).toHaveTextContent(
+				"Unit 4B",
+			),
+		);
+	});
+
+	it("notes that a recurring entry's edit applies to this entry only", () => {
+		renderEdit(row({ recurrence_id: RULE }));
+		expect(
+			screen.getByText(
+				"This entry came from a recurring expense. Changes apply to this entry only.",
+			),
+		).toBeInTheDocument();
+	});
+
+	// 66.4-22 review finding 8: the database lets an entry move, so an entry
+	// of a recurring expense could leave its rule's property. It is locked as
+	// a maintenance-linked row is, and saves the rule's property and unit.
+	it("keeps a recurring entry's property and unit, and saves without them", async () => {
+		const user = userEvent.setup();
+		renderEdit(row({ recurrence_id: RULE }));
+
+		expect(
+			screen.getByText("From a recurring expense at Maple Court, Unit 4B."),
+		).toBeInTheDocument();
+		expect(screen.queryByRole("combobox", { name: "Property" })).toBeNull();
+		expect(screen.queryByRole("combobox", { name: "Unit" })).toBeNull();
+
+		await user.click(screen.getByRole("button", { name: "Save changes" }));
+		await waitFor(() => expect(mocks.updateExpense).toHaveBeenCalledOnce());
+		// 66.4-22 review cycle 2, finding 2: the factory leaves the locked
+		// property and unit out of the update.
+		expect(mocks.updateExpense).toHaveBeenCalledWith(
+			expect.objectContaining({ locationLocked: true }),
+		);
+	});
+
+	it("keeps a maintenance-linked row's property and unit, and saves without them", async () => {
+		const user = userEvent.setup();
+		renderEdit(row({ maintenance_request_id: REQUEST }));
+
+		expect(
+			screen.getByText(
+				"Linked to a maintenance request at Maple Court, Unit 4B.",
+			),
+		).toBeInTheDocument();
+		expect(screen.queryByRole("combobox", { name: "Property" })).toBeNull();
+		expect(screen.queryByRole("combobox", { name: "Unit" })).toBeNull();
+
+		await user.click(screen.getByRole("button", { name: "Save changes" }));
+		await waitFor(() => expect(mocks.updateExpense).toHaveBeenCalledOnce());
+		expect(mocks.updateExpense).toHaveBeenCalledWith(
+			expect.objectContaining({ locationLocked: true }),
+		);
+	});
+
+	// 66.4-22 review cycle 2, finding 7: named as every report names it.
+	it("names a soft-deleted property as deleted and locks the location", async () => {
+		const user = userEvent.setup();
+		renderEdit(
+			row({ property_name: "Old Duplex", property_status: "inactive" }),
+		);
+		expect(
+			screen.getByText("Old Duplex (deleted), Unit 4B."),
+		).toBeInTheDocument();
+		expect(screen.queryByRole("combobox", { name: "Property" })).toBeNull();
+		expect(screen.queryByRole("combobox", { name: "Unit" })).toBeNull();
+
+		await user.click(screen.getByRole("button", { name: "Save changes" }));
+		await waitFor(() => expect(mocks.updateExpense).toHaveBeenCalledOnce());
+		expect(mocks.updateExpense).toHaveBeenCalledWith(
+			expect.objectContaining({ locationLocked: true }),
+		);
+	});
+
+	it("names Whole property for a row with no unit", () => {
+		renderEdit(row({ unit_id: null, unit_number: null }));
+		expect(
+			screen.getByText("Maple Court, Whole property."),
+		).toBeInTheDocument();
+	});
+
+	it("saves every field, stays open, and reads Close once clean", async () => {
+		const user = userEvent.setup();
+		const { onOpenChange } = renderEdit(row());
+
+		expect(footerButtons()).toEqual(["Close", "Save changes"]);
+		const amount = screen.getByLabelText("Amount");
+		await user.clear(amount);
+		await user.type(amount, "130");
+		expect(footerButtons()).toEqual(["Cancel", "Save changes"]);
+		await user.click(screen.getByRole("button", { name: "Save changes" }));
+
+		await waitFor(() => expect(mocks.updateExpense).toHaveBeenCalledOnce());
+		expect(mocks.updateExpense).toHaveBeenCalledWith({
+			id: EXPENSE,
+			amount: "130",
+			expense_date: "2026-11-20",
+			property_id: PROPERTY_A,
+			unit_id: UNIT_A1,
+			category: "cleaning_maintenance",
+			vendor_name: "Ace Gutters",
+			description: "Gutter cleaning",
+			locationLocked: false,
+		});
+		await waitFor(() =>
+			expect(footerButtons()).toEqual(["Close", "Save changes"]),
+		);
+		// The saved value stays (the row prop still holds the old one until
+		// the host's list refetches).
+		expect(screen.getByLabelText("Amount")).toHaveValue(130);
+		expect(onOpenChange).not.toHaveBeenCalled();
+	});
+
+	// 66.4-22 review cycle 10: a save that moves the row out of the host's
+	// filtered list leaves the host holding the row as it was; the open
+	// dialog reads the row the save returned instead.
+	it("reads the saved row after a save, not the row it was opened with", async () => {
+		const user = userEvent.setup();
+		mocks.updateExpense.mockResolvedValueOnce(
+			row({
+				amount: 130,
+				property_id: PROPERTY_B,
+				property_name: "Oak Terrace",
+				unit_id: null,
+				unit_number: null,
+			}),
+		);
+		renderEdit(row());
+
+		const amount = screen.getByLabelText("Amount");
+		await user.clear(amount);
+		await user.type(amount, "130");
+		await user.click(screen.getByRole("button", { name: "Save changes" }));
+
+		expect(
+			await screen.findByText("Oak Terrace, Whole property."),
+		).toBeInTheDocument();
+		expect(screen.queryByText("Maple Court, Unit 4B.")).toBeNull();
+		expect(screen.getByLabelText("Amount")).toHaveValue(130);
+		expect(footerButtons()).toEqual(["Close", "Save changes"]);
+	});
+
+	// 66.4-22 review cycle 13: the saved row stands in only for the row the
+	// page held at the save; a row the page refetched since is read as given.
+	it("reads a row the page refetched after the save over the saved one", async () => {
+		const user = userEvent.setup();
+		mocks.updateExpense.mockResolvedValueOnce(row({ amount: 130 }));
+		const view = render(
+			<ExpenseDialog mode="edit" expense={row()} open onOpenChange={vi.fn()} />,
+		);
+		const amount = screen.getByLabelText("Amount");
+		await user.clear(amount);
+		await user.type(amount, "130");
+		await user.click(screen.getByRole("button", { name: "Save changes" }));
+		await waitFor(() =>
+			expect(footerButtons()).toEqual(["Close", "Save changes"]),
+		);
+
+		// The unit moved to another property elsewhere; the list refetched.
+		view.rerender(
+			<ExpenseDialog
+				mode="edit"
+				expense={row({
+					amount: 130,
+					property_id: PROPERTY_B,
+					property_name: "Oak Terrace",
+					unit_id: null,
+					unit_number: null,
+				})}
+				open
+				onOpenChange={vi.fn()}
+			/>,
+		);
+
+		expect(
+			await screen.findByText("Oak Terrace, Whole property."),
+		).toBeInTheDocument();
+		expect(screen.queryByText("Maple Court, Unit 4B.")).toBeNull();
+	});
+
+	// 66.4-22 review cycle 15: deleted in another tab, there is nothing to
+	// edit; the hook said so in its toast, and the dialog closes. Cycle 20:
+	// the hook logs it, once; the dialog only closes.
+	it("closes when the expense was deleted meanwhile, reporting no failure", async () => {
+		const user = userEvent.setup();
+		mocks.updateExpense.mockRejectedValue({
+			code: "PGRST116",
+			message: "JSON object requested, multiple (or no) rows returned",
+			details: "The result contains 0 rows",
+			hint: null,
+		});
+		const { onOpenChange } = renderEdit(row());
+
+		await user.type(screen.getByLabelText("Payee (optional)"), "x");
+		await user.click(screen.getByRole("button", { name: "Save changes" }));
+
+		await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
+		expect(mocks.logError).not.toHaveBeenCalled();
+		expect(mocks.logInfo).not.toHaveBeenCalled();
+	});
+
+	// 66.4-22 review cycle 4: the dialog re-parsed values its validator had
+	// passed and returned silently when that parse failed (nothing saved,
+	// logged or toasted). The validator is now its one check: the values go
+	// to the mutation as typed, whose parse is the write boundary, and a
+	// value it refuses is logged here (the hook raises the toast).
+	it("hands the values to the mutation as typed and logs its refusal of them at error", async () => {
+		const user = userEvent.setup();
+		mocks.updateExpense.mockRejectedValue(
+			new Error("Keep the payee under 100 characters"),
+		);
+		const { onOpenChange } = renderEdit(row());
+
+		await user.type(screen.getByLabelText("Payee (optional)"), "  ");
+		await user.click(screen.getByRole("button", { name: "Save changes" }));
+
+		await waitFor(() => expect(mocks.updateExpense).toHaveBeenCalledOnce());
+		// Untrimmed: the dialog parsed nothing itself; the factory trims.
+		expect(mocks.updateExpense).toHaveBeenCalledWith(
+			expect.objectContaining({ vendor_name: "Ace Gutters  " }),
+		);
+		await waitFor(() =>
+			expect(mocks.logError).toHaveBeenCalledWith("Save expense failed", {
+				error: "Keep the payee under 100 characters",
+			}),
+		);
+		expect(onOpenChange).not.toHaveBeenCalled();
+	});
+
+	it("shows a taken recurring slot on Date, cleared by the next date change", async () => {
+		const user = userEvent.setup();
+		mocks.updateExpense.mockRejectedValue({
+			code: "23505",
+			message:
+				'duplicate key value violates unique constraint "expenses_recurrence_date_key"',
+		});
+		renderEdit(row({ recurrence_id: RULE }));
+
+		await user.click(screen.getByRole("button", { name: "Save changes" }));
+
+		expect(
+			await screen.findByText(
+				"This recurring expense already has an entry on that date, or had one you deleted. Pick another date.",
+			),
+		).toBeInTheDocument();
+		expect(mocks.logError).not.toHaveBeenCalled();
+		expect(mocks.logInfo).toHaveBeenCalledWith(
+			"Save expense refused on its date",
+			{ reason: "date_taken" },
+		);
+		fireEvent.change(screen.getByLabelText("Date"), {
+			target: { value: "2026-11-21" },
+		});
+		await waitFor(() =>
+			expect(
+				screen.queryByText(
+					"This recurring expense already has an entry on that date, or had one you deleted. Pick another date.",
+				),
+			).toBeNull(),
+		);
+	});
+});
+
+/** The entry's rule limits as get_expense_recurrence_bounds returns them. */
+const RUNNING_BOUNDS = {
+	entry_latest_date: "2026-12-19",
+	entry_bound: "next_entry",
+	entry_bound_date: "2026-12-20",
+	latest_entry_date: "2026-11-20",
+};
+const STOPPED_BOUNDS = {
+	entry_latest_date: "2026-06-30",
+	entry_bound: "last_date",
+	entry_bound_date: "2026-06-30",
+	latest_entry_date: "2026-06-20",
+};
+
+// 66.4-22 review cycles 5 and 6 (M8, M9): an entry of a recurring expense
+// moved to another date stays before its running rule's next date and on or
+// before any rule's last date; the form checks the limit the database hands
+// it (get_expense_recurrence_bounds), and the server's refusal lands on Date
+// too.
+describe("ExpenseDialog, a recurring entry's date bound", () => {
+	/** Renders the entry's dialog and waits for its rule's limits to load. */
+	async function renderEntry(
+		expense: ExpenseRow = row({ recurrence_id: RULE }),
+	) {
+		const { Wrapper, queryClient } = createTestWrapper();
+		rtlRender(
+			<ExpenseDialog
+				mode="edit"
+				expense={expense}
+				open
+				onOpenChange={vi.fn()}
+			/>,
+			{ wrapper: Wrapper },
+		);
+		await waitFor(() =>
+			expect(
+				queryClient.getQueryState(
+					expenseRecurrenceQueries.bounds(RULE).queryKey,
+				)?.status,
+			).toBe("success"),
+		);
+	}
+	const NEXT =
+		"The date must be before Dec 20, 2026, the date of the next entry this recurring expense adds.";
+	const LAST =
+		"The date must be on or before Jun 30, 2026, the last date of this recurring expense.";
+
+	async function submitDate(date: string) {
+		const user = userEvent.setup();
+		fireEvent.change(screen.getByLabelText("Date"), {
+			target: { value: date },
+		});
+		await user.click(screen.getByRole("button", { name: "Save changes" }));
+	}
+
+	it("refuses the running rule's next date on Date and saves nothing", async () => {
+		mocks.bounds = RUNNING_BOUNDS;
+		await renderEntry();
+
+		await submitDate("2026-12-20");
+
+		expect(await screen.findByText(NEXT)).toBeInTheDocument();
+		expect(mocks.updateExpense).not.toHaveBeenCalled();
+	});
+
+	it("saves the day before the running rule's next date", async () => {
+		mocks.bounds = RUNNING_BOUNDS;
+		await renderEntry();
+
+		await submitDate("2026-12-19");
+
+		await waitFor(() => expect(mocks.updateExpense).toHaveBeenCalledOnce());
+		expect(mocks.updateExpense.mock.calls[0]?.[0]).toMatchObject({
+			expense_date: "2026-12-19",
+		});
+	});
+
+	it("refuses a date after a stopped rule's last date", async () => {
+		mocks.bounds = STOPPED_BOUNDS;
+		await renderEntry();
+
+		await submitDate("2026-07-01");
+
+		expect(await screen.findByText(LAST)).toBeInTheDocument();
+		expect(mocks.updateExpense).not.toHaveBeenCalled();
+	});
+
+	it("leaves an unchanged date alone, as the trigger does", async () => {
+		const user = userEvent.setup();
+		mocks.bounds = STOPPED_BOUNDS;
+		await renderEntry(row({ recurrence_id: RULE, expense_date: "2026-07-20" }));
+
+		await user.click(screen.getByRole("button", { name: "Save changes" }));
+
+		await waitFor(() => expect(mocks.updateExpense).toHaveBeenCalledOnce());
+	});
+
+	it.each([
+		["the next date", NEXT, "expense_entry_not_before_next_entry:2026-12-20"],
+		["the last date", LAST, "expense_entry_after_last_date:2026-06-30"],
+	])(
+		"shows the server's refusal past %s on Date, logged at info",
+		async (_name, message, hint) => {
+			mocks.updateExpense.mockRejectedValue({
+				code: "22023",
+				message: "reworded: the dialog reads the hint, not these words",
+				hint,
+			});
+			await renderEntry();
+
+			await submitDate("2026-12-25");
+
+			expect(await screen.findByText(message)).toBeInTheDocument();
+			expect(mocks.logError).not.toHaveBeenCalled();
+			expect(mocks.logInfo).toHaveBeenCalledWith(
+				"Save expense refused on its date",
+				{ reason: "entry_date_bound" },
+			);
+		},
+	);
+});
+
+describe("ExpenseDialog source", () => {
+	const source = readFileSync(
+		join(process.cwd(), "src/components/expenses/expense-dialog.tsx"),
+		"utf8",
+	);
+
+	it("raises no toast of its own and writes only through the hooks", () => {
+		expect(source).not.toMatch(/from "sonner"/);
+		expect(source).not.toMatch(/toast\./);
+		expect(source).not.toMatch(/createClient/);
+		expect(source).toMatch(/useLocalToday\(\)/);
+	});
+});

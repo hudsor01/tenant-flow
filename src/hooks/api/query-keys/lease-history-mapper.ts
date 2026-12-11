@@ -18,6 +18,7 @@
 
 import { z } from "zod";
 import { DiagnosticError } from "#lib/diagnostic-error";
+import { requireString } from "#lib/row-shape";
 import type { Tables } from "#types/supabase";
 
 export const LEASE_LIFECYCLE_TITLES = [
@@ -49,20 +50,6 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 /**
- * Throw on a missing or non-string NOT-NULL field, so a column the select
- * dropped surfaces at the boundary.
- */
-function requireString(raw: Record<string, unknown>, field: string): string {
-	const value = raw[field];
-	if (typeof value !== "string") {
-		throw new DiagnosticError(
-			`mapLeaseLifecycleActivityRow: NOT NULL field '${field}' missing or non-string from PostgREST response`,
-		);
-	}
-	return value;
-}
-
-/**
  * Map a lease lifecycle activity row. `created_at` is required: the query
  * reads only rows that have one, so a row without it means the select dropped
  * it. The title must be one of LEASE_LIFECYCLE_TITLES: the query filters on
@@ -71,6 +58,7 @@ function requireString(raw: Record<string, unknown>, field: string): string {
 export function mapLeaseLifecycleActivityRow(
 	raw: unknown,
 ): LeaseLifecycleActivity {
+	const mapper = "mapLeaseLifecycleActivityRow";
 	if (!isRecord(raw)) {
 		throw new DiagnosticError(
 			"mapLeaseLifecycleActivityRow: row is not an object in the PostgREST response",
@@ -83,8 +71,8 @@ export function mapLeaseLifecycleActivityRow(
 		);
 	}
 	return {
-		id: requireString(raw, "id"),
+		id: requireString(mapper, raw, "id"),
 		title: title.data,
-		created_at: requireString(raw, "created_at"),
+		created_at: requireString(mapper, raw, "created_at"),
 	};
 }

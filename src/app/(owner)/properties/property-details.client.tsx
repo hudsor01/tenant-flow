@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { DocumentsSection } from "#components/documents/documents-section";
+import { PropertyExpensesCard } from "#components/expenses/property-expenses-card";
 import { PropertyImageGallery } from "#components/properties/property-image-gallery";
 import { PropertyPerformanceSection } from "#components/properties/property-performance-section";
 import { PropertyUnitsTable } from "#components/properties/property-units-table";
@@ -41,6 +42,7 @@ interface PropertyDetailsProps {
  * - Property header with name, address, inline metadata
  * - Edit/Delete actions in header
  * - Units section (card for single-unit, table for multi-unit)
+ * - Expenses card (the 5 latest-dated, Add expense)
  * - Property images gallery
  */
 const logger = createLogger({ component: "PropertyDetails" });
@@ -152,6 +154,14 @@ export function PropertyDetails({ property }: PropertyDetailsProps) {
 			<PropertyUnitsTable
 				propertyId={property.id}
 				propertyType={property.property_type ?? ""}
+			/>
+
+			{/* Expenses (66.4 UI-16): the property's recent costs, and Add expense
+			    with the property locked. */}
+			<PropertyExpensesCard
+				propertyId={property.id}
+				propertyName={property.name}
+				propertyStatus={property.status}
 			/>
 
 			{/* Property Images Gallery */}

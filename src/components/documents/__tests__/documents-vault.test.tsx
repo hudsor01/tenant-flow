@@ -222,6 +222,7 @@ describe("DocumentsVaultClient", () => {
 		expect(subtitle).toHaveTextContent(/tenant/i);
 		expect(subtitle).toHaveTextContent(/maintenance request/i);
 		expect(subtitle).toHaveTextContent(/inspection/i);
+		expect(subtitle).toHaveTextContent(/expense/i);
 	});
 
 	it("renders skeletons during loading", () => {
@@ -415,6 +416,29 @@ describe("DocumentsVaultClient", () => {
 		});
 		renderVault();
 		expect(mockSetPageParam).not.toHaveBeenCalled();
+	});
+
+	it("offers Expense in the entity filter and passes it to the search (S10)", () => {
+		entityParamValue = "expense";
+		mockUseQuery.mockReturnValue({
+			data: { rows: [], totalCount: 0, page: 0, pageSize: 50 },
+			isLoading: false,
+			isFetching: false,
+			isError: false,
+		});
+		const listSpy = vi.spyOn(documentSearchQueries, "list");
+		try {
+			renderVault();
+			expect(screen.getByLabelText(/filter by entity type/i)).toHaveTextContent(
+				"Expense",
+			);
+			const params = listSpy.mock.calls.at(-1)?.[0] as
+				| { entityType?: unknown }
+				| undefined;
+			expect(params?.entityType).toBe("expense");
+		} finally {
+			listSpy.mockRestore();
+		}
 	});
 
 	it('treats an unknown URL entity filter as "All types" (H2 guard)', () => {

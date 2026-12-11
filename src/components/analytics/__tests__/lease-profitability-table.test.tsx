@@ -22,6 +22,8 @@ function Wrapper({ children }: { children: ReactNode }) {
 // Distinguishable rows so a single tenantName filter narrows to exactly one and
 // page-2 tenants are identifiable. pageSize is 6, so 9 rows -> 2 pages.
 const WINDOW = { start_date: "2026-01-01", end_date: "2026-11-02" };
+const UNATTRIBUTED_EXPENSES_NOTE =
+	"Expenses with no lease to charge them to count in your totals but not on any lease: whole-property expenses, and unit expenses dated when no lease covered the unit.";
 
 function makeLeases(count: number): LeaseProfitability {
 	return {
@@ -202,6 +204,40 @@ describe("LeaseProfitabilityTable", () => {
 		).toBeInTheDocument();
 	});
 
+	// An expense with no lease to charge it to (no unit, or dated when no
+	// lease covered its unit) counts in the owner's totals but on no lease
+	// row, so the table says why its rows can sum to less (66.4, S9; review
+	// cycle 8).
+	it("says expenses with no lease to charge them to count in totals but not on a lease", async () => {
+		await act(async () => {
+			render(
+				<LeaseProfitabilityTable profitability={makeLeases(2)} pageSize={6} />,
+				{ wrapper: Wrapper },
+			);
+		});
+		const caption = screen.getByText(/^Rent received less expenses, /);
+		const note = screen.getByText(UNATTRIBUTED_EXPENSES_NOTE);
+		expect(note.tagName).toBe("P");
+		expect(caption.nextElementSibling).toBe(note);
+		expect(note).toHaveClass("text-xs", "text-muted-foreground");
+	});
+
+	it.each<[string, LeaseProfitability]>([
+		["unavailable", { status: "unavailable" }],
+		["empty", { status: "ready", window: WINDOW, leases: [] }],
+	])(
+		"has no unattributed-expenses note in its %s state",
+		(_state, profitability) => {
+			render(
+				<LeaseProfitabilityTable profitability={profitability} pageSize={6} />,
+				{ wrapper: Wrapper },
+			);
+			expect(
+				screen.queryByText(/^Expenses with no lease to charge/),
+			).toBeNull();
+		},
+	);
+
 	// Each paragraph is a flex item, so the base `p` margin was added to its
 	// gap: 20px between the unavailable title and its line (gap-1 declares
 	// 4), 24px from the caption to the table (gap-2 declares 8), and each
@@ -217,7 +253,11 @@ describe("LeaseProfitabilityTable", () => {
 			{ status: "ready", window: WINDOW, leases: [] },
 			[/^No rent received or expenses on a lease from/],
 		],
-		["ready", makeLeases(1), [/^Rent received less expenses, /]],
+		[
+			"ready",
+			makeLeases(1),
+			[/^Rent received less expenses, /, UNATTRIBUTED_EXPENSES_NOTE],
+		],
 	])(
 		"leaves no base paragraph margin in its %s state",
 		(_state, profitability, texts) => {

@@ -315,10 +315,13 @@ describe("PropertyForm", () => {
 					data: expect.objectContaining({
 						// cleared optional field → explicit null
 						address_line2: null,
-						// NOT-NULL column stays a string (never null)
-						name: expect.any(String),
 					}),
 				}),
+			);
+			// The unchanged NOT-NULL name goes as it is, never as null.
+			const [variables] = mockUpdateProperty.mock.calls[0] ?? [];
+			expect((variables as { data: { name: unknown } }).data.name).toBe(
+				"Sunset Apartments",
 			);
 		});
 
@@ -345,6 +348,70 @@ describe("PropertyForm", () => {
 			expect(mockUpdateProperty).toHaveBeenCalledWith(
 				expect.objectContaining({
 					data: expect.objectContaining({ address_line2: "Suite 305" }),
+				}),
+			);
+		});
+	});
+
+	// 66.4-22 review cycle 5: the form sends its whole payload on every save,
+	// so a form loaded before another edit still saves what the owner sees
+	// (no column is dropped because it matched a stale copy); the update hook
+	// decides what to refresh (property-invalidation.test.tsx).
+	describe("Edit Mode, the whole payload", () => {
+		async function submittedData(): Promise<Record<string, unknown>> {
+			await waitFor(() => expect(mockUpdateProperty).toHaveBeenCalled());
+			const [variables] = mockUpdateProperty.mock.calls[0] ?? [];
+			return (variables as { data: Record<string, unknown> }).data;
+		}
+
+		test("a save with no change sends every column as the form shows it", async () => {
+			const user = userEvent.setup();
+			renderWithQueryClient(
+				<PropertyForm
+					mode="edit"
+					property={{ ...DEFAULT_PROPERTY, property_type: "SINGLE_FAMILY" }}
+				/>,
+			);
+			await user.click(
+				screen.getByRole("button", { name: /update property/i }),
+			);
+
+			expect(await submittedData()).toEqual({
+				name: "Sunset Apartments",
+				address_line1: "123 Main St",
+				address_line2: null,
+				city: "San Francisco",
+				state: "CA",
+				postal_code: "94105",
+				country: "US",
+				property_type: "SINGLE_FAMILY",
+				acquisition_cost: null,
+				acquisition_date: null,
+			});
+		});
+
+		test("a rename sends the new name with the unchanged address", async () => {
+			const user = userEvent.setup();
+			renderWithQueryClient(
+				<PropertyForm
+					mode="edit"
+					property={{ ...DEFAULT_PROPERTY, property_type: "SINGLE_FAMILY" }}
+				/>,
+			);
+			const nameInput = screen.getByLabelText(/property name/i);
+			await user.clear(nameInput);
+			await user.type(nameInput, "Sunset Lofts");
+			await user.click(
+				screen.getByRole("button", { name: /update property/i }),
+			);
+
+			expect(await submittedData()).toEqual(
+				expect.objectContaining({
+					name: "Sunset Lofts",
+					address_line1: "123 Main St",
+					city: "San Francisco",
+					state: "CA",
+					postal_code: "94105",
 				}),
 			);
 		});

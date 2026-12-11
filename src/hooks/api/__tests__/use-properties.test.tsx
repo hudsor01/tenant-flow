@@ -119,6 +119,8 @@ const mockProperty = {
 	status: "active",
 	date_sold: null,
 	sale_price: null,
+	acquisition_cost: null,
+	acquisition_date: null,
 	created_at: "2024-01-01T00:00:00Z",
 	updated_at: "2024-01-01T00:00:00Z",
 };
@@ -226,8 +228,64 @@ describe("Query Hooks", () => {
 				expect(result.current.isSuccess).toBe(true);
 			});
 
-			expect(result.current.data).toEqual([mockProperty]);
+			// mapPropertyRow: the selected columns, with no search_vector.
+			expect(result.current.data).toEqual([
+				{ ...mockProperty, search_vector: null },
+			]);
 		});
+	});
+});
+
+describe("propertyQueries.deletedSelectOptions (66.4-22 review cycle 3)", () => {
+	beforeEach(() => {
+		vi.clearAllMocks();
+	});
+
+	it("reads only soft-deleted properties, in keyset pages, sorted by name", async () => {
+		const chain = createQueryChain({
+			data: [
+				{ id: "p1", name: "Oak House" },
+				{ id: "p2", name: "Gamma Flats" },
+			],
+			error: null,
+		});
+		mockFrom.mockReturnValue(chain);
+
+		const { result } = renderHook(
+			() => useQuery(propertyQueries.deletedSelectOptions()),
+			{ wrapper: createWrapper() },
+		);
+		await waitFor(() => expect(result.current.isSuccess).toBe(true));
+
+		expect(mockFrom).toHaveBeenCalledWith("properties");
+		expect(chain.select).toHaveBeenCalledWith("id, name");
+		expect(chain.eq).toHaveBeenCalledWith("status", "inactive");
+		expect(chain.order).toHaveBeenCalledWith("id", { ascending: true });
+		expect(chain.limit).toHaveBeenCalledWith(1000);
+		expect(result.current.data?.map((p) => p.name)).toEqual([
+			"Gamma Flats",
+			"Oak House",
+		]);
+	});
+
+	// 66.4-22 review cycle 17: mapped at the boundary, as the picker's rows are.
+	it("fails on a row without a name instead of listing it", async () => {
+		mockFrom.mockReturnValue(
+			createQueryChain({ data: [{ id: "p1", name: null }], error: null }),
+		);
+
+		const { result } = renderHook(
+			() => useQuery(propertyQueries.deletedSelectOptions()),
+			{ wrapper: createWrapper() },
+		);
+		await waitFor(() => expect(result.current.isError).toBe(true));
+		expect(result.current.error?.message).toContain("name");
+	});
+
+	it("sits under the pickers' key, so the soft delete and a rename reach it", () => {
+		const key = propertyQueries.deletedSelectOptions().queryKey;
+		const pickers = propertyQueries.selectOptions().queryKey;
+		expect(key.slice(0, pickers.length)).toEqual([...pickers]);
 	});
 });
 

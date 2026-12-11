@@ -1,8 +1,8 @@
 /**
  * Document Vault Query Keys, Options & Mutations.
- * Ships five entity branches: property + lease + tenant + maintenance_request
- * + inspection (v2.4 Phase 59 widened from property-only; v2.5 Phase 62 added
- * the inspection branch).
+ * Ships six entity branches: property + lease + tenant + maintenance_request
+ * + inspection + expense (v2.4 Phase 59 widened from property-only; v2.5
+ * Phase 62 added the inspection branch; phase 66.4 added expense receipts).
  *
  * Private bucket — listings batch `createSignedUrls` (1h TTL). Path-based
  * storage RLS (migrations 20260424140000 + 20260426040728) extracts
@@ -17,10 +17,10 @@
  */
 
 import { mutationOptions, queryOptions } from "@tanstack/react-query";
-import { DiagnosticError } from "#lib/diagnostic-error";
 import { createLogger } from "#lib/frontend-logger";
 import { handlePostgrestError } from "#lib/postgrest-error-handler";
 import { requireOwnerUserId } from "#lib/require-owner-user-id";
+import { requireString } from "#lib/row-shape";
 import {
 	isSafeStorageObjectPath,
 	requireSafeStorageObjectPath,
@@ -54,21 +54,23 @@ function isUuid(value: string | undefined | null): boolean {
 	return !!value && UUID_RE.test(value);
 }
 
-// v2.5 Phase 62 closes the loop with the inspection branch — the vault
-// now covers all five `documents.entity_type` values that the schema
-// has supported since 20260306140000_documents_owner_column.sql.
+// v2.5 Phase 62 added the inspection branch; phase 66.4 adds expense
+// (receipts, EXP-04), with its storage policy and cleanup branches in the
+// `_expense_receipts.sql` migration.
 export type DocumentEntityType =
 	| "property"
 	| "lease"
 	| "tenant"
 	| "maintenance_request"
-	| "inspection";
+	| "inspection"
+	| "expense";
 export const DOCUMENT_ENTITY_TYPES: readonly DocumentEntityType[] = [
 	"property",
 	"lease",
 	"tenant",
 	"maintenance_request",
 	"inspection",
+	"expense",
 ] as const;
 
 export interface DocumentRow {
@@ -129,25 +131,20 @@ export interface DocumentListResult {
 export function mapDocumentRow(
 	raw: Record<string, unknown>,
 ): Omit<DocumentRow, "signed_url"> {
-	function requireString(field: string): string {
-		const value = raw[field];
-		if (typeof value !== "string") {
-			throw new DiagnosticError(
-				`mapDocumentRow: NOT NULL field '${field}' missing or non-string from PostgREST response`,
-			);
-		}
-		return value;
-	}
-
-	const document_type: DocumentCategory = requireString("document_type");
+	const mapper = "mapDocumentRow";
+	const document_type: DocumentCategory = requireString(
+		mapper,
+		raw,
+		"document_type",
+	);
 	return {
-		id: requireString("id"),
-		entity_type: requireString("entity_type"),
-		entity_id: requireString("entity_id"),
+		id: requireString(mapper, raw, "id"),
+		entity_type: requireString(mapper, raw, "entity_type"),
+		entity_id: requireString(mapper, raw, "entity_id"),
 		document_type,
 		mime_type: (raw.mime_type as string | null) ?? null,
-		file_path: requireString("file_path"),
-		storage_url: requireString("storage_url"),
+		file_path: requireString(mapper, raw, "file_path"),
+		storage_url: requireString(mapper, raw, "storage_url"),
 		file_size: (raw.file_size as number | null) ?? null,
 		title: (raw.title as string | null) ?? null,
 		tags: (raw.tags as string[] | null) ?? null,
@@ -347,9 +344,9 @@ export const documentMutations = {
 				// DB-first delete. If RLS blocks the row (zero affected rows)
 				// we abort before touching storage, so the user can retry or
 				// get help without having a broken preview of a deleted blob.
-				// If storage remove fails AFTER a successful DB delete, the
-				// orphan-cleanup cron eventually GCs the blob (per the
-				// cleanup_orphan_documents function scope).
+				// Deleting the row queues its file (storage_object_deletions),
+				// and the storage-cleanup function removes it within minutes,
+				// so a storage remove that fails here leaves no file behind.
 				const { data: deletedRows, error: dbError } = await supabase
 					.from("documents")
 					.delete()
@@ -371,11 +368,11 @@ export const documentMutations = {
 						.remove([requireSafeStorageObjectPath(storagePath)]);
 					if (storageError) throw storageError;
 				} catch (storageError) {
-					// DB row is gone; orphaned blob now — log for operator
-					// visibility but don't surface to the user (the row is
-					// already gone from their view).
+					// DB row is gone and its file is queued for storage-cleanup;
+					// log for operator visibility but don't surface to the user
+					// (the row is already gone from their view).
 					logger.warn(
-						"Storage remove failed after DB delete; blob is now orphaned",
+						"Storage remove failed after DB delete; the file is queued for storage-cleanup",
 						{
 							path: storagePath,
 							error: storageError,

@@ -40,7 +40,7 @@ import type {
 } from "#types/reports";
 import {
 	DEDUCTIBILITY_NOTE,
-	EXPENSES_BY_VENDOR_SECTION,
+	EXPENSES_BY_CATEGORY_SECTION,
 } from "../../../supabase/functions/_shared/tax-year-reports";
 import {
 	STATEMENT_BASIS_HEADING,
@@ -627,9 +627,9 @@ async function buildFinancialPerformance(
 				...ledgerNote(income, cash),
 			},
 			{
-				heading: "Expenses by Vendor",
+				heading: "Expenses by Category",
 				table: {
-					headers: ["Vendor", "Amount", "% of Expenses"],
+					headers: ["Category", "Amount", "% of Expenses"],
 					rows: financialExpenseRows(financialResult.data, totalExpenses),
 					emptyText: financialResult.available
 						? "No expenses in the period."
@@ -908,9 +908,9 @@ function taxPreparationSections(yearEnd: YearEndSummary): ReportSection[] {
 			note: "TenantFlow doesn't map these figures to tax-form lines. Review them with your tax preparer before filing.",
 		},
 		{
-			heading: EXPENSES_BY_VENDOR_SECTION,
+			heading: EXPENSES_BY_CATEGORY_SECTION,
 			table: {
-				headers: ["Vendor", "Amount"],
+				headers: ["Category", "Amount"],
 				rows: expenseRows,
 				emptyText: `No expenses in ${yearEnd.year}.`,
 			},

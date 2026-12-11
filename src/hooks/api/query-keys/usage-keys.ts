@@ -61,7 +61,7 @@ function mapStorageUsageRow(row: StorageUsageRow | undefined): StorageUsage {
 	};
 }
 
-export const usageKeys = {
+const usageKeys = {
 	all: ["usage"] as const,
 	esign: () => [...usageKeys.all, "esign", "current-month"] as const,
 	storage: () => [...usageKeys.all, "storage"] as const,

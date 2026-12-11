@@ -22,21 +22,34 @@ import { parseStatedWindow } from "#lib/stated-window";
 import { createClient } from "#lib/supabase/client";
 import type { DateWindow } from "#types/analytics";
 import type { Database } from "#types/supabase";
-import { propertyReportName } from "../../../../supabase/functions/_shared/tax-year-reports";
+import {
+	compareUuids,
+	POSTGREST_MAX_ROWS,
+	readAllPagesOrEnd,
+} from "../../../../supabase/functions/_shared/read-all-pages";
+import {
+	comparePropertyPerformanceRows,
+	PROPERTY_PAGE_SIZE,
+	propertyPerformancePageArgs,
+	propertyReportName,
+} from "../../../../supabase/functions/_shared/tax-year-reports";
 
 type PerformanceRow =
 	Database["public"]["Functions"]["get_property_performance_analytics"]["Returns"][number];
 
-/** PostgREST's max-rows (CLAUDE.md, Data access): one request reads at most this. */
-const PAGE_SIZE = 1000;
-
 /**
- * Every row get_property_performance_analytics returns for `args`, page by
- * page: the function lists every property (p_limit NULL, 20261110123116), but
- * PostgREST returns at most max-rows of it a request, so a caller that shows a
- * total or a whole list (the year-end table, the property export, the
- * analytics page) reads until a page comes back short, ordered by name and id
- * so no row is read twice or skipped. Its first error ends the read.
+ * Every row get_property_performance_analytics returns for `args`: the
+ * function lists every property, one row each (p_limit NULL,
+ * 20261110123116), but PostgREST returns at most max-rows of it a request, so
+ * a caller that shows a total or a whole list (the year-end table, the
+ * property export, the analytics page) reads it in keyset pages on
+ * property_id (`readAllPages`), then sorts by name and id
+ * (`comparePropertyPerformanceRows`, which the exports sort with too). Offset
+ * pages over the name order repeated or skipped a row when a property was
+ * renamed, added or deleted between two reads (66.4-22 review cycle 4). The
+ * function pages itself (20261208125834): each request is
+ * `propertyPerformancePageArgs`, the exports' pages too, so a page computes
+ * only the properties it returns. Its first error ends the read.
  */
 export async function fetchEveryPropertyPerformanceRow(args: {
 	p_user_id: string;
@@ -47,24 +60,25 @@ export async function fetchEveryPropertyPerformanceRow(args: {
 	| { data: null; error: PostgrestError }
 > {
 	const supabase = createClient();
-	const rows: PerformanceRow[] = [];
-	for (let from = 0; ; from += PAGE_SIZE) {
-		const { data, error } = await supabase
-			.rpc("get_property_performance_analytics", args)
-			.order("property_name")
-			.order("property_id")
-			.range(from, from + PAGE_SIZE - 1);
-		if (error) return { data: null, error };
-		const page = data ?? [];
-		rows.push(...page);
-		if (page.length < PAGE_SIZE) return { data: rows, error: null };
-	}
+	const read = await readAllPagesOrEnd(async (afterId) => {
+		const { data, error } = await supabase.rpc(
+			"get_property_performance_analytics",
+			propertyPerformancePageArgs(args, afterId),
+		);
+		if (error) return { end: error };
+		return { rows: (data ?? []).map((row) => ({ id: row.property_id, row })) };
+	}, PROPERTY_PAGE_SIZE);
+	if (read.ended) return { data: null, error: read.end };
+	return {
+		data: read.rows.map(({ row }) => row).sort(comparePropertyPerformanceRows),
+		error: null,
+	};
 }
 
 /**
- * The owner's deleted (status 'inactive') property ids, page by page, under
- * RLS and owner-scoped: the properties a range's rows may hold that the page
- * must name as deleted. Its first error ends the read.
+ * The owner's deleted (status 'inactive') property ids, in keyset pages on
+ * id, under RLS and owner-scoped: the properties a range's rows may hold that
+ * the page must name as deleted. Its first error ends the read.
  */
 export async function fetchDeletedPropertyIds(
 	ownerId: string,
@@ -73,20 +87,19 @@ export async function fetchDeletedPropertyIds(
 	| { data: null; error: PostgrestError }
 > {
 	const supabase = createClient();
-	const ids = new Set<string>();
-	for (let from = 0; ; from += PAGE_SIZE) {
-		const { data, error } = await supabase
+	const read = await readAllPagesOrEnd(async (afterId) => {
+		const owned = supabase
 			.from("properties")
 			.select("id")
 			.eq("owner_user_id", ownerId)
-			.eq("status", "inactive")
-			.order("id")
-			.range(from, from + PAGE_SIZE - 1);
-		if (error) return { data: null, error };
-		const page = data ?? [];
-		for (const row of page) ids.add(row.id);
-		if (page.length < PAGE_SIZE) return { data: ids, error: null };
-	}
+			.eq("status", "inactive");
+		const after = afterId === null ? owned : owned.gt("id", afterId);
+		const { data, error } = await after.order("id").limit(POSTGREST_MAX_ROWS);
+		if (error) return { end: error };
+		return { rows: data ?? [] };
+	});
+	if (read.ended) return { data: null, error: read.end };
+	return { data: new Set(read.rows.map((row) => row.id)), error: null };
 }
 
 /**
@@ -104,9 +117,11 @@ export interface CountedUnit {
 }
 
 /**
- * The owner's counted units, page by page under RLS and owner-scoped, most
- * recently updated first (then by id, so no row is read twice or skipped). Its
- * first error ends the read.
+ * The owner's counted units under RLS and owner-scoped, most recently
+ * updated first, then by id. Read in keyset pages on id (`readAllPages`) and
+ * sorted after: offset pages over the updated_at order moved a unit edited
+ * between two reads across a page boundary, reading it twice or not at all
+ * (66.4-22 review cycle 4). Its first error ends the read.
  */
 export async function fetchCountedUnits(
 	ownerId: string,
@@ -114,33 +129,50 @@ export async function fetchCountedUnits(
 	{ data: CountedUnit[]; error: null } | { data: null; error: PostgrestError }
 > {
 	const supabase = createClient();
-	const units: CountedUnit[] = [];
-	for (let from = 0; ; from += PAGE_SIZE) {
-		const { data, error } = await supabase
+	const read = await readAllPagesOrEnd(async (afterId) => {
+		const counted = supabase
 			.from("units")
 			.select(
-				"property_id, unit_number, status, bedrooms, bathrooms, rent_amount, properties!inner(status)",
+				"id, updated_at, property_id, unit_number, status, bedrooms, bathrooms, rent_amount, properties!inner(status)",
 			)
 			.eq("owner_user_id", ownerId)
 			.neq("status", "inactive")
-			.neq("properties.status", "inactive")
-			.order("updated_at", { ascending: false })
-			.order("id")
-			.range(from, from + PAGE_SIZE - 1);
-		if (error) return { data: null, error };
-		const page = data ?? [];
-		for (const row of page) {
-			units.push({
-				property_id: row.property_id,
-				unit_number: row.unit_number,
-				status: row.status,
-				bedrooms: row.bedrooms,
-				bathrooms: row.bathrooms,
-				rent_amount: row.rent_amount,
-			});
-		}
-		if (page.length < PAGE_SIZE) return { data: units, error: null };
+			.neq("properties.status", "inactive");
+		const after = afterId === null ? counted : counted.gt("id", afterId);
+		const { data, error } = await after.order("id").limit(POSTGREST_MAX_ROWS);
+		if (error) return { end: error };
+		return { rows: data ?? [] };
+	});
+	if (read.ended) return { data: null, error: read.end };
+	const units = read.rows.sort(compareMostRecentlyUpdated).map(
+		(row): CountedUnit => ({
+			property_id: row.property_id,
+			unit_number: row.unit_number,
+			status: row.status,
+			bedrooms: row.bedrooms,
+			bathrooms: row.bathrooms,
+			rent_amount: row.rent_amount,
+		}),
+	);
+	return { data: units, error: null };
+}
+
+/**
+ * Most recently updated first (a unit with no update time first, as
+ * Postgres's `updated_at desc` puts NULLs), then by id (uuids compare as
+ * their text).
+ */
+function compareMostRecentlyUpdated(
+	a: { id: string; updated_at: string | null },
+	b: { id: string; updated_at: string | null },
+): number {
+	if (a.updated_at !== b.updated_at) {
+		if (a.updated_at === null) return -1;
+		if (b.updated_at === null) return 1;
+		const byUpdate = Date.parse(b.updated_at) - Date.parse(a.updated_at);
+		if (byUpdate !== 0 && !Number.isNaN(byUpdate)) return byUpdate;
 	}
+	return compareUuids(a.id, b.id);
 }
 
 /** Each property's counted units: all of them, and the occupied ones. */

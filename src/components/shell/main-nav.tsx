@@ -11,6 +11,7 @@ import {
 	Home,
 	Inbox,
 	type LucideIcon,
+	Receipt,
 	Settings,
 	Users,
 	Wrench,
@@ -67,6 +68,10 @@ const coreItems: NavigationItem[] = [
 	// does not do (APPLY-06 disclaims it).
 	{ label: "Applications", href: "/applications", icon: Inbox },
 	{ label: "Maintenance", href: "/maintenance", icon: Wrench },
+	// Phase 66.4 (EXP-01, UI-18): FLAT for the same reason Documents is (below);
+	// beside Maintenance, where repair costs come from. `Receipt` is unused
+	// elsewhere in the shell.
+	{ label: "Expenses", href: "/expenses", icon: Receipt },
 	// Phase 65 (DOCS-01): deliberately FLAT — no `children`. A parent with
 	// children renders as a CollapsibleTrigger toggle button with NO <Link> at
 	// all, so giving Documents children would make /documents unreachable from
@@ -103,7 +108,7 @@ const analyticsItems: NavigationItem[] = [
 			{ label: "Income Statement", href: "/reports/income-statement" },
 			{ label: "Cash Flow", href: "/reports/cash-flow" },
 			{ label: "Balance Sheet", href: "/reports/balance-sheet" },
-			{ label: "Expenses", href: "/reports/expenses" },
+			{ label: "Expense Report", href: "/reports/expenses" },
 			{ label: "Tax Documents", href: "/reports/tax-documents" },
 			{ label: "Generate Reports", href: "/reports/generate" },
 			{ label: "Year-End", href: "/reports/year-end" },

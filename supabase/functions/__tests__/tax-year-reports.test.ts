@@ -38,10 +38,13 @@ import { sortExpenseCategoriesDesc } from "#components/reports/sections/year-end
 import { formatCurrency } from "#lib/utils/currency";
 import type { TaxDocumentsData } from "#types/financial-statements";
 import type { YearEndSummary } from "#types/reports";
+import { keysetAnswerTo, keysetPage } from "#test/mocks/paged-rpc";
+import { expenseCategoryLabel } from "../_shared/expense-categories";
 import type {
 	ReportCell,
 	RpcCall,
 } from "../_shared/financial-analytics-report";
+import { readAllPagesOrEnd } from "../_shared/read-all-pages";
 import {
 	buildTaxYearReport,
 	loadTaxYearSources,
@@ -64,7 +67,7 @@ const { mockRpc, mockDeletedProperties, USER_ID } = vi.hoisted(() => ({
 
 vi.mock("#lib/supabase/client", async () => {
 	const { pagedRpc } = await import("#test/mocks/paged-rpc");
-	/** `.from("properties").select().eq().eq().order().range()`, recorded. */
+	/** `.from("properties").select().eq().eq()[.gt()].order().limit()`, recorded. */
 	const from = (table: string) => {
 		const filters: Record<string, unknown> = { table };
 		const chain = {
@@ -76,8 +79,9 @@ vi.mock("#lib/supabase/client", async () => {
 				filters[column] = value;
 				return chain;
 			},
+			gt: () => chain,
 			order: () => chain,
-			range: () => Promise.resolve(mockDeletedProperties(filters)),
+			limit: () => Promise.resolve(mockDeletedProperties(filters)),
 		};
 		return chain;
 	};
@@ -94,7 +98,8 @@ const YEAR = 2024;
 /** The owner's local day both sides send as p_today. */
 const TODAY = "2026-12-01";
 
-type RpcAnswers = Record<string, { data: unknown; error: unknown }>;
+type RpcResult = { data: unknown; error: unknown };
+type RpcAnswers = Record<string, RpcResult>;
 
 /**
  * The owner's deleted property ids, which both sides read: the key their
@@ -118,10 +123,11 @@ function richAnswers(): RpcAnswers {
 		},
 		get_expense_summary: {
 			data: {
+				// Category slugs (66.4 D-27); a value that is not one prints Other.
 				categories: [
 					{ category: "=HYPERLINK(1)", amount: 120, percentage: 0.65 },
-					{ category: "Acme Plumbing", amount: 9000.5, percentage: 49.05 },
-					{ category: "roof_and_gutter", amount: 2000, percentage: 0.15 },
+					{ category: "mortgage_interest", amount: 9000.5, percentage: 49.05 },
+					{ category: "repairs", amount: 2000, percentage: 0.15 },
 				],
 				monthly_totals: [],
 				total_amount: 11120.5,
@@ -163,6 +169,9 @@ function answer(answers: RpcAnswers) {
 		return Promise.resolve(result);
 	};
 }
+
+/** The keyset arguments of a get_property_performance_analytics call. */
+const KEYSET_ARGS = ["p_keyset", "p_limit", "p_after_property_id"] as const;
 
 function queryClient(): QueryClient {
 	return new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -229,7 +238,7 @@ async function exported(
 	const load = await loadTaxYearSources(
 		(name, args) => {
 			calls.push({ name, args });
-			return answer(answers)(name, args);
+			return answer(answers)(name, args).then((r) => keysetAnswerTo(r, args));
 		},
 		reportType,
 		USER_ID,
@@ -245,9 +254,15 @@ async function exported(
 			if (!result) throw new Error("no deleted-property answer");
 			return Promise.resolve(result);
 		},
+		readAllPagesOrEnd,
 	);
 	if (!load.ok) throw new Error(`load failed on ${load.rpc}`);
-	const report = buildTaxYearReport(reportType, load.sources, YEAR);
+	const report = buildTaxYearReport(
+		reportType,
+		load.sources,
+		YEAR,
+		expenseCategoryLabel,
+	);
 	return {
 		rows: report.table.rows,
 		formats: report.table.formats,
@@ -260,8 +275,11 @@ async function exported(
 /** An amount as the pages print it (`formatCurrency`), back as a number. */
 const cents = (value: number) =>
 	Number(formatCurrency(value).replace(/[$,]/g, ""));
+/** A call as JSON with its arguments in name order, so the order sent is moot. */
+const callKey = (call: RpcCall) =>
+	JSON.stringify([call.name, Object.entries(call.args).sort()]);
 const distinct = (calls: readonly RpcCall[]) =>
-	[...new Set(calls.map((c) => JSON.stringify(c)))].sort();
+	[...new Set(calls.map(callKey))].sort();
 
 /** The year-end page's figures as rows, top to bottom. */
 function expectedYearEndRows(page: Screen): ReportCell[][] {
@@ -286,7 +304,7 @@ function expectedYearEndRows(page: Screen): ReportCell[][] {
 			cents(p.netIncome),
 		]),
 		...sortExpenseCategoriesDesc(s.expenseByCategory).map((c): ReportCell[] => [
-			"Expenses by Vendor",
+			"Expenses by Category",
 			c.category,
 			cents(c.amount),
 			null,
@@ -303,7 +321,7 @@ function expectedTaxRows(data: TaxDocumentsData): ReportCell[][] {
 		["Summary", "Operating Expenses", cents(data.totals.totalExpenses), null],
 		["Summary", "Net Income", cents(data.totals.netIncome), null],
 		...data.expenseCategories.map((c): ReportCell[] => [
-			"Expenses by Vendor",
+			"Expenses by Category",
 			c.category,
 			cents(c.amount),
 			Number(c.percentage.toFixed(1)),
@@ -521,35 +539,38 @@ describe("tax-year reports hold their pages' figures", () => {
 		});
 	});
 
-	it('names the expenses with no vendor once, never as the vendor "Other"', async () => {
-		// get_expense_summary puts an expense with no vendor under a NULL
-		// category (20261110123120); "Other" is a vendor the owner named so.
+	it("labels each category slug from the shared list, a non-slug as Other", async () => {
+		// get_expense_summary's categories are category slugs (66.4 D-27): both
+		// reports print the label, never the slug or a vendor's name.
 		const answers = richAnswers();
 		answers.get_expense_summary = {
 			data: {
 				categories: [
-					{ category: "Other", amount: 4000.25, percentage: 80 },
-					{ category: null, amount: 1000, percentage: 20 },
+					{ category: "mortgage_interest", amount: 1500, percentage: 75 },
+					{ category: "repairs", amount: 50, percentage: 2.5 },
+					{ category: "Acme Plumbing", amount: 450, percentage: 22.5 },
 				],
 				monthly_totals: [],
-				total_amount: 5000.25,
+				total_amount: 2000,
 			},
 			error: null,
 		};
 		const page = await screen(answers);
-		expect(page.yearEnd.expenseByCategory.map((c) => c.category)).toEqual([
-			"Other",
-			"No vendor recorded",
-		]);
+		const labels = ["Mortgage interest", "Repairs", "Other"];
 		expect(page.taxDocuments.expenseCategories.map((c) => c.category)).toEqual(
-			["Other", "No vendor recorded"],
+			labels,
 		);
+		expect(
+			[...page.yearEnd.expenseByCategory.map((c) => c.category)].sort(),
+		).toEqual([...labels].sort());
 		for (const type of [YEAR_END_REPORT_TYPE, TAX_DOCUMENTS_REPORT_TYPE]) {
 			const file = await exported(type, answers);
-			const items = file.rows.map((r) => r[1]);
-			expect(items, type).toContain("No vendor recorded");
-			expect(items, type).toContain("Other");
-			expect(items, type).not.toContain("");
+			const items = file.rows
+				.filter((r) => r[0] === "Expenses by Category")
+				.map((r) => r[1]);
+			expect([...items].sort(), type).toEqual([...labels].sort());
+			const text = JSON.stringify(file.rows);
+			expect(text, type).not.toMatch(/mortgage_interest|Acme Plumbing|Vendor/);
 		}
 	});
 
@@ -589,6 +610,7 @@ describe("tax-year reports hold their pages' figures", () => {
 				YEAR,
 				TODAY,
 				() => Promise.resolve({ data: [], error: null }),
+				readAllPagesOrEnd,
 			);
 			expect(load).toMatchObject({ ok: false, rpc });
 		}
@@ -602,6 +624,7 @@ describe("tax-year reports hold their pages' figures", () => {
 			YEAR,
 			TODAY,
 			() => Promise.resolve({ data: null, error: { message: "denied" } }),
+			readAllPagesOrEnd,
 		);
 		expect(load).toMatchObject({ ok: false, rpc: DELETED_READ });
 	});
@@ -615,6 +638,7 @@ describe("tax-year reports hold their pages' figures", () => {
 			YEAR,
 			TODAY,
 			read,
+			readAllPagesOrEnd,
 		);
 		expect(load.ok).toBe(true);
 		expect(read).not.toHaveBeenCalled();
@@ -635,7 +659,7 @@ describe("a property the owner deleted after the year", () => {
 		};
 		answers.get_expense_summary = {
 			data: {
-				categories: [{ category: "Acme Plumbing", amount: 11132.5, percentage: 100 }],
+				categories: [{ category: "repairs", amount: 11132.5, percentage: 100 }],
 				monthly_totals: [],
 				total_amount: 11132.5,
 			},
@@ -665,10 +689,11 @@ describe("a property the owner deleted after the year", () => {
 		const file = await exported(YEAR_END_REPORT_TYPE, withDeleted());
 		expect(distinct(file.calls)).toEqual(distinct(page.calls.yearEnd));
 		expect(file.rows).toEqual(expectedYearEndRows(page));
+		// By name, as both sides sort the keyset-paged rows.
 		expect(page.yearEnd.byProperty.map((p) => p.propertyName)).toEqual([
-			"Maple Court",
 			"Elm & Oak",
 			"Gamma Flats (deleted)",
+			"Maple Court",
 		]);
 		const sum = (pick: (p: YearEndSummary["byProperty"][number]) => number) =>
 			Math.round(
@@ -705,9 +730,8 @@ describe("a property the owner deleted after the year", () => {
 });
 
 describe("the year-end export's By Property table", () => {
-	it("holds every property past one page, as the page reads them", async () => {
-		const answers = richAnswers();
-		const rows = Array.from({ length: 1005 }, (_, at) => ({
+	function portfolio(count: number) {
+		return Array.from({ length: count }, (_, at) => ({
 			property_id: `p${String(at).padStart(4, "0")}`,
 			property_name: `Lot ${String(at).padStart(4, "0")}`,
 			occupancy_rate: 0,
@@ -716,35 +740,168 @@ describe("the year-end export's By Property table", () => {
 			net_income: 0,
 			timeframe: `${YEAR}-01-01/${YEAR}-12-31`,
 		}));
-		const pages: Array<{ from: number; to: number; order: readonly string[] }> =
-			[];
+	}
+
+	/**
+	 * Loads the year-end report over `rows`, a server that caps a request at
+	 * 1000 rows; `between` runs after each property page is read.
+	 */
+	async function byPropertyOver(
+		rows: Array<Record<string, unknown>>,
+		between: (pageIndex: number) => void = () => {},
+		deleted: RpcResult = { data: [], error: null },
+	) {
+		const pages: Array<Readonly<Record<string, unknown>>> = [];
+		const deletedPages: Array<{ afterId: string | null; limit: number }> = [];
 		const load = await loadTaxYearSources(
-			(name, args, page) => {
+			async (name, args) => {
 				if (name !== "get_property_performance_analytics") {
 					return answer(answers)(name, args);
 				}
-				if (!page) return Promise.resolve({ data: rows.slice(0, 100), error: null });
-				pages.push(page);
-				// A server that caps a request at 1000 rows.
-				return Promise.resolve({
-					data: rows.slice(page.from, Math.min(page.to + 1, page.from + 1000)),
-					error: null,
-				});
+				// Only the RPC's keyset arguments page it: a call without them
+				// is answered with a short table, which the tests would see.
+				if (args["p_keyset"] !== true) {
+					return { data: rows.slice(0, 100), error: null };
+				}
+				const keyset = Object.fromEntries(
+					KEYSET_ARGS.flatMap((key) =>
+						key in args ? [[key, args[key]]] : [],
+					),
+				);
+				pages.push(keyset);
+				const answer_ = keysetAnswerTo(
+					{ data: rows.map((row) => ({ ...row })), error: null },
+					{
+						...args,
+						p_limit: Math.min(Number(args["p_limit"] ?? 1000), 1000),
+					},
+				);
+				between(pages.length - 1);
+				return answer_;
 			},
 			YEAR_END_REPORT_TYPE,
 			USER_ID,
 			YEAR,
 			TODAY,
-			() => Promise.resolve({ data: [], error: null }),
+			async (page) => {
+				deletedPages.push(page);
+				return keysetPage(deleted, {
+					...(page.afterId === null
+						? {}
+						: { after: { column: "id", value: page.afterId } }),
+					order: "id",
+					limit: page.limit,
+				});
+			},
+			readAllPagesOrEnd,
 		);
 		if (!load.ok) throw new Error(`load failed on ${load.rpc}`);
-		const report = buildTaxYearReport(YEAR_END_REPORT_TYPE, load.sources, YEAR);
-		const byProperty = report.table.rows.filter((r) => r[0] === "By Property");
-		expect(byProperty).toHaveLength(1005);
-		expect(byProperty.at(-1)?.[1]).toBe("Lot 1004");
+		const report = buildTaxYearReport(
+			YEAR_END_REPORT_TYPE,
+			load.sources,
+			YEAR,
+			expenseCategoryLabel,
+		);
+		return {
+			names: report.table.rows
+				.filter((r) => r[0] === "By Property")
+				.map((r) => r[1]),
+			pages,
+			deletedPages,
+		};
+	}
+
+	const answers = richAnswers();
+
+	it("holds every property past one page, in keyset pages, by name", async () => {
+		const { names, pages } = await byPropertyOver(portfolio(1005));
+		expect(names).toHaveLength(1005);
+		expect(names.at(-1)).toBe("Lot 1004");
 		expect(pages).toEqual([
-			{ from: 0, to: 999, order: ["property_name", "property_id"] },
-			{ from: 1000, to: 1999, order: ["property_name", "property_id"] },
+			{ p_keyset: true, p_limit: 1000 },
+			{ p_keyset: true, p_limit: 1000, p_after_property_id: "p0999" },
 		]);
+	});
+
+	// 66.4-22 review cycle 4: offset pages over the name order moved a
+	// property renamed between two reads across the boundary, reading it
+	// twice or not at all. Keyset pages on property_id read each once.
+	it("reads a property renamed between two pages exactly once", async () => {
+		const rows = portfolio(1005);
+		const { names } = await byPropertyOver(rows, (pageIndex) => {
+			if (pageIndex !== 0) return;
+			const first = rows.find((r) => r.property_id === "p0000");
+			const last = rows.find((r) => r.property_id === "p1004");
+			if (first) first.property_name = "Zinnia Court";
+			if (last) last.property_name = "Aspen Row";
+		});
+		expect(names).toHaveLength(1005);
+		expect(new Set(names).size).toBe(1005);
+		expect(names[0]).toBe("Aspen Row");
+		expect(names).toContain("Lot 0000");
+	});
+
+	it("reads the deleted property ids in keyset pages on id", async () => {
+		const ids = Array.from({ length: 1001 }, (_, at) => ({
+			id: `d${String(at).padStart(4, "0")}`,
+		}));
+		const { deletedPages } = await byPropertyOver(portfolio(3), undefined, {
+			data: ids,
+			error: null,
+		});
+		expect(deletedPages).toEqual([
+			{ afterId: null, limit: 1000 },
+			{ afterId: "d0999", limit: 1000 },
+		]);
+	});
+
+	// 66.4-22 review cycle 15: a row without its key on a later page ended
+	// the read with that page alone, a short table read as the whole one.
+	it("fails the load on a row without its property id on a later page", async () => {
+		const first = portfolio(1000);
+		const load = await loadTaxYearSources(
+			async (name, args) => {
+				if (name !== "get_property_performance_analytics") {
+					return answer(answers)(name, args);
+				}
+				return args["p_after_property_id"] === undefined
+					? { data: first, error: null }
+					: {
+							data: [{ ...first[0], property_id: null }],
+							error: null,
+						};
+			},
+			YEAR_END_REPORT_TYPE,
+			USER_ID,
+			YEAR,
+			TODAY,
+			async () => ({ data: [], error: null }),
+			readAllPagesOrEnd,
+		);
+		expect(load).toMatchObject({
+			ok: false,
+			rpc: "get_property_performance_analytics",
+		});
+	});
+
+	it("fails the load on a property page out of id order, never a short table", async () => {
+		const load = await loadTaxYearSources(
+			async (name, args) => {
+				if (name !== "get_property_performance_analytics") {
+					return answer(answers)(name, args);
+				}
+				return { data: [...portfolio(2)].reverse(), error: null };
+			},
+			YEAR_END_REPORT_TYPE,
+			USER_ID,
+			YEAR,
+			TODAY,
+			async () => ({ data: [], error: null }),
+			readAllPagesOrEnd,
+		);
+		expect(load).toMatchObject({
+			ok: false,
+			rpc: "get_property_performance_analytics",
+		});
 	});
 });

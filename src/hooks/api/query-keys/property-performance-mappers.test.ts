@@ -21,7 +21,7 @@ const { mockRpc, unitsRead } = vi.hoisted(() => ({
 
 /**
  * `supabase.from("units")` as fetchCountedUnits reads it: every filter and
- * order is recorded, and the range resolves the rows (one short page).
+ * order is recorded, and the limit resolves the rows (one short keyset page).
  */
 function unitsFrom(table: string) {
 	if (table !== "units") throw new Error(`the page reads no table ${table}`);
@@ -38,12 +38,16 @@ function unitsFrom(table: string) {
 			unitsRead.calls.push(["neq", ...args]);
 			return chain;
 		},
+		gt: (...args: unknown[]) => {
+			unitsRead.calls.push(["gt", ...args]);
+			return chain;
+		},
 		order: (...args: unknown[]) => {
 			unitsRead.calls.push(["order", ...args]);
 			return chain;
 		},
-		range: (...args: unknown[]) => {
-			unitsRead.calls.push(["range", ...args]);
+		limit: (...args: unknown[]) => {
+			unitsRead.calls.push(["limit", ...args]);
 			return Promise.resolve({ data: [...unitsRead.rows], error: null });
 		},
 	};
@@ -232,14 +236,13 @@ describe("the property performance page's query", () => {
 		expect(unitsRead.calls).toEqual([
 			[
 				"select",
-				"property_id, unit_number, status, bedrooms, bathrooms, rent_amount, properties!inner(status)",
+				"id, updated_at, property_id, unit_number, status, bedrooms, bathrooms, rent_amount, properties!inner(status)",
 			],
 			["eq", "owner_user_id", "owner-1"],
 			["neq", "status", "inactive"],
 			["neq", "properties.status", "inactive"],
-			["order", "updated_at", { ascending: false }],
 			["order", "id"],
-			["range", 0, 999],
+			["limit", 1000],
 		]);
 		expect(data.metrics.totalUnits).toBe(5);
 		expect(data.metrics.occupiedUnits).toBe(2);
@@ -329,6 +332,8 @@ describe("the property performance page's query", () => {
 			p_user_id: "owner-1",
 			p_timeframe: "30d",
 			p_today: TODAY,
+			p_keyset: true,
+			p_limit: 1000,
 		});
 		expect(data.metrics.rentReceived).toBe(2670.75);
 		expect(data.metrics.rentReceivedWindow).toEqual({
@@ -363,8 +368,8 @@ describe("the property page's performance query", () => {
 		mockRpc.mockResolvedValue({ data: [row()], error: null });
 		const options = propertyQueries.performance("p1", TODAY);
 		expect(options.queryKey).toEqual([
-			...propertyQueries.detail("p1").queryKey,
-			"performance",
+			...propertyQueries.performances(),
+			"p1",
 			TODAY,
 		]);
 		const result = await new QueryClient().query(options);
@@ -402,6 +407,48 @@ describe("the property page's performance query", () => {
 			propertyQueries.performance("p1", TODAY),
 		);
 		expect(result).toBeNull();
+	});
+});
+
+// 66.4-22 review cycle 4: the units are read in keyset pages on id and
+// sorted after, most recently updated first (a unit never updated first, as
+// Postgres's `updated_at desc` puts NULLs), then by id.
+describe("the counted units' order", () => {
+	beforeEach(() => {
+		mockRpc.mockReset();
+		unitsRead.rows = [];
+		unitsRead.calls = [];
+	});
+
+	it("lists the most recently updated unit first, ties by id", async () => {
+		mockRpc.mockResolvedValue({ data: [row()], error: null });
+		unitsRead.rows = [
+			unit({
+				id: "u1",
+				unit_number: "old",
+				updated_at: "2026-01-01T00:00:00Z",
+			}),
+			unit({
+				id: "u2",
+				unit_number: "new",
+				updated_at: "2026-03-01T00:00:00Z",
+			}),
+			unit({ id: "u3", unit_number: "never", updated_at: null }),
+			unit({
+				id: "u4",
+				unit_number: "tie",
+				updated_at: "2026-01-01T00:00:00Z",
+			}),
+		];
+		const data = await new QueryClient().query(
+			analyticsQueries.propertyPerformancePageData(TODAY),
+		);
+		expect(data.units.map((u) => u.unit_number)).toEqual([
+			"never",
+			"new",
+			"old",
+			"tie",
+		]);
 	});
 });
 

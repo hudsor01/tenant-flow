@@ -93,6 +93,7 @@ const CORE = [
 	["Leases", "/leases"],
 	["Applications", "/applications"],
 	["Maintenance", "/maintenance"],
+	["Expenses", "/expenses"],
 	["Documents", "/documents"],
 ] as const;
 
@@ -106,7 +107,7 @@ const REPORTS_CHILDREN = [
 	["Income Statement", "/reports/income-statement"],
 	["Cash Flow", "/reports/cash-flow"],
 	["Balance Sheet", "/reports/balance-sheet"],
-	["Expenses", "/reports/expenses"],
+	["Expense Report", "/reports/expenses"],
 	["Tax Documents", "/reports/tax-documents"],
 	["Generate Reports", "/reports/generate"],
 	["Year-End", "/reports/year-end"],
@@ -126,7 +127,7 @@ describe("MainNav", () => {
 	});
 
 	describe("core navigation items", () => {
-		it("renders the seven core links in order with their hrefs", () => {
+		it("renders the eight core links in order with their hrefs", () => {
 			render(<NavHarness />);
 
 			const coreList = getList('ul[data-slot="sidebar-menu"]', 0);
@@ -145,6 +146,20 @@ describe("MainNav", () => {
 		// lose its one-click sidebar door. Both halves are required: the absence
 		// of the button alone would also pass against a sidebar that renders no
 		// Documents entry whatsoever.
+		// Phase 66.4 (UI-18): Expenses is flat for the same reason, beside
+		// Maintenance.
+		it("renders Expenses as a flat link, never as an expandable button", () => {
+			render(<NavHarness />);
+
+			expect(
+				screen.queryByRole("button", { name: /^expenses$/i }),
+			).not.toBeInTheDocument();
+			expect(screen.getByRole("link", { name: /^expenses$/i })).toHaveAttribute(
+				"href",
+				"/expenses",
+			);
+		});
+
 		it("renders Documents as a flat link, never as an expandable button", () => {
 			render(<NavHarness />);
 
@@ -233,7 +248,7 @@ describe("MainNav", () => {
 			const cashFlow = screen.getByRole("link", { name: "Cash Flow" });
 			expect(cashFlow).toHaveAttribute("aria-current", "page");
 			expect(cashFlow).toHaveAttribute("data-active", "true");
-			const expenses = screen.getByRole("link", { name: "Expenses" });
+			const expenses = screen.getByRole("link", { name: "Expense Report" });
 			expect(expenses).not.toHaveAttribute("aria-current");
 		});
 
@@ -285,10 +300,13 @@ describe("MainNav", () => {
 			rerender(<NavHarness />);
 
 			expect(getTrigger("Reports")).toHaveAttribute("aria-expanded", "true");
-			expect(screen.getByRole("link", { name: "Expenses" })).toHaveAttribute(
-				"aria-current",
-				"page",
-			);
+			expect(
+				screen.getByRole("link", { name: "Expense Report" }),
+			).toHaveAttribute("aria-current", "page");
+			// The Expenses page link shares the segment, not the page.
+			expect(
+				screen.getByRole("link", { name: "Expenses" }),
+			).not.toHaveAttribute("aria-current");
 		});
 	});
 
@@ -330,7 +348,7 @@ describe("MainNav", () => {
 			expect(hrefs).toHaveLength(
 				CORE.length + ANALYTICS_CHILDREN.length + REPORTS_CHILDREN.length + 2,
 			);
-			expect(hrefs).toHaveLength(19);
+			expect(hrefs).toHaveLength(20);
 			expect(
 				hrefs.filter(
 					(href) => href === "/documents" || href.startsWith("/documents/"),
