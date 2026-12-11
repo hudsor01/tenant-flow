@@ -171,9 +171,12 @@ export default function ExpensesPage() {
 	const toDay = toDate ? formatLocalYmd(toDate) : null;
 	// A range given backwards (from after to) filters the days between the
 	// two, and the effect below swaps them in the address bar.
+	// The picker shows the same range the list filters on.
 	const rangeReversed = fromDay !== null && toDay !== null && fromDay > toDay;
 	const from = rangeReversed ? toDay : fromDay;
 	const to = rangeReversed ? fromDay : toDay;
+	const rangeStart = rangeReversed ? toDate : fromDate;
+	const rangeEnd = rangeReversed ? fromDate : toDate;
 	const hasFilters =
 		propertyId !== null || category !== null || from !== null || to !== null;
 
@@ -415,7 +418,7 @@ export default function ExpensesPage() {
 									</SelectContent>
 								</Select>
 								<DateRangePicker
-									value={{ from: fromDate, to: toDate }}
+									value={{ from: rangeStart, to: rangeEnd }}
 									onChange={(range) => {
 										void setFromParam(
 											range.from ? formatLocalYmd(range.from) : null,

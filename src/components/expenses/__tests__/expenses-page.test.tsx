@@ -373,6 +373,26 @@ describe("ExpensesPage, filters", () => {
 		expect(mocks.url.get("to")).toBe("2026-12-01");
 	});
 
+	it("shows a range given backwards in the date picker as the list reads it", async () => {
+		mocks.url.set("from", "2026-12-01");
+		mocks.url.set("to", "2026-01-01");
+		// The address bar is not swapped yet (its write held): the picker
+		// still shows the range the list filters on.
+		const write = mocks.url.set.bind(mocks.url);
+		const held = vi
+			.spyOn(mocks.url, "set")
+			.mockImplementation((key, value) =>
+				key === "from" || key === "to" ? mocks.url : write(key, value),
+			);
+		renderPage();
+		await findCount();
+		expect(mocks.url.get("from")).toBe("2026-12-01");
+		held.mockRestore();
+		expect(
+			screen.getByRole("button", { name: /Filter by date range/ }),
+		).toHaveTextContent("Jan 1, 2026 – Dec 1, 2026");
+	});
+
 	it("writes the chosen property and category to the URL, and All clears them", async () => {
 		const user = userEvent.setup();
 		renderPage();
