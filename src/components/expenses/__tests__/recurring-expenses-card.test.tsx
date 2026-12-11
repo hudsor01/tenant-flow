@@ -484,6 +484,28 @@ describe("RecurringExpensesCard, edit", () => {
 		);
 	});
 
+	// 66.4-22 review cycle 15: an ended rule has no Edit either.
+	it("closes saying why once the rule ends", async () => {
+		const { Wrapper, queryClient } = createTestWrapper();
+		rtlRender(<RecurringExpensesCard onAddExpense={vi.fn()} />, {
+			wrapper: Wrapper,
+		});
+		const { user, menu } = await openActions("Mortgage interest");
+		await user.click(
+			within(menu).getByRole("menuitem", { name: "Edit recurring expense" }),
+		);
+		await screen.findByRole("dialog");
+
+		serveRules([
+			rawRule({ end_date: "2026-11-30", next_due_date: "2026-12-31" }),
+		]);
+		await queryClient.refetchQueries();
+		await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+		expect(mocks.toastInfo).toHaveBeenCalledExactlyOnceWith(
+			"This recurring expense ended, so it can't be edited.",
+		);
+	});
+
 	it("saves the edit through the update hook and closes", async () => {
 		renderCard();
 		const { user, menu } = await openActions("Mortgage interest");

@@ -184,17 +184,22 @@ export function RecurringExpensesCard({
 	const editingRule = editing
 		? (rules.find((rule) => rule.id === editing.id) ?? editing)
 		: null;
-	// A rule stopped meanwhile (another tab, or its property deleted) has no
-	// Edit: its dialog closes and says why, since the typed edits go with it.
-	const editedRuleStopped =
-		editOpen &&
-		editingRule !== null &&
-		recurrenceStatus(editingRule) === "stopped";
+	// Only a live rule has Edit. One stopped meanwhile (another tab, or its
+	// property deleted) or ended (past its last date: the nightly run, or a
+	// last date moved earlier in another tab) closes its dialog and says why,
+	// since the typed edits go with it. A save closes the dialog first, so
+	// the owner's own change of the last date never reads as this.
+	const editedRuleStatus =
+		editOpen && editingRule !== null ? recurrenceStatus(editingRule) : "live";
 	useEffect(() => {
-		if (!editedRuleStopped) return;
+		if (editedRuleStatus === "live") return;
 		setEditOpen(false);
-		toast.info("This recurring expense was stopped, so it can't be edited.");
-	}, [editedRuleStopped]);
+		toast.info(
+			editedRuleStatus === "stopped"
+				? "This recurring expense was stopped, so it can't be edited."
+				: "This recurring expense ended, so it can't be edited.",
+		);
+	}, [editedRuleStatus]);
 
 	return (
 		<Card>

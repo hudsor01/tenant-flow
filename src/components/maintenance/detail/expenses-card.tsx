@@ -3,6 +3,7 @@
 import { DollarSign, Plus } from "lucide-react";
 import { useState } from "react";
 import { ExpenseDialog } from "#components/expenses/expense-dialog";
+import { CardLoadState } from "#components/shared/card-load-state";
 import { Button } from "#components/ui/button";
 import {
 	Card,
@@ -17,7 +18,6 @@ import {
 	EmptyHeader,
 	EmptyMedia,
 } from "#components/ui/empty";
-import { Skeleton } from "#components/ui/skeleton";
 import type { ExpenseCardRow } from "#hooks/api/query-keys/expense-keys";
 import { formatDate } from "#lib/formatters/date";
 import { formatCurrency } from "#lib/utils/currency";
@@ -104,28 +104,13 @@ export function ExpensesCard({
 			</CardHeader>
 			<CardContent>
 				{expenses === undefined ? (
-					loadFailed ? (
-						<div className="flex flex-wrap items-center gap-3">
-							{/* Never a raw PostgREST string: handlePostgrestError logged it. */}
-							<p className="mb-0 text-sm text-muted-foreground">
-								Couldn't load expenses.
-							</p>
-							<Button
-								type="button"
-								variant="outline"
-								size="sm"
-								onClick={onRetry}
-							>
-								Try again
-							</Button>
-						</div>
-					) : (
-						<div className="space-y-3">
-							{[0, 1, 2].map((row) => (
-								<Skeleton key={row} className="h-14 w-full" />
-							))}
-						</div>
-					)
+					<CardLoadState
+						failed={loadFailed}
+						failedMessage="Couldn't load expenses."
+						onRetry={onRetry}
+						rowClassName="h-14"
+						className="space-y-3"
+					/>
 				) : expenses.length === 0 ? (
 					<Empty className="p-6 md:p-6">
 						<EmptyMedia variant="icon">

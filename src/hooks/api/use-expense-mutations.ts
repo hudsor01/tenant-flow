@@ -46,9 +46,11 @@
  */
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 import { createMutationCallbacks } from "#hooks/create-mutation-callbacks";
 import { useLocalToday } from "#hooks/use-local-today";
 import { formatDate } from "#lib/formatters/date";
+import { isPostgrestNotFound } from "#lib/postgrest-error-handler";
 import {
 	isExpenseDateRefusal,
 	isRecurrenceLastDateRefusal,
@@ -143,22 +145,37 @@ export function useCreateExpenseMutation() {
 	});
 }
 
+/** The toast when an edit reaches an expense deleted meanwhile. */
+const EDITED_EXPENSE_DELETED_COPY =
+	"This expense was deleted, so it can't be edited.";
+
 /**
  * Saves an expense's edits. A date already taken by another entry of the same
  * recurring expense, or past its rule's bound, is the form's to show on its
- * date field, not a toast (`expenseDateRefusal`).
+ * date field, not a toast (`expenseDateRefusal`). An expense deleted
+ * meanwhile (another tab) matches no row: that is said in its own toast, not
+ * reported as a failure, and the lists are read again, so it leaves them.
  */
 export function useUpdateExpenseMutation() {
 	const queryClient = useQueryClient();
+	const callbacks = createMutationCallbacks(queryClient, {
+		invalidate: expenseFanout(),
+		successMessage: "Changes saved",
+		errorContext: "Update expense",
+		inlineError: (error) =>
+			isExpenseDateRefusal(error) || isPostgrestNotFound(error),
+	});
 
 	return useMutation({
 		...expenseMutations.update(),
-		...createMutationCallbacks(queryClient, {
-			invalidate: expenseFanout(),
-			successMessage: "Changes saved",
-			errorContext: "Update expense",
-			inlineError: isExpenseDateRefusal,
-		}),
+		...callbacks,
+		onError: (error: Error) => {
+			callbacks.onError(error);
+			if (isPostgrestNotFound(error)) {
+				toast.info(EDITED_EXPENSE_DELETED_COPY);
+				void queryClient.invalidateQueries({ queryKey: expenseKeys.all });
+			}
+		},
 	});
 }
 

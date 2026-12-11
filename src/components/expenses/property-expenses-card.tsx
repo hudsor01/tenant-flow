@@ -16,6 +16,7 @@ import { Plus, Receipt } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { ExpenseDialog } from "#components/expenses/expense-dialog";
+import { CardLoadState } from "#components/shared/card-load-state";
 import { Button } from "#components/ui/button";
 import {
 	Card,
@@ -29,7 +30,6 @@ import {
 	EmptyHeader,
 	EmptyMedia,
 } from "#components/ui/empty";
-import { Skeleton } from "#components/ui/skeleton";
 import {
 	type ExpenseRow,
 	expenseQueries,
@@ -114,29 +114,17 @@ export function PropertyExpensesCard({
 				</div>
 			</CardHeader>
 			<CardContent>
-				{pending ? (
-					<div className="space-y-2">
-						{[0, 1, 2].map((row) => (
-							<Skeleton key={row} className="h-12 w-full" />
-						))}
-					</div>
-				) : expensesQuery.isError && expensesQuery.data === undefined ? (
-					<div className="flex flex-wrap items-center gap-3">
-						{/* Never a raw PostgREST string: handlePostgrestError logged it. */}
-						<p className="mb-0 text-sm text-muted-foreground">
-							Couldn't load expenses.
-						</p>
-						<Button
-							type="button"
-							variant="outline"
-							size="sm"
-							onClick={() => {
-								void expensesQuery.refetch();
-							}}
-						>
-							Try again
-						</Button>
-					</div>
+				{pending ||
+				(expensesQuery.isError && expensesQuery.data === undefined) ? (
+					<CardLoadState
+						failed={!pending}
+						failedMessage="Couldn't load expenses."
+						onRetry={() => {
+							void expensesQuery.refetch();
+						}}
+						rowClassName="h-12"
+						className="space-y-2"
+					/>
 				) : expenses.length === 0 ? (
 					<Empty className="p-6 md:p-6">
 						<EmptyMedia variant="icon">

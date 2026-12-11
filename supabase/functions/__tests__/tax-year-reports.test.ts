@@ -855,6 +855,35 @@ describe("the year-end export's By Property table", () => {
 		]);
 	});
 
+	// 66.4-22 review cycle 15: a row without its key on a later page ended
+	// the read with that page alone, a short table read as the whole one.
+	it("fails the load on a row without its property id on a later page", async () => {
+		const first = portfolio(1000);
+		const load = await loadTaxYearSources(
+			async (name, args) => {
+				if (name !== "get_property_performance_analytics") {
+					return answer(answers)(name, args);
+				}
+				return args["p_after_property_id"] === undefined
+					? { data: first, error: null }
+					: {
+							data: [{ ...first[0], property_id: null }],
+							error: null,
+						};
+			},
+			YEAR_END_REPORT_TYPE,
+			USER_ID,
+			YEAR,
+			TODAY,
+			async () => ({ data: [], error: null }),
+			readAllPagesOrEnd,
+		);
+		expect(load).toMatchObject({
+			ok: false,
+			rpc: "get_property_performance_analytics",
+		});
+	});
+
 	it("fails the load on a property page out of id order, never a short table", async () => {
 		const load = await loadTaxYearSources(
 			async (name, args) => {

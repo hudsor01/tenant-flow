@@ -24,6 +24,7 @@ const {
 	mockHandlePostgrestError,
 	mockToastSuccess,
 	mockToastError,
+	mockToastInfo,
 } = vi.hoisted(() => ({
 	mockFrom: vi.fn(),
 	mockRpc: vi.fn(),
@@ -32,6 +33,7 @@ const {
 	mockHandlePostgrestError: vi.fn(),
 	mockToastSuccess: vi.fn(),
 	mockToastError: vi.fn(),
+	mockToastInfo: vi.fn(),
 }));
 
 // Supabase client factory boundary — never reach into Supabase internals.
@@ -61,7 +63,11 @@ vi.mock("#lib/frontend-logger", () => ({
 }));
 
 vi.mock("sonner", () => ({
-	toast: { success: mockToastSuccess, error: mockToastError },
+	toast: {
+		success: mockToastSuccess,
+		error: mockToastError,
+		info: mockToastInfo,
+	},
 }));
 
 // Observed; each test makes it rethrow, as the real handler does after it
@@ -78,7 +84,7 @@ import {
 } from "#lib/validation/expense-refusals";
 import { createQueryChain } from "#test/mocks/supabase-query-mock";
 import { expectConsole } from "#test/utils/expect-console";
-import { EXPENSE_SELECT } from "../query-keys/expense-keys";
+import { EXPENSE_SELECT, expenseKeys } from "../query-keys/expense-keys";
 import {
 	useCreateExpenseMutation,
 	useCreateExpenseRecurrenceMutation,
@@ -539,12 +545,41 @@ describe("expense writes", () => {
 			expect(mockToastSuccess).not.toHaveBeenCalled();
 		});
 
-		it("toasts any other failure once", async () => {
-			const consoleError = expectConsole("error");
+		// 66.4-22 review cycle 15: deleted in another tab, the edit says so,
+		// reports no failure, and the lists drop the row.
+		it("says an expense deleted meanwhile can't be edited, and refreshes the lists", async () => {
 			const error = {
 				code: "PGRST116",
 				message: "JSON object requested, multiple (or no) rows returned",
 				details: "The result contains 0 rows",
+				hint: null,
+			};
+			mockFrom.mockReturnValue(createQueryChain({ data: null, error }));
+			const { result, queryClient } = renderWithClient(() =>
+				useUpdateExpenseMutation(),
+			);
+			const invalidate = vi.spyOn(queryClient, "invalidateQueries");
+
+			await expect(
+				result.current.mutateAsync({ ...FORM_VALUES, id: EXPENSE }),
+			).rejects.toBe(error);
+			await waitFor(() =>
+				expect(mockToastInfo).toHaveBeenCalledExactlyOnceWith(
+					"This expense was deleted, so it can't be edited.",
+				),
+			);
+			expect(mockToastError).not.toHaveBeenCalled();
+			expect(invalidate).toHaveBeenCalledWith(
+				expect.objectContaining({ queryKey: expenseKeys.all }),
+			);
+		});
+
+		it("toasts any other failure once", async () => {
+			const consoleError = expectConsole("error");
+			const error = {
+				code: "42501",
+				message: "permission denied for table expenses",
+				details: null,
 				hint: null,
 			};
 			mockFrom.mockReturnValue(createQueryChain({ data: null, error }));
@@ -574,12 +609,34 @@ describe("expense writes", () => {
 				status: "inactive",
 			});
 			expect(chain.eq).toHaveBeenCalledWith("id", EXPENSE);
-			// An expense already deleted is no delete (66.4-22 review cycle 13).
+			// An expense already deleted is not written (66.4-22 review cycle 13).
 			expect(chain.neq).toHaveBeenCalledWith("status", "inactive");
-			expect(chain.single).toHaveBeenCalled();
+			expect(chain.maybeSingle).toHaveBeenCalled();
 			expect(chain.delete).not.toHaveBeenCalled();
 			await waitFor(() =>
 				expect(mockToastSuccess).toHaveBeenCalledWith("Expense deleted"),
+			);
+		});
+
+		// 66.4-22 review cycle 15: deleted in another tab, it is gone either
+		// way; the delete is done and the lists drop it.
+		it("counts an expense already deleted as deleted, and refreshes the lists", async () => {
+			const chain = createQueryChain({ data: null, error: null });
+			mockFrom.mockReturnValue(chain);
+			const { result, queryClient } = renderWithClient(() =>
+				useDeleteExpenseMutation(),
+			);
+			const invalidate = vi.spyOn(queryClient, "invalidateQueries");
+
+			await result.current.mutateAsync(EXPENSE);
+
+			expect(chain.maybeSingle).toHaveBeenCalled();
+			expect(mockHandlePostgrestError).not.toHaveBeenCalled();
+			await waitFor(() =>
+				expect(mockToastSuccess).toHaveBeenCalledWith("Expense deleted"),
+			);
+			expect(invalidate).toHaveBeenCalledWith(
+				expect.objectContaining({ queryKey: expenseKeys.all }),
 			);
 		});
 

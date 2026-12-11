@@ -1,7 +1,6 @@
 import { Calendar, CheckCircle, Clock, Receipt, UserCheck } from "lucide-react";
-import { Button } from "#components/ui/button";
+import { CardLoadState } from "#components/shared/card-load-state";
 import { Card, CardContent, CardHeader, CardTitle } from "#components/ui/card";
-import { Skeleton } from "#components/ui/skeleton";
 import { formatTimelineTime } from "#lib/formatters/timeline-time";
 import type { TimelineEvent } from "#types/sections/maintenance";
 
@@ -43,28 +42,13 @@ export function TimelineCard({
 			</CardHeader>
 			<CardContent>
 				{timeline === undefined ? (
-					loadFailed ? (
-						<div className="flex flex-wrap items-center gap-3">
-							{/* Never a raw PostgREST string: handlePostgrestError logged it. */}
-							<p className="mb-0 text-sm text-muted-foreground">
-								Couldn't load the timeline.
-							</p>
-							<Button
-								type="button"
-								variant="outline"
-								size="sm"
-								onClick={onRetry}
-							>
-								Try again
-							</Button>
-						</div>
-					) : (
-						<div className="space-y-4">
-							{[0, 1, 2].map((row) => (
-								<Skeleton key={row} className="h-10 w-full" />
-							))}
-						</div>
-					)
+					<CardLoadState
+						failed={loadFailed}
+						failedMessage="Couldn't load the timeline."
+						onRetry={onRetry}
+						rowClassName="h-10"
+						className="space-y-4"
+					/>
 				) : timeline.length === 0 ? (
 					<p className="mb-0 text-sm text-muted-foreground">No activity yet</p>
 				) : (

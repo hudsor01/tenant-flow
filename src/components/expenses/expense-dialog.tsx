@@ -63,6 +63,7 @@ import { parseLocalYmd } from "#lib/formatters/date";
 import { formatUnitLabel } from "#lib/formatters/unit-label";
 import { useAppForm } from "#lib/forms/form-hook";
 import { createLogger } from "#lib/frontend-logger";
+import { isPostgrestNotFound } from "#lib/postgrest-error-handler";
 import { expenseDateRefusal } from "#lib/validation/expense-refusals";
 import {
 	type EntryDateBound,
@@ -443,6 +444,13 @@ function ExpenseForm({
 					logger.info("Save expense refused on its date", {
 						reason: refusal.reason,
 					});
+					return;
+				}
+				// An expense deleted meanwhile (another tab): the hook said so
+				// and refreshes the list; there is nothing left to edit.
+				if (isPostgrestNotFound(error)) {
+					logger.info("Edit reached a deleted expense");
+					onClose();
 					return;
 				}
 				logger.error("Save expense failed", {

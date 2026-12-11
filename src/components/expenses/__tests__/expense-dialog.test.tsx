@@ -945,6 +945,28 @@ describe("ExpenseDialog, edit", () => {
 		expect(screen.queryByText("Maple Court, Unit 4B.")).toBeNull();
 	});
 
+	// 66.4-22 review cycle 15: deleted in another tab, there is nothing to
+	// edit; the hook said so in its toast, and the dialog closes.
+	it("closes when the expense was deleted meanwhile, reporting no failure", async () => {
+		const user = userEvent.setup();
+		mocks.updateExpense.mockRejectedValue({
+			code: "PGRST116",
+			message: "JSON object requested, multiple (or no) rows returned",
+			details: "The result contains 0 rows",
+			hint: null,
+		});
+		const { onOpenChange } = renderEdit(row());
+
+		await user.type(screen.getByLabelText("Payee (optional)"), "x");
+		await user.click(screen.getByRole("button", { name: "Save changes" }));
+
+		await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
+		expect(mocks.logError).not.toHaveBeenCalled();
+		expect(mocks.logInfo).toHaveBeenCalledWith(
+			"Edit reached a deleted expense",
+		);
+	});
+
 	// 66.4-22 review cycle 4: the dialog re-parsed values its validator had
 	// passed and returned silently when that parse failed (nothing saved,
 	// logged or toasted). The validator is now its one check: the values go

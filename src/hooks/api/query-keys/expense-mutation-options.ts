@@ -194,7 +194,11 @@ export const expenseMutations = {
 			},
 		}),
 
-	/** Soft deletes an expense (`status = 'inactive'`). */
+	/**
+	 * Soft deletes an expense (`status = 'inactive'`). One already deleted
+	 * (another tab) is left as it is, and the delete is done: the hook's
+	 * refresh drops it from the list.
+	 */
 	softDelete: () =>
 		mutationOptions<void, Error, string>({
 			mutationKey: mutationKeys.expenses.delete,
@@ -206,10 +210,10 @@ export const expenseMutations = {
 					.from("expenses")
 					.update({ status: "inactive" })
 					.eq("id", id)
-					// Already deleted: no row matches, and the delete fails.
+					// Already deleted: no row matches, and nothing is written.
 					.neq("status", "inactive")
 					.select("id")
-					.single();
+					.maybeSingle();
 				if (error) handlePostgrestError(error, "expenses");
 			},
 		}),

@@ -71,7 +71,6 @@ import type {
 } from "./financial-analytics-report.ts";
 import type { readAllPagesOrEnd } from "./read-all-pages.ts";
 
-/** PostgREST's max-rows: one request reads at most this many rows. */
 /**
  * The rows one keyset page of get_property_performance_analytics asks for
  * (`propertyPerformancePageArgs`). A pager reading those pages takes it as
@@ -148,9 +147,10 @@ export type Pager = typeof readAllPagesOrEnd;
  * 4): offset pages over the name order repeated or skipped a row when a
  * property was renamed, added or deleted between two page reads. The rows
  * come back in `key` order; the caller sorts them for the screen. The first
- * error ends the read with it. A payload that is not an array, or a row
- * without a string `key`, ends the read with that payload, so the table's
- * own check refuses it; a page out of `key` order fails the read.
+ * error ends the read with it. A payload that is not an array ends the read
+ * with that payload, so the table's own check refuses it. A row without a
+ * string `key`, on any page, fails the read: the pages before it never stand
+ * in for the whole table. A page out of `key` order fails the read.
  */
 async function readEveryRow(
 	pager: Pager,
@@ -174,7 +174,11 @@ async function readEveryRow(
 			const keyed: { id: string; row: unknown }[] = [];
 			for (const row of rows) {
 				const id = asRecord(row)?.[key];
-				if (typeof id !== "string") return { end: { data: rows, error: null } };
+				if (typeof id !== "string") {
+					return {
+						end: { data: null, error: new Error(`A row has no ${key}`) },
+					};
+				}
 				keyed.push({ id, row });
 			}
 			return { rows: keyed };
