@@ -24,7 +24,6 @@ import {
 } from "./query-keys/maintenance-keys";
 import type { MaintenanceDetailRow } from "./query-keys/maintenance-mappers";
 import { ownerDashboardKeys } from "./query-keys/owner-dashboard-keys";
-import { usageKeys } from "./query-keys/usage-keys";
 import { expenseFanout } from "./use-expense-mutations";
 
 /** Variables for update mutation including optional optimistic locking version */
@@ -120,9 +119,9 @@ function requestQueryKeys(id: string): ReadonlyArray<readonly unknown[]> {
  * documents rows of the request and of its expenses in the same transaction
  * (66.4-22 review cycle 8), so every document list and the vault
  * (`documentQueries.all()`) refresh as well. Each dropped document and photo
- * queues its file, and the storage-cleanup function removes the files within
- * minutes; the storage usage (`usageKeys.storage()`) counts files, so it
- * shows the freed space once they are gone. The detail page and the table's
+ * queues its file for the storage-cleanup run (every 10 minutes), so the
+ * storage usage is not refreshed here: it still counts the queued files, and
+ * its next read after the run (staleTime 1 minute) shows the freed space. The detail page and the table's
  * row action both delete through this hook.
  */
 export function useDeleteMaintenanceRequest() {
@@ -137,7 +136,6 @@ export function useDeleteMaintenanceRequest() {
 				maintenanceQueries.stats().queryKey,
 				ownerDashboardKeys.all,
 				documentQueries.all(),
-				usageKeys.storage(),
 				...expenseFanout(),
 			],
 			successMessage: "Request deleted",

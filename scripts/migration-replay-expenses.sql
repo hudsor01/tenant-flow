@@ -60,6 +60,8 @@
 --      object's owner, and the claim's sweep keeps a queued path only for a
 --      live row of that owner (any live row when the owner is unknown, and a
 --      live documents row with no owner).
+--   M15 _storage_cleanup_caller_waits.sql: the invoker waits 150 s for a
+--      run (its wall-clock limit), so it never hangs up before the settle.
 -- (M12 _property_performance_keyset.sql is driven by
 -- scripts/migration-replay-property-performance.sql, not here.)
 --
@@ -3145,7 +3147,8 @@ end
 $$;
 
 -- -----------------------------------------------------------------------------
--- M11, the invoker (as pg_cron runs it). pg_net only queues a request in
+-- M11, the invoker (as pg_cron runs it; M15 sets its 150 s timeout). pg_net
+-- only queues a request in
 -- net.http_request_queue, which its worker reads after commit; this
 -- transaction rolls back, so nothing is sent.
 -- -----------------------------------------------------------------------------
@@ -3172,7 +3175,7 @@ begin
   select coalesce(bool_and(r.headers->>'Authorization' = 'Bearer ' || v_secret
                            and r.method = 'POST'
                            and r.url = 'http://127.0.0.1:9/functions/v1/storage-cleanup'
-                           and r.timeout_milliseconds = 5000), false)
+                           and r.timeout_milliseconds = 150000), false)
   into v_auth_ok
   from (select * from net.http_request_queue order by id desc limit 1) r;
 

@@ -341,7 +341,8 @@ jobs:
           # _storage_cleanup_parking (a row is parked only by the settle that
           # records its tenth failed attempt, never by a lost claim; the queue
           # records each object's owner, and a live row keeps a queued file
-          # only when it is that owner's).
+          # only when it is that owner's) and M15 _storage_cleanup_caller_waits
+          # (the invoker waits 150 s for a run, its wall-clock limit).
           # M12 _property_performance_keyset is the property-performance
           # step's. The fixture seeds properties, units, tenants and a
           # maintenance request for each of the seeded owners A and B (so it

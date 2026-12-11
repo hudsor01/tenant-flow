@@ -28,7 +28,7 @@ vi.mock("#lib/supabase/get-cached-user", () => ({
 	getCachedUser: mockGetCachedUser,
 }));
 
-import { usageKeys, usageQueries } from "../usage-keys";
+import { usageQueries } from "../usage-keys";
 
 beforeEach(() => {
 	vi.clearAllMocks();
@@ -39,11 +39,14 @@ afterEach(() => {
 	vi.resetAllMocks();
 });
 
-describe("usageKeys", () => {
+describe("usage query keys", () => {
 	it("derives stable esign/storage keys from the usage root", () => {
-		expect(usageKeys.all).toEqual(["usage"]);
-		expect(usageKeys.esign()).toEqual(["usage", "esign", "current-month"]);
-		expect(usageKeys.storage()).toEqual(["usage", "storage"]);
+		expect(usageQueries.esign().queryKey).toEqual([
+			"usage",
+			"esign",
+			"current-month",
+		]);
+		expect(usageQueries.storage().queryKey).toEqual(["usage", "storage"]);
 	});
 });
 

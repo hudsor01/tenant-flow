@@ -583,8 +583,17 @@ function ExpenseForm({
 							<form.AppField
 								name="property_id"
 								listeners={{
-									// UI-10: another property's units are not this one's.
-									onChange: () => form.setFieldValue("unit_id", null),
+									// UI-10: another property's units are not this one's. Back
+									// on the saved property, its saved unit is chosen again.
+									onChange: ({ value }) => {
+										const saved = form.options.defaultValues;
+										form.setFieldValue(
+											"unit_id",
+											saved !== undefined && value === saved.property_id
+												? saved.unit_id
+												: null,
+										);
+									},
 								}}
 							>
 								{() => (

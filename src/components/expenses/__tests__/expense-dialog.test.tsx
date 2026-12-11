@@ -732,6 +732,34 @@ describe("ExpenseDialog, edit", () => {
 		return { onOpenChange };
 	}
 
+	// 66.4-22 review cycle 16: leaving the saved property and coming back
+	// cleared the saved unit, and a save made the cost whole-property.
+	it("chooses the saved unit again when the saved property is picked again", async () => {
+		const user = userEvent.setup();
+		renderEdit(row());
+		await waitFor(() =>
+			expect(screen.getByRole("combobox", { name: "Property" })).toBeEnabled(),
+		);
+
+		await choose("Property", "Oak Terrace");
+		expect(
+			screen.getByRole("combobox", { name: "Unit" }),
+		).not.toHaveTextContent("Unit 4B");
+		await choose("Property", "Maple Court");
+		await waitFor(() =>
+			expect(screen.getByRole("combobox", { name: "Unit" })).toHaveTextContent(
+				"Unit 4B",
+			),
+		);
+		await user.click(screen.getByRole("button", { name: "Save changes" }));
+
+		await waitFor(() =>
+			expect(mocks.updateExpense).toHaveBeenCalledWith(
+				expect.objectContaining({ property_id: PROPERTY_A, unit_id: UNIT_A1 }),
+			),
+		);
+	});
+
 	it("prefills the row and shows its receipts under a separator", async () => {
 		renderEdit(row());
 
