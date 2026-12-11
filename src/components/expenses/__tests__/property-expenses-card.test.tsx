@@ -1,7 +1,7 @@
 /**
  * 66.4 EXP-01, UI-SPEC S5 (UI-16): a property's Expenses card.
  *
- * Pins the query (this property, the 5 newest, from the first row), the
+ * Pins the query (this property, the 5 latest-dated, from the first row), the
  * loading, error and empty states, each row's two lines and amount, the
  * View all expenses link to the filtered /expenses page, and that Add expense
  * opens the shared dialog with this property locked.
@@ -121,7 +121,7 @@ describe("PropertyExpensesCard, header", () => {
 			screen.getByRole("heading", { level: 2, name: "Expenses" }),
 		).toBeInTheDocument();
 		expect(
-			screen.getByText("The 5 most recent expenses on this property."),
+			screen.getByText("The 5 latest-dated expenses on this property."),
 		).toBeInTheDocument();
 		await screen.findByRole("list");
 	});
@@ -178,7 +178,7 @@ describe("PropertyExpensesCard, header", () => {
 });
 
 describe("PropertyExpensesCard, query", () => {
-	it("reads this property's 5 newest expenses, excluding deleted ones", async () => {
+	it("reads this property's 5 latest-dated expenses, excluding deleted ones", async () => {
 		renderCard();
 		await screen.findByRole("list");
 

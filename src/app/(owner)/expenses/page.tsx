@@ -8,7 +8,7 @@
  * - Tabs and filters are nuqs state (UI-02, UI-03), so property detail's
  *   "View all expenses" lands filtered (`?property=<id>`) and a reload keeps
  *   both. Filters replace history: Back leaves the page, not each tweak.
- * - The list is filtered on the server, newest first, with the exact count
+ * - The list is filtered on the server, latest date first, with the exact count
  *   of every match (never `rows.length`), and stops at 1000 with a note.
  * - Add and edit open the one ExpenseDialog (UI-05); delete asks first and
  *   soft-deletes (UI-21). There are no totals here: they belong to the
@@ -467,7 +467,7 @@ export default function ExpensesPage() {
 						</CardHeader>
 						{total > rows.length ? (
 							<p className="mb-0 px-6 text-xs text-muted-foreground">
-								{`Showing the ${formatNumber(POSTGREST_MAX_ROWS)} most recent of ${formatNumber(total)} ${pluralNoun(total, "expense")}. Narrow the dates to see older ones.`}
+								{`Showing the ${formatNumber(POSTGREST_MAX_ROWS)} latest-dated of ${formatNumber(total)} ${pluralNoun(total, "expense")}. Narrow the dates to see earlier ones.`}
 							</p>
 						) : null}
 						<CardContent className="px-0">

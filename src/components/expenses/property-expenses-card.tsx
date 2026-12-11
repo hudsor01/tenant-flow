@@ -1,12 +1,13 @@
 "use client";
 
 /**
- * A property's Expenses card (66.4 EXP-01, UI-SPEC S5, UI-16): the 5 most
- * recent expenses on the property, Add expense with the property locked, and
+ * A property's Expenses card (66.4 EXP-01, UI-SPEC S5, UI-16): the 5
+ * latest-dated expenses on the property (an expense dated ahead of today
+ * included), Add expense with the property locked, and
  * View all expenses, which opens /expenses filtered to this property.
  *
  * The list reads the server-filtered expense factory, so the 5 rows are the
- * newest of every expense on the property (repairs, recurring entries and
+ * latest-dated of every expense on the property (repairs, recurring entries and
  * one-off costs alike), whatever the owner has recorded elsewhere. The expense
  * write's fan-out refreshes it after a save.
  */
@@ -40,7 +41,7 @@ import { formatCurrency } from "#lib/utils/currency";
 import type { Property } from "#types/core";
 import { expenseCategoryLabel } from "../../../supabase/functions/_shared/expense-categories";
 
-/** How many of the property's newest expenses the card lists (UI-16). */
+/** How many of the property's latest-dated expenses the card lists (UI-16). */
 const RECENT_EXPENSES_LIMIT = 5;
 
 interface PropertyExpensesCardProps {
@@ -71,7 +72,7 @@ export function PropertyExpensesCard({
 			propertyId,
 			limit: RECENT_EXPENSES_LIMIT,
 			offset: 0,
-			// The card lists the 5 newest and never prints a total.
+			// The card lists the 5 latest-dated and never prints a total.
 			withTotal: false,
 		}),
 	);
@@ -93,7 +94,7 @@ export function PropertyExpensesCard({
 						Expenses
 					</h2>
 					<CardDescription>
-						The 5 most recent expenses on this property.
+						The 5 latest-dated expenses on this property.
 					</CardDescription>
 				</div>
 				<div className="flex flex-wrap items-center gap-2">

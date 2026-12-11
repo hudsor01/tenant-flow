@@ -210,8 +210,8 @@ export const expenseQueries = {
 		}),
 
 	/**
-	 * The /expenses list and a property's recent expenses, filtered on the
-	 * server (D-22): newest first, bounded by `.range()`. With `withTotal`
+	 * The /expenses list and a property's latest-dated expenses, filtered on
+	 * the server (D-22): latest date first, bounded by `.range()`. With `withTotal`
 	 * (the default) `total` is the exact count of every matching row (never
 	 * `rows.length`); without it no count runs and `total` is null. Every
 	 * option is in the key, so a counted and an uncounted read never share a

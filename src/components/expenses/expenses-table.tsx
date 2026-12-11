@@ -4,10 +4,10 @@
  * The /expenses list (66.4 EXP-01, UI-SPEC S1, UI-04): the virtualized flex
  * table the tenants and leases lists use. An owner's expenses grow without
  * bound (every repair, bill and recurring entry), so only the rows in view
- * are in the DOM; the page fetches at most 1000, newest first, and says when
+ * are in the DOM; the page fetches at most 1000, latest date first, and says when
  * there are more.
  *
- * No sorting, selection or paging: the server's order (newest first) is the
+ * No sorting, selection or paging: the server's order (latest date first) is the
  * order, and the page's filters narrow it.
  */
 

@@ -42,7 +42,7 @@ interface PropertyDetailsProps {
  * - Property header with name, address, inline metadata
  * - Edit/Delete actions in header
  * - Units section (card for single-unit, table for multi-unit)
- * - Expenses card (the 5 most recent, Add expense)
+ * - Expenses card (the 5 latest-dated, Add expense)
  * - Property images gallery
  */
 const logger = createLogger({ component: "PropertyDetails" });

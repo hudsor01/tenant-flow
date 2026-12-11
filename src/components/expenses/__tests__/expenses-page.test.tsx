@@ -323,7 +323,7 @@ describe("ExpensesPage, header and tabs", () => {
 });
 
 describe("ExpensesPage, filters", () => {
-	it("sends every URL filter to the server, newest first, capped at 1000", async () => {
+	it("sends every URL filter to the server, latest date first, capped at 1000", async () => {
 		renderPage({
 			property: PROPERTY,
 			category: "insurance",
@@ -453,7 +453,7 @@ describe("ExpensesPage, the list", () => {
 		expect(await findCount()).toHaveTextContent("1,500 expenses");
 		expect(
 			screen.getByText(
-				"Showing the 1,000 most recent of 1,500 expenses. Narrow the dates to see older ones.",
+				"Showing the 1,000 latest-dated of 1,500 expenses. Narrow the dates to see earlier ones.",
 			),
 		).toBeInTheDocument();
 	});
@@ -461,7 +461,7 @@ describe("ExpensesPage, the list", () => {
 	it("shows no cap note when every match is listed", async () => {
 		renderPage();
 		await findCount();
-		expect(screen.queryByText(/most recent of/)).not.toBeInTheDocument();
+		expect(screen.queryByText(/latest-dated of/)).not.toBeInTheDocument();
 	});
 
 	it("lists the rows in the virtualized table", async () => {
