@@ -83,14 +83,10 @@ import { expensesTabParser, toExpensesTab } from "#lib/routes/page-tab-param";
 import { formatCurrency, formatNumber } from "#lib/utils/currency";
 import { uuidSchema } from "#lib/validation/common";
 import { isExpenseCategory } from "../../../../supabase/functions/_shared/expense-categories";
+import { POSTGREST_MAX_ROWS } from "../../../../supabase/functions/_shared/read-all-pages";
 import { propertyReportName } from "../../../../supabase/functions/_shared/tax-year-reports";
 
 const logger = createLogger({ component: "ExpensesPage" });
-
-// Fetch bound for the list: PostgREST's max_rows, past which it truncates
-// silently. The count is exact, so past the cap the page says how many there
-// are and asks for narrower dates (UI-SPEC S1).
-const EXPENSES_FETCH_CAP = 1000;
 
 // The Selects' "no filter" value. A property id is a UUID, and the module
 // check below keeps it out of the category slugs, so `?category=all` and a
@@ -262,7 +258,7 @@ export default function ExpensesPage() {
 			category,
 			from,
 			to,
-			limit: EXPENSES_FETCH_CAP,
+			limit: POSTGREST_MAX_ROWS,
 			offset: 0,
 		}),
 		enabled: activeTab === "expenses",
@@ -471,7 +467,7 @@ export default function ExpensesPage() {
 						</CardHeader>
 						{total > rows.length ? (
 							<p className="mb-0 px-6 text-xs text-muted-foreground">
-								{`Showing the ${formatNumber(EXPENSES_FETCH_CAP)} most recent of ${formatNumber(total)} ${pluralNoun(total, "expense")}. Narrow the dates to see older ones.`}
+								{`Showing the ${formatNumber(POSTGREST_MAX_ROWS)} most recent of ${formatNumber(total)} ${pluralNoun(total, "expense")}. Narrow the dates to see older ones.`}
 							</p>
 						) : null}
 						<CardContent className="px-0">
