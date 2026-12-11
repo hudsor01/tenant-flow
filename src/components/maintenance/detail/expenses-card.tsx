@@ -22,6 +22,7 @@ import type { ExpenseCardRow } from "#hooks/api/query-keys/expense-keys";
 import { formatDate } from "#lib/formatters/date";
 import { formatCurrency } from "#lib/utils/currency";
 import { expenseCategoryLabel } from "../../../../supabase/functions/_shared/expense-categories";
+import { expensesTotal } from "./maintenance-utils";
 
 interface ExpensesCardProps {
 	maintenanceId: string;
@@ -55,10 +56,7 @@ export function ExpensesCard({
 	onRetry,
 }: ExpensesCardProps) {
 	const [dialogOpen, setDialogOpen] = useState(false);
-	const totalExpenses = (expenses ?? []).reduce(
-		(sum, e) => sum + (e.amount ?? 0),
-		0,
-	);
+	const totalExpenses = expensesTotal(expenses ?? []);
 
 	return (
 		<Card>

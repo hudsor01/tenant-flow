@@ -223,6 +223,16 @@ export function maintenancePriorityLabel(priority: string): string {
 }
 
 /**
+ * A request's expenses summed, in dollars: the Expenses card's total and the
+ * work order's (66.4-22 review cycle 25: each summed the rows itself).
+ */
+export function expensesTotal(
+	expenses: readonly { amount: number | null }[],
+): number {
+	return expenses.reduce((sum, e) => sum + (e.amount ?? 0), 0);
+}
+
+/**
  * A request's spend to date, as get_maintenance_analytics counts total_cost
  * (20261110123122): its expenses (the query already leaves out soft-deleted
  * ones) dated through `today` (YYYY-MM-DD); one dated ahead is not spent yet.
@@ -232,9 +242,9 @@ export function spendToDate(
 	expenses: readonly { amount: number | null; expense_date: string | null }[],
 	today: string,
 ): number {
-	return expenses
-		.filter((e) => e.expense_date !== null && e.expense_date <= today)
-		.reduce((sum, e) => sum + (e.amount ?? 0), 0);
+	return expensesTotal(
+		expenses.filter((e) => e.expense_date !== null && e.expense_date <= today),
+	);
 }
 
 /** A tel: link for a phone number as typed: its digits and a leading +. */

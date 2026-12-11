@@ -35,6 +35,7 @@ import { ContactRow } from "./contact-row";
 import { ExpensesCard } from "./expenses-card";
 import { MaintenanceHeaderCard } from "./maintenance-header-card";
 import {
+	expensesTotal,
 	generateTimeline,
 	mailtoHref,
 	spendToDate,
@@ -134,7 +135,7 @@ function MaintenanceDetailsContent({ id }: MaintenanceDetailsProps) {
 	const timelineLoadFailed =
 		(expensesData === undefined && expensesQuery.isError) ||
 		(statusChanges === undefined && statusHistoryQuery.isError);
-	const totalExpenses = expenses.reduce((sum, e) => sum + (e.amount ?? 0), 0);
+	const totalExpenses = expensesTotal(expenses);
 	// The work order lists every expense, so its total is totalExpenses; the
 	// header shows the spend to date, as the analytics count it.
 	const spentToDate = spendToDate(expenses, formatLocalYmd(new Date()));

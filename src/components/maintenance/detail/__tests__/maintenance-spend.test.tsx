@@ -12,7 +12,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { ExpenseCardRow } from "#hooks/api/query-keys/expense-keys";
 import { ExpensesCard } from "../expenses-card";
 import { MaintenanceHeaderCard } from "../maintenance-header-card";
-import { spendToDate } from "../maintenance-utils";
+import { expensesTotal, spendToDate } from "../maintenance-utils";
 
 vi.mock("../schedule-dialog", () => ({
 	ScheduleDialog: () => <button type="button">Schedule</button>,
@@ -32,6 +32,35 @@ describe("spendToDate", () => {
 				"2026-11-02",
 			),
 		).toBe(250.5);
+	});
+});
+
+// 66.4-22 review cycle 25: the Expenses card and the work order each summed
+// the rows; both read this one total.
+describe("expensesTotal", () => {
+	it("sums every expense, a future-dated one and a missing amount included", () => {
+		expect(
+			expensesTotal([
+				{ amount: 200 },
+				{ amount: 50.5 },
+				{ amount: null },
+				{ amount: 77 },
+			]),
+		).toBe(327.5);
+		expect(expensesTotal([])).toBe(0);
+	});
+
+	it("is what the card and the work order total with", async () => {
+		const { readFileSync } = await import("node:fs");
+		const dir = "src/components/maintenance/detail/";
+		for (const file of [
+			"expenses-card.tsx",
+			"maintenance-details.client.tsx",
+		]) {
+			const source = readFileSync(dir + file, "utf8");
+			expect(source, file).toContain("const totalExpenses = expensesTotal(");
+			expect(source, file).not.toMatch(/\.reduce\(/);
+		}
 	});
 });
 
