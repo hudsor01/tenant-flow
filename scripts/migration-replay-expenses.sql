@@ -62,6 +62,13 @@
 --      live documents row with no owner).
 --   M15 _storage_cleanup_caller_waits.sql: the invoker waits 150 s for a
 --      run (its wall-clock limit), so it never hangs up before the settle.
+--   M16 _storage_cleanup_attempts_at_settle.sql: a claim counts no attempt
+--      (it takes rows by attempts, then last_attempt_at, never claimed
+--      first, then id); the settle adds one per recorded failure and parks
+--      on the tenth; the invoker goes back to a 5 s timeout.
+--   M17 _expense_series_through_today.sql: get_expense_summary's monthly
+--      series and calculate_monthly_metrics count no expense dated after the
+--      owner's day.
 -- (M12 _property_performance_keyset.sql is driven by
 -- scripts/migration-replay-property-performance.sql, not here.)
 --
@@ -155,9 +162,10 @@
 --     ownerless object of B's (queued with B as its owner) and one naming an
 --     ownerless object whose path does not parse (queued, owner unknown);
 --     the owner every M11 delete queued; as service_role, claims and settles
---     of a queue holding a row at 9 attempts (claimed, then its failure
+--     of a queue holding a row at 9 attempts (claimed, then its tenth failure
 --     settled: parked, counted once), a row at 10 whose last claim was lost
---     (claimed again, twice, never parked), a parked row (never claimed), a
+--     (claimed again, twice, never parked, its attempts unchanged by the
+--     claims: M16), a parked row (never claimed), a
 --     fresh row (its failure settled: not parked) and a parked row a live
 --     document names again (dropped by the sweep); as postgres, the invoker
 --     with only parked rows queued (no request), then after the documented
@@ -165,10 +173,13 @@
 --     claimed again); as service_role, a claim over queued paths owner A's,
 --     owner B's and server-written live documents, leases and photos name,
 --     with the queued owner B, A or unknown;
+--   - M16: as service_role, a claim of one over two never-failed rows, the
+--     lower id claimed before: the row never claimed is taken;
 --   - as postgres: EXECUTE for PUBLIC, anon, authenticated and service_role
 --     on every new function;
 --   - the readers: as A, each reader before and after one whole-property,
---     one same-unit and one other-property expense.
+--     one same-unit and one other-property expense; then (M17) the monthly
+--     series before and after an expense dated today and one dated tomorrow.
 -- It prints ONE line of JSON. scripts/migration-replay-assertions.ts
 -- (assertExpenses) holds the expected outcome of every case; keep the two in
 -- step.
@@ -3147,7 +3158,7 @@ end
 $$;
 
 -- -----------------------------------------------------------------------------
--- M11, the invoker (as pg_cron runs it; M15 sets its 150 s timeout). pg_net
+-- M11, the invoker (as pg_cron runs it; M16 sets its 5 s timeout). pg_net
 -- only queues a request in
 -- net.http_request_queue, which its worker reads after commit; this
 -- transaction rolls back, so nothing is sent.
@@ -3175,7 +3186,7 @@ begin
   select coalesce(bool_and(r.headers->>'Authorization' = 'Bearer ' || v_secret
                            and r.method = 'POST'
                            and r.url = 'http://127.0.0.1:9/functions/v1/storage-cleanup'
-                           and r.timeout_milliseconds = 150000), false)
+                           and r.timeout_milliseconds = 5000), false)
   into v_auth_ok
   from (select * from net.http_request_queue order by id desc limit 1) r;
 
@@ -3196,12 +3207,14 @@ $$;
 
 -- -----------------------------------------------------------------------------
 -- M14 _storage_cleanup_parking.sql, parking (as storage-cleanup calls the
--- claim and the settle, service_role). The settle that records a failure on a
--- row's tenth attempt or later parks it; a claim never does, so a run that
--- dies between its claim and its settle parks nothing.
+-- claim and the settle, service_role). The settle that records a row's tenth
+-- failure or a later one parks it; a claim never does, and since M16 a claim
+-- counts no attempt either, so a run that dies between its claim and its
+-- settle parks nothing and spends nothing.
 -- -----------------------------------------------------------------------------
--- A clean queue holding: a row at 9 attempts (its next claim is its tenth), a
--- row at 10 whose last claim was lost (never settled, not parked), a row
+-- A clean queue holding: a row at 9 attempts (its next recorded failure is
+-- its tenth), a row at 10 whose last claim was lost (never settled, not
+-- parked), a row
 -- parked earlier, a fresh row, and a parked row whose path a live document
 -- names again (the sweep drops it all the same). All are due.
 create temp table replay_storage_cap (round text, object_path text)
@@ -3290,6 +3303,46 @@ insert into replay_expenses values ('storage-parking', jsonb_build_object(
                   where parked_at is not null and last_error = 'boom'),
   'live_parked_left', (select count(*) from public.storage_object_deletions
                        where object_path like 'property/%/storage-keep.pdf')));
+
+-- -----------------------------------------------------------------------------
+-- M16, the claim's order (as storage-cleanup calls it, service_role). Two rows
+-- with no recorded failure: the lower id was claimed 10 minutes ago and its
+-- run ended before its settle; the higher id was never claimed. A claim of
+-- one takes the row never claimed, so a row whose runs keep ending moves
+-- behind the rows not yet tried.
+-- -----------------------------------------------------------------------------
+do $$
+begin
+  -- The parking case's unparked rows were claimed a moment ago (not due), so
+  -- only these two are claimable.
+  insert into public.storage_object_deletions (bucket_id, object_path, attempts, last_attempt_at)
+  values
+    ('tenant-documents', 'order/claimed-before.pdf', 0, now() - interval '10 minutes'),
+    ('tenant-documents', 'order/never-claimed.pdf', 0, null);
+end
+$$;
+
+set local role service_role;
+
+do $$
+begin
+  insert into replay_storage_cap
+  select 'order', c.object_path from public.claim_storage_object_deletions(1) c;
+end
+$$;
+
+reset role;
+
+do $$
+begin
+  insert into replay_expenses values ('storage-claim-order', jsonb_build_object(
+    'claimed', (select string_agg(object_path, ',') from replay_storage_cap where round = 'order'),
+    'attempts_after_claim', (select string_agg(q.attempts::text, ',' order by q.object_path)
+                             from public.storage_object_deletions q
+                             where q.object_path like 'order/%')));
+  delete from public.storage_object_deletions where object_path like 'order/%';
+end
+$$;
 
 -- -----------------------------------------------------------------------------
 -- M14, the invoker over parked rows (as pg_cron runs it; nothing is sent, as
@@ -3627,6 +3680,53 @@ begin
       'state', SQLSTATE, 'summary_total', null, 'summary_insurance', null, 'summary_utilities', null,
       'overview_total', null, 'monthly', null, 'property_pa1', null, 'maintenance_total', null,
       'maintenance_delta', null, 'lease_expenses', null, 'lease_rows', null));
+  end;
+end
+$$;
+
+reset role;
+
+-- -----------------------------------------------------------------------------
+-- M17, the monthly series through today (as A). An expense dated today counts
+-- in this month's figures; one dated tomorrow counts nowhere yet, whichever
+-- month tomorrow is in. On a month's last day tomorrow is next month, which
+-- no series reaches anyway: the case then proves the today row only.
+-- -----------------------------------------------------------------------------
+select set_config('request.jwt.claims', json_build_object('sub', :'owner_a', 'role', 'authenticated')::text, true) as ignored \gset
+set local role authenticated;
+
+do $$
+declare
+  v_owner uuid := current_setting('replay.owner_a')::uuid;
+  v_pa1   constant uuid := 'e4000000-0000-4000-8001-00000000a001';
+  v_s0 jsonb; v_s1 jsonb;
+  v_m0 jsonb; v_m1 jsonb;
+begin
+  begin
+    v_s0 := public.get_expense_summary(v_owner, null, null, current_date);
+    v_m0 := public.calculate_monthly_metrics(v_owner, current_date);
+
+    insert into public.expenses (owner_user_id, property_id, unit_id, category, amount, expense_date, vendor_name)
+    values
+      (v_owner, v_pa1, null, 'supplies',  40, current_date,     'Series Today Co'),
+      (v_owner, v_pa1, null, 'supplies', 900, current_date + 1, 'Series Tomorrow Co');
+
+    v_s1 := public.get_expense_summary(v_owner, null, null, current_date);
+    v_m1 := public.calculate_monthly_metrics(v_owner, current_date);
+
+    insert into replay_expenses values ('readers-future', jsonb_build_object(
+      'state', '00000',
+      'summary_total',
+        (v_s1->>'total_amount')::numeric - (v_s0->>'total_amount')::numeric,
+      'summary_series',
+        (select coalesce(sum((m->>'amount')::numeric), 0) from jsonb_array_elements(v_s1->'monthly_totals') m)
+        - (select coalesce(sum((m->>'amount')::numeric), 0) from jsonb_array_elements(v_s0->'monthly_totals') m),
+      'metrics_series',
+        (select coalesce(sum((m->>'expenses')::numeric), 0) from jsonb_array_elements(v_m1) m)
+        - (select coalesce(sum((m->>'expenses')::numeric), 0) from jsonb_array_elements(v_m0) m)));
+  exception when others then
+    insert into replay_expenses values ('readers-future', jsonb_build_object(
+      'state', SQLSTATE, 'summary_total', null, 'summary_series', null, 'metrics_series', null));
   end;
 end
 $$;

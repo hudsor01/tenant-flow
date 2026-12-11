@@ -4106,7 +4106,7 @@ const REPLAYED_EXPENSES: Readonly<Record<string, unknown>> = {
 		state: "00000",
 		done_gone: true,
 		failed_kept: true,
-		failed_attempts: 1,
+		failed_attempts: 2,
 		parked: 0,
 		failed_parked_at_is_null: true,
 		failed_error: "boom",
@@ -4130,7 +4130,7 @@ const REPLAYED_EXPENSES: Readonly<Record<string, unknown>> = {
 		nine_parked: true,
 		fresh_parked: false,
 		second_paths: "cap/fresh.jpg,cap/lost.pdf",
-		lost_attempts: 12,
+		lost_attempts: 10,
 		lost_parked: false,
 		nine_second_claims: 0,
 		parked_claims: 0,
@@ -4142,7 +4142,11 @@ const REPLAYED_EXPENSES: Readonly<Record<string, unknown>> = {
 		parked_only_requests: 0,
 		retry_requests: 1,
 		retry_claimed: "cap/parked.pdf",
-		retry_attempts: 1,
+		retry_attempts: 0,
+	},
+	"storage-claim-order": {
+		claimed: "order/never-claimed.pdf",
+		attempts_after_claim: "0,0",
 	},
 	"storage-claim-owner": {
 		claimed: 3,
@@ -4184,6 +4188,12 @@ const REPLAYED_EXPENSES: Readonly<Record<string, unknown>> = {
 		maintenance_delta: 0,
 		lease_expenses: 75,
 		lease_rows: 1,
+	},
+	"readers-future": {
+		state: "00000",
+		summary_total: 40,
+		summary_series: 40,
+		metrics_series: 40,
 	},
 };
 
@@ -4490,7 +4500,6 @@ describe("assertExpenses", () => {
 					settle_parked: null,
 					nine_parked: false,
 					second_paths: "cap/fresh.jpg",
-					lost_attempts: 10,
 					lost_parked: true,
 					parked_claims: 1,
 				}),
@@ -4510,9 +4519,6 @@ describe("assertExpenses", () => {
 			"storage-parking.lost_parked: expected false, got true",
 		);
 		expect(result.message).toContain(
-			"storage-parking.lost_attempts: expected 12, got 10",
-		);
-		expect(result.message).toContain(
 			"storage-parking.parked_claims: expected 0, got 1",
 		);
 		expect(result.message).toContain(
@@ -4520,6 +4526,74 @@ describe("assertExpenses", () => {
 		);
 		expect(result.message).toContain("_storage_cleanup_parking");
 		expect(result.message).toContain("_storage_cleanup_caller_waits");
+	});
+
+	it("fails when a claim counts an attempt or takes a row its lost run claimed first (M16)", () => {
+		const result = assertExpenses(
+			expensesLine({
+				// M14's claim: attempts + 1 on every claim, order by attempts, id.
+				"storage-settle": expensesCase("storage-settle", {
+					failed_attempts: 1,
+				}),
+				"storage-parking": expensesCase("storage-parking", {
+					lost_attempts: 12,
+				}),
+				"storage-claim-order": expensesCase("storage-claim-order", {
+					claimed: "order/claimed-before.pdf",
+					attempts_after_claim: "1,0",
+				}),
+				"storage-invoke-parked": expensesCase("storage-invoke-parked", {
+					retry_attempts: 1,
+				}),
+			}),
+		);
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain(
+			"storage-settle.failed_attempts: expected 2, got 1",
+		);
+		expect(result.message).toContain(
+			"storage-parking.lost_attempts: expected 10, got 12",
+		);
+		expect(result.message).toContain(
+			'storage-claim-order.claimed: expected "order/never-claimed.pdf", got "order/claimed-before.pdf"',
+		);
+		expect(result.message).toContain(
+			'storage-claim-order.attempts_after_claim: expected "0,0", got "1,0"',
+		);
+		expect(result.message).toContain(
+			"storage-invoke-parked.retry_attempts: expected 0, got 1",
+		);
+		expect(result.message).toContain("_storage_cleanup_attempts_at_settle");
+	});
+
+	it("fails when a monthly series counts an expense dated after today (M17)", () => {
+		const result = assertExpenses(
+			expensesLine({
+				// The bodies before M17: this month read whole.
+				"readers-future": expensesCase("readers-future", {
+					summary_series: 940,
+					metrics_series: 940,
+				}),
+			}),
+		);
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain(
+			"readers-future.summary_series: expected 40, got 940",
+		);
+		expect(result.message).toContain(
+			"readers-future.metrics_series: expected 40, got 940",
+		);
+		expect(result.message).toContain("_expense_series_through_today");
+	});
+
+	it("fails when a case's payload is missing (M16, M17)", () => {
+		const replayed = JSON.parse(expensesLine()) as Record<string, unknown>;
+		delete replayed["storage-claim-order"];
+		delete replayed["readers-future"];
+		const result = assertExpenses(JSON.stringify(replayed));
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain("storage-claim-order");
+		expect(result.message).toContain("readers-future");
 	});
 
 	it("fails when another owner's live row keeps a queued file, or the queue drops the object's owner (M14)", () => {

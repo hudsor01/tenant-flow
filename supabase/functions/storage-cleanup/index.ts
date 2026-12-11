@@ -22,12 +22,15 @@
 // than CLAIM_LIMIT rows, after MAX_ROUNDS rounds, or once TIME_BUDGET_MS has
 // passed. It answers with counts only.
 //
-// Parking is decided at the settle (migration *_storage_cleanup_parking):
-// the settle that records a failure on a row's tenth attempt or later parks
-// it (parked_at), keeps it in the queue with its error, never claimed again
-// until a person clears parked_at, and returns how many rows it parked. A run
-// that stops between its claim and its settle parks nothing: the claimed rows
-// are claimed again by a later run. Each settle's parked count is reported to
+// Attempts and parking are the settle's (migrations *_storage_cleanup_parking
+// and *_storage_cleanup_attempts_at_settle): a claim only leases its rows for
+// 5 minutes; each failure a settle records is an attempt, and the settle that
+// records a row's tenth parks it (parked_at), keeps it in the queue with its
+// error, never claimed again until a person clears parked_at, and returns how
+// many rows it parked. A run that stops between its claim and its settle (an
+// error answered 500, its caller hanging up, the wall-clock limit) parks
+// nothing and spends no attempt: the claimed rows are claimed again by a
+// later run. Each settle's parked count is reported to
 // Sentry once, by bucket and count (action storage_cleanup_parked), and every
 // unsafe name each time it is claimed (action storage_cleanup_unsafe_path);
 // neither report carries a path.
@@ -250,7 +253,7 @@ export async function handleRequest(
 				// (blank, a dot segment, a leading or doubled "/", a control
 				// character) is never sent. It is settled failed with its error, reported,
 				// sinks below every other row (attempts order) and is parked by
-				// the settle of its tenth attempt, for a person to look at.
+				// the settle of its tenth failure, for a person to look at.
 				const group: ClaimedRow[] = [];
 				const unsafeRows: ClaimedRow[] = [];
 				for (const row of claimedGroup) {

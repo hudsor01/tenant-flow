@@ -572,7 +572,7 @@ const EXPENSES_LINE = JSON.stringify({
 		state: "00000",
 		done_gone: true,
 		failed_kept: true,
-		failed_attempts: 1,
+		failed_attempts: 2,
 		parked: 0,
 		failed_parked_at_is_null: true,
 		failed_error: "boom",
@@ -596,7 +596,7 @@ const EXPENSES_LINE = JSON.stringify({
 		nine_parked: true,
 		fresh_parked: false,
 		second_paths: "cap/fresh.jpg,cap/lost.pdf",
-		lost_attempts: 12,
+		lost_attempts: 10,
 		lost_parked: false,
 		nine_second_claims: 0,
 		parked_claims: 0,
@@ -608,7 +608,11 @@ const EXPENSES_LINE = JSON.stringify({
 		parked_only_requests: 0,
 		retry_requests: 1,
 		retry_claimed: "cap/parked.pdf",
-		retry_attempts: 1,
+		retry_attempts: 0,
+	},
+	"storage-claim-order": {
+		claimed: "order/never-claimed.pdf",
+		attempts_after_claim: "0,0",
 	},
 	"storage-claim-owner": {
 		claimed: 3,
@@ -650,6 +654,12 @@ const EXPENSES_LINE = JSON.stringify({
 		maintenance_delta: 0,
 		lease_expenses: 75,
 		lease_rows: 1,
+	},
+	"readers-future": {
+		state: "00000",
+		summary_total: 40,
+		summary_series: 40,
+		metrics_series: 40,
 	},
 });
 
