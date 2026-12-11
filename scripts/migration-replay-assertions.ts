@@ -3582,7 +3582,7 @@ export function assertExpenses(raw: string): AssertionResult {
 	if (expensesMismatches.length > 0) {
 		return {
 			ok: false,
-			message: `the expense migrations do not behave as phase 66.4 requires (_expenses_any_property_cost, _expense_recurrences, _expense_receipts, _expense_readers, _expense_rule_safety, _expense_lifecycle_safety, _expense_invariants, _expense_entry_date_guard, _expense_recurrence_bounds, _expense_refusal_hints, _storage_cleanup_queue, _storage_cleanup_attempt_cap, _storage_cleanup_parking). EXPECTED_EXPENSES in scripts/migration-replay-assertions.ts gives each case's outcome; fix the migration (or, if the fixture changed, both files together), not this check.\n${expensesMismatches.join("\n")}`,
+			message: `the expense migrations do not behave as phase 66.4 requires (_expenses_any_property_cost, _expense_recurrences, _expense_receipts, _expense_readers, _expense_rule_safety, _expense_lifecycle_safety, _expense_invariants, _expense_entry_date_guard, _expense_recurrence_bounds, _expense_refusal_hints, _storage_cleanup_queue, _storage_cleanup_attempt_cap, _storage_cleanup_parking, _storage_cleanup_caller_waits). EXPECTED_EXPENSES in scripts/migration-replay-assertions.ts gives each case's outcome; fix the migration (or, if the fixture changed, both files together), not this check.\n${expensesMismatches.join("\n")}`,
 		};
 	}
 	return {

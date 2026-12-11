@@ -4519,6 +4519,7 @@ describe("assertExpenses", () => {
 			"storage-invoke-parked.parked_only_requests: expected 0, got 1",
 		);
 		expect(result.message).toContain("_storage_cleanup_parking");
+		expect(result.message).toContain("_storage_cleanup_caller_waits");
 	});
 
 	it("fails when another owner's live row keeps a queued file, or the queue drops the object's owner (M14)", () => {
