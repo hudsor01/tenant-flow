@@ -145,14 +145,6 @@ export function useCreateExpenseMutation() {
 }
 
 /**
- * Saves an expense's edits. A date already taken by another entry of the same
- * recurring expense, or past its rule's bound, is the form's to show on its
- * date field, not a toast (`expenseDateRefusal`). An expense deleted
- * meanwhile (another tab) matches no row: that is said in its own toast, not
- * reported as a failure, and every expense reader is read again
- * (`expenseFanout`), so it leaves the lists and the figures.
- */
-/**
  * An edit that matched no row: the expense was deleted meanwhile. The
  * update's `goneError`, and what its form checks to close.
  */
@@ -160,6 +152,14 @@ export function isExpenseEditGone(error: unknown): boolean {
 	return isPostgrestNotFound(error);
 }
 
+/**
+ * Saves an expense's edits. A date already taken by another entry of the same
+ * recurring expense, or past its rule's bound, is the form's to show on its
+ * date field, not a toast (`expenseDateRefusal`). An expense deleted
+ * meanwhile (another tab) matches no row: that is said in its own toast, not
+ * reported as a failure, and every expense reader is read again
+ * (`expenseFanout`), so it leaves the lists and the figures.
+ */
 export function useUpdateExpenseMutation() {
 	const queryClient = useQueryClient();
 

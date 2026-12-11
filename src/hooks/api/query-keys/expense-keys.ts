@@ -168,8 +168,9 @@ function mapExpenseRows(data: unknown[] | null): ExpenseRow[] {
 export const expenseQueries = {
 	/**
 	 * Every active expense, newest first (the Expense Report's table, search
-	 * and CSV), so nothing past PostgREST's max_rows is dropped while the stat
-	 * cards (get_expense_summary) count every row. `readAllPages` reads it in
+	 * and CSV), so nothing past PostgREST's max_rows is dropped (the report's
+	 * stat cards are the year to date, from get_expense_summary, and are
+	 * labelled so). `readAllPages` reads it in
 	 * keyset pages on id, one after another, then the rows are sorted newest
 	 * first (`compareExpensesNewestFirst`). A row that exists for the whole
 	 * read is in it exactly once, whatever the owner adds, edits or deletes
