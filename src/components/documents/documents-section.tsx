@@ -21,6 +21,13 @@ import {
 } from "#components/ui/card";
 import { ConfirmDialog } from "#components/ui/confirm-dialog";
 import {
+	Empty,
+	EmptyContent,
+	EmptyDescription,
+	EmptyHeader,
+	EmptyMedia,
+} from "#components/ui/empty";
+import {
 	Select,
 	SelectContent,
 	SelectItem,
@@ -420,19 +427,25 @@ export function DocumentsSection({
 			</Button>
 		</div>
 	) : docCount === 0 ? (
-		<div className="text-center py-8 text-muted-foreground">
-			<FileText className="size-8 mx-auto mb-2 opacity-50" />
-			<p className="mb-3">{copy.emptyText}</p>
-			<Button
-				size="sm"
-				variant="outline"
-				onClick={() => fileInputRef.current?.click()}
-				disabled={isUploading}
-			>
-				<Plus className="size-4 mr-2" />
-				{copy.emptyButton}
-			</Button>
-		</div>
+		<Empty className="p-6 md:p-6">
+			<EmptyMedia variant="icon">
+				<FileText aria-hidden="true" />
+			</EmptyMedia>
+			<EmptyHeader>
+				<EmptyDescription className="mb-0">{copy.emptyText}</EmptyDescription>
+			</EmptyHeader>
+			<EmptyContent>
+				<Button
+					size="sm"
+					variant="outline"
+					onClick={() => fileInputRef.current?.click()}
+					disabled={isUploading}
+				>
+					<Plus className="size-4 mr-2" />
+					{copy.emptyButton}
+				</Button>
+			</EmptyContent>
+		</Empty>
 	) : (
 		<>
 			{isTruncated && (

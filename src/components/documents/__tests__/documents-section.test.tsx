@@ -661,6 +661,19 @@ describe("DocumentsSection", () => {
 	});
 
 	describe("expense receipts (S3, UI-07)", () => {
+		// 66.4-22 review cycle 25: the list's empty state is the Empty
+		// primitive (CLAUDE.md), as on the sibling expense cards.
+		it("shows the empty state in the Empty primitive, its upload inside it", () => {
+			mockUseQuery.mockReturnValue(emptyList());
+			const { container } = renderSection("expense");
+			const empty = container.querySelector('[data-slot="empty"]');
+			expect(empty).not.toBeNull();
+			expect(empty).toHaveTextContent("No receipts attached");
+			expect(empty).toContainElement(
+				screen.getByRole("button", { name: "Upload a receipt" }),
+			);
+		});
+
 		it("shows the receipt copy for entityType expense", () => {
 			mockUseQuery.mockReturnValue(emptyList());
 			renderSection("expense");
