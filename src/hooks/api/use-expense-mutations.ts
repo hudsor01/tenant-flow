@@ -46,7 +46,6 @@
  */
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
 import { createMutationCallbacks } from "#hooks/create-mutation-callbacks";
 import { useLocalToday } from "#hooks/use-local-today";
 import { formatDate } from "#lib/formatters/date";
@@ -145,10 +144,6 @@ export function useCreateExpenseMutation() {
 	});
 }
 
-/** The toast when an edit reaches an expense deleted meanwhile. */
-const EDITED_EXPENSE_DELETED_COPY =
-	"This expense was deleted, so it can't be edited.";
-
 /**
  * Saves an expense's edits. A date already taken by another entry of the same
  * recurring expense, or past its rule's bound, is the form's to show on its
@@ -159,27 +154,19 @@ const EDITED_EXPENSE_DELETED_COPY =
  */
 export function useUpdateExpenseMutation() {
 	const queryClient = useQueryClient();
-	const callbacks = createMutationCallbacks(queryClient, {
-		invalidate: expenseFanout(),
-		successMessage: "Changes saved",
-		errorContext: "Update expense",
-		inlineError: (error) =>
-			isExpenseDateRefusal(error) || isPostgrestNotFound(error),
-	});
 
 	return useMutation({
 		...expenseMutations.update(),
-		...callbacks,
-		onError: (error: Error) => {
-			callbacks.onError(error);
-			if (isPostgrestNotFound(error)) {
-				toast.info(EDITED_EXPENSE_DELETED_COPY);
-				// Deleted in another tab: this tab's figures still count it.
-				for (const queryKey of expenseFanout()) {
-					void queryClient.invalidateQueries({ queryKey });
-				}
-			}
-		},
+		...createMutationCallbacks(queryClient, {
+			invalidate: expenseFanout(),
+			successMessage: "Changes saved",
+			errorContext: "Update expense",
+			inlineError: isExpenseDateRefusal,
+			goneError: {
+				when: isPostgrestNotFound,
+				notice: "This expense was deleted, so it can't be edited.",
+			},
+		}),
 	});
 }
 

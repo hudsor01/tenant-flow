@@ -204,6 +204,17 @@ export interface MutationCallbackConfig<
 	 * either.
 	 */
 	inlineError?: (error: unknown) => boolean;
+	/**
+	 * An error that means the entity is gone (an edit that matched no row
+	 * because another tab deleted it): the write is moot, not a failure.
+	 * When `when` returns true nothing is toasted as an error or reported;
+	 * `notice` is shown as an info toast, the outcome is logged as info, and
+	 * `invalidate` runs as it does on success (on settle in optimistic mode),
+	 * so the row leaves every reader. A mutationFn that reports through
+	 * `handlePostgrestError` leaves a no-row error uncaptured already
+	 * (`isPostgrestNotFound`).
+	 */
+	goneError?: { when: (error: unknown) => boolean; notice: string };
 }
 
 /** Return type when optimistic config is provided (Tier 3) */
@@ -226,7 +237,7 @@ interface OptimisticCallbacks<TData, TVariables, TContext> {
 /** Return type for standard callbacks (Tier 1 / Tier 2) */
 interface StandardCallbacks<TData, TVariables> {
 	onSuccess: (data: TData, variables: TVariables) => void;
-	onError: (error: unknown) => void;
+	onError: (error: unknown, variables: TVariables) => void;
 }
 
 /**
@@ -275,6 +286,16 @@ export function createMutationCallbacks<
 		} else {
 			toast.success(message);
 		}
+	};
+
+	/** Shows a `goneError` as what it is, and says whether it was one. */
+	const settleGone = (error: unknown): boolean => {
+		if (!config.goneError?.when(error)) return false;
+		logger.info(`${config.errorContext} reached a deleted record`, {
+			action: config.errorContext.toLowerCase().replace(/\s+/g, "_"),
+		});
+		toast.info(config.goneError.notice);
+		return true;
 	};
 
 	const reportError = (error: unknown) => {
@@ -379,7 +400,8 @@ export function createMutationCallbacks<
 				if (context) {
 					opt.rollback(queryClient, context, variables);
 				}
-				reportError(error);
+				// onSettled invalidates either way.
+				if (!settleGone(error)) reportError(error);
 			},
 			onSettled: (
 				_data: TData | undefined,
@@ -415,7 +437,11 @@ export function createMutationCallbacks<
 			showSuccess(data, variables);
 			config.onSuccessExtra?.(data);
 		},
-		onError: (error: unknown) => {
+		onError: (error: unknown, variables: TVariables) => {
+			if (settleGone(error)) {
+				invalidateAll(variables, undefined);
+				return;
+			}
 			reportError(error);
 		},
 	};

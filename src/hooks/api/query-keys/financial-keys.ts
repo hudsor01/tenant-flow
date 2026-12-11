@@ -510,7 +510,7 @@ export const financialQueries = {
 				return {
 					categories: totals.categories,
 					monthly_totals: mapExpenseMonthlyTotals(data),
-					total_amount: totals.totalAmount,
+					total_amount: totals.total_amount,
 					monthly_average: Number(s.monthly_average ?? 0),
 					yearOverYear: mapExpenseYearOverYear(data),
 				};

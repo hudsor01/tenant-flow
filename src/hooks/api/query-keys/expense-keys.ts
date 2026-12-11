@@ -45,7 +45,7 @@ export const financialTaxQueries = {
 				}
 
 				const totalIncome = rentReceived;
-				const { totalAmount: totalExpenses, categories } =
+				const { total_amount: totalExpenses, categories } =
 					mapExpenseSummaryTotals(expenseResult.data);
 				const netIncome = Math.round((totalIncome - totalExpenses) * 100) / 100;
 

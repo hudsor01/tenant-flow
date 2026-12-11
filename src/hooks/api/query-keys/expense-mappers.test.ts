@@ -83,7 +83,7 @@ describe("mapExpenseSummaryTotals", () => {
 				],
 			}),
 		).toEqual({
-			totalAmount: 1250.5,
+			total_amount: 1250.5,
 			categories: [
 				{ category: "Repairs", amount: 1000.5, percentage: 80 },
 				{ category: "Insurance", amount: 250, percentage: 20 },
@@ -93,11 +93,11 @@ describe("mapExpenseSummaryTotals", () => {
 
 	it("reads a null return or missing figures as an empty period", () => {
 		expect(mapExpenseSummaryTotals(null)).toEqual({
-			totalAmount: 0,
+			total_amount: 0,
 			categories: [],
 		});
 		expect(mapExpenseSummaryTotals({})).toEqual({
-			totalAmount: 0,
+			total_amount: 0,
 			categories: [],
 		});
 	});

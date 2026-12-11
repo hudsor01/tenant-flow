@@ -314,7 +314,7 @@ export const reportAnalyticsQueries = {
 				if (rentReceived === null || properties.status !== "ready") {
 					return { status: "ledger-unavailable" };
 				}
-				const { totalAmount: operatingExpenses, categories } =
+				const { total_amount: operatingExpenses, categories } =
 					mapExpenseSummaryTotals(expenseResult.data);
 				return {
 					status: "ready",

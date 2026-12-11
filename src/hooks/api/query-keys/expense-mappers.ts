@@ -36,7 +36,6 @@ import {
 } from "#lib/rpc-shape";
 import { expenseRecurrenceFrequencySchema } from "#lib/validation/expenses";
 import { propertyStatusSchema } from "#lib/validation/properties";
-import type { ExpenseCategorySummary } from "#types/analytics";
 import type { PropertyStatus } from "#types/core";
 import {
 	type ExpenseCategory,
@@ -46,6 +45,7 @@ import {
 import { propertyReportName } from "../../../../supabase/functions/_shared/tax-year-reports";
 import type { ExpenseCardRow, ExpenseRow } from "./expense-keys";
 import type { ExpenseRecurrenceRow } from "./expense-recurrence-keys";
+import type { ExpenseSummaryData } from "./financial-keys";
 
 /**
  * An expense's or a rule's property as every expense surface prints it (the
@@ -191,12 +191,6 @@ export function mapExpenseRecurrenceRow(
 	};
 }
 
-/** get_expense_summary's period total and its categories, by label. */
-export interface ExpenseSummaryTotals {
-	totalAmount: number;
-	categories: ExpenseCategorySummary[];
-}
-
 /**
  * get_expense_summary's `Json` return narrowed at the boundary (`#lib/
  * rpc-shape`): an object (null is an empty period), its `categories` an
@@ -205,13 +199,15 @@ export interface ExpenseSummaryTotals {
  * tax documents, the financial report, the year-end summary and the expense
  * summary read it.
  */
-export function mapExpenseSummaryTotals(data: unknown): ExpenseSummaryTotals {
+export function mapExpenseSummaryTotals(
+	data: unknown,
+): Pick<ExpenseSummaryData, "total_amount" | "categories"> {
 	const summary = jsonObjectOrEmpty<{
 		total_amount?: unknown;
 		categories?: unknown;
 	}>(data, {});
 	return {
-		totalAmount: Number(summary.total_amount ?? 0),
+		total_amount: Number(summary.total_amount ?? 0),
 		categories: jsonArrayOrEmpty<unknown>(summary.categories).map((entry) => {
 			const category = jsonObject<{
 				category?: unknown;

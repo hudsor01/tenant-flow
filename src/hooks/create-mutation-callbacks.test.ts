@@ -2,12 +2,13 @@ import { QueryClient, QueryObserver } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mockToastSuccess = vi.hoisted(() => vi.fn());
+const mockToastInfo = vi.hoisted(() => vi.fn());
 const mockHandleMutationError = vi.hoisted(() => vi.fn());
 const mockHandleMutationSuccess = vi.hoisted(() => vi.fn());
 const mockLoggerInfo = vi.hoisted(() => vi.fn());
 
 vi.mock("sonner", () => ({
-	toast: { success: mockToastSuccess },
+	toast: { success: mockToastSuccess, info: mockToastInfo },
 }));
 
 vi.mock("#lib/mutation-error-handler", () => ({
@@ -155,7 +156,7 @@ describe("createMutationCallbacks", () => {
 			});
 
 			const err = new Error("fail");
-			callbacks.onError(err);
+			callbacks.onError(err, undefined);
 
 			expect(mockHandleMutationError).toHaveBeenCalledWith(
 				err,
@@ -684,7 +685,7 @@ describe("createMutationCallbacks", () => {
 				inlineError,
 			});
 
-			callbacks.onError(DATE_TAKEN);
+			callbacks.onError(DATE_TAKEN, undefined);
 
 			expect(inlineError).toHaveBeenCalledWith(DATE_TAKEN);
 			expect(mockHandleMutationError).not.toHaveBeenCalled();
@@ -703,7 +704,7 @@ describe("createMutationCallbacks", () => {
 				inlineError: () => false,
 			});
 
-			callbacks.onError(error);
+			callbacks.onError(error, undefined);
 
 			expect(mockHandleMutationError).toHaveBeenCalledOnce();
 			expect(mockHandleMutationError).toHaveBeenCalledWith(
@@ -735,6 +736,81 @@ describe("createMutationCallbacks", () => {
 			expect(rollback).toHaveBeenCalledOnce();
 			expect(mockHandleMutationError).not.toHaveBeenCalled();
 			expect(mockLoggerInfo).toHaveBeenCalledOnce();
+		});
+	});
+	// 66.4-22 review cycle 19: an edit that finds its row deleted elsewhere is
+	// moot, not a failure, and the readers drop the row through the same
+	// invalidation a success runs.
+	describe("goneError (the entity was deleted elsewhere)", () => {
+		const GONE = { code: "PGRST116", message: "no rows" };
+		const gone = {
+			when: (error: unknown) => error === GONE,
+			notice: "This expense was deleted, so it can't be edited.",
+		};
+
+		it("shows its notice as info, logs it as info, and invalidates as a success does", () => {
+			const callbacks = createMutationCallbacks(qc, {
+				invalidate: [["a"], ["a", "list"], ["b"]],
+				errorContext: "Update expense",
+				goneError: gone,
+			});
+
+			callbacks.onError(GONE, undefined);
+
+			expect(mockToastInfo).toHaveBeenCalledExactlyOnceWith(gone.notice);
+			expect(mockHandleMutationError).not.toHaveBeenCalled();
+			expect(mockLoggerInfo).toHaveBeenCalledWith(
+				"Update expense reached a deleted record",
+				{ action: "update_expense" },
+			);
+			// The covering keys only, as on success.
+			expect(qc.invalidateQueries).toHaveBeenCalledTimes(2);
+			expect(qc.invalidateQueries).toHaveBeenCalledWith({ queryKey: ["a"] });
+			expect(qc.invalidateQueries).toHaveBeenCalledWith({ queryKey: ["b"] });
+		});
+
+		it("leaves every other error to the one sanitized toast, with no invalidation", () => {
+			const error = { code: "42501", message: "permission denied" };
+			const callbacks = createMutationCallbacks(qc, {
+				invalidate: [["a"]],
+				errorContext: "Update expense",
+				goneError: gone,
+			});
+
+			callbacks.onError(error, undefined);
+
+			expect(mockHandleMutationError).toHaveBeenCalledExactlyOnceWith(
+				error,
+				"Update expense",
+			);
+			expect(mockToastInfo).not.toHaveBeenCalled();
+			expect(qc.invalidateQueries).not.toHaveBeenCalled();
+		});
+
+		it("applies to optimistic callbacks too: rolled back, shown as info, invalidated on settle", () => {
+			const rollback = vi.fn();
+			const callbacks = createMutationCallbacks<
+				{ id: string },
+				{ id: string },
+				{ old: boolean }
+			>(qc, {
+				invalidate: [["a"]],
+				errorContext: "Update expense",
+				goneError: gone,
+				optimistic: {
+					cancel: [],
+					snapshot: () => ({ old: true }),
+					rollback,
+				},
+			});
+
+			callbacks.onError(GONE, { id: "1" }, { old: true });
+			callbacks.onSettled(undefined, GONE, { id: "1" }, { old: true });
+
+			expect(rollback).toHaveBeenCalledOnce();
+			expect(mockToastInfo).toHaveBeenCalledExactlyOnceWith(gone.notice);
+			expect(mockHandleMutationError).not.toHaveBeenCalled();
+			expect(qc.invalidateQueries).toHaveBeenCalledWith({ queryKey: ["a"] });
 		});
 	});
 });
