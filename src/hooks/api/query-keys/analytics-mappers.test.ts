@@ -138,6 +138,24 @@ describe("mapFinancialOverview (TYPE-02)", () => {
 		}
 	});
 
+	// 66.4-22 review cycle 17: the charts read get_expense_summary through the
+	// expense summary's own mappers, so a shape it refuses is refused here too.
+	it("throws on an expense summary the expense summary's reader refuses", () => {
+		for (const expenseSummary of [
+			{ categories: ["repairs"] },
+			{ categories: {} },
+			{ monthly_totals: ["2024-01"] },
+			[],
+		]) {
+			expect(() =>
+				mapFinancialOverview(
+					{ overview: { total_revenue: 1 } },
+					{ revenueRows: [], expenseSummary },
+				),
+			).toThrow(/Expected JSON (object|array)/);
+		}
+	});
+
 	// D-07: Scheduled (lease-derived) and Collected (ledger receipts) are two
 	// distinct figures. Summing them, or re-basing profit on Collected, is the
 	// double-count this phase exists to prevent.

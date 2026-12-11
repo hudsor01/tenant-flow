@@ -21,8 +21,10 @@ import {
 } from "../../../../supabase/functions/_shared/read-all-pages";
 import { mutationKeys } from "../mutation-keys";
 import {
+	mapPropertyNameSnapshot,
 	mapPropertyRow,
 	mapPropertySelectOption,
+	type PropertyNameSnapshot,
 	type PropertySelectOption,
 } from "./property-mappers";
 import {
@@ -40,9 +42,6 @@ export interface PropertyFilters {
 
 const PROPERTY_SELECT_COLUMNS =
 	"id, owner_user_id, name, address_line1, address_line2, city, state, postal_code, country, property_type, status, date_sold, sale_price, acquisition_cost, acquisition_date, created_at, updated_at";
-
-/** Property name snapshot for the lease-wizard review step. */
-type PropertyNameSnapshot = Pick<Property, "id" | "name">;
 
 /** A picker's order: by name, numbers counted as numbers, case aside. */
 function compareByName(a: { name: string }, b: { name: string }): number {
@@ -396,7 +395,7 @@ export const propertyQueries = {
 						.order("id", { ascending: true })
 						.limit(POSTGREST_MAX_ROWS);
 					if (error) handlePostgrestError(error, "properties");
-					return data ?? [];
+					return (data ?? []).map(mapPropertyNameSnapshot);
 				});
 				return deleted.sort(compareByName);
 			},

@@ -8,6 +8,7 @@ import {
 	expenseName,
 	expensePropertyName,
 	mapExpenseCardRow,
+	mapExpenseMonthlyTotals,
 	mapExpenseRecurrenceRow,
 	mapExpenseRow,
 	mapExpenseSummaryTotals,
@@ -111,6 +112,42 @@ describe("mapExpenseSummaryTotals", () => {
 		expect(() => mapExpenseSummaryTotals({ categories: ["repairs"] })).toThrow(
 			"Expected JSON object",
 		);
+	});
+});
+
+// 66.4-22 review cycle 17: the dashboard, the financial analytics charts and
+// the expense summary read the monthly series through this one mapper.
+describe("mapExpenseMonthlyTotals", () => {
+	it("reads each month as text and each amount as a number", () => {
+		expect(
+			mapExpenseMonthlyTotals({
+				monthly_totals: [
+					{ month: "2026-11", amount: "120.5" },
+					{ month: "2026-12" },
+				],
+			}),
+		).toEqual([
+			{ month: "2026-11", amount: 120.5 },
+			{ month: "2026-12", amount: 0 },
+		]);
+	});
+
+	it("reads a null return or a missing series as none", () => {
+		expect(mapExpenseMonthlyTotals(null)).toEqual([]);
+		expect(mapExpenseMonthlyTotals(undefined)).toEqual([]);
+		expect(mapExpenseMonthlyTotals({})).toEqual([]);
+	});
+
+	it("throws on a return that is not an object, or months that are not objects", () => {
+		expect(() => mapExpenseMonthlyTotals([])).toThrow(
+			"Expected JSON object from RPC return; got array",
+		);
+		expect(() => mapExpenseMonthlyTotals({ monthly_totals: {} })).toThrow(
+			"Expected JSON array",
+		);
+		expect(() =>
+			mapExpenseMonthlyTotals({ monthly_totals: ["2026-11"] }),
+		).toThrow("Expected JSON object");
 	});
 });
 

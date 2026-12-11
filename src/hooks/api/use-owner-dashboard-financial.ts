@@ -19,6 +19,7 @@ import { handlePostgrestError } from "#lib/postgrest-error-handler";
 import { jsonArray, jsonObject } from "#lib/rpc-shape";
 import { createClient } from "#lib/supabase/client";
 import { getCachedUser } from "#lib/supabase/get-cached-user";
+import { mapExpenseMonthlyTotals } from "./query-keys/expense-mappers";
 import { ownerDashboardKeys } from "./query-keys/owner-dashboard-keys";
 
 export interface FinancialChartDatum {
@@ -96,28 +97,6 @@ interface RevenueTrendRow {
 	revenue: number;
 	collections: number;
 	outstanding: number;
-}
-
-// One per-month expense bucket from `public.get_expense_summary`. The RPC's
-// generated type is `Returns: Json`, so validate the shape at the boundary
-// (typed mapper — never `as unknown as`, per CLAUDE.md #8). Mirrors the
-// canonical `monthly_totals` mapping in `financial-keys.ts#expenseSummary`.
-interface ExpenseMonthlyTotal {
-	month: string;
-	amount: number;
-}
-
-function mapExpenseMonthlyTotals(data: unknown): ExpenseMonthlyTotal[] {
-	const summary = data as Record<string, unknown> | null;
-	const rows = (summary?.monthly_totals ?? []) as Array<
-		Record<string, unknown>
-	>;
-	// `monthly_totals` is the per-bucket series; `total_amount` is a period
-	// scalar and must NOT be used to key months.
-	return rows.map((row) => ({
-		month: String(row.month ?? ""),
-		amount: Number(row.amount ?? 0),
-	}));
 }
 
 // Month windows only. The old `7d`/`30d` toggles both mapped to 1 → the chart

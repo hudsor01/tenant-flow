@@ -767,7 +767,11 @@ describe("an RPC shape the page cannot render fails the export", () => {
 			error: null,
 		};
 		mockRpc.mockImplementation(answer(answers));
-		await expect(fetchFinancialPageData()).rejects.toBeInstanceOf(TypeError);
+		// 66.4-22 review cycle 17: the page reads the series through
+		// mapExpenseMonthlyTotals, so both refuse it the same way.
+		await expect(fetchFinancialPageData()).rejects.toMatchObject({
+			message: expect.stringContaining("Expected JSON array"),
+		});
 		await expect(exported(answers)).rejects.toMatchObject({
 			message: expect.stringContaining("array"),
 		});

@@ -3,7 +3,11 @@
  * reads and writes map each row instead of casting `data as Property[]`.
  */
 import { describe, expect, it } from "vitest";
-import { mapPropertyRow, mapPropertySelectOption } from "./property-mappers";
+import {
+	mapPropertyNameSnapshot,
+	mapPropertyRow,
+	mapPropertySelectOption,
+} from "./property-mappers";
 
 const ROW = {
 	id: "00000000-0000-4000-8000-0000000000c1",
@@ -70,5 +74,24 @@ describe("mapPropertySelectOption", () => {
 	it("throws on a missing name", () => {
 		const { name: _name, ...rest } = ROW;
 		expect(() => mapPropertySelectOption(rest)).toThrow("name");
+	});
+});
+
+// 66.4-22 review cycle 17: the deleted-property filter options are mapped at
+// the boundary, as the picker's are.
+describe("mapPropertyNameSnapshot", () => {
+	it("maps the id and name only", () => {
+		expect(mapPropertyNameSnapshot(ROW)).toEqual({
+			id: ROW.id,
+			name: "Maple Court",
+		});
+	});
+
+	it("throws on a missing or null name", () => {
+		const { name: _name, ...rest } = ROW;
+		expect(() => mapPropertyNameSnapshot(rest)).toThrow("name");
+		expect(() => mapPropertyNameSnapshot({ ...ROW, name: null })).toThrow(
+			"name",
+		);
 	});
 });

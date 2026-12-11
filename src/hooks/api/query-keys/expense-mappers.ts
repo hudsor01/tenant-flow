@@ -226,3 +226,23 @@ export function mapExpenseSummaryTotals(data: unknown): ExpenseSummaryTotals {
 		}),
 	};
 }
+
+/**
+ * get_expense_summary's `monthly_totals`, narrowed as its categories are: an
+ * object (null is an empty period), the series an array (absent is none) of
+ * objects, each month read as text and each amount as a number, a missing
+ * one as "" and 0. The expense summary and the financial analytics charts
+ * read it.
+ */
+export function mapExpenseMonthlyTotals(
+	data: unknown,
+): Array<{ month: string; amount: number }> {
+	const summary = jsonObjectOrEmpty<{ monthly_totals?: unknown }>(data, {});
+	return jsonArrayOrEmpty<unknown>(summary.monthly_totals).map((entry) => {
+		const total = jsonObject<{ month?: unknown; amount?: unknown }>(entry);
+		return {
+			month: String(total.month ?? ""),
+			amount: Number(total.amount ?? 0),
+		};
+	});
+}

@@ -26,6 +26,9 @@ export type PropertySelectOption = Pick<
 	"id" | "name" | "address_line1" | "city" | "state"
 >;
 
+/** A property's id and name: the lease-wizard snapshot and the deleted filter options. */
+export type PropertyNameSnapshot = Pick<Property, "id" | "name">;
+
 /**
  * A `properties` row (`PROPERTY_SELECT_COLUMNS`, or `.select()` after a
  * write). `search_vector` is never selected by a read and never read by the
@@ -72,5 +75,15 @@ export function mapPropertySelectOption(raw: unknown): PropertySelectOption {
 		address_line1: requireString(mapper, row, "address_line1"),
 		city: requireString(mapper, row, "city"),
 		state: requireString(mapper, row, "state"),
+	};
+}
+
+/** A property's id and name (`deletedSelectOptions`: id, name). */
+export function mapPropertyNameSnapshot(raw: unknown): PropertyNameSnapshot {
+	const mapper = "mapPropertyNameSnapshot";
+	const row = asRow(mapper, raw);
+	return {
+		id: requireString(mapper, row, "id"),
+		name: requireString(mapper, row, "name"),
 	};
 }

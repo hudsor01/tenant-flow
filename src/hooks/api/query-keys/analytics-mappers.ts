@@ -27,29 +27,26 @@ import type {
 	MaintenanceInsightsPageData,
 	OccupancyAnalyticsPageData,
 } from "#types/analytics-page-data";
-import { expenseCategoryLabel } from "../../../../supabase/functions/_shared/expense-categories";
 import {
 	expenseVendorLabel,
 	propertyReportName,
 } from "../../../../supabase/functions/_shared/tax-year-reports";
+import {
+	mapExpenseMonthlyTotals,
+	mapExpenseSummaryTotals,
+} from "./expense-mappers";
 
 /**
  * Build a `Map<'YYYY-MM', dollars>` from `get_expense_summary.monthly_totals`.
  * `monthly_totals` is the per-month series (a fixed trailing-12-month window);
- * `total_amount` is a period scalar and must NOT be used to key months. Mirrors
- * the canonical `monthly_totals` mapping in
- * `use-owner-dashboard-financial.ts#mapExpenseMonthlyTotals` and
- * `financial-keys.ts#expenseSummary` — validated at the boundary, never
- * `as unknown as` (CLAUDE.md #8).
+ * `total_amount` is a period scalar and must NOT be used to key months. Read
+ * through `mapExpenseMonthlyTotals`, as the dashboard and the expense summary
+ * read it.
  */
 function expenseTotalsByMonth(data: unknown): Map<string, number> {
-	const summary = data as Record<string, unknown> | null;
-	const rows = (summary?.monthly_totals ?? []) as Array<
-		Record<string, unknown>
-	>;
 	const map = new Map<string, number>();
-	for (const row of rows) {
-		map.set(String(row.month ?? ""), Number(row.amount ?? 0));
+	for (const row of mapExpenseMonthlyTotals(data)) {
+		map.set(row.month, row.amount);
 	}
 	return map;
 }
@@ -152,13 +149,14 @@ export function mapLeaseProfitability(
 	};
 }
 
-/** Read `get_expense_summary.categories` as FinancialBreakdownRow[]. */
+/**
+ * Read `get_expense_summary.categories` as FinancialBreakdownRow[], through
+ * the reader the expense summary and the reports use.
+ */
 function expenseBreakdownRows(summary: unknown): FinancialBreakdownRow[] {
-	const obj = asObject(summary);
-	const categories = Array.isArray(obj?.categories) ? obj.categories : [];
-	return (categories as Array<Record<string, unknown>>).map((c) => ({
-		label: expenseCategoryLabel(c.category),
-		value: Number(c.amount ?? 0),
+	return mapExpenseSummaryTotals(summary).categories.map((c) => ({
+		label: c.category,
+		value: c.amount,
 	}));
 }
 
@@ -168,7 +166,9 @@ function expenseBreakdownRows(summary: unknown): FinancialBreakdownRow[] {
  * chart RPCs (financialPageData), the monthly series + expense breakdown +
  * per-month NOI are built from the revenue/expense join; when omitted
  * (overviewPageData, which only reads `metrics`) those degrade to honest empty
- * charts. Never throws — non-object input yields zeroed metrics + empty charts.
+ * charts. A non-object overview yields zeroed metrics + empty charts; an
+ * expense summary that is not the RPC's shape throws, as the expense
+ * summary's own reader does.
  */
 export function mapFinancialOverview(
 	overviewRaw: unknown,

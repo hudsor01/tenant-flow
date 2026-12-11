@@ -91,6 +91,13 @@ async function readSecret(supabase: SupabaseClient): Promise<string | null> {
 	return typeof value === "string" && value.trim() !== "" ? value : null;
 }
 
+/**
+ * A claimed row's shape. Any string path passes: the table's CHECK
+ * (btrim(object_path) <> '') trims spaces only, so a name of tabs can be
+ * queued, and a row this refused would fail every run. A blank or
+ * whitespace name is left to isSafeStorageObjectPath, which settles it
+ * failed like any other unsafe name.
+ */
 function isClaimedRow(row: unknown): row is ClaimedRow {
 	if (typeof row !== "object" || row === null) return false;
 	const id = Reflect.get(row, "id");
@@ -101,8 +108,7 @@ function isClaimedRow(row: unknown): row is ClaimedRow {
 		Number.isSafeInteger(id) &&
 		typeof bucket === "string" &&
 		BUCKETS.has(bucket) &&
-		typeof path === "string" &&
-		path.trim() !== ""
+		typeof path === "string"
 	);
 }
 
@@ -241,8 +247,8 @@ export async function handleRequest(
 				// The queue holds only names of existing objects (M11's triggers
 				// read them from storage.objects), but the service role removes
 				// whatever it is handed: a name that is not a plain relative path
-				// (a dot segment, a leading or doubled "/", a control character)
-				// is never sent. It is settled failed with its error, reported,
+				// (blank, a dot segment, a leading or doubled "/", a control
+				// character) is never sent. It is settled failed with its error, reported,
 				// sinks below every other row (attempts order) and is parked by
 				// the settle of its tenth attempt, for a person to look at.
 				const group: ClaimedRow[] = [];

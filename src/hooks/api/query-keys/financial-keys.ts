@@ -18,11 +18,7 @@ import { queryOptions } from "@tanstack/react-query";
 import { DiagnosticError } from "#lib/diagnostic-error";
 import { formatLocalYmd, parseLocalYmd } from "#lib/formatters/date";
 import { handlePostgrestError } from "#lib/postgrest-error-handler";
-import {
-	jsonArrayOrEmpty,
-	jsonObject,
-	jsonObjectOrEmpty,
-} from "#lib/rpc-shape";
+import { jsonObjectOrEmpty } from "#lib/rpc-shape";
 import { parseStatedWindow } from "#lib/stated-window";
 import { createClient } from "#lib/supabase/client";
 import { getCachedUser } from "#lib/supabase/get-cached-user";
@@ -38,7 +34,10 @@ import type {
 	IncomeStatementData,
 	IncomeStatementResult,
 } from "#types/financial-statements";
-import { mapExpenseSummaryTotals } from "./expense-mappers";
+import {
+	mapExpenseMonthlyTotals,
+	mapExpenseSummaryTotals,
+} from "./expense-mappers";
 
 export interface ExpenseSummaryData {
 	categories: ExpenseCategorySummary[];
@@ -506,24 +505,11 @@ export const financialQueries = {
 					p_today: today,
 				});
 				if (error) handlePostgrestError(error, "expense summary");
-				const s = jsonObjectOrEmpty<{
-					monthly_totals?: unknown;
-					monthly_average?: unknown;
-				}>(data, {});
+				const s = jsonObjectOrEmpty<{ monthly_average?: unknown }>(data, {});
 				const totals = mapExpenseSummaryTotals(data);
 				return {
 					categories: totals.categories,
-					monthly_totals: jsonArrayOrEmpty<unknown>(s.monthly_totals).map(
-						(entry) => {
-							const m = jsonObject<{ month?: unknown; amount?: unknown }>(
-								entry,
-							);
-							return {
-								month: String(m.month ?? ""),
-								amount: Number(m.amount ?? 0),
-							};
-						},
-					),
+					monthly_totals: mapExpenseMonthlyTotals(data),
 					total_amount: totals.totalAmount,
 					monthly_average: Number(s.monthly_average ?? 0),
 					yearOverYear: mapExpenseYearOverYear(data),

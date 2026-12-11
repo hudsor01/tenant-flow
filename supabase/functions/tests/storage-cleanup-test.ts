@@ -413,6 +413,9 @@ Deno.test("never hands Storage a name that is not a plain relative path", async 
 		"doubled//slash.pdf",
 		"lease/./x.pdf",
 		"tab\tname.pdf",
+		// Blank names: the table's CHECK trims spaces only, so tabs pass it.
+		"\t",
+		"  ",
 	];
 	const { client, rec } = makeClient({
 		secret: SECRET,
@@ -445,9 +448,9 @@ Deno.test("never hands Storage a name that is not a plain relative path", async 
 	assertEquals(await res.json(), {
 		ok: true,
 		rounds: 1,
-		claimed: 6,
+		claimed: 8,
 		removed: 1,
-		failed: 5,
+		failed: 7,
 		parked: 1,
 	});
 	assertEquals(rec.removes, [
@@ -456,7 +459,7 @@ Deno.test("never hands Storage a name that is not a plain relative path", async 
 	assertEquals(rec.settles, [
 		{
 			p_done: [],
-			p_failed: [10, 11, 12, 13, 14],
+			p_failed: [10, 11, 12, 13, 14, 15, 16],
 			p_error: "unsafe object path, not removed",
 		},
 		{ p_done: [1], p_failed: [], p_error: null },
@@ -466,7 +469,7 @@ Deno.test("never hands Storage a name that is not a plain relative path", async 
 	const unsafeReports = reports(logged, "storage_cleanup_unsafe_path");
 	assertEquals(unsafeReports.length, 1);
 	assertEquals(unsafeReports[0]?.bucket, "tenant-documents");
-	assertEquals(unsafeReports[0]?.count, 5);
+	assertEquals(unsafeReports[0]?.count, 7);
 	const parked = reports(logged, "storage_cleanup_parked");
 	assertEquals(parked.length, 1);
 	assertEquals(parked[0]?.bucket, "tenant-documents");
@@ -619,7 +622,7 @@ Deno.test("a claim error or a malformed claim is a generic 500", async () => {
 		{ data: [{ id: 1, bucket_id: "avatars", object_path: "a/b.png" }], error: null },
 		{ data: [{ id: "1", bucket_id: "tenant-documents", object_path: "a" }], error: null },
 		{ data: [{ id: 1.5, bucket_id: "tenant-documents", object_path: "a" }], error: null },
-		{ data: [{ id: 1, bucket_id: "tenant-documents", object_path: "  " }], error: null },
+		{ data: [{ id: 1, bucket_id: "tenant-documents", object_path: 7 }], error: null },
 		{ data: [{ id: 1, bucket_id: "tenant-documents" }], error: null },
 		{ data: [null], error: null },
 	]) {

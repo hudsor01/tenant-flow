@@ -268,6 +268,20 @@ describe("propertyQueries.deletedSelectOptions (66.4-22 review cycle 3)", () => 
 		]);
 	});
 
+	// 66.4-22 review cycle 17: mapped at the boundary, as the picker's rows are.
+	it("fails on a row without a name instead of listing it", async () => {
+		mockFrom.mockReturnValue(
+			createQueryChain({ data: [{ id: "p1", name: null }], error: null }),
+		);
+
+		const { result } = renderHook(
+			() => useQuery(propertyQueries.deletedSelectOptions()),
+			{ wrapper: createWrapper() },
+		);
+		await waitFor(() => expect(result.current.isError).toBe(true));
+		expect(result.current.error?.message).toContain("name");
+	});
+
 	it("sits under the pickers' key, so the soft delete and a rename reach it", () => {
 		const key = propertyQueries.deletedSelectOptions().queryKey;
 		const pickers = propertyQueries.selectOptions().queryKey;
