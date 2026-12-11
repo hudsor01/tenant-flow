@@ -293,14 +293,15 @@ export async function handleRequest(
 				} catch (thrown) {
 					removeError = thrown ?? new Error("storage remove threw");
 				}
+				// The sanitized text, never Storage's message, which may name an
+				// object path: the row records it and the report carries it.
+				const removeErrorText = removeError
+					? sanitizeRemoveError(removeError)
+					: null;
 				const { data: settleParked, error: settleError } = await supabase.rpc(
 					"settle_storage_object_deletions",
-					removeError
-						? {
-								p_done: [],
-								p_failed: ids,
-								p_error: sanitizeRemoveError(removeError),
-							}
+					removeErrorText !== null
+						? { p_done: [], p_failed: ids, p_error: removeErrorText }
 						: { p_done: ids, p_failed: [], p_error: null },
 				);
 				if (settleError) {
@@ -309,11 +310,9 @@ export async function handleRequest(
 					});
 				}
 				const settledParked = parseParked(settleParked);
-				if (removeError) {
+				if (removeErrorText !== null) {
 					failed += ids.length;
-					// The sanitized text, never Storage's message, which may
-					// name an object path.
-					captureWebhookError(new Error(sanitizeRemoveError(removeError)), {
+					captureWebhookError(new Error(removeErrorText), {
 						action: "storage_cleanup_remove",
 						bucket,
 						count: ids.length,

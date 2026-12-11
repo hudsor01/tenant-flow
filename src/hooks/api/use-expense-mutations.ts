@@ -152,6 +152,14 @@ export function useCreateExpenseMutation() {
  * reported as a failure, and every expense reader is read again
  * (`expenseFanout`), so it leaves the lists and the figures.
  */
+/**
+ * An edit that matched no row: the expense was deleted meanwhile. The
+ * update's `goneError`, and what its form checks to close.
+ */
+export function isExpenseEditGone(error: unknown): boolean {
+	return isPostgrestNotFound(error);
+}
+
 export function useUpdateExpenseMutation() {
 	const queryClient = useQueryClient();
 
@@ -163,7 +171,7 @@ export function useUpdateExpenseMutation() {
 			errorContext: "Update expense",
 			inlineError: isExpenseDateRefusal,
 			goneError: {
-				when: isPostgrestNotFound,
+				when: isExpenseEditGone,
 				notice: "This expense was deleted, so it can't be edited.",
 			},
 		}),

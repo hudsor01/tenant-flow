@@ -44,7 +44,10 @@ const mocks = vi.hoisted(() => ({
 	rpc: vi.fn(),
 }));
 
-vi.mock("#hooks/api/use-expense-mutations", () => ({
+vi.mock("#hooks/api/use-expense-mutations", async () => ({
+	// The hook's own predicate: the dialog closes on what the hook settles.
+	isExpenseEditGone: (await import("#lib/postgrest-error-handler"))
+		.isPostgrestNotFound,
 	useCreateExpenseMutation: () => ({ mutateAsync: mocks.createExpense }),
 	useUpdateExpenseMutation: () => ({ mutateAsync: mocks.updateExpense }),
 	useCreateExpenseRecurrenceMutation: () => ({
@@ -974,7 +977,8 @@ describe("ExpenseDialog, edit", () => {
 	});
 
 	// 66.4-22 review cycle 15: deleted in another tab, there is nothing to
-	// edit; the hook said so in its toast, and the dialog closes.
+	// edit; the hook said so in its toast, and the dialog closes. Cycle 20:
+	// the hook logs it, once; the dialog only closes.
 	it("closes when the expense was deleted meanwhile, reporting no failure", async () => {
 		const user = userEvent.setup();
 		mocks.updateExpense.mockRejectedValue({
@@ -990,9 +994,7 @@ describe("ExpenseDialog, edit", () => {
 
 		await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
 		expect(mocks.logError).not.toHaveBeenCalled();
-		expect(mocks.logInfo).toHaveBeenCalledWith(
-			"Edit reached a deleted expense",
-		);
+		expect(mocks.logInfo).not.toHaveBeenCalled();
 	});
 
 	// 66.4-22 review cycle 4: the dialog re-parsed values its validator had

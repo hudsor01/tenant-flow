@@ -54,6 +54,7 @@ import { expenseRecurrenceQueries } from "#hooks/api/query-keys/expense-recurren
 import { propertyQueries } from "#hooks/api/query-keys/property-keys";
 import { unitQueries } from "#hooks/api/query-keys/unit-keys";
 import {
+	isExpenseEditGone,
 	useCreateExpenseMutation,
 	useCreateExpenseRecurrenceMutation,
 	useUpdateExpenseMutation,
@@ -63,7 +64,6 @@ import { parseLocalYmd } from "#lib/formatters/date";
 import { formatUnitLabel } from "#lib/formatters/unit-label";
 import { useAppForm } from "#lib/forms/form-hook";
 import { createLogger } from "#lib/frontend-logger";
-import { isPostgrestNotFound } from "#lib/postgrest-error-handler";
 import { expenseDateRefusal } from "#lib/validation/expense-refusals";
 import {
 	type EntryDateBound,
@@ -446,10 +446,9 @@ function ExpenseForm({
 					});
 					return;
 				}
-				// An expense deleted meanwhile (another tab): the hook said so
-				// and refreshes the list; there is nothing left to edit.
-				if (isPostgrestNotFound(error)) {
-					logger.info("Edit reached a deleted expense");
+				// An expense deleted meanwhile (another tab): the hook said so,
+				// logged it and refreshes its readers; nothing is left to edit.
+				if (isExpenseEditGone(error)) {
 					onClose();
 					return;
 				}

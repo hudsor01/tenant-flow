@@ -181,7 +181,17 @@ describe("the function's auth and failure paths", () => {
 	});
 
 	it("records a sanitized error on a failed batch, never the raw message", () => {
-		expect(CODE).toContain("p_error: sanitizeRemoveError(removeError),");
+		// Sanitized once, for the row's error and the report alike.
+		expect(CODE).toMatch(
+			/const removeErrorText = removeError\s*\?\s*sanitizeRemoveError\(removeError\)\s*:\s*null;/,
+		);
+		expect(CODE).toContain(
+			"? { p_done: [], p_failed: ids, p_error: removeErrorText }",
+		);
+		expect(CODE).toContain(
+			"captureWebhookError(new Error(removeErrorText), {",
+		);
+		expect(CODE.match(/sanitizeRemoveError\(/g)).toHaveLength(2);
 		expect(CODE).toContain('const text = ["storage remove failed", ...parts].join(": ");');
 	});
 });
