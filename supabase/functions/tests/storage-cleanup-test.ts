@@ -23,7 +23,8 @@
 //   - a claim error or a malformed claim is a generic 500, and so is a
 //     settle that returns no parked count
 //   - a remove past its deadline is a failed remove (TimeoutError), settled
-//     and reported; a claim past its deadline is a generic 500
+//     and reported; a claim or the secret read past its deadline is a
+//     generic 500
 //   - the run is registered with EdgeRuntime.waitUntil, so it outlives a
 //     caller that stops waiting, and the caller that waits gets its counts
 //
@@ -58,6 +59,8 @@ interface Scenario {
 	hangingBuckets?: ReadonlySet<string>;
 	/** The claim never answers. */
 	hangingClaim?: boolean;
+	/** The secret read never answers. */
+	hangingSecret?: boolean;
 	/**
 	 * Each settle's answer, in order; past the end, 0 parked and no error. A
 	 * number is the parked count the settle returns.
@@ -95,6 +98,7 @@ function makeClient(s: Scenario) {
 				},
 				maybeSingle: async () => {
 					rec.configReads++;
+					if (s.hangingSecret) return await new Promise<never>(() => {});
 					if (table !== "app_config" || filters.key !== "storage_cleanup.secret") {
 						return { data: null, error: { message: "unexpected read" } };
 					}
@@ -737,4 +741,23 @@ Deno.test("the run is kept running past its caller with EdgeRuntime.waitUntil", 
 	} finally {
 		Reflect.deleteProperty(globalThis, "EdgeRuntime");
 	}
+});
+
+Deno.test("a secret read past its deadline is a generic 500 and claims nothing", async () => {
+	const { client, rec } = makeClient({
+		secret: SECRET,
+		claims: [{ data: rows(1, "tenant-documents"), error: null }],
+		hangingSecret: true,
+	});
+	let res = new Response(null, { status: 599 });
+	await capturingErrors(async () => {
+		res = await handleRequest(post(`Bearer ${SECRET}`), {
+			createClient: client,
+			deadlines: SHORT_DEADLINES,
+		});
+	});
+	assertEquals(res.status, 500);
+	assertEquals(await res.json(), { error: "An error occurred" });
+	assertEquals(rec.configReads, 1);
+	assertEquals(rec.claims.length, 0);
 });

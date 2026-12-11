@@ -25,10 +25,11 @@
 // The run outlives its caller: it is registered with EdgeRuntime.waitUntil,
 // so the instance keeps it running when the cron caller stops waiting (pg_net
 // hangs up after 5 s, so its worker is never held by a run), and only the
-// wall-clock limit ends it. Each queue call has RPC_DEADLINE_MS and each
-// Storage remove REMOVE_DEADLINE_MS: a remove past its deadline is a failed
-// remove, settled and counted like any other, and a queue call past its
-// deadline ends the run with a 500 (reported). The deadlines and the budget
+// wall-clock limit ends it. The secret read and each queue call have
+// RPC_DEADLINE_MS and each Storage remove REMOVE_DEADLINE_MS: a remove past
+// its deadline is a failed remove, settled and counted like any other, and a
+// read or queue call past its deadline ends the request with a 500
+// (reported). The deadlines and the budget
 // keep a run inside the wall-clock limit; an instance shut down with a run
 // still going reports it (action storage_cleanup_cut_short).
 //
@@ -64,9 +65,10 @@ const CLAIM_LIMIT = 1000;
 const MAX_ROUNDS = 20;
 /**
  * No new round starts once a run has taken this long. With the deadlines
- * below, the slowest round (a claim, then per bucket a settle of unsafe
- * names, a remove and its settle) ends within 90 s of its start, so a run
- * ends within 135 s: inside the 150 s wall-clock limit.
+ * below, the secret read ends within 10 s and the slowest round (a claim,
+ * then per bucket a settle of unsafe names, a remove and its settle) within
+ * 90 s of its start, so a request ends within 145 s: inside the 150 s
+ * wall-clock limit.
  */
 const TIME_BUDGET_MS = 45_000;
 /** The longest a claim or settle call may take. */
@@ -290,14 +292,22 @@ export async function handleRequest(
 
 		//    Then a constant-time compare against the database's secret. A
 		//    missing or blank secret admits nobody.
-		const secret = await readSecret(supabase);
+		const deadlines = deps.deadlines ?? {
+			rpc: RPC_DEADLINE_MS,
+			remove: REMOVE_DEADLINE_MS,
+		};
+		const secret = await withDeadline(
+			readSecret(supabase),
+			deadlines.rpc,
+			"secret read",
+		);
 		if (!secret || !timingSafeEqualStr(authHeader, `Bearer ${secret}`)) {
 			return json(req, 401, { error: "unauthorized" });
 		}
 
 		// 2. Claim, remove, settle, until the queue runs short or the budget
 		//    is spent, past a caller that stops waiting.
-		const run = drain(req, supabase, deps);
+		const run = drain(req, supabase, deadlines, deps.now ?? Date.now);
 		keepRunning(run);
 		return await run;
 	} catch (err) {
@@ -309,14 +319,10 @@ export async function handleRequest(
 async function drain(
 	req: Request,
 	supabase: SupabaseClient,
-	deps: StorageCleanupDeps,
+	deadlines: { rpc: number; remove: number },
+	now: () => number,
 ): Promise<Response> {
 	try {
-		const deadlines = deps.deadlines ?? {
-			rpc: RPC_DEADLINE_MS,
-			remove: REMOVE_DEADLINE_MS,
-		};
-		const now = deps.now ?? Date.now;
 		const startedAt = now();
 		let rounds = 0;
 		let claimed = 0;

@@ -130,7 +130,7 @@ describe("the function's auth and failure paths", () => {
 		expect(shape).toBeGreaterThan(CODE.indexOf('req.method !== "POST"'));
 		expect(shape).toBeLessThan(CODE.indexOf("validateEnv("));
 		expect(shape).toBeLessThan(CODE.indexOf("createAdminClient)("));
-		expect(shape).toBeLessThan(CODE.indexOf("await readSecret(supabase)"));
+		expect(shape).toBeLessThan(CODE.indexOf("readSecret(supabase),"));
 		// The same 401 body as the secret check.
 		const refusal = 'return json(req, 401, { error: "unauthorized" });';
 		expect(CODE.indexOf(refusal, shape)).toBeLessThan(
@@ -331,11 +331,14 @@ describe("a run outlives its caller and fits the wall-clock limit (66.4-22 revie
 		expect(CODE).toContain("Reflect.apply(waitUntil, runtime, [run]);");
 	});
 
-	it("puts a deadline on every claim, settle and Storage remove", () => {
+	it("puts a deadline on the secret read and on every claim, settle and Storage remove", () => {
+		expect(CODE).toMatch(
+			/await withDeadline\(\s*readSecret\(supabase\),\s*deadlines\.rpc,/,
+		);
 		expect(CODE.match(/await supabase\.rpc\(/g)).toBeNull();
 		expect(CODE.match(/await supabase\.storage/g)).toBeNull();
 		expect(CODE.match(/supabase\.rpc\(/g)).toHaveLength(3);
-		expect(CODE.match(/deadlines\.rpc,/g)).toHaveLength(3);
+		expect(CODE.match(/deadlines\.rpc,/g)).toHaveLength(4);
 		expect(CODE.match(/deadlines\.remove,/g)).toHaveLength(1);
 		// A remove past its deadline lands in the catch: a failed remove.
 		const remove = CODE.indexOf('"storage remove",');
@@ -344,13 +347,17 @@ describe("a run outlives its caller and fits the wall-clock limit (66.4-22 revie
 		expect(CODE).toContain('this.name = "TimeoutError";');
 	});
 
-	it("ends a run, its slowest round included, within the 150 s wall-clock limit", () => {
+	it("ends a request, the secret read and its slowest round included, within the 150 s wall-clock limit", () => {
 		const rpc = constant("RPC_DEADLINE_MS");
 		const remove = constant("REMOVE_DEADLINE_MS");
 		// A claim, then per bucket a settle of unsafe names, a remove and its
 		// settle.
 		const slowestRound = rpc + BUCKET_COUNT * (rpc + remove + rpc);
-		expect(constant("TIME_BUDGET_MS") + slowestRound).toBeLessThanOrEqual(150_000);
+		// The secret read comes first, before the run's clock starts.
+		const secretRead = rpc;
+		expect(
+			secretRead + constant("TIME_BUDGET_MS") + slowestRound,
+		).toBeLessThanOrEqual(150_000);
 	});
 
 	it("reports an instance shut down with a run still going, by count", () => {
