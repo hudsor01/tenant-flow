@@ -407,6 +407,8 @@ describe("expenseRecurrenceMutations.update", () => {
 			end_date: "2027-06-30",
 		});
 		expect(chain.eq).toHaveBeenCalledWith("id", RULE);
+		// 66.4-22 review cycle 25: a rule stopped meanwhile matches no row.
+		expect(chain.eq).toHaveBeenCalledWith("active", true);
 		expect(chain.single).toHaveBeenCalled();
 	});
 

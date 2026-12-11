@@ -36,7 +36,10 @@ import {
 	expenseRecurrenceQueries,
 } from "#hooks/api/query-keys/expense-recurrence-keys";
 import { unitQueries } from "#hooks/api/query-keys/unit-keys";
-import { useUpdateExpenseRecurrenceMutation } from "#hooks/api/use-expense-mutations";
+import {
+	isRecurrenceEditGone,
+	useUpdateExpenseRecurrenceMutation,
+} from "#hooks/api/use-expense-mutations";
 import { formatDate } from "#lib/formatters/date";
 import { useAppForm } from "#lib/forms/form-hook";
 import { createLogger } from "#lib/frontend-logger";
@@ -168,6 +171,13 @@ function EditRecurrenceForm({
 					void queryClient.invalidateQueries({
 						queryKey: expenseKeys.recurrences(),
 					});
+					return;
+				}
+				// A rule stopped meanwhile (another tab, or its property
+				// deleted): the hook said so and reads the rules again; nothing
+				// is left to edit.
+				if (isRecurrenceEditGone(error)) {
+					onClose();
 					return;
 				}
 				// The mutation raised its one sanitized toast message; only log

@@ -148,7 +148,7 @@ export function compareExpensesNewestFirst(
  * PostgREST's max_rows (POSTGREST_MAX_ROWS), past which it truncates
  * silently. `withTotal`
  * (default true) asks for the exact count of every match, which /expenses
- * prints; a reader that never shows it (a property's 5 newest) turns it off
+ * prints; a reader that never shows it (a property's 5 latest-dated) turns it off
  * and skips the count.
  */
 interface ExpenseListFilters {
@@ -167,12 +167,12 @@ function mapExpenseRows(data: unknown[] | null): ExpenseRow[] {
 
 export const expenseQueries = {
 	/**
-	 * Every active expense, newest first (the Expense Report's table, search
+	 * Every active expense, latest date first (the Expense Report's table, search
 	 * and CSV), so nothing past PostgREST's max_rows is dropped (the report's
 	 * stat cards are the year to date, from get_expense_summary, and are
 	 * labelled so). `readAllPages` reads it in
-	 * keyset pages on id, one after another, then the rows are sorted newest
-	 * first (`compareExpensesNewestFirst`). A row that exists for the whole
+	 * keyset pages on id, one after another, then the rows are sorted latest
+	 * date first (`compareExpensesNewestFirst`). A row that exists for the whole
 	 * read is in it exactly once, whatever the owner adds, edits or deletes
 	 * meanwhile: offset pages over the date order, read in parallel (review
 	 * cycle 3), repeated or skipped a row when one was added or deleted

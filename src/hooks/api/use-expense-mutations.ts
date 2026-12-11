@@ -110,7 +110,7 @@ function ruleWriteInvalidation(): ReadonlyArray<readonly unknown[]> {
 }
 
 /**
- * Every active (non-soft-deleted) expense, newest first, paged past
+ * Every active (non-soft-deleted) expense, latest date first, paged past
  * PostgREST's max_rows inside `expenseQueries.list` (the Expense Report's
  * table, search and CSV). A bounded, filtered list is
  * `expenseQueries.filtered`.
@@ -225,7 +225,20 @@ export function useCreateExpenseRecurrenceMutation() {
 	});
 }
 
-/** Saves a recurring expense's edits; entries already added keep theirs. */
+/**
+ * An edit of a recurring expense that matched no running rule: it was
+ * stopped (or its property deleted) meanwhile. The update's `goneError`, and
+ * what its dialog checks to close.
+ */
+export function isRecurrenceEditGone(error: unknown): boolean {
+	return isPostgrestNotFound(error);
+}
+
+/**
+ * Saves a recurring expense's edits; entries already added keep theirs. A
+ * rule stopped meanwhile is said in its own toast, not reported as a
+ * failure, and the rules are read again.
+ */
 export function useUpdateExpenseRecurrenceMutation() {
 	const queryClient = useQueryClient();
 
@@ -237,6 +250,10 @@ export function useUpdateExpenseRecurrenceMutation() {
 			errorContext: "Update recurring expense",
 			// The dialog shows a last date before an added entry on its field.
 			inlineError: isRecurrenceLastDateRefusal,
+			goneError: {
+				when: isRecurrenceEditGone,
+				notice: "This recurring expense was stopped, so it can't be edited.",
+			},
 		}),
 	});
 }

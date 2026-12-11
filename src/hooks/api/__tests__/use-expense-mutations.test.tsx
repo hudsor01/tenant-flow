@@ -849,6 +849,45 @@ describe("recurring expense hooks", () => {
 			expect(mockToastError).not.toHaveBeenCalled();
 			expect(mockToastSuccess).not.toHaveBeenCalled();
 		});
+
+		// 66.4-22 review cycle 25: a rule stopped meanwhile (another tab, or
+		// its property deleted) matches no running rule: the edit says so,
+		// reports no failure, and the rules are read again.
+		it("says a rule stopped meanwhile can't be edited, and reads the rules again", async () => {
+			const error = {
+				code: "PGRST116",
+				message: "JSON object requested, multiple (or no) rows returned",
+				details: "The result contains 0 rows",
+				hint: null,
+			};
+			mockFrom.mockReturnValue(createQueryChain({ data: null, error }));
+			const { result, queryClient } = renderWithClient(() =>
+				useUpdateExpenseRecurrenceMutation(),
+			);
+			const invalidate = vi.spyOn(queryClient, "invalidateQueries");
+
+			await expect(
+				result.current.mutateAsync({
+					id: RULE,
+					amount: "275.00",
+					category: "hoa",
+					unit_id: null,
+					vendor_name: "",
+					description: "",
+					end_date: "",
+				}),
+			).rejects.toBe(error);
+			await waitFor(() =>
+				expect(mockToastInfo).toHaveBeenCalledExactlyOnceWith(
+					"This recurring expense was stopped, so it can't be edited.",
+				),
+			);
+			expect(mockToastError).not.toHaveBeenCalled();
+			expect(mockToastSuccess).not.toHaveBeenCalled();
+			expect(invalidate).toHaveBeenCalledWith(
+				expect.objectContaining({ queryKey: expenseKeys.all }),
+			);
+		});
 	});
 
 	describe("useStopExpenseRecurrenceMutation", () => {

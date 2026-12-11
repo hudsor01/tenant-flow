@@ -273,8 +273,11 @@ export const expenseRecurrenceMutations = {
 		}),
 
 	/**
-	 * Saves a rule's editable columns (C-8) and nothing else. `.single()`
-	 * makes an edit that matched no row an error, not a silent success.
+	 * Saves a running rule's editable columns (C-8) and nothing else. A rule
+	 * stopped meanwhile (another tab, or its property deleted) is not
+	 * edited: `active` is filtered, and `.single()` makes an edit that
+	 * matched no row an error (PGRST116, the hook's `goneError`), not a
+	 * silent success.
 	 */
 	update: () =>
 		mutationOptions<void, Error, UpdateExpenseRecurrenceInput>({
@@ -293,6 +296,7 @@ export const expenseRecurrenceMutations = {
 						end_date: values.end_date === "" ? null : values.end_date,
 					})
 					.eq("id", id)
+					.eq("active", true)
 					.select("id")
 					.single();
 				if (error) {

@@ -45,7 +45,10 @@ vi.mock("#lib/supabase/client", () => ({
 	createClient: () => ({ from: mocks.from, rpc: mocks.rpc }),
 }));
 
-vi.mock("#hooks/api/use-expense-mutations", () => ({
+vi.mock("#hooks/api/use-expense-mutations", async () => ({
+	// The hook's own predicate: the dialog closes on what the hook settles.
+	isRecurrenceEditGone: (await import("#lib/postgrest-error-handler"))
+		.isPostgrestNotFound,
 	useUpdateExpenseRecurrenceMutation: () => ({ mutateAsync: mocks.update }),
 }));
 
@@ -321,6 +324,27 @@ describe("EditRecurrenceDialog", () => {
 		const pending = await screen.findByRole("button", { name: "Saving..." });
 		expect(pending).toBeDisabled();
 		expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled();
+	});
+
+	// 66.4-22 review cycle 25: a rule stopped meanwhile (another tab, or its
+	// property deleted) matches no running rule; the hook said so in its
+	// toast, and the dialog closes, reporting no failure.
+	it("closes when the rule was stopped meanwhile, reporting no failure", async () => {
+		const user = userEvent.setup();
+		mocks.update.mockRejectedValue({
+			code: "PGRST116",
+			message: "JSON object requested, multiple (or no) rows returned",
+			details: "The result contains 0 rows",
+			hint: null,
+		});
+		const { onOpenChange } = renderDialog();
+		await unitsLoaded();
+
+		await user.click(screen.getByRole("button", { name: "Save changes" }));
+
+		await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
+		expect(mocks.logError).not.toHaveBeenCalled();
+		expect(mocks.logInfo).not.toHaveBeenCalled();
 	});
 
 	it("stays open when the save fails (the hook raised the toast)", async () => {
