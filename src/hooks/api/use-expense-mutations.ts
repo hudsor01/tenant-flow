@@ -154,7 +154,8 @@ const EDITED_EXPENSE_DELETED_COPY =
  * recurring expense, or past its rule's bound, is the form's to show on its
  * date field, not a toast (`expenseDateRefusal`). An expense deleted
  * meanwhile (another tab) matches no row: that is said in its own toast, not
- * reported as a failure, and the lists are read again, so it leaves them.
+ * reported as a failure, and every expense reader is read again
+ * (`expenseFanout`), so it leaves the lists and the figures.
  */
 export function useUpdateExpenseMutation() {
 	const queryClient = useQueryClient();
@@ -173,7 +174,10 @@ export function useUpdateExpenseMutation() {
 			callbacks.onError(error);
 			if (isPostgrestNotFound(error)) {
 				toast.info(EDITED_EXPENSE_DELETED_COPY);
-				void queryClient.invalidateQueries({ queryKey: expenseKeys.all });
+				// Deleted in another tab: this tab's figures still count it.
+				for (const queryKey of expenseFanout()) {
+					void queryClient.invalidateQueries({ queryKey });
+				}
 			}
 		},
 	});

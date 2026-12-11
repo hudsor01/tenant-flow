@@ -86,6 +86,7 @@ import { createQueryChain } from "#test/mocks/supabase-query-mock";
 import { expectConsole } from "#test/utils/expect-console";
 import { EXPENSE_SELECT, expenseKeys } from "../query-keys/expense-keys";
 import {
+	expenseFanout,
 	useCreateExpenseMutation,
 	useCreateExpenseRecurrenceMutation,
 	useDeleteExpenseMutation,
@@ -546,8 +547,9 @@ describe("expense writes", () => {
 		});
 
 		// 66.4-22 review cycle 15: deleted in another tab, the edit says so,
-		// reports no failure, and the lists drop the row.
-		it("says an expense deleted meanwhile can't be edited, and refreshes the lists", async () => {
+		// reports no failure, and the lists drop the row. Cycle 18: every
+		// expense reader is refreshed, since this tab's figures still count it.
+		it("says an expense deleted meanwhile can't be edited, and refreshes every expense reader", async () => {
 			const error = {
 				code: "PGRST116",
 				message: "JSON object requested, multiple (or no) rows returned",
@@ -569,9 +571,11 @@ describe("expense writes", () => {
 				),
 			);
 			expect(mockToastError).not.toHaveBeenCalled();
-			expect(invalidate).toHaveBeenCalledWith(
-				expect.objectContaining({ queryKey: expenseKeys.all }),
-			);
+			for (const queryKey of expenseFanout()) {
+				expect(invalidate).toHaveBeenCalledWith(
+					expect.objectContaining({ queryKey }),
+				);
+			}
 		});
 
 		it("toasts any other failure once", async () => {
