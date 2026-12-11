@@ -22,6 +22,10 @@
 //   - a full claim claims again, up to the round cap
 //   - a claim error or a malformed claim is a generic 500, and so is a
 //     settle that returns no parked count
+//   - a remove past its deadline is a failed remove (TimeoutError), settled
+//     and reported; a claim past its deadline is a generic 500
+//   - the run is registered with EdgeRuntime.waitUntil, so it outlives a
+//     caller that stops waiting, and the caller that waits gets its counts
 //
 // Run: deno test --allow-all --no-check \
 //   --import-map=supabase/functions/deno.json \
@@ -50,6 +54,10 @@ interface Scenario {
 	claims: Array<{ data: unknown; error: unknown }>;
 	/** Buckets whose remove fails. */
 	failingBuckets?: ReadonlySet<string>;
+	/** Buckets whose remove never answers. */
+	hangingBuckets?: ReadonlySet<string>;
+	/** The claim never answers. */
+	hangingClaim?: boolean;
 	/**
 	 * Each settle's answer, in order; past the end, 0 parked and no error. A
 	 * number is the parked count the settle returns.
@@ -101,6 +109,7 @@ function makeClient(s: Scenario) {
 		rpc: async (name: string, args: Record<string, unknown>) => {
 			if (name === "claim_storage_object_deletions") {
 				rec.claims.push(args);
+				if (s.hangingClaim) return await new Promise<never>(() => {});
 				const answer = s.claims[claimIndex] ?? { data: [], error: null };
 				claimIndex++;
 				return answer;
@@ -117,6 +126,9 @@ function makeClient(s: Scenario) {
 			from: (bucket: string) => ({
 				remove: async (paths: string[]) => {
 					rec.removes.push({ bucket, paths });
+					if (s.hangingBuckets?.has(bucket)) {
+						return await new Promise<never>(() => {});
+					}
 					if (s.failingBuckets?.has(bucket)) {
 						const error = new Error(
 							`Object at tenant-documents/${paths[0]} could not be removed`,
@@ -634,5 +646,95 @@ Deno.test("a claim error or a malformed claim is a generic 500", async () => {
 		assertEquals(await res.json(), { error: "An error occurred" });
 		assertEquals(rec.removes.length, 0);
 		assertEquals(rec.settles.length, 0);
+	}
+});
+
+/** Deadlines short enough for a test, the remove's shorter than the queue's. */
+const SHORT_DEADLINES = { rpc: 200, remove: 20 };
+
+Deno.test("a remove past its deadline is a failed remove, settled and reported", async () => {
+	const { client, rec } = makeClient({
+		secret: SECRET,
+		claims: [
+			{
+				data: [...rows(2, "tenant-documents"), ...rows(1, "maintenance-photos", 3)],
+				error: null,
+			},
+		],
+		hangingBuckets: new Set(["tenant-documents"]),
+	});
+	let res = new Response(null, { status: 599 });
+	const logged = await capturingErrors(async () => {
+		res = await handleRequest(post(`Bearer ${SECRET}`), {
+			createClient: client,
+			deadlines: SHORT_DEADLINES,
+		});
+	});
+	assertEquals(res.status, 200);
+	assertEquals(await res.json(), {
+		ok: true,
+		rounds: 1,
+		claimed: 3,
+		removed: 1,
+		failed: 2,
+		parked: 0,
+	});
+	assertEquals(rec.settles, [
+		{
+			p_done: [],
+			p_failed: [1, 2],
+			p_error: "storage remove failed: TimeoutError",
+		},
+		{ p_done: [3], p_failed: [], p_error: null },
+	]);
+	assertEquals(reports(logged, "storage_cleanup_remove").length, 1);
+});
+
+Deno.test("a claim past its deadline is a generic 500 and settles nothing", async () => {
+	const { client, rec } = makeClient({
+		secret: SECRET,
+		claims: [],
+		hangingClaim: true,
+	});
+	let res = new Response(null, { status: 599 });
+	await capturingErrors(async () => {
+		res = await handleRequest(post(`Bearer ${SECRET}`), {
+			createClient: client,
+			deadlines: SHORT_DEADLINES,
+		});
+	});
+	assertEquals(res.status, 500);
+	assertEquals(await res.json(), { error: "An error occurred" });
+	assertEquals(rec.claims.length, 1);
+	assertEquals(rec.removes.length, 0);
+	assertEquals(rec.settles.length, 0);
+});
+
+Deno.test("the run is kept running past its caller with EdgeRuntime.waitUntil", async () => {
+	const registered: Array<Promise<unknown>> = [];
+	Reflect.set(globalThis, "EdgeRuntime", {
+		waitUntil: (task: Promise<unknown>) => {
+			registered.push(task);
+		},
+	});
+	try {
+		const { client } = makeClient({
+			secret: SECRET,
+			claims: [{ data: rows(1, "tenant-documents"), error: null }],
+		});
+		const res = await handleRequest(post(`Bearer ${SECRET}`), {
+			createClient: client,
+		});
+		assertEquals(registered.length, 1);
+		// The registered run is the one the caller waited for.
+		assertEquals(await registered[0], res);
+		assertEquals(res.status, 200);
+
+		// A refused request starts no run.
+		const { client: refused } = makeClient({ secret: SECRET, claims: [] });
+		await handleRequest(post("Bearer wrong"), { createClient: refused });
+		assertEquals(registered.length, 1);
+	} finally {
+		Reflect.deleteProperty(globalThis, "EdgeRuntime");
 	}
 });

@@ -22,13 +22,23 @@
 // than CLAIM_LIMIT rows, after MAX_ROUNDS rounds, or once TIME_BUDGET_MS has
 // passed. It answers with counts only.
 //
+// The run outlives its caller: it is registered with EdgeRuntime.waitUntil,
+// so the instance keeps it running when the cron caller stops waiting (pg_net
+// hangs up after 5 s, so its worker is never held by a run), and only the
+// wall-clock limit ends it. Each queue call has RPC_DEADLINE_MS and each
+// Storage remove REMOVE_DEADLINE_MS: a remove past its deadline is a failed
+// remove, settled and counted like any other, and a queue call past its
+// deadline ends the run with a 500 (reported). The deadlines and the budget
+// keep a run inside the wall-clock limit; an instance shut down with a run
+// still going reports it (action storage_cleanup_cut_short).
+//
 // Attempts and parking are the settle's (migrations *_storage_cleanup_parking
 // and *_storage_cleanup_attempts_at_settle): a claim only leases its rows for
 // 5 minutes; each failure a settle records is an attempt, and the settle that
 // records a row's tenth parks it (parked_at), keeps it in the queue with its
 // error, never claimed again until a person clears parked_at, and returns how
-// many rows it parked. A run that stops between its claim and its settle (an
-// error answered 500, its caller hanging up, the wall-clock limit) parks
+// many rows it parked. A run that stops between its claim and its settle (a
+// queue error answered 500, its instance shut down mid-run) parks
 // nothing and spends no attempt: the claimed rows are claimed again by a
 // later run. Each settle's parked count is reported to
 // Sentry once, by bucket and count (action storage_cleanup_parked), and every
@@ -52,8 +62,17 @@ import { timingSafeEqualStr } from "../_shared/timing-safe.ts";
 const CLAIM_LIMIT = 1000;
 /** Claims per run at most. */
 const MAX_ROUNDS = 20;
-/** No new round starts once a run has taken this long. */
-const TIME_BUDGET_MS = 60_000;
+/**
+ * No new round starts once a run has taken this long. With the deadlines
+ * below, the slowest round (a claim, then per bucket a settle of unsafe
+ * names, a remove and its settle) ends within 90 s of its start, so a run
+ * ends within 135 s: inside the 150 s wall-clock limit.
+ */
+const TIME_BUDGET_MS = 45_000;
+/** The longest a claim or settle call may take. */
+const RPC_DEADLINE_MS = 10_000;
+/** The longest a Storage remove call may take. */
+const REMOVE_DEADLINE_MS = 20_000;
 /** The buckets the queue may name (its CHECK constraint). */
 const BUCKETS: ReadonlySet<string> = new Set([
 	"tenant-documents",
@@ -73,6 +92,63 @@ interface ClaimedRow {
 export interface StorageCleanupDeps {
 	createClient?: (url: string, key: string) => SupabaseClient;
 	now?: () => number;
+	/** The call deadlines, in ms (RPC_DEADLINE_MS, REMOVE_DEADLINE_MS). */
+	deadlines?: { rpc: number; remove: number };
+}
+
+/** A call that did not settle before its deadline. */
+class DeadlineError extends Error {
+	constructor(what: string) {
+		super(`${what} did not answer in time`);
+		this.name = "TimeoutError";
+	}
+}
+
+/**
+ * The call's result, or a DeadlineError once `ms` have passed. The call is
+ * not aborted (supabase-js offers no signal for a Storage remove); a remove
+ * that lands later only removes files, and a later run finds them gone.
+ */
+async function withDeadline<T>(
+	call: PromiseLike<T>,
+	ms: number,
+	what: string,
+): Promise<T> {
+	let timer: ReturnType<typeof setTimeout> | undefined;
+	try {
+		return await Promise.race([
+			Promise.resolve(call),
+			new Promise<never>((_resolve, reject) => {
+				timer = setTimeout(() => reject(new DeadlineError(what)), ms);
+			}),
+		]);
+	} finally {
+		clearTimeout(timer);
+	}
+}
+
+/** Runs still going in this instance (see the beforeunload report). */
+let runsInFlight = 0;
+
+/**
+ * Keeps the instance running until `run` settles, past a caller that stops
+ * waiting (EdgeRuntime.waitUntil; absent outside the Edge runtime, where
+ * the run goes on as any promise does).
+ */
+function keepRunning(run: Promise<unknown>): void {
+	runsInFlight++;
+	const done = () => {
+		runsInFlight--;
+	};
+	run.then(done, done);
+	const runtime: unknown = Reflect.get(globalThis, "EdgeRuntime");
+	const waitUntil =
+		typeof runtime === "object" && runtime !== null
+			? Reflect.get(runtime, "waitUntil")
+			: undefined;
+	if (typeof waitUntil === "function") {
+		Reflect.apply(waitUntil, runtime, [run]);
+	}
 }
 
 function json(req: Request, status: number, body: unknown): Response {
@@ -220,7 +296,26 @@ export async function handleRequest(
 		}
 
 		// 2. Claim, remove, settle, until the queue runs short or the budget
-		//    is spent.
+		//    is spent, past a caller that stops waiting.
+		const run = drain(req, supabase, deps);
+		keepRunning(run);
+		return await run;
+	} catch (err) {
+		return errorResponse(req, 500, err, { fn: "storage-cleanup" });
+	}
+}
+
+/** The claim, remove and settle rounds of one run, and its answer. */
+async function drain(
+	req: Request,
+	supabase: SupabaseClient,
+	deps: StorageCleanupDeps,
+): Promise<Response> {
+	try {
+		const deadlines = deps.deadlines ?? {
+			rpc: RPC_DEADLINE_MS,
+			remove: REMOVE_DEADLINE_MS,
+		};
 		const now = deps.now ?? Date.now;
 		const startedAt = now();
 		let rounds = 0;
@@ -230,9 +325,12 @@ export async function handleRequest(
 		let parked = 0;
 		while (rounds < MAX_ROUNDS && now() - startedAt < TIME_BUDGET_MS) {
 			rounds++;
-			const { data, error: claimError } = await supabase.rpc(
-				"claim_storage_object_deletions",
-				{ p_limit: CLAIM_LIMIT },
+			const { data, error: claimError } = await withDeadline(
+				supabase.rpc("claim_storage_object_deletions", {
+					p_limit: CLAIM_LIMIT,
+				}),
+				deadlines.rpc,
+				"claim",
 			);
 			if (claimError) {
 				return errorResponse(req, 500, claimError, { action: "claim" });
@@ -262,13 +360,14 @@ export async function handleRequest(
 					);
 				}
 				if (unsafeRows.length > 0) {
-					const { data: unsafeParked, error: unsafeError } = await supabase.rpc(
-						"settle_storage_object_deletions",
-						{
+					const { data: unsafeParked, error: unsafeError } = await withDeadline(
+						supabase.rpc("settle_storage_object_deletions", {
 							p_done: [],
 							p_failed: unsafeRows.map((row) => row.id),
 							p_error: UNSAFE_PATH_ERROR,
-						},
+						}),
+						deadlines.rpc,
+						"settle",
 					);
 					if (unsafeError) {
 						return errorResponse(req, 500, unsafeError, {
@@ -289,9 +388,14 @@ export async function handleRequest(
 				const ids = group.map((row) => row.id);
 				let removeError: unknown = null;
 				try {
-					const { error } = await supabase.storage
-						.from(bucket)
-						.remove(group.map((row) => row.object_path));
+					// Past its deadline the remove is a failed one (TimeoutError).
+					const { error } = await withDeadline(
+						supabase.storage
+							.from(bucket)
+							.remove(group.map((row) => row.object_path)),
+						deadlines.remove,
+						"storage remove",
+					);
 					removeError = error;
 				} catch (thrown) {
 					removeError = thrown ?? new Error("storage remove threw");
@@ -301,11 +405,15 @@ export async function handleRequest(
 				const removeErrorText = removeError
 					? sanitizeRemoveError(removeError)
 					: null;
-				const { data: settleParked, error: settleError } = await supabase.rpc(
-					"settle_storage_object_deletions",
-					removeErrorText !== null
-						? { p_done: [], p_failed: ids, p_error: removeErrorText }
-						: { p_done: ids, p_failed: [], p_error: null },
+				const { data: settleParked, error: settleError } = await withDeadline(
+					supabase.rpc(
+						"settle_storage_object_deletions",
+						removeErrorText !== null
+							? { p_done: [], p_failed: ids, p_error: removeErrorText }
+							: { p_done: ids, p_failed: [], p_error: null },
+					),
+					deadlines.rpc,
+					"settle",
 				);
 				if (settleError) {
 					return errorResponse(req, 500, settleError, {
@@ -352,5 +460,21 @@ export async function handleRequest(
 // this repo does). The Deno test sets DENO_TEST_NO_SERVE=1 and dynamic-imports
 // this module, driving handleRequest() directly, so no listener binds there.
 if (!Deno.env.get("DENO_TEST_NO_SERVE")) {
+	// An instance shut down (the wall-clock limit) with a run still going:
+	// that run's claimed rows wait for their lease and spend no attempt, so
+	// say so. By count, never a path.
+	addEventListener("beforeunload", (event) => {
+		if (runsInFlight === 0) return;
+		const detail: unknown = Reflect.get(event, "detail");
+		const reason =
+			typeof detail === "object" && detail !== null
+				? Reflect.get(detail, "reason")
+				: undefined;
+		captureWebhookError(new Error("storage cleanup run cut short"), {
+			action: "storage_cleanup_cut_short",
+			runs: runsInFlight,
+			reason: typeof reason === "string" ? reason : "unknown",
+		});
+	});
 	Deno.serve((req: Request) => handleRequest(req));
 }

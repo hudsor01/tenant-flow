@@ -170,9 +170,9 @@ describe("the function's auth and failure paths", () => {
 
 	it("claims and removes at most 1000 at a time, and stops on a short claim or its budgets", () => {
 		expect(CODE).toContain("const CLAIM_LIMIT = 1000;");
-		expect(CODE).toContain("{ p_limit: CLAIM_LIMIT }");
+		expect(CODE).toMatch(/\{\s*p_limit: CLAIM_LIMIT,\s*\}/);
 		// One claim holds at most CLAIM_LIMIT rows: one remove call per bucket.
-		expect(CODE).toContain(".remove(group.map((row) => row.object_path));");
+		expect(CODE).toContain(".remove(group.map((row) => row.object_path)),");
 		expect(CODE).not.toContain("group.slice(");
 		expect(CODE).toContain("if (rows.length < CLAIM_LIMIT) break;");
 		expect(CODE).toContain(
@@ -251,10 +251,10 @@ describe("parking: the settle's parked count, parked and unsafe rows", () => {
 			'if (typeof data !== "number" || !Number.isSafeInteger(data) || data < 0) {',
 		);
 		expect(CODE).toContain(
-			"const { data: unsafeParked, error: unsafeError } = await supabase.rpc(",
+			"const { data: unsafeParked, error: unsafeError } = await withDeadline(",
 		);
 		expect(CODE).toContain(
-			"const { data: settleParked, error: settleError } = await supabase.rpc(",
+			"const { data: settleParked, error: settleError } = await withDeadline(",
 		);
 		expect(CODE).toContain(
 			"const settledParked = parseParked(settleParked);",
@@ -301,10 +301,66 @@ describe("parking: the settle's parked count, parked and unsafe rows", () => {
 
 	it("never hands a path to a report", () => {
 		const calls = [...CODE.matchAll(/captureWebhookError\(([\s\S]*?)\);/g)];
-		// The remove failure, the unsafe names and the parked rows.
-		expect(calls).toHaveLength(3);
+		// The remove failure, the unsafe names, the parked rows and a run cut
+		// short.
+		expect(calls).toHaveLength(4);
 		for (const m of calls) {
 			expect(m[1] ?? "").not.toMatch(/object_path|\.paths?\b/);
 		}
 	});
 });
+
+describe("a run outlives its caller and fits the wall-clock limit (66.4-22 review cycle 23)", () => {
+	/** A `const NAME = <digits, underscores>;` of the function, as a number. */
+	function constant(name: string): number {
+		const match = new RegExp(`const ${name} = ([\\d_]+);`).exec(CODE);
+		expect(match, name).not.toBeNull();
+		return Number((match?.[1] ?? "").replaceAll("_", ""));
+	}
+
+	it("registers the run with EdgeRuntime.waitUntil before waiting for it, after the secret check", () => {
+		const register = CODE.indexOf("keepRunning(run);");
+		expect(register).toBeGreaterThan(
+			CODE.indexOf(
+				"if (!secret || !timingSafeEqualStr(authHeader, `Bearer ${secret}`)) {",
+			),
+		);
+		expect(CODE.indexOf("return await run;")).toBeGreaterThan(register);
+		expect(CODE).toContain('Reflect.get(globalThis, "EdgeRuntime")');
+		expect(CODE).toContain('Reflect.get(runtime, "waitUntil")');
+		expect(CODE).toContain("Reflect.apply(waitUntil, runtime, [run]);");
+	});
+
+	it("puts a deadline on every claim, settle and Storage remove", () => {
+		expect(CODE.match(/await supabase\.rpc\(/g)).toBeNull();
+		expect(CODE.match(/await supabase\.storage/g)).toBeNull();
+		expect(CODE.match(/supabase\.rpc\(/g)).toHaveLength(3);
+		expect(CODE.match(/deadlines\.rpc,/g)).toHaveLength(3);
+		expect(CODE.match(/deadlines\.remove,/g)).toHaveLength(1);
+		// A remove past its deadline lands in the catch: a failed remove.
+		const remove = CODE.indexOf('"storage remove",');
+		expect(remove).toBeGreaterThan(CODE.indexOf("let removeError: unknown = null;"));
+		expect(remove).toBeLessThan(CODE.indexOf("} catch (thrown) {", remove));
+		expect(CODE).toContain('this.name = "TimeoutError";');
+	});
+
+	it("ends a run, its slowest round included, within the 150 s wall-clock limit", () => {
+		const rpc = constant("RPC_DEADLINE_MS");
+		const remove = constant("REMOVE_DEADLINE_MS");
+		// A claim, then per bucket a settle of unsafe names, a remove and its
+		// settle.
+		const slowestRound = rpc + BUCKET_COUNT * (rpc + remove + rpc);
+		expect(constant("TIME_BUDGET_MS") + slowestRound).toBeLessThanOrEqual(150_000);
+	});
+
+	it("reports an instance shut down with a run still going, by count", () => {
+		expect(CODE).toContain('addEventListener("beforeunload", (event) => {');
+		expect(CODE).toContain("if (runsInFlight === 0) return;");
+		expect(CODE).toMatch(
+			/action: "storage_cleanup_cut_short",\s+runs: runsInFlight,/,
+		);
+	});
+});
+
+/** The buckets the function may name (BUCKETS). */
+const BUCKET_COUNT = 2;

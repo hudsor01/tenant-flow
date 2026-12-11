@@ -4,7 +4,12 @@
  * timeout while a storage-cleanup run claims for up to TIME_BUDGET_MS and
  * finishes its round; a caller that hung up first could end the run between
  * a claim (which counts an attempt) and its settle. M15 replaces only the
- * invoker, with M14's body and a timeout past the run's budget.
+ * invoker, with M14's body and a timeout past the run's budget of the day
+ * (60 s). M16 (`*_storage_cleanup_attempts_at_settle.sql`) replaced it again
+ * with a 5 s timeout, and the run now outlives its caller
+ * (storage-cleanup-attempts-at-settle-migration.test.ts,
+ * supabase/functions/__tests__/storage-cleanup.test.ts): this pins M15 as
+ * applied.
  *
  * The files are found by suffix, not version: each is renamed to its
  * production version after the apply.
@@ -45,17 +50,8 @@ function timeoutOf(text: string): number {
 
 const M14 = code(migration("_storage_cleanup_parking.sql"));
 const M15 = code(migration("_storage_cleanup_caller_waits.sql"));
-const RUN = readFileSync(
-	join(process.cwd(), "supabase/functions/storage-cleanup/index.ts"),
-	"utf8",
-);
-
-/** A TS constant's numeric value in the function's source. */
-function constant(name: string): number {
-	const match = new RegExp(`const ${name} = ([\\d_]+);`).exec(RUN);
-	expect(match).not.toBeNull();
-	return Number(match?.[1]?.replaceAll("_", ""));
-}
+/** The run's TIME_BUDGET_MS when M15 was applied. */
+const BUDGET_AT_M15 = 60_000;
 
 describe("M15: the storage-cleanup caller waits for the run", () => {
 	it("replaces the invoker and nothing else", () => {
@@ -82,15 +78,13 @@ describe("M15: the storage-cleanup caller waits for the run", () => {
 	});
 
 	it("waits past the run's budget, so the caller never hangs up first", () => {
-		const budget = constant("TIME_BUDGET_MS");
-		expect(budget).toBe(60_000);
-		expect(timeoutOf(invoker(M15))).toBeGreaterThan(budget);
+		expect(timeoutOf(invoker(M15))).toBeGreaterThan(BUDGET_AT_M15);
 		expect(timeoutOf(invoker(M15))).toBe(150_000);
 	});
 
 	it("reports each defect it checks for (planted negatives)", () => {
 		const short = invoker(M15).replace("150000", "5000");
-		expect(timeoutOf(short)).toBeLessThan(constant("TIME_BUDGET_MS"));
+		expect(timeoutOf(short)).toBeLessThan(BUDGET_AT_M15);
 		const changed = invoker(M15).replace("parked_at is null", "true");
 		expect(changed.replace(/\s+/g, " ")).not.toBe(
 			invoker(M14).replace(/\s+/g, " "),
