@@ -54,7 +54,7 @@ import { expenseRecurrenceQueries } from "#hooks/api/query-keys/expense-recurren
 import { propertyQueries } from "#hooks/api/query-keys/property-keys";
 import { unitQueries } from "#hooks/api/query-keys/unit-keys";
 import {
-	isExpenseEditGone,
+	isEditTargetGone,
 	useCreateExpenseMutation,
 	useCreateExpenseRecurrenceMutation,
 	useUpdateExpenseMutation,
@@ -448,7 +448,7 @@ function ExpenseForm({
 				}
 				// An expense deleted meanwhile (another tab): the hook said so,
 				// logged it and refreshes its readers; nothing is left to edit.
-				if (isExpenseEditGone(error)) {
+				if (isEditTargetGone(error)) {
 					onClose();
 					return;
 				}

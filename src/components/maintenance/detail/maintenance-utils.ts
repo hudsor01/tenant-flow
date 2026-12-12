@@ -227,9 +227,9 @@ export function maintenancePriorityLabel(priority: string): string {
  * work order's (66.4-22 review cycle 25: each summed the rows itself).
  */
 export function expensesTotal(
-	expenses: readonly { amount: number | null }[],
+	expenses: readonly Pick<ExpenseCardRow, "amount">[],
 ): number {
-	return expenses.reduce((sum, e) => sum + (e.amount ?? 0), 0);
+	return expenses.reduce((sum, e) => sum + e.amount, 0);
 }
 
 /**
@@ -239,12 +239,10 @@ export function expensesTotal(
  * Dollars. `actual_cost` is not in it: nothing writes that column.
  */
 export function spendToDate(
-	expenses: readonly { amount: number | null; expense_date: string | null }[],
+	expenses: readonly Pick<ExpenseCardRow, "amount" | "expense_date">[],
 	today: string,
 ): number {
-	return expensesTotal(
-		expenses.filter((e) => e.expense_date !== null && e.expense_date <= today),
-	);
+	return expensesTotal(expenses.filter((e) => e.expense_date <= today));
 }
 
 /** A tel: link for a phone number as typed: its digits and a leading +. */

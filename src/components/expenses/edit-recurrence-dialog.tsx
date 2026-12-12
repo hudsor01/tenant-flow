@@ -37,7 +37,7 @@ import {
 } from "#hooks/api/query-keys/expense-recurrence-keys";
 import { unitQueries } from "#hooks/api/query-keys/unit-keys";
 import {
-	isRecurrenceEditGone,
+	isEditTargetGone,
 	useUpdateExpenseRecurrenceMutation,
 } from "#hooks/api/use-expense-mutations";
 import { formatDate } from "#lib/formatters/date";
@@ -176,7 +176,7 @@ function EditRecurrenceForm({
 				// A rule stopped meanwhile (another tab, or its property
 				// deleted): the hook said so and reads the rules again; nothing
 				// is left to edit.
-				if (isRecurrenceEditGone(error)) {
+				if (isEditTargetGone(error)) {
 					onClose();
 					return;
 				}

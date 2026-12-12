@@ -100,7 +100,7 @@ describe("expenseKeys", () => {
 });
 
 describe("useExpenses", () => {
-	it("reads the new columns through the direct embeds, in 1000-row keyset pages, sorted newest first", async () => {
+	it("reads the new columns through the direct embeds, in 1000-row keyset pages, sorted latest date first", async () => {
 		const chain = createQueryChain({
 			data: [PROPERTY_EXPENSE, REPAIR],
 			error: null,
@@ -127,7 +127,7 @@ describe("useExpenses", () => {
 		expect(chain.range).not.toHaveBeenCalled();
 
 		expect(result.current.data).toEqual([
-			// Same date: the larger id first (newest first is date, then id, descending).
+			// Same date: the larger id first (latest date first is date, then id, descending).
 			{
 				id: "exp-2",
 				amount: 412.37,
@@ -277,7 +277,7 @@ describe("useExpenses", () => {
 		expect(third.gt?.mock.calls).toEqual([["id", expenseId(1999)]]);
 	});
 
-	it("sorts the rows newest first, by date then id descending, whatever order the pages read them in", async () => {
+	it("sorts the rows latest date first, by date then id descending, whatever order the pages read them in", async () => {
 		mockFrom.mockReturnValue(
 			createQueryChain({
 				data: [
@@ -317,7 +317,7 @@ describe("useExpenses", () => {
 });
 
 describe("expenseQueries.filtered", () => {
-	it("applies every set filter, newest first, bounded by range with the exact count", async () => {
+	it("applies every set filter, latest date first, bounded by range with the exact count", async () => {
 		const chain = createQueryChain({
 			data: [PROPERTY_EXPENSE],
 			count: 37,
@@ -393,7 +393,7 @@ describe("expenseQueries.filtered", () => {
 		).not.toEqual(expenseQueries.filtered({ limit: 1000 }).queryKey);
 	});
 
-	// 66.4-22 review cycle 3: a property's 5 newest never print a total, so
+	// 66.4-22 review cycle 3: a property's 5 latest-dated never print a total, so
 	// the card skips the count; the option is in the key.
 	it("skips the count without withTotal, and keys on it", async () => {
 		const chain = createQueryChain({ data: [PROPERTY_EXPENSE], error: null });
@@ -489,8 +489,8 @@ describe("maintenanceQueries.expenses", () => {
 	});
 
 	// Review cycle 4: the card sums the request's expenses, so it reads every
-	// one past max_rows, newest first.
-	it("reads every page past max_rows and sorts newest first", async () => {
+	// one past max_rows, latest date first.
+	it("reads every page past max_rows and sorts latest date first", async () => {
 		const card = (n: number, expense_date: string) => ({
 			id: expenseId(n),
 			amount: 1,

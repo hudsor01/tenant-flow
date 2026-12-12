@@ -39,7 +39,7 @@ import {
 } from "../../../../supabase/functions/_shared/read-all-pages";
 import { mutationKeys } from "../mutation-keys";
 import {
-	compareExpensesNewestFirst,
+	compareExpensesLatestDateFirst,
 	type ExpenseCardRow,
 } from "./expense-keys";
 import { mapExpenseCardRow } from "./expense-mappers";
@@ -308,7 +308,7 @@ export const maintenanceQueries = {
 	 * Expenses for a single maintenance request, each through the typed
 	 * mapExpenseCardRow boundary (category validated). Soft-deleted rows
 	 * filtered so the detail page agrees with expenseQueries.* + the expenses
-	 * page. Every one, newest first: the card sums them, so a read cut at
+	 * page. Every one, latest date first: the card sums them, so a read cut at
 	 * PostgREST's max_rows would understate the spend. Keyset pages on id
 	 * (`readAllPages`), then sorted as every expense list is.
 	 */
@@ -332,7 +332,7 @@ export const maintenanceQueries = {
 					if (error) handlePostgrestError(error, "expenses");
 					return (data ?? []).map((row) => mapExpenseCardRow(row));
 				});
-				return rows.sort(compareExpensesNewestFirst);
+				return rows.sort(compareExpensesLatestDateFirst);
 			},
 			enabled: !!id,
 		}),

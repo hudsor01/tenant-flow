@@ -47,8 +47,11 @@ vi.mock("#lib/supabase/client", () => ({
 
 vi.mock("#hooks/api/use-expense-mutations", async () => ({
 	// The hook's own predicate: the dialog closes on what the hook settles.
-	isRecurrenceEditGone: (await import("#lib/postgrest-error-handler"))
-		.isPostgrestNotFound,
+	isEditTargetGone: (
+		await vi.importActual<typeof import("#hooks/api/use-expense-mutations")>(
+			"#hooks/api/use-expense-mutations",
+		)
+	).isEditTargetGone,
 	useUpdateExpenseRecurrenceMutation: () => ({ mutateAsync: mocks.update }),
 }));
 

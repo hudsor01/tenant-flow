@@ -145,10 +145,11 @@ export function useCreateExpenseMutation() {
 }
 
 /**
- * An edit that matched no row: the expense was deleted meanwhile. The
- * update's `goneError`, and what its form checks to close.
+ * An edit that matched no row: the expense was deleted, or the recurring
+ * expense stopped (or its property deleted), meanwhile. Both updates'
+ * `goneError`, and what their dialogs check to close.
  */
-export function isExpenseEditGone(error: unknown): boolean {
+export function isEditTargetGone(error: unknown): boolean {
 	return isPostgrestNotFound(error);
 }
 
@@ -171,7 +172,7 @@ export function useUpdateExpenseMutation() {
 			errorContext: "Update expense",
 			inlineError: isExpenseDateRefusal,
 			goneError: {
-				when: isExpenseEditGone,
+				when: isEditTargetGone,
 				notice: "This expense was deleted, so it can't be edited.",
 			},
 		}),
@@ -226,15 +227,6 @@ export function useCreateExpenseRecurrenceMutation() {
 }
 
 /**
- * An edit of a recurring expense that matched no running rule: it was
- * stopped (or its property deleted) meanwhile. The update's `goneError`, and
- * what its dialog checks to close.
- */
-export function isRecurrenceEditGone(error: unknown): boolean {
-	return isPostgrestNotFound(error);
-}
-
-/**
  * Saves a recurring expense's edits; entries already added keep theirs. A
  * rule stopped meanwhile is said in its own toast, not reported as a
  * failure, and the rules are read again.
@@ -251,7 +243,7 @@ export function useUpdateExpenseRecurrenceMutation() {
 			// The dialog shows a last date before an added entry on its field.
 			inlineError: isRecurrenceLastDateRefusal,
 			goneError: {
-				when: isRecurrenceEditGone,
+				when: isEditTargetGone,
 				notice: "This recurring expense was stopped, so it can't be edited.",
 			},
 		}),

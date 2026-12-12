@@ -27,7 +27,6 @@ describe("spendToDate", () => {
 					{ amount: 200, expense_date: "2026-10-01" },
 					{ amount: 50.5, expense_date: "2026-11-02" },
 					{ amount: 77, expense_date: "2026-12-12" },
-					{ amount: 9, expense_date: null },
 				],
 				"2026-11-02",
 			),
@@ -38,14 +37,9 @@ describe("spendToDate", () => {
 // 66.4-22 review cycle 25: the Expenses card and the work order each summed
 // the rows; both read this one total.
 describe("expensesTotal", () => {
-	it("sums every expense, a future-dated one and a missing amount included", () => {
+	it("sums every expense, a future-dated one included", () => {
 		expect(
-			expensesTotal([
-				{ amount: 200 },
-				{ amount: 50.5 },
-				{ amount: null },
-				{ amount: 77 },
-			]),
+			expensesTotal([{ amount: 200 }, { amount: 50.5 }, { amount: 77 }]),
 		).toBe(327.5);
 		expect(expensesTotal([])).toBe(0);
 	});

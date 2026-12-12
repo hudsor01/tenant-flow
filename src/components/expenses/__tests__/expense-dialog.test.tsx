@@ -46,8 +46,11 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("#hooks/api/use-expense-mutations", async () => ({
 	// The hook's own predicate: the dialog closes on what the hook settles.
-	isExpenseEditGone: (await import("#lib/postgrest-error-handler"))
-		.isPostgrestNotFound,
+	isEditTargetGone: (
+		await vi.importActual<typeof import("#hooks/api/use-expense-mutations")>(
+			"#hooks/api/use-expense-mutations",
+		)
+	).isEditTargetGone,
 	useCreateExpenseMutation: () => ({ mutateAsync: mocks.createExpense }),
 	useUpdateExpenseMutation: () => ({ mutateAsync: mocks.updateExpense }),
 	useCreateExpenseRecurrenceMutation: () => ({

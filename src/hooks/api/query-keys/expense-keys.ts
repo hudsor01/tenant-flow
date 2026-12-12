@@ -128,11 +128,11 @@ export type ExpenseCardRow = Pick<
 >;
 
 /**
- * Newest first, as every expense list shows them: by date, then by id, the
+ * Latest date first, as every expense list shows them: by date, then by id, the
  * order the server-side reads use (`expense_date desc, id desc`), the ids in
  * Postgres's order for uuids (`compareUuids`).
  */
-export function compareExpensesNewestFirst(
+export function compareExpensesLatestDateFirst(
 	a: Pick<ExpenseRow, "expense_date" | "id">,
 	b: Pick<ExpenseRow, "expense_date" | "id">,
 ): number {
@@ -172,7 +172,7 @@ export const expenseQueries = {
 	 * stat cards are the year to date, from get_expense_summary, and are
 	 * labelled so). `readAllPages` reads it in
 	 * keyset pages on id, one after another, then the rows are sorted latest
-	 * date first (`compareExpensesNewestFirst`). A row that exists for the whole
+	 * date first (`compareExpensesLatestDateFirst`). A row that exists for the whole
 	 * read is in it exactly once, whatever the owner adds, edits or deletes
 	 * meanwhile: offset pages over the date order, read in parallel (review
 	 * cycle 3), repeated or skipped a row when one was added or deleted
@@ -202,7 +202,7 @@ export const expenseQueries = {
 					if (error) handlePostgrestError(error, "expenses");
 					return mapExpenseRows(data);
 				});
-				return rows.sort(compareExpensesNewestFirst);
+				return rows.sort(compareExpensesLatestDateFirst);
 			},
 			staleTime: 2 * 60 * 1000,
 			gcTime: 10 * 60 * 1000,
