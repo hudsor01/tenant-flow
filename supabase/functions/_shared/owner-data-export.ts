@@ -18,7 +18,12 @@ import type { readAllPages } from "./read-all-pages.ts";
 /** PostgREST's max_rows (`POSTGREST_MAX_ROWS` in `read-all-pages.ts`). */
 const PAGE_SIZE = 1000;
 
-/** The tables exported, each with the columns it exports (`id` first). */
+/**
+ * The tables exported, each with the columns it exports (`id` first). Not
+ * every owner table: the rent ledger (rent_charges, rent_receipts),
+ * inspections, vendors and rental applications are left out, as the help
+ * article and the privacy policy say.
+ */
 const OWNER_EXPORT_TABLES = {
 	properties:
 		"id, name, address_line1, address_line2, city, state, postal_code, property_type, status, created_at",

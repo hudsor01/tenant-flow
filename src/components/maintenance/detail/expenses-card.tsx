@@ -143,7 +143,7 @@ export function ExpensesCard({
 									) : null}
 								</div>
 								<p className="mb-0 shrink-0 font-medium">
-									{formatCurrency(expense.amount ?? 0)}
+									{formatCurrency(expense.amount)}
 								</p>
 							</div>
 						))}

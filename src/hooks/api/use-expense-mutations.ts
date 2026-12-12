@@ -126,9 +126,9 @@ export function useTaxDocuments(taxYear?: number) {
 }
 
 /**
- * Adds an expense; `mutateAsync` resolves to the new expense's id. A refused
- * date is the form's to show on its date field, not a toast
- * (`expenseDateRefusal`), with the same predicate as the update.
+ * Adds an expense; `mutateAsync` resolves to the new expense's id. A one-off
+ * expense has no recurring expense (`recurrence_id`), so no date refusal can
+ * reach it (66.4-22 review cycle 27): every failure is the one toast.
  */
 export function useCreateExpenseMutation() {
 	const queryClient = useQueryClient();
@@ -139,7 +139,6 @@ export function useCreateExpenseMutation() {
 			invalidate: expenseFanout(),
 			successMessage: "Expense saved",
 			errorContext: "Save expense",
-			inlineError: isExpenseDateRefusal,
 		}),
 	});
 }

@@ -123,8 +123,10 @@ async function collectOwnerData(
 	userId: string,
 	profile: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
-	// Every row of every owner table, in keyset pages on id past max_rows; a
-	// failed page throws to the handler's 500 (`readOwnerExportTables`).
+	// Every row of each exported table (`OWNER_EXPORT_TABLES`: not the rent
+	// ledger, inspections, vendors or rental applications, as the export copy
+	// says), in keyset pages on id past max_rows; a failed page throws to the
+	// handler's 500 (`readOwnerExportTables`).
 	const tables = await readOwnerExportTables(
 		readAllPages,
 		async ({ table, columns, afterId, limit }) => {

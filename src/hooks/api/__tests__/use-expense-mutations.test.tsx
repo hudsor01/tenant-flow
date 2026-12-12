@@ -346,24 +346,23 @@ describe("expense writes", () => {
 			});
 		});
 
-		// 66.4-22 review cycle 9: the create reads a date refusal with the same
-		// predicate as the dialog, so the two never both report it.
-		it("leaves a refused date to the form: no toast, and not reported", async () => {
-			mockFrom.mockReturnValue(
-				createQueryChain({ data: null, error: DATE_TAKEN }),
-			);
+		// 66.4-22 review cycle 27: the date refusals (the entry check, the
+		// entries' date key) apply to entries of a recurring expense only, and
+		// the create never sends a recurrence_id, so it reads none.
+		it("inserts no recurrence_id, so no date refusal is left to the form", async () => {
+			const chain = createQueryChain({ data: { id: EXPENSE }, error: null });
+			mockFrom.mockReturnValue(chain);
 			const { result } = renderWithClient(() => useCreateExpenseMutation());
 
-			await expect(result.current.mutateAsync(FORM_VALUES)).rejects.toBe(
-				DATE_TAKEN,
+			await result.current.mutateAsync({
+				...FORM_VALUES,
+				// Not part of the input type: a caller cannot link an entry.
+				...{ recurrence_id: "00000000-0000-4000-8000-0000000000aa" },
+			});
+
+			expect(chain.insert).toHaveBeenCalledWith(
+				expect.not.objectContaining({ recurrence_id: expect.anything() }),
 			);
-			expect(mockHandlePostgrestError).toHaveBeenCalledWith(
-				DATE_TAKEN,
-				"expenses",
-				{ expected: isExpenseDateRefusal },
-			);
-			expect(mockToastError).not.toHaveBeenCalled();
-			expect(mockToastSuccess).not.toHaveBeenCalled();
 		});
 
 		it("never takes the owner from the input", async () => {
@@ -410,9 +409,10 @@ describe("expense writes", () => {
 			const { result } = renderWithClient(() => useCreateExpenseMutation());
 
 			await expect(result.current.mutateAsync(FORM_VALUES)).rejects.toBe(error);
-			expect(mockHandlePostgrestError).toHaveBeenCalledWith(error, "expenses", {
-				expected: isExpenseDateRefusal,
-			});
+			expect(mockHandlePostgrestError).toHaveBeenCalledExactlyOnceWith(
+				error,
+				"expenses",
+			);
 			await waitFor(() => expect(mockToastError).toHaveBeenCalledOnce());
 			expect(mockToastError.mock.calls[0]?.[0]).toBe(
 				"You don't have permission to perform this action.",

@@ -143,13 +143,9 @@ export const expenseMutations = {
 					.insert(insert)
 					.select("id")
 					.single();
-				// A date refusal is the form's to show on its date field, as on
-				// update: the hook's inlineError reads the same predicate.
-				if (error) {
-					handlePostgrestError(error, "expenses", {
-						expected: isExpenseDateRefusal,
-					});
-				}
+				// No date refusal reaches an insert without a recurrence_id (the
+				// entry check and the date key apply to entries only).
+				if (error) handlePostgrestError(error, "expenses");
 				return data.id;
 			},
 		}),
