@@ -2,7 +2,7 @@
  * Pin the collection-rate KPI contract (LEDGER-08, D-07/D-08).
  *
  * - Honest 0% + "start tracking" helper when nothing is scheduled
- * - Real rate + "Collected ÷ scheduled, this month" helper when it is
+ * - Real rate + "Collected ÷ due on tracked leases, this month" helper when it is
  * - The status is a WORD in the muted body colour, never an icon (QA
  *   2026-11-29 F43: it was the dashboard row's only tile with one) and never
  *   `getCollectionRateStatus`'s placeholder label strings ("TARGET:", "[OK]",
@@ -70,7 +70,7 @@ describe("CollectionRateKpi", () => {
 		expect(screen.getByText("95%")).toBeInTheDocument();
 		expect(screen.queryByText("9500%")).not.toBeInTheDocument();
 		expect(
-			screen.getByText("Collected ÷ scheduled, this month"),
+			screen.getByText("Collected ÷ due on tracked leases, this month"),
 		).toBeInTheDocument();
 	});
 

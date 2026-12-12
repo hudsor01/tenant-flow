@@ -126,7 +126,7 @@ export function CollectionRateKpi({ className }: CollectionRateKpiProps) {
 			role="group"
 			aria-label={
 				grade
-					? `Collection rate: ${formatPercentage(rate)}. ${grade}. Collected divided by scheduled, this month.`
+					? `Collection rate: ${formatPercentage(rate)}. ${grade}. Collected divided by rent due on tracked leases, this month.`
 					: `Collection rate: ${formatPercentage(rate)}. No rent tracked yet.`
 			}
 		>
@@ -141,7 +141,7 @@ export function CollectionRateKpi({ className }: CollectionRateKpiProps) {
 			) : null}
 			<StatDescription>
 				{hasLedgerData
-					? "Collected ÷ scheduled, this month"
+					? "Collected ÷ due on tracked leases, this month"
 					: "Start tracking rent to see your collection rate"}
 			</StatDescription>
 			{/* The tile's next step (dashboard audit 2026-12-12: "0% Poor" with
