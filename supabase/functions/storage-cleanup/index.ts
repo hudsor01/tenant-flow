@@ -8,10 +8,13 @@
 //
 // Machine-invoked (verify_jwt=false): pg_cron calls invoke_storage_cleanup()
 // every 10 minutes, which POSTs here with `Bearer <app_config
-// storage_cleanup.secret>` while the queue holds a row. The secret is
-// generated in the database and compared here, in constant time, against
-// the same row read with the service-role client, so it is never an Edge
-// secret. A missing or blank secret admits nobody.
+// storage_cleanup.secret>` while the queue holds a row. The function holds
+// the same value as its STORAGE_CLEANUP_INVOKE_SECRET secret and compares
+// the header against it in constant time before it creates a client, as
+// send-lease-reminders does (66.4-22 review cycle 31: it read the secret
+// from app_config, so any `Bearer x` cost a service-role query). The two
+// copies change together; while they differ every run is a 401 and the
+// queue waits. An unset secret fails validateEnv (500) and admits nobody.
 //
 // Each round claims up to CLAIM_LIMIT rows (claim_storage_object_deletions,
 // which first drops any path a live row names again), removes them bucket by
@@ -25,10 +28,10 @@
 // The run outlives its caller: it is registered with EdgeRuntime.waitUntil,
 // so the instance keeps it running when the cron caller stops waiting (pg_net
 // hangs up after 5 s, so its worker is never held by a run), and only the
-// wall-clock limit ends it. The secret read and each queue call have
-// RPC_DEADLINE_MS and each Storage remove REMOVE_DEADLINE_MS: a remove past
-// its deadline is a failed remove, settled and counted like any other, and a
-// read or queue call past its deadline ends the request with a 500
+// wall-clock limit ends it. Each queue call has RPC_DEADLINE_MS and each
+// Storage remove REMOVE_DEADLINE_MS: a remove past its deadline is a failed
+// remove, settled and counted like any other, and a queue call past its
+// deadline ends the request with a 500
 // (reported). The deadlines and the budget
 // keep a run inside the wall-clock limit; an instance shut down with a run
 // still going reports it (action storage_cleanup_cut_short).
@@ -46,10 +49,9 @@
 // unsafe name each time it is claimed (action storage_cleanup_unsafe_path);
 // neither report carries a path.
 //
-// The Authorization header is checked for its shape before anything is
-// read: a request without `Bearer <token>` is refused without creating a
-// client or reading app_config, so an anonymous POST to this public endpoint
-// costs no database query.
+// The Authorization header is checked before anything is read: a request
+// without the secret is refused without creating a client, so a POST to
+// this public endpoint without it costs no database query.
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getJsonHeaders, handleCorsOptions } from "../_shared/cors.ts";
@@ -65,10 +67,9 @@ const CLAIM_LIMIT = 1000;
 const MAX_ROUNDS = 20;
 /**
  * No new round starts once a run has taken this long. With the deadlines
- * below, the secret read ends within 10 s and the slowest round (a claim,
- * then per bucket a settle of unsafe names, a remove and its settle) within
- * 90 s of its start, so a request ends within 145 s: inside the 150 s
- * wall-clock limit.
+ * below, the slowest round (a claim, then per bucket a settle of unsafe
+ * names, a remove and its settle) ends within 90 s of its start, so a
+ * request ends within 135 s: inside the 150 s wall-clock limit.
  */
 const TIME_BUDGET_MS = 45_000;
 /** The longest a claim or settle call may take. */
@@ -158,18 +159,6 @@ function json(req: Request, status: number, body: unknown): Response {
 		status,
 		headers: getJsonHeaders(req),
 	});
-}
-
-async function readSecret(supabase: SupabaseClient): Promise<string | null> {
-	const { data, error } = await supabase
-		.from("app_config")
-		.select("value")
-		.eq("key", "storage_cleanup.secret")
-		.maybeSingle();
-	if (error) throw error;
-	const value =
-		data && typeof data === "object" ? Reflect.get(data, "value") : null;
-	return typeof value === "string" && value.trim() !== "" ? value : null;
 }
 
 /**
@@ -275,7 +264,7 @@ export async function handleRequest(
 	}
 
 	// 1. Machine-caller auth, first. A header that is not `Bearer <token>` is
-	//    refused before any client exists or any row is read.
+	//    refused before the environment is read.
 	const authHeader = req.headers.get("Authorization") ?? "";
 	if (!/^Bearer \S/.test(authHeader)) {
 		return json(req, 401, { error: "unauthorized" });
@@ -283,27 +272,28 @@ export async function handleRequest(
 
 	try {
 		const env = validateEnv({
-			required: ["SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY"],
+			required: [
+				"SUPABASE_URL",
+				"SUPABASE_SERVICE_ROLE_KEY",
+				"STORAGE_CLEANUP_INVOKE_SECRET",
+			],
 		});
+		//    Then a constant-time compare against the function's secret,
+		//    before any client exists. A blank one admits nobody: its header
+		//    (`Bearer ` and spaces) fails the shape check above.
+		const expected = `Bearer ${env["STORAGE_CLEANUP_INVOKE_SECRET"]}`;
+		if (!timingSafeEqualStr(authHeader, expected)) {
+			return json(req, 401, { error: "unauthorized" });
+		}
+
 		const supabase = (deps.createClient ?? createAdminClient)(
 			env["SUPABASE_URL"],
 			env["SUPABASE_SERVICE_ROLE_KEY"],
 		);
-
-		//    Then a constant-time compare against the database's secret. A
-		//    missing or blank secret admits nobody.
 		const deadlines = deps.deadlines ?? {
 			rpc: RPC_DEADLINE_MS,
 			remove: REMOVE_DEADLINE_MS,
 		};
-		const secret = await withDeadline(
-			readSecret(supabase),
-			deadlines.rpc,
-			"secret read",
-		);
-		if (!secret || !timingSafeEqualStr(authHeader, `Bearer ${secret}`)) {
-			return json(req, 401, { error: "unauthorized" });
-		}
 
 		// 2. Claim, remove, settle, until the queue runs short or the budget
 		//    is spent, past a caller that stops waiting.

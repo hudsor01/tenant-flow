@@ -5,9 +5,10 @@
 //
 //   - not POST -> 405, nothing read
 //   - no Authorization header, or one that is not `Bearer <token>` -> 401
-//     before a client is created or app_config is read
-//   - secret missing or blank in app_config -> 401 whatever the header
-//   - Bearer mismatch -> 401, nothing claimed
+//     before a client is created
+//   - Bearer mismatch with STORAGE_CLEANUP_INVOKE_SECRET -> 401 before a
+//     client is created; no table is ever read (66.4-22 review cycle 31:
+//     the secret was an app_config row read per request)
 //   - claim -> remove per bucket -> settle done; stops on a short claim
 //   - a failed remove settles its batch as failed with a sanitized error,
 //     never the raw message, and the other bucket's batch still settles done
@@ -23,8 +24,7 @@
 //   - a claim error or a malformed claim is a generic 500, and so is a
 //     settle that returns no parked count
 //   - a remove past its deadline is a failed remove (TimeoutError), settled
-//     and reported; a claim or the secret read past its deadline is a
-//     generic 500
+//     and reported; a claim past its deadline is a generic 500
 //   - the run is registered with EdgeRuntime.waitUntil, so it outlives a
 //     caller that stops waiting, and the caller that waits gets its counts
 //
@@ -39,9 +39,10 @@ Deno.env.set("DENO_TEST_NO_SERVE", "1");
 Deno.env.set("SUPABASE_URL", "http://localhost");
 Deno.env.set("SUPABASE_SERVICE_ROLE_KEY", "service-role-key");
 
-const { handleRequest } = await import("../storage-cleanup/index.ts");
-
 const SECRET = "a".repeat(64);
+Deno.env.set("STORAGE_CLEANUP_INVOKE_SECRET", SECRET);
+
+const { handleRequest } = await import("../storage-cleanup/index.ts");
 
 interface Row {
 	id: number;
@@ -50,7 +51,6 @@ interface Row {
 }
 
 interface Scenario {
-	secret: string | null;
 	/** Each claim's answer, in order; past the end, an empty claim. */
 	claims: Array<{ data: unknown; error: unknown }>;
 	/** Buckets whose remove fails. */
@@ -59,8 +59,6 @@ interface Scenario {
 	hangingBuckets?: ReadonlySet<string>;
 	/** The claim never answers. */
 	hangingClaim?: boolean;
-	/** The secret read never answers. */
-	hangingSecret?: boolean;
 	/**
 	 * Each settle's answer, in order; past the end, 0 parked and no error. A
 	 * number is the parked count the settle returns.
@@ -72,7 +70,8 @@ interface Recorded {
 	claims: unknown[];
 	removes: Array<{ bucket: string; paths: string[] }>;
 	settles: Array<Record<string, unknown>>;
-	configReads: number;
+	/** Table reads (`from`): the function makes none. */
+	tableReads: number;
 	/** Calls of the createClient seam that handed this client out. */
 	created: number;
 }
@@ -82,31 +81,21 @@ function makeClient(s: Scenario) {
 		claims: [],
 		removes: [],
 		settles: [],
-		configReads: 0,
+		tableReads: 0,
 		created: 0,
 	};
 	let claimIndex = 0;
 	let settleIndex = 0;
 	const fake = fakeSupabaseClient({
-		from: (table: string) => {
-			const filters: Record<string, unknown> = {};
+		from: (_table: string) => {
+			rec.tableReads++;
 			const b = {
 				select: () => b,
-				eq: (column: string, value: unknown) => {
-					filters[column] = value;
-					return b;
-				},
-				maybeSingle: async () => {
-					rec.configReads++;
-					if (s.hangingSecret) return await new Promise<never>(() => {});
-					if (table !== "app_config" || filters.key !== "storage_cleanup.secret") {
-						return { data: null, error: { message: "unexpected read" } };
-					}
-					return {
-						data: s.secret === null ? null : { value: s.secret },
-						error: null,
-					};
-				},
+				eq: () => b,
+				maybeSingle: async () => ({
+					data: null,
+					error: { message: "unexpected read" },
+				}),
 			};
 			return b;
 		},
@@ -208,7 +197,7 @@ function reports(
 }
 
 Deno.test("refuses a method other than POST before reading anything", async () => {
-	const { client, rec } = makeClient({ secret: SECRET, claims: [] });
+	const { client, rec } = makeClient({ claims: [] });
 	const res = await handleRequest(
 		new Request("https://supabase.test/functions/v1/storage-cleanup", {
 			method: "GET",
@@ -217,21 +206,21 @@ Deno.test("refuses a method other than POST before reading anything", async () =
 		{ createClient: client },
 	);
 	assertEquals(res.status, 405);
-	assertEquals(rec.configReads, 0);
+	assertEquals(rec.tableReads, 0);
 	assertEquals(rec.claims.length, 0);
 });
 
-Deno.test("refuses a request with no Authorization header before creating a client or reading app_config", async () => {
-	const { client, rec } = makeClient({ secret: SECRET, claims: [] });
+Deno.test("refuses a request with no Authorization header before creating a client", async () => {
+	const { client, rec } = makeClient({ claims: [] });
 	const res = await handleRequest(post(null), { createClient: client });
 	assertEquals(res.status, 401);
 	assertEquals(await res.json(), { error: "unauthorized" });
 	assertEquals(rec.created, 0);
-	assertEquals(rec.configReads, 0);
+	assertEquals(rec.tableReads, 0);
 	assertEquals(rec.claims.length, 0);
 });
 
-Deno.test("refuses a header that is not `Bearer <token>` before creating a client or reading app_config", async () => {
+Deno.test("refuses a header that is not `Bearer <token>` before creating a client", async () => {
 	for (const header of [
 		"",
 		SECRET,
@@ -243,41 +232,39 @@ Deno.test("refuses a header that is not `Bearer <token>` before creating a clien
 		`Bearer\t${SECRET}`,
 		`BearerX${SECRET}`,
 	]) {
-		const { client, rec } = makeClient({ secret: SECRET, claims: [] });
+		const { client, rec } = makeClient({ claims: [] });
 		const res = await handleRequest(post(header), { createClient: client });
 		assertEquals(res.status, 401, JSON.stringify(header));
 		assertEquals(await res.json(), { error: "unauthorized" });
 		assertEquals(rec.created, 0, JSON.stringify(header));
-		assertEquals(rec.configReads, 0, JSON.stringify(header));
+		assertEquals(rec.tableReads, 0, JSON.stringify(header));
 	}
 });
 
-Deno.test("a well-formed Bearer reads the secret once, then compares", async () => {
-	const { client, rec } = makeClient({ secret: SECRET, claims: [] });
-	const res = await handleRequest(post(`Bearer ${SECRET}x`), {
+Deno.test("a wrong secret is refused before a client is created", async () => {
+	for (const header of [`Bearer ${SECRET}x`, `Bearer ${SECRET.slice(1)}`, "Bearer x"]) {
+		const { client, rec } = makeClient({ claims: [] });
+		const res = await handleRequest(post(header), { createClient: client });
+		assertEquals(res.status, 401, header);
+		assertEquals(await res.json(), { error: "unauthorized" });
+		assertEquals(rec.created, 0, header);
+		assertEquals(rec.tableReads, 0, header);
+	}
+});
+
+Deno.test("the right secret creates one client and reads no table", async () => {
+	const { client, rec } = makeClient({ claims: [] });
+	const res = await handleRequest(post(`Bearer ${SECRET}`), {
 		createClient: client,
 	});
-	assertEquals(res.status, 401);
+	assertEquals(res.status, 200);
 	assertEquals(rec.created, 1);
-	assertEquals(rec.configReads, 1);
-	assertEquals(rec.claims.length, 0);
-});
-
-Deno.test("a missing or blank secret admits nobody", async () => {
-	for (const secret of [null, "", "   "]) {
-		const { client, rec } = makeClient({ secret, claims: [] });
-		for (const header of [null, "Bearer ", `Bearer ${secret ?? ""}`, `Bearer ${SECRET}`]) {
-			const res = await handleRequest(post(header), {
-				createClient: client,
-			});
-			assertEquals(res.status, 401, `${String(secret)} / ${String(header)}`);
-		}
-		assertEquals(rec.claims.length, 0);
-	}
+	assertEquals(rec.tableReads, 0);
+	assertEquals(rec.claims.length, 1);
 });
 
 Deno.test("a wrong Bearer is a 401 and claims nothing", async () => {
-	const { client, rec } = makeClient({ secret: SECRET, claims: [] });
+	const { client, rec } = makeClient({ claims: [] });
 	for (const header of [null, SECRET, `Bearer ${SECRET}x`, `bearer ${SECRET}`]) {
 		const res = await handleRequest(post(header), {
 			createClient: client,
@@ -293,7 +280,6 @@ Deno.test("removes each bucket's paths, settles them done, and stops on a short 
 		...rows(1, "maintenance-photos", 3),
 	];
 	const { client, rec } = makeClient({
-		secret: SECRET,
 		claims: [{ data: claimed, error: null }],
 	});
 	const res = await handleRequest(post(`Bearer ${SECRET}`), {
@@ -321,7 +307,6 @@ Deno.test("removes each bucket's paths, settles them done, and stops on a short 
 
 Deno.test("a failed remove keeps its batch queued with a sanitized error, not parked", async () => {
 	const { client, rec } = makeClient({
-		secret: SECRET,
 		claims: [
 			{
 				data: [...rows(2, "tenant-documents"), ...rows(1, "maintenance-photos", 3)],
@@ -369,7 +354,6 @@ Deno.test("a failed remove keeps its batch queued with a sanitized error, not pa
 
 Deno.test("the rows a failed remove's settle parks are reported parked, once, by its count", async () => {
 	const { client, rec } = makeClient({
-		secret: SECRET,
 		claims: [
 			{
 				data: [
@@ -434,7 +418,6 @@ Deno.test("never hands Storage a name that is not a plain relative path", async 
 		"  ",
 	];
 	const { client, rec } = makeClient({
-		secret: SECRET,
 		claims: [
 			{
 				data: [
@@ -499,7 +482,6 @@ Deno.test("never hands Storage a name that is not a plain relative path", async 
 
 Deno.test("an unsafe name its settle does not park is reported but not parked", async () => {
 	const { client, rec } = makeClient({
-		secret: SECRET,
 		claims: [
 			{
 				data: [
@@ -536,7 +518,6 @@ Deno.test("an unsafe name its settle does not park is reported but not parked", 
 Deno.test("a run that stops between its claim and its settle reports nothing parked", async () => {
 	for (const failingBuckets of [new Set<string>(), new Set(["tenant-documents"])]) {
 		const { client, rec } = makeClient({
-			secret: SECRET,
 			claims: [{ data: rows(2, "tenant-documents"), error: null }],
 			failingBuckets,
 			settles: [{ data: null, error: { message: "settle failed" } }],
@@ -559,7 +540,6 @@ Deno.test("a run that stops between its claim and its settle reports nothing par
 Deno.test("a settle that returns no parked count is a generic 500, and nothing is reported parked", async () => {
 	for (const data of [null, undefined, "1", -1, 1.5, true, [1], { parked: 1 }]) {
 		const { client, rec } = makeClient({
-			secret: SECRET,
 			claims: [{ data: rows(1, "tenant-documents"), error: null }],
 			failingBuckets: new Set(["tenant-documents"]),
 			settles: [{ data, error: null }],
@@ -583,7 +563,6 @@ Deno.test("claims again after a full claim, up to the round cap", async () => {
 		error: null,
 	});
 	const short = makeClient({
-		secret: SECRET,
 		claims: [full(0), full(1), { data: rows(5, "maintenance-photos", 9001), error: null }],
 	});
 	const shortRes = await handleRequest(post(`Bearer ${SECRET}`), {
@@ -600,7 +579,6 @@ Deno.test("claims again after a full claim, up to the round cap", async () => {
 	for (const remove of short.rec.removes) assert(remove.paths.length <= 1000);
 
 	const endless = makeClient({
-		secret: SECRET,
 		claims: Array.from({ length: 50 }, (_, at) => full(at)),
 	});
 	const endlessRes = await handleRequest(post(`Bearer ${SECRET}`), {
@@ -614,7 +592,6 @@ Deno.test("claims again after a full claim, up to the round cap", async () => {
 Deno.test("stops claiming once the time budget is spent", async () => {
 	let clock = 0;
 	const { client, rec } = makeClient({
-		secret: SECRET,
 		claims: Array.from({ length: 50 }, (_, at) => ({
 			data: rows(1000, "tenant-documents", at * 1000 + 1),
 			error: null,
@@ -642,7 +619,7 @@ Deno.test("a claim error or a malformed claim is a generic 500", async () => {
 		{ data: [{ id: 1, bucket_id: "tenant-documents" }], error: null },
 		{ data: [null], error: null },
 	]) {
-		const { client, rec } = makeClient({ secret: SECRET, claims: [claim] });
+		const { client, rec } = makeClient({ claims: [claim] });
 		const res = await handleRequest(post(`Bearer ${SECRET}`), {
 			createClient: client,
 		});
@@ -658,7 +635,6 @@ const SHORT_DEADLINES = { rpc: 200, remove: 20 };
 
 Deno.test("a remove past its deadline is a failed remove, settled and reported", async () => {
 	const { client, rec } = makeClient({
-		secret: SECRET,
 		claims: [
 			{
 				data: [...rows(2, "tenant-documents"), ...rows(1, "maintenance-photos", 3)],
@@ -696,7 +672,6 @@ Deno.test("a remove past its deadline is a failed remove, settled and reported",
 
 Deno.test("a claim past its deadline is a generic 500 and settles nothing", async () => {
 	const { client, rec } = makeClient({
-		secret: SECRET,
 		claims: [],
 		hangingClaim: true,
 	});
@@ -723,7 +698,6 @@ Deno.test("the run is kept running past its caller with EdgeRuntime.waitUntil", 
 	});
 	try {
 		const { client } = makeClient({
-			secret: SECRET,
 			claims: [{ data: rows(1, "tenant-documents"), error: null }],
 		});
 		const res = await handleRequest(post(`Bearer ${SECRET}`), {
@@ -735,29 +709,10 @@ Deno.test("the run is kept running past its caller with EdgeRuntime.waitUntil", 
 		assertEquals(res.status, 200);
 
 		// A refused request starts no run.
-		const { client: refused } = makeClient({ secret: SECRET, claims: [] });
+		const { client: refused } = makeClient({ claims: [] });
 		await handleRequest(post("Bearer wrong"), { createClient: refused });
 		assertEquals(registered.length, 1);
 	} finally {
 		Reflect.deleteProperty(globalThis, "EdgeRuntime");
 	}
-});
-
-Deno.test("a secret read past its deadline is a generic 500 and claims nothing", async () => {
-	const { client, rec } = makeClient({
-		secret: SECRET,
-		claims: [{ data: rows(1, "tenant-documents"), error: null }],
-		hangingSecret: true,
-	});
-	let res = new Response(null, { status: 599 });
-	await capturingErrors(async () => {
-		res = await handleRequest(post(`Bearer ${SECRET}`), {
-			createClient: client,
-			deadlines: SHORT_DEADLINES,
-		});
-	});
-	assertEquals(res.status, 500);
-	assertEquals(await res.json(), { error: "An error occurred" });
-	assertEquals(rec.configReads, 1);
-	assertEquals(rec.claims.length, 0);
 });

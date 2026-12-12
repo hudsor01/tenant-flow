@@ -119,18 +119,17 @@ describe("the function's auth and failure paths", () => {
 
 	it("reads the env once, with its full list", () => {
 		expect(CODE.match(/validateEnv\(/g)).toHaveLength(1);
-		expect(CODE).toContain(
-			'required: ["SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY"]',
+		expect(CODE).toMatch(
+			/required: \[\s*"SUPABASE_URL",\s*"SUPABASE_SERVICE_ROLE_KEY",\s*"STORAGE_CLEANUP_INVOKE_SECRET",\s*\]/,
 		);
 		expect(CODE).not.toMatch(/Deno\.env\.get\("(?!DENO_TEST_NO_SERVE)/);
 	});
 
-	it("refuses a header that is not `Bearer <token>` before creating a client or reading the secret", () => {
+	it("refuses a header that is not `Bearer <token>` before reading the environment or creating a client", () => {
 		const shape = CODE.indexOf("if (!/^Bearer \\S/.test(authHeader)) {");
 		expect(shape).toBeGreaterThan(CODE.indexOf('req.method !== "POST"'));
 		expect(shape).toBeLessThan(CODE.indexOf("validateEnv("));
 		expect(shape).toBeLessThan(CODE.indexOf("createAdminClient)("));
-		expect(shape).toBeLessThan(CODE.indexOf("readSecret(supabase),"));
 		// The same 401 body as the secret check.
 		const refusal = 'return json(req, 401, { error: "unauthorized" });';
 		expect(CODE.indexOf(refusal, shape)).toBeLessThan(
@@ -139,20 +138,26 @@ describe("the function's auth and failure paths", () => {
 		expect(CODE.match(/const authHeader = /g)).toHaveLength(1);
 	});
 
-	it("checks the Bearer against the database's secret in constant time, before any claim, and admits nobody without one", () => {
-		const secretRead = CODE.indexOf('.eq("key", "storage_cleanup.secret")');
+	// 66.4-22 review cycle 31: the secret was an app_config row, read with a
+	// service-role client for every well-shaped header. It is the function's
+	// own secret now, compared before any client exists.
+	it("checks the Bearer against its own secret in constant time, before any client or claim", () => {
 		const compare = CODE.indexOf(
-			"if (!secret || !timingSafeEqualStr(authHeader, `Bearer ${secret}`)) {",
+			"if (!timingSafeEqualStr(authHeader, expected)) {",
 		);
-		const claim = CODE.indexOf('"claim_storage_object_deletions"');
-		expect(secretRead).toBeGreaterThan(-1);
-		expect(compare).toBeGreaterThan(secretRead);
-		expect(claim).toBeGreaterThan(compare);
-		expect(CODE).toContain('return json(req, 401, { error: "unauthorized" });');
-		// A blank secret reads as none.
 		expect(CODE).toContain(
-			'return typeof value === "string" && value.trim() !== "" ? value : null;',
+			'const expected = `Bearer ${env["STORAGE_CLEANUP_INVOKE_SECRET"]}`;',
 		);
+		expect(compare).toBeGreaterThan(CODE.indexOf("validateEnv("));
+		expect(compare).toBeLessThan(CODE.indexOf("createAdminClient)("));
+		expect(compare).toBeLessThan(
+			CODE.indexOf('"claim_storage_object_deletions"'),
+		);
+		expect(CODE).toContain('return json(req, 401, { error: "unauthorized" });');
+		// No table is read: not app_config, not any other (Storage's
+		// `supabase.storage.from(bucket)` is a bucket).
+		expect(CODE).not.toMatch(/supabase\s*\.from\(/);
+		expect(CODE).not.toContain("storage_cleanup.secret");
 		expect(CODE).toContain('from "../_shared/timing-safe.ts"');
 		expect(CODE).not.toMatch(/authHeader\s*===|===\s*`Bearer/);
 	});
@@ -331,14 +336,11 @@ describe("a run outlives its caller and fits the wall-clock limit (66.4-22 revie
 		expect(CODE).toContain("Reflect.apply(waitUntil, runtime, [run]);");
 	});
 
-	it("puts a deadline on the secret read and on every claim, settle and Storage remove", () => {
-		expect(CODE).toMatch(
-			/await withDeadline\(\s*readSecret\(supabase\),\s*deadlines\.rpc,/,
-		);
+	it("puts a deadline on every claim, settle and Storage remove", () => {
 		expect(CODE.match(/await supabase\.rpc\(/g)).toBeNull();
 		expect(CODE.match(/await supabase\.storage/g)).toBeNull();
 		expect(CODE.match(/supabase\.rpc\(/g)).toHaveLength(3);
-		expect(CODE.match(/deadlines\.rpc,/g)).toHaveLength(4);
+		expect(CODE.match(/deadlines\.rpc,/g)).toHaveLength(3);
 		expect(CODE.match(/deadlines\.remove,/g)).toHaveLength(1);
 		// A remove past its deadline lands in the catch: a failed remove.
 		const remove = CODE.indexOf('"storage remove",');
@@ -347,17 +349,15 @@ describe("a run outlives its caller and fits the wall-clock limit (66.4-22 revie
 		expect(CODE).toContain('this.name = "TimeoutError";');
 	});
 
-	it("ends a request, the secret read and its slowest round included, within the 150 s wall-clock limit", () => {
+	it("ends a request, its slowest round included, within the 150 s wall-clock limit", () => {
 		const rpc = constant("RPC_DEADLINE_MS");
 		const remove = constant("REMOVE_DEADLINE_MS");
 		// A claim, then per bucket a settle of unsafe names, a remove and its
-		// settle.
+		// settle. Nothing is read before the run's clock starts (cycle 31).
 		const slowestRound = rpc + BUCKET_COUNT * (rpc + remove + rpc);
-		// The secret read comes first, before the run's clock starts.
-		const secretRead = rpc;
-		expect(
-			secretRead + constant("TIME_BUDGET_MS") + slowestRound,
-		).toBeLessThanOrEqual(150_000);
+		expect(constant("TIME_BUDGET_MS") + slowestRound).toBeLessThanOrEqual(
+			150_000,
+		);
 	});
 
 	it("reports an instance shut down with a run still going, by count", () => {
