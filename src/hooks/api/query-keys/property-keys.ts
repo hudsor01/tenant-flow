@@ -19,6 +19,7 @@ import {
 	POSTGREST_MAX_ROWS,
 	readAllPages,
 } from "../../../../supabase/functions/_shared/read-all-pages";
+import { comparePropertyNames } from "../../../../supabase/functions/_shared/tax-year-reports";
 import { mutationKeys } from "../mutation-keys";
 import {
 	mapPropertyNameSnapshot,
@@ -45,10 +46,7 @@ const PROPERTY_SELECT_COLUMNS =
 
 /** A picker's order: by name, numbers counted as numbers, case aside. */
 function compareByName(a: { name: string }, b: { name: string }): number {
-	return a.name.localeCompare(b.name, undefined, {
-		numeric: true,
-		sensitivity: "base",
-	});
+	return comparePropertyNames(a.name, b.name);
 }
 
 export const propertyQueries = {

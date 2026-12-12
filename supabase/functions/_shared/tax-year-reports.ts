@@ -191,6 +191,17 @@ async function readEveryRow(
 }
 
 /**
+ * Two property names in the order every property list shows them: numbers
+ * by value ("Unit 2" before "Unit 10"), case and accents ignored, in US
+ * English whatever the runtime's locale. The pickers (`compareByName`) and
+ * the performance rows below both sort with it (66.4-22 review cycle 30: the
+ * year-end table compared plain strings, so "Unit 10" came first there).
+ */
+export function comparePropertyNames(a: string, b: string): number {
+	return a.localeCompare(b, "en-US", { numeric: true, sensitivity: "base" });
+}
+
+/**
  * Property performance rows in the order the year-end table, the property
  * export and the analytics page list them: by name, then by id. Both the
  * pages (fetchEveryPropertyPerformanceRow) and this module sort with it, so
@@ -205,7 +216,7 @@ export function comparePropertyPerformanceRows(a: unknown, b: unknown): number {
 		const value = asRecord(row)?.["property_id"];
 		return typeof value === "string" ? value : "";
 	};
-	const byName = name(a).localeCompare(name(b), "en-US");
+	const byName = comparePropertyNames(name(a), name(b));
 	if (byName !== 0) return byName;
 	// `compareUuids`'s order, inline: this module imports no value.
 	const idA = id(a);

@@ -47,6 +47,8 @@ import type {
 import { readAllPagesOrEnd } from "../_shared/read-all-pages";
 import {
 	buildTaxYearReport,
+	comparePropertyNames,
+	comparePropertyPerformanceRows,
 	loadTaxYearSources,
 	TAX_DOCUMENTS_FORMATS,
 	TAX_DOCUMENTS_HEADER,
@@ -905,3 +907,29 @@ describe("the year-end export's By Property table", () => {
 		});
 	});
 });
+
+// 66.4-22 review cycle 30: the year-end rows compared plain strings, so
+// "Unit 10" came before "Unit 2" there while every picker put it after.
+describe("property name order", () => {
+	const NAMES = ["unit 10", "Unit 2", "Élan Court", "elm Court", "Unit 1"];
+	const ORDER = ["Élan Court", "elm Court", "Unit 1", "Unit 2", "unit 10"];
+
+	it("counts numbers by value and ignores case, in the rows and the pickers alike", () => {
+		expect([...NAMES].sort(comparePropertyNames)).toEqual(ORDER);
+		const rows = NAMES.map((property_name, index) => ({
+			property_name,
+			property_id: `00000000-0000-4000-8000-00000000000${index}`,
+		}));
+		expect(
+			rows.sort(comparePropertyPerformanceRows).map((row) => row.property_name),
+		).toEqual(ORDER);
+	});
+
+	it("is what the pickers sort with", async () => {
+		const { readFileSync } = await import("node:fs");
+		const keys = readFileSync("src/hooks/api/query-keys/property-keys.ts", "utf8");
+		expect(keys).toContain("return comparePropertyNames(a.name, b.name);");
+		expect(keys).not.toContain("localeCompare");
+	});
+});
+
