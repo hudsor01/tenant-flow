@@ -197,6 +197,19 @@ describe("the account-deletion copy is what the job does", () => {
 		);
 	});
 
+	// 66.4-22 review cycle 26: M2 stops the departing owner's recurring
+	// expenses, and every text that lists what deletion does says so.
+	it("stops the recurring expenses", () => {
+		expect(anonymize.body).toMatch(
+			/update public\.expense_recurrences set active = false where owner_user_id = p_user_id/,
+		);
+		const stops = "Your recurring expenses stop, so no new entries are added.";
+		expect(ACCOUNT_DELETION_COPY.confirmBody).toContain(stops);
+		expect(
+			readFileSync(join(ROOT, "src/app/help/help-articles.ts"), "utf8"),
+		).toContain(stops);
+	});
+
 	it("keeps the leases, tenants, expenses, rent records, sign-in and emergency contact", () => {
 		expect(anonymize.body).not.toMatch(
 			/(delete from|update) public\.(leases|tenants|expenses|rent_charges|rent_receipts)\b/,
@@ -346,7 +359,7 @@ describe("the legal pages say what the deletion job and the export do", () => {
 			/delete from public\.notification_settings /,
 		);
 		expect(privacy).toContain(
-			"Account deletion runs 30 days after you request it, and waits while any of your leases is active. It removes your name, email, phone and photo link from your profile, marks your properties inactive, replaces the descriptions in your activity history, and deletes your notifications, notification preferences and settings, and rental applications. Your leases, tenants, units, maintenance requests, documents and their files, expenses and rent records are kept, and so are your profile photo file, your emergency contact and your sign-in account, which holds your email address",
+			"Account deletion runs 30 days after you request it, and waits while any of your leases is active. It removes your name, email, phone and photo link from your profile, marks your properties inactive, stops your recurring expenses, replaces the descriptions in your activity history, and deletes your notifications, notification preferences and settings, and rental applications. Your leases, tenants, units, maintenance requests, documents and their files, expenses and rent records are kept, and so are your profile photo file, your emergency contact and your sign-in account, which holds your email address",
 		);
 		expect(privacy).toContain(
 			"Your expenses and rent records are kept while your account exists, and account deletion does not remove them",

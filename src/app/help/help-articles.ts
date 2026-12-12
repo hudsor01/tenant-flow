@@ -304,7 +304,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
 			},
 		],
 		publishedAt: PUBLISHED_AT,
-		reviewedAt: REVIEWED_AT,
+		reviewedAt: "2026-12-12",
 	},
 	{
 		slug: "download-documents-for-tax-season",
@@ -522,7 +522,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
 			{
 				heading: "What deletion removes and keeps",
 				paragraphs: [
-					"Your name, email, phone and photo are removed from your profile, your properties are marked inactive, and your notifications and rental applications are deleted. Your leases, tenants, expenses and rent records are kept, and so are your sign-in and emergency contact.",
+					"Your name, email, phone and photo are removed from your profile, your properties are marked inactive, and your notifications and rental applications are deleted. Your recurring expenses stop, so no new entries are added. Your leases, tenants, expenses and rent records are kept, and so are your sign-in and emergency contact.",
 				],
 			},
 			{
@@ -541,7 +541,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
 			{ label: "Security policy", href: "/security-policy" },
 		],
 		publishedAt: PUBLISHED_AT,
-		reviewedAt: REVIEWED_AT,
+		reviewedAt: "2026-12-12",
 	},
 ];
 

@@ -18,7 +18,7 @@ export default function PrivacyPage() {
 			<div className="mx-auto min-h-screen max-w-4xl px-6 lg:px-8 section-spacing">
 				<h1 className="mb-8 typography-h1">Privacy Policy</h1>
 				<p className="mb-6 text-muted-foreground">
-					Last Updated: December 4, 2026
+					Last Updated: December 12, 2026
 				</p>
 
 				<div className="prose prose-gray dark:prose-invert max-w-none">
@@ -291,13 +291,14 @@ export default function PrivacyPage() {
 								<strong>Deleted Accounts:</strong> Account deletion runs 30 days
 								after you request it, and waits while any of your leases is
 								active. It removes your name, email, phone and photo link from
-								your profile, marks your properties inactive, replaces the
-								descriptions in your activity history, and deletes your
-								notifications, notification preferences and settings, and rental
-								applications. Your leases, tenants, units, maintenance requests,
-								documents and their files, expenses and rent records are kept,
-								and so are your profile photo file, your emergency contact and
-								your sign-in account, which holds your email address
+								your profile, marks your properties inactive, stops your
+								recurring expenses, replaces the descriptions in your activity
+								history, and deletes your notifications, notification
+								preferences and settings, and rental applications. Your leases,
+								tenants, units, maintenance requests, documents and their files,
+								expenses and rent records are kept, and so are your profile
+								photo file, your emergency contact and your sign-in account,
+								which holds your email address
 							</li>
 							<li>
 								<strong>Financial Records:</strong> Your expenses and rent
