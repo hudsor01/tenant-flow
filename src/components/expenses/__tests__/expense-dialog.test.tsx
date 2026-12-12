@@ -556,6 +556,42 @@ describe("ExpenseDialog, Repeat", () => {
 		expect(screen.queryByText(/In shorter months/)).toBeNull();
 	});
 
+	// 66.4-22 review cycle 28: the note is for a rule that lands in a month
+	// shorter than its day, not for any day past the 28th.
+	it("notes a shorter month only when the rule lands in one", async () => {
+		await renderWithRepeat();
+		const help = (value: string) => {
+			fireEvent.change(screen.getByLabelText("First date"), {
+				target: { value },
+			});
+		};
+
+		await choose("Repeats", "Quarterly");
+		help("2026-11-29");
+		await waitFor(() =>
+			expect(screen.getByText(/In shorter months/)).toBeInTheDocument(),
+		);
+		// Jan, Apr, Jul and Oct all have a 29th.
+		help("2027-01-29");
+		await waitFor(() =>
+			expect(screen.queryByText(/In shorter months/)).toBeNull(),
+		);
+
+		await choose("Repeats", "Yearly");
+		help("2027-01-31");
+		await waitFor(() =>
+			expect(screen.queryByText(/In shorter months|February 28/)).toBeNull(),
+		);
+		help("2028-02-29");
+		await waitFor(() =>
+			expect(
+				screen.getByText(
+					/In years without February 29, the entry falls on February 28\./,
+				),
+			).toBeInTheDocument(),
+		);
+	});
+
 	it("saves the rule with the owner's day and closes", async () => {
 		const { user, onOpenChange } = await renderWithRepeat();
 

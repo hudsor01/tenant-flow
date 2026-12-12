@@ -44,7 +44,7 @@ import {
 import { PhotosCard } from "./photos-card";
 import { TimelineCard } from "./timeline-card";
 import { VendorCard } from "./vendor-card";
-import { buildWorkOrderHtml } from "./work-order-template";
+import { buildWorkOrderHtml, workOrderExpenses } from "./work-order-template";
 
 const logger = createLogger({ component: "MaintenanceDetails" });
 
@@ -115,10 +115,14 @@ function MaintenanceDetailsContent({ id }: MaintenanceDetailsProps) {
 			scheduled_date: request.scheduled_date,
 			completed_at: request.completed_at,
 			estimated_cost: request.estimated_cost,
+			// Each expense as its Expenses card shows it, the category and
+			// description included (66.4-22 review cycle 28).
 			expenses: expenses.map((e) => ({
-				vendor: e.vendor_name,
-				amount: e.amount,
 				date: e.expense_date,
+				category: e.category,
+				vendor: e.vendor_name,
+				description: e.description,
+				amount: e.amount,
 			})),
 		};
 
@@ -175,11 +179,7 @@ function MaintenanceDetailsContent({ id }: MaintenanceDetailsProps) {
 								phone: request.vendorPhone,
 								email: request.vendorEmail,
 							},
-				expenses: expenses.map((e) => ({
-					vendor_name: e.vendor_name ?? "Vendor",
-					amount: formatCurrency(e.amount ?? 0),
-					expense_date: e.expense_date ?? "",
-				})),
+				expenses: workOrderExpenses(expenses),
 				totalExpenses: formatCurrency(totalExpenses),
 			});
 			await callGeneratePdfFromHtml(

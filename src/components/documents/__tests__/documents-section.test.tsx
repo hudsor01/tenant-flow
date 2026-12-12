@@ -595,27 +595,27 @@ describe("DocumentsSection", () => {
 	> = {
 		property: {
 			description:
-				"Attach PDFs or images you want to keep alongside this property.",
+				"Attach PDF, JPG, PNG or WebP files you want to keep alongside this property, up to 10 MB each.",
 			inputLabel: "Upload property documents",
 		},
 		lease: {
 			description:
-				"Attach PDFs or images you want to keep alongside this lease.",
+				"Attach PDF, JPG, PNG or WebP files you want to keep alongside this lease, up to 10 MB each.",
 			inputLabel: "Upload lease documents",
 		},
 		tenant: {
 			description:
-				"Attach PDFs or images you want to keep alongside this tenant.",
+				"Attach PDF, JPG, PNG or WebP files you want to keep alongside this tenant, up to 10 MB each.",
 			inputLabel: "Upload tenant documents",
 		},
 		maintenance_request: {
 			description:
-				"Attach PDFs or images you want to keep alongside this maintenance request.",
+				"Attach PDF, JPG, PNG or WebP files you want to keep alongside this maintenance request, up to 10 MB each.",
 			inputLabel: "Upload maintenance request documents",
 		},
 		inspection: {
 			description:
-				"Attach PDFs or images you want to keep alongside this inspection.",
+				"Attach PDF, JPG, PNG or WebP files you want to keep alongside this inspection, up to 10 MB each.",
 			inputLabel: "Upload inspection documents",
 		},
 	};
@@ -678,7 +678,9 @@ describe("DocumentsSection", () => {
 			mockUseQuery.mockReturnValue(emptyList());
 			renderSection("expense");
 			expect(
-				screen.getByText("Photos or PDFs of the receipt, up to 10 MB each."),
+				screen.getByText(
+					"PDF, JPG, PNG or WebP files of the receipt, up to 10 MB each.",
+				),
 			).toBeInTheDocument();
 			expect(screen.getByText("No receipts attached")).toBeInTheDocument();
 			expect(
@@ -746,7 +748,9 @@ describe("DocumentsSection", () => {
 			expect(container.querySelector('[data-slot="card-header"]')).toBeNull();
 			expect(container.querySelector('[data-slot="card-content"]')).toBeNull();
 			expect(
-				screen.getByText("Photos or PDFs of the receipt, up to 10 MB each."),
+				screen.getByText(
+					"PDF, JPG, PNG or WebP files of the receipt, up to 10 MB each.",
+				),
 			).toBeInTheDocument();
 			expect(
 				screen.getByLabelText(/category for next upload/i),

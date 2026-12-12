@@ -111,10 +111,14 @@ interface SectionCopy {
 }
 
 // Receipts (S3) get their own copy; every other entity keeps the generic copy.
+// Both name the types the upload takes (`ACCEPTED_MIME_TYPES`) and its size
+// limit (66.4-22 review cycle 28: "Photos or PDFs" let an owner pick a HEIC
+// photo the upload then refused).
 function sectionCopy(entityType: DocumentEntityType): SectionCopy {
 	if (entityType === "expense") {
 		return {
-			description: "Photos or PDFs of the receipt, up to 10 MB each.",
+			description:
+				"PDF, JPG, PNG or WebP files of the receipt, up to 10 MB each.",
 			emptyText: "No receipts attached",
 			emptyButton: "Upload a receipt",
 			inputLabel: "Upload expense receipts",
@@ -122,7 +126,7 @@ function sectionCopy(entityType: DocumentEntityType): SectionCopy {
 	}
 	const entityLabel = ENTITY_LABELS[entityType];
 	return {
-		description: `Attach PDFs or images you want to keep alongside this ${entityLabel}.`,
+		description: `Attach PDF, JPG, PNG or WebP files you want to keep alongside this ${entityLabel}, up to 10 MB each.`,
 		emptyText: "No documents attached",
 		emptyButton: "Upload your first document",
 		inputLabel: `Upload ${entityLabel} documents`,

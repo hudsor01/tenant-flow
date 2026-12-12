@@ -273,16 +273,48 @@ function dialogDescription(props: ExpenseDialogMode): string {
 	}
 }
 
+/** Days in each month, February as in a common year. */
+const MONTH_DAYS = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31] as const;
+
+/** Months between entries, as the generator steps (`+ interval`). */
+const FREQUENCY_MONTHS = { monthly: 1, quarterly: 3, yearly: 12 } as const;
+
+/**
+ * Whether an entry ever falls on a month's last day instead of the first
+ * date's day: some month the rule lands in is shorter than that day
+ * (66.4-22 review cycle 28: the note showed for any day past the 28th, so a
+ * yearly Jan 31 or a quarterly Jan 29, which never move, carried it too).
+ */
+function landsInShorterMonth(
+	day: Date,
+	frequency: keyof typeof FREQUENCY_MONTHS,
+): boolean {
+	const step = FREQUENCY_MONTHS[frequency];
+	for (let months = 0; months < 12; months += step) {
+		const month = MONTH_DAYS[(day.getMonth() + months) % 12] ?? 31;
+		if (month < day.getDate()) return true;
+	}
+	return false;
+}
+
 /** Helper text under First date while Repeat is on (UI-SPEC S2). */
-function firstDateHelp(firstDate: string, today: string): string | undefined {
+function firstDateHelp(
+	firstDate: string,
+	frequency: keyof typeof FREQUENCY_MONTHS,
+	today: string,
+): string | undefined {
 	const day = parseLocalYmd(firstDate);
 	if (day === undefined) return undefined;
 	const notes: string[] = [];
 	if (firstDate < today) {
 		notes.push("Entries from this date up to today are added now.");
 	}
-	if (day.getDate() >= 29) {
-		notes.push("In shorter months, the entry falls on the month's last day.");
+	if (landsInShorterMonth(day, frequency)) {
+		notes.push(
+			frequency === "yearly"
+				? "In years without February 29, the entry falls on February 28."
+				: "In shorter months, the entry falls on the month's last day.",
+		);
 	}
 	return notes.length > 0 ? notes.join(" ") : undefined;
 }
@@ -462,6 +494,7 @@ function ExpenseForm({
 	const propertyId = useSelector(form.store, (s) => s.values.property_id);
 	const repeat = useSelector(form.store, (s) => s.values.repeat);
 	const firstDate = useSelector(form.store, (s) => s.values.expense_date);
+	const frequency = useSelector(form.store, (s) => s.values.frequency);
 	const isDirty = useSelector(form.store, (s) => s.isDirty);
 
 	const propertiesQuery = useQuery({
@@ -572,7 +605,9 @@ function ExpenseForm({
 									<ExpenseDateInput
 										label={repeat ? "First date" : "Date"}
 										description={
-											repeat ? firstDateHelp(firstDate, today) : undefined
+											repeat
+												? firstDateHelp(firstDate, frequency, today)
+												: undefined
 										}
 									/>
 								)}

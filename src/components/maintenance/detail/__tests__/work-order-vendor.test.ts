@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { DEFAULT_MAINTENANCE_REQUEST } from "#test/utils/test-data";
-import { buildWorkOrderHtml } from "../work-order-template";
+import { buildWorkOrderHtml, workOrderExpenses } from "../work-order-template";
 
 const ASSIGNED_TO = "9d9d9d9d-0000-4000-8000-00000000dead";
 
@@ -57,5 +57,50 @@ describe("the work order's vendor", () => {
 		});
 		expect(html).toContain("&lt;b&gt;Ace&lt;/b&gt; &amp; Sons");
 		expect(html).not.toContain("<b>Ace</b>");
+	});
+});
+
+// 66.4-22 review cycle 28: each expense prints its category and its payee as
+// the Expenses card shows them, "No payee recorded" for none.
+describe("the work order's expenses", () => {
+	it("prints each expense's date, category, payee and amount", () => {
+		const html = buildWorkOrderHtml({
+			request: DEFAULT_MAINTENANCE_REQUEST,
+			propertyName: "Maple Court",
+			unitNumber: "4B",
+			vendor: null,
+			expenses: workOrderExpenses([
+				{
+					id: "00000000-0000-4000-8000-0000000000e1",
+					amount: 210.5,
+					description: "Water heater",
+					expense_date: "2026-11-15",
+					vendor_name: "ABC Plumbing",
+					category: "repairs",
+					maintenance_request_id: DEFAULT_MAINTENANCE_REQUEST.id,
+					status: "active",
+					created_at: null,
+				},
+				{
+					id: "00000000-0000-4000-8000-0000000000e2",
+					amount: 40,
+					description: null,
+					expense_date: "2026-11-16",
+					vendor_name: null,
+					category: "supplies",
+					maintenance_request_id: DEFAULT_MAINTENANCE_REQUEST.id,
+					status: "active",
+					created_at: null,
+				},
+			]),
+			totalExpenses: "$250.50",
+		});
+		expect(html).toContain("<th>Date</th><th>Category</th><th>Payee</th>");
+		expect(html).toMatch(
+			/<td>November 15, 2026<\/td>\s*<td>Repairs<\/td>\s*<td>ABC Plumbing<\/td>\s*<td style="text-align:right;">\$210\.50<\/td>/,
+		);
+		expect(html).toMatch(/<td>Supplies<\/td>\s*<td>No payee recorded<\/td>/);
+		expect(html).not.toContain(">Vendor</td>");
+		expect(html).toContain('<td colspan="3">Total</td>');
 	});
 });
