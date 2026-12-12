@@ -328,7 +328,9 @@ describe("AppShell", () => {
 		it("should render search button", () => {
 			render(<AppShell>Content</AppShell>);
 
-			expect(screen.getByText("Search pages and actions…")).toBeInTheDocument();
+			expect(
+				screen.getByRole("button", { name: /^Search…/ }),
+			).toBeInTheDocument();
 		});
 
 		it("should render keyboard shortcut hint", () => {
@@ -627,7 +629,7 @@ describe("AppShell", () => {
 			const { container } = render(<AppShell>Content</AppShell>);
 			const { trigger } = await openSheet(container, user);
 
-			await user.click(screen.getByText("Search pages and actions…"));
+			await user.click(screen.getByRole("button", { name: /^Search…/ }));
 			expect(
 				screen.getByPlaceholderText("Search pages and actions..."),
 			).toBeInTheDocument();
@@ -825,7 +827,7 @@ describe("AppShell", () => {
 			render(<AppShell>Content</AppShell>);
 
 			// Click the search button
-			const searchButton = screen.getByText("Search pages and actions…");
+			const searchButton = screen.getByRole("button", { name: /^Search…/ });
 			await user.click(searchButton);
 
 			// Command palette should be open
@@ -839,7 +841,7 @@ describe("AppShell", () => {
 			render(<AppShell>Content</AppShell>);
 
 			// Open command palette
-			const searchButton = screen.getByText("Search pages and actions…");
+			const searchButton = screen.getByRole("button", { name: /^Search…/ });
 			await user.click(searchButton);
 
 			// Check for group headings (some text may appear multiple times)
@@ -868,7 +870,7 @@ describe("AppShell", () => {
 			render(<AppShell>Content</AppShell>);
 
 			// Open command palette
-			const searchButton = screen.getByText("Search pages and actions…");
+			const searchButton = screen.getByRole("button", { name: /^Search…/ });
 			await user.click(searchButton);
 
 			expect(
@@ -883,7 +885,7 @@ describe("AppShell", () => {
 			render(<AppShell>Content</AppShell>);
 
 			// Open command palette
-			const searchButton = screen.getByText("Search pages and actions…");
+			const searchButton = screen.getByRole("button", { name: /^Search…/ });
 			await user.click(searchButton);
 
 			expect(
@@ -898,7 +900,7 @@ describe("AppShell", () => {
 			render(<AppShell>Content</AppShell>);
 
 			// Open command palette
-			const searchButton = screen.getByText("Search pages and actions…");
+			const searchButton = screen.getByRole("button", { name: /^Search…/ });
 			await user.click(searchButton);
 
 			expect(screen.getByText("Account & Support")).toBeInTheDocument();
@@ -911,7 +913,7 @@ describe("AppShell", () => {
 			render(<AppShell>Content</AppShell>);
 
 			// Open command palette
-			const searchButton = screen.getByText("Search pages and actions…");
+			const searchButton = screen.getByRole("button", { name: /^Search…/ });
 			await user.click(searchButton);
 
 			// Click on Dashboard navigation item

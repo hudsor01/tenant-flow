@@ -62,7 +62,14 @@ export function ensureFeedbackIntegration(): FeedbackApi | null {
 		isNameRequired: false,
 		isEmailRequired: false,
 		showBranding: false,
-		buttonLabel: "Report a Bug",
+		// Icon only (dashboard audit 2026-12-12): the labelled pill sat over
+		// the bottom-right of every page's content. An empty triggerLabel draws
+		// the icon alone (Actor.js appends a label only when one is set), and
+		// triggerAriaLabel names it. `buttonLabel`, set here before, is not an
+		// option the integration reads, so the pill only ever showed Sentry's
+		// default "Report a Bug".
+		triggerLabel: "",
+		triggerAriaLabel: "Report a bug",
 		submitButtonLabel: "Send Report",
 		formTitle: "Report a Problem",
 		messagePlaceholder:

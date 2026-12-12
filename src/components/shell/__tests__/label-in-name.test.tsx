@@ -109,7 +109,7 @@ describe("WCAG 2.5.3 Label in Name — shell controls", () => {
 	it("command palette trigger: accessible name starts with its visible text", () => {
 		const sidebar = renderSidebar();
 		const trigger = within(sidebar).getByRole("button", {
-			name: /^Search pages and actions…/,
+			name: /^Search…/,
 		});
 		expectLabelInName(trigger);
 		// The screen-reader hint survives as a suffix rather than replacing the name.

@@ -86,3 +86,37 @@ export function usePendingMutations() {
 		operations: mutations.map((m) => formatOperation(m.domain, m.operation)),
 	};
 }
+
+/**
+ * Whether the owner's most recent finished change failed to save.
+ *
+ * "Saved" after a failed change was untrue (dashboard audit 2026-12-12): the
+ * indicator counted pending mutations only, so the moment a write errored it
+ * said "All changes saved". This reads the settled keyed mutations still in
+ * the cache and compares the newest failure with the newest success: a later
+ * successful save clears the flag, as the next save of the same form would.
+ * The failure's own toast (handleMutationError) still says what went wrong.
+ */
+export function useLastMutationFailed(): boolean {
+	const settled = useMutationState({
+		filters: {
+			predicate: (mutation) =>
+				mutation.state.status === "error" ||
+				mutation.state.status === "success",
+		},
+		select: (mutation) => {
+			const key = mutation.options.mutationKey;
+			if (!key || !isMutationKey(key)) return null;
+			return {
+				failed: mutation.state.status === "error",
+				at: mutation.state.submittedAt,
+			};
+		},
+	});
+
+	let newest: { failed: boolean; at: number } | null = null;
+	for (const entry of settled) {
+		if (entry && (newest === null || entry.at >= newest.at)) newest = entry;
+	}
+	return newest?.failed ?? false;
+}

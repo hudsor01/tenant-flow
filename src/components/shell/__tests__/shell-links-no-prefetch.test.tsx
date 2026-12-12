@@ -21,12 +21,17 @@ vi.mock("next/link", () => ({
 	),
 }));
 
+import { TooltipProvider } from "#components/ui/tooltip";
 import { AppShellFooter } from "../app-shell-footer";
 import { QuickActionsDock } from "../quick-actions-dock";
 
 describe("shell links that do not prefetch (API-03)", () => {
 	it("the quick-actions dock's links", () => {
-		render(<QuickActionsDock />);
+		render(
+			<TooltipProvider>
+				<QuickActionsDock />
+			</TooltipProvider>,
+		);
 		const links = screen.getAllByRole("link");
 		expect(links.length).toBeGreaterThan(0);
 		for (const link of links) {

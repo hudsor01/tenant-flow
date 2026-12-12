@@ -1,5 +1,10 @@
 import { Bell, FileText, type LucideIcon, Plus, Wrench } from "lucide-react";
 import Link from "next/link";
+import {
+	Tooltip,
+	TooltipContent,
+	TooltipTrigger,
+} from "#components/ui/tooltip";
 
 export interface QuickAction {
 	id: string;
@@ -21,9 +26,11 @@ const defaultActions: QuickAction[] = [
 		href: "/properties/new",
 	},
 	{ id: "new-lease", label: "New Lease", icon: FileText, href: "/leases/new" },
+	// "New request", not "Maintenance": the sidebar's "Maintenance" opens the
+	// list, and this opens the new-request form (dashboard audit 2026-12-12).
 	{
 		id: "maintenance",
-		label: "Maintenance",
+		label: "New request",
 		icon: Wrench,
 		href: "/maintenance/new",
 	},
@@ -55,23 +62,32 @@ export function QuickActionsDock({
 				{actions.map((action) => {
 					const Icon = action.icon;
 					return (
-						// No viewport prefetch (QA 2026-11-28 API-03, D14): the dock is on
-						// every owner page, and its targets prefetched on every load beside
-						// the sidebar's own links. A click still loads on demand.
-						<Link
-							key={action.id}
-							href={action.href}
-							prefetch={false}
-							className="group relative flex items-center justify-center w-10 h-10 rounded-full bg-muted/50 hover:bg-primary/10 hover:scale-110 transition-all duration-200 ease-out"
-							aria-label={action.label}
-							title={action.label}
-						>
-							<Icon className="w-5 h-5 text-muted-foreground group-hover:text-primary transition-colors" />
-							{/* Tooltip */}
-							<span className="absolute -top-10 left-1/2 -translate-x-1/2 px-2 py-1 text-xs font-medium bg-foreground text-background rounded opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity whitespace-nowrap pointer-events-none">
+						// The shadcn Tooltip, as the rest of the app uses (dashboard audit
+						// 2026-12-12): the hand-built hover span could not be dismissed
+						// with Escape (WCAG 1.4.13). The link keeps its aria-label, so its
+						// name never depends on the tooltip being open.
+						<Tooltip key={action.id}>
+							<TooltipTrigger asChild>
+								{/* No viewport prefetch (QA 2026-11-28 API-03, D14): the dock
+								    is on every owner page, and its targets prefetched on every
+								    load beside the sidebar's own links. A click still loads on
+								    demand. */}
+								<Link
+									href={action.href}
+									prefetch={false}
+									className="group flex size-10 items-center justify-center rounded-full bg-muted/50 outline-none transition-[background-color,scale] duration-200 ease-out hover:scale-110 hover:bg-primary/10 focus-visible:ring-[3px] focus-visible:ring-ring motion-reduce:transition-none motion-reduce:hover:scale-100"
+									aria-label={action.label}
+								>
+									<Icon
+										aria-hidden="true"
+										className="size-5 text-muted-foreground transition-colors group-hover:text-primary-text"
+									/>
+								</Link>
+							</TooltipTrigger>
+							<TooltipContent side="top" sideOffset={8}>
 								{action.label}
-							</span>
-						</Link>
+							</TooltipContent>
+						</Tooltip>
 					);
 				})}
 			</div>

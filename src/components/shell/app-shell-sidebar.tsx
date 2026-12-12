@@ -69,7 +69,7 @@ export function AppShellSidebar({
 				    axe `label-content-name-mismatch`, default-on since axe-core
 				    4.14): an aria-label REPLACES the accessible name, and the
 				    old one did not contain the visible text, so a voice-control
-				    user saying "Search pages and actions" could not activate
+				    user saying "Search" could not activate
 				    this. The visible text now IS the start of the name and the
 				    command-palette hint is an sr-only suffix. */}
 				<div className="px-3 py-3">
@@ -78,7 +78,11 @@ export function AppShellSidebar({
 						className="w-full flex items-center gap-2 px-3 py-2 bg-muted/50 hover:bg-muted text-muted-foreground hover:text-foreground text-sm rounded-md border border-border transition-colors"
 					>
 						<Search className="w-4 h-4" />
-						<span className="flex-1 text-left">Search pages and actions…</span>
+						{/* "Search…" fits the 16rem rail on one line; "Search pages
+						    and actions…" wrapped to two and broke the pill's height
+						    (dashboard audit 2026-12-12). The visible text stays the
+						    start of the name (WCAG 2.5.3). */}
+						<span className="min-w-0 flex-1 truncate text-left">Search…</span>
 						<kbd className="hidden sm:inline-flex items-center gap-0.5 px-1.5 py-0.5 text-xs bg-background border border-border rounded">
 							<span className="text-xs">&#8984;</span>K
 						</kbd>

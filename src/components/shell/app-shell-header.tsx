@@ -129,10 +129,12 @@ export function AppShellHeader({
 					})()}
 			</div>
 
-			{/* Right side - sync status, notifications, user. Below sm the sync
-			    status shows its icon, its text kept for screen readers. */}
+			{/* Right side - sync status, notifications, user. The saved state is
+			    its icon alone at every width, its text kept for screen readers;
+			    syncing and "Not saved" show their text (dashboard audit
+			    2026-12-12). */}
 			<div className="flex shrink-0 items-center gap-2">
-				<GlobalSyncIndicator compactBelowSm />
+				<GlobalSyncIndicator compact />
 				<NotificationBell />
 
 				{/* User profile */}
