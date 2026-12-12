@@ -34,6 +34,7 @@ import type {
 	IncomeStatementData,
 	IncomeStatementResult,
 } from "#types/financial-statements";
+import { taxYearEnd } from "../../../../supabase/functions/_shared/tax-year-reports";
 import {
 	mapExpenseMonthlyTotals,
 	mapExpenseSummaryTotals,
@@ -431,8 +432,10 @@ function buildLedgerCashFlow(input: {
 }
 
 /**
- * Rent received in a calendar year, from the rent ledger: collectedTotal as of
- * December 31 of the year less as of December 31 of the year before, so every
+ * Rent received in a tax year, from the rent ledger: collectedTotal as of the
+ * year's end (`taxYearEnd`: December 31, or the owner's day `today` while the
+ * year runs, so a receipt dated ahead is not counted yet) less as of
+ * December 31 of the year before, so every
  * receipt counts in the year it was received and a reversal in the year it
  * was posted (cash basis, the year-end report's and the tax documents'). null
  * when the server returns no ledger totals (get_billing_insights before
@@ -441,13 +444,14 @@ function buildLedgerCashFlow(input: {
 export async function fetchRentReceivedInYear(
 	userId: string,
 	year: number,
+	today: string,
 	what: string,
 ): Promise<number | null> {
 	const supabase = createClient();
 	const [atYearEnd, atPriorYearEnd] = await Promise.all([
 		supabase.rpc("get_billing_insights", {
 			owner_id_param: userId,
-			end_date_param: `${year}-12-31`,
+			end_date_param: taxYearEnd(year, today),
 		}),
 		supabase.rpc("get_billing_insights", {
 			owner_id_param: userId,

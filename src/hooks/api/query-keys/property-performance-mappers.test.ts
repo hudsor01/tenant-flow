@@ -97,7 +97,9 @@ describe("p_timeframe", () => {
 		expect(propertyPerformanceRange("2025-02-01", "2025-03-31")).toBe(
 			"2025-02-01..2025-03-31",
 		);
-		expect(taxYearRange(2025)).toBe("2025-01-01..2025-12-31");
+		expect(taxYearRange(2025, "2026-06-01")).toBe("2025-01-01..2025-12-31");
+		// 66.4-22 review cycle 34: a running year ends on the owner's day.
+		expect(taxYearRange(2026, "2026-06-01")).toBe("2026-01-01..2026-06-01");
 	});
 
 	it("reads only a stated 'YYYY-MM-DD/YYYY-MM-DD' window", () => {

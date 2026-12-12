@@ -27,9 +27,10 @@
  * THE SCREEN IS THE SPEC. Each report makes the calls its page makes, with the
  * same arguments, and derives each figure the same way:
  *   - `year-end` is `/reports/year-end`:
- *     `reportAnalyticsQueries.yearEnd(year, today)` (get_billing_insights as of December 31 of the year and of the year
- *     before, get_expense_summary for the year, get_property_performance_
- *     analytics for the calendar year),
+ *     `reportAnalyticsQueries.yearEnd(year, today)` (get_billing_insights as of
+ *     the year's end (`taxYearEnd`) and December 31 of the year before,
+ *     get_expense_summary and get_property_performance_analytics from
+ *     January 1 to the year's end),
  *     `src/hooks/api/query-keys/report-analytics-keys.ts`.
  *     Rows: the three summary cards, the By Property table and the Expenses
  *     by Category (largest first, as the page sorts it).
@@ -40,9 +41,10 @@
  *     Rows: the three summary cards, the Expenses by Category, and the note that
  *     TenantFlow does not decide which expenses are deductible
  *     (DEDUCTIBILITY_NOTE).
- * Income is rent received, from the rent ledger: collectedTotal as of December
- * 31 of the year less as of December 31 of the year before (cash basis), and
- * each property's receipts in the calendar year (20261110123116). For a year
+ * Income is rent received, from the rent ledger: collectedTotal as of the
+ * year's end (`taxYearEnd`: December 31, or today while the year runs) less
+ * as of December 31 of the year before (cash basis), and each property's
+ * receipts from January 1 to the year's end (20261110123116). For a year
  * the function lists every property with a receipt or an expense in it, one
  * the owner has deleted since included, so the summary and the table tie to
  * the cent; the row does not say which is deleted, so the year-end report
@@ -326,7 +328,7 @@ export const TAX_DOCUMENTS_FORMATS: readonly ReportCellFormat[] = [
 
 /** The raw `data` of each RPC a tax-year report reads (null when not read). */
 export interface TaxYearSources {
-	/** get_billing_insights as of December 31 of the year. */
+	/** get_billing_insights as of the year's end (`taxYearEnd`). */
 	readonly ledgerAtYearEnd: unknown;
 	/** get_billing_insights as of December 31 of the year before. */
 	readonly ledgerAtPriorYearEnd: unknown;
@@ -359,6 +361,25 @@ export const TAX_YEAR_REPORT_TYPES: readonly string[] = [
 ];
 
 /**
+ * The last day a tax year's figures read through: December 31 of a year
+ * that has ended, the owner's day (`today`, YYYY-MM-DD) while it runs. Rent
+ * received and expenses both stop there, so no report counts a receipt or a
+ * cost dated after today (66.4-22 review cycle 34: the running year counted
+ * every expense dated through December 31, one recorded ahead included,
+ * while its year-to-date figures stopped at today). Every tax-year window,
+ * page and file alike, ends on it.
+ */
+export function taxYearEnd(year: number, today: string): string {
+	const december31 = `${year}-12-31`;
+	return today < december31 ? today : december31;
+}
+
+/** Whether a tax year starts after the owner's day: it has no figures yet. */
+export function isFutureTaxYear(year: number, today: string): boolean {
+	return today < `${year}-01-01`;
+}
+
+/**
  * Every RPC a tax-year report may read, with the arguments its page passes;
  * get_property_performance_analytics is read in keyset pages of them
  * (`propertyPerformancePageArgs`), as the page reads it. `today` is the
@@ -375,7 +396,10 @@ function taxYearRpcCalls(
 	return {
 		ledgerAtYearEnd: {
 			name: "get_billing_insights",
-			args: { owner_id_param: userId, end_date_param: `${year}-12-31` },
+			args: {
+				owner_id_param: userId,
+				end_date_param: taxYearEnd(year, today),
+			},
 		},
 		ledgerAtPriorYearEnd: {
 			name: "get_billing_insights",
@@ -386,7 +410,7 @@ function taxYearRpcCalls(
 			args: {
 				p_user_id: userId,
 				p_start_date: `${year}-01-01`,
-				p_end_date: `${year}-12-31`,
+				p_end_date: taxYearEnd(year, today),
 				p_today: today,
 			},
 		},
@@ -395,7 +419,7 @@ function taxYearRpcCalls(
 			name: "get_property_performance_analytics",
 			args: {
 				p_user_id: userId,
-				p_timeframe: `${year}-01-01..${year}-12-31`,
+				p_timeframe: `${year}-01-01..${taxYearEnd(year, today)}`,
 				p_today: today,
 			},
 		},
@@ -518,7 +542,7 @@ function percentOneDecimal(value: number): number {
 
 /**
  * Rent received in the year, as both pages compute it: collectedTotal as of
- * December 31 less as of December 31 of the year before, to the cent. Throws
+ * the year's end less as of December 31 of the year before, to the cent. Throws
  * when either is missing (the body before 20261110123114): the pages show
  * their unavailable state there, and the file must not hold a $0 instead.
  */
@@ -570,13 +594,14 @@ function yearEndRow(
 function yearEndRows(
 	sources: TaxYearSources,
 	year: number,
+	today: string,
 	categoryName: CategoryNamer,
 ): Row[] {
 	const received = rentReceivedInYear(sources);
 	const operating = expenseTotal(sources.expenseSummary);
 	// Each row must state the calendar year (20261110123116); the body before
 	// it echoes p_timeframe and returns 0 as every property's revenue.
-	const taxYearWindow = `${year}-01-01/${year}-12-31`;
+	const taxYearWindow = `${year}-01-01/${taxYearEnd(year, today)}`;
 	const deleted = new Set(
 		arrayOrEmpty(sources.deletedProperties, "deleted properties").map(
 			(entry) => String(asRecord(entry)?.["id"] ?? ""),
@@ -675,6 +700,7 @@ export function buildTaxYearReport(
 	sources: TaxYearSources,
 	year: number,
 	categoryName: CategoryNamer,
+	today: string,
 ): TaxYearReport {
 	if (reportType === YEAR_END_REPORT_TYPE) {
 		return {
@@ -682,7 +708,7 @@ export function buildTaxYearReport(
 			table: columnTable(
 				YEAR_END_HEADER,
 				YEAR_END_FORMATS,
-				yearEndRows(sources, year, categoryName),
+				yearEndRows(sources, year, today, categoryName),
 			),
 		};
 	}

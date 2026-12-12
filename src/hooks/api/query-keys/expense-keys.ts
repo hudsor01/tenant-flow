@@ -12,6 +12,7 @@ import {
 	POSTGREST_MAX_ROWS,
 	readAllPages,
 } from "../../../../supabase/functions/_shared/read-all-pages";
+import { taxYearEnd } from "../../../../supabase/functions/_shared/tax-year-reports";
 import { mapExpenseRow, mapExpenseSummaryTotals } from "./expense-mappers";
 import { fetchRentReceivedInYear, financialKeys } from "./financial-keys";
 
@@ -26,14 +27,15 @@ export const financialTaxQueries = {
 				if (!userId) throw new Error("Not authenticated");
 
 				// A cash-basis tax year: rent received from the rent ledger, less
-				// the year's expenses. Before part L the income was today's
+				// the year's expenses, both through the year's end (`taxYearEnd`:
+				// today while the year runs). Before part L the income was today's
 				// scheduled rent times twelve (get_dashboard_stats), for any year.
 				const [rentReceived, expenseResult] = await Promise.all([
-					fetchRentReceivedInYear(userId, year, "tax documents"),
+					fetchRentReceivedInYear(userId, year, today, "tax documents"),
 					supabase.rpc("get_expense_summary", {
 						p_user_id: userId,
 						p_start_date: `${year}-01-01`,
-						p_end_date: `${year}-12-31`,
+						p_end_date: taxYearEnd(year, today),
 						p_today: today,
 					}),
 				]);
@@ -54,7 +56,7 @@ export const financialTaxQueries = {
 					documents: {
 						period: {
 							start_date: `${year}-01-01`,
-							end_date: `${year}-12-31`,
+							end_date: taxYearEnd(year, today),
 							label: `Tax Year ${year}`,
 						},
 						taxYear: year,

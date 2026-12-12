@@ -49,11 +49,13 @@ import {
 	buildTaxYearReport,
 	comparePropertyNames,
 	comparePropertyPerformanceRows,
+	isFutureTaxYear,
 	loadTaxYearSources,
 	TAX_DOCUMENTS_FORMATS,
 	TAX_DOCUMENTS_HEADER,
 	TAX_DOCUMENTS_REPORT_TYPE,
 	TAX_YEAR_REPORT_TYPES,
+	taxYearEnd,
 	taxYearReportCalls,
 	YEAR_END_FORMATS,
 	YEAR_END_HEADER,
@@ -264,6 +266,7 @@ async function exported(
 		load.sources,
 		YEAR,
 		expenseCategoryLabel,
+		TODAY,
 	);
 	return {
 		rows: report.table.rows,
@@ -803,6 +806,7 @@ describe("the year-end export's By Property table", () => {
 			load.sources,
 			YEAR,
 			expenseCategoryLabel,
+			TODAY,
 		);
 		return {
 			names: report.table.rows
@@ -930,6 +934,46 @@ describe("property name order", () => {
 		const keys = readFileSync("src/hooks/api/query-keys/property-keys.ts", "utf8");
 		expect(keys).toContain("return comparePropertyNames(a.name, b.name);");
 		expect(keys).not.toContain("localeCompare");
+	});
+});
+
+// 66.4-22 review cycle 34: the running tax year counted every expense dated
+// through December 31, one recorded ahead included. Every window ends on
+// the owner's day while the year runs, rent and expenses alike.
+describe("the tax year's end", () => {
+	it("is December 31 of a year that has ended, and today while it runs", () => {
+		expect(taxYearEnd(2025, "2026-06-01")).toBe("2025-12-31");
+		expect(taxYearEnd(2026, "2026-06-01")).toBe("2026-06-01");
+		expect(taxYearEnd(2026, "2026-12-31")).toBe("2026-12-31");
+		expect(isFutureTaxYear(2027, "2026-12-31")).toBe(true);
+		expect(isFutureTaxYear(2026, "2026-01-01")).toBe(false);
+	});
+
+	it("ends every call of a running year on the owner's day", () => {
+		const calls = taxYearReportCalls(
+			YEAR_END_REPORT_TYPE,
+			USER_ID,
+			2026,
+			"2026-06-01",
+		);
+		const args = calls.map((call) => call.args);
+		expect(args).toContainEqual({
+			owner_id_param: USER_ID,
+			end_date_param: "2026-06-01",
+		});
+		expect(args).toContainEqual({
+			owner_id_param: USER_ID,
+			end_date_param: "2025-12-31",
+		});
+		expect(args).toContainEqual(
+			expect.objectContaining({
+				p_start_date: "2026-01-01",
+				p_end_date: "2026-06-01",
+			}),
+		);
+		expect(args).toContainEqual(
+			expect.objectContaining({ p_timeframe: "2026-01-01..2026-06-01" }),
+		);
 	});
 });
 

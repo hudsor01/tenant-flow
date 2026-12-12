@@ -41,6 +41,7 @@ import type {
 import {
 	DEDUCTIBILITY_NOTE,
 	EXPENSES_BY_CATEGORY_SECTION,
+	taxYearEnd,
 } from "../../../supabase/functions/_shared/tax-year-reports";
 import {
 	STATEMENT_BASIS_HEADING,
@@ -282,6 +283,7 @@ const taxYearHeader = (
 	title: string,
 	subtitle: string,
 	year: number,
+	today: string,
 ): Pick<
 	ReportData,
 	"title" | "subtitle" | "generatedAt" | "periodStart" | "periodEnd"
@@ -290,7 +292,8 @@ const taxYearHeader = (
 	subtitle: `${subtitle} · Tax year ${year}`,
 	generatedAt: new Date().toISOString(),
 	periodStart: `${year}-01-01`,
-	periodEnd: `${year}-12-31`,
+	// Through today while the year runs, as its figures are (`taxYearEnd`).
+	periodEnd: taxYearEnd(year, today),
 });
 
 // ─── Per-section row helpers ────────────────────────────────────────────────
@@ -941,6 +944,7 @@ async function buildTaxPreparation(
 			`Tax Preparation — ${year}`,
 			"Rent received · expenses · property breakdown",
 			year,
+			today,
 		),
 		sections:
 			result.status === "ready"
