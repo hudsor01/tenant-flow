@@ -34,6 +34,8 @@ import { Skeleton } from "#components/ui/skeleton";
 import { propertyQueries } from "#hooks/api/query-keys/property-keys";
 import { tenantQueries } from "#hooks/api/query-keys/tenant-keys";
 import { unitQueries } from "#hooks/api/query-keys/unit-keys";
+import { formatUnitLabel } from "#lib/formatters/unit-label";
+import { formatCurrency } from "#lib/utils/currency";
 import type { SelectionStepData } from "#lib/validation/lease-wizard.schemas";
 import { InlineTenantCreate, TenantModeToggle } from "./selection-step-filters";
 
@@ -54,8 +56,25 @@ const propertyLabel = (p: {
 	address_line1: string;
 	city: string;
 }) => `${p.name} - ${p.address_line1}, ${p.city}`;
-const unitLabel = (u: { unit_number: string | null }) =>
-	u.unit_number || "Main Unit";
+/**
+ * A unit as the rest of the app names it ("Unit A", "Main House";
+ * formatUnitLabel), with its rent, so two similar units are told apart before
+ * they are picked (dashboard audit 2026-12-12: the list read "A", "B", "C").
+ * The label is the combobox's value, so it stays unique: unit numbers are
+ * unique per property.
+ */
+const unitLabel = (u: {
+	unit_number: string | null;
+	rent_amount?: number | null;
+}) => {
+	const name = formatUnitLabel(u.unit_number) ?? "Main Unit";
+	return u.rent_amount
+		? `${name} · ${formatCurrency(u.rent_amount, {
+				minimumFractionDigits: 0,
+				maximumFractionDigits: 0,
+			})}/mo`
+		: name;
+};
 const tenantLabel = (t: {
 	first_name: string | null;
 	last_name: string | null;

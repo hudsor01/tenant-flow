@@ -465,7 +465,9 @@ describe("SelectionStep comboboxes (QA 2026-11-29 F24, F25)", () => {
 			),
 		);
 		await waitFor(() =>
-			expect(document.getElementById("unit")).toHaveValue("101"),
+			expect(document.getElementById("unit")).toHaveValue(
+				"Unit 101 · $1,450/mo",
+			),
 		);
 		await waitFor(() =>
 			expect(document.getElementById("tenant")).toHaveValue(
