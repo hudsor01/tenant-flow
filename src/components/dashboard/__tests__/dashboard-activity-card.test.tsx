@@ -1,7 +1,9 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
 import type { ActivityItem } from "#types/activity";
+import { collapseActivity } from "../activity-feed";
 import { DashboardActivityCard } from "../dashboard-activity-card";
 
 const { mockUseDashboardActivity } = vi.hoisted(() => ({
@@ -27,19 +29,55 @@ function makeActivity(
 }
 
 describe("DashboardActivityCard", () => {
-	it("renders at most 10 activity rows from useDashboardActivity", () => {
-		const items = Array.from({ length: 12 }, (_, i) =>
-			makeActivity({ id: `a-${i}`, action: `Action number ${i}` }),
+	it("shows the first five rows, then the rest behind Show more", async () => {
+		const items = Array.from({ length: 10 }, (_, i) =>
+			makeActivity({
+				id: `a-${i}`,
+				entityId: `lease-${i}`,
+				action: `Action number ${i}`,
+			}),
 		);
 		mockUseDashboardActivity.mockReturnValue({ data: items, isLoading: false });
 
 		render(<DashboardActivityCard />);
 
+		expect(screen.getAllByRole("listitem")).toHaveLength(5);
+		expect(screen.queryByText(/Action number 5/)).not.toBeInTheDocument();
+
+		const more = screen.getByRole("button", { name: "Show 5 more" });
+		expect(more).toHaveAttribute("aria-expanded", "false");
+		await userEvent.click(more);
+
 		expect(screen.getAllByRole("listitem")).toHaveLength(10);
-		expect(screen.getByText(/Action number 0/)).toBeInTheDocument();
-		// The 11th and 12th rows are sliced off.
-		expect(screen.queryByText(/Action number 10/)).not.toBeInTheDocument();
-		expect(screen.queryByText(/Action number 11/)).not.toBeInTheDocument();
+		expect(screen.getByText(/Action number 9/)).toBeInTheDocument();
+		expect(screen.getByRole("button", { name: "Show less" })).toHaveAttribute(
+			"aria-expanded",
+			"true",
+		);
+	});
+
+	it("offers no Show more when every row fits", () => {
+		mockUseDashboardActivity.mockReturnValue({
+			data: [makeActivity({ id: "a-1" }), makeActivity({ id: "a-2" })],
+			isLoading: false,
+		});
+
+		render(<DashboardActivityCard />);
+
+		expect(screen.queryByRole("button")).toBeNull();
+	});
+
+	it("states a same-day row's time", () => {
+		const at = new Date();
+		at.setHours(9, 5, 0, 0);
+		mockUseDashboardActivity.mockReturnValue({
+			data: [makeActivity({ id: "a-1", created_at: at.toISOString() })],
+			isLoading: false,
+		});
+
+		render(<DashboardActivityCard />);
+
+		expect(screen.getByText("Today, 9:05 AM")).toBeInTheDocument();
 	});
 
 	it("renders activity rows with NO unread dot, chevron, or mark-read control (ACT-02 asymmetry)", () => {
@@ -55,7 +93,8 @@ describe("DashboardActivityCard", () => {
 		// No unread dot (notification unread signal = bg-primary rounded-full dot).
 		expect(container.querySelector(".bg-primary.rounded-full")).toBeNull();
 		// No mark-read affordance and no navigational link — pure audit trail.
-		expect(screen.queryByRole("button")).toBeNull();
+		const row = screen.getByRole("listitem");
+		expect(within(row).queryByRole("button")).toBeNull();
 		expect(screen.queryByRole("link")).toBeNull();
 		expect(screen.queryByText(/mark/i)).toBeNull();
 	});
@@ -83,5 +122,36 @@ describe("DashboardActivityCard", () => {
 		const { container } = render(<DashboardActivityCard />);
 
 		expect(container.querySelector("svg.lucide-file-up")).not.toBeNull();
+	});
+});
+
+describe("collapseActivity", () => {
+	const created = (id: string, lease: string) =>
+		makeActivity({ id, entityId: lease, action: "Lease created" });
+	const activated = (id: string, lease: string) =>
+		makeActivity({ id, entityId: lease, action: "Lease activated" });
+
+	it("drops a lease's creation row when a newer row names that lease", () => {
+		const feed = [activated("2", "lease-a"), created("1", "lease-a")];
+		expect(collapseActivity(feed).map((row) => row.id)).toEqual(["2"]);
+	});
+
+	it("keeps a creation row that is the lease's newest", () => {
+		const feed = [created("2", "lease-b"), activated("1", "lease-a")];
+		expect(collapseActivity(feed).map((row) => row.id)).toEqual(["2", "1"]);
+	});
+
+	it("keeps rows of other entities, in order", () => {
+		const feed = [
+			makeActivity({
+				id: "3",
+				entityType: "property",
+				entityId: "p-1",
+				action: "Property added",
+			}),
+			activated("2", "lease-a"),
+			created("1", "lease-a"),
+		];
+		expect(collapseActivity(feed).map((row) => row.id)).toEqual(["3", "2"]);
 	});
 });

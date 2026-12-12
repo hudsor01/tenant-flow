@@ -42,16 +42,14 @@ const KpiSparkline = dynamic(
 // 4, Part 8c; at 180px, six tiles in the 1280px row with the rail collapsed
 // left a value 134px).
 //
-// QA 2026-11-29 F43: the row holds seven tiles (the six below and the
-// dashboard's collection rate), so a track is at least a quarter of the row
-// (less its three 1rem gaps): four columns at most, 4 + 3 on a desktop row,
-// where six columns left one tile alone on a second row. Where tiles sit side
-// by side (two tracks fit from 30rem of the row's section, `ROW_CONTAINER`,
-// which is this grid's width), `auto-rows-fr` gives every row the tallest
-// tile's height, so a row without a sparkline is as tall as the row that has two. In
-// one column each tile keeps its own height: equal rows there stood all seven
-// at sparkline height and pushed the rest of the dashboard down a phone's
-// screen (the tour's trends step landed below the viewport at 320px).
+// The row holds four tiles (the three below and the dashboard's collection
+// rate; 2026-12-12 audit, down from seven), so a track is at least a quarter
+// of the row (less its three 1rem gaps): one row of four on a desktop, two of
+// two, or one column. Where tiles sit side by side (two tracks fit from 30rem
+// of the row's section, `ROW_CONTAINER`, which is this grid's width),
+// `auto-rows-fr` gives every row the tallest tile's height. In one column
+// each tile keeps its own height, so a phone is not stood at sparkline height
+// four times.
 const ROW_CONTAINER = "@container/kpi-row";
 const GRID_CLASSES = cn(
 	"@container/kpi-bento grid gap-4 @min-[30rem]/kpi-row:auto-rows-fr",
@@ -114,7 +112,7 @@ function KpiSkeletonTile({ hasSparkline }: { hasSparkline: boolean }) {
 }
 
 function KpiSkeletonGrid({ extraTile }: { extraTile?: ReactNode }) {
-	const hasSparkline = [true, true, false, false, false, false];
+	const hasSparkline = [true, true, false];
 	return (
 		// WR-03 cycle-1 fix: dropped `role="list"` from the skeleton grid (no
 		// `role="listitem"` descendants exist during loading — the children
@@ -146,6 +144,10 @@ function buildSparkline(
 	spokenValue: string,
 ): KpiTileConfig["sparkline"] {
 	if (data.length < 2) return null;
+	// A flat line says nothing the value above it does not (dashboard audit
+	// 2026-12-12): every point equal, no sparkline.
+	const first = data[0]?.value;
+	if (data.every((point) => point.value === first)) return null;
 	const direction = trend?.trend ?? "stable";
 	const directionWord =
 		direction === "up"
@@ -160,7 +162,13 @@ function buildSparkline(
 	};
 }
 
-/** The row's six tiles, in D-01 order (exported for its test). */
+/**
+ * The row's own tiles, in order: Scheduled Rent, Occupancy, Open maintenance
+ * (exported for its test). The dashboard hands it Collection rate as the
+ * fourth (`extraTile`). Properties, Units and Active leases were tiles until
+ * the 2026-12-12 dashboard audit: three counts with no trend left a second,
+ * mostly empty row; the dashboard's heading states them in one line instead.
+ */
 export function buildKpiTileConfigs(
 	stats: NonNullable<KpiBentoRowProps["stats"]>,
 	metricTrends: NonNullable<KpiBentoRowProps["metricTrends"]>,
@@ -242,26 +250,6 @@ export function buildKpiTileConfigs(
 			waveDelay: 1,
 		},
 		{
-			id: "active-leases",
-			label: "Active leases",
-			spokenValue: String(stats.leases.active),
-			value: stats.leases.active,
-			decimalPlaces: 0,
-			// CR-02 cycle-1 fix: no `active_leases` trend signal in the RPC.
-			// `metricTrends.activeTenants` is the tenant trend (one tenant can
-			// hold N leases), so attributing it to "Active leases" is dishonest.
-			// Omit until the data layer exposes the right signal.
-			trend: null,
-			trendUnit: "percent",
-			noPriorText: "",
-			sparkline: null,
-			waveDelay: 2,
-			...(stats.leases.expiringSoon > 0 && {
-				description: `${stats.leases.expiringSoon} expiring soon`,
-				spokenDescription: `${stats.leases.expiringSoon} expiring soon`,
-			}),
-		},
-		{
 			id: "open-maintenance",
 			label: "Open maintenance",
 			spokenValue: String(stats.maintenance.open),
@@ -277,32 +265,6 @@ export function buildKpiTileConfigs(
 			higherIsWorse: true,
 			sparkline: null,
 			waveDelay: 4,
-		},
-		{
-			id: "properties",
-			label: "Properties",
-			spokenValue: String(stats.properties.total),
-			value: stats.properties.total,
-			decimalPlaces: 0,
-			trend: null,
-			sparkline: null,
-			waveDelay: 5,
-			trendUnit: "percent",
-			noPriorText: "",
-		},
-		{
-			id: "units",
-			label: "Units",
-			spokenValue: String(stats.units.total),
-			description: `${stats.units.occupied} occupied`,
-			spokenDescription: `${stats.units.occupied} occupied`,
-			value: stats.units.total,
-			decimalPlaces: 0,
-			trend: null,
-			trendUnit: "percent",
-			noPriorText: "",
-			sparkline: null,
-			waveDelay: 6,
 		},
 	];
 

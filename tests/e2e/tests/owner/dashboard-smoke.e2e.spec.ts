@@ -189,16 +189,20 @@ test.describe("Dashboard smoke (POLISH-09)", () => {
 		expect(await readKpiTileNumber(page, "Occupancy")).toBe(
 			Math.round(stats.units.occupancyRate),
 		);
-		expect(await readKpiTileNumber(page, "Active leases")).toBe(
-			stats.leases.active,
-		);
 		expect(await readKpiTileNumber(page, "Open maintenance")).toBe(
 			stats.maintenance.open,
 		);
-		expect(await readKpiTileNumber(page, "Properties")).toBe(
-			stats.properties.total,
+		// Properties, units and active leases left the KPI row for one line
+		// under the heading (2026-12-12 dashboard audit).
+		const plural = (n: number, one: string, many = `${one}s`) =>
+			`${n} ${n === 1 ? one : many}`;
+		await expect(page.getByTestId("dashboard-summary")).toHaveText(
+			[
+				plural(stats.properties.total, "property", "properties"),
+				plural(stats.units.total, "unit"),
+				plural(stats.leases.active, "active lease"),
+			].join(" · "),
 		);
-		expect(await readKpiTileNumber(page, "Units")).toBe(stats.units.total);
 	});
 
 	test("occupancy donut matches stats.units", async ({ page }) => {

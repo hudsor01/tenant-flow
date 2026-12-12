@@ -144,6 +144,28 @@ export const formatRelativeDate = (
 	return dayDiff > 0 ? `${absDays} ${unit} ago` : `In ${absDays} ${unit}`;
 };
 
+/**
+ * A feed timestamp: "Today, 3:42 PM" for an event earlier today, so a feed
+ * of same-day rows still orders by something the reader can see, and
+ * formatRelativeDate's "1 day ago" / "In 3 days" otherwise. Local time, the
+ * owner's own clock.
+ */
+export const formatRelativeDateTime = (
+	value: DateInput,
+	{ baseDate = new Date() }: { baseDate?: Date } = {},
+): string => {
+	const date = toDate(value);
+	if (!date) return "";
+	if (differenceInCalendarDays(baseDate, date) !== 0) {
+		return formatRelativeDate(date, { baseDate });
+	}
+	const time = date.toLocaleTimeString("en-US", {
+		hour: "numeric",
+		minute: "2-digit",
+	});
+	return `Today, ${time}`;
+};
+
 export const getOrdinalSuffix = (day: number): string => {
 	if (day >= 11 && day <= 13) return "th";
 	switch (day % 10) {

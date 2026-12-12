@@ -18,6 +18,7 @@
  * (statically enforced by `rent-ledger-money.test.ts`).
  */
 
+import Link from "next/link";
 import { NumberTicker } from "#components/ui/number-ticker";
 import { Skeleton } from "#components/ui/skeleton";
 import {
@@ -143,6 +144,19 @@ export function CollectionRateKpi({ className }: CollectionRateKpiProps) {
 					? "Collected ÷ scheduled, this month"
 					: "Start tracking rent to see your collection rate"}
 			</StatDescription>
+			{/* The tile's next step (dashboard audit 2026-12-12: "0% Poor" with
+			    no way on). Payments and tracking live on each lease's Ledger
+			    tab, so the link opens the leases list; it is hidden once
+			    everything scheduled is collected. */}
+			{!hasLedgerData || data.collected < data.scheduled ? (
+				<Link
+					href="/leases"
+					prefetch={false}
+					className="col-span-full text-xs font-medium text-primary-text underline-offset-4 hover:underline"
+				>
+					{hasLedgerData ? "Record payments in Leases" : "Track rent in Leases"}
+				</Link>
+			) : null}
 		</Stat>
 	);
 }

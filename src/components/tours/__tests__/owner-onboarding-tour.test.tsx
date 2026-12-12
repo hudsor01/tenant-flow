@@ -122,8 +122,8 @@ describe("OwnerOnboardingTour step 5 (D-39)", () => {
 		).toEqual([
 			"[data-testid='dashboard-stats']",
 			"[data-tour='trends-section']",
-			"[data-tour='quick-actions']",
-			"[data-tour='charts-section']",
+			"[data-tour='needs-attention']",
+			"[data-tour='portfolio-section']",
 		]);
 		expect(
 			within(steps[4]!).getByRole("heading", { level: 2 }),
@@ -144,7 +144,7 @@ describe("OwnerOnboardingTour step 5 (D-39)", () => {
 			(step) => within(step).getByTestId("tour-description").textContent,
 		);
 		expect(stats).toMatch(
-			/scheduled rent, occupancy, active leases and open maintenance at a glance/,
+			/scheduled rent, occupancy, open maintenance and your collection rate at a glance/,
 		);
 		expect(stats).toMatch(/compare against 30 days ago/);
 		expect(stats).not.toMatch(/tenant/i);
@@ -161,8 +161,20 @@ describe("OwnerOnboardingTour step 5 (D-39)", () => {
 		).map((step) => within(step).getByTestId("tour-description").textContent);
 		width.mockRestore();
 		expect(stats).toBe(
-			"View your portfolio overview: scheduled rent, occupancy, active leases and open maintenance.",
+			"View your portfolio overview: scheduled rent, occupancy, open maintenance and collection rate.",
 		);
 		expect(stats).not.toMatch(/tenant/i);
+	});
+
+	it("points every step at a block the populated dashboard renders", async () => {
+		const steps = await renderSteps({ isMobile: false, state: "expanded" });
+		const targets = steps
+			.slice(0, 4)
+			.map((step) => step.getAttribute("data-target"));
+		// The tour opens once the trends row renders, one of these targets, so
+		// it never starts on the empty dashboard or the skeleton, which have
+		// none.
+		expect(targets).toContain("[data-tour='trends-section']");
+		expect(targets).not.toContain("[data-tour='charts-section']");
 	});
 });

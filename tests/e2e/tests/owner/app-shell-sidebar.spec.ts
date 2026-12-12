@@ -1931,7 +1931,9 @@ test.describe("the onboarding tour is operable by pointer at 1280x800 and 1280x7
  *     1280 collapsed), and its stat grid overflowed the tile by 1px at 1280
  *     collapsed;
  *   - at 1024 expanded the four-column trends row gave Quick Actions a 158px
- *     column and its buttons overflowed the card by 10.31px;
+ *     column and its buttons overflowed the card by 10.31px (the card is
+ *     Needs attention since the 2026-12-12 dashboard audit; the same column
+ *     check runs on it);
  *   - the dock reserved 112px of main padding for a 90px band and no scroll
  *     padding, so a focused quick action stayed under the dock.
  */
@@ -1942,7 +1944,10 @@ interface DashboardCell {
 }
 
 const KPI_STAT = '[data-testid="kpi-bento-row"] [data-slot="stat"]';
-const QUICK_ACTIONS = '[data-tour="quick-actions"]';
+const NEEDS_ATTENTION = '[data-tour="needs-attention"]';
+/** A control every populated dashboard renders low on the page: the table's View menu. */
+const PORTFOLIO_VIEW =
+	'[data-tour="portfolio-section"] button:has-text("View")';
 const DOCK_PANEL = '[data-testid="quick-actions-dock"] > div';
 
 const DESKTOP_DASHBOARD_CELLS: readonly DashboardCell[] = [
@@ -2092,7 +2097,7 @@ test.describe("CP-4 follow-up: dashboard layout at every rail state", () => {
 		expect(errors).toEqual([]);
 	});
 
-	test("the Quick Actions card's content stays inside its column", async ({
+	test("the Needs attention card's content stays inside its column", async ({
 		page,
 	}) => {
 		test.setTimeout(90_000);
@@ -2100,22 +2105,24 @@ test.describe("CP-4 follow-up: dashboard layout at every rail state", () => {
 		for (const cell of DESKTOP_DASHBOARD_CELLS) {
 			await openDashboardCell(page, cell);
 			const where = cellLabel(cell);
-			const card = page.locator(QUICK_ACTIONS);
+			const card = page.locator(NEEDS_ATTENTION);
 			const cardBox = await boxOf(card);
 			const insets = await insetsOf(card);
-			const buttons = await boxesOf(card.locator("button"), { min: 4 });
-			record(`quick actions ${where}`, { cardBox, insets, buttons });
+			// Its rows are links; an owner with nothing pending sees "All clear"
+			// and no rows, so the row count is not pinned.
+			const rows = await boxesOf(card.locator("a"), { min: 0 });
+			record(`needs attention ${where}`, { cardBox, insets, rows });
 			expect
 				.soft(
 					insets.scrollWidth,
-					`${where}: Quick Actions scrollWidth vs clientWidth`,
+					`${where}: Needs attention scrollWidth vs clientWidth`,
 				)
 				.toBeLessThanOrEqual(insets.clientWidth);
-			for (const button of buttons) {
+			for (const row of rows) {
 				expect
 					.soft(
-						button.x + button.width,
-						`${where}: a quick action ends inside the card`,
+						row.x + row.width,
+						`${where}: a Needs attention row ends inside the card`,
 					)
 					.toBeLessThanOrEqual(cardBox.x + cardBox.width - insets.right + 0.5);
 			}
@@ -2165,7 +2172,7 @@ test.describe("CP-4 follow-up: dashboard layout at every rail state", () => {
 		expect(errors).toEqual([]);
 	});
 
-	test("a quick action focused by Tab under the dock scrolls clear of it (WCAG 2.4.11)", async ({
+	test("a control focused by Tab under the dock scrolls clear of it (WCAG 2.4.11)", async ({
 		page,
 	}) => {
 		test.setTimeout(90_000);
@@ -2173,9 +2180,11 @@ test.describe("CP-4 follow-up: dashboard layout at every rail state", () => {
 		for (const cell of DESKTOP_DASHBOARD_CELLS) {
 			await openDashboardCell(page, cell);
 			const where = cellLabel(cell);
-			// The last quick action: low enough in the page at every cell to be
-			// scrolled under the dock (the first one sits above it at 1440x900).
-			const target = page.locator(QUICK_ACTIONS).locator("button").last();
+			// The portfolio table's View menu: on every populated dashboard, and
+			// low enough in the page at every cell to be scrolled under the dock.
+			// (The last Quick Actions button until the 2026-12-12 audit removed
+			// that card.)
+			const target = page.locator(PORTFOLIO_VIEW);
 			const dock = await boxOf(page.locator(DOCK_PANEL));
 			const before = await boxOf(target);
 			const scrollY = await page.evaluate(() => window.scrollY);

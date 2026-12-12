@@ -28,6 +28,10 @@ import { createLogger } from "#lib/frontend-logger";
 
 const TOUR_KEY: TourKey = "owner-onboarding";
 const TOUR_AUTO_START_DELAY_MS = 1000;
+
+/** The block whose render means every step has its target (the trends row). */
+const TOUR_READY_SELECTOR = "[data-tour='trends-section']";
+
 const logger = createLogger({ component: "OwnerOnboardingTour" });
 
 interface OwnerOnboardingTourProps {
@@ -88,9 +92,13 @@ export function OwnerOnboardingTour({
 					// Dashboard may take 5-10 seconds to load, so retry for up to 15 seconds
 					const waitForTarget = (retriesLeft: number) => {
 						if (!isActive) return;
-						const firstTarget = document.querySelector(
-							"[data-testid='dashboard-stats']",
-						);
+						// The populated dashboard's trends row: every step's target
+						// exists once it renders. The empty dashboard (the setup
+						// checklist) and the loading skeleton have none of them, so
+						// the tour waits for the owner's first data rather than
+						// pointing at blocks that are not there (dashboard audit
+						// 2026-12-12).
+						const firstTarget = document.querySelector(TOUR_READY_SELECTOR);
 						if (firstTarget) {
 							timer = setTimeout(() => {
 								if (isActive) setOpen(true);
@@ -197,8 +205,8 @@ export function OwnerOnboardingTour({
 						<TourTitle>Welcome to TenantFlow</TourTitle>
 						<TourDescription className={isMobile ? "text-sm" : ""}>
 							{isMobile
-								? "View your portfolio overview: scheduled rent, occupancy, active leases and open maintenance."
-								: "Your property management dashboard gives you a complete overview of your portfolio. See scheduled rent, occupancy, active leases and open maintenance at a glance; scheduled rent, occupancy and open maintenance each compare against 30 days ago."}
+								? "View your portfolio overview: scheduled rent, occupancy, open maintenance and collection rate."
+								: "Your property management dashboard gives you a complete overview of your portfolio. See scheduled rent, occupancy, open maintenance and your collection rate at a glance; scheduled rent, occupancy and open maintenance each compare against 30 days ago."}
 						</TourDescription>
 					</TourHeader>
 				</TourStep>
@@ -220,36 +228,38 @@ export function OwnerOnboardingTour({
 					</TourHeader>
 				</TourStep>
 
-				{/* Step 3: Quick Actions */}
+				{/* Step 3: Needs attention */}
 				<TourStep
-					target="[data-tour='quick-actions']"
+					target="[data-tour='needs-attention']"
 					side={isMobile ? "bottom" : "top"}
 				>
 					<TourClose />
 					<TourArrow />
 					<TourHeader>
-						<TourTitle>Quick Actions</TourTitle>
+						<TourTitle>Needs Attention</TourTitle>
 						<TourDescription className={isMobile ? "text-sm" : ""}>
 							{isMobile
-								? "Add properties, create leases, add tenants, and more."
-								: "Quickly add properties, create leases, add tenants, or handle maintenance requests. These shortcuts help you manage your portfolio efficiently."}
+								? "Vacant units, open requests and leases ending soon, each a link to its list."
+								: "Vacant units, open maintenance requests and leases ending within 30 days, each a link to the list that holds them. Add anything new from the dock at the bottom of the screen or with ⌘K."}
 						</TourDescription>
 					</TourHeader>
 				</TourStep>
 
-				{/* Step 4: Charts */}
+				{/* Step 4: Portfolio (it targeted a 'charts-section' no element
+				    carried until the 2026-12-12 audit, so the step had nothing
+				    to point at) */}
 				<TourStep
-					target="[data-tour='charts-section']"
+					target="[data-tour='portfolio-section']"
 					side={isMobile ? "bottom" : "top"}
 				>
 					<TourClose />
 					<TourArrow />
 					<TourHeader>
-						<TourTitle>Portfolio Analytics</TourTitle>
+						<TourTitle>Your Portfolio</TourTitle>
 						<TourDescription className={isMobile ? "text-sm" : ""}>
 							{isMobile
-								? "View your scheduled rent over time."
-								: "See your scheduled rent month by month, from your active leases."}
+								? "Each property's occupancy, rent and open requests."
+								: "Each property's occupancy, scheduled rent and open maintenance. Search, filter, switch to the grid, or save a view as a preset."}
 						</TourDescription>
 					</TourHeader>
 				</TourStep>

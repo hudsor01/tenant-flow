@@ -39,13 +39,16 @@ const HEADER_START = "-ml-2";
 const HEADER_END = "ml-0 -mr-2 flex-row-reverse";
 
 /**
- * Open-maintenance cell: red count when > 0, a muted em dash otherwise, the
- * empty-value glyph every owner table shows (QA 2026-11-29 F43).
+ * Open-maintenance cell: an amber count when > 0, a muted em dash otherwise,
+ * the empty-value glyph every owner table shows (QA 2026-11-29 F43). Amber,
+ * the warning companion the KPI tile's rise and the Needs attention rows use:
+ * an open request is something to look at, not an error, and red put one
+ * leaky faucet on a par with a failed save (dashboard audit 2026-12-12).
  */
 function MaintenanceCell({ openCount }: { openCount: number }) {
 	if (openCount > 0) {
 		return (
-			<span className="text-sm font-medium tabular-nums text-destructive-text">
+			<span className="text-sm font-medium tabular-nums text-warning-text">
 				{openCount} open
 			</span>
 		);

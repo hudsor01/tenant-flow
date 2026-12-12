@@ -4,6 +4,7 @@
 
 import type { Table } from "@tanstack/react-table";
 import { LayoutGrid, List, Search, X } from "lucide-react";
+import type { ReactNode } from "react";
 
 import { DataTableFacetedFilter } from "#components/data-table/data-table-faceted-filter";
 import { DataTableViewOptions } from "#components/data-table/data-table-view-options";
@@ -24,6 +25,12 @@ interface PortfolioDataTableToolbarProps<TData> {
 	 * when not supplied by the caller.
 	 */
 	statusOptions?: Option[];
+	/**
+	 * Controls placed before View (the dashboard's presets menu), so every
+	 * control over the table sits in its toolbar, not a row above it
+	 * (dashboard audit 2026-12-12).
+	 */
+	actions?: ReactNode;
 }
 
 /**
@@ -45,6 +52,7 @@ export function PortfolioDataTableToolbar<TData>({
 	viewMode,
 	onViewModeChange,
 	statusOptions,
+	actions,
 }: PortfolioDataTableToolbarProps<TData>) {
 	const propertyColumn = table.getColumn("property");
 	const statusColumn = table.getColumn("occupancy");
@@ -102,6 +110,7 @@ export function PortfolioDataTableToolbar<TData>({
 			)}
 
 			<div className="ml-auto flex items-center gap-3">
+				{actions}
 				<DataTableViewOptions table={table} align="end" />
 
 				{/* One view switch (QA 2026-11-28 C-08): the ToggleGroup primitive,

@@ -3,7 +3,8 @@
  * Compile proof for the dashboard's container-keyed trends grid (CP-4
  * follow-up).
  *
- * The Revenue / Occupancy / Quick Actions row used to switch to four columns
+ * The Revenue / Occupancy / Needs attention row (Quick Actions until the
+ * 2026-12-12 dashboard audit) used to switch to four columns
  * at the `lg` viewport breakpoint. The dashboard's content width also depends
  * on the sidebar, so at 1024px with the rail expanded a quarter column was
  * 158px and the quick actions overflowed their card. The row now keys on the
@@ -33,7 +34,6 @@ const CONTAINER_QUERY_CANDIDATES = [
 	"@4xl/dashboard:grid-cols-4",
 	"@4xl/dashboard:col-span-1",
 	"@4xl/dashboard:col-span-2",
-	"@4xl/dashboard:col-span-3",
 ] as const;
 
 describe("dashboard trends grid keys on the dashboard container", () => {
@@ -104,9 +104,10 @@ describe("KPI grid declares its container through a utility", () => {
 	);
 });
 
-// QA 2026-11-29 F43: the bento row holds seven tiles, so its tracks are at
-// least a quarter of the row (four columns at most, 4 + 3 on a desktop row)
-// and, once two tracks fit, every row is the tallest tile's height.
+// QA 2026-11-29 F43, 2026-12-12 audit: the bento row holds four tiles, so its
+// tracks are at least a quarter of the row (four columns at most, one row of
+// four on a desktop) and, once two tracks fit, every row is the tallest
+// tile's height.
 describe("KPI grid caps its columns at four and gives its rows one height", () => {
 	const TRACKS =
 		"grid-cols-[repeat(auto-fit,minmax(max(14.5rem,calc((100%-3rem)/4)),1fr))]";

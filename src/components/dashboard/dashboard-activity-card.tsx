@@ -9,6 +9,8 @@ import {
 	User,
 	Wrench,
 } from "lucide-react";
+import { useState } from "react";
+import { Button } from "#components/ui/button";
 import {
 	Card,
 	CardContent,
@@ -25,8 +27,9 @@ import {
 } from "#components/ui/empty";
 import { Skeleton } from "#components/ui/skeleton";
 import { useDashboardActivity } from "#hooks/api/use-dashboard-hooks";
-import { formatRelativeDate } from "#lib/formatters/date";
+import { formatRelativeDateTime } from "#lib/formatters/date";
 import type { ActivityItem } from "#types/activity";
+import { collapseActivity } from "./activity-feed";
 
 // ACT-02 semantic type-icon palette (52-UI-SPEC "Semantic type-icon palette").
 // Each entity type maps to a lucide glyph + an icon-chip utility (10% vivid
@@ -67,36 +70,51 @@ function iconFor(entityType: string) {
 	return ACTIVITY_ICONS[entityType] ?? FALLBACK_ICON;
 }
 
+/** Rows shown before "Show more" (the RPC returns at most ten). */
+const ACTIVITY_PREVIEW_COUNT = 5;
+
 // ACT-02 asymmetry: an activity row is pure audit — no unread dot, no count
 // badge, no read affordance, no deep-link chevron, no read state. That visual
 // contrast with the notification row is the disambiguation (D-08).
+//
+// One line per row (dashboard audit 2026-12-12): the time sits at the row's
+// end, so ten rows no longer stretch the card (and the expiring-leases card
+// beside it) past a screen.
 function ActivityRow({ item }: { item: ActivityItem }) {
 	const { icon: Icon, chip, glyph } = iconFor(item.entityType);
-	const timestamp = formatRelativeDate(item.created_at);
+	const timestamp = formatRelativeDateTime(item.created_at);
 
 	return (
-		<li className="flex items-center gap-3 py-3">
+		<li className="flex items-center gap-3 py-2">
 			<span
-				className={`flex size-8 shrink-0 items-center justify-center rounded-lg ${chip}`}
+				className={`flex size-7 shrink-0 items-center justify-center rounded-md ${chip}`}
 			>
-				<Icon className={`size-4 ${glyph}`} aria-hidden="true" />
+				<Icon className={`size-3.5 ${glyph}`} aria-hidden="true" />
 			</span>
-			<div className="min-w-0 flex-1">
-				<p className="truncate text-sm font-normal text-foreground">
-					{item.action}
-					{item.entityName ? ` · ${item.entityName}` : ""}
-				</p>
-				{timestamp ? (
-					<p className="truncate text-xs text-muted-foreground">{timestamp}</p>
+			<p className="mb-0 min-w-0 flex-1 truncate text-sm text-foreground">
+				{item.action}
+				{item.entityName ? (
+					<span className="text-muted-foreground"> · {item.entityName}</span>
 				) : null}
-			</div>
+			</p>
+			{timestamp ? (
+				<time
+					dateTime={item.created_at}
+					className="shrink-0 text-xs text-muted-foreground"
+				>
+					{timestamp}
+				</time>
+			) : null}
 		</li>
 	);
 }
 
 export function DashboardActivityCard() {
 	const { data, isLoading } = useDashboardActivity();
-	const activity = data ?? [];
+	const [expanded, setExpanded] = useState(false);
+	const activity = collapseActivity(data ?? []);
+	const hidden = activity.length - ACTIVITY_PREVIEW_COUNT;
+	const shown = expanded ? activity : activity.slice(0, ACTIVITY_PREVIEW_COUNT);
 
 	return (
 		<Card>
@@ -126,17 +144,31 @@ export function DashboardActivityCard() {
 								<Activity aria-hidden="true" />
 							</EmptyMedia>
 							<EmptyTitle>No activity yet</EmptyTitle>
-							<EmptyDescription>
+							<EmptyDescription className="mb-0">
 								Your leases, edits, and uploads show up here as you work.
 							</EmptyDescription>
 						</EmptyHeader>
 					</Empty>
 				) : (
-					<ul className="divide-y divide-border">
-						{activity.slice(0, 10).map((item) => (
-							<ActivityRow key={item.id} item={item} />
-						))}
-					</ul>
+					<>
+						<ul className="mt-0 mb-0 divide-y divide-border pl-0 [&>li]:mb-0">
+							{shown.map((item) => (
+								<ActivityRow key={item.id} item={item} />
+							))}
+						</ul>
+						{hidden > 0 ? (
+							<Button
+								type="button"
+								variant="link"
+								size="sm"
+								className="mt-1 h-auto px-0 text-primary-text"
+								aria-expanded={expanded}
+								onClick={() => setExpanded((open) => !open)}
+							>
+								{expanded ? "Show less" : `Show ${hidden} more`}
+							</Button>
+						) : null}
+					</>
 				)}
 			</CardContent>
 		</Card>

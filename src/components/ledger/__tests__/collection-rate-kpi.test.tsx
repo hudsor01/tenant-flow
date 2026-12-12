@@ -93,6 +93,31 @@ describe("CollectionRateKpi", () => {
 		expect(screen.getByTestId("collection-rate-kpi")).toBeInTheDocument();
 	});
 
+	it("links to the leases list while scheduled rent is uncollected", () => {
+		mockResult({ data: { scheduled: 2000, collected: 0, rate: 0 } });
+		render(<CollectionRateKpi />);
+
+		expect(
+			screen.getByRole("link", { name: "Record payments in Leases" }),
+		).toHaveAttribute("href", "/leases");
+	});
+
+	it("links to tracking when nothing is scheduled", () => {
+		mockResult({ data: { scheduled: 0, collected: 0, rate: 0 } });
+		render(<CollectionRateKpi />);
+
+		expect(
+			screen.getByRole("link", { name: "Track rent in Leases" }),
+		).toHaveAttribute("href", "/leases");
+	});
+
+	it("offers no link once everything scheduled is collected", () => {
+		mockResult({ data: { scheduled: 2000, collected: 2000, rate: 100 } });
+		render(<CollectionRateKpi />);
+
+		expect(screen.queryByRole("link")).toBeNull();
+	});
+
 	it("stays neutral (no Poor grade) in the no-data state", () => {
 		mockResult({ data: { scheduled: 0, collected: 0, rate: 0 } });
 		render(<CollectionRateKpi />);
