@@ -273,26 +273,34 @@ function dialogDescription(props: ExpenseDialogMode): string {
 	}
 }
 
-/** Days in each month, February as in a common year. */
-const MONTH_DAYS = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31] as const;
-
 /** Months between entries, as the generator steps (`+ interval`). */
 const FREQUENCY_MONTHS = { monthly: 1, quarterly: 3, yearly: 12 } as const;
 
+/** Four years of entries: every month a rule lands in, a leap day included. */
+const OPEN_ENDED_MONTHS = 48;
+
 /**
  * Whether an entry ever falls on a month's last day instead of the first
- * date's day: some month the rule lands in is shorter than that day
- * (66.4-22 review cycle 28: the note showed for any day past the 28th, so a
- * yearly Jan 31 or a quarterly Jan 29, which never move, carried it too).
+ * date's day: some entry, through the last date (or four years of them with
+ * none), lands in a month shorter than that day. Real months, leap years
+ * included (66.4-22 review cycles 28 and 30: the note showed for any day
+ * past the 28th, then counted every February as 28 days and ignored the
+ * last date).
  */
 function landsInShorterMonth(
 	day: Date,
+	lastDate: Date | undefined,
 	frequency: keyof typeof FREQUENCY_MONTHS,
 ): boolean {
 	const step = FREQUENCY_MONTHS[frequency];
-	for (let months = 0; months < 12; months += step) {
-		const month = MONTH_DAYS[(day.getMonth() + months) % 12] ?? 31;
-		if (month < day.getDate()) return true;
+	for (let months = 0; months < OPEN_ENDED_MONTHS; months += step) {
+		const year = day.getFullYear();
+		const month = day.getMonth() + months;
+		// Day 0 of the next month: this month's last day.
+		const monthLength = new Date(year, month + 1, 0).getDate();
+		const entry = new Date(year, month, Math.min(day.getDate(), monthLength));
+		if (lastDate !== undefined && entry > lastDate) return false;
+		if (monthLength < day.getDate()) return true;
 	}
 	return false;
 }
@@ -319,7 +327,7 @@ function firstDateHelp(
 				: "Entries from this date up to today are added now.",
 		);
 	}
-	if (landsInShorterMonth(day, frequency)) {
+	if (landsInShorterMonth(day, parseLocalYmd(lastDate), frequency)) {
 		notes.push(
 			frequency === "yearly"
 				? "In years without February 29, the entry falls on February 28."
@@ -490,7 +498,9 @@ function ExpenseForm({
 				}
 				// An expense deleted meanwhile (another tab): the hook said so,
 				// logged it and refreshes its readers; nothing is left to edit.
-				if (isEditTargetGone(error)) {
+				// An edit only (66.4-22 review cycle 30): an add matched no row
+				// to begin with, and closing would lose what was typed.
+				if (props.mode === "edit" && isEditTargetGone(error)) {
 					onClose();
 					return;
 				}

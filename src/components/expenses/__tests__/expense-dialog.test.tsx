@@ -358,6 +358,40 @@ describe("ExpenseDialog, standalone", () => {
 		expect(mocks.createExpense).not.toHaveBeenCalled();
 	});
 
+	// 66.4-22 review cycle 30: an add that answers no row is a failure the
+	// owner retries, not a record deleted meanwhile: the dialog stays open.
+	it("keeps an add open when its insert answers no row", async () => {
+		mocks.createExpense.mockRejectedValue({
+			code: "PGRST116",
+			message: "JSON object requested, multiple (or no) rows returned",
+			details: "The result contains 0 rows",
+			hint: null,
+		});
+		const user = userEvent.setup();
+		const { onOpenChange } = renderStandalone();
+
+		await user.type(screen.getByLabelText("Amount"), "12.34");
+		await waitFor(() =>
+			expect(screen.getByRole("combobox", { name: "Property" })).toBeEnabled(),
+		);
+		await choose("Property", "Maple Court");
+		await choose("Category", "Utilities");
+		await user.click(submitButton("Save expense"));
+
+		await waitFor(() =>
+			expect(mocks.logError).toHaveBeenCalledWith(
+				"Save expense failed",
+				expect.anything(),
+			),
+		);
+		expect(onOpenChange).not.toHaveBeenCalled();
+		// The form is still there with what was typed, to save again.
+		expect(submitButton("Save expense")).toBeInTheDocument();
+		expect(
+			screen.getByRole("combobox", { name: "Category" }),
+		).toHaveTextContent("Utilities");
+	});
+
 	it("saves a whole-property expense, then shows the receipts step for the new id", async () => {
 		const user = userEvent.setup();
 		const { onOpenChange } = renderStandalone();
@@ -616,6 +650,36 @@ describe("ExpenseDialog, Repeat", () => {
 					/In years without February 29, the entry falls on February 28\./,
 				),
 			).toBeInTheDocument(),
+		);
+	});
+
+	// 66.4-22 review cycle 30: real months (February 2028 has a 29th) and
+	// only the entries through the last date.
+	it("counts leap years and stops at the last date", async () => {
+		await renderWithRepeat();
+		const set = (label: string, value: string) => {
+			fireEvent.change(screen.getByLabelText(label), { target: { value } });
+		};
+
+		set("First date", "2028-01-29");
+		await waitFor(() =>
+			expect(screen.getByText(/In shorter months/)).toBeInTheDocument(),
+		);
+		// Every month of 2028 has a 29th.
+		set("Last date (optional)", "2028-12-31");
+		await waitFor(() =>
+			expect(screen.queryByText(/In shorter months/)).toBeNull(),
+		);
+		// February 2029 has none.
+		set("Last date (optional)", "2029-03-31");
+		await waitFor(() =>
+			expect(screen.getByText(/In shorter months/)).toBeInTheDocument(),
+		);
+		// One entry, on its own day.
+		set("First date", "2028-01-31");
+		set("Last date (optional)", "2028-01-31");
+		await waitFor(() =>
+			expect(screen.queryByText(/In shorter months/)).toBeNull(),
 		);
 	});
 
