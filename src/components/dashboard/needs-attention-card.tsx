@@ -1,5 +1,6 @@
 "use client";
 
+import { useQuery } from "@tanstack/react-query";
 import {
 	CalendarClock,
 	ChevronRight,
@@ -23,6 +24,11 @@ import {
 	EmptyMedia,
 	EmptyTitle,
 } from "#components/ui/empty";
+import {
+	EXPIRING_LEASE_WINDOW_DAYS,
+	leaseQueries,
+} from "#hooks/api/query-keys/lease-keys";
+import { useLocalToday } from "#hooks/use-local-today";
 import { formatCount } from "#lib/formatters/count";
 import type { DashboardStats } from "#types/stats";
 
@@ -38,8 +44,10 @@ interface AttentionItem {
 /**
  * What the owner should look at today, from the dashboard's own stats (no
  * fetch of its own): vacant units, open maintenance (with the urgent ones
- * called out) and leases ending within 30 days, the window
- * get_dashboard_data_v2 counts `expiringSoon` over. A zero is left out, so an
+ * called out) and leases ending within EXPIRING_LEASE_WINDOW_DAYS (60), the
+ * window the expiring-leases card lists, from the same count query
+ * (get_dashboard_data_v2's `expiringSoon` counts 30 days; the card and this
+ * row said two numbers until the 2026-12-12 audit). A zero is left out, so an
  * owner with nothing pending sees one "all clear" line, not three zeros.
  *
  * It took the place of the Quick Actions card (dashboard audit 2026-12-12):
@@ -47,7 +55,8 @@ interface AttentionItem {
  * palette's, so the dashboard's third column listed tasks, not news.
  */
 function buildAttentionItems(
-	stats: Pick<DashboardStats, "units" | "maintenance" | "leases">,
+	stats: Pick<DashboardStats, "units" | "maintenance">,
+	expiring: number,
 ): AttentionItem[] {
 	const items: AttentionItem[] = [];
 	const vacant = stats.units.vacant;
@@ -73,13 +82,12 @@ function buildAttentionItems(
 			href: "/maintenance",
 		});
 	}
-	const expiring = stats.leases.expiringSoon;
 	if (expiring > 0) {
 		items.push({
 			id: "expiring-leases",
 			icon: CalendarClock,
 			title: `${formatCount(expiring, "lease")} ending soon`,
-			detail: "Within 30 days",
+			detail: `Within ${EXPIRING_LEASE_WINDOW_DAYS} days`,
 			href: "/leases",
 		});
 	}
@@ -89,9 +97,11 @@ function buildAttentionItems(
 export function NeedsAttentionCard({
 	stats,
 }: {
-	stats: Pick<DashboardStats, "units" | "maintenance" | "leases">;
+	stats: Pick<DashboardStats, "units" | "maintenance">;
 }) {
-	const items = buildAttentionItems(stats);
+	const today = useLocalToday();
+	const { data: expiring = 0 } = useQuery(leaseQueries.expiringCount(today));
+	const items = buildAttentionItems(stats, expiring);
 
 	return (
 		<Card data-tour="needs-attention" data-testid="needs-attention">

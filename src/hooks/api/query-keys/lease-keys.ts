@@ -193,6 +193,12 @@ export interface SignatureStatus {
 	both_signed: boolean;
 }
 
+/**
+ * The dashboard's "ending soon" window, in days: the expiring-leases card and
+ * the Needs attention row both use it (2026-12-12 audit: they said 60 and 30).
+ */
+export const EXPIRING_LEASE_WINDOW_DAYS = 60;
+
 export const leaseQueries = {
 	all: () => ["leases"] as const,
 	lists: () => [...leaseQueries.all(), "list"] as const,
@@ -345,6 +351,36 @@ export const leaseQueries = {
 		}),
 
 	/**
+	 * How many active leases end in the next `days` (the owner's local day,
+	 * as expiringEnriched). That list stops at five rows, so a count of its
+	 * rows said "5 leases expiring" for eight (dashboard audit 2026-12-12).
+	 * The Needs attention card and the expiring-leases card both read it, so
+	 * the dashboard states one window and one number.
+	 */
+	expiringCount: (today: string, days: number = EXPIRING_LEASE_WINDOW_DAYS) =>
+		queryOptions({
+			queryKey: [...leaseQueries.all(), "expiring-count", days, today],
+			queryFn: async (): Promise<number> => {
+				const supabase = createClient();
+				const from = parseLocalYmd(today);
+				if (!from) throw new DiagnosticError(`Invalid owner day: ${today}`);
+				const until = formatLocalYmd(addDays(from, days));
+
+				const { count, error } = await supabase
+					.from("leases")
+					.select("id", { count: "exact", head: true })
+					.eq("lease_status", "active")
+					.lte("end_date", until)
+					.gte("end_date", today);
+
+				if (error) handlePostgrestError(error, "leases");
+
+				return count ?? 0;
+			},
+			staleTime: 5 * 60 * 1000,
+		}),
+
+	/**
 	 * Enriched expiring-lease list joined with tenant + unit + property for
 	 * the dashboard widget. Uses PostgREST FK join; limits to the next `days`.
 	 * `today` is the owner's local day (66.3.1): end_date is a date, so an
@@ -352,7 +388,10 @@ export const leaseQueries = {
 	 * ending today would drop off. The day is in the key, so it refetches at
 	 * the owner's midnight.
 	 */
-	expiringEnriched: (today: string, days: number = 60) =>
+	expiringEnriched: (
+		today: string,
+		days: number = EXPIRING_LEASE_WINDOW_DAYS,
+	) =>
 		queryOptions({
 			queryKey: [...leaseQueries.all(), "expiring-enriched", days, today],
 			queryFn: async (): Promise<ExpiringLeaseRow[]> => {

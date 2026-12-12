@@ -1,0 +1,45 @@
+/**
+ * leaseQueries.expiringCount: the whole window's count, so the dashboard
+ * never reads "5 leases expiring" off a list that stops at five rows.
+ */
+import { QueryClient } from "@tanstack/react-query";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { createQueryChain } from "#test/mocks/supabase-query-mock";
+
+const { mockFrom } = vi.hoisted(() => ({ mockFrom: vi.fn() }));
+
+vi.mock("#lib/supabase/client", () => ({
+	createClient: () => ({ from: mockFrom }),
+}));
+
+import { EXPIRING_LEASE_WINDOW_DAYS, leaseQueries } from "../lease-keys";
+
+describe("leaseQueries.expiringCount", () => {
+	beforeEach(() => mockFrom.mockReset());
+
+	it("counts active leases ending in the window, with no rows fetched", async () => {
+		const chain = createQueryChain({ data: null, error: null, count: 8 });
+		mockFrom.mockReturnValue(chain);
+
+		const options = leaseQueries.expiringCount("2026-12-01");
+		expect(options.queryKey).toEqual(
+			expect.arrayContaining(["expiring-count", EXPIRING_LEASE_WINDOW_DAYS]),
+		);
+		const count = await new QueryClient().query(options);
+
+		expect(count).toBe(8);
+		expect(chain.select).toHaveBeenCalledWith("id", {
+			count: "exact",
+			head: true,
+		});
+		expect(chain.eq).toHaveBeenCalledWith("lease_status", "active");
+		expect(chain.gte).toHaveBeenCalledWith("end_date", "2026-12-01");
+		expect(chain.lte).toHaveBeenCalledWith("end_date", "2027-01-30");
+	});
+
+	it("uses the window the expiring list uses", () => {
+		expect(leaseQueries.expiringEnriched("2026-12-01").queryKey).toContain(
+			EXPIRING_LEASE_WINDOW_DAYS,
+		);
+	});
+});

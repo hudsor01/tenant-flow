@@ -240,7 +240,7 @@ export function OwnerOnboardingTour({
 						<TourDescription className={isMobile ? "text-sm" : ""}>
 							{isMobile
 								? "Vacant units, open requests and leases ending soon, each a link to its list."
-								: "Vacant units, open maintenance requests and leases ending within 30 days, each a link to the list that holds them. Add anything new from the dock at the bottom of the screen or with ⌘K."}
+								: "Vacant units, open maintenance requests and leases ending within 60 days, each a link to the list that holds them. Add anything new from the dock at the bottom of the screen or with ⌘K."}
 						</TourDescription>
 					</TourHeader>
 				</TourStep>
