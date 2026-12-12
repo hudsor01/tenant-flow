@@ -248,8 +248,9 @@ export function propertyPerformancePageArgs<T extends object>(
  * page shows it. The By Property table must hold the whole year: the function
  * lists every property (20261110123116), but one request returns at most
  * max-rows of them. The function pages itself (20261208125834): each page
- * is `propertyPerformancePageArgs` of `call`, so a page computes only the
- * properties it returns.
+ * is `propertyPerformancePageArgs` of `call`, so a page computes occupancy
+ * and expenses for the properties it returns only (rent received is summed
+ * for every property on each page, which its inactive-property check reads).
  */
 async function loadEveryPropertyRow(
 	pager: Pager,
