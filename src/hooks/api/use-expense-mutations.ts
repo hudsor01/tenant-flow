@@ -144,9 +144,9 @@ export function useCreateExpenseMutation() {
 }
 
 /**
- * An edit that matched no row: the expense was deleted, or the recurring
- * expense stopped (or its property deleted), meanwhile. Both updates'
- * `goneError`, and what their dialogs check to close.
+ * A write that matched no row: the expense was deleted, or the recurring
+ * expense stopped (or its property deleted), meanwhile. The updates' and the
+ * stop's `goneError`, and what their dialogs check to close.
  */
 export function isEditTargetGone(error: unknown): boolean {
 	return isPostgrestNotFound(error);
@@ -249,7 +249,11 @@ export function useUpdateExpenseRecurrenceMutation() {
 	});
 }
 
-/** Stops a recurring expense for good; entries already added stay. */
+/**
+ * Stops a recurring expense for good; entries already added stay. One
+ * stopped meanwhile is said in its own toast, not reported as a failure, and
+ * the rules are read again.
+ */
 export function useStopExpenseRecurrenceMutation() {
 	const queryClient = useQueryClient();
 
@@ -259,6 +263,10 @@ export function useStopExpenseRecurrenceMutation() {
 			invalidate: ruleWriteInvalidation(),
 			successMessage: "Recurring expense stopped",
 			errorContext: "Stop recurring expense",
+			goneError: {
+				when: isEditTargetGone,
+				notice: "This recurring expense was already stopped.",
+			},
 		}),
 	});
 }

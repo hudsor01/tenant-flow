@@ -94,6 +94,7 @@ vi.mock("../query-keys/expense-mutation-options", () => ({
 import { DEFAULT_MAINTENANCE_REQUEST } from "#test/utils/test-data";
 import type { Unit } from "#types/core";
 import { blogQueries } from "../query-keys/blog-keys";
+import { documentQueries } from "../query-keys/document-keys";
 import {
 	expenseKeys,
 	expenseQueries,
@@ -516,6 +517,16 @@ describe("a maintenance write invalidates the expense readers it changes", () =>
 		const queryClient = seeded();
 		const other = maintenanceQueries.expenses(OTHER_REQUEST).queryKey;
 		queryClient.setQueryData(other, []);
+		const documents = documentQueries.list({
+			entityType: "maintenance_request",
+			entityId: REQUEST,
+		}).queryKey;
+		const otherDocuments = documentQueries.list({
+			entityType: "maintenance_request",
+			entityId: OTHER_REQUEST,
+		}).queryKey;
+		queryClient.setQueryData(documents, { rows: [], totalCount: 0 });
+		queryClient.setQueryData(otherDocuments, { rows: [], totalCount: 0 });
 		const { result } = renderHook(() => useDeleteMaintenanceRequest(), {
 			wrapper: wrapperFor(queryClient),
 		});
@@ -529,10 +540,14 @@ describe("a maintenance write invalidates the expense readers it changes", () =>
 			maintenanceQueries.expenses(REQUEST).queryKey,
 			maintenanceQueries.statusHistory(REQUEST).queryKey,
 			maintenanceQueries.photos(REQUEST).queryKey,
+			// Cycle 28: its Documents card's list too.
+			documents,
 		];
 		for (const key of removed) {
 			expect(queryClient.getQueryState(key)).toBeUndefined();
 		}
+		// Another record's documents still refresh (the delete's triggers).
+		expect(queryClient.getQueryState(otherDocuments)?.isInvalidated).toBe(true);
 		expect(invalidatedAfterWrite(queryClient)).toEqual({
 			stale: ["maintenance expenses"],
 			unrelated: ["maintenance list", "maintenance stats"],

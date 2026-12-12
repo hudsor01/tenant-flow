@@ -495,7 +495,7 @@ describe("expenseRecurrenceMutations.update, the last-date refusal", () => {
 });
 
 describe("expenseRecurrenceMutations.stop", () => {
-	it("sets active to false on the one rule", async () => {
+	it("sets active to false on the one rule, only while it runs", async () => {
 		const chain = createQueryChain({ data: { id: RULE }, error: null });
 		mockFrom.mockReturnValue(chain);
 
@@ -503,6 +503,8 @@ describe("expenseRecurrenceMutations.stop", () => {
 
 		expect(chain.update).toHaveBeenCalledWith({ active: false });
 		expect(chain.eq).toHaveBeenCalledWith("id", RULE);
+		// 66.4-22 review cycle 28: a rule already stopped is not rewritten.
+		expect(chain.eq).toHaveBeenCalledWith("active", true);
 		expect(chain.single).toHaveBeenCalled();
 	});
 

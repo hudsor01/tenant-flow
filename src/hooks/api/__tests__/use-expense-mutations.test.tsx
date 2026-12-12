@@ -908,6 +908,33 @@ describe("recurring expense hooks", () => {
 			);
 		});
 
+		// 66.4-22 review cycle 28: a rule stopped meanwhile matches no row.
+		it("says a rule stopped meanwhile was already stopped, and reads the rules again", async () => {
+			const error = {
+				code: "PGRST116",
+				message: "JSON object requested, multiple (or no) rows returned",
+				details: "The result contains 0 rows",
+				hint: null,
+			};
+			mockFrom.mockReturnValue(createQueryChain({ data: null, error }));
+			const { result, queryClient } = renderWithClient(() =>
+				useStopExpenseRecurrenceMutation(),
+			);
+			const invalidate = vi.spyOn(queryClient, "invalidateQueries");
+
+			await expect(result.current.mutateAsync(RULE)).rejects.toBe(error);
+			await waitFor(() =>
+				expect(mockToastInfo).toHaveBeenCalledExactlyOnceWith(
+					"This recurring expense was already stopped.",
+				),
+			);
+			expect(mockToastError).not.toHaveBeenCalled();
+			expect(mockToastSuccess).not.toHaveBeenCalled();
+			expect(invalidate).toHaveBeenCalledWith(
+				expect.objectContaining({ queryKey: expenseKeys.all }),
+			);
+		});
+
 		it("toasts a failed stop once", async () => {
 			const consoleError = expectConsole("error");
 			const error = {

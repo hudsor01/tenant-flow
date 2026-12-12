@@ -41,7 +41,13 @@ vi.mock("#lib/supabase/client", () => ({
 	createClient: () => ({ from: mocks.from }),
 }));
 
-vi.mock("#hooks/api/use-expense-mutations", () => ({
+vi.mock("#hooks/api/use-expense-mutations", async () => ({
+	// The hook's own predicate: the card closes on what the hook settles.
+	isEditTargetGone: (
+		await vi.importActual<typeof import("#hooks/api/use-expense-mutations")>(
+			"#hooks/api/use-expense-mutations",
+		)
+	).isEditTargetGone,
 	useStopExpenseRecurrenceMutation: () => ({
 		mutateAsync: mocks.stop,
 		isPending: mocks.stopPending,
@@ -432,6 +438,29 @@ describe("RecurringExpensesCard, stop", () => {
 
 		expect(mocks.stop).toHaveBeenCalledTimes(1);
 		expect(screen.getByRole("alertdialog")).toBeInTheDocument();
+	});
+
+	// 66.4-22 review cycle 28: stopped meanwhile (another tab); the hook said
+	// so, and nothing is left to stop.
+	it("closes the confirmation when the rule was already stopped", async () => {
+		mocks.stop.mockRejectedValue({
+			code: "PGRST116",
+			message: "JSON object requested, multiple (or no) rows returned",
+			details: "The result contains 0 rows",
+			hint: null,
+		});
+		renderCard();
+		const { user, menu } = await openActions("Mortgage interest");
+		await user.click(
+			within(menu).getByRole("menuitem", { name: "Stop recurring expense" }),
+		);
+		const dialog = await screen.findByRole("alertdialog");
+		await user.click(
+			within(dialog).getByRole("button", { name: "Stop recurring expense" }),
+		);
+
+		expect(mocks.stop).toHaveBeenCalledTimes(1);
+		await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
 	});
 });
 

@@ -96,9 +96,11 @@ export function useMaintenanceRequestCreateMutation() {
 }
 
 /**
- * The queries of one request: its detail, expenses, status history and
- * photos. A deleted request's are removed, not invalidated, so nothing
- * refetches a row that is gone.
+ * The queries of one request: its detail, expenses, status history, photos
+ * and documents list (66.4-22 review cycle 28: the detail page's Documents
+ * card refetched under `documentQueries.all()` and flashed "No documents
+ * attached" before the page left). A deleted request's are removed, not
+ * invalidated, so nothing refetches a row that is gone.
  */
 function requestQueryKeys(id: string): ReadonlyArray<readonly unknown[]> {
 	return [
@@ -106,6 +108,8 @@ function requestQueryKeys(id: string): ReadonlyArray<readonly unknown[]> {
 		maintenanceQueries.expenses(id).queryKey,
 		maintenanceQueries.statusHistory(id).queryKey,
 		maintenanceQueries.photos(id).queryKey,
+		documentQueries.list({ entityType: "maintenance_request", entityId: id })
+			.queryKey,
 	];
 }
 

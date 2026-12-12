@@ -209,6 +209,17 @@ export default function ExpensesPage() {
 		propertiesQuery.isFetchedAfterMount &&
 		deletedPropertiesQuery.isFetchedAfterMount;
 	const propertyUnknown = propertyMissing && listsReadHere;
+	// The filter's own label while its property is in neither list yet (66.4-22
+	// review cycle 28): the trigger showed nothing over a list already
+	// filtered to it while the lists loaded, and for good when one failed.
+	const propertyUnlisted =
+		propertyId !== null &&
+		!properties.some((property) => property.id === propertyId) &&
+		!deletedProperties.some((property) => property.id === propertyId);
+	const unlistedPropertyLabel =
+		propertiesQuery.isError || deletedPropertiesQuery.isError
+			? "Property name unavailable"
+			: "Loading property…";
 	const refetchProperties = propertiesQuery.refetch;
 	const refetchDeletedProperties = deletedPropertiesQuery.refetch;
 	useEffect(() => {
@@ -397,6 +408,11 @@ export default function ExpensesPage() {
 												{propertyReportName(property.name, "inactive")}
 											</SelectItem>
 										))}
+										{propertyUnlisted && propertyId !== null ? (
+											<SelectItem value={propertyId}>
+												{unlistedPropertyLabel}
+											</SelectItem>
+										) : null}
 									</SelectContent>
 								</Select>
 								<Select

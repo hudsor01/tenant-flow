@@ -814,6 +814,56 @@ describe("ExpensesPage, expenses on soft-deleted properties", () => {
 		expect(mocks.url.get("property")).toBe(DELETED_PROPERTY);
 	});
 
+	// 66.4-22 review cycle 28: the list is filtered before the deleted
+	// properties load; the filter says so rather than showing nothing.
+	it("labels a ?property= its lists have not named yet, and one whose list failed", async () => {
+		serve({
+			deletedProperties: {
+				data: null,
+				error: { code: "57014", message: "timeout", details: null, hint: null },
+			},
+			expenses: { data: ON_DELETED, count: 1 },
+		});
+		renderPage({ property: DELETED_PROPERTY });
+		await findCount();
+		const trigger = screen.getByRole("combobox", {
+			name: "Filter by property",
+		});
+		await waitFor(() =>
+			expect(trigger).toHaveTextContent("Property name unavailable"),
+		);
+		expect(mocks.url.get("property")).toBe(DELETED_PROPERTY);
+	});
+
+	it("labels a ?property= while the deleted properties load", async () => {
+		serve({
+			deletedProperties: { data: DELETED_PROPERTIES },
+			expenses: { data: ON_DELETED, count: 1 },
+		});
+		mocks.from.mockImplementation((table: string) => {
+			const chain = createQueryChain(
+				table === "properties"
+					? { data: PROPERTIES }
+					: { data: ON_DELETED, count: 1 },
+			);
+			if (table === "properties") {
+				// The deleted-property read never answers.
+				const pending = createQueryChain({ data: [] });
+				pending.limit = vi.fn(() => new Promise(() => {}));
+				chain.eq = vi.fn((column: string, value: unknown) =>
+					column === "status" && value === "inactive" ? pending : chain,
+				);
+			}
+			mocks.chains.push({ table, chain });
+			return chain;
+		});
+		renderPage({ property: DELETED_PROPERTY });
+		await findCount();
+		expect(
+			screen.getByRole("combobox", { name: "Filter by property" }),
+		).toHaveTextContent("Loading property…");
+	});
+
 	// 66.4-22 review cycle 13: a property added in another tab is missing
 	// from lists cached before it; they are read again before the id goes.
 	it("keeps a ?property= that fresh cached lists predate, once they are read again", async () => {

@@ -78,7 +78,10 @@ import {
 	type RecurrenceStatus,
 	recurrenceStatus,
 } from "#hooks/api/query-keys/expense-recurrence-keys";
-import { useStopExpenseRecurrenceMutation } from "#hooks/api/use-expense-mutations";
+import {
+	isEditTargetGone,
+	useStopExpenseRecurrenceMutation,
+} from "#hooks/api/use-expense-mutations";
 import { useDeleteFocusReturn } from "#hooks/use-delete-focus-return";
 import { formatDate } from "#lib/formatters/date";
 import { formatUnitLabel } from "#lib/formatters/unit-label";
@@ -170,9 +173,16 @@ export function RecurringExpensesCard({
 			stopInFlight.current = false;
 			setStopping(null);
 		} catch (error) {
+			stopInFlight.current = false;
+			// Stopped meanwhile: the hook said so and reads the rules again;
+			// nothing is left to stop.
+			if (isEditTargetGone(error)) {
+				stopFocus.markConfirmed();
+				setStopping(null);
+				return;
+			}
 			// The mutation raised its one sanitized toast message; only log here.
 			// The confirmation stays open so the owner can try again or cancel.
-			stopInFlight.current = false;
 			logger.error("Stop recurring expense failed", {
 				error: error instanceof Error ? error.message : String(error),
 			});

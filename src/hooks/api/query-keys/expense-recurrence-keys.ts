@@ -307,7 +307,12 @@ export const expenseRecurrenceMutations = {
 			},
 		}),
 
-	/** Stops a rule for good (`active = false`); its entries stay. */
+	/**
+	 * Stops a running rule for good (`active = false`); its entries stay. A
+	 * rule already stopped (another tab, or its property deleted) matches no
+	 * row (66.4-22 review cycle 28): rewriting it moved its `updated_at`, the
+	 * time the list shows it stopped at, and toasted a stop that did nothing.
+	 */
 	stop: () =>
 		mutationOptions<void, Error, string>({
 			mutationKey: mutationKeys.expenseRecurrences.stop,
@@ -318,6 +323,7 @@ export const expenseRecurrenceMutations = {
 					.from("expense_recurrences")
 					.update({ active: false })
 					.eq("id", id)
+					.eq("active", true)
 					.select("id")
 					.single();
 				if (error) handlePostgrestError(error, "recurring expenses");
