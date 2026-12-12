@@ -377,12 +377,14 @@ export const propertyQueries = {
 	 * /expenses property filter offers them after the active ones, so the
 	 * expenses a deleted property keeps (D-28) stay reachable by property and
 	 * a `?property=` id of one reads "Name (deleted)", never "All properties".
-	 * Under the `selectOptions()` key, so the soft delete and a rename (which
-	 * refresh it) reach this list too. Keyset pages on id, as `allProperties`.
+	 * Beside `selectOptions()`, not under it (66.4-22 review cycle 27): a new
+	 * property is never inactive, so creating one leaves this list alone; the
+	 * soft delete lists it (`propertyLifecycleReaders`) and a rename reaches it
+	 * through `propertyQueries.all()`. Keyset pages on id, as `allProperties`.
 	 */
 	deletedSelectOptions: () =>
 		queryOptions({
-			queryKey: [...propertyQueries.selectOptions().queryKey, "deleted"],
+			queryKey: [...propertyQueries.all(), "deleted-select-options"],
 			queryFn: async (): Promise<PropertyNameSnapshot[]> => {
 				const supabase = createClient();
 				const deleted = await readAllPages(async (afterId) => {

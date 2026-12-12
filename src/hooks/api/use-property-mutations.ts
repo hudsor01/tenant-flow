@@ -69,7 +69,8 @@ function propertyLabelReaders(): ReadonlyArray<readonly unknown[]> {
 
 /**
  * Every query a property's soft delete (`status = 'inactive'`) changes: the
- * lists and pickers that hide it; the unit, maintenance and expense rows that
+ * lists and pickers that hide it, and the deleted properties' list (the
+ * /expenses filter) that gains it; the unit, maintenance and expense rows that
  * name it "(deleted)" (`propertyReportName`) and the recurring rules it stops
  * (`trg_property_delete_stops_expense_recurrences`); the reports and
  * analytics that drop it or its units from their property lists, counts and
@@ -82,6 +83,7 @@ function propertyLifecycleReaders(): ReadonlyArray<readonly unknown[]> {
 	return [
 		propertyQueries.lists(),
 		propertyQueries.selectOptions().queryKey,
+		propertyQueries.deletedSelectOptions().queryKey,
 		unitQueries.all(),
 		maintenanceQueries.all(),
 		expenseKeys.all,

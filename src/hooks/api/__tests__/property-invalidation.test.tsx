@@ -334,7 +334,9 @@ describe("a property write invalidates the readers its change reaches", () => {
 
 	// 66.4-22 review cycle 3: the pickers sit outside lists(); without them a
 	// new property was missing from the expense dialog and /expenses filter.
-	it("creating a property refreshes the lists, the pickers and the dashboard", async () => {
+	// Cycle 27: not the deleted properties' list, which a new property (never
+	// inactive) cannot change.
+	it("creating a property refreshes the lists, the active pickers and the dashboard", async () => {
 		const queryClient = seeded();
 		const { result } = renderHook(() => useCreatePropertyMutation(), {
 			wrapper: wrapperFor(queryClient),
@@ -354,7 +356,6 @@ describe("a property write invalidates the readers its change reaches", () => {
 				"propertyList",
 				"propertyPicker",
 				"propertySelectOptions",
-				"deletedPropertyOptions",
 				"dashboard",
 			]),
 		);

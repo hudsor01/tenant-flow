@@ -282,10 +282,15 @@ describe("propertyQueries.deletedSelectOptions (66.4-22 review cycle 3)", () => 
 		expect(result.current.error?.message).toContain("name");
 	});
 
-	it("sits under the pickers' key, so the soft delete and a rename reach it", () => {
+	// 66.4-22 review cycle 27: beside the active pickers' key, so a create
+	// (which refreshes those) leaves it; property-invalidation.test.tsx holds
+	// which writes reach it.
+	it("sits beside the pickers' key, under the properties root", () => {
 		const key = propertyQueries.deletedSelectOptions().queryKey;
 		const pickers = propertyQueries.selectOptions().queryKey;
-		expect(key.slice(0, pickers.length)).toEqual([...pickers]);
+		const root = propertyQueries.all();
+		expect(key.slice(0, root.length)).toEqual([...root]);
+		expect(key.slice(0, pickers.length)).not.toEqual([...pickers]);
 	});
 });
 
