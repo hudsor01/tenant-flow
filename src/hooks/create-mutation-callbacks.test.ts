@@ -1,4 +1,8 @@
-import { QueryClient, QueryObserver } from "@tanstack/react-query";
+import {
+	focusManager,
+	QueryClient,
+	QueryObserver,
+} from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mockToastSuccess = vi.hoisted(() => vi.fn());
@@ -365,6 +369,48 @@ describe("createMutationCallbacks", () => {
 			expect(fetching?.state.error).toBeNull();
 			expect(fetching?.state.data).toEqual({ id: "99" });
 			unsubscribe();
+		});
+
+		// 66.4-22 review cycle 26: a kept query refetched before its reader
+		// leaves (window focus here) keeps its data, never the deleted row's
+		// not-found error.
+		it("ends a kept query's later refetch back to its data", async () => {
+			qc.setQueryData(["items", "detail", "99"], { id: "99" });
+			const queryFn = vi.fn(async (): Promise<{ id: string }> => {
+				throw new Error("not found");
+			});
+			const observer = new QueryObserver(qc, {
+				queryKey: ["items", "detail", "99"],
+				queryFn,
+				staleTime: Number.POSITIVE_INFINITY,
+				refetchOnWindowFocus: "always",
+				retry: false,
+			});
+			const unsubscribe = observer.subscribe(() => {});
+			const callbacks = createMutationCallbacks<void, string>(qc, {
+				invalidate: [["items"]],
+				errorContext: "Test",
+				removeDetail: (_data, id) => [["items", "detail", id]],
+			});
+			callbacks.onSuccess(undefined, "99");
+
+			qc.mount();
+			try {
+				focusManager.setFocused(false);
+				focusManager.setFocused(true);
+				await vi.waitFor(() => expect(queryFn).toHaveBeenCalledOnce());
+				const kept = qc
+					.getQueryCache()
+					.find({ queryKey: ["items", "detail", "99"] });
+				await vi.waitFor(() => expect(kept?.state.fetchStatus).toBe("idle"));
+				expect(kept?.state.status).toBe("success");
+				expect(kept?.state.error).toBeNull();
+				expect(kept?.state.data).toEqual({ id: "99" });
+			} finally {
+				focusManager.setFocused(undefined);
+				qc.unmount();
+				unsubscribe();
+			}
 		});
 
 		// 66.4-22 review cycle 7: one cache listener per client, however many

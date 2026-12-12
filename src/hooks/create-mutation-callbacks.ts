@@ -30,7 +30,8 @@ const logger = createLogger({ component: "createMutationCallbacks" });
  * as none is waiting: a query leaves the set when it is removed, by this
  * listener or any other route (a `removeQueries`, garbage collection, a
  * cleared cache). A reader that never unmounts keeps its query, and the
- * listener, until it does.
+ * listener, until it does. Meanwhile the listener ends every fetch of a
+ * waiting query back to the data it had, so nothing reads the deleted row.
  */
 const waitingForUnmount = new WeakMap<
 	QueryClient,
@@ -48,6 +49,16 @@ function removeOnceUnobserved(
 		const unsubscribe = cache.subscribe((event) => {
 			const hash = event.query.queryHash;
 			if (!pending.has(hash)) return;
+			if (event.type === "updated" && event.action.type === "fetch") {
+				// A refetch while a reader stays (window focus, reconnect, an
+				// interval: 66.4-22 review cycle 26) would read the deleted row
+				// and fail into the reader's error boundary. It ends with the
+				// query's state from before it, as `removeDeleted`'s cancel does.
+				// After the event, since the fetch starts its request after it.
+				const { query } = event;
+				queueMicrotask(() => void query.cancel({ revert: true }));
+				return;
+			}
 			if (event.type === "removed") {
 				pending.delete(hash);
 			} else if (
@@ -275,6 +286,9 @@ export function createMutationCallbacks<
 ):
 	| OptimisticCallbacks<TData, TVariables, TContext>
 	| StandardCallbacks<TData, TVariables> {
+	/** The log lines' action name: the error context in snake case. */
+	const action = config.errorContext.toLowerCase().replace(/\s+/g, "_");
+
 	const showSuccess = (data: TData, variables: TVariables) => {
 		const message =
 			typeof config.successMessage === "function"
@@ -292,7 +306,7 @@ export function createMutationCallbacks<
 	const settleGone = (error: unknown): boolean => {
 		if (!config.goneError?.when(error)) return false;
 		logger.info(`${config.errorContext} reached a deleted record`, {
-			action: config.errorContext.toLowerCase().replace(/\s+/g, "_"),
+			action,
 		});
 		toast.info(config.goneError.notice);
 		return true;
@@ -301,7 +315,7 @@ export function createMutationCallbacks<
 	const reportError = (error: unknown) => {
 		if (config.inlineError?.(error)) {
 			logger.info(`${config.errorContext} failed; shown inline`, {
-				action: config.errorContext.toLowerCase().replace(/\s+/g, "_"),
+				action,
 			});
 			return;
 		}
