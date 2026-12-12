@@ -371,6 +371,39 @@ describe("createMutationCallbacks", () => {
 			unsubscribe();
 		});
 
+		// 66.4-22 review cycle 27: a kept query still on its first load has no
+		// data to end on; cancelling it left its reader loading for good.
+		it("lets a kept query's first load finish rather than cancel it to nothing", async () => {
+			let resolve: (value: { id: string }) => void = () => {};
+			const observer = new QueryObserver(qc, {
+				queryKey: ["items", "detail", "99"],
+				queryFn: () =>
+					new Promise<{ id: string }>((done) => {
+						resolve = done;
+					}),
+				staleTime: Number.POSITIVE_INFINITY,
+			});
+			const unsubscribe = observer.subscribe(() => {});
+			const loading = qc
+				.getQueryCache()
+				.find({ queryKey: ["items", "detail", "99"] });
+			expect(loading?.state.fetchStatus).toBe("fetching");
+			const callbacks = createMutationCallbacks<void, string>(qc, {
+				invalidate: [["items"]],
+				errorContext: "Test",
+				removeDetail: (_data, id) => [["items", "detail", id]],
+			});
+
+			callbacks.onSuccess(undefined, "99");
+			await Promise.resolve();
+			expect(loading?.state.fetchStatus).toBe("fetching");
+			resolve({ id: "99" });
+
+			await vi.waitFor(() => expect(loading?.state.status).toBe("success"));
+			expect(loading?.state.data).toEqual({ id: "99" });
+			unsubscribe();
+		});
+
 		// 66.4-22 review cycle 26: a kept query refetched before its reader
 		// leaves (window focus here) keeps its data, never the deleted row's
 		// not-found error.

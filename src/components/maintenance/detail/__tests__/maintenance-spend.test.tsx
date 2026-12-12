@@ -32,6 +32,20 @@ describe("spendToDate", () => {
 			),
 		).toBe(250.5);
 	});
+
+	// 66.4-22 review cycle 27: a page left open past midnight read the day it
+	// rendered on (`new Date()` in render, which React Compiler may also
+	// memoize); the owner's day rolls over (`useLocalToday`).
+	it("is read against the owner's day, which rolls over at midnight", async () => {
+		const { readFileSync } = await import("node:fs");
+		const source = readFileSync(
+			"src/components/maintenance/detail/maintenance-details.client.tsx",
+			"utf8",
+		);
+		expect(source).toContain("const today = useLocalToday();");
+		expect(source).toContain("spendToDate(expenses, today)");
+		expect(source).not.toContain("new Date()");
+	});
 });
 
 // 66.4-22 review cycle 25: the Expenses card and the work order each summed

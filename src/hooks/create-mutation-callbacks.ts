@@ -10,6 +10,7 @@
 import {
 	hashKey,
 	partialMatchKey,
+	type Query,
 	type QueryClient,
 } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -38,6 +39,19 @@ const waitingForUnmount = new WeakMap<
 	{ readonly hashes: Set<string> }
 >();
 
+/**
+ * Ends a kept query's fetch with the state from before it: its data, not a
+ * CancelledError its readers would show, nor a read of the deleted row. Only
+ * a query with data (66.4-22 review cycle 27): one still on its first load
+ * has nothing to end on, and the revert would leave it pending with no
+ * fetch, its reader loading (or a suspense reader suspending again) for as
+ * long as it stays. Its fetch runs, as it would without the delete.
+ */
+function endFetchOnItsData(query: Query): void {
+	if (query.state.data === undefined) return;
+	void query.cancel({ revert: true });
+}
+
 function removeOnceUnobserved(
 	queryClient: QueryClient,
 	hashes: Iterable<string>,
@@ -52,11 +66,11 @@ function removeOnceUnobserved(
 			if (event.type === "updated" && event.action.type === "fetch") {
 				// A refetch while a reader stays (window focus, reconnect, an
 				// interval: 66.4-22 review cycle 26) would read the deleted row
-				// and fail into the reader's error boundary. It ends with the
-				// query's state from before it, as `removeDeleted`'s cancel does.
+				// and fail into the reader's error boundary. It ends on the data
+				// it had, as `removeDeleted`'s cancel does (`endFetchOnItsData`).
 				// After the event, since the fetch starts its request after it.
 				const { query } = event;
-				queueMicrotask(() => void query.cancel({ revert: true }));
+				queueMicrotask(() => endFetchOnItsData(query));
 				return;
 			}
 			if (event.type === "removed") {
@@ -371,9 +385,7 @@ export function createMutationCallbacks<
 			for (const query of queries) {
 				if (query.getObserversCount() > 0) {
 					kept.add(query.queryHash);
-					// revert: the fetch ends with the query's state from before it,
-					// not a CancelledError its readers would show.
-					void query.cancel({ revert: true });
+					endFetchOnItsData(query);
 				} else {
 					cache.remove(query);
 				}

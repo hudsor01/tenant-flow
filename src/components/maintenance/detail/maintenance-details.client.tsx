@@ -26,7 +26,7 @@ import { maintenanceQueries } from "#hooks/api/query-keys/maintenance-keys";
 import { useDeleteMaintenanceRequest } from "#hooks/api/use-maintenance";
 import { callGeneratePdfFromHtml } from "#hooks/api/use-report-mutations";
 import { useIsClient } from "#hooks/use-is-client";
-import { formatLocalYmd } from "#lib/formatters/date";
+import { useLocalToday } from "#hooks/use-local-today";
 import { createLogger } from "#lib/frontend-logger";
 import { userFacingErrorMessage } from "#lib/mutation-error-handler";
 import { downloadBlob } from "#lib/reports/download-blob";
@@ -73,6 +73,9 @@ function MaintenanceDetailsContent({ id }: MaintenanceDetailsProps) {
 	// load.
 	const expensesQuery = useQuery(maintenanceQueries.expenses(id));
 	const statusHistoryQuery = useQuery(maintenanceQueries.statusHistory(id));
+	// The owner's day, rolled over at local midnight (`useLocalToday`), as the
+	// expense dialogs and the property card read it.
+	const today = useLocalToday();
 	const expensesData = expensesQuery.isPlaceholderData
 		? undefined
 		: expensesQuery.data;
@@ -138,7 +141,7 @@ function MaintenanceDetailsContent({ id }: MaintenanceDetailsProps) {
 	const totalExpenses = expensesTotal(expenses);
 	// The work order lists every expense, so its total is totalExpenses; the
 	// header shows the spend to date, as the analytics count it.
-	const spentToDate = spendToDate(expenses, formatLocalYmd(new Date()));
+	const spentToDate = spendToDate(expenses, today);
 
 	const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
 	// Delete Request only opens the confirmation; the delete runs from its
