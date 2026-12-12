@@ -28,6 +28,7 @@ import {
 	EXPIRING_LEASE_WINDOW_DAYS,
 	leaseQueries,
 } from "#hooks/api/query-keys/lease-keys";
+import { maintenanceQueries } from "#hooks/api/query-keys/maintenance-keys";
 import { useLocalToday } from "#hooks/use-local-today";
 import { formatCount } from "#lib/formatters/count";
 import type { DashboardStats } from "#types/stats";
@@ -42,9 +43,10 @@ interface AttentionItem {
 }
 
 /**
- * What the owner should look at today, from the dashboard's own stats (no
- * fetch of its own): vacant units, open maintenance (with the urgent ones
- * called out) and leases ending within EXPIRING_LEASE_WINDOW_DAYS (60), the
+ * What the owner should look at today: vacant units and open maintenance from
+ * the dashboard's stats, the open urgent requests from the maintenance stats
+ * the maintenance page reads, and leases ending within
+ * EXPIRING_LEASE_WINDOW_DAYS (60), the
  * window the expiring-leases card lists, from the same count query
  * (get_dashboard_data_v2's `expiringSoon` counts 30 days; the card and this
  * row said two numbers until the 2026-12-12 audit). A zero is left out, so an
@@ -57,6 +59,7 @@ interface AttentionItem {
 function buildAttentionItems(
 	stats: Pick<DashboardStats, "units" | "maintenance">,
 	expiring: number,
+	urgent: number,
 ): AttentionItem[] {
 	const items: AttentionItem[] = [];
 	const vacant = stats.units.vacant;
@@ -71,14 +74,11 @@ function buildAttentionItems(
 	}
 	const open = stats.maintenance.open;
 	if (open > 0) {
-		const urgent =
-			stats.maintenance.byPriority.high +
-			stats.maintenance.byPriority.emergency;
 		items.push({
 			id: "open-maintenance",
 			icon: Wrench,
 			title: formatCount(open, "open request"),
-			detail: urgent > 0 ? `${urgent} high or emergency priority` : null,
+			detail: urgent > 0 ? `${urgent} urgent` : null,
 			href: "/maintenance",
 		});
 	}
@@ -101,7 +101,12 @@ export function NeedsAttentionCard({
 }) {
 	const today = useLocalToday();
 	const { data: expiring = 0 } = useQuery(leaseQueries.expiringCount(today));
-	const items = buildAttentionItems(stats, expiring);
+	// Open urgent requests, as the maintenance page's Urgent KPI counts them
+	// (get_maintenance_stats: priority 'urgent', not completed or cancelled).
+	// The dashboard payload's byPriority counts every request, closed ones
+	// included, so it cannot say how many open ones are urgent.
+	const { data: maintenance } = useQuery(maintenanceQueries.stats());
+	const items = buildAttentionItems(stats, expiring, maintenance?.urgent ?? 0);
 
 	return (
 		<Card data-tour="needs-attention" data-testid="needs-attention">

@@ -28,16 +28,10 @@ function stats(
 		total?: number;
 		open?: number;
 		high?: number;
-		emergency?: number;
+		urgent?: number;
 	} = {},
 ): AttentionStats {
-	const {
-		vacant = 0,
-		total = 5,
-		open = 0,
-		high = 0,
-		emergency = 0,
-	} = overrides;
+	const { vacant = 0, total = 5, open = 0, high = 0, urgent = 0 } = overrides;
 	return {
 		units: {
 			total,
@@ -57,19 +51,33 @@ function stats(
 			completed: 0,
 			completedToday: 0,
 			avgResolutionTime: 0,
-			byPriority: { low: 0, medium: 0, high, emergency },
+			byPriority: { low: 0, normal: 0, high, urgent },
 		},
 	};
 }
 
+let expiringCount = 0;
+let urgentCount = 0;
+
 function setExpiring(count: number) {
-	mockUseQuery.mockReturnValue({ data: count });
+	expiringCount = count;
+}
+
+function setUrgent(count: number) {
+	urgentCount = count;
 }
 
 describe("NeedsAttentionCard", () => {
 	beforeEach(() => {
 		mockUseQuery.mockReset();
 		setExpiring(0);
+		setUrgent(0);
+		mockUseQuery.mockImplementation(
+			(options?: { queryKey: readonly unknown[] }) =>
+				options?.queryKey.includes("expiring-count")
+					? { data: expiringCount }
+					: { data: { urgent: urgentCount } },
+		);
 	});
 
 	it("says all clear, with no rows, when nothing is pending", () => {
@@ -94,14 +102,17 @@ describe("NeedsAttentionCard", () => {
 		expect(links[1]).toHaveTextContent("Within 60 days");
 	});
 
-	it("calls out urgent requests, and says nothing extra when there are none", () => {
+	it("calls out open urgent requests, and says nothing extra when there are none", () => {
+		setUrgent(2);
 		const { rerender } = render(
-			<NeedsAttentionCard stats={stats({ open: 3, high: 1, emergency: 1 })} />,
+			// byPriority counts closed requests too; the card must not read it.
+			<NeedsAttentionCard stats={stats({ open: 3, high: 9, urgent: 9 })} />,
 		);
 		const row = screen.getByRole("link", { name: /3 open requests/ });
 		expect(row).toHaveAttribute("href", "/maintenance");
-		expect(within(row).getByText("2 high or emergency priority")).toBeVisible();
+		expect(within(row).getByText("2 urgent")).toBeVisible();
 
+		setUrgent(0);
 		rerender(<NeedsAttentionCard stats={stats({ open: 1 })} />);
 		const single = screen.getByRole("link", { name: /1 open request/ });
 		expect(single).not.toHaveTextContent("priority");

@@ -92,11 +92,17 @@ export interface MaintenanceStats {
 	completed: number;
 	completedToday: number;
 	avgResolutionTime: number;
+	/**
+	 * Open requests by priority, as get_dashboard_data_v2 keys them
+	 * (20261203000149): the maintenance_requests priority values. The type
+	 * said medium/emergency, which the RPC never sends, until the 2026-12-12
+	 * dashboard audit found an urgent count reading undefined.
+	 */
 	byPriority: {
 		low: number;
-		medium: number;
+		normal: number;
 		high: number;
-		emergency: number;
+		urgent: number;
 	};
 }
 

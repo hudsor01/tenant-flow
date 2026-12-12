@@ -94,7 +94,7 @@ const mockStats: DashboardStats = {
 		completed: 12,
 		completedToday: 1,
 		avgResolutionTime: 2.4,
-		byPriority: { low: 4, medium: 12, high: 4, emergency: 2 },
+		byPriority: { low: 4, normal: 12, high: 4, urgent: 2 },
 	},
 	revenue: { monthly: 14250, yearly: 171000 },
 };
