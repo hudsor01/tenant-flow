@@ -94,7 +94,7 @@ describe("expenseLines", () => {
 			{
 				date: "2026-11-15",
 				category: "Cleaning and maintenance",
-				payee: null,
+				vendor: null,
 				description: "Deep clean",
 				amount: 80,
 			},

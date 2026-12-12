@@ -543,8 +543,8 @@ function ExpenseForm({
 				<DialogHeader>
 					<DialogTitle>Attach receipts</DialogTitle>
 					<DialogDescription className="mb-0">
-						Expense saved. Add a photo or PDF of the receipt, or select Done if
-						you don't have one.
+						Expense saved. Attach the receipt, or select Done if you don't have
+						one.
 					</DialogDescription>
 				</DialogHeader>
 				<DialogBody>

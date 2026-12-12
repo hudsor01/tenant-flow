@@ -250,7 +250,8 @@ export function spendToDate(
 export interface ExpenseLine {
 	date: string;
 	category: string;
-	payee: string | null;
+	/** The payee (`vendor_name`), under the key the JSON export always had. */
+	vendor: string | null;
 	description: string | null;
 	amount: number;
 }
@@ -267,7 +268,7 @@ export function expenseLines(
 	return expenses.map((e) => ({
 		date: e.expense_date,
 		category: expenseCategoryLabel(e.category),
-		payee: e.vendor_name,
+		vendor: e.vendor_name,
 		description: e.description,
 		amount: e.amount,
 	}));

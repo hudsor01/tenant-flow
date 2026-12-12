@@ -422,7 +422,7 @@ describe("ExpenseDialog, standalone", () => {
 		).toBeInTheDocument();
 		expect(
 			screen.getByText(
-				"Expense saved. Add a photo or PDF of the receipt, or select Done if you don't have one.",
+				"Expense saved. Attach the receipt, or select Done if you don't have one.",
 			),
 		).toBeInTheDocument();
 		const receipts = screen.getByRole("region", { name: "Receipts" });

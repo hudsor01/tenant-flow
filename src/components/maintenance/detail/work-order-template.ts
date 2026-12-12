@@ -23,7 +23,7 @@ export function workOrderExpenses(
 	return lines.map((line) => ({
 		expense_date: line.date,
 		category: line.category,
-		payee: line.payee ?? "No payee recorded",
+		payee: line.vendor ?? "No payee recorded",
 		description: line.description ?? "—",
 		amount: formatCurrency(line.amount),
 	}));
