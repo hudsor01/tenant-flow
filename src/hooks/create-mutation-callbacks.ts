@@ -179,7 +179,7 @@ export interface MutationCallbackConfig<
 	/**
 	 * Toast message on success, or a function of the mutation's result and
 	 * variables for a message that depends on them (a recurring expense whose
-	 * first entry is added later names its date).
+	 * first entry is still ahead names its date).
 	 */
 	successMessage?: string | ((data: TData, variables: TVariables) => string);
 	/** Context for handleMutationError (e.g., "Create property") */

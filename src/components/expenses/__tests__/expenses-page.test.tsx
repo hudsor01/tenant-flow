@@ -10,7 +10,11 @@
  * the new value, as the real adapter does.
  */
 
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+	keepPreviousData,
+	QueryClient,
+	QueryClientProvider,
+} from "@tanstack/react-query";
 import type { VirtualItem } from "@tanstack/react-virtual";
 import {
 	render as rtlRender,
@@ -812,6 +816,57 @@ describe("ExpensesPage, expenses on soft-deleted properties", () => {
 			DELETED_PROPERTY,
 		);
 		expect(mocks.url.get("property")).toBe(DELETED_PROPERTY);
+	});
+
+	// 66.4-22 review cycle 31: while a new filter loads, the previous
+	// filters' rows stay on screen, but not their count or note.
+	it("announces no count of the previous filters while the new ones load", async () => {
+		const user = userEvent.setup();
+		let expenseReads = 0;
+		mocks.from.mockImplementation((table: string) => {
+			const chain = createQueryChain(
+				table === "properties"
+					? { data: PROPERTIES }
+					: { data: EXPENSES, count: 2345 },
+			);
+			if (table === "properties") {
+				const deleted = createQueryChain({ data: [] });
+				chain.eq = vi.fn((column: string, value: unknown) =>
+					column === "status" && value === "inactive" ? deleted : chain,
+				);
+			} else {
+				expenseReads += 1;
+				// The first read answers; the filtered one never does.
+				if (expenseReads > 1) chain.range = vi.fn(() => new Promise(() => {}));
+			}
+			mocks.chains.push({ table, chain });
+			return chain;
+		});
+		// As the app's QueryProvider: the previous result stays while the
+		// next loads.
+		const queryClient = new QueryClient({
+			defaultOptions: {
+				queries: { retry: false, placeholderData: keepPreviousData },
+			},
+		});
+		rtlRender(
+			<QueryClientProvider client={queryClient}>
+				<ExpensesPage />
+			</QueryClientProvider>,
+		);
+		const status = await findCount();
+		await waitFor(() => expect(status).toHaveTextContent("2,345 expenses"));
+		expect(
+			screen.getByText(/latest-dated of 2,345 expenses/),
+		).toBeInTheDocument();
+
+		await user.click(
+			screen.getByRole("combobox", { name: "Filter by category" }),
+		);
+		await user.click(screen.getByRole("option", { name: "Utilities" }));
+
+		await waitFor(() => expect(status).toHaveTextContent(/^Expenses$/));
+		expect(screen.queryByText(/latest-dated of/)).toBeNull();
 	});
 
 	// 66.4-22 review cycle 28: the list is filtered before the deleted

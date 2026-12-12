@@ -282,6 +282,11 @@ export default function ExpensesPage() {
 	// The previous filters' rows stay on screen while the new ones load
 	// (keepPreviousData); only a settled result decides an empty state.
 	const settled = expensesQuery.isSuccess && !expensesQuery.isPlaceholderData;
+	// The count and the max_rows note are the current filters' own (66.4-22
+	// review cycle 31): the previous filters' result, kept while the new one
+	// loads, re-announced its count for them.
+	const counted =
+		expensesQuery.data !== undefined && !expensesQuery.isPlaceholderData;
 
 	const [addOpen, setAddOpen] = useState(false);
 	// The row being edited stays set while the dialog animates closed.
@@ -472,7 +477,7 @@ export default function ExpensesPage() {
 								className="flex items-center gap-2 text-base leading-none outline-none"
 							>
 								<span role="status">
-									{expensesQuery.data
+									{counted
 										? `${formatNumber(total)} ${pluralNoun(total, "expense")}`
 										: "Expenses"}
 								</span>
@@ -484,7 +489,7 @@ export default function ExpensesPage() {
 								) : null}
 							</h2>
 						</CardHeader>
-						{total > rows.length ? (
+						{counted && total > rows.length ? (
 							<p className="mb-0 px-6 text-xs text-muted-foreground">
 								{`Showing the ${formatNumber(POSTGREST_MAX_ROWS)} latest-dated of ${formatNumber(total)} ${pluralNoun(total, "expense")}. Narrow the dates to see earlier ones.`}
 							</p>

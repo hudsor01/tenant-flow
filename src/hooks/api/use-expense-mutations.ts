@@ -194,14 +194,16 @@ export function useDeleteExpenseMutation() {
 
 /**
  * The create toast (UI-SPEC): a rule whose first date is after the owner's
- * day adds nothing yet, so the toast names the day its first entry is added.
+ * day adds nothing yet, so the toast names its first entry's date. Not the
+ * day it is added (66.4-22 review cycle 31): the 05:15 UTC run adds it the
+ * evening before for an owner west of UTC.
  */
 function recurrenceSavedMessage(
 	_ruleId: string,
 	input: CreateExpenseRecurrenceInput,
 ): string {
 	return input.expense_date > input.today
-		? `Recurring expense saved. The first entry is added on ${formatDate(input.expense_date)}.`
+		? `Recurring expense saved. Its first entry is dated ${formatDate(input.expense_date)}.`
 		: "Recurring expense saved";
 }
 

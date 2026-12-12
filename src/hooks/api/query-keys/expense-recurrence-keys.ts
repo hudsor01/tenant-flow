@@ -310,8 +310,9 @@ export const expenseRecurrenceMutations = {
 	/**
 	 * Stops a running rule for good (`active = false`); its entries stay. A
 	 * rule already stopped (another tab, or its property deleted) matches no
-	 * row (66.4-22 review cycle 28): rewriting it moved its `updated_at`, the
-	 * time the list shows it stopped at, and toasted a stop that did nothing.
+	 * row (66.4-22 review cycle 28): rewriting it moved its `updated_at`, which
+	 * orders the stopped rules (latest change first), and toasted a stop that
+	 * did nothing.
 	 */
 	stop: () =>
 		mutationOptions<void, Error, string>({

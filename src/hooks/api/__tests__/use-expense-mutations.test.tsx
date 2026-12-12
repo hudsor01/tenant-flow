@@ -749,7 +749,7 @@ describe("recurring expense hooks", () => {
 
 			await waitFor(() =>
 				expect(mockToastSuccess).toHaveBeenCalledWith(
-					"Recurring expense saved. The first entry is added on Dec 15, 2026.",
+					"Recurring expense saved. Its first entry is dated Dec 15, 2026.",
 				),
 			);
 		});
