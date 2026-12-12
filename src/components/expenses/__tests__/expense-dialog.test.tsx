@@ -556,6 +556,33 @@ describe("ExpenseDialog, Repeat", () => {
 		expect(screen.queryByText(/In shorter months/)).toBeNull();
 	});
 
+	// 66.4-22 review cycle 29: a last date before today bounds what a past
+	// first date adds now (create_expense_recurrence: least(today, end_date)).
+	it("says a past first date adds entries through an earlier last date", async () => {
+		await renderWithRepeat();
+		fireEvent.change(screen.getByLabelText("First date"), {
+			target: { value: "2026-10-01" },
+		});
+		fireEvent.change(screen.getByLabelText("Last date (optional)"), {
+			target: { value: "2026-11-01" },
+		});
+		expect(
+			await screen.findByText(
+				/Entries from this date through the last date are added now, and none after it\./,
+			),
+		).toBeInTheDocument();
+		expect(screen.queryByText(/up to today/)).toBeNull();
+
+		fireEvent.change(screen.getByLabelText("Last date (optional)"), {
+			target: { value: "2027-03-01" },
+		});
+		expect(
+			await screen.findByText(
+				/Entries from this date up to today are added now\./,
+			),
+		).toBeInTheDocument();
+	});
+
 	// 66.4-22 review cycle 28: the note is for a rule that lands in a month
 	// shorter than its day, not for any day past the 28th.
 	it("notes a shorter month only when the rule lands in one", async () => {

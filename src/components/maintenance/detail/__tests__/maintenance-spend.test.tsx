@@ -12,7 +12,11 @@ import { describe, expect, it, vi } from "vitest";
 import type { ExpenseCardRow } from "#hooks/api/query-keys/expense-keys";
 import { ExpensesCard } from "../expenses-card";
 import { MaintenanceHeaderCard } from "../maintenance-header-card";
-import { expensesTotal, spendToDate } from "../maintenance-utils";
+import {
+	expensesTotal,
+	exportedExpenses,
+	spendToDate,
+} from "../maintenance-utils";
 
 vi.mock("../schedule-dialog", () => ({
 	ScheduleDialog: () => <button type="button">Schedule</button>,
@@ -69,6 +73,36 @@ describe("expensesTotal", () => {
 			expect(source, file).toContain("const totalExpenses = expensesTotal(");
 			expect(source, file).not.toMatch(/\.reduce\(/);
 		}
+	});
+});
+
+// 66.4-22 review cycle 29: the JSON export names each category as the card
+// and the work order do, not by its slug.
+describe("exportedExpenses", () => {
+	it("lists each expense with its category label, payee and description", () => {
+		expect(
+			exportedExpenses([
+				{
+					id: "00000000-0000-4000-8000-0000000000e1",
+					amount: 80,
+					description: "Deep clean",
+					expense_date: "2026-11-15",
+					vendor_name: null,
+					category: "cleaning_maintenance",
+					maintenance_request_id: "00000000-0000-4000-8000-0000000000d1",
+					status: "active",
+					created_at: null,
+				},
+			]),
+		).toEqual([
+			{
+				date: "2026-11-15",
+				category: "Cleaning and maintenance",
+				vendor: null,
+				description: "Deep clean",
+				amount: 80,
+			},
+		]);
 	});
 });
 

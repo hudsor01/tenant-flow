@@ -36,6 +36,7 @@ import { ExpensesCard } from "./expenses-card";
 import { MaintenanceHeaderCard } from "./maintenance-header-card";
 import {
 	expensesTotal,
+	exportedExpenses,
 	generateTimeline,
 	mailtoHref,
 	spendToDate,
@@ -115,15 +116,7 @@ function MaintenanceDetailsContent({ id }: MaintenanceDetailsProps) {
 			scheduled_date: request.scheduled_date,
 			completed_at: request.completed_at,
 			estimated_cost: request.estimated_cost,
-			// Each expense as its Expenses card shows it, the category and
-			// description included (66.4-22 review cycle 28).
-			expenses: expenses.map((e) => ({
-				date: e.expense_date,
-				category: e.category,
-				vendor: e.vendor_name,
-				description: e.description,
-				amount: e.amount,
-			})),
+			expenses: exportedExpenses(expenses),
 		};
 
 		const blob = new Blob([JSON.stringify(exportData, null, 2)], {

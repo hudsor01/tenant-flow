@@ -21,6 +21,7 @@ import {
 } from "#lib/validation/maintenance";
 import type { MaintenancePriority, MaintenanceStatus } from "#types/core";
 import type { TimelineEvent } from "#types/sections/maintenance";
+import { expenseCategoryLabel } from "../../../../supabase/functions/_shared/expense-categories";
 
 type BadgeVariant = NonNullable<ComponentProps<typeof Badge>["variant"]>;
 
@@ -243,6 +244,22 @@ export function spendToDate(
 	today: string,
 ): number {
 	return expensesTotal(expenses.filter((e) => e.expense_date <= today));
+}
+
+/**
+ * A request's expenses as its JSON export lists them: each as its Expenses
+ * card and the work order show it, the category by its label (66.4-22
+ * review cycles 28 and 29: the category was left out, then written as its
+ * slug).
+ */
+export function exportedExpenses(expenses: readonly ExpenseCardRow[]) {
+	return expenses.map((e) => ({
+		date: e.expense_date,
+		category: expenseCategoryLabel(e.category),
+		vendor: e.vendor_name,
+		description: e.description,
+		amount: e.amount,
+	}));
 }
 
 /** A tel: link for a phone number as typed: its digits and a leading +. */

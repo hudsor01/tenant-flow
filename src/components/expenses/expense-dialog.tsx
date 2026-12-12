@@ -297,9 +297,15 @@ function landsInShorterMonth(
 	return false;
 }
 
-/** Helper text under First date while Repeat is on (UI-SPEC S2). */
+/**
+ * Helper text under First date while Repeat is on (UI-SPEC S2). A past first
+ * date adds its entries now, through today or through a last date before
+ * it, as create_expense_recurrence does (`least(today, end_date)`; 66.4-22
+ * review cycle 29: the note said "up to today" over an earlier last date).
+ */
 function firstDateHelp(
 	firstDate: string,
+	lastDate: string,
 	frequency: keyof typeof FREQUENCY_MONTHS,
 	today: string,
 ): string | undefined {
@@ -307,7 +313,11 @@ function firstDateHelp(
 	if (day === undefined) return undefined;
 	const notes: string[] = [];
 	if (firstDate < today) {
-		notes.push("Entries from this date up to today are added now.");
+		notes.push(
+			lastDate !== "" && lastDate >= firstDate && lastDate < today
+				? "Entries from this date through the last date are added now, and none after it."
+				: "Entries from this date up to today are added now.",
+		);
 	}
 	if (landsInShorterMonth(day, frequency)) {
 		notes.push(
@@ -495,6 +505,7 @@ function ExpenseForm({
 	const repeat = useSelector(form.store, (s) => s.values.repeat);
 	const firstDate = useSelector(form.store, (s) => s.values.expense_date);
 	const frequency = useSelector(form.store, (s) => s.values.frequency);
+	const lastDate = useSelector(form.store, (s) => s.values.end_date);
 	const isDirty = useSelector(form.store, (s) => s.isDirty);
 
 	const propertiesQuery = useQuery({
@@ -606,7 +617,7 @@ function ExpenseForm({
 										label={repeat ? "First date" : "Date"}
 										description={
 											repeat
-												? firstDateHelp(firstDate, frequency, today)
+												? firstDateHelp(firstDate, lastDate, frequency, today)
 												: undefined
 										}
 									/>
