@@ -317,4 +317,24 @@ describe("portfolioColumns", () => {
 		const button = screen.getByRole("button", { name: /property/i });
 		expect(button.getAttribute("aria-sort")).toBeNull();
 	});
+
+	it("reads a property with no units as a dash, not 0/0, with its full name on hover", () => {
+		const longName =
+			"Demo - The Extraordinarily Long-Named Riverside Garden Apartments";
+		render(
+			<Harness
+				row={makeRow({
+					property: longName,
+					units: { occupied: 0, total: 0 },
+					occupancy: "no-units",
+				})}
+			/>,
+		);
+
+		expect(screen.queryByText("0/0")).toBeNull();
+		expect(
+			screen.getByText("No units", { selector: ".sr-only" }),
+		).toBeInTheDocument();
+		expect(screen.getByText(longName)).toHaveAttribute("title", longName);
+	});
 });

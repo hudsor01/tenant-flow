@@ -140,9 +140,18 @@ export const portfolioColumns: ColumnDef<PortfolioRow>[] = [
 			return name.includes(query) || address.includes(query);
 		},
 		cell: ({ row }) => (
+			// `title` shows a name or address the column truncates in full on
+			// hover (dashboard audit 2026-12-12: an 85-character name ended in
+			// "Garden A…" with no way to read the rest); the text itself is
+			// whole in the DOM, so screen readers already read all of it.
 			<div className="min-w-0">
-				<div className="truncate font-medium">{row.original.property}</div>
-				<div className="truncate text-muted-foreground text-xs">
+				<div className="truncate font-medium" title={row.original.property}>
+					{row.original.property}
+				</div>
+				<div
+					className="truncate text-muted-foreground text-xs"
+					title={row.original.address}
+				>
 					{row.original.address}
 				</div>
 			</div>
@@ -164,12 +173,21 @@ export const portfolioColumns: ColumnDef<PortfolioRow>[] = [
 		// Hand-rolled dashboard sorts units by occupied count.
 		sortingFn: (rowA, rowB) =>
 			rowA.original.units.occupied - rowB.original.units.occupied,
-		cell: ({ row }) => (
-			<span className="tabular-nums">
-				{row.original.units.occupied}/{row.original.units.total}
-				<span className="ml-1 text-xs text-muted-foreground">occupied</span>
-			</span>
-		),
+		// A property with no units reads "—", the table's empty-value glyph,
+		// not "0/0 occupied" beside its "No units" badge (dashboard audit
+		// 2026-12-12).
+		cell: ({ row }) =>
+			row.original.units.total === 0 ? (
+				<span className="text-sm text-muted-foreground">
+					<span aria-hidden="true">—</span>
+					<span className="sr-only">No units</span>
+				</span>
+			) : (
+				<span className="tabular-nums">
+					{row.original.units.occupied}/{row.original.units.total}
+					<span className="ml-1 text-xs text-muted-foreground">occupied</span>
+				</span>
+			),
 	},
 	{
 		id: "occupancy",

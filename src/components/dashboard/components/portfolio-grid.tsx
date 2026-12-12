@@ -22,7 +22,14 @@ export function PortfolioGrid({ data }: PortfolioGridProps) {
 						<div>
 							<div className="text-muted-foreground text-xs">Units</div>
 							<div className="tabular-nums">
-								{row.units.occupied}/{row.units.total}
+								{row.units.total === 0 ? (
+									<>
+										<span aria-hidden="true">—</span>
+										<span className="sr-only">No units</span>
+									</>
+								) : (
+									`${row.units.occupied}/${row.units.total}`
+								)}
 							</div>
 						</div>
 						<div>
