@@ -1,8 +1,13 @@
 /**
  * Field guards for the typed PostgREST row mappers (CLAUDE.md "RPC /
  * PostgREST return typing"). Each names its mapper in the error, so a
- * dropped `.select(...)` column or a renamed field surfaces as a
- * DiagnosticError at the boundary instead of an "undefined" on screen. The
+ * NOT NULL column dropped from a `.select(...)`, or a field of the wrong
+ * type, surfaces as a DiagnosticError at the boundary instead of an
+ * "undefined" on screen. The nullable guards read an absent field as null
+ * (66.4-22 review cycle 29: this said every dropped column surfaces): some
+ * mappers read selects that leave a nullable column out
+ * (`mapRentalApplicationRow`). Where a nullable column carries meaning,
+ * pin the select's column list in a test, as `EXPENSE_SELECT` is. The
  * RPC `Json` counterparts are in `#lib/rpc-shape`.
  */
 
