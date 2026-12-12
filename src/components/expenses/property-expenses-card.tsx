@@ -72,7 +72,7 @@ export function PropertyExpensesCard({
 			propertyId,
 			limit: RECENT_EXPENSES_LIMIT,
 			offset: 0,
-			// The card lists the 5 latest-dated and never prints a total.
+			// The card lists the latest-dated few and never prints a total.
 			withTotal: false,
 		}),
 	);
@@ -94,7 +94,7 @@ export function PropertyExpensesCard({
 						Expenses
 					</h2>
 					<CardDescription>
-						The 5 latest-dated expenses on this property.
+						{`The ${RECENT_EXPENSES_LIMIT} latest-dated expenses on this property.`}
 					</CardDescription>
 				</div>
 				<div className="flex flex-wrap items-center gap-2">

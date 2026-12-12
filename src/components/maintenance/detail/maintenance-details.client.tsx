@@ -35,8 +35,8 @@ import { ContactRow } from "./contact-row";
 import { ExpensesCard } from "./expenses-card";
 import { MaintenanceHeaderCard } from "./maintenance-header-card";
 import {
+	expenseLines,
 	expensesTotal,
-	exportedExpenses,
 	generateTimeline,
 	mailtoHref,
 	spendToDate,
@@ -116,7 +116,7 @@ function MaintenanceDetailsContent({ id }: MaintenanceDetailsProps) {
 			scheduled_date: request.scheduled_date,
 			completed_at: request.completed_at,
 			estimated_cost: request.estimated_cost,
-			expenses: exportedExpenses(expenses),
+			expenses: expenseLines(expenses),
 		};
 
 		const blob = new Blob([JSON.stringify(exportData, null, 2)], {
@@ -172,7 +172,7 @@ function MaintenanceDetailsContent({ id }: MaintenanceDetailsProps) {
 								phone: request.vendorPhone,
 								email: request.vendorEmail,
 							},
-				expenses: workOrderExpenses(expenses),
+				expenses: workOrderExpenses(expenseLines(expenses)),
 				totalExpenses: formatCurrency(totalExpenses),
 			});
 			await callGeneratePdfFromHtml(

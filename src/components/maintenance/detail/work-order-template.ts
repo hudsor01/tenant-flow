@@ -1,30 +1,31 @@
-import type { ExpenseCardRow } from "#hooks/api/query-keys/expense-keys";
 import { formatDate } from "#lib/formatters/date";
 import { formatCurrency } from "#lib/utils/currency";
 import type { MaintenanceRequest } from "#types/core";
-import { expenseCategoryLabel } from "../../../../supabase/functions/_shared/expense-categories";
+import type { ExpenseLine } from "./maintenance-utils";
 
 interface WorkOrderExpense {
 	expense_date: string;
 	category: string;
 	payee: string;
+	description: string;
 	amount: string;
 }
 
 /**
- * A request's expenses as the work order prints them: each one's category
- * and payee as its Expenses card shows them (66.4-22 review cycle 28: the
- * category, required since 66.4, was left out, and a missing payee printed
- * "Vendor").
+ * A request's expense lines (`expenseLines`) as the work order prints them:
+ * a missing payee as the Expenses card words it, a missing description as a
+ * dash, the amount in dollars (66.4-22 review cycles 28 and 32: the category
+ * and then the description were left out).
  */
 export function workOrderExpenses(
-	expenses: readonly ExpenseCardRow[],
+	lines: readonly ExpenseLine[],
 ): WorkOrderExpense[] {
-	return expenses.map((e) => ({
-		expense_date: e.expense_date,
-		category: expenseCategoryLabel(e.category),
-		payee: e.vendor_name ?? "No payee recorded",
-		amount: formatCurrency(e.amount),
+	return lines.map((line) => ({
+		expense_date: line.date,
+		category: line.category,
+		payee: line.payee ?? "No payee recorded",
+		description: line.description ?? "—",
+		amount: formatCurrency(line.amount),
 	}));
 }
 
@@ -72,6 +73,7 @@ export function buildWorkOrderHtml(input: WorkOrderInput): string {
   <td>${escapeHtml(formatDate(e.expense_date, { style: "long", fallback: "—" }))}</td>
   <td>${escapeHtml(e.category)}</td>
   <td>${escapeHtml(e.payee)}</td>
+  <td>${escapeHtml(e.description)}</td>
   <td style="text-align:right;">${escapeHtml(e.amount)}</td>
 </tr>`,
 		)
@@ -158,12 +160,12 @@ export function buildWorkOrderHtml(input: WorkOrderInput): string {
 			? `<div class="section-title">Expenses</div>
   <table>
     <thead>
-      <tr><th>Date</th><th>Category</th><th>Payee</th><th style="text-align:right;">Amount</th></tr>
+      <tr><th>Date</th><th>Category</th><th>Payee</th><th>Description</th><th style="text-align:right;">Amount</th></tr>
     </thead>
     <tbody>${expenseRows}</tbody>
     <tfoot>
       <tr>
-        <td colspan="3">Total</td>
+        <td colspan="4">Total</td>
         <td style="text-align:right;">${escapeHtml(totalExpenses)}</td>
       </tr>
     </tfoot>
