@@ -21,6 +21,7 @@ import type { PropertyPerformance } from "#types/core";
 import type { PropertyPerformanceRpcResponse } from "#types/database-rpc";
 import type { DashboardStats } from "#types/stats";
 import type { Database } from "#types/supabase";
+import { mapDashboardStats } from "./dashboard-stats-mapper";
 import { mapMetricTrend } from "./query-keys/analytics-mappers";
 import { ownerDashboardKeys } from "./query-keys/owner-dashboard-keys";
 
@@ -154,7 +155,7 @@ const fetchOwnerDashboardData = async (
 	}
 
 	const result = jsonObject<{
-		stats: DashboardStats;
+		stats: unknown;
 		trends: Record<string, unknown>;
 		time_series: Record<string, TimeSeriesDataPoint[]> & {
 			monthly_revenue_6mo?: MonthlyRevenuePoint[];
@@ -196,7 +197,7 @@ const fetchOwnerDashboardData = async (
 	}));
 
 	return {
-		stats: result.stats,
+		stats: mapDashboardStats(result.stats),
 		activity: (result.activities ?? []).map(mapDashboardActivityRow),
 		// Each trend at the boundary (mapMetricTrend): its window is the marker
 		// the chips key on, and a null percentChange means no prior figure.
