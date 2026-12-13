@@ -313,6 +313,17 @@ describe("LeaseForm", () => {
 	});
 
 	describe("Edit Mode", () => {
+		test("labels the unit the way the wizard and expense form do", async () => {
+			renderWithQueryClient(<LeaseForm mode="edit" lease={mockLease} />);
+
+			// A bare "101" read as a count in the picker (dashboard audit 2026-12-12).
+			await waitFor(() => {
+				expect(
+					screen.getByRole("combobox", { name: /^unit/i }),
+				).toHaveTextContent("Unit 101");
+			});
+		});
+
 		test("renders edit mode with populated fields", async () => {
 			renderWithQueryClient(<LeaseForm mode="edit" lease={mockLease} />);
 

@@ -9,6 +9,7 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "#components/ui/select";
+import { formatUnitLabel } from "#lib/formatters/unit-label";
 import { withForm } from "#lib/forms/form-hook";
 import type { Property, Unit } from "#types/core";
 import { leaseFormOptions } from "./lease-form-options";
@@ -39,7 +40,7 @@ export const LeaseFormPropertyUnitFields = withForm({
 	}) {
 		const unitOptions = units.map((unit) => ({
 			value: unit.id,
-			label: unit.unit_number ?? "",
+			label: formatUnitLabel(unit.unit_number) ?? "Unnamed unit",
 		}));
 		const locked = signingLock !== null;
 		return (
