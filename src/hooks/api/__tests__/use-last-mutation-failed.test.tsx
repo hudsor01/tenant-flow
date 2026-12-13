@@ -2,8 +2,9 @@
  * useLastMutationFailed: the sync indicator's "Not saved" (dashboard audit
  * 2026-12-12). It said "Saved" the moment a keyed write errored; the first fix
  * then counted every keyed mutation (a wrong MFA code read as "Not saved"),
- * let any later success clear a failure, ordered attempts by submission, and
- * lost the failure when the mutation was garbage-collected.
+ * let a non-save's success clear a failure, ordered attempts by submission,
+ * and lost the failure when the mutation was garbage-collected. "Not saved"
+ * now means the latest save to settle failed.
  *
  * Mutations run straight off the cache (no observer), so each settles exactly
  * when its deferred is settled and is gc'd on its own gcTime.
@@ -109,11 +110,31 @@ describe("useLastMutationFailed", () => {
 
 	it.each([
 		["a notification read mark", mutationKeys.notifications.markRead],
-		["another record's save", mutationKeys.properties.update],
-	])("stays true when %s succeeds after a failed save", async (_name, key) => {
+		["an MFA check", mutationKeys.mfa.verify],
+	])(
+		"stays true when %s succeeds after a failed save: it is not a save",
+		async (_name, key) => {
+			const { queryClient, hook } = setup();
+			await run(queryClient, mutationKeys.leases.update, false);
+			await run(queryClient, key, true);
+			expect(hook.result.current).toBe(true);
+		},
+	);
+
+	it("clears when a later save of another record succeeds: an abandoned save does not stick", async () => {
 		const { queryClient, hook } = setup();
-		await run(queryClient, mutationKeys.leases.update, false);
-		await run(queryClient, key, true);
+		await run(queryClient, mutationKeys.tenants.delete, false);
+		await run(queryClient, mutationKeys.properties.update, true);
+		expect(hook.result.current).toBe(false);
+	});
+
+	it.each([
+		["create", mutationKeys.vendors.create],
+		["update", mutationKeys.vendors.update],
+		["delete", mutationKeys.vendors.delete],
+	])("turns true when a vendor %s fails", async (_name, key) => {
+		const { queryClient, hook } = setup();
+		await run(queryClient, key, false);
 		expect(hook.result.current).toBe(true);
 	});
 

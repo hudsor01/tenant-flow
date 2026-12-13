@@ -47,6 +47,13 @@ export const mutationKeys = {
 		deletePhoto: ["mutations", "maintenance", "deletePhoto"] as const,
 	},
 
+	// Vendors
+	vendors: {
+		create: ["mutations", "vendors", "create"] as const,
+		update: ["mutations", "vendors", "update"] as const,
+		delete: ["mutations", "vendors", "delete"] as const,
+	},
+
 	// Units
 	units: {
 		create: ["mutations", "units", "create"] as const,

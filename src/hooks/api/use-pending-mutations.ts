@@ -130,6 +130,7 @@ const SAVES_RECORDS: {
 		uploadPhoto: true,
 		deletePhoto: true,
 	},
+	vendors: { create: true, update: true, delete: true },
 	units: { create: true, update: true, delete: true },
 	documents: { delete: true, upload: true },
 	documentCategories: {
@@ -204,18 +205,20 @@ const saveOutcomeStores = new WeakMap<MutationCache, SaveOutcomeStore>();
  * still unsaved.
  *
  * It listens to the cache's `success` and `error` actions, which arrive in
- * the order mutations settle, so the last outcome recorded for a key is its
- * last settled attempt, whatever order the attempts were submitted in.
- * A key's failure stands until a later attempt of the same key succeeds; a
- * different key's success does not clear it. One store per cache, for the
- * cache's lifetime: the client lives as long as its QueryProvider, which
- * signing out unmounts (the owner shell's layout gives way to /login's).
+ * the order mutations settle, and keeps the outcome of the latest save to
+ * settle, whatever order the saves were submitted in. A later successful
+ * save clears a failure: a save the owner abandons (a guard refused it, the
+ * dialog was closed) must not leave "Not saved" up for the session, and the
+ * failure's own toast already said what went wrong. Outcomes of mutations
+ * that are not saves (SAVES_RECORDS) change nothing. One store per cache,
+ * for the cache's lifetime: the client lives as long as its QueryProvider,
+ * which signing out unmounts (the owner shell's layout gives way to
+ * /login's).
  */
 function saveOutcomeStore(cache: MutationCache): SaveOutcomeStore {
 	const existing = saveOutcomeStores.get(cache);
 	if (existing) return existing;
 
-	const failedKeys = new Set<string>();
 	const listeners = new Set<() => void>();
 	let unsaved = false;
 
@@ -226,10 +229,7 @@ function saveOutcomeStore(cache: MutationCache): SaveOutcomeStore {
 		const key = event.mutation.options.mutationKey;
 		if (!key || !SAVE_KEY_IDS.has(keyId(key))) return;
 
-		if (settled === "error") failedKeys.add(keyId(key));
-		else failedKeys.delete(keyId(key));
-
-		const next = failedKeys.size > 0;
+		const next = settled === "error";
 		if (next === unsaved) return;
 		unsaved = next;
 		for (const listener of listeners) listener();
@@ -256,10 +256,10 @@ export function trackSaveOutcomes(queryClient: QueryClient): void {
 }
 
 /**
- * Whether a change the owner made is not saved: some saving key (see
- * SAVES_RECORDS) whose last settled attempt failed and has not succeeded
- * since. Feeds the sync indicator's "Not saved"; the failure's own toast
- * (handleMutationError) still says what went wrong.
+ * Whether the owner's latest save failed: the most recent mutation to settle
+ * under a saving key (see SAVES_RECORDS) errored. Feeds the sync indicator's
+ * "Not saved"; the failure's own toast (handleMutationError) still says what
+ * went wrong.
  *
  * Dashboard audit 2026-12-12: the indicator said "Saved" the moment a write
  * errored. The first fix read the settled keyed mutations in the cache, so
