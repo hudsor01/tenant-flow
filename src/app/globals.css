@@ -879,29 +879,29 @@
 @layer base {
 	@media (width < 48rem) {
 		:where(
-				button:not(
-					[role="switch"],
-					[role="checkbox"],
-					[role="radio"],
-					[role="tab"]
-				),
-				[role="button"]
-			) {
+			button:not(
+				[role="switch"],
+				[role="checkbox"],
+				[role="radio"],
+				[role="tab"]
+			),
+			[role="button"]
+		) {
 			min-height: var(--touch-target-min);
 			min-width: var(--touch-target-min);
 		}
 
 		:where(
-				input:not(
-					[type="checkbox"],
-					[type="radio"],
-					[type="range"],
-					[type="file"],
-					[type="hidden"]
-				),
-				select,
-				textarea
-			) {
+			input:not(
+				[type="checkbox"],
+				[type="radio"],
+				[type="range"],
+				[type="file"],
+				[type="hidden"]
+			),
+			select,
+			textarea
+		) {
 			min-height: var(--touch-target-min);
 		}
 	}
