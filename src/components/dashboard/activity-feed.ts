@@ -29,7 +29,8 @@ export function collapseActivity(
  * entity type with no page, or a row with no entity id, has no link.
  */
 export function activityHref(item: ActivityItem): string | null {
-	if (!item.entityId) return null;
+	// A deleted record has no page to open (dashboard audit S12).
+	if (!item.entityId || item.entityDeleted) return null;
 	const id = encodeURIComponent(item.entityId);
 	switch (item.entityType) {
 		case "property":

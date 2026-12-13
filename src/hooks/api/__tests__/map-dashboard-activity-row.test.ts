@@ -29,6 +29,24 @@ describe("mapDashboardActivityRow (C9)", () => {
 		});
 	});
 
+	it("carries entity_deleted only when the record is gone", () => {
+		const row = {
+			id: "act-1",
+			user_id: "owner-1",
+			title: "Lease created",
+			entity_type: "lease",
+			entity_id: "lease-1",
+			created_at: "2026-12-13T12:00:00.000Z",
+		};
+		expect(
+			mapDashboardActivityRow({ ...row, entity_deleted: true }).entityDeleted,
+		).toBe(true);
+		expect(
+			mapDashboardActivityRow({ ...row, entity_deleted: false }),
+		).not.toHaveProperty("entityDeleted");
+		expect(mapDashboardActivityRow(row)).not.toHaveProperty("entityDeleted");
+	});
+
 	it("falls back to empty strings for null columns and omits description", () => {
 		const result = mapDashboardActivityRow({
 			id: "act-2",
