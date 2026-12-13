@@ -58,6 +58,7 @@ import {
 	TourPortal,
 	TourSkip,
 	TourStep,
+	TourStepCounter,
 	TourTitle,
 } from "#components/ui/tour";
 
@@ -246,6 +247,47 @@ describe("Tour keeps every step inside the viewport", () => {
 		expect(header.className).toContain("overflow-y-auto");
 		const footer = document.querySelector('[data-slot="tour-footer"]');
 		expect(footer?.className).toContain("shrink-0");
+	});
+
+	it("keeps the footer on one row: a 384px step and a step counter that never wraps", () => {
+		// The owner tour's footer (counter, Skip tour, Previous, Next) needs
+		// 314px of content; w-80 left 286 and the counter wrapped to "1", "/",
+		// "5" (2026-12-13). Measured in Chrome; jsdom pins the classes.
+		const target = document.createElement("div");
+		target.id = "tour-target";
+		document.body.replaceChildren(target);
+		render(
+			<Tour
+				open
+				value={0}
+				stepFooter={
+					<TourFooter className="w-full items-center sm:justify-between">
+						<TourStepCounter />
+						<TourNext />
+					</TourFooter>
+				}
+			>
+				<TourPortal>
+					<TourStep target="#tour-target">
+						<TourHeader>
+							<TourTitle>Only step</TourTitle>
+						</TourHeader>
+					</TourStep>
+				</TourPortal>
+			</Tour>,
+		);
+		const classes = (element: Element | null) =>
+			(element?.className ?? "").split(" ");
+		expect(classes(stepElement())).toContain("w-96");
+		expect(classes(stepElement())).not.toContain("w-80");
+		const counter = document.querySelector('[data-slot="tour-step-counter"]');
+		expect(counter).toHaveTextContent("1 / 1");
+		expect(classes(counter)).toEqual(
+			expect.arrayContaining(["shrink-0", "whitespace-nowrap"]),
+		);
+		const footer = document.querySelector('[data-slot="tour-footer"]');
+		expect(classes(footer)).toContain("sm:justify-between");
+		expect(classes(footer)).not.toContain("sm:justify-end");
 	});
 
 	it("gives the header a tab stop only while it scrolls", () => {

@@ -182,8 +182,8 @@ export function OwnerOnboardingTour({
 				});
 			}}
 			stepFooter={
-				<TourFooter className="flex-between w-full">
-					<TourStepCounter className="text-muted-foreground text-sm" />
+				<TourFooter className="w-full items-center sm:justify-between">
+					<TourStepCounter />
 					<div className="flex gap-2">
 						<TourSkip variant="ghost" size="sm">
 							Skip tour
