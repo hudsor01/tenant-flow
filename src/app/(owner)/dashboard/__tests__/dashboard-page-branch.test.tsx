@@ -271,6 +271,46 @@ describe("DashboardContent branch render (POLISH-07)", () => {
 			screen.getByRole("button", { name: "Trying again…" }),
 		).toBeDisabled();
 	});
+
+	it("keeps the figures on screen when a background refresh fails, and says they are not current", async () => {
+		const refetch = vi.fn();
+		setContent();
+		hooks.useDashboardStats.mockReturnValue({
+			data: {
+				stats: {
+					properties: { total: 3 },
+					tenants: { total: 5 },
+					units: { occupied: 4, vacant: 1, total: 5 },
+					leases: { total: 0 },
+				},
+				metricTrends: null,
+			},
+			isLoading: false,
+			isError: true,
+			dataUpdatedAt: new Date(2026, 11, 13, 15, 42).getTime(),
+			refetch,
+			isRefetching: false,
+		});
+		render(<DashboardPage />);
+
+		expect(content()).toBeInTheDocument();
+		expect(errorState()).toBeNull();
+		const notice = screen.getByTestId("dashboard-refresh-error");
+		expect(notice).toHaveTextContent("Couldn't refresh the dashboard");
+		expect(notice).toHaveTextContent("These figures are from 3:42 PM.");
+
+		await userEvent.click(
+			within(notice).getByRole("button", { name: "Try again" }),
+		);
+		expect(refetch).toHaveBeenCalledTimes(1);
+	});
+
+	it("shows no refresh notice while the figures are current", () => {
+		setContent();
+		render(<DashboardPage />);
+
+		expect(screen.queryByTestId("dashboard-refresh-error")).toBeNull();
+	});
 });
 
 describe("the Finish setting up card", () => {
