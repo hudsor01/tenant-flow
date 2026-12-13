@@ -501,6 +501,21 @@ describe("SelectionStep comboboxes (QA 2026-11-29 F24, F25)", () => {
 		expect(onChange).toHaveBeenCalledWith({ property_id: "prop-2" });
 		expect(input).toHaveValue("Ocean View - 456 Ocean Ave, Santa Monica");
 	});
+
+	it("keeps the list as wide as the field, a long option wrapping inside it", async () => {
+		// The primitive's `w-max` grew the list to its longest label (a
+		// property's name and street address) and spilled it over the sidebar
+		// (dashboard visual QA 2026-12-13).
+		const user = userEvent.setup();
+		renderStep({});
+		const input = await screen.findByRole("combobox", { name: "Property *" });
+		await user.type(input, "Ocean");
+		const [option] = await screen.findAllByRole("option");
+		const list = option?.closest('[role="listbox"]');
+		const classes = (list?.className ?? "").split(/\s+/);
+		expect(classes).toContain("w-(--dice-anchor-width)");
+		expect(classes).not.toContain("w-max");
+	});
 });
 
 describe("SelectionStep unit picker, by id (dashboard audit 2026-12-12 B5)", () => {

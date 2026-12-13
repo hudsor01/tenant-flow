@@ -111,7 +111,14 @@ export function SelectionCombobox<T extends { id: string }>({
 				/>
 				<ComboboxTrigger aria-label={triggerLabel} />
 			</ComboboxAnchor>
-			<ComboboxContent aria-labelledby={labelId}>
+			{/* As wide as the field, a long option wrapping inside it: the
+			    primitive's `w-max` grew to the longest label (a property's
+			    name and street address) and spilled over the sidebar
+			    (dashboard visual QA 2026-12-13). */}
+			<ComboboxContent
+				aria-labelledby={labelId}
+				className="w-(--dice-anchor-width)"
+			>
 				<ComboboxEmpty>{emptyText}</ComboboxEmpty>
 				{options.map((option) => (
 					<ComboboxItem
