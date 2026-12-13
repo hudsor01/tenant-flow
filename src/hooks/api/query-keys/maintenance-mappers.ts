@@ -266,3 +266,39 @@ export function mapMaintenanceStatusActivityRow(
 		created_at: requireString(mapper, row, "created_at"),
 	};
 }
+
+/** A count from get_maintenance_stats: a missing key fails, never reads 0. */
+const statusCount = z.number().int().nonnegative();
+
+/**
+ * get_maintenance_stats' counts, key for key (jsonb_build_object of
+ * count(*) filters). It was cast to Record<string, number> and read with
+ * `?? 0`, so a renamed key showed 0 open requests instead of failing
+ * (CLAUDE.md rule #8; dashboard audit follow-up 2026-12-13).
+ */
+const maintenanceStatsSchema = z.object({
+	open: statusCount,
+	assigned: statusCount,
+	in_progress: statusCount,
+	needs_reassignment: statusCount,
+	completed: statusCount,
+	completed_this_month: statusCount,
+	cancelled: statusCount,
+	on_hold: statusCount,
+	urgent: statusCount,
+	total: statusCount,
+});
+
+export type MaintenanceStatusCounts = z.infer<typeof maintenanceStatsSchema>;
+
+export function mapMaintenanceStats(raw: unknown): MaintenanceStatusCounts {
+	const parsed = maintenanceStatsSchema.safeParse(raw);
+	if (!parsed.success) {
+		const firstIssue = parsed.error.issues[0];
+		const path = firstIssue?.path.join(".") || "<root>";
+		throw new DiagnosticError(
+			`mapMaintenanceStats: invalid get_maintenance_stats result at '${path}': ${firstIssue?.message ?? "validation failed"}`,
+		);
+	}
+	return parsed.data;
+}

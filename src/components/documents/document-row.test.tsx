@@ -28,18 +28,16 @@ const SIGNED_LEASE: DocumentRowData = {
 	signed_url: "https://storage.example/signed/lease.pdf",
 };
 
-function renderOpen(extra: {
-	onDelete?: (doc: DocumentRowData) => void;
-	lockedNote?: string;
-}) {
+function renderOpen(
+	extra: {
+		onDelete?: (doc: DocumentRowData) => void;
+		lockedNote?: string;
+	},
+	doc: DocumentRowData = SIGNED_LEASE,
+) {
 	render(
 		<ul>
-			<DocumentRow
-				doc={SIGNED_LEASE}
-				isOpen
-				onOpenChange={() => undefined}
-				{...extra}
-			/>
+			<DocumentRow doc={doc} isOpen onOpenChange={() => undefined} {...extra} />
 		</ul>,
 	);
 }
@@ -79,5 +77,29 @@ describe("DocumentRow preview footer", () => {
 		expect(
 			screen.queryByText(SIGNED_LEASE_LOCKED_NOTE),
 		).not.toBeInTheDocument();
+	});
+});
+
+describe("DocumentRow preview body", () => {
+	it("frames a PDF without a sandbox, which Chrome's PDF viewer refuses", () => {
+		renderOpen({});
+		const frame = screen.getByTitle(SIGNED_LEASE.title ?? "");
+		expect(frame.tagName).toBe("IFRAME");
+		expect(frame).toHaveAttribute("src", SIGNED_LEASE.signed_url);
+		expect(frame).not.toHaveAttribute("sandbox");
+	});
+
+	it("shows an image as an image", () => {
+		renderOpen({}, { ...SIGNED_LEASE, mime_type: "image/png" });
+		expect(
+			screen.getByRole("img", { name: SIGNED_LEASE.title ?? "" }),
+		).toHaveAttribute("src", SIGNED_LEASE.signed_url);
+		expect(document.querySelector("iframe")).toBeNull();
+	});
+
+	it("frames nothing that is neither a PDF nor an image", () => {
+		renderOpen({}, { ...SIGNED_LEASE, mime_type: "text/html" });
+		expect(document.querySelector("iframe")).toBeNull();
+		expect(screen.getByText("Preview unavailable.")).toBeInTheDocument();
 	});
 });

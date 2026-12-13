@@ -11,6 +11,8 @@ import {
 import type { DocumentRow as DocumentRowData } from "#hooks/api/query-keys/document-keys";
 import { formatBytes } from "#lib/format-bytes";
 
+const PDF_MIME = "application/pdf";
+
 function isImage(mime: string | null | undefined): boolean {
 	return !!mime && mime.startsWith("image/");
 }
@@ -108,27 +110,25 @@ export function DocumentRow({
 					}}
 				>
 					<DialogTitle className="sr-only">{displayName}</DialogTitle>
-					{doc.signed_url ? (
-						isImage(mime) ? (
-							<img
-								src={doc.signed_url}
-								alt={displayName}
-								className="w-full rounded-md"
-								loading="lazy"
-								decoding="async"
-							/>
-						) : (
-							// The browser's built-in PDF viewer doesn't need
-							// scripts to render — dropping `allow-scripts`
-							// keeps a weaponised PDF (PDF JS APIs, embedded
-							// scripts) from executing inside the iframe.
-							<iframe
-								src={doc.signed_url}
-								title={displayName}
-								className="w-full h-[70vh] rounded-md"
-								sandbox="allow-same-origin"
-							/>
-						)
+					{doc.signed_url && isImage(mime) ? (
+						<img
+							src={doc.signed_url}
+							alt={displayName}
+							className="w-full rounded-md"
+							loading="lazy"
+							decoding="async"
+						/>
+					) : doc.signed_url && mime === PDF_MIME ? (
+						// No `sandbox`: Chrome refuses to start its PDF viewer in a
+						// sandboxed frame and showed a blocked page instead (QA
+						// 2026-12-13). The file is served from the storage origin
+						// (*.supabase.co), so the frame is cross-origin to the app
+						// and cannot reach it, and only a PDF is ever framed.
+						<iframe
+							src={doc.signed_url}
+							title={displayName}
+							className="w-full h-[70vh] rounded-md"
+						/>
 					) : (
 						<p className="mb-0 text-sm text-muted-foreground p-4">
 							Preview unavailable.

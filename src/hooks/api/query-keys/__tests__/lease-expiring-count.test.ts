@@ -28,11 +28,17 @@ describe("leaseQueries.expiringCount", () => {
 		const count = await new QueryClient().query(options);
 
 		expect(count).toBe(8);
-		expect(chain.select).toHaveBeenCalledWith("id", {
-			count: "exact",
-			head: true,
-		});
+		expect(chain.select).toHaveBeenCalledWith(
+			"id, units:unit_id!inner(status, properties:property_id!inner(status))",
+			{ count: "exact", head: true },
+		);
 		expect(chain.eq).toHaveBeenCalledWith("lease_status", "active");
+		// A lease on a deleted unit or property is not counted (QA 2026-12-13).
+		expect(chain.neq).toHaveBeenCalledWith("units.status", "inactive");
+		expect(chain.neq).toHaveBeenCalledWith(
+			"units.properties.status",
+			"inactive",
+		);
 		expect(chain.gte).toHaveBeenCalledWith("end_date", "2026-12-01");
 		expect(chain.lte).toHaveBeenCalledWith("end_date", "2027-01-30");
 	});
@@ -40,6 +46,22 @@ describe("leaseQueries.expiringCount", () => {
 	it("uses the window the expiring list uses", () => {
 		expect(leaseQueries.expiringEnriched("2026-12-01").queryKey).toContain(
 			EXPIRING_LEASE_WINDOW_DAYS,
+		);
+	});
+
+	it("lists only leases on live units and properties", async () => {
+		const chain = createQueryChain({ data: [], error: null });
+		mockFrom.mockReturnValue(chain);
+
+		await new QueryClient().query(leaseQueries.expiringEnriched("2026-12-01"));
+
+		const selected = String(chain.select?.mock.calls[0]?.[0] ?? "");
+		expect(selected).toMatch(/units:unit_id!inner \(/);
+		expect(selected).toMatch(/properties:property_id!inner \(name, status\)/);
+		expect(chain.neq).toHaveBeenCalledWith("units.status", "inactive");
+		expect(chain.neq).toHaveBeenCalledWith(
+			"units.properties.status",
+			"inactive",
 		);
 	});
 });

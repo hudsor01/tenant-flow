@@ -7,6 +7,7 @@ import {
 	TrendingUp,
 	Wrench,
 } from "lucide-react";
+import { EXPIRING_LEASE_WINDOW_DAYS } from "#hooks/api/query-keys/lease-keys";
 import { formatLocalYmd } from "#lib/formatters/date";
 import { downloadBlob } from "#lib/reports/download-blob";
 import { generateExcelBlob } from "#lib/reports/generate-excel";
@@ -71,7 +72,7 @@ export const reportCards: ReportCard[] = [
 	{
 		id: "lease-portfolio",
 		title: "Lease Portfolio",
-		description: "Tenants, active leases and leases ending within 30 days",
+		description: `Tenants, active leases and leases ending within ${EXPIRING_LEASE_WINDOW_DAYS} days`,
 		icon: FileText,
 		formats: ["pdf", "excel"],
 		category: "financial",

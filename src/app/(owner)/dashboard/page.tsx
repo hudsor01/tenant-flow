@@ -1,6 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
+import { AlertTriangle } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect } from "react";
 import { toast } from "sonner";
@@ -16,6 +17,7 @@ import {
 import { ErrorBoundary } from "#components/error-boundary/error-boundary";
 import { OnboardingWizard } from "#components/onboarding/onboarding-wizard";
 import { OwnerOnboardingTour } from "#components/tours/owner-onboarding-tour";
+import { Alert, AlertDescription, AlertTitle } from "#components/ui/alert";
 import { Button } from "#components/ui/button";
 import {
 	Card,
@@ -61,6 +63,7 @@ function DashboardContent() {
 		data: statsData,
 		isLoading: statsLoading,
 		isError: statsError,
+		dataUpdatedAt: statsUpdatedAt,
 		refetch,
 		isRefetching,
 	} = useDashboardStats();
@@ -106,11 +109,17 @@ function DashboardContent() {
 		return <DashboardLoadingSkeleton />;
 	}
 
-	// Error state - show actionable error instead of misleading empty state.
 	// The stats, charts and portfolio are one get_dashboard_data_v2 query
 	// (use-dashboard-hooks), so refetching the stats retries all of them,
 	// without a page reload that would drop the sidebar and filter state.
-	if (statsError || chartsError) {
+	// A failed first load has nothing to show: the error block. A failed
+	// background refresh keeps the figures already on screen and says they
+	// are not current (it replaced the whole dashboard with the error block,
+	// dashboard audit follow-up 2026-12-13).
+	const loadFailed = (statsError && !statsData) || (chartsError && !chartsData);
+	const refreshFailed = !loadFailed && (statsError || chartsError);
+
+	if (loadFailed) {
 		return (
 			<div className="flex flex-1 flex-col gap-6 p-6">
 				<h1 className="typography-h1">Dashboard</h1>
@@ -159,6 +168,33 @@ function DashboardContent() {
 
 	return (
 		<div className="flex flex-1 flex-col">
+			{refreshFailed ? (
+				<div className="px-6 pt-6">
+					<Alert data-testid="dashboard-refresh-error">
+						<AlertTriangle aria-hidden="true" />
+						<AlertTitle>Couldn't refresh the dashboard</AlertTitle>
+						<AlertDescription>
+							<p className="mb-0">
+								These figures are from{" "}
+								{new Date(statsUpdatedAt).toLocaleTimeString("en-US", {
+									hour: "numeric",
+									minute: "2-digit",
+								})}
+								.
+							</p>
+							<Button
+								type="button"
+								size="sm"
+								variant="outline"
+								disabled={isRefetching}
+								onClick={() => void refetch()}
+							>
+								{isRefetching ? "Trying again…" : "Try again"}
+							</Button>
+						</AlertDescription>
+					</Alert>
+				</div>
+			) : null}
 			{isSetupComplete(progress) ? null : (
 				<div className="px-6 pt-6">
 					<Card data-testid="setup-checklist-card">

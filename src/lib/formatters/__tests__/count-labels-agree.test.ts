@@ -90,6 +90,16 @@ const REVIEWED: readonly { file: string; expr: RegExp; reason: string }[] = [
 		reason: "the ending-soon window, a constant of 60 days",
 	},
 	{
+		file: "src/app/(owner)/reports/generate/components/report-types.ts",
+		expr: /^EXPIRING_LEASE_WINDOW_DAYS$/,
+		reason: "the ending-soon window, a constant of 60 days",
+	},
+	{
+		file: "src/lib/reports/report-data.ts",
+		expr: /^EXPIRING_LEASE_WINDOW_DAYS$/,
+		reason: "the ending-soon window, a constant of 60 days",
+	},
+	{
 		file: "src/app/blog/[slug]/page.tsx",
 		expr: /^MAX_ATTEMPTS$/,
 		reason: "a server error message; the constant is 3 there",

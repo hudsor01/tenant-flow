@@ -62,7 +62,8 @@ export interface PropertyReport {
 /**
  * The lease portfolio report's figures, as of today (get_dashboard_stats
  * takes no dates). `leasesEndingSoon` counts the active leases whose end date
- * is within 30 days (or already past): the RPC's `expiringSoon`.
+ * is in the next EXPIRING_LEASE_WINDOW_DAYS (60) days: the RPC's
+ * `expiringSoon`, which leaves out leases on a deleted unit or property.
  */
 export interface TenantReport {
 	summary: {

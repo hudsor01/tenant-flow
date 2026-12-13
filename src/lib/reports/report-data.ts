@@ -18,6 +18,7 @@ import {
 	maintenanceStatusLabel,
 } from "#components/maintenance/detail/maintenance-utils";
 import { financialQueries } from "#hooks/api/query-keys/financial-keys";
+import { EXPIRING_LEASE_WINDOW_DAYS } from "#hooks/api/query-keys/lease-keys";
 import { reportAnalyticsQueries } from "#hooks/api/query-keys/report-analytics-keys";
 import { reportQueries } from "#hooks/api/query-keys/report-keys";
 import { DiagnosticError } from "#lib/diagnostic-error";
@@ -403,9 +404,10 @@ function leaseSummaryRows(tenants: TenantReport): ReportRow[] {
 		{ label: "Total Tenants", value: fmtNumber(tenants.summary.totalTenants) },
 		{ label: "Active Leases", value: fmtNumber(tenants.summary.activeLeases) },
 		{
-			// get_dashboard_stats' expiringSoon: an active lease whose end date is
-			// within 30 days or already past. It said "next 90 days".
-			label: "Active Leases Ending Within 30 Days",
+			// get_dashboard_stats' expiringSoon: an active lease on a counted unit
+			// whose end date is in the dashboard's ending-soon window (60 days
+			// from today, since 20261213224546). It said "next 90 days", then 30.
+			label: `Active Leases Ending Within ${EXPIRING_LEASE_WINDOW_DAYS} Days`,
 			value: fmtNumber(tenants.summary.leasesEndingSoon),
 		},
 	];

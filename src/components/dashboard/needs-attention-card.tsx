@@ -49,8 +49,9 @@ interface AttentionItem {
  * the maintenance page reads, and leases ending within
  * EXPIRING_LEASE_WINDOW_DAYS (60), the
  * window the expiring-leases card lists, from the same count query
- * (get_dashboard_data_v2's `expiringSoon` counts 30 days; the card and this
- * row said two numbers until the 2026-12-12 audit). A zero is left out, so an
+ * (the card and this row said two numbers until the 2026-12-12 audit;
+ * get_dashboard_data_v2's `expiringSoon` counts the same 60 days since
+ * 20261213224546). A zero is left out, so an
  * owner with nothing pending sees one "all clear" line, not three zeros.
  *
  * It took the place of the Quick Actions card (dashboard audit 2026-12-12):
