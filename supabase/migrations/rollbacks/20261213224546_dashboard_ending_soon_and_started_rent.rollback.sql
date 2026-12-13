@@ -1,4 +1,4 @@
--- Rollback of 20261213230100_dashboard_ending_soon_and_started_rent.sql:
+-- Rollback of 20261213224546_dashboard_ending_soon_and_started_rent.sql:
 -- the production bodies from before it, verbatim (30-day expiringSoon, every
 -- active lease's rent, get_dashboard_stats over all active leases).
 

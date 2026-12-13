@@ -3863,6 +3863,10 @@ export type Database = {
 				Returns: boolean;
 			};
 			js_trim: { Args: { p_value: string }; Returns: string };
+			lease_activity_unit_label: {
+				Args: { p_unit_id: string };
+				Returns: string;
+			};
 			link_stripe_customer_to_user: {
 				Args: { p_email: string; p_stripe_customer_id: string };
 				Returns: string;
@@ -3899,8 +3903,13 @@ export type Database = {
 					used: number;
 				}[];
 			};
+			occupy_units_for_started_leases: {
+				Args: Record<PropertyKey, never>;
+				Returns: undefined;
+			};
 			owner_can_write: { Args: Record<PropertyKey, never>; Returns: boolean };
 			owner_local_day: { Args: { p_today: string }; Returns: string };
+			owner_plan_admits: { Args: { p_user_id: string }; Returns: boolean };
 			pg_stat_monitor_internal: {
 				Args: { showtext: boolean };
 				Returns: Record<string, unknown>[];
@@ -3985,6 +3994,21 @@ export type Database = {
 			};
 			rent_ledger_receipts: {
 				Args: { p_owner_id: string };
+				Returns: {
+					amount: number;
+					charge_id: string;
+					lease_id: string;
+					property_id: string;
+					received_date: string;
+				}[];
+			};
+			rent_ledger_receipts_of_properties: {
+				Args: {
+					p_from: string;
+					p_owner_id: string;
+					p_property_ids: string[];
+					p_to: string;
+				};
 				Returns: {
 					amount: number;
 					charge_id: string;

@@ -403,7 +403,7 @@ function leaseSummaryRows(tenants: TenantReport): ReportRow[] {
 		{
 			// get_dashboard_stats' expiringSoon: an active lease on a counted unit
 			// whose end date is in the dashboard's ending-soon window (60 days
-			// from today, since 20261213230100). It said "next 90 days", then 30.
+			// from today, since 20261213224546). It said "next 90 days", then 30.
 			label: `Active Leases Ending Within ${EXPIRING_LEASE_WINDOW_DAYS} Days`,
 			value: fmtNumber(tenants.summary.leasesEndingSoon),
 		},

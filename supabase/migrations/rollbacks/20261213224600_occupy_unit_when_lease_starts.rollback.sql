@@ -1,4 +1,4 @@
--- Rollback of 20261213230200_occupy_unit_when_lease_starts.sql: the trigger
+-- Rollback of 20261213224600_occupy_unit_when_lease_starts.sql: the trigger
 -- occupies a unit when its lease becomes active, whatever its start date.
 
 select cron.unschedule('occupy-started-lease-units');

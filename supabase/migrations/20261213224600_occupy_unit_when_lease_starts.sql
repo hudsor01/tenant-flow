@@ -18,7 +18,7 @@
 -- Production had no active lease with a future start date when this was
 -- written, so no unit needs correcting.
 --
--- Rollback: rollbacks/20261213230200_occupy_unit_when_lease_starts.rollback.sql
+-- Rollback: rollbacks/20261213224600_occupy_unit_when_lease_starts.rollback.sql
 
 CREATE OR REPLACE FUNCTION public.sync_unit_status_from_lease()
  RETURNS trigger

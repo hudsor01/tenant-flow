@@ -5,7 +5,7 @@
 -- only expire_leases() set the column. set_updated_at() (16 tables already
 -- use it) now stamps every UPDATE, whichever path writes the row.
 --
--- Rollback: rollbacks/20261213230000_leases_set_updated_at.rollback.sql
+-- Rollback: rollbacks/20261213224419_leases_set_updated_at.rollback.sql
 
 create trigger set_leases_updated_at
   before update on public.leases

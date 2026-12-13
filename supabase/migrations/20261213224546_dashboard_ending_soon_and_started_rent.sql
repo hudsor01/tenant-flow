@@ -17,7 +17,7 @@
 --    counts a lease only from its start date: the tile rose and the trend
 --    read "Unchanged". Both now count leases with start_date <= today.
 --
--- Rollback: rollbacks/20261213230100_dashboard_ending_soon_and_started_rent.rollback.sql
+-- Rollback: rollbacks/20261213224546_dashboard_ending_soon_and_started_rent.rollback.sql
 
 CREATE OR REPLACE FUNCTION public.get_dashboard_data_v2(p_user_id uuid, p_today date DEFAULT CURRENT_DATE)
  RETURNS jsonb
