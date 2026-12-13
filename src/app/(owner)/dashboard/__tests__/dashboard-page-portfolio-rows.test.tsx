@@ -26,6 +26,12 @@ vi.mock("#hooks/api/use-dashboard-hooks", () => ({
 	usePropertyPerformance: hooks.usePropertyPerformance,
 }));
 
+// The page's one direct query, the tenant count the setup checklist reads.
+vi.mock("@tanstack/react-query", async (importOriginal) => ({
+	...(await importOriginal<typeof import("@tanstack/react-query")>()),
+	useQuery: () => ({ data: undefined }),
+}));
+
 vi.mock("next/navigation", () => ({
 	useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
 	useSearchParams: () => ({ get: () => null }),

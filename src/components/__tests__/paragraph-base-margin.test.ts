@@ -84,10 +84,6 @@ const DEFERRED: Record<string, readonly [hits: number, blob: string]> = {
 		1,
 		"5b5e8a8b111d06fcbb5e168f2f96dd50cdb661ef",
 	],
-	"src/components/dashboard/dashboard-activity-card.tsx": [
-		3,
-		"b19802c47ad4b87175aa27eeedd6f7e0085652f9",
-	],
 	"src/components/error-boundary/error-fallback.tsx": [
 		1,
 		"12c1bd46cf7c736c9a3043fc5437e5c265a054dd",
@@ -99,10 +95,6 @@ const DEFERRED: Record<string, readonly [hits: number, blob: string]> = {
 	"src/components/notifications/notifications-inbox.client.tsx": [
 		3,
 		"9887cf96726efb1069afafe83a815b765115dbf2",
-	],
-	"src/components/onboarding/onboarding-step-complete.tsx": [
-		1,
-		"5a877de32e2622cefa1b88fe5777c1b4c270a7aa",
 	],
 	"src/components/onboarding/onboarding-step-welcome.tsx": [
 		1,

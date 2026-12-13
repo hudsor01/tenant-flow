@@ -116,16 +116,16 @@ describe("OccupancyDonutChart", () => {
 
 	// 66.2-39 F10 / VD-53: both legend swatches use the named utility for the
 	// token their wedge fills with, spelled the same way. The wedges follow the
-	// unit status badge (occupied success-text, vacant primary-text), each
+	// unit status badge (occupied success-text, vacant info-text), each
 	// 5.2:1 or more on the card in both themes; chart-2 read 2.25:1 light.
-	it("colors the legend swatches with the bg-success-text and bg-primary-text utilities", () => {
+	it("colors the legend swatches with the bg-success-text and bg-info-text utilities", () => {
 		render(<OccupancyDonutChart units={populated} />);
 		const swatchOf = (label: string) =>
 			screen
 				.getByText(label)
 				.parentElement?.querySelector('[aria-hidden="true"]');
 		expect(swatchOf("Occupied")?.classList).toContain("bg-success-text");
-		expect(swatchOf("Vacant")?.classList).toContain("bg-primary-text");
+		expect(swatchOf("Vacant")?.classList).toContain("bg-info-text");
 	});
 
 	it("fills the wedges with the swatch tokens and outlines them in the card color", async () => {
@@ -139,13 +139,31 @@ describe("OccupancyDonutChart", () => {
 		).map(({ name, fill }) => [name, fill]);
 		expect(fills).toEqual([
 			["Occupied", "var(--color-success-text)"],
-			["Vacant", "var(--color-primary-text)"],
+			["Vacant", "var(--color-info-text)"],
 		]);
 		// The two wedges read 1.34:1 against each other (light), so the
 		// boundary is drawn in the card color, not left to the fills.
 		expect(pie.getAttribute("data-stroke")).toBe("var(--color-card)");
 		expect(Number(pie.getAttribute("data-stroke-width"))).toBeGreaterThan(0);
 	});
+
+	it.each([
+		["a full", { occupied: 5, vacant: 0, total: 5 }, "Occupied"],
+		["an empty", { occupied: 0, vacant: 4, total: 4 }, "Vacant"],
+	])(
+		"draws %s ring as one wedge with no outline, so no seam crosses it",
+		async (_name, units, only) => {
+			render(<OccupancyDonutChart units={units} />);
+			const pie = await screen.findByTestId("pie");
+			const names = (
+				JSON.parse(pie.getAttribute("data-data") ?? "[]") as {
+					name: string;
+				}[]
+			).map(({ name }) => name);
+			expect(names).toEqual([only]);
+			expect(pie.getAttribute("data-stroke-width")).toBe("0");
+		},
+	);
 
 	// The ChartContainer around the donut hides Recharts' default sector stroke
 	// with a class rule, and a class rule beats the SVG stroke attribute, so it

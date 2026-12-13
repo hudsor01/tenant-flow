@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 
 import { formatCents, formatCurrency, formatNumber } from "#lib/utils/currency";
-import { formatDate, formatRelativeDate } from "../date";
+import {
+	formatDate,
+	formatRelativeDate,
+	formatRelativeDateTime,
+} from "../date";
 import { formatFixed } from "../signed";
 import { joinPresent } from "../text";
 
@@ -48,6 +52,17 @@ describe("date formatters", () => {
 		expect(formatRelativeDate("2025-03-03", { baseDate: base })).toBe(
 			"In 2 days",
 		);
+	});
+
+	it("states a same-day time, and the day distance otherwise", () => {
+		const base = new Date(2025, 2, 1, 18, 0);
+		expect(
+			formatRelativeDateTime(new Date(2025, 2, 1, 9, 5), { baseDate: base }),
+		).toBe("Today, 9:05 AM");
+		expect(
+			formatRelativeDateTime(new Date(2025, 1, 28, 23, 59), { baseDate: base }),
+		).toBe("1 day ago");
+		expect(formatRelativeDateTime(null, { baseDate: base })).toBe("");
 	});
 });
 

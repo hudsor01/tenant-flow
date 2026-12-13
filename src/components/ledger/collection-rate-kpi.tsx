@@ -18,6 +18,7 @@
  * (statically enforced by `rent-ledger-money.test.ts`).
  */
 
+import Link from "next/link";
 import { NumberTicker } from "#components/ui/number-ticker";
 import { Skeleton } from "#components/ui/skeleton";
 import {
@@ -125,7 +126,7 @@ export function CollectionRateKpi({ className }: CollectionRateKpiProps) {
 			role="group"
 			aria-label={
 				grade
-					? `Collection rate: ${formatPercentage(rate)}. ${grade}. Collected divided by scheduled, this month.`
+					? `Collection rate: ${formatPercentage(rate)}. ${grade}. Collected divided by rent due on tracked leases, this month.`
 					: `Collection rate: ${formatPercentage(rate)}. No rent tracked yet.`
 			}
 		>
@@ -140,9 +141,22 @@ export function CollectionRateKpi({ className }: CollectionRateKpiProps) {
 			) : null}
 			<StatDescription>
 				{hasLedgerData
-					? "Collected ÷ scheduled, this month"
+					? "Collected ÷ due on tracked leases, this month"
 					: "Start tracking rent to see your collection rate"}
 			</StatDescription>
+			{/* The tile's next step (dashboard audit 2026-12-12: "0% Poor" with
+			    no way on). Payments and tracking live on each lease's Ledger
+			    tab, so the link opens the leases list; it is hidden once
+			    everything scheduled is collected. */}
+			{!hasLedgerData || data.collected < data.scheduled ? (
+				<Link
+					href="/leases"
+					prefetch={false}
+					className="col-span-full text-xs font-medium text-primary-text underline-offset-4 hover:underline"
+				>
+					{hasLedgerData ? "Record payments in Leases" : "Track rent in Leases"}
+				</Link>
+			) : null}
 		</Stat>
 	);
 }

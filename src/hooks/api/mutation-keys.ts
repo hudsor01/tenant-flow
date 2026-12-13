@@ -28,6 +28,7 @@ export const mutationKeys = {
 	leases: {
 		create: ["mutations", "leases", "create"] as const,
 		update: ["mutations", "leases", "update"] as const,
+		markSignedOnPaper: ["mutations", "leases", "markSignedOnPaper"] as const,
 		sign: ["mutations", "leases", "sign"] as const,
 		sendForSignature: ["mutations", "leases", "sendForSignature"] as const,
 		cancelSignature: ["mutations", "leases", "cancelSignature"] as const,
@@ -44,6 +45,13 @@ export const mutationKeys = {
 		delete: ["mutations", "maintenance", "delete"] as const,
 		uploadPhoto: ["mutations", "maintenance", "uploadPhoto"] as const,
 		deletePhoto: ["mutations", "maintenance", "deletePhoto"] as const,
+	},
+
+	// Vendors
+	vendors: {
+		create: ["mutations", "vendors", "create"] as const,
+		update: ["mutations", "vendors", "update"] as const,
+		delete: ["mutations", "vendors", "delete"] as const,
 	},
 
 	// Units

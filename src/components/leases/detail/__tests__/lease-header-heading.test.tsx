@@ -51,6 +51,7 @@ describe("the lease page's heading", () => {
 					unitName={unitName}
 					onCancelSignature={async () => undefined}
 					isCancelling={false}
+					onUploadSignedCopy={() => undefined}
 				/>,
 			);
 			const h2 = screen.getByRole("heading", { level: 2 });

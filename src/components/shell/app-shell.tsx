@@ -86,6 +86,9 @@ function AppShellFrame({
 	const signOutMutation = useSignOutMutation();
 	const router = useRouter();
 	const { data: properties } = usePropertyList({ limit: 6 });
+	// Loaded and empty: the owner has no property yet, so the dock drops the
+	// actions a property must exist for. While loading it keeps every action.
+	const noPropertiesYet = properties !== undefined && properties.length === 0;
 	const { data: tenantsResponse } = useTenantList(1, 6);
 
 	// Get user initials
@@ -328,7 +331,7 @@ function AppShellFrame({
 
 			{/* Quick Actions Dock — hidden on form/create pages where it would
 			    overlap the primary submit button (Session 11 P2 #14). */}
-			{dockVisible && <QuickActionsDock />}
+			{dockVisible && <QuickActionsDock hasProperties={!noPropertiesYet} />}
 
 			{!onFormRoute && <FeedbackWidget />}
 

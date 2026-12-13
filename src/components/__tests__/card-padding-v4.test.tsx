@@ -96,7 +96,7 @@ describe("cards pad as the v4 Card does", () => {
 
 	it("the reports hub's summary tiles: 16px all round", async () => {
 		render(<ReportsSummaryStrip />);
-		for (const label of ["Scheduled", "Collected", "Outstanding"]) {
+		for (const label of ["Due on tracked leases", "Collected", "Outstanding"]) {
 			await expectTile(label);
 		}
 	}, 30_000);

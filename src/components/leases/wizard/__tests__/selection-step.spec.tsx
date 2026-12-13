@@ -465,7 +465,9 @@ describe("SelectionStep comboboxes (QA 2026-11-29 F24, F25)", () => {
 			),
 		);
 		await waitFor(() =>
-			expect(document.getElementById("unit")).toHaveValue("101"),
+			expect(document.getElementById("unit")).toHaveValue(
+				"Unit 101 · $1,450/mo",
+			),
 		);
 		await waitFor(() =>
 			expect(document.getElementById("tenant")).toHaveValue(
@@ -498,5 +500,169 @@ describe("SelectionStep comboboxes (QA 2026-11-29 F24, F25)", () => {
 		await user.click(options[0] as HTMLElement);
 		expect(onChange).toHaveBeenCalledWith({ property_id: "prop-2" });
 		expect(input).toHaveValue("Ocean View - 456 Ocean Ave, Santa Monica");
+	});
+
+	it("keeps the list as wide as the field, a long option wrapping inside it", async () => {
+		// The primitive's `w-max` grew the list to its longest label (a
+		// property's name and street address) and spilled it over the sidebar
+		// (dashboard visual QA 2026-12-13).
+		const user = userEvent.setup();
+		renderStep({});
+		const input = await screen.findByRole("combobox", { name: "Property *" });
+		await user.type(input, "Ocean");
+		const [option] = await screen.findAllByRole("option");
+		const list = option?.closest('[role="listbox"]');
+		const classes = (list?.className ?? "").split(/\s+/);
+		expect(classes).toContain("w-(--dice-anchor-width)");
+		expect(classes).not.toContain("w-max");
+	});
+});
+
+describe("SelectionStep unit picker, by id (dashboard audit 2026-12-12 B5)", () => {
+	const property = {
+		id: "prop-1",
+		name: "Maple Court",
+		address_line1: "1200 Maple Ave",
+		city: "Austin",
+		state: "TX",
+	};
+
+	function renderUnits(
+		units: Array<{
+			id: string;
+			unit_number: string | null;
+			rent_amount: number | null;
+		}>,
+		data: Record<string, string> = { property_id: "prop-1" },
+	) {
+		mockFrom.mockImplementation((table: string) => {
+			if (table === "properties") return createChainMock([property]);
+			if (table === "units")
+				return createChainMock(
+					units.map((unit) => ({ ...unit, property_id: "prop-1" })),
+				);
+			if (table === "tenants") return createChainMock([]);
+			return createChainMock([]);
+		});
+		const onChange = vi.fn();
+		const queryClient = new QueryClient({
+			defaultOptions: { queries: { retry: false, gcTime: 0 } },
+		});
+		render(
+			<QueryClientProvider client={queryClient}>
+				<SelectionStep data={data} onChange={onChange} />
+			</QueryClientProvider>,
+		);
+		return { onChange };
+	}
+
+	/** Opens the unit list, picks its `index`th option, returns the unit id chosen. */
+	async function pick(
+		user: ReturnType<typeof userEvent.setup>,
+		onChange: ReturnType<typeof vi.fn>,
+		index: number,
+	): Promise<unknown> {
+		await user.click(screen.getByRole("button", { name: "Show units" }));
+		const options = await screen.findAllByRole("option");
+		await user.click(options[index] as HTMLElement);
+		return onChange.mock.calls.at(-1)?.[0]?.unit_id;
+	}
+
+	beforeEach(() => mockFrom.mockReset());
+
+	it("puts the lease on the unit clicked when two units read the same", async () => {
+		// "A" reads "Unit A" (formatUnitLabel), and so does a unit named "Unit A".
+		const user = userEvent.setup();
+		const { onChange } = renderUnits([
+			{ id: "unit-a", unit_number: "A", rent_amount: 1450 },
+			{ id: "unit-named-a", unit_number: "Unit A", rent_amount: 1450 },
+		]);
+		await screen.findByRole("combobox", { name: "Unit *" });
+
+		await user.click(screen.getByRole("button", { name: "Show units" }));
+		const labels = (await screen.findAllByRole("option")).map(
+			(option) => option.textContent,
+		);
+		expect(labels).toEqual(["Unit A · $1,450/mo", "Unit A · $1,450/mo"]);
+		await user.keyboard("{Escape}");
+
+		const first = await pick(user, onChange, 0);
+		const second = await pick(user, onChange, 1);
+		expect(new Set([first, second])).toEqual(
+			new Set(["unit-a", "unit-named-a"]),
+		);
+	});
+
+	it("tells units with no number apart by id, and names each Unnamed unit", async () => {
+		const user = userEvent.setup();
+		const { onChange } = renderUnits([
+			{ id: "unit-x", unit_number: null, rent_amount: 0 },
+			{ id: "unit-y", unit_number: null, rent_amount: 0 },
+		]);
+		await screen.findByRole("combobox", { name: "Unit *" });
+
+		await user.click(screen.getByRole("button", { name: "Show units" }));
+		// No rent ($0) adds no rent to the name.
+		expect(
+			(await screen.findAllByRole("option")).map((o) => o.textContent),
+		).toEqual(["Unnamed unit", "Unnamed unit"]);
+		await user.keyboard("{Escape}");
+
+		const first = await pick(user, onChange, 0);
+		const second = await pick(user, onChange, 1);
+		expect(new Set([first, second])).toEqual(new Set(["unit-x", "unit-y"]));
+	});
+
+	it("prints a unit's rent as whole-dollar lease money", async () => {
+		const user = userEvent.setup();
+		renderUnits([{ id: "unit-1", unit_number: "4B", rent_amount: 2100 }]);
+		await screen.findByRole("combobox", { name: "Unit *" });
+
+		await user.click(screen.getByRole("button", { name: "Show units" }));
+		expect(
+			(await screen.findAllByRole("option")).map((o) => o.textContent),
+		).toEqual(["Unit 4B · $2,100/mo"]);
+	});
+
+	it("searches labels, never ids", async () => {
+		// Ids that start with what is typed: a uuid value matched "b".
+		const user = userEvent.setup();
+		renderUnits([
+			{
+				id: "b0e1c2d3-0000-4000-8000-000000000001",
+				unit_number: "101",
+				rent_amount: null,
+			},
+			{
+				id: "c0e1c2d3-0000-4000-8000-000000000002",
+				unit_number: "B2",
+				rent_amount: null,
+			},
+		]);
+		const input = await screen.findByRole("combobox", { name: "Unit *" });
+
+		await user.type(input, "b");
+		await waitFor(() =>
+			expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual([
+				"Unit B2",
+			]),
+		);
+	});
+
+	it("keeps a seeded unit's name in the input after Escape, never its id", async () => {
+		const user = userEvent.setup();
+		renderUnits([{ id: "unit-1", unit_number: "4B", rent_amount: 2100 }], {
+			property_id: "prop-1",
+			unit_id: "unit-1",
+		});
+		const input = await screen.findByRole("combobox", { name: "Unit *" });
+		await waitFor(() => expect(input).toHaveValue("Unit 4B · $2,100/mo"));
+
+		await user.click(input);
+		await waitFor(() => expect(input).toHaveAttribute("aria-expanded", "true"));
+		await user.keyboard("{Escape}");
+		await user.tab();
+
+		expect(input).toHaveValue("Unit 4B · $2,100/mo");
 	});
 });

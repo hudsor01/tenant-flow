@@ -22,6 +22,7 @@ import { useUnsavedChangesWarning } from "#hooks/use-unsaved-changes";
 import { assertNever } from "#lib/assert-never";
 import { omitUndefined } from "#lib/db-insert";
 import { DiagnosticError } from "#lib/diagnostic-error";
+import { formatUnitName } from "#lib/formatters/unit-label";
 import { handleMutationError } from "#lib/mutation-error-handler";
 import { handlePostgrestError } from "#lib/postgrest-error-handler";
 import { requireOwnerUserId } from "#lib/require-owner-user-id";
@@ -197,6 +198,7 @@ export function LeaseCreationWizard({ onSuccess }: LeaseCreationWizardProps) {
 		onSettled: () => {
 			queryClient.invalidateQueries({ queryKey: tenantQueries.lists() });
 			queryClient.invalidateQueries({ queryKey: leaseQueries.lists() });
+			queryClient.invalidateQueries({ queryKey: leaseQueries.expiring() });
 			queryClient.invalidateQueries({ queryKey: unitQueries.all() });
 			queryClient.invalidateQueries({ queryKey: ownerDashboardKeys.all });
 		},
@@ -344,7 +346,7 @@ export function LeaseCreationWizard({ onSuccess }: LeaseCreationWizardProps) {
 							<ReviewStep
 								data={combinedData}
 								propertyName={propertyData?.name}
-								unitNumber={unitData?.unit_number || "Main Unit"}
+								unitNumber={formatUnitName(unitData?.unit_number)}
 								tenantName={
 									tenantData
 										? `${tenantData.first_name} ${tenantData.last_name}`

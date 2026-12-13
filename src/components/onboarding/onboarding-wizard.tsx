@@ -62,6 +62,8 @@ export function OnboardingWizard() {
 		useOnboarding();
 
 	const [currentStep, setCurrentStep] = useState<WizardStep>("welcome");
+	// The property the wizard created, so the last step can open its units.
+	const [propertyId, setPropertyId] = useState<string | undefined>();
 	const [isDismissed, setIsDismissed] = useState(false);
 
 	const isOpen = !isLoading && showWizard && !isDismissed;
@@ -131,11 +133,17 @@ export function OnboardingWizard() {
 				)}
 
 				{currentStep === "property" && (
-					<OnboardingStepProperty onNext={handleNext} onSkip={handleSkipStep} />
+					<OnboardingStepProperty
+						onNext={(id) => {
+							setPropertyId(id);
+							handleNext();
+						}}
+						onSkip={handleSkipStep}
+					/>
 				)}
 
 				{currentStep === "complete" && (
-					<OnboardingStepComplete onDone={handleDone} />
+					<OnboardingStepComplete onDone={handleDone} propertyId={propertyId} />
 				)}
 			</DialogContent>
 		</Dialog>

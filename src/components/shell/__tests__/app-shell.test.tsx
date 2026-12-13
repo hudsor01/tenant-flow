@@ -87,8 +87,14 @@ const mockTenants = [
 	},
 ];
 
+// The property list the shell reads: `undefined` while it loads, else the
+// rows. Each test starts from the two properties above.
+const propertyList = vi.hoisted(() => ({
+	data: undefined as unknown[] | undefined,
+}));
+
 vi.mock("#hooks/api/use-properties", () => ({
-	usePropertyList: () => ({ data: mockProperties }),
+	usePropertyList: () => ({ data: propertyList.data }),
 }));
 
 vi.mock("#hooks/api/use-tenant", () => ({
@@ -106,10 +112,16 @@ vi.mock("../main-nav", () => ({
 	),
 }));
 
-// Mock QuickActionsDock component
+// Mock QuickActionsDock component. It records `hasProperties` on the node so
+// the shell's wiring of it can be asserted.
 vi.mock("../quick-actions-dock", () => ({
-	QuickActionsDock: () => (
-		<div data-testid="quick-actions-dock">Quick Actions</div>
+	QuickActionsDock: ({ hasProperties }: { hasProperties?: boolean }) => (
+		<div
+			data-testid="quick-actions-dock"
+			data-has-properties={String(hasProperties)}
+		>
+			Quick Actions
+		</div>
 	),
 }));
 
@@ -275,6 +287,7 @@ describe("AppShell", () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
 		mockPathname.mockReturnValue("/dashboard");
+		propertyList.data = mockProperties;
 	});
 
 	describe("basic rendering", () => {
@@ -328,7 +341,9 @@ describe("AppShell", () => {
 		it("should render search button", () => {
 			render(<AppShell>Content</AppShell>);
 
-			expect(screen.getByText("Search pages and actions…")).toBeInTheDocument();
+			expect(
+				screen.getByRole("button", { name: /^Search…/ }),
+			).toBeInTheDocument();
 		});
 
 		it("should render keyboard shortcut hint", () => {
@@ -343,6 +358,34 @@ describe("AppShell", () => {
 			render(<AppShell>Content</AppShell>);
 
 			expect(screen.getByTestId("quick-actions-dock")).toBeInTheDocument();
+		});
+
+		// Before an owner's first property the dock narrows (a lease and a
+		// request need one); only a LOADED, empty list says so, so a list
+		// still loading keeps every action.
+		it("tells the dock there are no properties only once the empty list has loaded", () => {
+			propertyList.data = [];
+			const { unmount } = render(<AppShell>Content</AppShell>);
+			expect(screen.getByTestId("quick-actions-dock")).toHaveAttribute(
+				"data-has-properties",
+				"false",
+			);
+			unmount();
+
+			propertyList.data = undefined;
+			const loading = render(<AppShell>Content</AppShell>);
+			expect(screen.getByTestId("quick-actions-dock")).toHaveAttribute(
+				"data-has-properties",
+				"true",
+			);
+			loading.unmount();
+
+			propertyList.data = mockProperties;
+			render(<AppShell>Content</AppShell>);
+			expect(screen.getByTestId("quick-actions-dock")).toHaveAttribute(
+				"data-has-properties",
+				"true",
+			);
 		});
 
 		it("should not render QuickActionsDock when showQuickActionsDock is false", () => {
@@ -627,7 +670,7 @@ describe("AppShell", () => {
 			const { container } = render(<AppShell>Content</AppShell>);
 			const { trigger } = await openSheet(container, user);
 
-			await user.click(screen.getByText("Search pages and actions…"));
+			await user.click(screen.getByRole("button", { name: /^Search…/ }));
 			expect(
 				screen.getByPlaceholderText("Search pages and actions..."),
 			).toBeInTheDocument();
@@ -825,7 +868,7 @@ describe("AppShell", () => {
 			render(<AppShell>Content</AppShell>);
 
 			// Click the search button
-			const searchButton = screen.getByText("Search pages and actions…");
+			const searchButton = screen.getByRole("button", { name: /^Search…/ });
 			await user.click(searchButton);
 
 			// Command palette should be open
@@ -839,7 +882,7 @@ describe("AppShell", () => {
 			render(<AppShell>Content</AppShell>);
 
 			// Open command palette
-			const searchButton = screen.getByText("Search pages and actions…");
+			const searchButton = screen.getByRole("button", { name: /^Search…/ });
 			await user.click(searchButton);
 
 			// Check for group headings (some text may appear multiple times)
@@ -868,7 +911,7 @@ describe("AppShell", () => {
 			render(<AppShell>Content</AppShell>);
 
 			// Open command palette
-			const searchButton = screen.getByText("Search pages and actions…");
+			const searchButton = screen.getByRole("button", { name: /^Search…/ });
 			await user.click(searchButton);
 
 			expect(
@@ -883,7 +926,7 @@ describe("AppShell", () => {
 			render(<AppShell>Content</AppShell>);
 
 			// Open command palette
-			const searchButton = screen.getByText("Search pages and actions…");
+			const searchButton = screen.getByRole("button", { name: /^Search…/ });
 			await user.click(searchButton);
 
 			expect(
@@ -898,7 +941,7 @@ describe("AppShell", () => {
 			render(<AppShell>Content</AppShell>);
 
 			// Open command palette
-			const searchButton = screen.getByText("Search pages and actions…");
+			const searchButton = screen.getByRole("button", { name: /^Search…/ });
 			await user.click(searchButton);
 
 			expect(screen.getByText("Account & Support")).toBeInTheDocument();
@@ -911,7 +954,7 @@ describe("AppShell", () => {
 			render(<AppShell>Content</AppShell>);
 
 			// Open command palette
-			const searchButton = screen.getByText("Search pages and actions…");
+			const searchButton = screen.getByRole("button", { name: /^Search…/ });
 			await user.click(searchButton);
 
 			// Click on Dashboard navigation item

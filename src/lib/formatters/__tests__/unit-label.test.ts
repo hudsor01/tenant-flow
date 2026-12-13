@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatUnitLabel } from "../unit-label";
+import { formatUnitLabel, formatUnitName } from "../unit-label";
 
 describe("formatUnitLabel", () => {
 	it.each([
@@ -29,6 +29,20 @@ describe("formatUnitLabel", () => {
 		"is null for a unit with no number (%s)",
 		(unit) => {
 			expect(formatUnitLabel(unit)).toBeNull();
+		},
+	);
+});
+
+describe("formatUnitName", () => {
+	it("names a unit as formatUnitLabel does", () => {
+		expect(formatUnitName("4B")).toBe("Unit 4B");
+		expect(formatUnitName("Main House")).toBe("Main House");
+	});
+
+	it.each([[null], [undefined], [""], ["   "]])(
+		"is the one fallback, Unnamed unit, for a unit with no number (%s)",
+		(unit) => {
+			expect(formatUnitName(unit)).toBe("Unnamed unit");
 		},
 	);
 });

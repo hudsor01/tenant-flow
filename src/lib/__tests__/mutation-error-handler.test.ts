@@ -802,6 +802,57 @@ describe("userFacingErrorMessage — a unique violation of a named index", () =>
 	});
 });
 
+describe("userFacingErrorMessage — an exclusion violation of a named constraint", () => {
+	/** A 23P01 as PostgREST returns it for the given constraint. */
+	function exclusionViolation(constraint: string) {
+		return {
+			message: `conflicting key value violates exclusion constraint "${constraint}"`,
+			code: "23P01",
+			hint: null,
+			details:
+				"Key (unit_id, daterange(start_date, COALESCE(end_date, '9999-12-31'::date), '[]'::text))=(u, [2027-01-01,2028-01-01)) conflicts with existing key.",
+		};
+	}
+
+	beforeEach(() => {
+		vi.mocked(toast.error).mockClear();
+	});
+
+	it("says the unit already has a lease for those dates, for the leases overlap constraint", () => {
+		expect(
+			userFacingErrorMessage(
+				exclusionViolation("leases_unit_date_overlap_exclusion"),
+			),
+		).toBe("This unit already has an active or pending lease for these dates.");
+	});
+
+	it("toasts the same copy when a lease write overlaps another lease", () => {
+		const consoleError = expectConsole("error");
+		const error = exclusionViolation("leases_unit_date_overlap_exclusion");
+		handleMutationError(error, "Mark lease as signed");
+		expectLogged(consoleError, "Mark lease as signed", error.message);
+		expect(lastToastErrorCall()[0]).toBe(
+			"This unit already has an active or pending lease for these dates.",
+		);
+		expect(vi.mocked(toast.error)).toHaveBeenCalledTimes(1);
+	});
+
+	it("keeps the generic copy for an exclusion constraint with no copy of its own", () => {
+		expect(
+			userFacingErrorMessage(exclusionViolation("bookings_room_overlap")),
+		).toBe("Something went wrong. Please try again.");
+	});
+
+	it("never applies the overlap copy under another SQLSTATE", () => {
+		expect(
+			userFacingErrorMessage({
+				...exclusionViolation("leases_unit_date_overlap_exclusion"),
+				code: "23505",
+			}),
+		).toBe("This record already exists.");
+	});
+});
+
 describe("userFacingErrorMessage — the one sanitizer (66.2-39 part I)", () => {
 	beforeEach(() => {
 		vi.mocked(toast.error).mockClear();

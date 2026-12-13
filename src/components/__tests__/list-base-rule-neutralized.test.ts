@@ -44,10 +44,6 @@ const ROOT = process.cwd();
 
 /** Hits in files this PR does not change: deferred, not fixed here, each with its blob at d9c7329f0. */
 const DEFERRED: Record<string, readonly [hits: number, blob: string]> = {
-	"src/components/dashboard/dashboard-activity-card.tsx": [
-		1,
-		"b19802c47ad4b87175aa27eeedd6f7e0085652f9",
-	],
 	"src/components/notifications/notification-popover-list.tsx": [
 		1,
 		"a93cbe45ea6dd284897823e6c7bfcf7632d002a1",

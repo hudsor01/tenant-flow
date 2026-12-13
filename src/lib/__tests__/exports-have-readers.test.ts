@@ -474,7 +474,6 @@ src/test/mocks/msw/handlers/supabase-auth.ts DEFAULT_USER_EMAIL DEFAULT_USER_ID
 src/test/mocks/msw/utils.ts postgrestEmpty postgrestError
 src/test/mocks/supabase-query-mock.ts createSupabaseClientMock
 src/test/unit-setup.ts createMockResponse
-src/test/utils/test-render.tsx createTestQueryClient
 src/types/activity.ts Activity ActivityMetadata ActivityStatus
 src/types/analytics.ts AggregationOptions AnalyticsBreakdown AnalyticsBreakdownRow AnalyticsDataPoint AnalyticsEvent AnalyticsFilterOptions AnalyticsPageResponse AnalyticsPaginatedResponse AnalyticsSummary ChartDataPoint ComparisonMetric MetricSummary TimeSeriesResponse
 src/types/auth.ts AuthUser LoginCredentials SignupFormData SupabaseAuthUser

@@ -1,9 +1,10 @@
 import { Building, Calendar, User } from "lucide-react";
 import { Card, CardContent } from "#components/ui/card";
+import { EXPIRING_LEASE_WINDOW_DAYS } from "#hooks/api/query-keys/lease-keys";
 import { MONTH_TO_MONTH_LABEL } from "#lib/constants/status-types";
 import { formatCount } from "#lib/formatters/count";
 import { formatDate } from "#lib/formatters/date";
-import { formatUnitLabel } from "#lib/formatters/unit-label";
+import { formatUnitName } from "#lib/formatters/unit-label";
 import { cn } from "#lib/utils";
 import type { Lease } from "#types/core";
 import {
@@ -41,7 +42,7 @@ export function LeaseDetailsTab({ lease, tenant, unit }: LeaseDetailsTabProps) {
 		hasLeaseStarted(lease.start_date) &&
 		daysUntilExpiry !== null &&
 		daysUntilExpiry > 0 &&
-		daysUntilExpiry <= 30;
+		daysUntilExpiry <= EXPIRING_LEASE_WINDOW_DAYS;
 	const periodStatus = leasePeriodStatus(lease.start_date, lease.end_date);
 
 	const tenantFullName =
@@ -125,7 +126,7 @@ export function LeaseDetailsTab({ lease, tenant, unit }: LeaseDetailsTabProps) {
 							<div>
 								{/* "Unit 4B", or a named unit bare (QA 2026-11-29 F37). */}
 								<p className="mb-0 font-medium">
-									{formatUnitLabel(unit.unit_number) ?? "Unit"}
+									{formatUnitName(unit.unit_number)}
 								</p>
 								{unitSpecs && (
 									<p className="mb-0 text-sm text-muted-foreground">

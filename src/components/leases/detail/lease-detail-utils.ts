@@ -506,7 +506,8 @@ export function getStatusConfig(status: string): StatusConfig {
 			label: LEASE_STATUS_LABELS.terminated,
 		},
 		// Pseudo-status produced by transformLease (table/lease-utils.ts) for an
-		// active lease within 30 days of its end date. Not a stored lease_status.
+		// active lease within EXPIRING_LEASE_WINDOW_DAYS (60) of its end date.
+		// Not a stored lease_status.
 		expiring: {
 			variant: "warning",
 			label: EXPIRING_LEASE_LABEL,

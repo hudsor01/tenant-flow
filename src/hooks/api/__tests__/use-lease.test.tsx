@@ -29,7 +29,11 @@ import { DiagnosticError } from "#lib/diagnostic-error";
 import { createQueryChain } from "#test/mocks/supabase-query-mock";
 import { expectConsole } from "#test/utils/expect-console";
 import { tierGateRefusal } from "../../../../supabase/functions/_shared/tier-gate-decision";
-import { type LeaseListRow, leaseQueries } from "../query-keys/lease-keys";
+import {
+	EXPIRING_LEASE_WINDOW_DAYS,
+	type LeaseListRow,
+	leaseQueries,
+} from "../query-keys/lease-keys";
 import { ownerDashboardKeys } from "../query-keys/owner-dashboard-keys";
 import { tenantQueries } from "../query-keys/tenant-keys";
 import { unitQueries } from "../query-keys/unit-keys";
@@ -1214,11 +1218,18 @@ describe("transformLease (LEASE-01 list embed shape)", () => {
 		}
 	});
 
-	it("marks an active lease ending in exactly 30 days as expiring", () => {
+	// The dashboard's 60-day window (EXPIRING_LEASE_WINDOW_DAYS): the leases
+	// page said 30, so an owner saw "ending soon" leases there were not.
+	it("marks an active lease ending in exactly 60 days as expiring", () => {
 		vi.useFakeTimers();
 		vi.setSystemTime(new Date(2026, 5, 15, 12, 0, 0));
 		try {
-			expect(transformLease(withEnd("2026-07-15", "active")).status).toBe(
+			expect(EXPIRING_LEASE_WINDOW_DAYS).toBe(60);
+			expect(transformLease(withEnd("2026-08-14", "active")).status).toBe(
+				"expiring",
+			);
+			// Inside 60 days, past the old 30-day edge.
+			expect(transformLease(withEnd("2026-07-16", "active")).status).toBe(
 				"expiring",
 			);
 		} finally {
@@ -1226,11 +1237,11 @@ describe("transformLease (LEASE-01 list embed shape)", () => {
 		}
 	});
 
-	it("does not mark a lease ending in 31 days as expiring", () => {
+	it("does not mark a lease ending in 61 days as expiring", () => {
 		vi.useFakeTimers();
 		vi.setSystemTime(new Date(2026, 5, 15, 12, 0, 0));
 		try {
-			expect(transformLease(withEnd("2026-07-16", "active")).status).toBe(
+			expect(transformLease(withEnd("2026-08-15", "active")).status).toBe(
 				"active",
 			);
 		} finally {

@@ -530,7 +530,7 @@ const VENDOR_SELECT_COLUMNS =
 export const vendorMutations = {
 	create: () =>
 		mutationOptions({
-			mutationKey: ["mutations", "vendors", "create"] as const,
+			mutationKey: mutationKeys.vendors.create,
 			mutationFn: async (data: VendorCreateInput): Promise<Vendor> => {
 				const supabase = createClient();
 				const user = await getCachedUser();
@@ -550,7 +550,7 @@ export const vendorMutations = {
 
 	update: () =>
 		mutationOptions({
-			mutationKey: ["mutations", "vendors", "update"] as const,
+			mutationKey: mutationKeys.vendors.update,
 			mutationFn: async ({
 				id,
 				data,
@@ -574,7 +574,7 @@ export const vendorMutations = {
 
 	delete: () =>
 		mutationOptions({
-			mutationKey: ["mutations", "vendors", "delete"] as const,
+			mutationKey: mutationKeys.vendors.delete,
 			mutationFn: async (id: string): Promise<void> => {
 				const supabase = createClient();
 				const { error } = await supabase.from("vendors").delete().eq("id", id);

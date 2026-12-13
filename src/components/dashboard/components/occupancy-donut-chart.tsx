@@ -14,9 +14,12 @@
  * `units.total === 0` triggers the empty branch (04-CONTEXT.md D-03 + D-08 —
  * no fabricated `0%` donut for zero-unit owners; same honesty rule as
  * Phase 1 D-09 / POLISH-11). Wedge colors follow the unit status badge
- * (`unit-status-badge.tsx`): `var(--color-success-text)` occupied and
- * `var(--color-primary-text)` vacant, each 5.2:1 or more on the card in both
- * themes (WCAG 1.4.11; chart-2 read 2.25:1 on the light card, 66.2-39 VD-53).
+ * (`UNIT_STATUS_BADGE_VARIANT`: occupied `success`, available `info`):
+ * `var(--color-success-text)` occupied and `var(--color-info-text)` vacant,
+ * each an AA text token, so 3:1 or more on the card in both themes (WCAG
+ * 1.4.11; chart-2 read 2.25:1 on the light card, 66.2-39 VD-53). The vacant
+ * wedge read `--color-primary-text` until the 2026-12-12 dashboard audit, the
+ * brand blue, not the badge's info blue it claimed to follow.
  * Entrance animation gates on `useReducedMotion()` (Phase 3 canonical hook).
  *
  * Per-chart inline `donutConfig` per 04-UI-SPEC § 16 — the shared
@@ -44,8 +47,8 @@ interface OccupancyDonutChartProps {
 // Per-chart inline config (04-UI-SPEC § 16). `ChartContainer` turns each
 // `color` into a `--color-<key>` variable on its wrapper. The wedges below take
 // their fill straight from `pieData` (`var(--color-success-text)` occupied,
-// `var(--color-primary-text)` vacant, SVG fill values rather than classes), and
-// the legend swatches use the `bg-success-text` / `bg-primary-text` utilities,
+// `var(--color-info-text)` vacant, SVG fill values rather than classes), and
+// the legend swatches use the `bg-success-text` / `bg-info-text` utilities,
 // which resolve to the same tokens. The two wedges sit close in luminance
 // (1.34:1 light), so each is outlined in the card color to keep the boundary
 // visible.
@@ -56,7 +59,7 @@ const donutConfig = {
 	},
 	vacant: {
 		label: UNIT_STATUS_LABELS.available,
-		color: "var(--color-primary-text)",
+		color: "var(--color-info-text)",
 	},
 } as const satisfies ChartConfig;
 
@@ -85,6 +88,10 @@ export function OccupancyDonutChart({ units }: OccupancyDonutChartProps) {
 
 	const occupancyPercent = Math.round((units.occupied / units.total) * 100);
 	const ariaLabel = `Occupancy donut: ${occupancyPercent} percent occupied (${units.occupied} of ${formatCount(units.total, "unit")})`;
+	// Only the wedges with units: a zero wedge and the card-color outline drew
+	// a white seam across a 100% (or 0%) ring at three o'clock, the one full
+	// wedge's start and end edges meeting there (dashboard visual QA
+	// 2026-12-13). The outline separates two wedges; a ring of one has none.
 	const pieData = [
 		{
 			name: UNIT_STATUS_LABELS.occupied,
@@ -94,9 +101,10 @@ export function OccupancyDonutChart({ units }: OccupancyDonutChartProps) {
 		{
 			name: UNIT_STATUS_LABELS.available,
 			value: units.vacant,
-			fill: "var(--color-primary-text)",
+			fill: "var(--color-info-text)",
 		},
-	];
+	].filter((wedge) => wedge.value > 0);
+	const wedgeOutline = pieData.length > 1 ? 2 : 0;
 
 	return (
 		<Card className="@4xl/dashboard:col-span-1">
@@ -118,7 +126,7 @@ export function OccupancyDonutChart({ units }: OccupancyDonutChartProps) {
 								innerRadius={50}
 								outerRadius={80}
 								stroke="var(--color-card)"
-								strokeWidth={2}
+								strokeWidth={wedgeOutline}
 								isAnimationActive={!reducedMotion}
 								animationDuration={800}
 								animationEasing="ease-out"
@@ -173,7 +181,7 @@ export function OccupancyDonutChart({ units }: OccupancyDonutChartProps) {
 					<li className="flex items-center gap-2">
 						<span
 							aria-hidden="true"
-							className="inline-block size-2.5 rounded-full bg-primary-text"
+							className="inline-block size-2.5 rounded-full bg-info-text"
 						/>
 						<span className="text-muted-foreground">
 							{UNIT_STATUS_LABELS.available}

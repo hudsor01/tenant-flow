@@ -1,7 +1,7 @@
 /**
  * Pin the `/reports` hub summary strip contract (RPTHUB-01, D-30/D-18).
  *
- * - Exactly three tiles labelled Scheduled, Collected, Outstanding
+ * - Exactly three tiles labelled Due on tracked leases, Collected, Outstanding
  * - All three figures come from ONE `get_collection_rate` payload; Outstanding
  *   is `scheduled - collected` from that same object, never
  *   `get_financial_overview.accounts_receivable` (D-18/D-30 single source)
@@ -52,7 +52,7 @@ describe("ReportsSummaryStrip", () => {
 	it("renders exactly the three locked labels", () => {
 		render(<ReportsSummaryStrip />);
 
-		expect(screen.getByText("Scheduled")).toBeInTheDocument();
+		expect(screen.getByText("Due on tracked leases")).toBeInTheDocument();
 		expect(screen.getByText("Collected")).toBeInTheDocument();
 		expect(screen.getByText("Outstanding")).toBeInTheDocument();
 	});
@@ -88,7 +88,7 @@ describe("ReportsSummaryStrip", () => {
 		// against an `aria-label` on a `<p>` — an attribute the implicit
 		// `paragraph` role PROHIBITS, which AT discards.
 		expect(
-			screen.getByText("Scheduled this month: $2,000.00"),
+			screen.getByText("Due on tracked leases this month: $2,000.00"),
 		).toBeInTheDocument();
 		expect(
 			screen.getByText("Outstanding this month: $250.00"),
@@ -130,7 +130,7 @@ describe("ReportsSummaryStrip", () => {
 
 		expect(screen.getAllByText("$0.00")).toHaveLength(3);
 		// No tile is hidden when the figures are zero.
-		expect(screen.getByText("Scheduled")).toBeInTheDocument();
+		expect(screen.getByText("Due on tracked leases")).toBeInTheDocument();
 		expect(screen.getByText("Collected")).toBeInTheDocument();
 		expect(screen.getByText("Outstanding")).toBeInTheDocument();
 	});
