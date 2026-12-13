@@ -384,7 +384,9 @@ const TEST_SEAMS: readonly Seam[] = [
  * ROOT_NAME, `stepper.tsx`'s StepperContent, StepperNext, StepperPrev and
  * useStepper (the vendored stepper's barrel), and `use-supabase-upload.ts`'s
  * UseSupabaseUploadOptions (a re-export of `#types/file-upload`'s, removed
- * 2026-12-13 when knip 6.55 stopped reporting it).
+ * 2026-12-13: vite 8.4.2 brought rolldown 1.4.0, whose oxc 0.159+ keeps the
+ * `type` flag on a re-exported import (oxc-project/oxc#29195), so the scan
+ * read it as a type named in useSupabaseUpload's signature).
  */
 const RATCHET = `
 scripts/fb-append-post.ts CalendarEntry DAILY_SLOTS dayAfter lintFbCopy mapCalendarEntry nextFreeSlot renderCalendarDoc slotSortKey
