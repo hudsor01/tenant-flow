@@ -50,6 +50,7 @@ import {
 	mapMaintenanceDetailRow,
 	mapMaintenanceListRow,
 	mapMaintenanceRow,
+	mapMaintenanceStats,
 	mapMaintenanceStatusActivityRow,
 } from "./maintenance-mappers";
 import { mapVendorRow } from "./vendor-mappers";
@@ -222,19 +223,7 @@ export const maintenanceQueries = {
 
 				if (error) handlePostgrestError(error, "maintenance_requests");
 
-				const stats = data as Record<string, number>;
-				return {
-					open: stats.open ?? 0,
-					assigned: stats.assigned ?? 0,
-					in_progress: stats.in_progress ?? 0,
-					needs_reassignment: stats.needs_reassignment ?? 0,
-					completed: stats.completed ?? 0,
-					completed_this_month: stats.completed_this_month ?? 0,
-					cancelled: stats.cancelled ?? 0,
-					on_hold: stats.on_hold ?? 0,
-					urgent: stats.urgent ?? 0,
-					total: stats.total ?? 0,
-				};
+				return mapMaintenanceStats(data);
 			},
 			...QUERY_CACHE_TIMES.STATS,
 		}),
