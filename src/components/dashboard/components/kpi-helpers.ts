@@ -199,7 +199,9 @@ export function sparklineConfigForTrend(trend: TrendDirection): ChartConfig {
  *   window ("No rent scheduled" + " 30 days ago").
  * - `sparkline` — when non-null, mount `<KpiSparkline>` with these props
  *   (03-UI-SPEC § 6.1 contract).
- * - `waveDelay` — `BlurFade` `delay` coefficient (0..6) per 03-UI-SPEC § 7.
+ * - `waveDelay` — `BlurFade` `delay` coefficient per 03-UI-SPEC § 7: the
+ *   tile's place in the row's entrance wave (0, 1, 2; the handed collection
+ *   rate tile is 3), one step apart.
  */
 export interface KpiTileConfig {
 	id: string;

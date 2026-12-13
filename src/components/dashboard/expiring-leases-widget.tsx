@@ -33,7 +33,9 @@ function daysUntil(dateIso: string, today: string): number {
 
 export function ExpiringLeasesWidget() {
 	const today = useLocalToday();
-	const { data, isLoading } = useQuery(leaseQueries.expiringEnriched(today));
+	const { data, isLoading, isError } = useQuery(
+		leaseQueries.expiringEnriched(today),
+	);
 	// The list stops at five; the count is the whole window's.
 	const { data: total } = useQuery(leaseQueries.expiringCount(today));
 
@@ -59,8 +61,22 @@ export function ExpiringLeasesWidget() {
 	}
 
 	const leases = data ?? [];
-	const count = Math.max(total ?? 0, leases.length);
 	const inWindow = `in the next ${EXPIRING_LEASE_WINDOW_DAYS} days`;
+	// The window's count is stated only once it is known and agrees with the
+	// list (never fewer than the rows shown). Until then, or if it failed,
+	// the card names the window and no number: the list stops at five, so
+	// its length is not the total.
+	const count =
+		total !== undefined && total >= leases.length ? total : undefined;
+	const description = isError
+		? "Couldn't load leases ending soon."
+		: leases.length === 0 && (count ?? 0) === 0
+			? `No leases expiring ${inWindow}.`
+			: count === undefined
+				? `Leases expiring ${inWindow}, soonest first.`
+				: `${formatCount(count, "lease")} expiring ${inWindow}${
+						count > leases.length ? `; the soonest ${leases.length} below` : ""
+					}.`;
 
 	return (
 		<Card>
@@ -69,18 +85,20 @@ export function ExpiringLeasesWidget() {
 					<Clock className="size-4 text-warning-text" aria-hidden="true" />
 					Leases expiring soon
 				</CardTitle>
-				<CardDescription>
-					{count === 0
-						? `No leases expiring ${inWindow}.`
-						: `${formatCount(count, "lease")} expiring ${inWindow}${
-								count > leases.length
-									? `; the soonest ${leases.length} below`
-									: ""
-							}.`}
-				</CardDescription>
+				<CardDescription>{description}</CardDescription>
 			</CardHeader>
 			<CardContent>
-				{leases.length === 0 ? (
+				{isError ? (
+					<p className="mb-0 text-sm text-muted-foreground">
+						<Link
+							href="/leases"
+							prefetch={false}
+							className="font-medium text-primary-text underline-offset-4 hover:underline"
+						>
+							See your leases
+						</Link>
+					</p>
+				) : leases.length === 0 ? (
 					<p className="mb-0 text-sm text-muted-foreground">
 						You&apos;re all caught up. New reminders will appear here{" "}
 						{EXPIRING_LEASE_WINDOW_DAYS} days before each lease ends.
@@ -91,6 +109,24 @@ export function ExpiringLeasesWidget() {
 							{leases.map((lease) => {
 								const days = daysUntil(lease.end_date, today);
 								const urgent = days <= 7;
+								// "Unit A", as every other unit label reads (the join
+								// returns the bare unit number).
+								const who = `${lease.tenant_name ?? "Tenant"}${
+									lease.unit_name
+										? ` · ${formatUnitLabel(lease.unit_name) ?? lease.unit_name}`
+										: ""
+								}`;
+								const where = `${lease.property_name ?? "Property"} · ends ${formatDate(
+									lease.end_date,
+									{
+										formatOptions: {
+											month: "short",
+											day: "numeric",
+											year: "numeric",
+											timeZone: "UTC",
+										},
+									},
+								)}`;
 								return (
 									<li key={lease.id} className="py-3">
 										<Link
@@ -98,24 +134,19 @@ export function ExpiringLeasesWidget() {
 											className="flex items-center justify-between gap-3 rounded-md -mx-2 px-2 py-1.5 transition-colors hover:bg-muted"
 										>
 											<div className="min-w-0 flex-1">
-												<p className="mb-0 truncate text-sm font-medium text-foreground">
-													{lease.tenant_name ?? "Tenant"}
-													{/* "Unit A", as every other unit label reads (the
-													    join returns the bare unit number). */}
-													{lease.unit_name
-														? ` · ${formatUnitLabel(lease.unit_name) ?? lease.unit_name}`
-														: ""}
+												{/* `title` shows a line the card truncates in full on
+												    hover, as the portfolio's names do. */}
+												<p
+													className="mb-0 truncate text-sm font-medium text-foreground"
+													title={who}
+												>
+													{who}
 												</p>
-												<p className="mb-0 truncate text-xs text-muted-foreground">
-													{lease.property_name ?? "Property"} · ends{" "}
-													{formatDate(lease.end_date, {
-														formatOptions: {
-															month: "short",
-															day: "numeric",
-															year: "numeric",
-															timeZone: "UTC",
-														},
-													})}
+												<p
+													className="mb-0 truncate text-xs text-muted-foreground"
+													title={where}
+												>
+													{where}
 												</p>
 											</div>
 											<div className="flex items-center gap-2 shrink-0">

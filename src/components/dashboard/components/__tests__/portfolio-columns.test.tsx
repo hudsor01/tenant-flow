@@ -332,9 +332,11 @@ describe("portfolioColumns", () => {
 		);
 
 		expect(screen.queryByText("0/0")).toBeNull();
-		expect(
-			screen.getByText("No units", { selector: ".sr-only" }),
-		).toBeInTheDocument();
+		// Once, by the Occupancy badge: the Units cell's dash adds no words.
+		expect(screen.getAllByText("No units")).toHaveLength(1);
+		for (const dash of screen.getAllByText("—")) {
+			expect(dash.closest('[aria-hidden="true"]')).not.toBeNull();
+		}
 		expect(screen.getByText(longName)).toHaveAttribute("title", longName);
 	});
 });

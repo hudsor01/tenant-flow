@@ -94,7 +94,14 @@ function ActivityRow({ item }: { item: ActivityItem }) {
 			>
 				<Icon className={`size-3.5 ${glyph}`} aria-hidden="true" />
 			</span>
-			<span className="min-w-0 flex-1 truncate text-sm text-foreground">
+			{/* `title` shows a line the row truncates in full on hover, as the
+			    portfolio's names do. */}
+			<span
+				className="min-w-0 flex-1 truncate text-sm text-foreground"
+				title={
+					item.entityName ? `${item.action} · ${item.entityName}` : item.action
+				}
+			>
 				{item.action}
 				{item.entityName ? (
 					<span className="text-muted-foreground"> · {item.entityName}</span>

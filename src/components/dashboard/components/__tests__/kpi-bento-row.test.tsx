@@ -698,6 +698,27 @@ describe("KpiBentoRow", () => {
 		expect(chip?.textContent).toBe("No rent scheduled 30 days ago");
 	});
 
+	// Four tiles since the 2026-12-12 audit; their wave kept the seven-tile
+	// delays (0, 1, 4, 7), so the last two arrived after a gap.
+	it("brings the four tiles in one even step apart", () => {
+		stubMatchMedia(false);
+		const { container } = render(
+			<KpiBentoRow
+				isLoading={false}
+				stats={mockStats}
+				metricTrends={mockTrends}
+				timeSeries={mockTimeSeries}
+				extraTile={<div data-testid="extra-tile" />}
+			/>,
+		);
+		const delays = Array.from(
+			container.querySelectorAll<HTMLElement>('[data-slot="blur-fade"]'),
+			(wrapper) =>
+				wrapper.style.getPropertyValue("--tw-animation-delay") || "0ms",
+		);
+		expect(delays).toEqual(["0ms", "80ms", "160ms", "240ms"]);
+	});
+
 	it("renders a handed tile as the row's last listitem, in both branches (F43)", () => {
 		const extra = <div data-testid="extra-tile" className={KPI_TILE_CLASS} />;
 		const { rerender } = render(

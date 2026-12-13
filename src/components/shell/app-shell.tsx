@@ -86,8 +86,8 @@ function AppShellFrame({
 	const signOutMutation = useSignOutMutation();
 	const router = useRouter();
 	const { data: properties } = usePropertyList({ limit: 6 });
-	// Loaded and empty: the owner has no property yet, so the dock offers
-	// only Add Property. While loading it keeps every action, as before.
+	// Loaded and empty: the owner has no property yet, so the dock drops the
+	// actions a property must exist for. While loading it keeps every action.
 	const noPropertiesYet = properties !== undefined && properties.length === 0;
 	const { data: tenantsResponse } = useTenantList(1, 6);
 

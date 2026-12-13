@@ -25,7 +25,7 @@ describe("QuickActionsDock", () => {
 
 			expect(screen.getByLabelText("Add Property")).toBeInTheDocument();
 			expect(screen.getByLabelText("New Lease")).toBeInTheDocument();
-			expect(screen.getByLabelText("New request")).toBeInTheDocument();
+			expect(screen.getByLabelText("New Request")).toBeInTheDocument();
 			expect(screen.getByLabelText("Notifications")).toBeInTheDocument();
 		});
 
@@ -40,7 +40,7 @@ describe("QuickActionsDock", () => {
 				"href",
 				"/leases/new",
 			);
-			expect(screen.getByLabelText("New request")).toHaveAttribute(
+			expect(screen.getByLabelText("New Request")).toHaveAttribute(
 				"href",
 				"/maintenance/new",
 			);
@@ -128,10 +128,20 @@ describe("QuickActionsDock", () => {
 			expect(screen.queryByRole("tooltip")).toBeNull();
 		});
 
+		it("names its actions in Title Case, as the pages' buttons do", () => {
+			render(<QuickActionsDock />);
+
+			expect(
+				screen
+					.getAllByRole("link")
+					.map((link) => link.getAttribute("aria-label")),
+			).toEqual(["Add Property", "New Lease", "New Request", "Notifications"]);
+		});
+
 		it("names the maintenance action for what it opens", () => {
 			render(<QuickActionsDock />);
 
-			const link = screen.getByRole("link", { name: "New request" });
+			const link = screen.getByRole("link", { name: "New Request" });
 			expect(link).toHaveAttribute("href", "/maintenance/new");
 			expect(screen.queryByRole("link", { name: "Maintenance" })).toBeNull();
 		});
@@ -149,13 +159,14 @@ describe("QuickActionsDock", () => {
 	});
 
 	describe("before the first property", () => {
-		it("offers only Add Property", () => {
+		it("offers Add Property and Notifications, not the actions a property must exist for", () => {
 			render(<QuickActionsDock hasProperties={false} />);
 
-			expect(screen.getAllByRole("link")).toHaveLength(1);
 			expect(
-				screen.getByRole("link", { name: "Add Property" }),
-			).toHaveAttribute("href", "/properties/new");
+				screen.getAllByRole("link").map((link) => link.getAttribute("href")),
+			).toEqual(["/properties/new", "/notifications"]);
+			expect(screen.queryByRole("link", { name: "New Lease" })).toBeNull();
+			expect(screen.queryByRole("link", { name: "New Request" })).toBeNull();
 		});
 
 		it("keeps every action once a property exists", () => {

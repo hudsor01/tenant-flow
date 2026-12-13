@@ -1660,7 +1660,7 @@ async function openTourAtStep1(page: Page): Promise<Locator> {
 	await expect(populated.or(empty)).toBeVisible({ timeout: 15000 });
 	if (await empty.isVisible()) {
 		throw new Error(
-			"Tour steps 2 to 5 are unreachable on the empty-state dashboard: steps 2 and 4 have no target there. The dashboard-smoke header records owner A as populated; restore owner A's data.",
+			"The tour never opens on the empty-state dashboard: it waits for the trends row, and steps 1 to 4 (the KPI row, the trends row, Needs attention, the portfolio) have no target there. The dashboard-smoke header records owner A as populated; restore owner A's data.",
 		);
 	}
 	await waitForHydration(page, TRIGGER);
@@ -1944,6 +1944,12 @@ interface DashboardCell {
 }
 
 const KPI_STAT = '[data-testid="kpi-bento-row"] [data-slot="stat"]';
+/**
+ * The KPI row's tiles: kpi-bento-row.tsx's three (`buildKpiTileConfigs`) and
+ * the collection rate the dashboard hands it (2026-12-12 dashboard audit,
+ * down from seven).
+ */
+const KPI_TILE_COUNT = 4;
 const NEEDS_ATTENTION = '[data-tour="needs-attention"]';
 /** A control every populated dashboard renders low on the page: the table's View menu. */
 const PORTFOLIO_VIEW =
@@ -1972,9 +1978,10 @@ function cellLabel(cell: DashboardCell): string {
 
 /**
  * Reloads the populated dashboard at `cell`: the rail state through the
- * `sidebar_state` cookie, the viewport, then hydration, the seven KPI values
- * (the collection rate is the row's seventh tile, QA 2026-11-29 F43) and the
- * client-loaded trends charts.
+ * `sidebar_state` cookie, the viewport, then hydration, the four KPI values
+ * (Scheduled Rent, Occupancy, Open maintenance, and the collection rate as
+ * the row's fourth tile: QA 2026-11-29 F43, 2026-12-12 dashboard audit) and
+ * the client-loaded trends charts.
  */
 async function openDashboardCell(
 	page: Page,
@@ -1989,7 +1996,7 @@ async function openDashboardCell(
 	).toBeVisible({ timeout: 10000 });
 	await expect(
 		page.locator(`${KPI_STAT} [data-slot="stat-value"]`),
-	).toHaveCount(7);
+	).toHaveCount(KPI_TILE_COUNT);
 	await waitForHydration(page, '[data-testid="kpi-bento-row"]');
 	await expect(
 		page.locator('[data-tour="trends-section"] [role="img"] svg').first(),
@@ -2050,7 +2057,7 @@ test.describe("CP-4 follow-up: dashboard layout at every rail state", () => {
 		for (const cell of KPI_CELLS) {
 			await openDashboardCell(page, cell);
 			const stats = page.locator(KPI_STAT);
-			for (let index = 0; index < 7; index += 1) {
+			for (let index = 0; index < KPI_TILE_COUNT; index += 1) {
 				const stat = stats.nth(index);
 				const label =
 					(await stat.locator('[data-slot="stat-label"]').textContent()) ?? "";
@@ -2106,6 +2113,11 @@ test.describe("CP-4 follow-up: dashboard layout at every rail state", () => {
 			await openDashboardCell(page, cell);
 			const where = cellLabel(cell);
 			const card = page.locator(NEEDS_ATTENTION);
+			// The card shows placeholder rows until its two counts load; measure
+			// the rows it settles on.
+			await expect(card.getByTestId("needs-attention-loading")).toHaveCount(0, {
+				timeout: 15000,
+			});
 			const cardBox = await boxOf(card);
 			const insets = await insetsOf(card);
 			// Its rows are links; an owner with nothing pending sees "All clear"
@@ -2213,14 +2225,16 @@ test.describe("CP-4 follow-up: dashboard layout at every rail state", () => {
 				);
 				const previous = tabbable[tabbable.indexOf(node as HTMLElement) - 1];
 				if (previous === undefined) {
-					throw new Error("no tabbable element precedes the quick action");
+					throw new Error(
+						"no tabbable element precedes the portfolio's View menu",
+					);
 				}
 				previous.focus({ preventScroll: true });
 			});
 			await page.keyboard.press("Tab");
 			expect(
 				await target.evaluate((node) => node === document.activeElement),
-				`${where}: Tab reached the quick action`,
+				`${where}: Tab reached the portfolio's View menu`,
 			).toBe(true);
 			const focused = await boxOf(target);
 			const dockAfter = await boxOf(page.locator(DOCK_PANEL));
@@ -2228,7 +2242,7 @@ test.describe("CP-4 follow-up: dashboard layout at every rail state", () => {
 			expect
 				.soft(
 					focused.y + focused.height,
-					`${where}: the focused quick action ends above the dock`,
+					`${where}: the focused View menu ends above the dock`,
 				)
 				.toBeLessThanOrEqual(dockAfter.y + 0.5);
 		}

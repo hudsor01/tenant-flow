@@ -64,6 +64,12 @@ const GRID_CLASSES = cn(
 export const KPI_TILE_CLASS =
 	"h-full content-start @4xl/kpi-bento:p-6 transition-colors duration-200";
 
+/**
+ * The handed tile's place in the entrance wave: right after the row's three
+ * (waveDelay 0, 1, 2), so the four tiles arrive one step apart.
+ */
+const EXTRA_TILE_WAVE_DELAY = 3;
+
 // Reduced motion (03-UI-SPEC § 5.4): the ticker starts at the value, and
 // useReducedMotion reads the preference on the first render, so the tile's
 // first commit already shows the figure rather than "$0" (66.2-39 fix round 4,
@@ -180,10 +186,6 @@ export function buildKpiTileConfigs(
 
 	const revenueTrend = metricTrends.monthlyRevenue;
 	const occupancyTrend = metricTrends.occupancyRate;
-	// Active-leases tile intentionally omits the trend chip — the RPC ships
-	// `metricTrends.activeTenants`, not `active_leases`. CR-02 cycle-1 fix:
-	// the two are not interchangeable (one tenant can hold N leases). Until
-	// the RPC exposes an `active_leases` trend, D-09 honesty says omit.
 	const maintenanceTrend = metricTrends.openMaintenance;
 
 	// WR-04 cycle-1 fix: keep `spokenValue` symmetric with the other tiles —
@@ -264,7 +266,7 @@ export function buildKpiTileConfigs(
 			noPriorText: "None open",
 			higherIsWorse: true,
 			sparkline: null,
-			waveDelay: 4,
+			waveDelay: 2,
 		},
 	];
 
@@ -383,7 +385,11 @@ export function KpiBentoRow({
 						{reducedMotion ? (
 							extraTile
 						) : (
-							<BlurFade delay={7} duration={500} className="h-full">
+							<BlurFade
+								delay={EXTRA_TILE_WAVE_DELAY}
+								duration={500}
+								className="h-full"
+							>
 								{extraTile}
 							</BlurFade>
 						)}

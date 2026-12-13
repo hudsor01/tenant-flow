@@ -29,15 +29,19 @@ const lease = (i: number) => ({
 	property_name: "Oak Ridge",
 });
 
-function setData(rows: number, count: number) {
+/** `count` undefined: the count query is still loading or failed. */
+function setData(rows: number, count: number | undefined, listFailed = false) {
 	mockUseQuery.mockImplementation(
 		(options?: { queryKey: readonly unknown[] }) =>
 			options?.queryKey.includes("count")
 				? { data: count, isLoading: false }
-				: {
-						data: Array.from({ length: rows }, (_, i) => lease(i)),
-						isLoading: false,
-					},
+				: listFailed
+					? { data: undefined, isLoading: false, isError: true }
+					: {
+							data: Array.from({ length: rows }, (_, i) => lease(i)),
+							isLoading: false,
+							isError: false,
+						},
 	);
 }
 
@@ -79,5 +83,48 @@ describe("ExpiringLeasesWidget", () => {
 		render(<ExpiringLeasesWidget />);
 
 		expect(screen.getByText("Tenant 0 · Unit A")).toBeInTheDocument();
+	});
+
+	it("states no total while the window's count is unknown, not the list's length", () => {
+		setData(5, undefined);
+		render(<ExpiringLeasesWidget />);
+
+		expect(
+			screen.getByText("Leases expiring in the next 60 days, soonest first."),
+		).toBeInTheDocument();
+		expect(screen.queryByText(/^5 leases/)).toBeNull();
+		expect(screen.getAllByRole("listitem")).toHaveLength(5);
+	});
+
+	it("never states a count lower than the rows it lists", () => {
+		setData(3, 1);
+		render(<ExpiringLeasesWidget />);
+
+		expect(
+			screen.getByText("Leases expiring in the next 60 days, soonest first."),
+		).toBeInTheDocument();
+	});
+
+	it("says the list failed to load rather than all caught up", () => {
+		setData(0, 0, true);
+		render(<ExpiringLeasesWidget />);
+
+		expect(
+			screen.getByText("Couldn't load leases ending soon."),
+		).toBeInTheDocument();
+		expect(screen.queryByText(/all caught up/)).toBeNull();
+		expect(screen.queryByText(/^No leases expiring/)).toBeNull();
+	});
+
+	it("shows each row's lines in full on hover, since the card truncates them", () => {
+		setData(1, 1);
+		render(<ExpiringLeasesWidget />);
+
+		expect(screen.getByText("Tenant 0 · Unit A")).toHaveAttribute(
+			"title",
+			"Tenant 0 · Unit A",
+		);
+		const where = screen.getByText(/^Oak Ridge · ends/);
+		expect(where).toHaveAttribute("title", where.textContent);
 	});
 });

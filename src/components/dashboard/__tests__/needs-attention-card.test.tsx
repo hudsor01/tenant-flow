@@ -56,8 +56,19 @@ function stats(
 	};
 }
 
+interface QueryState {
+	data: unknown;
+	isPending: boolean;
+}
+
 let expiringCount = 0;
 let urgentCount = 0;
+/** Overrides for the next render: a query still loading, or one that failed. */
+let expiringState: QueryState | null = null;
+let maintenanceState: QueryState | null = null;
+
+const PENDING: QueryState = { data: undefined, isPending: true };
+const FAILED: QueryState = { data: undefined, isPending: false };
 
 function setExpiring(count: number) {
 	expiringCount = count;
@@ -72,11 +83,16 @@ describe("NeedsAttentionCard", () => {
 		mockUseQuery.mockReset();
 		setExpiring(0);
 		setUrgent(0);
+		expiringState = null;
+		maintenanceState = null;
 		mockUseQuery.mockImplementation(
 			(options?: { queryKey: readonly unknown[] }) =>
 				options?.queryKey.includes("count")
-					? { data: expiringCount }
-					: { data: { urgent: urgentCount } },
+					? (expiringState ?? { data: expiringCount, isPending: false })
+					: (maintenanceState ?? {
+							data: { urgent: urgentCount },
+							isPending: false,
+						}),
 		);
 	});
 
@@ -115,7 +131,7 @@ describe("NeedsAttentionCard", () => {
 		setUrgent(0);
 		rerender(<NeedsAttentionCard stats={stats({ open: 1 })} />);
 		const single = screen.getByRole("link", { name: /1 open request/ });
-		expect(single).not.toHaveTextContent("priority");
+		expect(single).not.toHaveTextContent(/urgent/i);
 	});
 
 	it("counts expiring leases from the shared 60-day count query", () => {
@@ -125,5 +141,52 @@ describe("NeedsAttentionCard", () => {
 		expect(key).toEqual(
 			expect.arrayContaining(["expiring", "count", 60, "2026-12-12"]),
 		);
+	});
+
+	it.each([
+		["the expiring count", () => (expiringState = PENDING)],
+		["the maintenance stats", () => (maintenanceState = PENDING)],
+	])("shows placeholders, not all clear, while %s loads", (_label, pend) => {
+		pend();
+		render(<NeedsAttentionCard stats={stats()} />);
+
+		expect(screen.getByTestId("needs-attention-loading")).toHaveAttribute(
+			"aria-busy",
+			"true",
+		);
+		expect(screen.queryByText("All clear")).toBeNull();
+		expect(screen.queryByRole("link")).toBeNull();
+	});
+
+	it("never claims all clear when the expiring count failed", () => {
+		expiringState = FAILED;
+		render(<NeedsAttentionCard stats={stats()} />);
+
+		expect(screen.queryByText("All clear")).toBeNull();
+		expect(
+			screen.getByTestId("needs-attention-expiring-error"),
+		).toHaveTextContent("Couldn't load leases ending soon.");
+		expect(
+			screen.getByRole("link", { name: "See your leases" }),
+		).toHaveAttribute("href", "/leases");
+	});
+
+	it("keeps the rows it knows beside a failed expiring count", () => {
+		expiringState = FAILED;
+		render(<NeedsAttentionCard stats={stats({ vacant: 2 })} />);
+
+		expect(screen.getByRole("link", { name: /2 vacant units/ })).toBeVisible();
+		expect(
+			screen.getByTestId("needs-attention-expiring-error"),
+		).toBeInTheDocument();
+	});
+
+	it("says the urgent count is unknown when the maintenance stats failed", () => {
+		maintenanceState = FAILED;
+		render(<NeedsAttentionCard stats={stats({ open: 2 })} />);
+
+		const row = screen.getByRole("link", { name: /2 open requests/ });
+		expect(row).toHaveTextContent("Urgent count unavailable");
+		expect(screen.queryByText("All clear")).toBeNull();
 	});
 });

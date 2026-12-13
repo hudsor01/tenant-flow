@@ -109,7 +109,12 @@ export function PortfolioDataTableToolbar<TData>({
 				</Button>
 			)}
 
-			<div className="ml-auto flex items-center gap-3">
+			{/* Wraps, right-aligned, where Presets, View and the view switch do
+			    not fit one line (a 320px phone): they overflowed the toolbar. */}
+			<div
+				className="ml-auto flex flex-wrap items-center justify-end gap-3"
+				data-testid="portfolio-toolbar-actions"
+			>
 				{actions}
 				<DataTableViewOptions table={table} align="end" />
 

@@ -24,6 +24,7 @@ import {
 	EmptyMedia,
 	EmptyTitle,
 } from "#components/ui/empty";
+import { Skeleton } from "#components/ui/skeleton";
 import {
 	EXPIRING_LEASE_WINDOW_DAYS,
 	leaseQueries,
@@ -58,8 +59,8 @@ interface AttentionItem {
  */
 function buildAttentionItems(
 	stats: Pick<DashboardStats, "units" | "maintenance">,
-	expiring: number,
-	urgent: number,
+	expiring: number | undefined,
+	urgent: number | undefined,
 ): AttentionItem[] {
 	const items: AttentionItem[] = [];
 	const vacant = stats.units.vacant;
@@ -78,11 +79,17 @@ function buildAttentionItems(
 			id: "open-maintenance",
 			icon: Wrench,
 			title: formatCount(open, "open request"),
-			detail: urgent > 0 ? `${urgent} urgent` : null,
+			// An unknown urgent count says so, rather than reading as none.
+			detail:
+				urgent === undefined
+					? "Urgent count unavailable"
+					: urgent > 0
+						? `${urgent} urgent`
+						: null,
 			href: "/maintenance",
 		});
 	}
-	if (expiring > 0) {
+	if (expiring !== undefined && expiring > 0) {
 		items.push({
 			id: "expiring-leases",
 			icon: CalendarClock,
@@ -94,19 +101,55 @@ function buildAttentionItems(
 	return items;
 }
 
+/** Three placeholder rows, the shape of the card's links, while counts load. */
+function AttentionSkeleton() {
+	return (
+		<div
+			className="grid gap-2"
+			aria-busy="true"
+			data-testid="needs-attention-loading"
+		>
+			<span className="sr-only">Loading what needs attention</span>
+			{[0, 1, 2].map((row) => (
+				<div
+					key={row}
+					className="flex items-center gap-3 rounded-lg border border-border p-3"
+					role="presentation"
+				>
+					<Skeleton className="size-9 shrink-0 rounded-md" />
+					<div className="grid flex-1 gap-1.5">
+						<Skeleton className="h-4 w-28" />
+						<Skeleton className="h-3 w-20" />
+					</div>
+				</div>
+			))}
+		</div>
+	);
+}
+
 export function NeedsAttentionCard({
 	stats,
 }: {
 	stats: Pick<DashboardStats, "units" | "maintenance">;
 }) {
 	const today = useLocalToday();
-	const { data: expiring = 0 } = useQuery(leaseQueries.expiringCount(today));
+	const expiringQuery = useQuery(leaseQueries.expiringCount(today));
 	// Open urgent requests, as the maintenance page's Urgent KPI counts them
 	// (get_maintenance_stats: priority 'urgent', not completed or cancelled).
 	// The dashboard payload's byPriority counts every request, closed ones
 	// included, so it cannot say how many open ones are urgent.
-	const { data: maintenance } = useQuery(maintenanceQueries.stats());
-	const items = buildAttentionItems(stats, expiring, maintenance?.urgent ?? 0);
+	const maintenanceQuery = useQuery(maintenanceQueries.stats());
+
+	// Until both counts arrive the card cannot say what is pending, so it
+	// shows placeholders rather than an "All clear" a moment later taken back.
+	const loading = expiringQuery.isPending || maintenanceQuery.isPending;
+	const expiring = expiringQuery.data;
+	const urgent = maintenanceQuery.data?.urgent;
+	const items = loading ? [] : buildAttentionItems(stats, expiring, urgent);
+	// A failed expiring count leaves leases ending soon unknown, so nothing
+	// may claim all clear. (A failed urgent count shows on the requests row:
+	// with no open request, none is urgent.)
+	const expiringUnknown = !loading && expiring === undefined;
 
 	return (
 		<Card data-tour="needs-attention" data-testid="needs-attention">
@@ -114,8 +157,10 @@ export function NeedsAttentionCard({
 				<CardTitle>Needs attention</CardTitle>
 				<CardDescription>What to look at next</CardDescription>
 			</CardHeader>
-			<CardContent>
-				{items.length === 0 ? (
+			<CardContent className="grid gap-2">
+				{loading ? (
+					<AttentionSkeleton />
+				) : items.length === 0 && !expiringUnknown ? (
 					<Empty className="border-none p-4">
 						<EmptyHeader>
 							<EmptyMedia variant="icon">
@@ -128,38 +173,57 @@ export function NeedsAttentionCard({
 						</EmptyHeader>
 					</Empty>
 				) : (
-					<ul className="mt-0 mb-0 grid gap-2 pl-0 [&>li]:mb-0">
-						{items.map(({ id, icon: Icon, title, detail, href }) => (
-							<li key={id}>
-								<Link
-									href={href}
-									prefetch={false}
-									className="flex items-center gap-3 rounded-lg border border-border p-3 outline-none transition-colors hover:bg-muted/50 focus-visible:ring-[3px] focus-visible:ring-ring"
-								>
-									<span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-warning/10">
-										<Icon
-											aria-hidden="true"
-											className="size-4 text-warning-text"
-										/>
-									</span>
-									<span className="min-w-0 flex-1">
-										<span className="block text-sm font-medium text-foreground">
-											{title}
-										</span>
-										{detail ? (
-											<span className="block text-xs text-muted-foreground">
-												{detail}
+					<>
+						{items.length > 0 ? (
+							<ul className="mt-0 mb-0 grid gap-2 pl-0 [&>li]:mb-0">
+								{items.map(({ id, icon: Icon, title, detail, href }) => (
+									<li key={id}>
+										<Link
+											href={href}
+											prefetch={false}
+											className="flex items-center gap-3 rounded-lg border border-border p-3 outline-none transition-colors hover:bg-muted/50 focus-visible:ring-[3px] focus-visible:ring-ring"
+										>
+											<span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-warning/10">
+												<Icon
+													aria-hidden="true"
+													className="size-4 text-warning-text"
+												/>
 											</span>
-										) : null}
-									</span>
-									<ChevronRight
-										aria-hidden="true"
-										className="size-4 shrink-0 text-muted-foreground"
-									/>
+											<span className="min-w-0 flex-1">
+												<span className="block text-sm font-medium text-foreground">
+													{title}
+												</span>
+												{detail ? (
+													<span className="block text-xs text-muted-foreground">
+														{detail}
+													</span>
+												) : null}
+											</span>
+											<ChevronRight
+												aria-hidden="true"
+												className="size-4 shrink-0 text-muted-foreground"
+											/>
+										</Link>
+									</li>
+								))}
+							</ul>
+						) : null}
+						{expiringUnknown ? (
+							<p
+								className="mt-0 mb-0 text-sm text-muted-foreground"
+								data-testid="needs-attention-expiring-error"
+							>
+								Couldn&apos;t load leases ending soon.{" "}
+								<Link
+									href="/leases"
+									prefetch={false}
+									className="font-medium text-primary-text underline-offset-4 hover:underline"
+								>
+									See your leases
 								</Link>
-							</li>
-						))}
-					</ul>
+							</p>
+						) : null}
+					</>
 				)}
 			</CardContent>
 		</Card>

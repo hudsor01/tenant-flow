@@ -100,6 +100,24 @@ describe("DashboardActivityCard", () => {
 		expect(screen.queryByText(/mark/i)).toBeNull();
 	});
 
+	it("shows a row's whole line on hover, since the row truncates it", () => {
+		mockUseDashboardActivity.mockReturnValue({
+			data: [
+				makeActivity({ id: "a-1" }),
+				makeActivity({ id: "a-2", entityId: "lease-2", entityName: "" }),
+			],
+			isLoading: false,
+		});
+
+		render(<DashboardActivityCard />);
+
+		const [named, bare] = screen.getAllByRole("listitem");
+		expect(
+			within(named!).getByTitle("Lease signed · Owner signed lease agreement"),
+		).toHaveClass("truncate");
+		expect(within(bare!).getByTitle("Lease signed")).toHaveClass("truncate");
+	});
+
 	it("leaves a row with no page as plain text", () => {
 		mockUseDashboardActivity.mockReturnValue({
 			data: [makeActivity({ id: "a-1", entityType: "payment" })],

@@ -175,12 +175,12 @@ export const portfolioColumns: ColumnDef<PortfolioRow>[] = [
 			rowA.original.units.occupied - rowB.original.units.occupied,
 		// A property with no units reads "—", the table's empty-value glyph,
 		// not "0/0 occupied" beside its "No units" badge (dashboard audit
-		// 2026-12-12).
+		// 2026-12-12). The glyph is hidden from screen readers and adds no
+		// words of its own: the row's Occupancy badge says "No units" once.
 		cell: ({ row }) =>
 			row.original.units.total === 0 ? (
-				<span className="text-sm text-muted-foreground">
-					<span aria-hidden="true">—</span>
-					<span className="sr-only">No units</span>
+				<span className="text-sm text-muted-foreground" aria-hidden="true">
+					—
 				</span>
 			) : (
 				<span className="tabular-nums">

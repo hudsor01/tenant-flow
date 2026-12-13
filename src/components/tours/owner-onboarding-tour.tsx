@@ -228,7 +228,10 @@ export function OwnerOnboardingTour({
 					</TourHeader>
 				</TourStep>
 
-				{/* Step 3: Needs attention */}
+				{/* Step 3: Needs attention. Its wider copy runs from 768px, where
+				    the dock (lg, 1024px) may not be on screen, so it names the
+				    search shortcut, which works at every width, in both its
+				    keys (the handler takes Ctrl or ⌘). */}
 				<TourStep
 					target="[data-tour='needs-attention']"
 					side={isMobile ? "bottom" : "top"}
@@ -240,7 +243,7 @@ export function OwnerOnboardingTour({
 						<TourDescription className={isMobile ? "text-sm" : ""}>
 							{isMobile
 								? "Vacant units, open requests and leases ending soon, each a link to its list."
-								: "Vacant units, open maintenance requests and leases ending within 60 days, each a link to the list that holds them. Add anything new from the dock at the bottom of the screen or with ⌘K."}
+								: "Vacant units, open maintenance requests and leases ending within 60 days, each a link to the list that holds them. Press Ctrl+K (⌘K on a Mac) to search your properties, tenants and pages."}
 						</TourDescription>
 					</TourHeader>
 				</TourStep>

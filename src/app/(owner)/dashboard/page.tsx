@@ -1,5 +1,6 @@
 "use client";
 
+import { useQuery } from "@tanstack/react-query";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect } from "react";
 import { toast } from "sonner";
@@ -30,6 +31,7 @@ import {
 	EmptyHeader,
 	EmptyTitle,
 } from "#components/ui/empty";
+import { tenantQueries } from "#hooks/api/query-keys/tenant-keys";
 import {
 	useDashboardCharts,
 	useDashboardStats,
@@ -69,6 +71,10 @@ function DashboardContent() {
 	} = useDashboardCharts();
 	const { data: performanceData, isLoading: performanceLoading } =
 		usePropertyPerformance();
+	// Every tenant the owner holds, lease or no lease: the stats' tenant
+	// total counts only tenants on a lease, so it left "Add a tenant" open
+	// after a tenant was added.
+	const { data: tenantCount } = useQuery(tenantQueries.count());
 
 	// Phase 3 KPI bento row — construct from existing hook returns (no new fetcher)
 	const kpiData: KpiBentoRowProps = {
@@ -130,12 +136,14 @@ function DashboardContent() {
 	}
 
 	// How far setup has come. The `?.` guards a partial stats body (an older
-	// cached shape) rather than reading a missing total as a crash.
+	// cached shape) rather than reading a missing total as a crash. Tenants
+	// come from their own count; until it loads (or if it fails), the stats'
+	// leased-tenant total, which never exceeds it.
 	const stats = statsData?.stats;
 	const progress: SetupProgress = {
 		properties: stats?.properties?.total ?? 0,
 		units: stats?.units?.total ?? 0,
-		tenants: stats?.tenants?.total ?? 0,
+		tenants: tenantCount ?? stats?.tenants?.total ?? 0,
 		leases: stats?.leases?.total ?? 0,
 	};
 
@@ -196,8 +204,9 @@ function DashboardContent() {
  * Owner Dashboard Homepage
  * URL: /dashboard
  *
- * This is the main owner dashboard page showing portfolio overview,
- * revenue trends, and quick actions.
+ * The owner's dashboard: the portfolio summary, scheduled rent and
+ * occupancy, what needs attention, the portfolio, leases ending soon and
+ * recent activity.
  *
  * Auth: Protected by middleware role checks
  */

@@ -93,8 +93,10 @@ export interface MaintenanceStats {
 	completedToday: number;
 	avgResolutionTime: number;
 	/**
-	 * Open requests by priority, as get_dashboard_data_v2 keys them
-	 * (20261203000149): the maintenance_requests priority values. The type
+	 * Every request by priority, open and closed alike, as
+	 * get_dashboard_data_v2 keys them (20261203000149): the
+	 * maintenance_requests priority values. It cannot say how many OPEN
+	 * requests are urgent (get_maintenance_stats' `urgent` does). The type
 	 * said medium/emergency, which the RPC never sends, until the 2026-12-12
 	 * dashboard audit found an urgent count reading undefined.
 	 */

@@ -100,8 +100,9 @@ export const LEASE_STATUS_LABELS: Readonly<Record<LeaseStatus, string>> = {
 };
 
 /**
- * The leases page's pseudo-status: an active lease within 30 days of its end
- * date (transformLease, table/lease-utils.ts), never a stored lease_status.
+ * The leases page's pseudo-status: an active lease within
+ * EXPIRING_LEASE_WINDOW_DAYS (60) of its end date (transformLease,
+ * table/lease-utils.ts), never a stored lease_status.
  */
 export const EXPIRING_LEASE_LABEL = "Expiring Soon";
 

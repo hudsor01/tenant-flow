@@ -119,6 +119,30 @@ export const tenantQueries = {
 			...QUERY_CACHE_TIMES.DETAIL,
 		}),
 
+	/**
+	 * How many tenants the owner holds (RLS-scoped, the soft-deleted left
+	 * out), lease or no lease. The dashboard's setup checklist ticks "Add a
+	 * tenant" on it: get_dashboard_data_v2's tenant total counts only tenants
+	 * on a lease, so a tenant added before their lease left the step open.
+	 * Under `lists()`, so every tenant create and delete refreshes it.
+	 */
+	count: () =>
+		queryOptions({
+			queryKey: [...tenantQueries.lists(), "count"],
+			queryFn: async (): Promise<number> => {
+				const supabase = createClient();
+				const { count, error } = await supabase
+					.from("tenants")
+					.select("id", { count: "exact", head: true })
+					.neq("status", "inactive");
+
+				if (error) handlePostgrestError(error, "tenants");
+
+				return count ?? 0;
+			},
+			...QUERY_CACHE_TIMES.STATS,
+		}),
+
 	details: () => [...tenantQueries.all(), "detail"] as const,
 
 	/**

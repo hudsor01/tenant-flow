@@ -17,7 +17,8 @@ export interface QuickActionsDockProps {
 	actions?: QuickAction[];
 	/**
 	 * False once the owner's properties have loaded and there are none: the
-	 * default actions narrow to Add Property. Ignored when `actions` is given.
+	 * default actions drop New Lease and New Request. Ignored when `actions`
+	 * is given.
 	 */
 	hasProperties?: boolean;
 	className?: string;
@@ -30,30 +31,34 @@ const ADD_PROPERTY: QuickAction = {
 	href: "/properties/new",
 };
 
+const NOTIFICATIONS: QuickAction = {
+	id: "notifications",
+	label: "Notifications",
+	icon: Bell,
+	href: "/notifications",
+};
+
 /**
  * The dock before an owner's first property (dashboard audit 2026-12-12): a
- * lease and a request both need one, so Add Property stands alone, as the
- * setup checklist's first step does.
+ * lease and a request both need one, so they wait for it, as the setup
+ * checklist's later steps do. Notifications need none, so they stay.
  */
-const FIRST_PROPERTY_ACTIONS: QuickAction[] = [ADD_PROPERTY];
+const FIRST_PROPERTY_ACTIONS: QuickAction[] = [ADD_PROPERTY, NOTIFICATIONS];
 
+// Title Case, as the pages' own buttons name these actions ("Add Property",
+// "New Lease", the maintenance list's "New Request").
 const defaultActions: QuickAction[] = [
 	ADD_PROPERTY,
 	{ id: "new-lease", label: "New Lease", icon: FileText, href: "/leases/new" },
-	// "New request", not "Maintenance": the sidebar's "Maintenance" opens the
+	// "New Request", not "Maintenance": the sidebar's "Maintenance" opens the
 	// list, and this opens the new-request form (dashboard audit 2026-12-12).
 	{
 		id: "maintenance",
-		label: "New request",
+		label: "New Request",
 		icon: Wrench,
 		href: "/maintenance/new",
 	},
-	{
-		id: "notifications",
-		label: "Notifications",
-		icon: Bell,
-		href: "/notifications",
-	},
+	NOTIFICATIONS,
 ];
 
 export function QuickActionsDock({
