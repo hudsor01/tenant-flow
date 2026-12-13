@@ -40,7 +40,7 @@ None of the renumbered phases had a directory, plan, summary or PR, so nothing s
 - [x] **Phase 66.2: Tailwind v4 and shadcn/ui canonical remediation** *(INSERTED)* - Fix the live styling defects (magenta secondary, mobile control deformation, unreadable dark-mode surfaces) at the root, then canonicalize tokens, classes and vendored shadcn components, and move the owner shell to the canonical shadcn Sidebar. One PR.
 - [x] **Phase 66.3: Lease and analytics fixes** *(INSERTED)* - Lease detail Terms/Timeline/Renew/Terminate, analytics trends and labels, printable application without screening claims (completed 2026-12-01, #1142; follow-ups #1153)
 - [x] **Phase 66.3.1: Owner-local dates and unit whitespace** *(INSERTED)* - Owner date math uses the owner's local day instead of UTC; unit numbers and property names normalized on write (completed 2026-12-03, #1154)
-- [ ] **Phase 66.4: Record any expense** *(INSERTED)* - Property-level expenses with categories, recurring entries and receipts
+- [x] **Phase 66.4: Record any expense** *(INSERTED)* - Property-level expenses with categories, recurring entries and receipts
 - [ ] **Phase 66.5: Rent roll and late-rent alerts** *(INSERTED)*
 - [ ] **Phase 66.6: Security deposit tracking** *(INSERTED)*
 - [ ] **Phase 66.7: Bank statement CSV import** *(INSERTED)*
@@ -439,7 +439,7 @@ Plans:
 - [x] 66.4-19-PLAN.md — /expenses page (virtualized list, URL filters, tabs), route gating, nav and Expense Report rename
 - [x] 66.4-20-PLAN.md — Final gates, second local replay, Aikido, validation audit
 - [x] 66.4-21-PLAN.md — Owner-gated production apply of M4, fidelity, probes, D-31 integration
-- [ ] 66.4-22-PLAN.md — Claude in Chrome verification, owner go-ahead PR, CI + perfect-PR loop, post-merge Edge deploys
+- [x] 66.4-22-PLAN.md — Claude in Chrome verification, owner go-ahead PR, CI + perfect-PR loop, post-merge Edge deploys (PR #1156 merged 2026-12-12, 03526c1f4)
 **Research flag**: schema shape (widen `expenses` and relax `maintenance_request_id NOT NULL` vs a new table), RLS (expenses has no `owner_user_id` today; it joins through maintenance), and every reader in `src/` and SQL (`get_expense_summary`, `get_financial_overview`, property performance, tax/year-end) must be enumerated before planning.
 **UI hint**: yes
 
