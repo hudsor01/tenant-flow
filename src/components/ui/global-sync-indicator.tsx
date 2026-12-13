@@ -9,8 +9,10 @@
  *   since the 2026-12-12 dashboard audit, its text sr-only: a constant
  *   "Saved" beside the bell read as a status to act on)
  * - Syncing: Mutations in progress (Spinner + count)
- * - Not saved: the newest finished change failed (CloudExclamationPoint icon, its text
- *   shown), until a later change saves. "Saved" was shown here before.
+ * - Not saved: a save failed and has not succeeded since (CloudExclamationPoint
+ *   icon, its text shown); a later success of that same save clears it, and
+ *   sign-in steps, downloads and e-sign actions never set it
+ *   (useLastMutationFailed). "Saved" was shown here before.
  *
  * Both states render ONE structure, so React updates it in place:
  * - The tooltip trigger is a `button`, the canonical Radix Tooltip trigger, so

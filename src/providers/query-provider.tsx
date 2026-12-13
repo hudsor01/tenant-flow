@@ -13,6 +13,7 @@ import {
 import { PersistQueryClientProvider } from "@tanstack/react-query-persist-client";
 import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
+import { trackSaveOutcomes } from "#hooks/api/use-pending-mutations";
 import { createLogger } from "#lib/frontend-logger";
 import { isPostgrestNotFound } from "#lib/postgrest-error-handler";
 import { createQueryErrorHandlers } from "./query-error-handler";
@@ -52,52 +53,55 @@ export function QueryProvider({
 	const [persister] = useState(() =>
 		createIdbPersister(logger, QUERY_CACHE_KEY),
 	);
-	const [queryClient] = useState(
-		() =>
-			new QueryClient({
-				defaultOptions: {
-					queries: {
-						// Structural sharing for automatic re-render optimization
-						structuralSharing: true,
+	const [queryClient] = useState(() => {
+		const client = new QueryClient({
+			defaultOptions: {
+				queries: {
+					// Structural sharing for automatic re-render optimization
+					structuralSharing: true,
 
-						// Stale time - data is fresh for 5 minutes
-						staleTime: 5 * 60 * 1000,
+					// Stale time - data is fresh for 5 minutes
+					staleTime: 5 * 60 * 1000,
 
-						// Cache time - unused data kept in cache for 10 minutes
-						gcTime: 10 * 60 * 1000,
+					// Cache time - unused data kept in cache for 10 minutes
+					gcTime: 10 * 60 * 1000,
 
-						// Advanced retry logic with jittered exponential backoff
-						retry: queryErrorHandlers.retry,
-						retryDelay: queryErrorHandlers.retryDelay,
+					// Advanced retry logic with jittered exponential backoff
+					retry: queryErrorHandlers.retry,
+					retryDelay: queryErrorHandlers.retryDelay,
 
-						// Smart refetch behavior
-						refetchOnWindowFocus: true,
-						refetchOnReconnect: "always",
-						refetchOnMount: true,
+					// Smart refetch behavior
+					refetchOnWindowFocus: true,
+					refetchOnReconnect: "always",
+					refetchOnMount: true,
 
-						// Network mode for offline support
-						networkMode: "online",
+					// Network mode for offline support
+					networkMode: "online",
 
-						// Throw errors in render (better error boundaries)
-						throwOnError: false,
+					// Throw errors in render (better error boundaries)
+					throwOnError: false,
 
-						// Keep previous data during refetch (official v5 helper)
-						placeholderData: keepPreviousData,
-					},
-					mutations: {
-						// Network mode
-						networkMode: "online",
-
-						// Global mutation cache
-						gcTime: 5 * 60 * 1000,
-
-						// Global mutation events
-						onSuccess: queryErrorHandlers.onMutationSuccess,
-						onError: queryErrorHandlers.onMutationError,
-					},
+					// Keep previous data during refetch (official v5 helper)
+					placeholderData: keepPreviousData,
 				},
-			}),
-	);
+				mutations: {
+					// Network mode
+					networkMode: "online",
+
+					// Global mutation cache
+					gcTime: 5 * 60 * 1000,
+
+					// Global mutation events
+					onSuccess: queryErrorHandlers.onMutationSuccess,
+					onError: queryErrorHandlers.onMutationError,
+				},
+			},
+		});
+		// The sync indicator's "Not saved" outlives the failed mutation's gc
+		// only if it saw the failure settle: record from the first moment.
+		trackSaveOutcomes(client);
+		return client;
+	});
 
 	// Configure focus and online managers for advanced UX
 	useEffect(() => {

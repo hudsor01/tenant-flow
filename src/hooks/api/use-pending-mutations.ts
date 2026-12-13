@@ -8,8 +8,10 @@
  * - Loading indicator state
  */
 
-import { useMutationState } from "@tanstack/react-query";
-import { isMutationKey } from "./mutation-keys";
+import type { MutationCache, QueryClient } from "@tanstack/react-query";
+import { useMutationState, useQueryClient } from "@tanstack/react-query";
+import { useSyncExternalStore } from "react";
+import { isMutationKey, mutationKeys } from "./mutation-keys";
 
 interface MutationInfo {
 	key: readonly string[];
@@ -45,6 +47,7 @@ function formatOperation(domain: string, operation: string): string {
 		sendForSignature: "Sending for signature",
 		terminate: "Terminating lease",
 		renew: "Renewing lease",
+		markSignedOnPaper: "Marking lease signed",
 		complete: "Completing request",
 		assign: "Assigning request",
 		uploadImage: "Uploading image",
@@ -87,36 +90,185 @@ export function usePendingMutations() {
 	};
 }
 
+type MutationKeyTable = typeof mutationKeys;
+
 /**
- * Whether the owner's most recent finished change failed to save.
+ * Which keyed mutations save the owner's records, one flag per key in
+ * `mutationKeys`; the mapped type makes the list exhaustive, so a new key
+ * fails typecheck until it is classified here.
  *
- * "Saved" after a failed change was untrue (dashboard audit 2026-12-12): the
- * indicator counted pending mutations only, so the moment a write errored it
- * said "All changes saved". This reads the settled keyed mutations still in
- * the cache and compares the newest failure with the newest success: a later
- * successful save clears the flag, as the next save of the same form would.
- * The failure's own toast (handleMutationError) still says what went wrong.
+ * `false`: nothing of the owner's is being saved, so a failure is not "Not
+ * saved". Sign-in and security steps (a wrong MFA code, a rejected password),
+ * downloads and exports, Stripe subscription changes, notification read
+ * marks, and the e-sign actions, which run through the lease-signature Edge
+ * Function, can answer 402 with an upgrade prompt, and report their own
+ * outcome. Each of those still toasts its failure (handleMutationError).
  */
-export function useLastMutationFailed(): boolean {
-	const settled = useMutationState({
-		filters: {
-			predicate: (mutation) =>
-				mutation.state.status === "error" ||
-				mutation.state.status === "success",
-		},
-		select: (mutation) => {
-			const key = mutation.options.mutationKey;
-			if (!key || !isMutationKey(key)) return null;
-			return {
-				failed: mutation.state.status === "error",
-				at: mutation.state.submittedAt,
-			};
-		},
+const SAVES_RECORDS: {
+	readonly [D in keyof MutationKeyTable]: {
+		readonly [O in keyof MutationKeyTable[D]]: boolean;
+	};
+} = {
+	properties: { create: true, update: true, delete: true, deleteImage: true },
+	tenants: { create: true, update: true, delete: true, markMovedOut: true },
+	leases: {
+		create: true,
+		update: true,
+		sign: false,
+		sendForSignature: false,
+		cancelSignature: false,
+		resendSignature: false,
+		finalizeSignature: false,
+		terminate: true,
+		renew: true,
+		markSignedOnPaper: true,
+	},
+	maintenance: {
+		create: true,
+		update: true,
+		delete: true,
+		uploadPhoto: true,
+		deletePhoto: true,
+	},
+	units: { create: true, update: true, delete: true },
+	documents: { delete: true, upload: true },
+	documentCategories: {
+		create: true,
+		update: true,
+		deleteWithReassign: true,
+		reorder: true,
+	},
+	auth: { logout: false, resetPassword: false, updatePassword: false },
+	notifications: { markRead: false, markAllRead: false },
+	profile: {
+		update: true,
+		uploadAvatar: true,
+		deleteAvatar: true,
+		updatePhone: true,
+	},
+	mfa: { enroll: false, verify: false, unenroll: false },
+	sessions: { revoke: false },
+	rentLedger: {
+		recordReceipt: true,
+		addLine: true,
+		startTracking: true,
+		reverseEntry: true,
+	},
+	expenses: { create: true, update: true, delete: true },
+	expenseRecurrences: { create: true, update: true, stop: true },
+	applications: {
+		setStatus: true,
+		setNotes: true,
+		recordConversion: true,
+		delete: true,
+		createLink: true,
+		revokeLink: true,
+	},
+	reports: {
+		exportFinancialAnalytics: false,
+		downloadYearEndPdf: false,
+		downloadTaxDocumentPdf: false,
+	},
+	subscriptions: { cancel: false, reactivate: false },
+	ownerNotificationSettings: { update: true },
+	ownerEmergencyContact: { update: true, delete: true },
+};
+
+const keyId = (key: readonly unknown[]): string => JSON.stringify(key);
+
+/** The saving keys, by their serialized tuple (a mutation carries only that). */
+const SAVE_KEY_IDS: ReadonlySet<string> = (() => {
+	const ids = new Set<string>();
+	for (const domain of Object.keys(mutationKeys) as Array<
+		keyof MutationKeyTable
+	>) {
+		const flags: Record<string, boolean> = SAVES_RECORDS[domain];
+		for (const [operation, key] of Object.entries(mutationKeys[domain])) {
+			if (flags[operation] === true) ids.add(keyId(key));
+		}
+	}
+	return ids;
+})();
+
+interface SaveOutcomeStore {
+	subscribe: (onChange: () => void) => () => void;
+	getSnapshot: () => boolean;
+}
+
+const saveOutcomeStores = new WeakMap<MutationCache, SaveOutcomeStore>();
+
+/**
+ * The client's save outcomes, kept outside the mutation cache: a settled
+ * mutation is garbage-collected after its gcTime (5 minutes here), and
+ * "Not saved" must not quietly turn back into "Saved" while the change is
+ * still unsaved.
+ *
+ * It listens to the cache's `success` and `error` actions, which arrive in
+ * the order mutations settle, so the last outcome recorded for a key is its
+ * last settled attempt, whatever order the attempts were submitted in.
+ * A key's failure stands until a later attempt of the same key succeeds; a
+ * different key's success does not clear it. One store per cache, for the
+ * cache's lifetime: the client lives as long as its QueryProvider, which
+ * signing out unmounts (the owner shell's layout gives way to /login's).
+ */
+function saveOutcomeStore(cache: MutationCache): SaveOutcomeStore {
+	const existing = saveOutcomeStores.get(cache);
+	if (existing) return existing;
+
+	const failedKeys = new Set<string>();
+	const listeners = new Set<() => void>();
+	let unsaved = false;
+
+	cache.subscribe((event) => {
+		if (event.type !== "updated") return;
+		const settled = event.action.type;
+		if (settled !== "success" && settled !== "error") return;
+		const key = event.mutation.options.mutationKey;
+		if (!key || !SAVE_KEY_IDS.has(keyId(key))) return;
+
+		if (settled === "error") failedKeys.add(keyId(key));
+		else failedKeys.delete(keyId(key));
+
+		const next = failedKeys.size > 0;
+		if (next === unsaved) return;
+		unsaved = next;
+		for (const listener of listeners) listener();
 	});
 
-	let newest: { failed: boolean; at: number } | null = null;
-	for (const entry of settled) {
-		if (entry && (newest === null || entry.at >= newest.at)) newest = entry;
-	}
-	return newest?.failed ?? false;
+	const store: SaveOutcomeStore = {
+		subscribe: (onChange) => {
+			listeners.add(onChange);
+			return () => listeners.delete(onChange);
+		},
+		getSnapshot: () => unsaved,
+	};
+	saveOutcomeStores.set(cache, store);
+	return store;
+}
+
+/**
+ * Start recording save outcomes the moment the client exists (QueryProvider),
+ * before any mutation can settle. The hook below attaches the same store on
+ * its first render too, for a client built elsewhere (tests).
+ */
+export function trackSaveOutcomes(queryClient: QueryClient): void {
+	saveOutcomeStore(queryClient.getMutationCache());
+}
+
+/**
+ * Whether a change the owner made is not saved: some saving key (see
+ * SAVES_RECORDS) whose last settled attempt failed and has not succeeded
+ * since. Feeds the sync indicator's "Not saved"; the failure's own toast
+ * (handleMutationError) still says what went wrong.
+ *
+ * Dashboard audit 2026-12-12: the indicator said "Saved" the moment a write
+ * errored. The first fix read the settled keyed mutations in the cache, so
+ * a wrong MFA code or a failed download read as "Not saved", any later
+ * success cleared a failure that never saved, attempts were ordered by when
+ * they were submitted, not settled, and the flag vanished when the failed
+ * mutation was garbage-collected.
+ */
+export function useLastMutationFailed(): boolean {
+	const store = saveOutcomeStore(useQueryClient().getMutationCache());
+	return useSyncExternalStore(store.subscribe, store.getSnapshot, () => false);
 }
