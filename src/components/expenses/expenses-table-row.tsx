@@ -22,6 +22,7 @@ import {
 	expensePropertyName,
 } from "#hooks/api/query-keys/expense-mappers";
 import { formatDate } from "#lib/formatters/date";
+import { joinPresent } from "#lib/formatters/text";
 import { formatUnitLabel } from "#lib/formatters/unit-label";
 import { cn } from "#lib/utils";
 import { formatCurrency } from "#lib/utils/currency";
@@ -42,10 +43,6 @@ export const EXPENSE_COLUMN_CLASS = {
 } as const;
 
 /** Line 2 joins what is recorded, skipping what is not. */
-function joinParts(parts: ReadonlyArray<string | null | undefined>): string {
-	return parts.filter((part): part is string => Boolean(part)).join(" · ");
-}
-
 interface ExpensesTableRowProps {
 	expense: ExpenseRow;
 	virtualRow: VirtualItem;
@@ -107,10 +104,10 @@ export function ExpensesTableRow({
 					    lg the Property column is hidden, so the property follows. */}
 					<div className="truncate text-xs text-muted-foreground">
 						<span className="sm:hidden">
-							{joinParts([date, payee || property])}
+							{joinPresent([date, payee || property], " · ")}
 						</span>
 						<span className="hidden sm:inline lg:hidden">
-							{joinParts([payee, property])}
+							{joinPresent([payee, property], " · ")}
 						</span>
 						<span className="hidden lg:inline">{payee}</span>
 					</div>

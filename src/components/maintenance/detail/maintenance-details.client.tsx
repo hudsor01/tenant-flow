@@ -77,12 +77,8 @@ function MaintenanceDetailsContent({ id }: MaintenanceDetailsProps) {
 	// The owner's day, rolled over at local midnight (`useLocalToday`), as the
 	// expense dialogs and the property card read it.
 	const today = useLocalToday();
-	const expensesData = expensesQuery.isPlaceholderData
-		? undefined
-		: expensesQuery.data;
-	const statusChanges = statusHistoryQuery.isPlaceholderData
-		? undefined
-		: statusHistoryQuery.data;
+	const expensesData = expensesQuery.data;
+	const statusChanges = statusHistoryQuery.data;
 
 	const expenses = expensesData ?? [];
 	// Until the expenses load, the spend, the export and the work order would

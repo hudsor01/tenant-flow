@@ -10,7 +10,7 @@
  */
 
 import { mutationOptions, queryOptions } from "@tanstack/react-query";
-import { QUERY_CACHE_TIMES } from "#lib/constants/query-config";
+import { noPlaceholder, QUERY_CACHE_TIMES } from "#lib/constants/query-config";
 import { omitUndefined } from "#lib/db-insert";
 import { handlePostgrestError } from "#lib/postgrest-error-handler";
 import { requireOwnerUserId } from "#lib/require-owner-user-id";
@@ -273,6 +273,8 @@ export const unitQueries = {
 	 */
 	byProperty: (property_id: string) =>
 		queryOptions({
+			// Keyed by one record: no other record's result stands in.
+			placeholderData: noPlaceholder,
 			queryKey: [...unitQueries.all(), "by-property", property_id],
 			queryFn: async (): Promise<Unit[]> => {
 				const supabase = createClient();

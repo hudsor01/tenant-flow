@@ -10,7 +10,7 @@
  */
 
 import { mutationOptions, queryOptions } from "@tanstack/react-query";
-import { QUERY_CACHE_TIMES } from "#lib/constants/query-config";
+import { noPlaceholder, QUERY_CACHE_TIMES } from "#lib/constants/query-config";
 import { omitUndefined } from "#lib/db-insert";
 import { handlePostgrestError } from "#lib/postgrest-error-handler";
 import { requireOwnerUserId } from "#lib/require-owner-user-id";
@@ -314,6 +314,8 @@ export const maintenanceQueries = {
 	 */
 	expenses: (id: string) =>
 		queryOptions({
+			// Keyed by one record: no other record's result stands in.
+			placeholderData: noPlaceholder,
 			queryKey: [...maintenanceQueries.expenseCards(), id],
 			queryFn: async (): Promise<ExpenseCardRow[]> => {
 				const supabase = createClient();
@@ -348,6 +350,8 @@ export const maintenanceQueries = {
 	 */
 	statusHistory: (id: string) =>
 		queryOptions({
+			// Keyed by one record: no other record's result stands in.
+			placeholderData: noPlaceholder,
 			queryKey: [...maintenanceQueries.statusHistories(), id],
 			queryFn: async (): Promise<MaintenanceStatusActivity[]> => {
 				const supabase = createClient();

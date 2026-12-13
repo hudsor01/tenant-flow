@@ -28,6 +28,7 @@
 
 import { mutationOptions, queryOptions } from "@tanstack/react-query";
 import type { z } from "zod";
+import { noPlaceholder } from "#lib/constants/query-config";
 import { DiagnosticError } from "#lib/diagnostic-error";
 import { parseLocalYmd } from "#lib/formatters/date";
 import { handlePostgrestError } from "#lib/postgrest-error-handler";
@@ -213,6 +214,8 @@ export const expenseRecurrenceQueries = {
 	 */
 	bounds: (recurrenceId: string) =>
 		queryOptions({
+			// Keyed by one record: no other record's result stands in.
+			placeholderData: noPlaceholder,
 			queryKey: [...expenseKeys.recurrences(), recurrenceId, "bounds"] as const,
 			queryFn: async (): Promise<ExpenseRecurrenceBounds | null> => {
 				const supabase = createClient();

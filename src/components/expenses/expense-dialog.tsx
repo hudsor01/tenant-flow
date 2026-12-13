@@ -61,6 +61,7 @@ import {
 } from "#hooks/api/use-expense-mutations";
 import { useLocalToday } from "#hooks/use-local-today";
 import { parseLocalYmd } from "#lib/formatters/date";
+import { joinPresent } from "#lib/formatters/text";
 import { formatUnitLabel } from "#lib/formatters/unit-label";
 import { useAppForm } from "#lib/forms/form-hook";
 import { createLogger } from "#lib/frontend-logger";
@@ -232,10 +233,6 @@ function expenseValues(
 }
 
 /** "Maple Court, Unit 4B", dropping a part that is unknown. */
-function joinLocation(parts: ReadonlyArray<string | null>): string {
-	return parts.filter((part): part is string => !!part).join(", ");
-}
-
 function dialogDescription(props: ExpenseDialogMode): string {
 	switch (props.mode) {
 		case "standalone":
@@ -243,10 +240,10 @@ function dialogDescription(props: ExpenseDialogMode): string {
 		case "property":
 			return `Record a cost for ${propertyReportName(props.propertyName, props.propertyStatus)}.`;
 		case "maintenance": {
-			const location = joinLocation([
-				props.propertyName,
-				formatUnitLabel(props.unitNumber),
-			]);
+			const location = joinPresent(
+				[props.propertyName, formatUnitLabel(props.unitNumber)],
+				", ",
+			);
 			return location
 				? `Record a cost for this maintenance request at ${location}.`
 				: "Record a cost for this maintenance request.";
@@ -257,7 +254,7 @@ function dialogDescription(props: ExpenseDialogMode): string {
 				expense.unit_id === null
 					? "Whole property"
 					: formatUnitLabel(expense.unit_number);
-			const location = joinLocation([expensePropertyName(expense), unit]);
+			const location = joinPresent([expensePropertyName(expense), unit], ", ");
 			if (expense.maintenance_request_id !== null) {
 				return location
 					? `Linked to a maintenance request at ${location}.`
@@ -418,7 +415,7 @@ function ExpenseForm({
 		...expenseRecurrenceQueries.bounds(recurrenceId ?? ""),
 		enabled: recurrenceId !== null,
 	});
-	const bounds = boundsQuery.isPlaceholderData ? undefined : boundsQuery.data;
+	const bounds = boundsQuery.data;
 	const entryBound = bounds ? recurrenceEntryDateBound(bounds) : null;
 	const entryLimit: EntryDateLimit | null =
 		props.mode === "edit" && entryBound !== null
