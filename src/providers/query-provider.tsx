@@ -13,6 +13,7 @@ import {
 import { PersistQueryClientProvider } from "@tanstack/react-query-persist-client";
 import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
+import { trackSaveOutcomes } from "#hooks/api/use-pending-mutations";
 import { createLogger } from "#lib/frontend-logger";
 import { isPostgrestNotFound } from "#lib/postgrest-error-handler";
 import { createQueryErrorHandlers } from "./query-error-handler";
@@ -52,52 +53,55 @@ export function QueryProvider({
 	const [persister] = useState(() =>
 		createIdbPersister(logger, QUERY_CACHE_KEY),
 	);
-	const [queryClient] = useState(
-		() =>
-			new QueryClient({
-				defaultOptions: {
-					queries: {
-						// Structural sharing for automatic re-render optimization
-						structuralSharing: true,
+	const [queryClient] = useState(() => {
+		const client = new QueryClient({
+			defaultOptions: {
+				queries: {
+					// Structural sharing for automatic re-render optimization
+					structuralSharing: true,
 
-						// Stale time - data is fresh for 5 minutes
-						staleTime: 5 * 60 * 1000,
+					// Stale time - data is fresh for 5 minutes
+					staleTime: 5 * 60 * 1000,
 
-						// Cache time - unused data kept in cache for 10 minutes
-						gcTime: 10 * 60 * 1000,
+					// Cache time - unused data kept in cache for 10 minutes
+					gcTime: 10 * 60 * 1000,
 
-						// Advanced retry logic with jittered exponential backoff
-						retry: queryErrorHandlers.retry,
-						retryDelay: queryErrorHandlers.retryDelay,
+					// Advanced retry logic with jittered exponential backoff
+					retry: queryErrorHandlers.retry,
+					retryDelay: queryErrorHandlers.retryDelay,
 
-						// Smart refetch behavior
-						refetchOnWindowFocus: true,
-						refetchOnReconnect: "always",
-						refetchOnMount: true,
+					// Smart refetch behavior
+					refetchOnWindowFocus: true,
+					refetchOnReconnect: "always",
+					refetchOnMount: true,
 
-						// Network mode for offline support
-						networkMode: "online",
+					// Network mode for offline support
+					networkMode: "online",
 
-						// Throw errors in render (better error boundaries)
-						throwOnError: false,
+					// Throw errors in render (better error boundaries)
+					throwOnError: false,
 
-						// Keep previous data during refetch (official v5 helper)
-						placeholderData: keepPreviousData,
-					},
-					mutations: {
-						// Network mode
-						networkMode: "online",
-
-						// Global mutation cache
-						gcTime: 5 * 60 * 1000,
-
-						// Global mutation events
-						onSuccess: queryErrorHandlers.onMutationSuccess,
-						onError: queryErrorHandlers.onMutationError,
-					},
+					// Keep previous data during refetch (official v5 helper)
+					placeholderData: keepPreviousData,
 				},
-			}),
-	);
+				mutations: {
+					// Network mode
+					networkMode: "online",
+
+					// Global mutation cache
+					gcTime: 5 * 60 * 1000,
+
+					// Global mutation events
+					onSuccess: queryErrorHandlers.onMutationSuccess,
+					onError: queryErrorHandlers.onMutationError,
+				},
+			},
+		});
+		// The sync indicator's "Not saved" outlives the failed mutation's gc
+		// only if it saw the failure settle: record from the first moment.
+		trackSaveOutcomes(client);
+		return client;
+	});
 
 	// Configure focus and online managers for advanced UX
 	useEffect(() => {
@@ -266,9 +270,10 @@ const QUERY_CACHE_KEY = "tenantflow-query-cache";
 // statement's expenses, the cash flow's activities and the balance sheet's
 // groups lost their no-source lines; reportAnalyticsQueries.yearEnd and
 // .properties rows carry `deleted`, .properties lost its literal summary
-// counts and trends, .financial is the expenses by vendor alone and .tenants
-// the three figures with a source. A v4 entry would read as a sheet, statement
-// or table missing the fields the pages now expect until the refetch landed.
+// counts and trends, .financial is the expense breakdown alone (by vendor
+// until v19) and .tenants the three figures with a source. A v4 entry would
+// read as a sheet, statement or table missing the fields the pages now expect
+// until the refetch landed.
 // v6: part Q's shapes. financialTaxQueries.taxDocuments' totals are
 // totalIncome, totalExpenses and netIncome, and its expense rows lost
 // `deductible`, with no Schedule E, depreciation or mortgage-interest fields
@@ -330,7 +335,13 @@ const QUERY_CACHE_KEY = "tenantflow-query-cache";
 // each sends as p_today. A v17 entry, keyed without the day, matches no query
 // any more; the bump drops those entries instead of leaving them in IndexedDB
 // until the 24-hour max age.
-const QUERY_CACHE_BUSTER = "tenantflow-cache-v18";
+// v19: get_expense_summary categories are category slugs (labelled from
+// supabase/functions/_shared/expense-categories.ts), expense list rows
+// carry property_id, unit_id, category, recurrence_id, property_status and
+// unit_number, and maintenanceQueries.expenses' rows carry category (Phase
+// 66.4). A v18 entry would print vendor names as categories and list rows
+// with none of the new fields until the refetch landed.
+const QUERY_CACHE_BUSTER = "tenantflow-cache-v19";
 const QUERY_CACHE_MAX_AGE = 1000 * 60 * 60 * 24; // 24 hours
 
 declare global {

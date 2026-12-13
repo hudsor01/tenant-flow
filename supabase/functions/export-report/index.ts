@@ -27,12 +27,14 @@ import {
 } from "../_shared/cors.ts";
 import { validateEnv } from "../_shared/env.ts";
 import { captureWebhookError, errorResponse } from "../_shared/errors.ts";
+import { expenseCategoryLabel } from "../_shared/expense-categories.ts";
 import {
 	buildFinancialAnalyticsTable,
 	FINANCIAL_ANALYTICS_REPORT_TYPE,
 	type FinancialAnalyticsTable,
 	loadFinancialAnalyticsSources,
 } from "../_shared/financial-analytics-report.ts";
+import { loadOwnerTaxYearSources } from "../_shared/owner-tax-year-sources.ts";
 import { resolveOwnerToday } from "../_shared/owner-today.ts";
 import { tableToCsv } from "../_shared/report-csv.ts";
 import { sectionedReportHtml } from "../_shared/report-html.ts";
@@ -40,8 +42,7 @@ import { reportTableToXlsx, XLSX_MIME_TYPE } from "../_shared/report-xlsx.ts";
 import { createAdminClient } from "../_shared/supabase-client.ts";
 import {
 	buildTaxYearReport,
-	expenseVendorLabel,
-	loadTaxYearSources,
+	isFutureTaxYear,
 	propertyReportName,
 	TAX_YEAR_REPORT_TYPES,
 	taxYearReportFilename,
@@ -172,6 +173,14 @@ export async function handleRequest(
 		const today = resolveOwnerToday(url.searchParams.get("today"), now);
 		const year =
 			yearParam === null ? Number(today.slice(0, 4)) : Number(yearParam);
+		// A tax year runs to the owner's day (`taxYearEnd`): one that starts
+		// after it has no figures to report.
+		if (isFutureTaxYear(year, today)) {
+			return new Response(
+				JSON.stringify({ error: "year must not be after the current year" }),
+				{ status: 400, headers: getJsonHeaders(req) },
+			);
+		}
 
 		// REQ-46-01: gate premium report types behind Growth/Max tier.
 		// Returns 402 with upgrade_url on the free tier; records a row in
@@ -204,36 +213,25 @@ export async function handleRequest(
 				table: buildFinancialAnalyticsTable(
 					load.sources,
 					propertyReportName,
-					expenseVendorLabel,
+					expenseCategoryLabel,
 				),
 			};
 		} else {
-			const load = await loadTaxYearSources(
-				// A page when the loader asks for one: every property row.
-				(name, args, page) => {
-					const query = supabase.rpc(name, args);
-					if (!page) return query;
-					let ordered = query;
-					for (const column of page.order) ordered = ordered.order(column);
-					return ordered.range(page.from, page.to);
-				},
+			const load = await loadOwnerTaxYearSources(
+				supabase,
 				reportType,
 				user.id,
 				year,
 				today,
-				// The owner's deleted property ids, scoped by the validated id: the
-				// admin client bypasses RLS, so this filter is the boundary.
-				(page) =>
-					supabase
-						.from("properties")
-						.select("id")
-						.eq("owner_user_id", user.id)
-						.eq("status", "inactive")
-						.order("id")
-						.range(page.from, page.to),
 			);
 			if (!load.ok) return rpcErrorResponse(req, load.rpc, load.error);
-			const report = buildTaxYearReport(reportType, load.sources, year);
+			const report = buildTaxYearReport(
+				reportType,
+				load.sources,
+				year,
+				expenseCategoryLabel,
+				today,
+			);
 			content = {
 				title: report.title,
 				filename: taxYearReportFilename(reportType, year),

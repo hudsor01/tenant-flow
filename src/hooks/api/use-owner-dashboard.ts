@@ -7,6 +7,7 @@
 
 import { DiagnosticError } from "#lib/diagnostic-error";
 import { handlePostgrestError } from "#lib/postgrest-error-handler";
+import { requireString } from "#lib/row-shape";
 import { jsonObject } from "#lib/rpc-shape";
 import { createClient } from "#lib/supabase/client";
 import { getCachedUser } from "#lib/supabase/get-cached-user";
@@ -20,6 +21,7 @@ import type { PropertyPerformance } from "#types/core";
 import type { PropertyPerformanceRpcResponse } from "#types/database-rpc";
 import type { DashboardStats } from "#types/stats";
 import type { Database } from "#types/supabase";
+import { mapDashboardStats } from "./dashboard-stats-mapper";
 import { mapMetricTrend } from "./query-keys/analytics-mappers";
 import { ownerDashboardKeys } from "./query-keys/owner-dashboard-keys";
 
@@ -93,20 +95,12 @@ type RawDashboardActivityRow = Database["public"]["Tables"]["activity"]["Row"];
 export function mapDashboardActivityRow(
 	raw: Record<string, unknown>,
 ): ActivityItem {
-	function requireString(field: string): string {
-		const value = raw[field];
-		if (typeof value !== "string") {
-			throw new DiagnosticError(
-				`mapDashboardActivityRow: NOT NULL field '${field}' missing or non-string from get_dashboard_data_v2 response`,
-			);
-		}
-		return value;
-	}
+	const mapper = "mapDashboardActivityRow";
 	const description = (raw.description as string | null) ?? null;
 	return {
-		id: requireString("id"),
-		user_id: requireString("user_id"),
-		action: requireString("title"),
+		id: requireString(mapper, raw, "id"),
+		user_id: requireString(mapper, raw, "user_id"),
+		action: requireString(mapper, raw, "title"),
 		entityType: (raw.entity_type as string | null) ?? "",
 		entityId: (raw.entity_id as string | null) ?? "",
 		entityName: description ?? "",
@@ -161,7 +155,7 @@ const fetchOwnerDashboardData = async (
 	}
 
 	const result = jsonObject<{
-		stats: DashboardStats;
+		stats: unknown;
 		trends: Record<string, unknown>;
 		time_series: Record<string, TimeSeriesDataPoint[]> & {
 			monthly_revenue_6mo?: MonthlyRevenuePoint[];
@@ -203,7 +197,7 @@ const fetchOwnerDashboardData = async (
 	}));
 
 	return {
-		stats: result.stats,
+		stats: mapDashboardStats(result.stats),
 		activity: (result.activities ?? []).map(mapDashboardActivityRow),
 		// Each trend at the boundary (mapMetricTrend): its window is the marker
 		// the chips key on, and a null percentChange means no prior figure.

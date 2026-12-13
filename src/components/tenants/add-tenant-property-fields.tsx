@@ -9,6 +9,7 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "#components/ui/select";
+import { formatUnitName } from "#lib/formatters/unit-label";
 import { withForm } from "#lib/forms/form-hook";
 import type { Property, Unit } from "#types/core";
 import { addTenantFormOptions } from "./add-tenant-form-options";
@@ -74,9 +75,12 @@ export const AddTenantPropertyFields = withForm({
 									<SelectContent>
 										{properties.map((property) => (
 											<SelectItem key={property.id} value={property.id}>
-												<div className="flex items-center gap-2">
+												{/* The name in its own truncating span: shown in
+												    the trigger, a bare text node in this flex row
+												    could not end in an ellipsis. */}
+												<div className="flex min-w-0 items-center gap-2">
 													<Home className="size-4" />
-													{property.name}
+													<span className="truncate">{property.name}</span>
 												</div>
 											</SelectItem>
 										))}
@@ -97,7 +101,7 @@ export const AddTenantPropertyFields = withForm({
 								placeholder="Select a unit"
 								options={availableUnits.map((unit) => ({
 									value: unit.id,
-									label: unit.unit_number ?? "",
+									label: formatUnitName(unit.unit_number),
 								}))}
 							/>
 						)}

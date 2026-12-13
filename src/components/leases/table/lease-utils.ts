@@ -1,5 +1,8 @@
 import { differenceInCalendarDays } from "date-fns";
-import type { LeaseListRow } from "#hooks/api/query-keys/lease-keys";
+import {
+	EXPIRING_LEASE_WINDOW_DAYS,
+	type LeaseListRow,
+} from "#hooks/api/query-keys/lease-keys";
 import { parseLocalYmd } from "#lib/formatters/date";
 
 export type SortField =
@@ -45,10 +48,12 @@ export function transformLease(lease: LeaseListRow): LeaseDisplay {
 	const daysUntilExpiry = end
 		? differenceInCalendarDays(end, new Date())
 		: null;
+	// The dashboard's window (its Needs attention row and expiring-leases
+	// card), so "ending soon" names the same leases on both pages.
 	const isExpiring =
 		daysUntilExpiry !== null &&
 		daysUntilExpiry >= 0 &&
-		daysUntilExpiry <= 30 &&
+		daysUntilExpiry <= EXPIRING_LEASE_WINDOW_DAYS &&
 		lease.lease_status === "active";
 
 	return {

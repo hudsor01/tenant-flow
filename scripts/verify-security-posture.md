@@ -102,14 +102,24 @@ Both must include service_role and must NOT include authenticated.
 ──────────────────────────────────────────────────────────────────────────
 QUERY 6 — property-images storage INSERT policies (P0-3)
 ──────────────────────────────────────────────────────────────────────────
-SELECT policyname, with_check::text AS with_check
+SELECT policyname, permissive, with_check::text AS with_check
 FROM pg_policies
 WHERE schemaname='storage' AND tablename='objects' AND cmd='INSERT'
   AND with_check::text ILIKE '%property-images%';
 
-PASS: Exactly 1 row, named "Property owners can upload images", with a
-WITH CHECK that joins storage.foldername(name) against properties.owner_user_id.
-Must NOT contain "Authenticated users can upload property images".
+PASS: Exactly 2 rows:
+  - "Property owners can upload images" (permissive = PERMISSIVE), with a
+    WITH CHECK that joins storage.foldername(name) against
+    properties.owner_user_id;
+  - "objects_insert_requires_active_plan" (permissive = RESTRICTIVE, to
+    authenticated, 20261129032703_owner_writes_require_active_plan.sql),
+    whose WITH CHECK passes a bucket outside tenant-documents, property-images,
+    maintenance-photos and inspection-photos, or else requires
+    (SELECT owner_can_write()): the caller is an admin or their
+    subscription_status is active, trialing or past_due. It is ANDed with the
+    permissive policy and grants no upload on its own.
+Must NOT contain "Authenticated users can upload property images", nor any
+other PERMISSIVE row.
 
 ──────────────────────────────────────────────────────────────────────────
 QUERY 7 — legacy lease-documents storage policies (P1-7)
@@ -174,7 +184,7 @@ Output a single Markdown table:
 | 3 | guard_user_self_update SECURITY INVOKER | PASS / FAIL: <reason> |
 | 4 | sign_lease_and_check_activation revoked | PASS / FAIL: <reason> |
 | 5 | admin RPC grants                   | PASS / FAIL: <reason> |
-| 6 | property-images INSERT policy      | PASS / FAIL: <reason> |
+| 6 | property-images INSERT policies    | PASS / FAIL: <reason> |
 | 7 | legacy lease-documents policies gone | PASS / FAIL: <reason> |
 | 8 | synthetic E2E owners 'active'      | PASS / FAIL: <reason> |
 | 9 | for-all-audit drift                | PASS / FAIL: <reason> |

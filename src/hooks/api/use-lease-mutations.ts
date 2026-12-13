@@ -30,12 +30,42 @@ export function useCreateLeaseMutation() {
 		...createMutationCallbacks(queryClient, {
 			invalidate: [
 				leaseQueries.lists(),
+				leaseQueries.expiring(),
 				tenantQueries.lists(),
 				unitQueries.all(),
 				ownerDashboardKeys.all,
 			],
 			successMessage: "Lease created successfully",
 			errorContext: "Create lease",
+		}),
+	});
+}
+
+/**
+ * Marks a draft lease signed outside TenantFlow: its status becomes active,
+ * behind one button with a confirm step (dashboard audit 2026-12-12). Its own
+ * write (`leaseMutations.markSignedOnPaper`), not the edit form's: it
+ * activates only a lease still a draft. No signature is recorded, so
+ * `*_signed_at` stay null and "active" still does not imply e-signed.
+ */
+export function useMarkSignedOnPaperMutation() {
+	const queryClient = useQueryClient();
+
+	return useMutation({
+		...leaseMutations.markSignedOnPaper(),
+		...createMutationCallbacks<Lease, string>(queryClient, {
+			invalidate: (id) => [
+				leaseQueries.lists(),
+				leaseQueries.expiring(),
+				leaseQueries.detail(id).queryKey,
+				tenantQueries.lists(),
+				unitQueries.all(),
+				ownerDashboardKeys.all,
+			],
+			// No success toast: the dialog states the result and offers the
+			// signed-copy upload in its place. A lease no longer a draft fails
+			// with its own copy in the one error toast.
+			errorContext: "Mark lease as signed",
 		}),
 	});
 }
@@ -56,6 +86,7 @@ export function useUpdateLeaseMutation() {
 				// detail key so it refetches the embed-carrying shape.
 				invalidate: ({ id }) => [
 					leaseQueries.lists(),
+					leaseQueries.expiring(),
 					leaseQueries.detail(id).queryKey,
 					tenantQueries.lists(),
 					unitQueries.all(),

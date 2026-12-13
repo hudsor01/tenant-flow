@@ -2,7 +2,16 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, FileText, Loader2, Plus } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+	type Ref,
+	useCallback,
+	useEffect,
+	useId,
+	useImperativeHandle,
+	useMemo,
+	useRef,
+	useState,
+} from "react";
 import { toast } from "sonner";
 import { Button } from "#components/ui/button";
 import {
@@ -13,6 +22,13 @@ import {
 	CardTitle,
 } from "#components/ui/card";
 import { ConfirmDialog } from "#components/ui/confirm-dialog";
+import {
+	Empty,
+	EmptyContent,
+	EmptyDescription,
+	EmptyHeader,
+	EmptyMedia,
+} from "#components/ui/empty";
 import {
 	Select,
 	SelectContent,
@@ -58,6 +74,39 @@ import {
 interface DocumentsSectionProps {
 	entityType: DocumentEntityType;
 	entityId: string;
+	/** The category the upload Select opens on (C-4: "receipt" for expenses). */
+	defaultCategory?: DocumentCategory;
+	/** The section heading; the count is appended when documents exist. */
+	title?: string;
+	/**
+	 * Render inside a `<section>` with an h3 and no Card chrome (UI-07), for a
+	 * host that is already a surface, such as the expense dialog.
+	 */
+	embedded?: boolean;
+	/**
+	 * Focus the Upload control once mounted: for a host whose own focused
+	 * control is gone (the expense dialog's receipts step replaces its Save
+	 * button). The section owns which control that is, so the host neither
+	 * searches its DOM nor depends on the button's label (66.4-22 review
+	 * cycle 4).
+	 */
+	autoFocusUpload?: boolean;
+	/**
+	 * For a control elsewhere on the page that starts an upload here (the
+	 * lease header's "Signed on paper" offers the signed copy; dashboard audit
+	 * 2026-12-12).
+	 */
+	ref?: Ref<DocumentsSectionHandle>;
+}
+
+/** What a host may do with the section from outside it (`ref`). */
+export interface DocumentsSectionHandle {
+	/**
+	 * Opens the file picker, as the Upload button does. Call it inside the
+	 * user's own click handler: a browser opens a picker only with user
+	 * activation.
+	 */
+	openFilePicker: () => void;
 }
 
 // Human-readable labels for each entity type. Drives the
@@ -69,14 +118,62 @@ const ENTITY_LABELS: Record<DocumentEntityType, string> = {
 	tenant: "tenant",
 	maintenance_request: "maintenance request",
 	inspection: "inspection",
+	expense: "expense",
 };
+
+interface SectionCopy {
+	description: string;
+	emptyText: string;
+	emptyButton: string;
+	inputLabel: string;
+}
+
+// Receipts (S3) get their own copy; every other entity keeps the generic copy.
+// Both name the types the upload takes (`ACCEPTED_MIME_TYPES`) and its size
+// limit (66.4-22 review cycle 28: "Photos or PDFs" let an owner pick a HEIC
+// photo the upload then refused).
+function sectionCopy(entityType: DocumentEntityType): SectionCopy {
+	if (entityType === "expense") {
+		return {
+			description:
+				"PDF, JPG, PNG or WebP files of the receipt, up to 10 MB each.",
+			emptyText: "No receipts attached",
+			emptyButton: "Upload a receipt",
+			inputLabel: "Upload expense receipts",
+		};
+	}
+	const entityLabel = ENTITY_LABELS[entityType];
+	return {
+		description: `Attach PDF, JPG, PNG or WebP files you want to keep alongside this ${entityLabel}, up to 10 MB each.`,
+		emptyText: "No documents attached",
+		emptyButton: "Upload your first document",
+		inputLabel: `Upload ${entityLabel} documents`,
+	};
+}
 
 export function DocumentsSection({
 	entityType,
 	entityId,
+	defaultCategory = "other",
+	title = "Documents",
+	embedded = false,
+	autoFocusUpload = false,
+	ref,
 }: DocumentsSectionProps) {
 	const queryClient = useQueryClient();
+	const headingId = useId();
 	const fileInputRef = useRef<HTMLInputElement>(null);
+	const uploadButtonRef = useRef<HTMLButtonElement>(null);
+	// On mount only: a later change of the prop must not pull focus back.
+	const initialAutoFocus = useRef(autoFocusUpload);
+	useEffect(() => {
+		if (initialAutoFocus.current) uploadButtonRef.current?.focus();
+	}, []);
+	useImperativeHandle(
+		ref,
+		() => ({ openFilePicker: () => fileInputRef.current?.click() }),
+		[],
+	);
 	const [openId, setOpenId] = useState<string | null>(null);
 	const [deletingIds, setDeletingIds] = useState<Set<string>>(() => new Set());
 	// DASH-10: document deletion (DB row + storage blob) is irreversible — gate
@@ -86,12 +183,12 @@ export function DocumentsSection({
 	);
 	// One category per upload batch. Multi-file uploads share the choice;
 	// per-file categorization would force a dialog roundtrip we want to
-	// avoid. Defaults to 'other' — every owner is seeded with `other` at
-	// signup (Phase 65 migration) so this is always a valid slug at
-	// first render. The effect below re-syncs if the user has somehow
-	// removed `other` from their taxonomy by the time the categories
-	// query lands (Phase 66+ once delete is exposed).
-	const [category, setCategory] = useState<DocumentCategory>("other");
+	// avoid. Starts at `defaultCategory` ('other' unless the host passes one,
+	// e.g. 'receipt' for expenses) — every owner is seeded with both at
+	// signup (Phase 65 migration), and a seeded category cannot be deleted
+	// (`_expense_lifecycle_safety.sql`), so this is a valid slug at first
+	// render. The effect below re-syncs a slug the loaded set lacks.
+	const [category, setCategory] = useState<DocumentCategory>(defaultCategory);
 	// Phase 65: Select options come from the per-owner taxonomy. On
 	// query error, fall back to the seven seeded defaults so the upload
 	// flow keeps working — those slugs are the migration-guaranteed
@@ -129,12 +226,12 @@ export function DocumentsSection({
 		if (fallback) setCategory(fallback);
 	}, [selectOptions, category]);
 
-	const {
-		data: listResult,
-		isLoading,
-		isError,
-		refetch,
-	} = useQuery(documentQueries.list({ entityType, entityId }));
+	const listQuery = useQuery(documentQueries.list({ entityType, entityId }));
+	const { isError, refetch } = listQuery;
+	// Keyed by the entity, and the app keeps previous data (keepPreviousData):
+	// another entity's documents never stand in while this one's load.
+	const isLoading = listQuery.isLoading;
+	const listResult = listQuery.data;
 	const documents = listResult?.rows;
 	const totalCount = listResult?.totalCount ?? 0;
 
@@ -272,156 +369,192 @@ export function DocumentsSection({
 	const docCount = documents?.length ?? 0;
 	const isUploading = uploadMutation.isPending;
 	const isTruncated = totalCount > (documents?.length ?? 0);
-	const entityLabel = ENTITY_LABELS[entityType];
+	const copy = sectionCopy(entityType);
+	const countSuffix =
+		totalCount > 0
+			? isTruncated
+				? ` (showing ${docCount} of ${totalCount})`
+				: ` (${totalCount})`
+			: "";
+
+	const controls = (
+		<div className="flex flex-wrap items-center gap-2">
+			<Select
+				value={category}
+				onValueChange={(value) => setCategory(value as DocumentCategory)}
+				disabled={isUploading || categoriesLoading}
+			>
+				<SelectTrigger
+					size="sm"
+					className="w-45"
+					aria-label="Category for next upload"
+				>
+					<SelectValue
+						placeholder={categoriesLoading ? "Loading…" : undefined}
+					/>
+				</SelectTrigger>
+				<SelectContent>
+					{selectOptions.map((o) => (
+						<SelectItem key={o.key} value={o.slug}>
+							{o.label}
+						</SelectItem>
+					))}
+				</SelectContent>
+			</Select>
+			<Button
+				ref={uploadButtonRef}
+				size="sm"
+				variant="outline"
+				onClick={() => fileInputRef.current?.click()}
+				disabled={isUploading}
+			>
+				{isUploading ? (
+					<>
+						<Loader2 className="size-4 mr-2 animate-spin" />
+						Uploading...
+					</>
+				) : (
+					<>
+						<Plus className="size-4 mr-2" />
+						Upload
+					</>
+				)}
+			</Button>
+			<input
+				ref={fileInputRef}
+				type="file"
+				multiple
+				accept={ACCEPTED_MIME_TYPES.join(",")}
+				onChange={(e) => handleFilesSelected(e.target.files)}
+				className="sr-only"
+				aria-label={copy.inputLabel}
+			/>
+		</div>
+	);
+
+	const content = isLoading ? (
+		<div className="space-y-2">
+			{Array.from({ length: 3 }).map((_, i) => (
+				<Skeleton key={i} className="h-12 w-full" />
+			))}
+		</div>
+	) : isError && listResult === undefined ? (
+		<div className="text-center py-8">
+			<AlertTriangle className="size-8 mx-auto mb-2 text-destructive" />
+			<p className="mb-3 text-sm text-muted-foreground">
+				We couldn't load your documents.
+			</p>
+			<Button
+				size="sm"
+				variant="outline"
+				onClick={() => {
+					void refetch();
+				}}
+			>
+				Try again
+			</Button>
+		</div>
+	) : docCount === 0 ? (
+		<Empty className="p-6 md:p-6">
+			<EmptyMedia variant="icon">
+				<FileText aria-hidden="true" />
+			</EmptyMedia>
+			<EmptyHeader>
+				<EmptyDescription className="mb-0">{copy.emptyText}</EmptyDescription>
+			</EmptyHeader>
+			<EmptyContent>
+				<Button
+					size="sm"
+					variant="outline"
+					onClick={() => fileInputRef.current?.click()}
+					disabled={isUploading}
+				>
+					<Plus className="size-4 mr-2" />
+					{copy.emptyButton}
+				</Button>
+			</EmptyContent>
+		</Empty>
+	) : (
+		<>
+			{isTruncated && (
+				<p className="text-xs text-muted-foreground mb-3">
+					Showing the {LIST_DISPLAY_LIMIT} most-recent documents.{" "}
+					{totalCount - (documents?.length ?? 0)} older documents are not
+					displayed. Pagination arrives in a later release.
+				</p>
+			)}
+			<ul className="divide-y divide-border pl-0 mt-0 mb-0 [&>li]:mb-0">
+				{documents?.map((doc) => (
+					<DocumentRow
+						key={doc.id}
+						doc={doc}
+						isOpen={openId === doc.id}
+						onOpenChange={(open) => setOpenId(open ? doc.id : null)}
+						{...(isSignedLeaseDocument(doc)
+							? { lockedNote: SIGNED_LEASE_LOCKED_NOTE }
+							: { onDelete: setPendingDelete })}
+						isDeleting={deletingIds.has(doc.id)}
+					/>
+				))}
+			</ul>
+		</>
+	);
+
+	const confirmDialog = (
+		<ConfirmDialog
+			open={!!pendingDelete}
+			onOpenChange={(open) => {
+				if (!open) setPendingDelete(null);
+			}}
+			title={`Remove document "${
+				pendingDelete?.title ?? pendingDelete?.file_path ?? "this document"
+			}"?`}
+			description="This permanently deletes the document and its stored file. This can't be undone."
+			confirmText="Remove"
+			loading={deleteMutation.isPending}
+			onConfirm={() => {
+				const doc = pendingDelete;
+				setPendingDelete(null);
+				if (doc) void handleDelete(doc);
+			}}
+		/>
+	);
+
+	if (embedded) {
+		return (
+			<section aria-labelledby={headingId} className="space-y-3">
+				<div className="flex flex-wrap items-start justify-between gap-3">
+					<div>
+						<h3 id={headingId} className="text-base font-medium">
+							{title}
+							{countSuffix}
+						</h3>
+						<p className="mb-0 text-sm text-muted-foreground">
+							{copy.description}
+						</p>
+					</div>
+					{controls}
+				</div>
+				{content}
+				{confirmDialog}
+			</section>
+		);
+	}
 
 	return (
 		<Card>
 			<CardHeader className="flex flex-row flex-wrap items-start justify-between space-y-0 gap-3">
 				<div>
 					<CardTitle>
-						Documents
-						{totalCount > 0
-							? isTruncated
-								? ` (showing ${docCount} of ${totalCount})`
-								: ` (${totalCount})`
-							: ""}
+						{title}
+						{countSuffix}
 					</CardTitle>
-					<CardDescription>
-						Attach PDFs or images you want to keep alongside this {entityLabel}.
-					</CardDescription>
+					<CardDescription>{copy.description}</CardDescription>
 				</div>
-				<div className="flex flex-wrap items-center gap-2">
-					<Select
-						value={category}
-						onValueChange={(value) => setCategory(value as DocumentCategory)}
-						disabled={isUploading || categoriesLoading}
-					>
-						<SelectTrigger
-							size="sm"
-							className="w-45"
-							aria-label="Category for next upload"
-						>
-							<SelectValue
-								placeholder={categoriesLoading ? "Loading…" : undefined}
-							/>
-						</SelectTrigger>
-						<SelectContent>
-							{selectOptions.map((o) => (
-								<SelectItem key={o.key} value={o.slug}>
-									{o.label}
-								</SelectItem>
-							))}
-						</SelectContent>
-					</Select>
-					<Button
-						size="sm"
-						variant="outline"
-						onClick={() => fileInputRef.current?.click()}
-						disabled={isUploading}
-					>
-						{isUploading ? (
-							<>
-								<Loader2 className="size-4 mr-2 animate-spin" />
-								Uploading...
-							</>
-						) : (
-							<>
-								<Plus className="size-4 mr-2" />
-								Upload
-							</>
-						)}
-					</Button>
-					<input
-						ref={fileInputRef}
-						type="file"
-						multiple
-						accept={ACCEPTED_MIME_TYPES.join(",")}
-						onChange={(e) => handleFilesSelected(e.target.files)}
-						className="sr-only"
-						aria-label={`Upload ${entityLabel} documents`}
-					/>
-				</div>
+				{controls}
 			</CardHeader>
-			<CardContent>
-				{isLoading ? (
-					<div className="space-y-2">
-						{Array.from({ length: 3 }).map((_, i) => (
-							<Skeleton key={i} className="h-12 w-full" />
-						))}
-					</div>
-				) : isError ? (
-					<div className="text-center py-8">
-						<AlertTriangle className="size-8 mx-auto mb-2 text-destructive" />
-						<p className="mb-3 text-sm text-muted-foreground">
-							We couldn't load your documents.
-						</p>
-						<Button
-							size="sm"
-							variant="outline"
-							onClick={() => {
-								void refetch();
-							}}
-						>
-							Try again
-						</Button>
-					</div>
-				) : docCount === 0 ? (
-					<div className="text-center py-8 text-muted-foreground">
-						<FileText className="size-8 mx-auto mb-2 opacity-50" />
-						<p className="mb-3">No documents attached</p>
-						<Button
-							size="sm"
-							variant="outline"
-							onClick={() => fileInputRef.current?.click()}
-							disabled={isUploading}
-						>
-							<Plus className="size-4 mr-2" />
-							Upload your first document
-						</Button>
-					</div>
-				) : (
-					<>
-						{isTruncated && (
-							<p className="text-xs text-muted-foreground mb-3">
-								Showing the {LIST_DISPLAY_LIMIT} most-recent documents.{" "}
-								{totalCount - (documents?.length ?? 0)} older documents are not
-								displayed. Pagination arrives in a later release.
-							</p>
-						)}
-						<ul className="divide-y divide-border pl-0 mt-0 mb-0 [&>li]:mb-0">
-							{documents?.map((doc) => (
-								<DocumentRow
-									key={doc.id}
-									doc={doc}
-									isOpen={openId === doc.id}
-									onOpenChange={(open) => setOpenId(open ? doc.id : null)}
-									{...(isSignedLeaseDocument(doc)
-										? { lockedNote: SIGNED_LEASE_LOCKED_NOTE }
-										: { onDelete: setPendingDelete })}
-									isDeleting={deletingIds.has(doc.id)}
-								/>
-							))}
-						</ul>
-					</>
-				)}
-			</CardContent>
-			<ConfirmDialog
-				open={!!pendingDelete}
-				onOpenChange={(open) => {
-					if (!open) setPendingDelete(null);
-				}}
-				title={`Remove document "${
-					pendingDelete?.title ?? pendingDelete?.file_path ?? "this document"
-				}"?`}
-				description="This permanently deletes the document and its stored file. This can't be undone."
-				confirmText="Remove"
-				loading={deleteMutation.isPending}
-				onConfirm={() => {
-					const doc = pendingDelete;
-					setPendingDelete(null);
-					if (doc) void handleDelete(doc);
-				}}
-			/>
+			<CardContent>{content}</CardContent>
+			{confirmDialog}
 		</Card>
 	);
 }

@@ -69,24 +69,26 @@ function section(props: {
 }
 
 describe("the year-end summary", () => {
-	// get_expense_summary's categories are vendor names (66.2-39 part P): the
-	// card said "Operating expenses by category" over a "Category" column.
-	it("names its expense breakdown by vendor, each vendor as entered", () => {
+	// get_expense_summary's categories are expense categories (66.4): before
+	// every expense carried one they were vendor names, and the card said so.
+	it("names its expense breakdown by category, each row as given", () => {
 		render(
 			section({
 				yearEndData: {
 					...SUMMARY,
-					expenseByCategory: [{ category: "acme_plumbing", amount: 11120.5 }],
+					expenseByCategory: [{ category: "Repairs", amount: 11120.5 }],
 				},
 				ledgerUnavailable: false,
 			}),
 		);
-		expect(screen.getByText("Expenses by vendor for 2025")).toBeInTheDocument();
 		expect(
-			screen.getByRole("columnheader", { name: "Vendor" }),
+			screen.getByText("Expenses by category for 2025"),
 		).toBeInTheDocument();
-		expect(screen.getByText("acme_plumbing")).toBeInTheDocument();
-		expect(screen.queryByText(/by category/i)).not.toBeInTheDocument();
+		expect(
+			screen.getByRole("columnheader", { name: "Category" }),
+		).toBeInTheDocument();
+		expect(screen.getByText("Repairs")).toBeInTheDocument();
+		expect(screen.queryByText(/vendor/i)).not.toBeInTheDocument();
 	});
 
 	it("shows the year's rent received and each property's", () => {
@@ -174,8 +176,9 @@ describe("the tax documents", () => {
 
 	// TenantFlow does not decide which expenses are deductible: the section
 	// read "Deductible Expenses — Schedule E" over every vendor, marked
-	// deductible, beside "Total Deductions" and "Net Taxable Income".
-	it("list each vendor's expenses with the deductibility note, claiming no deduction", () => {
+	// deductible, beside "Total Deductions" and "Net Taxable Income". Since
+	// 66.4 it lists each expense category, labelled from the shared list.
+	it("list each category's expenses with the deductibility note, claiming no deduction", () => {
 		taxDocuments({
 			status: "ready",
 			documents: {
@@ -191,12 +194,14 @@ describe("the tax documents", () => {
 					netIncome: 50079.75,
 				},
 				expenseCategories: [
-					{ category: "Acme Plumbing", amount: 9000.5, percentage: 80.9 },
-					{ category: "No vendor recorded", amount: 2120, percentage: 19.1 },
+					{ category: "Mortgage interest", amount: 9000.5, percentage: 80.9 },
+					{ category: "Repairs", amount: 2120, percentage: 19.1 },
 				],
 			},
 		});
-		const section = screen.getByRole("region", { name: "Expenses by Vendor" });
+		const section = screen.getByRole("region", {
+			name: "Expenses by Category",
+		});
 		expect(section).toHaveTextContent(
 			"TenantFlow doesn't decide which expenses are deductible; review them with your tax preparer.",
 		);
@@ -209,8 +214,9 @@ describe("the tax documents", () => {
 		const { neutralized, baseline } = computeParagraphCascade(note);
 		expect(baseline.marginBottom).toBe("16px");
 		expect(neutralized.marginBottom).toBe("0px");
-		expect(section).toHaveTextContent("Acme Plumbing");
-		expect(section).toHaveTextContent("No vendor recorded");
+		expect(section).toHaveTextContent("Mortgage interest");
+		expect(section).toHaveTextContent("Repairs");
+		expect(section).not.toHaveTextContent(/vendor/i);
 		expect(screen.getByText("Operating Expenses")).toBeInTheDocument();
 		expect(screen.getByText("Net Income")).toBeInTheDocument();
 		expect(document.body).not.toHaveTextContent(

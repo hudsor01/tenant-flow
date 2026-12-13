@@ -33,6 +33,7 @@ export function useTerminateLeaseMutation() {
 		...createMutationCallbacks<Lease, string>(queryClient, {
 			invalidate: (id) => [
 				leaseQueries.lists(),
+				leaseQueries.expiring(),
 				leaseQueries.detail(id).queryKey,
 				tenantQueries.lists(),
 				unitQueries.all(),
@@ -63,6 +64,7 @@ export function useRenewLeaseMutation() {
 			// end_date/rent_amount embedded in tenant list rows — invalidate those too.
 			invalidate: ({ id }) => [
 				leaseQueries.lists(),
+				leaseQueries.expiring(),
 				leaseQueries.detail(id).queryKey,
 				tenantQueries.lists(),
 				unitQueries.all(),

@@ -81,3 +81,36 @@ describe("handlePostgrestError", () => {
 		expect(captureException).toHaveBeenCalledTimes(1);
 	});
 });
+
+describe("handlePostgrestError expected refusals (66.4-22 finding 7)", () => {
+	beforeEach(() => captureException.mockClear());
+
+	const TAKEN = new PostgrestError({
+		code: "23505",
+		details: "Key (recurrence_id, expense_date) already exists.",
+		hint: "",
+		message:
+			'duplicate key value violates unique constraint "expenses_recurrence_date_key"',
+	});
+	const isTaken = (error: PostgrestError) => error.code === "23505";
+
+	it("throws an expected refusal without reporting it", () => {
+		expect(() =>
+			handlePostgrestError(TAKEN, "expenses", { expected: isTaken }),
+		).toThrow(expect.objectContaining({ code: "23505" }));
+		expect(captureException).not.toHaveBeenCalled();
+	});
+
+	it("still reports an error the predicate does not expect", () => {
+		const other = postgrestError("42703", "column expenses.foo does not exist");
+		expect(() =>
+			handlePostgrestError(other, "expenses", { expected: isTaken }),
+		).toThrow(expect.objectContaining({ code: "42703" }));
+		expect(captureException).toHaveBeenCalledTimes(1);
+	});
+
+	it("reports the same refusal when the caller passes no predicate", () => {
+		expect(() => handlePostgrestError(TAKEN, "expenses")).toThrow();
+		expect(captureException).toHaveBeenCalledTimes(1);
+	});
+});

@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { RenewLeaseDialog } from "#components/leases/dialogs/renew-lease-dialog";
 import { TerminateLeaseDialog } from "#components/leases/dialogs/terminate-lease-dialog";
 import { DownloadSignedLeaseButton } from "#components/leases/download-signed-lease-button";
+import { MarkSignedOnPaperButton } from "#components/leases/mark-signed-on-paper-button";
 import { RentIncreaseNoticeDialog } from "#components/leases/rent-increase-notice-dialog";
 import { SendForSignatureButton } from "#components/leases/send-for-signature-button";
 import { SignLeaseButton } from "#components/leases/sign-lease-button";
@@ -23,6 +24,7 @@ import {
 } from "#components/ui/alert-dialog";
 import { Badge } from "#components/ui/badge";
 import { Button } from "#components/ui/button";
+import { EXPIRING_LEASE_WINDOW_DAYS } from "#hooks/api/query-keys/lease-keys";
 import { formatCount } from "#lib/formatters/count";
 import { formatUnitLabel } from "#lib/formatters/unit-label";
 import { createLogger } from "#lib/frontend-logger";
@@ -47,6 +49,11 @@ interface LeaseHeaderProps {
 	propertyAddress?: string | null;
 	onCancelSignature: () => Promise<void>;
 	isCancelling: boolean;
+	/**
+	 * Opens the lease's Documents file picker, for the signed copy "Signed on
+	 * paper" offers once saved. Runs inside the owner's click.
+	 */
+	onUploadSignedCopy: () => void;
 }
 
 /**
@@ -73,6 +80,7 @@ export function LeaseHeader({
 	propertyAddress,
 	onCancelSignature,
 	isCancelling,
+	onUploadSignedCopy,
 }: LeaseHeaderProps) {
 	const [cancelDialogOpen, setCancelDialogOpen] = useState(false);
 	const [renewOpen, setRenewOpen] = useState(false);
@@ -89,7 +97,9 @@ export function LeaseHeader({
 
 	const daysUntilExpiry = getDaysUntilExpiry(lease.end_date);
 	const isExpiringSoon =
-		daysUntilExpiry !== null && daysUntilExpiry > 0 && daysUntilExpiry <= 30;
+		daysUntilExpiry !== null &&
+		daysUntilExpiry > 0 &&
+		daysUntilExpiry <= EXPIRING_LEASE_WINDOW_DAYS;
 
 	const statusConfig = getStatusConfig(lease.lease_status);
 
@@ -152,6 +162,17 @@ export function LeaseHeader({
 				{isDraft && tenant && (
 					<SendForSignatureButton {...signatureButtonProps} />
 				)}
+				{/* After Send for Signature: e-signing stays the first path. Mounted
+				    whatever the status, its trigger on a draft only: the save
+				    makes the lease active, and its "Upload signed copy" step
+				    stays open through the refetch. Focus takes the heading once
+				    it closes over a trigger that is gone. */}
+				<MarkSignedOnPaperButton
+					leaseId={lease.id}
+					showTrigger={isDraft}
+					onUploadSignedCopy={onUploadSignedCopy}
+					onFocusAfterClose={() => headingRef.current?.focus()}
+				/>
 				{isPendingSignature && (
 					<>
 						<SignLeaseButton

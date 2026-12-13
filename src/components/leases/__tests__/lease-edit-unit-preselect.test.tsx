@@ -138,7 +138,7 @@ describe("the lease edit page", () => {
 		const property = await renderEditPage();
 		await waitFor(() => expect(property.textContent).toBe("Maple Court"));
 		const unit = screen.getByRole("combobox", { name: /unit/i });
-		await waitFor(() => expect(unit.textContent).toBe("4B"));
+		await waitFor(() => expect(unit.textContent).toBe("Unit 4B"));
 	});
 
 	it("names the lease's tenant, property and unit when the capped pickers leave them out", async () => {
@@ -166,7 +166,7 @@ describe("the lease edit page", () => {
 		const property = await renderEditPage();
 		await waitFor(() => expect(property.textContent).toBe("Maple Court"));
 		const unit = screen.getByRole("combobox", { name: /unit/i });
-		await waitFor(() => expect(unit.textContent).toBe("4B"));
+		await waitFor(() => expect(unit.textContent).toBe("Unit 4B"));
 		const tenant = screen.getByRole("combobox", { name: /primary tenant/i });
 		await waitFor(() => expect(tenant.textContent).toBe("Sam Lee"));
 	});

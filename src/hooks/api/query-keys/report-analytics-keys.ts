@@ -18,9 +18,10 @@ import type {
 	TenantReport,
 	YearEndResult,
 } from "#types/reports";
-import { expenseVendorLabel } from "../../../../supabase/functions/_shared/tax-year-reports";
+import { taxYearEnd } from "../../../../supabase/functions/_shared/tax-year-reports";
 import { fetchOccupancyTrends } from "./analytics-keys";
 import { mapMaintenanceCosts } from "./analytics-mappers";
+import { mapExpenseSummaryTotals } from "./expense-mappers";
 import { fetchRentReceivedInYear } from "./financial-keys";
 import {
 	fetchDeletedPropertyIds,
@@ -87,7 +88,7 @@ export const reportAnalyticsQueries = {
 				const supabase = createClient();
 				const user = await getCachedUser();
 				if (!user) return { expenseBreakdown: [] };
-				// The period's expenses by vendor. The exports' revenue, net income
+				// The period's expenses by category. The exports' revenue, net income
 				// and cash flow come from the income statement and the cash flow
 				// (financialQueries), never get_dashboard_stats' scheduled rent.
 				const expenseResult = await supabase.rpc("get_expense_summary", {
@@ -99,17 +100,10 @@ export const reportAnalyticsQueries = {
 				// BILL-04: surface an expense-RPC failure instead of reading none.
 				if (expenseResult.error)
 					handlePostgrestError(expenseResult.error, "financial report");
-				const expenseSummary = expenseResult.data as Record<
-					string,
-					unknown
-				> | null;
 				return {
-					expenseBreakdown: (
-						(expenseSummary?.categories ?? []) as Array<Record<string, unknown>>
-					).map((c) => ({
-						category: expenseVendorLabel(c.category),
-						amount: Number(c.amount ?? 0),
-					})),
+					expenseBreakdown: mapExpenseSummaryTotals(
+						expenseResult.data,
+					).categories.map(({ category, amount }) => ({ category, amount })),
 				};
 			},
 			...CACHE,
@@ -284,11 +278,11 @@ export const reportAnalyticsQueries = {
 				// times twelve as any year's, and each property's 30-day $0.
 				const taxYear = {
 					start_date: `${year}-01-01`,
-					end_date: `${year}-12-31`,
+					end_date: taxYearEnd(year, today),
 				};
 				const [rentReceived, expenseResult, propResult, deleted] =
 					await Promise.all([
-						fetchRentReceivedInYear(user.id, year, "year-end summary"),
+						fetchRentReceivedInYear(user.id, year, today, "year-end summary"),
 						// BILL-02: scope the year-end expenses to the selected year.
 						supabase.rpc("get_expense_summary", {
 							p_user_id: user.id,
@@ -300,7 +294,7 @@ export const reportAnalyticsQueries = {
 						// a property deleted since included (named as deleted).
 						fetchEveryPropertyPerformanceRow({
 							p_user_id: user.id,
-							p_timeframe: taxYearRange(year),
+							p_timeframe: taxYearRange(year, today),
 							p_today: today,
 						}),
 						fetchDeletedPropertyIds(user.id),
@@ -321,11 +315,8 @@ export const reportAnalyticsQueries = {
 				if (rentReceived === null || properties.status !== "ready") {
 					return { status: "ledger-unavailable" };
 				}
-				const expenseSummary = expenseResult.data as Record<
-					string,
-					unknown
-				> | null;
-				const operatingExpenses = Number(expenseSummary?.total_amount ?? 0);
+				const { total_amount: operatingExpenses, categories } =
+					mapExpenseSummaryTotals(expenseResult.data);
 				return {
 					status: "ready",
 					summary: {
@@ -341,13 +332,9 @@ export const reportAnalyticsQueries = {
 							expenses: p.expenses,
 							netIncome: p.netIncome,
 						})),
-						expenseByCategory: (
-							(expenseSummary?.categories ?? []) as Array<
-								Record<string, unknown>
-							>
-						).map((c) => ({
-							category: expenseVendorLabel(c.category),
-							amount: Number(c.amount ?? 0),
+						expenseByCategory: categories.map(({ category, amount }) => ({
+							category,
+							amount,
 						})),
 					},
 				};

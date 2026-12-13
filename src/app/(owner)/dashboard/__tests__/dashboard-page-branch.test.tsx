@@ -18,7 +18,8 @@
  * render through the actual branch chain.
  */
 
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -27,6 +28,17 @@ const hooks = vi.hoisted(() => ({
 	useDashboardStats: vi.fn(),
 	useDashboardCharts: vi.fn(),
 	usePropertyPerformance: vi.fn(),
+	/** The page's one direct query: tenantQueries.count(). */
+	tenantCount: undefined as number | undefined,
+	tenantCountKeys: [] as unknown[],
+}));
+
+vi.mock("@tanstack/react-query", async (importOriginal) => ({
+	...(await importOriginal<typeof import("@tanstack/react-query")>()),
+	useQuery: (options: { queryKey: readonly unknown[] }) => {
+		hooks.tenantCountKeys.push(options.queryKey);
+		return { data: hooks.tenantCount };
+	},
 }));
 
 vi.mock("#hooks/api/use-dashboard-hooks", () => ({
@@ -74,6 +86,7 @@ vi.mock("#components/error-boundary/error-boundary", () => ({
 	ErrorBoundary: ({ children }: { children: ReactNode }) => <>{children}</>,
 }));
 
+import { tenantQueries } from "#hooks/api/query-keys/tenant-keys";
 import DashboardPage from "../page";
 
 // --- Branch-driving hook return shapes ---
@@ -95,11 +108,13 @@ function setLoading() {
 	});
 }
 
-function setError() {
+function setError(refetch = vi.fn(), isRefetching = false) {
 	hooks.useDashboardStats.mockReturnValue({
 		data: undefined,
 		isLoading: false,
 		isError: true,
+		refetch,
+		isRefetching,
 	});
 	hooks.useDashboardCharts.mockReturnValue({
 		data: undefined,
@@ -135,13 +150,17 @@ function setEmpty() {
 	});
 }
 
-function setContent() {
+function setContent(
+	totals: { tenants?: number; leases?: number; units?: number } = {},
+) {
+	const { tenants = 5, leases = 0, units = 5 } = totals;
 	hooks.useDashboardStats.mockReturnValue({
 		data: {
 			stats: {
 				properties: { total: 3 },
-				tenants: { total: 5 },
-				units: { occupied: 4, vacant: 1, total: 5 },
+				tenants: { total: tenants },
+				units: { occupied: Math.min(4, units), vacant: 1, total: units },
+				leases: { total: leases },
 			},
 			metricTrends: null,
 		},
@@ -171,6 +190,8 @@ const content = () => screen.queryByTestId("dashboard-content-stub");
 describe("DashboardContent branch render (POLISH-07)", () => {
 	afterEach(() => {
 		vi.clearAllMocks();
+		hooks.tenantCount = undefined;
+		hooks.tenantCountKeys = [];
 	});
 
 	it("renders ONLY the skeleton in the loading state", () => {
@@ -232,4 +253,78 @@ describe("DashboardContent branch render (POLISH-07)", () => {
 			expect(skeletonPresent && emptyPresent).toBe(false);
 		},
 	);
+
+	it("retries every dashboard query from the error state's Try again", async () => {
+		const refetch = vi.fn();
+		setError(refetch);
+		render(<DashboardPage />);
+
+		await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+		expect(refetch).toHaveBeenCalledTimes(1);
+	});
+
+	it("disables Try again, and says so, while the retry runs", () => {
+		setError(vi.fn(), true);
+		render(<DashboardPage />);
+
+		expect(
+			screen.getByRole("button", { name: "Trying again…" }),
+		).toBeDisabled();
+	});
+});
+
+describe("the Finish setting up card", () => {
+	afterEach(() => {
+		vi.clearAllMocks();
+		hooks.tenantCount = undefined;
+		hooks.tenantCountKeys = [];
+	});
+
+	const card = () => screen.queryByTestId("setup-checklist-card");
+	const step = (name: RegExp) =>
+		within(card() as HTMLElement).getByRole("link", { name });
+
+	it("stands above the dashboard while a setup step is open, the first open one next", () => {
+		setContent({ leases: 0 });
+		render(<DashboardPage />);
+
+		expect(card()).toHaveTextContent("Finish setting up");
+		expect(content()).toBeInTheDocument();
+		expect(step(/Create a lease/)).toHaveAttribute("aria-current", "step");
+		expect(step(/Add a property/)).toHaveAccessibleName(
+			/^Add a property ?\(step 1, done\)/,
+		);
+	});
+
+	it("is gone once every step has a record", () => {
+		setContent({ leases: 2 });
+		render(<DashboardPage />);
+
+		expect(card()).toBeNull();
+		expect(content()).toBeInTheDocument();
+	});
+
+	// get_dashboard_data_v2's tenant total counts only tenants on a lease, so
+	// a tenant added before their lease left "Add a tenant" open.
+	it("ticks Add a tenant from the tenant count, not the stats' leased-tenant total", () => {
+		hooks.tenantCount = 2;
+		setContent({ tenants: 0, leases: 0 });
+		render(<DashboardPage />);
+
+		expect(hooks.tenantCountKeys).toContainEqual(
+			tenantQueries.count().queryKey,
+		);
+		expect(step(/Add a tenant/)).toHaveAccessibleName(
+			expect.stringContaining("(step 3, done)"),
+		);
+		expect(step(/Create a lease/)).toHaveAttribute("aria-current", "step");
+	});
+
+	it("leaves Add a tenant open when the owner has no tenant", () => {
+		hooks.tenantCount = 0;
+		setContent({ tenants: 0, leases: 0 });
+		render(<DashboardPage />);
+
+		expect(step(/Add a tenant/)).toHaveAttribute("aria-current", "step");
+	});
 });

@@ -20,8 +20,7 @@
  *     report's (fetchRentReceivedInYear, get_property_performance_analytics);
  *   - `analyticsQueries.all()`: the payment summary, the lease profitability,
  *     the financial page's Collected and the property performance page;
- *   - `propertyQueries.details()`: each property's Performance card, whose key
- *     sits under its detail key.
+ *   - `propertyQueries.performances()`: each property's Performance card.
  *
  * APPEND-ONLY (D-06): nothing here does an optimistic edit or rollback. A ledger
  * write only ever APPENDS a row, and a correction appends an offsetting row, so
@@ -52,7 +51,7 @@ function ledgerFanout(leaseId: string): ReadonlyArray<readonly unknown[]> {
 		financialKeys.all,
 		reportKeys.all,
 		analyticsQueries.all(),
-		propertyQueries.details(),
+		propertyQueries.performances(),
 	];
 }
 

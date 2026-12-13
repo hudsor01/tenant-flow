@@ -188,6 +188,12 @@ vi.mock("#hooks/api/use-lease", () => ({
 		isLoading: false,
 		error: null,
 	}),
+	// A draft's or pending lease's sidebar reads its signature status.
+	useLeaseSignatureStatus: () => ({
+		data: null,
+		isLoading: false,
+		error: null,
+	}),
 }));
 
 // Mock use-tenant to provide tenantQueries (needed by use-lease)
@@ -198,6 +204,13 @@ vi.mock("#hooks/api/use-tenant", () => ({
 		list: () => ({ queryKey: ["tenants", "list"] }),
 		detail: (id: string) => ({ queryKey: ["tenants", "detail", id] }),
 	},
+}));
+
+const { signedOnPaper } = vi.hoisted(() => ({
+	signedOnPaper: { mutateAsync: vi.fn(), isPending: false },
+}));
+vi.mock("#hooks/api/use-lease-mutations", () => ({
+	useMarkSignedOnPaperMutation: () => signedOnPaper,
 }));
 
 vi.mock("sonner", () => ({
@@ -678,6 +691,44 @@ describe("LeaseDetails", () => {
 					expect(link).toHaveAccessibleName();
 				}
 			});
+		});
+	});
+
+	describe("Documents (dashboard audit 2026-12-12)", () => {
+		test("files a new upload as Lease by default", async () => {
+			render(<LeaseDetails id="lease-test-123" />);
+
+			expect(
+				await screen.findByRole("combobox", {
+					name: "Category for next upload",
+				}),
+			).toHaveTextContent("Lease");
+		});
+
+		test("Signed on paper's Upload signed copy opens this page's Documents picker", async () => {
+			const original = mockLease.lease_status;
+			mockLease.lease_status = "draft";
+			signedOnPaper.mutateAsync.mockReset().mockResolvedValue({});
+			try {
+				const user = userEvent.setup();
+				render(<LeaseDetails id="lease-test-123" />);
+				const input = await screen.findByLabelText("Upload lease documents");
+				const click = vi.spyOn(input, "click");
+
+				await user.click(
+					screen.getByRole("button", { name: "Signed on paper" }),
+				);
+				await user.click(
+					await screen.findByRole("button", { name: "Mark as signed" }),
+				);
+				await user.click(
+					await screen.findByRole("button", { name: "Upload signed copy" }),
+				);
+
+				expect(click).toHaveBeenCalledTimes(1);
+			} finally {
+				mockLease.lease_status = original;
+			}
 		});
 	});
 });

@@ -84,11 +84,12 @@ const SCRIPT_ROWS = [...readFileSync(SCRIPT, "utf8").matchAll(/^mutate /gm)]
 
 /**
  * A row's runtime on a GitHub runner, and a shard's set-up and baseline
- * before its first row, as the workflow's timeout comment states them (the
- * rate is the unsharded run's that timed out).
+ * before its first row, as the workflow's timeout comment states them (both
+ * measured on run 47836117727, whose fullest shard ran out of a 15-minute
+ * timeout at 17.3 s a row, the unsharded run's rate this test used before).
  */
-const RUNNER_SECONDS_PER_ROW = 17.3;
-const SHARD_SETUP_SECONDS = 30;
+const RUNNER_SECONDS_PER_ROW = 36;
+const SHARD_SETUP_SECONDS = 50;
 
 /**
  * Row counts written into a comment go stale the day a row is added: the
@@ -242,7 +243,7 @@ describe("the mutation sweep's shards", () => {
 		const seconds = fullest * RUNNER_SECONDS_PER_ROW + SHARD_SETUP_SECONDS;
 		expect(
 			2 * seconds,
-			`a shard of ${fullest} rows needs ${seconds} s; add a shard to the matrix`,
+			`a shard of ${fullest} rows needs ${seconds} s; add a shard to the matrix or raise timeout-minutes`,
 		).toBeLessThanOrEqual(Number(timeoutMinutes) * 60);
 	});
 });

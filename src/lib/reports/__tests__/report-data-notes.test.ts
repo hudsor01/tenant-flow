@@ -6,8 +6,8 @@
  * note landed on another section: a failed occupancy read left the executive
  * Key Metrics' "Occupancy Rate (today) 0.0%" with no note and told the
  * correctly loaded scheduled rent table that its figures "show as 0"; the
- * financial performance report put it under Expenses by Vendor; the property
- * portfolio's zeros carried none; and a failed maintenance read left the
+ * financial performance report put it under its expense breakdown; the
+ * property portfolio's zeros carried none; and a failed maintenance read left the
  * Operations Summary's zeros bare, told an empty table it showed 0, and said
  * the server "does not report" the costs it had failed to read.
  */
@@ -209,7 +209,7 @@ describe("each table says what it lists when empty", () => {
 		);
 		expect(tables(financial.sections)).toEqual({
 			"Revenue (charged)": "Nothing charged in the period.",
-			"Expenses by Vendor": "No expenses in the period.",
+			"Expenses by Category": "No expenses in the period.",
 		});
 		const portfolio = await buildReportData(
 			"property-portfolio",
@@ -248,7 +248,7 @@ describe("each fallback's note is under the section its read feeds", () => {
 		const byHeading = await build("financial-performance");
 		logs.assertLogged();
 		expect(byHeading.Summary).toBe(ZEROS);
-		expect(byHeading["Expenses by Vendor"]).toBeUndefined();
+		expect(byHeading["Expenses by Category"]).toBeUndefined();
 	});
 
 	it("property portfolio: a failed occupancy read notes the Portfolio Summary", async () => {

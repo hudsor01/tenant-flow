@@ -3,13 +3,20 @@
  *
  * Tests the floating quick actions dock that provides
  * shortcuts to common actions like adding properties,
- * creating leases, and recording payments.
+ * creating leases, and logging maintenance requests.
  */
 
-import { render, screen } from "@testing-library/react";
+import { render as rtlRender, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { FileText, Plus, Wrench } from "lucide-react";
+import type { ReactElement } from "react";
 import { describe, expect, it } from "vitest";
+import { TooltipProvider } from "#components/ui/tooltip";
 import { type QuickAction, QuickActionsDock } from "../quick-actions-dock";
+
+/** The owner shell mounts a TooltipProvider (AccountProviders); so does this. */
+const render = (ui: ReactElement) =>
+	rtlRender(ui, { wrapper: TooltipProvider });
 
 describe("QuickActionsDock", () => {
 	describe("default actions", () => {
@@ -18,7 +25,7 @@ describe("QuickActionsDock", () => {
 
 			expect(screen.getByLabelText("Add Property")).toBeInTheDocument();
 			expect(screen.getByLabelText("New Lease")).toBeInTheDocument();
-			expect(screen.getByLabelText("Maintenance")).toBeInTheDocument();
+			expect(screen.getByLabelText("New Request")).toBeInTheDocument();
 			expect(screen.getByLabelText("Notifications")).toBeInTheDocument();
 		});
 
@@ -33,7 +40,7 @@ describe("QuickActionsDock", () => {
 				"href",
 				"/leases/new",
 			);
-			expect(screen.getByLabelText("Maintenance")).toHaveAttribute(
+			expect(screen.getByLabelText("New Request")).toHaveAttribute(
 				"href",
 				"/maintenance/new",
 			);
@@ -109,14 +116,63 @@ describe("QuickActionsDock", () => {
 			expect(wrapper.className).toContain("custom-class");
 		});
 
-		it("should render tooltips for each action", () => {
+		it("shows an action's label in a tooltip on focus, dismissed by Escape", async () => {
+			const user = userEvent.setup();
 			render(<QuickActionsDock />);
 
-			// Tooltips are rendered as spans inside each link
-			expect(screen.getByText("Add Property")).toBeInTheDocument();
-			expect(screen.getByText("New Lease")).toBeInTheDocument();
-			expect(screen.getByText("Maintenance")).toBeInTheDocument();
-			expect(screen.getByText("Notifications")).toBeInTheDocument();
+			await user.tab();
+			expect(await screen.findByRole("tooltip")).toHaveTextContent(
+				"Add Property",
+			);
+			await user.keyboard("{Escape}");
+			expect(screen.queryByRole("tooltip")).toBeNull();
+		});
+
+		it("names its actions in Title Case, as the pages' buttons do", () => {
+			render(<QuickActionsDock />);
+
+			expect(
+				screen
+					.getAllByRole("link")
+					.map((link) => link.getAttribute("aria-label")),
+			).toEqual(["Add Property", "New Lease", "New Request", "Notifications"]);
+		});
+
+		it("names the maintenance action for what it opens", () => {
+			render(<QuickActionsDock />);
+
+			const link = screen.getByRole("link", { name: "New Request" });
+			expect(link).toHaveAttribute("href", "/maintenance/new");
+			expect(screen.queryByRole("link", { name: "Maintenance" })).toBeNull();
+		});
+
+		it("drops the hover scale under reduced motion", () => {
+			render(<QuickActionsDock />);
+
+			const classes = screen
+				.getByRole("link", { name: "Add Property" })
+				.className.split(/\s+/);
+			expect(classes).toContain("hover:scale-110");
+			expect(classes).toContain("motion-reduce:hover:scale-100");
+			expect(classes).toContain("motion-reduce:transition-none");
+		});
+	});
+
+	describe("before the first property", () => {
+		it("offers Add Property and Notifications, not the actions a property must exist for", () => {
+			render(<QuickActionsDock hasProperties={false} />);
+
+			expect(
+				screen.getAllByRole("link").map((link) => link.getAttribute("href")),
+			).toEqual(["/properties/new", "/notifications"]);
+			expect(screen.queryByRole("link", { name: "New Lease" })).toBeNull();
+			expect(screen.queryByRole("link", { name: "New Request" })).toBeNull();
+		});
+
+		it("keeps every action once a property exists", () => {
+			render(<QuickActionsDock hasProperties />);
+
+			expect(screen.getAllByRole("link")).toHaveLength(4);
 		});
 	});
 

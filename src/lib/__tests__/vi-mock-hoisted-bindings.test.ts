@@ -192,7 +192,7 @@ src/components/settings/__tests__/categories-settings.test.tsx mockCreate mockDe
 src/components/settings/__tests__/notification-settings.test.tsx mockMutate mockUseSettings
 src/components/settings/__tests__/owner-emergency-contact-section.test.tsx mockDeleteMutation mockUpdateMutation mockUseOwnerEmergencyContact
 src/components/shell/__tests__/app-shell-nav.test.tsx mockPathname
-src/components/shell/__tests__/app-shell.test.tsx mockPathname mockProperties mockRouter mockSignOutMutation mockTenants mockUser
+src/components/shell/__tests__/app-shell.test.tsx mockPathname mockRouter mockSignOutMutation mockTenants mockUser
 src/components/shell/__tests__/main-nav.test.tsx mockPathname
 src/components/tenants/__tests__/add-tenant-form-prefill.test.tsx mockCreateTenant mockRecordConversion mockRouterPush
 src/components/tenants/__tests__/add-tenant-form.property.test.tsx mockCreateTenant mockRouterBack mockRouterPush mockRouterRefresh

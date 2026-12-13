@@ -252,6 +252,22 @@ describe("PortfolioDataTableToolbar", () => {
 		await user.click(gridRadio);
 		expect(screen.getByTestId("view-mode").textContent).toBe("grid");
 	});
+
+	// At 320px, Presets, View and the Grid/Table switch are wider than the
+	// toolbar: the group wraps, right-aligned, instead of overflowing it.
+	it("lets the right-hand controls wrap, right-aligned, on a narrow phone", async () => {
+		await act(async () => {
+			render(<ToolbarHarness data={makeRows(3)} />, { wrapper: Wrapper });
+		});
+
+		const group = screen.getByTestId("portfolio-toolbar-actions");
+		expect(group).toContainElement(
+			screen.getByRole("radiogroup", { name: /view mode/i }),
+		);
+		expect(group.className.split(/\s+/)).toEqual(
+			expect.arrayContaining(["flex-wrap", "justify-end"]),
+		);
+	});
 });
 
 // Stub window.matchMedia so the force-grid query (max-width: 1023px) reports

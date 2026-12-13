@@ -9,6 +9,7 @@ import {
 import type { ComponentProps, ReactNode } from "react";
 import { createElement } from "react";
 import type { Badge } from "#components/ui/badge";
+import type { ExpenseCardRow } from "#hooks/api/query-keys/expense-keys";
 import type { MaintenanceStatusActivity } from "#hooks/api/query-keys/maintenance-mappers";
 import { formatCount } from "#lib/formatters/count";
 import { formatDate } from "#lib/formatters/date";
@@ -18,12 +19,9 @@ import {
 	maintenancePrioritySchema,
 	maintenanceStatusSchema,
 } from "#lib/validation/maintenance";
-import type {
-	ExpenseRecord,
-	MaintenancePriority,
-	MaintenanceStatus,
-} from "#types/core";
+import type { MaintenancePriority, MaintenanceStatus } from "#types/core";
 import type { TimelineEvent } from "#types/sections/maintenance";
+import { expenseCategoryLabel } from "../../../../supabase/functions/_shared/expense-categories";
 
 type BadgeVariant = NonNullable<ComponentProps<typeof Badge>["variant"]>;
 
@@ -140,7 +138,7 @@ export function generateTimeline(
 		completed_at: string | null;
 	},
 	expenses: readonly Pick<
-		ExpenseRecord,
+		ExpenseCardRow,
 		"id" | "amount" | "vendor_name" | "expense_date" | "created_at"
 	>[] = [],
 	statusChanges: readonly MaintenanceStatusActivity[] = [],
@@ -226,18 +224,54 @@ export function maintenancePriorityLabel(priority: string): string {
 }
 
 /**
+ * A request's expenses summed, in dollars: the Expenses card's total and the
+ * work order's (66.4-22 review cycle 25: each summed the rows itself).
+ */
+export function expensesTotal(
+	expenses: readonly Pick<ExpenseCardRow, "amount">[],
+): number {
+	return expenses.reduce((sum, e) => sum + e.amount, 0);
+}
+
+/**
  * A request's spend to date, as get_maintenance_analytics counts total_cost
  * (20261110123122): its expenses (the query already leaves out soft-deleted
  * ones) dated through `today` (YYYY-MM-DD); one dated ahead is not spent yet.
  * Dollars. `actual_cost` is not in it: nothing writes that column.
  */
 export function spendToDate(
-	expenses: readonly { amount: number | null; expense_date: string | null }[],
+	expenses: readonly Pick<ExpenseCardRow, "amount" | "expense_date">[],
 	today: string,
 ): number {
-	return expenses
-		.filter((e) => e.expense_date !== null && e.expense_date <= today)
-		.reduce((sum, e) => sum + (e.amount ?? 0), 0);
+	return expensesTotal(expenses.filter((e) => e.expense_date <= today));
+}
+
+/** A request's expense as its exports list it (`expenseLines`). */
+export interface ExpenseLine {
+	date: string;
+	category: string;
+	/** The payee (`vendor_name`), under the key the JSON export always had. */
+	vendor: string | null;
+	description: string | null;
+	amount: number;
+}
+
+/**
+ * A request's expenses as its exports list them, the JSON export as is and
+ * the work order formatted (`workOrderExpenses`): each with what its
+ * Expenses card shows, the category by its label (66.4-22 review cycles 28
+ * to 32: each export had its own projection, and each cycle fixed one).
+ */
+export function expenseLines(
+	expenses: readonly ExpenseCardRow[],
+): ExpenseLine[] {
+	return expenses.map((e) => ({
+		date: e.expense_date,
+		category: expenseCategoryLabel(e.category),
+		vendor: e.vendor_name,
+		description: e.description,
+		amount: e.amount,
+	}));
 }
 
 /** A tel: link for a phone number as typed: its digits and a leading +. */

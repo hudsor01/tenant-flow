@@ -49,11 +49,46 @@ const ROW = {
 	open_maintenance: 1,
 };
 
+/** A complete stats object: the payload's stats are validated (mapDashboardStats). */
+const STATS = {
+	properties: {
+		total: 1,
+		occupied: 1,
+		vacant: 0,
+		occupancyRate: 100,
+		totalMonthlyRent: 0,
+		averageRent: 0,
+	},
+	tenants: { total: 0, active: 0, inactive: 0, newThisMonth: 0 },
+	units: {
+		total: 0,
+		occupied: 0,
+		vacant: 0,
+		maintenance: 0,
+		available: 0,
+		averageRent: 0,
+		occupancyRate: 0,
+		totalPotentialRent: 0,
+		totalActualRent: 0,
+	},
+	leases: { total: 0, active: 0, expired: 0, expiringSoon: 0 },
+	maintenance: {
+		total: 0,
+		open: 0,
+		inProgress: 0,
+		completed: 0,
+		completedToday: 0,
+		avgResolutionTime: 0,
+		byPriority: { low: 0, normal: 0, high: 0, urgent: 0 },
+	},
+	revenue: { monthly: 0, yearly: 0 },
+};
+
 beforeEach(() => {
 	mockRpc.mockReset();
 	mockRpc.mockResolvedValue({
 		data: {
-			stats: {},
+			stats: STATS,
 			trends: {},
 			time_series: {},
 			activities: [],

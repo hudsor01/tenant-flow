@@ -110,7 +110,7 @@ export default function YearEndReportsPage() {
 						</h1>
 						<p className="mb-0 text-sm text-muted-foreground">
 							Rent received, expenses and net income for a tax year, by property
-							and by vendor.
+							and by category.
 						</p>
 					</div>
 				</div>

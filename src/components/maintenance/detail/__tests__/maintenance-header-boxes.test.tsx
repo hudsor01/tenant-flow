@@ -35,6 +35,7 @@ describe("the maintenance header's boxes", () => {
 				spentToDate={0}
 				onRefresh={() => undefined}
 				onExport={() => undefined}
+				exportDisabled={false}
 			/>,
 		);
 		const boxes = [

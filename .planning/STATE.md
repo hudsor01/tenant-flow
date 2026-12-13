@@ -3,15 +3,15 @@ gsd_state_version: 1.0
 milestone: v10.0
 milestone_name: Claims Integrity + Canonical Feature Expansion
 status: executing
-last_updated: "2026-12-03T16:40:00.000Z"
-last_activity: 2026-12-03
-stopped_at: "Phase 66.3 merged 2026-12-01 as #1142; follow-ups merged as #1153. Phase 66.3.1 (owner-local dates and unit whitespace) merged 2026-12-03 as #1154 (34af21437): four migrations live (20261203000149, 20261203000405, 20261203010229, 20261203022837), export-report v154 and generate-pdf v149 redeployed from main. Follow-ups: formatDate UTC timestamptz class (~27 files), generate_lease_rent_charges in-body comment, V-2 accepts p_today undefined. Next: /gsd:discuss-phase 66.4."
+last_updated: "2026-12-13T00:45:00.000Z"
+last_activity: 2026-12-12
+stopped_at: "Phase 66.4 complete: PR #1156 merged 2026-12-12 6:33 PM CST (03526c1f4) after 35 review cycles (owner waived the two-clean-cycle gate on green CI). storage-cleanup v1, export-report v156, generate-pdf v151, export-user-data v83 deployed from main and verified; Vercel READY. storage_cleanup.url set after the deploy, so cleanup runs. Follow-ups in issue #1158. Next: Phase 66.5."
 progress:
   total_phases: 22
-  completed_phases: 11
-  total_plans: 124
-  completed_plans: 124
-  percent: 50
+  completed_phases: 12
+  total_plans: 146
+  completed_plans: 146
+  percent: 100
 ---
 
 <!--

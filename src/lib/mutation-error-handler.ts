@@ -21,6 +21,10 @@ import { createLogger } from "#lib/frontend-logger";
 import { addBreadcrumb, captureException } from "#lib/sentry-lazy";
 import { isStoragePlanLimitError } from "#lib/storage-plan-limit";
 import { isApiError } from "#lib/utils/api-error";
+import {
+	EXPENSE_RECURRENCE_DATE_KEY,
+	RECURRENCE_DATE_TAKEN_MESSAGE,
+} from "#lib/validation/expense-messages";
 
 const logger = createLogger({ component: "MutationErrorHandler" });
 
@@ -95,15 +99,50 @@ const UNIQUE_CONSTRAINT_MESSAGES: Record<string, string> = {
 	// 20261128172746_units_unique_number_per_property.sql
 	units_property_unit_number_key:
 		"This property already has a unit with that number.",
+	// 20261204174655_expense_recurrences.sql: one entry of a recurring expense
+	// per day. The expense form shows it inline (expenseDateRefusal); this is
+	// the toast's copy anywhere else.
+	[EXPENSE_RECURRENCE_DATE_KEY]: RECURRENCE_DATE_TAKEN_MESSAGE,
 };
 
 const UNIQUE_CONSTRAINT_NAME = /unique constraint "([^"]+)"/;
 
+/**
+ * Copy for an exclusion violation (`23P01`) of one named constraint. Postgres
+ * names it in the message: `conflicting key value violates exclusion
+ * constraint "<name>"`. An exclusion constraint with no copy here keeps the
+ * generic copy.
+ */
+const EXCLUSION_CONSTRAINT_MESSAGES: Record<string, string> = {
+	// 20251231081143_migrate_enums_to_text_constraints.sql: one active or
+	// pending_signature lease per unit for any day.
+	leases_unit_date_overlap_exclusion:
+		"This unit already has an active or pending lease for these dates.",
+};
+
+const EXCLUSION_CONSTRAINT_NAME = /exclusion constraint "([^"]+)"/;
+
+/** The constraint copy for a code and its pattern, by the name it carries. */
+const NAMED_CONSTRAINT_COPY: Record<
+	string,
+	{ name: RegExp; messages: Record<string, string> }
+> = {
+	"23505": {
+		name: UNIQUE_CONSTRAINT_NAME,
+		messages: UNIQUE_CONSTRAINT_MESSAGES,
+	},
+	"23P01": {
+		name: EXCLUSION_CONSTRAINT_NAME,
+		messages: EXCLUSION_CONSTRAINT_MESSAGES,
+	},
+};
+
 /** The copy for a raw Postgres message under `pgCode`. */
 function postgresErrorCopy(pgCode: string | undefined, message: string) {
-	if (pgCode === "23505") {
-		const name = UNIQUE_CONSTRAINT_NAME.exec(message)?.[1];
-		const specific = name ? UNIQUE_CONSTRAINT_MESSAGES[name] : undefined;
+	const named = pgCode ? NAMED_CONSTRAINT_COPY[pgCode] : undefined;
+	if (named) {
+		const name = named.name.exec(message)?.[1];
+		const specific = name ? named.messages[name] : undefined;
 		if (specific) return specific;
 	}
 	return (pgCode && POSTGRES_ERROR_MESSAGES[pgCode]) || GENERIC_MUTATION_ERROR;
@@ -213,8 +252,9 @@ function isRuntimeFault(error: unknown): boolean {
  *     message shows `fallback`;
  *   - a raw Postgres/PostgREST message (`RAW_DB_INTERNALS`, a `PGRST*` code,
  *     or a SQLSTATE outside `AUTHOR_SQLSTATES`) shows the copy for its
- *     unique index (`UNIQUE_CONSTRAINT_MESSAGES`) or its SQLSTATE, else the
- *     generic copy;
+ *     unique index (`UNIQUE_CONSTRAINT_MESSAGES`) or exclusion constraint
+ *     (`EXCLUSION_CONSTRAINT_MESSAGES`) or its SQLSTATE, else the generic
+ *     copy;
  *   - any other message (author-written RAISE copy, a client-side validation
  *     message, Supabase Auth's user-facing text) shows verbatim;
  *   - no message at all shows `fallback`.

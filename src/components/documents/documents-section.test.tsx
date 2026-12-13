@@ -7,8 +7,9 @@
  * @vitest-environment jsdom
  */
 
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { createRef } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { DocumentRow as DocumentRowData } from "#hooks/api/query-keys/document-keys";
 
@@ -88,7 +89,10 @@ vi.mock("./document-row", () => ({
 		),
 }));
 
-import { DocumentsSection } from "./documents-section";
+import {
+	DocumentsSection,
+	type DocumentsSectionHandle,
+} from "./documents-section";
 import { SIGNED_LEASE_LOCKED_NOTE } from "./documents-section-helpers";
 
 describe("DocumentsSection delete confirmation", () => {
@@ -125,5 +129,33 @@ describe("DocumentsSection delete confirmation", () => {
 		).toBeInTheDocument();
 		expect(screen.queryByText("delete-d2")).not.toBeInTheDocument();
 		expect(screen.getByText("delete-d1")).toBeInTheDocument();
+	});
+});
+
+describe("DocumentsSection's handle (the lease page's signed-copy upload)", () => {
+	it("opens the section's own file picker from outside it", () => {
+		const ref = createRef<DocumentsSectionHandle>();
+		render(
+			<DocumentsSection ref={ref} entityType="lease" entityId="lease-1" />,
+		);
+		const input = screen.getByLabelText("Upload lease documents");
+		const click = vi.spyOn(input, "click");
+
+		act(() => ref.current?.openFilePicker());
+
+		expect(click).toHaveBeenCalledTimes(1);
+	});
+
+	it("starts the upload category on the host's default", () => {
+		render(
+			<DocumentsSection
+				entityType="lease"
+				entityId="lease-1"
+				defaultCategory="lease"
+			/>,
+		);
+		expect(
+			screen.getByRole("combobox", { name: "Category for next upload" }),
+		).toHaveTextContent("Lease");
 	});
 });

@@ -19,7 +19,7 @@ import { Textarea } from "#components/ui/textarea";
 import { useAllTenants } from "#hooks/api/use-tenant";
 import type { useMaintenanceForm } from "#hooks/use-maintenance-form";
 import { MAINTENANCE_PRIORITY_OPTIONS } from "#lib/constants/status-types";
-import { formatUnitLabel } from "#lib/formatters/unit-label";
+import { formatUnitName } from "#lib/formatters/unit-label";
 import {
 	optionalWholeDollarStringSchema,
 	requiredUuidSelectionSchema,
@@ -179,7 +179,7 @@ export function MaintenanceFormFields({
 												</div>
 												{propertyUnits.map((unit: Unit) => (
 													<SelectItem key={unit.id} value={unit.id}>
-														{formatUnitLabel(unit.unit_number)}
+														{formatUnitName(unit.unit_number)}
 													</SelectItem>
 												))}
 											</div>

@@ -40,7 +40,7 @@ None of the renumbered phases had a directory, plan, summary or PR, so nothing s
 - [x] **Phase 66.2: Tailwind v4 and shadcn/ui canonical remediation** *(INSERTED)* - Fix the live styling defects (magenta secondary, mobile control deformation, unreadable dark-mode surfaces) at the root, then canonicalize tokens, classes and vendored shadcn components, and move the owner shell to the canonical shadcn Sidebar. One PR.
 - [x] **Phase 66.3: Lease and analytics fixes** *(INSERTED)* - Lease detail Terms/Timeline/Renew/Terminate, analytics trends and labels, printable application without screening claims (completed 2026-12-01, #1142; follow-ups #1153)
 - [x] **Phase 66.3.1: Owner-local dates and unit whitespace** *(INSERTED)* - Owner date math uses the owner's local day instead of UTC; unit numbers and property names normalized on write (completed 2026-12-03, #1154)
-- [ ] **Phase 66.4: Record any expense** *(INSERTED)* - Property-level expenses with categories, recurring entries and receipts
+- [x] **Phase 66.4: Record any expense** *(INSERTED)* - Property-level expenses with categories, recurring entries and receipts
 - [ ] **Phase 66.5: Rent roll and late-rent alerts** *(INSERTED)*
 - [ ] **Phase 66.6: Security deposit tracking** *(INSERTED)*
 - [ ] **Phase 66.7: Bank statement CSV import** *(INSERTED)*
@@ -415,7 +415,31 @@ Plans:
   4. Owner can attach a receipt (photo or PDF) to an expense through the existing document upload rail, counted against the storage quota
   5. Maintenance-linked expenses keep working and gain the property/category the rest have; existing rows are backfilled from their request's property
   6. Every report that reads expenses (income statement, cash flow, expenses, tax documents, year-end, property performance, analytics) counts the new expenses, with no double count
-**Plans**: TBD
+**Plans**: 22 plans
+
+Plans:
+- [x] 66.4-01-PLAN.md — Shared category leaf (_shared/expense-categories.ts) and the expense/recurrence zod schemas with the Postgres-equal 12-month bound
+- [x] 66.4-02-PLAN.md — Migration M1: widen expenses (owner, property, unit, category), guarded backfill, derive-and-check trigger, request-unit propagation, owner-keyed RLS; parity and ordering tests
+- [x] 66.4-03-PLAN.md — Migration M2: expense_recurrences (C-8 grants), anchored clamp helper, create_expense_recurrence, 05:15 UTC generator cron, squat guard, GDPR stop
+- [x] 66.4-04-PLAN.md — Migration M3 (storage policies, orphan cleanup, storage_object_owner expense branch) and the documents rail (expense entity, receipt upsert, embedded DocumentsSection)
+- [x] 66.4-05-PLAN.md — Migration M4: the five readers read expenses directly (maintenance analytics stays maintenance-only); static guard
+- [x] 66.4-06-PLAN.md — Replay fixture migration-replay-expenses.sql and the tested assertExpenses verdict
+- [x] 66.4-07-PLAN.md — Replay wiring (CLI, workflow, mutation sweep) and category-slug expectations in the existing fixtures
+- [x] 66.4-08-PLAN.md — Production integration tests (owner-keyed RLS, receipts, D-31 readers, RPC grants, GDPR) and the complete GDPR export
+- [x] 66.4-09-PLAN.md — Tax-year and financial-analytics builders, export-report and generate-pdf, tax documents and report-data by category
+- [x] 66.4-10-PLAN.md — Category labels in the financial, report and analytics factories; cache buster v19
+- [x] 66.4-11-PLAN.md — Report, analytics and marketing copy by category; lease-profitability note
+- [x] 66.4-12-PLAN.md — Pre-apply gates, local replay of the whole chain, Aikido
+- [x] 66.4-13-PLAN.md — Owner-gated production apply of M1-M3, fidelity, grants, probes, integration runs
+- [x] 66.4-14-PLAN.md — Regenerate types; expense write factory and fan-out; maintenance dialog off the direct insert
+- [x] 66.4-15-PLAN.md — Expense read layer with filters and typed mappers; recurring-rule factory with p_today
+- [x] 66.4-16-PLAN.md — ExpenseDialog for every entry point with Repeat and the receipts step; maintenance card on it
+- [x] 66.4-17-PLAN.md — Recurring tab: rules card, edit dialog, stop
+- [x] 66.4-18-PLAN.md — Property detail Expenses card; category-based read-only Expense Report and CSV
+- [x] 66.4-19-PLAN.md — /expenses page (virtualized list, URL filters, tabs), route gating, nav and Expense Report rename
+- [x] 66.4-20-PLAN.md — Final gates, second local replay, Aikido, validation audit
+- [x] 66.4-21-PLAN.md — Owner-gated production apply of M4, fidelity, probes, D-31 integration
+- [x] 66.4-22-PLAN.md — Claude in Chrome verification, owner go-ahead PR, CI + perfect-PR loop, post-merge Edge deploys (PR #1156 merged 2026-12-12, 03526c1f4)
 **Research flag**: schema shape (widen `expenses` and relax `maintenance_request_id NOT NULL` vs a new table), RLS (expenses has no `owner_user_id` today; it joins through maintenance), and every reader in `src/` and SQL (`get_expense_summary`, `get_financial_overview`, property performance, tax/year-end) must be enumerated before planning.
 **UI hint**: yes
 
@@ -556,7 +580,7 @@ Phases execute in this order: 52 → 53 → 54 → 55 → 56 → 65 → 66 → 6
 | 66.2 | 39/39 | Complete | 2026-11-09 |
 | 66.3 | 12/12 | Complete | 2026-12-01 |
 | 66.3.1 | 13/13 | Complete | 2026-12-03 |
-| 66.4 | 0/TBD | Not started | - |
+| 66.4 | 21/22 | In progress | - |
 | 66.5 | 0/TBD | Not started | - |
 | 66.6 | 0/TBD | Not started | - |
 | 66.7 | 0/TBD | Not started | - |

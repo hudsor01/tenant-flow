@@ -25,16 +25,39 @@
  *      whole control. An anon caller who can reach the limiter can burn any
  *      victim's bucket to zero and deny service to real applicants on the
  *      product's only public unauthenticated write surface.)
+ *   - 20261204174655_expense_recurrences.sql (Phase 66.4 M2)
+ *     (revoke all FROM PUBLIC, anon and authenticated on
+ *      `create_expense_recurrence`, re-granting authenticated only -- an owner
+ *      RPC whose owner is auth.uid(); and on `generate_recurring_expenses`,
+ *      granting service_role only -- the daily cron's generator, which writes
+ *      for every owner and must never be reachable from a session.)
+ *   - the Phase 66.4 `_expense_recurrence_bounds` migration (M9)
+ *     (revoke all FROM PUBLIC, anon and authenticated on
+ *      `get_expense_recurrence_bounds`, re-granting authenticated only -- an
+ *      owner RPC that reads the caller's rule only; its two helpers carry no
+ *      client grant and are not exposed as RPCs worth probing: their callers
+ *      are SECURITY DEFINER.)
+ *   - the Phase 66.4 `_storage_cleanup_queue` migration (M11)
+ *     (revoke all FROM PUBLIC, anon and authenticated on
+ *      `claim_storage_object_deletions` and `settle_storage_object_deletions`,
+ *      granting service_role only -- the storage-cleanup Edge Function's
+ *      claim and settle, which read and delete the queue of every owner's
+ *      file paths; and on `invoke_storage_cleanup`, the cron's caller, with no
+ *      grant at all. Its three trigger functions carry no client grant and
+ *      PostgREST cannot call a trigger function.)
  *
  * Four contracts pinned here:
  *
- *   1. ANON cannot reach any of the 22 revoked functions (incl. is_admin after
- *      pass 3). PostgREST surfaces a revoked EXECUTE as 42501 in current
+ *   1. ANON cannot reach any of the 30 revoked functions (incl. is_admin after
+ *      pass 3, the three Phase 66.4 recurrence functions and the three
+ *      storage-cleanup functions). PostgREST surfaces a revoked EXECUTE as 42501 in current
  *      versions; older variants returned 42883 / PGRST202. Accept any of the
  *      three so the test pins "function is unreachable from anon", not a code.
  *
  *   2. AUTHENTICATED cannot reach the two IDOR functions
- *      (`confirm_lease_subscription`, `get_user_plan_limits`). Same code set.
+ *      (`confirm_lease_subscription`, `get_user_plan_limits`), the two rate-limit
+ *      functions, `generate_recurring_expenses`, or the three storage-cleanup
+ *      functions. Same code set.
  *
  *   3. `is_admin()` remains executable by AUTHENTICATED (the RLS policy
  *      contract -- 6 {authenticated}-scoped policies call it) and returns false
@@ -51,7 +74,14 @@
  *      where the argument names drifted -- green, proving nothing. This file
  *      documents that tautology below for `log_lease_signature_activity`, a
  *      trigger function since dropped; the service-role control in the last
- *      describe is what stops it being reintroduced here.
+ *      describe is what stops it being reintroduced here. The two Phase 66.4
+ *      recurrence functions carry the same contract: each has a service-role
+ *      existence control below, and `create_expense_recurrence` also has an
+ *      authenticated control that reaches its body without writing anything.
+ *      `get_expense_recurrence_bounds` has an authenticated control that
+ *      reaches its body (a null answer for an id that is no rule of the
+ *      caller), which an absent function (PGRST202) or a missing grant
+ *      (42501) cannot pass.
  *
  * The classification spreadsheet lives at
  * `.planning/anon-exec-audit/CYCLE-1.md` and is the source of truth for
@@ -60,6 +90,7 @@
 
 import { randomUUID } from "node:crypto";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { formatLocalYmd } from "#lib/formatters/date";
 import { createTestClient, getTestCredentials } from "../setup/supabase-client";
 import { REVOKED_CODES } from "./_helpers/revoked-codes";
 
@@ -96,6 +127,29 @@ const rateLimitControlSkipReason = !SERVICE_ROLE_KEY
 const RATE_LIMIT_CONTROL_PREFIX = "test:anon-rpc-grants:";
 
 /**
+ * Arguments for a `create_expense_recurrence` probe: every parameter of
+ * `create_expense_recurrence(uuid,uuid,text,text,numeric,text,text,date,date,
+ * date)` by name, so PostgREST resolves the real overload rather than
+ * answering PGRST202. The zero property id is never an owner's property.
+ */
+function recurrenceProbeArgs(
+	startDate = "2027-01-01",
+): Record<string, unknown> {
+	return {
+		p_property_id: "00000000-0000-0000-0000-000000000000",
+		p_unit_id: null,
+		p_category: "utilities",
+		p_vendor_name: null,
+		p_amount: 50,
+		p_description: null,
+		p_frequency: "monthly",
+		p_start_date: startDate,
+		p_end_date: null,
+		p_today: formatLocalYmd(new Date()),
+	};
+}
+
+/**
  * `returns table (...)` arrives over PostgREST as an ARRAY of row objects, so
  * `data.allowed` is always undefined. Read the first row explicitly.
  */
@@ -103,7 +157,10 @@ function firstRowAllowed(data: unknown): unknown {
 	return Array.isArray(data) ? data[0]?.allowed : undefined;
 }
 
-/** Functions revoked from anon (22 total: 2 IDOR + 19 defense-in-depth + is_admin via pass 3). */
+/**
+ * Functions revoked from anon (30 total: 2 IDOR + 19 defense-in-depth + is_admin
+ * via pass 3 + 2 rate-limit + 3 recurring-expense + 3 storage-cleanup).
+ */
 const REVOKED_FROM_ANON: Array<{
 	name: string;
 	args?: Record<string, unknown>;
@@ -215,6 +272,27 @@ const REVOKED_FROM_ANON: Array<{
 		},
 	},
 	{ name: "cleanup_rate_limit_counters" },
+	// Phase 66.4 M2. Argument names must match the migration's parameter names
+	// exactly; the existence controls at the bottom of this file pin them.
+	{
+		name: "create_expense_recurrence",
+		args: recurrenceProbeArgs(),
+	},
+	{ name: "generate_recurring_expenses" },
+	// Phase 66.4 M9. The authenticated control below pins the argument name.
+	{
+		name: "get_expense_recurrence_bounds",
+		args: { p_recurrence_id: "00000000-0000-0000-0000-000000000000" },
+	},
+	// Phase 66.4 M11. Argument names must match the migration's parameter
+	// names exactly; the existence control at the bottom of this file pins
+	// claim's, and settle's resolve only with all three.
+	{ name: "claim_storage_object_deletions", args: { p_limit: 1 } },
+	{
+		name: "settle_storage_object_deletions",
+		args: { p_done: [], p_failed: [], p_error: null },
+	},
+	{ name: "invoke_storage_cleanup" },
 ];
 
 // Pass 3 also revoked `log_lease_signature_activity` FROM PUBLIC, but it was
@@ -225,8 +303,9 @@ const REVOKED_FROM_ANON: Array<{
 // dropped it.
 
 /**
- * Functions also revoked from authenticated (the two IDOR fixes, plus the two
- * Phase 66.1 rate-limit functions).
+ * Functions also revoked from authenticated (the two IDOR fixes, the two
+ * Phase 66.1 rate-limit functions, the Phase 66.4 recurring-expense
+ * generator, and the Phase 66.4 storage-cleanup claim, settle and invoker).
  *
  * The rate-limit pair is revoked from `authenticated` as well as `anon`
  * because an owner session reaching a limiter it can call at will is the same
@@ -256,6 +335,16 @@ const REVOKED_FROM_AUTHENTICATED: Array<{
 		},
 	},
 	{ name: "cleanup_rate_limit_counters" },
+	{ name: "generate_recurring_expenses" },
+	// Phase 66.4 M11. Argument names must match the migration's parameter
+	// names exactly; the existence control at the bottom of this file pins
+	// claim's, and settle's resolve only with all three.
+	{ name: "claim_storage_object_deletions", args: { p_limit: 1 } },
+	{
+		name: "settle_storage_object_deletions",
+		args: { p_done: [], p_failed: [], p_error: null },
+	},
+	{ name: "invoke_storage_cleanup" },
 ];
 
 /**
@@ -307,7 +396,7 @@ describe("anon-EXEC SECURITY DEFINER lockdown", () => {
 		}
 	});
 
-	describe("authenticated cannot reach the IDOR + rate-limit functions", () => {
+	describe("authenticated cannot reach the IDOR, rate-limit and service-role-only functions", () => {
 		for (const fn of REVOKED_FROM_AUTHENTICATED) {
 			it(`${fn.name}: authenticated REVOKE'd`, async () => {
 				const { error } = fn.args
@@ -317,6 +406,42 @@ describe("anon-EXEC SECURITY DEFINER lockdown", () => {
 				expect(REVOKED_CODES).toContain(error?.code);
 			});
 		}
+	});
+
+	describe("66.4: create_expense_recurrence is reachable by authenticated", () => {
+		it("an owner reaches the body: a first date over 12 months back is refused (22023)", async () => {
+			// The 12-month cap raises before anything is inserted, so this proves
+			// the function exists, the argument names resolve and authenticated
+			// holds EXECUTE, without writing a row. A missing function answers
+			// PGRST202; a missing grant answers 42501.
+			const { data, error } = await authnClient.rpc(
+				"create_expense_recurrence",
+				recurrenceProbeArgs("2020-01-01"),
+			);
+			expect(data).toBeNull();
+			expect(error).not.toBeNull();
+			expect(error?.code).toBe("22023");
+			expect(error?.message).toContain(
+				"The first date can be at most 12 months ago.",
+			);
+			// M10: PostgREST passes the refusal's HINT through, which is what the
+			// form reads (expense-refusals.ts), not the message.
+			expect(error?.hint).toBe("expense_recurrence_first_date_cap");
+		});
+	});
+
+	describe("66.4: get_expense_recurrence_bounds is reachable by authenticated", () => {
+		it("an owner reaches the body: an id that is no rule of the caller answers null", async () => {
+			// No row is read or written. A missing function answers PGRST202, a
+			// drifted argument name PGRST202 and a missing grant 42501; only the
+			// body answers null with no error.
+			const { data, error } = await authnClient.rpc(
+				"get_expense_recurrence_bounds",
+				{ p_recurrence_id: "00000000-0000-0000-0000-000000000000" },
+			);
+			expect(error).toBeNull();
+			expect(data).toBeNull();
+		});
 	});
 
 	describe("is_admin() pass-3: authenticated retains EXECUTE (RLS policy contract)", () => {
@@ -426,6 +551,97 @@ describe("anon-EXEC SECURITY DEFINER lockdown", () => {
 				);
 				expect(error).toBeNull();
 				expect(typeof data).toBe("number");
+			});
+		},
+	);
+
+	// -----------------------------------------------------------------------
+	// 66.4 POSITIVE CONTROL for the two recurring-expense revokes above, for
+	// the same reason as RATE-02: PGRST202 (absent function) is in
+	// REVOKED_CODES, so without these the revoke pins pass on a database
+	// where `_expense_recurrences` was never applied.
+	// -----------------------------------------------------------------------
+	describe.skipIf(rateLimitControlSkipReason)(
+		"66.4 positive control: the recurring-expense functions exist and resolve",
+		() => {
+			let serviceClient: SupabaseClient;
+
+			beforeAll(() => {
+				serviceClient = createClient(SUPABASE_URL!, SERVICE_ROLE_KEY!, {
+					auth: { persistSession: false, autoRefreshToken: false },
+				});
+			});
+
+			it("create_expense_recurrence: service_role resolves it (42501, never PGRST202)", async () => {
+				// In production the function carries no service_role grant, so the
+				// call is refused for permission (42501). Were service_role granted,
+				// the body would refuse it instead: auth.uid() is null, so 42501
+				// 'Access denied'. Either way it is 42501 and nothing is written; an
+				// absent function or a drifted argument name answers PGRST202.
+				const { data, error } = await serviceClient.rpc(
+					"create_expense_recurrence",
+					recurrenceProbeArgs(),
+				);
+				expect(data).toBeNull();
+				expect(error).not.toBeNull();
+				expect(error?.code).toBe("42501");
+				expect(error?.message).toMatch(
+					/permission denied for function create_expense_recurrence|^Access denied$/,
+				);
+			});
+
+			it("generate_recurring_expenses: service_role reaches it and it returns a row count", async () => {
+				// This RUNS the generator, as the 05:15 UTC cron does: it inserts
+				// only occurrences already due, and the (recurrence_id,
+				// expense_date) unique index makes a second run add nothing. It is
+				// the cron's own work, never a row the cron would not write.
+				const { data, error } = await serviceClient.rpc(
+					"generate_recurring_expenses",
+				);
+				expect(error).toBeNull();
+				expect(typeof data).toBe("number");
+			});
+		},
+	);
+
+	// -----------------------------------------------------------------------
+	// 66.4 M11 POSITIVE CONTROL for the three storage-cleanup revokes above,
+	// for the same reason as RATE-02: PGRST202 (absent function, or drifted
+	// argument names) is in REVOKED_CODES. None of these calls writes: claim
+	// refuses p_limit 0 before it reads the queue, settle with no ids changes
+	// nothing, and the invoker carries no grant at all.
+	// -----------------------------------------------------------------------
+	describe.skipIf(rateLimitControlSkipReason)(
+		"66.4 positive control: the storage-cleanup functions exist and resolve",
+		() => {
+			let serviceClient: SupabaseClient;
+
+			beforeAll(() => {
+				serviceClient = createClient(SUPABASE_URL!, SERVICE_ROLE_KEY!, {
+					auth: { persistSession: false, autoRefreshToken: false },
+				});
+			});
+
+			it("claim_storage_object_deletions: service_role reaches the body (22023 on p_limit 0)", async () => {
+				const { data, error } = await serviceClient.rpc(
+					"claim_storage_object_deletions",
+					{ p_limit: 0 },
+				);
+				expect(data).toBeNull();
+				expect(error?.code).toBe("22023");
+			});
+
+			it("settle_storage_object_deletions: service_role reaches it with nothing to settle", async () => {
+				const { error } = await serviceClient.rpc(
+					"settle_storage_object_deletions",
+					{ p_done: [], p_failed: [], p_error: null },
+				);
+				expect(error).toBeNull();
+			});
+
+			it("invoke_storage_cleanup: resolves, and not even service_role may call it (42501)", async () => {
+				const { error } = await serviceClient.rpc("invoke_storage_cleanup");
+				expect(error?.code).toBe("42501");
 			});
 		},
 	);

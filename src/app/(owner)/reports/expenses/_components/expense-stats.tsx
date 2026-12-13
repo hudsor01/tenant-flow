@@ -16,11 +16,10 @@ import {
 import { formatCurrency } from "#lib/utils/currency";
 import type { ExpenseYearOverYear } from "#types/analytics";
 
-// There is no "Maintenance" tile: get_expense_summary's categories are vendor
-// names, and every expense is on a maintenance request
-// (expenses.maintenance_request_id is NOT NULL), so all of it is maintenance
-// spend and the tile could only restate Total Expenses (it read the category
-// named exactly "maintenance": a vendor of that name's spend, else $0).
+// There is no per-category tile: the breakdown below the row gives every
+// category's share of the year to date (66.4 S8), so a tile for one category
+// (it once read a "maintenance" category, which no longer exists) would only
+// repeat one of its chips.
 interface ExpenseStatsProps {
 	totalExpenses: number;
 	monthlyAvg: number;

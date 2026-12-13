@@ -21,7 +21,8 @@ import {
 import type { PropertyCreate } from "#lib/validation/properties";
 
 interface OnboardingStepPropertyProps {
-	onNext: () => void;
+	/** With the new property's id, for the next step's "Add its units". */
+	onNext: (propertyId?: string) => void;
 	onSkip: () => void;
 }
 
@@ -67,8 +68,8 @@ export function OnboardingStepProperty({
 		};
 
 		createProperty.mutate(propertyData, {
-			onSuccess: () => {
-				onNext();
+			onSuccess: (created) => {
+				onNext(created?.id);
 			},
 		});
 	};
