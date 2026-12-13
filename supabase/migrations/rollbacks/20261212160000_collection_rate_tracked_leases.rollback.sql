@@ -1,5 +1,6 @@
 -- Rollback of 20261212160000_collection_rate_tracked_leases.sql: restores
--- 20261203010229's body, which counts every active lease as scheduled.
+-- 20261203010229's body, which counts every active lease as scheduled, and
+-- its COMMENT ON FUNCTION verbatim.
 create or replace function public.get_collection_rate(p_user_id uuid, p_month date default null, p_today date default current_date)
 returns TABLE(scheduled numeric, collected numeric, rate numeric)
 language plpgsql
@@ -39,3 +40,6 @@ begin
   from sched, coll;
 end;
 $function$;
+
+comment on function public.get_collection_rate(uuid, date, date) is
+  'Owner-scoped collection-rate KPI source (LEDGER-08, D-08): scheduled (Sum rent_amount of leases active in p_month), collected (Sum receipts in p_month), rate = collected / scheduled as a percentage (0-100), honest 0 when scheduled = 0. Single integer->numeric cast on rent_amount; no cents. p_month defaults to the first of the owner month, from p_today bounded by owner_local_day (66.3.1 DATE-01). Guards p_user_id = auth.uid() (42501). authenticated-executable.';

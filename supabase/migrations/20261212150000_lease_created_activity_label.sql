@@ -78,4 +78,4 @@ update public.activity a
  where a.entity_type = 'lease'
    and a.title = 'Lease created'
    and a.description is null
-   and a.entity_id::text = l.id::text;
+   and a.entity_id = l.id;

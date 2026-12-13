@@ -38,27 +38,64 @@ function latestBody(name: string): string {
 	return body ?? "";
 }
 
-/** The trim-and-prefix rule: from the first js_trim to the prefix's end if. */
-function labelRule(body: string): string {
-	const start = body.indexOf("v_property := nullif(public.js_trim(v_property)");
-	const prefix = "v_unit := 'Unit ' || v_unit;";
-	const end = body.indexOf("end if;", body.indexOf(prefix));
-	expect(start).toBeGreaterThan(-1);
-	expect(end).toBeGreaterThan(start);
+/** Trimmed, non-empty, non-comment lines of a body. */
+function codeLines(body: string): string[] {
 	return body
-		.slice(start, end + "end if;".length)
 		.split("\n")
 		.map((line) => line.trim())
-		.filter((line) => line.length > 0 && !line.startsWith("--"))
-		.join("\n");
+		.filter((line) => line.length > 0 && !line.startsWith("--"));
+}
+
+/**
+ * The whole labeling rule, from the units/properties select to the
+ * coalesce fallback, in one canonical form:
+ * - the unit id is `<unit_id>` (`p_unit_id` in the helper, `new.unit_id` in
+ *   the trigger);
+ * - the result is `<label> := ...` (`return ...` in the helper,
+ *   `v_description := ...` in the trigger);
+ * - the helper's early return (`return a; end if; return b;`) is the
+ *   trigger's `if ... a; else b; end if;`, the same choice.
+ */
+function labelRule(body: string): string[] {
+	const lines = codeLines(body);
+	const start = lines.findIndex((line) =>
+		line.startsWith("select p.name, u.unit_number"),
+	);
+	expect(start).toBeGreaterThan(-1);
+	const fallback = lines.findIndex(
+		(line, i) => i > start && line.includes("coalesce("),
+	);
+	expect(fallback).toBeGreaterThan(start);
+	let rule = lines.slice(start, fallback + 1);
+	if (lines[fallback + 1] === "end if;") rule.push("end if;");
+	const last = rule.at(-1) ?? "";
+	if (last.startsWith("return ") && rule.at(-2) === "end if;") {
+		rule = [...rule.slice(0, -2), "else", last, "end if;"];
+	}
+	return rule.map((line) =>
+		line
+			.replace(/\b(p_unit_id|new\.unit_id)\b/g, "<unit_id>")
+			.replace(/^(return|v_description :=) /, "<label> := "),
+	);
 }
 
 describe("lease_activity_unit_label", () => {
 	const helper = latestBody("lease_activity_unit_label");
 	const lifecycle = latestBody("log_lease_lifecycle_activity");
 
-	it("trims and prefixes a unit exactly as log_lease_lifecycle_activity does", () => {
-		expect(labelRule(helper)).toBe(labelRule(lifecycle));
+	it("labels a unit exactly as log_lease_lifecycle_activity does", () => {
+		const rule = labelRule(helper);
+		expect(rule).toEqual(labelRule(lifecycle));
+		// Every step of the rule is inside the compared range.
+		expect(rule[0]).toBe("select p.name, u.unit_number");
+		expect(rule).toContain("left join properties p on p.id = u.property_id");
+		expect(rule).toContain("where u.id = <unit_id>;");
+		expect(rule).toContain("v_unit := 'Unit ' || v_unit;");
+		expect(rule.slice(-3)).toEqual([
+			"else",
+			"<label> := coalesce(v_property, v_unit);",
+			"end if;",
+		]);
 	});
 
 	it("joins property and unit with a middle dot, as the lifecycle rows do", () => {
@@ -85,10 +122,19 @@ describe("log_lease_created_activity", () => {
 		expect(body).not.toMatch(/'Lease created',\s*null/);
 	});
 
-	it("backfills only unlabeled 'Lease created' rows", () => {
+	it("backfills only unlabeled 'Lease created' rows, from their lease", () => {
 		const sql = migration("_lease_created_activity_label.sql");
-		expect(sql).toMatch(
-			/update public\.activity a[\s\S]*a\.title = 'Lease created'[\s\S]*a\.description is null/,
+		const update = /update public\.activity a\b[\s\S]*?;/.exec(sql)?.[0];
+		expect(update?.replace(/\s+/g, " ")).toBe(
+			[
+				"update public.activity a",
+				"set description = public.lease_activity_unit_label(l.unit_id)",
+				"from public.leases l",
+				"where a.entity_type = 'lease'",
+				"and a.title = 'Lease created'",
+				"and a.description is null",
+				"and a.entity_id = l.id;",
+			].join(" "),
 		);
 	});
 });
