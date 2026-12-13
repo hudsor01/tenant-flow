@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { RenewLeaseDialog } from "#components/leases/dialogs/renew-lease-dialog";
 import { TerminateLeaseDialog } from "#components/leases/dialogs/terminate-lease-dialog";
 import { DownloadSignedLeaseButton } from "#components/leases/download-signed-lease-button";
+import { MarkSignedOnPaperButton } from "#components/leases/mark-signed-on-paper-button";
 import { RentIncreaseNoticeDialog } from "#components/leases/rent-increase-notice-dialog";
 import { SendForSignatureButton } from "#components/leases/send-for-signature-button";
 import { SignLeaseButton } from "#components/leases/sign-lease-button";
@@ -152,6 +153,8 @@ export function LeaseHeader({
 				{isDraft && tenant && (
 					<SendForSignatureButton {...signatureButtonProps} />
 				)}
+				{/* After Send for Signature: e-signing stays the first path. */}
+				{isDraft && <MarkSignedOnPaperButton leaseId={lease.id} />}
 				{isPendingSignature && (
 					<>
 						<SignLeaseButton

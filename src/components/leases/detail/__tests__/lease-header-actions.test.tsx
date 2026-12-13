@@ -32,6 +32,9 @@ vi.mock("#components/leases/send-for-signature-button", () => ({
 vi.mock("#components/leases/sign-lease-button", () => ({
 	SignLeaseButton: () => null,
 }));
+vi.mock("#components/leases/mark-signed-on-paper-button", () => ({
+	MarkSignedOnPaperButton: () => <button type="button">Signed on paper</button>,
+}));
 
 const ACTIVE_LEASE: Lease = {
 	...DEFAULT_LEASE,
@@ -179,5 +182,19 @@ describe("the lease header's Renew and Terminate actions", () => {
 		// Radix's delayed return-focus to the removed trigger must not win.
 		await new Promise((resolve) => setTimeout(resolve, 10));
 		expect(document.activeElement).toBe(heading);
+	});
+
+	it("offers Signed on paper on a draft only", () => {
+		const { rerender } = render(
+			header({ ...ACTIVE_LEASE, lease_status: "draft" }),
+		);
+		expect(
+			screen.getByRole("button", { name: "Signed on paper" }),
+		).toBeInTheDocument();
+
+		rerender(header(ACTIVE_LEASE));
+		expect(
+			screen.queryByRole("button", { name: "Signed on paper" }),
+		).toBeNull();
 	});
 });

@@ -41,6 +41,34 @@ export function useCreateLeaseMutation() {
 }
 
 /**
+ * Marks a draft lease signed outside TenantFlow: its status becomes active,
+ * the same write the edit form's Status field makes, behind one button with
+ * a confirm step (dashboard audit 2026-12-12). No signature is recorded, so
+ * `*_signed_at` stay null and "active" still does not imply e-signed.
+ */
+export function useMarkSignedOnPaperMutation() {
+	const queryClient = useQueryClient();
+
+	return useMutation({
+		...leaseMutations.update(),
+		...createMutationCallbacks<Lease, { id: string; data: LeaseUpdateInput }>(
+			queryClient,
+			{
+				invalidate: ({ id }) => [
+					leaseQueries.lists(),
+					leaseQueries.detail(id).queryKey,
+					tenantQueries.lists(),
+					unitQueries.all(),
+					ownerDashboardKeys.all,
+				],
+				successMessage: "Lease marked as signed",
+				errorContext: "Mark lease as signed",
+			},
+		),
+	});
+}
+
+/**
  * Update lease mutation
  */
 export function useUpdateLeaseMutation() {
