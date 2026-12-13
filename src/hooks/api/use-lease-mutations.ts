@@ -61,7 +61,8 @@ export function useMarkSignedOnPaperMutation() {
 					unitQueries.all(),
 					ownerDashboardKeys.all,
 				],
-				successMessage: "Lease marked as signed",
+				// No toast: the button's dialog states the result and offers the
+				// signed-copy upload in its place.
 				errorContext: "Mark lease as signed",
 			},
 		),

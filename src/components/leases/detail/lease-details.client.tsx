@@ -9,6 +9,7 @@ import {
 	DollarSign,
 } from "lucide-react";
 import { DocumentsSection } from "#components/documents/documents-section";
+import { SIGNED_COPY_UPLOAD_ID } from "#components/leases/mark-signed-on-paper-button";
 import { LedgerTab } from "#components/ledger/ledger-tab";
 import { Card, CardContent } from "#components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "#components/ui/tabs";
@@ -246,7 +247,11 @@ export function LeaseDetails({ id }: LeaseDetailsProps) {
 				<LeaseSidebar lease={lease} unit={unit} />
 			</div>
 
-			<DocumentsSection entityType="lease" entityId={lease.id} />
+			<DocumentsSection
+				entityType="lease"
+				entityId={lease.id}
+				uploadButtonId={SIGNED_COPY_UPLOAD_ID}
+			/>
 		</div>
 	);
 }

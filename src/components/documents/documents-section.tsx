@@ -89,6 +89,12 @@ interface DocumentsSectionProps {
 	 * cycle 4).
 	 */
 	autoFocusUpload?: boolean;
+	/**
+	 * An id for the Upload button, so a control elsewhere on the page can
+	 * start an upload here (the lease header's "Signed on paper" offers the
+	 * signed copy; dashboard audit 2026-12-12).
+	 */
+	uploadButtonId?: string;
 }
 
 // Human-readable labels for each entity type. Drives the
@@ -140,6 +146,7 @@ export function DocumentsSection({
 	title = "Documents",
 	embedded = false,
 	autoFocusUpload = false,
+	uploadButtonId,
 }: DocumentsSectionProps) {
 	const queryClient = useQueryClient();
 	const headingId = useId();
@@ -379,6 +386,7 @@ export function DocumentsSection({
 			</Select>
 			<Button
 				ref={uploadButtonRef}
+				id={uploadButtonId}
 				size="sm"
 				variant="outline"
 				onClick={() => fileInputRef.current?.click()}

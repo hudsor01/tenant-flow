@@ -15,7 +15,10 @@ vi.mock("#hooks/api/use-lease-mutations", () => ({
 	useMarkSignedOnPaperMutation: () => mutation,
 }));
 
-import { MarkSignedOnPaperButton } from "../mark-signed-on-paper-button";
+import {
+	MarkSignedOnPaperButton,
+	SIGNED_COPY_UPLOAD_ID,
+} from "../mark-signed-on-paper-button";
 
 describe("MarkSignedOnPaperButton", () => {
 	beforeEach(() => {
@@ -39,6 +42,56 @@ describe("MarkSignedOnPaperButton", () => {
 			id: "lease-1",
 			data: { lease_status: "active" },
 		});
+		expect(
+			await screen.findByRole("alertdialog", {
+				name: "Lease marked as signed",
+			}),
+		).toBeInTheDocument();
+	});
+
+	it("offers the signed copy's upload after the save, through the page's Upload button", async () => {
+		const upload = vi.fn();
+		const user = userEvent.setup();
+		render(
+			<>
+				<button type="button" id={SIGNED_COPY_UPLOAD_ID} onClick={upload}>
+					Upload
+				</button>
+				<MarkSignedOnPaperButton leaseId="lease-1" />
+			</>,
+		);
+
+		await user.click(screen.getByRole("button", { name: "Signed on paper" }));
+		await user.click(
+			await screen.findByRole("button", { name: "Mark as signed" }),
+		);
+		await user.click(
+			await screen.findByRole("button", { name: "Upload signed copy" }),
+		);
+
+		expect(upload).toHaveBeenCalledTimes(1);
+		await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+	});
+
+	it("lets the upload wait: Not now closes without opening it", async () => {
+		const upload = vi.fn();
+		const user = userEvent.setup();
+		render(
+			<>
+				<button type="button" id={SIGNED_COPY_UPLOAD_ID} onClick={upload}>
+					Upload
+				</button>
+				<MarkSignedOnPaperButton leaseId="lease-1" />
+			</>,
+		);
+
+		await user.click(screen.getByRole("button", { name: "Signed on paper" }));
+		await user.click(
+			await screen.findByRole("button", { name: "Mark as signed" }),
+		);
+		await user.click(await screen.findByRole("button", { name: "Not now" }));
+
+		expect(upload).not.toHaveBeenCalled();
 		await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
 	});
 
