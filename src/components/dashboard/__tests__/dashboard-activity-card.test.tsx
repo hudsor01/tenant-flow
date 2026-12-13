@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
 import type { ActivityItem } from "#types/activity";
-import { collapseActivity } from "../activity-feed";
+import { activityHref, collapseActivity } from "../activity-feed";
 import { DashboardActivityCard } from "../dashboard-activity-card";
 
 const { mockUseDashboardActivity } = vi.hoisted(() => ({
@@ -80,23 +80,35 @@ describe("DashboardActivityCard", () => {
 		expect(screen.getByText("Today, 9:05 AM")).toBeInTheDocument();
 	});
 
-	it("renders activity rows with NO unread dot, chevron, or mark-read control (ACT-02 asymmetry)", () => {
+	it("links each row to the record it names, with no unread dot or read control", () => {
 		mockUseDashboardActivity.mockReturnValue({
-			data: [makeActivity({ id: "a-1" })],
+			data: [makeActivity({ id: "a-1", entityId: "lease-1" })],
 			isLoading: false,
 		});
 
 		const { container } = render(<DashboardActivityCard />);
 
-		// No deep-link chevron (notification rows have it; activity rows do not).
-		expect(container.querySelector("svg.lucide-chevron-right")).toBeNull();
-		// No unread dot (notification unread signal = bg-primary rounded-full dot).
-		expect(container.querySelector(".bg-primary.rounded-full")).toBeNull();
-		// No mark-read affordance and no navigational link — pure audit trail.
+		// The 2026-12-12 audit reversed ACT-02's link-less rows.
 		const row = screen.getByRole("listitem");
+		expect(within(row).getByRole("link")).toHaveAttribute(
+			"href",
+			"/leases/lease-1",
+		);
+		// Still no notification affordances: no unread dot, no mark-read.
+		expect(container.querySelector(".bg-primary.rounded-full")).toBeNull();
 		expect(within(row).queryByRole("button")).toBeNull();
-		expect(screen.queryByRole("link")).toBeNull();
 		expect(screen.queryByText(/mark/i)).toBeNull();
+	});
+
+	it("leaves a row with no page as plain text", () => {
+		mockUseDashboardActivity.mockReturnValue({
+			data: [makeActivity({ id: "a-1", entityType: "payment" })],
+			isLoading: false,
+		});
+
+		render(<DashboardActivityCard />);
+
+		expect(within(screen.getByRole("listitem")).queryByRole("link")).toBeNull();
 	});
 
 	it("renders the Empty compound with 'No activity yet' when there is no activity", () => {
@@ -153,5 +165,26 @@ describe("collapseActivity", () => {
 			created("1", "lease-a"),
 		];
 		expect(collapseActivity(feed).map((row) => row.id)).toEqual(["3", "2"]);
+	});
+});
+
+describe("activityHref", () => {
+	const row = (entityType: string, entityId = "id-1") =>
+		makeActivity({ id: "a", entityType, entityId });
+
+	it.each([
+		["property", "/properties/id-1"],
+		["lease", "/leases/id-1"],
+		["maintenance_request", "/maintenance/id-1"],
+		["maintenance", "/maintenance/id-1"],
+		["tenant", "/tenants/id-1"],
+		["document", "/documents/vault"],
+	])("sends a %s row to %s", (type, href) => {
+		expect(activityHref(row(type))).toBe(href);
+	});
+
+	it("has no link for an unknown type or a missing id", () => {
+		expect(activityHref(row("payment"))).toBeNull();
+		expect(activityHref(row("lease", ""))).toBeNull();
 	});
 });

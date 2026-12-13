@@ -21,3 +21,29 @@ export function collapseActivity(
 	}
 	return rows;
 }
+
+/**
+ * Where an activity row leads: the record it names (dashboard audit
+ * 2026-12-12 reversed ACT-02's link-less rows, by the owner's decision). A
+ * document has no page of its own, so its row opens the document vault. An
+ * entity type with no page, or a row with no entity id, has no link.
+ */
+export function activityHref(item: ActivityItem): string | null {
+	if (!item.entityId) return null;
+	const id = encodeURIComponent(item.entityId);
+	switch (item.entityType) {
+		case "property":
+			return `/properties/${id}`;
+		case "lease":
+			return `/leases/${id}`;
+		case "maintenance":
+		case "maintenance_request":
+			return `/maintenance/${id}`;
+		case "tenant":
+			return `/tenants/${id}`;
+		case "document":
+			return "/documents/vault";
+		default:
+			return null;
+	}
+}
