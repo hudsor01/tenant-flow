@@ -147,6 +147,24 @@ describe("OccupancyDonutChart", () => {
 		expect(Number(pie.getAttribute("data-stroke-width"))).toBeGreaterThan(0);
 	});
 
+	it.each([
+		["a full", { occupied: 5, vacant: 0, total: 5 }, "Occupied"],
+		["an empty", { occupied: 0, vacant: 4, total: 4 }, "Vacant"],
+	])(
+		"draws %s ring as one wedge with no outline, so no seam crosses it",
+		async (_name, units, only) => {
+			render(<OccupancyDonutChart units={units} />);
+			const pie = await screen.findByTestId("pie");
+			const names = (
+				JSON.parse(pie.getAttribute("data-data") ?? "[]") as {
+					name: string;
+				}[]
+			).map(({ name }) => name);
+			expect(names).toEqual([only]);
+			expect(pie.getAttribute("data-stroke-width")).toBe("0");
+		},
+	);
+
 	// The ChartContainer around the donut hides Recharts' default sector stroke
 	// with a class rule, and a class rule beats the SVG stroke attribute, so it
 	// must not reach a sector whose stroke is the card token: Recharts copies

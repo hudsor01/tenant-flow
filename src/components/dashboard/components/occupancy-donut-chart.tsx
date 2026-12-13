@@ -88,6 +88,10 @@ export function OccupancyDonutChart({ units }: OccupancyDonutChartProps) {
 
 	const occupancyPercent = Math.round((units.occupied / units.total) * 100);
 	const ariaLabel = `Occupancy donut: ${occupancyPercent} percent occupied (${units.occupied} of ${formatCount(units.total, "unit")})`;
+	// Only the wedges with units: a zero wedge and the card-color outline drew
+	// a white seam across a 100% (or 0%) ring at three o'clock, the one full
+	// wedge's start and end edges meeting there (dashboard visual QA
+	// 2026-12-13). The outline separates two wedges; a ring of one has none.
 	const pieData = [
 		{
 			name: UNIT_STATUS_LABELS.occupied,
@@ -99,7 +103,8 @@ export function OccupancyDonutChart({ units }: OccupancyDonutChartProps) {
 			value: units.vacant,
 			fill: "var(--color-info-text)",
 		},
-	];
+	].filter((wedge) => wedge.value > 0);
+	const wedgeOutline = pieData.length > 1 ? 2 : 0;
 
 	return (
 		<Card className="@4xl/dashboard:col-span-1">
@@ -121,7 +126,7 @@ export function OccupancyDonutChart({ units }: OccupancyDonutChartProps) {
 								innerRadius={50}
 								outerRadius={80}
 								stroke="var(--color-card)"
-								strokeWidth={2}
+								strokeWidth={wedgeOutline}
 								isAnimationActive={!reducedMotion}
 								animationDuration={800}
 								animationEasing="ease-out"
