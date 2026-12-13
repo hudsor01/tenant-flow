@@ -32,8 +32,11 @@ vi.mock("#components/leases/send-for-signature-button", () => ({
 vi.mock("#components/leases/sign-lease-button", () => ({
 	SignLeaseButton: () => null,
 }));
-vi.mock("#components/leases/mark-signed-on-paper-button", () => ({
-	MarkSignedOnPaperButton: () => <button type="button">Signed on paper</button>,
+vi.mock("#hooks/api/use-lease-mutations", () => ({
+	useMarkSignedOnPaperMutation: () => ({
+		mutateAsync: vi.fn(),
+		isPending: false,
+	}),
 }));
 
 const ACTIVE_LEASE: Lease = {
@@ -52,6 +55,7 @@ function header(lease: Lease) {
 			unitName="4B"
 			onCancelSignature={async () => undefined}
 			isCancelling={false}
+			onUploadSignedCopy={() => undefined}
 		/>
 	);
 }

@@ -8,8 +8,11 @@ import {
 	CreditCard,
 	DollarSign,
 } from "lucide-react";
-import { DocumentsSection } from "#components/documents/documents-section";
-import { SIGNED_COPY_UPLOAD_ID } from "#components/leases/mark-signed-on-paper-button";
+import { useRef } from "react";
+import {
+	DocumentsSection,
+	type DocumentsSectionHandle,
+} from "#components/documents/documents-section";
 import { LedgerTab } from "#components/ledger/ledger-tab";
 import { Card, CardContent } from "#components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "#components/ui/tabs";
@@ -69,6 +72,8 @@ export function LeaseDetails({ id }: LeaseDetailsProps) {
 	const ledger = useQuery({ ...ledgerOptions, enabled: ledgerEnabled });
 
 	const cancelSignature = useCancelSignatureRequestMutation();
+	// The header's "Upload signed copy" opens this page's Documents picker.
+	const documentsRef = useRef<DocumentsSectionHandle>(null);
 
 	if (isLoading) {
 		return <LeaseDetailsSkeleton />;
@@ -127,6 +132,7 @@ export function LeaseDetails({ id }: LeaseDetailsProps) {
 				propertyAddress={propertyAddress(unit)}
 				onCancelSignature={handleCancelSignature}
 				isCancelling={cancelSignature.isPending}
+				onUploadSignedCopy={() => documentsRef.current?.openFilePicker()}
 			/>
 
 			{/* Main content grid. Its columns step on the page's own width, not
@@ -247,10 +253,12 @@ export function LeaseDetails({ id }: LeaseDetailsProps) {
 				<LeaseSidebar lease={lease} unit={unit} />
 			</div>
 
+			{/* Filed as Lease by default: the signed copy is the usual upload. */}
 			<DocumentsSection
+				ref={documentsRef}
 				entityType="lease"
 				entityId={lease.id}
-				uploadButtonId={SIGNED_COPY_UPLOAD_ID}
+				defaultCategory="lease"
 			/>
 		</div>
 	);

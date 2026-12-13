@@ -14,15 +14,6 @@ import { AlertCircle, UserPlus } from "lucide-react";
  */
 import { useEffect, useRef, useState } from "react";
 import {
-	Combobox,
-	ComboboxAnchor,
-	ComboboxContent,
-	ComboboxEmpty,
-	ComboboxInput,
-	ComboboxItem,
-	ComboboxTrigger,
-} from "#components/ui/combobox";
-import {
 	Empty,
 	EmptyDescription,
 	EmptyHeader,
@@ -34,9 +25,10 @@ import { Skeleton } from "#components/ui/skeleton";
 import { propertyQueries } from "#hooks/api/query-keys/property-keys";
 import { tenantQueries } from "#hooks/api/query-keys/tenant-keys";
 import { unitQueries } from "#hooks/api/query-keys/unit-keys";
-import { formatUnitLabel } from "#lib/formatters/unit-label";
-import { formatCurrency } from "#lib/utils/currency";
+import { formatUnitName } from "#lib/formatters/unit-label";
+import { formatLeaseMoney } from "#lib/utils/currency";
 import type { SelectionStepData } from "#lib/validation/lease-wizard.schemas";
+import { SelectionCombobox } from "./selection-combobox";
 import { InlineTenantCreate, TenantModeToggle } from "./selection-step-filters";
 
 interface SelectionStepProps {
@@ -57,22 +49,19 @@ const propertyLabel = (p: {
 	city: string;
 }) => `${p.name} - ${p.address_line1}, ${p.city}`;
 /**
- * A unit as the rest of the app names it ("Unit A", "Main House";
- * formatUnitLabel), with its rent, so two similar units are told apart before
- * they are picked (dashboard audit 2026-12-12: the list read "A", "B", "C").
- * The label is the combobox's value, so it stays unique: unit numbers are
- * unique per property.
+ * A unit as the rest of the app names it ("Unit A", "Main House", "Unnamed
+ * unit"; formatUnitName), with its rent, so two similar units are told apart
+ * before they are picked (dashboard audit 2026-12-12: the list read "A", "B",
+ * "C"). Labels can still repeat ("A" and "Unit A" both read "Unit A"), so the
+ * picker chooses by id (SelectionCombobox), never by label.
  */
 const unitLabel = (u: {
 	unit_number: string | null;
 	rent_amount?: number | null;
 }) => {
-	const name = formatUnitLabel(u.unit_number) ?? "Main Unit";
+	const name = formatUnitName(u.unit_number);
 	return u.rent_amount
-		? `${name} · ${formatCurrency(u.rent_amount, {
-				minimumFractionDigits: 0,
-				maximumFractionDigits: 0,
-			})}/mo`
+		? `${name} · ${formatLeaseMoney(u.rent_amount)}/mo`
 		: name;
 };
 const tenantLabel = (t: {
@@ -80,33 +69,6 @@ const tenantLabel = (t: {
 	last_name: string | null;
 	email: string | null;
 }) => `${t.first_name ?? ""} ${t.last_name ?? ""} (${t.email ?? ""})`.trim();
-
-/** The id of the option a chosen label names. */
-function idForLabel<T extends { id: string }>(
-	options: readonly T[] | undefined,
-	label: (option: T) => string,
-	chosen: string,
-): string | undefined {
-	return options?.find((option) => label(option) === chosen)?.id;
-}
-
-/**
- * Dice UI's combobox is built for a value that is its own label: it filters
- * by the value, fills the input with the chosen item's label, and seeds the
- * input from `defaultValue`. With uuid values, typing "Maple" fuzzy-matched
- * letters in ids and dropped Maple Court, and a value the wizard was seeded
- * with (`?property=&unit=&tenant=` from the add-tenant flow) showed an empty
- * input, since only a clicked item sets the input's text (QA 2026-11-29 F24).
- * So each item's value is its label, a choice maps back to its id, and a
- * selection already made seeds `defaultValue`: each combobox mounts only once
- * its options load, so the label is known on its first render.
- */
-function seededLabel<T>(
-	selected: T | undefined,
-	label: (option: T) => string,
-): { defaultValue?: string } {
-	return selected ? { defaultValue: label(selected) } : {};
-}
 
 export function SelectionStep({
 	data,
@@ -134,9 +96,7 @@ export function SelectionStep({
 		error: tenantsError,
 	} = useQuery(tenantQueries.listForLease());
 
-	const selectedProperty = properties?.find((p) => p.id === data.property_id);
 	const selectedUnit = units?.find((u) => u.id === data.unit_id);
-	const selectedTenant = tenants?.find((t) => t.id === data.primary_tenant_id);
 	// A unit the wizard was seeded with prefills the rent once its options
 	// load, as a chosen one does, unless a rent is already entered (QA
 	// 2026-11-29 F25: only a hand-picked unit prefilled).
@@ -188,35 +148,19 @@ export function SelectionStep({
 							Failed to load properties. Please try again.
 						</div>
 					) : (
-						<Combobox
-							{...seededLabel(selectedProperty, propertyLabel)}
-							onValueChange={(chosen) => {
-								const id = idForLabel(properties, propertyLabel, chosen);
-								if (id) handlePropertyChange(id);
-							}}
-						>
-							<ComboboxAnchor>
-								<ComboboxInput
-									id="property"
-									aria-labelledby="property-label"
-									aria-invalid={Boolean(errors?.property_id)}
-									placeholder="Search properties..."
-									autoFocus
-								/>
-								<ComboboxTrigger aria-label="Show properties" />
-							</ComboboxAnchor>
-							<ComboboxContent aria-labelledby="property-label">
-								<ComboboxEmpty>No properties found</ComboboxEmpty>
-								{(properties ?? []).map((property) => (
-									<ComboboxItem
-										key={property.id}
-										value={propertyLabel(property)}
-									>
-										{propertyLabel(property)}
-									</ComboboxItem>
-								))}
-							</ComboboxContent>
-						</Combobox>
+						<SelectionCombobox
+							options={properties ?? []}
+							label={propertyLabel}
+							selectedId={data.property_id}
+							onSelect={handlePropertyChange}
+							inputId="property"
+							labelId="property-label"
+							placeholder="Search properties..."
+							triggerLabel="Show properties"
+							emptyText="No properties found"
+							invalid={Boolean(errors?.property_id)}
+							autoFocus
+						/>
 					)}
 					{errors?.property_id ? (
 						<FieldError>{errors.property_id}</FieldError>
@@ -248,34 +192,21 @@ export function SelectionStep({
 					) : (
 						// E-01: open the list when the input takes focus, not only from the
 						// chevron. The property combobox does not: it autofocuses on load.
-						<Combobox
+						<SelectionCombobox
 							// A new property's units start unchosen.
 							key={data.property_id ?? "none"}
-							{...seededLabel(selectedUnit, unitLabel)}
-							onValueChange={(chosen) => {
-								const id = idForLabel(units, unitLabel, chosen);
-								if (id) handleUnitChange(id);
-							}}
+							options={units ?? []}
+							label={unitLabel}
+							selectedId={data.unit_id}
+							onSelect={handleUnitChange}
+							inputId="unit"
+							labelId="unit-label"
+							placeholder="Search units..."
+							triggerLabel="Show units"
+							emptyText="No units found"
+							invalid={Boolean(errors?.unit_id)}
 							openOnFocus
-						>
-							<ComboboxAnchor>
-								<ComboboxInput
-									id="unit"
-									aria-labelledby="unit-label"
-									aria-invalid={Boolean(errors?.unit_id)}
-									placeholder="Search units..."
-								/>
-								<ComboboxTrigger aria-label="Show units" />
-							</ComboboxAnchor>
-							<ComboboxContent aria-labelledby="unit-label">
-								<ComboboxEmpty>No units found</ComboboxEmpty>
-								{(units ?? []).map((unit) => (
-									<ComboboxItem key={unit.id} value={unitLabel(unit)}>
-										{unitLabel(unit)}
-									</ComboboxItem>
-								))}
-							</ComboboxContent>
-						</Combobox>
+						/>
 					)}
 					{errors?.unit_id ? <FieldError>{errors.unit_id}</FieldError> : null}
 				</Field>
@@ -320,32 +251,19 @@ export function SelectionStep({
 							</EmptyHeader>
 						</Empty>
 					) : (
-						<Combobox
-							{...seededLabel(selectedTenant, tenantLabel)}
-							onValueChange={(chosen) => {
-								const id = idForLabel(tenants, tenantLabel, chosen);
-								if (id) handleTenantChange(id);
-							}}
+						<SelectionCombobox
+							options={tenants ?? []}
+							label={tenantLabel}
+							selectedId={data.primary_tenant_id}
+							onSelect={handleTenantChange}
+							inputId="tenant"
+							labelId="tenant-label"
+							placeholder="Search tenants..."
+							triggerLabel="Show tenants"
+							emptyText="No tenants found"
+							invalid={Boolean(errors?.primary_tenant_id)}
 							openOnFocus
-						>
-							<ComboboxAnchor>
-								<ComboboxInput
-									id="tenant"
-									aria-labelledby="tenant-label"
-									aria-invalid={Boolean(errors?.primary_tenant_id)}
-									placeholder="Search tenants..."
-								/>
-								<ComboboxTrigger aria-label="Show tenants" />
-							</ComboboxAnchor>
-							<ComboboxContent aria-labelledby="tenant-label">
-								<ComboboxEmpty>No tenants found</ComboboxEmpty>
-								{(tenants ?? []).map((tenant) => (
-									<ComboboxItem key={tenant.id} value={tenantLabel(tenant)}>
-										{tenantLabel(tenant)}
-									</ComboboxItem>
-								))}
-							</ComboboxContent>
-						</Combobox>
+						/>
 					)}
 					{errors?.primary_tenant_id ? (
 						<FieldError>{errors.primary_tenant_id}</FieldError>

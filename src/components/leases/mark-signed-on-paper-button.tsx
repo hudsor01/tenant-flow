@@ -19,16 +19,40 @@ import { createLogger } from "#lib/frontend-logger";
 
 const logger = createLogger({ component: "MarkSignedOnPaperButton" });
 
-/** The lease page's Documents Upload button, which "Upload signed copy" opens. */
-export const SIGNED_COPY_UPLOAD_ID = "lease-documents-upload";
+interface MarkSignedOnPaperButtonProps {
+	leaseId: string;
+	/**
+	 * Whether the trigger shows: on a draft only. The dialog stays mounted
+	 * without it, so the step after the save survives the refetch that makes
+	 * the lease active and removes the trigger.
+	 */
+	showTrigger: boolean;
+	/**
+	 * Opens the lease page's file picker for the signed copy. Called inside
+	 * the click on "Upload signed copy", so the browser lets the picker open.
+	 */
+	onUploadSignedCopy: () => void;
+	/** Where focus goes once the dialog closes over a trigger that is gone. */
+	onFocusAfterClose: () => void;
+}
 
 /**
  * "Signed on paper" for a draft lease (dashboard audit 2026-12-12): an owner
  * whose tenant signed a paper lease had to find the Status field in the edit
  * form to make it active. E-signing stays the first action on a draft (Send
  * for Signature sits before this); this is the plain path for the paper copy.
+ *
+ * The host keeps it mounted whatever the lease's status and passes
+ * `showTrigger`: the save makes the lease active, the detail refetches, and
+ * a button mounted on drafts only took its "Lease marked as signed" step
+ * away with it.
  */
-export function MarkSignedOnPaperButton({ leaseId }: { leaseId: string }) {
+export function MarkSignedOnPaperButton({
+	leaseId,
+	showTrigger,
+	onUploadSignedCopy,
+	onFocusAfterClose,
+}: MarkSignedOnPaperButtonProps) {
 	const [open, setOpen] = useState(false);
 	// After the save the dialog offers the signed copy's upload, optional.
 	const [done, setDone] = useState(false);
@@ -41,16 +65,13 @@ export function MarkSignedOnPaperButton({ leaseId }: { leaseId: string }) {
 
 	const uploadSignedCopy = () => {
 		// In the click's own task, so the file picker may open.
-		document.getElementById(SIGNED_COPY_UPLOAD_ID)?.click();
+		onUploadSignedCopy();
 		onOpenChange(false);
 	};
 
 	const confirm = async () => {
 		try {
-			await mutation.mutateAsync({
-				id: leaseId,
-				data: { lease_status: "active" },
-			});
+			await mutation.mutateAsync(leaseId);
 			setDone(true);
 		} catch (error) {
 			// createMutationCallbacks' onError fires the one sanitized toast.
@@ -62,13 +83,23 @@ export function MarkSignedOnPaperButton({ leaseId }: { leaseId: string }) {
 
 	return (
 		<AlertDialog open={open} onOpenChange={onOpenChange}>
-			<AlertDialogTrigger asChild>
-				<Button variant="outline" size="sm">
-					<FilePenLine className="size-4" aria-hidden="true" />
-					Signed on paper
-				</Button>
-			</AlertDialogTrigger>
-			<AlertDialogContent>
+			{showTrigger && (
+				<AlertDialogTrigger asChild>
+					<Button variant="outline" size="sm">
+						<FilePenLine className="size-4" aria-hidden="true" />
+						Signed on paper
+					</Button>
+				</AlertDialogTrigger>
+			)}
+			<AlertDialogContent
+				// Once the lease is active its trigger is gone, and focus would
+				// drop to <body>: the host names where it goes instead.
+				onCloseAutoFocus={(event) => {
+					if (showTrigger) return;
+					event.preventDefault();
+					onFocusAfterClose();
+				}}
+			>
 				{done ? (
 					<>
 						<AlertDialogHeader>
@@ -96,8 +127,8 @@ export function MarkSignedOnPaperButton({ leaseId }: { leaseId: string }) {
 							<AlertDialogTitle>Mark this lease as signed?</AlertDialogTitle>
 							<AlertDialogDescription className="mb-0">
 								Use this when you and the tenant signed the lease outside
-								TenantFlow. It becomes Active, and its rent counts from its
-								start date. TenantFlow records no signatures for it.
+								TenantFlow. It becomes Active and counts toward your scheduled
+								rent. TenantFlow records no signatures for it.
 							</AlertDialogDescription>
 						</AlertDialogHeader>
 						<AlertDialogFooter>

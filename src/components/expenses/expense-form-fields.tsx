@@ -21,7 +21,7 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "#components/ui/select";
-import { formatUnitLabel } from "#lib/formatters/unit-label";
+import { formatUnitName } from "#lib/formatters/unit-label";
 import { DateField } from "#lib/forms/fields/date-field";
 import { IconInputField } from "#lib/forms/fields/icon-input-field";
 import { SelectField } from "#lib/forms/fields/select-field";
@@ -202,7 +202,7 @@ export function ExpenseUnitSelect({
 		{ value: WHOLE_PROPERTY, label: "Whole property" },
 		...units.map((unit) => ({
 			value: unit.id,
-			label: formatUnitLabel(unit.unit_number) ?? "Unnamed unit",
+			label: formatUnitName(unit.unit_number),
 		})),
 	];
 	return (

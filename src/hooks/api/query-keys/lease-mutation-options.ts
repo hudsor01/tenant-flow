@@ -121,6 +121,38 @@ export const leaseMutations = {
 			},
 		}),
 
+	/**
+	 * Activates a draft lease signed outside TenantFlow (dashboard audit
+	 * 2026-12-12). Only a draft: a stale tab must not flip a lease already sent
+	 * for signature (its tenant may be signing) or ended. A lease that is no
+	 * longer a draft (another tab sent it for signature, activated or deleted
+	 * it) matches no row, and the save fails with copy the one sanitized toast
+	 * shows as written (handleMutationError), never a silent success.
+	 */
+	markSignedOnPaper: () =>
+		mutationOptions({
+			mutationKey: mutationKeys.leases.markSignedOnPaper,
+			mutationFn: async (id: string): Promise<Lease> => {
+				const supabase = createClient();
+				const { data: updated, error } = await supabase
+					.from("leases")
+					.update({ lease_status: "active" })
+					.eq("id", id)
+					.eq("lease_status", "draft")
+					.select()
+					.maybeSingle();
+
+				if (error) handlePostgrestError(error, "leases");
+				if (!updated) {
+					throw new Error(
+						"This lease is no longer a draft, so it can't be marked as signed. Refresh the page to see its status.",
+					);
+				}
+
+				return updated;
+			},
+		}),
+
 	terminate: () =>
 		mutationOptions({
 			mutationKey: mutationKeys.leases.terminate,

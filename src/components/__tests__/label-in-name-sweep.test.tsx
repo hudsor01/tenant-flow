@@ -132,6 +132,7 @@ describe("WCAG 2.5.3 label in name (66.2-39 sweep 2)", () => {
 				tenant={null}
 				onCancelSignature={async () => undefined}
 				isCancelling={false}
+				onUploadSignedCopy={() => undefined}
 			/>,
 			1,
 		);

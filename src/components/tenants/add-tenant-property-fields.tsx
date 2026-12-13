@@ -9,7 +9,7 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "#components/ui/select";
-import { formatUnitLabel } from "#lib/formatters/unit-label";
+import { formatUnitName } from "#lib/formatters/unit-label";
 import { withForm } from "#lib/forms/form-hook";
 import type { Property, Unit } from "#types/core";
 import { addTenantFormOptions } from "./add-tenant-form-options";
@@ -101,7 +101,7 @@ export const AddTenantPropertyFields = withForm({
 								placeholder="Select a unit"
 								options={availableUnits.map((unit) => ({
 									value: unit.id,
-									label: formatUnitLabel(unit.unit_number) ?? "Unnamed unit",
+									label: formatUnitName(unit.unit_number),
 								}))}
 							/>
 						)}

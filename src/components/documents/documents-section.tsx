@@ -3,9 +3,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, FileText, Loader2, Plus } from "lucide-react";
 import {
+	type Ref,
 	useCallback,
 	useEffect,
 	useId,
+	useImperativeHandle,
 	useMemo,
 	useRef,
 	useState,
@@ -90,11 +92,21 @@ interface DocumentsSectionProps {
 	 */
 	autoFocusUpload?: boolean;
 	/**
-	 * An id for the Upload button, so a control elsewhere on the page can
-	 * start an upload here (the lease header's "Signed on paper" offers the
-	 * signed copy; dashboard audit 2026-12-12).
+	 * For a control elsewhere on the page that starts an upload here (the
+	 * lease header's "Signed on paper" offers the signed copy; dashboard audit
+	 * 2026-12-12).
 	 */
-	uploadButtonId?: string;
+	ref?: Ref<DocumentsSectionHandle>;
+}
+
+/** What a host may do with the section from outside it (`ref`). */
+export interface DocumentsSectionHandle {
+	/**
+	 * Opens the file picker, as the Upload button does. Call it inside the
+	 * user's own click handler: a browser opens a picker only with user
+	 * activation.
+	 */
+	openFilePicker: () => void;
 }
 
 // Human-readable labels for each entity type. Drives the
@@ -146,7 +158,7 @@ export function DocumentsSection({
 	title = "Documents",
 	embedded = false,
 	autoFocusUpload = false,
-	uploadButtonId,
+	ref,
 }: DocumentsSectionProps) {
 	const queryClient = useQueryClient();
 	const headingId = useId();
@@ -157,6 +169,11 @@ export function DocumentsSection({
 	useEffect(() => {
 		if (initialAutoFocus.current) uploadButtonRef.current?.focus();
 	}, []);
+	useImperativeHandle(
+		ref,
+		() => ({ openFilePicker: () => fileInputRef.current?.click() }),
+		[],
+	);
 	const [openId, setOpenId] = useState<string | null>(null);
 	const [deletingIds, setDeletingIds] = useState<Set<string>>(() => new Set());
 	// DASH-10: document deletion (DB row + storage blob) is irreversible — gate
@@ -386,7 +403,6 @@ export function DocumentsSection({
 			</Select>
 			<Button
 				ref={uploadButtonRef}
-				id={uploadButtonId}
 				size="sm"
 				variant="outline"
 				onClick={() => fileInputRef.current?.click()}

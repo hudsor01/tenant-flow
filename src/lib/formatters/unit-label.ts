@@ -15,6 +15,18 @@ export function formatUnitLabel(
 	return isUnitIdentifier(unit) ? `Unit ${unit}` : unit;
 }
 
+/**
+ * A unit with no number, wherever a picker, a row or a heading names one:
+ * the one fallback (dashboard audit 2026-12-12; the app said "Main Unit",
+ * "Unnamed unit", "Unit" or nothing, by screen).
+ */
+const UNNAMED_UNIT_LABEL = "Unnamed unit";
+
+/** `formatUnitLabel`, with `UNNAMED_UNIT_LABEL` for a unit with no number. */
+export function formatUnitName(unitNumber: string | null | undefined): string {
+	return formatUnitLabel(unitNumber) ?? UNNAMED_UNIT_LABEL;
+}
+
 const SHORT_CODE = /^[A-Za-z0-9][A-Za-z0-9-]{0,5}$/;
 
 function isUnitIdentifier(unit: string): boolean {

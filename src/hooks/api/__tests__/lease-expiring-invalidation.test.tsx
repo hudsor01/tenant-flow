@@ -125,10 +125,7 @@ const CASES: ReadonlyArray<{
 		run: (wrapper) =>
 			renderHook(() => useMarkSignedOnPaperMutation(), {
 				wrapper,
-			}).result.current.mutateAsync({
-				id: "lease-1",
-				data: { lease_status: "active" },
-			}),
+			}).result.current.mutateAsync("lease-1"),
 	},
 	{
 		name: "terminate lease",
