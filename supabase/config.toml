@@ -508,11 +508,11 @@ verify_jwt = false
 import_map = "./functions/deno.json"
 
 # Trial lifecycle emails — cron-invoked, hourly. verify_jwt=false; the auth
-# boundary is the function's constant-time Bearer check against
-# app_config.trial_lifecycle.secret (generated in the database, read by the
-# function with the service role). pg_cron invokes it through
-# invoke_trial_lifecycle(), a no-op while app_config.trial_lifecycle.enabled
-# != 'true'.
+# boundary is the function's constant-time Bearer check against its own
+# TRIAL_LIFECYCLE_INVOKE_SECRET, set to the same value as
+# app_config.trial_lifecycle.secret, which invoke_trial_lifecycle() sends:
+# change both together. pg_cron invokes it through invoke_trial_lifecycle(),
+# a no-op while app_config.trial_lifecycle.enabled != 'true'.
 [functions.trial-lifecycle]
 verify_jwt = false
 import_map = "./functions/deno.json"
