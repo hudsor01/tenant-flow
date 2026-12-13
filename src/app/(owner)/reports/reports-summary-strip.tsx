@@ -11,9 +11,9 @@
  * to `formatCurrency` with `tabular-nums`. No scaling anywhere in this file —
  * a stray `* 100` caused a real 100x overstatement in v8.0.
  *
- * The first figure is rent due on leases that track rent (get_collection_rate,
- * 20261212160000), labelled so, not "Scheduled": the dashboard's Scheduled
- * Rent counts every active lease.
+ * The first figure is rent due on leases that track rent, from the month
+ * their tracking starts (get_collection_rate, 20261213164542), labelled so,
+ * not "Scheduled": the dashboard's Scheduled Rent counts every active lease.
  *
  * D-18/D-30 (load-bearing): all three figures come from ONE
  * `get_collection_rate` payload, and Outstanding is `scheduled - collected`

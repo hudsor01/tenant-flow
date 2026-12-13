@@ -1,4 +1,4 @@
--- Rollback of 20261212150000_lease_created_activity_label.sql: restores the
+-- Rollback of 20261213164211_lease_created_activity_label.sql: restores the
 -- 20260719200224 body (description = null) and drops the label helper. The
 -- backfilled descriptions stay; they are correct labels and nothing reads a
 -- null there as meaningful.

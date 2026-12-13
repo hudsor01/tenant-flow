@@ -9,6 +9,10 @@
  * generate_lease_rent_charges's charge rule (a month is charged only when its
  * due date is on or after ledger_start_date), so `scheduled` and the charges
  * the ledger writes describe the same months.
+ *
+ * Superseded in production by *_collection_rate_tracking_month (2026-12-13):
+ * that rule left the month tracking starts at $0 due. This file pins the
+ * applied migration's content, which never changes.
  */
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
