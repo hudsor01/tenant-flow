@@ -30,6 +30,16 @@ export const TAILWIND_MERGE_EXTENSION = {
 			duration: [{ duration: ["instant", "fast", "normal", "slow"] }],
 		},
 	},
+	// A font size no longer drops an earlier `leading-*`. In Tailwind 4 a
+	// `leading-*` class beats the size's own line-height, so a primitive's
+	// leading (CardTitle's leading-none, FieldLabel's leading-snug) holds when
+	// a caller passes `text-base`. tailwind-merge 3.7.2 restored the v3 rule
+	// and dropped it, changing 49 elements' line-height; this is the setting
+	// tailwind-merge documents for Tailwind 4. A size with its own line height
+	// (`text-lg/7`) still replaces `leading-*`.
+	override: {
+		conflictingClassGroups: { "font-size": [] },
+	},
 } as const satisfies ConfigExtension<
 	DefaultClassGroupIds,
 	DefaultThemeGroupIds
