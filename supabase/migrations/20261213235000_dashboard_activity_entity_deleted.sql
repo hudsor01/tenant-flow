@@ -8,7 +8,10 @@
 -- maintenance request or document opened a 404 or the vault. Each row now
 -- carries entity_deleted: true when the record is hard-deleted (maintenance
 -- requests, documents) or soft-deleted ('inactive' leases, properties,
--- tenants). The dashboard shows such a row unlinked, marked Deleted.
+-- tenants). The dashboard shows such a row unlinked, marked Deleted. A
+-- record counts as present only when the caller owns it: owners can insert
+-- activity rows, so the flag must not tell them whether another owner's
+-- record exists.
 --
 -- Rollback: rollbacks/20261213235000_dashboard_activity_entity_deleted.rollback.sql
 
@@ -334,22 +337,31 @@ begin
              ac.entity_id, ac.user_id, ac.created_at,
              -- Whether the record the row names is gone: hard-deleted
              -- (maintenance requests, documents) or soft-deleted ('inactive'
-             -- leases, properties, tenants). Such a row is not linked.
+             -- leases, properties, tenants). Such a row is not linked. Only
+             -- the caller's own records count as present: owners can write
+             -- activity rows, so a row naming another owner's record must
+             -- not reveal whether it exists (this function is SECURITY
+             -- DEFINER and reads past RLS).
              case
                when ac.entity_id is null then false
                when ac.entity_type = 'lease' then not exists (
                  select 1 from leases x
-                 where x.id = ac.entity_id and x.lease_status <> 'inactive')
+                 where x.id = ac.entity_id and x.owner_user_id = p_user_id
+                   and x.lease_status <> 'inactive')
                when ac.entity_type = 'property' then not exists (
                  select 1 from properties x
-                 where x.id = ac.entity_id and x.status <> 'inactive')
+                 where x.id = ac.entity_id and x.owner_user_id = p_user_id
+                   and x.status <> 'inactive')
                when ac.entity_type = 'tenant' then not exists (
                  select 1 from tenants x
-                 where x.id = ac.entity_id and x.status <> 'inactive')
+                 where x.id = ac.entity_id and x.owner_user_id = p_user_id
+                   and x.status <> 'inactive')
                when ac.entity_type in ('maintenance', 'maintenance_request') then not exists (
-                 select 1 from maintenance_requests x where x.id = ac.entity_id)
+                 select 1 from maintenance_requests x
+                 where x.id = ac.entity_id and x.owner_user_id = p_user_id)
                when ac.entity_type = 'document' then not exists (
-                 select 1 from documents x where x.id = ac.entity_id)
+                 select 1 from documents x
+                 where x.id = ac.entity_id and x.owner_user_id = p_user_id)
                else false
              end as entity_deleted
       from activity ac
