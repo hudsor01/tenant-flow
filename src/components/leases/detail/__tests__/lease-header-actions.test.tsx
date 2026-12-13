@@ -37,6 +37,10 @@ vi.mock("#hooks/api/use-lease-mutations", () => ({
 		mutateAsync: vi.fn(),
 		isPending: false,
 	}),
+	useDeleteLeaseMutation: () => ({
+		mutateAsync: vi.fn(),
+		isPending: false,
+	}),
 }));
 
 const ACTIVE_LEASE: Lease = {
@@ -111,6 +115,22 @@ describe("the lease header's Renew and Terminate actions", () => {
 		).not.toBeInTheDocument();
 		// Edit stays on every lease.
 		expect(screen.getByRole("link", { name: "Edit Lease" })).toBeVisible();
+	});
+
+	// A delete never frees an occupied unit unseen or strands a signer: an
+	// active lease is terminated first, a pending one cancelled first.
+	it.each([
+		["draft", true],
+		["ended", true],
+		["terminated", true],
+		["expired", true],
+		["active", false],
+		["pending_signature", false],
+	])("a %s lease offers Delete Lease: %s", (status, offered) => {
+		render(header({ ...ACTIVE_LEASE, lease_status: status }));
+		const button = screen.queryByRole("button", { name: "Delete Lease" });
+		if (offered) expect(button).toBeVisible();
+		else expect(button).not.toBeInTheDocument();
 	});
 
 	it("Renew Lease opens the row menu's renew dialog", async () => {

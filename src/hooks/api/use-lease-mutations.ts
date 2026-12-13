@@ -98,3 +98,26 @@ export function useUpdateLeaseMutation() {
 		),
 	});
 }
+
+/**
+ * Delete a lease (soft delete to 'inactive'; DELETABLE_LEASE_STATUSES only).
+ * It leaves every lease list, count and report, the tenant pages that list
+ * its leases, and the dashboard's figures (collection rate included).
+ */
+export function useDeleteLeaseMutation() {
+	const queryClient = useQueryClient();
+
+	return useMutation({
+		...leaseMutations.delete(),
+		...createMutationCallbacks<void, string>(queryClient, {
+			invalidate: [
+				leaseQueries.all(),
+				tenantQueries.lists(),
+				ownerDashboardKeys.all,
+			],
+			removeDetail: (_data, id) => [leaseQueries.detail(id).queryKey],
+			successMessage: "Lease deleted",
+			errorContext: "Delete lease",
+		}),
+	});
+}

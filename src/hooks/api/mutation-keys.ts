@@ -36,6 +36,7 @@ export const mutationKeys = {
 		finalizeSignature: ["mutations", "leases", "finalizeSignature"] as const,
 		terminate: ["mutations", "leases", "terminate"] as const,
 		renew: ["mutations", "leases", "renew"] as const,
+		delete: ["mutations", "leases", "delete"] as const,
 	},
 
 	// Maintenance
