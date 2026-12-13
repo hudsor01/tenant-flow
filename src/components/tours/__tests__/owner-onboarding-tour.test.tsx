@@ -57,16 +57,26 @@ interface StubProps {
 	target?: string;
 	side?: string;
 	className?: string;
+	stepFooter?: ReactNode;
 }
 
 vi.mock("#components/ui/tour", () => {
 	const Passthrough = ({ children }: StubProps) => <>{children}</>;
 	const Nothing = (_props: StubProps) => null;
 	return {
-		Tour: Passthrough,
+		Tour: ({ children, stepFooter }: StubProps) => (
+			<>
+				{children}
+				{stepFooter}
+			</>
+		),
 		TourPortal: Passthrough,
 		TourHeader: Passthrough,
-		TourFooter: Passthrough,
+		TourFooter: ({ children, className }: StubProps) => (
+			<div data-testid="tour-footer" className={className}>
+				{children}
+			</div>
+		),
 		TourStep: ({ children, target, side }: StubProps) => (
 			<div data-testid="tour-step" data-target={target} data-side={side}>
 				{children}
@@ -144,6 +154,16 @@ describe("OwnerOnboardingTour step 5 (D-39)", () => {
 		const description = within(step).getByTestId("tour-description");
 		expect(description).toHaveTextContent(TRIGGER_COPY);
 		expect(description.className).toBe("");
+	});
+
+	it("lays the footer out with the step counter left and the buttons right", async () => {
+		await renderSteps({ isMobile: false, state: "expanded" });
+		// The primitive's own sm:justify-end must give way (tailwind-merge keeps
+		// the caller's): under it the counter sat against the buttons
+		// (2026-12-13).
+		expect(screen.getByTestId("tour-footer").className.split(" ")).toEqual(
+			expect.arrayContaining(["w-full", "items-center", "sm:justify-between"]),
+		);
 	});
 
 	it("keeps steps 1-4, the step count and the step-5 title", async () => {

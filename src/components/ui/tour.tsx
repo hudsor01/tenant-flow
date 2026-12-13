@@ -1335,9 +1335,12 @@ function TourStep(props: TourStepProps) {
 				// is a 44px box over the content's first 44px, where it covered the
 				// first line of the description (and, at 320, the title);
 				// max-md:pt-16 (16 + 44 + its 3px focus ring, within 64) starts the
-				// content below the button and its ring.
+				// content below the button and its ring. w-96, not upstream's w-80:
+				// the footer's one row (step counter, Skip tour, Previous, Next)
+				// needs 314px and w-80 leaves 286 inside its padding and border, so
+				// the counter wrapped to "1", "/", "5" (2026-12-13).
 				className={cn(
-					"fixed z-50 flex max-h-(--tour-available-height) w-80 max-w-(--tour-available-width) flex-col gap-4 rounded-lg border bg-popover p-4 text-popover-foreground shadow-md outline-none max-md:pt-16",
+					"fixed z-50 flex max-h-(--tour-available-height) w-96 max-w-(--tour-available-width) flex-col gap-4 rounded-lg border bg-popover p-4 text-popover-foreground shadow-md outline-none max-md:pt-16",
 					className,
 				)}
 				style={{
@@ -1762,7 +1765,13 @@ function TourStepCounter(props: TourStepCounterProps) {
 		<StepCounterPrimitive
 			data-slot="tour-step-counter"
 			{...stepCounterProps}
-			className={cn("text-muted-foreground text-sm", className)}
+			className={cn(
+				// Divergence from DiceUI: "1 / 5" is one token. As a flex item beside
+				// the footer's buttons it shrank to its narrowest word and stacked
+				// "1", "/", "5" on three lines (dashboard tour, 2026-12-13).
+				"shrink-0 whitespace-nowrap text-muted-foreground text-sm tabular-nums",
+				className,
+			)}
 		>
 			{children ?? format(value + 1, steps.length)}
 		</StepCounterPrimitive>
