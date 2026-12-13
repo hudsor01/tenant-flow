@@ -15,16 +15,30 @@ export interface QuickAction {
 
 export interface QuickActionsDockProps {
 	actions?: QuickAction[];
+	/**
+	 * False once the owner's properties have loaded and there are none: the
+	 * default actions narrow to Add Property. Ignored when `actions` is given.
+	 */
+	hasProperties?: boolean;
 	className?: string;
 }
 
+const ADD_PROPERTY: QuickAction = {
+	id: "add-property",
+	label: "Add Property",
+	icon: Plus,
+	href: "/properties/new",
+};
+
+/**
+ * The dock before an owner's first property (dashboard audit 2026-12-12): a
+ * lease and a request both need one, so Add Property stands alone, as the
+ * setup checklist's first step does.
+ */
+const FIRST_PROPERTY_ACTIONS: QuickAction[] = [ADD_PROPERTY];
+
 const defaultActions: QuickAction[] = [
-	{
-		id: "add-property",
-		label: "Add Property",
-		icon: Plus,
-		href: "/properties/new",
-	},
+	ADD_PROPERTY,
 	{ id: "new-lease", label: "New Lease", icon: FileText, href: "/leases/new" },
 	// "New request", not "Maintenance": the sidebar's "Maintenance" opens the
 	// list, and this opens the new-request form (dashboard audit 2026-12-12).
@@ -43,9 +57,12 @@ const defaultActions: QuickAction[] = [
 ];
 
 export function QuickActionsDock({
-	actions = defaultActions,
+	actions: actionsProp,
+	hasProperties = true,
 	className = "",
 }: QuickActionsDockProps) {
+	const actions =
+		actionsProp ?? (hasProperties ? defaultActions : FIRST_PROPERTY_ACTIONS);
 	return (
 		// Centers on the main column: offset by half the --sidebar-width rail
 		// while it is docked and expanded, at the viewport center when the

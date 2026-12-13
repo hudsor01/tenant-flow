@@ -148,6 +148,23 @@ describe("QuickActionsDock", () => {
 		});
 	});
 
+	describe("before the first property", () => {
+		it("offers only Add Property", () => {
+			render(<QuickActionsDock hasProperties={false} />);
+
+			expect(screen.getAllByRole("link")).toHaveLength(1);
+			expect(
+				screen.getByRole("link", { name: "Add Property" }),
+			).toHaveAttribute("href", "/properties/new");
+		});
+
+		it("keeps every action once a property exists", () => {
+			render(<QuickActionsDock hasProperties />);
+
+			expect(screen.getAllByRole("link")).toHaveLength(4);
+		});
+	});
+
 	describe("responsive behavior", () => {
 		it("should have lg:block class for desktop visibility", () => {
 			const { container } = render(<QuickActionsDock />);
