@@ -30,6 +30,7 @@ export function useCreateLeaseMutation() {
 		...createMutationCallbacks(queryClient, {
 			invalidate: [
 				leaseQueries.lists(),
+				leaseQueries.expiring(),
 				tenantQueries.lists(),
 				unitQueries.all(),
 				ownerDashboardKeys.all,
@@ -56,6 +57,7 @@ export function useMarkSignedOnPaperMutation() {
 			{
 				invalidate: ({ id }) => [
 					leaseQueries.lists(),
+					leaseQueries.expiring(),
 					leaseQueries.detail(id).queryKey,
 					tenantQueries.lists(),
 					unitQueries.all(),
@@ -85,6 +87,7 @@ export function useUpdateLeaseMutation() {
 				// detail key so it refetches the embed-carrying shape.
 				invalidate: ({ id }) => [
 					leaseQueries.lists(),
+					leaseQueries.expiring(),
 					leaseQueries.detail(id).queryKey,
 					tenantQueries.lists(),
 					unitQueries.all(),

@@ -32,7 +32,7 @@ const lease = (i: number) => ({
 function setData(rows: number, count: number) {
 	mockUseQuery.mockImplementation(
 		(options?: { queryKey: readonly unknown[] }) =>
-			options?.queryKey.includes("expiring-count")
+			options?.queryKey.includes("count")
 				? { data: count, isLoading: false }
 				: {
 						data: Array.from({ length: rows }, (_, i) => lease(i)),

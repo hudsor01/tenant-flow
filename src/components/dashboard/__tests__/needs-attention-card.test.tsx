@@ -74,7 +74,7 @@ describe("NeedsAttentionCard", () => {
 		setUrgent(0);
 		mockUseQuery.mockImplementation(
 			(options?: { queryKey: readonly unknown[] }) =>
-				options?.queryKey.includes("expiring-count")
+				options?.queryKey.includes("count")
 					? { data: expiringCount }
 					: { data: { urgent: urgentCount } },
 		);
@@ -123,7 +123,7 @@ describe("NeedsAttentionCard", () => {
 
 		const key = mockUseQuery.mock.calls[0]?.[0]?.queryKey;
 		expect(key).toEqual(
-			expect.arrayContaining(["expiring-count", 60, "2026-12-12"]),
+			expect.arrayContaining(["expiring", "count", 60, "2026-12-12"]),
 		);
 	});
 });

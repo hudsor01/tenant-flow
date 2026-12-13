@@ -23,7 +23,7 @@ describe("leaseQueries.expiringCount", () => {
 
 		const options = leaseQueries.expiringCount("2026-12-01");
 		expect(options.queryKey).toEqual(
-			expect.arrayContaining(["expiring-count", EXPIRING_LEASE_WINDOW_DAYS]),
+			expect.arrayContaining(["expiring", "count", EXPIRING_LEASE_WINDOW_DAYS]),
 		);
 		const count = await new QueryClient().query(options);
 

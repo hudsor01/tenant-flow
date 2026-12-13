@@ -106,6 +106,8 @@ function unitUpdateInvalidation({
 		unitQueries.all(),
 		propertyQueries.lists(),
 		leaseQueries.lists(),
+		// The ending-soon card shows the unit's label.
+		leaseQueries.expiring(),
 		ownerDashboardKeys.all,
 	];
 	if (data.property_id !== undefined) {
@@ -154,6 +156,7 @@ export function useDeleteUnitMutation() {
 				unitQueries.all(),
 				propertyQueries.lists(),
 				leaseQueries.lists(),
+				leaseQueries.expiring(),
 				ownerDashboardKeys.all,
 				expenseKeys.all,
 			],

@@ -55,6 +55,8 @@ export function useUpdateTenantMutation() {
 					tenantQueries.lists(),
 					tenantQueries.detail(id).queryKey,
 					tenantQueries.withLease(id).queryKey,
+					// The ending-soon card shows the tenant's name.
+					leaseQueries.expiring(),
 					ownerDashboardKeys.all,
 				],
 				successMessage: "Tenant updated successfully",
@@ -76,6 +78,7 @@ export function useDeleteTenantMutation() {
 			invalidate: [
 				tenantQueries.lists(),
 				leaseQueries.lists(),
+				leaseQueries.expiring(),
 				ownerDashboardKeys.all,
 			],
 			removeDetail: (_data, deletedId) => [

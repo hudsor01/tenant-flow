@@ -302,6 +302,14 @@ export const leaseQueries = {
 
 	details: () => [...leaseQueries.all(), "detail"] as const,
 
+	/**
+	 * Prefix of the dashboard's ending-soon queries (expiringCount and
+	 * expiringEnriched). A lease write that can change status, end_date, unit
+	 * or tenant invalidates it: neither sits under lists(), so invalidating
+	 * lists() alone left both stale until staleTime (dashboard audit F1).
+	 */
+	expiring: () => [...leaseQueries.all(), "expiring"] as const,
+
 	detail: (id: string) =>
 		queryOptions({
 			queryKey: [...leaseQueries.details(), id],
@@ -359,7 +367,7 @@ export const leaseQueries = {
 	 */
 	expiringCount: (today: string, days: number = EXPIRING_LEASE_WINDOW_DAYS) =>
 		queryOptions({
-			queryKey: [...leaseQueries.all(), "expiring-count", days, today],
+			queryKey: [...leaseQueries.expiring(), "count", days, today],
 			queryFn: async (): Promise<number> => {
 				const supabase = createClient();
 				const from = parseLocalYmd(today);
@@ -393,7 +401,7 @@ export const leaseQueries = {
 		days: number = EXPIRING_LEASE_WINDOW_DAYS,
 	) =>
 		queryOptions({
-			queryKey: [...leaseQueries.all(), "expiring-enriched", days, today],
+			queryKey: [...leaseQueries.expiring(), "enriched", days, today],
 			queryFn: async (): Promise<ExpiringLeaseRow[]> => {
 				const supabase = createClient();
 				const from = parseLocalYmd(today);
