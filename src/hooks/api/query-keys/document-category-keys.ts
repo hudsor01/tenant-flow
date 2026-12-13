@@ -15,6 +15,7 @@ import { mutationOptions, queryOptions } from "@tanstack/react-query";
 import { DiagnosticError } from "#lib/diagnostic-error";
 import { handlePostgrestError } from "#lib/postgrest-error-handler";
 import { requireOwnerUserId } from "#lib/require-owner-user-id";
+import { requireBoolean, requireNumber, requireString } from "#lib/row-shape";
 import { createClient } from "#lib/supabase/client";
 import { getCachedUser } from "#lib/supabase/get-cached-user";
 import { documentCategorySlugSchema } from "#lib/validation/documents";
@@ -39,35 +40,6 @@ export interface DocumentCategoryRow {
 	updated_at: string;
 }
 
-// Module-level helpers — hoisted so they're not recreated per call.
-function requireString(raw: Record<string, unknown>, field: string): string {
-	const value = raw[field];
-	if (typeof value !== "string") {
-		throw new DiagnosticError(
-			`mapDocumentCategoryRow: NOT NULL field '${field}' missing or non-string from PostgREST response`,
-		);
-	}
-	return value;
-}
-function requireBool(raw: Record<string, unknown>, field: string): boolean {
-	const value = raw[field];
-	if (typeof value !== "boolean") {
-		throw new DiagnosticError(
-			`mapDocumentCategoryRow: NOT NULL field '${field}' missing or non-boolean from PostgREST response`,
-		);
-	}
-	return value;
-}
-function requireNumber(raw: Record<string, unknown>, field: string): number {
-	const value = raw[field];
-	if (typeof value !== "number") {
-		throw new DiagnosticError(
-			`mapDocumentCategoryRow: NOT NULL field '${field}' missing or non-number from PostgREST response`,
-		);
-	}
-	return value;
-}
-
 /**
  * Maps a PostgREST row into the strictly-typed `DocumentCategoryRow`.
  * Rejects rows whose slug doesn't match the format constraint (a
@@ -77,22 +49,23 @@ function requireNumber(raw: Record<string, unknown>, field: string): number {
 export function mapDocumentCategoryRow(
 	raw: Record<string, unknown>,
 ): DocumentCategoryRow {
-	const slug = requireString(raw, "slug");
+	const mapper = "mapDocumentCategoryRow";
+	const slug = requireString(mapper, raw, "slug");
 	const slugCheck = documentCategorySlugSchema.safeParse(slug);
 	if (!slugCheck.success) {
 		throw new DiagnosticError(
-			`mapDocumentCategoryRow: row '${requireString(raw, "id")}' has malformed slug '${slug}'`,
+			`${mapper}: row '${requireString(mapper, raw, "id")}' has malformed slug '${slug}'`,
 		);
 	}
 	return {
-		id: requireString(raw, "id"),
+		id: requireString(mapper, raw, "id"),
 		slug,
-		label: requireString(raw, "label"),
-		sort_order: requireNumber(raw, "sort_order"),
-		is_default: requireBool(raw, "is_default"),
-		owner_user_id: requireString(raw, "owner_user_id"),
-		created_at: requireString(raw, "created_at"),
-		updated_at: requireString(raw, "updated_at"),
+		label: requireString(mapper, raw, "label"),
+		sort_order: requireNumber(mapper, raw, "sort_order"),
+		is_default: requireBoolean(mapper, raw, "is_default"),
+		owner_user_id: requireString(mapper, raw, "owner_user_id"),
+		created_at: requireString(mapper, raw, "created_at"),
+		updated_at: requireString(mapper, raw, "updated_at"),
 	};
 }
 

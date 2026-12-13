@@ -133,18 +133,18 @@ describe("analytics chart rows span two of three tracks", () => {
 });
 
 describe("the financial page's expense breakdown", () => {
-	// get_expense_summary's categories are vendor names over its default
-	// period, January 1 through today (66.2-39 part P): the card said "By
-	// category" and listed "Expense Categories".
-	it("is by vendor, year to date", async () => {
+	// get_expense_summary's categories are expense categories over its
+	// default period, January 1 through today (66.4): before every expense
+	// carried a category they were vendor names, and the card said so.
+	it("is by category, year to date", async () => {
 		const { default: Page } = await import("../financial/page");
 		renderPage(createElement(Page));
 		const heading = await screen.findByText("Expense Breakdown");
 		const card = heading.closest(".bg-card");
 		expect(card).not.toBeNull();
-		expect(card).toHaveTextContent("By vendor, year to date");
-		expect(card).toHaveTextContent("Vendors");
-		expect(card?.textContent).not.toMatch(/categor/i);
+		expect(card).toHaveTextContent("By category, year to date");
+		expect(card).toHaveTextContent("Categories");
+		expect(card?.textContent).not.toMatch(/vendor/i);
 	});
 
 	// get_financial_overview and get_revenue_trends_optimized split no rent by

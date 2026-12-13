@@ -3,15 +3,15 @@ gsd_state_version: 1.0
 milestone: v10.0
 milestone_name: Claims Integrity + Canonical Feature Expansion
 status: executing
-last_updated: "2026-12-03T16:40:00.000Z"
-last_activity: 2026-12-03
-stopped_at: "Phase 66.3 merged 2026-12-01 as #1142; follow-ups merged as #1153. Phase 66.3.1 (owner-local dates and unit whitespace) merged 2026-12-03 as #1154 (34af21437): four migrations live (20261203000149, 20261203000405, 20261203010229, 20261203022837), export-report v154 and generate-pdf v149 redeployed from main. Follow-ups: formatDate UTC timestamptz class (~27 files), generate_lease_rent_charges in-body comment, V-2 accepts p_today undefined. Next: /gsd:discuss-phase 66.4."
+last_updated: "2026-12-04T17:30:00.000Z"
+last_activity: 2026-12-04
+stopped_at: "Phase 66.4 on gsd/phase-66.4-record-any-expense (unpushed). Plans 01-21 done 2026-12-04: M1-M4 all live in production (20261204174528, 174655, 175040, 201517), byte-faithful, 6 integration files green. Deployed client shows category slugs on Reports -> Expenses until merge. Next: plan 22 (Chrome UAT, PR on owner go-ahead, perfect-PR, merge, Edge deploys export-report generate-pdf export-user-data)."
 progress:
   total_phases: 22
   completed_phases: 11
-  total_plans: 124
-  completed_plans: 124
-  percent: 50
+  total_plans: 146
+  completed_plans: 145
+  percent: 99
 ---
 
 <!--

@@ -90,6 +90,8 @@ describe("the property portfolio report", () => {
 			p_user_id: "owner-1",
 			p_timeframe: "2025-01-01..2025-12-31",
 			p_today: TODAY,
+			p_keyset: true,
+			p_limit: 1000,
 		});
 		expect(mockRpc).toHaveBeenCalledWith("get_occupancy_trends_optimized", {
 			p_owner_id: "owner-1",
@@ -205,7 +207,7 @@ describe("the tax preparation report", () => {
 					return Promise.resolve({
 						data: {
 							total_amount: 200.25,
-							categories: [{ category: "Plumber", amount: 200.25 }],
+							categories: [{ category: "repairs", amount: 200.25 }],
 						},
 						error: null,
 					});
@@ -244,19 +246,21 @@ describe("the tax preparation report", () => {
 		expect(byProperty.table?.rows).toEqual([
 			["Alpha Court", "$2,750.50", "$200.25", "$2,550.25"],
 		]);
-		// get_expense_summary's categories are vendor names (part P): the
-		// section read "Expense by Category" over a "Category" column.
-		expect(
-			report.sections.find((s) => s.heading === "Expenses by Vendor")?.table
-				?.headers,
-		).toEqual(["Vendor", "Amount"]);
+		// get_expense_summary's categories are category slugs (66.4 D-27),
+		// labelled once by the year-end query: the section lists them under a
+		// Category column (it read "Expense by Category" over vendor names).
+		const byCategory = report.sections.find(
+			(s) => s.heading === "Expenses by Category",
+		);
+		expect(byCategory?.table?.headers).toEqual(["Category", "Amount"]);
+		expect(byCategory?.table?.rows).toEqual([["Repairs", "$200.25"]]);
 		expect(report.sections.map((s) => s.heading)).not.toContain(
 			"Expense by Category",
 		);
 		// TenantFlow does not decide which expenses are deductible: the
 		// section says so, in the tax export's own words.
 		expect(
-			report.sections.find((s) => s.heading === "Expenses by Vendor")?.note,
+			report.sections.find((s) => s.heading === "Expenses by Category")?.note,
 		).toBe(
 			"TenantFlow doesn't decide which expenses are deductible; review them with your tax preparer.",
 		);
@@ -264,6 +268,8 @@ describe("the tax preparation report", () => {
 			p_user_id: "owner-1",
 			p_timeframe: "2025-01-01..2025-12-31",
 			p_today: TODAY,
+			p_keyset: true,
+			p_limit: 1000,
 		});
 		expect(mockRpc).toHaveBeenCalledWith("get_expense_summary", {
 			p_user_id: "owner-1",

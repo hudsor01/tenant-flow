@@ -16,6 +16,9 @@ import {
  * mapper accepts it (`src/test/__tests__/msw-handlers-contract.test.ts`):
  * the list and the detail read with GET, a create inserts and selects its own
  * columns, an update selects the detail's columns, and a delete selects none.
+ * A delete is the request's DELETE alone: the database drops its photos,
+ * expenses and documents and queues their files, so no other table is read
+ * and no other handler is needed (`msw-handlers-contract.test.ts` pins it).
  */
 export const maintenanceHandlers = [
 	http.get(supabaseUrl("/rest/v1/maintenance_requests"), ({ request }) => {

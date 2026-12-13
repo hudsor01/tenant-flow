@@ -10,7 +10,12 @@
 -- It seeds properties, leases, rent receipts and expenses for e2e-owner-a and
 -- e2e-owner-b, and 101 properties with no units for e2e-admin (owner C below),
 -- calls the function the way the app does (as the authenticated owner),
--- prints ONE line of JSON, and rolls everything back.
+-- prints ONE line of JSON, and rolls everything back. Since 20261208125834
+-- the function takes p_keyset and p_after_property_id: the calls below that
+-- pass neither read what they read before it, and the keyset cases page
+-- owner C's 101 properties, compare owner A's keyset rows with the default
+-- call's, and refuse a cursor without p_keyset. The grants are read on the
+-- 7-argument signature (the 5-argument one is dropped).
 -- scripts/migration-replay-assertions.ts (assertPropertyPerformanceRentReceived)
 -- holds the expected rows and the arithmetic behind each; keep the two in step.
 --
@@ -304,6 +309,55 @@ insert into replay_performance values
      'table_expenses', (select sum(r.total_expenses) from public.get_property_performance_analytics(
         current_setting('replay.owner_a')::uuid, null, '2025-01-01..2025-12-31', null) r)));
 
+-- Keyset pages carry the default call's figures: owner A's tax-year rows read
+-- with p_keyset, in one page (p_limit NULL) and one property a page (p_limit
+-- 1, after each id), equal the default call's, by id, every column, the
+-- soft-deleted properties with activity in the year included; and a cursor
+-- without p_keyset is refused, never ignored.
+do $$
+declare
+  v_owner   uuid := current_setting('replay.owner_a')::uuid;
+  v_range   constant text := '2025-01-01..2025-12-31';
+  v_default jsonb;
+  v_one     jsonb;
+  v_paged   jsonb := '[]'::jsonb;
+  v_page    jsonb;
+  v_cursor  uuid;
+  v_calls   integer := 0;
+begin
+  select jsonb_agg(to_jsonb(r) order by r.property_id) into v_default
+  from public.get_property_performance_analytics(v_owner, null, v_range, null) r;
+  select jsonb_agg(to_jsonb(r) order by r.property_id) into v_one
+  from public.get_property_performance_analytics(v_owner, null, v_range, null, current_date, true) r;
+  loop
+    v_calls := v_calls + 1;
+    select coalesce(jsonb_agg(to_jsonb(r)), '[]'::jsonb) into v_page
+    from public.get_property_performance_analytics(v_owner, null, v_range, 1, current_date, true, v_cursor) r;
+    exit when jsonb_array_length(v_page) = 0 or v_calls > 50;
+    v_paged := v_paged || v_page;
+    v_cursor := (v_page->0->>'property_id')::uuid;
+  end loop;
+  insert into replay_performance values ('owner_a_keyset', jsonb_build_object(
+    'rows', jsonb_array_length(v_default),
+    'one_page_matches_default', v_one = v_default,
+    'one_a_page_matches_default', v_paged = v_default));
+end
+$$;
+
+do $$
+declare
+  v_state text := null;
+begin
+  begin
+    perform public.get_property_performance_analytics(current_setting('replay.owner_a')::uuid, null,
+      '2025-01-01..2025-12-31', null, current_date, false, 'c1000000-0000-4000-8000-00000000a001');
+  exception when others then
+    v_state := sqlstate;
+  end;
+  insert into replay_performance values ('keyset_cursor_without_keyset_sqlstate', coalesce(to_jsonb(v_state), 'null'::jsonb));
+end
+$$;
+
 -- The guard, kept as written: owner A asking for owner B's figures is refused.
 do $$
 declare
@@ -342,13 +396,62 @@ insert into replay_performance values
   ('owner_c_limit_5_count', (select to_jsonb(count(*)) from public.get_property_performance_analytics(
      current_setting('replay.owner_c')::uuid, null, '2025-01-01..2025-12-31', 5) r));
 
+-- Keyset pages (20261208125834), as export-report and generate-pdf read them:
+-- p_keyset with p_limit, then p_after_property_id set to each page's last
+-- id, until a page comes back empty. With p_limit 1 that is one call per
+-- property and one more; with p_limit 50, pages of 50, 50 and 1 (largest
+-- page 50, last 1).
+do $$
+declare
+  v_owner  uuid := current_setting('replay.owner_c')::uuid;
+  v_range  constant text := '2025-01-01..2025-12-31';
+  v_limit  integer;
+  v_cursor uuid;
+  v_page   uuid[];
+  v_ids    uuid[];
+  v_calls  integer;
+  v_sizes  integer[];
+  v_all    uuid[];
+begin
+  select array_agg(r.property_id order by r.property_id) into v_all
+  from public.get_property_performance_analytics(v_owner, null, v_range, null) r;
+  foreach v_limit in array array[1, 50] loop
+    v_cursor := null;
+    v_ids := '{}';
+    v_calls := 0;
+    v_sizes := '{}';
+    loop
+      v_calls := v_calls + 1;
+      select coalesce(array_agg(r.property_id order by r.ord), '{}') into v_page
+      from public.get_property_performance_analytics(v_owner, null, v_range, v_limit, current_date, true, v_cursor)
+        with ordinality as r(property_id, property_name, occupancy_rate, total_revenue, total_expenses,
+                             net_income, timeframe, ord);
+      exit when cardinality(v_page) = 0;
+      v_sizes := v_sizes || cardinality(v_page);
+      v_ids := v_ids || v_page;
+      v_cursor := v_page[cardinality(v_page)];
+      exit when v_calls > 200;
+    end loop;
+    insert into replay_performance values
+      ('owner_c_keyset_' || v_limit, jsonb_build_object(
+        'rows', cardinality(v_ids),
+        'distinct', (select count(distinct x) from unnest(v_ids) x),
+        'calls', v_calls,
+        'largest_page', (select max(x) from unnest(v_sizes) x),
+        'last_page', v_sizes[cardinality(v_sizes)],
+        'in_id_order', v_ids = (select array_agg(x order by x) from unnest(v_ids) x),
+        'every_property_once', v_ids = v_all));
+  end loop;
+end
+$$;
+
 reset role;
 
 insert into replay_performance values
   ('execute', jsonb_build_object(
-    'anon', has_function_privilege('anon', 'public.get_property_performance_analytics(uuid,uuid,text,integer,date)', 'execute'),
-    'authenticated', has_function_privilege('authenticated', 'public.get_property_performance_analytics(uuid,uuid,text,integer,date)', 'execute'),
-    'service_role', has_function_privilege('service_role', 'public.get_property_performance_analytics(uuid,uuid,text,integer,date)', 'execute'))),
+    'anon', has_function_privilege('anon', 'public.get_property_performance_analytics(uuid,uuid,text,integer,date,boolean,uuid)', 'execute'),
+    'authenticated', has_function_privilege('authenticated', 'public.get_property_performance_analytics(uuid,uuid,text,integer,date,boolean,uuid)', 'execute'),
+    'service_role', has_function_privilege('service_role', 'public.get_property_performance_analytics(uuid,uuid,text,integer,date,boolean,uuid)', 'execute'))),
   -- The two ledger helpers both functions read: no client role's.
   ('execute_ledger_helpers', (select jsonb_object_agg(f.sig, jsonb_build_object(
     'anon', has_function_privilege('anon', f.sig, 'execute'),

@@ -43,10 +43,13 @@ export function UnitDeleteDialog({
 							? `Delete unit ${deletingUnit.unit_number}?`
 							: "Delete this unit?"}
 					</AlertDialogTitle>
-					{/* A soft delete (status 'inactive'), not a permanent one. */}
+					{/* A soft delete (status 'inactive'), not a permanent one. It
+					    stops the unit's recurring expenses and keeps its expenses
+					    (_expense_lifecycle_safety.sql). */}
 					<AlertDialogDescription className="mb-0">
 						This marks the unit as inactive, so it leaves your unit lists. Its
-						lease history is kept.
+						lease history and expenses are kept, and its recurring expenses
+						stop.
 					</AlertDialogDescription>
 				</AlertDialogHeader>
 				<AlertDialogFooter>

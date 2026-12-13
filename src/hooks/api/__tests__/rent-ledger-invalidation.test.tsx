@@ -211,7 +211,7 @@ const LEDGER_READ =
  * The modules that read the ledger, with where their keys sit in the fan-out:
  * report-keys' monthly revenue under `reportKeys.all`; expense-keys and
  * financial-keys under `financialKeys.all`; property-keys under
- * `propertyQueries.details()`; property-performance-mappers (read by the
+ * `propertyQueries.performances()`; property-performance-mappers (read by the
  * report and analytics queries) and report-analytics-keys under
  * `reportKeys.all` and `analyticsQueries.all()`; rent-ledger-keys under
  * `rentLedgerKeys.forLease`; use-analytics under `analyticsQueries.all()`;

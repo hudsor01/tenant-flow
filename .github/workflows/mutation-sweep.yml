@@ -66,16 +66,18 @@ permissions:
 jobs:
   sweep:
     runs-on: ubuntu-latest
-    # One shard holds ceil(rows / shards) rows, each at about 17.3 s (the
-    # per-row rate of the unsharded run that timed out), after about 30 s of
-    # set-up and baseline. 15 minutes is at least twice that, so a runner twice
-    # as slow still finishes; scripts/mutation-sweep.test.ts fails the day a
-    # row would break that margin, so the matrix gains a shard first.
-    timeout-minutes: 15
+    # One shard holds ceil(rows / shards) rows, each at about 36 s (each row
+    # runs the scripts and src/lib/__tests__ unit files; measured on run
+    # 47836117727, whose fullest shard ran out of a 15-minute timeout), after
+    # about 50 s of set-up and baseline. 32 minutes is at least twice that,
+    # so a runner twice as slow still finishes; scripts/mutation-sweep.test.ts
+    # fails the day a row would break that margin, so the matrix gains a shard
+    # (or this timeout grows) first.
+    timeout-minutes: 32
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
     env:
       SWEEP_SHARD: ${{ matrix.shard }}
       SWEEP_SHARDS: ${{ strategy.job-total }}

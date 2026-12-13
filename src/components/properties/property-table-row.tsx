@@ -61,7 +61,7 @@ export function PropertyTableRow({
 			)}
 		>
 			<td
-				className={cn(PROPERTY_COLUMN_CLASS.checkbox, "px-4 py-3")}
+				className={cn(PROPERTY_COLUMN_CLASS.checkbox, "px-4 py-0")}
 				role="cell"
 			>
 				<Checkbox
@@ -72,7 +72,7 @@ export function PropertyTableRow({
 			</td>
 			{isColumnVisible("property") && (
 				<td
-					className={cn(PROPERTY_COLUMN_CLASS.property, "px-4 py-3")}
+					className={cn(PROPERTY_COLUMN_CLASS.property, "px-4 py-0")}
 					role="cell"
 				>
 					<div className="flex items-center gap-3 min-w-0">
@@ -112,7 +112,7 @@ export function PropertyTableRow({
 			)}
 			{isColumnVisible("address") && (
 				<td
-					className={cn(PROPERTY_COLUMN_CLASS.address, "px-4 py-3")}
+					className={cn(PROPERTY_COLUMN_CLASS.address, "px-4 py-0")}
 					role="cell"
 				>
 					<div className="flex items-center gap-1.5 text-sm text-muted-foreground min-w-0">
@@ -125,7 +125,7 @@ export function PropertyTableRow({
 			)}
 			{isColumnVisible("units") && (
 				<td
-					className={cn(PROPERTY_COLUMN_CLASS.units, "px-4 py-3")}
+					className={cn(PROPERTY_COLUMN_CLASS.units, "px-4 py-0")}
 					role="cell"
 				>
 					<span className="text-sm font-medium text-foreground">
@@ -135,7 +135,7 @@ export function PropertyTableRow({
 			)}
 			{isColumnVisible("occupancy") && (
 				<td
-					className={cn(PROPERTY_COLUMN_CLASS.occupancy, "px-4 py-3")}
+					className={cn(PROPERTY_COLUMN_CLASS.occupancy, "px-4 py-0")}
 					role="cell"
 				>
 					<div className="flex items-center gap-2">
@@ -161,7 +161,7 @@ export function PropertyTableRow({
 			)}
 			{isColumnVisible("status") && (
 				<td
-					className={cn(PROPERTY_COLUMN_CLASS.status, "px-4 py-3")}
+					className={cn(PROPERTY_COLUMN_CLASS.status, "px-4 py-0")}
 					role="cell"
 				>
 					{/* B-04: occupancy from occupied/total units, the dashboard's
@@ -186,7 +186,7 @@ export function PropertyTableRow({
 			)}
 			{isColumnVisible("revenue") && (
 				<td
-					className={cn(PROPERTY_COLUMN_CLASS.revenue, "px-4 py-3")}
+					className={cn(PROPERTY_COLUMN_CLASS.revenue, "px-4 py-0")}
 					role="cell"
 				>
 					<span className="text-sm font-medium text-success-text">
@@ -195,7 +195,7 @@ export function PropertyTableRow({
 				</td>
 			)}
 			<td
-				className={cn(PROPERTY_COLUMN_CLASS.actions, "px-4 py-3")}
+				className={cn(PROPERTY_COLUMN_CLASS.actions, "px-4 py-0")}
 				role="cell"
 			>
 				<div className="flex items-center justify-end gap-1">

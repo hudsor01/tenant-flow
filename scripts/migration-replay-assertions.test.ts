@@ -16,6 +16,7 @@ import {
 	assertBillingInsightsFromLedger,
 	assertBlogBanlistGate,
 	assertEveryMigrationApplied,
+	assertExpenses,
 	assertLocalDayAndTrim,
 	assertNoMigrationReachedTheNetwork,
 	assertOwnerFiguresComputed,
@@ -670,8 +671,23 @@ describe("assertBillingInsightsFromLedger", () => {
  * trailing window in it is 2026-10-03/2026-11-02: the assertion computes it
  * from `today`, so the line stays valid on any later day.
  */
-const REPLAYED_PERFORMANCE_LINE =
+const REPLAYED_PERFORMANCE_LINE_2026_11_02 =
 	'{"today": "2026-11-02", "execute": {"anon": false, "service_role": true, "authenticated": true}, "owner_a_30d": [{"timeframe": "2026-10-03/2026-11-02", "net_income": -119.75, "property_id": "c1000000-0000-4000-8000-00000000a001", "property_name": "Alpha Court", "total_revenue": -79.75, "occupancy_rate": 50.00, "total_expenses": 40.00}, {"timeframe": "2026-10-03/2026-11-02", "net_income": 175.00, "property_id": "c1000000-0000-4000-8000-00000000a002", "property_name": "Beta House", "total_revenue": 200.00, "occupancy_rate": 100.00, "total_expenses": 25.00}, {"timeframe": "2026-10-03/2026-11-02", "net_income": 0, "property_id": "c1000000-0000-4000-8000-00000000a003", "property_name": "Delta Lot", "total_revenue": 0, "occupancy_rate": 0.00, "total_expenses": 0}], "owner_a_tie": {"table_total": 3833.50, "expense_total": 312.25, "table_expenses": 312.25, "collected_2024_end": 1044.00, "collected_2025_end": 4877.50}, "owner_b_tie": {"table_total": 1350.00, "expense_total": 10.00, "table_expenses": 10.00, "collected_2024_end": 55.00, "collected_2025_end": 1405.00}, "owner_a_default": [{"timeframe": "2026-10-03/2026-11-02", "net_income": -119.75, "property_id": "c1000000-0000-4000-8000-00000000a001", "property_name": "Alpha Court", "total_revenue": -79.75, "occupancy_rate": 50.00, "total_expenses": 40.00}, {"timeframe": "2026-10-03/2026-11-02", "net_income": 175.00, "property_id": "c1000000-0000-4000-8000-00000000a002", "property_name": "Beta House", "total_revenue": 200.00, "occupancy_rate": 100.00, "total_expenses": 25.00}, {"timeframe": "2026-10-03/2026-11-02", "net_income": 0, "property_id": "c1000000-0000-4000-8000-00000000a003", "property_name": "Delta Lot", "total_revenue": 0, "occupancy_rate": 0.00, "total_expenses": 0}], "owner_a_limit_1": [{"timeframe": "2025-01-01/2025-12-31", "net_income": 2550.25, "property_id": "c1000000-0000-4000-8000-00000000a001", "property_name": "Alpha Court", "total_revenue": 2750.50, "occupancy_rate": 50.00, "total_expenses": 200.25}], "owner_a_tax_2025": [{"timeframe": "2025-01-01/2025-12-31", "net_income": 2550.25, "property_id": "c1000000-0000-4000-8000-00000000a001", "property_name": "Alpha Court", "total_revenue": 2750.50, "occupancy_rate": 50.00, "total_expenses": 200.25}, {"timeframe": "2025-01-01/2025-12-31", "net_income": 650.00, "property_id": "c1000000-0000-4000-8000-00000000a002", "property_name": "Beta House", "total_revenue": 750.00, "occupancy_rate": 100.00, "total_expenses": 100.00}, {"timeframe": "2025-01-01/2025-12-31", "net_income": 0, "property_id": "c1000000-0000-4000-8000-00000000a003", "property_name": "Delta Lot", "total_revenue": 0, "occupancy_rate": 0.00, "total_expenses": 0}, {"timeframe": "2025-01-01/2025-12-31", "net_income": -12.00, "property_id": "c1000000-0000-4000-8000-00000000a005", "property_name": "Echo Barn", "total_revenue": 0, "occupancy_rate": 0.00, "total_expenses": 12.00}, {"timeframe": "2025-01-01/2025-12-31", "net_income": 333.00, "property_id": "c1000000-0000-4000-8000-00000000a004", "property_name": "Gamma Flats", "total_revenue": 333.00, "occupancy_rate": 100.00, "total_expenses": 0}], "owner_b_tax_2025": [{"timeframe": "2025-01-01/2025-12-31", "net_income": 690.00, "property_id": "c1000000-0000-4000-8000-00000000b001", "property_name": "Bravo Place", "total_revenue": 700.00, "occupancy_rate": 100.00, "total_expenses": 10.00}, {"timeframe": "2025-01-01/2025-12-31", "net_income": 650.00, "property_id": "c1000000-0000-4000-8000-00000000b002", "property_name": "Cedar Row", "total_revenue": 650.00, "occupancy_rate": 100.00, "total_expenses": 0}], "owner_a_beta_2025": [{"timeframe": "2025-01-01/2025-12-31", "net_income": 650.00, "property_id": "c1000000-0000-4000-8000-00000000a002", "property_name": "Beta House", "total_revenue": 750.00, "occupancy_rate": 100.00, "total_expenses": 100.00}], "owner_c_all_count": 101, "owner_c_last_name": "Lot 101", "owner_c_limit_5_count": 5, "execute_ledger_helpers": {"public.rent_ledger_leases(uuid)": {"anon": false, "service_role": false, "authenticated": false}, "public.rent_ledger_receipts(uuid)": {"anon": false, "service_role": false, "authenticated": false}}, "backwards_range_sqlstate": "22023", "guard_refuses_another_owner": true}';
+
+/**
+ * The keyset cases the fixture prints since 20261208125834, verbatim from the
+ * replayed stack on 2026-12-08 (the whole chain from empty). On that run every
+ * other label equalled the 2026-11-02 line's, the date-bound trailing window
+ * aside: the calls without p_keyset read what they read before it.
+ */
+const REPLAYED_KEYSET_PAGES_2026_12_08 =
+	'{"owner_c_keyset_1": {"rows": 101, "calls": 102, "distinct": 101, "last_page": 1, "in_id_order": true, "largest_page": 1, "every_property_once": true}, "owner_c_keyset_50": {"rows": 101, "calls": 4, "distinct": 101, "last_page": 1, "in_id_order": true, "largest_page": 50, "every_property_once": true}, "owner_a_keyset": {"rows": 5, "one_page_matches_default": true, "one_a_page_matches_default": true}, "keyset_cursor_without_keyset_sqlstate": "22023"}';
+
+/** The fixture's line today: the 2026-11-02 line and the keyset cases. */
+const REPLAYED_PERFORMANCE_LINE = JSON.stringify({
+	...JSON.parse(REPLAYED_PERFORMANCE_LINE_2026_11_02),
+	...JSON.parse(REPLAYED_KEYSET_PAGES_2026_12_08),
+});
 
 /**
  * The same fixture against PRODUCTION's body as of 2026-11-02, on the same
@@ -1136,6 +1152,67 @@ describe("assertPropertyPerformanceRentReceived", () => {
 	});
 
 	it.each([
+		["owner_c_keyset_1", "rows", 100],
+		["owner_c_keyset_1", "distinct", 100],
+		["owner_c_keyset_1", "calls", 101],
+		["owner_c_keyset_1", "largest_page", 2],
+		["owner_c_keyset_1", "last_page", 0],
+		["owner_c_keyset_1", "in_id_order", false],
+		["owner_c_keyset_1", "every_property_once", false],
+		["owner_c_keyset_50", "rows", 150],
+		["owner_c_keyset_50", "distinct", 50],
+		["owner_c_keyset_50", "calls", 3],
+		["owner_c_keyset_50", "largest_page", 101],
+		["owner_c_keyset_50", "last_page", 50],
+		["owner_c_keyset_50", "in_id_order", false],
+		["owner_c_keyset_50", "every_property_once", false],
+		["owner_a_keyset", "rows", 4],
+		["owner_a_keyset", "one_page_matches_default", false],
+		["owner_a_keyset", "one_a_page_matches_default", false],
+	])(
+		"fails when %s.%s reads %j: a keyset page lost, repeated or reordered a property, or changed a figure",
+		(label, key, value) => {
+			const parsed = performanceLine();
+			const result = assertPropertyPerformanceRentReceived(
+				JSON.stringify({
+					...parsed,
+					[label]: { ...(parsed[label] as object), [key]: value },
+				}),
+			);
+			expect(result.ok).toBe(false);
+			expect(result.message).toContain(`${label}.${key}: expected`);
+		},
+	);
+
+	it.each(["owner_c_keyset_1", "owner_c_keyset_50", "owner_a_keyset"])(
+		"fails when %s was not reported",
+		(label) => {
+			const { [label]: _omitted, ...rest } = performanceLine();
+			const result = assertPropertyPerformanceRentReceived(
+				JSON.stringify(rest),
+			);
+			expect(result.ok).toBe(false);
+			expect(result.message).toContain(`${label}: absent or not an object`);
+		},
+	);
+
+	it.each([null, "00000", "42501"])(
+		"fails when a cursor without p_keyset reads %j instead of 22023",
+		(state) => {
+			const result = assertPropertyPerformanceRentReceived(
+				JSON.stringify({
+					...performanceLine(),
+					keyset_cursor_without_keyset_sqlstate: state,
+				}),
+			);
+			expect(result.ok).toBe(false);
+			expect(result.message).toContain(
+				`keyset_cursor_without_keyset_sqlstate: expected "22023", got ${JSON.stringify(state)}`,
+			);
+		},
+	);
+
+	it.each([
 		["owner_c_all_count", 100],
 		["owner_c_last_name", "Lot 100"],
 		["owner_c_limit_5_count", 101],
@@ -1263,9 +1340,13 @@ describe("assertPropertyPerformanceRentReceived", () => {
  * them from, so the line stays valid on any later day. 66.3.1 renamed the
  * `execute` keys to the new `(…, date)` signatures by hand; the values are the
  * recorded ones, and the keys no longer sit in the jsonb order Postgres prints.
+ * 66.4 edited the expense summaries by hand to what _expense_readers returns
+ * once the four expense migrations apply: every category is a slug (owner B's
+ * four calls repairs; owner C's year to date repairs 357.50 and the fixture's
+ * supplies 30.00, 387.50 in all, +61.46%), not a vendor name.
  */
 const REPLAYED_FIGURES_LINE =
-	'{"today": "2026-11-02", "execute": {"public.get_dashboard_stats(uuid,date)": {"anon": false, "service_role": true, "authenticated": true}, "public.get_dashboard_data_v2(uuid,date)": {"anon": false, "service_role": true, "authenticated": true}, "public.get_maintenance_analytics(uuid,date)": {"anon": false, "service_role": true, "authenticated": true}, "public.dashboard_lease_position(uuid,date)": {"anon": false, "service_role": false, "authenticated": false}, "public.get_expense_summary(uuid,date,date,date)": {"anon": false, "service_role": true, "authenticated": true}, "public.get_financial_overview(uuid,date,date,date)": {"anon": false, "service_role": true, "authenticated": true}, "public.get_occupancy_trends_optimized(uuid,integer,date)": {"anon": false, "service_role": true, "authenticated": true}}, "maintenance_a": {"total_cost": 790.50, "average_cost": 197.63, "monthly_cost": [{"cost": 0, "month": "2025-12"}, {"cost": 0, "month": "2026-01"}, {"cost": 0, "month": "2026-02"}, {"cost": 0, "month": "2026-03"}, {"cost": 0, "month": "2026-04"}, {"cost": 0, "month": "2026-05"}, {"cost": 0, "month": "2026-06"}, {"cost": 0, "month": "2026-07"}, {"cost": 0, "month": "2026-08"}, {"cost": 250.50, "month": "2026-09"}, {"cost": 110.00, "month": "2026-10"}, {"cost": 30.00, "month": "2026-11"}], "trendsOverTime": [{"month": "2025-12", "pending": 1, "completed": 0, "avg_resolution_hours": null}, {"month": "2026-01", "pending": 1, "completed": 0, "avg_resolution_hours": null}, {"month": "2026-02", "pending": 1, "completed": 0, "avg_resolution_hours": null}, {"month": "2026-03", "pending": 1, "completed": 0, "avg_resolution_hours": null}, {"month": "2026-04", "pending": 1, "completed": 0, "avg_resolution_hours": null}, {"month": "2026-05", "pending": 1, "completed": 0, "avg_resolution_hours": null}, {"month": "2026-06", "pending": 1, "completed": 0, "avg_resolution_hours": null}, {"month": "2026-07", "pending": 2, "completed": 0, "avg_resolution_hours": null}, {"month": "2026-08", "pending": 4, "completed": 0, "avg_resolution_hours": null}, {"month": "2026-09", "pending": 4, "completed": 1, "avg_resolution_hours": 48.33}, {"month": "2026-10", "pending": 4, "completed": 1, "avg_resolution_hours": 1406.00}, {"month": "2026-11", "pending": 3, "completed": 1, "avg_resolution_hours": 734.00}], "costed_requests": 4, "vendor_performance": [{"jobs": 1, "total_spend": 400.00, "vendor_name": "Roof Co"}, {"jobs": 2, "total_spend": 260.50, "vendor_name": "Plumber"}, {"jobs": 1, "total_spend": 100.00, "vendor_name": "Heat Co"}, {"jobs": 1, "total_spend": 30.00, "vendor_name": null}]}, "dashboard_v2_a": {"units": {"total": 4, "vacant": 2, "occupied": 2, "available": 2, "averageRent": 900.0000000000000000, "maintenance": 0, "occupancyRate": 50.00, "occupancyChange": -25.00, "totalActualRent": 2200, "totalPotentialRent": 3600, "occupancyChangeWindow": "2026-10-03/2026-11-02"}, "revenue": {"growth": -25.26, "yearly": 26400, "monthly": 2200, "growthWindow": "2026-10-03/2026-11-02"}, "time_series": {"occupancy_rate": [{"date": "2026-10-04", "value": 100.00}, {"date": "2026-10-05", "value": 100.00}, {"date": "2026-10-06", "value": 100.00}, {"date": "2026-10-07", "value": 100.00}, {"date": "2026-10-08", "value": 100.00}, {"date": "2026-10-09", "value": 100.00}, {"date": "2026-10-10", "value": 100.00}, {"date": "2026-10-11", "value": 100.00}, {"date": "2026-10-12", "value": 100.00}, {"date": "2026-10-13", "value": 100.00}, {"date": "2026-10-14", "value": 75.00}, {"date": "2026-10-15", "value": 75.00}, {"date": "2026-10-16", "value": 75.00}, {"date": "2026-10-17", "value": 75.00}, {"date": "2026-10-18", "value": 75.00}, {"date": "2026-10-19", "value": 75.00}, {"date": "2026-10-20", "value": 75.00}, {"date": "2026-10-21", "value": 75.00}, {"date": "2026-10-22", "value": 75.00}, {"date": "2026-10-23", "value": 75.00}, {"date": "2026-10-24", "value": 50.00}, {"date": "2026-10-25", "value": 50.00}, {"date": "2026-10-26", "value": 50.00}, {"date": "2026-10-27", "value": 50.00}, {"date": "2026-10-28", "value": 50.00}, {"date": "2026-10-29", "value": 50.00}, {"date": "2026-10-30", "value": 50.00}, {"date": "2026-10-31", "value": 50.00}, {"date": "2026-11-01", "value": 50.00}, {"date": "2026-11-02", "value": 75.00}], "monthly_revenue": [{"date": "2026-10-04", "value": 3255}, {"date": "2026-10-05", "value": 2955}, {"date": "2026-10-06", "value": 2955}, {"date": "2026-10-07", "value": 2955}, {"date": "2026-10-08", "value": 2955}, {"date": "2026-10-09", "value": 2955}, {"date": "2026-10-10", "value": 2955}, {"date": "2026-10-11", "value": 2955}, {"date": "2026-10-12", "value": 2955}, {"date": "2026-10-13", "value": 2955}, {"date": "2026-10-14", "value": 2355}, {"date": "2026-10-15", "value": 2355}, {"date": "2026-10-16", "value": 2355}, {"date": "2026-10-17", "value": 2355}, {"date": "2026-10-18", "value": 2355}, {"date": "2026-10-19", "value": 2355}, {"date": "2026-10-20", "value": 2355}, {"date": "2026-10-21", "value": 2355}, {"date": "2026-10-22", "value": 2355}, {"date": "2026-10-23", "value": 2355}, {"date": "2026-10-24", "value": 1555}, {"date": "2026-10-25", "value": 1555}, {"date": "2026-10-26", "value": 1555}, {"date": "2026-10-27", "value": 1555}, {"date": "2026-10-28", "value": 2755}, {"date": "2026-10-29", "value": 2755}, {"date": "2026-10-30", "value": 2755}, {"date": "2026-10-31", "value": 3005}, {"date": "2026-11-01", "value": 3005}, {"date": "2026-11-02", "value": 2470}], "monthly_revenue_6mo": [{"month": "2026-06", "value": 2450}, {"month": "2026-07", "value": 3005}, {"month": "2026-08", "value": 3005}, {"month": "2026-09", "value": 3005}, {"month": "2026-10", "value": 3005}, {"month": "2026-11", "value": 2470}]}, "trend_revenue": {"trend": "down", "change": -835, "window": "2026-10-03/2026-11-02", "current": 2470, "previous": 3305, "percentChange": -25.26}, "trend_tenants": {"trend": "up", "change": 1, "window": "2026-10-03/2026-11-02", "current": 4, "previous": 3, "percentChange": 33.33}, "trend_occupancy": {"trend": "down", "change": -25.00, "window": "2026-10-03/2026-11-02", "current": 75.00, "previous": 100.00, "percentChange": -25.00}, "maintenance_open": 3, "trend_maintenance": {"trend": "down", "change": -1, "window": "2026-10-03/2026-11-02", "current": 3, "previous": 4, "percentChange": -25.00}, "property_open_maintenance": {"North Court": 3}}, "dashboard_v2_b": {"units": {"total": 1, "vacant": 0, "occupied": 1, "available": 0, "averageRent": 700.0000000000000000, "maintenance": 0, "occupancyRate": 100.00, "occupancyChange": 100.00, "totalActualRent": 700, "totalPotentialRent": 700, "occupancyChangeWindow": "2026-10-03/2026-11-02"}, "revenue": {"growth": null, "yearly": 8400, "monthly": 700, "growthWindow": "2026-10-03/2026-11-02"}, "trend_revenue": {"trend": "up", "change": 700, "window": "2026-10-03/2026-11-02", "current": 700, "previous": 0, "percentChange": null}, "trend_tenants": {"trend": "up", "change": 1, "window": "2026-10-03/2026-11-02", "current": 1, "previous": 0, "percentChange": null}, "trend_occupancy": {"trend": "up", "change": 100.00, "window": "2026-10-03/2026-11-02", "current": 100.00, "previous": 0.00, "percentChange": null}, "maintenance_open": 2, "trend_maintenance": {"trend": "up", "change": 1, "window": "2026-10-03/2026-11-02", "current": 2, "previous": 1, "percentChange": 100.00}, "property_open_maintenance": {"West Place": 2}}, "dashboard_v2_c": {"units": {"total": 3, "vacant": 2, "occupied": 1, "available": 2, "averageRent": 500.0000000000000000, "maintenance": 0, "occupancyRate": 33.33, "occupancyChange": 33.33, "totalActualRent": 500, "totalPotentialRent": 1500, "occupancyChangeWindow": "2026-10-03/2026-11-02"}, "revenue": {"growth": null, "yearly": 6000, "monthly": 500, "growthWindow": "2026-10-03/2026-11-02"}, "trend_revenue": {"trend": "up", "change": 500, "window": "2026-10-03/2026-11-02", "current": 500, "previous": 0, "percentChange": null}, "trend_occupancy": {"trend": "up", "change": 33.33, "window": "2026-10-03/2026-11-02", "current": 33.33, "previous": 0.00, "percentChange": null}}, "overview_b_2025": {"overview": {"net_income": 7251.00, "total_revenue": 8400, "total_expenses": 1149.00}, "lease_profitability": {"leases": [{"net": 600.00, "expenses": 100.00, "lease_id": "d4000000-0000-4000-8000-0000000000b2", "tenant_name": "Flo West", "unit_number": "W1", "property_name": "West Place", "rent_received": 700.00, "property_deleted": false}, {"net": 590.00, "expenses": 50.00, "lease_id": "d4000000-0000-4000-8000-0000000000b3", "tenant_name": "Hal West", "unit_number": "W1", "property_name": "West Place", "rent_received": 640.00, "property_deleted": false}], "window": "2025-01-01/2025-12-31"}}, "position_a_then": {"tenant_count": 3, "occupancy_rate": 100.00, "scheduled_rent": 3305}, "position_nobody": {"tenant_count": 0, "occupancy_rate": 0, "scheduled_rent": 0}, "position_a_today": {"tenant_count": 4, "occupancy_rate": 75.00, "scheduled_rent": 2470}, "dashboard_stats_a": {"units": {"total": 4, "vacant": 2, "occupied": 2, "available": 2, "averageRent": 900.0000000000000000, "maintenance": 0, "occupancyRate": 50.00, "occupancyChange": -25.00, "totalActualRent": 2200, "totalPotentialRent": 3600, "occupancyChangeWindow": "2026-10-03/2026-11-02"}, "revenue": {"growth": -25.26, "yearly": 86400, "monthly": 7200, "growthWindow": "2026-10-03/2026-11-02"}, "maintenance_open": 3}, "dashboard_stats_b": {"units": {"total": 1, "vacant": 0, "occupied": 1, "available": 0, "averageRent": 700.0000000000000000, "maintenance": 0, "occupancyRate": 100.00, "occupancyChange": 100.00, "totalActualRent": 700, "totalPotentialRent": 700, "occupancyChangeWindow": "2026-10-03/2026-11-02"}, "revenue": {"growth": null, "yearly": 8400, "monthly": 700, "growthWindow": "2026-10-03/2026-11-02"}, "maintenance_open": 2}, "dashboard_stats_c": {"units": {"total": 3, "vacant": 2, "occupied": 1, "available": 2, "averageRent": 500.0000000000000000, "maintenance": 0, "occupancyRate": 33.33, "occupancyChange": 33.33, "totalActualRent": 500, "totalPotentialRent": 1500, "occupancyChangeWindow": "2026-10-03/2026-11-02"}, "revenue": {"growth": null, "yearly": 6000, "monthly": 500, "growthWindow": "2026-10-03/2026-11-02"}}, "overview_a_future": {"lease_profitability": {"leases": [], "window": "2027-05-20/2027-05-22"}}, "overview_a_window": {"overview": {"net_income": 86039.50, "total_revenue": 86400, "total_expenses": 360.50}, "lease_profitability": {"leases": [{"net": 5000.00, "expenses": 0, "lease_id": "d4000000-0000-4000-8000-0000000000a8", "tenant_name": "Ed South", "unit_number": "S1", "property_name": "South House", "rent_received": 5000.00, "property_deleted": true}, {"net": 1639.50, "expenses": 360.50, "lease_id": "d4000000-0000-4000-8000-0000000000a1", "tenant_name": "Ann North", "unit_number": "N1", "property_name": "North Court", "rent_received": 2000.00, "property_deleted": false}, {"net": 800.00, "expenses": 0, "lease_id": "d4000000-0000-4000-8000-0000000000a2", "tenant_name": "Bea North", "unit_number": "N2", "property_name": "North Court", "rent_received": 800.00, "property_deleted": false}], "window": "2026-09-01/2026-10-06"}}, "position_a_months": [{"months_ago": 1, "occupancy_rate": 100.00}, {"months_ago": 2, "occupancy_rate": 100.00}, {"months_ago": 3, "occupancy_rate": 100.00}, {"months_ago": 4, "occupancy_rate": 75.00}, {"months_ago": 5, "occupancy_rate": 75.00}, {"months_ago": 6, "occupancy_rate": 75.00}, {"months_ago": 7, "occupancy_rate": 50.00}, {"months_ago": 8, "occupancy_rate": 50.00}, {"months_ago": 9, "occupancy_rate": 75.00}, {"months_ago": 10, "occupancy_rate": 50.00}, {"months_ago": 11, "occupancy_rate": 50.00}], "maintenance_nobody": {"total_cost": 0, "average_cost": null, "monthly_cost": [{"cost": 0, "month": "2025-12"}, {"cost": 0, "month": "2026-01"}, {"cost": 0, "month": "2026-02"}, {"cost": 0, "month": "2026-03"}, {"cost": 0, "month": "2026-04"}, {"cost": 0, "month": "2026-05"}, {"cost": 0, "month": "2026-06"}, {"cost": 0, "month": "2026-07"}, {"cost": 0, "month": "2026-08"}, {"cost": 0, "month": "2026-09"}, {"cost": 0, "month": "2026-10"}, {"cost": 0, "month": "2026-11"}], "trendsOverTime": [{"month": "2025-12", "pending": 0, "completed": 0, "avg_resolution_hours": null}, {"month": "2026-01", "pending": 0, "completed": 0, "avg_resolution_hours": null}, {"month": "2026-02", "pending": 0, "completed": 0, "avg_resolution_hours": null}, {"month": "2026-03", "pending": 0, "completed": 0, "avg_resolution_hours": null}, {"month": "2026-04", "pending": 0, "completed": 0, "avg_resolution_hours": null}, {"month": "2026-05", "pending": 0, "completed": 0, "avg_resolution_hours": null}, {"month": "2026-06", "pending": 0, "completed": 0, "avg_resolution_hours": null}, {"month": "2026-07", "pending": 0, "completed": 0, "avg_resolution_hours": null}, {"month": "2026-08", "pending": 0, "completed": 0, "avg_resolution_hours": null}, {"month": "2026-09", "pending": 0, "completed": 0, "avg_resolution_hours": null}, {"month": "2026-10", "pending": 0, "completed": 0, "avg_resolution_hours": null}, {"month": "2026-11", "pending": 0, "completed": 0, "avg_resolution_hours": null}], "costed_requests": 0, "vendor_performance": []}, "occupancy_series_a": [{"month": "2026-11", "total_units": 4, "occupancy_rate": 50.00, "occupied_units": 2}, {"month": "2026-10", "total_units": 4, "occupancy_rate": 100.00, "occupied_units": 4}, {"month": "2026-09", "total_units": 4, "occupancy_rate": 100.00, "occupied_units": 4}, {"month": "2026-08", "total_units": 4, "occupancy_rate": 100.00, "occupied_units": 4}, {"month": "2026-07", "total_units": 4, "occupancy_rate": 100.00, "occupied_units": 4}, {"month": "2026-06", "total_units": 4, "occupancy_rate": 75.00, "occupied_units": 3}, {"month": "2026-05", "total_units": 4, "occupancy_rate": 75.00, "occupied_units": 3}, {"month": "2026-04", "total_units": 4, "occupancy_rate": 75.00, "occupied_units": 3}, {"month": "2026-03", "total_units": 4, "occupancy_rate": 50.00, "occupied_units": 2}, {"month": "2026-02", "total_units": 4, "occupancy_rate": 75.00, "occupied_units": 3}, {"month": "2026-01", "total_units": 4, "occupancy_rate": 75.00, "occupied_units": 3}, {"month": "2025-12", "total_units": 4, "occupancy_rate": 50.00, "occupied_units": 2}], "expenses_b_leap_day": {"categories": [{"amount": 7.00, "category": "Gate Co", "percentage": 100.00}], "total_amount": 7.00, "year_over_year_change": null, "year_over_year_prior_period": "2023-02-28/2023-02-28"}, "overview_a_open_end": {"overview": {"net_income": 86370.00, "total_revenue": 86400, "total_expenses": 30.00}, "lease_profitability": {"leases": [{"net": 1000.00, "expenses": 0, "lease_id": "d4000000-0000-4000-8000-0000000000a1", "tenant_name": "Ann North", "unit_number": "N1", "property_name": "North Court", "rent_received": 1000.00, "property_deleted": false}, {"net": -30.00, "expenses": 30.00, "lease_id": "d4000000-0000-4000-8000-00000000a012", "tenant_name": "Bea North", "unit_number": "N1", "property_name": "North Court", "rent_received": 0, "property_deleted": false}], "window": "2026-11-01/2026-11-02"}}, "expenses_b_unbounded": {"categories": [{"amount": 286.00, "category": "Gate Co", "percentage": 100.00}], "total_amount": 286.00, "year_over_year_change": null, "year_over_year_prior_period": null}, "expenses_b_open_ended": {"categories": [{"amount": 1149.00, "category": "Gate Co", "percentage": 100.00}], "total_amount": 1149.00, "year_over_year_change": null, "year_over_year_prior_period": null}, "expenses_b_spring_2025": {"categories": [{"amount": 150.00, "category": "Gate Co", "percentage": 100.00}], "total_amount": 150.00, "year_over_year_change": 25.00, "year_over_year_prior_period": "2024-03-01/2024-06-30"}, "overview_b_spring_2025": {"overview": {"net_income": 8250.00, "total_revenue": 8400, "total_expenses": 150.00}, "lease_profitability": {"leases": [{"net": -50.00, "expenses": 50.00, "lease_id": "d4000000-0000-4000-8000-0000000000b3", "tenant_name": "Hal West", "unit_number": "W1", "property_name": "West Place", "rent_received": 0, "property_deleted": false}, {"net": -100.00, "expenses": 100.00, "lease_id": "d4000000-0000-4000-8000-0000000000b2", "tenant_name": "Flo West", "unit_number": "W1", "property_name": "West Place", "rent_received": 0, "property_deleted": false}], "window": "2025-03-01/2025-06-30"}}, "expenses_c_year_to_date": {"categories": [{"amount": 320.00, "category": "Porch Co", "percentage": 89.51}, {"amount": 20.00, "category": "Other", "percentage": 5.59}, {"amount": 17.50, "category": null, "percentage": 4.90}], "total_amount": 357.50, "year_over_year_change": 48.96, "year_over_year_prior_period": "2025-01-01/2025-11-02"}, "guard_refuses_another_owner": {"get_dashboard_stats": true, "get_expense_summary": true, "get_dashboard_data_v2": true, "get_financial_overview": true, "get_maintenance_analytics": true, "get_occupancy_trends_optimized": true}}';
+	'{"today": "2026-11-02", "execute": {"public.get_dashboard_stats(uuid,date)": {"anon": false, "service_role": true, "authenticated": true}, "public.get_dashboard_data_v2(uuid,date)": {"anon": false, "service_role": true, "authenticated": true}, "public.get_maintenance_analytics(uuid,date)": {"anon": false, "service_role": true, "authenticated": true}, "public.dashboard_lease_position(uuid,date)": {"anon": false, "service_role": false, "authenticated": false}, "public.get_expense_summary(uuid,date,date,date)": {"anon": false, "service_role": true, "authenticated": true}, "public.get_financial_overview(uuid,date,date,date)": {"anon": false, "service_role": true, "authenticated": true}, "public.get_occupancy_trends_optimized(uuid,integer,date)": {"anon": false, "service_role": true, "authenticated": true}}, "maintenance_a": {"total_cost": 790.50, "average_cost": 197.63, "monthly_cost": [{"cost": 0, "month": "2025-12"}, {"cost": 0, "month": "2026-01"}, {"cost": 0, "month": "2026-02"}, {"cost": 0, "month": "2026-03"}, {"cost": 0, "month": "2026-04"}, {"cost": 0, "month": "2026-05"}, {"cost": 0, "month": "2026-06"}, {"cost": 0, "month": "2026-07"}, {"cost": 0, "month": "2026-08"}, {"cost": 250.50, "month": "2026-09"}, {"cost": 110.00, "month": "2026-10"}, {"cost": 30.00, "month": "2026-11"}], "trendsOverTime": [{"month": "2025-12", "pending": 1, "completed": 0, "avg_resolution_hours": null}, {"month": "2026-01", "pending": 1, "completed": 0, "avg_resolution_hours": null}, {"month": "2026-02", "pending": 1, "completed": 0, "avg_resolution_hours": null}, {"month": "2026-03", "pending": 1, "completed": 0, "avg_resolution_hours": null}, {"month": "2026-04", "pending": 1, "completed": 0, "avg_resolution_hours": null}, {"month": "2026-05", "pending": 1, "completed": 0, "avg_resolution_hours": null}, {"month": "2026-06", "pending": 1, "completed": 0, "avg_resolution_hours": null}, {"month": "2026-07", "pending": 2, "completed": 0, "avg_resolution_hours": null}, {"month": "2026-08", "pending": 4, "completed": 0, "avg_resolution_hours": null}, {"month": "2026-09", "pending": 4, "completed": 1, "avg_resolution_hours": 48.33}, {"month": "2026-10", "pending": 4, "completed": 1, "avg_resolution_hours": 1406.00}, {"month": "2026-11", "pending": 3, "completed": 1, "avg_resolution_hours": 734.00}], "costed_requests": 4, "vendor_performance": [{"jobs": 1, "total_spend": 400.00, "vendor_name": "Roof Co"}, {"jobs": 2, "total_spend": 260.50, "vendor_name": "Plumber"}, {"jobs": 1, "total_spend": 100.00, "vendor_name": "Heat Co"}, {"jobs": 1, "total_spend": 30.00, "vendor_name": null}]}, "dashboard_v2_a": {"units": {"total": 4, "vacant": 2, "occupied": 2, "available": 2, "averageRent": 900.0000000000000000, "maintenance": 0, "occupancyRate": 50.00, "occupancyChange": -25.00, "totalActualRent": 2200, "totalPotentialRent": 3600, "occupancyChangeWindow": "2026-10-03/2026-11-02"}, "revenue": {"growth": -25.26, "yearly": 26400, "monthly": 2200, "growthWindow": "2026-10-03/2026-11-02"}, "time_series": {"occupancy_rate": [{"date": "2026-10-04", "value": 100.00}, {"date": "2026-10-05", "value": 100.00}, {"date": "2026-10-06", "value": 100.00}, {"date": "2026-10-07", "value": 100.00}, {"date": "2026-10-08", "value": 100.00}, {"date": "2026-10-09", "value": 100.00}, {"date": "2026-10-10", "value": 100.00}, {"date": "2026-10-11", "value": 100.00}, {"date": "2026-10-12", "value": 100.00}, {"date": "2026-10-13", "value": 100.00}, {"date": "2026-10-14", "value": 75.00}, {"date": "2026-10-15", "value": 75.00}, {"date": "2026-10-16", "value": 75.00}, {"date": "2026-10-17", "value": 75.00}, {"date": "2026-10-18", "value": 75.00}, {"date": "2026-10-19", "value": 75.00}, {"date": "2026-10-20", "value": 75.00}, {"date": "2026-10-21", "value": 75.00}, {"date": "2026-10-22", "value": 75.00}, {"date": "2026-10-23", "value": 75.00}, {"date": "2026-10-24", "value": 50.00}, {"date": "2026-10-25", "value": 50.00}, {"date": "2026-10-26", "value": 50.00}, {"date": "2026-10-27", "value": 50.00}, {"date": "2026-10-28", "value": 50.00}, {"date": "2026-10-29", "value": 50.00}, {"date": "2026-10-30", "value": 50.00}, {"date": "2026-10-31", "value": 50.00}, {"date": "2026-11-01", "value": 50.00}, {"date": "2026-11-02", "value": 75.00}], "monthly_revenue": [{"date": "2026-10-04", "value": 3255}, {"date": "2026-10-05", "value": 2955}, {"date": "2026-10-06", "value": 2955}, {"date": "2026-10-07", "value": 2955}, {"date": "2026-10-08", "value": 2955}, {"date": "2026-10-09", "value": 2955}, {"date": "2026-10-10", "value": 2955}, {"date": "2026-10-11", "value": 2955}, {"date": "2026-10-12", "value": 2955}, {"date": "2026-10-13", "value": 2955}, {"date": "2026-10-14", "value": 2355}, {"date": "2026-10-15", "value": 2355}, {"date": "2026-10-16", "value": 2355}, {"date": "2026-10-17", "value": 2355}, {"date": "2026-10-18", "value": 2355}, {"date": "2026-10-19", "value": 2355}, {"date": "2026-10-20", "value": 2355}, {"date": "2026-10-21", "value": 2355}, {"date": "2026-10-22", "value": 2355}, {"date": "2026-10-23", "value": 2355}, {"date": "2026-10-24", "value": 1555}, {"date": "2026-10-25", "value": 1555}, {"date": "2026-10-26", "value": 1555}, {"date": "2026-10-27", "value": 1555}, {"date": "2026-10-28", "value": 2755}, {"date": "2026-10-29", "value": 2755}, {"date": "2026-10-30", "value": 2755}, {"date": "2026-10-31", "value": 3005}, {"date": "2026-11-01", "value": 3005}, {"date": "2026-11-02", "value": 2470}], "monthly_revenue_6mo": [{"month": "2026-06", "value": 2450}, {"month": "2026-07", "value": 3005}, {"month": "2026-08", "value": 3005}, {"month": "2026-09", "value": 3005}, {"month": "2026-10", "value": 3005}, {"month": "2026-11", "value": 2470}]}, "trend_revenue": {"trend": "down", "change": -835, "window": "2026-10-03/2026-11-02", "current": 2470, "previous": 3305, "percentChange": -25.26}, "trend_tenants": {"trend": "up", "change": 1, "window": "2026-10-03/2026-11-02", "current": 4, "previous": 3, "percentChange": 33.33}, "trend_occupancy": {"trend": "down", "change": -25.00, "window": "2026-10-03/2026-11-02", "current": 75.00, "previous": 100.00, "percentChange": -25.00}, "maintenance_open": 3, "trend_maintenance": {"trend": "down", "change": -1, "window": "2026-10-03/2026-11-02", "current": 3, "previous": 4, "percentChange": -25.00}, "property_open_maintenance": {"North Court": 3}}, "dashboard_v2_b": {"units": {"total": 1, "vacant": 0, "occupied": 1, "available": 0, "averageRent": 700.0000000000000000, "maintenance": 0, "occupancyRate": 100.00, "occupancyChange": 100.00, "totalActualRent": 700, "totalPotentialRent": 700, "occupancyChangeWindow": "2026-10-03/2026-11-02"}, "revenue": {"growth": null, "yearly": 8400, "monthly": 700, "growthWindow": "2026-10-03/2026-11-02"}, "trend_revenue": {"trend": "up", "change": 700, "window": "2026-10-03/2026-11-02", "current": 700, "previous": 0, "percentChange": null}, "trend_tenants": {"trend": "up", "change": 1, "window": "2026-10-03/2026-11-02", "current": 1, "previous": 0, "percentChange": null}, "trend_occupancy": {"trend": "up", "change": 100.00, "window": "2026-10-03/2026-11-02", "current": 100.00, "previous": 0.00, "percentChange": null}, "maintenance_open": 2, "trend_maintenance": {"trend": "up", "change": 1, "window": "2026-10-03/2026-11-02", "current": 2, "previous": 1, "percentChange": 100.00}, "property_open_maintenance": {"West Place": 2}}, "dashboard_v2_c": {"units": {"total": 3, "vacant": 2, "occupied": 1, "available": 2, "averageRent": 500.0000000000000000, "maintenance": 0, "occupancyRate": 33.33, "occupancyChange": 33.33, "totalActualRent": 500, "totalPotentialRent": 1500, "occupancyChangeWindow": "2026-10-03/2026-11-02"}, "revenue": {"growth": null, "yearly": 6000, "monthly": 500, "growthWindow": "2026-10-03/2026-11-02"}, "trend_revenue": {"trend": "up", "change": 500, "window": "2026-10-03/2026-11-02", "current": 500, "previous": 0, "percentChange": null}, "trend_occupancy": {"trend": "up", "change": 33.33, "window": "2026-10-03/2026-11-02", "current": 33.33, "previous": 0.00, "percentChange": null}}, "overview_b_2025": {"overview": {"net_income": 7251.00, "total_revenue": 8400, "total_expenses": 1149.00}, "lease_profitability": {"leases": [{"net": 600.00, "expenses": 100.00, "lease_id": "d4000000-0000-4000-8000-0000000000b2", "tenant_name": "Flo West", "unit_number": "W1", "property_name": "West Place", "rent_received": 700.00, "property_deleted": false}, {"net": 590.00, "expenses": 50.00, "lease_id": "d4000000-0000-4000-8000-0000000000b3", "tenant_name": "Hal West", "unit_number": "W1", "property_name": "West Place", "rent_received": 640.00, "property_deleted": false}], "window": "2025-01-01/2025-12-31"}}, "position_a_then": {"tenant_count": 3, "occupancy_rate": 100.00, "scheduled_rent": 3305}, "position_nobody": {"tenant_count": 0, "occupancy_rate": 0, "scheduled_rent": 0}, "position_a_today": {"tenant_count": 4, "occupancy_rate": 75.00, "scheduled_rent": 2470}, "dashboard_stats_a": {"units": {"total": 4, "vacant": 2, "occupied": 2, "available": 2, "averageRent": 900.0000000000000000, "maintenance": 0, "occupancyRate": 50.00, "occupancyChange": -25.00, "totalActualRent": 2200, "totalPotentialRent": 3600, "occupancyChangeWindow": "2026-10-03/2026-11-02"}, "revenue": {"growth": -25.26, "yearly": 86400, "monthly": 7200, "growthWindow": "2026-10-03/2026-11-02"}, "maintenance_open": 3}, "dashboard_stats_b": {"units": {"total": 1, "vacant": 0, "occupied": 1, "available": 0, "averageRent": 700.0000000000000000, "maintenance": 0, "occupancyRate": 100.00, "occupancyChange": 100.00, "totalActualRent": 700, "totalPotentialRent": 700, "occupancyChangeWindow": "2026-10-03/2026-11-02"}, "revenue": {"growth": null, "yearly": 8400, "monthly": 700, "growthWindow": "2026-10-03/2026-11-02"}, "maintenance_open": 2}, "dashboard_stats_c": {"units": {"total": 3, "vacant": 2, "occupied": 1, "available": 2, "averageRent": 500.0000000000000000, "maintenance": 0, "occupancyRate": 33.33, "occupancyChange": 33.33, "totalActualRent": 500, "totalPotentialRent": 1500, "occupancyChangeWindow": "2026-10-03/2026-11-02"}, "revenue": {"growth": null, "yearly": 6000, "monthly": 500, "growthWindow": "2026-10-03/2026-11-02"}}, "overview_a_future": {"lease_profitability": {"leases": [], "window": "2027-05-20/2027-05-22"}}, "overview_a_window": {"overview": {"net_income": 86039.50, "total_revenue": 86400, "total_expenses": 360.50}, "lease_profitability": {"leases": [{"net": 5000.00, "expenses": 0, "lease_id": "d4000000-0000-4000-8000-0000000000a8", "tenant_name": "Ed South", "unit_number": "S1", "property_name": "South House", "rent_received": 5000.00, "property_deleted": true}, {"net": 1639.50, "expenses": 360.50, "lease_id": "d4000000-0000-4000-8000-0000000000a1", "tenant_name": "Ann North", "unit_number": "N1", "property_name": "North Court", "rent_received": 2000.00, "property_deleted": false}, {"net": 800.00, "expenses": 0, "lease_id": "d4000000-0000-4000-8000-0000000000a2", "tenant_name": "Bea North", "unit_number": "N2", "property_name": "North Court", "rent_received": 800.00, "property_deleted": false}], "window": "2026-09-01/2026-10-06"}}, "position_a_months": [{"months_ago": 1, "occupancy_rate": 100.00}, {"months_ago": 2, "occupancy_rate": 100.00}, {"months_ago": 3, "occupancy_rate": 100.00}, {"months_ago": 4, "occupancy_rate": 75.00}, {"months_ago": 5, "occupancy_rate": 75.00}, {"months_ago": 6, "occupancy_rate": 75.00}, {"months_ago": 7, "occupancy_rate": 50.00}, {"months_ago": 8, "occupancy_rate": 50.00}, {"months_ago": 9, "occupancy_rate": 75.00}, {"months_ago": 10, "occupancy_rate": 50.00}, {"months_ago": 11, "occupancy_rate": 50.00}], "maintenance_nobody": {"total_cost": 0, "average_cost": null, "monthly_cost": [{"cost": 0, "month": "2025-12"}, {"cost": 0, "month": "2026-01"}, {"cost": 0, "month": "2026-02"}, {"cost": 0, "month": "2026-03"}, {"cost": 0, "month": "2026-04"}, {"cost": 0, "month": "2026-05"}, {"cost": 0, "month": "2026-06"}, {"cost": 0, "month": "2026-07"}, {"cost": 0, "month": "2026-08"}, {"cost": 0, "month": "2026-09"}, {"cost": 0, "month": "2026-10"}, {"cost": 0, "month": "2026-11"}], "trendsOverTime": [{"month": "2025-12", "pending": 0, "completed": 0, "avg_resolution_hours": null}, {"month": "2026-01", "pending": 0, "completed": 0, "avg_resolution_hours": null}, {"month": "2026-02", "pending": 0, "completed": 0, "avg_resolution_hours": null}, {"month": "2026-03", "pending": 0, "completed": 0, "avg_resolution_hours": null}, {"month": "2026-04", "pending": 0, "completed": 0, "avg_resolution_hours": null}, {"month": "2026-05", "pending": 0, "completed": 0, "avg_resolution_hours": null}, {"month": "2026-06", "pending": 0, "completed": 0, "avg_resolution_hours": null}, {"month": "2026-07", "pending": 0, "completed": 0, "avg_resolution_hours": null}, {"month": "2026-08", "pending": 0, "completed": 0, "avg_resolution_hours": null}, {"month": "2026-09", "pending": 0, "completed": 0, "avg_resolution_hours": null}, {"month": "2026-10", "pending": 0, "completed": 0, "avg_resolution_hours": null}, {"month": "2026-11", "pending": 0, "completed": 0, "avg_resolution_hours": null}], "costed_requests": 0, "vendor_performance": []}, "occupancy_series_a": [{"month": "2026-11", "total_units": 4, "occupancy_rate": 50.00, "occupied_units": 2}, {"month": "2026-10", "total_units": 4, "occupancy_rate": 100.00, "occupied_units": 4}, {"month": "2026-09", "total_units": 4, "occupancy_rate": 100.00, "occupied_units": 4}, {"month": "2026-08", "total_units": 4, "occupancy_rate": 100.00, "occupied_units": 4}, {"month": "2026-07", "total_units": 4, "occupancy_rate": 100.00, "occupied_units": 4}, {"month": "2026-06", "total_units": 4, "occupancy_rate": 75.00, "occupied_units": 3}, {"month": "2026-05", "total_units": 4, "occupancy_rate": 75.00, "occupied_units": 3}, {"month": "2026-04", "total_units": 4, "occupancy_rate": 75.00, "occupied_units": 3}, {"month": "2026-03", "total_units": 4, "occupancy_rate": 50.00, "occupied_units": 2}, {"month": "2026-02", "total_units": 4, "occupancy_rate": 75.00, "occupied_units": 3}, {"month": "2026-01", "total_units": 4, "occupancy_rate": 75.00, "occupied_units": 3}, {"month": "2025-12", "total_units": 4, "occupancy_rate": 50.00, "occupied_units": 2}], "expenses_b_leap_day": {"categories": [{"amount": 7.00, "category": "repairs", "percentage": 100.00}], "total_amount": 7.00, "year_over_year_change": null, "year_over_year_prior_period": "2023-02-28/2023-02-28"}, "overview_a_open_end": {"overview": {"net_income": 86370.00, "total_revenue": 86400, "total_expenses": 30.00}, "lease_profitability": {"leases": [{"net": 1000.00, "expenses": 0, "lease_id": "d4000000-0000-4000-8000-0000000000a1", "tenant_name": "Ann North", "unit_number": "N1", "property_name": "North Court", "rent_received": 1000.00, "property_deleted": false}, {"net": -30.00, "expenses": 30.00, "lease_id": "d4000000-0000-4000-8000-00000000a012", "tenant_name": "Bea North", "unit_number": "N1", "property_name": "North Court", "rent_received": 0, "property_deleted": false}], "window": "2026-11-01/2026-11-02"}}, "expenses_b_unbounded": {"categories": [{"amount": 286.00, "category": "repairs", "percentage": 100.00}], "total_amount": 286.00, "year_over_year_change": null, "year_over_year_prior_period": null}, "expenses_b_open_ended": {"categories": [{"amount": 1149.00, "category": "repairs", "percentage": 100.00}], "total_amount": 1149.00, "year_over_year_change": null, "year_over_year_prior_period": null}, "expenses_b_spring_2025": {"categories": [{"amount": 150.00, "category": "repairs", "percentage": 100.00}], "total_amount": 150.00, "year_over_year_change": 25.00, "year_over_year_prior_period": "2024-03-01/2024-06-30"}, "overview_b_spring_2025": {"overview": {"net_income": 8250.00, "total_revenue": 8400, "total_expenses": 150.00}, "lease_profitability": {"leases": [{"net": -50.00, "expenses": 50.00, "lease_id": "d4000000-0000-4000-8000-0000000000b3", "tenant_name": "Hal West", "unit_number": "W1", "property_name": "West Place", "rent_received": 0, "property_deleted": false}, {"net": -100.00, "expenses": 100.00, "lease_id": "d4000000-0000-4000-8000-0000000000b2", "tenant_name": "Flo West", "unit_number": "W1", "property_name": "West Place", "rent_received": 0, "property_deleted": false}], "window": "2025-03-01/2025-06-30"}}, "expenses_c_year_to_date": {"categories": [{"amount": 357.50, "category": "repairs", "percentage": 92.26}, {"amount": 30.00, "category": "supplies", "percentage": 7.74}], "total_amount": 387.50, "year_over_year_change": 61.46, "year_over_year_prior_period": "2025-01-01/2025-11-02"}, "guard_refuses_another_owner": {"get_dashboard_stats": true, "get_expense_summary": true, "get_dashboard_data_v2": true, "get_financial_overview": true, "get_maintenance_analytics": true, "get_occupancy_trends_optimized": true}}';
 
 /**
  * The same fixture against PRODUCTION's six bodies as of 2026-11-02 (each
@@ -1369,10 +1450,7 @@ describe("assertOwnerFiguresComputed", () => {
 		],
 		[
 			["expenses_c_year_to_date"],
-			[
-				"returned year_over_year_change as the literal null",
-				"folded expenses with no vendor into a vendor's name",
-			],
+			["returned year_over_year_change as the literal null"],
 		],
 		[["maintenance_a"], ["before 20261110123122"]],
 		[["overview_a_window"], ["before 20261110123124"]],
@@ -1450,7 +1528,7 @@ describe("assertOwnerFiguresComputed", () => {
 		expect(result.ok).toBe(false);
 		expect(result.message).not.toContain("literal null");
 		expect(result.message).toContain(
-			"expenses_c_year_to_date.total_amount: expected 357.5, absent",
+			"expenses_c_year_to_date.total_amount: expected 387.5, absent",
 		);
 	});
 
@@ -1472,7 +1550,7 @@ describe("assertOwnerFiguresComputed", () => {
 		expect(result.ok).toBe(false);
 		expect(result.message).not.toContain("literal null");
 		expect(result.message).toContain(
-			"expenses_c_year_to_date.year_over_year_change: expected 48.96, got null",
+			"expenses_c_year_to_date.year_over_year_change: expected 61.46, got null",
 		);
 	});
 
@@ -1545,11 +1623,11 @@ describe("assertOwnerFiguresComputed", () => {
 
 	it("fails when the year to date counts an expense dated in the future", () => {
 		const result = assertOwnerFiguresComputed(
-			withFigureAt("expenses_c_year_to_date.total_amount", 423.5),
+			withFigureAt("expenses_c_year_to_date.total_amount", 453.5),
 		);
 		expect(result.ok).toBe(false);
 		expect(result.message).toContain(
-			"expenses_c_year_to_date.total_amount: expected 357.5, got 423.5",
+			"expenses_c_year_to_date.total_amount: expected 387.5, got 453.5",
 		);
 	});
 
@@ -1656,42 +1734,50 @@ describe("assertOwnerFiguresComputed", () => {
 		);
 	});
 
-	it('names the folded-vendor body only when "Other" holds more than its own 20.00', () => {
-		const folded = figuresLine();
-		const categories = folded["expenses_c_year_to_date"]?.[
-			"categories"
-		] as Record<string, unknown>[];
-		const other = categories.find((c) => c["category"] === "Other");
-		if (other === undefined) throw new Error("no Other row");
-		other["amount"] = 35;
-		expect(
-			assertOwnerFiguresComputed(JSON.stringify(folded)).message,
-		).toContain("folded expenses with no vendor into a vendor's name");
-		other["amount"] = 19;
-		const short = assertOwnerFiguresComputed(JSON.stringify(folded));
-		expect(short.ok).toBe(false);
-		expect(short.message).not.toContain("folded expenses with no vendor");
-		const porch = categories.find((c) => c["category"] === "Porch Co");
-		if (porch === undefined) throw new Error("no Porch Co row");
-		other["amount"] = 20;
-		porch["category"] = "Other";
-		expect(
-			assertOwnerFiguresComputed(JSON.stringify(folded)).message,
-		).toContain("folded expenses with no vendor into a vendor's name");
-	});
-
-	it("fails when the expenses with no vendor are not their own category", () => {
+	it("fails when the expense summary groups by vendor name, not category slug", () => {
 		const parsed = figuresLine();
-		const categories = parsed["expenses_c_year_to_date"]?.[
-			"categories"
-		] as Record<string, unknown>[];
-		const none = categories.find((c) => c["category"] === null);
-		if (none === undefined) throw new Error("no NULL row");
-		none["category"] = "";
+		const ytd = parsed["expenses_c_year_to_date"] as Record<string, unknown>;
+		ytd["categories"] = [
+			{ amount: 357.5, category: "Porch Co", percentage: 92.26 },
+			{ amount: 30, category: "Shop Co", percentage: 7.74 },
+		];
+		const spring = parsed["expenses_b_spring_2025"] as Record<string, unknown>;
+		spring["categories"] = [
+			{ amount: 150, category: "Gate Co", percentage: 100 },
+		];
 		const result = assertOwnerFiguresComputed(JSON.stringify(parsed));
 		expect(result.ok).toBe(false);
 		expect(result.message).toContain(
-			'expenses_c_year_to_date.categories[2].category: expected null, got ""',
+			'expenses_c_year_to_date.categories[0].category: expected "repairs", got "Porch Co"',
+		);
+		expect(result.message).toContain(
+			'expenses_b_spring_2025.categories[0].category: expected "repairs", got "Gate Co"',
+		);
+	});
+
+	it("fails when the expense categories are not largest first", () => {
+		const parsed = figuresLine();
+		const categories = parsed["expenses_c_year_to_date"]?.[
+			"categories"
+		] as unknown[];
+		categories.reverse();
+		const result = assertOwnerFiguresComputed(JSON.stringify(parsed));
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain(
+			'expenses_c_year_to_date.categories[0].category: expected "repairs", got "supplies"',
+		);
+	});
+
+	it("fails when the category the owner chose is folded into repairs", () => {
+		const parsed = figuresLine();
+		const ytd = parsed["expenses_c_year_to_date"] as Record<string, unknown>;
+		ytd["categories"] = [
+			{ amount: 387.5, category: "repairs", percentage: 100 },
+		];
+		const result = assertOwnerFiguresComputed(JSON.stringify(parsed));
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain(
+			"expenses_c_year_to_date.categories: expected 2 rows, got",
 		);
 	});
 
@@ -2728,7 +2814,10 @@ describe("assertBlogBanlistGate", () => {
 
 /**
  * What scripts/migration-replay-subscription-write-guard.sql printed on a
- * stack replayed through 20261129032710 (2026-11-28).
+ * stack replayed through 20261129032710 (2026-11-28), with what 66.4's
+ * _expense_recurrences adds written in by hand: owner B's
+ * create_expense_recurrence call refused with the plan message, and
+ * public.expense_recurrences' restrictive insert policy.
  */
 const REPLAYED_WRITE_GUARD: Record<string, unknown> = {
 	"a-can-write": {
@@ -2756,6 +2845,11 @@ const REPLAYED_WRITE_GUARD: Record<string, unknown> = {
 		value: false,
 	},
 	"b-create-application-link": {
+		hint: "subscription_inactive",
+		state: "42501",
+		message: "Your plan is inactive. Choose a plan to add new records.",
+	},
+	"b-create-expense-recurrence": {
 		hint: "subscription_inactive",
 		state: "42501",
 		message: "Your plan is inactive. Choose a plan to add new records.",
@@ -2983,6 +3077,12 @@ const REPLAYED_WRITE_GUARD: Record<string, unknown> = {
 			command: "a",
 			permissive: false,
 		},
+		"public.expense_recurrences": {
+			check: "( SELECT assert_owner_can_write() AS assert_owner_can_write)",
+			roles: ["authenticated"],
+			command: "a",
+			permissive: false,
+		},
 		"storage.objects": {
 			check:
 				"((bucket_id <> ALL (ARRAY['tenant-documents'::text, 'property-images'::text, 'maintenance-photos'::text, 'inspection-photos'::text])) OR ( SELECT owner_can_write() AS owner_can_write))",
@@ -3131,6 +3231,7 @@ describe("assertSubscriptionWriteGuard", () => {
 		"b-bulk-import-lease",
 		"b-create-application-link",
 		"b-start-lease-ledger",
+		"b-create-expense-recurrence",
 		"b-upload-tenant-document",
 	])("fails when %s is accepted for the canceled owner", (label) => {
 		const result = assertSubscriptionWriteGuard(
@@ -3524,6 +3625,1053 @@ describe("assertLocalDayAndTrim", () => {
 		["null", "did not print a JSON object"],
 	])("refuses %j as a broken fixture", (raw, phrase) => {
 		const result = assertLocalDayAndTrim(raw);
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain(phrase);
+	});
+});
+
+/** A refused write as the expenses fixture records it. */
+function refusedWrite(
+	state: string,
+	constraint: string | null,
+	message: string,
+): Record<string, string | null> {
+	return { state, constraint, message };
+}
+
+/**
+ * What scripts/migration-replay-expenses.sql prints on a chain that carries
+ * the expense migrations (M1 to M10), the storage cleanup queue (M11), its
+ * attempt cap (M13) and its parking (M14). Written out by hand rather than
+ * built from EXPECTED_EXPENSES, so a changed expectation fails here.
+ */
+const REPLAYED_EXPENSES: Readonly<Record<string, unknown>> = {
+	"property-expense-insert": {
+		state: "00000",
+		category: "insurance",
+		unit_is_null: true,
+	},
+	"old-client-insert": {
+		state: "00000",
+		owner_is_a: true,
+		property_is_pa1: true,
+		unit_is_ua1: true,
+		category: "repairs",
+	},
+	"mismatched-property-insert": refusedWrite(
+		"42501",
+		null,
+		"The expense must match its maintenance request",
+	),
+	"cross-owner-property-insert": refusedWrite(
+		"42501",
+		null,
+		"Cannot record an expense on a property owned by a different account",
+	),
+	"foreign-unit-insert": refusedWrite(
+		"23514",
+		null,
+		"The unit is not on this property",
+	),
+	"foreign-request-insert": refusedWrite(
+		"42501",
+		null,
+		'new row violates row-level security policy for table "expenses"',
+	),
+	"amount-zero-insert": refusedWrite(
+		"23514",
+		"expenses_amount_positive_check",
+		'new row for relation "expenses" violates check constraint "expenses_amount_positive_check"',
+	),
+	"bad-category-insert": refusedWrite(
+		"23514",
+		"expenses_category_check",
+		'new row for relation "expenses" violates check constraint "expenses_category_check"',
+	),
+	"b-select-a": { state: "00000", rows: 0 },
+	"b-update-a": { state: "00000", rows: 0 },
+	"b-delete-a": { state: "00000", rows: 0 },
+	"lapsed-insert": {
+		state: "42501",
+		message: "Your plan is inactive. Choose a plan to add new records.",
+		hint: "subscription_inactive",
+	},
+	"request-unit-move": {
+		state: "00000",
+		rows: 1,
+		unit_is_ua2: true,
+		property_is_pa2: true,
+	},
+	"unit-hard-delete": {
+		state: "00000",
+		request_expenses: 0,
+		property_expense_kept: true,
+		property_expense_unit_is_null: true,
+	},
+	"property-hard-delete": {
+		state: "00000",
+		generated: 1,
+		seeded_expenses: 3,
+		expenses_left: 0,
+		rules_left: 0,
+	},
+	"property-vanished-update": {
+		state: "00000",
+		expense_state: "00000",
+		rule_state: "00000",
+		expense_move_state: "42501",
+		rule_move_state: "42501",
+		orphans_undone: true,
+		triggers_undone: true,
+	},
+	"receipt-upload-a": { state: "00000", visible: 1 },
+	"receipt-upload-b": { state: "42501" },
+	"receipt-select-b": { state: "00000", rows: 0 },
+	"receipt-owner": { state: "00000", is_owner_a: true },
+	"orphan-cleanup": { state: "00000", orphan_kept: false, live_kept: true },
+	"occurrence-dates": {
+		state: "00000",
+		monthly: "2026-01-31,2026-02-28,2026-03-31,2026-04-30",
+		quarterly: "2025-11-30,2026-02-28,2026-05-30",
+		yearly: "2024-02-29,2025-02-28,2026-02-28",
+	},
+	"create-catch-up": {
+		state: "00000",
+		rows: 3,
+		months: "-2,-1,0",
+		days: "1,1,1",
+		next_due_month: 1,
+		next_due_day: 1,
+	},
+	"create-future": { state: "00000", rows: 0, next_due_offset: 10 },
+	"create-cap": {
+		state: "22023",
+		message: "The first date can be at most 12 months ago.",
+	},
+	"create-cross-owner": { state: "42501", message: "Access denied" },
+	"create-anon": { state: "42501" },
+	"direct-rule-insert": { state: "42501" },
+	"rule-update-amount": { state: "00000", rows: 1 },
+	"rule-update-frequency": { state: "42501" },
+	"rule-reactivate": {
+		stop_rows: 1,
+		state: "42501",
+		message: "A stopped recurring expense cannot be restarted",
+	},
+	"b-select-rule": { state: "00000", rows: 0 },
+	"b-squat-recurrence": { state: "42501" },
+	"generator-no-resurrect": {
+		state: "00000",
+		first: 0,
+		second: 0,
+		status: "inactive",
+		rows_on_date: 1,
+		hard_deleted_rows: 0,
+		next_due_month: 1,
+		next_due_day: 1,
+	},
+	"generator-catch-up": {
+		state: "00000",
+		first: 6,
+		second: 0,
+		active_rows: 3,
+		stopped_rows: 0,
+		ended_rows: 0,
+		inactive_property_rows: 0,
+		lapsed_owner_rows: 3,
+	},
+	"generator-auth": { state: "42501" },
+	"generator-isolates-failure": {
+		state: "00000",
+		inserted: 3,
+		failing_rows: 0,
+		other_rows: 3,
+		failing_next_due_month: -2,
+		logs: 1,
+		logged_failed: 1,
+		logged_rule_is_failing: true,
+		logged_sqlstate: "23514",
+		undone: true,
+	},
+	"unit-move": {
+		state: "00000",
+		rows: 1,
+		parked_rows: 1,
+		request_expense_moved: true,
+		unitless_request_expense_moved: true,
+		unit_expense_moved: true,
+		rule_moved: true,
+		parked_rule_moved: true,
+		parked_rule_active: false,
+		soft_delete_state: "00000",
+		soft_deleted_rows: 2,
+		stop_state: "00000",
+	},
+	"rule-ended-extend": {
+		state: "00000",
+		clear_state: "42501",
+		clear_message: "An ended recurring expense cannot be extended",
+		extend_state: "42501",
+		shorten_state: "00000",
+		amount_state: "00000",
+		running_extend_state: "00000",
+		stop_state: "00000",
+	},
+	"property-soft-delete-stops-rules": {
+		state: "00000",
+		rule_active_after_delete: false,
+		restore_state: "00000",
+		rule_active_after_restore: false,
+		rows_after_run: 0,
+		other_rule_active: true,
+	},
+	"unit-move-cross-owner": { state: "42501" },
+	"unit-soft-delete-stops-rules": {
+		state: "00000",
+		rows: 1,
+		rule_active_after_delete: false,
+		restore_state: "00000",
+		restart_state: "42501",
+		other_rule_active: true,
+		rule_active_after_restore: false,
+		rows_after_run: 0,
+	},
+	"rule-on-deleted-unit": {
+		state: "00000",
+		create_state: "23514",
+		create_message: "The unit has been deleted",
+		point_state: "23514",
+		point_message: "The unit has been deleted",
+		live_unit_state: "00000",
+		rules_on_deleted_unit: 0,
+	},
+	"unit-hard-delete-stops-rules": {
+		state: "00000",
+		rows: 1,
+		rule_kept: true,
+		rule_unit_is_null: true,
+		rule_active: false,
+	},
+	"generator-skips-deleted-unit": {
+		state: "00000",
+		rows: 0,
+		next_due_month: -2,
+		undone: true,
+	},
+	"category-defaults": {
+		state: "00000",
+		found: true,
+		delete_default_rows: 0,
+		flip_state: "42501",
+		slug_state: "42501",
+		label_rows: 1,
+		reorder_state: "00000",
+		delete_custom_rows: 1,
+		receipt_kept: true,
+	},
+	"rule-last-date-before-entry": {
+		state: "00000",
+		monthly_rows: 3,
+		before_state: "22023",
+		before_message:
+			"The last date must be on or after <date>, the date of the last entry already added.",
+		before_message_date_is_entry: true,
+		on_entry_state: "00000",
+		quarterly_rows: 2,
+		quarterly_before_state: "22023",
+		quarterly_on_entry_state: "00000",
+		no_entry_state: "00000",
+		no_entry_before_start_state: "23514",
+		legacy_edit_state: "00000",
+	},
+	"entry-location-locked": {
+		state: "00000",
+		unit_clear_state: "23514",
+		unit_clear_message:
+			"An entry of a recurring expense stays on its property and unit",
+		unit_change_state: "23514",
+		property_change_state: "23514",
+		property_change_message:
+			"An entry of a recurring expense stays on its property and unit",
+		same_location_state: "00000",
+		request_state: "23514",
+		rule_unit_state: "00000",
+		old_entry_edit_state: "00000",
+		old_entry_delete_state: "00000",
+		clear_state: "00000",
+		move_after_clear_state: "00000",
+		relink_state: "42501",
+		relink_message: "Only a recurring expense adds its own entries",
+		insert_link_state: "42501",
+		entries_on_l11: 2,
+	},
+	"entry-follows-unit-move": {
+		state: "00000",
+		rows: 1,
+		entries: 2,
+		entries_moved: 2,
+		rule_moved: true,
+		edit_state: "00000",
+	},
+	"entry-unit-hard-delete": {
+		state: "00000",
+		rows: 1,
+		entries_kept: 2,
+		entries_unit_is_null: 2,
+		rule_active: false,
+	},
+	"privileged-entry-link": {
+		state: "00000",
+		mismatch_state: "23514",
+		link_state: "00000",
+	},
+	"entry-date-before-next-due": {
+		state: "00000",
+		rule_next_is_next_month: true,
+		on_next_state: "22023",
+		on_next_message:
+			"The date must be before <date>, the date of the next entry this recurring expense adds.",
+		on_next_message_date_is_next: true,
+		after_next_state: "22023",
+		day_before_state: "00000",
+		before_first_date_state: "00000",
+		taken_slot_state: "23505",
+		same_date_state: "00000",
+		past_last_date_state: "22023",
+		past_last_date_message:
+			"The date must be before <date>, the date of the next entry this recurring expense adds.",
+		stopped_rule_state: "00000",
+		ended_rule_state: "22023",
+		ended_rule_message:
+			"The date must be on or before <date>, the last date of this recurring expense.",
+		ended_rule_message_date_is_end: true,
+		ended_earlier_state: "00000",
+		stopped_end_within_state: "00000",
+		stopped_end_after_state: "22023",
+		stopped_end_after_message_date_is_end: true,
+		entries: 3,
+		entries_on_or_after_next: 0,
+	},
+	"rule-last-date-after-moved-entry": {
+		state: "00000",
+		moved_state: "00000",
+		between_state: "22023",
+		between_message:
+			"The last date must be on or after <date>, the date of the last entry already added.",
+		between_message_date_is_entry: true,
+		on_entry_state: "00000",
+		deleted_entry_state: "22023",
+		earlier_entry_state: "22023",
+		earlier_message_date_is_occurrence: true,
+		end_date_is_entry: true,
+	},
+	"entry-date-privileged": {
+		state: "00000",
+		move_state: "22023",
+		insert_state: "00000",
+		same_date_state: "00000",
+		later_state: "22023",
+		back_state: "00000",
+	},
+	"recurrence-bounds": {
+		keys: "entry_bound,entry_bound_date,entry_latest_date,latest_entry_date",
+		state: "00000",
+		ended_bound: "last_date",
+		future_bound: "next_entry",
+		no_auth_state: "42501",
+		running_bound: "next_entry",
+		missing_is_null: true,
+		no_auth_message: "Access denied",
+		stopped_end_bound: "last_date",
+		stopped_open_bound: "null",
+		end_on_latest_state: "00000",
+		ended_latest_is_end: true,
+		future_latest_entry: "null",
+		other_owner_is_null: true,
+		stopped_open_latest: "null",
+		entry_at_bound_state: "00000",
+		future_latest_is_eve: true,
+		running_latest_is_eve: true,
+		entry_past_bound_state: "22023",
+		end_before_latest_state: "22023",
+		ended_bound_date_is_end: true,
+		stopped_open_bound_date: "null",
+		stopped_end_latest_is_end: true,
+		running_bound_date_is_next: true,
+		moved_latest_entry_is_moved: true,
+		stopped_end_bound_date_is_end: true,
+		running_latest_entry_is_occurrence: true,
+		stopped_open_latest_entry_is_occurrence: true,
+	},
+	"refusal-hints": {
+		state: "00000",
+		first_date_cap: "22023 expense_recurrence_first_date_cap",
+		last_date_order: "22023 expense_recurrence_last_date_order",
+		entry_on_next_is_next: true,
+		entry_past_end_is_end: true,
+		last_date_before_entry_is_entry: true,
+	},
+	"privileges-create_expense_recurrence": replayedExecute(true),
+	"privileges-generate_recurring_expenses": replayedExecute(false),
+	"privileges-expenses_derive_and_check": replayedExecute(false),
+	"privileges-propagate_maintenance_unit_to_expenses": replayedExecute(false),
+	"privileges-expense_recurrences_check": replayedExecute(false),
+	"privileges-expenses_check_recurrence_owner": replayedExecute(false),
+	"privileges-expense_occurrence_date": replayedExecute(false),
+	"privileges-propagate_unit_property_to_expenses": replayedExecute(false),
+	"privileges-stop_expense_recurrences_on_property_delete":
+		replayedExecute(false),
+	"privileges-stop_expense_recurrences_on_unit_delete": replayedExecute(false),
+	"privileges-expenses_check_recurrence_writer": replayedExecute(false),
+	"privileges-expense_recurrence_running": replayedExecute(false),
+	"privileges-expense_recurrence_latest_entry_date": replayedExecute(false),
+	"privileges-get_expense_recurrence_bounds": replayedExecute(true),
+	"privileges-enqueue_deleted_document_files": replayedExecute(false),
+	"privileges-enqueue_deleted_maintenance_photo_files": replayedExecute(false),
+	"privileges-delete_documents_of_deleted_parents": replayedExecute(false),
+	"privileges-claim_storage_object_deletions": replayedExecute(false),
+	"privileges-settle_storage_object_deletions": replayedExecute(false),
+	"privileges-invoke_storage_cleanup": replayedExecute(false),
+	"storage-queue-document-delete": { state: "00000", deleted: 1, queued: 1 },
+	"storage-queue-blank-path": { state: "00000", deleted: 1 },
+	"storage-queue-photo-delete": { state: "00000", deleted: 1, queued: 1 },
+	"storage-queue-request-delete": {
+		state: "00000",
+		deleted: 1,
+		expenses_left: 0,
+		photos_left: 0,
+		documents_left: 0,
+		queued_request_document: 1,
+		queued_receipt: 1,
+		queued_photo: 1,
+		other_document_kept: true,
+	},
+	"storage-queue-cross-owner": {
+		document_state: "00000",
+		document_deleted: 1,
+		document_queued: 0,
+		document_object_kept: true,
+		photo_state: "00000",
+		photo_deleted: 1,
+		photo_queued: 0,
+		photo_object_kept: true,
+	},
+	"storage-queue-server-actor": {
+		actor_is_null: true,
+		photo_deleted: 1,
+		photo_queued: 1,
+		document_deleted: 1,
+		document_queued: 1,
+	},
+	"storage-queue-ownerless": {
+		state: "00000",
+		deleted: 4,
+		path_owner_is_actor_queued: 1,
+		path_owner_is_other_queued: 0,
+		owner_id_is_actor_queued: 1,
+		unparseable_path_queued: 0,
+	},
+	"storage-queue-missing-object": { state: "00000", deleted: 1, queued: 0 },
+	"storage-queue-owner": {
+		user_document_owner_is_a: true,
+		user_photo_owner_is_a: true,
+		user_path_owner_is_a: true,
+		user_owner_id_is_a: true,
+		server_photo_owner_is_b: true,
+		server_document_owner_is_b: true,
+		server_ownerless_deleted: 2,
+		server_path_owner_is_b: true,
+		server_unparseable_queued: 1,
+		server_unparseable_owner_is_null: true,
+	},
+	"storage-queue-rolled-back": {
+		rolled_back: true,
+		object_exists: true,
+		document_kept: true,
+		queued: 0,
+	},
+	"storage-claim": {
+		first_count: 2,
+		first_paths: "claim/one.pdf,claim/two.jpg",
+		first_buckets_match: true,
+		live_paths_left: 0,
+		backoff_count: 0,
+		due_count: 1,
+		due_path: "claim/one.pdf",
+		limit_0: "22023",
+		limit_1001: "22023",
+		limit_null: "22023",
+	},
+	"storage-settle": {
+		state: "00000",
+		done_gone: true,
+		failed_kept: true,
+		failed_attempts: 2,
+		parked: 0,
+		failed_parked_at_is_null: true,
+		failed_error: "boom",
+		blank_error: "storage remove failed",
+	},
+	"storage-invoke": {
+		url_seeded_blank: true,
+		secret_is_64_hex: true,
+		blank_url_requests: 0,
+		set_url_requests: 1,
+		request_is_bearer_post: true,
+		empty_queue_requests: 0,
+	},
+	"storage-parking": {
+		claim_result: "TABLE(id bigint, bucket_id text, object_path text)",
+		settle_result: "integer",
+		first_paths: "cap/fresh.jpg,cap/lost.pdf,cap/nine.pdf",
+		settle_parked: 1,
+		resettle_parked: 0,
+		nine_attempts: 10,
+		nine_parked: true,
+		fresh_parked: false,
+		second_paths: "cap/fresh.jpg,cap/lost.pdf",
+		lost_attempts: 10,
+		lost_parked: false,
+		nine_second_claims: 0,
+		parked_claims: 0,
+		parked_kept: 2,
+		live_parked_left: 0,
+	},
+	"storage-invoke-parked": {
+		parked_queued: 1,
+		parked_only_requests: 0,
+		retry_requests: 1,
+		retry_claimed: "cap/parked.pdf",
+		retry_attempts: 0,
+	},
+	"storage-claim-order": {
+		claimed: "order/never-claimed.pdf",
+		attempts_after_claim: "0,0",
+	},
+	"storage-claim-owner": {
+		claimed: 3,
+		foreign_document_queued: true,
+		foreign_document_claimed: true,
+		own_document_queued: false,
+		unknown_owner_queued: false,
+		server_document_queued: false,
+		foreign_lease_queued: true,
+		own_lease_queued: false,
+		foreign_photo_queued: true,
+		own_photo_queued: false,
+		unknown_photo_queued: false,
+	},
+	"storage-queue-access": {
+		rls: true,
+		policies: 0,
+		client_table_privileges: 0,
+		client_sequence_privileges: 0,
+	},
+	"storage-queue-triggers": {
+		statement_level_with_old_table:
+			"trg_documents_enqueue_deleted_files documents enqueue_deleted_document_files, trg_expenses_delete_documents expenses delete_documents_of_deleted_parents, trg_maintenance_request_photos_enqueue_deleted_files maintenance_request_photos enqueue_deleted_maintenance_photo_files, trg_maintenance_requests_delete_documents maintenance_requests delete_documents_of_deleted_parents",
+	},
+	"storage-cleanup-job": {
+		schedule: "2-59/10 * * * *",
+		command: "select public.invoke_storage_cleanup()",
+		active: true,
+	},
+	"readers-once": {
+		state: "00000",
+		summary_total: 1305,
+		summary_insurance: 1200,
+		summary_utilities: 75,
+		overview_total: 1305,
+		monthly: 1305,
+		property_pa1: 1275,
+		maintenance_total: 50,
+		maintenance_delta: 0,
+		lease_expenses: 75,
+		lease_rows: 1,
+	},
+	"readers-future": {
+		state: "00000",
+		summary_total: 40,
+		summary_series: 40,
+		metrics_series: 40,
+	},
+};
+
+function expensesLine(patch: Record<string, unknown> = {}): string {
+	return JSON.stringify({ ...REPLAYED_EXPENSES, ...patch });
+}
+
+/** `label`'s replayed payload with `patch` applied. */
+function expensesCase(
+	label: string,
+	patch: Record<string, unknown>,
+): Record<string, unknown> {
+	return { ...(REPLAYED_EXPENSES[label] as Record<string, unknown>), ...patch };
+}
+
+/**
+ * A wrong value that reaches the expectation loop: a number goes DOWN, so a
+ * zero never turns into the positive count a named defect answers first.
+ */
+function expensesOtherThan(value: unknown): unknown {
+	return typeof value === "number" ? value - 1 : otherThan(value);
+}
+
+/** Every `[label, key, wrong value]` the replayed line could print instead. */
+const EXPENSES_WRONG_VALUES: ReadonlyArray<readonly [string, string, unknown]> =
+	Object.entries(REPLAYED_EXPENSES).flatMap(([label, payload]) =>
+		Object.entries(payload as Record<string, unknown>).map(
+			([key, value]) => [label, key, expensesOtherThan(value)] as const,
+		),
+	);
+
+const OLD_CLIENT_DEFECT =
+	"the deployed client's maintenance expense insert is refused";
+const MAINTENANCE_SPEND_DEFECT =
+	"get_maintenance_analytics counts a property expense as maintenance spend";
+const RESURRECT_DEFECT =
+	"generate_recurring_expenses re-creates or duplicates occurrences";
+
+describe("assertExpenses", () => {
+	it("passes on the line the replayed stack printed", () => {
+		const result = assertExpenses(`${expensesLine()}\n`);
+		expect(result.ok).toBe(true);
+		expect(result.message).toContain(
+			"the deployed client's maintenance insert is derived",
+		);
+	});
+
+	it("names every label the fixture prints in its SQL", () => {
+		const sql = readFileSync(
+			join(process.cwd(), "scripts/migration-replay-expenses.sql"),
+			"utf8",
+		);
+		for (const label of Object.keys(REPLAYED_EXPENSES)) {
+			const name = label.replace(/^privileges-/, "");
+			expect(sql, label).toContain(
+				label.startsWith("privileges-") ? `('${name}', ` : `'${label}'`,
+			);
+		}
+	});
+
+	it.each(EXPENSES_WRONG_VALUES)(
+		"fails when %s.%s reads %j",
+		(label, key, value) => {
+			const result = assertExpenses(
+				expensesLine({ [label]: expensesCase(label, { [key]: value }) }),
+			);
+			expect(result.ok).toBe(false);
+			expect(result.message).toContain(`${label}.${key}: expected`);
+			expect(result.message).toContain("EXPECTED_EXPENSES");
+		},
+	);
+
+	it.each(Object.keys(REPLAYED_EXPENSES))(
+		"fails when %s is missing",
+		(label) => {
+			const line = JSON.parse(expensesLine());
+			delete line[label];
+			const result = assertExpenses(JSON.stringify(line));
+			expect(result.ok).toBe(false);
+			expect(result.message).toContain(`${label}: absent or not an object`);
+		},
+	);
+
+	it.each(["23502", "42501"])(
+		"names the refused old-client insert (%s) before any other mismatch",
+		(state) => {
+			const result = assertExpenses(
+				expensesLine({
+					"old-client-insert": {
+						state,
+						owner_is_a: null,
+						property_is_pa1: null,
+						unit_is_ua1: null,
+						category: null,
+					},
+					"create-cap": { state: "00000", message: null },
+				}),
+			);
+			expect(result.ok).toBe(false);
+			expect(result.message).toContain(OLD_CLIENT_DEFECT);
+			expect(result.message).not.toContain("EXPECTED_EXPENSES");
+			expect(result.message).not.toContain("create-cap");
+		},
+	);
+
+	it("reports any other old-client failure as a mismatch, not as the deployed client", () => {
+		const result = assertExpenses(
+			expensesLine({
+				"old-client-insert": expensesCase("old-client-insert", {
+					state: "23514",
+				}),
+			}),
+		);
+		expect(result.ok).toBe(false);
+		expect(result.message).not.toContain(OLD_CLIENT_DEFECT);
+		expect(result.message).toContain(
+			'old-client-insert.state: expected "00000"',
+		);
+	});
+
+	it("fails when the old-client insert is stored on the wrong owner, property or category", () => {
+		const result = assertExpenses(
+			expensesLine({
+				"old-client-insert": expensesCase("old-client-insert", {
+					property_is_pa1: false,
+					category: null,
+				}),
+			}),
+		);
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain(
+			"old-client-insert.property_is_pa1: expected true",
+		);
+		expect(result.message).toContain(
+			'old-client-insert.category: expected "repairs"',
+		);
+	});
+
+	it("names maintenance spend that swallowed the property expense", () => {
+		const result = assertExpenses(
+			expensesLine({
+				"readers-once": expensesCase("readers-once", {
+					maintenance_total: 2585,
+					maintenance_delta: 1305,
+				}),
+				"create-cap": { state: "00000", message: null },
+			}),
+		);
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain(MAINTENANCE_SPEND_DEFECT);
+		expect(result.message).not.toContain("EXPECTED_EXPENSES");
+	});
+
+	it("reports maintenance spend that lost the request-linked row as a mismatch", () => {
+		const result = assertExpenses(
+			expensesLine({
+				"readers-once": expensesCase("readers-once", { maintenance_total: 0 }),
+			}),
+		);
+		expect(result.ok).toBe(false);
+		expect(result.message).not.toContain(MAINTENANCE_SPEND_DEFECT);
+		expect(result.message).toContain(
+			"readers-once.maintenance_total: expected 50",
+		);
+	});
+
+	it("fails when a reader counts the property expense twice or not at all", () => {
+		const result = assertExpenses(
+			expensesLine({
+				"readers-once": expensesCase("readers-once", {
+					summary_total: 2610,
+					overview_total: 105,
+					monthly: 0,
+					property_pa1: 2550,
+				}),
+			}),
+		);
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain(
+			"readers-once.summary_total: expected 1305",
+		);
+		expect(result.message).toContain(
+			"readers-once.overview_total: expected 1305",
+		);
+		expect(result.message).toContain("readers-once.monthly: expected 1305");
+		expect(result.message).toContain(
+			"readers-once.property_pa1: expected 1275",
+		);
+	});
+
+	it("fails when a lease is charged the whole-property cost (D-24)", () => {
+		const result = assertExpenses(
+			expensesLine({
+				"readers-once": expensesCase("readers-once", { lease_expenses: 1275 }),
+			}),
+		);
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain(
+			"readers-once.lease_expenses: expected 75, got 1275",
+		);
+	});
+
+	it.each([
+		["the soft-deleted occurrence is active again", { status: "active" }],
+		["the hard-deleted occurrence is back", { hard_deleted_rows: 1 }],
+		["the first run re-inserted from the first date", { first: 1 }],
+		["the second run inserted rows", { second: 2 }],
+	])("names the generator when %s", (_case, patch) => {
+		const result = assertExpenses(
+			expensesLine({
+				"generator-no-resurrect": expensesCase("generator-no-resurrect", patch),
+				"create-cap": { state: "00000", message: null },
+			}),
+		);
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain(RESURRECT_DEFECT);
+		expect(result.message).not.toContain("EXPECTED_EXPENSES");
+	});
+
+	it("fails when the generator skips the lapsed owner (C-2) or runs a stopped rule", () => {
+		const result = assertExpenses(
+			expensesLine({
+				"generator-catch-up": expensesCase("generator-catch-up", {
+					first: 6,
+					lapsed_owner_rows: 0,
+					stopped_rows: 3,
+				}),
+			}),
+		);
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain(
+			"generator-catch-up.lapsed_owner_rows: expected 3, got 0",
+		);
+		expect(result.message).toContain(
+			"generator-catch-up.stopped_rows: expected 0, got 3",
+		);
+	});
+
+	it("fails when the clamp chains from the previous date", () => {
+		const result = assertExpenses(
+			expensesLine({
+				"occurrence-dates": expensesCase("occurrence-dates", {
+					monthly: "2026-01-31,2026-02-28,2026-03-28,2026-04-28",
+				}),
+			}),
+		);
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain("occurrence-dates.monthly: expected");
+	});
+
+	it("fails when the generator or a trigger function is executable by a client role", () => {
+		const result = assertExpenses(
+			expensesLine({
+				"privileges-generate_recurring_expenses": {
+					...replayedExecute(false),
+					authenticated: true,
+				},
+				"privileges-expenses_derive_and_check": {
+					...replayedExecute(false),
+					anon: true,
+					public: true,
+				},
+			}),
+		);
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain(
+			"privileges-generate_recurring_expenses.authenticated: expected false",
+		);
+		expect(result.message).toContain(
+			"privileges-expenses_derive_and_check.anon: expected false",
+		);
+		expect(result.message).toContain(
+			"privileges-expenses_derive_and_check.public: expected false",
+		);
+	});
+
+	it("fails when owner B reaches owner A's rows, receipts or rule", () => {
+		const result = assertExpenses(
+			expensesLine({
+				"b-select-a": { state: "00000", rows: 4 },
+				"receipt-upload-b": { state: "00000" },
+				"b-squat-recurrence": { state: "00000" },
+			}),
+		);
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain("b-select-a.rows: expected 0, got 4");
+		expect(result.message).toContain(
+			'receipt-upload-b.state: expected "42501", got "00000"',
+		);
+		expect(result.message).toContain(
+			'b-squat-recurrence.state: expected "42501", got "00000"',
+		);
+	});
+
+	it("fails when a claim parks a row, a settled failure does not, or a parked row is claimed again or still calls the drainer (M14)", () => {
+		const result = assertExpenses(
+			expensesLine({
+				"storage-parking": expensesCase("storage-parking", {
+					// M13's claim-time cap: the lost row parked by its claims, the
+					// tenth failure not parked by its settle.
+					claim_result:
+						"TABLE(id bigint, bucket_id text, object_path text, final_attempt boolean)",
+					settle_result: "void",
+					settle_parked: null,
+					nine_parked: false,
+					second_paths: "cap/fresh.jpg",
+					lost_parked: true,
+					parked_claims: 1,
+				}),
+				"storage-invoke-parked": expensesCase("storage-invoke-parked", {
+					parked_only_requests: 1,
+				}),
+			}),
+		);
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain(
+			"storage-parking.settle_parked: expected 1, got null",
+		);
+		expect(result.message).toContain(
+			"storage-parking.nine_parked: expected true, got false",
+		);
+		expect(result.message).toContain(
+			"storage-parking.lost_parked: expected false, got true",
+		);
+		expect(result.message).toContain(
+			"storage-parking.parked_claims: expected 0, got 1",
+		);
+		expect(result.message).toContain(
+			"storage-invoke-parked.parked_only_requests: expected 0, got 1",
+		);
+		expect(result.message).toContain("_storage_cleanup_parking");
+		expect(result.message).toContain("_storage_cleanup_caller_waits");
+	});
+
+	it("fails when a claim counts an attempt or takes a row its lost run claimed first (M16)", () => {
+		const result = assertExpenses(
+			expensesLine({
+				// M14's claim: attempts + 1 on every claim, order by attempts, id.
+				"storage-settle": expensesCase("storage-settle", {
+					failed_attempts: 1,
+				}),
+				"storage-parking": expensesCase("storage-parking", {
+					lost_attempts: 12,
+				}),
+				"storage-claim-order": expensesCase("storage-claim-order", {
+					claimed: "order/claimed-before.pdf",
+					attempts_after_claim: "1,0",
+				}),
+				"storage-invoke-parked": expensesCase("storage-invoke-parked", {
+					retry_attempts: 1,
+				}),
+			}),
+		);
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain(
+			"storage-settle.failed_attempts: expected 2, got 1",
+		);
+		expect(result.message).toContain(
+			"storage-parking.lost_attempts: expected 10, got 12",
+		);
+		expect(result.message).toContain(
+			'storage-claim-order.claimed: expected "order/never-claimed.pdf", got "order/claimed-before.pdf"',
+		);
+		expect(result.message).toContain(
+			'storage-claim-order.attempts_after_claim: expected "0,0", got "1,0"',
+		);
+		expect(result.message).toContain(
+			"storage-invoke-parked.retry_attempts: expected 0, got 1",
+		);
+		expect(result.message).toContain("_storage_cleanup_attempts_at_settle");
+	});
+
+	it("fails when a monthly series counts an expense dated after today (M17)", () => {
+		const result = assertExpenses(
+			expensesLine({
+				// The bodies before M17: this month read whole.
+				"readers-future": expensesCase("readers-future", {
+					summary_series: 940,
+					metrics_series: 940,
+				}),
+			}),
+		);
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain(
+			"readers-future.summary_series: expected 40, got 940",
+		);
+		expect(result.message).toContain(
+			"readers-future.metrics_series: expected 40, got 940",
+		);
+		expect(result.message).toContain("_expense_series_through_today");
+	});
+
+	it("fails when a case's payload is missing (M16, M17)", () => {
+		const replayed = JSON.parse(expensesLine()) as Record<string, unknown>;
+		delete replayed["storage-claim-order"];
+		delete replayed["readers-future"];
+		const result = assertExpenses(JSON.stringify(replayed));
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain("storage-claim-order");
+		expect(result.message).toContain("readers-future");
+	});
+
+	it("fails when another owner's live row keeps a queued file, or the queue drops the object's owner (M14)", () => {
+		const result = assertExpenses(
+			expensesLine({
+				// M13's sweep: any live row naming the path drops it.
+				"storage-claim-owner": expensesCase("storage-claim-owner", {
+					claimed: 0,
+					foreign_document_queued: false,
+					foreign_document_claimed: false,
+					foreign_lease_queued: false,
+					foreign_photo_queued: false,
+				}),
+				// M11's enqueue: no owner recorded.
+				"storage-queue-owner": expensesCase("storage-queue-owner", {
+					user_document_owner_is_a: null,
+					server_photo_owner_is_b: null,
+					server_path_owner_is_b: null,
+					server_unparseable_owner_is_null: true,
+				}),
+			}),
+		);
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain(
+			"storage-claim-owner.foreign_document_queued: expected true, got false",
+		);
+		expect(result.message).toContain(
+			"storage-claim-owner.foreign_lease_queued: expected true, got false",
+		);
+		expect(result.message).toContain(
+			"storage-claim-owner.foreign_photo_queued: expected true, got false",
+		);
+		expect(result.message).toContain(
+			"storage-queue-owner.user_document_owner_is_a: expected true, got null",
+		);
+		expect(result.message).toContain(
+			"storage-queue-owner.server_photo_owner_is_b: expected true, got null",
+		);
+		expect(result.message).not.toContain("server_unparseable_owner_is_null");
+	});
+
+	it("fails when the sweep removes a file a live row of its own owner, or a server-written row, names (M14)", () => {
+		const result = assertExpenses(
+			expensesLine({
+				"storage-claim-owner": expensesCase("storage-claim-owner", {
+					claimed: 9,
+					own_document_queued: true,
+					unknown_owner_queued: true,
+					server_document_queued: true,
+					own_lease_queued: true,
+					own_photo_queued: true,
+					unknown_photo_queued: true,
+				}),
+			}),
+		);
+		expect(result.ok).toBe(false);
+		for (const key of [
+			"own_document_queued",
+			"unknown_owner_queued",
+			"server_document_queued",
+			"own_lease_queued",
+			"own_photo_queued",
+			"unknown_photo_queued",
+		]) {
+			expect(result.message).toContain(
+				`storage-claim-owner.${key}: expected false, got true`,
+			);
+		}
+	});
+
+	it.each([
+		["", "empty expenses output: the fixture did not run"],
+		["   \n", "empty expenses output: the fixture did not run"],
+		["not json", "did not print a JSON object"],
+		["[]", "did not print a JSON object"],
+		["null", "did not print a JSON object"],
+	])("refuses %j as a broken fixture", (raw, phrase) => {
+		const result = assertExpenses(raw);
 		expect(result.ok).toBe(false);
 		expect(result.message).toContain(phrase);
 	});

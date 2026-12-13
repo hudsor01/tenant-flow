@@ -157,7 +157,9 @@ mutate "$REPLAY" 'const duplicated = [' 'const duplicated: string[] = []; const 
                  'duplicate-row detection is removed'
 mutate "$REPLAY" 'if (trimmed === "") {' 'if (false) {' \
                  'empty billing-insights output is not reported as a broken fixture'
-mutate "$REPLAY" 'if (parsed === null) {' 'if (false) {' \
+mutate "$REPLAY" 'const parsed = parseJsonObject(trimmed);
+	if (parsed === null) {' 'const parsed = parseJsonObject(trimmed);
+	if (false) {' \
                  'unparseable billing-insights output is compared anyway'
 mutate "$REPLAY" 'if (value === null || typeof value !== "object" || Array.isArray(value)) {' \
                  'if (value === null || typeof value !== "object") {' \
@@ -190,7 +192,13 @@ mutate "$REPLAY" 'if (parsed["guard_refuses_another_owner"] !== true) {' 'if (fa
 mutate "$REPLAY" 'if (parsed["guard_refuses_another_owner"] !== true) {' \
                  'if (parsed["guard_refuses_another_owner"] === false) {' \
                  'an unreported billing-insights guard result passes'
-mutate "$REPLAY" 'if (mismatches.length > 0) {' 'if (false) {' \
+mutate "$REPLAY" '	if (mismatches.length > 0) {
+		return {
+			ok: false,
+			message: `get_billing_insights does not return' '	if (false) {
+		return {
+			ok: false,
+			message: `get_billing_insights does not return' \
                  'billing-insights mismatches are not reported'
 mutate "$REPLAY" 'if (collected + unpaid - credit !== charged) {' 'if (false) {' \
                  'the balance-sheet partition check always passes'
@@ -228,7 +236,7 @@ mutate "$REPLAY" 'if (typeof today !== "string" || trailingStart === null) {' 'i
                  'an unusable today is compared anyway'
 mutate "$REPLAY" 'return at(0) === ymd ? at(days) : null;' 'return at(days);' \
                  'a today that is no calendar day rolls over into a window'
-mutate "$REPLAY" 'shiftYmd(today, -30)' 'shiftYmd(today, -31)' \
+mutate "$REPLAY" '? shiftYmd(today, -30) : null;' '? shiftYmd(today, -31) : null;' \
                  'the trailing window is expected to start a day early'
 mutate "$REPLAY" 'taxRows.length > 0 &&' '' \
                  'an empty tax-year call is called the hard-coded body'
@@ -287,7 +295,15 @@ mutate "$REPLAY" 'Object.entries(EVERY_PROPERTY_LISTED)' 'Object.entries({})' \
                  'the full property list is not checked'
 mutate "$REPLAY" 'if (printed[key] !== value) {' 'if (false) {' \
                  'a property list cut short passes'
-mutate "$REPLAY" 'if (text === "") {' 'if (false) {' \
+mutate "$REPLAY" 'Object.entries(EXPECTED_KEYSET_PAGES)' 'Object.entries({})' \
+                 'no keyset page of the property list is compared'
+mutate "$REPLAY" 'printed["keyset_cursor_without_keyset_sqlstate"] !== KEYSET_CURSOR_SQLSTATE' 'false' \
+                 'a keyset cursor the function ignores without p_keyset passes'
+mutate "$REPLAY" 'export function assertOwnerFiguresComputed(raw: string): AssertionResult {
+	const text = raw.trim();
+	if (text === "") {' 'export function assertOwnerFiguresComputed(raw: string): AssertionResult {
+	const text = raw.trim();
+	if (false) {' \
                  'empty owner-figures output is not reported as a broken fixture'
 mutate "$REPLAY" 'if (parsedFigures === null) {' 'if (false) {' \
                  'unparseable owner-figures output is compared anyway'
@@ -404,10 +420,6 @@ mutate "$REPLAY" '			tileOpen !== propertyOpen' '			false' \
                  'the open-maintenance tile is not compared with the property rows'
 mutate "$REPLAY" '		["dashboard_v2_a", "dashboard_stats_a"],' '' \
                  'owner A'"'"'s open-maintenance count is not checked'
-mutate "$REPLAY" '				amount > 20' '				amount > 1000' \
-                 'the folded-vendor expense body is not named'
-mutate "$REPLAY" '				category?.["category"] === "Other" &&' '				true &&' \
-                 'the folded-vendor diagnosis names any vendor over 20.00'
 mutate "$REPLAY" 'atPath(printed, "dashboard_v2_a.maintenance_open") === 2 &&' 'false &&' \
                  'the status-open maintenance body is not named'
 mutate "$REPLAY" 'if (typeof tileOpen === "number" && statsOpen !== tileOpen) {' 'if (false) {' \
@@ -519,6 +531,155 @@ mutate "$REPLAY" '		anon: false,
                  'the local-day-and-trim expectation stops checking anon EXECUTE'
 mutate "$REPLAY" 'if (localDayMismatches.length > 0) {' 'if (false) {' \
                  'a local-day-and-trim mismatch passes'
+
+mutate "$REPLAY" 'if (expensesText === "") {' 'if (false) {' \
+                 'empty expenses output is not reported as a broken fixture'
+mutate "$REPLAY" 'if (expensesParsed === null) {' 'if (false) {' \
+                 'unparseable expenses output is compared anyway'
+mutate "$REPLAY" 'oldClient?.["state"] === "23502" ||' 'false ||' \
+                 'the old-client expense insert refused by NOT NULL is not named'
+mutate "$REPLAY" '|| oldClient?.["state"] === "42501") {' '|| false) {' \
+                 'the old-client expense insert refused by the policy is not named'
+mutate "$REPLAY" 'if (isPositiveCount(readers?.["maintenance_delta"])) {' 'if (false) {' \
+                 'maintenance spend that counts a property expense is not named'
+mutate "$REPLAY" 'return typeof value === "number" && value > 0;' \
+                 'return typeof value === "number" && value > 1;' \
+                 'the expenses named defects ignore a count of one'
+mutate "$REPLAY" 'noResurrect !== null &&' 'false &&' \
+                 'the generator re-creating a deleted occurrence is not named'
+mutate "$REPLAY" '(noResurrect["status"] === "active" ||' '(false ||' \
+                 'the generator diagnosis ignores a reactivated soft-deleted occurrence'
+mutate "$REPLAY" 'isPositiveCount(noResurrect["first"]) ||' 'false ||' \
+                 'the generator diagnosis ignores a first run that inserted'
+mutate "$REPLAY" 'isPositiveCount(noResurrect["hard_deleted_rows"]) ||' 'false ||' \
+                 'the generator diagnosis ignores a hard-deleted occurrence brought back'
+mutate "$REPLAY" 'isPositiveCount(noResurrect["second"]))' 'false)' \
+                 'the generator diagnosis ignores a second run that inserted'
+mutate "$REPLAY" 'Object.entries(EXPECTED_EXPENSES)' 'Object.entries({})' \
+                 'no expenses case is compared'
+mutate "$REPLAY" 'return { state, constraint, message };' 'return { state };' \
+                 'an expense refusal is compared by SQLSTATE alone, not by the guard'
+mutate "$REPLAY" 'unit_is_ua1: true,
+		category: "repairs",' 'unit_is_ua1: true,
+		category: null,' \
+                 'the expenses expectation lets the old-client insert go uncategorised'
+mutate "$REPLAY" '"b-select-a": { state: "00000", rows: 0 },' \
+                 '"b-select-a": { state: "00000", rows: 1 },' \
+                 'the expenses expectation lets owner B read owner A expenses'
+mutate "$REPLAY" '"receipt-upload-b": { state: "42501" },' \
+                 '"receipt-upload-b": { state: "00000" },' \
+                 'the expenses expectation lets owner B upload to owner A receipts'
+mutate "$REPLAY" '"property-hard-delete": {
+		state: "00000",' '"property-hard-delete": {
+		state: "42501",' \
+                 'the expenses expectation lets a property hard delete fail mid-cascade'
+mutate "$REPLAY" 'expense_state: "00000",' 'expense_state: "42501",' \
+                 'the expenses expectation refuses an update of an expense whose property is gone'
+mutate "$REPLAY" 'rule_state: "00000",' 'rule_state: "42501",' \
+                 'the expenses expectation refuses an update of a rule whose property is gone'
+mutate "$REPLAY" 'lapsed_owner_rows: 3,' 'lapsed_owner_rows: 0,' \
+                 'the expenses expectation lets the generator skip a lapsed owner'
+mutate "$REPLAY" 'lease_expenses: 75,' 'lease_expenses: 1275,' \
+                 'the expenses expectation charges a lease the whole-property cost'
+mutate "$REPLAY" 'queued_receipt: 1,' 'queued_receipt: 0,' \
+                 'the expenses expectation lets a cascaded expense keep its receipt unqueued'
+mutate "$REPLAY" 'backoff_count: 0,' 'backoff_count: 2,' \
+                 'the expenses expectation lets a storage-cleanup run retake the rows it just claimed'
+mutate "$REPLAY" 'document_queued: 0,' 'document_queued: 1,' \
+                 'the expenses expectation lets a document row queue another owner'"'"'s object'
+mutate "$REPLAY" 'photo_queued: 0,' 'photo_queued: 1,' \
+                 'the expenses expectation lets a photo row queue another owner'"'"'s object'
+mutate "$REPLAY" '"privileges-claim_storage_object_deletions": localDayExecute(false),' \
+                 '"privileges-claim_storage_object_deletions": localDayExecute(true),' \
+                 'the expenses expectation lets an owner claim the storage-cleanup queue'
+mutate "$REPLAY" 'settle_parked: 1,' 'settle_parked: 0,' \
+                 'the expenses expectation lets a storage-cleanup settle leave a failed tenth attempt unparked'
+mutate "$REPLAY" 'parked_claims: 0,' 'parked_claims: 1,' \
+                 'the expenses expectation lets a storage-cleanup claim retake a parked row'
+mutate "$REPLAY" 'parked_only_requests: 0,' 'parked_only_requests: 1,' \
+                 'the expenses expectation lets the storage-cleanup invoker POST for parked rows alone'
+mutate "$REPLAY" 'live_parked_left: 0,' 'live_parked_left: 1,' \
+                 'the expenses expectation lets a parked path a live row names survive the claim'"'"'s sweep'
+mutate "$REPLAY" 'foreign_document_queued: true,' 'foreign_document_queued: false,' \
+                 'the expenses expectation lets another owner'"'"'s live row keep a queued file from removal'
+mutate "$REPLAY" '"privileges-generate_recurring_expenses": localDayExecute(false),' \
+                 '"privileges-generate_recurring_expenses": localDayExecute(true),' \
+                 'the expenses expectation lets an owner run the generator'
+mutate "$REPLAY" 'other_rows: 3,' 'other_rows: 0,' \
+                 'the expenses expectation lets one failing rule stop every other rule'
+mutate "$REPLAY" 'unitless_request_expense_moved: true,' 'unitless_request_expense_moved: false,' \
+                 'the expenses expectation leaves a moved unit'"'"'s request cost behind'
+mutate "$REPLAY" 'parked_rule_active: false,' 'parked_rule_active: true,' \
+                 'the expenses expectation keeps a rule live after its unit moves onto a soft-deleted property'
+mutate "$REPLAY" 'clear_state: "42501",' 'clear_state: "00000",' \
+                 'the expenses expectation lets an ended rule be extended'
+mutate "$REPLAY" 'rule_active_after_restore: false,' 'rule_active_after_restore: true,' \
+                 'the expenses expectation lets a reactivated property restart its rules'
+mutate "$REPLAY" '"unit-move-cross-owner": { state: "42501" },' \
+                 '"unit-move-cross-owner": { state: "00000" },' \
+                 'the expenses expectation lets a unit'"'"'s costs move onto another account'"'"'s property'
+mutate "$REPLAY" $'\t\trows: 1,\n\t\trule_active_after_delete: false,' \
+                 $'\t\trows: 1,\n\t\trule_active_after_delete: true,' \
+                 'the expenses expectation keeps a rule live after its unit is soft-deleted'
+mutate "$REPLAY" 'create_state: "23514",' 'create_state: "00000",' \
+                 'the expenses expectation lets a rule be created on a soft-deleted unit'
+mutate "$REPLAY" 'point_state: "23514",' 'point_state: "00000",' \
+                 'the expenses expectation lets a live rule move onto a soft-deleted unit'
+mutate "$REPLAY" $'\t\trule_unit_is_null: true,\n\t\trule_active: false,' \
+                 $'\t\trule_unit_is_null: true,\n\t\trule_active: true,' \
+                 'the expenses expectation keeps a hard-deleted unit'"'"'s rule live as a whole-property rule'
+mutate "$REPLAY" $'"generator-skips-deleted-unit": {\n\t\tstate: "00000",\n\t\trows: 0,' \
+                 $'"generator-skips-deleted-unit": {\n\t\tstate: "00000",\n\t\trows: 3,' \
+                 'the expenses expectation lets the generator run a rule on a soft-deleted unit'
+mutate "$REPLAY" 'delete_default_rows: 0,' 'delete_default_rows: 1,' \
+                 'the expenses expectation lets an owner delete a default document category'
+mutate "$REPLAY" 'flip_state: "42501",' 'flip_state: "00000",' \
+                 'the expenses expectation lets an owner unmark a default document category'
+mutate "$REPLAY" $'\t\tbefore_state: "22023",' $'\t\tbefore_state: "00000",' \
+                 'the expenses expectation lets a rule'"'"'s last date fall before an entry it added'
+mutate "$REPLAY" 'legacy_edit_state: "00000",' 'legacy_edit_state: "22023",' \
+                 'the expenses expectation refuses a rule edit that leaves its last date alone'
+mutate "$REPLAY" 'unit_clear_state: "23514",' 'unit_clear_state: "00000",' \
+                 'the expenses expectation lets an entry of a recurring expense drop its unit'
+mutate "$REPLAY" 'property_change_state: "23514",' 'property_change_state: "00000",' \
+                 'the expenses expectation lets an entry of a recurring expense move property'
+mutate "$REPLAY" 'request_state: "23514",' 'request_state: "00000",' \
+                 'the expenses expectation lets an entry of a recurring expense take a maintenance request'
+mutate "$REPLAY" 'old_entry_edit_state: "00000",' 'old_entry_edit_state: "23514",' \
+                 'the expenses expectation locks the older entries of a rule moved to another unit'
+mutate "$REPLAY" 'relink_state: "42501",' 'relink_state: "00000",' \
+                 'the expenses expectation lets the owner link an expense to a recurring expense'
+mutate "$REPLAY" 'insert_link_state: "42501",' 'insert_link_state: "00000",' \
+                 'the expenses expectation lets the owner insert an entry of a recurring expense'
+mutate "$REPLAY" 'entries_moved: 2,' 'entries_moved: 0,' \
+                 'the expenses expectation leaves a moved unit'"'"'s recurring entries behind'
+mutate "$REPLAY" 'mismatch_state: "23514",' 'mismatch_state: "00000",' \
+                 'the expenses expectation lets a privileged write link an entry off its rule'"'"'s location'
+mutate "$REPLAY" 'on_next_state: "22023",' 'on_next_state: "00000",' \
+                 'the expenses expectation lets an entry of a live recurring expense take its next due date'
+mutate "$REPLAY" 'past_last_date_state: "22023",' 'past_last_date_state: "00000",' \
+                 'the expenses expectation lets an entry of a live recurring expense move past its last date'
+mutate "$REPLAY" 'stopped_rule_state: "00000",' 'stopped_rule_state: "22023",' \
+                 'the expenses expectation refuses a later date to an entry of a stopped recurring expense'
+mutate "$REPLAY" 'move_state: "22023",' 'move_state: "00000",' \
+                 'the expenses expectation lets a privileged write move an entry onto its next due date'
+mutate "$REPLAY" 'insert_state: "00000",' 'insert_state: "22023",' \
+                 'the expenses expectation refuses an insert past the next due date as a date change'
+mutate "$REPLAY" 'between_state: "22023",' 'between_state: "00000",' \
+                 'the expenses expectation lets a rule'"'"'s last date fall before an entry the owner moved'
+mutate "$REPLAY" 'deleted_entry_state: "22023",' 'deleted_entry_state: "00000",' \
+                 'the expenses expectation lets a rule'"'"'s last date fall before a soft-deleted entry'
+mutate "$REPLAY" 'earlier_entry_state: "22023",' 'earlier_entry_state: "00000",' \
+                 'the expenses expectation drops the occurrence bound once an entry moved earlier'
+mutate "$REPLAY" 'ended_rule_state: "22023",' 'ended_rule_state: "00000",' \
+                 'the expenses expectation lets an entry move after an ended rule'"'"'s last date'
+mutate "$REPLAY" 'stopped_end_after_state: "22023",' 'stopped_end_after_state: "00000",' \
+                 'the expenses expectation lets an entry move after a stopped rule'"'"'s last date'
+mutate "$REPLAY" $'past_last_date_message:\n\t\t\t"The date must be before <date>, the date of the next entry this recurring expense adds.",' \
+                 $'past_last_date_message:\n\t\t\t"The date must be on or before <date>, the last date of this recurring expense.",' \
+                 'the expenses expectation names the looser bound when both entry date refusals apply'
+mutate "$REPLAY" 'if (expensesMismatches.length > 0) {' 'if (false) {' \
+                 'an expenses mismatch passes'
 
 section "platform-config assertions"
 mutate "$PLATFORM" 'if (missing.length === 0 && unexpected.length === 0) {' 'if (true) {' \
@@ -657,6 +818,9 @@ mutate "$REPLAY_CLI" 'finish(assertBlogBanlistGate(readFileSync(0, "utf8")));' \
 mutate "$REPLAY_CLI" 'finish(assertLocalDayAndTrim(readFileSync(0, "utf8")));' \
                      'finish({ ok: true, message: "local-day-and-trim" });' \
                      'the replay CLI ignores the local-day-and-trim input'
+mutate "$REPLAY_CLI" 'finish(assertExpenses(readFileSync(0, "utf8")));' \
+                     'finish({ ok: true, message: "expenses" });' \
+                     'the replay CLI ignores the expenses input'
 
 if [ "$LIST" = 1 ]; then
   if [ "$ran" -eq 0 ]; then echo "shard $SHARD/$SHARDS holds none of the $row rows"; exit 1; fi

@@ -74,6 +74,10 @@ export const PRIVATE_ROUTE_PREFIXES = [
 	"/billing",
 	"/dashboard",
 	"/documents",
+	// Phase 66.4 (EXP-01): the owner's expenses list. Added in the same commit
+	// as src/app/(owner)/expenses/page.tsx, which the route group does not gate
+	// (see the /applications note above).
+	"/expenses",
 	"/inspections",
 	"/leases",
 	"/maintenance",

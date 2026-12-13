@@ -55,6 +55,12 @@ export const UnitFormFields = withForm({
 								label="Property *"
 								placeholder="Select a property"
 								options={propertyOptions}
+								{...(mode === "edit"
+									? {
+											description:
+												"Its expenses and recurring expenses move with it.",
+										}
+									: {})}
 							/>
 						)}
 					</form.AppField>

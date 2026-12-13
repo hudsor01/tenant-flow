@@ -749,6 +749,47 @@ const EVERY_PROPERTY_LISTED: Readonly<Record<string, number | string>> = {
 };
 
 /**
+ * The keyset pages (20261208125834), as export-report and generate-pdf read
+ * them: p_keyset with p_limit, then p_after_property_id set to each page's
+ * last id until a page is empty. Owner C's 101 properties come once each, in
+ * id order, and the same set as the default call: one a page (101 pages and
+ * the empty one) and fifty a page (50, 50, 1 and the empty one). Owner A's
+ * five tax-year rows (two soft-deleted properties with activity in 2025
+ * among them) read with p_keyset, in one page and one a page, equal the
+ * default call's, every column.
+ */
+const EXPECTED_KEYSET_PAGES: Readonly<
+	Record<string, Readonly<Record<string, number | boolean>>>
+> = {
+	owner_c_keyset_1: {
+		rows: 101,
+		distinct: 101,
+		calls: 102,
+		largest_page: 1,
+		last_page: 1,
+		in_id_order: true,
+		every_property_once: true,
+	},
+	owner_c_keyset_50: {
+		rows: 101,
+		distinct: 101,
+		calls: 4,
+		largest_page: 50,
+		last_page: 1,
+		in_id_order: true,
+		every_property_once: true,
+	},
+	owner_a_keyset: {
+		rows: 5,
+		one_page_matches_default: true,
+		one_a_page_matches_default: true,
+	},
+};
+
+/** What a cursor without p_keyset must raise: invalid_parameter_value. */
+const KEYSET_CURSOR_SQLSTATE = "22023";
+
+/**
  * Each owner's 2025 rent received and expenses, to the cent, from the year-end
  * summary and from its table. Owner A: 2750.50 + 750.00 + 333.00 (Gamma
  * Flats, deleted after the year) received, 200.25 + 100.00 + 12.00 (Echo
@@ -825,7 +866,9 @@ const BACKWARDS_RANGE_SQLSTATE = "22023";
  * checks every column of every row for the tax year, the trailing window and
  * the default, the window's edges, reversals, the owner scoping, soft-deleted
  * leases and properties, p_property_id, p_limit, a refused range, the guard
- * and the grants, against the fixture's seeded portfolio.
+ * and the grants, against the fixture's seeded portfolio; and, since
+ * 20261208125834, the keyset pages (each property once, by id, with the
+ * default call's figures) and the refused cursor without p_keyset.
  */
 export function assertPropertyPerformanceRentReceived(
 	raw: string,
@@ -923,6 +966,16 @@ export function assertPropertyPerformanceRentReceived(
 			);
 		}
 	}
+	for (const [label, page] of Object.entries(EXPECTED_KEYSET_PAGES)) {
+		collectMismatches(label, asJsonObject(printed[label]), page, problems);
+	}
+	if (
+		printed["keyset_cursor_without_keyset_sqlstate"] !== KEYSET_CURSOR_SQLSTATE
+	) {
+		problems.push(
+			`keyset_cursor_without_keyset_sqlstate: expected ${JSON.stringify(KEYSET_CURSOR_SQLSTATE)}, got ${JSON.stringify(printed["keyset_cursor_without_keyset_sqlstate"])}. A p_after_property_id without p_keyset must be refused, never ignored (20261208125834).`,
+		);
+	}
 	if (printed["backwards_range_sqlstate"] !== BACKWARDS_RANGE_SQLSTATE) {
 		problems.push(
 			`backwards_range_sqlstate: expected ${JSON.stringify(BACKWARDS_RANGE_SQLSTATE)}, got ${JSON.stringify(printed["backwards_range_sqlstate"])}. A range that starts after it ends (2025-12-31..2025-01-01) must be refused, not read as some other window.`,
@@ -943,7 +996,7 @@ export function assertPropertyPerformanceRentReceived(
 	}
 	return {
 		ok: true,
-		message: `get_property_performance_analytics reports rent received (owner A in 2025: Alpha Court 2750.50 received, 200.25 spent, 2550.25 net; Beta House 750.00, 100.00, 650.00; Gamma Flats, deleted, 333.00; Echo Barn, deleted, 12.00 spent; tying to the year-end summary's 3833.50 and 312.25; over ${trailingStart}/${today}: Alpha Court -79.75, Beta House 200.00, no deleted property; owner B 700.00 and 650.00, tying to the year-end summary's 1350.00 and 10.00), lists all 101 of owner C's properties, states each window, refuses a backwards range and another owner, and is executable by authenticated and service_role only; the ledger helpers by no client role`,
+		message: `get_property_performance_analytics reports rent received (owner A in 2025: Alpha Court 2750.50 received, 200.25 spent, 2550.25 net; Beta House 750.00, 100.00, 650.00; Gamma Flats, deleted, 333.00; Echo Barn, deleted, 12.00 spent; tying to the year-end summary's 3833.50 and 312.25; over ${trailingStart}/${today}: Alpha Court -79.75, Beta House 200.00, no deleted property; owner B 700.00 and 650.00, tying to the year-end summary's 1350.00 and 10.00), lists all 101 of owner C's properties, pages them by id with p_keyset (each once, one or fifty a page) with owner A's figures unchanged, states each window, refuses a backwards range, a cursor without p_keyset and another owner, and is executable by authenticated and service_role only; the ledger helpers by no client role`,
 	};
 }
 
@@ -1182,17 +1235,19 @@ interface OwnerFiguresExpectation {
  *   soft-deleted 30 of 2024-04-10 is not in the prior total either. As the
  *   balance sheet asks ('-infinity'..2025-06-30) every expense up to it,
  *   286.00, has no year before it: NULL change and NULL prior period; nor
- *   has 2025-03-01..'infinity', 100 + 50 + 999 = 1149.00. Each call's one
- *   vendor holds all of its total.
+ *   has 2025-03-01..'infinity', 100 + 50 + 999 = 1149.00. Every expense of
+ *   owner B's is on a request and names no category, so the derive trigger
+ *   (_expenses_any_property_cost) files it under repairs: each call's one
+ *   category, repairs, holds all of its total.
  * Expenses, owner C, the year to date (no dates): January 1 of T's year's
- *   300, 12, 3, 2.50 and 20, and T's 20, 357.50, not T+5's 66 (the body before
- *   had no end), against January 1 of the year before .. T a year earlier,
- *   200 + 40 = 240.00: +48.96%. By vendor: Porch Co 320.00 (89.51%), the
- *   vendor the owner named "Other" 20.00 (5.59%), and the three with no
- *   vendor (empty, NULL, spaces) 17.50 (4.90%) under category NULL. The body
- *   before folded two of them (NULL and empty) into "Other", 35.00 under a
- *   vendor's name, and kept the vendor of spaces as a category of its own,
- *   2.50.
+ *   300, 12, 3, 2.50, 20 and 30, and T's 20, 387.50, not T+5's 66 (the body
+ *   before had no end), against January 1 of the year before .. T a year
+ *   earlier, 200 + 40 = 240.00: +61.46%. By category slug (_expense_readers
+ *   groups by expenses.category, largest first; the vendor no longer decides
+ *   it): repairs 357.50 (92.26%), every expense the trigger derived from
+ *   request RC1, whatever its vendor (a named one, "Other", empty, NULL,
+ *   spaces), and supplies 30.00 (7.74%), the one RC1 expense the fixture
+ *   files under supplies itself.
  * Maintenance, owner A: total_cost 200 + 50.50 + 100 + 10 + 30 + 400 =
  *   790.50 (not the soft-deleted 15, nor T+40's 77 or T+1's 5, dated in the
  *   future), on
@@ -1216,9 +1271,9 @@ interface OwnerFiguresExpectation {
  *   it counts L8, on the inactive property). M0-2mo .. M0-1mo+5d holds
  *   200 + 50.50 + 100 + 10 = 360.50 of expenses; from M0 with no end, 30.00,
  *   not T+40's 77 or T+1's 5 (dated in the future). The body before had no
- *   end and counted every expense on owner A's properties, RX's 9.00 of T+200
- *   included: 30 + 77 + 5 + 9 = 121.00 (116.00 on a month's last day, which
- *   has no T+1 row). net_income is the difference. Only those three keys
+ *   end and counted every expense on owner A's properties: 30 + 77 + 5 =
+ *   112.00 (107.00 on a month's last day, which has no T+1 row). net_income
+ *   is the difference. Only those three keys
  *   remain in `overview`, beside `lease_profitability`.
  * Lease profitability (get_financial_overview, 20261110123124), largest net
  *   first. Owner A, M0-2mo .. M0-1mo+5d: L8 on South House (soft-deleted
@@ -1236,8 +1291,11 @@ interface OwnerFiguresExpectation {
  *   2025-07-01 is no lease's (both had ended), nor are 2024's (none had
  *   begun). Not LB1 (nothing in 2025).
  *   2025-03-01 .. 2025-06-30: LB3 -50.00, LB2 -100.00, nothing received.
- *   Owner A, T+199 .. T+201: nothing. RX's 9.00 on T+200 is on N1 while L1
- *   and L3 run, but RX carries owner C's id: no lease of owner A's gets it.
+ *   Owner A, T+199 .. T+201: nothing (no expense is dated then). An expense
+ *   on request RX, which carries owner C's id on owner A's N1, cannot be
+ *   written at all since _expenses_any_property_cost: its derive trigger
+ *   refuses an expense on another account's property (the expenses fixture's
+ *   cross-owner-property-insert proves it).
  */
 const PENDING_AT_MONTH_END: readonly number[] = [
 	1, 1, 1, 1, 1, 1, 1, 2, 4, 4, 4, 3,
@@ -1438,8 +1496,8 @@ export function expectedOwnerFigures(today: string): OwnerFiguresExpectation {
 			"expenses_b_open_ended.total_amount": 1149,
 			"expenses_b_open_ended.year_over_year_change": null,
 			"expenses_b_open_ended.year_over_year_prior_period": null,
-			"expenses_c_year_to_date.total_amount": 357.5,
-			"expenses_c_year_to_date.year_over_year_change": 48.96,
+			"expenses_c_year_to_date.total_amount": 387.5,
+			"expenses_c_year_to_date.year_over_year_change": 61.46,
 			"expenses_c_year_to_date.year_over_year_prior_period": `${Number(today.slice(0, 4)) - 1}-01-01/${yearBeforeYmd(today)}`,
 			"maintenance_a.total_cost": 790.5,
 			"maintenance_a.costed_requests": 4,
@@ -1517,15 +1575,14 @@ export function expectedOwnerFigures(today: string): OwnerFiguresExpectation {
 			})),
 			"dashboard_v2_a.time_series.monthly_revenue_6mo": monthlyRent,
 			"expenses_b_spring_2025.categories": [
-				{ category: "Gate Co", amount: 150, percentage: 100 },
+				{ category: "repairs", amount: 150, percentage: 100 },
 			],
 			"expenses_b_open_ended.categories": [
-				{ category: "Gate Co", amount: 1149, percentage: 100 },
+				{ category: "repairs", amount: 1149, percentage: 100 },
 			],
 			"expenses_c_year_to_date.categories": [
-				{ category: "Porch Co", amount: 320, percentage: 89.51 },
-				{ category: "Other", amount: 20, percentage: 5.59 },
-				{ category: null, amount: 17.5, percentage: 4.9 },
+				{ category: "repairs", amount: 357.5, percentage: 92.26 },
+				{ category: "supplies", amount: 30, percentage: 7.74 },
 			],
 			"maintenance_a.vendor_performance": [
 				{ vendor_name: "Roof Co", total_spend: 400, jobs: 1 },
@@ -1643,9 +1700,8 @@ function hasKey(object: unknown, key: string): boolean {
  * the bodies this PR had before part N extended them), named by what only they
  * return. One line per such marker, so a body left behind is named, never read
  * as an arithmetic slip; a function can be named twice, as production's
- * get_dashboard_stats, get_dashboard_data_v2 and get_expense_summary are (each
- * returns two markers, and migration-replay-assertions.test.ts requires both
- * lines).
+ * get_dashboard_stats and get_dashboard_data_v2 are (each returns two
+ * markers, and migration-replay-assertions.test.ts requires both lines).
  */
 function oldBodyDiagnoses(printed: Record<string, unknown>): string[] {
 	const found: string[] = [];
@@ -1711,23 +1767,6 @@ function oldBodyDiagnoses(printed: Record<string, unknown>): string[] {
 	) {
 		found.push(
 			"get_maintenance_analytics returned total_cost as the literal 0 with no costed_requests, for an owner with 790.50 of maintenance expenses: that is the body before 20261110123122.",
-		);
-	}
-	const ytdCategories = atPath(printed, "expenses_c_year_to_date.categories");
-	if (
-		Array.isArray(ytdCategories) &&
-		ytdCategories.some((row) => {
-			const category = asJsonObject(row);
-			const amount = category?.["amount"];
-			return (
-				category?.["category"] === "Other" &&
-				typeof amount === "number" &&
-				amount > 20
-			);
-		})
-	) {
-		found.push(
-			'get_expense_summary put more than the 20.00 of the vendor the owner named "Other" under "Other": it folded expenses with no vendor into a vendor\'s name. That is the body before 20261110123120 as part Q extends it.',
 		);
 	}
 	if (
@@ -1976,7 +2015,7 @@ export function assertOwnerFiguresComputed(raw: string): AssertionResult {
 	}
 	return {
 		ok: true,
-		message: `the owner figures are computed (owner A: occupancy -25.00 points and scheduled rent -25.26% over ${expected.figures["dashboard_stats_a.units.occupancyChangeWindow"]}, the same in both dashboard functions and their helper; tenants 4 against 3, +33.33%; the occupancy series by the helper's rule, a soft-deleted unit's lease never counted, equal to the helper on every month whose leases hold; the dashboard's 30-day occupancy and scheduled rent series and its 6-month scheduled rent by the same rule, day by day and month by month; owner B's occupancy, revenue and tenant trends with no earlier figure, percentChange null; open maintenance one count in the tile, the trend, each property and get_dashboard_stats (3; 2 against 1, +100%); owners B and C's growth null; expenses +25.00% against 2024-03-01/2024-06-30 and the year to date +48.96%, an expense with no vendor under category NULL, never the vendor "Other"; maintenance 790.50 on 4 requests, 197.63 average, 4 vendors, 12 months; the financial overview's three figures, and each lease's rent received less its expenses, a deleted property's lease listed and an expense on a day two leases ran counted once), every guard refuses another owner, and the helper is no client role's`,
+		message: `the owner figures are computed (owner A: occupancy -25.00 points and scheduled rent -25.26% over ${expected.figures["dashboard_stats_a.units.occupancyChangeWindow"]}, the same in both dashboard functions and their helper; tenants 4 against 3, +33.33%; the occupancy series by the helper's rule, a soft-deleted unit's lease never counted, equal to the helper on every month whose leases hold; the dashboard's 30-day occupancy and scheduled rent series and its 6-month scheduled rent by the same rule, day by day and month by month; owner B's occupancy, revenue and tenant trends with no earlier figure, percentChange null; open maintenance one count in the tile, the trend, each property and get_dashboard_stats (3; 2 against 1, +100%); owners B and C's growth null; expenses +25.00% against 2024-03-01/2024-06-30 and the year to date +61.46%, grouped by category slug largest first (repairs 357.50, supplies 30.00), never by vendor; maintenance 790.50 on 4 requests, 197.63 average, 4 vendors, 12 months; the financial overview's three figures, and each lease's rent received less its expenses, a deleted property's lease listed and an expense on a day two leases ran counted once), every guard refuses another owner, and the helper is no client role's`,
 	};
 }
 
@@ -2275,6 +2314,7 @@ const EXPECTED_WRITE_GUARD_STATEMENTS: Readonly<
 	"b-bulk-import-lease": SUBSCRIPTION_INACTIVE_REFUSAL,
 	"b-create-application-link": SUBSCRIPTION_INACTIVE_REFUSAL,
 	"b-start-lease-ledger": SUBSCRIPTION_INACTIVE_REFUSAL,
+	"b-create-expense-recurrence": SUBSCRIPTION_INACTIVE_REFUSAL,
 	// The storage policy is the boolean owner_can_write(): a plain RLS denial.
 	// Its message (which names the policy) is PostgreSQL's, so only the code
 	// and the absent hint are compared.
@@ -2408,6 +2448,7 @@ const GUARDED_PUBLIC_TABLES: readonly string[] = [
 	"maintenance_requests",
 	"maintenance_request_photos",
 	"expenses",
+	"expense_recurrences",
 	"documents",
 	"inspections",
 	"inspection_rooms",
@@ -2562,7 +2603,7 @@ export function assertSubscriptionWriteGuard(raw: string): AssertionResult {
 	return {
 		ok: true,
 		message:
-			"a canceled non-admin owner is refused every new record (PostgREST inserts and the three owner RPCs with the plan message, an owner-bucket upload by RLS) while it still uploads an avatar, updates and deletes its records; past_due and admins still write; the plan limits and the e-sign meter follow the status; exactly the owner data tables and storage.objects carry the restrictive policy; and both functions' privileges are as written",
+			"a canceled non-admin owner is refused every new record (PostgREST inserts and the four owner RPCs that insert as postgres with the plan message, an owner-bucket upload by RLS) while it still uploads an avatar, updates and deletes its records; past_due and admins still write; the plan limits and the e-sign meter follow the status; exactly the owner data tables and storage.objects carry the restrictive policy; and both functions' privileges are as written",
 	};
 }
 
@@ -2698,5 +2739,874 @@ export function assertLocalDayAndTrim(raw: string): AssertionResult {
 		ok: true,
 		message:
 			"owner_local_day keeps a day within one of the UTC day and falls back otherwise; get_financial_overview's window and reverse_receipt's date follow p_today inside the bound and the UTC day outside it; an authenticated owner's unit number and property name are stored js_trim-trimmed and a no-break-space variant is refused 23505 on units_property_unit_number_key; every new signature's EXECUTE grants are as written and no old identity remains",
+	};
+}
+
+/** A write the expenses fixture expects refused, and the guard that refuses it. */
+function refusedExpenseWrite(
+	state: string,
+	constraint: string | null,
+	message: string,
+): Readonly<Record<string, string | null>> {
+	return { state, constraint, message };
+}
+
+/**
+ * What scripts/migration-replay-expenses.sql prints for each label, on a chain
+ * that carries the expense migrations (_expenses_any_property_cost,
+ * _expense_recurrences, _expense_receipts, _expense_readers,
+ * _expense_rule_safety, _expense_lifecycle_safety, _expense_invariants,
+ * _expense_entry_date_guard, _expense_recurrence_bounds,
+ * _expense_refusal_hints), the storage cleanup queue
+ * (_storage_cleanup_queue), its attempt cap (_storage_cleanup_attempt_cap)
+ * and its parking (_storage_cleanup_parking).
+ *
+ * The refusals name the guard that must refuse: the BEFORE trigger
+ * expenses_derive_and_check (its own messages, no constraint), the policy's
+ * WITH CHECK (another owner's request: the trigger derives owner B, then RLS
+ * refuses), or a named CHECK. Counts, month offsets from current_date's month
+ * and days of the month, never dates (the fixture's "WHY THE DAYS ARE
+ * RELATIVE"); the clamp cases are pure, so their dates are fixed.
+ *
+ * readers-once holds before/after differences around three inserts on one day
+ * (1200 whole-property insurance and 75 utilities on the leased unit, both on
+ * property A1; 30 supplies on a unit of A2), plus two absolute figures only
+ * fixture rows decide: maintenance spend (the old-client row, 50, is the only
+ * active request-linked expense) and the new lease's attributed expenses (its
+ * unit's 75 only, D-24).
+ *
+ * property-hard-delete seeds three expenses on a property (a request cost, a
+ * unit-linked cost and a unit-linked rule's one generated entry) and must
+ * delete it, its rule and all three. property-vanished-update is the write
+ * the two check triggers' vanished-property return exists for: an expense
+ * and a rule whose property is gone have their unit cleared (00000), neither
+ * may move to owner B's property (42501), and the block then undoes itself,
+ * the trigger mode included (orphans_undone, triggers_undone).
+ *
+ * generator-catch-up's first run is 6: three for the due rule and three for
+ * the lapsed owner's rule (C-2: the cron skips no lapsed owner, as rent
+ * charges do not), none for the stopped, the ended and the
+ * soft-deleted-property rule.
+ *
+ * The M5 cases (_expense_rule_safety): generator-isolates-failure runs the
+ * generator over owner A's rule whose entry is refused 23514 and owner B's
+ * rule due since two months back; B's three entries are the run's whole
+ * count, A's rule keeps nothing (next due still two months back), and one
+ * user_errors row names A's rule and its SQLSTATE. unit-move: owner A moves a
+ * unit to another of A's properties; its request costs (one with its unit
+ * cleared), its unit cost and its rule follow, and both request costs can
+ * then be soft-deleted and the rule stopped (each refused before M5); a unit
+ * moved onto a soft-deleted property stops its rule. rule-ended-extend: an
+ * ended rule's last date cannot be cleared or moved to its next due date or
+ * later (42501), and can move earlier, take an edit and be stopped; a running
+ * rule's last date can move later. property-soft-delete-stops-rules: the
+ * soft delete stops the property's rule, setting the property back to active
+ * does not restart it, and the next run back-fills nothing; another
+ * property's rule stays active. unit-move-cross-owner: a unit with costs
+ * cannot move onto another account's property.
+ *
+ * The M6 cases (_expense_lifecycle_safety): unit-soft-delete-stops-rules: the
+ * owner's unit soft delete stops the unit's rule (not a whole-property rule),
+ * setting the unit back to available neither restarts it nor lets the owner
+ * restart it (42501), and the next run back-fills nothing.
+ * rule-on-deleted-unit: a rule created on, or a live rule moved onto, a
+ * soft-deleted unit is refused (23514, "The unit has been deleted"), and no
+ * rule is left on it; moving onto a live unit is allowed.
+ * unit-hard-delete-stops-rules: a hard-deleted unit's rule is kept, stopped
+ * and with no unit. generator-skips-deleted-unit: with the rule check off, the
+ * generator's own skip keeps a live rule on a soft-deleted unit from
+ * generating (no entry, next due still two months back). category-defaults:
+ * the owner cannot delete the default receipt category (0 rows), unmark it or
+ * rename its slug (42501, no column grant); can rename its label, reorder it
+ * through the RPC and delete a custom category.
+ *
+ * The M7 cases (_expense_invariants): rule-last-date-before-entry: a monthly
+ * rule that has added this month's entry refuses a last date the day before
+ * it (22023, the edit form's words with the entry's date as the app prints
+ * it) and takes that date; a quarterly rule refuses a last date before last
+ * month's entry; a rule that has added nothing takes its first date (the
+ * table CHECK still refuses an earlier one, 23514); a rule already past the
+ * invariant takes an edit that sends its unchanged last date, and a stop.
+ * entry-location-locked: an entry cannot lose or change its unit, a
+ * whole-property entry cannot move property (23514), and an entry cannot
+ * take a maintenance request (the CHECK, 23514); an edit that sends the
+ * unchanged location passes, and after the rule moves to another unit its
+ * older entries can still be edited and soft-deleted; clearing the link
+ * frees the location, and setting it again or inserting with it is refused
+ * (42501, "Only a recurring expense adds its own entries"); two entries stay
+ * on the first unit. entry-follows-unit-move: a moved unit takes its rule's
+ * two entries and the rule along, and an entry can be edited after.
+ * entry-unit-hard-delete: a hard-deleted unit's rule keeps both entries, with
+ * no unit, and stops. privileged-entry-link: a privileged insert may link an
+ * entry, but only on the rule's property and unit (23514 otherwise).
+ *
+ * The M8 cases (_expense_entry_date_guard): entry-date-before-next-due: an
+ * entry of a live rule cannot move onto its rule's next due date or later,
+ * past the rule's last date included (22023, the dialog's words with the
+ * next due date as the app prints it), so no entry is left there; it can
+ * move to the day before, before the rule's first date, and take an edit
+ * that keeps its date; a taken slot is refused by the unique index (23505);
+ * past a live rule's last date the next-due refusal is the one raised (the
+ * tighter bound); a stopped rule's entries may move later, up to its last
+ * date when it has one (after it: 22023, "The date must be on or before
+ * <date>, the last date of this recurring expense.", with the last date); an
+ * ended rule's entry may not move after its last date (the same refusal) and
+ * may move earlier.
+ * rule-last-date-after-moved-entry: with this month's entry moved to the day
+ * before the next due date, a last date between this month's occurrence and
+ * that entry is refused (22023, M7's words with the entry's date), the
+ * entry's date is allowed, and soft-deleting the entry does not free the
+ * earlier date; with an entry moved earlier, a last date before this month's
+ * occurrence is still refused with the occurrence's date. entry-date-privileged:
+ * postgres is refused the same move; its insert past the next due date is not
+ * a date change and goes through, and that entry takes an edit that keeps its
+ * date, is refused a later date and may move back before the next due date.
+ *
+ * The M9 case (_expense_recurrence_bounds): recurrence-bounds reads
+ * get_expense_recurrence_bounds as owner A. A running rule bounds its entries
+ * by its next due date (next_entry, the day before it, the date itself) and
+ * names this month's occurrence as its latest entry; an entry moved to that
+ * day is accepted and one day later refused (22023), and with it moved there
+ * the latest entry is the moved date, a last date the day before it is
+ * refused (22023) and on it accepted: the RPC's limits are the triggers'. A
+ * stopped rule with a last date and an ended rule bound by the last date
+ * (last_date); a stopped rule without one bounds nothing (all three null) and
+ * still names its occurrence; a rule that has added nothing has no latest
+ * entry. A missing id and owner B reading A's rule answer null; a session with
+ * no user is refused (42501, "Access denied").
+ *
+ * The M10 case (_expense_refusal_hints): refusal-hints reads each date
+ * refusal's HINT as owner A, as PostgREST does. create_expense_recurrence's
+ * first-date cap and last-date order carry their tokens alone; moving a
+ * running rule's entry to its next due date carries
+ * expense_entry_not_before_next_entry with that date, moving an ended rule's
+ * entry past its last date carries expense_entry_after_last_date with the
+ * last date, and a last date before this month's entry carries
+ * expense_recurrence_last_date_before_entry with the entry's date (each as
+ * YYYY-MM-DD).
+ *
+ * The M11 cases (_storage_cleanup_queue): owner A deletes a document (its
+ * path queued once, never attempted), a document with a blank path (deleted,
+ * nothing queued), a photo (queued in maintenance-photos), and a maintenance request
+ * in one statement (its photo and expense cascade; its document and the
+ * expense's receipt are dropped by the delete triggers; all three files
+ * queued, another document of the owner kept); a document delete rolled back
+ * queues nothing. Every queued path has an object owned by A (the drainer
+ * removes with the service role, so the queue never trusts a client-written
+ * path): storage-queue-cross-owner, A's document row and A's photo row (on
+ * A's own request) naming owner B's objects queue nothing and B's objects
+ * stay; storage-queue-server-actor, a session with no user deleting a photo
+ * that names B's object and a server-written document (owner_user_id NULL)
+ * queues both (trusted); storage-queue-ownerless, objects with no owner
+ * recorded queue when the path resolves to A (storage_object_owner) or
+ * owner_id is A's, and not when it resolves to B or does not parse (the
+ * delete still succeeds); storage-queue-missing-object, a row with no
+ * object queues nothing. As service_role, storage-claim seeds a clean queue with two
+ * paths to remove and three a live document, lease and photo name again: the
+ * first claim returns the two, with their buckets, and drops the three; a
+ * second claim at once returns nothing (claimed a moment ago); once both are
+ * due again claim(1) returns the lower id; p_limit 0, 1001 and NULL are
+ * refused 22023. storage-settle deletes the done row and keeps the failed
+ * one with its error ("boom", and the default for a blank one), and (M14)
+ * returns 0 parked: a first attempt's failure parks nothing; its row reads
+ * two attempts, one per recorded failure (M16: the claims counted none).
+ * storage-invoke: the seeded URL is blank and the secret 64 hex characters;
+ * with a queue but no URL nothing is requested, with a URL one POST carrying
+ * Bearer <the secret> and a 5 s timeout, with an empty queue nothing.
+ * storage-queue-access: RLS on, no policy, no anon or authenticated
+ * privilege on the table or its sequence. storage-queue-triggers names the
+ * four AFTER DELETE FOR EACH STATEMENT triggers with an OLD TABLE, and
+ * storage-cleanup-job the job every 10 minutes.
+ *
+ * M13 (_storage_cleanup_attempt_cap) parked a row at claim time; M14
+ * (_storage_cleanup_parking) replaces that, so its cases assert M14's rules.
+ * storage-queue-owner: every queued row records its object's owner, A's for
+ * owner A's deletes (the object's owner, owner_id, or the path's), B's for a
+ * server actor's delete of B's object (recorded, or derived from the path of
+ * an ownerless object), and NULL, still queued, for a server actor's
+ * ownerless object whose path does not parse. storage-parking seeds a clean
+ * queue with a row at 9 attempts, a row at 10 whose last claim was lost (not
+ * parked), a parked row, a fresh row and a parked row a live document names
+ * again; the claim returns three columns (claim_result) and the settle an
+ * integer (settle_result); the first claim takes the fresh, the lost and the
+ * nine row and drops the live-named one; settling the nine row and the
+ * fresh row failed takes the nine row to 10 and parks it alone
+ * (settle_parked 1), and settling it again parks nothing new and counts
+ * nothing (resettle_parked 0, nine_attempts 10); with every row due again
+ * the second claim takes the fresh and the lost row (still at 10 attempts,
+ * never parked: since M16 a lost claim neither parks nor counts), never the
+ * parked ones, which stay queued with their error. storage-claim-order
+ * (M16): of two rows with no recorded failure, a claim of one takes the row
+ * never claimed over the lower id claimed 10 minutes earlier, and neither
+ * claim changes attempts. storage-invoke-parked: with only the two parked
+ * rows queued and a URL set the invoker requests nothing; after the
+ * documented retry (parked_at and attempts cleared) it requests once and the
+ * claim takes that row again (still at 0 attempts), leaving one parked row. storage-claim-owner: queued paths named by live rows; owner
+ * A's document, lease and photo (on A's request) naming paths queued with
+ * owner B keep them queued (and the claim takes them), while B's own
+ * document and photo, A's own lease, a server-written document (no owner)
+ * and any live row naming a path queued with no owner drop theirs.
+ *
+ * Privileges as the replayed stack grants them (localDayExecute): service_role
+ * is true on every new function because the local stack's default privileges
+ * grant it and no migration revokes it. In production create_expense_recurrence,
+ * get_expense_recurrence_bounds, the two M9 helpers and the trigger functions
+ * carry no service_role grant; generate_recurring_expenses carries only
+ * service_role's, and of M11's functions only claim_storage_object_deletions
+ * and settle_storage_object_deletions carry it.
+ *
+ * readers-future (M17, _expense_series_through_today): as A, an expense
+ * dated today (40) and one dated tomorrow (900) raise get_expense_summary's
+ * year to date total, its monthly series and calculate_monthly_metrics's
+ * series by 40 each: a series counts nothing dated after the owner's day.
+ */
+const EXPECTED_EXPENSES: Readonly<
+	Record<string, Readonly<Record<string, number | boolean | string | null>>>
+> = {
+	"property-expense-insert": {
+		state: "00000",
+		category: "insurance",
+		unit_is_null: true,
+	},
+	"old-client-insert": {
+		state: "00000",
+		owner_is_a: true,
+		property_is_pa1: true,
+		unit_is_ua1: true,
+		category: "repairs",
+	},
+	"mismatched-property-insert": refusedExpenseWrite(
+		"42501",
+		null,
+		"The expense must match its maintenance request",
+	),
+	"cross-owner-property-insert": refusedExpenseWrite(
+		"42501",
+		null,
+		"Cannot record an expense on a property owned by a different account",
+	),
+	"foreign-unit-insert": refusedExpenseWrite(
+		"23514",
+		null,
+		"The unit is not on this property",
+	),
+	"foreign-request-insert": refusedExpenseWrite(
+		"42501",
+		null,
+		'new row violates row-level security policy for table "expenses"',
+	),
+	"amount-zero-insert": refusedExpenseWrite(
+		"23514",
+		"expenses_amount_positive_check",
+		'new row for relation "expenses" violates check constraint "expenses_amount_positive_check"',
+	),
+	"bad-category-insert": refusedExpenseWrite(
+		"23514",
+		"expenses_category_check",
+		'new row for relation "expenses" violates check constraint "expenses_category_check"',
+	),
+	"b-select-a": { state: "00000", rows: 0 },
+	"b-update-a": { state: "00000", rows: 0 },
+	"b-delete-a": { state: "00000", rows: 0 },
+	"lapsed-insert": SUBSCRIPTION_INACTIVE_REFUSAL,
+	"request-unit-move": {
+		state: "00000",
+		rows: 1,
+		unit_is_ua2: true,
+		property_is_pa2: true,
+	},
+	"unit-hard-delete": {
+		state: "00000",
+		request_expenses: 0,
+		property_expense_kept: true,
+		property_expense_unit_is_null: true,
+	},
+	"property-hard-delete": {
+		state: "00000",
+		generated: 1,
+		seeded_expenses: 3,
+		expenses_left: 0,
+		rules_left: 0,
+	},
+	"property-vanished-update": {
+		state: "00000",
+		expense_state: "00000",
+		rule_state: "00000",
+		expense_move_state: "42501",
+		rule_move_state: "42501",
+		orphans_undone: true,
+		triggers_undone: true,
+	},
+	"receipt-upload-a": { state: "00000", visible: 1 },
+	"receipt-upload-b": { state: "42501" },
+	"receipt-select-b": { state: "00000", rows: 0 },
+	"receipt-owner": { state: "00000", is_owner_a: true },
+	"orphan-cleanup": { state: "00000", orphan_kept: false, live_kept: true },
+	"occurrence-dates": {
+		state: "00000",
+		monthly: "2026-01-31,2026-02-28,2026-03-31,2026-04-30",
+		quarterly: "2025-11-30,2026-02-28,2026-05-30",
+		yearly: "2024-02-29,2025-02-28,2026-02-28",
+	},
+	"create-catch-up": {
+		state: "00000",
+		rows: 3,
+		months: "-2,-1,0",
+		days: "1,1,1",
+		next_due_month: 1,
+		next_due_day: 1,
+	},
+	"create-future": { state: "00000", rows: 0, next_due_offset: 10 },
+	"create-cap": {
+		state: "22023",
+		message: "The first date can be at most 12 months ago.",
+	},
+	"create-cross-owner": { state: "42501", message: "Access denied" },
+	"create-anon": { state: "42501" },
+	"direct-rule-insert": { state: "42501" },
+	"rule-update-amount": { state: "00000", rows: 1 },
+	"rule-update-frequency": { state: "42501" },
+	"rule-reactivate": {
+		stop_rows: 1,
+		state: "42501",
+		message: "A stopped recurring expense cannot be restarted",
+	},
+	"b-select-rule": { state: "00000", rows: 0 },
+	"b-squat-recurrence": { state: "42501" },
+	"generator-no-resurrect": {
+		state: "00000",
+		first: 0,
+		second: 0,
+		status: "inactive",
+		rows_on_date: 1,
+		hard_deleted_rows: 0,
+		next_due_month: 1,
+		next_due_day: 1,
+	},
+	"generator-catch-up": {
+		state: "00000",
+		first: 6,
+		second: 0,
+		active_rows: 3,
+		stopped_rows: 0,
+		ended_rows: 0,
+		inactive_property_rows: 0,
+		lapsed_owner_rows: 3,
+	},
+	"generator-auth": { state: "42501" },
+	"generator-isolates-failure": {
+		state: "00000",
+		inserted: 3,
+		failing_rows: 0,
+		other_rows: 3,
+		failing_next_due_month: -2,
+		logs: 1,
+		logged_failed: 1,
+		logged_rule_is_failing: true,
+		logged_sqlstate: "23514",
+		undone: true,
+	},
+	"unit-move": {
+		state: "00000",
+		rows: 1,
+		parked_rows: 1,
+		request_expense_moved: true,
+		unitless_request_expense_moved: true,
+		unit_expense_moved: true,
+		rule_moved: true,
+		parked_rule_moved: true,
+		parked_rule_active: false,
+		soft_delete_state: "00000",
+		soft_deleted_rows: 2,
+		stop_state: "00000",
+	},
+	"rule-ended-extend": {
+		state: "00000",
+		clear_state: "42501",
+		clear_message: "An ended recurring expense cannot be extended",
+		extend_state: "42501",
+		shorten_state: "00000",
+		amount_state: "00000",
+		running_extend_state: "00000",
+		stop_state: "00000",
+	},
+	"property-soft-delete-stops-rules": {
+		state: "00000",
+		rule_active_after_delete: false,
+		restore_state: "00000",
+		rule_active_after_restore: false,
+		rows_after_run: 0,
+		other_rule_active: true,
+	},
+	"unit-move-cross-owner": { state: "42501" },
+	"unit-soft-delete-stops-rules": {
+		state: "00000",
+		rows: 1,
+		rule_active_after_delete: false,
+		restore_state: "00000",
+		restart_state: "42501",
+		other_rule_active: true,
+		rule_active_after_restore: false,
+		rows_after_run: 0,
+	},
+	"rule-on-deleted-unit": {
+		state: "00000",
+		create_state: "23514",
+		create_message: "The unit has been deleted",
+		point_state: "23514",
+		point_message: "The unit has been deleted",
+		live_unit_state: "00000",
+		rules_on_deleted_unit: 0,
+	},
+	"unit-hard-delete-stops-rules": {
+		state: "00000",
+		rows: 1,
+		rule_kept: true,
+		rule_unit_is_null: true,
+		rule_active: false,
+	},
+	"generator-skips-deleted-unit": {
+		state: "00000",
+		rows: 0,
+		next_due_month: -2,
+		undone: true,
+	},
+	"category-defaults": {
+		state: "00000",
+		found: true,
+		delete_default_rows: 0,
+		flip_state: "42501",
+		slug_state: "42501",
+		label_rows: 1,
+		reorder_state: "00000",
+		delete_custom_rows: 1,
+		receipt_kept: true,
+	},
+	"rule-last-date-before-entry": {
+		state: "00000",
+		monthly_rows: 3,
+		before_state: "22023",
+		before_message:
+			"The last date must be on or after <date>, the date of the last entry already added.",
+		before_message_date_is_entry: true,
+		on_entry_state: "00000",
+		quarterly_rows: 2,
+		quarterly_before_state: "22023",
+		quarterly_on_entry_state: "00000",
+		no_entry_state: "00000",
+		no_entry_before_start_state: "23514",
+		legacy_edit_state: "00000",
+	},
+	"entry-location-locked": {
+		state: "00000",
+		unit_clear_state: "23514",
+		unit_clear_message:
+			"An entry of a recurring expense stays on its property and unit",
+		unit_change_state: "23514",
+		property_change_state: "23514",
+		property_change_message:
+			"An entry of a recurring expense stays on its property and unit",
+		same_location_state: "00000",
+		request_state: "23514",
+		rule_unit_state: "00000",
+		old_entry_edit_state: "00000",
+		old_entry_delete_state: "00000",
+		clear_state: "00000",
+		move_after_clear_state: "00000",
+		relink_state: "42501",
+		relink_message: "Only a recurring expense adds its own entries",
+		insert_link_state: "42501",
+		entries_on_l11: 2,
+	},
+	"entry-follows-unit-move": {
+		state: "00000",
+		rows: 1,
+		entries: 2,
+		entries_moved: 2,
+		rule_moved: true,
+		edit_state: "00000",
+	},
+	"entry-unit-hard-delete": {
+		state: "00000",
+		rows: 1,
+		entries_kept: 2,
+		entries_unit_is_null: 2,
+		rule_active: false,
+	},
+	"privileged-entry-link": {
+		state: "00000",
+		mismatch_state: "23514",
+		link_state: "00000",
+	},
+	"entry-date-before-next-due": {
+		state: "00000",
+		rule_next_is_next_month: true,
+		on_next_state: "22023",
+		on_next_message:
+			"The date must be before <date>, the date of the next entry this recurring expense adds.",
+		on_next_message_date_is_next: true,
+		after_next_state: "22023",
+		day_before_state: "00000",
+		before_first_date_state: "00000",
+		taken_slot_state: "23505",
+		same_date_state: "00000",
+		past_last_date_state: "22023",
+		past_last_date_message:
+			"The date must be before <date>, the date of the next entry this recurring expense adds.",
+		stopped_rule_state: "00000",
+		ended_rule_state: "22023",
+		ended_rule_message:
+			"The date must be on or before <date>, the last date of this recurring expense.",
+		ended_rule_message_date_is_end: true,
+		ended_earlier_state: "00000",
+		stopped_end_within_state: "00000",
+		stopped_end_after_state: "22023",
+		stopped_end_after_message_date_is_end: true,
+		entries: 3,
+		entries_on_or_after_next: 0,
+	},
+	"rule-last-date-after-moved-entry": {
+		state: "00000",
+		moved_state: "00000",
+		between_state: "22023",
+		between_message:
+			"The last date must be on or after <date>, the date of the last entry already added.",
+		between_message_date_is_entry: true,
+		on_entry_state: "00000",
+		deleted_entry_state: "22023",
+		earlier_entry_state: "22023",
+		earlier_message_date_is_occurrence: true,
+		end_date_is_entry: true,
+	},
+	"entry-date-privileged": {
+		state: "00000",
+		move_state: "22023",
+		insert_state: "00000",
+		same_date_state: "00000",
+		later_state: "22023",
+		back_state: "00000",
+	},
+	"recurrence-bounds": {
+		state: "00000",
+		keys: "entry_bound,entry_bound_date,entry_latest_date,latest_entry_date",
+		running_bound: "next_entry",
+		running_latest_is_eve: true,
+		running_bound_date_is_next: true,
+		running_latest_entry_is_occurrence: true,
+		entry_at_bound_state: "00000",
+		entry_past_bound_state: "22023",
+		moved_latest_entry_is_moved: true,
+		end_before_latest_state: "22023",
+		end_on_latest_state: "00000",
+		stopped_end_bound: "last_date",
+		stopped_end_latest_is_end: true,
+		stopped_end_bound_date_is_end: true,
+		stopped_open_bound: "null",
+		stopped_open_latest: "null",
+		stopped_open_bound_date: "null",
+		stopped_open_latest_entry_is_occurrence: true,
+		ended_bound: "last_date",
+		ended_latest_is_end: true,
+		ended_bound_date_is_end: true,
+		future_bound: "next_entry",
+		future_latest_is_eve: true,
+		future_latest_entry: "null",
+		missing_is_null: true,
+		other_owner_is_null: true,
+		no_auth_state: "42501",
+		no_auth_message: "Access denied",
+	},
+	"refusal-hints": {
+		state: "00000",
+		first_date_cap: "22023 expense_recurrence_first_date_cap",
+		last_date_order: "22023 expense_recurrence_last_date_order",
+		entry_on_next_is_next: true,
+		entry_past_end_is_end: true,
+		last_date_before_entry_is_entry: true,
+	},
+	"privileges-create_expense_recurrence": localDayExecute(true),
+	"privileges-generate_recurring_expenses": localDayExecute(false),
+	"privileges-expenses_derive_and_check": localDayExecute(false),
+	"privileges-propagate_maintenance_unit_to_expenses": localDayExecute(false),
+	"privileges-expense_recurrences_check": localDayExecute(false),
+	"privileges-expenses_check_recurrence_owner": localDayExecute(false),
+	"privileges-expense_occurrence_date": localDayExecute(false),
+	"privileges-propagate_unit_property_to_expenses": localDayExecute(false),
+	"privileges-stop_expense_recurrences_on_property_delete":
+		localDayExecute(false),
+	"privileges-stop_expense_recurrences_on_unit_delete": localDayExecute(false),
+	"privileges-expenses_check_recurrence_writer": localDayExecute(false),
+	"privileges-expense_recurrence_running": localDayExecute(false),
+	"privileges-expense_recurrence_latest_entry_date": localDayExecute(false),
+	"privileges-get_expense_recurrence_bounds": localDayExecute(true),
+	"privileges-enqueue_deleted_document_files": localDayExecute(false),
+	"privileges-enqueue_deleted_maintenance_photo_files": localDayExecute(false),
+	"privileges-delete_documents_of_deleted_parents": localDayExecute(false),
+	"privileges-claim_storage_object_deletions": localDayExecute(false),
+	"privileges-settle_storage_object_deletions": localDayExecute(false),
+	"privileges-invoke_storage_cleanup": localDayExecute(false),
+	"storage-queue-document-delete": { state: "00000", deleted: 1, queued: 1 },
+	"storage-queue-blank-path": { state: "00000", deleted: 1 },
+	"storage-queue-photo-delete": { state: "00000", deleted: 1, queued: 1 },
+	"storage-queue-request-delete": {
+		state: "00000",
+		deleted: 1,
+		expenses_left: 0,
+		photos_left: 0,
+		documents_left: 0,
+		queued_request_document: 1,
+		queued_receipt: 1,
+		queued_photo: 1,
+		other_document_kept: true,
+	},
+	"storage-queue-cross-owner": {
+		document_state: "00000",
+		document_deleted: 1,
+		document_queued: 0,
+		document_object_kept: true,
+		photo_state: "00000",
+		photo_deleted: 1,
+		photo_queued: 0,
+		photo_object_kept: true,
+	},
+	"storage-queue-server-actor": {
+		actor_is_null: true,
+		photo_deleted: 1,
+		photo_queued: 1,
+		document_deleted: 1,
+		document_queued: 1,
+	},
+	"storage-queue-ownerless": {
+		state: "00000",
+		deleted: 4,
+		path_owner_is_actor_queued: 1,
+		path_owner_is_other_queued: 0,
+		owner_id_is_actor_queued: 1,
+		unparseable_path_queued: 0,
+	},
+	"storage-queue-missing-object": { state: "00000", deleted: 1, queued: 0 },
+	"storage-queue-owner": {
+		user_document_owner_is_a: true,
+		user_photo_owner_is_a: true,
+		user_path_owner_is_a: true,
+		user_owner_id_is_a: true,
+		server_photo_owner_is_b: true,
+		server_document_owner_is_b: true,
+		server_ownerless_deleted: 2,
+		server_path_owner_is_b: true,
+		server_unparseable_queued: 1,
+		server_unparseable_owner_is_null: true,
+	},
+	"storage-queue-rolled-back": {
+		rolled_back: true,
+		object_exists: true,
+		document_kept: true,
+		queued: 0,
+	},
+	"storage-claim": {
+		first_count: 2,
+		first_paths: "claim/one.pdf,claim/two.jpg",
+		first_buckets_match: true,
+		live_paths_left: 0,
+		backoff_count: 0,
+		due_count: 1,
+		due_path: "claim/one.pdf",
+		limit_0: "22023",
+		limit_1001: "22023",
+		limit_null: "22023",
+	},
+	"storage-settle": {
+		state: "00000",
+		done_gone: true,
+		failed_kept: true,
+		failed_attempts: 2,
+		parked: 0,
+		failed_parked_at_is_null: true,
+		failed_error: "boom",
+		blank_error: "storage remove failed",
+	},
+	"storage-invoke": {
+		url_seeded_blank: true,
+		secret_is_64_hex: true,
+		blank_url_requests: 0,
+		set_url_requests: 1,
+		request_is_bearer_post: true,
+		empty_queue_requests: 0,
+	},
+	"storage-parking": {
+		claim_result: "TABLE(id bigint, bucket_id text, object_path text)",
+		settle_result: "integer",
+		first_paths: "cap/fresh.jpg,cap/lost.pdf,cap/nine.pdf",
+		settle_parked: 1,
+		resettle_parked: 0,
+		nine_attempts: 10,
+		nine_parked: true,
+		fresh_parked: false,
+		second_paths: "cap/fresh.jpg,cap/lost.pdf",
+		lost_attempts: 10,
+		lost_parked: false,
+		nine_second_claims: 0,
+		parked_claims: 0,
+		parked_kept: 2,
+		live_parked_left: 0,
+	},
+	"storage-invoke-parked": {
+		parked_queued: 1,
+		parked_only_requests: 0,
+		retry_requests: 1,
+		retry_claimed: "cap/parked.pdf",
+		retry_attempts: 0,
+	},
+	"storage-claim-order": {
+		claimed: "order/never-claimed.pdf",
+		attempts_after_claim: "0,0",
+	},
+	"storage-claim-owner": {
+		claimed: 3,
+		foreign_document_queued: true,
+		foreign_document_claimed: true,
+		own_document_queued: false,
+		unknown_owner_queued: false,
+		server_document_queued: false,
+		foreign_lease_queued: true,
+		own_lease_queued: false,
+		foreign_photo_queued: true,
+		own_photo_queued: false,
+		unknown_photo_queued: false,
+	},
+	"storage-queue-access": {
+		rls: true,
+		policies: 0,
+		client_table_privileges: 0,
+		client_sequence_privileges: 0,
+	},
+	"storage-queue-triggers": {
+		statement_level_with_old_table:
+			"trg_documents_enqueue_deleted_files documents enqueue_deleted_document_files, trg_expenses_delete_documents expenses delete_documents_of_deleted_parents, trg_maintenance_request_photos_enqueue_deleted_files maintenance_request_photos enqueue_deleted_maintenance_photo_files, trg_maintenance_requests_delete_documents maintenance_requests delete_documents_of_deleted_parents",
+	},
+	"storage-cleanup-job": {
+		schedule: "2-59/10 * * * *",
+		command: "select public.invoke_storage_cleanup()",
+		active: true,
+	},
+	"readers-once": {
+		state: "00000",
+		summary_total: 1305,
+		summary_insurance: 1200,
+		summary_utilities: 75,
+		overview_total: 1305,
+		monthly: 1305,
+		property_pa1: 1275,
+		maintenance_total: 50,
+		maintenance_delta: 0,
+		lease_expenses: 75,
+		lease_rows: 1,
+	},
+	"readers-future": {
+		state: "00000",
+		summary_total: 40,
+		summary_series: 40,
+		metrics_series: 40,
+	},
+};
+
+/** Whether `value` is a number above zero (a JSON null or absence is not). */
+function isPositiveCount(value: unknown): boolean {
+	return typeof value === "number" && value > 0;
+}
+
+/**
+ * The expense migrations must let an owner record any property cost, keep
+ * every owner to its own rows, generate recurring entries when due and never
+ * again, attach receipts, and count each cost once in every reader; the
+ * storage cleanup migrations must queue a deleted row's file and drain it,
+ * parking a row whose remove failed on its tenth attempt or later, and
+ * keeping a file only for a live row of its owner.
+ *
+ * Production has no staging: this replay, as the authenticated role, is where
+ * the derive trigger, the RLS swap, the recurrences, the receipt branch and
+ * the readers are proven before the owner-gated apply. Three defects are named
+ * before the expectation loop because each has a cause a mismatch line would
+ * not say.
+ */
+export function assertExpenses(raw: string): AssertionResult {
+	const expensesText = raw.trim();
+	if (expensesText === "") {
+		return {
+			ok: false,
+			message:
+				"empty expenses output: the fixture did not run. psql ran scripts/migration-replay-expenses.sql without producing its one JSON line, so this is a broken fixture or query (an owner not seeded, or a seed insert refused outside a case), NOT a decision about expenses.",
+		};
+	}
+	const expensesParsed = parseJsonObject(expensesText);
+	if (expensesParsed === null) {
+		return {
+			ok: false,
+			message: `the expenses fixture did not print a JSON object, read ${JSON.stringify(expensesText)}. The fixture's final select or the psql flags (-t -A -q) changed, so nothing here can compare an outcome.`,
+		};
+	}
+
+	// THE DEFECT THIS CHECK EXISTS FOR (Pitfall 2): between the production
+	// apply and the Vercel deploy, the deployed client inserts a maintenance
+	// expense with the old columns only. If the BEFORE trigger does not fill
+	// owner, property, unit and category, NOT NULL (23502) or the policy's
+	// WITH CHECK (42501) refuses every maintenance expense the app records.
+	const oldClient = asJsonObject(expensesParsed["old-client-insert"]);
+	if (oldClient?.["state"] === "23502" || oldClient?.["state"] === "42501") {
+		return {
+			ok: false,
+			message: `the deployed client's maintenance expense insert is refused (${String(oldClient["state"])}): an insert sending only maintenance_request_id, amount, expense_date and vendor_name must succeed with the request's owner, property and unit and category repairs (D-04, Pitfall 2). expenses_derive_and_check in _expenses_any_property_cost.sql must run BEFORE INSERT and fill them from the request before NOT NULL and the policy's WITH CHECK are evaluated.`,
+		};
+	}
+
+	// THE DEFECT THIS CHECK EXISTS FOR (Pitfall 1, C-1): get_maintenance_analytics
+	// keyed on the owner alone counts a mortgage or insurance cost as
+	// maintenance spend and inflates the per-request average.
+	const readers = asJsonObject(expensesParsed["readers-once"]);
+	if (isPositiveCount(readers?.["maintenance_delta"])) {
+		return {
+			ok: false,
+			message: `get_maintenance_analytics counts a property expense as maintenance spend: total_cost rose by ${String(readers?.["maintenance_delta"])} when only expenses with no maintenance request were added. Every expense read in get_maintenance_analytics (_expense_readers.sql) must filter e.maintenance_request_id IS NOT NULL (C-1).`,
+		};
+	}
+
+	// THE DEFECT THIS CHECK EXISTS FOR (D-11, Anti-Patterns): a generator that
+	// works from start_date, or updates on conflict, brings back an occurrence
+	// the owner deleted; one that does not advance next_due_date inserts again
+	// on the next run.
+	const noResurrect = asJsonObject(expensesParsed["generator-no-resurrect"]);
+	if (
+		noResurrect !== null &&
+		(noResurrect["status"] === "active" ||
+			isPositiveCount(noResurrect["first"]) ||
+			isPositiveCount(noResurrect["hard_deleted_rows"]) ||
+			isPositiveCount(noResurrect["second"]))
+	) {
+		return {
+			ok: false,
+			message: `generate_recurring_expenses re-creates or duplicates occurrences: after the owner soft-deleted this month's entry and hard-deleted last month's, the runs returned ${String(noResurrect["first"])} then ${String(noResurrect["second"])}, this month's entry reads ${JSON.stringify(noResurrect["status"])} and last month's has ${String(noResurrect["hard_deleted_rows"])} row(s). The generator in _expense_recurrences.sql must insert from next_due_date only, with ON CONFLICT (recurrence_id, expense_date) DO NOTHING, and advance next_due_date past the UTC day.`,
+		};
+	}
+
+	const expensesMismatches: string[] = [];
+	for (const [label, expected] of Object.entries(EXPECTED_EXPENSES)) {
+		collectMismatches(
+			label,
+			asJsonObject(expensesParsed[label]),
+			expected,
+			expensesMismatches,
+		);
+	}
+
+	if (expensesMismatches.length > 0) {
+		return {
+			ok: false,
+			message: `the expense migrations do not behave as phase 66.4 requires (_expenses_any_property_cost, _expense_recurrences, _expense_receipts, _expense_readers, _expense_rule_safety, _expense_lifecycle_safety, _expense_invariants, _expense_entry_date_guard, _expense_recurrence_bounds, _expense_refusal_hints, _storage_cleanup_queue, _storage_cleanup_attempt_cap, _storage_cleanup_parking, _storage_cleanup_caller_waits, _storage_cleanup_attempts_at_settle, _expense_series_through_today). EXPECTED_EXPENSES in scripts/migration-replay-assertions.ts gives each case's outcome; fix the migration (or, if the fixture changed, both files together), not this check.\n${expensesMismatches.join("\n")}`,
+		};
+	}
+	return {
+		ok: true,
+		message:
+			"an authenticated owner records a property expense with no request, and the deployed client's maintenance insert is derived (owner, property, unit, category repairs); cross-owner properties, units and requests, a zero amount and an unknown category are refused by the guard meant for each; owner B can neither read, change, delete nor link to owner A's expenses, receipts or rules, and a lapsed owner is refused; a moved request moves its costs, a deleted unit keeps a whole-property cost, and a hard-deleted property takes its expenses and rules with it, and an expense or rule left without its property can still be updated but not moved to another owner's property; receipts upload under expense/<id>/ for the owner only, are charged to the owner and are cleaned up with their expense; recurrences clamp to the month's end, catch up to the owner's day within 12 months, generate when due for every owner (lapsed ones included) and never re-create a deleted entry; the client can neither insert a rule, change its schedule, restart it, extend an ended one nor run the generator; one failing rule is skipped and logged while every other rule generates; a moved unit moves its expenses and rules; soft deleting a property stops its rules for good, and so does soft or hard deleting a unit, while the generator skips and the rule check refuses a live rule on a soft-deleted unit; a default document category cannot be deleted, unmarked or renamed; a rule's last date cannot fall before an entry it added, an entry keeps the property and unit it was added at (moving only with its unit, clearing its unit only when the unit is deleted) and takes no maintenance request, and only the recurring expense itself links an entry to it, and an entry of a live rule never takes a date its rule still adds, no entry is ever dated after its rule's last date, whichever side moves, and the owner reads a rule's date limits from the same helpers the triggers refuse by; each reader counts a property expense once, maintenance spend not at all, and a lease only its unit's costs, and no monthly series counts an expense dated after today; deleting a document or a photo queues its file only when the object exists and the deleting owner owns it (another owner's object, an unprovable owner, a missing object or a blank path queue nothing; a server actor is trusted), deleting a maintenance request drops its documents and its cascaded expenses' receipts and queues all three files in the one statement, and a rolled-back delete queues nothing; the storage-cleanup claim drops a path a live document, lease or photo names again, refuses a p_limit outside 1..1000 and does not retake a row it just claimed, the settle removes what was removed and records the error on the rest, the invoker sends nothing without a URL or a queue and otherwise one Bearer POST with a 5 s timeout, and the queue is service_role only; a row is parked only by the settle that records its tenth failure or a later one (the settle counts it once), and only a settle counts an attempt, so a run lost between claim and settle parks nothing and spends nothing, and a claim takes a row never claimed before one whose run was lost; a parked row is never claimed again, is still dropped when a live row names its path, the invoker sends nothing for a queue of parked rows, and clearing parked_at makes it claimable again; the queue records each object's owner and the claim keeps a queued file only for a live document, lease or photo of that owner (any live row when the owner is unknown, and a server-written document); every new function's EXECUTE grants are as written",
 	};
 }

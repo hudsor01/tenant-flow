@@ -2,8 +2,8 @@ import { type CsvCell, csvNumber, toCsv } from "#lib/reports/csv";
 import type { YearEndSummary } from "#types/reports";
 
 /**
- * The year-end CSV, written through `#lib/reports/csv` so a property or vendor
- * name that starts like a formula is neutralized and every amount is a plain
+ * The year-end CSV, written through `#lib/reports/csv` so a property name or
+ * category that starts like a formula is neutralized and every amount is a plain
  * 2-decimal dollar number. Each section's figures sit in
  * their own columns under one fixed header (the old writer took its header
  * from the first row, so the By Property income, expense and net columns were
@@ -43,7 +43,7 @@ export function buildYearEndCsv(summary: YearEndSummary): string {
 			money(p.netIncome),
 		]),
 		...summary.expenseByCategory.map((c): CsvCell[] => [
-			"Expenses by Vendor",
+			"Expenses by Category",
 			c.category,
 			money(c.amount),
 			"",

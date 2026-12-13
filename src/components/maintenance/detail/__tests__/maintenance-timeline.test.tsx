@@ -14,7 +14,8 @@
  * @vitest-environment jsdom
  */
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
 import type { MaintenanceStatusActivity } from "#hooks/api/query-keys/maintenance-mappers";
 import { generateTimeline } from "../maintenance-utils";
 import { TimelineCard } from "../timeline-card";
@@ -154,6 +155,8 @@ describe("TimelineCard", () => {
 					[],
 					[],
 				)}
+				loadFailed={false}
+				onRetry={() => undefined}
 			/>,
 		);
 		expect(screen.getByText("Dec 3, 2026")).toBeInTheDocument();
@@ -164,7 +167,36 @@ describe("TimelineCard", () => {
 	});
 
 	it("says so when there is no activity", () => {
-		render(<TimelineCard timeline={[]} />);
+		render(
+			<TimelineCard
+				timeline={[]}
+				loadFailed={false}
+				onRetry={() => undefined}
+			/>,
+		);
 		expect(screen.getByText("No activity yet")).toBeInTheDocument();
+	});
+
+	// 66.4-22 review cycle 14: an unloaded timeline is not "no activity".
+	it("shows skeleton rows, not the empty state, until its sources load", () => {
+		render(
+			<TimelineCard
+				timeline={undefined}
+				loadFailed={false}
+				onRetry={() => undefined}
+			/>,
+		);
+		expect(screen.queryByText("No activity yet")).toBeNull();
+		expect(document.querySelectorAll('[data-slot="skeleton"]').length).toBe(3);
+	});
+
+	it("says the timeline could not load, and Try again retries", async () => {
+		const onRetry = vi.fn();
+		render(<TimelineCard timeline={undefined} loadFailed onRetry={onRetry} />);
+		expect(screen.getByText("Couldn't load the timeline.")).toBeInTheDocument();
+		await userEvent
+			.setup()
+			.click(screen.getByRole("button", { name: "Try again" }));
+		expect(onRetry).toHaveBeenCalledTimes(1);
 	});
 });

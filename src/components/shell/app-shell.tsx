@@ -11,6 +11,7 @@ import {
 	HelpCircle,
 	Home,
 	Inbox,
+	Receipt,
 	Settings,
 	Users,
 	Wrench,
@@ -128,6 +129,7 @@ function AppShellFrame({
 				// route that is reachable from the sidebar but not from Cmd+K.
 				{ label: "Applications", href: "/applications", icon: Inbox },
 				{ label: "Maintenance", href: "/maintenance", icon: Wrench },
+				{ label: "Expenses", href: "/expenses", icon: Receipt },
 				{ label: "Documents", href: "/documents", icon: FolderArchive },
 			],
 		},
@@ -179,7 +181,11 @@ function AppShellFrame({
 					href: "/reports/balance-sheet",
 					icon: FileText,
 				},
-				{ label: "Expenses", href: "/reports/expenses", icon: FileText },
+				{
+					label: "Expense Report",
+					href: "/reports/expenses",
+					icon: FileText,
+				},
 				{
 					label: "Tax Documents",
 					href: "/reports/tax-documents",

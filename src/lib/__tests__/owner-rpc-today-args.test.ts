@@ -51,6 +51,7 @@ const OWNER_DAY_RPCS = [
 	"calculate_monthly_metrics",
 	"get_dashboard_time_series",
 	"get_lease_stats",
+	"create_expense_recurrence",
 ] as const;
 
 /** The three owner-day RPCs no production code calls. */
@@ -247,9 +248,9 @@ describe("owner-day RPC calls pass p_today (V-2)", () => {
 		]),
 	);
 
-	it("lists the 15 owner-day RPCs", () => {
-		expect(OWNER_DAY_RPCS).toHaveLength(15);
-		expect(new Set(OWNER_DAY_RPCS).size).toBe(15);
+	it("lists the 16 owner-day RPCs", () => {
+		expect(OWNER_DAY_RPCS).toHaveLength(16);
+		expect(new Set(OWNER_DAY_RPCS).size).toBe(16);
 	});
 
 	it("flags each shape that omits p_today, and passes the ones that send it", () => {

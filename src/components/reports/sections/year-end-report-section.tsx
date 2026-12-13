@@ -253,7 +253,7 @@ export function YearEndReportSection({
 					<Card>
 						<CardHeader className="pb-3">
 							<CardTitle className="text-base">Expense Breakdown</CardTitle>
-							<CardDescription>Expenses by vendor for {year}</CardDescription>
+							<CardDescription>Expenses by category for {year}</CardDescription>
 						</CardHeader>
 						<CardContent>
 							{isLoadingYearEnd ? (
@@ -266,7 +266,7 @@ export function YearEndReportSection({
 								<Table>
 									<TableHeader>
 										<TableRow>
-											<TableHead>Vendor</TableHead>
+											<TableHead>Category</TableHead>
 											<TableHead className="text-right">Amount</TableHead>
 										</TableRow>
 									</TableHeader>

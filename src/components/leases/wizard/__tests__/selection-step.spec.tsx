@@ -15,7 +15,7 @@ vi.mock("#lib/supabase/client", () => ({
 
 // Helper to create a Supabase chain mock that resolves with given data.
 // Uses a thenable pattern so the chain can be awaited at any point in the chain,
-// while allowing .eq(), .neq(), .order() to be called in any order.
+// while allowing .eq(), .neq(), .gt(), .order(), .limit() to be called in any order.
 function createChainMock(resolvedData: unknown[]) {
 	const result = { data: resolvedData, error: null };
 	const chain: Record<string, unknown> = {
@@ -23,6 +23,8 @@ function createChainMock(resolvedData: unknown[]) {
 		neq: vi.fn().mockReturnThis(),
 		order: vi.fn().mockReturnThis(),
 		range: vi.fn().mockReturnThis(),
+		limit: vi.fn().mockReturnThis(),
+		gt: vi.fn().mockReturnThis(),
 		eq: vi.fn().mockReturnThis(),
 		single: vi.fn().mockReturnThis(),
 		// Make the chain thenable so it can be awaited

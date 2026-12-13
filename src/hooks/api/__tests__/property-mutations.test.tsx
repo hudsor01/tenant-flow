@@ -170,6 +170,32 @@ describe("useUpdatePropertyMutation", () => {
 		);
 	});
 
+	// 66.4-22: the bulk edit can set a property Inactive (the soft delete),
+	// which stops its recurring expenses; expense rows show its name too.
+	it("refreshes the expense lists and the recurring list", async () => {
+		const queryClient = new QueryClient({
+			defaultOptions: { mutations: { retry: false } },
+		});
+		const invalidate = vi.spyOn(queryClient, "invalidateQueries");
+		const { result } = renderHook(() => useUpdatePropertyMutation(), {
+			wrapper: ({ children }: { children: ReactNode }) => (
+				<QueryClientProvider client={queryClient}>
+					{children}
+				</QueryClientProvider>
+			),
+		});
+
+		await result.current.mutateAsync({
+			id: "prop-123",
+			data: { status: "inactive" },
+		});
+
+		await waitFor(() => {
+			const keys = invalidate.mock.calls.map(([filters]) => filters?.queryKey);
+			expect(keys).toEqual(expect.arrayContaining([["expenses"]]));
+		});
+	});
+
 	it("should show success toast on successful update", async () => {
 		const { result } = renderHook(() => useUpdatePropertyMutation(), {
 			wrapper: createWrapper(),
@@ -263,7 +289,7 @@ describe("useDeletePropertyMutation", () => {
 		});
 	});
 
-	it("refreshes the property lists, the select options and the unit lists (A-05)", async () => {
+	it("refreshes the property lists, the select options and the units (A-05)", async () => {
 		const queryClient = new QueryClient({
 			defaultOptions: { mutations: { retry: false } },
 		});
@@ -284,7 +310,12 @@ describe("useDeletePropertyMutation", () => {
 				expect.arrayContaining([
 					["properties", "list"],
 					["properties", "select-options"],
-					["units", "list"],
+					// Every unit query: the unit lists name a deleted property
+					// "(deleted)" (property-invalidation.test.tsx has the rest).
+					["units"],
+					// 66.4-22: a soft delete stops the property's recurring
+					// expenses, and expense rows show its status.
+					["expenses"],
 				]),
 			);
 		});

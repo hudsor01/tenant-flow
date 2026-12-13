@@ -1,27 +1,38 @@
 "use client";
 
-import { AlertTriangle, Download } from "lucide-react";
+import { AlertTriangle, Download, Receipt } from "lucide-react";
+import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
 import { BlurFade } from "#components/ui/blur-fade";
 import { Button } from "#components/ui/button";
 import { Skeleton } from "#components/ui/skeleton";
+import { expensePropertyName } from "#hooks/api/query-keys/expense-mappers";
 import { useExpenses } from "#hooks/api/use-expense-mutations";
 import { useExpenseSummary } from "#hooks/api/use-financials";
 import { formatLocalYmd } from "#lib/formatters/date";
 import { handleMutationError } from "#lib/mutation-error-handler";
 import { CSV_MIME_TYPE } from "#lib/reports/csv";
 import { downloadBlob } from "#lib/reports/download-blob";
+import { expenseCategoryLabel } from "../../../../../supabase/functions/_shared/expense-categories";
 import { ExpenseCategoryBreakdown } from "./_components/expense-category-breakdown";
 import { ExpenseStats } from "./_components/expense-stats";
 import { ExpenseTable } from "./_components/expense-table";
 import { buildExpensesCsv } from "./expenses-csv";
 
-export default function ExpensesPage() {
+/**
+ * The Expense Report (66.4 S8, UI-19): every expense by category and
+ * property, read-only. Expenses are added and edited on /expenses, which the
+ * header links to.
+ */
+export default function ExpenseReportPage() {
 	const [searchQuery, setSearchQuery] = useState("");
 	const [currentPage, setCurrentPage] = useState(1);
 	const itemsPerPage = 15;
 
+	// Every expense, paged past PostgREST's 1000-row max, so the table, the
+	// search and the CSV miss none. The stat cards are the year to date
+	// (get_expense_summary) and say so.
 	const { data: expenses, isLoading, error, refetch } = useExpenses();
 	const { data: summary, isLoading: summaryLoading } = useExpenseSummary();
 
@@ -33,7 +44,8 @@ export default function ExpensesPage() {
 			(expense) =>
 				expense.description?.toLowerCase().includes(query) ||
 				expense.vendor_name?.toLowerCase().includes(query) ||
-				expense.property_name?.toLowerCase().includes(query),
+				expensePropertyName(expense)?.toLowerCase().includes(query) ||
+				expenseCategoryLabel(expense.category).toLowerCase().includes(query),
 		);
 	})();
 
@@ -85,7 +97,11 @@ export default function ExpensesPage() {
 						<Skeleton className="h-8 w-40 mb-2" />
 						<Skeleton className="h-4 w-64" />
 					</div>
-					<Skeleton className="h-10 w-24" />
+					{/* Go to Expenses, then Export CSV. */}
+					<div className="flex flex-wrap gap-2">
+						<Skeleton className="h-10 w-40" />
+						<Skeleton className="h-10 w-32" />
+					</div>
 				</div>
 				{/* The stat row's columns and spans (ExpenseStats; 66.2-39 fix
 				    round 4, Part 8c), so the loaded row does not reflow. */}
@@ -133,15 +149,23 @@ export default function ExpensesPage() {
 			<BlurFade delay={0.1}>
 				<div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 mb-6">
 					<div>
-						<h1 className="typography-h1">Expenses</h1>
+						<h1 className="typography-h1">Expense Report</h1>
 						<p className="mb-0 text-muted-foreground">
-							Every expense recorded on your maintenance requests.
+							Every expense you've recorded, by category and property.
 						</p>
 					</div>
-					<Button variant="outline" onClick={handleExportCsv}>
-						<Download className="w-4 h-4 mr-2" />
-						Export CSV
-					</Button>
+					<div className="flex flex-wrap gap-2">
+						<Button variant="outline" asChild>
+							<Link href="/expenses">
+								<Receipt aria-hidden="true" className="w-4 h-4 mr-2" />
+								Go to Expenses
+							</Link>
+						</Button>
+						<Button variant="outline" onClick={handleExportCsv}>
+							<Download aria-hidden="true" className="w-4 h-4 mr-2" />
+							Export CSV
+						</Button>
+					</div>
 				</div>
 			</BlurFade>
 

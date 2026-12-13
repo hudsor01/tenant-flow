@@ -131,16 +131,16 @@ export default function FinancialAnalyticsPage() {
 									<h2 className="font-medium text-foreground text-title-3 tracking-normal">
 										Expense Breakdown
 									</h2>
-									{/* get_expense_summary's categories are vendor names, over
-									    its default period: January 1 through today. */}
+									{/* get_expense_summary's categories are expense categories,
+									    over its default period: January 1 through today. */}
 									<p className="mb-0 text-sm text-muted-foreground">
-										By vendor, year to date
+										By category, year to date
 									</p>
 								</div>
 								<PieChart className="w-5 h-5 text-muted-foreground" />
 							</div>
 							<BreakdownList
-								title="Vendors"
+								title="Categories"
 								rows={breakdown.expenses}
 								detailsHref="/reports/expenses"
 							/>

@@ -120,6 +120,32 @@ describe("financialQueries.expenseSummary", () => {
 		);
 		queryClient.clear();
 	});
+
+	it("prints each category slug as its label, and a non-slug as Other", async () => {
+		mockRpc.mockResolvedValueOnce({
+			data: {
+				categories: [
+					{ category: "insurance", amount: 900, percentage: 60 },
+					{ category: "mortgage_interest", amount: 450, percentage: 30 },
+					{ category: "Plumber", amount: 150, percentage: 10 },
+				],
+				monthly_totals: [],
+				total_amount: 1500,
+				monthly_average: 125,
+			},
+			error: null,
+		});
+		const queryClient = new QueryClient();
+		const data = await queryClient.query(
+			financialQueries.expenseSummary("2026-12-01"),
+		);
+		expect(data.categories).toEqual([
+			{ category: "Insurance", amount: 900, percentage: 60 },
+			{ category: "Mortgage interest", amount: 450, percentage: 30 },
+			{ category: "Other", amount: 150, percentage: 10 },
+		]);
+		queryClient.clear();
+	});
 });
 
 describe("expenseKeys", () => {
@@ -739,7 +765,7 @@ describe("useTaxDocuments", () => {
 			expenses: {
 				total_amount: 120000,
 				categories: [
-					{ category: "maintenance", amount: 60000, percentage: 50 },
+					{ category: "repairs", amount: 60000, percentage: 50 },
 					{ category: "insurance", amount: 60000, percentage: 50 },
 				],
 			},

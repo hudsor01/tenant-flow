@@ -20,6 +20,7 @@
 
 import { z } from "zod";
 import { DiagnosticError } from "#lib/diagnostic-error";
+import { requireString } from "#lib/row-shape";
 import {
 	TENANT_ACTIVE_STATUSES,
 	tenantStatusSchema,
@@ -39,24 +40,6 @@ const PERSISTED_TENANT_STATUSES = [
 ] as [string, ...string[]];
 
 const tenantPersistedStatusSchema = z.enum(PERSISTED_TENANT_STATUSES);
-
-/**
- * Throw on a missing/non-string NOT-NULL field. Mirrors the `requireString`
- * helper in `mapDocumentRow` — surfaces a dropped column at the boundary.
- */
-function requireString(
-	raw: Record<string, unknown>,
-	field: string,
-	mapper: string,
-): string {
-	const value = raw[field];
-	if (typeof value !== "string") {
-		throw new DiagnosticError(
-			`${mapper}: NOT NULL field '${field}' missing or non-string from PostgREST response`,
-		);
-	}
-	return value;
-}
 
 /**
  * Validate a persisted tenant `status` against the accepted-status union.
@@ -81,7 +64,7 @@ function requireTenantStatus(value: unknown, mapper: string): string {
 export function mapTenantBaseRow(raw: unknown): Tenant {
 	const row = (raw ?? {}) as Record<string, unknown>;
 	return {
-		id: requireString(row, "id", "mapTenantBaseRow"),
+		id: requireString("mapTenantBaseRow", row, "id"),
 		status: requireTenantStatus(row.status, "mapTenantBaseRow"),
 		owner_user_id: (row.owner_user_id as string | null) ?? null,
 		first_name: (row.first_name as string | null) ?? null,

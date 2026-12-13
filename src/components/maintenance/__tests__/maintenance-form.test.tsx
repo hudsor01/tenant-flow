@@ -678,8 +678,10 @@ describe("MaintenanceForm", () => {
 
 	// PROP-05: clearing an optional edit field previously OMITTED the key, so the
 	// column kept its old value. The edit branch must now send explicit null on
-	// clear (nullable columns only) while NOT-NULL fields (title/unit_id/tenant_id)
-	// stay populated.
+	// clear (nullable columns only) while NOT-NULL fields (title/tenant_id) stay
+	// populated. The unchanged unit_id goes too (66.4-22 review cycle 5), so a
+	// form loaded before another edit still saves the unit the owner sees; the
+	// hook compares it with the cached request to decide what to refresh.
 	describe("PROP-05: clearing optional fields nulls the columns", () => {
 		const requestWithSchedule: MaintenanceRequest = {
 			...mockMaintenanceRequest,

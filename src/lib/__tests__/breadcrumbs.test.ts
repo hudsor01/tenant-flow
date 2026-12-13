@@ -92,7 +92,7 @@ describe("generateBreadcrumbs", () => {
 					path: "/reports/expenses",
 					expected: [
 						{ href: "/reports", label: "Reports" },
-						{ href: "/reports/expenses", label: "Expenses" },
+						{ href: "/reports/expenses", label: "Expense Report" },
 					],
 				},
 				{
@@ -127,6 +127,16 @@ describe("generateBreadcrumbs", () => {
 		// /analytics/financial stays live under full separation, so BOTH segments
 		// must keep resolving to real labels rather than falling through to the
 		// record fallback ("Details").
+		it("names the Expenses page and the Expense Report apart (66.4 C-7)", () => {
+			expect(generateBreadcrumbs("/expenses")).toEqual([
+				{ href: "/expenses", label: "Expenses" },
+			]);
+			expect(generateBreadcrumbs("/reports/expenses").at(-1)).toEqual({
+				href: "/reports/expenses",
+				label: "Expense Report",
+			});
+		});
+
 		it("should still map the live /analytics/financial route", () => {
 			expect(generateBreadcrumbs("/analytics/financial")).toEqual([
 				{ href: "/analytics", label: "Analytics" },

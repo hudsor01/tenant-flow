@@ -51,6 +51,12 @@ const ROTATE_PASSWORD =
 
 const TEST_SEAMS: readonly Seam[] = [
 	{
+		file: "src/lib/validation/expense-refusals.ts",
+		name: "EXPENSE_REFUSAL_HINTS",
+		reader: "src/lib/__tests__/expense-refusal-hints-migration.test.ts",
+		why: "the HINT tokens M10 raises, which the migration test pins against the SQL",
+	},
+	{
 		file: "scripts/rotate-test-account-password.ts",
 		name: "ACCOUNTS",
 		reader: "scripts/rotate-test-account-password.test.ts",
@@ -227,12 +233,6 @@ const TEST_SEAMS: readonly Seam[] = [
 		name: "SheetTrigger",
 		reader: "src/components/ui/__tests__/sheet.test.tsx",
 		why: "shadcn's Sheet API, kept whole in the vendored file: the app opens its sheets from state since mobile-nav.tsx, its one caller, went (66.2-26)",
-	},
-	{
-		file: "src/hooks/api/query-keys/expense-keys.ts",
-		name: "expenseKeys",
-		reader: "src/hooks/api/__tests__/use-expenses.test.ts",
-		why: "the expense query keys the tests assert",
 	},
 	{
 		file: "src/hooks/use-mobile.ts",
@@ -433,7 +433,6 @@ src/hooks/api/query-keys/rent-ledger-keys.ts mapLedgerEntryRow mapLedgerSummaryR
 src/hooks/api/query-keys/rent-ledger-mutation-options.ts toSignedLineAmount
 src/hooks/api/query-keys/session-keys.ts parseUserAgent
 src/hooks/api/query-keys/subscription-keys.ts mapSubscriptionStatus
-src/hooks/api/query-keys/usage-keys.ts usageKeys
 src/hooks/api/use-auth.ts UserWithStripe
 src/hooks/api/use-billing-mutations.ts CancelSubscriptionResponse
 src/hooks/api/use-mfa.ts EnrollmentResult
@@ -464,7 +463,7 @@ src/lib/validation/inspections.ts CreateInspectionPhotoInput
 src/lib/validation/lease-wizard.schemas.ts CreateLeaseWizardRequest WizardFormState
 src/lib/validation/leases.ts LeaseCreateFormData LeaseFormValues LeasePaymentSchedule LeaseQuery LeaseRenewal LeaseTermination LeaseWithSignature RejectLease SendForSignature SignLease TransformedLeaseData
 src/lib/validation/maintenance.ts MaintenanceAssignment MaintenanceAssignmentFormData MaintenanceCompletion MaintenanceCostUpdate MaintenanceInspection MaintenanceRequestFormData MaintenanceRequestInput MaintenanceRequestQuery TransformedMaintenanceRequestData maintenanceAssignmentSchema maintenanceCompletionSchema maintenanceCostUpdateSchema maintenanceInspectionSchema maintenanceRequestFormSchema maintenanceRequestInputSchema maintenanceRequestQuerySchema maintenanceRequestSchema maintenanceRequestUpdateSchema transformMaintenanceRequestFormData
-src/lib/validation/properties.ts PropertyAddress PropertyFormData PropertyInput PropertyQuery PropertySold PropertyUpdateFormData TransformedPropertyData propertyAddressSchema propertyInputSchema propertyQuerySchema propertySoldSchema propertyStatsSchema propertyStatusSchema propertyTypeSchema
+src/lib/validation/properties.ts PropertyAddress PropertyFormData PropertyInput PropertyQuery PropertySold PropertyUpdateFormData TransformedPropertyData propertyAddressSchema propertyInputSchema propertyQuerySchema propertySoldSchema propertyStatsSchema propertyTypeSchema
 src/lib/validation/rental-applications.ts RENTAL_APPLICATION_OPTIONAL_KEYS RENTAL_APPLICATION_REQUIRED_KEYS RentalApplicationInput
 src/lib/validation/tenants.ts AddTenant AddTenantRequest BulkDeleteTenants BulkUpdateTenants TenantActiveStatus TenantFormData TenantQuery TenantVerification TransformedTenantData addTenantRequestSchema bulkDeleteTenantsSchema emergencyContactSchema tenantFormSchema tenantInputSchema tenantQuerySchema tenantUpdateSchema tenantVerificationSchema
 src/lib/validation/units.ts TransformedUnitData UnitFormData UnitQuery

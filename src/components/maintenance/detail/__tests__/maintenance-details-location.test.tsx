@@ -106,6 +106,60 @@ describe("the maintenance detail page names the request's unit and property", ()
 		expect(document.body.textContent).not.toContain(UNIT_ID);
 	});
 
+	// 66.4-22 review cycle 14: the timeline merges the expenses and the
+	// status history, so it waits for both and says when one failed.
+	it("shows no partial timeline while the expenses load", async () => {
+		let serveExpenses: (result: { data: unknown[]; error: null }) => void =
+			() => undefined;
+		const expensesHeld = new Promise<{ data: unknown[]; error: null }>(
+			(resolve) => {
+				serveExpenses = resolve;
+			},
+		);
+		mockFrom.mockImplementation((table: string) => {
+			if (table === "maintenance_requests")
+				return createQueryChain({ data: DETAIL_ROW, error: null });
+			if (table === "expenses") {
+				// The read ends on .limit(): it answers once the test serves it.
+				const chain = createQueryChain({ data: [], error: null });
+				chain.limit = vi.fn(() => expensesHeld);
+				return chain;
+			}
+			return createQueryChain({ data: [], error: null, count: 0 });
+		});
+		render(
+			<Suspense fallback={null}>
+				<MaintenanceDetails id="req-1" />
+			</Suspense>,
+		);
+		expect(await screen.findByText("Timeline")).toBeInTheDocument();
+		expect(screen.queryByText("Request Created")).toBeNull();
+		serveExpenses({ data: [], error: null });
+		expect(await screen.findByText("Request Created")).toBeInTheDocument();
+	});
+
+	it("says the timeline could not load when the expenses fail", async () => {
+		mockFrom.mockImplementation((table: string) =>
+			table === "maintenance_requests"
+				? createQueryChain({ data: DETAIL_ROW, error: null })
+				: table === "expenses"
+					? createQueryChain({
+							data: null,
+							error: { message: "boom", code: "500" },
+						})
+					: createQueryChain({ data: [], error: null, count: 0 }),
+		);
+		render(
+			<Suspense fallback={null}>
+				<MaintenanceDetails id="req-1" />
+			</Suspense>,
+		);
+		expect(
+			await screen.findByText("Couldn't load the timeline."),
+		).toBeInTheDocument();
+		expect(screen.queryByText("Request Created")).toBeNull();
+	});
+
 	it("reaches the request's tenant on the contact card, never a user id", async () => {
 		render(
 			<Suspense fallback={null}>

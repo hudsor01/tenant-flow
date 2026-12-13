@@ -65,6 +65,8 @@ import { createElement, type ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ACCOUNT_DELETION_COPY } from "#components/settings/deletion-scheduled-notice";
 import { authKeys } from "#hooks/api/use-auth";
+import { readOwnerExportTables } from "../../../../supabase/functions/_shared/owner-data-export";
+import { readAllPages } from "../../../../supabase/functions/_shared/read-all-pages";
 
 vi.mock("#lib/supabase/client", () => ({
 	createClient: () => ({
@@ -133,7 +135,9 @@ describe("the account-deletion copy is what the job does", () => {
 			"20260710220901_reconcile_request_account_deletion.sql",
 		);
 		expect(nightly.file).toBe("20260306180000_gdpr_anonymize_cascade.sql");
-		expect(anonymize.file).toBe("20261125172716_analytics_events.sql");
+		// 66.4 M2 stops the departing owner's recurring expenses; matched by
+		// suffix because the file is renamed to its production version on apply.
+		expect(anonymize.file).toMatch(/^\d{14}_expense_recurrences\.sql$/);
 	});
 
 	it("the request only stamps the date, so it never refuses for a lease or a payment", () => {
@@ -193,6 +197,19 @@ describe("the account-deletion copy is what the job does", () => {
 		);
 	});
 
+	// 66.4-22 review cycle 26: M2 stops the departing owner's recurring
+	// expenses, and every text that lists what deletion does says so.
+	it("stops the recurring expenses", () => {
+		expect(anonymize.body).toMatch(
+			/update public\.expense_recurrences set active = false where owner_user_id = p_user_id/,
+		);
+		const stops = "Your recurring expenses stop, so no new entries are added.";
+		expect(ACCOUNT_DELETION_COPY.confirmBody).toContain(stops);
+		expect(
+			readFileSync(join(ROOT, "src/app/help/help-articles.ts"), "utf8"),
+		).toContain(stops);
+	});
+
 	it("keeps the leases, tenants, expenses, rent records, sign-in and emergency contact", () => {
 		expect(anonymize.body).not.toMatch(
 			/(delete from|update) public\.(leases|tenants|expenses|rent_charges|rent_receipts)\b/,
@@ -237,18 +254,36 @@ describe("both Danger Zones say it", () => {
 	});
 });
 
+/** Each exported owner table's columns, as readOwnerExportTables asks for them. */
+async function exportedColumns(): Promise<Map<string, string>> {
+	const columns = new Map<string, string>();
+	await readOwnerExportTables(
+		readAllPages,
+		async ({ table, columns: cols }) => {
+			columns.set(table, cols);
+			return { data: [], error: null };
+		},
+	);
+	return columns;
+}
+
 describe("the export copy names what export-user-data returns", () => {
 	// It said "Export all your account data including properties, tenants,
 	// leases, and payment history"; the function reads no rent ledger,
 	// inspections, vendors or applications, and lists documents without files.
-	it("lists the function's tables and nothing it leaves out", () => {
+	it("lists the function's tables and nothing it leaves out", async () => {
 		const fn = readFileSync(
 			join(ROOT, "supabase/functions/export-user-data/index.ts"),
 			"utf8",
 		);
-		const tables = [...fn.matchAll(/\.from\("([a-z_]+)"\)/g)].map((m) => m[1]);
-		expect([...new Set(tables)].sort()).toEqual([
+		// The profile is the one table the function reads itself; every owner
+		// table it exports is read through readOwnerExportTables (66.4-22
+		// review cycle 4), each with its columns.
+		const direct = [...fn.matchAll(/\.from\("([a-z_]+)"\)/g)].map((m) => m[1]);
+		const columns = await exportedColumns();
+		expect([...new Set([...direct, ...columns.keys()])].sort()).toEqual([
 			"documents",
+			"expense_recurrences",
 			"expenses",
 			"leases",
 			"maintenance_requests",
@@ -257,15 +292,51 @@ describe("the export copy names what export-user-data returns", () => {
 			"units",
 			"users",
 		]);
-		expect(fn).toMatch(
-			/\.select\("id, document_type, file_path, created_at"\)/,
+		expect(columns.get("documents")).toBe(
+			"id, document_type, file_path, created_at",
 		);
 		renderWith(createElement(AccountDataSection), null);
 		expect(
 			screen.getByText(
-				"Download your profile, properties, units, tenants, leases, maintenance requests, expenses and document list as a JSON file.",
+				"Download your profile, properties, units, tenants, leases, maintenance requests, expenses, recurring expenses and document list as a JSON file.",
 			),
 		).toBeInTheDocument();
+	});
+
+	// 66.4 (Pitfall 10): the export read expenses through the owner's
+	// maintenance requests, so every expense with no request (a property tax
+	// bill, a mortgage payment) was silently left out of a GDPR export. It now
+	// reads them by owner, as every sibling table is read, and adds the
+	// recurring rules; review cycle 4 pages each past max_rows.
+	it("reads every expense and recurring expense by owner", async () => {
+		const fn = readFileSync(
+			join(ROOT, "supabase/functions/export-user-data/index.ts"),
+			"utf8",
+		);
+		expect(fn).not.toContain('.in("maintenance_request_id"');
+		// Every exported table is read by the validated owner, in keyset pages.
+		expect(fn).toMatch(
+			/\.from\(table\)\s*\.select\(columns\)\s*\.eq\("owner_user_id", userId\);\s*if \(afterId !== null\) query = query\.gt\("id", afterId\);\s*return await query\.order\("id", \{ ascending: true \}\)\.limit\(limit\);/,
+		);
+		expect(fn).not.toContain(".limit(10000)");
+		const columns = await exportedColumns();
+		expect(columns.get("expenses")).toBe(
+			"id, amount, vendor_name, category, description, expense_date, property_id, unit_id, maintenance_request_id, recurrence_id, status, created_at",
+		);
+		expect(columns.get("expense_recurrences")).toBe(
+			"id, property_id, unit_id, category, vendor_name, amount, description, frequency, start_date, end_date, next_due_date, active, created_at, updated_at",
+		);
+		expect(fn).toMatch(/\.\.\.tables,/);
+	});
+
+	it("the help article lists expenses and recurring expenses in the export", () => {
+		const help = readFileSync(
+			join(ROOT, "src/app/help/help-articles.ts"),
+			"utf8",
+		);
+		expect(help).toContain(
+			"You get a JSON file with your profile, properties, units, tenants, leases, maintenance requests, expenses and recurring expenses, and the list of your documents.",
+		);
 	});
 });
 
@@ -288,7 +359,7 @@ describe("the legal pages say what the deletion job and the export do", () => {
 			/delete from public\.notification_settings /,
 		);
 		expect(privacy).toContain(
-			"Account deletion runs 30 days after you request it, and waits while any of your leases is active. It removes your name, email, phone and photo link from your profile, marks your properties inactive, replaces the descriptions in your activity history, and deletes your notifications, notification preferences and settings, and rental applications. Your leases, tenants, units, maintenance requests, documents and their files, expenses and rent records are kept, and so are your profile photo file, your emergency contact and your sign-in account, which holds your email address",
+			"Account deletion runs 30 days after you request it, and waits while any of your leases is active. It removes your name, email, phone and photo link from your profile, marks your properties inactive, stops your recurring expenses, replaces the descriptions in your activity history, and deletes your notifications, notification preferences and settings, and rental applications. Your leases, tenants, units, maintenance requests, documents and their files, expenses and rent records are kept, and so are your profile photo file, your emergency contact and your sign-in account, which holds your email address",
 		);
 		expect(privacy).toContain(
 			"Your expenses and rent records are kept while your account exists, and account deletion does not remove them",
@@ -297,7 +368,7 @@ describe("the legal pages say what the deletion job and the export do", () => {
 
 	it("the privacy policy's export is the function's tables", () => {
 		expect(privacy).toContain(
-			"You can download your profile, properties, units, tenants, leases, maintenance requests, expenses and document list as a JSON file from your account settings",
+			"You can download your profile, properties, units, tenants, leases, maintenance requests, expenses, recurring expenses and document list as a JSON file from your account settings",
 		);
 	});
 

@@ -26,7 +26,7 @@ import { maintenanceQueries } from "#hooks/api/query-keys/maintenance-keys";
 import { useDeleteMaintenanceRequest } from "#hooks/api/use-maintenance";
 import { callGeneratePdfFromHtml } from "#hooks/api/use-report-mutations";
 import { useIsClient } from "#hooks/use-is-client";
-import { formatLocalYmd } from "#lib/formatters/date";
+import { useLocalToday } from "#hooks/use-local-today";
 import { createLogger } from "#lib/frontend-logger";
 import { userFacingErrorMessage } from "#lib/mutation-error-handler";
 import { downloadBlob } from "#lib/reports/download-blob";
@@ -35,6 +35,8 @@ import { ContactRow } from "./contact-row";
 import { ExpensesCard } from "./expenses-card";
 import { MaintenanceHeaderCard } from "./maintenance-header-card";
 import {
+	expenseLines,
+	expensesTotal,
 	generateTimeline,
 	mailtoHref,
 	spendToDate,
@@ -43,7 +45,7 @@ import {
 import { PhotosCard } from "./photos-card";
 import { TimelineCard } from "./timeline-card";
 import { VendorCard } from "./vendor-card";
-import { buildWorkOrderHtml } from "./work-order-template";
+import { buildWorkOrderHtml, workOrderExpenses } from "./work-order-template";
 
 const logger = createLogger({ component: "MaintenanceDetails" });
 
@@ -67,12 +69,21 @@ function MaintenanceDetailsContent({ id }: MaintenanceDetailsProps) {
 	// no capped or filtered unit or property list can name every request.
 	const { data: request } = useSuspenseQuery(maintenanceQueries.detail(id));
 
-	const { data: expensesData } = useQuery(maintenanceQueries.expenses(id));
-	const { data: statusChanges } = useQuery(
-		maintenanceQueries.statusHistory(id),
-	);
+	// Both are keyed by the request, and the app keeps previous data
+	// (keepPreviousData): another request's never stand in while this one's
+	// load.
+	const expensesQuery = useQuery(maintenanceQueries.expenses(id));
+	const statusHistoryQuery = useQuery(maintenanceQueries.statusHistory(id));
+	// The owner's day, rolled over at local midnight (`useLocalToday`), as the
+	// expense dialogs and the property card read it.
+	const today = useLocalToday();
+	const expensesData = expensesQuery.data;
+	const statusChanges = statusHistoryQuery.data;
 
 	const expenses = expensesData ?? [];
+	// Until the expenses load, the spend, the export and the work order would
+	// read none: they wait for them.
+	const expensesLoaded = expensesData !== undefined;
 
 	const handleRefresh = () => {
 		queryClient.invalidateQueries({
@@ -101,11 +112,7 @@ function MaintenanceDetailsContent({ id }: MaintenanceDetailsProps) {
 			scheduled_date: request.scheduled_date,
 			completed_at: request.completed_at,
 			estimated_cost: request.estimated_cost,
-			expenses: expenses.map((e) => ({
-				vendor: e.vendor_name,
-				amount: e.amount,
-				date: e.expense_date,
-			})),
+			expenses: expenseLines(expenses),
 		};
 
 		const blob = new Blob([JSON.stringify(exportData, null, 2)], {
@@ -115,11 +122,19 @@ function MaintenanceDetailsContent({ id }: MaintenanceDetailsProps) {
 		toast.success("Export downloaded");
 	};
 
-	const timeline = generateTimeline(request, expenses, statusChanges ?? []);
-	const totalExpenses = expenses.reduce((sum, e) => sum + (e.amount ?? 0), 0);
+	// The timeline merges both: it waits for both, so a partial one never
+	// reads as the whole history.
+	const timeline =
+		expensesData !== undefined && statusChanges !== undefined
+			? generateTimeline(request, expensesData, statusChanges)
+			: undefined;
+	const timelineLoadFailed =
+		(expensesData === undefined && expensesQuery.isError) ||
+		(statusChanges === undefined && statusHistoryQuery.isError);
+	const totalExpenses = expensesTotal(expenses);
 	// The work order lists every expense, so its total is totalExpenses; the
 	// header shows the spend to date, as the analytics count it.
-	const spentToDate = spendToDate(expenses, formatLocalYmd(new Date()));
+	const spentToDate = spendToDate(expenses, today);
 
 	const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
 	// Delete Request only opens the confirmation; the delete runs from its
@@ -153,11 +168,7 @@ function MaintenanceDetailsContent({ id }: MaintenanceDetailsProps) {
 								phone: request.vendorPhone,
 								email: request.vendorEmail,
 							},
-				expenses: expenses.map((e) => ({
-					vendor_name: e.vendor_name ?? "Vendor",
-					amount: formatCurrency(e.amount ?? 0),
-					expense_date: e.expense_date ?? "",
-				})),
+				expenses: workOrderExpenses(expenseLines(expenses)),
 				totalExpenses: formatCurrency(totalExpenses),
 			});
 			await callGeneratePdfFromHtml(
@@ -180,16 +191,24 @@ function MaintenanceDetailsContent({ id }: MaintenanceDetailsProps) {
 			<div className="lg:col-span-2 space-y-6">
 				<MaintenanceHeaderCard
 					request={request}
-					spentToDate={spentToDate}
+					spentToDate={expensesLoaded ? spentToDate : null}
 					onRefresh={handleRefresh}
 					onExport={handleExport}
+					exportDisabled={!expensesLoaded}
 				/>
 
 				<ExpensesCard
 					maintenanceId={request.id}
+					propertyId={request.propertyId}
+					unitId={request.unit_id}
+					propertyName={request.propertyName}
+					unitNumber={request.unitNumber}
 					vendorName={request.vendorName}
-					expenses={expenses}
-					onRefresh={handleRefresh}
+					expenses={expensesData}
+					loadFailed={expensesQuery.isError}
+					onRetry={() => {
+						void expensesQuery.refetch();
+					}}
 				/>
 
 				<PhotosCard requestId={id} />
@@ -225,7 +244,14 @@ function MaintenanceDetailsContent({ id }: MaintenanceDetailsProps) {
 
 				<VendorCard request={request} />
 
-				<TimelineCard timeline={timeline} />
+				<TimelineCard
+					timeline={timeline}
+					loadFailed={timelineLoadFailed}
+					onRetry={() => {
+						if (expensesData === undefined) void expensesQuery.refetch();
+						if (statusChanges === undefined) void statusHistoryQuery.refetch();
+					}}
+				/>
 
 				<DocumentsSection entityType="maintenance_request" entityId={id} />
 
@@ -247,7 +273,7 @@ function MaintenanceDetailsContent({ id }: MaintenanceDetailsProps) {
 							variant="outline"
 							className="w-full justify-start gap-2"
 							onClick={handleDownloadWorkOrder}
-							disabled={isGeneratingPdf}
+							disabled={isGeneratingPdf || !expensesLoaded}
 						>
 							{isGeneratingPdf ? (
 								<>
@@ -276,7 +302,7 @@ function MaintenanceDetailsContent({ id }: MaintenanceDetailsProps) {
 					open={confirmDeleteOpen}
 					onOpenChange={setConfirmDeleteOpen}
 					title={`Delete request "${request.title || request.description}"?`}
-					description="This permanently deletes the maintenance request with its expenses and photos. This can't be undone."
+					description="This permanently deletes the maintenance request with its expenses, receipts, photos and documents. This can't be undone."
 					confirmText="Delete request"
 					loading={deleteMutation.isPending}
 					onConfirm={() => void handleConfirmDelete()}

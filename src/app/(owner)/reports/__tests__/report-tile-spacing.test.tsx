@@ -5,7 +5,7 @@
  * tile's label and between a figure and its label:
  * - cash flow's activity tiles read 116px tall in Chrome, 16px figure to
  *   label and 32px under it, where p-4 and mt-1 declare 16 and 4;
- * - the tax documents' summary cards read 114px, and each vendor row 101px
+ * - the tax documents' summary cards read 114px, and each expense row 101px
  *   with the name 8px off the amount column's center line;
  * - the year-end summary cards read 158px, 49px above the figure (the Card's
  *   own py-6 plus a v3 pt-6) and 41px under the label.
@@ -56,8 +56,8 @@ const TAX: TaxDocumentsResult = {
 		taxYear: 2025,
 		totals: { totalIncome: 12000, totalExpenses: 760.5, netIncome: 11239.5 },
 		expenseCategories: [
-			{ category: "Plumber", amount: 500, percentage: 65.7 },
-			{ category: "Electrician", amount: 260.5, percentage: 34.3 },
+			{ category: "Repairs", amount: 500, percentage: 65.7 },
+			{ category: "Utilities", amount: 260.5, percentage: 34.3 },
 		],
 	},
 };
@@ -74,7 +74,7 @@ describe("report tiles hold their declared spacing", () => {
 		}
 	});
 
-	it("the tax documents' summary cards and vendor rows", () => {
+	it("the tax documents' summary cards and category rows", () => {
 		useTaxDocumentsMock.mockReturnValue({
 			data: TAX,
 			isLoading: false,
@@ -87,10 +87,10 @@ describe("report tiles hold their declared spacing", () => {
 			if (!block) throw new Error(`no card for ${label}`);
 			expectNoBaseMargin([...block.querySelectorAll("p")], 2);
 		}
-		const vendors = document.querySelector(
-			"section[aria-labelledby=tax-expenses-by-vendor] .divide-y",
+		const categories = document.querySelector(
+			"section[aria-labelledby=tax-expenses-by-category] .divide-y",
 		);
-		const rows = [...(vendors?.children ?? [])];
+		const rows = [...(categories?.children ?? [])];
 		expect(rows).toHaveLength(2);
 		for (const row of rows) {
 			expectNoBaseMargin([...row.querySelectorAll("p")], 3);

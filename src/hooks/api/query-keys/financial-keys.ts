@@ -34,7 +34,11 @@ import type {
 	IncomeStatementData,
 	IncomeStatementResult,
 } from "#types/financial-statements";
-import { expenseVendorLabel } from "../../../../supabase/functions/_shared/tax-year-reports";
+import { taxYearEnd } from "../../../../supabase/functions/_shared/tax-year-reports";
+import {
+	mapExpenseMonthlyTotals,
+	mapExpenseSummaryTotals,
+} from "./expense-mappers";
 
 export interface ExpenseSummaryData {
 	categories: ExpenseCategorySummary[];
@@ -428,8 +432,10 @@ function buildLedgerCashFlow(input: {
 }
 
 /**
- * Rent received in a calendar year, from the rent ledger: collectedTotal as of
- * December 31 of the year less as of December 31 of the year before, so every
+ * Rent received in a tax year, from the rent ledger: collectedTotal as of the
+ * year's end (`taxYearEnd`: December 31, or the owner's day `today` while the
+ * year runs, so a receipt dated ahead is not counted yet) less as of
+ * December 31 of the year before, so every
  * receipt counts in the year it was received and a reversal in the year it
  * was posted (cash basis, the year-end report's and the tax documents'). null
  * when the server returns no ledger totals (get_billing_insights before
@@ -438,13 +444,14 @@ function buildLedgerCashFlow(input: {
 export async function fetchRentReceivedInYear(
 	userId: string,
 	year: number,
+	today: string,
 	what: string,
 ): Promise<number | null> {
 	const supabase = createClient();
 	const [atYearEnd, atPriorYearEnd] = await Promise.all([
 		supabase.rpc("get_billing_insights", {
 			owner_id_param: userId,
-			end_date_param: `${year}-12-31`,
+			end_date_param: taxYearEnd(year, today),
 		}),
 		supabase.rpc("get_billing_insights", {
 			owner_id_param: userId,
@@ -502,23 +509,13 @@ export const financialQueries = {
 					p_today: today,
 				});
 				if (error) handlePostgrestError(error, "expense summary");
-				const s = data as Record<string, unknown> | null;
+				const s = jsonObjectOrEmpty<{ monthly_average?: unknown }>(data, {});
+				const totals = mapExpenseSummaryTotals(data);
 				return {
-					categories: (
-						(s?.categories ?? []) as Array<Record<string, unknown>>
-					).map((c) => ({
-						category: expenseVendorLabel(c.category),
-						amount: Number(c.amount ?? 0),
-						percentage: Number(c.percentage ?? 0),
-					})) as ExpenseCategorySummary[],
-					monthly_totals: (
-						(s?.monthly_totals ?? []) as Array<Record<string, unknown>>
-					).map((m) => ({
-						month: String(m.month ?? ""),
-						amount: Number(m.amount ?? 0),
-					})),
-					total_amount: Number(s?.total_amount ?? 0),
-					monthly_average: Number(s?.monthly_average ?? 0),
+					categories: totals.categories,
+					monthly_totals: mapExpenseMonthlyTotals(data),
+					total_amount: totals.total_amount,
+					monthly_average: Number(s.monthly_average ?? 0),
 					yearOverYear: mapExpenseYearOverYear(data),
 				};
 			},

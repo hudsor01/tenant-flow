@@ -14,11 +14,20 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createMutationCallbacks } from "#hooks/create-mutation-callbacks";
 import type { Unit } from "#types/core";
+import { expenseKeys } from "./query-keys/expense-keys";
+import { inspectionQueries } from "./query-keys/inspection-keys";
 import { leaseQueries } from "./query-keys/lease-keys";
+import { maintenanceQueries } from "./query-keys/maintenance-keys";
 import { ownerDashboardKeys } from "./query-keys/owner-dashboard-keys";
 import { propertyQueries } from "./query-keys/property-keys";
+import { tenantQueries } from "./query-keys/tenant-keys";
 // Import query keys from separate file to avoid circular dependency
-import { unitMutations, unitQueries } from "./query-keys/unit-keys";
+import {
+	type UnitUpdateMutationVariables,
+	unitMutations,
+	unitQueries,
+} from "./query-keys/unit-keys";
+import { expenseFanout } from "./use-expense-mutations";
 
 /**
  * Every unit, grouped by property and in unit-number order (QA 2026-11-29
@@ -58,20 +67,67 @@ export function useCreateUnitMutation() {
 }
 
 /**
- * Update unit mutation
+ * Every query outside the unit factory that prints a unit's number or its
+ * property through the unit: maintenance requests and inspections
+ * (`units(unit_number, ...)`), leases and their details, tenants through
+ * their leases' units, and the expense and recurring rows (`expenseKeys.all`).
+ */
+function unitLabelReaders(): ReadonlyArray<readonly unknown[]> {
+	return [
+		maintenanceQueries.lists(),
+		maintenanceQueries.details(),
+		inspectionQueries.lists(),
+		inspectionQueries.details(),
+		leaseQueries.all(),
+		tenantQueries.all(),
+		expenseKeys.all,
+	];
+}
+
+/**
+ * What a unit update refreshes beyond the unit itself, by what it sends. A
+ * sent column counts as a change: the unit form sends its whole payload, and
+ * only the database knows the old value (a cached row can be stale, from
+ * another tab or the persisted cache), so the refresh errs toward too much,
+ * never too little:
+ *   - a sent `property_id`: the unit may move to another property and take
+ *     its expenses and recurring expenses with it (`trg_unit_property_to_
+ *     expenses`, `_expense_rule_safety.sql`), so every expense reader
+ *     (`expenseFanout`), and every reader that prints its property;
+ *   - a sent `unit_number`: every reader that prints it (`unitLabelReaders`);
+ *   - anything else changes no expense and no label.
+ * The cost is bounded: only the readers on screen refetch (the rest are marked
+ * stale), and each query is refreshed once (`coveringKeys`).
+ */
+function unitUpdateInvalidation({
+	data,
+}: UnitUpdateMutationVariables): ReadonlyArray<readonly unknown[]> {
+	const base = [
+		unitQueries.all(),
+		propertyQueries.lists(),
+		leaseQueries.lists(),
+		ownerDashboardKeys.all,
+	];
+	if (data.property_id !== undefined) {
+		return [...base, ...unitLabelReaders(), ...expenseFanout()];
+	}
+	if (data.unit_number !== undefined) {
+		return [...base, ...unitLabelReaders()];
+	}
+	return base;
+}
+
+/**
+ * Update unit mutation. Refreshes the expense and label readers whenever it
+ * sends the unit's property or number (`unitUpdateInvalidation`).
  */
 export function useUpdateUnitMutation() {
 	const queryClient = useQueryClient();
 
 	return useMutation({
 		...unitMutations.update(),
-		...createMutationCallbacks<Unit>(queryClient, {
-			invalidate: [
-				unitQueries.all(),
-				propertyQueries.lists(),
-				leaseQueries.lists(),
-				ownerDashboardKeys.all,
-			],
+		...createMutationCallbacks<Unit, UnitUpdateMutationVariables>(queryClient, {
+			invalidate: unitUpdateInvalidation,
 			updateDetail: (unit) => ({
 				queryKey: unitQueries.detail(unit.id).queryKey,
 				data: unit,
@@ -83,7 +139,10 @@ export function useUpdateUnitMutation() {
 }
 
 /**
- * Delete unit mutation
+ * Delete unit mutation: a soft delete (`status = 'inactive'`), which stops
+ * the unit's recurring expenses (`trg_unit_delete_stops_expense_recurrences`,
+ * `_expense_lifecycle_safety.sql`) and keeps its expenses as they are, so the
+ * recurring list (`expenseKeys.all`) refreshes too.
  */
 export function useDeleteUnitMutation() {
 	const queryClient = useQueryClient();
@@ -96,6 +155,7 @@ export function useDeleteUnitMutation() {
 				propertyQueries.lists(),
 				leaseQueries.lists(),
 				ownerDashboardKeys.all,
+				expenseKeys.all,
 			],
 			removeDetail: (_data, deletedId) => [
 				unitQueries.detail(deletedId).queryKey,

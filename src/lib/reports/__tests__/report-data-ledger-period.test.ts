@@ -77,7 +77,7 @@ function answer(ledger: "ready" | "old") {
 			return Promise.resolve({
 				data: {
 					total_amount: 260.5,
-					categories: [{ category: "Plumber", amount: 260.5, percentage: 100 }],
+					categories: [{ category: "repairs", amount: 260.5, percentage: 100 }],
 				},
 				error: null,
 			});
@@ -310,9 +310,9 @@ describe("the financial performance export", () => {
 		expect(section(report.sections, "Revenue (charged)").table?.rows).toEqual(
 			statement.revenueItems.map((i) => [i.label, formatCurrency(i.amount)]),
 		);
-		expect(section(report.sections, "Expenses by Vendor").table).toEqual({
-			headers: ["Vendor", "Amount", "% of Expenses"],
-			rows: [["Plumber", "$260.50", "100.0%"]],
+		expect(section(report.sections, "Expenses by Category").table).toEqual({
+			headers: ["Category", "Amount", "% of Expenses"],
+			rows: [["Repairs", "$260.50", "100.0%"]],
 			emptyText: "No expenses in the period.",
 		});
 		// No literal or empty section: the monthly breakdown and the rent roll
@@ -320,7 +320,7 @@ describe("the financial performance export", () => {
 		expect(report.sections.map((s) => s.heading)).toEqual([
 			"Summary",
 			"Revenue (charged)",
-			"Expenses by Vendor",
+			"Expenses by Category",
 			"Basis of Presentation",
 		]);
 		expect(JSON.stringify(report)).not.toMatch(

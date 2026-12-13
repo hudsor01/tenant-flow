@@ -251,11 +251,11 @@ export const HELP_ARTICLES: HelpArticle[] = [
 		title: "Upload and organize documents",
 		metaTitle: "Upload and Organize Rental Documents",
 		description:
-			"Upload PDFs and images to a property, lease, tenant, maintenance request or inspection in TenantFlow, sort them by category, and find them in the vault.",
+			"Upload PDFs and images to a property, lease, tenant, maintenance request, inspection or expense, sort them by category, and find them in the vault.",
 		summary:
 			"Attach files to the record they belong to, sort them by category, and find any of them in the vault.",
 		intro:
-			"Every document lives on the record it belongs to: a property, lease, tenant, maintenance request or inspection. The document vault lists all of them in one place, with search and filters.",
+			"Every document lives on the record it belongs to: a property, lease, tenant, maintenance request, inspection or expense. The document vault lists all of them in one place, with search and filters.",
 		sections: [
 			{
 				heading: "Upload files to a record",
@@ -266,6 +266,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
 				],
 				after: [
 					"Files can be PDF, JPG, PNG or WebP, up to 10 MB each. Anything else is skipped, and the message after the upload says which files were skipped and why. A file's name becomes its title, so name files the way you'll want to search for them.",
+					"An expense's receipts go in the Receipts section of its dialog on the Expenses page, where the category starts at Receipt.",
 				],
 			},
 			{
@@ -303,7 +304,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
 			},
 		],
 		publishedAt: PUBLISHED_AT,
-		reviewedAt: REVIEWED_AT,
+		reviewedAt: "2026-12-12",
 	},
 	{
 		slug: "download-documents-for-tax-season",
@@ -505,7 +506,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
 					"Under Data Portability, click Download My Data.",
 				],
 				after: [
-					"You get a JSON file with your profile, properties, units, tenants, leases, maintenance requests, expenses and the list of your documents. The document files themselves aren't in it: download those from the vault. The rent ledger, inspections, vendors and rental applications aren't included either.",
+					"You get a JSON file with your profile, properties, units, tenants, leases, maintenance requests, expenses and recurring expenses, and the list of your documents. The document files themselves aren't in it: download those from the vault. The rent ledger, inspections, vendors and rental applications aren't included either.",
 				],
 			},
 			{
@@ -521,7 +522,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
 			{
 				heading: "What deletion removes and keeps",
 				paragraphs: [
-					"Your name, email, phone and photo are removed from your profile, your properties are marked inactive, and your notifications and rental applications are deleted. Your leases, tenants, expenses and rent records are kept, and so are your sign-in and emergency contact.",
+					"Your name, email, phone and photo are removed from your profile, your properties are marked inactive, and your notifications and rental applications are deleted. Your recurring expenses stop, so no new entries are added. Your leases, tenants, expenses and rent records are kept, and so are your sign-in and emergency contact.",
 				],
 			},
 			{
@@ -540,7 +541,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
 			{ label: "Security policy", href: "/security-policy" },
 		],
 		publishedAt: PUBLISHED_AT,
-		reviewedAt: REVIEWED_AT,
+		reviewedAt: "2026-12-12",
 	},
 ];
 
