@@ -736,12 +736,18 @@ describe("KpiBentoRow", () => {
 		expect(
 			within(items[3] as HTMLElement).getByTestId("extra-tile"),
 		).toBeInTheDocument();
-		expect(list.className.split(/\s+/)).toContain(
-			"@min-[30rem]/kpi-row:auto-rows-fr",
+		// One, two or four columns, never three (2026-12-12 visual QA: the
+		// fourth tile sat alone under three at 1280px).
+		const classes = list.className.split(/\s+/);
+		expect(classes).toEqual(
+			expect.arrayContaining([
+				"grid-cols-1",
+				"@min-[30rem]/kpi-row:grid-cols-2",
+				"@min-[30rem]/kpi-row:auto-rows-fr",
+				"@4xl/kpi-row:grid-cols-4",
+			]),
 		);
-		expect(list.className).toContain(
-			"grid-cols-[repeat(auto-fit,minmax(max(14.5rem,calc((100%-3rem)/4)),1fr))]",
-		);
+		expect(classes.filter((c) => /grid-cols-/.test(c))).toHaveLength(3);
 
 		rerender(
 			<KpiBentoRow

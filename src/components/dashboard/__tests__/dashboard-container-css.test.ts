@@ -104,34 +104,50 @@ describe("KPI grid declares its container through a utility", () => {
 	);
 });
 
-// QA 2026-11-29 F43, 2026-12-12 audit: the bento row holds four tiles, so its
-// tracks are at least a quarter of the row (four columns at most, one row of
-// four on a desktop) and, once two tracks fit, every row is the tallest
-// tile's height.
-describe("KPI grid caps its columns at four and gives its rows one height", () => {
-	const TRACKS =
-		"grid-cols-[repeat(auto-fit,minmax(max(14.5rem,calc((100%-3rem)/4)),1fr))]";
-	const ROWS = "@min-[30rem]/kpi-row:auto-rows-fr";
+// QA 2026-11-29 F43, 2026-12-12 audit and visual QA: the bento row holds
+// four tiles in one, two or four columns (an auto-fit track left the fourth
+// alone under three at 1280px), and once two sit side by side every row is the
+// tallest tile's height. The tile's p-6 waits for 60rem of the grid, where a
+// quarter still holds a seven-figure value.
+describe("KPI grid steps 1, 2, 4 columns and gives its rows one height", () => {
+	const CASES = [
+		[
+			"@min-[30rem]/kpi-row:grid-cols-2",
+			/@container kpi-row \(width >= 30rem\)/,
+			"grid-template-columns: repeat(2, minmax(0, 1fr))",
+		],
+		[
+			"@4xl/kpi-row:grid-cols-4",
+			/@container kpi-row \(width >= 56rem\)/,
+			"grid-template-columns: repeat(4, minmax(0, 1fr))",
+		],
+		[
+			"@min-[30rem]/kpi-row:auto-rows-fr",
+			/@container kpi-row \(width >= 30rem\)/,
+			"grid-auto-rows: minmax(0, 1fr)",
+		],
+		[
+			"@min-[60rem]/kpi-bento:p-6",
+			/@container kpi-bento \(width >= 60rem\)/,
+			"padding: calc(var(--spacing) * 6)",
+		],
+	] as const;
 
 	it(
-		"extracts, compiles and keeps both classes canonical",
+		"extracts, compiles and keeps every class canonical",
 		async () => {
 			const engine = await projectEngine();
-			for (const candidate of [TRACKS, ROWS]) {
+			for (const [candidate, query, declaration] of CASES) {
 				expect(engine.candidates).toContain(candidate);
 				expect(
 					engine.designSystem.canonicalizeCandidates([candidate], {
 						rem: 16,
 					})[0],
 				).toBe(candidate);
+				const [css] = engine.designSystem.candidatesToCss([candidate]);
+				expect(css, candidate).toMatch(query);
+				expect(css, candidate).toContain(declaration);
 			}
-			const [tracks] = engine.designSystem.candidatesToCss([TRACKS]);
-			expect(tracks).toContain(
-				"grid-template-columns: repeat(auto-fit,minmax(max(14.5rem, calc((100% - 3rem) / 4)),1fr))",
-			);
-			const [rows] = engine.designSystem.candidatesToCss([ROWS]);
-			expect(rows).toContain("grid-auto-rows: minmax(0, 1fr)");
-			expect(rows).toMatch(/@container kpi-row \(width >= 30rem\)/);
 		},
 		ENGINE_TIMEOUT_MS,
 	);

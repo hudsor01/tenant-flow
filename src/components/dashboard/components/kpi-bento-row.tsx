@@ -36,24 +36,27 @@ const KpiSparkline = dynamic(
 
 // The grid is the `kpi-bento` inline-size container its tiles query. A
 // container query matches ancestors only, so nothing on this element may use a
-// `@…/kpi-bento:` variant: the gap stays a fixed `gap-4` at every width. A tile
-// is never narrower than 14.5rem, where its value has 182px inside the 56rem
-// row's 24px padding: the ticker's $1,234,567 is 176.61px (66.2-39 fix round
-// 4, Part 8c; at 180px, six tiles in the 1280px row with the rail collapsed
-// left a value 134px).
+// `@…/kpi-bento:` variant: the gap stays a fixed `gap-4` at every width, and
+// the column count reads the row's section (`ROW_CONTAINER`, this grid's
+// width) instead.
 //
 // The row holds four tiles (the three below and the dashboard's collection
-// rate; 2026-12-12 audit, down from seven), so a track is at least a quarter
-// of the row (less its three 1rem gaps): one row of four on a desktop, two of
-// two, or one column. Where tiles sit side by side (two tracks fit from 30rem
-// of the row's section, `ROW_CONTAINER`, which is this grid's width),
+// rate; 2026-12-12 audit, down from seven): one column, two from 30rem, four
+// from 56rem, never three (an auto-fit track of at least 14.5rem fit three
+// in the 952px row at 1280px with the sidebar open, leaving the fourth alone
+// on a second row). A tile's value needs 176.61px, the ticker's $1,234,567
+// (66.2-39 fix round 4, Part 8c): at 56rem a quarter of the row (less its
+// three 1rem gaps) is 212px, 178px inside p-4 and the 1px border. The tile
+// takes p-6 only from 60rem of the grid, where a quarter is 228px (178px
+// inside); at 56rem p-6 would leave 162px. Where tiles sit side by side,
 // `auto-rows-fr` gives every row the tallest tile's height. In one column
 // each tile keeps its own height, so a phone is not stood at sparkline height
 // four times.
 const ROW_CONTAINER = "@container/kpi-row";
 const GRID_CLASSES = cn(
-	"@container/kpi-bento grid gap-4 @min-[30rem]/kpi-row:auto-rows-fr",
-	"grid-cols-[repeat(auto-fit,minmax(max(14.5rem,calc((100%-3rem)/4)),1fr))]",
+	"@container/kpi-bento grid grid-cols-1 gap-4",
+	"@min-[30rem]/kpi-row:grid-cols-2 @min-[30rem]/kpi-row:auto-rows-fr",
+	"@4xl/kpi-row:grid-cols-4",
 );
 
 /**
@@ -62,7 +65,7 @@ const GRID_CLASSES = cn(
  * (`extraTile`) takes the same classes, so it reads as one of the row's.
  */
 export const KPI_TILE_CLASS =
-	"h-full content-start @4xl/kpi-bento:p-6 transition-colors duration-200";
+	"h-full content-start @min-[60rem]/kpi-bento:p-6 transition-colors duration-200";
 
 /**
  * The handed tile's place in the entrance wave: right after the row's three
@@ -103,7 +106,7 @@ function KpiNumberTicker({
 function KpiSkeletonTile({ hasSparkline }: { hasSparkline: boolean }) {
 	return (
 		<div
-			className="h-full rounded-lg border bg-card p-4 shadow-sm @4xl/kpi-bento:p-6"
+			className="h-full rounded-lg border bg-card p-4 shadow-sm @min-[60rem]/kpi-bento:p-6"
 			role="presentation"
 		>
 			<div className="grid gap-2">
