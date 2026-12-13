@@ -363,7 +363,9 @@ export const leaseQueries = {
 	 * as expiringEnriched). That list stops at five rows, so a count of its
 	 * rows said "5 leases expiring" for eight (dashboard audit 2026-12-12).
 	 * The Needs attention card and the expiring-leases card both read it, so
-	 * the dashboard states one window and one number.
+	 * the dashboard states one window and one number. Leases on a deleted
+	 * unit or property are left out (the inner joins), as
+	 * get_dashboard_data_v2 and expiringEnriched leave them out.
 	 */
 	expiringCount: (today: string, days: number = EXPIRING_LEASE_WINDOW_DAYS) =>
 		queryOptions({
@@ -376,8 +378,13 @@ export const leaseQueries = {
 
 				const { count, error } = await supabase
 					.from("leases")
-					.select("id", { count: "exact", head: true })
+					.select(
+						"id, units:unit_id!inner(status, properties:property_id!inner(status))",
+						{ count: "exact", head: true },
+					)
 					.eq("lease_status", "active")
+					.neq("units.status", "inactive")
+					.neq("units.properties.status", "inactive")
 					.lte("end_date", until)
 					.gte("end_date", today);
 
@@ -391,6 +398,8 @@ export const leaseQueries = {
 	/**
 	 * Enriched expiring-lease list joined with tenant + unit + property for
 	 * the dashboard widget. Uses PostgREST FK join; limits to the next `days`.
+	 * A lease on a deleted unit or property is not listed: the unit and
+	 * property joins are inner, filtered off 'inactive' (QA 2026-12-13).
 	 * `today` is the owner's local day (66.3.1): end_date is a date, so an
 	 * instant here would be cast to its UTC day, and after 18:00 CST a lease
 	 * ending today would drop off. The day is in the key, so it refetches at
@@ -415,12 +424,15 @@ export const leaseQueries = {
 						end_date,
 						rent_amount,
 						tenants:primary_tenant_id (name),
-						units:unit_id (
+						units:unit_id!inner (
 							unit_number,
-							properties:property_id (name)
+							status,
+							properties:property_id!inner (name, status)
 						)
 					`)
 					.eq("lease_status", "active")
+					.neq("units.status", "inactive")
+					.neq("units.properties.status", "inactive")
 					.lte("end_date", until)
 					.gte("end_date", today)
 					.order("end_date", { ascending: true })

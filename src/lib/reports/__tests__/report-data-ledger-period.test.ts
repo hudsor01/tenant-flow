@@ -392,7 +392,7 @@ describe("the reports whose RPCs take no dates say they are to date", () => {
 				rows: [
 					{ label: "Total Tenants", value: "3" },
 					{ label: "Active Leases", value: "2" },
-					{ label: "Active Leases Ending Within 30 Days", value: "1" },
+					{ label: "Active Leases Ending Within 60 Days", value: "1" },
 				],
 			},
 		]);
