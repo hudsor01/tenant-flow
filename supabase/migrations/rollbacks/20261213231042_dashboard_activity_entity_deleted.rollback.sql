@@ -1,19 +1,6 @@
--- Activity rows say when the record they name is gone (dashboard audit S12,
--- 2026-12-13). Body from production's pg_get_functiondef (as of
--- 20261213224546); signature and grants unchanged.
---
--- get_dashboard_data_v2's recent_activities linked every row to its record
--- (activityHref), so a row about a deleted lease, property or tenant opened
--- a page that rendered as if nothing happened, and a row about a removed
--- maintenance request or document opened a 404 or the vault. Each row now
--- carries entity_deleted: true when the record is hard-deleted (maintenance
--- requests, documents) or soft-deleted ('inactive' leases, properties,
--- tenants). The dashboard shows such a row unlinked, marked Deleted. A
--- record counts as present only when the caller owns it: owners can insert
--- activity rows, so the flag must not tell them whether another owner's
--- record exists.
---
--- Rollback: rollbacks/20261213235000_dashboard_activity_entity_deleted.rollback.sql
+-- Rollback of 20261213231042_dashboard_activity_entity_deleted.sql: the
+-- production body from before it, verbatim (activity rows without
+-- entity_deleted).
 
 CREATE OR REPLACE FUNCTION public.get_dashboard_data_v2(p_user_id uuid, p_today date DEFAULT CURRENT_DATE)
  RETURNS jsonb
@@ -326,47 +313,16 @@ begin
           'entity_type', a.entity_type,
           'entity_id', a.entity_id::text,
           'user_id', a.user_id::text,
-          'created_at', a.created_at,
-          'entity_deleted', a.entity_deleted
+          'created_at', a.created_at
         ) order by a.created_at desc
       ),
       '[]'::jsonb
     ) as data
     from (
-      select ac.id, ac.title, ac.description, ac.activity_type, ac.entity_type,
-             ac.entity_id, ac.user_id, ac.created_at,
-             -- Whether the record the row names is gone: hard-deleted
-             -- (maintenance requests, documents) or soft-deleted ('inactive'
-             -- leases, properties, tenants). Such a row is not linked. Only
-             -- the caller's own records count as present: owners can write
-             -- activity rows, so a row naming another owner's record must
-             -- not reveal whether it exists (this function is SECURITY
-             -- DEFINER and reads past RLS).
-             case
-               when ac.entity_id is null then false
-               when ac.entity_type = 'lease' then not exists (
-                 select 1 from leases x
-                 where x.id = ac.entity_id and x.owner_user_id = p_user_id
-                   and x.lease_status <> 'inactive')
-               when ac.entity_type = 'property' then not exists (
-                 select 1 from properties x
-                 where x.id = ac.entity_id and x.owner_user_id = p_user_id
-                   and x.status <> 'inactive')
-               when ac.entity_type = 'tenant' then not exists (
-                 select 1 from tenants x
-                 where x.id = ac.entity_id and x.owner_user_id = p_user_id
-                   and x.status <> 'inactive')
-               when ac.entity_type in ('maintenance', 'maintenance_request') then not exists (
-                 select 1 from maintenance_requests x
-                 where x.id = ac.entity_id and x.owner_user_id = p_user_id)
-               when ac.entity_type = 'document' then not exists (
-                 select 1 from documents x
-                 where x.id = ac.entity_id and x.owner_user_id = p_user_id)
-               else false
-             end as entity_deleted
-      from activity ac
-      where ac.user_id = p_user_id
-      order by ac.created_at desc
+      select id, title, description, activity_type, entity_type, entity_id, user_id, created_at
+      from activity
+      where user_id = p_user_id
+      order by created_at desc
       limit 10
     ) a
   )
