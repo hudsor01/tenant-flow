@@ -67,7 +67,10 @@ describe("PropertyCardSkeleton", () => {
 		it("should apply custom style", () => {
 			render(<PropertyCardSkeleton style={{ animationDelay: "100ms" }} />);
 			const card = screen.getByTestId("property-card-skeleton");
-			expect(card).toHaveStyle({ animationDelay: "100ms" });
+			// The inline style the component sets. jsdom 31 serializes the
+			// computed value in seconds ("0.1s"), so toHaveStyle's computed
+			// comparison no longer matches "100ms".
+			expect(card.style.animationDelay).toBe("100ms");
 		});
 	});
 });
@@ -106,11 +109,14 @@ describe("PropertyGridSkeleton", () => {
 			render(<PropertyGridSkeleton count={4} />);
 			const skeletons = screen.getAllByTestId("property-card-skeleton");
 
-			// Each card should have increasing animation delay (75ms increments)
-			expect(skeletons[0]).toHaveStyle({ animationDelay: "0ms" });
-			expect(skeletons[1]).toHaveStyle({ animationDelay: "75ms" });
-			expect(skeletons[2]).toHaveStyle({ animationDelay: "150ms" });
-			expect(skeletons[3]).toHaveStyle({ animationDelay: "225ms" });
+			// Each card should have increasing animation delay (75ms increments),
+			// read off the inline style (see "should apply custom style").
+			expect(skeletons.map((card) => card.style.animationDelay)).toEqual([
+				"0ms",
+				"75ms",
+				"150ms",
+				"225ms",
+			]);
 		});
 	});
 });
