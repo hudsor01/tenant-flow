@@ -254,8 +254,4 @@ const useSupabaseUpload = (options: UseSupabaseUploadOptions) => {
 	};
 };
 
-export {
-	type UseSupabaseUploadOptions,
-	type UseSupabaseUploadReturn,
-	useSupabaseUpload,
-};
+export { type UseSupabaseUploadReturn, useSupabaseUpload };
