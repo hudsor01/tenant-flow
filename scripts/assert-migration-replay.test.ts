@@ -238,13 +238,15 @@ const EXPENSES_LINE = JSON.stringify({
 	},
 	"generator-catch-up": {
 		state: "00000",
-		first: 6,
+		first: 3,
 		second: 0,
+		returned: 3,
 		active_rows: 3,
 		stopped_rows: 0,
 		ended_rows: 0,
 		inactive_property_rows: 0,
-		lapsed_owner_rows: 3,
+		lapsed_owner_rows: 0,
+		returned_owner_rows: 3,
 	},
 	"generator-auth": { state: "42501" },
 	"generator-isolates-failure": {

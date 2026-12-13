@@ -577,8 +577,10 @@ mutate "$REPLAY" 'expense_state: "00000",' 'expense_state: "42501",' \
                  'the expenses expectation refuses an update of an expense whose property is gone'
 mutate "$REPLAY" 'rule_state: "00000",' 'rule_state: "42501",' \
                  'the expenses expectation refuses an update of a rule whose property is gone'
-mutate "$REPLAY" 'lapsed_owner_rows: 3,' 'lapsed_owner_rows: 0,' \
-                 'the expenses expectation lets the generator skip a lapsed owner'
+mutate "$REPLAY" 'lapsed_owner_rows: 0,' 'lapsed_owner_rows: 3,' \
+                 'the expenses expectation lets the generator add a lapsed owner'"'"'s entries'
+mutate "$REPLAY" 'returned_owner_rows: 3,' 'returned_owner_rows: 0,' \
+                 'the expenses expectation lets a returning owner'"'"'s missed entries go missing'
 mutate "$REPLAY" 'lease_expenses: 75,' 'lease_expenses: 1275,' \
                  'the expenses expectation charges a lease the whole-property cost'
 mutate "$REPLAY" 'queued_receipt: 1,' 'queued_receipt: 0,' \
