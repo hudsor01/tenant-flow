@@ -136,11 +136,10 @@ export function expenseUnitChoices(
 	unitsQuery: {
 		data: ReadonlyArray<UnitOption> | undefined;
 		isLoading: boolean;
-		isPlaceholderData: boolean;
 	},
 	kept: UnitOption | null,
 ): { unitsPending: boolean; unitOptions: ReadonlyArray<UnitOption> } {
-	const unitsPending = unitsQuery.isLoading || unitsQuery.isPlaceholderData;
+	const unitsPending = unitsQuery.isLoading;
 	const units = unitsPending ? [] : (unitsQuery.data ?? []);
 	const unitOptions =
 		kept !== null && !units.some((unit) => unit.id === kept.id)

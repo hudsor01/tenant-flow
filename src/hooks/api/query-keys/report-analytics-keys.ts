@@ -18,6 +18,7 @@ import type {
 	TenantReport,
 	YearEndResult,
 } from "#types/reports";
+import { taxYearEnd } from "../../../../supabase/functions/_shared/tax-year-reports";
 import { fetchOccupancyTrends } from "./analytics-keys";
 import { mapMaintenanceCosts } from "./analytics-mappers";
 import { mapExpenseSummaryTotals } from "./expense-mappers";
@@ -277,11 +278,11 @@ export const reportAnalyticsQueries = {
 				// times twelve as any year's, and each property's 30-day $0.
 				const taxYear = {
 					start_date: `${year}-01-01`,
-					end_date: `${year}-12-31`,
+					end_date: taxYearEnd(year, today),
 				};
 				const [rentReceived, expenseResult, propResult, deleted] =
 					await Promise.all([
-						fetchRentReceivedInYear(user.id, year, "year-end summary"),
+						fetchRentReceivedInYear(user.id, year, today, "year-end summary"),
 						// BILL-02: scope the year-end expenses to the selected year.
 						supabase.rpc("get_expense_summary", {
 							p_user_id: user.id,
@@ -293,7 +294,7 @@ export const reportAnalyticsQueries = {
 						// a property deleted since included (named as deleted).
 						fetchEveryPropertyPerformanceRow({
 							p_user_id: user.id,
-							p_timeframe: taxYearRange(year),
+							p_timeframe: taxYearRange(year, today),
 							p_today: today,
 						}),
 						fetchDeletedPropertyIds(user.id),

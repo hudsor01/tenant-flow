@@ -38,6 +38,24 @@ describe("Error monitoring RPCs — access control", () => {
 		expect(error!.message).toMatch(/access denied|admin only/i);
 	});
 
+	// Issue #1158: the scheduled jobs' report codes are written by the system
+	// alone (no user); an owner's call with one is refused before any row.
+	it("refuses the scheduled jobs' own error codes", async () => {
+		for (const code of [
+			"CRON_FAILURE",
+			"STORAGE_CLEANUP_STALLED",
+			"RECURRING_EXPENSE_FAILURE",
+		]) {
+			const { data, error } = await clientA.rpc("log_user_error", {
+				p_error_type: "application",
+				p_error_code: code,
+				p_error_message: "reserved code probe",
+			});
+			expect(data, code).toBeNull();
+			expect(error?.code, code).toBe("22023");
+		}
+	});
+
 	it("rate-limits log_user_error after 10 calls in 1 minute", async () => {
 		let rateLimitHit = false;
 

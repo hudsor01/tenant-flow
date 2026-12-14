@@ -12,11 +12,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { ExpenseCardRow } from "#hooks/api/query-keys/expense-keys";
 import { ExpensesCard } from "../expenses-card";
 import { MaintenanceHeaderCard } from "../maintenance-header-card";
-import {
-	expensesTotal,
-	exportedExpenses,
-	spendToDate,
-} from "../maintenance-utils";
+import { expenseLines, expensesTotal, spendToDate } from "../maintenance-utils";
 
 vi.mock("../schedule-dialog", () => ({
 	ScheduleDialog: () => <button type="button">Schedule</button>,
@@ -76,12 +72,12 @@ describe("expensesTotal", () => {
 	});
 });
 
-// 66.4-22 review cycle 29: the JSON export names each category as the card
-// and the work order do, not by its slug.
-describe("exportedExpenses", () => {
+// 66.4-22 review cycles 29 and 32: one projection for both exports, each
+// category by its label, not its slug.
+describe("expenseLines", () => {
 	it("lists each expense with its category label, payee and description", () => {
 		expect(
-			exportedExpenses([
+			expenseLines([
 				{
 					id: "00000000-0000-4000-8000-0000000000e1",
 					amount: 80,

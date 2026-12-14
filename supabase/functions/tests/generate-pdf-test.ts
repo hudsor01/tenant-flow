@@ -29,13 +29,28 @@ import { fakeSupabaseClient } from "./fake-supabase-client.ts";
 import { expenseCategoryLabel } from "../_shared/expense-categories.ts";
 import { buildFinancialAnalyticsTable } from "../_shared/financial-analytics-report.ts";
 import { sectionedReportHtml } from "../_shared/report-html.ts";
+import type { RpcCall } from "../_shared/financial-analytics-report.ts";
 import {
 	buildTaxYearReport,
+	propertyPerformancePageArgs,
 	propertyReportName,
 	TAX_DOCUMENTS_REPORT_TYPE,
 	taxYearReportCalls,
 	YEAR_END_REPORT_TYPE,
 } from "../_shared/tax-year-reports.ts";
+
+/**
+ * The calls a tax-year report makes, as the loader sends them: its
+ * get_property_performance_analytics call in one keyset page
+ * (`propertyPerformancePageArgs`, every fixture fits one).
+ */
+function pagedCalls(calls: readonly RpcCall[]): RpcCall[] {
+	return calls.map((call) =>
+		call.name === "get_property_performance_analytics"
+			? { ...call, args: propertyPerformancePageArgs(call.args, null) }
+			: call,
+	);
+}
 
 Deno.env.set("DENO_TEST_NO_SERVE", "1");
 Deno.env.set("SUPABASE_URL", "http://supabase.test");
@@ -381,7 +396,9 @@ Deno.test("Mode 1 year-end and tax documents print their page for the year asked
 			});
 			assertEquals(res.status, 200, reportType);
 			assertEquals(calls, [
-				...taxYearReportCalls(reportType, "owner-1", 2024, "2026-11-01"),
+				...pagedCalls(
+					taxYearReportCalls(reportType, "owner-1", 2024, "2026-11-01"),
+				),
 				// The year-end report also reads the owner's deleted property ids,
 				// scoped by the validated owner id (the admin client bypasses RLS).
 				...(reportType === YEAR_END_REPORT_TYPE
@@ -410,6 +427,7 @@ Deno.test("Mode 1 year-end and tax documents print their page for the year asked
 				},
 				2024,
 				expenseCategoryLabel,
+				"2026-11-01",
 			);
 			const html = htmlPosts[0] ?? "";
 			assert(html.includes("<h2>Expenses by Category</h2>"), reportType);
@@ -543,7 +561,9 @@ Deno.test("Mode 1 tax-year reports send the body's day as p_today", async () => 
 			assertEquals(res.status, 200, reportType);
 			assertEquals(
 				calls.filter((c) => c.name !== "properties"),
-				[...taxYearReportCalls(reportType, "owner-1", 2024, "2026-10-31")],
+				pagedCalls(
+					taxYearReportCalls(reportType, "owner-1", 2024, "2026-10-31"),
+				),
 				reportType,
 			);
 		});

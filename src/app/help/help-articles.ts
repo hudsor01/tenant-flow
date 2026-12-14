@@ -474,6 +474,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
 				heading: "When a plan or trial ends",
 				paragraphs: [
 					"Your properties, tenants and leases are kept, and nothing is deleted unless you ask. Until you choose a plan again, only Settings and the plans page open: from Settings you can download your data, request account deletion, or resubscribe.",
+					"Recurring expenses pause too. When you choose a plan again, the entries they would have added while your plan was inactive are added, each on its own date.",
 					"The free trial lasts 14 days and needs no card. You get an email about three days before it ends.",
 				],
 			},
@@ -486,7 +487,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
 			{ label: "Plans and pricing", href: "/pricing" },
 		],
 		publishedAt: PUBLISHED_AT,
-		reviewedAt: REVIEWED_AT,
+		reviewedAt: "2026-12-12",
 	},
 	{
 		slug: "download-your-data-or-delete-your-account",

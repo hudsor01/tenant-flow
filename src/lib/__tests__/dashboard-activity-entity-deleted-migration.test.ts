@@ -45,17 +45,22 @@ const DELETED_CASE = [
 	"when ac.entity_id is null then false",
 	"when ac.entity_type = 'lease' then not exists (",
 	"select 1 from leases x",
-	"where x.id = ac.entity_id and x.lease_status <> 'inactive')",
+	"where x.id = ac.entity_id and x.owner_user_id = p_user_id",
+	"and x.lease_status <> 'inactive')",
 	"when ac.entity_type = 'property' then not exists (",
 	"select 1 from properties x",
-	"where x.id = ac.entity_id and x.status <> 'inactive')",
+	"where x.id = ac.entity_id and x.owner_user_id = p_user_id",
+	"and x.status <> 'inactive')",
 	"when ac.entity_type = 'tenant' then not exists (",
 	"select 1 from tenants x",
-	"where x.id = ac.entity_id and x.status <> 'inactive')",
+	"where x.id = ac.entity_id and x.owner_user_id = p_user_id",
+	"and x.status <> 'inactive')",
 	"when ac.entity_type in ('maintenance', 'maintenance_request') then not exists (",
-	"select 1 from maintenance_requests x where x.id = ac.entity_id)",
+	"select 1 from maintenance_requests x",
+	"where x.id = ac.entity_id and x.owner_user_id = p_user_id)",
 	"when ac.entity_type = 'document' then not exists (",
-	"select 1 from documents x where x.id = ac.entity_id)",
+	"select 1 from documents x",
+	"where x.id = ac.entity_id and x.owner_user_id = p_user_id)",
 	"else false",
 	"end as entity_deleted",
 	"from activity ac",
@@ -75,6 +80,16 @@ describe("activity rows say when their record is gone", () => {
 			)
 			.at(-1);
 		expect(newest).toMatch(new RegExp(`${NAME}\\.sql$`));
+	});
+
+	it("checks each record against the caller's own (no cross-owner oracle)", () => {
+		const checks = body(after).filter((line) =>
+			line.startsWith("where x.id = ac.entity_id"),
+		);
+		expect(checks).toHaveLength(5);
+		for (const check of checks) {
+			expect(check).toContain("x.owner_user_id = p_user_id");
+		}
 	});
 
 	it("changes only recent_activities: entity_deleted out, computed per row", () => {

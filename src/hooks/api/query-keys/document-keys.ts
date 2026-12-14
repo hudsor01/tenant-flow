@@ -17,6 +17,7 @@
  */
 
 import { mutationOptions, queryOptions } from "@tanstack/react-query";
+import { noPlaceholder } from "#lib/constants/query-config";
 import { createLogger } from "#lib/frontend-logger";
 import { handlePostgrestError } from "#lib/postgrest-error-handler";
 import { requireOwnerUserId } from "#lib/require-owner-user-id";
@@ -176,6 +177,8 @@ export const documentQueries = {
 
 	list: (params: { entityType: DocumentEntityType; entityId: string }) =>
 		queryOptions({
+			// Keyed by one record: no other record's result stands in.
+			placeholderData: noPlaceholder,
 			queryKey: [
 				...documentQueries.lists(),
 				params.entityType,

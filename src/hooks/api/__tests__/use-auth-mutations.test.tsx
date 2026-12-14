@@ -85,6 +85,7 @@ vi.mock("../use-auth", () => ({
 }));
 
 import { AuthApiError, AuthSessionMissingError } from "@supabase/supabase-js";
+import { ExpectedRefusalError } from "#lib/expected-refusal-error";
 import {
 	SignOutIncompleteError,
 	useChangePasswordMutation,
@@ -325,12 +326,19 @@ describe("useChangePasswordMutation (security-critical)", () => {
 		});
 		mockSignInWithPassword.mockResolvedValue({
 			data: null,
-			error: new Error("Invalid login credentials"),
+			error: new AuthApiError(
+				"Invalid login credentials",
+				400,
+				"invalid_credentials",
+			),
 		});
 
 		const { result } = renderWithClient(() => useChangePasswordMutation());
-		await expect(result.current.mutateAsync(input)).rejects.toMatchObject({
-			message: expect.stringContaining("Current password is incorrect"),
+		const refusal = await result.current.mutateAsync(input).catch((e) => e);
+		// An expected refusal: handleMutationError toasts it without a Sentry issue.
+		expect(refusal).toBeInstanceOf(ExpectedRefusalError);
+		expect(refusal).toMatchObject({
+			message: "Current password is incorrect",
 		});
 
 		await waitFor(() => {
@@ -345,6 +353,32 @@ describe("useChangePasswordMutation (security-critical)", () => {
 			expect.objectContaining({ message: "Current password is incorrect" }),
 			"Change password",
 		);
+		expect(mockHandleMutationSuccess).not.toHaveBeenCalled();
+	});
+
+	it("rethrows a re-auth failure that is not a wrong password, as the failure it is", async () => {
+		mockGetCachedUser.mockResolvedValue({
+			id: "user-1",
+			email: "owner@example.com",
+		});
+		const outage = new AuthApiError(
+			"Request rate limit reached",
+			429,
+			"over_request_rate_limit",
+		);
+		mockSignInWithPassword.mockResolvedValue({ data: null, error: outage });
+
+		const { result } = renderWithClient(() => useChangePasswordMutation());
+		const failure = await result.current.mutateAsync(input).catch((e) => e);
+		expect(failure).toBe(outage);
+		expect(failure).not.toBeInstanceOf(ExpectedRefusalError);
+		expect(mockUpdateUser).not.toHaveBeenCalled();
+		await waitFor(() => {
+			expect(mockHandleMutationError).toHaveBeenCalledWith(
+				outage,
+				"Change password",
+			);
+		});
 		expect(mockHandleMutationSuccess).not.toHaveBeenCalled();
 	});
 

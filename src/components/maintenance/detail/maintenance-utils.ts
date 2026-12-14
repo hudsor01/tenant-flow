@@ -246,13 +246,25 @@ export function spendToDate(
 	return expensesTotal(expenses.filter((e) => e.expense_date <= today));
 }
 
+/** A request's expense as its exports list it (`expenseLines`). */
+export interface ExpenseLine {
+	date: string;
+	category: string;
+	/** The payee (`vendor_name`), under the key the JSON export always had. */
+	vendor: string | null;
+	description: string | null;
+	amount: number;
+}
+
 /**
- * A request's expenses as its JSON export lists them: each as its Expenses
- * card and the work order show it, the category by its label (66.4-22
- * review cycles 28 and 29: the category was left out, then written as its
- * slug).
+ * A request's expenses as its exports list them, the JSON export as is and
+ * the work order formatted (`workOrderExpenses`): each with what its
+ * Expenses card shows, the category by its label (66.4-22 review cycles 28
+ * to 32: each export had its own projection, and each cycle fixed one).
  */
-export function exportedExpenses(expenses: readonly ExpenseCardRow[]) {
+export function expenseLines(
+	expenses: readonly ExpenseCardRow[],
+): ExpenseLine[] {
 	return expenses.map((e) => ({
 		date: e.expense_date,
 		category: expenseCategoryLabel(e.category),

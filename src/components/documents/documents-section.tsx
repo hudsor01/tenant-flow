@@ -230,8 +230,8 @@ export function DocumentsSection({
 	const { isError, refetch } = listQuery;
 	// Keyed by the entity, and the app keeps previous data (keepPreviousData):
 	// another entity's documents never stand in while this one's load.
-	const isLoading = listQuery.isLoading || listQuery.isPlaceholderData;
-	const listResult = listQuery.isPlaceholderData ? undefined : listQuery.data;
+	const isLoading = listQuery.isLoading;
+	const listResult = listQuery.data;
 	const documents = listResult?.rows;
 	const totalCount = listResult?.totalCount ?? 0;
 

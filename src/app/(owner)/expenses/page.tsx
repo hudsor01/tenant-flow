@@ -279,13 +279,12 @@ export default function ExpensesPage() {
 	});
 	const rows = expensesQuery.data?.rows ?? [];
 	const total = expensesQuery.data?.total ?? 0;
-	// The previous filters' rows stay on screen while the new ones load
-	// (keepPreviousData); only a settled result decides an empty state.
-	const settled = expensesQuery.isSuccess && !expensesQuery.isPlaceholderData;
-	// The count and the max_rows note are the current filters' own (66.4-22
-	// review cycle 31): the previous filters' result, kept while the new one
-	// loads, re-announced its count for them.
-	const counted =
+	// Whether the result on screen is the current filters' own. The previous
+	// filters' rows stay on screen while the new ones load (keepPreviousData),
+	// so only a current result decides an empty state, the count and the
+	// max_rows note (66.4-22 review cycles 31 and 35: the count re-announced
+	// the previous filters' total, and two flags said this one thing).
+	const current =
 		expensesQuery.data !== undefined && !expensesQuery.isPlaceholderData;
 
 	const [addOpen, setAddOpen] = useState(false);
@@ -477,7 +476,7 @@ export default function ExpensesPage() {
 								className="flex items-center gap-2 text-base leading-none outline-none"
 							>
 								<span role="status">
-									{counted
+									{current
 										? `${formatNumber(total)} ${pluralNoun(total, "expense")}`
 										: "Expenses"}
 								</span>
@@ -489,7 +488,7 @@ export default function ExpensesPage() {
 								) : null}
 							</h2>
 						</CardHeader>
-						{counted && total > rows.length ? (
+						{current && total > rows.length ? (
 							<p className="mb-0 px-6 text-xs text-muted-foreground">
 								{`Showing the ${formatNumber(POSTGREST_MAX_ROWS)} latest-dated of ${formatNumber(total)} ${pluralNoun(total, "expense")}. Narrow the dates to see earlier ones.`}
 							</p>
@@ -524,7 +523,7 @@ export default function ExpensesPage() {
 										</Button>
 									</EmptyContent>
 								</Empty>
-							) : settled &&
+							) : current &&
 								rows.length === 0 &&
 								!hasFilters &&
 								noActiveProperty ? (
@@ -542,7 +541,7 @@ export default function ExpensesPage() {
 									</EmptyHeader>
 									<EmptyContent>{addPropertyButton}</EmptyContent>
 								</Empty>
-							) : settled && rows.length === 0 && !hasFilters ? (
+							) : current && rows.length === 0 && !hasFilters ? (
 								<Empty>
 									<EmptyMedia className="bg-primary/10 text-primary size-16 rounded-sm mb-6 [&_svg]:size-8">
 										<Receipt aria-hidden="true" />
@@ -562,7 +561,7 @@ export default function ExpensesPage() {
 										</Button>
 									</EmptyContent>
 								</Empty>
-							) : settled && rows.length === 0 ? (
+							) : current && rows.length === 0 ? (
 								<Empty>
 									<EmptyHeader>
 										<EmptyTitle>No expenses match these filters</EmptyTitle>

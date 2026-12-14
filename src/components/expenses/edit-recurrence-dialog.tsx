@@ -120,12 +120,10 @@ function EditRecurrenceForm({
 	// one included; `expenseRecurrenceQueries.bounds`): the last date may not
 	// fall before it. Until it loads, the first date bounds the field and the
 	// server's refusal is the fallback.
-	// Keyed by the rule, and the app keeps previous data (keepPreviousData):
-	// another rule's bounds never stand in while this one's load.
+	// Keyed by the rule, with no placeholder: another rule's bounds never
+	// stand in while this one's load.
 	const boundsQuery = useQuery(expenseRecurrenceQueries.bounds(rule.id));
-	const latestEntryDate = boundsQuery.isPlaceholderData
-		? null
-		: (boundsQuery.data?.latestEntryDate ?? null);
+	const latestEntryDate = boundsQuery.data?.latestEntryDate ?? null;
 	const schema = makeExpenseRecurrenceUpdateFormSchema(rule, latestEntryDate);
 	const form = useAppForm({
 		defaultValues: defaultValues(rule),

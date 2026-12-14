@@ -42,6 +42,7 @@ import { reportTableToXlsx, XLSX_MIME_TYPE } from "../_shared/report-xlsx.ts";
 import { createAdminClient } from "../_shared/supabase-client.ts";
 import {
 	buildTaxYearReport,
+	isFutureTaxYear,
 	propertyReportName,
 	TAX_YEAR_REPORT_TYPES,
 	taxYearReportFilename,
@@ -172,6 +173,14 @@ export async function handleRequest(
 		const today = resolveOwnerToday(url.searchParams.get("today"), now);
 		const year =
 			yearParam === null ? Number(today.slice(0, 4)) : Number(yearParam);
+		// A tax year runs to the owner's day (`taxYearEnd`): one that starts
+		// after it has no figures to report.
+		if (isFutureTaxYear(year, today)) {
+			return new Response(
+				JSON.stringify({ error: "year must not be after the current year" }),
+				{ status: 400, headers: getJsonHeaders(req) },
+			);
+		}
 
 		// REQ-46-01: gate premium report types behind Growth/Max tier.
 		// Returns 402 with upgrade_url on the free tier; records a row in
@@ -221,6 +230,7 @@ export async function handleRequest(
 				load.sources,
 				year,
 				expenseCategoryLabel,
+				today,
 			);
 			content = {
 				title: report.title,

@@ -46,13 +46,28 @@ import { tableToCsv } from "../_shared/report-csv.ts";
 import { XLSX_MONEY_FORMAT } from "../_shared/report-format.ts";
 import { sectionedReportHtml } from "../_shared/report-html.ts";
 import { XLSX_MIME_TYPE } from "../_shared/report-xlsx.ts";
+import type { RpcCall } from "../_shared/financial-analytics-report.ts";
 import {
 	buildTaxYearReport,
+	propertyPerformancePageArgs,
 	propertyReportName,
 	TAX_DOCUMENTS_REPORT_TYPE,
 	taxYearReportCalls,
 	YEAR_END_REPORT_TYPE,
 } from "../_shared/tax-year-reports.ts";
+
+/**
+ * The calls a tax-year report makes, as the loader sends them: its
+ * get_property_performance_analytics call in one keyset page
+ * (`propertyPerformancePageArgs`, every fixture fits one).
+ */
+function pagedCalls(calls: readonly RpcCall[]): RpcCall[] {
+	return calls.map((call) =>
+		call.name === "get_property_performance_analytics"
+			? { ...call, args: propertyPerformancePageArgs(call.args, null) }
+			: call,
+	);
+}
 
 Deno.env.set("DENO_TEST_NO_SERVE", "1");
 Deno.env.set("SUPABASE_URL", "http://supabase.test");
@@ -551,9 +566,25 @@ Deno.test("year-end and tax documents send the owner's day as p_today", async ()
 		assertEquals(res.status, 200, type);
 		assertEquals(
 			calls.rpcs,
-			[...taxYearReportCalls(type, OWNER_ID, 2024, "2026-10-31")],
+			pagedCalls(taxYearReportCalls(type, OWNER_ID, 2024, "2026-10-31")),
 			type,
 		);
+	}
+});
+
+// 66.4-22 review cycle 34: a tax year runs to the owner's day, so one that
+// starts after it has no figures: refused before the gate and any RPC.
+Deno.test("a tax year after the owner's is a 400 and reads nothing", async () => {
+	for (const type of [YEAR_END_REPORT_TYPE, TAX_DOCUMENTS_REPORT_TYPE]) {
+		const { res, calls } = await run(
+			get(`?type=${type}&format=csv&year=2027&today=2026-10-31`),
+			scenario(),
+		);
+		assertEquals(res.status, 400, type);
+		assertEquals(await res.json(), {
+			error: "year must not be after the current year",
+		});
+		assertEquals(calls.rpcs, [], type);
 	}
 });
 
@@ -576,7 +607,9 @@ Deno.test("with no year, tax documents read the owner's year, not the UTC one", 
 		`attachment; filename="tax-documents-2026.csv"`,
 	);
 	assertEquals(calls.rpcs, [
-		...taxYearReportCalls(TAX_DOCUMENTS_REPORT_TYPE, OWNER_ID, 2026, "2026-12-31"),
+		...pagedCalls(
+			taxYearReportCalls(TAX_DOCUMENTS_REPORT_TYPE, OWNER_ID, 2026, "2026-12-31"),
+		),
 	]);
 });
 
@@ -824,6 +857,7 @@ function expectedTaxYearReport(s: Scenario, reportType: string, year: number) {
 		},
 		year,
 		expenseCategoryLabel,
+		TODAY,
 	);
 }
 
@@ -868,7 +902,7 @@ Deno.test("year-end and tax documents csv are their page's figures for the year"
 			`attachment; filename="${filename}.csv"`,
 		);
 		assertEquals(calls.rpcs, [
-			...taxYearReportCalls(type, OWNER_ID, 2024, TODAY),
+			...pagedCalls(taxYearReportCalls(type, OWNER_ID, 2024, TODAY)),
 		]);
 		const report = expectedTaxYearReport(s, type, 2024);
 		const body = await res.text();

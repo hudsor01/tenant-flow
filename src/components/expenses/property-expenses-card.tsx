@@ -36,6 +36,7 @@ import {
 	expenseQueries,
 } from "#hooks/api/query-keys/expense-keys";
 import { expenseName } from "#hooks/api/query-keys/expense-mappers";
+import { noPlaceholder } from "#lib/constants/query-config";
 import { formatDate } from "#lib/formatters/date";
 import { formatCurrency } from "#lib/utils/currency";
 import type { Property } from "#types/core";
@@ -67,19 +68,21 @@ export function PropertyExpensesCard({
 	propertyStatus,
 }: PropertyExpensesCardProps) {
 	const [dialogOpen, setDialogOpen] = useState(false);
-	const expensesQuery = useQuery(
-		expenseQueries.filtered({
+	const expensesQuery = useQuery({
+		...expenseQueries.filtered({
 			propertyId,
 			limit: RECENT_EXPENSES_LIMIT,
 			offset: 0,
-			// The card lists the 5 latest-dated and never prints a total.
+			// The card lists the latest-dated few and never prints a total.
 			withTotal: false,
 		}),
-	);
-	// The query is keyed by property id and the app keeps previous data
-	// (keepPreviousData): until this property's rows land, the data is the
-	// last property's, so the card shows the skeleton, never those rows.
-	const pending = expensesQuery.isLoading || expensesQuery.isPlaceholderData;
+		// Keyed by the property, with no placeholder: until this property's
+		// rows land the card shows its skeleton, never the last property's.
+		// (/expenses keeps the previous filters' rows on purpose, so the
+		// shared factory keeps the app's keepPreviousData.)
+		placeholderData: noPlaceholder,
+	});
+	const pending = expensesQuery.isLoading;
 	const expenses = pending ? [] : (expensesQuery.data?.rows ?? []);
 
 	return (
@@ -94,7 +97,7 @@ export function PropertyExpensesCard({
 						Expenses
 					</h2>
 					<CardDescription>
-						The 5 latest-dated expenses on this property.
+						{`The ${RECENT_EXPENSES_LIMIT} latest-dated expenses on this property.`}
 					</CardDescription>
 				</div>
 				<div className="flex flex-wrap items-center gap-2">

@@ -38,6 +38,7 @@ import { sectionedReportHtml } from "../_shared/report-html.ts";
 import { createAdminClient } from "../_shared/supabase-client.ts";
 import {
 	buildTaxYearReport,
+	isFutureTaxYear,
 	propertyReportName,
 	TAX_YEAR_REPORT_TYPES,
 } from "../_shared/tax-year-reports.ts";
@@ -189,6 +190,16 @@ export async function handleRequest(
 					),
 				);
 			} else {
+				// A tax year runs to the owner's day (`taxYearEnd`): one that
+				// starts after it has no figures to report.
+				if (isFutureTaxYear(body.year, today)) {
+					return new Response(
+						JSON.stringify({
+							error: "year must not be after the current year",
+						}),
+						{ status: 400, headers: getJsonHeaders(req) },
+					);
+				}
 				const load = await loadOwnerTaxYearSources(
 					supabase,
 					body.reportType,
@@ -207,6 +218,7 @@ export async function handleRequest(
 					load.sources,
 					body.year,
 					expenseCategoryLabel,
+					today,
 				);
 				html = sectionedReportHtml(report.title, today, report.table);
 			}

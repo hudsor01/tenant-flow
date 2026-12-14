@@ -3772,13 +3772,15 @@ const REPLAYED_EXPENSES: Readonly<Record<string, unknown>> = {
 	},
 	"generator-catch-up": {
 		state: "00000",
-		first: 6,
+		first: 3,
 		second: 0,
+		returned: 3,
 		active_rows: 3,
 		stopped_rows: 0,
 		ended_rows: 0,
 		inactive_property_rows: 0,
-		lapsed_owner_rows: 3,
+		lapsed_owner_rows: 0,
+		returned_owner_rows: 3,
 	},
 	"generator-auth": { state: "42501" },
 	"generator-isolates-failure": {
@@ -4413,19 +4415,19 @@ describe("assertExpenses", () => {
 		expect(result.message).not.toContain("EXPECTED_EXPENSES");
 	});
 
-	it("fails when the generator skips the lapsed owner (C-2) or runs a stopped rule", () => {
+	it("fails when the generator adds a lapsed owner's entries (issue #1158) or runs a stopped rule", () => {
 		const result = assertExpenses(
 			expensesLine({
 				"generator-catch-up": expensesCase("generator-catch-up", {
 					first: 6,
-					lapsed_owner_rows: 0,
+					lapsed_owner_rows: 3,
 					stopped_rows: 3,
 				}),
 			}),
 		);
 		expect(result.ok).toBe(false);
 		expect(result.message).toContain(
-			"generator-catch-up.lapsed_owner_rows: expected 3, got 0",
+			"generator-catch-up.lapsed_owner_rows: expected 0, got 3",
 		);
 		expect(result.message).toContain(
 			"generator-catch-up.stopped_rows: expected 0, got 3",

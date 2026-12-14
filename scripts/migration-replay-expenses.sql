@@ -992,11 +992,14 @@ declare
   v_three_back date := date_trunc('month', current_date - interval '3 months')::date;
   v_first      integer;
   v_second     integer;
+  v_lapsed_rows integer;
+  v_returned   integer;
 begin
   -- Five rules, all due since two months back: an active one, a stopped one,
   -- one that ended before its next due date, one on a soft-deleted property,
-  -- and an active one of a lapsed owner (C-2: not skipped, as rent charges
-  -- are not).
+  -- and an active one of a lapsed owner (issue #1158, replacing C-2: it waits
+  -- while the plan is lapsed, and the first run after it returns adds every
+  -- missed occurrence).
   begin
     update public.properties set status = 'inactive' where id = v_pa2;
     update public.users set subscription_status = 'canceled' where id = v_owner_b;
@@ -1010,18 +1013,22 @@ begin
       (v_lapsed,  v_owner_b, v_pb,  'insurance', 'Lapsed Owner Co',     100, 'monthly', v_two_back,   null,             v_two_back, true);
     v_first := public.generate_recurring_expenses();
     v_second := public.generate_recurring_expenses();
+    v_lapsed_rows := (select count(*) from public.expenses e where e.recurrence_id = v_lapsed);
+    update public.users set subscription_status = 'active' where id = v_owner_b;
+    v_returned := public.generate_recurring_expenses();
     insert into replay_expenses values ('generator-catch-up', jsonb_build_object(
-      'state', '00000', 'first', v_first, 'second', v_second,
+      'state', '00000', 'first', v_first, 'second', v_second, 'returned', v_returned,
       'active_rows', (select count(*) from public.expenses e where e.recurrence_id = v_due),
       'stopped_rows', (select count(*) from public.expenses e where e.recurrence_id = v_stopped),
       'ended_rows', (select count(*) from public.expenses e where e.recurrence_id = v_ended),
       'inactive_property_rows', (select count(*) from public.expenses e where e.recurrence_id = v_deleted),
-      'lapsed_owner_rows', (select count(*) from public.expenses e where e.recurrence_id = v_lapsed)));
-    update public.users set subscription_status = 'active' where id = v_owner_b;
+      'lapsed_owner_rows', v_lapsed_rows,
+      'returned_owner_rows', (select count(*) from public.expenses e where e.recurrence_id = v_lapsed)));
   exception when others then
     insert into replay_expenses values ('generator-catch-up', jsonb_build_object(
-      'state', SQLSTATE, 'first', null, 'second', null, 'active_rows', null, 'stopped_rows', null,
-      'ended_rows', null, 'inactive_property_rows', null, 'lapsed_owner_rows', null));
+      'state', SQLSTATE, 'first', null, 'second', null, 'returned', null, 'active_rows', null,
+      'stopped_rows', null, 'ended_rows', null, 'inactive_property_rows', null,
+      'lapsed_owner_rows', null, 'returned_owner_rows', null));
   end;
 end
 $$;

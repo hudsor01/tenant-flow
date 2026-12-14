@@ -32,6 +32,7 @@ import {
 	PROPERTY_PAGE_SIZE,
 	propertyPerformancePageArgs,
 	propertyReportName,
+	taxYearEnd,
 } from "../../../../supabase/functions/_shared/tax-year-reports";
 
 type PerformanceRow =
@@ -232,9 +233,9 @@ export function propertyPerformanceRange(
 	return `${start_date}..${end_date}`;
 }
 
-/** p_timeframe for a calendar tax year. */
-export function taxYearRange(year: number): string {
-	return propertyPerformanceRange(`${year}-01-01`, `${year}-12-31`);
+/** p_timeframe for a tax year: January 1 to its end (`taxYearEnd`). */
+export function taxYearRange(year: number, today: string): string {
+	return propertyPerformanceRange(`${year}-01-01`, taxYearEnd(year, today));
 }
 
 /** One property's figures over the window, in dollars. */

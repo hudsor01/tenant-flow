@@ -223,11 +223,21 @@ describe("useTaxDocuments default year", () => {
 
 		await waitFor(() => expect(result.current.isSuccess).toBe(true));
 
+		// 66.4-22 review cycle 34: the running year ends on the owner's day,
+		// rent and expenses alike, so nothing dated ahead is counted.
 		expect(mockRpc).toHaveBeenCalledWith("get_expense_summary", {
 			p_user_id: "user-1",
 			p_start_date: "2026-01-01",
-			p_end_date: "2026-12-31",
+			p_end_date: "2026-12-01",
 			p_today: "2026-12-01",
+		});
+		expect(mockRpc).toHaveBeenCalledWith("get_billing_insights", {
+			owner_id_param: "user-1",
+			end_date_param: "2026-12-01",
+		});
+		expect(mockRpc).toHaveBeenCalledWith("get_billing_insights", {
+			owner_id_param: "user-1",
+			end_date_param: "2025-12-31",
 		});
 	});
 
