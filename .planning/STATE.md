@@ -3,15 +3,15 @@ gsd_state_version: 1.0
 milestone: v10.0
 milestone_name: Claims Integrity + Canonical Feature Expansion
 status: executing
-last_updated: "2026-12-13T00:45:00.000Z"
-last_activity: 2026-12-14
-stopped_at: "Phase 66.5 context gathered 2026-12-14 (ced851de1, branch gsd/phase-66.5-rent-roll-and-late-rent-alerts): 23 decisions in .planning/phases/66.5-rent-roll-and-late-rent-alerts/66.5-CONTEXT.md. Dependabot queue cleared the same day (#1150, #1168, #1169, #1170). Next: /gsd-plan-phase 66.5."
+last_updated: "2026-12-14T20:18:53.801Z"
+last_activity: 2026-12-14 -- Phase 66.5 planning complete
+stopped_at: "Phase 66.5 planned 2026-12-14 on branch gsd/phase-66.5-rent-roll-and-late-rent-alerts: 26 plans in 15 waves (checker passed on iteration 2). Owner checkpoints: plan 14 (production migrations), 24 (QA writes + push), 25 (merge, deploys, cron scheduling migration), 26 (verified sends, flag flip, cleanup). Next: /gsd-execute-phase 66.5."
 progress:
   total_phases: 22
   completed_phases: 12
-  total_plans: 146
+  total_plans: 172
   completed_plans: 146
-  percent: 100
+  percent: 85
 ---
 
 <!--
@@ -71,7 +71,7 @@ See: .planning/PROJECT.md
 
 Phase: 66.3 (lease-and-analytics-fixes) — COMPLETE, merged 2026-12-01 as #1142; follow-ups PR #1153
 Plan: 12 of 12
-Status: Phase 66.3.1 planned 2026-12-01 (13 plans, 8 waves); next is /gsd:execute-phase 66.3.1, then Phase 66.4.
+Status: Ready to execute
 
 Phase 66.2 (history, merged 2026-11-09 as #1057):
 Status: PR open for the merge gates; the owner merges (2026-11-09). Re-frozen after perfect-PR
@@ -203,7 +203,7 @@ Separately, RESEARCH's honeypot assertion (`toBeHidden()`) is wrong — Playwrig
 is geometric, so `left:-9999px` reads as visible; UI-SPEC §E-6/E-7 carries the fix.
 Numeric order now equals execution order, so the tool and the roadmap agree — see
 the note in the frontmatter above for why that matters.
-Last activity: 2026-11-01
+Last activity: 2026-12-14 -- Phase 66.5 planning complete
 perfect-PR two consecutive clean cycles; merged as `8dce5c6d6` and deployed
 (`dpl_CYSWsXj68wT7pj7KABdzi9Mranw4`, READY, zero runtime errors)
 
