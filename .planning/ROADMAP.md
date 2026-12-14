@@ -456,12 +456,12 @@ Plans:
 **Plans**: 26 plans
 
 Plans:
-- [ ] 66.5-01-PLAN.md — Ledger-core migration: shared rent_charge_is_late helper, summary re-created on it, rent_receipts_insert fix (D-29), rent_late notification type; prod baseline
-- [ ] 66.5-02-PLAN.md — tenant_notices migration (owner read-only) and the tenant_notice gate_events value; admin label
-- [ ] 66.5-03-PLAN.md — Shared owner email gate (_shared/owner-email-gate) with category parameter; send-lease-reminders on it
-- [ ] 66.5-04-PLAN.md — Late rent notice HTML builder, shared browser escapeHtml, lateFeeTerms moved to src/lib
-- [ ] 66.5-05-PLAN.md — Addressable lease detail tabs (?tab=ledger) with scroll-on-open
-- [ ] 66.5-06-PLAN.md — Extracted MetricCard, labelled export buttons, rent_late notification visual
+- [x] 66.5-01-PLAN.md — Ledger-core migration: shared rent_charge_is_late helper, summary re-created on it, rent_receipts_insert fix (D-29), rent_late notification type; prod baseline
+- [x] 66.5-02-PLAN.md — tenant_notices migration (owner read-only) and the tenant_notice gate_events value; admin label
+- [x] 66.5-03-PLAN.md — Shared owner email gate (_shared/owner-email-gate) with category parameter; send-lease-reminders on it
+- [x] 66.5-04-PLAN.md — Late rent notice HTML builder, shared browser escapeHtml, lateFeeTerms moved to src/lib
+- [x] 66.5-05-PLAN.md — Addressable lease detail tabs (?tab=ledger) with scroll-on-open
+- [x] 66.5-06-PLAN.md — Extracted MetricCard, labelled export buttons, rent_late notification visual
 - [ ] 66.5-07-PLAN.md — get_rent_roll RPC migration (owner-scoped DEFINER, null-not-zero for untracked)
 - [ ] 66.5-08-PLAN.md — rent_late_alerts migration: once-only queue with in-app notice, claim, drain invoker, rent_late setting, flag; crons left unscheduled (D-32)
 - [ ] 66.5-09-PLAN.md — Replay fixture and tested assertRentRoll
@@ -609,7 +609,7 @@ Phases execute in this order: 52 → 53 → 54 → 55 → 56 → 65 → 66 → 6
 | 66.3 | 12/12 | Complete | 2026-12-01 |
 | 66.3.1 | 13/13 | Complete | 2026-12-03 |
 | 66.4 | 21/22 | In progress | - |
-| 66.5 | 0/26 | Not started | - |
+| 66.5 | 6/26 | In progress | - |
 | 66.6 | 0/TBD | Not started | - |
 | 66.7 | 0/TBD | Not started | - |
 | 67 | 0/TBD | Not started | - |
