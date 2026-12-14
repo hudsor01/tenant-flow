@@ -383,7 +383,10 @@ const TEST_SEAMS: readonly Seam[] = [
  * `stepper-context.tsx`'s ActivationMode, Direction, Orientation and
  * ROOT_NAME, `stepper.tsx`'s StepperContent, StepperNext, StepperPrev and
  * useStepper (the vendored stepper's barrel), and `use-supabase-upload.ts`'s
- * UseSupabaseUploadOptions.
+ * UseSupabaseUploadOptions (a re-export of `#types/file-upload`'s, removed
+ * 2026-12-13: vite 8.4.2 brought rolldown 1.4.0, whose oxc 0.159+ keeps the
+ * `type` flag on a re-exported import (oxc-project/oxc#29195), so the scan
+ * read it as a type named in useSupabaseUpload's signature).
  */
 const RATCHET = `
 scripts/fb-append-post.ts CalendarEntry DAILY_SLOTS dayAfter lintFbCopy mapCalendarEntry nextFreeSlot renderCalendarDoc slotSortKey
@@ -441,7 +444,6 @@ src/hooks/api/use-owner-dashboard.ts DashboardActivityData mapDashboardActivityR
 src/hooks/api/use-owner-emergency-contact.ts OwnerEmergencyContact OwnerEmergencyContactInput
 src/hooks/api/use-owner-notification-settings.ts OwnerNotificationSettingsUpdate
 src/hooks/api/use-sessions.ts RevokeSessionInput
-src/hooks/use-supabase-upload.ts UseSupabaseUploadOptions
 src/lib/constants/lease-signature-errors.ts LeaseSignatureErrorCategory LeaseSignatureErrorCode
 src/lib/constants/status-types.ts CacheInvalidationReason CacheableEntityType CustomerInvoiceStatus DocumentType ErrorSeverity LateFeeType LeaseType PermissionType ProcessStatus ReminderStatus ReminderType RequestStatus Result SecurityMonitoringEventType SortDirection Status TimePeriod UploadStatus UserRole
 src/lib/forms/form-hook.tsx withFieldGroup
