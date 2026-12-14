@@ -80,10 +80,6 @@ const DEFERRED: Record<string, readonly [hits: number, blob: string]> = {
 		1,
 		"ce62d176c6450b577c36f6d52e8edac7203283e8",
 	],
-	"src/components/admin/gate-conversion-table.tsx": [
-		1,
-		"5b5e8a8b111d06fcbb5e168f2f96dd50cdb661ef",
-	],
 	"src/components/error-boundary/error-fallback.tsx": [
 		1,
 		"12c1bd46cf7c736c9a3043fc5437e5c265a054dd",

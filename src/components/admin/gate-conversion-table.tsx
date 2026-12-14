@@ -25,6 +25,7 @@ const LOW_CONVERSION_THRESHOLD = 0.1;
 const FEATURE_LABELS: Record<string, string> = {
 	esign: "E-signature",
 	premium_reports: "Premium reports",
+	tenant_notice: "Tenant notice emails",
 };
 
 function formatCount(value: number): string {
@@ -45,7 +46,7 @@ export function GateConversionTable({ data }: { data: GateConversionStats[] }) {
 						<DollarSign className="size-6 text-muted-foreground" aria-hidden />
 					</EmptyMedia>
 					<EmptyTitle>No paywall events yet</EmptyTitle>
-					<EmptyDescription>
+					<EmptyDescription className="mb-0">
 						Rows appear here once Free-tier users hit a gated feature. The v2.0
 						Phase 45 bar is ≥5 upgrades with{" "}
 						<code>metadata.source = esign_gate</code> in any rolling 7-day
