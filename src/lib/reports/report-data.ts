@@ -18,10 +18,11 @@ import {
 	maintenanceStatusLabel,
 } from "#components/maintenance/detail/maintenance-utils";
 import { financialQueries } from "#hooks/api/query-keys/financial-keys";
+import { EXPIRING_LEASE_WINDOW_DAYS } from "#hooks/api/query-keys/lease-keys";
 import { reportAnalyticsQueries } from "#hooks/api/query-keys/report-analytics-keys";
 import { reportQueries } from "#hooks/api/query-keys/report-keys";
 import { DiagnosticError } from "#lib/diagnostic-error";
-import { parseLocalYmd } from "#lib/formatters/date";
+import { formatLocalYmd, parseLocalYmd } from "#lib/formatters/date";
 import { formatCurrency } from "#lib/utils/currency";
 import type { MaintenanceCostSummary } from "#types/analytics";
 import type {
@@ -40,7 +41,8 @@ import type {
 } from "#types/reports";
 import {
 	DEDUCTIBILITY_NOTE,
-	EXPENSES_BY_VENDOR_SECTION,
+	EXPENSES_BY_CATEGORY_SECTION,
+	taxYearEnd,
 } from "../../../supabase/functions/_shared/tax-year-reports";
 import {
 	STATEMENT_BASIS_HEADING,
@@ -282,6 +284,7 @@ const taxYearHeader = (
 	title: string,
 	subtitle: string,
 	year: number,
+	today: string,
 ): Pick<
 	ReportData,
 	"title" | "subtitle" | "generatedAt" | "periodStart" | "periodEnd"
@@ -290,7 +293,8 @@ const taxYearHeader = (
 	subtitle: `${subtitle} · Tax year ${year}`,
 	generatedAt: new Date().toISOString(),
 	periodStart: `${year}-01-01`,
-	periodEnd: `${year}-12-31`,
+	// Through today while the year runs, as its figures are (`taxYearEnd`).
+	periodEnd: taxYearEnd(year, today),
 });
 
 // ─── Per-section row helpers ────────────────────────────────────────────────
@@ -400,9 +404,10 @@ function leaseSummaryRows(tenants: TenantReport): ReportRow[] {
 		{ label: "Total Tenants", value: fmtNumber(tenants.summary.totalTenants) },
 		{ label: "Active Leases", value: fmtNumber(tenants.summary.activeLeases) },
 		{
-			// get_dashboard_stats' expiringSoon: an active lease whose end date is
-			// within 30 days or already past. It said "next 90 days".
-			label: "Active Leases Ending Within 30 Days",
+			// get_dashboard_stats' expiringSoon: an active lease on a counted unit
+			// whose end date is in the dashboard's ending-soon window (60 days
+			// from today, since 20261213224546). It said "next 90 days", then 30.
+			label: `Active Leases Ending Within ${EXPIRING_LEASE_WINDOW_DAYS} Days`,
 			value: fmtNumber(tenants.summary.leasesEndingSoon),
 		},
 	];
@@ -484,11 +489,16 @@ function taxSummaryRows(yearEnd: YearEndSummary): ReportRow[] {
  * the export's own period (financialQueries, the pages' own queries), so the
  * file holds what those pages show for it. A failure surfaces.
  */
-async function fetchLedgerPeriod(qc: QueryClient, start: string, end: string) {
+async function fetchLedgerPeriod(
+	qc: QueryClient,
+	start: string,
+	end: string,
+	today: string,
+) {
 	const period = { start_date: start, end_date: end };
 	return Promise.all([
-		qc.query(financialQueries.incomeStatement(period)),
-		qc.query(financialQueries.cashFlow(period)),
+		qc.query(financialQueries.incomeStatement(period, today)),
+		qc.query(financialQueries.cashFlow(period, today)),
 	]);
 }
 
@@ -496,17 +506,18 @@ async function buildExecutiveMonthly(
 	queryClient: QueryClient,
 	start: string,
 	end: string,
+	today: string,
 ): Promise<ReportData> {
 	const [[income, cash], occupancy, monthly] = await Promise.all([
-		fetchLedgerPeriod(queryClient, start, end),
+		fetchLedgerPeriod(queryClient, start, end, today),
 		safeFetch(
 			queryClient,
-			reportAnalyticsQueries.occupancyMetrics(),
+			reportAnalyticsQueries.occupancyMetrics(today),
 			OCCUPANCY_FALLBACK,
 		),
 		safeFetch(
 			queryClient,
-			reportQueries.monthlyRevenue(12),
+			reportQueries.monthlyRevenue(12, today),
 			[] as RevenueData[],
 		),
 	]);
@@ -572,17 +583,18 @@ async function buildFinancialPerformance(
 	queryClient: QueryClient,
 	start: string,
 	end: string,
+	today: string,
 ): Promise<ReportData> {
 	const [[income, cash], financialResult, occupancy] = await Promise.all([
-		fetchLedgerPeriod(queryClient, start, end),
+		fetchLedgerPeriod(queryClient, start, end, today),
 		safeFetch(
 			queryClient,
-			reportAnalyticsQueries.financial(start, end),
+			reportAnalyticsQueries.financial(start, end, today),
 			FINANCIAL_FALLBACK,
 		),
 		safeFetch(
 			queryClient,
-			reportAnalyticsQueries.occupancyMetrics(),
+			reportAnalyticsQueries.occupancyMetrics(today),
 			OCCUPANCY_FALLBACK,
 		),
 	]);
@@ -620,9 +632,9 @@ async function buildFinancialPerformance(
 				...ledgerNote(income, cash),
 			},
 			{
-				heading: "Expenses by Vendor",
+				heading: "Expenses by Category",
 				table: {
-					headers: ["Vendor", "Amount", "% of Expenses"],
+					headers: ["Category", "Amount", "% of Expenses"],
 					rows: financialExpenseRows(financialResult.data, totalExpenses),
 					emptyText: financialResult.available
 						? "No expenses in the period."
@@ -699,16 +711,17 @@ async function buildPropertyPortfolio(
 	queryClient: QueryClient,
 	start: string,
 	end: string,
+	today: string,
 ): Promise<ReportData> {
 	const [propertiesResult, occupancyResult] = await Promise.all([
 		safeFetch(
 			queryClient,
-			reportAnalyticsQueries.properties(start, end),
+			reportAnalyticsQueries.properties(start, end, today),
 			PROPERTY_FALLBACK,
 		),
 		safeFetch(
 			queryClient,
-			reportAnalyticsQueries.occupancyMetrics(),
+			reportAnalyticsQueries.occupancyMetrics(today),
 			OCCUPANCY_FALLBACK,
 		),
 	]);
@@ -727,10 +740,11 @@ async function buildLeasePortfolio(
 	queryClient: QueryClient,
 	_start: string,
 	end: string,
+	today: string,
 ): Promise<ReportData> {
 	const tenantsResult = await safeFetch(
 		queryClient,
-		reportAnalyticsQueries.tenants(),
+		reportAnalyticsQueries.tenants(undefined, undefined, today),
 		TENANT_FALLBACK,
 	);
 	return {
@@ -835,10 +849,11 @@ async function buildMaintenanceOperations(
 	queryClient: QueryClient,
 	_start: string,
 	end: string,
+	today: string,
 ): Promise<ReportData> {
 	const maintenanceResult = await safeFetch(
 		queryClient,
-		reportAnalyticsQueries.maintenance(),
+		reportAnalyticsQueries.maintenance(undefined, undefined, today),
 		MAINTENANCE_FALLBACK,
 	);
 	return {
@@ -898,9 +913,9 @@ function taxPreparationSections(yearEnd: YearEndSummary): ReportSection[] {
 			note: "TenantFlow doesn't map these figures to tax-form lines. Review them with your tax preparer before filing.",
 		},
 		{
-			heading: EXPENSES_BY_VENDOR_SECTION,
+			heading: EXPENSES_BY_CATEGORY_SECTION,
 			table: {
-				headers: ["Vendor", "Amount"],
+				headers: ["Category", "Amount"],
 				rows: expenseRows,
 				emptyText: `No expenses in ${yearEnd.year}.`,
 			},
@@ -914,12 +929,13 @@ async function buildTaxPreparation(
 	queryClient: QueryClient,
 	_start: string,
 	end: string,
+	today: string,
 ): Promise<ReportData> {
 	const year = reportTaxYear(end);
 	const fallback: YearEndResult = { status: "ledger-unavailable" };
 	const yearEndResult = await safeFetch(
 		queryClient,
-		reportAnalyticsQueries.yearEnd(year),
+		reportAnalyticsQueries.yearEnd(year, today),
 		fallback,
 	);
 	// safeFetch falls back only to the ledger-unavailable result, which writes
@@ -930,6 +946,7 @@ async function buildTaxPreparation(
 			`Tax Preparation — ${year}`,
 			"Rent received · expenses · property breakdown",
 			year,
+			today,
 		),
 		sections:
 			result.status === "ready"
@@ -942,7 +959,12 @@ async function buildTaxPreparation(
 
 const BUILDERS: Record<
 	ReportType,
-	(qc: QueryClient, start: string, end: string) => Promise<ReportData>
+	(
+		qc: QueryClient,
+		start: string,
+		end: string,
+		today: string,
+	) => Promise<ReportData>
 > = {
 	"executive-monthly": buildExecutiveMonthly,
 	"financial-performance": buildFinancialPerformance,
@@ -952,6 +974,10 @@ const BUILDERS: Record<
 	"tax-preparation": buildTaxPreparation,
 };
 
+/**
+ * A report reads every figure for one local day, fixed when generation starts
+ * (66.3.1), so a report generated across midnight never mixes two days.
+ */
 export async function buildReportData(
 	reportType: ReportType,
 	queryClient: QueryClient,
@@ -962,5 +988,6 @@ export async function buildReportData(
 	if (!builder) {
 		throw new DiagnosticError(`Unknown report type: ${reportType}`);
 	}
-	return builder(queryClient, start_date, end_date);
+	const today = formatLocalYmd(new Date());
+	return builder(queryClient, start_date, end_date, today);
 }

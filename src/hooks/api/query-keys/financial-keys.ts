@@ -34,7 +34,11 @@ import type {
 	IncomeStatementData,
 	IncomeStatementResult,
 } from "#types/financial-statements";
-import { expenseVendorLabel } from "../../../../supabase/functions/_shared/tax-year-reports";
+import { taxYearEnd } from "../../../../supabase/functions/_shared/tax-year-reports";
+import {
+	mapExpenseMonthlyTotals,
+	mapExpenseSummaryTotals,
+} from "./expense-mappers";
 
 export interface ExpenseSummaryData {
 	categories: ExpenseCategorySummary[];
@@ -189,6 +193,7 @@ async function fetchLedgerPeriod(
 	userId: string,
 	params: { start_date: string; end_date: string },
 	what: string,
+	today: string,
 ) {
 	const supabase = createClient();
 	const [endResult, beforeResult, expenseResult] = await Promise.all([
@@ -204,6 +209,7 @@ async function fetchLedgerPeriod(
 			p_user_id: userId,
 			p_start_date: params.start_date,
 			p_end_date: params.end_date,
+			p_today: today,
 		}),
 	]);
 	if (endResult.error) handlePostgrestError(endResult.error, `${what} ledger`);
@@ -231,7 +237,7 @@ function mapExpenseTotal(data: unknown): number {
 }
 
 /**
- * get_expense_summary's `p_start_date` defaults to January 1 of the current
+ * get_expense_summary's `p_start_date` defaults to January 1 of the owner's
  * year and has no "from the beginning" value of its own, so the sheet passes
  * Postgres's own unbounded date to count every expense before a date.
  */
@@ -426,8 +432,10 @@ function buildLedgerCashFlow(input: {
 }
 
 /**
- * Rent received in a calendar year, from the rent ledger: collectedTotal as of
- * December 31 of the year less as of December 31 of the year before, so every
+ * Rent received in a tax year, from the rent ledger: collectedTotal as of the
+ * year's end (`taxYearEnd`: December 31, or the owner's day `today` while the
+ * year runs, so a receipt dated ahead is not counted yet) less as of
+ * December 31 of the year before, so every
  * receipt counts in the year it was received and a reversal in the year it
  * was posted (cash basis, the year-end report's and the tax documents'). null
  * when the server returns no ledger totals (get_billing_insights before
@@ -436,13 +444,14 @@ function buildLedgerCashFlow(input: {
 export async function fetchRentReceivedInYear(
 	userId: string,
 	year: number,
+	today: string,
 	what: string,
 ): Promise<number | null> {
 	const supabase = createClient();
 	const [atYearEnd, atPriorYearEnd] = await Promise.all([
 		supabase.rpc("get_billing_insights", {
 			owner_id_param: userId,
-			end_date_param: `${year}-12-31`,
+			end_date_param: taxYearEnd(year, today),
 		}),
 		supabase.rpc("get_billing_insights", {
 			owner_id_param: userId,
@@ -468,19 +477,22 @@ export async function fetchRentReceivedInYear(
 
 export const financialKeys = {
 	all: ["financials"] as const,
-	expenseSummary: () => [...financialKeys.all, "expense-summary"] as const,
-	incomeStatement: (params: { start_date: string; end_date: string }) =>
-		[...financialKeys.all, "income-statement", params] as const,
-	cashFlow: (params: { start_date: string; end_date: string }) =>
-		[...financialKeys.all, "cash-flow", params] as const,
-	balanceSheet: (asOfDate: string) =>
-		[...financialKeys.all, "balance-sheet", asOfDate] as const,
+	expenseSummary: (today: string) =>
+		[...financialKeys.all, "expense-summary", today] as const,
+	incomeStatement: (
+		params: { start_date: string; end_date: string },
+		today: string,
+	) => [...financialKeys.all, "income-statement", params, today] as const,
+	cashFlow: (params: { start_date: string; end_date: string }, today: string) =>
+		[...financialKeys.all, "cash-flow", params, today] as const,
+	balanceSheet: (asOfDate: string, today: string) =>
+		[...financialKeys.all, "balance-sheet", asOfDate, today] as const,
 };
 
 export const financialQueries = {
-	expenseSummary: () =>
+	expenseSummary: (today: string) =>
 		queryOptions({
-			queryKey: financialKeys.expenseSummary(),
+			queryKey: financialKeys.expenseSummary(today),
 			queryFn: async (): Promise<ExpenseSummaryData> => {
 				const supabase = createClient();
 				const user = await getCachedUser();
@@ -494,34 +506,28 @@ export const financialQueries = {
 					};
 				const { data, error } = await supabase.rpc("get_expense_summary", {
 					p_user_id: user.id,
+					p_today: today,
 				});
 				if (error) handlePostgrestError(error, "expense summary");
-				const s = data as Record<string, unknown> | null;
+				const s = jsonObjectOrEmpty<{ monthly_average?: unknown }>(data, {});
+				const totals = mapExpenseSummaryTotals(data);
 				return {
-					categories: (
-						(s?.categories ?? []) as Array<Record<string, unknown>>
-					).map((c) => ({
-						category: expenseVendorLabel(c.category),
-						amount: Number(c.amount ?? 0),
-						percentage: Number(c.percentage ?? 0),
-					})) as ExpenseCategorySummary[],
-					monthly_totals: (
-						(s?.monthly_totals ?? []) as Array<Record<string, unknown>>
-					).map((m) => ({
-						month: String(m.month ?? ""),
-						amount: Number(m.amount ?? 0),
-					})),
-					total_amount: Number(s?.total_amount ?? 0),
-					monthly_average: Number(s?.monthly_average ?? 0),
+					categories: totals.categories,
+					monthly_totals: mapExpenseMonthlyTotals(data),
+					total_amount: totals.total_amount,
+					monthly_average: Number(s.monthly_average ?? 0),
 					yearOverYear: mapExpenseYearOverYear(data),
 				};
 			},
 			...CACHE,
 		}),
 
-	incomeStatement: (params: { start_date: string; end_date: string }) =>
+	incomeStatement: (
+		params: { start_date: string; end_date: string },
+		today: string,
+	) =>
 		queryOptions({
-			queryKey: financialKeys.incomeStatement(params),
+			queryKey: financialKeys.incomeStatement(params, today),
 			queryFn: async (): Promise<IncomeStatementResult> => {
 				const user = await getCachedUser();
 				if (!user?.id) throw new Error("Not authenticated");
@@ -530,6 +536,7 @@ export const financialQueries = {
 					user.id,
 					params,
 					"income statement",
+					today,
 				);
 				const atEnd = mapLedgerCharges(end);
 				const atStart = mapLedgerCharges(before);
@@ -549,9 +556,9 @@ export const financialQueries = {
 			...CACHE,
 		}),
 
-	cashFlow: (params: { start_date: string; end_date: string }) =>
+	cashFlow: (params: { start_date: string; end_date: string }, today: string) =>
 		queryOptions({
-			queryKey: financialKeys.cashFlow(params),
+			queryKey: financialKeys.cashFlow(params, today),
 			queryFn: async (): Promise<CashFlowResult> => {
 				const user = await getCachedUser();
 				if (!user?.id) throw new Error("Not authenticated");
@@ -560,6 +567,7 @@ export const financialQueries = {
 					user.id,
 					params,
 					"cash flow",
+					today,
 				);
 				const atEnd = mapLedgerPosition(end);
 				const atStart = mapLedgerPosition(before);
@@ -579,9 +587,9 @@ export const financialQueries = {
 			...CACHE,
 		}),
 
-	balanceSheet: (asOfDate: string) =>
+	balanceSheet: (asOfDate: string, today: string) =>
 		queryOptions({
-			queryKey: financialKeys.balanceSheet(asOfDate),
+			queryKey: financialKeys.balanceSheet(asOfDate, today),
 			queryFn: async (): Promise<BalanceSheetResult> => {
 				const user = await getCachedUser();
 				if (!user?.id) throw new Error("Not authenticated");
@@ -606,11 +614,13 @@ export const financialQueries = {
 							p_user_id: user.id,
 							p_start_date: yearStart,
 							p_end_date: asOfDate,
+							p_today: today,
 						}),
 						supabase.rpc("get_expense_summary", {
 							p_user_id: user.id,
 							p_start_date: NO_LOWER_DATE_BOUND,
 							p_end_date: priorYearEnd,
+							p_today: today,
 						}),
 					]);
 				if (asOfResult.error)

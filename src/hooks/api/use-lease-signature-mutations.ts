@@ -71,6 +71,7 @@ export function useSendLeaseForSignatureMutation() {
 				queryKey: leaseQueries.signatureStatus(leaseId).queryKey,
 			});
 			queryClient.invalidateQueries({ queryKey: leaseQueries.lists() });
+			queryClient.invalidateQueries({ queryKey: leaseQueries.expiring() });
 			queryClient.invalidateQueries({ queryKey: ownerDashboardKeys.all });
 			// A metered send consumes one of the owner's monthly e-sign slots
 			// (Plan 01 RPC). Refresh the Settings usage widget so the new count
@@ -120,6 +121,7 @@ export function useSignLeaseAsOwnerMutation() {
 				queryKey: leaseQueries.signatureStatus(leaseId).queryKey,
 			});
 			queryClient.invalidateQueries({ queryKey: leaseQueries.lists() });
+			queryClient.invalidateQueries({ queryKey: leaseQueries.expiring() });
 			// Owner-signing can complete signing and ACTIVATE the lease, which
 			// occupies the unit — refresh the units views (incl. by-property).
 			queryClient.invalidateQueries({ queryKey: unitQueries.all() });
@@ -173,6 +175,7 @@ export function useCancelSignatureRequestMutation() {
 				queryKey: leaseQueries.signatureStatus(leaseId).queryKey,
 			});
 			queryClient.invalidateQueries({ queryKey: leaseQueries.lists() });
+			queryClient.invalidateQueries({ queryKey: leaseQueries.expiring() });
 			queryClient.invalidateQueries({ queryKey: ownerDashboardKeys.all });
 			logger.info("Signature request cancelled", { leaseId });
 		},
@@ -195,6 +198,7 @@ export function useResendSignatureRequestMutation() {
 				queryKey: leaseQueries.signatureStatus(leaseId).queryKey,
 			});
 			queryClient.invalidateQueries({ queryKey: leaseQueries.lists() });
+			queryClient.invalidateQueries({ queryKey: leaseQueries.expiring() });
 			queryClient.invalidateQueries({ queryKey: ownerDashboardKeys.all });
 			logger.info("Signature request resent", { leaseId });
 		},

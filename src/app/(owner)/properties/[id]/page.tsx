@@ -3,6 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useParams } from "next/navigation";
+import { DeletedRecord } from "#components/shared/deleted-record";
 import { Button } from "#components/ui/button";
 import { Card, CardContent, CardHeader } from "#components/ui/card";
 import { Skeleton } from "#components/ui/skeleton";
@@ -76,6 +77,16 @@ export default function PropertyDetailPage() {
 					<Link href="/properties">Back to Properties</Link>
 				</Button>
 			</div>
+		);
+	}
+
+	if (property.status === "inactive") {
+		return (
+			<DeletedRecord
+				noun="property"
+				listHref="/properties"
+				listLabel="Properties"
+			/>
 		);
 	}
 

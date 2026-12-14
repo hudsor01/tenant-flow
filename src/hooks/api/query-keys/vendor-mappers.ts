@@ -10,6 +10,7 @@
 
 import { z } from "zod";
 import { DiagnosticError } from "#lib/diagnostic-error";
+import { nullableNumber, nullableString, requireString } from "#lib/row-shape";
 import type { Vendor, VendorStatus, VendorTrade } from "#types/domain";
 
 const vendorTradeSchema: z.ZodType<VendorTrade> = z.enum([
@@ -29,44 +30,6 @@ const vendorStatusSchema: z.ZodType<VendorStatus> = z.enum([
 	"inactive",
 ]);
 
-function requireString(row: Record<string, unknown>, field: string): string {
-	const value = row[field];
-	if (typeof value !== "string") {
-		throw new DiagnosticError(
-			`mapVendorRow: NOT NULL field '${field}' missing or non-string from PostgREST response`,
-		);
-	}
-	return value;
-}
-
-function nullableString(
-	row: Record<string, unknown>,
-	field: string,
-): string | null {
-	const value = row[field];
-	if (value === null || value === undefined) return null;
-	if (typeof value !== "string") {
-		throw new DiagnosticError(
-			`mapVendorRow: '${field}' is not a string in the PostgREST response`,
-		);
-	}
-	return value;
-}
-
-function nullableNumber(
-	row: Record<string, unknown>,
-	field: string,
-): number | null {
-	const value = row[field];
-	if (value === null || value === undefined) return null;
-	if (typeof value !== "number") {
-		throw new DiagnosticError(
-			`mapVendorRow: '${field}' is not a number in the PostgREST response`,
-		);
-	}
-	return value;
-}
-
 function requireEnum<T>(
 	schema: z.ZodType<T>,
 	value: unknown,
@@ -83,21 +46,22 @@ function requireEnum<T>(
 
 /** Map a `vendors` PostgREST row to the strictly-typed `Vendor`. */
 export function mapVendorRow(raw: unknown): Vendor {
+	const mapper = "mapVendorRow";
 	const row =
 		typeof raw === "object" && raw !== null && !Array.isArray(raw)
 			? (raw as Record<string, unknown>)
 			: {};
 	return {
-		id: requireString(row, "id"),
-		owner_user_id: requireString(row, "owner_user_id"),
-		name: requireString(row, "name"),
-		email: nullableString(row, "email"),
-		phone: nullableString(row, "phone"),
+		id: requireString(mapper, row, "id"),
+		owner_user_id: requireString(mapper, row, "owner_user_id"),
+		name: requireString(mapper, row, "name"),
+		email: nullableString(mapper, row, "email"),
+		phone: nullableString(mapper, row, "phone"),
 		trade: requireEnum(vendorTradeSchema, row.trade, "trade"),
-		hourly_rate: nullableNumber(row, "hourly_rate"),
+		hourly_rate: nullableNumber(mapper, row, "hourly_rate"),
 		status: requireEnum(vendorStatusSchema, row.status, "status"),
-		notes: nullableString(row, "notes"),
-		created_at: requireString(row, "created_at"),
-		updated_at: requireString(row, "updated_at"),
+		notes: nullableString(mapper, row, "notes"),
+		created_at: requireString(mapper, row, "created_at"),
+		updated_at: requireString(mapper, row, "updated_at"),
 	};
 }

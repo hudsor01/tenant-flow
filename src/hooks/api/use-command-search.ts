@@ -18,7 +18,7 @@ import { tenantQueries } from "#hooks/api/query-keys/tenant-keys";
 import { unitQueries } from "#hooks/api/query-keys/unit-keys";
 import { vendorQueries } from "#hooks/api/query-keys/vendor-keys";
 import { vendorTradeLabel } from "#lib/constants/status-types";
-import { formatUnitLabel } from "#lib/formatters/unit-label";
+import { formatUnitLabel, formatUnitName } from "#lib/formatters/unit-label";
 import type { Tenant } from "#types/core";
 
 /** The shortest query the palette sends to the server. */
@@ -115,7 +115,7 @@ export function useCommandSearch(term: string): {
 			heading: "Units",
 			items: (units.data?.data ?? []).map((unit) => ({
 				id: unit.id,
-				label: formatUnitLabel(unit.unit_number) ?? "Unit",
+				label: formatUnitName(unit.unit_number),
 				subtitle: unit.propertyName ?? "",
 				href: `/properties/${unit.property_id}`,
 			})),

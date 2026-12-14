@@ -317,4 +317,26 @@ describe("portfolioColumns", () => {
 		const button = screen.getByRole("button", { name: /property/i });
 		expect(button.getAttribute("aria-sort")).toBeNull();
 	});
+
+	it("reads a property with no units as a dash, not 0/0, with its full name on hover", () => {
+		const longName =
+			"Demo - The Extraordinarily Long-Named Riverside Garden Apartments";
+		render(
+			<Harness
+				row={makeRow({
+					property: longName,
+					units: { occupied: 0, total: 0 },
+					occupancy: "no-units",
+				})}
+			/>,
+		);
+
+		expect(screen.queryByText("0/0")).toBeNull();
+		// Once, by the Occupancy badge: the Units cell's dash adds no words.
+		expect(screen.getAllByText("No units")).toHaveLength(1);
+		for (const dash of screen.getAllByText("—")) {
+			expect(dash.closest('[aria-hidden="true"]')).not.toBeNull();
+		}
+		expect(screen.getByText(longName)).toHaveAttribute("title", longName);
+	});
 });

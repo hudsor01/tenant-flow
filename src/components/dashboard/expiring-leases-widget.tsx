@@ -12,21 +12,32 @@ import {
 	CardTitle,
 } from "#components/ui/card";
 import { Skeleton } from "#components/ui/skeleton";
-import { leaseQueries } from "#hooks/api/query-keys/lease-keys";
+import {
+	EXPIRING_LEASE_WINDOW_DAYS,
+	leaseQueries,
+} from "#hooks/api/query-keys/lease-keys";
+import { useLocalToday } from "#hooks/use-local-today";
+import { formatCount } from "#lib/formatters/count";
 import { formatDate, parseLocalYmd } from "#lib/formatters/date";
+import { formatUnitLabel } from "#lib/formatters/unit-label";
 
-function daysUntil(dateIso: string): number {
+function daysUntil(dateIso: string, today: string): number {
 	return Math.max(
 		0,
 		differenceInCalendarDays(
 			parseLocalYmd(dateIso) ?? new Date(dateIso),
-			new Date(),
+			parseLocalYmd(today) ?? new Date(),
 		),
 	);
 }
 
 export function ExpiringLeasesWidget() {
-	const { data, isLoading } = useQuery(leaseQueries.expiringEnriched());
+	const today = useLocalToday();
+	const { data, isLoading, isError } = useQuery(
+		leaseQueries.expiringEnriched(today),
+	);
+	// The list stops at five; the count is the whole window's.
+	const { data: total } = useQuery(leaseQueries.expiringCount(today));
 
 	if (isLoading) {
 		return (
@@ -36,7 +47,9 @@ export function ExpiringLeasesWidget() {
 						<Clock className="size-4 text-warning-text" aria-hidden="true" />
 						Leases expiring soon
 					</CardTitle>
-					<CardDescription>Next 60 days</CardDescription>
+					<CardDescription>
+						Next {EXPIRING_LEASE_WINDOW_DAYS} days
+					</CardDescription>
 				</CardHeader>
 				<CardContent className="space-y-2">
 					{Array.from({ length: 3 }).map((_, i) => (
@@ -48,6 +61,22 @@ export function ExpiringLeasesWidget() {
 	}
 
 	const leases = data ?? [];
+	const inWindow = `in the next ${EXPIRING_LEASE_WINDOW_DAYS} days`;
+	// The window's count is stated only once it is known and agrees with the
+	// list (never fewer than the rows shown). Until then, or if it failed,
+	// the card names the window and no number: the list stops at five, so
+	// its length is not the total.
+	const count =
+		total !== undefined && total >= leases.length ? total : undefined;
+	const description = isError
+		? "Couldn't load leases ending soon."
+		: leases.length === 0 && (count ?? 0) === 0
+			? `No leases expiring ${inWindow}.`
+			: count === undefined
+				? `Leases expiring ${inWindow}, soonest first.`
+				: `${formatCount(count, "lease")} expiring ${inWindow}${
+						count > leases.length ? `; the soonest ${leases.length} below` : ""
+					}.`;
 
 	return (
 		<Card>
@@ -56,24 +85,48 @@ export function ExpiringLeasesWidget() {
 					<Clock className="size-4 text-warning-text" aria-hidden="true" />
 					Leases expiring soon
 				</CardTitle>
-				<CardDescription>
-					{leases.length === 0
-						? "No leases expiring in the next 60 days."
-						: `${leases.length} lease${leases.length === 1 ? "" : "s"} expiring in the next 60 days.`}
-				</CardDescription>
+				<CardDescription>{description}</CardDescription>
 			</CardHeader>
 			<CardContent>
-				{leases.length === 0 ? (
+				{isError ? (
 					<p className="mb-0 text-sm text-muted-foreground">
-						You&apos;re all caught up. New reminders will appear here 60 days
-						before each lease ends.
+						<Link
+							href="/leases"
+							prefetch={false}
+							className="font-medium text-primary-text underline-offset-4 hover:underline"
+						>
+							See your leases
+						</Link>
+					</p>
+				) : leases.length === 0 ? (
+					<p className="mb-0 text-sm text-muted-foreground">
+						You&apos;re all caught up. New reminders will appear here{" "}
+						{EXPIRING_LEASE_WINDOW_DAYS} days before each lease ends.
 					</p>
 				) : (
 					<>
 						<ul className="divide-y divide-border pl-0 mt-0 mb-0 [&>li]:mb-0">
 							{leases.map((lease) => {
-								const days = daysUntil(lease.end_date);
+								const days = daysUntil(lease.end_date, today);
 								const urgent = days <= 7;
+								// "Unit A", as every other unit label reads (the join
+								// returns the bare unit number).
+								const who = `${lease.tenant_name ?? "Tenant"}${
+									lease.unit_name
+										? ` · ${formatUnitLabel(lease.unit_name) ?? lease.unit_name}`
+										: ""
+								}`;
+								const where = `${lease.property_name ?? "Property"} · ends ${formatDate(
+									lease.end_date,
+									{
+										formatOptions: {
+											month: "short",
+											day: "numeric",
+											year: "numeric",
+											timeZone: "UTC",
+										},
+									},
+								)}`;
 								return (
 									<li key={lease.id} className="py-3">
 										<Link
@@ -81,20 +134,19 @@ export function ExpiringLeasesWidget() {
 											className="flex items-center justify-between gap-3 rounded-md -mx-2 px-2 py-1.5 transition-colors hover:bg-muted"
 										>
 											<div className="min-w-0 flex-1">
-												<p className="mb-0 truncate text-sm font-medium text-foreground">
-													{lease.tenant_name ?? "Tenant"}
-													{lease.unit_name ? ` · ${lease.unit_name}` : ""}
+												{/* `title` shows a line the card truncates in full on
+												    hover, as the portfolio's names do. */}
+												<p
+													className="mb-0 truncate text-sm font-medium text-foreground"
+													title={who}
+												>
+													{who}
 												</p>
-												<p className="mb-0 truncate text-xs text-muted-foreground">
-													{lease.property_name ?? "Property"} · ends{" "}
-													{formatDate(lease.end_date, {
-														formatOptions: {
-															month: "short",
-															day: "numeric",
-															year: "numeric",
-															timeZone: "UTC",
-														},
-													})}
+												<p
+													className="mb-0 truncate text-xs text-muted-foreground"
+													title={where}
+												>
+													{where}
 												</p>
 											</div>
 											<div className="flex items-center gap-2 shrink-0">

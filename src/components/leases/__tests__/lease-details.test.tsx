@@ -82,22 +82,84 @@ const mockLease: LeaseDetailRow = {
 	},
 };
 
-// Mock the query hooks
+/** A UUID route id: the ledger query's own gate accepts only one. */
+const LEASE_UUID = "4f1c2a9e-8b7d-4e6f-9a3b-2c1d0e9f8a7b";
+
+/** A cash receipt dated March `day`, 2026. */
+function receipt(day: number) {
+	return {
+		id: `receipt-${day}`,
+		kind: "receipt" as const,
+		type: "receipt",
+		amount: 100,
+		entryDate: `2026-03-${String(day).padStart(2, "0")}`,
+		dueDate: null,
+		lateAfter: null,
+		reversesId: null,
+		chargeId: null,
+		receiptsSum: 0,
+		description: null,
+		method: null,
+	};
+}
+
+/** Run `fn` with mockLease tracking rent from Feb 1, 2026. */
+async function withTrackedLease(fn: () => Promise<void>): Promise<void> {
+	const original = mockLease.ledger_start_date;
+	mockLease.ledger_start_date = "2026-02-01";
+	try {
+		await fn();
+	} finally {
+		mockLease.ledger_start_date = original;
+	}
+}
+
+/** Render the lease and open its Timeline tab. */
+async function openTimeline(id: string): Promise<void> {
+	const user = userEvent.setup();
+	render(<LeaseDetails id={id} />);
+	await user.click(await screen.findByRole("tab", { name: /timeline/i }));
+	await screen.findByText("Lease History");
+}
+
+/**
+ * What the mocked useQuery returns per key: the lease detail, its lifecycle
+ * history (["leases", "detail", id, "history"]) and its rent-ledger entries
+ * (["rent-ledger", id, "entries"]). Each test may override the history and
+ * ledger results; beforeEach resets them to loaded and empty.
+ */
+const queryState = vi.hoisted(() => {
+	const loaded = (data: unknown) => ({
+		data,
+		isPending: false,
+		isLoading: false,
+		isError: false,
+		error: null,
+	});
+	return {
+		loaded,
+		history: loaded([]) as Record<string, unknown>,
+		ledger: loaded([]) as Record<string, unknown>,
+	};
+});
+
 vi.mock("@tanstack/react-query", async () => {
 	const actual = await vi.importActual("@tanstack/react-query");
 	return {
 		...actual,
 		useQuery: vi.fn((options) => {
-			const queryKey = options.queryKey || [];
+			const queryKey: readonly unknown[] = options.queryKey || [];
 
-			// Mock lease detail query
-			if (queryKey.includes("leases") && queryKey.includes("detail")) {
-				return {
-					data: mockLease,
-					isLoading: false,
-					isError: false,
-					error: null,
-				};
+			if (queryKey[0] === "leases" && queryKey.at(-1) === "history") {
+				return queryState.history;
+			}
+
+			if (queryKey[0] === "rent-ledger" && queryKey.at(-1) === "entries") {
+				return queryState.ledger;
+			}
+
+			if (queryKey[0] === "leases" && queryKey[1] === "detail") {
+				return queryState.loaded(mockLease);
 			}
 
 			// Default
@@ -126,6 +188,12 @@ vi.mock("#hooks/api/use-lease", () => ({
 		isLoading: false,
 		error: null,
 	}),
+	// A draft's or pending lease's sidebar reads its signature status.
+	useLeaseSignatureStatus: () => ({
+		data: null,
+		isLoading: false,
+		error: null,
+	}),
 }));
 
 // Mock use-tenant to provide tenantQueries (needed by use-lease)
@@ -138,6 +206,14 @@ vi.mock("#hooks/api/use-tenant", () => ({
 	},
 }));
 
+const { signedOnPaper } = vi.hoisted(() => ({
+	signedOnPaper: { mutateAsync: vi.fn(), isPending: false },
+}));
+vi.mock("#hooks/api/use-lease-mutations", () => ({
+	useMarkSignedOnPaperMutation: () => signedOnPaper,
+	useDeleteLeaseMutation: () => ({ mutateAsync: vi.fn(), isPending: false }),
+}));
+
 vi.mock("sonner", () => ({
 	toast: {
 		success: vi.fn(),
@@ -148,6 +224,28 @@ vi.mock("sonner", () => ({
 describe("LeaseDetails", () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
+		queryState.history = queryState.loaded([]);
+		queryState.ledger = queryState.loaded([]);
+	});
+
+	describe("A deleted lease", () => {
+		test("says it was deleted and offers the way back, not the lease", async () => {
+			const original = mockLease.lease_status;
+			mockLease.lease_status = "inactive";
+			try {
+				render(<LeaseDetails id="lease-test-123" />);
+
+				expect(
+					await screen.findByText("This lease was deleted"),
+				).toBeInTheDocument();
+				expect(
+					screen.getByRole("link", { name: "Back to Leases" }),
+				).toHaveAttribute("href", "/leases");
+				expect(screen.queryByRole("tab")).toBeNull();
+			} finally {
+				mockLease.lease_status = original;
+			}
+		});
 	});
 
 	describe("Rendering", () => {
@@ -299,9 +397,105 @@ describe("LeaseDetails", () => {
 
 			await user.click(screen.getByRole("tab", { name: /timeline/i }));
 
+			// Active with both signatures and no activation row: the signature
+			// fallback, exactly once.
 			await waitFor(() => {
-				expect(screen.getByText("Lease Activated")).toBeInTheDocument();
+				expect(screen.getAllByText("Lease Activated")).toHaveLength(1);
 			});
+		});
+
+		test("keeps every other event and notes a history load failure", async () => {
+			queryState.history = {
+				...queryState.loaded(undefined),
+				isError: true,
+				error: new Error("activity read failed"),
+			};
+			await openTimeline(LEASE_UUID);
+
+			expect(screen.getByText("Lease Created")).toBeInTheDocument();
+			expect(screen.getByText("Owner Signed")).toBeInTheDocument();
+			expect(
+				screen.getByText(
+					"Couldn't load this lease's status history. Refresh to try again.",
+				),
+			).toBeInTheDocument();
+		});
+
+		test("shows three skeleton rows, not a partial list, while the history loads", async () => {
+			queryState.history = {
+				...queryState.loaded(undefined),
+				isPending: true,
+				isLoading: true,
+			};
+			await openTimeline(LEASE_UUID);
+
+			const panel = screen.getByRole("tabpanel");
+			expect(panel.querySelectorAll('[data-slot="skeleton"]')).toHaveLength(9);
+			expect(
+				within(panel).queryByText("Lease Created"),
+			).not.toBeInTheDocument();
+		});
+
+		test("lists the lease's own events when the history query is disabled or paused", async () => {
+			// A disabled or offline-paused query stays pending without fetching;
+			// the tab must not wait on it forever.
+			queryState.history = {
+				...queryState.loaded(undefined),
+				isPending: true,
+				isLoading: false,
+			};
+			await openTimeline(LEASE_UUID);
+
+			const panel = screen.getByRole("tabpanel");
+			expect(panel.querySelectorAll('[data-slot="skeleton"]')).toHaveLength(0);
+			expect(within(panel).getByText("Lease Created")).toBeInTheDocument();
+		});
+
+		test("waits for the ledger of a tracked lease before listing events", async () => {
+			queryState.ledger = {
+				...queryState.loaded(undefined),
+				isPending: true,
+				isLoading: true,
+			};
+			await withTrackedLease(() => openTimeline(LEASE_UUID));
+
+			const panel = screen.getByRole("tabpanel");
+			expect(panel.querySelectorAll('[data-slot="skeleton"]')).toHaveLength(9);
+			expect(
+				within(panel).queryByText("Lease Created"),
+			).not.toBeInTheDocument();
+		});
+
+		test("caps a tracked lease's ledger events at 20 and points at the Ledger tab", async () => {
+			queryState.ledger = queryState.loaded(
+				Array.from({ length: 25 }, (_, index) => receipt(index + 1)),
+			);
+			await withTrackedLease(() => openTimeline(LEASE_UUID));
+
+			expect(screen.getAllByText("Payment Received")).toHaveLength(20);
+			expect(
+				screen.getByText(
+					"Showing the 20 most recent ledger events. The Ledger tab lists every entry.",
+				),
+			).toBeInTheDocument();
+		});
+
+		test("keeps the lease events and notes a ledger load failure", async () => {
+			queryState.ledger = {
+				...queryState.loaded(undefined),
+				isError: true,
+				error: new Error("ledger read failed"),
+			};
+			await withTrackedLease(() => openTimeline(LEASE_UUID));
+
+			expect(screen.getByText("Lease Created")).toBeInTheDocument();
+			expect(screen.getByText("Rent Tracking Started")).toBeInTheDocument();
+			expect(
+				screen.getByText(
+					"Couldn't load the ledger entries. Refresh to try again.",
+				),
+			).toBeInTheDocument();
+			expect(screen.queryByText("Payment Received")).not.toBeInTheDocument();
 		});
 	});
 
@@ -518,6 +712,44 @@ describe("LeaseDetails", () => {
 					expect(link).toHaveAccessibleName();
 				}
 			});
+		});
+	});
+
+	describe("Documents (dashboard audit 2026-12-12)", () => {
+		test("files a new upload as Lease by default", async () => {
+			render(<LeaseDetails id="lease-test-123" />);
+
+			expect(
+				await screen.findByRole("combobox", {
+					name: "Category for next upload",
+				}),
+			).toHaveTextContent("Lease");
+		});
+
+		test("Signed on paper's Upload signed copy opens this page's Documents picker", async () => {
+			const original = mockLease.lease_status;
+			mockLease.lease_status = "draft";
+			signedOnPaper.mutateAsync.mockReset().mockResolvedValue({});
+			try {
+				const user = userEvent.setup();
+				render(<LeaseDetails id="lease-test-123" />);
+				const input = await screen.findByLabelText("Upload lease documents");
+				const click = vi.spyOn(input, "click");
+
+				await user.click(
+					screen.getByRole("button", { name: "Signed on paper" }),
+				);
+				await user.click(
+					await screen.findByRole("button", { name: "Mark as signed" }),
+				);
+				await user.click(
+					await screen.findByRole("button", { name: "Upload signed copy" }),
+				);
+
+				expect(click).toHaveBeenCalledTimes(1);
+			} finally {
+				mockLease.lease_status = original;
+			}
 		});
 	});
 });

@@ -25,6 +25,7 @@ export type Database = {
 					title: string;
 					user_id: string;
 				};
+				ComputedFields: never;
 				Insert: {
 					activity_type: string;
 					created_at?: string | null;
@@ -53,17 +54,18 @@ export type Database = {
 					id: number;
 					name: string;
 					path: string | null;
-					props: Json;
+					props: NonNullable<Json>;
 					referrer_host: string | null;
 					user_id: string | null;
 					visit_id: string | null;
 				};
+				ComputedFields: never;
 				Insert: {
 					created_at?: string;
 					id?: never;
 					name: string;
 					path?: string | null;
-					props?: Json;
+					props?: NonNullable<Json>;
 					referrer_host?: string | null;
 					user_id?: string | null;
 					visit_id?: string | null;
@@ -73,7 +75,7 @@ export type Database = {
 					id?: never;
 					name?: string;
 					path?: string | null;
-					props?: Json;
+					props?: NonNullable<Json>;
 					referrer_host?: string | null;
 					user_id?: string | null;
 					visit_id?: string | null;
@@ -94,6 +96,7 @@ export type Database = {
 					updated_at: string;
 					value: string;
 				};
+				ComputedFields: never;
 				Insert: {
 					key: string;
 					updated_at?: string;
@@ -112,16 +115,17 @@ export type Database = {
 					created_at: string;
 					embedding: string | null;
 					id: string;
-					metadata: Json;
+					metadata: NonNullable<Json>;
 					source: string | null;
 					updated_at: string;
 				};
+				ComputedFields: never;
 				Insert: {
 					content: string;
 					created_at?: string;
 					embedding?: string | null;
 					id?: string;
-					metadata?: Json;
+					metadata?: NonNullable<Json>;
 					source?: string | null;
 					updated_at?: string;
 				};
@@ -130,7 +134,7 @@ export type Database = {
 					created_at?: string;
 					embedding?: string | null;
 					id?: string;
-					metadata?: Json;
+					metadata?: NonNullable<Json>;
 					source?: string | null;
 					updated_at?: string;
 				};
@@ -158,6 +162,7 @@ export type Database = {
 					updated_at: string | null;
 					word_count: number | null;
 				};
+				ComputedFields: never;
 				Insert: {
 					author_user_id?: string | null;
 					canonical_url?: string | null;
@@ -170,7 +175,7 @@ export type Database = {
 					meta_description?: string | null;
 					published_at?: string | null;
 					quality_score?: number | null;
-					reading_time?: number | null;
+					reading_time?: never;
 					seo_title?: string | null;
 					slug: string;
 					status?: string | null;
@@ -191,7 +196,7 @@ export type Database = {
 					meta_description?: string | null;
 					published_at?: string | null;
 					quality_score?: number | null;
-					reading_time?: number | null;
+					reading_time?: never;
 					seo_title?: string | null;
 					slug?: string;
 					status?: string | null;
@@ -213,6 +218,7 @@ export type Database = {
 					sort_order: number;
 					updated_at: string;
 				};
+				ComputedFields: never;
 				Insert: {
 					created_at?: string;
 					id?: string;
@@ -246,15 +252,16 @@ export type Database = {
 			document_template_definitions: {
 				Row: {
 					created_at: string;
-					custom_fields: Json;
+					custom_fields: NonNullable<Json>;
 					id: string;
 					owner_user_id: string;
 					template_key: string;
 					updated_at: string;
 				};
+				ComputedFields: never;
 				Insert: {
 					created_at?: string;
-					custom_fields?: Json;
+					custom_fields?: NonNullable<Json>;
 					id?: string;
 					owner_user_id: string;
 					template_key: string;
@@ -262,7 +269,7 @@ export type Database = {
 				};
 				Update: {
 					created_at?: string;
-					custom_fields?: Json;
+					custom_fields?: NonNullable<Json>;
 					id?: string;
 					owner_user_id?: string;
 					template_key?: string;
@@ -295,6 +302,7 @@ export type Database = {
 					tags: string[] | null;
 					title: string | null;
 				};
+				ComputedFields: never;
 				Insert: {
 					created_at?: string | null;
 					description?: string | null;
@@ -335,17 +343,18 @@ export type Database = {
 					event_type: string;
 					id: string;
 					message_id: string;
-					raw_payload: Json;
+					raw_payload: NonNullable<Json>;
 					received_at: string;
 					recipient_email: string;
 					template_tag: string | null;
 				};
+				ComputedFields: never;
 				Insert: {
 					event_at: string;
 					event_type: string;
 					id?: string;
 					message_id: string;
-					raw_payload?: Json;
+					raw_payload?: NonNullable<Json>;
 					received_at?: string;
 					recipient_email: string;
 					template_tag?: string | null;
@@ -355,7 +364,7 @@ export type Database = {
 					event_type?: string;
 					id?: string;
 					message_id?: string;
-					raw_payload?: Json;
+					raw_payload?: NonNullable<Json>;
 					received_at?: string;
 					recipient_email?: string;
 					template_tag?: string | null;
@@ -368,17 +377,18 @@ export type Database = {
 					event_type: string;
 					id: string;
 					message_id: string;
-					raw_payload: Json;
+					raw_payload: NonNullable<Json>;
 					received_at: string;
 					recipient_email: string;
 					template_tag: string | null;
 				};
+				ComputedFields: never;
 				Insert: {
 					event_at: string;
 					event_type: string;
 					id?: string;
 					message_id: string;
-					raw_payload?: Json;
+					raw_payload?: NonNullable<Json>;
 					received_at?: string;
 					recipient_email: string;
 					template_tag?: string | null;
@@ -388,7 +398,7 @@ export type Database = {
 					event_type?: string;
 					id?: string;
 					message_id?: string;
-					raw_payload?: Json;
+					raw_payload?: NonNullable<Json>;
 					received_at?: string;
 					recipient_email?: string;
 					template_tag?: string | null;
@@ -402,6 +412,7 @@ export type Database = {
 					suppressed_at: string;
 					updated_at: string;
 				};
+				ComputedFields: never;
 				Insert: {
 					email: string;
 					reason: string;
@@ -424,6 +435,7 @@ export type Database = {
 					lease_id: string;
 					owner_user_id: string;
 				};
+				ComputedFields: never;
 				Insert: {
 					created_at?: string;
 					event_type?: string;
@@ -455,37 +467,130 @@ export type Database = {
 					},
 				];
 			};
+			expense_recurrences: {
+				Row: {
+					active: boolean;
+					amount: number;
+					category: string;
+					created_at: string;
+					description: string | null;
+					end_date: string | null;
+					frequency: string;
+					id: string;
+					next_due_date: string;
+					owner_user_id: string;
+					property_id: string;
+					start_date: string;
+					unit_id: string | null;
+					updated_at: string;
+					vendor_name: string | null;
+				};
+				ComputedFields: never;
+				Insert: {
+					active?: boolean;
+					amount: number;
+					category: string;
+					created_at?: string;
+					description?: string | null;
+					end_date?: string | null;
+					frequency: string;
+					id?: string;
+					next_due_date: string;
+					owner_user_id: string;
+					property_id: string;
+					start_date: string;
+					unit_id?: string | null;
+					updated_at?: string;
+					vendor_name?: string | null;
+				};
+				Update: {
+					active?: boolean;
+					amount?: number;
+					category?: string;
+					created_at?: string;
+					description?: string | null;
+					end_date?: string | null;
+					frequency?: string;
+					id?: string;
+					next_due_date?: string;
+					owner_user_id?: string;
+					property_id?: string;
+					start_date?: string;
+					unit_id?: string | null;
+					updated_at?: string;
+					vendor_name?: string | null;
+				};
+				Relationships: [
+					{
+						foreignKeyName: "expense_recurrences_owner_user_id_fkey";
+						columns: ["owner_user_id"];
+						isOneToOne: false;
+						referencedRelation: "users";
+						referencedColumns: ["id"];
+					},
+					{
+						foreignKeyName: "expense_recurrences_property_id_fkey";
+						columns: ["property_id"];
+						isOneToOne: false;
+						referencedRelation: "properties";
+						referencedColumns: ["id"];
+					},
+					{
+						foreignKeyName: "expense_recurrences_unit_id_fkey";
+						columns: ["unit_id"];
+						isOneToOne: false;
+						referencedRelation: "units";
+						referencedColumns: ["id"];
+					},
+				];
+			};
 			expenses: {
 				Row: {
 					amount: number;
+					category: string;
 					created_at: string | null;
 					description: string | null;
 					expense_date: string;
 					id: string;
-					maintenance_request_id: string;
+					maintenance_request_id: string | null;
+					owner_user_id: string;
+					property_id: string;
+					recurrence_id: string | null;
 					status: string;
+					unit_id: string | null;
 					updated_at: string | null;
 					vendor_name: string | null;
 				};
+				ComputedFields: never;
 				Insert: {
 					amount: number;
+					category: string;
 					created_at?: string | null;
 					description?: string | null;
 					expense_date: string;
 					id?: string;
-					maintenance_request_id: string;
+					maintenance_request_id?: string | null;
+					owner_user_id: string;
+					property_id: string;
+					recurrence_id?: string | null;
 					status?: string;
+					unit_id?: string | null;
 					updated_at?: string | null;
 					vendor_name?: string | null;
 				};
 				Update: {
 					amount?: number;
+					category?: string;
 					created_at?: string | null;
 					description?: string | null;
 					expense_date?: string;
 					id?: string;
-					maintenance_request_id?: string;
+					maintenance_request_id?: string | null;
+					owner_user_id?: string;
+					property_id?: string;
+					recurrence_id?: string | null;
 					status?: string;
+					unit_id?: string | null;
 					updated_at?: string | null;
 					vendor_name?: string | null;
 				};
@@ -495,6 +600,34 @@ export type Database = {
 						columns: ["maintenance_request_id"];
 						isOneToOne: false;
 						referencedRelation: "maintenance_requests";
+						referencedColumns: ["id"];
+					},
+					{
+						foreignKeyName: "expenses_owner_user_id_fkey";
+						columns: ["owner_user_id"];
+						isOneToOne: false;
+						referencedRelation: "users";
+						referencedColumns: ["id"];
+					},
+					{
+						foreignKeyName: "expenses_property_id_fkey";
+						columns: ["property_id"];
+						isOneToOne: false;
+						referencedRelation: "properties";
+						referencedColumns: ["id"];
+					},
+					{
+						foreignKeyName: "expenses_recurrence_id_fkey";
+						columns: ["recurrence_id"];
+						isOneToOne: false;
+						referencedRelation: "expense_recurrences";
+						referencedColumns: ["id"];
+					},
+					{
+						foreignKeyName: "expenses_unit_id_fkey";
+						columns: ["unit_id"];
+						isOneToOne: false;
+						referencedRelation: "units";
 						referencedColumns: ["id"];
 					},
 				];
@@ -508,6 +641,7 @@ export type Database = {
 					id: string;
 					user_id: string;
 				};
+				ComputedFields: never;
 				Insert: {
 					current_plan?: string | null;
 					current_status?: string | null;
@@ -548,6 +682,7 @@ export type Database = {
 					updated_at: string;
 					uploaded_by: string | null;
 				};
+				ComputedFields: never;
 				Insert: {
 					caption?: string | null;
 					created_at?: string;
@@ -609,6 +744,7 @@ export type Database = {
 					room_type: string;
 					updated_at: string;
 				};
+				ComputedFields: never;
 				Insert: {
 					condition_rating?: string;
 					created_at?: string;
@@ -658,6 +794,7 @@ export type Database = {
 					unit_id: string | null;
 					updated_at: string;
 				};
+				ComputedFields: never;
 				Insert: {
 					completed_at?: string | null;
 					created_at?: string;
@@ -739,6 +876,7 @@ export type Database = {
 					resend_message_id: string | null;
 					sent_at: string;
 				};
+				ComputedFields: never;
 				Insert: {
 					attempt_count?: number;
 					claimed_at?: string | null;
@@ -787,6 +925,7 @@ export type Database = {
 					token_hash: string;
 					used_at: string | null;
 				};
+				ComputedFields: never;
 				Insert: {
 					created_at?: string;
 					created_by: string;
@@ -835,6 +974,7 @@ export type Database = {
 					responsibility_percentage: number;
 					tenant_id: string;
 				};
+				ComputedFields: never;
 				Insert: {
 					created_at?: string | null;
 					id?: string;
@@ -915,6 +1055,7 @@ export type Database = {
 					updated_at: string | null;
 					utilities_included: string[] | null;
 				};
+				ComputedFields: never;
 				Insert: {
 					created_at?: string | null;
 					end_date?: string | null;
@@ -1042,6 +1183,7 @@ export type Database = {
 					storage_path: string;
 					uploaded_by: string | null;
 				};
+				ComputedFields: never;
 				Insert: {
 					created_at?: string;
 					file_name: string;
@@ -1102,6 +1244,7 @@ export type Database = {
 					updated_at: string | null;
 					vendor_id: string | null;
 				};
+				ComputedFields: never;
 				Insert: {
 					actual_cost?: number | null;
 					assigned_to?: string | null;
@@ -1203,6 +1346,7 @@ export type Database = {
 					status: string;
 					updated_at: string | null;
 				};
+				ComputedFields: never;
 				Insert: {
 					attempt_count?: number | null;
 					created_at?: string | null;
@@ -1250,6 +1394,7 @@ export type Database = {
 					user_id: string;
 					version: number;
 				};
+				ComputedFields: never;
 				Insert: {
 					created_at?: string | null;
 					email?: boolean;
@@ -1302,6 +1447,7 @@ export type Database = {
 					title: string;
 					user_id: string;
 				};
+				ComputedFields: never;
 				Insert: {
 					action_url?: string | null;
 					created_at?: string | null;
@@ -1352,6 +1498,7 @@ export type Database = {
 					title: string;
 					user_id: string;
 				};
+				ComputedFields: never;
 				Insert: {
 					action_url?: string | null;
 					created_at?: string | null;
@@ -1384,15 +1531,16 @@ export type Database = {
 				Row: {
 					completed_at: string;
 					id: string;
-					metadata: Json;
+					metadata: NonNullable<Json>;
 					owner_user_id: string;
 					recorded_at: string;
 					step_name: string;
 				};
+				ComputedFields: never;
 				Insert: {
 					completed_at: string;
 					id?: string;
-					metadata?: Json;
+					metadata?: NonNullable<Json>;
 					owner_user_id: string;
 					recorded_at?: string;
 					step_name: string;
@@ -1400,7 +1548,7 @@ export type Database = {
 				Update: {
 					completed_at?: string;
 					id?: string;
-					metadata?: Json;
+					metadata?: NonNullable<Json>;
 					owner_user_id?: string;
 					recorded_at?: string;
 					step_name?: string;
@@ -1425,6 +1573,7 @@ export type Database = {
 					processed_at: string | null;
 					status: string | null;
 				};
+				ComputedFields: never;
 				Insert: {
 					created_at?: string;
 					event_name: string;
@@ -1466,6 +1615,7 @@ export type Database = {
 					status: string;
 					updated_at: string | null;
 				};
+				ComputedFields: never;
 				Insert: {
 					acquisition_cost?: number | null;
 					acquisition_date?: string | null;
@@ -1524,6 +1674,7 @@ export type Database = {
 					image_url: string;
 					property_id: string;
 				};
+				ComputedFields: never;
 				Insert: {
 					created_at?: string | null;
 					display_order?: number | null;
@@ -1555,6 +1706,7 @@ export type Database = {
 					request_count: number;
 					window_index: number;
 				};
+				ComputedFields: never;
 				Insert: {
 					bucket_key: string;
 					expires_at: string;
@@ -1582,6 +1734,7 @@ export type Database = {
 					reverses_id: string | null;
 					type: string;
 				};
+				ComputedFields: never;
 				Insert: {
 					amount: number;
 					created_at?: string;
@@ -1643,6 +1796,7 @@ export type Database = {
 					received_date: string;
 					reverses_id: string | null;
 				};
+				ComputedFields: never;
 				Insert: {
 					amount: number;
 					charge_id: string;
@@ -1711,6 +1865,7 @@ export type Database = {
 					token_hash: string;
 					unit_id: string;
 				};
+				ComputedFields: never;
 				Insert: {
 					created_at?: string;
 					created_by: string;
@@ -1808,6 +1963,7 @@ export type Database = {
 					updated_at: string;
 					vehicle_details: string | null;
 				};
+				ComputedFields: never;
 				Insert: {
 					anonymized_at?: string | null;
 					applicant_email: string;
@@ -1948,6 +2104,7 @@ export type Database = {
 					report_id: string;
 					started_at: string | null;
 				};
+				ComputedFields: never;
 				Insert: {
 					completed_at?: string | null;
 					created_at?: string | null;
@@ -1995,6 +2152,7 @@ export type Database = {
 					title: string;
 					updated_at: string | null;
 				};
+				ComputedFields: never;
 				Insert: {
 					created_at?: string | null;
 					description?: string | null;
@@ -2039,6 +2197,7 @@ export type Database = {
 					id: string;
 					user_id: string;
 				};
+				ComputedFields: never;
 				Insert: {
 					created_at?: string | null;
 					details?: Json | null;
@@ -2084,6 +2243,7 @@ export type Database = {
 					user_email: string | null;
 					user_id: string | null;
 				};
+				ComputedFields: never;
 				Insert: {
 					created_at?: string;
 					event_type: string;
@@ -2135,6 +2295,7 @@ export type Database = {
 					user_email: string | null;
 					user_id: string | null;
 				};
+				ComputedFields: never;
 				Insert: {
 					created_at?: string;
 					event_type: string;
@@ -2169,6 +2330,43 @@ export type Database = {
 				};
 				Relationships: [];
 			};
+			storage_object_deletions: {
+				Row: {
+					attempts: number;
+					bucket_id: string;
+					enqueued_at: string;
+					id: number;
+					last_attempt_at: string | null;
+					last_error: string | null;
+					object_owner: string | null;
+					object_path: string;
+					parked_at: string | null;
+				};
+				ComputedFields: never;
+				Insert: {
+					attempts?: number;
+					bucket_id: string;
+					enqueued_at?: string;
+					id?: never;
+					last_attempt_at?: string | null;
+					last_error?: string | null;
+					object_owner?: string | null;
+					object_path: string;
+					parked_at?: string | null;
+				};
+				Update: {
+					attempts?: number;
+					bucket_id?: string;
+					enqueued_at?: string;
+					id?: never;
+					last_attempt_at?: string | null;
+					last_error?: string | null;
+					object_owner?: string | null;
+					object_path?: string;
+					parked_at?: string | null;
+				};
+				Relationships: [];
+			};
 			stripe_webhook_events: {
 				Row: {
 					data: Json | null;
@@ -2179,6 +2377,7 @@ export type Database = {
 					processed_at: string;
 					status: string | null;
 				};
+				ComputedFields: never;
 				Insert: {
 					data?: Json | null;
 					error_message?: string | null;
@@ -2209,6 +2408,7 @@ export type Database = {
 					processed_at: string;
 					status: string | null;
 				};
+				ComputedFields: never;
 				Insert: {
 					data?: Json | null;
 					error_message?: string | null;
@@ -2250,6 +2450,7 @@ export type Database = {
 					status: string;
 					updated_at: string | null;
 				};
+				ComputedFields: never;
 				Insert: {
 					created_at?: string | null;
 					date_of_birth?: string | null;
@@ -2310,6 +2511,7 @@ export type Database = {
 					sent_at: string | null;
 					status: string;
 				};
+				ComputedFields: never;
 				Insert: {
 					created_at?: string;
 					id?: string;
@@ -2354,6 +2556,7 @@ export type Database = {
 					unit_number: string | null;
 					updated_at: string | null;
 				};
+				ComputedFields: never;
 				Insert: {
 					bathrooms?: number | null;
 					bedrooms?: number | null;
@@ -2412,6 +2615,7 @@ export type Database = {
 					user_agent: string | null;
 					user_id: string;
 				};
+				ComputedFields: never;
 				Insert: {
 					accessed_at?: string | null;
 					endpoint?: string | null;
@@ -2457,6 +2661,7 @@ export type Database = {
 					user_agent: string | null;
 					user_id: string | null;
 				};
+				ComputedFields: never;
 				Insert: {
 					context?: Json | null;
 					created_at?: string | null;
@@ -2502,6 +2707,7 @@ export type Database = {
 					user_agent: string | null;
 					user_id: string | null;
 				};
+				ComputedFields: never;
 				Insert: {
 					context?: Json | null;
 					created_at?: string | null;
@@ -2541,6 +2747,7 @@ export type Database = {
 					id: string;
 					user_id: string;
 				};
+				ComputedFields: never;
 				Insert: {
 					access_level?: string | null;
 					created_at?: string | null;
@@ -2578,6 +2785,7 @@ export type Database = {
 					updated_at: string | null;
 					user_id: string;
 				};
+				ComputedFields: never;
 				Insert: {
 					created_at?: string | null;
 					id?: string;
@@ -2621,6 +2829,7 @@ export type Database = {
 					updated_at: string | null;
 					user_id: string;
 				};
+				ComputedFields: never;
 				Insert: {
 					completed_at?: string | null;
 					created_at?: string | null;
@@ -2690,6 +2899,7 @@ export type Database = {
 					trial_ends_at: string | null;
 					updated_at: string | null;
 				};
+				ComputedFields: never;
 				Insert: {
 					avatar_url?: string | null;
 					created_at?: string | null;
@@ -2774,6 +2984,7 @@ export type Database = {
 					trade: string;
 					updated_at: string;
 				};
+				ComputedFields: never;
 				Insert: {
 					created_at?: string;
 					email?: string | null;
@@ -2813,6 +3024,7 @@ export type Database = {
 					updated_at: string | null;
 					webhook_event_id: string;
 				};
+				ComputedFields: never;
 				Insert: {
 					created_at?: string | null;
 					failure_reason?: string | null;
@@ -2850,16 +3062,17 @@ export type Database = {
 					external_id: string | null;
 					id: string;
 					processed_at: string | null;
-					raw_payload: Json;
+					raw_payload: NonNullable<Json>;
 					webhook_source: string;
 				};
+				ComputedFields: never;
 				Insert: {
 					created_at?: string | null;
 					event_type: string;
 					external_id?: string | null;
 					id?: string;
 					processed_at?: string | null;
-					raw_payload: Json;
+					raw_payload: NonNullable<Json>;
 					webhook_source?: string;
 				};
 				Update: {
@@ -2868,7 +3081,7 @@ export type Database = {
 					external_id?: string | null;
 					id?: string;
 					processed_at?: string | null;
-					raw_payload?: Json;
+					raw_payload?: NonNullable<Json>;
 					webhook_source?: string;
 				};
 				Relationships: [];
@@ -2884,6 +3097,7 @@ export type Database = {
 					total_processed: number | null;
 					total_received: number | null;
 				};
+				ComputedFields: never;
 				Insert: {
 					average_latency_ms?: number | null;
 					created_at?: string | null;
@@ -2982,6 +3196,7 @@ export type Database = {
 					wal_fpi: number | null;
 					wal_records: number | null;
 				};
+				ComputedFields: never;
 				Relationships: [];
 			};
 		};
@@ -3012,8 +3227,14 @@ export type Database = {
 				Args: { p_user_id: string };
 				Returns: undefined;
 			};
-			anonymize_old_rental_applications: { Args: never; Returns: number };
-			assert_owner_can_write: { Args: never; Returns: boolean };
+			anonymize_old_rental_applications: {
+				Args: Record<PropertyKey, never>;
+				Returns: number;
+			};
+			assert_owner_can_write: {
+				Args: Record<PropertyKey, never>;
+				Returns: boolean;
+			};
 			audit_for_all_policies: {
 				Args: { p_role: string };
 				Returns: {
@@ -3066,9 +3287,18 @@ export type Database = {
 					total_requests: number;
 				}[];
 			};
-			calculate_monthly_metrics: { Args: { p_user_id: string }; Returns: Json };
-			cancel_account_deletion: { Args: never; Returns: undefined };
-			check_cron_health: { Args: never; Returns: undefined };
+			calculate_monthly_metrics: {
+				Args: { p_today?: string; p_user_id: string };
+				Returns: Json;
+			};
+			cancel_account_deletion: {
+				Args: Record<PropertyKey, never>;
+				Returns: undefined;
+			};
+			check_cron_health: {
+				Args: Record<PropertyKey, never>;
+				Returns: undefined;
+			};
 			check_rate_limit: {
 				Args: {
 					p_bucket_key: string;
@@ -3083,7 +3313,7 @@ export type Database = {
 				}[];
 			};
 			check_stripe_sync_status: {
-				Args: never;
+				Args: Record<PropertyKey, never>;
 				Returns: {
 					latest_created_at: string;
 					latest_synced_at: string;
@@ -3118,21 +3348,59 @@ export type Database = {
 					isSetofReturn: true;
 				};
 			};
-			cleanup_analytics_events: { Args: never; Returns: undefined };
-			cleanup_cron_job_run_details: { Args: never; Returns: number };
-			cleanup_old_email_deliverability: { Args: never; Returns: number };
-			cleanup_old_errors: { Args: never; Returns: number };
+			claim_storage_object_deletions: {
+				Args: { p_limit: number };
+				Returns: {
+					bucket_id: string;
+					id: number;
+					object_path: string;
+				}[];
+			};
+			cleanup_analytics_events: {
+				Args: Record<PropertyKey, never>;
+				Returns: undefined;
+			};
+			cleanup_cron_job_run_details: {
+				Args: Record<PropertyKey, never>;
+				Returns: number;
+			};
+			cleanup_old_email_deliverability: {
+				Args: Record<PropertyKey, never>;
+				Returns: number;
+			};
+			cleanup_old_errors: { Args: Record<PropertyKey, never>; Returns: number };
 			cleanup_old_internal_events: {
 				Args: { days_to_keep?: number };
 				Returns: number;
 			};
-			cleanup_old_notifications: { Args: never; Returns: number };
-			cleanup_old_security_events: { Args: never; Returns: number };
-			cleanup_old_webhook_events: { Args: never; Returns: number };
-			cleanup_orphan_documents: { Args: never; Returns: undefined };
-			cleanup_pg_net_http_responses: { Args: never; Returns: number };
-			cleanup_rate_limit_counters: { Args: never; Returns: number };
-			cleanup_stripe_sync_history: { Args: never; Returns: undefined };
+			cleanup_old_notifications: {
+				Args: Record<PropertyKey, never>;
+				Returns: number;
+			};
+			cleanup_old_security_events: {
+				Args: Record<PropertyKey, never>;
+				Returns: number;
+			};
+			cleanup_old_webhook_events: {
+				Args: Record<PropertyKey, never>;
+				Returns: number;
+			};
+			cleanup_orphan_documents: {
+				Args: Record<PropertyKey, never>;
+				Returns: undefined;
+			};
+			cleanup_pg_net_http_responses: {
+				Args: Record<PropertyKey, never>;
+				Returns: number;
+			};
+			cleanup_rate_limit_counters: {
+				Args: Record<PropertyKey, never>;
+				Returns: number;
+			};
+			cleanup_stripe_sync_history: {
+				Args: Record<PropertyKey, never>;
+				Returns: undefined;
+			};
 			confirm_lease_subscription: {
 				Args: { p_lease_id: string; p_subscription_id: string };
 				Returns: undefined;
@@ -3144,6 +3412,21 @@ export type Database = {
 					link_id: string;
 					raw_token: string;
 				}[];
+			};
+			create_expense_recurrence: {
+				Args: {
+					p_amount: number;
+					p_category: string;
+					p_description: string;
+					p_end_date: string;
+					p_frequency: string;
+					p_property_id: string;
+					p_start_date: string;
+					p_today?: string;
+					p_unit_id: string;
+					p_vendor_name: string;
+				};
+				Returns: string;
 			};
 			create_notification: {
 				Args: {
@@ -3174,13 +3457,41 @@ export type Database = {
 				}[];
 			};
 			decode_error_level: { Args: { elevel: number }; Returns: string };
-			expire_leases: { Args: never; Returns: undefined };
-			expire_trials: { Args: never; Returns: number };
+			expense_occurrence_date: {
+				Args: { p_n: number; p_start: string; p_step_months: number };
+				Returns: string;
+			};
+			expense_recurrence_latest_entry_date: {
+				Args: {
+					p_frequency: string;
+					p_next_due_date: string;
+					p_recurrence_id: string;
+					p_start_date: string;
+				};
+				Returns: string;
+			};
+			expense_recurrence_running: {
+				Args: {
+					p_active: boolean;
+					p_end_date: string;
+					p_next_due_date: string;
+				};
+				Returns: boolean;
+			};
+			expire_leases: { Args: Record<PropertyKey, never>; Returns: undefined };
+			expire_trials: { Args: Record<PropertyKey, never>; Returns: number };
 			generate_lease_rent_charges: {
 				Args: { p_lease_id: string };
 				Returns: number;
 			};
-			generate_rent_charges: { Args: never; Returns: number };
+			generate_recurring_expenses: {
+				Args: Record<PropertyKey, never>;
+				Returns: number;
+			};
+			generate_rent_charges: {
+				Args: Record<PropertyKey, never>;
+				Returns: number;
+			};
 			get_application_context: {
 				Args: { p_token_hash: string };
 				Returns: {
@@ -3201,7 +3512,7 @@ export type Database = {
 				Returns: Json;
 			};
 			get_blog_categories: {
-				Args: never;
+				Args: Record<PropertyKey, never>;
 				Returns: {
 					name: string;
 					post_count: number;
@@ -3210,7 +3521,7 @@ export type Database = {
 			};
 			get_cmd_type: { Args: { cmd_type: number }; Returns: string };
 			get_collection_rate: {
-				Args: { p_month?: string; p_user_id: string };
+				Args: { p_month?: string; p_today?: string; p_user_id: string };
 				Returns: {
 					collected: number;
 					rate: number;
@@ -3227,11 +3538,25 @@ export type Database = {
 					occurrences: number;
 				}[];
 			};
-			get_current_owner_user_id: { Args: never; Returns: string };
-			get_dashboard_data_v2: { Args: { p_user_id: string }; Returns: Json };
-			get_dashboard_stats: { Args: { p_user_id: string }; Returns: Json };
+			get_current_owner_user_id: {
+				Args: Record<PropertyKey, never>;
+				Returns: string;
+			};
+			get_dashboard_data_v2: {
+				Args: { p_today?: string; p_user_id: string };
+				Returns: Json;
+			};
+			get_dashboard_stats: {
+				Args: { p_today?: string; p_user_id: string };
+				Returns: Json;
+			};
 			get_dashboard_time_series: {
-				Args: { p_days?: number; p_metric_name: string; p_user_id: string };
+				Args: {
+					p_days?: number;
+					p_metric_name: string;
+					p_today?: string;
+					p_user_id: string;
+				};
 				Returns: {
 					date: string;
 					value: number;
@@ -3268,19 +3593,33 @@ export type Database = {
 				}[];
 			};
 			get_esign_usage_current_month: {
-				Args: never;
+				Args: Record<PropertyKey, never>;
 				Returns: {
 					cap: number;
 					unlimited: boolean;
 					used: number;
 				}[];
 			};
+			get_expense_recurrence_bounds: {
+				Args: { p_recurrence_id: string };
+				Returns: Json;
+			};
 			get_expense_summary: {
-				Args: { p_end_date?: string; p_start_date?: string; p_user_id: string };
+				Args: {
+					p_end_date?: string;
+					p_start_date?: string;
+					p_today?: string;
+					p_user_id: string;
+				};
 				Returns: Json;
 			};
 			get_financial_overview: {
-				Args: { p_end_date?: string; p_start_date?: string; p_user_id: string };
+				Args: {
+					p_end_date?: string;
+					p_start_date?: string;
+					p_today?: string;
+					p_user_id: string;
+				};
 				Returns: Json;
 			};
 			get_funnel_stats: {
@@ -3297,10 +3636,13 @@ export type Database = {
 					upgrades_from_gate: number;
 				}[];
 			};
-			get_histogram_timings: { Args: never; Returns: string };
+			get_histogram_timings: {
+				Args: Record<PropertyKey, never>;
+				Returns: string;
+			};
 			get_invoice_statistics: { Args: { p_user_id: string }; Returns: Json };
 			get_lead_paint_compliance_report: {
-				Args: never;
+				Args: Record<PropertyKey, never>;
 				Returns: {
 					compliance_percentage: number;
 					compliant_leases: number;
@@ -3310,7 +3652,7 @@ export type Database = {
 			};
 			get_lease_ledger: { Args: { p_lease_id: string }; Returns: Json };
 			get_lease_ledger_summary: {
-				Args: { p_lease_id: string };
+				Args: { p_lease_id: string; p_today?: string };
 				Returns: {
 					balance: number;
 					charges_total: number;
@@ -3338,8 +3680,14 @@ export type Database = {
 					valid: boolean;
 				}[];
 			};
-			get_lease_stats: { Args: { p_user_id: string }; Returns: Json };
-			get_maintenance_analytics: { Args: { user_id: string }; Returns: Json };
+			get_lease_stats: {
+				Args: { p_today?: string; p_user_id: string };
+				Returns: Json;
+			};
+			get_maintenance_analytics: {
+				Args: { p_today?: string; user_id: string };
+				Returns: Json;
+			};
 			get_maintenance_stats: {
 				Args: { p_month_start?: string; p_user_id: string };
 				Returns: Json;
@@ -3358,7 +3706,7 @@ export type Database = {
 				Returns: Json;
 			};
 			get_occupancy_trends_optimized: {
-				Args: { p_months?: number; p_owner_id: string };
+				Args: { p_months?: number; p_owner_id: string; p_today?: string };
 				Returns: Json;
 			};
 			get_owner_storage_limit_gb: {
@@ -3368,9 +3716,12 @@ export type Database = {
 			get_owner_storage_usage: { Args: { p_owner: string }; Returns: number };
 			get_property_performance_analytics: {
 				Args: {
+					p_after_property_id?: string;
+					p_keyset?: boolean;
 					p_limit?: number;
 					p_property_id?: string;
 					p_timeframe?: string;
+					p_today?: string;
 					p_user_id: string;
 				};
 				Returns: {
@@ -3404,7 +3755,7 @@ export type Database = {
 				}[];
 			};
 			get_revenue_trends_optimized: {
-				Args: { p_months?: number; p_user_id: string };
+				Args: { p_months?: number; p_today?: string; p_user_id: string };
 				Returns: Json;
 			};
 			get_slow_rls_queries: {
@@ -3418,7 +3769,7 @@ export type Database = {
 				}[];
 			};
 			get_storage_usage_summary: {
-				Args: never;
+				Args: Record<PropertyKey, never>;
 				Returns: {
 					limit_gb: number;
 					used_bytes: number;
@@ -3489,17 +3840,32 @@ export type Database = {
 					user_id: string;
 				}[];
 			};
-			health_check: { Args: never; Returns: Json };
+			health_check: { Args: Record<PropertyKey, never>; Returns: Json };
 			histogram: {
 				Args: { _bucket: number; _quryid: number };
 				Returns: Record<string, unknown>[];
 			};
-			invoke_send_lease_reminders: { Args: never; Returns: undefined };
-			invoke_trial_lifecycle: { Args: never; Returns: undefined };
-			is_admin: { Args: never; Returns: boolean };
+			invoke_send_lease_reminders: {
+				Args: Record<PropertyKey, never>;
+				Returns: undefined;
+			};
+			invoke_storage_cleanup: {
+				Args: Record<PropertyKey, never>;
+				Returns: undefined;
+			};
+			invoke_trial_lifecycle: {
+				Args: Record<PropertyKey, never>;
+				Returns: undefined;
+			};
+			is_admin: { Args: Record<PropertyKey, never>; Returns: boolean };
 			is_notification_suppressed: {
 				Args: { p_email: string };
 				Returns: boolean;
+			};
+			js_trim: { Args: { p_value: string }; Returns: string };
+			lease_activity_unit_label: {
+				Args: { p_unit_id: string };
+				Returns: string;
 			};
 			link_stripe_customer_to_user: {
 				Args: { p_email: string; p_stripe_customer_id: string };
@@ -3537,20 +3903,50 @@ export type Database = {
 					used: number;
 				}[];
 			};
-			owner_can_write: { Args: never; Returns: boolean };
+			occupy_units_for_started_leases: {
+				Args: Record<PropertyKey, never>;
+				Returns: undefined;
+			};
+			owner_can_write: { Args: Record<PropertyKey, never>; Returns: boolean };
+			owner_local_day: { Args: { p_today: string }; Returns: string };
+			owner_plan_admits: { Args: { p_user_id: string }; Returns: boolean };
 			pg_stat_monitor_internal: {
 				Args: { showtext: boolean };
 				Returns: Record<string, unknown>[];
 			};
-			pg_stat_monitor_reset: { Args: never; Returns: undefined };
-			pg_stat_monitor_version: { Args: never; Returns: string };
-			pgsm_create_11_view: { Args: never; Returns: number };
-			pgsm_create_13_view: { Args: never; Returns: number };
-			pgsm_create_14_view: { Args: never; Returns: number };
-			pgsm_create_15_view: { Args: never; Returns: number };
-			pgsm_create_17_view: { Args: never; Returns: number };
-			pgsm_create_view: { Args: never; Returns: number };
-			process_account_deletions: { Args: never; Returns: undefined };
+			pg_stat_monitor_reset: {
+				Args: Record<PropertyKey, never>;
+				Returns: undefined;
+			};
+			pg_stat_monitor_version: {
+				Args: Record<PropertyKey, never>;
+				Returns: string;
+			};
+			pgsm_create_11_view: {
+				Args: Record<PropertyKey, never>;
+				Returns: number;
+			};
+			pgsm_create_13_view: {
+				Args: Record<PropertyKey, never>;
+				Returns: number;
+			};
+			pgsm_create_14_view: {
+				Args: Record<PropertyKey, never>;
+				Returns: number;
+			};
+			pgsm_create_15_view: {
+				Args: Record<PropertyKey, never>;
+				Returns: number;
+			};
+			pgsm_create_17_view: {
+				Args: Record<PropertyKey, never>;
+				Returns: number;
+			};
+			pgsm_create_view: { Args: Record<PropertyKey, never>; Returns: number };
+			process_account_deletions: {
+				Args: Record<PropertyKey, never>;
+				Returns: undefined;
+			};
 			process_subscription_status_change: {
 				Args: {
 					p_new_status: string;
@@ -3559,8 +3955,11 @@ export type Database = {
 				};
 				Returns: undefined;
 			};
-			queue_lease_reminders: { Args: never; Returns: undefined };
-			range: { Args: never; Returns: string[] };
+			queue_lease_reminders: {
+				Args: Record<PropertyKey, never>;
+				Returns: undefined;
+			};
+			range: { Args: Record<PropertyKey, never>; Returns: string[] };
 			reassign_document_category: {
 				Args: { p_from_id: string; p_to_id: string };
 				Returns: undefined;
@@ -3603,14 +4002,41 @@ export type Database = {
 					received_date: string;
 				}[];
 			};
+			rent_ledger_receipts_of_properties: {
+				Args: {
+					p_from: string;
+					p_owner_id: string;
+					p_property_ids: string[];
+					p_to: string;
+				};
+				Returns: {
+					amount: number;
+					charge_id: string;
+					lease_id: string;
+					property_id: string;
+					received_date: string;
+				}[];
+			};
 			reorder_document_categories: {
 				Args: { p_orders: Json };
 				Returns: undefined;
 			};
-			request_account_deletion: { Args: never; Returns: undefined };
-			require_stripe_schema: { Args: never; Returns: boolean };
-			reverse_charge: { Args: { p_charge_id: string }; Returns: undefined };
-			reverse_receipt: { Args: { p_receipt_id: string }; Returns: undefined };
+			request_account_deletion: {
+				Args: Record<PropertyKey, never>;
+				Returns: undefined;
+			};
+			require_stripe_schema: {
+				Args: Record<PropertyKey, never>;
+				Returns: boolean;
+			};
+			reverse_charge: {
+				Args: { p_charge_id: string; p_today?: string };
+				Returns: undefined;
+			};
+			reverse_receipt: {
+				Args: { p_receipt_id: string; p_today?: string };
+				Returns: undefined;
+			};
 			revoke_application_link: {
 				Args: { p_link_id: string };
 				Returns: undefined;
@@ -3681,6 +4107,10 @@ export type Database = {
 					p_status: string;
 				};
 				Returns: undefined;
+			};
+			settle_storage_object_deletions: {
+				Args: { p_done: number[]; p_error: string; p_failed: number[] };
+				Returns: number;
 			};
 			sign_lease_with_token: {
 				Args: {

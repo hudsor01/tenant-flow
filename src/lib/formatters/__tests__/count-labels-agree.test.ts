@@ -80,6 +80,26 @@ const CHOICE = /[=!]== ?1\b|> ?1\b/;
 /** Reviewed sites: the file, the counted expression, and why it is no defect. */
 const REVIEWED: readonly { file: string; expr: RegExp; reason: string }[] = [
 	{
+		file: "src/components/dashboard/expiring-leases-widget.tsx",
+		expr: /^EXPIRING_LEASE_WINDOW_DAYS$/,
+		reason: "the ending-soon window, a constant of 60 days",
+	},
+	{
+		file: "src/components/dashboard/needs-attention-card.tsx",
+		expr: /^EXPIRING_LEASE_WINDOW_DAYS$/,
+		reason: "the ending-soon window, a constant of 60 days",
+	},
+	{
+		file: "src/app/(owner)/reports/generate/components/report-types.ts",
+		expr: /^EXPIRING_LEASE_WINDOW_DAYS$/,
+		reason: "the ending-soon window, a constant of 60 days",
+	},
+	{
+		file: "src/lib/reports/report-data.ts",
+		expr: /^EXPIRING_LEASE_WINDOW_DAYS$/,
+		reason: "the ending-soon window, a constant of 60 days",
+	},
+	{
 		file: "src/app/blog/[slug]/page.tsx",
 		expr: /^MAX_ATTEMPTS$/,
 		reason: "a server error message; the constant is 3 there",

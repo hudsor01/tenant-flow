@@ -8,14 +8,20 @@ import {
 	CreditCard,
 	DollarSign,
 } from "lucide-react";
-import { DocumentsSection } from "#components/documents/documents-section";
+import { useRef } from "react";
+import {
+	DocumentsSection,
+	type DocumentsSectionHandle,
+} from "#components/documents/documents-section";
 import { LedgerTab } from "#components/ledger/ledger-tab";
+import { DeletedRecord } from "#components/shared/deleted-record";
 import { Card, CardContent } from "#components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "#components/ui/tabs";
 import {
 	type LeaseDetailRow,
 	leaseQueries,
 } from "#hooks/api/query-keys/lease-keys";
+import { rentLedgerQueries } from "#hooks/api/query-keys/rent-ledger-keys";
 import { useCancelSignatureRequestMutation } from "#hooks/api/use-lease-signature-mutations";
 import { formatCount } from "#lib/formatters/count";
 import { getOrdinalSuffix } from "#lib/formatters/date";
@@ -54,7 +60,21 @@ export function LeaseDetails({ id }: LeaseDetailsProps) {
 		isError,
 		error,
 	} = useQuery(leaseQueries.detail(id));
+	// The Timeline tab's other two sources, fetched alongside the detail so the
+	// tab opens without a second wait: the lease's lifecycle activity rows and
+	// its ledger entries.
+	const history = useQuery(leaseQueries.history(id));
+	// The factory's own gate (a UUID id) plus the lease being tracked: an
+	// untracked lease has no ledger, so its RPC is skipped. The Ledger tab reads
+	// the same key, so whichever tab loads first fills the other's cache.
+	const isTracked = lease?.ledger_start_date != null;
+	const ledgerOptions = rentLedgerQueries.entries(id);
+	const ledgerEnabled = isTracked && ledgerOptions.enabled === true;
+	const ledger = useQuery({ ...ledgerOptions, enabled: ledgerEnabled });
+
 	const cancelSignature = useCancelSignatureRequestMutation();
+	// The header's "Upload signed copy" opens this page's Documents picker.
+	const documentsRef = useRef<DocumentsSectionHandle>(null);
 
 	if (isLoading) {
 		return <LeaseDetailsSkeleton />;
@@ -87,11 +107,19 @@ export function LeaseDetails({ id }: LeaseDetailsProps) {
 		);
 	}
 
+	if (lease.lease_status === "inactive") {
+		return <DeletedRecord noun="lease" listHref="/leases" listLabel="Leases" />;
+	}
+
 	const handleCancelSignature = async () => {
 		await cancelSignature.mutateAsync(lease.id);
 	};
 
-	const timelineEvents = generateTimelineEvents(lease);
+	const timeline = generateTimelineEvents(
+		lease,
+		ledger.data ?? [],
+		history.data ?? [],
+	);
 	// The tenant and the unit come from the lease's own embeds. The tenant and
 	// unit lists hold only the 50 newest non-inactive rows, so a lease on an
 	// owner's 51st tenant or unit, or a deleted one, found neither there: no
@@ -109,6 +137,7 @@ export function LeaseDetails({ id }: LeaseDetailsProps) {
 				propertyAddress={propertyAddress(unit)}
 				onCancelSignature={handleCancelSignature}
 				isCancelling={cancelSignature.isPending}
+				onUploadSignedCopy={() => documentsRef.current?.openFilePicker()}
 			/>
 
 			{/* Main content grid. Its columns step on the page's own width, not
@@ -201,14 +230,22 @@ export function LeaseDetails({ id }: LeaseDetailsProps) {
 							{/* No ledger_start_date means the owner has not started tracking
 							    this lease, so the tab shows its empty state instead of an
 							    all-zero ledger (D-04). */}
-							<LedgerTab
-								leaseId={lease.id}
-								isTracked={lease.ledger_start_date != null}
-							/>
+							<LedgerTab leaseId={lease.id} isTracked={isTracked} />
 						</TabsContent>
 
 						<TabsContent value="timeline" className="mt-4">
-							<LeaseTimelineTab events={timelineEvents} />
+							<LeaseTimelineTab
+								events={timeline.events}
+								ledgerCapped={timeline.ledgerCapped}
+								isLoading={
+									// isLoading, not isPending: a disabled or paused query
+									// stays pending, and the tab would never leave its
+									// skeleton.
+									history.isLoading || (ledgerEnabled && ledger.isLoading)
+								}
+								historyError={history.isError}
+								ledgerError={ledgerEnabled && ledger.isError}
+							/>
 						</TabsContent>
 
 						<TabsContent value="terms" className="mt-4">
@@ -221,7 +258,13 @@ export function LeaseDetails({ id }: LeaseDetailsProps) {
 				<LeaseSidebar lease={lease} unit={unit} />
 			</div>
 
-			<DocumentsSection entityType="lease" entityId={lease.id} />
+			{/* Filed as Lease by default: the signed copy is the usual upload. */}
+			<DocumentsSection
+				ref={documentsRef}
+				entityType="lease"
+				entityId={lease.id}
+				defaultCategory="lease"
+			/>
 		</div>
 	);
 }

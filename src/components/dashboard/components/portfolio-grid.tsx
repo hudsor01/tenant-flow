@@ -22,7 +22,13 @@ export function PortfolioGrid({ data }: PortfolioGridProps) {
 						<div>
 							<div className="text-muted-foreground text-xs">Units</div>
 							<div className="tabular-nums">
-								{row.units.occupied}/{row.units.total}
+								{/* No units: the dash, hidden from screen readers, as the
+								    card's badge already says "No units". */}
+								{row.units.total === 0 ? (
+									<span aria-hidden="true">—</span>
+								) : (
+									`${row.units.occupied}/${row.units.total}`
+								)}
 							</div>
 						</div>
 						<div>
@@ -38,9 +44,13 @@ export function PortfolioGrid({ data }: PortfolioGridProps) {
 						</div>
 						<div>
 							<div className="text-muted-foreground text-xs">Maintenance</div>
+							{/* The warning tone the table's Maintenance cell uses: open
+							    requests need a look, they are not an error. */}
 							<div
 								className={
-									row.maintenanceOpen > 0 ? "text-destructive-text" : ""
+									row.maintenanceOpen > 0
+										? "font-medium tabular-nums text-warning-text"
+										: ""
 								}
 							>
 								{row.maintenanceOpen > 0 ? (

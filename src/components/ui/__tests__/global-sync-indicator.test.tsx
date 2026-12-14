@@ -18,18 +18,21 @@ import {
 	render,
 	screen,
 	waitFor,
+	within,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { GlobalSyncIndicator } from "#components/ui/global-sync-indicator";
 import { TooltipProvider } from "#components/ui/tooltip";
 
-const { mockPending } = vi.hoisted(() => ({
+const { mockPending, mockFailed } = vi.hoisted(() => ({
 	mockPending: vi.fn(),
+	mockFailed: vi.fn(),
 }));
 
 vi.mock("#hooks/api/use-pending-mutations", () => ({
 	usePendingMutations: () => mockPending(),
+	useLastMutationFailed: () => mockFailed(),
 }));
 
 const SAVED = { isPending: false, count: 0, operations: [] };
@@ -44,6 +47,7 @@ function renderIndicator(compact = false) {
 
 beforeEach(() => {
 	mockPending.mockReturnValue(SAVED);
+	mockFailed.mockReturnValue(false);
 });
 
 describe("GlobalSyncIndicator", () => {
@@ -149,4 +153,36 @@ describe("GlobalSyncIndicator", () => {
 			expect(document.activeElement).toBe(trigger);
 		},
 	);
+
+	it("says 'Not saved' after a failed change, never 'Saved'", async () => {
+		mockFailed.mockReturnValue(true);
+		renderIndicator(true);
+
+		const trigger = screen.getByRole("button", {
+			name: "Sync status: Not saved",
+		});
+		// The failure shows its text even in compact mode.
+		expect(within(trigger).getByText("Not saved").className).not.toContain(
+			"sr-only",
+		);
+		expect(screen.getByRole("status")).toHaveTextContent("Not saved");
+		await userEvent.tab();
+		expect(await screen.findByRole("tooltip")).toHaveTextContent(
+			"Your last change didn't save. Try it again.",
+		);
+	});
+
+	it("reports a pending save over an earlier failure", () => {
+		mockFailed.mockReturnValue(true);
+		mockPending.mockReturnValue({
+			isPending: true,
+			count: 1,
+			operations: ["Updating lease"],
+		});
+		renderIndicator(true);
+
+		expect(
+			screen.getByRole("button", { name: "Sync status: Syncing..." }),
+		).toBeInTheDocument();
+	});
 });

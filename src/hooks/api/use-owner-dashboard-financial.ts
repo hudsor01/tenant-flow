@@ -12,12 +12,14 @@
  */
 
 import { queryOptions, useQuery } from "@tanstack/react-query";
+import { useLocalToday } from "#hooks/use-local-today";
 import { QUERY_CACHE_TIMES } from "#lib/constants/query-config";
 import { DiagnosticError } from "#lib/diagnostic-error";
 import { handlePostgrestError } from "#lib/postgrest-error-handler";
 import { jsonArray, jsonObject } from "#lib/rpc-shape";
 import { createClient } from "#lib/supabase/client";
 import { getCachedUser } from "#lib/supabase/get-cached-user";
+import { mapExpenseMonthlyTotals } from "./query-keys/expense-mappers";
 import { ownerDashboardKeys } from "./query-keys/owner-dashboard-keys";
 
 export interface FinancialChartDatum {
@@ -80,12 +82,6 @@ export function mapCollectionRateRow(
 	};
 }
 
-/** `YYYY-MM` cache bucket for the month the RPC resolves server-side. */
-function currentMonthKey(): string {
-	const now = new Date();
-	return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
-}
-
 export type FinancialTimeRange = "3m" | "6m" | "1y";
 
 // Actual return shape of public.get_revenue_trends_optimized after the
@@ -103,28 +99,6 @@ interface RevenueTrendRow {
 	outstanding: number;
 }
 
-// One per-month expense bucket from `public.get_expense_summary`. The RPC's
-// generated type is `Returns: Json`, so validate the shape at the boundary
-// (typed mapper — never `as unknown as`, per CLAUDE.md #8). Mirrors the
-// canonical `monthly_totals` mapping in `financial-keys.ts#expenseSummary`.
-interface ExpenseMonthlyTotal {
-	month: string;
-	amount: number;
-}
-
-function mapExpenseMonthlyTotals(data: unknown): ExpenseMonthlyTotal[] {
-	const summary = data as Record<string, unknown> | null;
-	const rows = (summary?.monthly_totals ?? []) as Array<
-		Record<string, unknown>
-	>;
-	// `monthly_totals` is the per-bucket series; `total_amount` is a period
-	// scalar and must NOT be used to key months.
-	return rows.map((row) => ({
-		month: String(row.month ?? ""),
-		amount: Number(row.amount ?? 0),
-	}));
-}
-
 // Month windows only. The old `7d`/`30d` toggles both mapped to 1 → the chart
 // collapsed to a single partial-month bucket (the schema has no day-level
 // revenue: revenue = monthly expected MRR via get_revenue_trends_optimized).
@@ -136,14 +110,20 @@ const timeRangeToMonths: Record<FinancialTimeRange, number> = {
 };
 
 const dashboardFinancialQueries = {
-	chartData: (timeRange: FinancialTimeRange = "6m") => {
+	/**
+	 * `today` is the owner's local day (`YYYY-MM-DD`, useLocalToday). The year
+	 * comes from it rather than a render-time `new Date()`, and both RPCs
+	 * resolve their month windows from it as `p_today`.
+	 */
+	chartData: (timeRange: FinancialTimeRange, today: string) => {
 		const months = timeRangeToMonths[timeRange] ?? 6;
-		const currentYear = new Date().getFullYear();
+		const currentYear = Number(today.slice(0, 4));
 		return queryOptions({
 			queryKey: ownerDashboardKeys.financial.chartData(
 				currentYear,
 				timeRange,
 				months,
+				today,
 			),
 			queryFn: async (): Promise<FinancialChartDatum[]> => {
 				const supabase = createClient();
@@ -157,8 +137,12 @@ const dashboardFinancialQueries = {
 					supabase.rpc("get_revenue_trends_optimized", {
 						p_user_id: user.id,
 						p_months: 12,
+						p_today: today,
 					}),
-					supabase.rpc("get_expense_summary", { p_user_id: user.id }),
+					supabase.rpc("get_expense_summary", {
+						p_user_id: user.id,
+						p_today: today,
+					}),
 				]);
 				if (revenueResult.error)
 					handlePostgrestError(revenueResult.error, "analytics");
@@ -201,12 +185,13 @@ const dashboardFinancialQueries = {
 
 	/**
 	 * Current-month collection rate straight from ledger actuals (LEDGER-08,
-	 * D-08). `p_month` is omitted so SQL resolves the current month itself; the
-	 * `YYYY-MM` key is only a cache bucket.
+	 * D-08). `today` is the owner's local day: `p_month` is omitted and the RPC
+	 * derives the owner's month from `p_today`, which is also the cache key, so
+	 * the key and the figure never disagree on the month.
 	 */
-	collectionRate: () =>
+	collectionRate: (today: string) =>
 		queryOptions({
-			queryKey: ownerDashboardKeys.financial.collectionRate(currentMonthKey()),
+			queryKey: ownerDashboardKeys.financial.collectionRate(today),
 			queryFn: async (): Promise<CollectionRateSummary> => {
 				const supabase = createClient();
 				const user = await getCachedUser();
@@ -214,6 +199,7 @@ const dashboardFinancialQueries = {
 
 				const { data, error } = await supabase.rpc("get_collection_rate", {
 					p_user_id: user.id,
+					p_today: today,
 				});
 				if (error) handlePostgrestError(error, "collection rate");
 
@@ -232,14 +218,16 @@ const dashboardFinancialQueries = {
  * actual expenses instead of placeholders.
  */
 export function useFinancialChartData(timeRange: FinancialTimeRange = "6m") {
-	return useQuery(dashboardFinancialQueries.chartData(timeRange));
+	const today = useLocalToday();
+	return useQuery(dashboardFinancialQueries.chartData(timeRange, today));
 }
 
 /**
- * Collection rate (collected ÷ scheduled) for the current month, from ledger
- * receipts. An owner with no ledger data gets an honest zero — the RPC returns
+ * Collection rate (collected ÷ scheduled) for the owner's current month, from
+ * ledger receipts. An owner with no ledger data gets an honest zero — the RPC returns
  * `rate = 0` when nothing is scheduled rather than inventing a number (D-08).
  */
 export function useCollectionRate() {
-	return useQuery(dashboardFinancialQueries.collectionRate());
+	const today = useLocalToday();
+	return useQuery(dashboardFinancialQueries.collectionRate(today));
 }

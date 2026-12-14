@@ -99,7 +99,8 @@ export function AccountDataSection() {
 					    rent ledger, inspections, vendors or applications (Part 8i). */}
 					<p className="text-sm text-muted-foreground mb-4">
 						Download your profile, properties, units, tenants, leases,
-						maintenance requests, expenses and document list as a JSON file.
+						maintenance requests, expenses, recurring expenses and document list
+						as a JSON file.
 					</p>
 					<button
 						onClick={() => exportData.mutate()}

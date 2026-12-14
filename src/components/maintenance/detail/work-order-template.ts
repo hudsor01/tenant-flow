@@ -1,10 +1,32 @@
 import { formatDate } from "#lib/formatters/date";
+import { formatCurrency } from "#lib/utils/currency";
 import type { MaintenanceRequest } from "#types/core";
+import type { ExpenseLine } from "./maintenance-utils";
 
 interface WorkOrderExpense {
-	vendor_name: string;
-	amount: string;
 	expense_date: string;
+	category: string;
+	payee: string;
+	description: string;
+	amount: string;
+}
+
+/**
+ * A request's expense lines (`expenseLines`) as the work order prints them:
+ * a missing payee as the Expenses card words it, a missing description as a
+ * dash, the amount in dollars (66.4-22 review cycles 28 and 32: the category
+ * and then the description were left out).
+ */
+export function workOrderExpenses(
+	lines: readonly ExpenseLine[],
+): WorkOrderExpense[] {
+	return lines.map((line) => ({
+		expense_date: line.date,
+		category: line.category,
+		payee: line.vendor ?? "No payee recorded",
+		description: line.description ?? "—",
+		amount: formatCurrency(line.amount),
+	}));
 }
 
 /** The request's assigned vendor and how to reach them; null with none. */
@@ -49,7 +71,9 @@ export function buildWorkOrderHtml(input: WorkOrderInput): string {
 		.map(
 			(e) => `<tr>
   <td>${escapeHtml(formatDate(e.expense_date, { style: "long", fallback: "—" }))}</td>
-  <td>${escapeHtml(e.vendor_name)}</td>
+  <td>${escapeHtml(e.category)}</td>
+  <td>${escapeHtml(e.payee)}</td>
+  <td>${escapeHtml(e.description)}</td>
   <td style="text-align:right;">${escapeHtml(e.amount)}</td>
 </tr>`,
 		)
@@ -136,12 +160,12 @@ export function buildWorkOrderHtml(input: WorkOrderInput): string {
 			? `<div class="section-title">Expenses</div>
   <table>
     <thead>
-      <tr><th>Date</th><th>Vendor</th><th style="text-align:right;">Amount</th></tr>
+      <tr><th>Date</th><th>Category</th><th>Payee</th><th>Description</th><th style="text-align:right;">Amount</th></tr>
     </thead>
     <tbody>${expenseRows}</tbody>
     <tfoot>
       <tr>
-        <td colspan="2">Total</td>
+        <td colspan="4">Total</td>
         <td style="text-align:right;">${escapeHtml(totalExpenses)}</td>
       </tr>
     </tfoot>

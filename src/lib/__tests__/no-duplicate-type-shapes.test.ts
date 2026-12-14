@@ -19,7 +19,7 @@
  * `src/types`, is a duplicate. `RATCHET` holds the older ones, each as its
  * declarations (`Name@path`), as they stood when the scan landed: one was
  * identical at d9c7329f0, and two pair records of different things that
- * happen to share their fields (a year-end vendor total with a maintenance
+ * happen to share their fields (a year-end category total with a maintenance
  * cost line, a financial metric with an unread export). A group may leave it
  * or lose a declaration, and nothing may join it.
  */

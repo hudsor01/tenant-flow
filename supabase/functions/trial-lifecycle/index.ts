@@ -8,10 +8,14 @@
 //
 // Machine-invoked (verify_jwt=false): pg_cron calls `invoke_trial_lifecycle()`
 // hourly, which POSTs here with `Bearer <app_config trial_lifecycle.secret>`.
-// The secret is generated in the database and compared here against the same
-// row, read with the service-role client, so it is never an Edge secret and
-// never leaves Postgres except in this one request. While app_config
-// `trial_lifecycle.enabled` != 'true' the function sends nothing.
+// The function holds the same value as its TRIAL_LIFECYCLE_INVOKE_SECRET
+// secret and checks the header against it, in constant time, before it
+// creates a client, as storage-cleanup and send-lease-reminders do (issue
+// #1158: it read the secret from app_config, so any `Bearer x` cost a
+// service-role query). The two copies change together; while they differ
+// every run is a 401. An unset secret fails validateEnv (500) and admits
+// nobody. While app_config `trial_lifecycle.enabled` != 'true' the function
+// sends nothing.
 //
 // Exactly once: before sending, a row is claimed in `trial_lifecycle_emails`
 // (unique on owner + kind); the send carries that row's id as Resend's
@@ -193,10 +197,30 @@ export async function handleRequest(
 	const optionsResponse = handleCorsOptions(req);
 	if (optionsResponse) return optionsResponse;
 
+	// 1. Machine-caller auth, first. A header that is not `Bearer <token>` is
+	//    refused before the environment is read.
+	const authHeader = req.headers.get("Authorization") ?? "";
+	if (!/^Bearer \S/.test(authHeader)) {
+		return json(req, 401, { error: "unauthorized" });
+	}
+
 	try {
 		const env = validateEnv({
-			required: ["SUPABASE_URL", "NEXT_PUBLIC_APP_URL", "RESEND_API_KEY"],
+			required: [
+				"SUPABASE_URL",
+				"NEXT_PUBLIC_APP_URL",
+				"RESEND_API_KEY",
+				"TRIAL_LIFECYCLE_INVOKE_SECRET",
+			],
 		});
+		//    Then a constant-time compare against the function's secret,
+		//    before any client exists. A blank one admits nobody: its header
+		//    (`Bearer ` and spaces) fails the shape check above.
+		const expected = `Bearer ${env["TRIAL_LIFECYCLE_INVOKE_SECRET"]}`;
+		if (!timingSafeEqualStr(authHeader, expected)) {
+			return json(req, 401, { error: "unauthorized" });
+		}
+
 		const dbKey =
 			Deno.env.get("SUPABASE_SECRET_KEY") ??
 			Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
@@ -210,14 +234,6 @@ export async function handleRequest(
 			env["SUPABASE_URL"],
 			dbKey,
 		);
-
-		// 1. Machine-caller auth, first: constant-time compare against the
-		//    database's secret. An unset secret admits nobody.
-		const secret = await readConfig(supabase, "trial_lifecycle.secret");
-		const authHeader = req.headers.get("Authorization") ?? "";
-		if (!secret || !timingSafeEqualStr(authHeader, `Bearer ${secret}`)) {
-			return json(req, 401, { error: "unauthorized" });
-		}
 
 		// 2. Kill switch: nothing is read or sent until it is 'true'.
 		if ((await readConfig(supabase, "trial_lifecycle.enabled")) !== "true") {

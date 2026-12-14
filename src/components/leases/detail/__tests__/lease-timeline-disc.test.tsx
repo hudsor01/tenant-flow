@@ -10,9 +10,14 @@
  * the nine discs in both themes (Chrome, compiled CSS: 1.36-1.46:1 against the
  * rest of the disc). Each disc is now an opaque `bg-card` circle with the tint
  * on a layer inside it.
+ *
+ * Each row prints its absolute local time in a `<time dateTime>` (FIX-02): only
+ * the oldest row printed one, through formatDate's UTC defaults, and a row
+ * named its actor ("by Owner") though every title already does.
  */
-import { render } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
+import { formatTimelineTime } from "#lib/formatters/timeline-time";
 import { loadProjectDesignSystem } from "#test/utils/tailwind-engine";
 import type { LeaseTimelineEvent } from "../lease-detail-utils";
 import { LeaseTimelineTab } from "../lease-timeline-tab";
@@ -25,8 +30,18 @@ const TYPES: LeaseTimelineEvent["type"][] = [
 	"activated",
 	"renewed",
 	"terminated",
-	"ended",
 	"expired",
+	"ended",
+	"signature_cancelled",
+	"end_date_changed",
+	"status_changed",
+	"ledger_started",
+	"payment_received",
+	"payment_reversed",
+	"charge_reversed",
+	"late_fee",
+	"credit",
+	"manual_charge",
 ];
 
 /** The background colors the compiled classes of `element` set. */
@@ -63,4 +78,46 @@ describe("the lease timeline's event discs", () => {
 			expect((await backgrounds(layer as Element)).length).toBe(1);
 		}
 	}, 30_000);
+});
+
+describe("the lease timeline's rows", () => {
+	it("print every event's absolute time in a time element, and no actor line", () => {
+		const events: LeaseTimelineEvent[] = [
+			{
+				id: "tenant_signed",
+				type: "tenant_signed",
+				title: "Tenant Signed",
+				description: "Lease signed by tenant",
+				timestamp: new Date(2026, 10, 29, 22, 0).toISOString(),
+			},
+			{
+				id: "owner_signed",
+				type: "owner_signed",
+				title: "Owner Signed",
+				description: "Lease signed by property owner",
+				timestamp: new Date(2026, 10, 28, 9, 30).toISOString(),
+			},
+			{
+				id: "expired",
+				type: "expired",
+				title: "Lease Expired",
+				description: "",
+				timestamp: "2026-11-01",
+			},
+		];
+		const { container } = render(<LeaseTimelineTab events={events} />);
+		const times = [...container.querySelectorAll("time")];
+		expect(times.map((time) => time.getAttribute("dateTime"))).toEqual(
+			events.map((event) => event.timestamp),
+		);
+		expect(times.map((time) => time.textContent)).toEqual(
+			events.map((event) => formatTimelineTime(event.timestamp)),
+		);
+		expect(screen.getByText("Nov 1, 2026").tagName).toBe("TIME");
+		expect(container.textContent).not.toMatch(/by (Owner|Tenant)/);
+		// An empty description renders no line of its own.
+		expect(container.querySelectorAll("p")).toHaveLength(
+			events.length + events.filter((event) => event.description).length,
+		);
+	});
 });

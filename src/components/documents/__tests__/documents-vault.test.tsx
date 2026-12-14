@@ -12,7 +12,10 @@ import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { documentSearchQueries } from "#hooks/api/query-keys/document-search-keys";
 import { expectConsole } from "#test/utils/expect-console";
 import { expectNavigation } from "#test/utils/expect-navigation";
-import { DocumentsVaultClient } from "../documents-vault.client";
+import {
+	DocumentsVaultClient,
+	documentsZipFilename,
+} from "../documents-vault.client";
 
 const mockUseQuery = vi.fn();
 const mockSetQueryParam = vi.fn();
@@ -219,6 +222,7 @@ describe("DocumentsVaultClient", () => {
 		expect(subtitle).toHaveTextContent(/tenant/i);
 		expect(subtitle).toHaveTextContent(/maintenance request/i);
 		expect(subtitle).toHaveTextContent(/inspection/i);
+		expect(subtitle).toHaveTextContent(/expense/i);
 	});
 
 	it("renders skeletons during loading", () => {
@@ -412,6 +416,29 @@ describe("DocumentsVaultClient", () => {
 		});
 		renderVault();
 		expect(mockSetPageParam).not.toHaveBeenCalled();
+	});
+
+	it("offers Expense in the entity filter and passes it to the search (S10)", () => {
+		entityParamValue = "expense";
+		mockUseQuery.mockReturnValue({
+			data: { rows: [], totalCount: 0, page: 0, pageSize: 50 },
+			isLoading: false,
+			isFetching: false,
+			isError: false,
+		});
+		const listSpy = vi.spyOn(documentSearchQueries, "list");
+		try {
+			renderVault();
+			expect(screen.getByLabelText(/filter by entity type/i)).toHaveTextContent(
+				"Expense",
+			);
+			const params = listSpy.mock.calls.at(-1)?.[0] as
+				| { entityType?: unknown }
+				| undefined;
+			expect(params?.entityType).toBe("expense");
+		} finally {
+			listSpy.mockRestore();
+		}
 	});
 
 	it('treats an unknown URL entity filter as "All types" (H2 guard)', () => {
@@ -714,6 +741,16 @@ describe("DocumentsVaultClient", () => {
 
 	// Phase 64: bulk download as zip
 	describe("bulk download (Phase 64)", () => {
+		// 66.3.1: 23:30 CST on Dec 1 is already Dec 2 in UTC; the file is named
+		// on the owner's day.
+		it("names the zip on the owner's local day", () => {
+			const lateEvening = new Date(2026, 11, 1, 23, 30);
+			expect(lateEvening.toISOString().slice(0, 10)).toBe("2026-12-02");
+			expect(documentsZipFilename(lateEvening)).toBe(
+				"tenantflow-documents-2026-12-01.zip",
+			);
+		});
+
 		const originalFetch = global.fetch;
 
 		beforeEach(() => {

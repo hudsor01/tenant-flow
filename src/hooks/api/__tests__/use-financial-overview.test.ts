@@ -8,7 +8,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { createElement } from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useExpenseSummary } from "../use-financials";
 
 // Mock Supabase client using vi.hoisted() to avoid initialization errors
@@ -30,15 +30,16 @@ vi.mock("#lib/supabase/get-cached-user", () => ({
 	getCachedUser: mockGetCachedUser,
 }));
 
-function createWrapper() {
-	const queryClient = new QueryClient({
+function createWrapper(
+	queryClient = new QueryClient({
 		defaultOptions: {
 			queries: {
 				retry: false,
 				gcTime: 0,
 			},
 		},
-	});
+	}),
+) {
 	return function Wrapper({ children }: { children: ReactNode }) {
 		return createElement(
 			QueryClientProvider,
@@ -52,13 +53,45 @@ describe("useExpenseSummary", () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
 		mockGetCachedUser.mockResolvedValue({ id: "user-1" });
+		// 23:30 CST on Dec 1 is Dec 2 in UTC: the owner's year to date ends on
+		// their local day (the Phase 66.3 Reports -> Expenses failure).
+		vi.useFakeTimers({ toFake: ["Date"] });
+		vi.setSystemTime(new Date(2026, 11, 1, 23, 30));
+	});
+
+	afterEach(() => {
+		vi.useRealTimers();
+	});
+
+	it("reads the year to date on the owner's local day", async () => {
+		expect(new Date().toISOString().slice(0, 10)).toBe("2026-12-02");
+		mockRpc.mockResolvedValueOnce({ data: null, error: null });
+		const queryClient = new QueryClient({
+			defaultOptions: { queries: { retry: false } },
+		});
+		const { result } = renderHook(() => useExpenseSummary(), {
+			wrapper: createWrapper(queryClient),
+		});
+		await waitFor(() => {
+			expect(result.current.isSuccess).toBe(true);
+		});
+		const keys = queryClient
+			.getQueryCache()
+			.getAll()
+			.map((query) => query.queryKey);
+		expect(keys).toEqual([["financials", "expense-summary", "2026-12-01"]]);
+		queryClient.clear();
+		expect(mockRpc).toHaveBeenCalledWith(
+			"get_expense_summary",
+			expect.objectContaining({ p_user_id: "user-1", p_today: "2026-12-01" }),
+		);
 	});
 
 	it("fetches expense summary with category breakdown", async () => {
 		mockRpc.mockResolvedValueOnce({
 			data: {
 				categories: [
-					{ category: "maintenance", amount: 50000, percentage: 40 },
+					{ category: "repairs", amount: 50000, percentage: 40 },
 					{ category: "utilities", amount: 25000, percentage: 20 },
 					{ category: "insurance", amount: 25000, percentage: 20 },
 					{ category: "other", amount: 25000, percentage: 20 },
@@ -83,7 +116,12 @@ describe("useExpenseSummary", () => {
 			expect(result.current.isSuccess).toBe(true);
 		});
 
-		expect(result.current.data?.categories?.length).toBe(4);
+		expect(result.current.data?.categories?.map((c) => c.category)).toEqual([
+			"Repairs",
+			"Utilities",
+			"Insurance",
+			"Other",
+		]);
 		expect(result.current.data?.total_amount).toBe(125000);
 		// No prior period: the body before 20261110123120, whose change is no
 		// figure (production's is the literal null). The snake_case key is not

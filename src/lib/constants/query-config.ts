@@ -76,3 +76,15 @@ export const QUERY_CACHE_TIMES = {
 		gcTime: 10 * 60 * 1000, // 10 minutes
 	},
 } as const;
+
+/**
+ * `placeholderData` for a query keyed by one record (a property's units, a
+ * request's expenses): no placeholder, so another record's result never
+ * stands in while this one loads, as the app's default keepPreviousData
+ * would let it (66.4-22 review cycle 35: each reader undid it on its own).
+ * A function rather than `undefined`, which overrides the default the same
+ * way but widens the query's inferred data type.
+ */
+export function noPlaceholder(): undefined {
+	return undefined;
+}

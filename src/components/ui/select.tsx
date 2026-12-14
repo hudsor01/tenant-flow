@@ -9,9 +9,14 @@
  * - SelectTrigger data-[size=default]:h-11 and data-[size=sm]:h-11 instead of
  *   h-9 and h-8;
  * - SelectContent position defaults to popper instead of item-aligned;
- * - SelectTrigger children use [&>*]:line-clamp-1 [&>*]:flex
- *   [&>*]:items-center [&>*]:gap-2 instead of upstream
- *   *:data-[slot=select-value]:*;
+ * - SelectTrigger children use [&>*]:truncate instead of upstream
+ *   *:data-[slot=select-value]:line-clamp-1 / :flex / :items-center /
+ *   :gap-2 (66.4-22): `display: flex` replaced the `-webkit-box` the clamp
+ *   needs and left the text an anonymous flex item, out of text-overflow's
+ *   reach, so a value wider than the trigger was cut mid-word with no
+ *   ellipsis (/expenses' property filter: "QA Maple Court Apartment").
+ *   Each child is a flex item of the trigger, so it is blockified, and
+ *   truncate ends its overflowing line in an ellipsis;
  * - SelectGroup, SelectLabel and SelectSeparator (with their select-group,
  *   select-label and select-separator data-slots) removed;
  *   SelectScrollUpButton and SelectScrollDownButton stay as internal functions
@@ -74,7 +79,7 @@ function SelectTrigger({
 			data-slot="select-trigger"
 			data-size={size}
 			className={cn(
-				"select-trigger border-input data-[placeholder]:text-muted-foreground [&_svg:not([class*='text-'])]:text-muted-foreground focus-visible:border-ring focus-visible:ring-ring aria-invalid:ring-destructive-text aria-invalid:border-destructive dark:bg-input/30 dark:hover:bg-input/50 flex w-fit min-w-11 max-w-full items-center justify-between gap-2 rounded-md border bg-transparent px-3 py-2 text-sm whitespace-nowrap shadow-xs transition-[color,box-shadow] outline-none focus-visible:ring-[3px] disabled:cursor-not-allowed disabled:opacity-50 data-[size=default]:h-11 data-[size=sm]:h-11 [&>*]:line-clamp-1 [&>*]:flex [&>*]:items-center [&>*]:gap-2 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+				"select-trigger border-input data-[placeholder]:text-muted-foreground [&_svg:not([class*='text-'])]:text-muted-foreground focus-visible:border-ring focus-visible:ring-ring aria-invalid:ring-destructive-text aria-invalid:border-destructive dark:bg-input/30 dark:hover:bg-input/50 flex w-fit min-w-11 max-w-full items-center justify-between gap-2 rounded-md border bg-transparent px-3 py-2 text-sm whitespace-nowrap shadow-xs transition-[color,box-shadow] outline-none focus-visible:ring-[3px] disabled:cursor-not-allowed disabled:opacity-50 data-[size=default]:h-11 data-[size=sm]:h-11 [&>*]:truncate [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
 				className,
 			)}
 			{...props}

@@ -11,6 +11,7 @@ import {
 	HelpCircle,
 	Home,
 	Inbox,
+	Receipt,
 	Settings,
 	Users,
 	Wrench,
@@ -85,6 +86,9 @@ function AppShellFrame({
 	const signOutMutation = useSignOutMutation();
 	const router = useRouter();
 	const { data: properties } = usePropertyList({ limit: 6 });
+	// Loaded and empty: the owner has no property yet, so the dock drops the
+	// actions a property must exist for. While loading it keeps every action.
+	const noPropertiesYet = properties !== undefined && properties.length === 0;
 	const { data: tenantsResponse } = useTenantList(1, 6);
 
 	// Get user initials
@@ -128,6 +132,7 @@ function AppShellFrame({
 				// route that is reachable from the sidebar but not from Cmd+K.
 				{ label: "Applications", href: "/applications", icon: Inbox },
 				{ label: "Maintenance", href: "/maintenance", icon: Wrench },
+				{ label: "Expenses", href: "/expenses", icon: Receipt },
 				{ label: "Documents", href: "/documents", icon: FolderArchive },
 			],
 		},
@@ -179,7 +184,11 @@ function AppShellFrame({
 					href: "/reports/balance-sheet",
 					icon: FileText,
 				},
-				{ label: "Expenses", href: "/reports/expenses", icon: FileText },
+				{
+					label: "Expense Report",
+					href: "/reports/expenses",
+					icon: FileText,
+				},
 				{
 					label: "Tax Documents",
 					href: "/reports/tax-documents",
@@ -322,7 +331,7 @@ function AppShellFrame({
 
 			{/* Quick Actions Dock — hidden on form/create pages where it would
 			    overlap the primary submit button (Session 11 P2 #14). */}
-			{dockVisible && <QuickActionsDock />}
+			{dockVisible && <QuickActionsDock hasProperties={!noPropertiesYet} />}
 
 			{!onFormRoute && <FeedbackWidget />}
 

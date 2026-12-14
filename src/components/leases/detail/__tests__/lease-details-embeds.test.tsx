@@ -141,7 +141,7 @@ describe("the lease page reads its tenant and unit from the lease", () => {
 		expect(panel.getByText("Sam Lee")).toBeInTheDocument();
 		expect(panel.getByText("sam@example.com")).toBeInTheDocument();
 		expect(panel.getByText("Unit 4B")).toBeInTheDocument();
-		expect(panel.getByText("2 bed, 1 bath | 900 sq ft")).toBeInTheDocument();
+		expect(panel.getByText("2 beds, 1 bath | 900 sq ft")).toBeInTheDocument();
 	});
 
 	it("links the 51st unit from the sidebar", async () => {

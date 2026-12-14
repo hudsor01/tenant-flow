@@ -20,6 +20,9 @@
 //     table of their page's figures for the year asked for, in every format
 //     (`_shared/tax-year-reports.ts`; the Vitest `__tests__/tax-year-reports
 //     .test.ts` proves those rows equal the pages');
+//   - the owner's day: a valid `?today=` (one day behind the UTC day) names
+//     the file, dates the PDF, picks the default year and is the p_today of
+//     every owner-day RPC; a malformed one falls back to the UTC day;
 //   - the PDF prints money as the pages do ($61,200.00, right-aligned), never
 //     a bare number, and every XLSX money cell is a number with a currency
 //     number format, read back here ("$61,200.00" as Excel shows it).
@@ -33,6 +36,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { fakeSupabaseClient } from "./fake-supabase-client.ts";
 // @deno-types="../_shared/vendor/xlsx-0.20.3.d.ts"
 import * as XLSX from "../_shared/vendor/xlsx-0.20.3.mjs";
+import { expenseCategoryLabel } from "../_shared/expense-categories.ts";
 import {
 	buildFinancialAnalyticsTable,
 	FINANCIAL_ANALYTICS_HEADER,
@@ -42,14 +46,28 @@ import { tableToCsv } from "../_shared/report-csv.ts";
 import { XLSX_MONEY_FORMAT } from "../_shared/report-format.ts";
 import { sectionedReportHtml } from "../_shared/report-html.ts";
 import { XLSX_MIME_TYPE } from "../_shared/report-xlsx.ts";
+import type { RpcCall } from "../_shared/financial-analytics-report.ts";
 import {
 	buildTaxYearReport,
-	expenseVendorLabel,
+	propertyPerformancePageArgs,
 	propertyReportName,
 	TAX_DOCUMENTS_REPORT_TYPE,
 	taxYearReportCalls,
 	YEAR_END_REPORT_TYPE,
 } from "../_shared/tax-year-reports.ts";
+
+/**
+ * The calls a tax-year report makes, as the loader sends them: its
+ * get_property_performance_analytics call in one keyset page
+ * (`propertyPerformancePageArgs`, every fixture fits one).
+ */
+function pagedCalls(calls: readonly RpcCall[]): RpcCall[] {
+	return calls.map((call) =>
+		call.name === "get_property_performance_analytics"
+			? { ...call, args: propertyPerformancePageArgs(call.args, null) }
+			: call,
+	);
+}
 
 Deno.env.set("DENO_TEST_NO_SERVE", "1");
 Deno.env.set("SUPABASE_URL", "http://supabase.test");
@@ -87,6 +105,28 @@ function answers(): RpcAnswers {
 							expenses: 0,
 							net: 5000,
 						},
+						// Owner-entered names: a formula-like one, and one with a
+						// comma and an ampersand.
+						{
+							lease_id: "l9",
+							property_name: "=HYPERLINK(1)",
+							property_deleted: false,
+							unit_number: null,
+							tenant_name: null,
+							rent_received: 1200,
+							expenses: 0,
+							net: 1200,
+						},
+						{
+							lease_id: "l10",
+							property_name: "Roof, Gutter & Co",
+							property_deleted: false,
+							unit_number: null,
+							tenant_name: null,
+							rent_received: 900,
+							expenses: 0,
+							net: 900,
+						},
 					],
 				},
 			},
@@ -101,9 +141,10 @@ function answers(): RpcAnswers {
 		},
 		get_expense_summary: {
 			data: {
+				// Category slugs (66.4 D-27), printed as their labels.
 				categories: [
-					{ category: "=HYPERLINK(1)", amount: 120, percentage: 1 },
-					{ category: "Roof, Gutter & Co", amount: 2000.5, percentage: 99 },
+					{ category: "mortgage_interest", amount: 120, percentage: 1 },
+					{ category: "repairs", amount: 2000.5, percentage: 99 },
 				],
 				monthly_totals: [{ month: "2026-10", amount: 2120.5 }],
 			},
@@ -159,6 +200,32 @@ function scenario(overrides: Partial<Scenario> = {}): Scenario {
 	};
 }
 
+/**
+ * get_property_performance_analytics' answer to its keyset arguments
+ * (20261208125834), which the year-end reports page the property rows with
+ * (`readAllPagesOrEnd`): with p_keyset, the rows after p_after_property_id
+ * (all when it is absent), by property_id, at most p_limit. Any other call
+ * gets its answer as it is.
+ */
+function keysetAnswer(
+	answer: { data: unknown; error: unknown },
+	args: Record<string, unknown>,
+): { data: unknown; error: unknown } {
+	if (args?.p_keyset !== true) return answer;
+	if (answer.error || !Array.isArray(answer.data)) return answer;
+	const id = (row: unknown) =>
+		typeof row === "object" && row !== null
+			? String(Reflect.get(row, "property_id") ?? "")
+			: "";
+	const after = args.p_after_property_id;
+	const limit = typeof args.p_limit === "number" ? args.p_limit : Infinity;
+	const rows = answer.data
+		.filter((row) => typeof after !== "string" || id(row) > after)
+		.sort((a, b) => (id(a) === id(b) ? 0 : id(a) < id(b) ? -1 : 1))
+		.slice(0, limit);
+	return { ...answer, data: rows };
+}
+
 interface Calls {
 	rpcs: Array<{ name: string; args: Record<string, unknown> }>;
 	gateEvents: number;
@@ -176,9 +243,10 @@ function makeClient(s: Scenario): { client: SupabaseClient; calls: Calls } {
 				filters.push([column, value]);
 				return b;
 			},
+			gt: () => b,
 			order: () => b,
 			// The year-end report's read of the owner's deleted property ids.
-			range: async () => {
+			limit: async () => {
 				if (table !== "properties") return { data: null, error: null };
 				calls.propertyReads.push(filters);
 				return { data: s.deleted, error: null };
@@ -213,18 +281,17 @@ function makeClient(s: Scenario): { client: SupabaseClient; calls: Calls } {
 		rpc: (name: string, args: Record<string, unknown>) => {
 			calls.rpcs.push({ name, args });
 			// An answer keyed by the as-of date first (the tax-year reports read
-			// the ledger as of two), then by name. Awaitable, and after
-			// .order()/.range() as well: the year-end reports page through the
-			// property rows, and a fixture of fewer than a page is read in one.
-			const answer = Promise.resolve(
-				s.rpc[`${name}@${String(args?.end_date_param)}`] ??
-					s.rpc[name] ?? { data: null, error: { message: `no ${name}` } },
+			// the ledger as of two), then by name. The year-end reports read the
+			// property rows in keyset pages through the RPC's own arguments (no
+			// PostgREST filter: this builder has none), and a fixture of fewer
+			// than a page is read in one.
+			return Promise.resolve(
+				keysetAnswer(
+					s.rpc[`${name}@${String(args?.end_date_param)}`] ??
+						s.rpc[name] ?? { data: null, error: { message: `no ${name}` } },
+					args,
+				),
 			);
-			const query = Object.assign(answer, {
-				order: () => query,
-				range: () => answer,
-			});
-			return query;
 		},
 	});
 	return { client, calls };
@@ -282,11 +349,11 @@ function get(query: string, init: RequestInit = {}): Request {
 	);
 }
 
-async function run(req: Request, s: Scenario) {
+async function run(req: Request, s: Scenario, now: Date = NOW) {
 	const { client, calls } = makeClient(s);
 	const res = await handleRequest(req, {
 		createClient: () => client,
-		now: () => NOW,
+		now: () => now,
 	});
 	return { res, calls };
 }
@@ -298,7 +365,7 @@ function expectedTable(s: Scenario) {
 		revenueTrends: s.rpc.get_revenue_trends_optimized?.data,
 		expenseSummary: s.rpc.get_expense_summary?.data,
 		billingInsights: s.rpc.get_billing_insights?.data,
-	}, propertyReportName, expenseVendorLabel);
+	}, propertyReportName, expenseCategoryLabel);
 }
 
 const FA = "?type=financial-analytics";
@@ -399,8 +466,11 @@ Deno.test("financial-analytics csv is the leaf's table, from the four page RPCs"
 		lines.includes("Scheduled Rent & Expenses,2026-10,,5100,,2120.5,2979.5,"),
 		"a month's scheduled rent and scheduled net, in the scheduled columns",
 	);
-	assert(lines.includes("Expenses by Vendor,'=HYPERLINK(1),120,,,,,"));
-	assert(lines.includes('Expenses by Vendor,"Roof, Gutter & Co",2000.5,,,,,'));
+	assert(lines.includes("Expenses by Category,Mortgage interest,120,,,,,"));
+	assert(lines.includes("Expenses by Category,Repairs,2000.5,,,,,"));
+	assert(!body.includes("mortgage_interest"), "a category prints its label");
+	assert(lines.includes("Lease Profitability,'=HYPERLINK(1),,,1200,0,,1200"));
+	assert(lines.includes('Lease Profitability,"Roof, Gutter & Co",,,900,0,,900'));
 	assert(lines.includes("Lease Profitability,Period,2026-01-01 to 2026-11-01,,,,,"));
 	assert(
 		lines.includes("Lease Profitability,South House (deleted) \u00b7 S1 (Ed South),,,5000,0,,5000"),
@@ -414,8 +484,133 @@ Deno.test("financial-analytics csv is the leaf's table, from the four page RPCs"
 	]);
 	assertEquals(
 		calls.rpcs.find((c) => c.name === "get_financial_overview")?.args,
-		{ p_user_id: OWNER_ID },
+		{ p_user_id: OWNER_ID, p_today: TODAY },
 	);
+});
+
+/** The four financial-analytics calls, with `day` as the owner's day. */
+function financialAnalyticsCalls(day: string) {
+	return [
+		{ name: "get_billing_insights", args: { owner_id_param: OWNER_ID } },
+		{ name: "get_expense_summary", args: { p_user_id: OWNER_ID, p_today: day } },
+		{
+			name: "get_financial_overview",
+			args: { p_user_id: OWNER_ID, p_today: day },
+		},
+		{
+			name: "get_revenue_trends_optimized",
+			args: { p_user_id: OWNER_ID, p_months: 12, p_today: day },
+		},
+	];
+}
+
+const byName = (a: { name: string }, b: { name: string }) =>
+	a.name.localeCompare(b.name);
+
+Deno.test("financial-analytics reads the owner's day from ?today=", async () => {
+	// NOW is 2026-11-01 in UTC; 2026-10-31 is a day behind it, inside the
+	// one-day bound, so it is honoured as the owner's day.
+	const { res, calls } = await run(
+		get(`${FA}&format=csv&today=2026-10-31`),
+		scenario(),
+	);
+	assertEquals(res.status, 200);
+	assertEquals(
+		res.headers.get("Content-Disposition"),
+		`attachment; filename="financial-analytics-2026-10-31.csv"`,
+	);
+	assertEquals(
+		[...calls.rpcs].sort(byName),
+		financialAnalyticsCalls("2026-10-31"),
+	);
+});
+
+Deno.test("financial-analytics pdf is dated the owner's day", async () => {
+	await withPdfStub(true, async (posts) => {
+		const s = scenario();
+		const { res } = await run(get(`${FA}&format=pdf&today=2026-10-31`), s);
+		assertEquals(res.status, 200);
+		assertEquals(posts[0]?.body, {
+			html: sectionedReportHtml(
+				"Financial Analytics",
+				"2026-10-31",
+				expectedTable(s),
+			),
+			filename: "financial-analytics-2026-10-31.pdf",
+		});
+	});
+});
+
+Deno.test("a malformed ?today= falls back to the UTC day, never a 400", async () => {
+	for (const bad of ["2026-13-45", "yesterday", "2026-10-29", "2026-11-1"]) {
+		const { res, calls } = await run(
+			get(`${FA}&format=csv&today=${encodeURIComponent(bad)}`),
+			scenario(),
+		);
+		assertEquals(res.status, 200, bad);
+		assertEquals(
+			res.headers.get("Content-Disposition"),
+			`attachment; filename="financial-analytics-${TODAY}.csv"`,
+			bad,
+		);
+		assertEquals([...calls.rpcs].sort(byName), financialAnalyticsCalls(TODAY), bad);
+	}
+});
+
+Deno.test("year-end and tax documents send the owner's day as p_today", async () => {
+	for (const type of [YEAR_END_REPORT_TYPE, TAX_DOCUMENTS_REPORT_TYPE]) {
+		const { res, calls } = await run(
+			get(`?type=${type}&format=csv&year=2024&today=2026-10-31`),
+			scenario(),
+		);
+		assertEquals(res.status, 200, type);
+		assertEquals(
+			calls.rpcs,
+			pagedCalls(taxYearReportCalls(type, OWNER_ID, 2024, "2026-10-31")),
+			type,
+		);
+	}
+});
+
+// 66.4-22 review cycle 34: a tax year runs to the owner's day, so one that
+// starts after it has no figures: refused before the gate and any RPC.
+Deno.test("a tax year after the owner's is a 400 and reads nothing", async () => {
+	for (const type of [YEAR_END_REPORT_TYPE, TAX_DOCUMENTS_REPORT_TYPE]) {
+		const { res, calls } = await run(
+			get(`?type=${type}&format=csv&year=2027&today=2026-10-31`),
+			scenario(),
+		);
+		assertEquals(res.status, 400, type);
+		assertEquals(await res.json(), {
+			error: "year must not be after the current year",
+		});
+		assertEquals(calls.rpcs, [], type);
+	}
+});
+
+Deno.test("with no year, tax documents read the owner's year, not the UTC one", async () => {
+	// 03:00 UTC on January 1, 2027 is still December 31, 2026 for the owner.
+	const newYear = new Date("2027-01-01T03:00:00Z");
+	const s = scenario();
+	s.rpc["get_billing_insights@2026-12-31"] =
+		s.rpc["get_billing_insights@2024-12-31"] ?? { data: null, error: null };
+	s.rpc["get_billing_insights@2025-12-31"] =
+		s.rpc["get_billing_insights@2023-12-31"] ?? { data: null, error: null };
+	const { res, calls } = await run(
+		get(`?type=${TAX_DOCUMENTS_REPORT_TYPE}&format=csv&today=2026-12-31`),
+		s,
+		newYear,
+	);
+	assertEquals(res.status, 200);
+	assertEquals(
+		res.headers.get("Content-Disposition"),
+		`attachment; filename="tax-documents-2026.csv"`,
+	);
+	assertEquals(calls.rpcs, [
+		...pagedCalls(
+			taxYearReportCalls(TAX_DOCUMENTS_REPORT_TYPE, OWNER_ID, 2026, "2026-12-31"),
+		),
+	]);
 });
 
 Deno.test("financial-analytics xlsx is a real workbook with typed cells", async () => {
@@ -446,18 +641,18 @@ Deno.test("financial-analytics xlsx is a real workbook with typed cells", async 
 	assertEquals(sheet.C2?.t, "n");
 	assertEquals(sheet.C2?.v, 61200);
 	assertEquals(sheet.C2?.w, "$61,200.00");
-	// Scheduled Margin (row 5) is a percentage and Tenants monitored (row 9) a
+	// Scheduled Margin (row 5) is a percentage and Active tenants (row 9) a
 	// count: numbers in General.
 	assertEquals(sheet.B5?.v, "Scheduled Margin (%)");
 	assertEquals(sheet.C5?.z, "General");
-	assertEquals(sheet.B9?.v, "Tenants monitored");
+	assertEquals(sheet.B9?.v, "Active tenants");
 	assertEquals(sheet.C9?.w, "3");
 	const formulaText = Object.entries(sheet).find(
 		([address, cell]) =>
 			!address.startsWith("!") &&
 			(cell as XLSX.CellObject).v === "=HYPERLINK(1)",
 	);
-	assert(formulaText, "the formula-like category is in the sheet");
+	assert(formulaText, "the formula-like lease name is in the sheet");
 	const cell = formulaText[1] as XLSX.CellObject;
 	assertEquals(cell.t, "s");
 	assertEquals(cell.f, undefined);
@@ -478,7 +673,7 @@ Deno.test("financial-analytics pdf posts the sectioned HTML to generate-pdf", as
 			"Overview",
 			"Payment Summary",
 			"Scheduled Rent &amp; Expenses",
-			"Expenses by Vendor",
+			"Expenses by Category",
 			"Scheduled Net",
 			"Lease Profitability",
 		]) {
@@ -661,6 +856,8 @@ function expectedTaxYearReport(s: Scenario, reportType: string, year: number) {
 			deletedProperties: s.deleted,
 		},
 		year,
+		expenseCategoryLabel,
+		TODAY,
 	);
 }
 
@@ -704,7 +901,9 @@ Deno.test("year-end and tax documents csv are their page's figures for the year"
 			res.headers.get("Content-Disposition"),
 			`attachment; filename="${filename}.csv"`,
 		);
-		assertEquals(calls.rpcs, [...taxYearReportCalls(type, OWNER_ID, 2024)]);
+		assertEquals(calls.rpcs, [
+			...pagedCalls(taxYearReportCalls(type, OWNER_ID, 2024, TODAY)),
+		]);
 		const report = expectedTaxYearReport(s, type, 2024);
 		const body = await res.text();
 		assertEquals(body, tableToCsv(report.table.header, report.table.rows));
@@ -716,7 +915,9 @@ Deno.test("year-end and tax documents csv are their page's figures for the year"
 	assertEquals(lines[0], "Section,Item,Amount,Rent Received,Expenses,Net Income");
 	assert(lines.includes("Summary,Rent Received,61200,,,"));
 	assert(lines.includes("By Property,Maple Court,,61200,2120.5,59079.5"));
-	assert(lines.includes("Expenses by Vendor,'=HYPERLINK(1),120,,,"));
+	assert(lines.includes("Expenses by Category,Mortgage interest,120,,,"));
+	assert(lines.includes("Expenses by Category,Repairs,2000.5,,,"));
+	assert(!lines.some((line) => line.includes("mortgage_interest")));
 	assert(!lines.some((line) => /1099|threshold/i.test(line)));
 });
 

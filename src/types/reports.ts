@@ -22,10 +22,11 @@ export interface OccupancyMetrics {
 }
 
 /**
- * reportAnalyticsQueries.financial: the period's expenses by vendor
- * (get_expense_summary's categories). The executive and financial-performance
- * exports read their revenue, net income and cash flow from the income
- * statement and the cash flow (financialQueries), never scheduled rent.
+ * reportAnalyticsQueries.financial: the period's expenses by category
+ * (get_expense_summary's category slugs, labelled by expenseCategoryLabel).
+ * The executive and financial-performance exports read their revenue, net
+ * income and cash flow from the income statement and the cash flow
+ * (financialQueries), never scheduled rent.
  */
 export interface FinancialReport {
 	expenseBreakdown: Array<{
@@ -61,7 +62,8 @@ export interface PropertyReport {
 /**
  * The lease portfolio report's figures, as of today (get_dashboard_stats
  * takes no dates). `leasesEndingSoon` counts the active leases whose end date
- * is within 30 days (or already past): the RPC's `expiringSoon`.
+ * is in the next EXPIRING_LEASE_WINDOW_DAYS (60) days: the RPC's
+ * `expiringSoon`, which leaves out leases on a deleted unit or property.
  */
 export interface TenantReport {
 	summary: {

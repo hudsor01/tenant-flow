@@ -16,8 +16,7 @@ export default function RentalApplicationTemplatePage() {
 					<div>
 						<h1 className="typography-h2 tracking-tight">Rental Application</h1>
 						<p className="mb-0 text-muted-foreground">
-							Collect tenant applications and include background check
-							authorizations.
+							Collect applicant details, employment and references.
 						</p>
 					</div>
 				</div>

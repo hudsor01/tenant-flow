@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { formatCurrency } from "#lib/utils/currency";
 import type { FinancialBreakdownRow } from "#types/analytics";
-import { TrendPill } from "./trend-pill";
 
 interface BreakdownListProps {
 	title: string;
@@ -21,7 +20,7 @@ export function BreakdownList({
 	return (
 		<div className="space-y-4">
 			<div className="flex items-center justify-between">
-				<p className="text-muted-foreground font-medium">{title}</p>
+				<p className="mb-0 text-muted-foreground font-medium">{title}</p>
 				{detailsHref ? (
 					<Link
 						className="text-sm text-muted-foreground underline-offset-2 hover:underline"
@@ -37,10 +36,7 @@ export function BreakdownList({
 						key={`${title}-${item.label}`}
 						className="flex items-center justify-between"
 					>
-						<div className="flex items-center gap-2">
-							<span className="text-sm">{item.label}</span>
-							{item.change !== null && <TrendPill value={item.change} />}
-						</div>
+						<span className="text-sm">{item.label}</span>
 						<div className="text-muted-foreground">
 							{formatCurrency(item.value)}
 						</div>

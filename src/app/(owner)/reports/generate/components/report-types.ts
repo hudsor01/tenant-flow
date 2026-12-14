@@ -7,6 +7,8 @@ import {
 	TrendingUp,
 	Wrench,
 } from "lucide-react";
+import { EXPIRING_LEASE_WINDOW_DAYS } from "#hooks/api/query-keys/lease-keys";
+import { formatLocalYmd } from "#lib/formatters/date";
 import { downloadBlob } from "#lib/reports/download-blob";
 import { generateExcelBlob } from "#lib/reports/generate-excel";
 import { generatePdfBlob } from "#lib/reports/generate-pdf";
@@ -53,7 +55,7 @@ export const reportCards: ReportCard[] = [
 		id: "financial-performance",
 		title: "Financial Performance",
 		description:
-			"Rent and fees charged, expenses, net income and cash flow for the period, with the charges by type and the expenses by vendor",
+			"Rent and fees charged, expenses, net income and cash flow for the period, with the charges by type and the expenses by category",
 		icon: TrendingUp,
 		formats: ["pdf", "excel"],
 		category: "financial",
@@ -70,7 +72,7 @@ export const reportCards: ReportCard[] = [
 	{
 		id: "lease-portfolio",
 		title: "Lease Portfolio",
-		description: "Tenants, active leases and leases ending within 30 days",
+		description: `Tenants, active leases and leases ending within ${EXPIRING_LEASE_WINDOW_DAYS} days`,
 		icon: FileText,
 		formats: ["pdf", "excel"],
 		category: "financial",
@@ -135,7 +137,12 @@ export const reportsClient = {
 			params.end_date,
 		);
 
-		const stamp = new Date().toISOString().replace(/[:T]/g, "-").split(".")[0];
+		// Stamped with the owner's local date and time, like the period and the
+		// file's "Generated" line (66.3.1): a UTC stamp read a day ahead after
+		// 18:00 CST.
+		const now = new Date();
+		const pad = (n: number) => String(n).padStart(2, "0");
+		const stamp = `${formatLocalYmd(now)}-${pad(now.getHours())}-${pad(now.getMinutes())}-${pad(now.getSeconds())}`;
 		// Named by what the file covers: to date, the tax year, or the period.
 		const coverage = reportCards.find((card) => card.id === reportType)
 			?.coverage?.kind;

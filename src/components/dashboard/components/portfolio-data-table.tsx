@@ -10,7 +10,7 @@ import {
 } from "@tanstack/react-table";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { Building2, Search } from "lucide-react";
-import { useRef } from "react";
+import { type ReactNode, useRef } from "react";
 import { portfolioColumns } from "#components/dashboard/components/portfolio-columns";
 import { PortfolioDataTableToolbar } from "#components/dashboard/components/portfolio-data-table-toolbar";
 import { PortfolioGrid } from "#components/dashboard/components/portfolio-grid";
@@ -46,6 +46,8 @@ interface PortfolioDataTableProps {
 	/** Controlled column visibility (B-2) — owned by Plan 05-03's presets store. */
 	columnVisibility: VisibilityState;
 	onColumnVisibilityChange: OnChangeFn<VisibilityState>;
+	/** Controls placed in the toolbar beside View (the presets menu). */
+	toolbarActions?: ReactNode;
 }
 
 /**
@@ -70,6 +72,7 @@ export function PortfolioDataTable({
 	onViewModeChange,
 	columnVisibility,
 	onColumnVisibilityChange,
+	toolbarActions,
 }: PortfolioDataTableProps) {
 	const { table } = useClientDataTable({
 		data,
@@ -106,6 +109,7 @@ export function PortfolioDataTable({
 					table={table}
 					viewMode={viewMode}
 					onViewModeChange={onViewModeChange}
+					actions={toolbarActions}
 				/>
 
 				{isEmpty ? (

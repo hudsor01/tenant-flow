@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import dynamic from "next/dynamic";
 import { ChartLoadingSkeleton } from "#components/shared/chart-loading-skeleton";
 import { analyticsQueries } from "#hooks/api/use-analytics";
+import { useLocalToday } from "#hooks/use-local-today";
 import { pluralNoun } from "#lib/formatters/count";
 
 const ChartAreaInteractive = dynamic(
@@ -92,8 +93,9 @@ function AnalyticsSkeleton() {
 }
 
 export default function AnalyticsPage() {
+	const today = useLocalToday();
 	const { data: overviewData, isLoading: overviewLoading } = useQuery(
-		analyticsQueries.overviewPageData(),
+		analyticsQueries.overviewPageData(today),
 	);
 	const { data: paymentSummary, isError: paymentSummaryError } = useQuery(
 		analyticsQueries.ownerPaymentSummary(),
@@ -114,7 +116,7 @@ export default function AnalyticsPage() {
 	const topProperties = topPropertiesByRevenue(propertyPerformance ?? []);
 
 	const occupancyRate = dashboardStats?.stats?.units?.occupancyRate ?? 0;
-	const activeTenants = dashboardStats?.stats?.units?.occupied ?? 0;
+	const occupiedUnits = dashboardStats?.stats?.units?.occupied ?? 0;
 	const monthlyRevenue = dashboardStats?.stats?.revenue?.monthly ?? 0;
 	const openMaintenance = dashboardStats?.stats?.maintenance?.open ?? 0;
 	// Scheduled rent less expenses over scheduled rent: get_financial_overview's
@@ -139,12 +141,13 @@ export default function AnalyticsPage() {
 
 			<AnalyticsStatCards
 				occupancyRate={occupancyRate}
-				activeTenants={activeTenants}
+				occupiedUnits={occupiedUnits}
 				monthlyRevenue={monthlyRevenue}
 				scheduledMargin={scheduledMargin}
 				openMaintenance={openMaintenance}
 				maintenanceTrend={dashboardStats?.metricTrends?.openMaintenance}
-				trends={dashboardStats?.portfolioTrends}
+				occupancyTrend={dashboardStats?.metricTrends?.occupancyRate}
+				revenueTrend={dashboardStats?.metricTrends?.monthlyRevenue}
 			/>
 
 			<BlurFade delay={0.55}>

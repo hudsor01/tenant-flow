@@ -16,10 +16,15 @@
 
 import { toast } from "sonner";
 import { DiagnosticError } from "#lib/diagnostic-error";
+import { isExpectedRefusal } from "#lib/expected-refusal-error";
 import { createLogger } from "#lib/frontend-logger";
 import { addBreadcrumb, captureException } from "#lib/sentry-lazy";
 import { isStoragePlanLimitError } from "#lib/storage-plan-limit";
 import { isApiError } from "#lib/utils/api-error";
+import {
+	EXPENSE_RECURRENCE_DATE_KEY,
+	RECURRENCE_DATE_TAKEN_MESSAGE,
+} from "#lib/validation/expense-messages";
 
 const logger = createLogger({ component: "MutationErrorHandler" });
 
@@ -94,15 +99,50 @@ const UNIQUE_CONSTRAINT_MESSAGES: Record<string, string> = {
 	// 20261128172746_units_unique_number_per_property.sql
 	units_property_unit_number_key:
 		"This property already has a unit with that number.",
+	// 20261204174655_expense_recurrences.sql: one entry of a recurring expense
+	// per day. The expense form shows it inline (expenseDateRefusal); this is
+	// the toast's copy anywhere else.
+	[EXPENSE_RECURRENCE_DATE_KEY]: RECURRENCE_DATE_TAKEN_MESSAGE,
 };
 
 const UNIQUE_CONSTRAINT_NAME = /unique constraint "([^"]+)"/;
 
+/**
+ * Copy for an exclusion violation (`23P01`) of one named constraint. Postgres
+ * names it in the message: `conflicting key value violates exclusion
+ * constraint "<name>"`. An exclusion constraint with no copy here keeps the
+ * generic copy.
+ */
+const EXCLUSION_CONSTRAINT_MESSAGES: Record<string, string> = {
+	// 20251231081143_migrate_enums_to_text_constraints.sql: one active or
+	// pending_signature lease per unit for any day.
+	leases_unit_date_overlap_exclusion:
+		"This unit already has an active or pending lease for these dates.",
+};
+
+const EXCLUSION_CONSTRAINT_NAME = /exclusion constraint "([^"]+)"/;
+
+/** The constraint copy for a code and its pattern, by the name it carries. */
+const NAMED_CONSTRAINT_COPY: Record<
+	string,
+	{ name: RegExp; messages: Record<string, string> }
+> = {
+	"23505": {
+		name: UNIQUE_CONSTRAINT_NAME,
+		messages: UNIQUE_CONSTRAINT_MESSAGES,
+	},
+	"23P01": {
+		name: EXCLUSION_CONSTRAINT_NAME,
+		messages: EXCLUSION_CONSTRAINT_MESSAGES,
+	},
+};
+
 /** The copy for a raw Postgres message under `pgCode`. */
 function postgresErrorCopy(pgCode: string | undefined, message: string) {
-	if (pgCode === "23505") {
-		const name = UNIQUE_CONSTRAINT_NAME.exec(message)?.[1];
-		const specific = name ? UNIQUE_CONSTRAINT_MESSAGES[name] : undefined;
+	const named = pgCode ? NAMED_CONSTRAINT_COPY[pgCode] : undefined;
+	if (named) {
+		const name = named.name.exec(message)?.[1];
+		const specific = name ? named.messages[name] : undefined;
 		if (specific) return specific;
 	}
 	return (pgCode && POSTGRES_ERROR_MESSAGES[pgCode]) || GENERIC_MUTATION_ERROR;
@@ -212,8 +252,9 @@ function isRuntimeFault(error: unknown): boolean {
  *     message shows `fallback`;
  *   - a raw Postgres/PostgREST message (`RAW_DB_INTERNALS`, a `PGRST*` code,
  *     or a SQLSTATE outside `AUTHOR_SQLSTATES`) shows the copy for its
- *     unique index (`UNIQUE_CONSTRAINT_MESSAGES`) or its SQLSTATE, else the
- *     generic copy;
+ *     unique index (`UNIQUE_CONSTRAINT_MESSAGES`) or exclusion constraint
+ *     (`EXCLUSION_CONSTRAINT_MESSAGES`) or its SQLSTATE, else the generic
+ *     copy;
  *   - any other message (author-written RAISE copy, a client-side validation
  *     message, Supabase Auth's user-facing text) shows verbatim;
  *   - no message at all shows `fallback`.
@@ -455,22 +496,14 @@ function readPlanLimit(error: unknown): PlanLimitRejection | null {
 	return rejection;
 }
 
-/**
- * Handle mutation errors with consistent logging and user feedback
- *
- * @param error - The error from mutation onError callback
- * @param context - Human-readable context (e.g., "Create tenant", "Update property")
- * @param customMessage - Optional custom message to show to user instead of error message
- */
-export function handleMutationError(
+/** Sends a mutation failure to Sentry, and prints it outside production. */
+function reportMutationFailure(
 	error: unknown,
 	context: string,
-	customMessage?: string,
+	action: string,
+	status: number | undefined,
+	message: string,
 ): void {
-	const message = extractErrorMessage(error);
-	const status = getErrorStatus(error);
-	const action = context.toLowerCase().replace(/\s+/g, "_");
-
 	// Route the real error (with stack + class) to Sentry. Using
 	// `captureException` here is intentional — `logger.error` would
 	// fall through to `captureMessage` and ship a duplicate event for
@@ -500,6 +533,33 @@ export function handleMutationError(
 			error: message,
 			status,
 		});
+	}
+}
+
+/**
+ * Handle mutation errors with consistent logging and user feedback
+ *
+ * @param error - The error from mutation onError callback
+ * @param context - Human-readable context (e.g., "Create tenant", "Update property")
+ * @param customMessage - Optional custom message to show to user instead of error message
+ */
+export function handleMutationError(
+	error: unknown,
+	context: string,
+	customMessage?: string,
+): void {
+	const message = extractErrorMessage(error);
+	const status = getErrorStatus(error);
+	const action = context.toLowerCase().replace(/\s+/g, "_");
+
+	// A refusal the person caused (a wrong current password or two-factor
+	// code, a new password Auth's policy refuses): the toast below says what
+	// to fix, and nothing in the app failed, so it is a warning log and opens
+	// no Sentry issue.
+	if (isExpectedRefusal(error)) {
+		logger.warn(`${context} refused`, { action, reason: message });
+	} else {
+		reportMutationFailure(error, context, action, status, message);
 	}
 
 	// The toast's copy: the caller's, else the sanitized message, else the

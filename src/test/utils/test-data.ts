@@ -228,6 +228,7 @@ const MAINTENANCE_REQUEST_COLUMNS = {
  */
 export const DEFAULT_MAINTENANCE_REQUEST: MaintenanceListRow = {
 	...MAINTENANCE_REQUEST_COLUMNS,
+	propertyId: "property-1",
 	propertyName: "Test Property",
 	unitNumber: "Apt 101",
 	tenantName: "John Doe",

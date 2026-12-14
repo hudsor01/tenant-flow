@@ -1,10 +1,14 @@
 "use client";
 
-import { AlertTriangle } from "lucide-react";
+import { AlertTriangle, RefreshCw, XCircle } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
+import { DeleteLeaseButton } from "#components/leases/delete-lease-button";
+import { RenewLeaseDialog } from "#components/leases/dialogs/renew-lease-dialog";
+import { TerminateLeaseDialog } from "#components/leases/dialogs/terminate-lease-dialog";
 import { DownloadSignedLeaseButton } from "#components/leases/download-signed-lease-button";
+import { MarkSignedOnPaperButton } from "#components/leases/mark-signed-on-paper-button";
 import { RentIncreaseNoticeDialog } from "#components/leases/rent-increase-notice-dialog";
 import { SendForSignatureButton } from "#components/leases/send-for-signature-button";
 import { SignLeaseButton } from "#components/leases/sign-lease-button";
@@ -21,6 +25,8 @@ import {
 } from "#components/ui/alert-dialog";
 import { Badge } from "#components/ui/badge";
 import { Button } from "#components/ui/button";
+import { EXPIRING_LEASE_WINDOW_DAYS } from "#hooks/api/query-keys/lease-keys";
+import { DELETABLE_LEASE_STATUSES } from "#lib/constants/status-types";
 import { formatCount } from "#lib/formatters/count";
 import { formatUnitLabel } from "#lib/formatters/unit-label";
 import { createLogger } from "#lib/frontend-logger";
@@ -45,6 +51,11 @@ interface LeaseHeaderProps {
 	propertyAddress?: string | null;
 	onCancelSignature: () => Promise<void>;
 	isCancelling: boolean;
+	/**
+	 * Opens the lease's Documents file picker, for the signed copy "Signed on
+	 * paper" offers once saved. Runs inside the owner's click.
+	 */
+	onUploadSignedCopy: () => void;
 }
 
 /**
@@ -71,16 +82,26 @@ export function LeaseHeader({
 	propertyAddress,
 	onCancelSignature,
 	isCancelling,
+	onUploadSignedCopy,
 }: LeaseHeaderProps) {
 	const [cancelDialogOpen, setCancelDialogOpen] = useState(false);
+	const [renewOpen, setRenewOpen] = useState(false);
+	const [renewKey, setRenewKey] = useState(0);
+	const [terminateOpen, setTerminateOpen] = useState(false);
+	const headingRef = useRef<HTMLHeadingElement>(null);
+	const focusHeadingWhenEnded = useRef(false);
 
 	const isDraft = lease.lease_status === "draft";
 	const isPendingSignature = lease.lease_status === "pending_signature";
+	// The stored status, as the leases list's row menu reads it: an active
+	// lease near its end (shown "Expiring") is the one most in need of renewal.
 	const isActive = lease.lease_status === "active";
 
 	const daysUntilExpiry = getDaysUntilExpiry(lease.end_date);
 	const isExpiringSoon =
-		daysUntilExpiry !== null && daysUntilExpiry > 0 && daysUntilExpiry <= 30;
+		daysUntilExpiry !== null &&
+		daysUntilExpiry > 0 &&
+		daysUntilExpiry <= EXPIRING_LEASE_WINDOW_DAYS;
 
 	const statusConfig = getStatusConfig(lease.lease_status);
 
@@ -120,8 +141,15 @@ export function LeaseHeader({
 
 	return (
 		<div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-			<div className="flex items-center gap-3">
-				<h2 className="text-lg font-semibold">
+			{/* The heading and its badges wrap: at 320px a long property name
+			    beside "Active" and "Expires in 30 days" was wider than the row,
+			    and the page scrolled sideways. */}
+			<div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
+				<h2
+					ref={headingRef}
+					tabIndex={-1}
+					className="min-w-0 wrap-break-word text-lg font-semibold"
+				>
 					{leaseHeading(propertyName, unitName)}
 				</h2>
 				<Badge variant={statusConfig.variant}>{statusConfig.label}</Badge>
@@ -136,6 +164,17 @@ export function LeaseHeader({
 				{isDraft && tenant && (
 					<SendForSignatureButton {...signatureButtonProps} />
 				)}
+				{/* After Send for Signature: e-signing stays the first path. Mounted
+				    whatever the status, its trigger on a draft only: the save
+				    makes the lease active, and its "Upload signed copy" step
+				    stays open through the refetch. Focus takes the heading once
+				    it closes over a trigger that is gone. */}
+				<MarkSignedOnPaperButton
+					leaseId={lease.id}
+					showTrigger={isDraft}
+					onUploadSignedCopy={onUploadSignedCopy}
+					onFocusAfterClose={() => headingRef.current?.focus()}
+				/>
 				{isPendingSignature && (
 					<>
 						<SignLeaseButton
@@ -195,13 +234,68 @@ export function LeaseHeader({
 						propertyAddress={propertyAddress ?? null}
 					/>
 				)}
+				{isActive && (
+					<Button
+						variant="outline"
+						size="sm"
+						onClick={() => {
+							setRenewKey((key) => key + 1);
+							setRenewOpen(true);
+						}}
+					>
+						<RefreshCw className="size-4" aria-hidden="true" />
+						Renew Lease
+					</Button>
+				)}
 				{/* Every lease opens its edit form: a locked lease's locked terms
 				    render disabled there, with the reason, and the rest stay
 				    editable (QA 2026-11-29 F35). */}
 				<Button asChild variant="outline" size="sm">
 					<Link href={`/leases/${lease.id}/edit`}>Edit Lease</Link>
 				</Button>
+				{DELETABLE_LEASE_STATUSES.some(
+					(status) => status === lease.lease_status,
+				) && <DeleteLeaseButton leaseId={lease.id} />}
+				{isActive && (
+					<Button
+						variant="outline"
+						size="sm"
+						className="text-destructive-text hover:text-destructive-text hover:bg-destructive/10 dark:hover:bg-destructive/20 dark:hover:text-destructive-text"
+						onClick={() => setTerminateOpen(true)}
+					>
+						<XCircle className="size-4" aria-hidden="true" />
+						Terminate Lease
+					</Button>
+				)}
 			</div>
+			{/* The row menu's own dialogs, always mounted so each animates out even
+			    when the refetch after a renew or terminate lands mid-close. Renew
+			    takes a new key on every open, so its default end date recomputes
+			    from the current end_date. */}
+			<RenewLeaseDialog
+				key={renewKey}
+				open={renewOpen}
+				onOpenChange={setRenewOpen}
+				lease={lease}
+			/>
+			<TerminateLeaseDialog
+				open={terminateOpen}
+				onOpenChange={setTerminateOpen}
+				lease={lease}
+				// A terminate from here removes its own trigger once the detail
+				// refetches, so returning focus there would drop it to <body>.
+				// The heading takes it, once the dialog has closed and released
+				// its focus trap, whenever the refetch lands.
+				onSuccess={() => {
+					focusHeadingWhenEnded.current = true;
+				}}
+				onCloseAutoFocus={(event) => {
+					if (!focusHeadingWhenEnded.current) return;
+					focusHeadingWhenEnded.current = false;
+					event.preventDefault();
+					headingRef.current?.focus();
+				}}
+			/>
 		</div>
 	);
 }

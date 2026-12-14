@@ -8,7 +8,7 @@
  * from nothing; an input, a textarea and a select take a name only from a
  * label. With none, a control is announced by its role alone: the /properties
  * table's select-all and row checkboxes read a bare "checkbox", and the
- * template form's "Background check consent" checkbox, the MFA and 2FA code
+ * a template form checkbox, the MFA and 2FA code
  * inputs, the renew dialog's new-rent field and three command inputs had no
  * name. No rendered check saw them: owner-axe runs axe on /dashboard and the
  * shell only, and the table view is a client state no URL names.

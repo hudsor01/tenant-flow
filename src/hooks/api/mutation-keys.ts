@@ -28,6 +28,7 @@ export const mutationKeys = {
 	leases: {
 		create: ["mutations", "leases", "create"] as const,
 		update: ["mutations", "leases", "update"] as const,
+		markSignedOnPaper: ["mutations", "leases", "markSignedOnPaper"] as const,
 		sign: ["mutations", "leases", "sign"] as const,
 		sendForSignature: ["mutations", "leases", "sendForSignature"] as const,
 		cancelSignature: ["mutations", "leases", "cancelSignature"] as const,
@@ -35,6 +36,7 @@ export const mutationKeys = {
 		finalizeSignature: ["mutations", "leases", "finalizeSignature"] as const,
 		terminate: ["mutations", "leases", "terminate"] as const,
 		renew: ["mutations", "leases", "renew"] as const,
+		delete: ["mutations", "leases", "delete"] as const,
 	},
 
 	// Maintenance
@@ -44,6 +46,13 @@ export const mutationKeys = {
 		delete: ["mutations", "maintenance", "delete"] as const,
 		uploadPhoto: ["mutations", "maintenance", "uploadPhoto"] as const,
 		deletePhoto: ["mutations", "maintenance", "deletePhoto"] as const,
+	},
+
+	// Vendors
+	vendors: {
+		create: ["mutations", "vendors", "create"] as const,
+		update: ["mutations", "vendors", "update"] as const,
+		delete: ["mutations", "vendors", "delete"] as const,
 	},
 
 	// Units
@@ -112,6 +121,24 @@ export const mutationKeys = {
 		addLine: ["mutations", "rentLedger", "addLine"] as const,
 		startTracking: ["mutations", "rentLedger", "startTracking"] as const,
 		reverseEntry: ["mutations", "rentLedger", "reverseEntry"] as const,
+	},
+
+	// Expenses (Phase 66.4, D-23): every expense write, from any entry point
+	// (/expenses, property detail, maintenance detail). `delete` is the soft
+	// delete to the 'inactive' sentinel.
+	expenses: {
+		create: ["mutations", "expenses", "create"] as const,
+		update: ["mutations", "expenses", "update"] as const,
+		delete: ["mutations", "expenses", "delete"] as const,
+	},
+
+	// Recurring expense rules (Phase 66.4, D-12, C-8): `create` is the
+	// create_expense_recurrence RPC, `update` the granted columns, `stop` sets
+	// `active = false` (final).
+	expenseRecurrences: {
+		create: ["mutations", "expenseRecurrences", "create"] as const,
+		update: ["mutations", "expenseRecurrences", "update"] as const,
+		stop: ["mutations", "expenseRecurrences", "stop"] as const,
 	},
 
 	// Rental applications (v10.0 Phase 66) — the complete owner write surface.

@@ -18,12 +18,14 @@ import {
 } from "@tanstack/react-query";
 import { render, screen, within } from "@testing-library/react";
 import { createElement } from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TooltipProvider } from "#components/ui/tooltip";
 import { formatCurrency } from "#lib/utils/currency";
 import type { PropertyPerformance } from "#types/core";
 
-const { propertyPerformance } = vi.hoisted(() => ({
+const { overviewDays, propertyPerformance } = vi.hoisted(() => ({
+	/** The day each overviewPageData call was given. */
+	overviewDays: [] as string[],
 	propertyPerformance: vi.fn(),
 }));
 
@@ -42,11 +44,13 @@ vi.mock("#hooks/api/use-analytics", () => ({
 					tenantCount: 0,
 				}),
 			}),
-		overviewPageData: () =>
-			queryOptions({
+		overviewPageData: (today: string) => {
+			overviewDays.push(today);
+			return queryOptions({
 				queryKey: ["test", "overview"],
 				queryFn: async () => ({}),
-			}),
+			});
+		},
 	},
 }));
 vi.mock("#hooks/api/use-dashboard-hooks", () => ({
@@ -205,5 +209,26 @@ describe("Top Performing Properties", () => {
 			within(card).getByText("Property data could not be loaded."),
 		).toBeInTheDocument();
 		expect(within(card).queryByText(/No property data/)).toBeNull();
+	});
+});
+
+describe("the overview's figures", () => {
+	afterEach(() => {
+		vi.useRealTimers();
+	});
+
+	it("are asked for on the owner's local day (66.3.1, DATE-01)", async () => {
+		// 23:30 in Chicago on December 1: already December 2 in UTC.
+		vi.useFakeTimers({ toFake: ["Date"] });
+		vi.setSystemTime(new Date(2026, 11, 1, 23, 30));
+		overviewDays.length = 0;
+		propertyPerformance.mockReturnValue({
+			data: [],
+			isLoading: false,
+			isError: false,
+		});
+		await renderCard();
+		expect(overviewDays.length).toBeGreaterThan(0);
+		expect(new Set(overviewDays)).toEqual(new Set(["2026-12-01"]));
 	});
 });

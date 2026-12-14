@@ -25,6 +25,8 @@
  *   chevron button (axe `button-name`). The input and the list take their
  *   name from the caller's label through `aria-labelledby` (the trimmed Label
  *   part had named both; 66.2-39 fix round 4, Part 8h).
+ * - `exactMatch` defaults to true (substring filtering), where Dice UI
+ *   defaults to fuzzy matching (dashboard audit 2026-12-12).
  */
 import * as ComboboxPrimitive from "@diceui/combobox";
 import { Check, ChevronDown } from "lucide-react";
@@ -35,8 +37,13 @@ import { cn } from "#lib/utils";
 /** The list's id, which the input and the trigger point `aria-controls` at. */
 const ComboboxListIdContext = createContext<string | undefined>(undefined);
 
+// Substring matching by default (dashboard audit 2026-12-12): Dice UI's
+// default fuzzy filter keeps any item holding the typed letters in order, so
+// "Pat" listed "Demo Christopher ... (demo.christopher.montgomery@...)"
+// beside "Demo Pat Lee". A caller can still pass `exactMatch={false}`.
 const Combobox = (({
 	className,
+	exactMatch = true,
 	...props
 }: ComponentProps<typeof ComboboxPrimitive.Root>) => {
 	const listId = useId();
@@ -45,6 +52,7 @@ const Combobox = (({
 			<ComboboxPrimitive.Root
 				data-slot="combobox"
 				className={cn(className)}
+				exactMatch={exactMatch}
 				{...props}
 			/>
 		</ComboboxListIdContext>

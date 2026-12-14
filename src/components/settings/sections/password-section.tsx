@@ -16,7 +16,9 @@ import {
 import { IconButton } from "#components/ui/icon-button";
 import { Input } from "#components/ui/input";
 import { VALIDATION_LIMITS } from "#lib/constants/billing";
+import { ExpectedRefusalError } from "#lib/expected-refusal-error";
 import { handleMutationError } from "#lib/mutation-error-handler";
+import { isWrongPassword } from "#lib/supabase/auth-refusal";
 import { createClient } from "#lib/supabase/client";
 import { getCachedUser } from "#lib/supabase/get-cached-user";
 import {
@@ -52,7 +54,12 @@ export function PasswordSection() {
 				email: user.email,
 				password: currentPassword,
 			});
-			if (signInError) throw new Error("Current password is incorrect");
+			if (signInError) {
+				if (isWrongPassword(signInError)) {
+					throw new ExpectedRefusalError("Current password is incorrect");
+				}
+				throw signInError;
+			}
 
 			const { error } = await supabase.auth.updateUser({
 				password: newPassword,

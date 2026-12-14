@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 import { DocumentsSection } from "#components/documents/documents-section";
+import { DeletedRecord } from "#components/shared/deleted-record";
 import { Badge } from "#components/ui/badge";
 import { Button } from "#components/ui/button";
 import { CardLayout } from "#components/ui/card-layout";
@@ -24,6 +25,7 @@ import { formatPhone } from "#lib/formatters/phone";
 import { createLogger } from "#lib/frontend-logger";
 import { userFacingErrorMessage } from "#lib/mutation-error-handler";
 import { formatCurrency } from "#lib/utils/currency";
+import type { TenantWithLeaseInfo } from "#types/core";
 import { MoveOutDialog } from "./move-out-dialog";
 import { MoveOutRecord } from "./move-out-record";
 import { validateMoveOutDate } from "./move-out-validation";
@@ -44,6 +46,18 @@ export function TenantDetails(props: TenantDetailsProps) {
 
 function TenantDetailsContent({ id }: TenantDetailsProps) {
 	const { data: tenant } = useSuspenseQuery(tenantQueries.withLease(id));
+	if (tenant.status === "inactive") {
+		return (
+			<DeletedRecord noun="tenant" listHref="/tenants" listLabel="Tenants" />
+		);
+	}
+	return <LiveTenantDetails id={id} tenant={tenant} />;
+}
+
+function LiveTenantDetails({
+	id,
+	tenant,
+}: TenantDetailsProps & { tenant: TenantWithLeaseInfo }) {
 	const router = useRouter();
 	const markAsMovedOut = useMarkTenantAsMovedOutMutation();
 

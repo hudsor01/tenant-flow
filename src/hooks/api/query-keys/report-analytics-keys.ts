@@ -18,9 +18,10 @@ import type {
 	TenantReport,
 	YearEndResult,
 } from "#types/reports";
-import { expenseVendorLabel } from "../../../../supabase/functions/_shared/tax-year-reports";
+import { taxYearEnd } from "../../../../supabase/functions/_shared/tax-year-reports";
 import { fetchOccupancyTrends } from "./analytics-keys";
 import { mapMaintenanceCosts } from "./analytics-mappers";
+import { mapExpenseSummaryTotals } from "./expense-mappers";
 import { fetchRentReceivedInYear } from "./financial-keys";
 import {
 	fetchDeletedPropertyIds,
@@ -46,9 +47,9 @@ function extractDashStats(data: unknown) {
 }
 
 export const reportAnalyticsQueries = {
-	occupancyMetrics: () =>
+	occupancyMetrics: (today: string) =>
 		queryOptions({
-			queryKey: reportKeys.occupancyMetrics(),
+			queryKey: reportKeys.occupancyMetrics(today),
 			queryFn: async (): Promise<OccupancyMetrics> => {
 				const user = await getCachedUser();
 				if (!user)
@@ -62,7 +63,7 @@ export const reportAnalyticsQueries = {
 				// ordered month DESC — element[0] is the latest month. Derive the
 				// current occupancy metrics from that row (the RPC has NO top-level
 				// totals).
-				const rows = await fetchOccupancyTrends(12);
+				const rows = await fetchOccupancyTrends(12, today);
 				const latest = rows[0];
 				const totalUnits = Number(latest?.total_units ?? 0);
 				const occupiedUnits = Number(latest?.occupied_units ?? 0);
@@ -76,43 +77,45 @@ export const reportAnalyticsQueries = {
 			...CACHE,
 		}),
 
-	financial: (start_date?: string, end_date?: string) =>
+	financial: (
+		start_date: string | undefined,
+		end_date: string | undefined,
+		today: string,
+	) =>
 		queryOptions({
-			queryKey: reportKeys.financial(start_date, end_date),
+			queryKey: reportKeys.financial(start_date, end_date, today),
 			queryFn: async (): Promise<FinancialReport> => {
 				const supabase = createClient();
 				const user = await getCachedUser();
 				if (!user) return { expenseBreakdown: [] };
-				// The period's expenses by vendor. The exports' revenue, net income
+				// The period's expenses by category. The exports' revenue, net income
 				// and cash flow come from the income statement and the cash flow
 				// (financialQueries), never get_dashboard_stats' scheduled rent.
 				const expenseResult = await supabase.rpc("get_expense_summary", {
 					p_user_id: user.id,
 					...(start_date ? { p_start_date: start_date } : {}),
 					...(end_date ? { p_end_date: end_date } : {}),
+					p_today: today,
 				});
 				// BILL-04: surface an expense-RPC failure instead of reading none.
 				if (expenseResult.error)
 					handlePostgrestError(expenseResult.error, "financial report");
-				const expenseSummary = expenseResult.data as Record<
-					string,
-					unknown
-				> | null;
 				return {
-					expenseBreakdown: (
-						(expenseSummary?.categories ?? []) as Array<Record<string, unknown>>
-					).map((c) => ({
-						category: expenseVendorLabel(c.category),
-						amount: Number(c.amount ?? 0),
-					})),
+					expenseBreakdown: mapExpenseSummaryTotals(
+						expenseResult.data,
+					).categories.map(({ category, amount }) => ({ category, amount })),
 				};
 			},
 			...CACHE,
 		}),
 
-	properties: (start_date?: string, end_date?: string) =>
+	properties: (
+		start_date: string | undefined,
+		end_date: string | undefined,
+		today: string,
+	) =>
 		queryOptions({
-			queryKey: reportKeys.properties(start_date, end_date),
+			queryKey: reportKeys.properties(start_date, end_date, today),
 			queryFn: async (): Promise<PropertyReport> => {
 				const user = await getCachedUser();
 				if (!user) {
@@ -133,6 +136,7 @@ export const reportAnalyticsQueries = {
 						p_timeframe: requested
 							? propertyPerformanceRange(start_date ?? "", end_date ?? "")
 							: "30d",
+						p_today: today,
 					}),
 					fetchDeletedPropertyIds(user.id),
 				]);
@@ -171,9 +175,13 @@ export const reportAnalyticsQueries = {
 			...CACHE,
 		}),
 
-	tenants: (start_date?: string, end_date?: string) =>
+	tenants: (
+		start_date: string | undefined,
+		end_date: string | undefined,
+		today: string,
+	) =>
 		queryOptions({
-			queryKey: reportKeys.tenants(start_date, end_date),
+			queryKey: reportKeys.tenants(start_date, end_date, today),
 			queryFn: async (): Promise<TenantReport> => {
 				const supabase = createClient();
 				const user = await getCachedUser();
@@ -182,12 +190,13 @@ export const reportAnalyticsQueries = {
 						summary: { totalTenants: 0, activeLeases: 0, leasesEndingSoon: 0 },
 					};
 				}
-				// As of today: get_dashboard_stats takes no dates. The report has
-				// no source for turnover, on-time payments, payment history or
-				// lease expirations by property, so it shows none of them (they
-				// were 0 and empty tables).
+				// As of the owner's day: get_dashboard_stats takes no range. The
+				// report has no source for turnover, on-time payments, payment
+				// history or lease expirations by property, so it shows none of
+				// them (they were 0 and empty tables).
 				const dashResult = await supabase.rpc("get_dashboard_stats", {
 					p_user_id: user.id,
+					p_today: today,
 				});
 				if (dashResult.error)
 					handlePostgrestError(dashResult.error, "tenant report");
@@ -203,9 +212,13 @@ export const reportAnalyticsQueries = {
 			...CACHE,
 		}),
 
-	maintenance: (start_date?: string, end_date?: string) =>
+	maintenance: (
+		start_date: string | undefined,
+		end_date: string | undefined,
+		today: string,
+	) =>
 		queryOptions({
-			queryKey: reportKeys.maintenance(start_date, end_date),
+			queryKey: reportKeys.maintenance(start_date, end_date, today),
 			queryFn: async (): Promise<MaintenanceReport> => {
 				const supabase = createClient();
 				const user = await getCachedUser();
@@ -223,7 +236,7 @@ export const reportAnalyticsQueries = {
 				}
 				const { data, error } = await supabase.rpc(
 					"get_maintenance_analytics",
-					{ user_id: user.id },
+					{ user_id: user.id, p_today: today },
 				);
 				if (error) handlePostgrestError(error, "maintenance report");
 				const a = data as Record<string, unknown> | null;
@@ -251,9 +264,9 @@ export const reportAnalyticsQueries = {
 			...CACHE,
 		}),
 
-	yearEnd: (year: number) =>
+	yearEnd: (year: number, today: string) =>
 		queryOptions({
-			queryKey: reportKeys.yearEnd(year),
+			queryKey: reportKeys.yearEnd(year, today),
 			queryFn: async (): Promise<YearEndResult> => {
 				const supabase = createClient();
 				const user = await getCachedUser();
@@ -265,22 +278,24 @@ export const reportAnalyticsQueries = {
 				// times twelve as any year's, and each property's 30-day $0.
 				const taxYear = {
 					start_date: `${year}-01-01`,
-					end_date: `${year}-12-31`,
+					end_date: taxYearEnd(year, today),
 				};
 				const [rentReceived, expenseResult, propResult, deleted] =
 					await Promise.all([
-						fetchRentReceivedInYear(user.id, year, "year-end summary"),
+						fetchRentReceivedInYear(user.id, year, today, "year-end summary"),
 						// BILL-02: scope the year-end expenses to the selected year.
 						supabase.rpc("get_expense_summary", {
 							p_user_id: user.id,
 							p_start_date: taxYear.start_date,
 							p_end_date: taxYear.end_date,
+							p_today: today,
 						}),
 						// Every property: the By Property table must hold the whole year,
 						// a property deleted since included (named as deleted).
 						fetchEveryPropertyPerformanceRow({
 							p_user_id: user.id,
-							p_timeframe: taxYearRange(year),
+							p_timeframe: taxYearRange(year, today),
+							p_today: today,
 						}),
 						fetchDeletedPropertyIds(user.id),
 					]);
@@ -300,11 +315,8 @@ export const reportAnalyticsQueries = {
 				if (rentReceived === null || properties.status !== "ready") {
 					return { status: "ledger-unavailable" };
 				}
-				const expenseSummary = expenseResult.data as Record<
-					string,
-					unknown
-				> | null;
-				const operatingExpenses = Number(expenseSummary?.total_amount ?? 0);
+				const { total_amount: operatingExpenses, categories } =
+					mapExpenseSummaryTotals(expenseResult.data);
 				return {
 					status: "ready",
 					summary: {
@@ -320,13 +332,9 @@ export const reportAnalyticsQueries = {
 							expenses: p.expenses,
 							netIncome: p.netIncome,
 						})),
-						expenseByCategory: (
-							(expenseSummary?.categories ?? []) as Array<
-								Record<string, unknown>
-							>
-						).map((c) => ({
-							category: expenseVendorLabel(c.category),
-							amount: Number(c.amount ?? 0),
+						expenseByCategory: categories.map(({ category, amount }) => ({
+							category,
+							amount,
 						})),
 					},
 				};

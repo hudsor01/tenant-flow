@@ -10,6 +10,7 @@ import { ChartLoadingSkeleton } from "#components/shared/chart-loading-skeleton"
 import { ExportButtons } from "#components/shared/export-buttons";
 import { BlurFade } from "#components/ui/blur-fade";
 import { analyticsQueries } from "#hooks/api/use-analytics";
+import { useLocalToday } from "#hooks/use-local-today";
 
 const RevenueExpenseChart = dynamic(
 	() =>
@@ -28,8 +29,9 @@ import { FinancialAnalyticsSkeleton } from "./_components/financial-analytics-sk
 import { FinancialOverviewStats } from "./_components/financial-overview-stats";
 
 export default function FinancialAnalyticsPage() {
+	const today = useLocalToday();
 	const { data, isLoading, isError } = useQuery(
-		analyticsQueries.financialPageData(),
+		analyticsQueries.financialPageData(today),
 	);
 	const { data: paymentSummary, isError: paymentSummaryError } = useQuery(
 		analyticsQueries.ownerPaymentSummary(),
@@ -129,16 +131,16 @@ export default function FinancialAnalyticsPage() {
 									<h2 className="font-medium text-foreground text-title-3 tracking-normal">
 										Expense Breakdown
 									</h2>
-									{/* get_expense_summary's categories are vendor names, over
-									    its default period: January 1 through today. */}
+									{/* get_expense_summary's categories are expense categories,
+									    over its default period: January 1 through today. */}
 									<p className="mb-0 text-sm text-muted-foreground">
-										By vendor, year to date
+										By category, year to date
 									</p>
 								</div>
 								<PieChart className="w-5 h-5 text-muted-foreground" />
 							</div>
 							<BreakdownList
-								title="Vendors"
+								title="Categories"
 								rows={breakdown.expenses}
 								detailsHref="/reports/expenses"
 							/>

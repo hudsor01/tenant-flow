@@ -101,10 +101,10 @@ export const REPORTS_HUB_ENTRIES: readonly ReportsHubEntry[] = [
 	{
 		id: "expenses",
 		group: "statements",
-		title: "Expenses",
+		title: "Expense Report",
 		href: "/reports/expenses",
 		icon: Receipt,
-		description: "Every maintenance expense, by vendor and property.",
+		description: "Every expense, by category and property.",
 		gatedReportType: null,
 	},
 	{
@@ -113,7 +113,7 @@ export const REPORTS_HUB_ENTRIES: readonly ReportsHubEntry[] = [
 		title: "Tax Documents",
 		href: "/reports/tax-documents",
 		icon: FileSpreadsheet,
-		description: "Rent received and expenses by vendor for a tax year.",
+		description: "Rent received and expenses by category for a tax year.",
 		gatedReportType: "financial",
 	},
 	{

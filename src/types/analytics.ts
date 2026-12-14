@@ -182,7 +182,6 @@ export interface FinancialMetricSummary {
 export interface FinancialBreakdownRow {
 	label: string;
 	value: number;
-	change?: number | null;
 }
 
 export interface RevenueExpenseBreakdown {
@@ -200,11 +199,11 @@ export interface NetOperatingIncomeByProperty {
 }
 
 /**
- * One of get_expense_summary's `categories`: a period's expenses by vendor
- * (the expenses page's year to date, the tax documents' tax year). A
- * "category" is the vendor's name as the owner entered it, or NO_VENDOR_LABEL
- * for the expenses with none (the mappers name them, expenseVendorLabel); the
- * data model has no expense category of its own.
+ * One of get_expense_summary's `categories`: a period's expenses by category
+ * (the expenses page's year to date, the tax documents' tax year). The RPC
+ * returns each expense's category slug, one of the list in
+ * supabase/functions/_shared/expense-categories.ts; the mappers print its
+ * label (expenseCategoryLabel), and a slug outside the list reads "Other".
  */
 export interface ExpenseCategorySummary {
 	category: string;
@@ -299,22 +298,6 @@ export interface OccupancyTrendPoint {
 export interface DateWindow {
 	start_date: string;
 	end_date: string;
-}
-
-/**
- * The analytics overview's two trends, from get_dashboard_data_v2
- * (20261110123118). `unavailable`: the server's body states no window, so its
- * figure (a literal 0, or a comparison against only the leases still active
- * today) is no figure. `percent` is null when nothing was scheduled on the
- * window's first day: there is no prior figure.
- */
-export interface PortfolioTrends {
-	occupancy:
-		| { status: "ready"; points: number; window: DateWindow }
-		| { status: "unavailable" };
-	revenue:
-		| { status: "ready"; percent: number | null; window: DateWindow }
-		| { status: "unavailable" };
 }
 
 /**

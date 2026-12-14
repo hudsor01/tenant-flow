@@ -8,13 +8,16 @@
  * (`due_date + the lease's grace_period_days`), and `get_lease_ledger_summary`
  * counts late charges with the same expression; this module only compares
  * `late_after` with today, so the late-after day is NOT late and the next day
- * IS.
+ * IS. "Today" is the owner's LOCAL day, the one `get_lease_ledger_summary`
+ * receives as `p_today` (66.3.1 DATE-01), so the badges and the summary's late
+ * count agree in the evening.
  *
  * Money: every amount is DOLLARS. No cents, no hundredfold scaling anywhere
  * (D-00 — the v8.0 100x bug class this phase must not reintroduce).
  */
 
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
+import { formatLocalYmd } from "#lib/formatters/date";
 import {
 	computeRunningBalance,
 	deriveChargeState,
@@ -22,19 +25,17 @@ import {
 	type LedgerEntry,
 } from "#lib/ledger/ledger-math";
 
-const MS_PER_DAY = 86_400_000;
+/** A fixed local "today" so the grace-boundary cases are deterministic. */
+const TODAY = new Date(2026, 6, 24); // 2026-07-24, local midnight
 
-/** A fixed "today" so the grace-boundary cases are deterministic. */
-const TODAY = new Date(Date.UTC(2026, 6, 24)); // 2026-07-24
-
-/** The YYYY-MM-DD date exactly `days` days before TODAY (UTC calendar). */
+/** The YYYY-MM-DD date exactly `days` days before TODAY (local calendar). */
 function daysBeforeToday(days: number): string {
-	return new Date(TODAY.getTime() - days * MS_PER_DAY)
-		.toISOString()
-		.slice(0, 10);
+	return formatLocalYmd(
+		new Date(TODAY.getFullYear(), TODAY.getMonth(), TODAY.getDate() - days),
+	);
 }
 
-/** The YYYY-MM-DD date exactly `days` days after TODAY (UTC calendar). */
+/** The YYYY-MM-DD date exactly `days` days after TODAY (local calendar). */
 function daysAfterToday(days: number): string {
 	return daysBeforeToday(-days);
 }
@@ -95,6 +96,29 @@ describe("isLate", () => {
 		// 1500 - 1499.99 - 0.01 leaves sub-cent float dust, not a real balance.
 		const remaining = 1500 - 1499.99 - 0.01;
 		expect(isLate(remaining, daysBeforeToday(30), TODAY)).toBe(false);
+	});
+});
+
+describe("isLate on the owner's local day", () => {
+	beforeEach(() => {
+		// The zone took effect: 03:30 UTC on Dec 2 is still Dec 1 in Chicago.
+		expect(new Date(Date.UTC(2026, 11, 2, 3, 30)).getDate()).toBe(1);
+	});
+
+	it("is NOT late at 23:30 local on the late-after day, though UTC is a day ahead", () => {
+		const evening = new Date(2026, 11, 1, 23, 30);
+		// The old UTC comparison read this instant as Dec 2 and said late.
+		expect(evening.toISOString().slice(0, 10)).toBe("2026-12-02");
+		expect(isLate(1500, "2026-12-01", evening)).toBe(false);
+		expect(deriveChargeState(1500, 0, "2026-12-01", evening)).toBe("unpaid");
+	});
+
+	it("IS late once the local day rolls past the late-after day", () => {
+		const afterMidnight = new Date(2026, 11, 2, 0, 30);
+		expect(isLate(1500, "2026-12-01", afterMidnight)).toBe(true);
+		expect(deriveChargeState(1500, 0, "2026-12-01", afterMidnight)).toBe(
+			"late",
+		);
 	});
 });
 

@@ -6,8 +6,8 @@
  * A checkbox field's label was a `<p>` beside the checkbox, and a list item's
  * checkbox label a `<span>`: neither was associated with its control, so the
  * Radix checkbox (a button whose only content is its check icon) had no name.
- * axe's `button-name` failed the rental application's "Background check
- * consent" checkbox on every state of its template page. Each label is now a
+ * axe's `button-name` failed a template form checkbox on every state of its
+ * template page. Each label is now a
  * `<label htmlFor>` of its control, and a checkbox's description is its
  * accessible description. The shared Label of the other controls is rendered
  * in the same branch as the control it names.
@@ -18,7 +18,7 @@ import { describe, expect, it, vi } from "vitest";
 import { type DynamicField, DynamicForm } from "./dynamic-form";
 
 const VALUES: Record<string, unknown> = {
-	backgroundCheck: true,
+	smokingAllowed: true,
 	applicantName: "",
 	notes: "",
 	unitType: "",
@@ -49,10 +49,10 @@ const form = {
 
 const FIELDS: DynamicField[] = [
 	{
-		name: "backgroundCheck",
-		label: "Background check consent",
+		name: "smokingAllowed",
+		label: "Smoking allowed",
 		type: "checkbox",
-		description: "The applicant authorizes a background report.",
+		description: "Smoking is permitted on the balcony only.",
 	},
 	{ name: "applicantName", label: "Applicant name", type: "text" },
 	{ name: "notes", label: "Notes", type: "textarea" },
@@ -78,11 +78,11 @@ describe("the template form's controls", () => {
 	it("are each named by their visible label", () => {
 		render(<DynamicForm form={form} fields={FIELDS} />);
 
-		const consent = screen.getByRole("checkbox", {
-			name: "Background check consent",
+		const smoking = screen.getByRole("checkbox", {
+			name: "Smoking allowed",
 		});
-		expect(consent).toHaveAccessibleDescription(
-			"The applicant authorizes a background report.",
+		expect(smoking).toHaveAccessibleDescription(
+			"Smoking is permitted on the balcony only.",
 		);
 		expect(
 			screen.getByRole("checkbox", { name: "Under 18" }),

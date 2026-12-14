@@ -80,6 +80,9 @@ const EXPENSES: ReadonlyArray<{ date: string; amount: number }> = [
 	{ date: "2026-04-01", amount: 999 },
 ];
 
+/** The owner's local day every statement is read on (66.3.1). */
+const TODAY = "2026-12-01";
+
 const sum = (values: readonly number[]) =>
 	Math.round(values.reduce((total, value) => total + value, 0) * 100) / 100;
 
@@ -133,6 +136,9 @@ beforeEach(() => {
 				};
 			}
 			if (name === "get_expense_summary") {
+				if (args.p_today !== TODAY) {
+					throw new Error(`get_expense_summary without the owner's day`);
+				}
 				return {
 					data: expenseSummary(
 						String(args.p_start_date),
@@ -148,7 +154,7 @@ beforeEach(() => {
 
 async function balanceSheet(asOf: string) {
 	const result = await new QueryClient().query(
-		financialQueries.balanceSheet(asOf),
+		financialQueries.balanceSheet(asOf, TODAY),
 	);
 	if (result.status !== "ready") throw new Error("expected a sheet");
 	return result.sheet;
@@ -156,7 +162,7 @@ async function balanceSheet(asOf: string) {
 
 async function incomeStatement(start_date: string, end_date: string) {
 	const result = await new QueryClient().query(
-		financialQueries.incomeStatement({ start_date, end_date }),
+		financialQueries.incomeStatement({ start_date, end_date }, TODAY),
 	);
 	if (result.status !== "ready") throw new Error("expected a statement");
 	return result.statement;
@@ -164,7 +170,7 @@ async function incomeStatement(start_date: string, end_date: string) {
 
 async function cashFlow(start_date: string, end_date: string) {
 	const result = await new QueryClient().query(
-		financialQueries.cashFlow({ start_date, end_date }),
+		financialQueries.cashFlow({ start_date, end_date }, TODAY),
 	);
 	if (result.status !== "ready") throw new Error("expected a report");
 	return result.report;

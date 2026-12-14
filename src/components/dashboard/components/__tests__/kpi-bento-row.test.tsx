@@ -1,9 +1,9 @@
 /**
  * Pin the Phase 3 KpiBentoRow contract (03-UI-SPEC § 13.2).
  *
- * - 6 tiles in D-01 order
- * - Sparklines on tiles 0 + 1 only
- * - Properties + Units omit `<StatTrend>` (D-04)
+ * - 3 tiles of its own, in order (the dashboard hands it a fourth); the
+ *   Properties, Units and Active leases tiles left with the 2026-12-12 audit
+ * - Sparklines on tiles 0 + 1 only, and never a flat one
  * - `metricTrends.<field> === null` → omit the trend chip (D-09 honesty)
  * - Skeleton ↔ tile-grid branch render is mutually exclusive
  * - aria-label matches buildTileAriaLabel template
@@ -94,7 +94,7 @@ const mockStats: DashboardStats = {
 		completed: 12,
 		completedToday: 1,
 		avgResolutionTime: 2.4,
-		byPriority: { low: 4, medium: 12, high: 4, emergency: 2 },
+		byPriority: { low: 4, normal: 12, high: 4, urgent: 2 },
 	},
 	revenue: { monthly: 14250, yearly: 171000 },
 };
@@ -177,7 +177,7 @@ describe("KpiBentoRow", () => {
 		},
 	);
 
-	it("renders 6 tiles in D-01 order", () => {
+	it("renders its 3 tiles in order", () => {
 		render(
 			<KpiBentoRow
 				isLoading={false}
@@ -187,19 +187,12 @@ describe("KpiBentoRow", () => {
 			/>,
 		);
 		const items = screen.getAllByRole("listitem");
-		expect(items).toHaveLength(6);
+		expect(items).toHaveLength(3);
 		const labels = items.map(
 			(item) => item.querySelector("[data-slot=stat-label]")?.textContent,
 		);
 		// The first tile is the active leases' rent: scheduled (66.2-39 part P).
-		expect(labels).toEqual([
-			"Scheduled Rent",
-			"Occupancy",
-			"Active leases",
-			"Open maintenance",
-			"Properties",
-			"Units",
-		]);
+		expect(labels).toEqual(["Scheduled Rent", "Occupancy", "Open maintenance"]);
 	});
 
 	it("renders sparklines on tiles 0+1 only", async () => {
@@ -219,12 +212,26 @@ describe("KpiBentoRow", () => {
 		expect(items[0]?.querySelector("[role=img]")).not.toBeNull();
 		expect(items[1]?.querySelector("[role=img]")).not.toBeNull();
 		expect(items[2]?.querySelector("[role=img]")).toBeNull();
-		expect(items[3]?.querySelector("[role=img]")).toBeNull();
-		expect(items[4]?.querySelector("[role=img]")).toBeNull();
-		expect(items[5]?.querySelector("[role=img]")).toBeNull();
 	});
 
-	it("Properties + Units omit StatTrend", () => {
+	it("draws no sparkline for a flat series", async () => {
+		const flat = sparklineData.map((point) => ({ ...point, value: 5000 }));
+		render(
+			<KpiBentoRow
+				isLoading={false}
+				stats={mockStats}
+				metricTrends={mockTrends}
+				timeSeries={{ occupancyRate: sparklineData, monthlyRevenue: flat }}
+			/>,
+		);
+		const items = screen.getAllByRole("listitem");
+		await waitFor(() => {
+			expect(items[1]?.querySelector("[role=img]")).not.toBeNull();
+		});
+		expect(items[0]?.querySelector("[role=img]")).toBeNull();
+	});
+
+	it("shows a trend chip on every tile", () => {
 		render(
 			<KpiBentoRow
 				isLoading={false}
@@ -233,15 +240,9 @@ describe("KpiBentoRow", () => {
 				timeSeries={mockTimeSeries}
 			/>,
 		);
-		const items = screen.getAllByRole("listitem");
-		// CR-02 cycle-1 fix: Active leases tile now omits the trend chip
-		// (no `active_leases` RPC signal). Properties + Units stay omitted.
-		expect(items[2]?.querySelector("[data-slot=stat-trend]")).toBeNull();
-		expect(items[4]?.querySelector("[data-slot=stat-trend]")).toBeNull();
-		expect(items[5]?.querySelector("[data-slot=stat-trend]")).toBeNull();
-		expect(items[0]?.querySelector("[data-slot=stat-trend]")).not.toBeNull();
-		expect(items[1]?.querySelector("[data-slot=stat-trend]")).not.toBeNull();
-		expect(items[3]?.querySelector("[data-slot=stat-trend]")).not.toBeNull();
+		for (const item of screen.getAllByRole("listitem")) {
+			expect(item.querySelector("[data-slot=stat-trend]")).not.toBeNull();
+		}
 	});
 
 	it("metricTrends.monthlyRevenue === null omits the Revenue trend chip", () => {
@@ -278,7 +279,7 @@ describe("KpiBentoRow", () => {
 		// grid — `screen.getAllByRole` is unscoped and would catch any
 		// stray decorative element elsewhere in the render tree.
 		const skeletons = within(loadingSection).getAllByRole("presentation");
-		expect(skeletons).toHaveLength(6);
+		expect(skeletons).toHaveLength(3);
 
 		rerender(
 			<KpiBentoRow
@@ -341,7 +342,7 @@ describe("KpiBentoRow", () => {
 		expect(container.querySelectorAll('[data-slot="blur-fade"]')).toHaveLength(
 			0,
 		);
-		expect(screen.getAllByRole("listitem")).toHaveLength(6);
+		expect(screen.getAllByRole("listitem")).toHaveLength(3);
 	});
 
 	it("default motion wraps each KPI tile in one BlurFade inside its listitem", () => {
@@ -355,11 +356,11 @@ describe("KpiBentoRow", () => {
 			/>,
 		);
 		const wrappers = container.querySelectorAll('[data-slot="blur-fade"]');
-		expect(wrappers).toHaveLength(6);
+		expect(wrappers).toHaveLength(3);
 		for (const wrapper of wrappers) {
 			expect(wrapper.parentElement?.getAttribute("role")).toBe("listitem");
 		}
-		expect(screen.getAllByRole("listitem")).toHaveLength(6);
+		expect(screen.getAllByRole("listitem")).toHaveLength(3);
 	});
 
 	// CP-4 follow-up: a narrow tile used to split "$" from "7,500" because the
@@ -379,7 +380,7 @@ describe("KpiBentoRow", () => {
 			/>,
 		);
 		const items = screen.getAllByRole("listitem");
-		expect(items).toHaveLength(6);
+		expect(items).toHaveLength(3);
 		for (const item of items) {
 			const stat = item.querySelector('[data-slot="stat"]');
 			const slots = Array.from(stat?.children ?? []).map((child) =>
@@ -418,7 +419,7 @@ describe("KpiBentoRow", () => {
 	it("carries no-prior copy exactly where a chip can show it", () => {
 		if (!mockTrends || !mockTimeSeries) throw new Error("fixtures unset");
 		const tiles = buildKpiTileConfigs(mockStats, mockTrends, mockTimeSeries);
-		expect(tiles).toHaveLength(6);
+		expect(tiles).toHaveLength(3);
 		for (const tile of tiles) {
 			const canShow = tile.trend !== null && tile.trendUnit === "percent";
 			expect(
@@ -489,7 +490,7 @@ describe("KpiBentoRow", () => {
 		expect(items[0]?.querySelector("[data-slot=stat-trend]")?.textContent).toBe(
 			"No rent scheduled 30 days ago",
 		);
-		expect(items[3]?.querySelector("[data-slot=stat-trend]")?.textContent).toBe(
+		expect(items[2]?.querySelector("[data-slot=stat-trend]")?.textContent).toBe(
 			"None open 30 days ago",
 		);
 		expect(items[0]?.textContent).not.toContain("0%");
@@ -520,8 +521,13 @@ describe("KpiBentoRow", () => {
 		]);
 	});
 
-	it("down-trend override class applied to Open Maintenance StatTrend", () => {
-		render(
+	it("colours open maintenance's fall as good news and its rise as the warning", () => {
+		const warning = /(?:^|\s)text-warning-text!(?:\s|$)/;
+		const maintenanceChip = () =>
+			screen
+				.getAllByRole("listitem")[2]
+				?.querySelector("[data-slot=stat-trend]");
+		const { rerender } = render(
 			<KpiBentoRow
 				isLoading={false}
 				stats={mockStats}
@@ -529,9 +535,30 @@ describe("KpiBentoRow", () => {
 				timeSeries={mockTimeSeries}
 			/>,
 		);
-		const items = screen.getAllByRole("listitem");
-		const trend = items[3]?.querySelector("[data-slot=stat-trend]");
-		expect(trend?.className).toMatch(/(?:^|\s)text-warning-text!(?:\s|$)/);
+		// Fewer open requests than 30 days ago.
+		expect(maintenanceChip()?.className).not.toMatch(warning);
+		expect(maintenanceChip()?.className).toContain("text-success-text");
+
+		rerender(
+			<KpiBentoRow
+				isLoading={false}
+				stats={mockStats}
+				metricTrends={{
+					...mockTrends,
+					openMaintenance: makeTrend({ trend: "up", percentChange: 25 }),
+					monthlyRevenue: makeTrend({ trend: "down", percentChange: -5 }),
+				}}
+				timeSeries={mockTimeSeries}
+			/>,
+		);
+		expect(maintenanceChip()?.className).toMatch(warning);
+		// The direction stays the arrow's; only the colour reads it as bad news.
+		expect(maintenanceChip()?.getAttribute("data-trend")).toBe("up");
+		// Scheduled rent keeps the usual reading: its fall is the warning.
+		const rentChip = screen
+			.getAllByRole("listitem")[0]
+			?.querySelector("[data-slot=stat-trend]");
+		expect(rentChip?.className).toMatch(warning);
 	});
 
 	it("sparkline-data-too-thin guard: data length 1 → no sparkline", async () => {
@@ -618,6 +645,35 @@ describe("KpiBentoRow", () => {
 		expect(chips.join(" ")).not.toMatch(/(^|[^\d])0%|0\.0 pts/);
 	});
 
+	it("reads an occupancy change that rounds to zero as unchanged (FIX-03)", () => {
+		const { container } = render(
+			<KpiBentoRow
+				isLoading={false}
+				stats={mockStats}
+				metricTrends={{
+					...mockTrends,
+					occupancyRate: makeTrend({
+						current: 50.04,
+						previous: 50,
+						change: 0.04,
+						percentChange: 0.08,
+						trend: "up",
+					}),
+				}}
+				timeSeries={mockTimeSeries}
+			/>,
+		);
+		const chip = container.querySelectorAll("[data-slot=stat-trend]")[1];
+		expect(chip?.textContent).toBe("Unchangedvs. 30 days ago");
+		expect(chip?.textContent).not.toMatch(/0\.0 pts/);
+		const items = screen.getAllByRole("listitem");
+		expect(
+			within(items[1] as HTMLElement)
+				.getByRole("group")
+				.getAttribute("aria-label"),
+		).toContain("Unchanged vs. 30 days ago.");
+	});
+
 	it("shows no percent for a change from zero, whatever percent the body sends (F43)", () => {
 		render(
 			<KpiBentoRow
@@ -642,6 +698,27 @@ describe("KpiBentoRow", () => {
 		expect(chip?.textContent).toBe("No rent scheduled 30 days ago");
 	});
 
+	// Four tiles since the 2026-12-12 audit; their wave kept the seven-tile
+	// delays (0, 1, 4, 7), so the last two arrived after a gap.
+	it("brings the four tiles in one even step apart", () => {
+		stubMatchMedia(false);
+		const { container } = render(
+			<KpiBentoRow
+				isLoading={false}
+				stats={mockStats}
+				metricTrends={mockTrends}
+				timeSeries={mockTimeSeries}
+				extraTile={<div data-testid="extra-tile" />}
+			/>,
+		);
+		const delays = Array.from(
+			container.querySelectorAll<HTMLElement>('[data-slot="blur-fade"]'),
+			(wrapper) =>
+				wrapper.style.getPropertyValue("--tw-animation-delay") || "0ms",
+		);
+		expect(delays).toEqual(["0ms", "80ms", "160ms", "240ms"]);
+	});
+
 	it("renders a handed tile as the row's last listitem, in both branches (F43)", () => {
 		const extra = <div data-testid="extra-tile" className={KPI_TILE_CLASS} />;
 		const { rerender } = render(
@@ -655,16 +732,22 @@ describe("KpiBentoRow", () => {
 		);
 		const list = screen.getByRole("list");
 		const items = within(list).getAllByRole("listitem");
-		expect(items).toHaveLength(7);
+		expect(items).toHaveLength(4);
 		expect(
-			within(items[6] as HTMLElement).getByTestId("extra-tile"),
+			within(items[3] as HTMLElement).getByTestId("extra-tile"),
 		).toBeInTheDocument();
-		expect(list.className.split(/\s+/)).toContain(
-			"@min-[30rem]/kpi-row:auto-rows-fr",
+		// One, two or four columns, never three (2026-12-12 visual QA: the
+		// fourth tile sat alone under three at 1280px).
+		const classes = list.className.split(/\s+/);
+		expect(classes).toEqual(
+			expect.arrayContaining([
+				"grid-cols-1",
+				"@min-[30rem]/kpi-row:grid-cols-2",
+				"@min-[30rem]/kpi-row:auto-rows-fr",
+				"@4xl/kpi-row:grid-cols-4",
+			]),
 		);
-		expect(list.className).toContain(
-			"grid-cols-[repeat(auto-fit,minmax(max(14.5rem,calc((100%-3rem)/4)),1fr))]",
-		);
+		expect(classes.filter((c) => /grid-cols-/.test(c))).toHaveLength(3);
 
 		rerender(
 			<KpiBentoRow

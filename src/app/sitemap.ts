@@ -22,7 +22,7 @@ const logger = createLogger({ component: "Sitemap" });
 // Source: src/app/{terms,privacy,security-policy}/page.tsx visible
 // "Last Updated" line.
 const TERMS_LAST_UPDATED = "2026-11-25";
-const PRIVACY_LAST_UPDATED = "2026-11-25";
+const PRIVACY_LAST_UPDATED = "2026-12-12";
 const SECURITY_POLICY_LAST_UPDATED = "2026-11-26";
 
 // "Last meaningful copy refresh" for the static marketing, company and
@@ -37,7 +37,7 @@ const SECURITY_POLICY_LAST_UPDATED = "2026-11-26";
 // Battle-test Session 5 (P3) flagged that sparse lastmod coverage looked
 // unintentional; this constant + per-page entries below close that gap
 // without resorting to file-mtime ("today" on every commit) noise.
-const STATIC_PAGES_LAST_UPDATED = "2026-11-26";
+const STATIC_PAGES_LAST_UPDATED = "2026-12-12";
 
 // `changeFrequency` is no longer consulted by Google as of 2023, and the
 // `lastmod` field is the only freshness signal that still affects crawl

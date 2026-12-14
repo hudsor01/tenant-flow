@@ -15,7 +15,7 @@ import type { ReactNode } from "react";
 import { createElement } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { expenseKeys } from "../query-keys/expense-keys";
-import { financialKeys } from "../query-keys/financial-keys";
+import { financialKeys, financialQueries } from "../query-keys/financial-keys";
 import { useTaxDocuments } from "../use-expense-mutations";
 import {
 	useBalanceSheet,
@@ -60,35 +60,91 @@ function createWrapper() {
 describe("financialKeys", () => {
 	it("generates correct query keys", () => {
 		expect(financialKeys.all).toEqual(["financials"]);
-		expect(financialKeys.expenseSummary()).toEqual([
+		expect(financialKeys.expenseSummary("2026-12-01")).toEqual([
 			"financials",
 			"expense-summary",
+			"2026-12-01",
 		]);
 		expect(
-			financialKeys.incomeStatement({
-				start_date: "2024-01-01",
-				end_date: "2024-12-31",
-			}),
+			financialKeys.incomeStatement(
+				{ start_date: "2024-01-01", end_date: "2024-12-31" },
+				"2026-12-01",
+			),
 		).toEqual([
 			"financials",
 			"income-statement",
 			{ start_date: "2024-01-01", end_date: "2024-12-31" },
+			"2026-12-01",
 		]);
 		expect(
-			financialKeys.cashFlow({
-				start_date: "2024-01-01",
-				end_date: "2024-12-31",
-			}),
+			financialKeys.cashFlow(
+				{ start_date: "2024-01-01", end_date: "2024-12-31" },
+				"2026-12-01",
+			),
 		).toEqual([
 			"financials",
 			"cash-flow",
 			{ start_date: "2024-01-01", end_date: "2024-12-31" },
+			"2026-12-01",
 		]);
-		expect(financialKeys.balanceSheet("2024-12-31")).toEqual([
+		expect(financialKeys.balanceSheet("2024-12-31", "2026-12-01")).toEqual([
 			"financials",
 			"balance-sheet",
 			"2024-12-31",
+			"2026-12-01",
 		]);
+	});
+});
+
+describe("financialQueries.expenseSummary", () => {
+	beforeEach(() => {
+		vi.clearAllMocks();
+		mockGetCachedUser.mockResolvedValue({ id: "user-1" });
+		vi.useFakeTimers({ toFake: ["Date"] });
+		vi.setSystemTime(new Date(2026, 11, 1, 23, 30));
+	});
+
+	afterEach(() => {
+		vi.useRealTimers();
+	});
+
+	it("keys on the owner's day and sends it as p_today", async () => {
+		mockRpc.mockResolvedValueOnce({ data: null, error: null });
+		const options = financialQueries.expenseSummary("2026-12-01");
+		expect(options.queryKey.at(-1)).toBe("2026-12-01");
+		const queryClient = new QueryClient();
+		await queryClient.query(options);
+		expect(mockRpc).toHaveBeenCalledWith(
+			"get_expense_summary",
+			expect.objectContaining({ p_user_id: "user-1", p_today: "2026-12-01" }),
+		);
+		queryClient.clear();
+	});
+
+	it("prints each category slug as its label, and a non-slug as Other", async () => {
+		mockRpc.mockResolvedValueOnce({
+			data: {
+				categories: [
+					{ category: "insurance", amount: 900, percentage: 60 },
+					{ category: "mortgage_interest", amount: 450, percentage: 30 },
+					{ category: "Plumber", amount: 150, percentage: 10 },
+				],
+				monthly_totals: [],
+				total_amount: 1500,
+				monthly_average: 125,
+			},
+			error: null,
+		});
+		const queryClient = new QueryClient();
+		const data = await queryClient.query(
+			financialQueries.expenseSummary("2026-12-01"),
+		);
+		expect(data.categories).toEqual([
+			{ category: "Insurance", amount: 900, percentage: 60 },
+			{ category: "Mortgage interest", amount: 450, percentage: 30 },
+			{ category: "Other", amount: 150, percentage: 10 },
+		]);
+		queryClient.clear();
 	});
 });
 
@@ -133,9 +189,13 @@ describe("useIncomeStatement", () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
 		mockGetCachedUser.mockResolvedValue({ id: "user-1" });
+		vi.useFakeTimers({ toFake: ["Date"] });
+		// 23:30 CST on Dec 1 is already Dec 2 in UTC.
+		vi.setSystemTime(new Date(2026, 11, 1, 23, 30));
 	});
 
 	afterEach(() => {
+		vi.useRealTimers();
 		vi.resetAllMocks();
 	});
 
@@ -204,10 +264,12 @@ describe("useIncomeStatement", () => {
 			owner_id_param: "user-1",
 			end_date_param: "2026-01-31",
 		});
+		// The owner's local day, not the UTC Dec 2.
 		expect(mockRpc).toHaveBeenCalledWith("get_expense_summary", {
 			p_user_id: "user-1",
 			p_start_date: "2026-02-01",
 			p_end_date: "2026-03-31",
+			p_today: "2026-12-01",
 		});
 		expect(mockRpc).not.toHaveBeenCalledWith(
 			"get_dashboard_stats",
@@ -302,9 +364,13 @@ describe("useCashFlow", () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
 		mockGetCachedUser.mockResolvedValue({ id: "user-1" });
+		vi.useFakeTimers({ toFake: ["Date"] });
+		// 23:30 CST on Dec 1 is already Dec 2 in UTC.
+		vi.setSystemTime(new Date(2026, 11, 1, 23, 30));
 	});
 
 	afterEach(() => {
+		vi.useRealTimers();
 		vi.resetAllMocks();
 	});
 
@@ -354,6 +420,12 @@ describe("useCashFlow", () => {
 		expect(report.beginningCash).toBe(3040);
 		expect(report.endingCash).toBe(4515);
 		expect(report.endingCash - report.beginningCash).toBe(report.netCashFlow);
+		expect(mockRpc).toHaveBeenCalledWith("get_expense_summary", {
+			p_user_id: "user-1",
+			p_start_date: "2026-02-01",
+			p_end_date: "2026-03-31",
+			p_today: "2026-12-01",
+		});
 		expect(mockRpc).not.toHaveBeenCalledWith(
 			"get_dashboard_stats",
 			expect.anything(),
@@ -435,9 +507,13 @@ describe("useBalanceSheet", () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
 		mockGetCachedUser.mockResolvedValue({ id: "user-1" });
+		vi.useFakeTimers({ toFake: ["Date"] });
+		// 23:30 CST on Dec 1 is already Dec 2 in UTC.
+		vi.setSystemTime(new Date(2026, 11, 1, 23, 30));
 	});
 
 	afterEach(() => {
+		vi.useRealTimers();
 		vi.resetAllMocks();
 	});
 
@@ -533,6 +609,7 @@ describe("useBalanceSheet", () => {
 						p_user_id: "user-1",
 						p_start_date: "2026-01-01",
 						p_end_date: "2026-03-31",
+						p_today: "2026-12-01",
 					},
 				],
 				[
@@ -541,6 +618,7 @@ describe("useBalanceSheet", () => {
 						p_user_id: "user-1",
 						p_start_date: "-infinity",
 						p_end_date: "2025-12-31",
+						p_today: "2026-12-01",
 					},
 				],
 			]),
@@ -668,9 +746,13 @@ describe("useTaxDocuments", () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
 		mockGetCachedUser.mockResolvedValue({ id: "user-1" });
+		vi.useFakeTimers({ toFake: ["Date"] });
+		// 23:30 CST on December 1 is already December 2 in UTC.
+		vi.setSystemTime(new Date(2026, 11, 1, 23, 30));
 	});
 
 	afterEach(() => {
+		vi.useRealTimers();
 		vi.resetAllMocks();
 	});
 
@@ -683,7 +765,7 @@ describe("useTaxDocuments", () => {
 			expenses: {
 				total_amount: 120000,
 				categories: [
-					{ category: "maintenance", amount: 60000, percentage: 50 },
+					{ category: "repairs", amount: 60000, percentage: 50 },
 					{ category: "insurance", amount: 60000, percentage: 50 },
 				],
 			},
@@ -724,6 +806,13 @@ describe("useTaxDocuments", () => {
 			"get_dashboard_stats",
 			expect.anything(),
 		);
+		// The year's expenses, read on the owner's local day.
+		expect(mockRpc).toHaveBeenCalledWith("get_expense_summary", {
+			p_user_id: "user-1",
+			p_start_date: "2024-01-01",
+			p_end_date: "2024-12-31",
+			p_today: "2026-12-01",
+		});
 	});
 
 	it("reports the ledger unavailable rather than a $0 gross income", async () => {

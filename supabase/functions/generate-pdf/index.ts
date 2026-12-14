@@ -1,11 +1,14 @@
 // Supabase Edge Function: generate-pdf
 // Accepts two request modes:
-//   1. { reportType, year }   — server-side report data fetch + HTML build
+//   1. { reportType, year, today? } — server-side report data fetch + HTML build
 //      (`financial-analytics` prints the /analytics/financial export, the same
 //      document export-report's pdf format prints; `year` is not used for it.
 //      `year-end` and `financial` print the /reports/year-end page and the
 //      /reports/tax-documents page for that year, `_shared/tax-year-reports.ts`.
-//      Any other reportType is a 400.)
+//      Any other reportType is a 400. `today` is the owner's local day,
+//      resolved by `_shared/owner-today.ts` (the UTC day when missing,
+//      malformed or out of bound): it dates the header and is the p_today
+//      of every owner-day RPC.)
 //   2. { html }               — pre-built HTML from caller (no DB fetch)
 // (A third mode, { leaseId }, printed a lease summary that no caller requests;
 // such a body is now a Mode 1 request without a reportType, a 400.)
@@ -23,17 +26,19 @@ import {
 } from "../_shared/cors.ts";
 import { validateEnv } from "../_shared/env.ts";
 import { captureWebhookError, errorResponse } from "../_shared/errors.ts";
+import { expenseCategoryLabel } from "../_shared/expense-categories.ts";
 import {
 	buildFinancialAnalyticsTable,
 	FINANCIAL_ANALYTICS_REPORT_TYPE,
 	loadFinancialAnalyticsSources,
 } from "../_shared/financial-analytics-report.ts";
+import { loadOwnerTaxYearSources } from "../_shared/owner-tax-year-sources.ts";
+import { resolveOwnerToday } from "../_shared/owner-today.ts";
 import { sectionedReportHtml } from "../_shared/report-html.ts";
 import { createAdminClient } from "../_shared/supabase-client.ts";
 import {
 	buildTaxYearReport,
-	expenseVendorLabel,
-	loadTaxYearSources,
+	isFutureTaxYear,
 	propertyReportName,
 	TAX_YEAR_REPORT_TYPES,
 } from "../_shared/tax-year-reports.ts";
@@ -59,7 +64,7 @@ const REPORT_TYPES: readonly string[] = [
 ];
 
 type RequestBody =
-	| { reportType: string; year: number; filename?: string }
+	| { reportType: string; year: number; filename?: string; today?: unknown }
 	| { html: string; filename?: string };
 
 /** Injectable dependencies for `deno test` (mirrors lease-signature). */
@@ -156,13 +161,18 @@ export async function handleRequest(
 				if (entitlementBlock) return entitlementBlock;
 			}
 
-			const today = (deps.now ?? (() => new Date()))()
-				.toISOString()
-				.slice(0, 10);
+			// The owner's local day from the browser, else the UTC day (never a
+			// 400): it dates the report header and is the p_today of every
+			// owner-day RPC the loaders call.
+			const today = resolveOwnerToday(
+				body.today,
+				(deps.now ?? (() => new Date()))(),
+			);
 			if (body.reportType === FINANCIAL_ANALYTICS_REPORT_TYPE) {
 				const load = await loadFinancialAnalyticsSources(
 					(name, args) => supabase.rpc(name, args),
 					user.id,
+					today,
 				);
 				if (!load.ok) {
 					return errorResponse(req, 500, load.error, {
@@ -176,32 +186,26 @@ export async function handleRequest(
 					buildFinancialAnalyticsTable(
 						load.sources,
 						propertyReportName,
-						expenseVendorLabel,
+						expenseCategoryLabel,
 					),
 				);
 			} else {
-				const load = await loadTaxYearSources(
-					// A page when the loader asks for one: every property row.
-					(name, args, page) => {
-						const query = supabase.rpc(name, args);
-						if (!page) return query;
-						let ordered = query;
-						for (const column of page.order) ordered = ordered.order(column);
-						return ordered.range(page.from, page.to);
-					},
+				// A tax year runs to the owner's day (`taxYearEnd`): one that
+				// starts after it has no figures to report.
+				if (isFutureTaxYear(body.year, today)) {
+					return new Response(
+						JSON.stringify({
+							error: "year must not be after the current year",
+						}),
+						{ status: 400, headers: getJsonHeaders(req) },
+					);
+				}
+				const load = await loadOwnerTaxYearSources(
+					supabase,
 					body.reportType,
 					user.id,
 					body.year,
-					// The owner's deleted property ids, scoped by the validated id: the
-					// admin client bypasses RLS, so this filter is the boundary.
-					(page) =>
-						supabase
-							.from("properties")
-							.select("id")
-							.eq("owner_user_id", user.id)
-							.eq("status", "inactive")
-							.order("id")
-							.range(page.from, page.to),
+					today,
 				);
 				if (!load.ok) {
 					return errorResponse(req, 500, load.error, {
@@ -213,6 +217,8 @@ export async function handleRequest(
 					body.reportType,
 					load.sources,
 					body.year,
+					expenseCategoryLabel,
+					today,
 				);
 				html = sectionedReportHtml(report.title, today, report.table);
 			}

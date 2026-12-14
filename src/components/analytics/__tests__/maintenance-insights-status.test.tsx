@@ -12,13 +12,15 @@
 import { act, fireEvent, screen, within } from "@testing-library/react";
 import { NuqsTestingAdapter } from "nuqs/adapters/testing";
 import { type ReactNode, Suspense } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "#test/utils/test-render";
 import type { MaintenanceInsightsPageData } from "#types/analytics-page-data";
 
 vi.unmock("nuqs");
 
-const { pageData } = vi.hoisted(() => ({
+const { maintenanceDays, pageData } = vi.hoisted(() => ({
+	/** The day each maintenancePageData call was given. */
+	maintenanceDays: [] as string[],
 	pageData: {
 		current: {
 			categoryBreakdown: [
@@ -34,10 +36,13 @@ const { pageData } = vi.hoisted(() => ({
 }));
 vi.mock("#hooks/api/use-analytics", () => ({
 	analyticsQueries: {
-		maintenancePageData: () => ({
-			queryKey: ["analytics", "maintenance", "status-card-test"],
-			queryFn: async () => pageData.current,
-		}),
+		maintenancePageData: (today: string) => {
+			maintenanceDays.push(today);
+			return {
+				queryKey: ["analytics", "maintenance", "status-card-test"],
+				queryFn: async () => pageData.current,
+			};
+		},
 	},
 }));
 
@@ -90,5 +95,22 @@ describe("the maintenance insights' status card", () => {
 			await screen.findByText("No maintenance requests yet"),
 		).toBeInTheDocument();
 		expect(document.body.textContent).not.toMatch(/categor/i);
+	});
+});
+
+describe("the maintenance insights' day", () => {
+	afterEach(() => {
+		vi.useRealTimers();
+	});
+
+	it("asks for the figures on the owner's local day (66.3.1, DATE-01)", async () => {
+		// 23:30 in Chicago on December 1: already December 2 in UTC.
+		vi.useFakeTimers({ toFake: ["Date"] });
+		vi.setSystemTime(new Date(2026, 11, 1, 23, 30));
+		maintenanceDays.length = 0;
+		render(<MaintenanceInsightsSection />, { wrapper: Wrapper });
+		await screen.findByText("Requests by status");
+		expect(maintenanceDays.length).toBeGreaterThan(0);
+		expect(new Set(maintenanceDays)).toEqual(new Set(["2026-12-01"]));
 	});
 });

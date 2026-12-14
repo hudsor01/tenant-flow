@@ -4,17 +4,29 @@
  */
 
 import { queryOptions } from "@tanstack/react-query";
+import { addDays } from "date-fns";
 import { QUERY_CACHE_TIMES } from "#lib/constants/query-config";
+import { DiagnosticError } from "#lib/diagnostic-error";
+import { formatLocalYmd, parseLocalYmd } from "#lib/formatters/date";
 import { handlePostgrestError } from "#lib/postgrest-error-handler";
 import { escapeOrValue, normalizeSearchInput } from "#lib/sanitize-search";
 import { requireSafeStorageObjectPath } from "#lib/storage-path";
 import { createClient } from "#lib/supabase/client";
+import { uuidSchema } from "#lib/validation/common";
 import type { PaginatedResponse } from "#types/api-contracts";
 import type { Lease, Property, Tenant, Unit } from "#types/core";
 import {
 	type ExpiringLeaseRow,
 	mapExpiringLeaseRow,
 } from "./expiring-leases-mapper";
+import {
+	LEASE_LIFECYCLE_TITLES,
+	type LeaseLifecycleActivity,
+	mapLeaseLifecycleActivityRow,
+} from "./lease-history-mapper";
+
+/** The most lifecycle rows one lease's timeline reads. */
+const LEASE_HISTORY_LIMIT = 100;
 
 /**
  * The detail's select: the lease's columns, its primary tenant and its unit
@@ -181,6 +193,12 @@ export interface SignatureStatus {
 	both_signed: boolean;
 }
 
+/**
+ * The dashboard's "ending soon" window, in days: the expiring-leases card and
+ * the Needs attention row both use it (2026-12-12 audit: they said 60 and 30).
+ */
+export const EXPIRING_LEASE_WINDOW_DAYS = 60;
+
 export const leaseQueries = {
 	all: () => ["leases"] as const,
 	lists: () => [...leaseQueries.all(), "list"] as const,
@@ -284,6 +302,14 @@ export const leaseQueries = {
 
 	details: () => [...leaseQueries.all(), "detail"] as const,
 
+	/**
+	 * Prefix of the dashboard's ending-soon queries (expiringCount and
+	 * expiringEnriched). A lease write that can change status, end_date, unit
+	 * or tenant invalidates it: neither sits under lists(), so invalidating
+	 * lists() alone left both stale until staleTime (dashboard audit F1).
+	 */
+	expiring: () => [...leaseQueries.all(), "expiring"] as const,
+
 	detail: (id: string) =>
 		queryOptions({
 			queryKey: [...leaseQueries.details(), id],
@@ -302,18 +328,94 @@ export const leaseQueries = {
 		}),
 
 	/**
+	 * A lease's lifecycle changes, newest first: the activity rows
+	 * log_lease_lifecycle_activity() writes (migration *_lease_lifecycle_activity),
+	 * the owner's own by RLS (activity_select_own). Keyed under the lease's
+	 * detail, so the renew, terminate, sign, cancel and send invalidations of
+	 * the detail refresh it too. Changes before that trigger were never
+	 * recorded, so an older lease may have none.
+	 */
+	history: (id: string) =>
+		queryOptions({
+			queryKey: [...leaseQueries.details(), id, "history"],
+			queryFn: async (): Promise<LeaseLifecycleActivity[]> => {
+				const supabase = createClient();
+				const { data, error } = await supabase
+					.from("activity")
+					.select("id, title, created_at")
+					.eq("entity_type", "lease")
+					.eq("entity_id", id)
+					.in("title", [...LEASE_LIFECYCLE_TITLES])
+					.not("created_at", "is", null)
+					.order("created_at", { ascending: false })
+					.limit(LEASE_HISTORY_LIMIT);
+				if (error) handlePostgrestError(error, "activity");
+				return (data ?? []).map(mapLeaseLifecycleActivityRow);
+			},
+			...QUERY_CACHE_TIMES.DETAIL,
+			// A UUID only, as rentLedgerQueries gates its RPC: a bogus route
+			// param would fail the uuid comparison (22P02) and be retried.
+			enabled: uuidSchema.safeParse(id).success,
+		}),
+
+	/**
+	 * How many active leases end in the next `days` (the owner's local day,
+	 * as expiringEnriched). That list stops at five rows, so a count of its
+	 * rows said "5 leases expiring" for eight (dashboard audit 2026-12-12).
+	 * The Needs attention card and the expiring-leases card both read it, so
+	 * the dashboard states one window and one number. Leases on a deleted
+	 * unit or property are left out (the inner joins), as
+	 * get_dashboard_data_v2 and expiringEnriched leave them out.
+	 */
+	expiringCount: (today: string, days: number = EXPIRING_LEASE_WINDOW_DAYS) =>
+		queryOptions({
+			queryKey: [...leaseQueries.expiring(), "count", days, today],
+			queryFn: async (): Promise<number> => {
+				const supabase = createClient();
+				const from = parseLocalYmd(today);
+				if (!from) throw new DiagnosticError(`Invalid owner day: ${today}`);
+				const until = formatLocalYmd(addDays(from, days));
+
+				const { count, error } = await supabase
+					.from("leases")
+					.select(
+						"id, units:unit_id!inner(status, properties:property_id!inner(status))",
+						{ count: "exact", head: true },
+					)
+					.eq("lease_status", "active")
+					.neq("units.status", "inactive")
+					.neq("units.properties.status", "inactive")
+					.lte("end_date", until)
+					.gte("end_date", today);
+
+				if (error) handlePostgrestError(error, "leases");
+
+				return count ?? 0;
+			},
+			staleTime: 5 * 60 * 1000,
+		}),
+
+	/**
 	 * Enriched expiring-lease list joined with tenant + unit + property for
 	 * the dashboard widget. Uses PostgREST FK join; limits to the next `days`.
+	 * A lease on a deleted unit or property is not listed: the unit and
+	 * property joins are inner, filtered off 'inactive' (QA 2026-12-13).
+	 * `today` is the owner's local day (66.3.1): end_date is a date, so an
+	 * instant here would be cast to its UTC day, and after 18:00 CST a lease
+	 * ending today would drop off. The day is in the key, so it refetches at
+	 * the owner's midnight.
 	 */
-	expiringEnriched: (days: number = 60) =>
+	expiringEnriched: (
+		today: string,
+		days: number = EXPIRING_LEASE_WINDOW_DAYS,
+	) =>
 		queryOptions({
-			queryKey: [...leaseQueries.all(), "expiring-enriched", days],
+			queryKey: [...leaseQueries.expiring(), "enriched", days, today],
 			queryFn: async (): Promise<ExpiringLeaseRow[]> => {
 				const supabase = createClient();
-				const now = new Date().toISOString();
-				const future = new Date(
-					Date.now() + days * 24 * 60 * 60 * 1000,
-				).toISOString();
+				const from = parseLocalYmd(today);
+				if (!from) throw new DiagnosticError(`Invalid owner day: ${today}`);
+				const until = formatLocalYmd(addDays(from, days));
 
 				const { data, error } = await supabase
 					.from("leases")
@@ -322,14 +424,17 @@ export const leaseQueries = {
 						end_date,
 						rent_amount,
 						tenants:primary_tenant_id (name),
-						units:unit_id (
+						units:unit_id!inner (
 							unit_number,
-							properties:property_id (name)
+							status,
+							properties:property_id!inner (name, status)
 						)
 					`)
 					.eq("lease_status", "active")
-					.lte("end_date", future)
-					.gte("end_date", now)
+					.neq("units.status", "inactive")
+					.neq("units.properties.status", "inactive")
+					.lte("end_date", until)
+					.gte("end_date", today)
 					.order("end_date", { ascending: true })
 					.limit(5);
 

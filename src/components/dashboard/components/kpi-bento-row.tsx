@@ -1,6 +1,5 @@
 "use client";
 
-import { ArrowDown, ArrowUp, Minus } from "lucide-react";
 import dynamic from "next/dynamic";
 import type { ReactNode } from "react";
 import { BlurFade } from "#components/ui/blur-fade";
@@ -10,7 +9,6 @@ import {
 	Stat,
 	StatDescription,
 	StatLabel,
-	StatTrend,
 	StatValue,
 } from "#components/ui/stat";
 import { useReducedMotion } from "#hooks/use-reduced-motion";
@@ -20,10 +18,10 @@ import { formatCurrency } from "#lib/utils/currency";
 import type { MetricTrend, TimeSeriesDataPoint } from "#types/analytics";
 import {
 	buildTileAriaLabel,
-	describeTrend,
 	type KpiBentoRowProps,
 	type KpiTileConfig,
 } from "./kpi-helpers";
+import { MetricTrendChip } from "./trend-chip";
 
 // SEO-06: KpiSparkline statically imports recharts, which defeats the
 // dashboard's dynamic-import isolation. Dynamic-import it so recharts
@@ -38,26 +36,27 @@ const KpiSparkline = dynamic(
 
 // The grid is the `kpi-bento` inline-size container its tiles query. A
 // container query matches ancestors only, so nothing on this element may use a
-// `@…/kpi-bento:` variant: the gap stays a fixed `gap-4` at every width. A tile
-// is never narrower than 14.5rem, where its value has 182px inside the 56rem
-// row's 24px padding: the ticker's $1,234,567 is 176.61px (66.2-39 fix round
-// 4, Part 8c; at 180px, six tiles in the 1280px row with the rail collapsed
-// left a value 134px).
+// `@…/kpi-bento:` variant: the gap stays a fixed `gap-4` at every width, and
+// the column count reads the row's section (`ROW_CONTAINER`, this grid's
+// width) instead.
 //
-// QA 2026-11-29 F43: the row holds seven tiles (the six below and the
-// dashboard's collection rate), so a track is at least a quarter of the row
-// (less its three 1rem gaps): four columns at most, 4 + 3 on a desktop row,
-// where six columns left one tile alone on a second row. Where tiles sit side
-// by side (two tracks fit from 30rem of the row's section, `ROW_CONTAINER`,
-// which is this grid's width), `auto-rows-fr` gives every row the tallest
-// tile's height, so a row without a sparkline is as tall as the row that has two. In
-// one column each tile keeps its own height: equal rows there stood all seven
-// at sparkline height and pushed the rest of the dashboard down a phone's
-// screen (the tour's trends step landed below the viewport at 320px).
+// The row holds four tiles (the three below and the dashboard's collection
+// rate; 2026-12-12 audit, down from seven): one column, two from 30rem, four
+// from 56rem, never three (an auto-fit track of at least 14.5rem fit three
+// in the 952px row at 1280px with the sidebar open, leaving the fourth alone
+// on a second row). A tile's value needs 176.61px, the ticker's $1,234,567
+// (66.2-39 fix round 4, Part 8c): at 56rem a quarter of the row (less its
+// three 1rem gaps) is 212px, 178px inside p-4 and the 1px border. The tile
+// takes p-6 only from 60rem of the grid, where a quarter is 228px (178px
+// inside); at 56rem p-6 would leave 162px. Where tiles sit side by side,
+// `auto-rows-fr` gives every row the tallest tile's height. In one column
+// each tile keeps its own height, so a phone is not stood at sparkline height
+// four times.
 const ROW_CONTAINER = "@container/kpi-row";
 const GRID_CLASSES = cn(
-	"@container/kpi-bento grid gap-4 @min-[30rem]/kpi-row:auto-rows-fr",
-	"grid-cols-[repeat(auto-fit,minmax(max(14.5rem,calc((100%-3rem)/4)),1fr))]",
+	"@container/kpi-bento grid grid-cols-1 gap-4",
+	"@min-[30rem]/kpi-row:grid-cols-2 @min-[30rem]/kpi-row:auto-rows-fr",
+	"@4xl/kpi-row:grid-cols-4",
 );
 
 /**
@@ -66,17 +65,13 @@ const GRID_CLASSES = cn(
  * (`extraTile`) takes the same classes, so it reads as one of the row's.
  */
 export const KPI_TILE_CLASS =
-	"h-full content-start @4xl/kpi-bento:p-6 transition-colors duration-200";
+	"h-full content-start @min-[60rem]/kpi-bento:p-6 transition-colors duration-200";
 
-function TrendArrow({ direction }: { direction: "up" | "down" | "stable" }) {
-	if (direction === "up") {
-		return <ArrowUp aria-hidden="true" className="inline-block size-3" />;
-	}
-	if (direction === "down") {
-		return <ArrowDown aria-hidden="true" className="inline-block size-3" />;
-	}
-	return <Minus aria-hidden="true" className="inline-block size-3" />;
-}
+/**
+ * The handed tile's place in the entrance wave: right after the row's three
+ * (waveDelay 0, 1, 2), so the four tiles arrive one step apart.
+ */
+const EXTRA_TILE_WAVE_DELAY = 3;
 
 // Reduced motion (03-UI-SPEC § 5.4): the ticker starts at the value, and
 // useReducedMotion reads the preference on the first render, so the tile's
@@ -111,7 +106,7 @@ function KpiNumberTicker({
 function KpiSkeletonTile({ hasSparkline }: { hasSparkline: boolean }) {
 	return (
 		<div
-			className="h-full rounded-lg border bg-card p-4 shadow-sm @4xl/kpi-bento:p-6"
+			className="h-full rounded-lg border bg-card p-4 shadow-sm @min-[60rem]/kpi-bento:p-6"
 			role="presentation"
 		>
 			<div className="grid gap-2">
@@ -126,7 +121,7 @@ function KpiSkeletonTile({ hasSparkline }: { hasSparkline: boolean }) {
 }
 
 function KpiSkeletonGrid({ extraTile }: { extraTile?: ReactNode }) {
-	const hasSparkline = [true, true, false, false, false, false];
+	const hasSparkline = [true, true, false];
 	return (
 		// WR-03 cycle-1 fix: dropped `role="list"` from the skeleton grid (no
 		// `role="listitem"` descendants exist during loading — the children
@@ -158,6 +153,10 @@ function buildSparkline(
 	spokenValue: string,
 ): KpiTileConfig["sparkline"] {
 	if (data.length < 2) return null;
+	// A flat line says nothing the value above it does not (dashboard audit
+	// 2026-12-12): every point equal, no sparkline.
+	const first = data[0]?.value;
+	if (data.every((point) => point.value === first)) return null;
 	const direction = trend?.trend ?? "stable";
 	const directionWord =
 		direction === "up"
@@ -172,7 +171,13 @@ function buildSparkline(
 	};
 }
 
-/** The row's six tiles, in D-01 order (exported for its test). */
+/**
+ * The row's own tiles, in order: Scheduled Rent, Occupancy, Open maintenance
+ * (exported for its test). The dashboard hands it Collection rate as the
+ * fourth (`extraTile`). Properties, Units and Active leases were tiles until
+ * the 2026-12-12 dashboard audit: three counts with no trend left a second,
+ * mostly empty row; the dashboard's heading states them in one line instead.
+ */
 export function buildKpiTileConfigs(
 	stats: NonNullable<KpiBentoRowProps["stats"]>,
 	metricTrends: NonNullable<KpiBentoRowProps["metricTrends"]>,
@@ -184,10 +189,6 @@ export function buildKpiTileConfigs(
 
 	const revenueTrend = metricTrends.monthlyRevenue;
 	const occupancyTrend = metricTrends.occupancyRate;
-	// Active-leases tile intentionally omits the trend chip — the RPC ships
-	// `metricTrends.activeTenants`, not `active_leases`. CR-02 cycle-1 fix:
-	// the two are not interchangeable (one tenant can hold N leases). Until
-	// the RPC exposes an `active_leases` trend, D-09 honesty says omit.
 	const maintenanceTrend = metricTrends.openMaintenance;
 
 	// WR-04 cycle-1 fix: keep `spokenValue` symmetric with the other tiles —
@@ -254,26 +255,6 @@ export function buildKpiTileConfigs(
 			waveDelay: 1,
 		},
 		{
-			id: "active-leases",
-			label: "Active leases",
-			spokenValue: String(stats.leases.active),
-			value: stats.leases.active,
-			decimalPlaces: 0,
-			// CR-02 cycle-1 fix: no `active_leases` trend signal in the RPC.
-			// `metricTrends.activeTenants` is the tenant trend (one tenant can
-			// hold N leases), so attributing it to "Active leases" is dishonest.
-			// Omit until the data layer exposes the right signal.
-			trend: null,
-			trendUnit: "percent",
-			noPriorText: "",
-			sparkline: null,
-			waveDelay: 2,
-			...(stats.leases.expiringSoon > 0 && {
-				description: `${stats.leases.expiringSoon} expiring soon`,
-				spokenDescription: `${stats.leases.expiringSoon} expiring soon`,
-			}),
-		},
-		{
 			id: "open-maintenance",
 			label: "Open maintenance",
 			spokenValue: String(stats.maintenance.open),
@@ -286,34 +267,9 @@ export function buildKpiTileConfigs(
 			trend: maintenanceTrend,
 			trendUnit: "percent",
 			noPriorText: "None open",
+			higherIsWorse: true,
 			sparkline: null,
-			waveDelay: 4,
-		},
-		{
-			id: "properties",
-			label: "Properties",
-			spokenValue: String(stats.properties.total),
-			value: stats.properties.total,
-			decimalPlaces: 0,
-			trend: null,
-			sparkline: null,
-			waveDelay: 5,
-			trendUnit: "percent",
-			noPriorText: "",
-		},
-		{
-			id: "units",
-			label: "Units",
-			spokenValue: String(stats.units.total),
-			description: `${stats.units.occupied} occupied`,
-			spokenDescription: `${stats.units.occupied} occupied`,
-			value: stats.units.total,
-			decimalPlaces: 0,
-			trend: null,
-			trendUnit: "percent",
-			noPriorText: "",
-			sparkline: null,
-			waveDelay: 6,
+			waveDelay: 2,
 		},
 	];
 
@@ -331,34 +287,6 @@ function KpiTile({ tile }: { tile: KpiTileConfig }) {
 			spokenDescription: tile.spokenDescription,
 		}),
 	});
-	const chip = tile.trend
-		? describeTrend(tile.trend, tile.trendUnit, tile.noPriorText)
-		: null;
-	const trendChip =
-		tile.trend && chip ? (
-			chip.kind === "unchanged" ? (
-				// QA 2026-11-29 F43: no change is a word, not a "0%" figure.
-				<StatTrend trend="neutral">
-					<TrendArrow direction="stable" />
-					<span>Unchanged</span>
-					<span className="text-muted-foreground">{chip.windowLabel}</span>
-				</StatTrend>
-			) : chip.kind === "change" ? (
-				<StatTrend
-					trend={tile.trend.trend === "stable" ? "neutral" : tile.trend.trend}
-					className={cn(tile.trend.trend === "down" && "text-warning-text!")}
-				>
-					<TrendArrow direction={tile.trend.trend} />
-					<span>{chip.figure}</span>
-					<span className="text-muted-foreground">{chip.windowLabel}</span>
-				</StatTrend>
-			) : (
-				// No figure to show: say why, in the muted body color.
-				<StatTrend trend="neutral">
-					<span className="text-muted-foreground">{chip.text}</span>
-				</StatTrend>
-			)
-		) : null;
 	return (
 		<Stat
 			className={KPI_TILE_CLASS}
@@ -383,7 +311,12 @@ function KpiTile({ tile }: { tile: KpiTileConfig }) {
 				/>
 				{tile.suffix ? <span aria-hidden="true">{tile.suffix}</span> : null}
 			</StatValue>
-			{trendChip}
+			<MetricTrendChip
+				trend={tile.trend}
+				unit={tile.trendUnit}
+				noPriorText={tile.noPriorText}
+				higherIsWorse={tile.higherIsWorse ?? false}
+			/>
 			{tile.description ? (
 				<StatDescription>{tile.description}</StatDescription>
 			) : null}
@@ -455,7 +388,11 @@ export function KpiBentoRow({
 						{reducedMotion ? (
 							extraTile
 						) : (
-							<BlurFade delay={7} duration={500} className="h-full">
+							<BlurFade
+								delay={EXTRA_TILE_WAVE_DELAY}
+								duration={500}
+								className="h-full"
+							>
 								{extraTile}
 							</BlurFade>
 						)}

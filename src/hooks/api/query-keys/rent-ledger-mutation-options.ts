@@ -22,11 +22,13 @@
 
 import { mutationOptions } from "@tanstack/react-query";
 import { z } from "zod";
+import { formatLocalYmd } from "#lib/formatters/date";
 import { handlePostgrestError } from "#lib/postgrest-error-handler";
 import { requireOwnerUserId } from "#lib/require-owner-user-id";
 import { createClient } from "#lib/supabase/client";
 import { getCachedUser } from "#lib/supabase/get-cached-user";
 import { uuidSchema } from "#lib/validation/common";
+import { parseInput } from "#lib/validation/parse-input";
 import { mutationKeys } from "../mutation-keys";
 
 /** Widest value a `numeric(10,2)` column holds: 8 integer digits + 2 decimals. */
@@ -103,19 +105,6 @@ export type AddLineInput = z.infer<typeof addLineSchema>;
 export type StartTrackingInput = z.infer<typeof startTrackingSchema>;
 export type ReverseEntryInput = z.infer<typeof reverseEntrySchema>;
 
-function parseLedgerInput<S extends z.ZodType>(
-	schema: S,
-	input: unknown,
-): z.infer<S> {
-	const parsed = schema.safeParse(input);
-	if (!parsed.success) {
-		throw new Error(
-			parsed.error.issues.map((issue) => issue.message).join(" "),
-		);
-	}
-	return parsed.data;
-}
-
 /**
  * Sign discipline matching the `rent_charges_sign_check` constraint: credits are
  * stored NEGATIVE, charges POSITIVE. The dialog collects a plain magnitude and
@@ -138,8 +127,10 @@ export const rentLedgerMutations = {
 		mutationOptions<void, Error, RecordReceiptInput>({
 			mutationKey: mutationKeys.rentLedger.recordReceipt,
 			mutationFn: async (input) => {
-				const { chargeId, leaseId, amount, method, receivedDate } =
-					parseLedgerInput(recordReceiptSchema, input);
+				const { chargeId, leaseId, amount, method, receivedDate } = parseInput(
+					recordReceiptSchema,
+					input,
+				);
 				const supabase = createClient();
 				const ownerUserId = await currentOwnerUserId();
 
@@ -162,7 +153,7 @@ export const rentLedgerMutations = {
 		mutationOptions<void, Error, AddLineInput>({
 			mutationKey: mutationKeys.rentLedger.addLine,
 			mutationFn: async (input) => {
-				const { leaseId, type, amount, date, description } = parseLedgerInput(
+				const { leaseId, type, amount, date, description } = parseInput(
 					addLineSchema,
 					input,
 				);
@@ -186,7 +177,7 @@ export const rentLedgerMutations = {
 		mutationOptions<void, Error, StartTrackingInput>({
 			mutationKey: mutationKeys.rentLedger.startTracking,
 			mutationFn: async (input) => {
-				const { leaseId, startDate, openingBalance } = parseLedgerInput(
+				const { leaseId, startDate, openingBalance } = parseInput(
 					startTrackingSchema,
 					input,
 				);
@@ -207,19 +198,28 @@ export const rentLedgerMutations = {
 		mutationOptions<void, Error, ReverseEntryInput>({
 			mutationKey: mutationKeys.rentLedger.reverseEntry,
 			mutationFn: async (input) => {
-				const { entryKind, entryId } = parseLedgerInput(
-					reverseEntrySchema,
-					input,
-				);
+				const { entryKind, entryId } = parseInput(reverseEntrySchema, input);
 				const supabase = createClient();
+				// The owner's local day at click time dates the receipt reversals:
+				// reverse_receipt's, and those reverse_charge cascades (a charge
+				// reversal copies its charge's dates). A mutation has no cache key, so
+				// it is read here rather than passed in; the server clamps it to within
+				// a day of its own clock.
+				const today = formatLocalYmd(new Date());
 
 				// Server-side exact negation (D-06). reverse_charge also negates every
 				// receipt allocated to the charge, so a reversed pair nets to zero and
 				// no orphan receipt leaves a phantom credit.
 				const { error } =
 					entryKind === "charge"
-						? await supabase.rpc("reverse_charge", { p_charge_id: entryId })
-						: await supabase.rpc("reverse_receipt", { p_receipt_id: entryId });
+						? await supabase.rpc("reverse_charge", {
+								p_charge_id: entryId,
+								p_today: today,
+							})
+						: await supabase.rpc("reverse_receipt", {
+								p_receipt_id: entryId,
+								p_today: today,
+							});
 				if (error) handlePostgrestError(error, "reverse ledger entry");
 			},
 		}),

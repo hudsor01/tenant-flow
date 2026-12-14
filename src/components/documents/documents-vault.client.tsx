@@ -66,7 +66,16 @@ const ENTITY_TYPE_LABELS: Record<DocumentEntityType, string> = {
 	tenant: "Tenant",
 	maintenance_request: "Maintenance request",
 	inspection: "Inspection",
+	expense: "Expense",
 };
+
+/**
+ * The bulk download's file name, dated on the owner's local day (66.3.1): a
+ * UTC date read a day ahead after 18:00 CST.
+ */
+export function documentsZipFilename(now: Date = new Date()): string {
+	return `tenantflow-documents-${formatLocalYmd(now)}.zip`;
+}
 
 const ANY_ENTITY = "__any__";
 
@@ -336,8 +345,7 @@ export function DocumentsVaultClient() {
 					`bulk download buffering ${totalCount} documents in memory; large archives may strain low-spec browsers`,
 				);
 			}
-			const today = new Date().toISOString().slice(0, 10);
-			downloadBlob(await res.blob(), `tenantflow-documents-${today}.zip`);
+			downloadBlob(await res.blob(), documentsZipFilename());
 		} catch (err) {
 			handleMutationError(err, "Download documents");
 		} finally {
@@ -538,7 +546,7 @@ export function DocumentsVaultClient() {
 									fromParam ||
 									toParam
 										? "Try a different keyword or filter."
-										: "Open a property, lease, tenant, maintenance request, or inspection to upload your first document."}
+										: "Open a property, lease, tenant, maintenance request, or inspection to upload your first document, or attach a receipt when you add or edit an expense."}
 								</EmptyDescription>
 							</EmptyHeader>
 						</Empty>

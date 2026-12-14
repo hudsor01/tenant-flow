@@ -22,8 +22,8 @@ vi.mock("#hooks/api/use-analytics", async (importOriginal) => {
 	return {
 		analyticsQueries: {
 			...actual.analyticsQueries,
-			financialPageData: () => ({
-				...actual.analyticsQueries.financialPageData(),
+			financialPageData: (today: string) => ({
+				...actual.analyticsQueries.financialPageData(today),
 				queryFn: async () => ({}),
 			}),
 			ownerPaymentSummary: () => ({

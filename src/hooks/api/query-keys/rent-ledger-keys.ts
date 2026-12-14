@@ -22,6 +22,7 @@ import { QUERY_CACHE_TIMES } from "#lib/constants/query-config";
 import { DiagnosticError } from "#lib/diagnostic-error";
 import type { LedgerEntry } from "#lib/ledger/ledger-math";
 import { handlePostgrestError } from "#lib/postgrest-error-handler";
+import { requireString, stringOrNull } from "#lib/row-shape";
 import { jsonArray, jsonObject } from "#lib/rpc-shape";
 import { createClient } from "#lib/supabase/client";
 import { uuidSchema } from "#lib/validation/common";
@@ -45,6 +46,12 @@ export interface LedgerSummary {
 export interface LedgerEntryRow extends LedgerEntry {
 	description: string | null;
 	method: string | null;
+	/**
+	 * When the row was written (get_lease_ledger since 20261201125304). A
+	 * reversal's entryDate is the reversed charge's date, so the lease
+	 * timeline dates a reversal by this instead. Null from an older body.
+	 */
+	createdAt: string | null;
 }
 
 /**
@@ -74,24 +81,6 @@ function toDollars(
 	return amount;
 }
 
-function requireString(raw: Record<string, unknown>, field: string): string {
-	const value = raw[field];
-	if (typeof value !== "string") {
-		throw new DiagnosticError(
-			`mapLedgerEntryRow: NOT NULL field '${field}' missing or non-string from the RPC response`,
-		);
-	}
-	return value;
-}
-
-function optionalString(
-	raw: Record<string, unknown>,
-	field: string,
-): string | null {
-	const value = raw[field];
-	return typeof value === "string" ? value : null;
-}
-
 /** Map one `get_lease_ledger_summary` row into dollars. */
 export function mapLedgerSummaryRow(
 	raw: Record<string, unknown>,
@@ -114,6 +103,7 @@ export function mapLedgerSummaryRow(
 export function mapLedgerEntryRow(
 	raw: Record<string, unknown>,
 ): LedgerEntryRow {
+	const mapper = "mapLedgerEntryRow";
 	const kind = raw.kind;
 	if (kind !== "charge" && kind !== "receipt") {
 		throw new DiagnosticError(
@@ -121,18 +111,19 @@ export function mapLedgerEntryRow(
 		);
 	}
 	return {
-		id: requireString(raw, "id"),
+		id: requireString(mapper, raw, "id"),
 		kind,
 		type: typeof raw.type === "string" ? raw.type : kind,
 		amount: toDollars(raw, "amount", null),
-		entryDate: requireString(raw, "entry_date"),
-		dueDate: optionalString(raw, "due_date"),
-		lateAfter: optionalString(raw, "late_after"),
-		description: optionalString(raw, "description"),
-		method: optionalString(raw, "method"),
-		reversesId: optionalString(raw, "reverses_id"),
-		chargeId: optionalString(raw, "charge_id"),
+		entryDate: requireString(mapper, raw, "entry_date"),
+		dueDate: stringOrNull(raw, "due_date"),
+		lateAfter: stringOrNull(raw, "late_after"),
+		description: stringOrNull(raw, "description"),
+		method: stringOrNull(raw, "method"),
+		reversesId: stringOrNull(raw, "reverses_id"),
+		chargeId: stringOrNull(raw, "charge_id"),
 		receiptsSum: toDollars(raw, "receipts_sum", 0),
+		createdAt: stringOrNull(raw, "created_at"),
 	};
 }
 
@@ -140,8 +131,13 @@ export const rentLedgerKeys = {
 	all: ["rent-ledger"] as const,
 	/** Invalidation target for every ledger mutation on this lease. */
 	forLease: (leaseId: string) => [...rentLedgerKeys.all, leaseId] as const,
-	summary: (leaseId: string) =>
-		[...rentLedgerKeys.forLease(leaseId), "summary"] as const,
+	/**
+	 * The lease's balance strip for the owner's local day (`YYYY-MM-DD`, the
+	 * last element): the late count is "late as of today", so the cache rolls
+	 * over with the day and `forLease(leaseId)` still prefixes it.
+	 */
+	summary: (leaseId: string, today: string) =>
+		[...rentLedgerKeys.forLease(leaseId), "summary", today] as const,
 	entries: (leaseId: string) =>
 		[...rentLedgerKeys.forLease(leaseId), "entries"] as const,
 };
@@ -162,13 +158,19 @@ function isLeaseId(leaseId: string): boolean {
 }
 
 export const rentLedgerQueries = {
-	summary: (leaseId: string) =>
+	/**
+	 * `today` is the owner's local day (useLocalToday): get_lease_ledger_summary
+	 * counts a charge late against it, the same day the table's row badges use
+	 * (ledger-math `isLate`).
+	 */
+	summary: (leaseId: string, today: string) =>
 		queryOptions({
-			queryKey: rentLedgerKeys.summary(leaseId),
+			queryKey: rentLedgerKeys.summary(leaseId, today),
 			queryFn: async (): Promise<LedgerSummary> => {
 				const supabase = createClient();
 				const { data, error } = await supabase.rpc("get_lease_ledger_summary", {
 					p_lease_id: leaseId,
+					p_today: today,
 				});
 				if (error) handlePostgrestError(error, "rent ledger summary");
 				const row = data?.[0];

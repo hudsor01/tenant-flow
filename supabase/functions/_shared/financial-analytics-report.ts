@@ -14,7 +14,7 @@
  * The app imports it too: the page's lease table takes
  * `leaseProfitabilityLabel` from here, and `report-keys.ts` the report type.
  *
- * THE SCREEN IS THE SPEC. The page renders `analyticsQueries.financialPageData()`
+ * THE SCREEN IS THE SPEC. The page renders `analyticsQueries.financialPageData(today)`
  * (`mapFinancialOverview` over `get_financial_overview`,
  * `get_revenue_trends_optimized` and `get_expense_summary`) and
  * `analyticsQueries.ownerPaymentSummary()` (`get_billing_insights`), in
@@ -32,8 +32,9 @@
  *     with its scheduled rent (get_revenue_trends_optimized's revenue, the
  *     month's lease rent: not money received), expenses and scheduled net,
  *     under the Scheduled Rent, Expenses and Scheduled Net columns.
- *   - Expenses by Vendor: every vendor of the Expense Breakdown card's list
- *     (the page lists the first five), in the RPC's order, with its amount.
+ *   - Expenses by Category: every category of the Expense Breakdown card's
+ *     list (the page lists the first five), in the RPC's order, with its
+ *     category label and amount.
  *   - Scheduled Net: one row per month of that chart, oldest first.
  *   - Lease Profitability: the table's period ("Period", its first and last
  *     day), then one row per lease (get_financial_overview's
@@ -118,10 +119,12 @@ export function leaseProfitabilityLabel(lease: {
 export type PropertyNamer = (name: string, status: string) => string;
 
 /**
- * How the export names an expense's vendor, NULL (no vendor recorded)
- * included: tax-year-reports' `expenseVendorLabel`, passed in by the caller.
+ * How an export names an expense category slug (get_expense_summary's
+ * categories, 66.4 D-27): `expenseCategoryLabel` from `expense-categories.ts`,
+ * passed in by the caller (this leaf imports nothing). tax-year-reports.ts
+ * takes the same namer.
  */
-export type VendorNamer = (vendor: unknown) => string;
+export type CategoryNamer = (slug: unknown) => string;
 
 /** One cell: text, a number, or empty. */
 export type ReportCell = string | number | null;
@@ -142,7 +145,7 @@ export interface FinancialAnalyticsTable {
 
 export interface RpcCall {
 	readonly name: string;
-	readonly args: Readonly<Record<string, string | number>>;
+	readonly args: Readonly<Record<string, string | number | boolean>>;
 }
 
 /** The raw `data` of each of the four RPCs. */
@@ -162,22 +165,27 @@ const SOURCE_KEYS: readonly SourceKey[] = [
 	"billingInsights",
 ];
 
-/** The four RPCs and their arguments, exactly as the page calls them. */
+/**
+ * The four RPCs and their arguments, exactly as the page calls them. `today`
+ * is the owner's local day: the three owner-day RPCs read the year to date
+ * and the trailing months up to it, so the page and the file read one day.
+ */
 function financialAnalyticsRpcCalls(
 	userId: string,
+	today: string,
 ): Readonly<Record<SourceKey, RpcCall>> {
 	return {
 		overview: {
 			name: "get_financial_overview",
-			args: { p_user_id: userId },
+			args: { p_user_id: userId, p_today: today },
 		},
 		revenueTrends: {
 			name: "get_revenue_trends_optimized",
-			args: { p_user_id: userId, p_months: 12 },
+			args: { p_user_id: userId, p_months: 12, p_today: today },
 		},
 		expenseSummary: {
 			name: "get_expense_summary",
-			args: { p_user_id: userId },
+			args: { p_user_id: userId, p_today: today },
 		},
 		billingInsights: {
 			name: "get_billing_insights",
@@ -187,20 +195,13 @@ function financialAnalyticsRpcCalls(
 }
 
 /**
- * One page of a set-returning RPC, as `supabase.rpc(...).order(...).range()`
- * reads it: rows `from`..`to` (both included) in the order of `order`.
+ * `supabase.rpc`, as the loaders need it. A paged read pages through the
+ * RPC's own arguments (get_property_performance_analytics' p_keyset and
+ * p_after_property_id), never through PostgREST filters over its output.
  */
-export interface RpcPage {
-	readonly from: number;
-	readonly to: number;
-	readonly order: readonly string[];
-}
-
-/** `supabase.rpc`, as the loaders need it; `page` reads one page of a set. */
 export type RpcCaller = (
 	name: string,
-	args: Readonly<Record<string, string | number>>,
-	page?: RpcPage,
+	args: Readonly<Record<string, string | number | boolean>>,
 ) => PromiseLike<{ data: unknown; error: unknown }>;
 
 export type FinancialAnalyticsLoad =
@@ -214,8 +215,9 @@ export type FinancialAnalyticsLoad =
 export async function loadFinancialAnalyticsSources(
 	rpc: RpcCaller,
 	userId: string,
+	today: string,
 ): Promise<FinancialAnalyticsLoad> {
-	const calls = financialAnalyticsRpcCalls(userId);
+	const calls = financialAnalyticsRpcCalls(userId, today);
 	const results = await Promise.all(
 		SOURCE_KEYS.map((key) => rpc(calls[key].name, calls[key].args)),
 	);
@@ -390,12 +392,12 @@ function leaseProfitabilityRows(
  * The page's figures as table rows. Each figure is derived as
  * `mapFinancialOverview` and `ownerPaymentSummary` derive it. `propertyName`
  * is the report label map's namer (tax-year-reports' `propertyReportName`),
- * `vendorName` the vendor namer (tax-year-reports' `expenseVendorLabel`).
+ * `categoryName` the category namer (`expenseCategoryLabel`).
  */
 export function buildFinancialAnalyticsTable(
 	sources: FinancialAnalyticsSources,
 	propertyName: PropertyNamer,
-	vendorName: VendorNamer,
+	categoryName: CategoryNamer,
 ): FinancialAnalyticsTable {
 	const overview = asRecord(asRecord(sources.overview)?.["overview"]) ?? {};
 	const totalRevenue = Number(overview["total_revenue"] ?? 0);
@@ -437,7 +439,7 @@ export function buildFinancialAnalyticsTable(
 		(entry: unknown) => {
 			const row = asRecord(entry) ?? {};
 			return {
-				label: vendorName(row["category"]),
+				label: categoryName(row["category"]),
 				amount: Number(row["amount"] ?? 0),
 			};
 		},
@@ -457,23 +459,23 @@ export function buildFinancialAnalyticsTable(
 		),
 		valueRow(
 			"Payment Summary",
-			"Late fees cumulative",
+			"Late fees charged",
 			money(numberOrZero(billing["lateFeeTotal"])),
 		),
 		valueRow(
 			"Payment Summary",
-			"Unpaid invoice total",
+			"Unpaid balance",
 			money(numberOrZero(billing["unpaidTotal"])),
 		),
 		valueRow(
 			"Payment Summary",
-			"Outstanding invoices",
+			"Unpaid charges",
 			numberOrZero(billing["unpaidCount"]),
 			"plain",
 		),
 		valueRow(
 			"Payment Summary",
-			"Tenants monitored",
+			"Active tenants",
 			numberOrZero(billing["tenantCount"]),
 			"plain",
 		),
@@ -486,7 +488,7 @@ export function buildFinancialAnalyticsTable(
 				}),
 		),
 		...expenseCategories.map(
-			(c): Row => valueRow("Expenses by Vendor", c.label, money(c.amount)),
+			(c): Row => valueRow("Expenses by Category", c.label, money(c.amount)),
 		),
 		...months.map(
 			(m): Row => valueRow("Scheduled Net", m.month, money(m.net)),

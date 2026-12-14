@@ -21,6 +21,7 @@ import { PropertyStatsSection } from "#components/properties/property-stats-sect
 import { TenantStats } from "#components/tenants/tenant-stats";
 import { TooltipProvider } from "#components/ui/tooltip";
 import { render } from "#test/utils/test-render";
+import type { MetricTrend } from "#types/analytics";
 
 /**
  * Every label keeps two lines' height (min-h-10), the rows held to the top, so
@@ -65,6 +66,16 @@ function expectRowsOneHeight() {
 	}
 }
 
+/** A trend whose server states no window: the chip says it is unavailable. */
+const UNAVAILABLE_TREND: MetricTrend = {
+	current: 0,
+	previous: 0,
+	change: 0,
+	percentChange: null,
+	trend: "stable",
+	window: null,
+};
+
 describe("stat rows", () => {
 	// "Total Tenants" and "Pending Signature" wrap at 390 (measured on the
 	// production build: 40 high beside 20-high "Active" and "Ended"), and with
@@ -108,15 +119,13 @@ describe("stat rows", () => {
 		render(
 			<AnalyticsStatCards
 				occupancyRate={75}
-				activeTenants={3}
+				occupiedUnits={3}
 				monthlyRevenue={2470}
 				scheduledMargin={12}
 				openMaintenance={2}
 				maintenanceTrend={undefined}
-				trends={{
-					occupancy: { status: "unavailable" },
-					revenue: { status: "unavailable" },
-				}}
+				occupancyTrend={UNAVAILABLE_TREND}
+				revenueTrend={UNAVAILABLE_TREND}
 			/>,
 		);
 		expectTwoLineLabels("analytics-stats");

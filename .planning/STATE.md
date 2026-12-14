@@ -3,15 +3,15 @@ gsd_state_version: 1.0
 milestone: v10.0
 milestone_name: Claims Integrity + Canonical Feature Expansion
 status: executing
-last_updated: "2026-11-01T14:54:50.337Z"
-last_activity: 2026-11-01
+last_updated: "2026-12-13T00:45:00.000Z"
+last_activity: 2026-12-12
+stopped_at: "Phase 66.4 complete: PR #1156 merged 2026-12-12 6:33 PM CST (03526c1f4) after 35 review cycles (owner waived the two-clean-cycle gate on green CI). storage-cleanup v1, export-report v156, generate-pdf v151, export-user-data v83 deployed from main and verified; Vercel READY. storage_cleanup.url set after the deploy, so cleanup runs. Follow-ups in issue #1158. Next: Phase 66.5."
 progress:
-  total_phases: 16
-  completed_phases: 8
-  total_plans: 99
-  completed_plans: 98
-  percent: 50
-stopped_at: "Phase 66.2 EXECUTING: 66.2-38 complete, next 66.2-39 (39 plans, sequential, use_worktrees=false). Worktree /Users/richard/Developer/tenant-flow-tw-shadcn, branch gsd/phase-66.2-tailwind-v4-and-shadcn-ui-canonical-remediation."
+  total_phases: 22
+  completed_phases: 12
+  total_plans: 146
+  completed_plans: 146
+  percent: 100
 ---
 
 <!--
@@ -65,12 +65,15 @@ See: .planning/PROJECT.md
 
 **Core value (v10.0):** Every claim sold on the marketing surface is delivered end-to-end in the product, the built-but-unshipped backend becomes user-facing features, and the canonical landlord feature set ships within Next.js 16 idioms — extending, never violating, the landlord-only / no-rent-facilitation / tenants-are-records positioning. Grounded in the 2026-07-19 full feature audit (4 confirmed claims gaps + orphaned backend + canonical feature roadmap).
 
-**Current focus:** Phase 66.2 — tailwind-v4-and-shadcn-ui-canonical-remediation
+**Current focus:** Phase 66.3.1 — owner-local dates and unit whitespace (planned; next to execute)
 
 ## Current Position
 
-Phase: 66.2 (tailwind-v4-and-shadcn-ui-canonical-remediation) — EXECUTING
-Plan: 39 of 39
+Phase: 66.3 (lease-and-analytics-fixes) — COMPLETE, merged 2026-12-01 as #1142; follow-ups PR #1153
+Plan: 12 of 12
+Status: Phase 66.3.1 planned 2026-12-01 (13 plans, 8 waves); next is /gsd:execute-phase 66.3.1, then Phase 66.4.
+
+Phase 66.2 (history, merged 2026-11-09 as #1057):
 Status: PR open for the merge gates; the owner merges (2026-11-09). Re-frozen after perfect-PR
 cycle 3 (70 kept findings on `3977aa58d`) and fix round 4 (232 commits, Parts 1-8, 5b-5d, 8b-8o,
 `ae038ed02`, `7f6fcc67c`): code state `7f6fcc67c` (`.planning/tailwind-shadcn/audit/f39/freeze.json`);
@@ -360,3 +363,14 @@ deliberately did NOT apply (`56-UI-SPEC.md:261`).
 
 ---
 *Last updated: 2026-08-01 - Phase 56 shipped, merged (ee6d48519), deployed and verified in production; RPTHUB-01..04 marked Complete. Roadmap is 14 phases (52-65). Next: Phase 65 Documents Landing.*
+
+## Accumulated Context
+
+### Roadmap Evolution
+
+- Phase 66.3 inserted after Phase 66.2: Lease and analytics fixes
+- Phase 66.4 inserted after Phase 66.2: Record any expense (property-level, categories, recurring, receipts)
+- Phase 66.5 inserted after Phase 66.2: Rent roll and late-rent alerts
+- Phase 66.6 inserted after Phase 66.2: Security deposit tracking
+- Phase 66.7 inserted after Phase 66.2: Bank statement CSV import
+- Phase 66.3.1 inserted after Phase 66.3: Owner-local dates and unit whitespace (URGENT; UTC current_date drift found in 66.3 Chrome verification, unit whitespace from the #1153 review)

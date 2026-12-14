@@ -84,7 +84,7 @@ export const DOCUMENTS_VAULT_ENTRY: DocumentsHubEntry = {
 	href: "/documents/vault",
 	icon: FolderArchive,
 	description:
-		"Search, filter, and bulk-download every document attached to your properties, leases, tenants, and maintenance requests.",
+		"Search, filter, and bulk-download every document attached to your properties, leases, tenants, maintenance requests, inspections and expenses.",
 };
 
 /**
@@ -109,8 +109,7 @@ export const DOCUMENTS_HUB_ENTRIES: readonly DocumentsHubEntry[] = [
 		title: "Rental Application",
 		href: "/documents/templates/rental-application",
 		icon: ClipboardList,
-		description:
-			"Collect applicant details and background-check authorization.",
+		description: "Collect applicant details, employment and references.",
 	},
 	{
 		id: "property-inspection",

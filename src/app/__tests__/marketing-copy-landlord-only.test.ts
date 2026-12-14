@@ -79,6 +79,12 @@ const BANNED_FEATURE_CLAIMS = [
 	"team-member seats",
 	"team billing",
 	"api access",
+	// TenantFlow runs no screening and an owner-ticked box is no applicant's
+	// consent (66.3 FIX-06, 2026-11-30): the printable application lost its
+	// background-check field, and these keep the claim out of the codebase.
+	"background-check authorization",
+	"background check authorization",
+	"background check consent",
 ] as const;
 
 // 2026-11 overclaim sweep: each phrase described something the product does

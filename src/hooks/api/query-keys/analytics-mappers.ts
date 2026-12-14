@@ -20,7 +20,6 @@ import type {
 	MonthlyFinancialMetric,
 	NetOperatingIncomeByProperty,
 	OccupancyTrendPoint,
-	PortfolioTrends,
 	RevenueExpenseBreakdown,
 } from "#types/analytics";
 import type {
@@ -32,24 +31,22 @@ import {
 	expenseVendorLabel,
 	propertyReportName,
 } from "../../../../supabase/functions/_shared/tax-year-reports";
+import {
+	mapExpenseMonthlyTotals,
+	mapExpenseSummaryTotals,
+} from "./expense-mappers";
 
 /**
  * Build a `Map<'YYYY-MM', dollars>` from `get_expense_summary.monthly_totals`.
  * `monthly_totals` is the per-month series (a fixed trailing-12-month window);
- * `total_amount` is a period scalar and must NOT be used to key months. Mirrors
- * the canonical `monthly_totals` mapping in
- * `use-owner-dashboard-financial.ts#mapExpenseMonthlyTotals` and
- * `financial-keys.ts#expenseSummary` — validated at the boundary, never
- * `as unknown as` (CLAUDE.md #8).
+ * `total_amount` is a period scalar and must NOT be used to key months. Read
+ * through `mapExpenseMonthlyTotals`, as the dashboard and the expense summary
+ * read it.
  */
 function expenseTotalsByMonth(data: unknown): Map<string, number> {
-	const summary = data as Record<string, unknown> | null;
-	const rows = (summary?.monthly_totals ?? []) as Array<
-		Record<string, unknown>
-	>;
 	const map = new Map<string, number>();
-	for (const row of rows) {
-		map.set(String(row.month ?? ""), Number(row.amount ?? 0));
+	for (const row of mapExpenseMonthlyTotals(data)) {
+		map.set(row.month, row.amount);
 	}
 	return map;
 }
@@ -152,14 +149,14 @@ export function mapLeaseProfitability(
 	};
 }
 
-/** Read `get_expense_summary.categories` as FinancialBreakdownRow[]. */
+/**
+ * Read `get_expense_summary.categories` as FinancialBreakdownRow[], through
+ * the reader the expense summary and the reports use.
+ */
 function expenseBreakdownRows(summary: unknown): FinancialBreakdownRow[] {
-	const obj = asObject(summary);
-	const categories = Array.isArray(obj?.categories) ? obj.categories : [];
-	return (categories as Array<Record<string, unknown>>).map((c) => ({
-		label: expenseVendorLabel(c.category),
-		value: Number(c.amount ?? 0),
-		change: null,
+	return mapExpenseSummaryTotals(summary).categories.map((c) => ({
+		label: c.category,
+		value: c.amount,
 	}));
 }
 
@@ -169,7 +166,9 @@ function expenseBreakdownRows(summary: unknown): FinancialBreakdownRow[] {
  * chart RPCs (financialPageData), the monthly series + expense breakdown +
  * per-month NOI are built from the revenue/expense join; when omitted
  * (overviewPageData, which only reads `metrics`) those degrade to honest empty
- * charts. Never throws — non-object input yields zeroed metrics + empty charts.
+ * charts. A non-object overview yields zeroed metrics + empty charts; an
+ * expense summary that is not the RPC's shape throws, as the expense
+ * summary's own reader does.
  */
 export function mapFinancialOverview(
 	overviewRaw: unknown,
@@ -239,10 +238,8 @@ export function mapFinancialOverview(
 }
 
 // --- Dashboard trends (20261110123118) --------------------------------------
-// get_dashboard_data_v2 returns `units.occupancyChange` and `revenue.growth`;
-// the bodies before 20261110123118 return them with no window (get_dashboard_
-// stats as the literal 0, get_dashboard_data_v2 against only the leases still
-// active today). A figure without its stated window is no figure.
+// get_dashboard_data_v2's `trends`; the bodies before 20261110123118 state no
+// window. A figure without its stated window is no figure.
 
 /**
  * One of get_dashboard_data_v2's `trends`, or null when it is not one (no
@@ -273,31 +270,6 @@ export function mapMetricTrend(raw: unknown): MetricTrend | null {
 				? direction
 				: "stable",
 		window: parseStatedWindow(trend?.window),
-	};
-}
-
-/**
- * The trends in a dashboard `stats` payload, each `ready` only beside its
- * window. Never throws. `percent` stays null when the RPC says there was no
- * prior figure (nothing scheduled on the window's first day).
- */
-export function mapPortfolioTrends(stats: unknown): PortfolioTrends {
-	const root = asObject(stats);
-	const units = asObject(root?.units);
-	const revenue = asObject(root?.revenue);
-	const occupancyWindow = parseStatedWindow(units?.occupancyChangeWindow);
-	const growthWindow = parseStatedWindow(revenue?.growthWindow);
-	const change = units?.occupancyChange;
-	const growth = revenue?.growth;
-	return {
-		occupancy:
-			occupancyWindow !== null && typeof change === "number"
-				? { status: "ready", points: change, window: occupancyWindow }
-				: { status: "unavailable" },
-		revenue:
-			growthWindow !== null && (typeof growth === "number" || growth === null)
-				? { status: "ready", percent: growth, window: growthWindow }
-				: { status: "unavailable" },
 	};
 }
 

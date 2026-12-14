@@ -272,6 +272,85 @@ describe("describeTrend", () => {
 		expect(describeTrend(flat, "points", "")).toEqual(unchanged);
 	});
 
+	it("reads a points change that rounds to zero as unchanged (FIX-03)", () => {
+		const unchanged = { kind: "unchanged", windowLabel: "vs. 30 days ago" };
+		const flat = {
+			...trend,
+			current: 75.04,
+			previous: 75,
+			trend: "up" as const,
+		};
+		expect(describeTrend({ ...flat, change: 0.04 }, "points", "")).toEqual(
+			unchanged,
+		);
+		expect(
+			describeTrend({ ...flat, change: -0.04, trend: "down" }, "points", ""),
+		).toEqual(unchanged);
+	});
+
+	it("keeps a points change that rounds away from zero (FIX-03)", () => {
+		expect(
+			describeTrend({ ...trend, change: 0.05, trend: "up" }, "points", ""),
+		).toMatchObject({ kind: "change", figure: "+0.1 pts" });
+	});
+
+	it("rounds a fall like a rise of the same size, in points and in percent", () => {
+		expect(
+			describeTrend({ ...trend, change: -0.05, trend: "down" }, "points", ""),
+		).toMatchObject({ kind: "change", figure: "−0.1 pts" });
+		const rent = { ...trend, previous: 1000, trend: "down" as const };
+		expect(
+			describeTrend(
+				{ ...rent, change: -5, percentChange: -0.5 },
+				"percent",
+				"",
+			),
+		).toMatchObject({ kind: "change", figure: "−1%" });
+		expect(
+			describeTrend(
+				{ ...rent, change: 5, percentChange: 0.5, trend: "up" },
+				"percent",
+				"",
+			),
+		).toMatchObject({ kind: "change", figure: "+1%" });
+		expect(formatTrendPercent(-2.5)).toBe("−3%");
+	});
+
+	it("reads a percent change that rounds to zero as unchanged (FIX-03)", () => {
+		const unchanged = { kind: "unchanged", windowLabel: "vs. 30 days ago" };
+		const rent = { ...trend, previous: 1000, change: 4, trend: "up" as const };
+		expect(
+			describeTrend(
+				{ ...rent, percentChange: 0.4 },
+				"percent",
+				"No rent scheduled",
+			),
+		).toEqual(unchanged);
+		expect(
+			describeTrend(
+				{ ...rent, change: -4, percentChange: -0.4, trend: "down" },
+				"percent",
+				"No rent scheduled",
+			),
+		).toEqual(unchanged);
+	});
+
+	it("keeps a percent change that rounds away from zero (FIX-03)", () => {
+		expect(
+			describeTrend(
+				{
+					...trend,
+					previous: 1000,
+					change: 6,
+					percentChange: 0.6,
+					trend: "up",
+				},
+				"percent",
+				"No rent scheduled",
+			),
+		).toMatchObject({ kind: "change", figure: "+1%" });
+	});
+
 	it("keeps a points change from zero: it has no percent to lose", () => {
 		expect(
 			describeTrend(

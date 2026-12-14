@@ -85,11 +85,15 @@ function parseLedgerDate(date: string): number {
 /**
  * Is this charge past its grace window with money still owed?
  *
- * Mirrors the SQL predicate `remaining > 0 AND due_date + grace_period_days <
- * current_date`, with `lateAfter` = `due_date + grace_period_days` from the
- * database: that day is NOT late, the following day IS. Compared on the UTC
- * calendar day to match the database's `current_date`. A charge with no
- * `lateAfter` (a receipt, or a charge with no due date) is never late.
+ * Mirrors the SQL predicate in `get_lease_ledger_summary(p_today)`:
+ * `remaining > 0 AND due_date + grace_period_days < <the owner's day>`, with
+ * `lateAfter` = `due_date + grace_period_days` from the database: that day is
+ * NOT late, the following day IS. `today` is compared on its LOCAL calendar
+ * day (the owner's day, the same one the summary receives as `p_today`), not
+ * the database's UTC `current_date`, so the row badges and the summary's late
+ * count agree in the evening. The local day is encoded at UTC midnight to
+ * compare with `parseLedgerDate`. A charge with no `lateAfter` (a receipt, or a
+ * charge with no due date) is never late.
  */
 export function isLate(
 	remaining: number,
@@ -103,9 +107,9 @@ export function isLate(
 	if (Number.isNaN(lateAfterMs)) return false;
 
 	const todayMs = Date.UTC(
-		today.getUTCFullYear(),
-		today.getUTCMonth(),
-		today.getUTCDate(),
+		today.getFullYear(),
+		today.getMonth(),
+		today.getDate(),
 	);
 
 	return todayMs > lateAfterMs;

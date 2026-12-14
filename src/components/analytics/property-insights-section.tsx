@@ -8,6 +8,7 @@ import { BlurFade } from "#components/ui/blur-fade";
 import { Skeleton } from "#components/ui/skeleton";
 import { analyticsQueries } from "#hooks/api/use-analytics";
 import { useIsClient } from "#hooks/use-is-client";
+import { useLocalToday } from "#hooks/use-local-today";
 
 const OccupancyTrendChart = dynamic(
 	() => import("./property-charts").then((mod) => mod.OccupancyTrendChart),
@@ -35,7 +36,8 @@ export function PropertyInsightsSection() {
 }
 
 function PropertyInsightsSectionContent() {
-	const { data } = useSuspenseQuery(analyticsQueries.occupancyPageData());
+	const today = useLocalToday();
+	const { data } = useSuspenseQuery(analyticsQueries.occupancyPageData(today));
 
 	const { trends = [] } = data;
 

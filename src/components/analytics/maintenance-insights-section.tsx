@@ -13,6 +13,7 @@ import { Skeleton } from "#components/ui/skeleton";
 import { analyticsQueries } from "#hooks/api/use-analytics";
 import { useClientDataTable } from "#hooks/use-client-data-table";
 import { useIsClient } from "#hooks/use-is-client";
+import { useLocalToday } from "#hooks/use-local-today";
 import { formatCurrency } from "#lib/utils/currency";
 import type {
 	MaintenanceCategoryBreakdown,
@@ -155,7 +156,10 @@ export function MaintenanceInsightsSection() {
 }
 
 function MaintenanceInsightsSectionContent() {
-	const { data } = useSuspenseQuery(analyticsQueries.maintenancePageData());
+	const today = useLocalToday();
+	const { data } = useSuspenseQuery(
+		analyticsQueries.maintenancePageData(today),
+	);
 
 	const { trends, costs, costBreakdown, categoryBreakdown } = data;
 

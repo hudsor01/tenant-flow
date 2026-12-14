@@ -1,0 +1,6 @@
+public.get_expense_summary(uuid,date,date)	926e69d446c3d5c78f95f811c868d920	{postgres=X/postgres,service_role=X/postgres,authenticated=X/postgres}	v	t	p_user_id uuid, p_start_date date, p_end_date date	plpgsql
+public.get_financial_overview(uuid,date,date)	05899ff66b542e70f612b013a7be6de1	{postgres=X/postgres,service_role=X/postgres,authenticated=X/postgres}	v	t	p_user_id uuid, p_start_date date, p_end_date date	plpgsql
+public.get_maintenance_analytics(uuid)	f0dbac6f2371db394730188a0f013ff7	{postgres=X/postgres,service_role=X/postgres,authenticated=X/postgres}	v	t	user_id uuid	plpgsql
+public.get_occupancy_trends_optimized(uuid,integer)	62e40acfc2b3959d3e140bee9cddeb84	{postgres=X/postgres,service_role=X/postgres,authenticated=X/postgres}	v	t	p_owner_id uuid, p_months integer	plpgsql
+public.get_property_performance_analytics(uuid,uuid,text,integer)	934b2a36ee8125ab1e4ceee07edebd15	{postgres=X/postgres,service_role=X/postgres,authenticated=X/postgres}	v	t	p_user_id uuid, p_property_id uuid, p_timeframe text, p_limit integer	plpgsql
+public.get_revenue_trends_optimized(uuid,integer)	8a8ab6877446a85c6a6c64ee30e34117	{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}	v	t	p_user_id uuid, p_months integer	plpgsql

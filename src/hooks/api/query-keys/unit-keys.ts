@@ -10,7 +10,7 @@
  */
 
 import { mutationOptions, queryOptions } from "@tanstack/react-query";
-import { QUERY_CACHE_TIMES } from "#lib/constants/query-config";
+import { noPlaceholder, QUERY_CACHE_TIMES } from "#lib/constants/query-config";
 import { omitUndefined } from "#lib/db-insert";
 import { handlePostgrestError } from "#lib/postgrest-error-handler";
 import { requireOwnerUserId } from "#lib/require-owner-user-id";
@@ -22,6 +22,7 @@ import type { UnitInput, UnitUpdateInput } from "#lib/validation/units";
 import type { PaginatedResponse } from "#types/api-contracts";
 import type { Unit } from "#types/core";
 import type { UnitStats } from "#types/stats";
+import { compareUuids } from "../../../../supabase/functions/_shared/read-all-pages";
 import { propertyReportName } from "../../../../supabase/functions/_shared/tax-year-reports";
 import { mutationKeys } from "../mutation-keys";
 import { mapUnitStats } from "./unit-mappers";
@@ -110,7 +111,7 @@ function byUnitNumber<Row extends Pick<Unit, "unit_number">>(
 function compareUnitListRows(a: UnitListRow, b: UnitListRow): number {
 	return (
 		compareUnitNumbers(a.propertyName, b.propertyName) ||
-		a.property_id.localeCompare(b.property_id) ||
+		compareUuids(a.property_id, b.property_id) ||
 		compareUnitNumbers(a.unit_number, b.unit_number)
 	);
 }
@@ -272,6 +273,8 @@ export const unitQueries = {
 	 */
 	byProperty: (property_id: string) =>
 		queryOptions({
+			// Keyed by one record: no other record's result stands in.
+			placeholderData: noPlaceholder,
 			queryKey: [...unitQueries.all(), "by-property", property_id],
 			queryFn: async (): Promise<Unit[]> => {
 				const supabase = createClient();
@@ -359,6 +362,13 @@ export const unitQueries = {
 		}),
 };
 
+/** A unit update's variables (`unitMutations.update`). */
+export interface UnitUpdateMutationVariables {
+	id: string;
+	data: UnitUpdateInput;
+	version?: number;
+}
+
 export const unitMutations = {
 	create: () =>
 		mutationOptions({
@@ -387,11 +397,7 @@ export const unitMutations = {
 				id,
 				data,
 				version,
-			}: {
-				id: string;
-				data: UnitUpdateInput;
-				version?: number;
-			}): Promise<Unit> => {
+			}: UnitUpdateMutationVariables): Promise<Unit> => {
 				const supabase = createClient();
 				const updatePayload = omitUndefined(
 					version ? { ...data, version } : { ...data },

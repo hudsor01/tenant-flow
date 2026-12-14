@@ -69,4 +69,13 @@ describe("ensureFeedbackIntegration", () => {
 			}
 		}
 	});
+
+	it("draws an icon-only button that still has a name", () => {
+		const options = optionsOf(ensureFeedbackIntegration());
+		expect(options).toMatchObject({
+			triggerLabel: "",
+			triggerAriaLabel: "Report a bug",
+		});
+		expect(options).not.toHaveProperty("buttonLabel");
+	});
 });

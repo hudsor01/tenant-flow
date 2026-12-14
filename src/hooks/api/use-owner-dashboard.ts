@@ -7,6 +7,7 @@
 
 import { DiagnosticError } from "#lib/diagnostic-error";
 import { handlePostgrestError } from "#lib/postgrest-error-handler";
+import { requireString } from "#lib/row-shape";
 import { jsonObject } from "#lib/rpc-shape";
 import { createClient } from "#lib/supabase/client";
 import { getCachedUser } from "#lib/supabase/get-cached-user";
@@ -14,24 +15,19 @@ import type { ActivityItem } from "#types/activity";
 import type {
 	MetricTrend,
 	MonthlyRevenuePoint,
-	PortfolioTrends,
 	TimeSeriesDataPoint,
 } from "#types/analytics";
 import type { PropertyPerformance } from "#types/core";
 import type { PropertyPerformanceRpcResponse } from "#types/database-rpc";
 import type { DashboardStats } from "#types/stats";
 import type { Database } from "#types/supabase";
-import {
-	mapMetricTrend,
-	mapPortfolioTrends,
-} from "./query-keys/analytics-mappers";
+import { mapDashboardStats } from "./dashboard-stats-mapper";
+import { mapMetricTrend } from "./query-keys/analytics-mappers";
 import { ownerDashboardKeys } from "./query-keys/owner-dashboard-keys";
 
 // Types exported for use-dashboard-hooks.ts
 export interface DashboardStatsData {
 	stats: DashboardStats;
-	/** The analytics overview's occupancy and revenue trends, with windows. */
-	portfolioTrends: PortfolioTrends;
 	metricTrends: {
 		occupancyRate: MetricTrend | null;
 		activeTenants: MetricTrend | null;
@@ -59,7 +55,6 @@ export interface DashboardActivityData {
 
 export type OwnerDashboardData = {
 	stats: DashboardStats;
-	portfolioTrends: PortfolioTrends;
 	activity: ActivityItem[];
 	metricTrends: {
 		occupancyRate: MetricTrend | null;
@@ -100,24 +95,17 @@ type RawDashboardActivityRow = Database["public"]["Tables"]["activity"]["Row"];
 export function mapDashboardActivityRow(
 	raw: Record<string, unknown>,
 ): ActivityItem {
-	function requireString(field: string): string {
-		const value = raw[field];
-		if (typeof value !== "string") {
-			throw new DiagnosticError(
-				`mapDashboardActivityRow: NOT NULL field '${field}' missing or non-string from get_dashboard_data_v2 response`,
-			);
-		}
-		return value;
-	}
+	const mapper = "mapDashboardActivityRow";
 	const description = (raw.description as string | null) ?? null;
 	return {
-		id: requireString("id"),
-		user_id: requireString("user_id"),
-		action: requireString("title"),
+		id: requireString(mapper, raw, "id"),
+		user_id: requireString(mapper, raw, "user_id"),
+		action: requireString(mapper, raw, "title"),
 		entityType: (raw.entity_type as string | null) ?? "",
 		entityId: (raw.entity_id as string | null) ?? "",
 		entityName: description ?? "",
 		created_at: (raw.created_at as string | null) ?? "",
+		...(raw.entity_deleted === true ? { entityDeleted: true } : {}),
 		...(description ? { description } : {}),
 	};
 }
@@ -138,14 +126,19 @@ function mapPropertyPerformanceStatus(
 	);
 }
 
-// Fetcher for unified dashboard payload — single RPC call
-const fetchOwnerDashboardData = async (): Promise<OwnerDashboardData> => {
+// Fetcher for unified dashboard payload — single RPC call. `today` is the
+// owner's local day (useLocalToday): every "this month" and trend window in
+// the payload is resolved from it, not from the database's UTC day.
+const fetchOwnerDashboardData = async (
+	today: string,
+): Promise<OwnerDashboardData> => {
 	const supabase = createClient();
 	const user = await getCachedUser();
 	if (!user) throw new Error("Not authenticated");
 
 	const { data, error } = await supabase.rpc("get_dashboard_data_v2", {
 		p_user_id: user.id,
+		p_today: today,
 	});
 
 	if (error) handlePostgrestError(error, "analytics");
@@ -163,7 +156,7 @@ const fetchOwnerDashboardData = async (): Promise<OwnerDashboardData> => {
 	}
 
 	const result = jsonObject<{
-		stats: DashboardStats;
+		stats: unknown;
 		trends: Record<string, unknown>;
 		time_series: Record<string, TimeSeriesDataPoint[]> & {
 			monthly_revenue_6mo?: MonthlyRevenuePoint[];
@@ -205,8 +198,7 @@ const fetchOwnerDashboardData = async (): Promise<OwnerDashboardData> => {
 	}));
 
 	return {
-		stats: result.stats,
-		portfolioTrends: mapPortfolioTrends(result.stats),
+		stats: mapDashboardStats(result.stats),
 		activity: (result.activities ?? []).map(mapDashboardActivityRow),
 		// Each trend at the boundary (mapMetricTrend): its window is the marker
 		// the chips key on, and a null percentChange means no prior figure.
@@ -225,11 +217,19 @@ const fetchOwnerDashboardData = async (): Promise<OwnerDashboardData> => {
 	};
 };
 
-export const DASHBOARD_BASE_QUERY_OPTIONS = {
-	queryKey: ownerDashboardKeys.analytics.pageData(),
-	queryFn: fetchOwnerDashboardData,
-	staleTime: 2 * 60 * 1000,
-	gcTime: 10 * 60 * 1000,
-	refetchIntervalInBackground: false,
-	structuralSharing: true,
-} as const;
+/**
+ * The unified dashboard query for the owner's local day. A function, not a
+ * constant, because the key varies by day: the select hooks in
+ * use-dashboard-hooks.ts pass the same `useLocalToday()` value, so they still
+ * share one fetch.
+ */
+export function dashboardBaseQueryOptions(today: string) {
+	return {
+		queryKey: ownerDashboardKeys.analytics.pageData(today),
+		queryFn: () => fetchOwnerDashboardData(today),
+		staleTime: 2 * 60 * 1000,
+		gcTime: 10 * 60 * 1000,
+		refetchIntervalInBackground: false,
+		structuralSharing: true,
+	} as const;
+}

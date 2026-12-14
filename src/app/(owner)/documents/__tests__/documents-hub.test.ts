@@ -111,6 +111,21 @@ describe("documents hub directory", () => {
 		expect(incomplete).toEqual([]);
 	});
 
+	it("describes the rental application by what it collects", () => {
+		// 66.3 FIX-06: TenantFlow runs no screening, so the printable application
+		// promises applicant details, employment and references, and nothing else.
+		const application = DOCUMENTS_HUB_ENTRIES.find(
+			(entry) => entry.id === "rental-application",
+		);
+		expect(application?.description).toBe(
+			"Collect applicant details, employment and references.",
+		);
+		const screening = DOCUMENTS_HUB_ENTRIES.filter((entry) =>
+			/background/i.test(`${entry.title} ${entry.description}`),
+		).map((entry) => entry.id);
+		expect(screening).toEqual([]);
+	});
+
 	it("uses 6 distinct lucide icons", () => {
 		// 65-UI-SPEC I-5: the four printables must be visually distinct. All four
 		// template pages ship `FileText` today, so reusing one glyph across two

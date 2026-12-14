@@ -10,7 +10,7 @@
  * 20261110123116.
  */
 import { QueryClient } from "@tanstack/react-query";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const { mockRpc, mockDeleted } = vi.hoisted(() => ({
 	mockRpc: vi.fn(),
@@ -36,6 +36,18 @@ vi.mock("#lib/supabase/get-cached-user", () => ({
 import { buildReportData, type ReportSection } from "../report-data";
 
 type Answers = Record<string, unknown>;
+
+/** 23:30 CST on Dec 1, already Dec 2 in UTC: the report reads the local day. */
+const TODAY = "2026-12-01";
+
+beforeEach(() => {
+	vi.useFakeTimers({ toFake: ["Date"] });
+	vi.setSystemTime(new Date(2026, 11, 1, 23, 30));
+});
+
+afterEach(() => {
+	vi.useRealTimers();
+});
 
 function answer(answers: Answers) {
 	mockRpc.mockImplementation((name: string) =>
@@ -77,6 +89,14 @@ describe("the property portfolio report", () => {
 		expect(mockRpc).toHaveBeenCalledWith("get_property_performance_analytics", {
 			p_user_id: "owner-1",
 			p_timeframe: "2025-01-01..2025-12-31",
+			p_today: TODAY,
+			p_keyset: true,
+			p_limit: 1000,
+		});
+		expect(mockRpc).toHaveBeenCalledWith("get_occupancy_trends_optimized", {
+			p_owner_id: "owner-1",
+			p_months: 12,
+			p_today: TODAY,
 		});
 		const table = section(report.sections, "Property Performance");
 		// No Vacant column: no source fills it (it read 0). Occupancy is today's.
@@ -187,7 +207,7 @@ describe("the tax preparation report", () => {
 					return Promise.resolve({
 						data: {
 							total_amount: 200.25,
-							categories: [{ category: "Plumber", amount: 200.25 }],
+							categories: [{ category: "repairs", amount: 200.25 }],
 						},
 						error: null,
 					});
@@ -226,25 +246,36 @@ describe("the tax preparation report", () => {
 		expect(byProperty.table?.rows).toEqual([
 			["Alpha Court", "$2,750.50", "$200.25", "$2,550.25"],
 		]);
-		// get_expense_summary's categories are vendor names (part P): the
-		// section read "Expense by Category" over a "Category" column.
-		expect(
-			report.sections.find((s) => s.heading === "Expenses by Vendor")?.table
-				?.headers,
-		).toEqual(["Vendor", "Amount"]);
+		// get_expense_summary's categories are category slugs (66.4 D-27),
+		// labelled once by the year-end query: the section lists them under a
+		// Category column (it read "Expense by Category" over vendor names).
+		const byCategory = report.sections.find(
+			(s) => s.heading === "Expenses by Category",
+		);
+		expect(byCategory?.table?.headers).toEqual(["Category", "Amount"]);
+		expect(byCategory?.table?.rows).toEqual([["Repairs", "$200.25"]]);
 		expect(report.sections.map((s) => s.heading)).not.toContain(
 			"Expense by Category",
 		);
 		// TenantFlow does not decide which expenses are deductible: the
 		// section says so, in the tax export's own words.
 		expect(
-			report.sections.find((s) => s.heading === "Expenses by Vendor")?.note,
+			report.sections.find((s) => s.heading === "Expenses by Category")?.note,
 		).toBe(
 			"TenantFlow doesn't decide which expenses are deductible; review them with your tax preparer.",
 		);
 		expect(mockRpc).toHaveBeenCalledWith("get_property_performance_analytics", {
 			p_user_id: "owner-1",
 			p_timeframe: "2025-01-01..2025-12-31",
+			p_today: TODAY,
+			p_keyset: true,
+			p_limit: 1000,
+		});
+		expect(mockRpc).toHaveBeenCalledWith("get_expense_summary", {
+			p_user_id: "owner-1",
+			p_start_date: "2025-01-01",
+			p_end_date: "2025-12-31",
+			p_today: TODAY,
 		});
 	});
 

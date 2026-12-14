@@ -247,8 +247,15 @@ async function answerSyntheticRequest(
 			"Replaced the cracked drain line and patched the ceiling drywall",
 		expense_date: "2026-11-02",
 		vendor_name: "Northwest Plumbing Heating & Air Conditioning Services LLC",
+		// 66.4: the card's row mapper requires the category; the rest are the
+		// columns a repair expense now carries (the request's property and unit).
+		category: "repairs",
+		property_id: unit.property_id,
+		unit_id: unit.id,
 		maintenance_request_id: SYNTHETIC_REQUEST_ID,
+		recurrence_id: null,
 		status: "active",
+		created_at: "2026-11-02T15:00:00+00:00",
 	};
 	await page.route(
 		new RegExp(`/rest/v1/[a-z_]+\\?.*${SYNTHETIC_REQUEST_ID}`),

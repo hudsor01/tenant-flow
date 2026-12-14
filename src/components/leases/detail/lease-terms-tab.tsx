@@ -19,6 +19,11 @@ export function LeaseTermsTab({ lease }: LeaseTermsTabProps) {
 		lease.pet_deposit ? `${formatLeaseMoney(lease.pet_deposit)} deposit` : null,
 		lease.pet_rent ? `${formatLeaseMoney(lease.pet_rent)}/mo pet rent` : null,
 	].filter((fee): fee is string => fee !== null);
+	// A boolean, not the lists' lengths OR-ed together: with both lists empty
+	// that is the number 0, which React prints (FIX-01).
+	const hasUtilities =
+		(lease.utilities_included?.length ?? 0) > 0 ||
+		(lease.tenant_responsible_utilities?.length ?? 0) > 0;
 
 	return (
 		<Card>
@@ -87,8 +92,7 @@ export function LeaseTermsTab({ lease }: LeaseTermsTabProps) {
 				)}
 
 				{/* Utilities */}
-				{(lease.utilities_included?.length ||
-					lease.tenant_responsible_utilities?.length) && (
+				{hasUtilities && (
 					<section>
 						<h3 className="text-sm font-medium text-muted-foreground uppercase tracking-wide mb-3">
 							Utilities
@@ -129,7 +133,7 @@ export function LeaseTermsTab({ lease }: LeaseTermsTabProps) {
 				)}
 
 				{/* Disclosures */}
-				{lease.property_built_before_1978 && (
+				{lease.property_built_before_1978 === true && (
 					<section>
 						<h3 className="text-sm font-medium text-muted-foreground uppercase tracking-wide mb-3">
 							Disclosures

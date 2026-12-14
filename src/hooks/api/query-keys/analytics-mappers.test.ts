@@ -6,13 +6,13 @@
  */
 
 import { describe, expect, it } from "vitest";
+import { NO_VENDOR_LABEL } from "../../../../supabase/functions/_shared/tax-year-reports";
 import {
 	mapFinancialOverview,
 	mapLeaseProfitability,
 	mapMaintenanceAnalytics,
 	mapMetricTrend,
 	mapOccupancyAnalytics,
-	mapPortfolioTrends,
 } from "./analytics-mappers";
 
 /**
@@ -106,7 +106,10 @@ describe("mapFinancialOverview (TYPE-02)", () => {
 				revenueRows: [{ month: "2024-01", revenue: 40000 }],
 				expenseSummary: {
 					monthly_totals: [{ month: "2024-01", amount: 10000 }],
-					categories: [{ category: "Acme", amount: 10000, percentage: 100 }],
+					categories: [
+						{ category: "mortgage_interest", amount: 9000, percentage: 90 },
+						{ category: "Acme", amount: 1000, percentage: 10 },
+					],
 				},
 			},
 		);
@@ -118,7 +121,11 @@ describe("mapFinancialOverview (TYPE-02)", () => {
 			{ propertyName: "2024-01", noi: 30000 },
 		]);
 		expect(mapped.breakdown).toEqual({
-			expenses: [{ label: "Acme", value: 10000, change: null }],
+			// Category slugs print as their labels, a non-slug as Other.
+			expenses: [
+				{ label: "Mortgage interest", value: 9000 },
+				{ label: "Other", value: 1000 },
+			],
 		});
 	});
 
@@ -128,6 +135,24 @@ describe("mapFinancialOverview (TYPE-02)", () => {
 			expect(mapped.metrics.totalRevenue).toBe(0);
 			expect(mapped.metrics.netIncome).toBe(0);
 			expect(mapped.monthlyMetrics).toEqual([]);
+		}
+	});
+
+	// 66.4-22 review cycle 17: the charts read get_expense_summary through the
+	// expense summary's own mappers, so a shape it refuses is refused here too.
+	it("throws on an expense summary the expense summary's reader refuses", () => {
+		for (const expenseSummary of [
+			{ categories: ["repairs"] },
+			{ categories: {} },
+			{ monthly_totals: ["2024-01"] },
+			[],
+		]) {
+			expect(() =>
+				mapFinancialOverview(
+					{ overview: { total_revenue: 1 } },
+					{ revenueRows: [], expenseSummary },
+				),
+			).toThrow(/Expected JSON (object|array)/);
 		}
 	});
 
@@ -309,64 +334,6 @@ describe("mapMetricTrend (20261110123118)", () => {
 	});
 });
 
-describe("mapPortfolioTrends (20261110123118)", () => {
-	const WINDOW = "2026-10-03/2026-11-02";
-	const days = { start_date: "2026-10-03", end_date: "2026-11-02" };
-
-	it("reads each change beside its stated window", () => {
-		expect(
-			mapPortfolioTrends({
-				units: { occupancyChange: -25, occupancyChangeWindow: WINDOW },
-				revenue: { growth: -10.18, growthWindow: WINDOW },
-			}),
-		).toEqual({
-			occupancy: { status: "ready", points: -25, window: days },
-			revenue: { status: "ready", percent: -10.18, window: days },
-		});
-	});
-
-	it("keeps a null growth as no prior figure, not 0", () => {
-		expect(
-			mapPortfolioTrends({
-				units: { occupancyChange: 100, occupancyChangeWindow: WINDOW },
-				revenue: { growth: null, growthWindow: WINDOW },
-			}).revenue,
-		).toEqual({ status: "ready", percent: null, window: days });
-	});
-
-	it("reads a figure with no window as unavailable (the bodies before)", () => {
-		// get_dashboard_stats' literals, and get_dashboard_data_v2's comparison
-		// against only the leases still active today.
-		for (const stats of [
-			{ units: { occupancyChange: 0 }, revenue: { growth: 0 } },
-			{ units: { occupancyChange: 25 }, revenue: { growth: 100 } },
-			{
-				units: { occupancyChange: 25, occupancyChangeWindow: "30d" },
-				revenue: { growth: 1, growthWindow: null },
-			},
-			null,
-			[],
-		]) {
-			expect(mapPortfolioTrends(stats), JSON.stringify(stats)).toEqual({
-				occupancy: { status: "unavailable" },
-				revenue: { status: "unavailable" },
-			});
-		}
-	});
-
-	it("reads a window with no figure as unavailable", () => {
-		expect(
-			mapPortfolioTrends({
-				units: { occupancyChange: "-25", occupancyChangeWindow: WINDOW },
-				revenue: { growthWindow: WINDOW },
-			}),
-		).toEqual({
-			occupancy: { status: "unavailable" },
-			revenue: { status: "unavailable" },
-		});
-	});
-});
-
 describe("mapMaintenanceAnalytics (TYPE-03)", () => {
 	it("derives categoryBreakdown from the RPC's real keys, and carries only what a screen renders", () => {
 		const mapped = mapMaintenanceAnalytics({
@@ -432,6 +399,22 @@ describe("mapMaintenanceAnalytics (TYPE-03)", () => {
 		expect(mapped.trends).toEqual([
 			{ period: "2026-09", completed: 1, pending: 4 },
 			{ period: "2026-10", completed: 1, pending: 4 },
+		]);
+	});
+
+	it("names spend by vendor, never by category (C-1)", () => {
+		const mapped = mapMaintenanceAnalytics({
+			...COMPUTED_MAINTENANCE,
+			vendor_performance: [
+				{ vendor_name: "repairs", total_spend: 300, jobs: 1 },
+				{ vendor_name: null, total_spend: 200, jobs: 2 },
+			],
+		});
+		// A vendor whose name is a category slug keeps its name; a request
+		// cost with no vendor reads as the shared no-vendor label.
+		expect(mapped.costs?.vendors).toEqual([
+			{ vendorName: "repairs", totalSpend: 300, jobs: 1 },
+			{ vendorName: NO_VENDOR_LABEL, totalSpend: 200, jobs: 2 },
 		]);
 	});
 

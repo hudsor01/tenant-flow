@@ -21,7 +21,7 @@ const { mockRpc, unitsRead } = vi.hoisted(() => ({
 
 /**
  * `supabase.from("units")` as fetchCountedUnits reads it: every filter and
- * order is recorded, and the range resolves the rows (one short page).
+ * order is recorded, and the limit resolves the rows (one short keyset page).
  */
 function unitsFrom(table: string) {
 	if (table !== "units") throw new Error(`the page reads no table ${table}`);
@@ -38,12 +38,16 @@ function unitsFrom(table: string) {
 			unitsRead.calls.push(["neq", ...args]);
 			return chain;
 		},
+		gt: (...args: unknown[]) => {
+			unitsRead.calls.push(["gt", ...args]);
+			return chain;
+		},
 		order: (...args: unknown[]) => {
 			unitsRead.calls.push(["order", ...args]);
 			return chain;
 		},
-		range: (...args: unknown[]) => {
-			unitsRead.calls.push(["range", ...args]);
+		limit: (...args: unknown[]) => {
+			unitsRead.calls.push(["limit", ...args]);
 			return Promise.resolve({ data: [...unitsRead.rows], error: null });
 		},
 	};
@@ -72,6 +76,9 @@ import {
 
 const WINDOW = "2026-10-03/2026-11-02";
 
+/** The owner's local day the page queries pass (66.3.1, DATE-01). */
+const TODAY = "2026-12-01";
+
 function row(overrides: Record<string, unknown> = {}) {
 	return {
 		property_id: "p1",
@@ -90,7 +97,9 @@ describe("p_timeframe", () => {
 		expect(propertyPerformanceRange("2025-02-01", "2025-03-31")).toBe(
 			"2025-02-01..2025-03-31",
 		);
-		expect(taxYearRange(2025)).toBe("2025-01-01..2025-12-31");
+		expect(taxYearRange(2025, "2026-06-01")).toBe("2025-01-01..2025-12-31");
+		// 66.4-22 review cycle 34: a running year ends on the owner's day.
+		expect(taxYearRange(2026, "2026-06-01")).toBe("2026-01-01..2026-06-01");
 	});
 
 	it("reads only a stated 'YYYY-MM-DD/YYYY-MM-DD' window", () => {
@@ -224,19 +233,18 @@ describe("the property performance page's query", () => {
 			}),
 		];
 		const data = await new QueryClient().query(
-			analyticsQueries.propertyPerformancePageData(),
+			analyticsQueries.propertyPerformancePageData(TODAY),
 		);
 		expect(unitsRead.calls).toEqual([
 			[
 				"select",
-				"property_id, unit_number, status, bedrooms, bathrooms, rent_amount, properties!inner(status)",
+				"id, updated_at, property_id, unit_number, status, bedrooms, bathrooms, rent_amount, properties!inner(status)",
 			],
 			["eq", "owner_user_id", "owner-1"],
 			["neq", "status", "inactive"],
 			["neq", "properties.status", "inactive"],
-			["order", "updated_at", { ascending: false }],
 			["order", "id"],
-			["range", 0, 999],
+			["limit", 1000],
 		]);
 		expect(data.metrics.totalUnits).toBe(5);
 		expect(data.metrics.occupiedUnits).toBe(2);
@@ -285,7 +293,7 @@ describe("the property performance page's query", () => {
 		]);
 	});
 
-	it("asks for the trailing 30 days and totals the rent received", async () => {
+	it("asks for the trailing 30 days ending on the owner's day and totals the rent received", async () => {
 		mockRpc.mockResolvedValue({
 			data: [
 				row(),
@@ -315,12 +323,19 @@ describe("the property performance page's query", () => {
 				status: "occupied",
 			}),
 		];
-		const data = await new QueryClient().query(
-			analyticsQueries.propertyPerformancePageData(),
-		);
+		const options = analyticsQueries.propertyPerformancePageData(TODAY);
+		expect(options.queryKey).toEqual([
+			"analytics",
+			"property-performance",
+			TODAY,
+		]);
+		const data = await new QueryClient().query(options);
 		expect(mockRpc).toHaveBeenCalledWith("get_property_performance_analytics", {
 			p_user_id: "owner-1",
 			p_timeframe: "30d",
+			p_today: TODAY,
+			p_keyset: true,
+			p_limit: 1000,
 		});
 		expect(data.metrics.rentReceived).toBe(2670.75);
 		expect(data.metrics.rentReceivedWindow).toEqual({
@@ -339,7 +354,7 @@ describe("the property performance page's query", () => {
 			error: null,
 		});
 		const data = await new QueryClient().query(
-			analyticsQueries.propertyPerformancePageData(),
+			analyticsQueries.propertyPerformancePageData(TODAY),
 		);
 		expect(data.metrics.rentReceived).toBeNull();
 		expect(data.metrics.rentReceivedWindow).toBeNull();
@@ -351,15 +366,20 @@ describe("the property performance page's query", () => {
 describe("the property page's performance query", () => {
 	beforeEach(() => mockRpc.mockReset());
 
-	it("asks for the trailing 365 days of one property", async () => {
+	it("asks for the trailing 365 days of one property, ending on the owner's day", async () => {
 		mockRpc.mockResolvedValue({ data: [row()], error: null });
-		const result = await new QueryClient().query(
-			propertyQueries.performance("p1"),
-		);
+		const options = propertyQueries.performance("p1", TODAY);
+		expect(options.queryKey).toEqual([
+			...propertyQueries.performances(),
+			"p1",
+			TODAY,
+		]);
+		const result = await new QueryClient().query(options);
 		expect(mockRpc).toHaveBeenCalledWith("get_property_performance_analytics", {
 			p_user_id: "owner-1",
 			p_property_id: "p1",
 			p_timeframe: "365d",
+			p_today: TODAY,
 		});
 		expect(result).toMatchObject({
 			status: "ready",
@@ -373,7 +393,7 @@ describe("the property page's performance query", () => {
 			error: null,
 		});
 		const result = await new QueryClient().query(
-			propertyQueries.performance("p1"),
+			propertyQueries.performance("p1", TODAY),
 		);
 		expect(result).toEqual({
 			status: "rent-received-unavailable",
@@ -386,9 +406,51 @@ describe("the property page's performance query", () => {
 	it("is null for a property the function returns no row for", async () => {
 		mockRpc.mockResolvedValue({ data: [], error: null });
 		const result = await new QueryClient().query(
-			propertyQueries.performance("p1"),
+			propertyQueries.performance("p1", TODAY),
 		);
 		expect(result).toBeNull();
+	});
+});
+
+// 66.4-22 review cycle 4: the units are read in keyset pages on id and
+// sorted after, most recently updated first (a unit never updated first, as
+// Postgres's `updated_at desc` puts NULLs), then by id.
+describe("the counted units' order", () => {
+	beforeEach(() => {
+		mockRpc.mockReset();
+		unitsRead.rows = [];
+		unitsRead.calls = [];
+	});
+
+	it("lists the most recently updated unit first, ties by id", async () => {
+		mockRpc.mockResolvedValue({ data: [row()], error: null });
+		unitsRead.rows = [
+			unit({
+				id: "u1",
+				unit_number: "old",
+				updated_at: "2026-01-01T00:00:00Z",
+			}),
+			unit({
+				id: "u2",
+				unit_number: "new",
+				updated_at: "2026-03-01T00:00:00Z",
+			}),
+			unit({ id: "u3", unit_number: "never", updated_at: null }),
+			unit({
+				id: "u4",
+				unit_number: "tie",
+				updated_at: "2026-01-01T00:00:00Z",
+			}),
+		];
+		const data = await new QueryClient().query(
+			analyticsQueries.propertyPerformancePageData(TODAY),
+		);
+		expect(data.units.map((u) => u.unit_number)).toEqual([
+			"never",
+			"new",
+			"old",
+			"tie",
+		]);
 	});
 });
 
@@ -447,7 +509,7 @@ describe("the portfolio's occupancy and best performer (QA 2026-11-29 F47, F48)"
 			}),
 		];
 		const data = await new QueryClient().query(
-			analyticsQueries.propertyPerformancePageData(),
+			analyticsQueries.propertyPerformancePageData(TODAY),
 		);
 		// 1 of 4 units, not the mean of 0%, 100% and 0% (33.3%).
 		expect(data.metrics.averageOccupancy).toBe(25);

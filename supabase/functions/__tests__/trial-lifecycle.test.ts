@@ -278,11 +278,27 @@ describe("the function and the migration around it", () => {
 		expect(fn).toMatch(/readConfig\(supabase, "trial_lifecycle\.enabled"\)\) !== "true"/);
 	});
 
-	it("checks the Bearer against the database's secret before anything else, and admits nobody when it is unset", () => {
-		const auth = fn.indexOf('readConfig(supabase, "trial_lifecycle.secret")');
-		expect(auth).toBeGreaterThan(-1);
-		expect(fn.indexOf('readConfig(supabase, "trial_lifecycle.enabled")')).toBeGreaterThan(auth);
-		expect(fn).toContain("if (!secret || !timingSafeEqualStr(authHeader, `Bearer ${secret}`))");
+	// Issue #1158: the secret was an app_config row, read with a service-role
+	// client for every request. It is the function's own secret now, checked
+	// (after a shape check) before any client exists or any row is read.
+	it("checks the Bearer against its own secret before any client or read, and admits nobody when it is unset", () => {
+		const shape = fn.indexOf("if (!/^Bearer \\S/.test(authHeader)) {");
+		const env = fn.indexOf("validateEnv(");
+		const compare = fn.indexOf("if (!timingSafeEqualStr(authHeader, expected)) {");
+		expect(shape).toBeGreaterThan(-1);
+		expect(env).toBeGreaterThan(shape);
+		expect(compare).toBeGreaterThan(env);
+		expect(fn).toContain(
+			'const expected = `Bearer ${env["TRIAL_LIFECYCLE_INVOKE_SECRET"]}`;',
+		);
+		expect(fn).toMatch(/"TRIAL_LIFECYCLE_INVOKE_SECRET",\s*\],/);
+		expect(compare).toBeLessThan(fn.indexOf("createAdminClient)("));
+		expect(compare).toBeLessThan(
+			fn.indexOf('readConfig(supabase, "trial_lifecycle.enabled")'),
+		);
+		expect(fn).not.toContain('readConfig(supabase, "trial_lifecycle.secret")');
+		expect(fn).not.toMatch(/authHeader\s*===|===\s*`Bearer/);
+		// The cron caller still sends the database's copy.
 		expect(migration).toContain("encode(extensions.gen_random_bytes(32), 'hex')");
 	});
 

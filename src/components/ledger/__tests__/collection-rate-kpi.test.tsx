@@ -2,7 +2,7 @@
  * Pin the collection-rate KPI contract (LEDGER-08, D-07/D-08).
  *
  * - Honest 0% + "start tracking" helper when nothing is scheduled
- * - Real rate + "Collected ÷ scheduled, this month" helper when it is
+ * - Real rate + "Collected ÷ due on tracked leases, this month" helper when it is
  * - The status is a WORD in the muted body colour, never an icon (QA
  *   2026-11-29 F43: it was the dashboard row's only tile with one) and never
  *   `getCollectionRateStatus`'s placeholder label strings ("TARGET:", "[OK]",
@@ -70,7 +70,7 @@ describe("CollectionRateKpi", () => {
 		expect(screen.getByText("95%")).toBeInTheDocument();
 		expect(screen.queryByText("9500%")).not.toBeInTheDocument();
 		expect(
-			screen.getByText("Collected ÷ scheduled, this month"),
+			screen.getByText("Collected ÷ due on tracked leases, this month"),
 		).toBeInTheDocument();
 	});
 
@@ -91,6 +91,31 @@ describe("CollectionRateKpi", () => {
 		).toBeInTheDocument();
 		// The tile is present, not hidden: an honest zero beats a missing KPI.
 		expect(screen.getByTestId("collection-rate-kpi")).toBeInTheDocument();
+	});
+
+	it("links to the leases list while scheduled rent is uncollected", () => {
+		mockResult({ data: { scheduled: 2000, collected: 0, rate: 0 } });
+		render(<CollectionRateKpi />);
+
+		expect(
+			screen.getByRole("link", { name: "Record payments in Leases" }),
+		).toHaveAttribute("href", "/leases");
+	});
+
+	it("links to tracking when nothing is scheduled", () => {
+		mockResult({ data: { scheduled: 0, collected: 0, rate: 0 } });
+		render(<CollectionRateKpi />);
+
+		expect(
+			screen.getByRole("link", { name: "Track rent in Leases" }),
+		).toHaveAttribute("href", "/leases");
+	});
+
+	it("offers no link once everything scheduled is collected", () => {
+		mockResult({ data: { scheduled: 2000, collected: 2000, rate: 100 } });
+		render(<CollectionRateKpi />);
+
+		expect(screen.queryByRole("link")).toBeNull();
 	});
 
 	it("stays neutral (no Poor grade) in the no-data state", () => {

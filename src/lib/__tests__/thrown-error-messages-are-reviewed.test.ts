@@ -65,7 +65,6 @@ const REVIEWED: ReadonlyMap<string, Reason> = new Map<string, Reason>([
 	['"Too many requests. Please wait a moment before trying again."', "COPY"],
 	['"Failed to create checkout session"', "COPY"],
 	['"Unable to verify user"', "COPY"],
-	['"Current password is incorrect"', "COPY"],
 	[
 		'"Application not found or you do not have permission to delete it."',
 		"COPY",
@@ -88,6 +87,14 @@ const REVIEWED: ReadonlyMap<string, Reason> = new Map<string, Reason>([
 	['"No session token"', "COPY"],
 	['"Profile not found"', "COPY"],
 	['"Unable to save. Please refresh and try again."', "COPY"],
+	[
+		'"This lease is no longer a draft, so it can\'t be marked as signed. Refresh the page to see its status."',
+		"COPY",
+	],
+	[
+		'"This lease can\'t be deleted now: it is active or out for signature. Refresh the page to see its status."',
+		"COPY",
+	],
 	["ERROR_MESSAGES.SESSION_EXPIRED", "COPY"],
 	[
 		'error.message === "Invalid login credentials" ? "Invalid email or password." : error.message',

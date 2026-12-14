@@ -62,17 +62,19 @@ describe("mapCollectionRateRow", () => {
 
 describe("ownerDashboardKeys.financial.collectionRate", () => {
 	it("nests under the financial branch so ledger mutations flush it", () => {
-		expect(ownerDashboardKeys.financial.collectionRate("2026-07")).toEqual([
+		expect(ownerDashboardKeys.financial.collectionRate("2026-12-01")).toEqual([
 			"owner-dashboard",
 			"financial",
 			"collection-rate",
-			"2026-07",
+			"2026-12-01",
 		]);
 	});
 
-	it("buckets by month so a month rollover cannot serve a stale rate", () => {
-		expect(ownerDashboardKeys.financial.collectionRate("2026-07")).not.toEqual(
-			ownerDashboardKeys.financial.collectionRate("2026-08"),
-		);
+	it("keys on the owner's day so a rollover cannot serve a stale rate", () => {
+		// get_collection_rate derives the owner's month from p_today, which is
+		// this key's last element: the key changes on the day the figure can.
+		expect(
+			ownerDashboardKeys.financial.collectionRate("2026-11-30"),
+		).not.toEqual(ownerDashboardKeys.financial.collectionRate("2026-12-01"));
 	});
 });
