@@ -4,8 +4,8 @@ milestone: v10.0
 milestone_name: Claims Integrity + Canonical Feature Expansion
 status: executing
 last_updated: "2026-12-13T00:45:00.000Z"
-last_activity: 2026-12-12
-stopped_at: "Phase 66.4 complete: PR #1156 merged 2026-12-12 6:33 PM CST (03526c1f4) after 35 review cycles (owner waived the two-clean-cycle gate on green CI). storage-cleanup v1, export-report v156, generate-pdf v151, export-user-data v83 deployed from main and verified; Vercel READY. storage_cleanup.url set after the deploy, so cleanup runs. Follow-ups in issue #1158. Next: Phase 66.5."
+last_activity: 2026-12-14
+stopped_at: "Phase 66.5 context gathered 2026-12-14 (ced851de1, branch gsd/phase-66.5-rent-roll-and-late-rent-alerts): 23 decisions in .planning/phases/66.5-rent-roll-and-late-rent-alerts/66.5-CONTEXT.md. Dependabot queue cleared the same day (#1150, #1168, #1169, #1170). Next: /gsd-plan-phase 66.5."
 progress:
   total_phases: 22
   completed_phases: 12
