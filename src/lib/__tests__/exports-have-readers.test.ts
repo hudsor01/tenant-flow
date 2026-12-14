@@ -259,10 +259,10 @@ const TEST_SEAMS: readonly Seam[] = [
 		why: "the one property-type label map, which the label guards read",
 	},
 	{
-		file: "src/lib/escape-html.ts",
-		name: "escapeHtml",
-		reader: "src/lib/__tests__/escape-html.test.ts",
-		why: "the browser's HTML escape, read by the late notice builder from plan 66.5-04 task 2, which deletes this entry",
+		file: "src/lib/notices/late-rent-notice-html.ts",
+		name: "buildLateNoticeHtml",
+		reader: "src/lib/notices/__tests__/late-rent-notice-html.test.ts",
+		why: "the late notice builder, read by the late-notice dialog from plan 20, which deletes this entry",
 	},
 	{
 		file: "src/lib/reports/csv.ts",
