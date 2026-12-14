@@ -21,14 +21,17 @@ import {
 	assertNoMigrationReachedTheNetwork,
 	assertOwnerFiguresComputed,
 	assertPropertyPerformanceRentReceived,
+	assertRentRoll,
 	assertSeededCast,
 	assertSubscriptionWriteGuard,
 	EXPECTED_BILLING_INSIGHTS,
 	EXPECTED_BLOG_BANLIST,
+	EXPECTED_RENT_ROLL,
 	EXPECTED_SEEDED_CAST,
 	expectedOwnerFigures,
 	expectedPropertyPerformance,
 	occupancySeriesMonth,
+	RENT_ROLL_SEED,
 } from "./migration-replay-assertions";
 
 const CORRECT_ROWS = EXPECTED_SEEDED_CAST.join("\n");
@@ -4676,6 +4679,437 @@ describe("assertExpenses", () => {
 		const result = assertExpenses(raw);
 		expect(result.ok).toBe(false);
 		expect(result.message).toContain(phrase);
+	});
+});
+
+/**
+ * What `scripts/migration-replay-rent-roll.sql` printed on the local replayed
+ * stack on 2026-12-14 (the owner's day passed as the day after). Every
+ * negative control below plants one defect in a copy of it.
+ */
+const REPLAYED_RENT_ROLL_LINE =
+	'{"today": "2026-12-14", "late_on": {"l1": "2026-11-04", "l5": "2026-12-01", "lb": "2026-12-01"}, "a_current": {"month": "2026-12-01", "today": "2026-12-15", "totals": {"units": 5, "charged": 2650.00, "received": 1200.00, "properties": 2, "total_owed": 2750.00, "late_leases": 2, "vacant_units": 1, "month_balance": 1450.00, "tracked_leases": 3, "earlier_balance": 1300.00, "untracked_leases": 2}, "properties": [{"rows": [{"kind": "lease", "charged": 950.00, "tracked": true, "unit_id": "e2000000-0000-4000-8000-000000000101", "lease_id": "e4000000-0000-4000-8000-000000000001", "received": 400.00, "days_late": 41, "total_owed": 1850.00, "rent_amount": 1000, "tenant_name": "Ann Alpha", "unit_number": "101", "lease_status": "active", "month_balance": 550.00, "earlier_balance": 1300.00, "has_month_charge": true}, {"kind": "vacant", "charged": null, "tracked": null, "unit_id": "e2000000-0000-4000-8000-000000000102", "lease_id": null, "received": null, "days_late": null, "total_owed": null, "rent_amount": null, "tenant_name": null, "unit_number": "102", "lease_status": null, "month_balance": null, "earlier_balance": null, "has_month_charge": null}, {"kind": "lease", "charged": 800.00, "tracked": true, "unit_id": "e2000000-0000-4000-8000-000000000103", "lease_id": "e4000000-0000-4000-8000-000000000002", "received": 800.00, "days_late": null, "total_owed": 0.00, "rent_amount": 800, "tenant_name": "Bo Alpha", "unit_number": "103", "lease_status": "ended", "month_balance": 0.00, "earlier_balance": 0.00, "has_month_charge": true}, {"kind": "lease", "charged": null, "tracked": false, "unit_id": "e2000000-0000-4000-8000-000000000103", "lease_id": "e4000000-0000-4000-8000-000000000003", "received": null, "days_late": null, "total_owed": null, "rent_amount": 850, "tenant_name": "Cy Alpha", "unit_number": "103", "lease_status": "active", "month_balance": null, "earlier_balance": null, "has_month_charge": null}, {"kind": "lease", "charged": 900.00, "tracked": true, "unit_id": "e2000000-0000-4000-8000-000000000105", "lease_id": "e4000000-0000-4000-8000-000000000005", "received": 0.00, "days_late": 14, "total_owed": 900.00, "rent_amount": 900, "tenant_name": "Ed Alpha", "unit_number": "105", "lease_status": "active", "month_balance": 900.00, "earlier_balance": 0.00, "has_month_charge": true}], "subtotal": {"charged": 2650.00, "received": 1200.00, "total_owed": 2750.00, "month_balance": 1450.00, "tracked_leases": 3, "earlier_balance": 1300.00, "untracked_leases": 1}, "unit_count": 4, "property_id": "e1000000-0000-4000-8000-0000000000a1", "address_line1": "1 Roll St", "property_name": "Alpha Court"}, {"rows": [{"kind": "lease", "charged": null, "tracked": false, "unit_id": "e2000000-0000-4000-8000-000000000201", "lease_id": "e4000000-0000-4000-8000-000000000004", "received": null, "days_late": null, "total_owed": null, "rent_amount": 1500, "tenant_name": "Di Beta", "unit_number": "201", "lease_status": "active", "month_balance": null, "earlier_balance": null, "has_month_charge": null}], "subtotal": {"charged": null, "received": null, "total_owed": null, "month_balance": null, "tracked_leases": 0, "earlier_balance": null, "untracked_leases": 1}, "unit_count": 1, "property_id": "e1000000-0000-4000-8000-0000000000a2", "address_line1": "2 Roll St", "property_name": "Beta House"}], "earliest_month": "2026-11-01"}, "b_current": {"month": "2026-12-01", "today": "2026-12-15", "totals": {"units": 1, "charged": 700.00, "received": 0.00, "properties": 1, "total_owed": 700.00, "late_leases": 1, "vacant_units": 0, "month_balance": 700.00, "tracked_leases": 1, "earlier_balance": 0.00, "untracked_leases": 0}, "properties": [{"rows": [{"kind": "lease", "charged": 700.00, "tracked": true, "unit_id": "e2000000-0000-4000-8000-0000000000b1", "lease_id": "e4000000-0000-4000-8000-0000000000b1", "received": 0.00, "days_late": 14, "total_owed": 700.00, "rent_amount": 700, "tenant_name": "Jo West", "unit_number": "W1", "lease_status": "active", "month_balance": 700.00, "earlier_balance": 0.00, "has_month_charge": true}], "subtotal": {"charged": 700.00, "received": 0.00, "total_owed": 700.00, "month_balance": 700.00, "tracked_leases": 1, "earlier_balance": 0.00, "untracked_leases": 0}, "unit_count": 1, "property_id": "e1000000-0000-4000-8000-0000000000b1", "address_line1": "4 Roll St", "property_name": "West Place"}], "earliest_month": "2026-11-01"}, "a_previous": {"month": "2026-11-01", "today": "2026-12-15", "totals": {"units": 5, "charged": 1900.00, "received": 900.00, "properties": 2, "total_owed": 1300.00, "late_leases": 1, "vacant_units": 1, "month_balance": 1000.00, "tracked_leases": 2, "earlier_balance": 300.00, "untracked_leases": 2}, "properties": [{"rows": [{"kind": "lease", "charged": 1000.00, "tracked": true, "unit_id": "e2000000-0000-4000-8000-000000000101", "lease_id": "e4000000-0000-4000-8000-000000000001", "received": 0.00, "days_late": 41, "total_owed": 1300.00, "rent_amount": 1000, "tenant_name": "Ann Alpha", "unit_number": "101", "lease_status": "active", "month_balance": 1000.00, "earlier_balance": 300.00, "has_month_charge": true}, {"kind": "vacant", "charged": null, "tracked": null, "unit_id": "e2000000-0000-4000-8000-000000000102", "lease_id": null, "received": null, "days_late": null, "total_owed": null, "rent_amount": null, "tenant_name": null, "unit_number": "102", "lease_status": null, "month_balance": null, "earlier_balance": null, "has_month_charge": null}, {"kind": "lease", "charged": null, "tracked": false, "unit_id": "e2000000-0000-4000-8000-000000000103", "lease_id": "e4000000-0000-4000-8000-000000000002", "received": null, "days_late": null, "total_owed": null, "rent_amount": 800, "tenant_name": "Bo Alpha", "unit_number": "103", "lease_status": "ended", "month_balance": null, "earlier_balance": null, "has_month_charge": null}, {"kind": "lease", "charged": 900.00, "tracked": true, "unit_id": "e2000000-0000-4000-8000-000000000105", "lease_id": "e4000000-0000-4000-8000-000000000005", "received": 900.00, "days_late": null, "total_owed": 0.00, "rent_amount": 900, "tenant_name": "Ed Alpha", "unit_number": "105", "lease_status": "active", "month_balance": 0.00, "earlier_balance": 0.00, "has_month_charge": true}], "subtotal": {"charged": 1900.00, "received": 900.00, "total_owed": 1300.00, "month_balance": 1000.00, "tracked_leases": 2, "earlier_balance": 300.00, "untracked_leases": 1}, "unit_count": 4, "property_id": "e1000000-0000-4000-8000-0000000000a1", "address_line1": "1 Roll St", "property_name": "Alpha Court"}, {"rows": [{"kind": "lease", "charged": null, "tracked": false, "unit_id": "e2000000-0000-4000-8000-000000000201", "lease_id": "e4000000-0000-4000-8000-000000000004", "received": null, "days_late": null, "total_owed": null, "rent_amount": 1500, "tenant_name": "Di Beta", "unit_number": "201", "lease_status": "active", "month_balance": null, "earlier_balance": null, "has_month_charge": null}], "subtotal": {"charged": null, "received": null, "total_owed": null, "month_balance": null, "tracked_leases": 0, "earlier_balance": null, "untracked_leases": 1}, "unit_count": 1, "property_id": "e1000000-0000-4000-8000-0000000000a2", "address_line1": "2 Roll St", "property_name": "Beta House"}], "earliest_month": "2026-11-01"}, "anon_error": "42501"}';
+
+interface RentRollRowJson {
+	kind: string;
+	unit_id: string;
+	lease_id: string | null;
+	[key: string]: unknown;
+}
+
+interface RentRollPropertyJson {
+	property_id: string;
+	rows: RentRollRowJson[];
+	subtotal: Record<string, unknown>;
+	[key: string]: unknown;
+}
+
+interface RentRollJson {
+	month: string;
+	today: string;
+	earliest_month: string | null;
+	totals: Record<string, unknown>;
+	properties: RentRollPropertyJson[];
+}
+
+interface RentRollLine {
+	today: string;
+	late_on: Record<string, string>;
+	a_current: RentRollJson;
+	a_previous: RentRollJson;
+	b_current: RentRollJson;
+	anon_error: string;
+}
+
+const RENT_ROLL_L1 = "e4000000-0000-4000-8000-000000000001";
+const RENT_ROLL_L2 = "e4000000-0000-4000-8000-000000000002";
+const RENT_ROLL_L3 = "e4000000-0000-4000-8000-000000000003";
+const RENT_ROLL_L5 = "e4000000-0000-4000-8000-000000000005";
+const RENT_ROLL_L7 = "e4000000-0000-4000-8000-000000000007";
+const RENT_ROLL_U102 = "e2000000-0000-4000-8000-000000000102";
+
+function rentRollLine(): RentRollLine {
+	return JSON.parse(REPLAYED_RENT_ROLL_LINE);
+}
+
+/** The row of `roll` for `leaseId`; a missing row is a broken test. */
+function rentRollRow(roll: RentRollJson, leaseId: string): RentRollRowJson {
+	const row = roll.properties
+		.flatMap((property) => property.rows)
+		.find((candidate) => candidate.lease_id === leaseId);
+	if (row === undefined) throw new Error(`no row for ${leaseId}`);
+	return row;
+}
+
+/** `ymd` moved by `days`, as 'YYYY-MM-DD'. */
+function rentRollShift(ymd: string, days: number): string {
+	const at = new Date(`${ymd}T00:00:00Z`);
+	at.setUTCDate(at.getUTCDate() + days);
+	return at.toISOString().slice(0, 10);
+}
+
+/** The first day of the month `offset` months from `ymd`'s. */
+function rentRollMonth(ymd: string, offset: number): string {
+	const at = new Date(`${ymd}T00:00:00Z`);
+	return new Date(Date.UTC(at.getUTCFullYear(), at.getUTCMonth() + offset, 1))
+		.toISOString()
+		.slice(0, 10);
+}
+
+/**
+ * The line a correct roll prints on `today`, built from EXPECTED_RENT_ROLL
+ * and the fixture's late dates (the previous month's 1st plus L1's grace, and
+ * this month's 1st for the grace-0 leases), so the verdict is exercised on
+ * days the stack was not run.
+ */
+function builtRentRollLine(today: string): RentRollLine {
+	const ownerDay = rentRollShift(today, 1);
+	const lateOn: Record<string, string> = {
+		l1: rentRollShift(rentRollMonth(today, -1), RENT_ROLL_SEED.l1.grace),
+		l5: rentRollMonth(today, 0),
+		lb: rentRollMonth(today, 0),
+	};
+	const daysLate = (key: string | null): number | null => {
+		const from = key === null ? undefined : lateOn[key];
+		return from === undefined
+			? null
+			: (Date.parse(`${ownerDay}T00:00:00Z`) -
+					Date.parse(`${from}T00:00:00Z`)) /
+					86_400_000;
+	};
+	const roll = (label: keyof typeof EXPECTED_RENT_ROLL): RentRollJson => {
+		const expected = EXPECTED_RENT_ROLL[label];
+		return {
+			month: rentRollMonth(today, expected.monthOffset),
+			today: ownerDay,
+			earliest_month:
+				expected.earliestMonthOffset === null
+					? null
+					: rentRollMonth(today, expected.earliestMonthOffset),
+			totals: { ...expected.totals },
+			properties: expected.properties.map((property) => ({
+				property_id: String(property.fields["property_id"]),
+				...property.fields,
+				subtotal: { ...property.subtotal },
+				rows: property.rows.map((row) => ({
+					kind: String(row.fields["kind"]),
+					unit_id: String(row.fields["unit_id"]),
+					lease_id:
+						row.fields["lease_id"] === null
+							? null
+							: String(row.fields["lease_id"]),
+					...row.fields,
+					days_late: daysLate(row.lateOn),
+				})),
+			})),
+		};
+	};
+	return {
+		today,
+		late_on: lateOn,
+		a_current: roll("a_current"),
+		a_previous: roll("a_previous"),
+		b_current: roll("b_current"),
+		anon_error: "42501",
+	};
+}
+
+describe("assertRentRoll", () => {
+	it("passes on the line the replayed stack printed", () => {
+		const result = assertRentRoll(`${REPLAYED_RENT_ROLL_LINE}\n`);
+		expect(result.message).toContain("get_rent_roll returns");
+		expect(result.ok).toBe(true);
+	});
+
+	it("expects exactly the roll the replayed stack printed", () => {
+		expect(builtRentRollLine("2026-12-14")).toEqual(rentRollLine());
+	});
+
+	it.each([
+		"2027-03-01",
+		"2027-02-28",
+		"2028-03-01",
+		"2026-12-31",
+		"2027-01-15",
+	])("passes on the roll a correct stack prints on %s", (today) => {
+		const result = assertRentRoll(JSON.stringify(builtRentRollLine(today)));
+		expect(result.message).toContain("get_rent_roll returns");
+		expect(result.ok).toBe(true);
+	});
+
+	it("derives the expected roll from the seed, not from copied totals", () => {
+		const l1 = RENT_ROLL_SEED.l1;
+		const l2 = RENT_ROLL_SEED.l2;
+		const l5 = RENT_ROLL_SEED.l5;
+		const current = EXPECTED_RENT_ROLL.a_current.totals;
+		expect(current["charged"]).toBe(
+			l1.monthRent + l1.lateFee + l1.credit + l2.monthRent + l5.monthRent,
+		);
+		expect(current["received"]).toBe(
+			l1.monthReceipt + l2.receipt + l2.receiptOnL1,
+		);
+		expect(current["earlier_balance"]).toBe(
+			l1.opening + l1.lastMonthRent + l5.lastMonthRent - l5.lastMonthReceipt,
+		);
+		expect(current["total_owed"]).toBe(
+			Number(current["month_balance"]) + Number(current["earlier_balance"]),
+		);
+		expect(current["untracked_leases"]).toBe(2);
+		expect(current["vacant_units"]).toBe(1);
+		expect(current["properties"]).toBe(2);
+	});
+
+	it("names the fixture as broken on empty output", () => {
+		const result = assertRentRoll("  \n");
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain("empty rent roll output");
+		expect(result.message).toContain("NOT a decision about the roll");
+	});
+
+	it("names the fixture as broken on output that is not a JSON object", () => {
+		for (const raw of ["not json", "[1, 2]", "42"]) {
+			const result = assertRentRoll(raw);
+			expect(result.ok).toBe(false);
+			expect(result.message).toContain(
+				"the rent roll fixture did not print a JSON object",
+			);
+		}
+	});
+
+	it("names the fixture as broken when it prints no day", () => {
+		const line = rentRollLine();
+		const result = assertRentRoll(
+			JSON.stringify({ ...line, today: "2026-02-30" }),
+		);
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain("printed no calendar day as today");
+	});
+
+	it.each([
+		["a figure of 0", 0, "untracked lease shown as $0"],
+		["a figure", 70, "untracked lease shows a ledger figure"],
+	])("names an untracked lease with %s (ROLL-04)", (_case, value, text) => {
+		const line = rentRollLine();
+		rentRollRow(line.a_current, RENT_ROLL_L3)["charged"] = value;
+		const result = assertRentRoll(JSON.stringify(line));
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain(text);
+		expect(result.message).toContain("ROLL-04");
+		expect(result.message).not.toContain("EXPECTED_RENT_ROLL");
+	});
+
+	it("names an untracked-only property whose subtotal reads $0 (ROLL-04)", () => {
+		const line = rentRollLine();
+		const beta = line.a_previous.properties[1];
+		if (beta === undefined) throw new Error("no Beta House");
+		beta.subtotal["total_owed"] = 0;
+		const result = assertRentRoll(JSON.stringify(line));
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain("untracked lease shown as $0");
+	});
+
+	it("names a dropped vacant unit (D-01)", () => {
+		const line = rentRollLine();
+		const alpha = line.a_current.properties[0];
+		if (alpha === undefined) throw new Error("no Alpha Court");
+		alpha.rows = alpha.rows.filter((row) => row.unit_id !== RENT_ROLL_U102);
+		const result = assertRentRoll(JSON.stringify(line));
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain("vacant unit dropped");
+		expect(result.message).toContain("D-01");
+	});
+
+	it("names a move-out and move-in merged into one row (D-01)", () => {
+		const line = rentRollLine();
+		const alpha = line.a_current.properties[0];
+		if (alpha === undefined) throw new Error("no Alpha Court");
+		alpha.rows = alpha.rows.filter((row) => row.lease_id !== RENT_ROLL_L3);
+		const result = assertRentRoll(JSON.stringify(line));
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain("move-out and move-in merged");
+	});
+
+	it.each([RENT_ROLL_SEED.l1.voidedCharge, -RENT_ROLL_SEED.l1.voidedCharge])(
+		"names a voided manual charge counted in Charged (%d)",
+		(delta) => {
+			const line = rentRollLine();
+			const l1 = rentRollRow(line.a_current, RENT_ROLL_L1);
+			l1["charged"] = Number(l1["charged"]) + delta;
+			const result = assertRentRoll(JSON.stringify(line));
+			expect(result.ok).toBe(false);
+			expect(result.message).toContain(
+				"voided manual charge counted in Charged",
+			);
+		},
+	);
+
+	it("names an opening balance counted in Month balance, not Earlier balance", () => {
+		const line = rentRollLine();
+		const l1 = rentRollRow(line.a_previous, RENT_ROLL_L1);
+		const opening = RENT_ROLL_SEED.l1.opening;
+		l1["charged"] = Number(l1["charged"]) + opening;
+		l1["month_balance"] = Number(l1["month_balance"]) + opening;
+		l1["earlier_balance"] = Number(l1["earlier_balance"]) - opening;
+		const result = assertRentRoll(JSON.stringify(line));
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain(
+			"opening balance counted in Month balance",
+		);
+	});
+
+	it("names a receipt attributed by lease_id (Pitfall 6)", () => {
+		const line = rentRollLine();
+		const moved = RENT_ROLL_SEED.l2.receiptOnL1;
+		const l1 = rentRollRow(line.a_current, RENT_ROLL_L1);
+		const l2 = rentRollRow(line.a_current, RENT_ROLL_L2);
+		l1["received"] = Number(l1["received"]) + moved;
+		l2["received"] = Number(l2["received"]) - moved;
+		const result = assertRentRoll(JSON.stringify(line));
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain("receipt attributed by lease_id");
+		expect(result.message).toContain("Pitfall 6");
+	});
+
+	it("names a cross-owner row in owner A's roll", () => {
+		const line = rentRollLine();
+		const west = line.b_current.properties[0];
+		if (west === undefined) throw new Error("no West Place");
+		line.a_current.properties.push(west);
+		const result = assertRentRoll(JSON.stringify(line));
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain("cross-owner row");
+	});
+
+	it("names a cross-owner row in owner B's roll", () => {
+		const line = rentRollLine();
+		const alpha = line.a_current.properties[0];
+		if (alpha === undefined) throw new Error("no Alpha Court");
+		line.b_current.properties.push(alpha);
+		const result = assertRentRoll(JSON.stringify(line));
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain("cross-owner row");
+	});
+
+	it.each(["none", "42883", "22023"])(
+		"names a caller with no user that does not get 42501 (%s)",
+		(state) => {
+			const result = assertRentRoll(
+				JSON.stringify({ ...rentRollLine(), anon_error: state }),
+			);
+			expect(result.ok).toBe(false);
+			expect(result.message).toContain("a caller with no user got");
+			expect(result.message).toContain(state);
+		},
+	);
+
+	it("names a past month's days late counting a charge due after its end (D-28)", () => {
+		const line = rentRollLine();
+		rentRollRow(line.a_previous, RENT_ROLL_L5)["days_late"] = 14;
+		const result = assertRentRoll(JSON.stringify(line));
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain(
+			"counts a charge due after the month's end",
+		);
+		expect(result.message).toContain("D-28");
+	});
+
+	it("names a lease's rent_amount inside a row's total", () => {
+		const line = rentRollLine();
+		const l1 = rentRollRow(line.a_current, RENT_ROLL_L1);
+		l1["total_owed"] = Number(l1["total_owed"]) + Number(l1["rent_amount"]);
+		const result = assertRentRoll(JSON.stringify(line));
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain("rent_amount inside a total");
+	});
+
+	it("names a lease's rent_amount inside the grand total", () => {
+		const line = rentRollLine();
+		line.a_current.totals["charged"] =
+			Number(line.a_current.totals["charged"]) + 1000 + 800 + 900;
+		const result = assertRentRoll(JSON.stringify(line));
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain("rent_amount inside a total");
+	});
+
+	it("names a soft-deleted unit's lease in the roll", () => {
+		const line = rentRollLine();
+		const alpha = line.a_current.properties[0];
+		const l5 = rentRollRow(line.a_current, RENT_ROLL_L5);
+		if (alpha === undefined) throw new Error("no Alpha Court");
+		alpha.rows.push({ ...l5, lease_id: RENT_ROLL_L7 });
+		const result = assertRentRoll(JSON.stringify(line));
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain(
+			"a soft-deleted unit, property or lease, or a draft lease, is in the roll",
+		);
+	});
+
+	it("reports a planted wrong grand total through EXPECTED_RENT_ROLL", () => {
+		const line = rentRollLine();
+		line.a_current.totals["total_owed"] =
+			Number(line.a_current.totals["total_owed"]) + 1;
+		const result = assertRentRoll(JSON.stringify(line));
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain(
+			"a_current.totals.total_owed: expected 2750, got 2751",
+		);
+		expect(result.message).toContain("EXPECTED_RENT_ROLL");
+	});
+
+	it("reports a days_late that is not the owner's day minus the late date", () => {
+		const line = rentRollLine();
+		rentRollRow(line.a_current, RENT_ROLL_L1)["days_late"] = 40;
+		const result = assertRentRoll(JSON.stringify(line));
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain("days_late: expected 41, got 40");
+	});
+
+	it("reports a roll whose day is not the owner's day passed in", () => {
+		const line = rentRollLine();
+		line.b_current.today = "2026-12-14";
+		const result = assertRentRoll(JSON.stringify(line));
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain(
+			'b_current.today: expected "2026-12-15", got "2026-12-14"',
+		);
+	});
+
+	it("reports a late date the fixture moved", () => {
+		const line = rentRollLine();
+		line.late_on["l1"] = "2026-11-01";
+		const result = assertRentRoll(JSON.stringify(line));
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain(
+			'late_on.l1: expected "2026-11-04", got "2026-11-01"',
+		);
+	});
+
+	it("reports a missing roll", () => {
+		const line: Record<string, unknown> = { ...rentRollLine() };
+		delete line["a_previous"];
+		const result = assertRentRoll(JSON.stringify(line));
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain("a_previous: absent or not an object");
+	});
+
+	it("reports a row out of order", () => {
+		const line = rentRollLine();
+		const alpha = line.a_current.properties[0];
+		if (alpha === undefined) throw new Error("no Alpha Court");
+		alpha.rows.reverse();
+		const result = assertRentRoll(JSON.stringify(line));
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain("a_current.properties[0].rows[0].unit_id");
+	});
+
+	it("names every key the fixture prints in its SQL", () => {
+		const sql = readFileSync(
+			join(process.cwd(), "scripts/migration-replay-rent-roll.sql"),
+			"utf8",
+		);
+		for (const label of Object.keys(rentRollLine())) {
+			expect(sql, label).toContain(`'${label}'`);
+		}
 	});
 });
 

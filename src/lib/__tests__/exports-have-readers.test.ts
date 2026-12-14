@@ -123,6 +123,24 @@ const TEST_SEAMS: readonly Seam[] = [
 		why: REPLAY,
 	},
 	{
+		file: "scripts/migration-replay-assertions.ts",
+		name: "EXPECTED_RENT_ROLL",
+		reader: "scripts/migration-replay-assertions.test.ts",
+		why: REPLAY,
+	},
+	{
+		file: "scripts/migration-replay-assertions.ts",
+		name: "RENT_ROLL_SEED",
+		reader: "scripts/migration-replay-assertions.test.ts",
+		why: REPLAY,
+	},
+	{
+		file: "scripts/migration-replay-assertions.ts",
+		name: "assertRentRoll",
+		reader: "scripts/migration-replay-assertions.test.ts",
+		why: "the rent roll verdict, until 66.5-11 gives it its CLI subcommand in scripts/assert-migration-replay.ts (its production reader; this entry goes then)",
+	},
+	{
 		file: "src/app/(owner)/reports/balance-sheet/balance-sheet-csv.ts",
 		name: "BALANCE_SHEET_CSV_HEADER",
 		reader: "src/app/(owner)/reports/__tests__/balance-sheet-csv.test.ts",
