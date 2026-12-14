@@ -211,6 +211,7 @@ const { signedOnPaper } = vi.hoisted(() => ({
 }));
 vi.mock("#hooks/api/use-lease-mutations", () => ({
 	useMarkSignedOnPaperMutation: () => signedOnPaper,
+	useDeleteLeaseMutation: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
 
 vi.mock("sonner", () => ({

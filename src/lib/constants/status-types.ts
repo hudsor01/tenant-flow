@@ -85,6 +85,19 @@ export const PROPERTY_TYPE_OPTIONS: readonly {
 }));
 
 /**
+ * The lease statuses an owner may delete (soft delete to 'inactive'): a lease
+ * that is not running and not out for signature. An active lease is
+ * terminated first and a pending one has its signing cancelled first, so a
+ * delete never frees an occupied unit unseen or strands a signer.
+ */
+export const DELETABLE_LEASE_STATUSES: readonly LeaseStatus[] = [
+	"draft",
+	"ended",
+	"terminated",
+	"expired",
+];
+
+/**
  * The name the owner sees for each lease status, on every screen and export
  * (the leases and tenants pages, their CSVs, the lease form and detail). One
  * label per value: the tenant pages printed "Pending" where the leases pages

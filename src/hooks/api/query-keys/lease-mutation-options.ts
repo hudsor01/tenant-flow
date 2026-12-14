@@ -10,6 +10,7 @@
  */
 
 import { mutationOptions } from "@tanstack/react-query";
+import { DELETABLE_LEASE_STATUSES } from "#lib/constants/status-types";
 import { omitUndefined } from "#lib/db-insert";
 import { formatLocalYmd } from "#lib/formatters/date";
 import { handlePostgrestError } from "#lib/postgrest-error-handler";
@@ -150,6 +151,37 @@ export const leaseMutations = {
 				}
 
 				return updated;
+			},
+		}),
+
+	/**
+	 * Deletes a lease: soft delete to 'inactive', which leaves every list,
+	 * total and report while its rent records stay. Only a lease that is not
+	 * running or out for signature (DELETABLE_LEASE_STATUSES): an active lease
+	 * is terminated first (deleting it would free its unit unseen), a pending
+	 * one has its signing cancelled first (its tenant may be signing). A
+	 * lease whose status moved on in another tab matches no row, and the
+	 * delete fails with copy the one sanitized toast shows as written.
+	 */
+	delete: () =>
+		mutationOptions({
+			mutationKey: mutationKeys.leases.delete,
+			mutationFn: async (id: string): Promise<void> => {
+				const supabase = createClient();
+				const { data: deleted, error } = await supabase
+					.from("leases")
+					.update({ lease_status: "inactive" })
+					.eq("id", id)
+					.in("lease_status", [...DELETABLE_LEASE_STATUSES])
+					.select("id")
+					.maybeSingle();
+
+				if (error) handlePostgrestError(error, "leases");
+				if (!deleted) {
+					throw new Error(
+						"This lease can't be deleted now: it is active or out for signature. Refresh the page to see its status.",
+					);
+				}
 			},
 		}),
 

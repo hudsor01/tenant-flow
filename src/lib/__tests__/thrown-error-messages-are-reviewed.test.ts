@@ -91,6 +91,10 @@ const REVIEWED: ReadonlyMap<string, Reason> = new Map<string, Reason>([
 		'"This lease is no longer a draft, so it can\'t be marked as signed. Refresh the page to see its status."',
 		"COPY",
 	],
+	[
+		'"This lease can\'t be deleted now: it is active or out for signature. Refresh the page to see its status."',
+		"COPY",
+	],
 	["ERROR_MESSAGES.SESSION_EXPIRED", "COPY"],
 	[
 		'error.message === "Invalid login credentials" ? "Invalid email or password." : error.message',

@@ -4,6 +4,7 @@ import { AlertTriangle, RefreshCw, XCircle } from "lucide-react";
 import Link from "next/link";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
+import { DeleteLeaseButton } from "#components/leases/delete-lease-button";
 import { RenewLeaseDialog } from "#components/leases/dialogs/renew-lease-dialog";
 import { TerminateLeaseDialog } from "#components/leases/dialogs/terminate-lease-dialog";
 import { DownloadSignedLeaseButton } from "#components/leases/download-signed-lease-button";
@@ -25,6 +26,7 @@ import {
 import { Badge } from "#components/ui/badge";
 import { Button } from "#components/ui/button";
 import { EXPIRING_LEASE_WINDOW_DAYS } from "#hooks/api/query-keys/lease-keys";
+import { DELETABLE_LEASE_STATUSES } from "#lib/constants/status-types";
 import { formatCount } from "#lib/formatters/count";
 import { formatUnitLabel } from "#lib/formatters/unit-label";
 import { createLogger } from "#lib/frontend-logger";
@@ -251,6 +253,9 @@ export function LeaseHeader({
 				<Button asChild variant="outline" size="sm">
 					<Link href={`/leases/${lease.id}/edit`}>Edit Lease</Link>
 				</Button>
+				{DELETABLE_LEASE_STATUSES.some(
+					(status) => status === lease.lease_status,
+				) && <DeleteLeaseButton leaseId={lease.id} />}
 				{isActive && (
 					<Button
 						variant="outline"

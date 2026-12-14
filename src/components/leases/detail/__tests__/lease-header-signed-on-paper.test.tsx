@@ -20,6 +20,7 @@ const { mutation } = vi.hoisted(() => ({
 
 vi.mock("#hooks/api/use-lease-mutations", () => ({
 	useMarkSignedOnPaperMutation: () => mutation,
+	useDeleteLeaseMutation: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
 vi.mock("#components/leases/send-for-signature-button", () => ({
 	SendForSignatureButton: () => null,

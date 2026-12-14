@@ -122,6 +122,7 @@ const SAVES_RECORDS: {
 		terminate: true,
 		renew: true,
 		markSignedOnPaper: true,
+		delete: true,
 	},
 	maintenance: {
 		create: true,
