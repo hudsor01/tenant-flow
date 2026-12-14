@@ -108,6 +108,60 @@ describe("NotificationItem click-through (D-03/D-10)", () => {
 	});
 });
 
+describe("NotificationItem type visuals", () => {
+	const LEDGER_URL = "/leases/00000000-0000-4000-8000-000000000001?tab=ledger";
+
+	/** The row's icon chip and the icon inside it. */
+	function chipOf(link: HTMLElement): { chip: Element; icon: Element } {
+		const icon = link.querySelector("span > svg");
+		if (!icon?.parentElement) throw new Error("no icon chip in the row");
+		return { chip: icon.parentElement, icon };
+	}
+
+	it("shows a late-rent alert as CalendarX on the destructive chip, linking to the ledger", () => {
+		render(
+			<ul>
+				<NotificationItem
+					notification={makeRow({
+						notification_type: "rent_late",
+						title: "Rent is late",
+						message: "Unit 2A, 123 Main St",
+						action_url: LEDGER_URL,
+					})}
+				/>
+			</ul>,
+		);
+		const link = screen.getByRole("link", { name: /Rent is late/ });
+		// Phase 66.5 UI-23: CalendarX, not AlertTriangle (a system failure).
+		const { chip, icon } = chipOf(link);
+		expect(icon).toHaveClass("lucide-calendar-x");
+		expect(icon).not.toHaveClass("lucide-triangle-alert");
+		expect(icon).toHaveAttribute("aria-hidden", "true");
+		expect(chip).toHaveClass("bg-destructive/10", "text-destructive-text");
+		// resolveHref keeps the app-relative ledger URL, query included (T-66.5-18).
+		expect(link).toHaveAttribute("href", LEDGER_URL);
+	});
+
+	it("falls back to the neutral Bell for an unmapped type", () => {
+		render(
+			<ul>
+				<NotificationItem
+					notification={makeRow({
+						notification_type: "not_a_known_type",
+						title: "Something happened",
+					})}
+				/>
+			</ul>,
+		);
+		const link = screen.getByRole("link", { name: /Something happened/ });
+		const { chip, icon } = chipOf(link);
+		expect(icon).toHaveClass("lucide-bell");
+		expect(icon).not.toHaveClass("lucide-calendar-x");
+		expect(chip).toHaveClass("bg-muted", "text-muted-foreground");
+		expect(chip).not.toHaveClass("bg-destructive/10");
+	});
+});
+
 describe("NotificationBell popover open/close never marks read (D-10)", () => {
 	beforeEach(() => {
 		h.markRead.mockClear();
