@@ -14,6 +14,7 @@ import {
 	type DocumentsSectionHandle,
 } from "#components/documents/documents-section";
 import { LedgerTab } from "#components/ledger/ledger-tab";
+import { DeletedRecord } from "#components/shared/deleted-record";
 import { Card, CardContent } from "#components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "#components/ui/tabs";
 import {
@@ -104,6 +105,10 @@ export function LeaseDetails({ id }: LeaseDetailsProps) {
 				</CardContent>
 			</Card>
 		);
+	}
+
+	if (lease.lease_status === "inactive") {
+		return <DeletedRecord noun="lease" listHref="/leases" listLabel="Leases" />;
 	}
 
 	const handleCancelSignature = async () => {

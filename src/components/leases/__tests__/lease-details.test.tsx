@@ -227,6 +227,26 @@ describe("LeaseDetails", () => {
 		queryState.ledger = queryState.loaded([]);
 	});
 
+	describe("A deleted lease", () => {
+		test("says it was deleted and offers the way back, not the lease", async () => {
+			const original = mockLease.lease_status;
+			mockLease.lease_status = "inactive";
+			try {
+				render(<LeaseDetails id="lease-test-123" />);
+
+				expect(
+					await screen.findByText("This lease was deleted"),
+				).toBeInTheDocument();
+				expect(
+					screen.getByRole("link", { name: "Back to Leases" }),
+				).toHaveAttribute("href", "/leases");
+				expect(screen.queryByRole("tab")).toBeNull();
+			} finally {
+				mockLease.lease_status = original;
+			}
+		});
+	});
+
 	describe("Rendering", () => {
 		// The heading names the lease by its unit (the mock embeds no property),
 		// never by its id ("Lease #lease-te", 66.2-39 part P).

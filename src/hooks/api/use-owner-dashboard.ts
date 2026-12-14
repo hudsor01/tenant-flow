@@ -105,6 +105,7 @@ export function mapDashboardActivityRow(
 		entityId: (raw.entity_id as string | null) ?? "",
 		entityName: description ?? "",
 		created_at: (raw.created_at as string | null) ?? "",
+		...(raw.entity_deleted === true ? { entityDeleted: true } : {}),
 		...(description ? { description } : {}),
 	};
 }

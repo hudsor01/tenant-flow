@@ -95,7 +95,9 @@ describe("ending soon is 60 days and scheduled rent counts started leases", () =
 	const after = migration(DASHBOARD);
 	const before = rollback(DASHBOARD);
 
-	it.each(["get_dashboard_data_v2", "get_dashboard_stats", "get_lease_stats"])(
+	// get_dashboard_data_v2 is superseded by *_dashboard_activity_entity_deleted,
+	// whose test pins that body as this one plus entity_deleted.
+	it.each(["get_dashboard_stats", "get_lease_stats"])(
 		"is the newest definition of %s",
 		(fn) => {
 			expect(newestDefinition(fn)).toMatch(new RegExp(`${DASHBOARD}\\.sql$`));

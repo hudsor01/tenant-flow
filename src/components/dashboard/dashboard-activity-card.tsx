@@ -107,6 +107,9 @@ function ActivityRow({ item }: { item: ActivityItem }) {
 					<span className="text-muted-foreground"> · {item.entityName}</span>
 				) : null}
 			</span>
+			{item.entityDeleted ? (
+				<span className="shrink-0 text-xs text-muted-foreground">Deleted</span>
+			) : null}
 			{timestamp ? (
 				<time
 					dateTime={item.created_at}

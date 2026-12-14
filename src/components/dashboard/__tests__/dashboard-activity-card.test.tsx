@@ -129,6 +129,27 @@ describe("DashboardActivityCard", () => {
 		expect(within(screen.getByRole("listitem")).queryByRole("link")).toBeNull();
 	});
 
+	it("marks a row whose record was deleted, and links it nowhere", () => {
+		mockUseDashboardActivity.mockReturnValue({
+			data: [
+				makeActivity({ id: "a-1", entityDeleted: true }),
+				makeActivity({ id: "a-2", entityId: "lease-2" }),
+			],
+			isLoading: false,
+		});
+
+		render(<DashboardActivityCard />);
+
+		const [deleted, live] = screen.getAllByRole("listitem");
+		expect(within(deleted!).queryByRole("link")).toBeNull();
+		expect(within(deleted!).getByText("Deleted")).toBeInTheDocument();
+		expect(within(live!).getByRole("link")).toHaveAttribute(
+			"href",
+			"/leases/lease-2",
+		);
+		expect(within(live!).queryByText("Deleted")).toBeNull();
+	});
+
 	it("renders the Empty compound with 'No activity yet' when there is no activity", () => {
 		mockUseDashboardActivity.mockReturnValue({ data: [], isLoading: false });
 
@@ -205,4 +226,11 @@ describe("activityHref", () => {
 		expect(activityHref(row("payment"))).toBeNull();
 		expect(activityHref(row("lease", ""))).toBeNull();
 	});
+
+	it.each(["property", "lease", "maintenance_request", "tenant", "document"])(
+		"has no link for a %s row whose record was deleted",
+		(type) => {
+			expect(activityHref({ ...row(type), entityDeleted: true })).toBeNull();
+		},
+	);
 });

@@ -43,6 +43,12 @@ export interface ActivityItem {
 	entityType: string;
 	entityId: string;
 	entityName: string;
+	/**
+	 * The record the row names is gone (get_dashboard_data_v2's
+	 * entity_deleted: hard-deleted, or soft-deleted to 'inactive'). Such a
+	 * row is shown unlinked, marked Deleted.
+	 */
+	entityDeleted?: boolean;
 	metadata?: Record<string, string | number | boolean | null>;
 	created_at: string;
 	priority?: ActivityPriority;
