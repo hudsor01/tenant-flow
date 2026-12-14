@@ -14,7 +14,8 @@
 // Per claimed row it ALWAYS creates the in-app notification (create_notification,
 // all tiers, A1) and then conditionally sends exactly one email through the
 // ordered suppression stack (tier -> is_notification_suppressed -> email_suppressions
-// -> notification_settings). Sends carry Resend Idempotency-Key = lease_reminders.id
+// -> notification_settings, shared with the late-rent drain in
+// _shared/owner-email-gate.ts). Sends carry Resend Idempotency-Key = lease_reminders.id
 // and stamp delivery_status so a re-drain never re-sends (REMIND-01..03, REMIND-05).
 
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -30,16 +31,10 @@ import {
 	emailText,
 	wrapEmailLayout,
 } from "../_shared/email-layout.ts";
+import { shouldEmailOwner } from "../_shared/owner-email-gate.ts";
 import { sendEmail } from "../_shared/resend.ts";
 import { createAdminClient } from "../_shared/supabase-client.ts";
-import { GROWTH_AND_MAX_PLANS } from "../_shared/tier-gate.ts";
 import { timingSafeEqualStr } from "../_shared/timing-safe.ts";
-
-// Active-sub statuses that count toward the email tier gate (mirrors the
-// ACTIVE_SUB_STATUSES set inlined in tier-gate.ts; the batch drainer reuses the
-// GROWTH_AND_MAX_PLANS export but must NOT call the per-request tier-gate helper,
-// which needs a req and writes a gate_events row).
-const ACTIVE_SUB_STATUSES: ReadonlySet<string> = new Set(["active", "trialing"]);
 
 /** A row returned by the claim_lease_reminders RPC (subset used by the drainer). */
 interface ClaimedReminder {
@@ -114,77 +109,6 @@ function buildReminderEmail(params: {
 		preheader: `The lease for ${params.propertyLabel} ends in ${params.daysLabel}.`,
 		title: "Your lease is coming up for renewal",
 	});
-}
-
-/** Ordered email suppression gate (REMIND-03). Cheap -> expensive. Any false
- *  suppresses the EMAIL only; the in-app notification is created regardless (A1).
- *  Layer 2 (is_notification_suppressed) is the CI-synthetic-owner guard re-ported
- *  from the notify_n8n_lease_reminder trigger being dropped in Plan 04 — it MUST
- *  be live here before the flag flips (Pitfall 1). */
-async function shouldEmail(
-	supabase: SupabaseClient,
-	owner: OwnerRow,
-): Promise<boolean> {
-	// (1) tier: active/trialing AND Growth/Max (D-02). Reuse GROWTH_AND_MAX_PLANS
-	//     only; never call the per-request tier-gate helper. Pure in-memory check
-	//     with no error path.
-	const entitled =
-		ACTIVE_SUB_STATUSES.has(owner.subscription_status ?? "") &&
-		GROWTH_AND_MAX_PLANS.has(owner.subscription_plan ?? "");
-	if (!entitled) return false;
-
-	// Every DB/RPC suppression layer below FAILS CLOSED (Pitfall 1): a suppression
-	// check that errors must never let an email through. If we cannot prove the
-	// address is safe, we treat the unknown state as suppressed (return false) and
-	// capture the error for observability (never a raw err.message to a client).
-	// The in-app notification (A1) is created upstream and is NOT gated by this.
-
-	// (2) CI-synthetic-owner guard (re-ported from notify_n8n_lease_reminder).
-	const { data: suppressed, error: suppressedError } = await supabase.rpc(
-		"is_notification_suppressed",
-		{ p_email: owner.email },
-	);
-	if (suppressedError) {
-		captureWebhookError(suppressedError, {
-			action: "should_email_is_notification_suppressed",
-			owner_id: owner.id,
-		});
-		return false;
-	}
-	if (suppressed === true) return false;
-
-	// (3) hard bounce / complaint.
-	const { data: bounced, error: bouncedError } = await supabase
-		.from("email_suppressions")
-		.select("email")
-		.eq("email", owner.email)
-		.maybeSingle();
-	if (bouncedError) {
-		captureWebhookError(bouncedError, {
-			action: "should_email_email_suppressions",
-			owner_id: owner.id,
-		});
-		return false;
-	}
-	if (bounced) return false;
-
-	// (4) per-owner opt-out. An absent row = defaults true = send.
-	const { data: settings, error: settingsError } = await supabase
-		.from("notification_settings")
-		.select("email, leases")
-		.eq("user_id", owner.id)
-		.maybeSingle();
-	if (settingsError) {
-		captureWebhookError(settingsError, {
-			action: "should_email_notification_settings",
-			owner_id: owner.id,
-		});
-		return false;
-	}
-	const ns = settings as { email: boolean; leases: boolean } | null;
-	if (ns && (ns.email === false || ns.leases === false)) return false;
-
-	return true;
 }
 
 /** Core request handler. Exported so the unit test can drive it with a fake
@@ -376,7 +300,7 @@ export async function handleRequest(
 
 				// 4b. Email gate (REMIND-03). Any suppression -> stamp suppressed;
 				//     the in-app notification above is already recorded.
-				const emailAllowed = await shouldEmail(supabase, owner);
+				const emailAllowed = await shouldEmailOwner(supabase, owner, "leases");
 				if (!emailAllowed) {
 					await supabase
 						.from("lease_reminders")

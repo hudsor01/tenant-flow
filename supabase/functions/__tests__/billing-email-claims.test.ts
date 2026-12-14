@@ -98,14 +98,15 @@ describe("the failed-payment email", () => {
 
 	it("names only what the gates stop while past due", () => {
 		const gate = readRepoSource("../_shared/tier-gate.ts");
-		const reminders = readRepoSource("../send-lease-reminders/index.ts");
+		// Renewal reminder emails pass the shared owner email gate (66.5-03).
+		const reminders = readRepoSource("../_shared/owner-email-gate-decision.ts");
 		const esign = readRepoSource("../lease-signature/index.ts");
 		// Both gates admit active and trialing only, so past_due is refused.
 		expect(setMembers(gate, "ACTIVE_SUB_STATUSES")).toEqual([
 			'"active"',
 			'"trialing"',
 		]);
-		expect(setMembers(reminders, "ACTIVE_SUB_STATUSES")).toEqual([
+		expect(setMembers(reminders, "EMAIL_ACTIVE_SUB_STATUSES")).toEqual([
 			'"active"',
 			'"trialing"',
 		]);
