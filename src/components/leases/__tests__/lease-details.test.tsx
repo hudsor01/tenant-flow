@@ -143,6 +143,25 @@ const queryState = vi.hoisted(() => {
 	};
 });
 
+// The tabs live in `?tab=` (66.5 D-10a). The global nuqs mock swallows
+// writes, so a tab click would select nothing: here the param is the
+// component's own state, starting at the parser's default, as an empty URL.
+vi.mock("nuqs", async () => {
+	const actual = await vi.importActual<typeof import("nuqs")>("nuqs");
+	const { useState } = await vi.importActual<typeof import("react")>("react");
+	return {
+		...actual,
+		useQueryState: (_key: string, parser: { defaultValue?: unknown }) => {
+			const [value, setValue] = useState<unknown>(parser.defaultValue ?? null);
+			const write = async (next: unknown) => {
+				setValue(next ?? parser.defaultValue ?? null);
+				return new URLSearchParams();
+			};
+			return [value, write];
+		},
+	};
+});
+
 vi.mock("@tanstack/react-query", async () => {
 	const actual = await vi.importActual("@tanstack/react-query");
 	return {

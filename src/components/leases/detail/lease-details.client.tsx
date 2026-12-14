@@ -8,7 +8,8 @@ import {
 	CreditCard,
 	DollarSign,
 } from "lucide-react";
-import { useRef } from "react";
+import { useQueryState } from "nuqs";
+import { useCallback, useRef } from "react";
 import {
 	DocumentsSection,
 	type DocumentsSectionHandle,
@@ -26,6 +27,10 @@ import { useCancelSignatureRequestMutation } from "#hooks/api/use-lease-signatur
 import { formatCount } from "#lib/formatters/count";
 import { getOrdinalSuffix } from "#lib/formatters/date";
 import { createLogger } from "#lib/frontend-logger";
+import {
+	leaseDetailTabParser,
+	toLeaseDetailTab,
+} from "#lib/routes/page-tab-param";
 import { formatLeaseMoney } from "#lib/utils/currency";
 import { generateTimelineEvents } from "./lease-detail-utils";
 import { LeaseDetailsSkeleton } from "./lease-details-skeleton";
@@ -75,6 +80,23 @@ export function LeaseDetails({ id }: LeaseDetailsProps) {
 	const cancelSignature = useCancelSignatureRequestMutation();
 	// The header's "Upload signed copy" opens this page's Documents picker.
 	const documentsRef = useRef<DocumentsSectionHandle>(null);
+
+	// The tab lives in `?tab=` (66.5 D-10a): the rent roll's Start tracking
+	// link, the rent_late notification and the late rent notice open
+	// `?tab=ledger`. A page opened on a tab other than Details scrolls the tab
+	// list into view once, instantly, so the ledger is not below the four
+	// metric tiles at 320px (UI-15). The list mounts only once the lease has
+	// loaded, so this runs from its ref, not a mount effect; the flag keeps a
+	// remount (or React's dev double-invoke) from scrolling again, and a click
+	// never scrolls because the list is already mounted by then.
+	const [tab, setTab] = useQueryState("tab", leaseDetailTabParser);
+	const scrolledToTabsRef = useRef(false);
+	const openedOnDetails = useRef(tab === "details");
+	const tabListRef = useCallback((node: HTMLDivElement | null) => {
+		if (!node || scrolledToTabsRef.current) return;
+		scrolledToTabsRef.current = true;
+		if (!openedOnDetails.current) node.scrollIntoView({ block: "start" });
+	}, []);
 
 	if (isLoading) {
 		return <LeaseDetailsSkeleton />;
@@ -214,8 +236,14 @@ export function LeaseDetails({ id }: LeaseDetailsProps) {
 					</div>
 
 					{/* Tabbed content */}
-					<Tabs defaultValue="details" className="w-full">
-						<TabsList className="grid w-full grid-cols-4">
+					<Tabs
+						value={tab}
+						onValueChange={(value) => {
+							void setTab(toLeaseDetailTab(value));
+						}}
+						className="w-full"
+					>
+						<TabsList ref={tabListRef} className="grid w-full grid-cols-4">
 							<TabsTrigger value="details">Details</TabsTrigger>
 							<TabsTrigger value="ledger">Ledger</TabsTrigger>
 							<TabsTrigger value="timeline">Timeline</TabsTrigger>

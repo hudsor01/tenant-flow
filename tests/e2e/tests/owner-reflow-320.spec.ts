@@ -140,7 +140,16 @@ const DETAIL_ROUTES: DetailRoute[] = [
 		kind: "lease",
 		table: "leases",
 		statusColumn: "lease_status",
-		paths: (id) => [`/leases/${id}`, `/leases/${id}/edit`],
+		// Each tab is a route of its own (66.5 D-10a): a tab press writes
+		// `?tab=`, which the trigger walk reads as a navigation, so the tab's
+		// panel is measured only from its own URL (the settings tabs' pattern).
+		paths: (id) => [
+			`/leases/${id}`,
+			`/leases/${id}?tab=ledger`,
+			`/leases/${id}?tab=timeline`,
+			`/leases/${id}?tab=terms`,
+			`/leases/${id}/edit`,
+		],
 	},
 	{
 		kind: "maintenance request",
@@ -387,7 +396,10 @@ test.describe("detail and edit pages, and the flows", () => {
 			page,
 			context,
 		}) => {
-			test.setTimeout(120_000);
+			// 30s a path past the two most routes have (the lease's tab routes).
+			test.setTimeout(
+				120_000 + 30_000 * Math.max(0, route.paths("").length - 2),
+			);
 			if (setupFailure) throw new Error(setupFailure);
 			let id: string;
 			const record = records.get(route.kind);
@@ -402,8 +414,12 @@ test.describe("detail and edit pages, and the flows", () => {
 				id = recordId(route.kind);
 			}
 			await signIn(page, context);
+			// A control one tab's route measured is not opened again on
+			// another tab's route of the same page.
+			const measured = new Set<string>();
 			for (const path of route.paths(id)) {
-				await expectReflowStates(page, path);
+				const failures = await reflowStateFailures(page, path, { measured });
+				expect(failures, failures.join("\n")).toEqual([]);
 				if (id === SYNTHETIC_REQUEST_ID) {
 					// The synthetic request rendered, so its page was measured.
 					await expect(
@@ -413,9 +429,11 @@ test.describe("detail and edit pages, and the flows", () => {
 			}
 			if (route.table === "leases") {
 				// The ledger's receipt and line dialogs open only on a tracked
-				// lease: owner A's lease read, answered with a start date.
+				// lease: owner A's lease read, answered with a start date, opened on
+				// its Ledger tab as the rent roll and the rent_late notification
+				// open it.
 				await answerLeaseAs(page, id, { ledger_start_date: "2026-01-01" });
-				await expectReflowStates(page, `/leases/${id}`);
+				await expectReflowStates(page, `/leases/${id}?tab=ledger`);
 				// Send for Signature (an ARIA dialog trigger: it opens the
 				// dialog and nothing else) shows on a draft: the read answered
 				// as one. Nothing in the dialog is pressed.

@@ -37,3 +37,32 @@ export const expensesTabParser = parseAsStringLiteral(EXPENSES_TAB_VALUES)
 export function toExpensesTab(value: string): ExpensesTab {
 	return value === "recurring" ? "recurring" : "expenses";
 }
+
+/**
+ * The Details / Ledger / Timeline / Terms `?tab=` of the lease detail page
+ * (66.5 D-10a), shallow like the parsers above. The rent roll's Start
+ * tracking link, the rent_late notification's action URL and the late rent
+ * notice flow all land on `?tab=ledger`. Details, the default, leaves no
+ * `?tab=` in the URL; an unknown value reads as it.
+ */
+const LEASE_DETAIL_TAB_VALUES = [
+	"details",
+	"ledger",
+	"timeline",
+	"terms",
+] as const;
+
+type LeaseDetailTab = (typeof LEASE_DETAIL_TAB_VALUES)[number];
+
+export const leaseDetailTabParser = parseAsStringLiteral(
+	LEASE_DETAIL_TAB_VALUES,
+)
+	.withDefault("details")
+	.withOptions({ scroll: false });
+
+/** Narrows a Tabs `onValueChange` value to a lease detail tab (unknown: Details). */
+export function toLeaseDetailTab(value: string): LeaseDetailTab {
+	return value === "ledger" || value === "timeline" || value === "terms"
+		? value
+		: "details";
+}

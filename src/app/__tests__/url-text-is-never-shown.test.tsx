@@ -353,6 +353,11 @@ const REVIEWED: Record<string, { reads: number; reason: string }> = {
 		reads: 1,
 		reason: "pathname marks the active link",
 	},
+	"src/components/leases/detail/lease-details.client.tsx": {
+		reads: 1,
+		reason:
+			"?tab= (nuqs, a fixed literal set) selects a tab; an unknown value reads as Details",
+	},
 	"src/components/leases/wizard/lease-creation-wizard.tsx": {
 		reads: 1,
 		reason: "property, unit and tenant ids preselect options",
