@@ -510,9 +510,14 @@ describe("SelectionStep comboboxes (QA 2026-11-29 F24, F25)", () => {
 		renderStep({});
 		const input = await screen.findByRole("combobox", { name: "Property *" });
 		await user.type(input, "Ocean");
-		const [option] = await screen.findAllByRole("option");
-		const list = option?.closest('[role="listbox"]');
-		const classes = (list?.className ?? "").split(/\s+/);
+		// The filter re-renders the list: an option read before it lands can
+		// be one the filter then unmounts, with no listbox around it (CI, #1150).
+		await waitFor(() =>
+			expect(
+				screen.getAllByRole("option").map((option) => option.textContent),
+			).toEqual(["Ocean View - 456 Ocean Ave, Santa Monica"]),
+		);
+		const classes = screen.getByRole("listbox").className.split(/\s+/);
 		expect(classes).toContain("w-(--dice-anchor-width)");
 		expect(classes).not.toContain("w-max");
 	});
