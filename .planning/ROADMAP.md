@@ -475,8 +475,8 @@ Plans:
 - [x] 66.5-17-PLAN.md — Late Rent email toggle in Settings > Notifications
 - [x] 66.5-18-PLAN.md — Rent roll status, virtualized grouped table, CSV and PDF exports, URL month picker
 - [x] 66.5-19-PLAN.md — /rent-roll page, private route, breadcrumb and reflow pins in the same commit
-- [ ] 66.5-20-PLAN.md — Sidebar, command palette and Reports hub entries; owner-axe e2e smoke
-- [ ] 66.5-21-PLAN.md — Tenant notice data layer and LateNoticeDialog (download, save, save and email)
+- [x] 66.5-20-PLAN.md — Sidebar, command palette and Reports hub entries; owner-axe e2e smoke
+- [x] 66.5-21-PLAN.md — Tenant notice data layer and LateNoticeDialog (download, save, save and email)
 - [ ] 66.5-22-PLAN.md — Late notice from the ledger tab and late rent roll rows
 - [ ] 66.5-23-PLAN.md — Final gates, Aikido, validation sign-off
 - [ ] 66.5-24-PLAN.md — Owner go-ahead for QA writes, Claude in Chrome verification, owner go-ahead PR, CI + perfect-PR loop
@@ -609,7 +609,7 @@ Phases execute in this order: 52 → 53 → 54 → 55 → 56 → 65 → 66 → 6
 | 66.3 | 12/12 | Complete | 2026-12-01 |
 | 66.3.1 | 13/13 | Complete | 2026-12-03 |
 | 66.4 | 21/22 | In progress | - |
-| 66.5 | 19/26 | In progress | - |
+| 66.5 | 21/26 | In progress | - |
 | 66.6 | 0/TBD | Not started | - |
 | 66.7 | 0/TBD | Not started | - |
 | 67 | 0/TBD | Not started | - |
