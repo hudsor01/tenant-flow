@@ -1,4 +1,4 @@
--- Rollback of 20261214120300_tenant_notices.sql: the production state captured
+-- Rollback of 20261215015340_tenant_notices.sql: the production state captured
 -- 2026-12-14 (.planning/phases/66.5-rent-roll-and-late-rent-alerts/
 -- prod-baseline/). get_gate_conversion_stats is pg_get_functiondef verbatim
 -- (md5(prosrc) 48f70a19f8b24113556e59def2b7a971); the CHECK is the two live

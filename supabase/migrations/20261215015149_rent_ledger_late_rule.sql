@@ -19,7 +19,7 @@
 --    and adds rent_late, before anything calls
 --    create_notification(..., 'rent_late', ...).
 --
--- Rollback: rollbacks/20261214120000_rent_ledger_late_rule.rollback.sql.
+-- Rollback: rollbacks/20261215015149_rent_ledger_late_rule.rollback.sql.
 
 create or replace function public.rent_charge_is_late(
   p_type text,

@@ -1,4 +1,4 @@
--- Rollback of 20261214120200_rent_late_alerts.sql. Everything it created is new
+-- Rollback of 20261215015320_rent_late_alerts.sql. Everything it created is new
 -- in phase 66.5, so restoring production means dropping it. The migration
 -- schedules no cron job (D-32); if plan 25's scheduling migration has been
 -- applied, run its rollback first so no job calls a dropped function.

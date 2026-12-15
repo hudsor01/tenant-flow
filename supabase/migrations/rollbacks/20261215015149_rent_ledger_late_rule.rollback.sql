@@ -1,4 +1,4 @@
--- Rollback of 20261214120000_rent_ledger_late_rule.sql: the production state
+-- Rollback of 20261215015149_rent_ledger_late_rule.sql: the production state
 -- captured 2026-12-14 (.planning/phases/66.5-rent-roll-and-late-rent-alerts/
 -- prod-baseline/). The summary body is pg_get_functiondef verbatim
 -- (md5(prosrc) ed073cce328349dc00927fe1475e7e46), the policy is pg_get_expr

@@ -45,7 +45,7 @@
 -- were free on 2026-12-14. check_cron_health reads the job table generically
 -- (it names no job), so it never needs a change for these jobs.
 --
--- Rollback: rollbacks/20261214120200_rent_late_alerts.rollback.sql.
+-- Rollback: rollbacks/20261215015320_rent_late_alerts.rollback.sql.
 
 create table public.rent_late_alerts (
   charge_id uuid primary key references public.rent_charges(id) on delete cascade,

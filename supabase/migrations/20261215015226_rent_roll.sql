@@ -34,7 +34,7 @@
 --   raises 42501. The owner day is owner_local_day(p_today) (66.3.1 DATE-01).
 --   Only authenticated may execute it.
 --
--- Rollback: rollbacks/20261214120100_rent_roll.rollback.sql.
+-- Rollback: rollbacks/20261215015226_rent_roll.rollback.sql.
 
 create or replace function public.get_rent_roll(p_month date, p_today date default current_date)
 returns jsonb
