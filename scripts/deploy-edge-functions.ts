@@ -13,9 +13,14 @@
 // Optional: pass function names to deploy a subset, e.g.
 //   bun scripts/deploy-edge-functions.ts newsletter-subscribe resend-webhook
 
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import {
+	ImportEscapesRootError,
+	readBundleFile,
+	walkImports,
+} from "./edge-function-imports";
 
 const PROJECT_REF = "bshjmbshupiibfiewpxb";
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url));
@@ -63,57 +68,34 @@ if (!token) {
 	process.exit(1);
 }
 
+type EdgeFunction = (typeof FUNCTIONS)[number];
+
+type Bundle = { ok: true; files: Set<string> } | { ok: false; message: string };
+
 /**
- * Walk relative imports starting from a single entry file.
- * Returns the set of absolute paths reachable from the entry. Does NOT
- * follow bare specifiers (those resolve through deno.json at runtime).
+ * Every file one function's deploy uploads: the entry, each file it reaches
+ * through relative imports, and deno.json. Throws ImportEscapesRootError when
+ * any of them resolves outside FUNCTIONS_ROOT (see edge-function-imports.ts).
  */
-function walkImports(entryAbs: string): Set<string> {
-	const seen = new Set<string>();
-	const stack = [entryAbs];
-	const importRe = /from\s+["']([^"']+)["']/g;
-
-	while (stack.length) {
-		const current = stack.pop();
-		if (!current || seen.has(current)) continue;
-		seen.add(current);
-		const src = readFileSync(current, "utf8");
-		const here = dirname(current);
-		for (const match of src.matchAll(importRe)) {
-			const spec = match[1];
-			if (!spec) continue;
-			if (!spec.startsWith(".") && !spec.startsWith("/")) continue;
-			const resolved = resolve(here, spec);
-			if (existsSync(resolved)) {
-				stack.push(resolved);
-			} else if (existsSync(`${resolved}.ts`)) {
-				// Some imports omit the .ts extension if a tsconfig allows it;
-				// the Edge Function source is always .ts so try appending.
-				stack.push(`${resolved}.ts`);
-			} else {
-				console.warn(`  warn: unresolved import "${spec}" in ${current}`);
-			}
-		}
-	}
-	return seen;
-}
-
-async function deployOne(fn: {
-	slug: string;
-	entrypoint: string;
-	verify_jwt: boolean;
-}): Promise<{ ok: boolean; message: string }> {
-	const fnRoot = join(FUNCTIONS_ROOT, fn.slug);
-	const entryAbs = join(fnRoot, fn.entrypoint);
+function bundleFor(fn: EdgeFunction): Bundle {
+	const entryAbs = join(FUNCTIONS_ROOT, fn.slug, fn.entrypoint);
 	if (!existsSync(entryAbs)) {
 		return { ok: false, message: `entrypoint not found: ${entryAbs}` };
 	}
 
-	const reachable = walkImports(entryAbs);
-	reachable.add(entryAbs);
+	const walk = walkImports(entryAbs, FUNCTIONS_ROOT);
+	for (const { spec, importedBy } of walk.unresolved) {
+		console.warn(`  warn: unresolved import "${spec}" in ${importedBy}`);
+	}
 	// deno.json is always included so bare specifiers resolve.
-	reachable.add(DENO_JSON);
+	walk.files.add(DENO_JSON);
+	return { ok: true, files: walk.files };
+}
 
+async function deployOne(
+	fn: EdgeFunction,
+	files: Set<string>,
+): Promise<{ ok: boolean; message: string }> {
 	const form = new FormData();
 	form.append(
 		"metadata",
@@ -131,12 +113,14 @@ async function deployOne(fn: {
 		"metadata",
 	);
 
-	for (const abs of reachable) {
+	for (const abs of files) {
 		const rel = relative(FUNCTIONS_ROOT, abs);
 		const apiPath = `source/functions/${rel}`;
 		form.append(
 			"file",
-			new Blob([readFileSync(abs)], { type: "application/typescript" }),
+			new Blob([readBundleFile(abs, FUNCTIONS_ROOT)], {
+				type: "application/typescript",
+			}),
 			apiPath,
 		);
 	}
@@ -173,14 +157,29 @@ async function main() {
 		process.exit(1);
 	}
 
+	// Every bundle is built before the first upload, so a file outside
+	// supabase/functions stops the whole run with nothing deployed.
+	const planned: Array<{ fn: EdgeFunction; bundle: Bundle }> = [];
+	for (const fn of targets) {
+		try {
+			planned.push({ fn, bundle: bundleFor(fn) });
+		} catch (err) {
+			if (!(err instanceof ImportEscapesRootError)) throw err;
+			console.error(
+				`Deploy stopped, nothing uploaded. ${fn.slug}: ${err.message}`,
+			);
+			process.exit(1);
+		}
+	}
+
 	console.log(`Deploying ${targets.length} function(s) to ${PROJECT_REF}\n`);
 
 	const results: Array<{ slug: string; ok: boolean; message: string }> = [];
-	for (const fn of targets) {
+	for (const { fn, bundle } of planned) {
 		process.stdout.write(
 			`  ${fn.slug.padEnd(28)} (verify_jwt=${fn.verify_jwt}) ... `,
 		);
-		const r = await deployOne(fn);
+		const r = bundle.ok ? await deployOne(fn, bundle.files) : bundle;
 		console.log(r.ok ? `✓ ${r.message}` : `✗ ${r.message}`);
 		results.push({ slug: fn.slug, ...r });
 	}
