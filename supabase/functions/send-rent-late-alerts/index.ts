@@ -22,12 +22,12 @@
 //
 // Per claimed row: the shared owner email gate (_shared/owner-email-gate.ts,
 // category "rent_late": Growth/Max active or trialing, both suppression
-// layers, notification_settings email and rent_late) decides; a refusal
-// stamps 'suppressed'. Otherwise one email goes out with Resend
-// Idempotency-Key `rent-late-<charge_id>` and the row is stamped 'sent' or
-// 'failed'. Every stamp is conditioned on the row still being 'claimed'. A
-// row that throws, or that comes back malformed, is left 'claimed' for the
-// claim's 1-hour reclaim.
+// layers, notification_settings email and rent_late) decides. A refusal
+// stamps 'suppressed'. A gate lookup that failed stamps nothing: the row stays
+// 'claimed' for the claim's 1-hour reclaim, as does a row that throws or comes
+// back malformed. Otherwise one email goes out with Resend Idempotency-Key
+// `rent-late-<charge_id>` and the row is stamped 'sent' or 'failed'. Every
+// stamp is conditioned on the row still being 'claimed'.
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getJsonHeaders, handleCorsOptions } from "../_shared/cors.ts";
@@ -45,7 +45,7 @@ import {
 	logEvent,
 } from "../_shared/errors.ts";
 import { escapeHtml } from "../_shared/escape-html.ts";
-import { shouldEmailOwner } from "../_shared/owner-email-gate.ts";
+import { ownerEmailDecision } from "../_shared/owner-email-gate.ts";
 import { formatReportCell } from "../_shared/report-format.ts";
 import { sendEmail } from "../_shared/resend.ts";
 import { createAdminClient } from "../_shared/supabase-client.ts";
@@ -337,9 +337,14 @@ export async function handleRequest(
 					subscription_status: alert.subscription_status,
 					subscription_plan: alert.subscription_plan,
 				};
-				// The gate fails closed: a lookup error inside it reads as a refusal.
-				const emailAllowed = await shouldEmailOwner(supabase, owner, "rent_late");
-				if (!emailAllowed) {
+				const decision = await ownerEmailDecision(supabase, owner, "rent_late");
+				// A gate lookup failed (already captured by the gate): send nothing
+				// and stamp nothing, so the reclaim retries this row within the
+				// claim's 3-day window.
+				if (decision === "error") {
+					continue;
+				}
+				if (decision !== "send") {
 					await stamp(supabase, alert.charge_id, {
 						delivery_status: "suppressed",
 					});

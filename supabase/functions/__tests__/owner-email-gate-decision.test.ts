@@ -13,9 +13,10 @@
  * suppression tables through Deno modules Vitest cannot import, so section 2
  * reads it off disk and pins the layer order (tier, then
  * is_notification_suppressed, then email_suppressions, then
- * notification_settings) and the fail-closed branch after every read. The
- * in-process Deno test `tests/send-lease-reminders-test.ts` runs the whole
- * gate through the lease-reminder drain.
+ * notification_settings), that every failed read answers "error" (never
+ * "skip", never "send"), and that `shouldEmailOwner` is `=== "send"` over it.
+ * The in-process Deno tests `tests/send-lease-reminders-test.ts` and
+ * `tests/send-rent-late-alerts-test.ts` run the whole gate through both drains.
  */
 
 import { readFileSync } from "node:fs";
@@ -161,7 +162,7 @@ const LAYERS = [
 /**
  * The gate's layer order, or the first violation: each layer appears once and
  * after the one before, and each awaited read is followed by an `if (` error
- * branch that captures and returns false before the next layer starts.
+ * branch that captures and returns "error" before the next layer starts.
  */
 function layerOrderViolation(source: string): string | null {
 	const positions: number[] = [];
@@ -179,7 +180,7 @@ function layerOrderViolation(source: string): string | null {
 	for (let i = 1; i <= 3; i++) {
 		const segment = source.slice(positions[i], positions[i + 1]);
 		if (
-			!/if \((suppressedError|bouncedError|settingsError)\) \{\s*captureWebhookError\([\s\S]*?\);\s*return false;\s*\}/.test(
+			!/if \((suppressedError|bouncedError|settingsError)\) \{\s*captureWebhookError\([\s\S]*?\);\s*return "error";\s*\}/.test(
 				segment,
 			)
 		) {
@@ -213,14 +214,41 @@ describe("owner-email-gate.ts runs the layers in order and fails closed", () => 
 		);
 	});
 
-	it("catches a read whose error no longer returns false", () => {
+	it("catches a read whose error no longer returns", () => {
 		const swallowed = gate.replace(
-			/(if \(bouncedError\) \{\s*captureWebhookError\([\s\S]*?\);)\s*return false;/,
+			/(if \(bouncedError\) \{\s*captureWebhookError\([\s\S]*?\);)\s*return "error";/,
 			"$1",
 		);
 		expect(swallowed).not.toBe(gate);
 		expect(layerOrderViolation(swallowed)).toBe(
 			'no fail-closed error branch after "email_suppressions"',
+		);
+	});
+
+	it("catches a read whose error is reported as a refusal", () => {
+		const asRefusal = gate.replace(
+			/(if \(settingsError\) \{\s*captureWebhookError\([\s\S]*?\);)\s*return "error";/,
+			'$1\n\t\treturn "skip";',
+		);
+		expect(asRefusal).not.toBe(gate);
+		expect(layerOrderViolation(asRefusal)).toBe(
+			'no fail-closed error branch after "notification_settings"',
+		);
+	});
+
+	it("answers error, never skip or send, for every failed read and an unreadable row", () => {
+		expect(gate.match(/return "error";/g)).toHaveLength(4);
+		expect(gate).toContain('if (row === undefined) return "error";');
+		// The type, the last return and the wrapper: no early "send" anywhere.
+		expect(gate.match(/"send"/g)).toHaveLength(3);
+		expect(gate).toContain(
+			'return settingsAllowEmail(row, category) ? "send" : "skip";',
+		);
+	});
+
+	it("keeps shouldEmailOwner as the yes/no over the decision", () => {
+		expect(gate).toMatch(
+			/export async function shouldEmailOwner\([\s\S]*?\): Promise<boolean> \{\s*return \(await ownerEmailDecision\(supabase, owner, category\)\) === "send";\s*\}/,
 		);
 	});
 

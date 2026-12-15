@@ -4,8 +4,8 @@
  * WHAT THIS FILE PROVES. Properties a read of the source text can establish:
  * the caller is checked with the constant-time shared-secret compare before
  * anything else runs; the delivery flag is read before the claim on the cron
- * path; the shared owner email gate is called once with the `rent_late`
- * category; every send carries the per-charge idempotency key; error bodies
+ * path; the shared owner email gate's three-way decision is called once
+ * with the `rent_late` category, and its "error" answer stamps nothing; every send carries the per-charge idempotency key; error bodies
  * are the generic `errorResponse`; and the drain writes no in-app
  * notification (SQL owns it). It also pins the config.toml block.
  *
@@ -58,6 +58,31 @@ function orderViolation(code: string): string | null {
 	if (flag > claim) return "claim before the flag read";
 	const skip = code.indexOf("skipped: true", flag);
 	if (skip === -1 || skip > claim) return "no skipped return between flag and claim";
+	return null;
+}
+
+/**
+ * Null when the gate's "error" answer skips the row before any stamp and the
+ * suppressed stamp covers every other non-send answer; otherwise the violation.
+ */
+function errorBranchViolation(code: string): string | null {
+	const decision = code.indexOf("ownerEmailDecision(supabase,");
+	if (decision === -1) return "no gate decision";
+	const after = code.slice(decision);
+	const errorBranch = after.search(
+		/if \(decision === "error"\) \{\s*continue;\s*\}/,
+	);
+	const firstStamp = after.indexOf("await stamp(");
+	if (errorBranch === -1 || (firstStamp !== -1 && errorBranch > firstStamp)) {
+		return "a gate error is not left claimed";
+	}
+	if (
+		!/if \(decision !== "send"\) \{\s*await stamp\(supabase, alert\.charge_id, \{\s*delivery_status: "suppressed",\s*\}\);\s*continue;\s*\}/.test(
+			after,
+		)
+	) {
+		return "a non-send answer is not suppressed";
+	}
 	return null;
 }
 
@@ -140,13 +165,27 @@ describe("send-rent-late-alerts authenticates, then honours the flag, then claim
 });
 
 describe("send-rent-late-alerts sends through the shared gate, once per charge", () => {
-	it("imports the shared gate and calls it once with the rent_late category", () => {
+	it("imports the shared gate and calls its decision once with the rent_late category", () => {
 		expect(CODE).toMatch(
-			/import \{ shouldEmailOwner \} from "\.\.\/_shared\/owner-email-gate\.ts";/,
+			/import \{ ownerEmailDecision \} from "\.\.\/_shared\/owner-email-gate\.ts";/,
 		);
-		expect(CODE.match(/shouldEmailOwner\(/g)).toHaveLength(1);
-		expect(CODE).toMatch(/shouldEmailOwner\(supabase, [a-zA-Z]+, "rent_late"\)/);
+		expect(CODE.match(/ownerEmailDecision\(/g)).toHaveLength(1);
+		expect(CODE).toMatch(/ownerEmailDecision\(supabase, [a-zA-Z]+, "rent_late"\)/);
+		expect(CODE).not.toContain("shouldEmailOwner");
 		expect(CODE).not.toMatch(/"is_notification_suppressed"|"email_suppressions"|"notification_settings"/);
+	});
+
+	it("leaves a row the gate could not decide claimed, and suppresses every other non-send", () => {
+		expect(errorBranchViolation(CODE)).toBeNull();
+	});
+
+	it("catches a planted drain that stamps a gate error as suppressed", () => {
+		const planted = CODE.replace(
+			/if \(decision === "error"\) \{\s*continue;\s*\}/,
+			"",
+		);
+		expect(planted).not.toBe(CODE);
+		expect(errorBranchViolation(planted)).toBe("a gate error is not left claimed");
 	});
 
 	it("keys every send on the charge and tags it rent_late", () => {

@@ -10,7 +10,7 @@
 //   - flag on -> claim(p_limit 100); each email gate layer stamps 'suppressed' with zero sends
 //   - entitled + all clear -> one send keyed rent-late-<charge_id>, stamped 'sent'
 //   - Resend failure -> 'failed' (send-lease-reminders' rule: no retry cap, no reset to pending)
-//   - a gate lookup error fails closed (suppressed); a thrown row error leaves the row claimed
+//   - a gate lookup error or a thrown row error sends nothing and leaves the row claimed
 //   - the email copy (UI-SPEC S9): escaped values, CTA, grace wording
 //   - the drain never writes an in-app notification (SQL owns it, D-24)
 //
@@ -71,6 +71,8 @@ interface Scenario {
 	emailSuppressionError: { message: string } | null;
 	notificationSettings: Record<string, boolean> | null;
 	notificationSettingsError: { message: string } | null;
+	/** A settings payload that is not an object (overrides notificationSettings). */
+	notificationSettingsRaw?: unknown;
 }
 
 interface UpdateCall {
@@ -124,7 +126,13 @@ function makeClient(scenario: Scenario): {
 				if (table === "notification_settings") {
 					return scenario.notificationSettingsError
 						? { data: null, error: scenario.notificationSettingsError }
-						: { data: scenario.notificationSettings, error: null };
+						: {
+								data:
+									scenario.notificationSettingsRaw !== undefined
+										? scenario.notificationSettingsRaw
+										: scenario.notificationSettings,
+								error: null,
+							};
 				}
 				return { data: null, error: null };
 			},
@@ -525,16 +533,47 @@ Deno.test(
 );
 
 Deno.test(
-	"send-rent-late-alerts: a gate lookup error fails closed (suppressed, zero sends)",
+	"send-rent-late-alerts: a gate lookup error sends nothing and leaves the row claimed (no stamp)",
 	withResendStub({ ok: true }, async (fetchCount) => {
 		for (const overrides of [
 			{ suppressedError: { message: "timeout" } },
 			{ emailSuppressionError: { message: "timeout" } },
 			{ notificationSettingsError: { message: "timeout" } },
 		]) {
-			const { calls } = await run(scenario(overrides));
-			assertSuppressed(calls, fetchCount);
+			const { calls, json } = await run(scenario(overrides));
+			assertEquals(json, { ok: true, processed: 1, sent: 0 });
+			assertEquals(stamps(calls), [], JSON.stringify(overrides));
 		}
+		assertEquals(fetchCount(), 0);
+	}),
+);
+
+Deno.test(
+	"send-rent-late-alerts: an undecidable row stays claimed while the next row still sends",
+	withResendStub({ ok: true }, async (fetchCount, captured) => {
+		const { calls, json } = await run(
+			scenario({
+				notificationSettingsError: { message: "timeout" },
+				claimed: [claimRow(), claimRow({ charge_id: CHARGE_B, subscription_plan: "starter" })],
+			}),
+		);
+		assertEquals(json, { ok: true, processed: 2, sent: 0 });
+		assertEquals(fetchCount(), 0);
+		assertEquals(captured.idempotencyKeys, []);
+		// Only the refused row (Starter, decided before any lookup) is stamped.
+		const s = stamps(calls);
+		assertEquals(s.length, 1);
+		assertEquals(s[0]?.filters[0], ["charge_id", CHARGE_B]);
+		assertEquals(s[0]?.payload, { delivery_status: "suppressed" });
+	}),
+);
+
+Deno.test(
+	"send-rent-late-alerts: an unreadable settings row is undecidable, not a refusal",
+	withResendStub({ ok: true }, async (fetchCount) => {
+		const { calls } = await run(scenario({ notificationSettingsRaw: "not-an-object" }));
+		assertEquals(fetchCount(), 0);
+		assertEquals(stamps(calls), []);
 	}),
 );
 
