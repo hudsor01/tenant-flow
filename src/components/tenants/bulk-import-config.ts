@@ -14,6 +14,7 @@ import { z } from "zod";
 import { parseCsvWithSchema } from "#components/bulk-import/parse-csv-with-schema";
 import type { BulkImportConfig } from "#components/bulk-import/types";
 import { ownerDashboardKeys } from "#hooks/api/query-keys/owner-dashboard-keys";
+import { rentRollKeys } from "#hooks/api/query-keys/rent-roll-keys";
 import { tenantQueries } from "#hooks/api/query-keys/tenant-keys";
 import { omitUndefined } from "#lib/db-insert";
 import { requireOwnerUserId } from "#lib/require-owner-user-id";
@@ -99,6 +100,10 @@ export function tenantBulkImportConfig(): BulkImportConfig<TenantImportInput> {
 				.insert(omitUndefined({ ...row, owner_user_id: ownerId }));
 			return { error };
 		},
-		invalidateKeys: [tenantQueries.all(), ownerDashboardKeys.all],
+		invalidateKeys: [
+			tenantQueries.all(),
+			ownerDashboardKeys.all,
+			rentRollKeys.all,
+		],
 	};
 }

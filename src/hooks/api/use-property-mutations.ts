@@ -22,6 +22,7 @@ import {
 	propertyMutations,
 	propertyQueries,
 } from "./query-keys/property-keys";
+import { rentRollKeys } from "./query-keys/rent-roll-keys";
 import { reportKeys } from "./query-keys/report-keys";
 import { tenantQueries } from "./query-keys/tenant-keys";
 import { unitQueries } from "./query-keys/unit-keys";
@@ -50,7 +51,8 @@ const PROPERTY_LABEL_COLUMNS = [
  * leases' units; expense and recurring rows; the reports (property
  * performance, year-end) and the analytics pages
  * (get_property_performance_analytics, get_financial_overview); the
- * dashboard's portfolio (get_dashboard_data_v2).
+ * dashboard's portfolio (get_dashboard_data_v2); the rent roll's property
+ * headings (get_rent_roll).
  */
 function propertyLabelReaders(): ReadonlyArray<readonly unknown[]> {
 	return [
@@ -64,6 +66,7 @@ function propertyLabelReaders(): ReadonlyArray<readonly unknown[]> {
 		reportKeys.all,
 		analyticsQueries.all(),
 		ownerDashboardKeys.all,
+		rentRollKeys.all,
 	];
 }
 
@@ -76,7 +79,8 @@ function propertyLabelReaders(): ReadonlyArray<readonly unknown[]> {
  * analytics that drop it or its units from their property lists, counts and
  * trends (get_property_performance_analytics, get_financial_overview,
  * get_occupancy_trends_optimized, get_revenue_trends_optimized,
- * get_dashboard_stats); the dashboard (get_dashboard_data_v2). Leases,
+ * get_dashboard_stats); the dashboard (get_dashboard_data_v2); the rent
+ * roll, which lists only live properties (get_rent_roll). Leases,
  * tenants and inspections print its name but never read its status.
  */
 function propertyLifecycleReaders(): ReadonlyArray<readonly unknown[]> {
@@ -90,6 +94,7 @@ function propertyLifecycleReaders(): ReadonlyArray<readonly unknown[]> {
 		reportKeys.all,
 		analyticsQueries.all(),
 		ownerDashboardKeys.all,
+		rentRollKeys.all,
 	];
 }
 
@@ -114,6 +119,7 @@ function propertyUpdateInvalidation({
 	const keys: Array<readonly unknown[]> = [
 		propertyQueries.lists(),
 		ownerDashboardKeys.all,
+		rentRollKeys.all,
 	];
 	if (PROPERTY_LABEL_COLUMNS.some((column) => data[column] !== undefined)) {
 		keys.push(...propertyLabelReaders());
@@ -144,6 +150,7 @@ export function useCreatePropertyMutation() {
 				propertyQueries.lists(),
 				propertyQueries.selectOptions().queryKey,
 				ownerDashboardKeys.all,
+				rentRollKeys.all,
 			],
 			successMessage: "Property created successfully",
 			errorContext: "Create property",

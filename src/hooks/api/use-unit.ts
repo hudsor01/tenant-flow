@@ -20,6 +20,7 @@ import { leaseQueries } from "./query-keys/lease-keys";
 import { maintenanceQueries } from "./query-keys/maintenance-keys";
 import { ownerDashboardKeys } from "./query-keys/owner-dashboard-keys";
 import { propertyQueries } from "./query-keys/property-keys";
+import { rentRollKeys } from "./query-keys/rent-roll-keys";
 import { tenantQueries } from "./query-keys/tenant-keys";
 // Import query keys from separate file to avoid circular dependency
 import {
@@ -59,6 +60,7 @@ export function useCreateUnitMutation() {
 				unitQueries.all(),
 				propertyQueries.lists(),
 				ownerDashboardKeys.all,
+				rentRollKeys.all,
 			],
 			successMessage: "Unit created successfully",
 			errorContext: "Create unit",
@@ -96,6 +98,8 @@ function unitLabelReaders(): ReadonlyArray<readonly unknown[]> {
  *     (`expenseFanout`), and every reader that prints its property;
  *   - a sent `unit_number`: every reader that prints it (`unitLabelReaders`);
  *   - anything else changes no expense and no label.
+ * The rent roll (get_rent_roll) prints every live unit's number under its
+ * property, so the base list always refreshes it.
  * The cost is bounded: only the readers on screen refetch (the rest are marked
  * stale), and each query is refreshed once (`coveringKeys`).
  */
@@ -109,6 +113,7 @@ function unitUpdateInvalidation({
 		// The ending-soon card shows the unit's label.
 		leaseQueries.expiring(),
 		ownerDashboardKeys.all,
+		rentRollKeys.all,
 	];
 	if (data.property_id !== undefined) {
 		return [...base, ...unitLabelReaders(), ...expenseFanout()];
@@ -158,6 +163,7 @@ export function useDeleteUnitMutation() {
 				leaseQueries.lists(),
 				leaseQueries.expiring(),
 				ownerDashboardKeys.all,
+				rentRollKeys.all,
 				expenseKeys.all,
 			],
 			removeDetail: (_data, deletedId) => [

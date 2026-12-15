@@ -14,6 +14,7 @@ import { parseCsvWithSchema } from "#components/bulk-import/parse-csv-with-schem
 import type { BulkImportConfig } from "#components/bulk-import/types";
 import { ownerDashboardKeys } from "#hooks/api/query-keys/owner-dashboard-keys";
 import { propertyQueries } from "#hooks/api/query-keys/property-keys";
+import { rentRollKeys } from "#hooks/api/query-keys/rent-roll-keys";
 import { omitUndefined } from "#lib/db-insert";
 import { requireOwnerUserId } from "#lib/require-owner-user-id";
 import { createClient } from "#lib/supabase/client";
@@ -91,6 +92,10 @@ export function propertyBulkImportConfig(): BulkImportConfig<PropertyCreate> {
 		// invalidating `all` already invalidates `lists`. Same applies to
 		// tenant/unit/lease configs — we invalidate `all` plus the dashboard
 		// (which cross-cuts every entity).
-		invalidateKeys: [propertyQueries.all(), ownerDashboardKeys.all],
+		invalidateKeys: [
+			propertyQueries.all(),
+			ownerDashboardKeys.all,
+			rentRollKeys.all,
+		],
 	};
 }

@@ -19,6 +19,7 @@ import type {
 } from "#types/core";
 import { leaseQueries } from "./query-keys/lease-keys";
 import { ownerDashboardKeys } from "./query-keys/owner-dashboard-keys";
+import { rentRollKeys } from "./query-keys/rent-roll-keys";
 import { tenantQueries } from "./query-keys/tenant-keys";
 import { tenantMutations } from "./query-keys/tenant-mutation-options";
 
@@ -32,7 +33,11 @@ export function useCreateTenantMutation() {
 	return useMutation({
 		...tenantMutations.create(),
 		...createMutationCallbacks(queryClient, {
-			invalidate: [tenantQueries.lists(), ownerDashboardKeys.all],
+			invalidate: [
+				tenantQueries.lists(),
+				ownerDashboardKeys.all,
+				rentRollKeys.all,
+			],
 			successMessage: "Tenant created successfully",
 			errorContext: "Create tenant",
 		}),
@@ -59,6 +64,7 @@ export function useUpdateTenantMutation() {
 					// the tenant's name; all() covers every one (expiring() included).
 					leaseQueries.all(),
 					ownerDashboardKeys.all,
+					rentRollKeys.all,
 				],
 				successMessage: "Tenant updated successfully",
 				errorContext: "Update tenant",
@@ -81,6 +87,7 @@ export function useDeleteTenantMutation() {
 				// Every lease reader prints the tenant's name (see update above).
 				leaseQueries.all(),
 				ownerDashboardKeys.all,
+				rentRollKeys.all,
 			],
 			removeDetail: (_data, deletedId) => [
 				tenantQueries.detail(deletedId).queryKey,
@@ -115,6 +122,7 @@ export function useMarkTenantAsMovedOutMutation() {
 				tenantQueries.withLease(id).queryKey,
 				tenantQueries.lists(),
 				ownerDashboardKeys.all,
+				rentRollKeys.all,
 			],
 			errorContext: "Mark tenant as moved out",
 			onSuccessExtra: (data) => {
