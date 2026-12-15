@@ -45,19 +45,32 @@
  *      file paths; and on `invoke_storage_cleanup`, the cron's caller, with no
  *      grant at all. Its three trigger functions carry no client grant and
  *      PostgREST cannot call a trigger function.)
+ *   - Phase 66.5: 20261215015149_rent_ledger_late_rule.sql,
+ *     20261215015226_rent_roll.sql and 20261215015320_rent_late_alerts.sql
+ *     (revoke all FROM PUBLIC, anon and authenticated on six functions:
+ *      `get_rent_roll(date,date)`, re-granted to authenticated only -- the
+ *      owner's roll, every read filtered by auth.uid();
+ *      `queue_rent_late_alerts(uuid)` and `claim_rent_late_alerts(integer,uuid)`,
+ *      granted to service_role only -- the alert queue and the email drain's
+ *      claim, which act on every owner's ledger; and
+ *      `rent_charge_is_late(text,boolean,date,integer,numeric,numeric,date)`,
+ *      `unit_display_label(text)` and `invoke_send_rent_late_alerts()`, with no
+ *      grant at all -- helpers and the cron's caller, reached only from
+ *      SECURITY DEFINER bodies and pg_cron.)
  *
  * Four contracts pinned here:
  *
- *   1. ANON cannot reach any of the 30 revoked functions (incl. is_admin after
- *      pass 3, the three Phase 66.4 recurrence functions and the three
- *      storage-cleanup functions). PostgREST surfaces a revoked EXECUTE as 42501 in current
+ *   1. ANON cannot reach any of the 36 revoked functions (incl. is_admin after
+ *      pass 3, the three Phase 66.4 recurrence functions, the three
+ *      storage-cleanup functions and the six Phase 66.5 functions). PostgREST surfaces a revoked EXECUTE as 42501 in current
  *      versions; older variants returned 42883 / PGRST202. Accept any of the
  *      three so the test pins "function is unreachable from anon", not a code.
  *
  *   2. AUTHENTICATED cannot reach the two IDOR functions
  *      (`confirm_lease_subscription`, `get_user_plan_limits`), the two rate-limit
- *      functions, `generate_recurring_expenses`, or the three storage-cleanup
- *      functions. Same code set.
+ *      functions, `generate_recurring_expenses`, the three storage-cleanup
+ *      functions, or five of the six Phase 66.5 functions (all but
+ *      `get_rent_roll`). Same code set.
  *
  *   3. `is_admin()` remains executable by AUTHENTICATED (the RLS policy
  *      contract -- 6 {authenticated}-scoped policies call it) and returns false
@@ -81,7 +94,10 @@
  *      `get_expense_recurrence_bounds` has an authenticated control that
  *      reaches its body (a null answer for an id that is no rule of the
  *      caller), which an absent function (PGRST202) or a missing grant
- *      (42501) cannot pass.
+ *      (42501) cannot pass. The six Phase 66.5 functions carry the same
+ *      contract: anon's refusal of each is pinned to exactly 42501 naming the
+ *      function (PostgREST resolved it, then EXECUTE refused it), and
+ *      `get_rent_roll` has an authenticated control that reaches its body.
  *
  * The classification spreadsheet lives at
  * `.planning/anon-exec-audit/CYCLE-1.md` and is the source of truth for
@@ -158,8 +174,55 @@ function firstRowAllowed(data: unknown): unknown {
 }
 
 /**
- * Functions revoked from anon (30 total: 2 IDOR + 19 defense-in-depth + is_admin
- * via pass 3 + 2 rate-limit + 3 recurring-expense + 3 storage-cleanup).
+ * Arguments for every Phase 66.5 function, by name, so PostgREST resolves the
+ * real signature rather than answering PGRST202. Each is safe even if a grant
+ * regressed: the zero ids are no lease and no charge, so the queue and the
+ * claim would match nothing.
+ */
+const ROLL_FUNCTIONS: Array<{
+	name: string;
+	args?: Record<string, unknown>;
+}> = [
+	{
+		name: "get_rent_roll",
+		args: { p_month: "2026-01-01", p_today: "2026-01-15" },
+	},
+	{
+		name: "rent_charge_is_late",
+		args: {
+			p_type: "rent",
+			p_is_voided: false,
+			p_due_date: "2026-01-01",
+			p_grace: 0,
+			p_amount: 100,
+			p_paid: null,
+			p_today: "2026-01-15",
+		},
+	},
+	{ name: "unit_display_label", args: { p_unit_number: "1A" } },
+	{
+		name: "queue_rent_late_alerts",
+		args: { p_lease_id: "00000000-0000-0000-0000-000000000000" },
+	},
+	{
+		name: "claim_rent_late_alerts",
+		args: {
+			p_limit: 1,
+			p_charge_id: "00000000-0000-0000-0000-000000000000",
+		},
+	},
+	{ name: "invoke_send_rent_late_alerts" },
+];
+
+/** The Phase 66.5 functions authenticated must not reach: all but the roll. */
+const ROLL_FUNCTIONS_REVOKED_FROM_AUTHENTICATED = ROLL_FUNCTIONS.filter(
+	(fn) => fn.name !== "get_rent_roll",
+);
+
+/**
+ * Functions revoked from anon (36 total: 2 IDOR + 19 defense-in-depth + is_admin
+ * via pass 3 + 2 rate-limit + 3 recurring-expense + 3 storage-cleanup + 6
+ * Phase 66.5).
  */
 const REVOKED_FROM_ANON: Array<{
 	name: string;
@@ -293,6 +356,8 @@ const REVOKED_FROM_ANON: Array<{
 		args: { p_done: [], p_failed: [], p_error: null },
 	},
 	{ name: "invoke_storage_cleanup" },
+	// Phase 66.5. The exact-42501 control below pins the argument names.
+	...ROLL_FUNCTIONS,
 ];
 
 // Pass 3 also revoked `log_lease_signature_activity` FROM PUBLIC, but it was
@@ -305,7 +370,8 @@ const REVOKED_FROM_ANON: Array<{
 /**
  * Functions also revoked from authenticated (the two IDOR fixes, the two
  * Phase 66.1 rate-limit functions, the Phase 66.4 recurring-expense
- * generator, and the Phase 66.4 storage-cleanup claim, settle and invoker).
+ * generator, the Phase 66.4 storage-cleanup claim, settle and invoker, and
+ * five of the six Phase 66.5 functions).
  *
  * The rate-limit pair is revoked from `authenticated` as well as `anon`
  * because an owner session reaching a limiter it can call at will is the same
@@ -345,6 +411,8 @@ const REVOKED_FROM_AUTHENTICATED: Array<{
 		args: { p_done: [], p_failed: [], p_error: null },
 	},
 	{ name: "invoke_storage_cleanup" },
+	// Phase 66.5: the queue, the claim, both helpers and the drain invoker.
+	...ROLL_FUNCTIONS_REVOKED_FROM_AUTHENTICATED,
 ];
 
 /**
@@ -441,6 +509,39 @@ describe("anon-EXEC SECURITY DEFINER lockdown", () => {
 			);
 			expect(error).toBeNull();
 			expect(data).toBeNull();
+		});
+	});
+
+	describe("66.5: the new functions exist, and anon's refusal is the grant (42501)", () => {
+		// REVOKED_CODES accepts PGRST202, which is also PostgREST's answer for an
+		// absent function or drifted argument names. Exactly 42501 naming the
+		// function means PostgREST resolved the signature and EXECUTE refused it.
+		for (const fn of ROLL_FUNCTIONS) {
+			it(`${fn.name}: resolves, and anon is refused for permission`, async () => {
+				const { data, error } = fn.args
+					? await anonClient.rpc(fn.name, fn.args)
+					: await anonClient.rpc(fn.name);
+				expect(data).toBeNull();
+				expect(error?.code).toBe("42501");
+				expect(error?.message).toContain(
+					`permission denied for function ${fn.name}`,
+				);
+			});
+		}
+	});
+
+	describe("66.5: get_rent_roll is reachable by authenticated", () => {
+		it("an owner reaches the body: a null month is refused (22023)", async () => {
+			// The body raises before it reads a row, so this proves the function,
+			// its argument names and authenticated's EXECUTE without reading the
+			// roll. A missing function answers PGRST202; a missing grant 42501.
+			const { data, error } = await authnClient.rpc("get_rent_roll", {
+				p_month: null,
+				p_today: formatLocalYmd(new Date()),
+			});
+			expect(data).toBeNull();
+			expect(error?.code).toBe("22023");
+			expect(error?.message).toBe("p_month is required");
 		});
 	});
 
