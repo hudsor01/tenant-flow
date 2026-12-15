@@ -4861,6 +4861,18 @@ export function assertRentLateAlerts(raw: string): AssertionResult {
 		};
 	}
 
+	// THE DEFECT THIS CHECK EXISTS FOR (D-12, D-01): each of these charges is
+	// one selection rule, and an alert for it means the rule is gone. Before the
+	// duplicate check, so an excluded charge's alert is named for its rule.
+	for (const { ref, defect, rule } of RENT_LATE_EXCLUDED) {
+		if (alerts !== null && Object.hasOwn(alerts, ref)) {
+			return {
+				ok: false,
+				message: `${defect}: ${ref} has a rent_late_alerts row. ${rule} (_rent_late_alerts.sql queue_rent_late_alerts).`,
+			};
+		}
+	}
+
 	// THE DEFECT THIS CHECK EXISTS FOR (ROLL-02, D-24): a notification made
 	// outside the insert's RETURNING loop (or by a second writer) shows the
 	// owner one late charge twice.
@@ -4880,17 +4892,6 @@ export function assertRentLateAlerts(raw: string): AssertionResult {
 			return {
 				ok: false,
 				message: `in-app alert duplicated: ${ref}'s rent_late notification appears ${String(copies)} times. queue_rent_late_alerts must call create_notification once per row its insert returned, in the same loop (ROLL-02, D-24, _rent_late_alerts.sql).`,
-			};
-		}
-	}
-
-	// THE DEFECT THIS CHECK EXISTS FOR (D-12, D-01): each of these charges is
-	// one selection rule, and an alert for it means the rule is gone.
-	for (const { ref, defect, rule } of RENT_LATE_EXCLUDED) {
-		if (alerts !== null && Object.hasOwn(alerts, ref)) {
-			return {
-				ok: false,
-				message: `${defect}: ${ref} has a rent_late_alerts row. ${rule} (_rent_late_alerts.sql queue_rent_late_alerts).`,
 			};
 		}
 	}

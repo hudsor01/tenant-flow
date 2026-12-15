@@ -23,12 +23,12 @@
 --     unit 'Main House' with L2 (active, grace 0, tenant Bo Reyes), unit
 --     'Loft' with LD (a DRAFT lease, grace 0).
 --     L1: R1 rent 1000 due today - 4, late since today - 2, unpaid: ALERTS.
---         R2 rent 1000 due today - 7, late since today - 5: outside the
+--         R2 rent 1002 due today - 7, late since today - 5: outside the
 --            3-day window, no alert.
 --         R3 late_fee 50 due today - 4: not a rent line, no alert (D-12).
---         R4 rent 1000 due today - 4, voided by a -1000 reversal: no alert.
---         R5 rent 1000 due today - 4, paid in full: no alert.
---         R6 rent 1000 due today - 2, late only from today (grace 2): not
+--         R4 rent 1004 due today - 4, voided by a -1004 reversal: no alert.
+--         R5 rent 1005 due today - 4, paid in full: no alert.
+--         R6 rent 1006 due today - 2, late only from today (grace 2): not
 --            yet late, no alert.
 --     L2: R7 rent 900 due today - 1 (grace 0): ALERTS; paid in full after the
 --         queue runs, so the claim must expire it, not mail it.
@@ -53,6 +53,10 @@
 --   visible alert rows (total, and how many are not owner A's), and the
 --   SQLSTATE of an INSERT into rent_late_alerts, of queue_rent_late_alerts()
 --   and of claim_rent_late_alerts(100).
+--   Each of owner A's calls runs in a block that undoes it, so a write the
+--   function wrongly allows leaves nothing behind for the checks after it.
+--   The excluded charges carry amounts of their own (1002..1006), so an alert
+--   for one never reads like R1's.
 --   unit_display_label for fixed inputs, which the assertion's expectation
 --   holds and the test checks against formatUnitName
 --   (src/lib/formatters/unit-label.ts); the no-break-space input is written
@@ -158,17 +162,17 @@ values
   ('f5000000-0000-4000-8000-000000000001', 'f4000000-0000-4000-8000-000000000001', :'owner_a',
    'rent', 1000, null, current_date - 4, 'Rent R1', null),
   ('f5000000-0000-4000-8000-000000000002', 'f4000000-0000-4000-8000-000000000001', :'owner_a',
-   'rent', 1000, null, current_date - 7, 'Rent R2', null),
+   'rent', 1002, null, current_date - 7, 'Rent R2', null),
   ('f5000000-0000-4000-8000-000000000003', 'f4000000-0000-4000-8000-000000000001', :'owner_a',
    'late_fee', 50, null, current_date - 4, 'Late fee R3', null),
   ('f5000000-0000-4000-8000-000000000004', 'f4000000-0000-4000-8000-000000000001', :'owner_a',
-   'rent', 1000, null, current_date - 4, 'Rent R4', null),
+   'rent', 1004, null, current_date - 4, 'Rent R4', null),
   ('f5000000-0000-4000-8000-000000000044', 'f4000000-0000-4000-8000-000000000001', :'owner_a',
-   'rent', -1000, null, current_date - 4, 'Reversal of R4', 'f5000000-0000-4000-8000-000000000004'),
+   'rent', -1004, null, current_date - 4, 'Reversal of R4', 'f5000000-0000-4000-8000-000000000004'),
   ('f5000000-0000-4000-8000-000000000005', 'f4000000-0000-4000-8000-000000000001', :'owner_a',
-   'rent', 1000, null, current_date - 4, 'Rent R5', null),
+   'rent', 1005, null, current_date - 4, 'Rent R5', null),
   ('f5000000-0000-4000-8000-000000000006', 'f4000000-0000-4000-8000-000000000001', :'owner_a',
-   'rent', 1000, null, current_date - 2, 'Rent R6', null),
+   'rent', 1006, null, current_date - 2, 'Rent R6', null),
   ('f5000000-0000-4000-8000-000000000007', 'f4000000-0000-4000-8000-000000000002', :'owner_a',
    'rent', 900, null, current_date - 1, 'Rent R7', null),
   ('f5000000-0000-4000-8000-0000000000d1', 'f4000000-0000-4000-8000-000000000003', :'owner_a',
@@ -179,7 +183,7 @@ values
 insert into public.rent_receipts (lease_id, charge_id, owner_user_id, amount, method, received_date, description)
 values
   ('f4000000-0000-4000-8000-000000000001', 'f5000000-0000-4000-8000-000000000005', :'owner_a',
-   1000, 'check', current_date - 4, 'R5 paid in full');
+   1005, 'check', current_date - 4, 'R5 paid in full');
 
 update public.users set subscription_status = 'canceled' where id = :'owner_b';
 
@@ -271,32 +275,40 @@ select 'owner_a_visible', jsonb_build_object(
          'foreign', count(*) filter (where a.owner_user_id <> (select auth.uid())))
   from public.rent_late_alerts a;
 
+-- Each call is undone whatever it does: a refusal is caught, and a call that
+-- succeeds raises P0099 to roll its own block back.
 do $$
+declare
+  v_state text;
 begin
-  insert into public.rent_late_alerts (charge_id, lease_id, owner_user_id, late_on)
-  values ('f5000000-0000-4000-8000-000000000006', 'f4000000-0000-4000-8000-000000000001',
-          (select auth.uid()), current_date);
-  insert into replay_rent_late values ('owner_a_insert_error', to_jsonb('none'::text));
-exception when others then
-  insert into replay_rent_late values ('owner_a_insert_error', to_jsonb(sqlstate));
-end
-$$;
+  begin
+    insert into public.rent_late_alerts (charge_id, lease_id, owner_user_id, late_on)
+    values ('f5000000-0000-4000-8000-000000000006', 'f4000000-0000-4000-8000-000000000001',
+            (select auth.uid()), current_date);
+    raise exception 'undo' using errcode = 'P0099';
+  exception
+    when sqlstate 'P0099' then v_state := 'none';
+    when others then v_state := sqlstate;
+  end;
+  insert into replay_rent_late values ('owner_a_insert_error', to_jsonb(v_state));
 
-do $$
-begin
-  perform public.queue_rent_late_alerts();
-  insert into replay_rent_late values ('owner_a_queue_error', to_jsonb('none'::text));
-exception when others then
-  insert into replay_rent_late values ('owner_a_queue_error', to_jsonb(sqlstate));
-end
-$$;
+  begin
+    perform public.queue_rent_late_alerts();
+    raise exception 'undo' using errcode = 'P0099';
+  exception
+    when sqlstate 'P0099' then v_state := 'none';
+    when others then v_state := sqlstate;
+  end;
+  insert into replay_rent_late values ('owner_a_queue_error', to_jsonb(v_state));
 
-do $$
-begin
-  perform public.claim_rent_late_alerts(100);
-  insert into replay_rent_late values ('owner_a_claim_error', to_jsonb('none'::text));
-exception when others then
-  insert into replay_rent_late values ('owner_a_claim_error', to_jsonb(sqlstate));
+  begin
+    perform public.claim_rent_late_alerts(100);
+    raise exception 'undo' using errcode = 'P0099';
+  exception
+    when sqlstate 'P0099' then v_state := 'none';
+    when others then v_state := sqlstate;
+  end;
+  insert into replay_rent_late values ('owner_a_claim_error', to_jsonb(v_state));
 end
 $$;
 

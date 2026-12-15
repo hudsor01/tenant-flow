@@ -5404,6 +5404,15 @@ describe("assertRentLateAlerts", () => {
 		expect(result.message).not.toContain("EXPECTED_RENT_LATE_ALERTS");
 	});
 
+	it("names an excluded charge for its rule before a duplicate notification", () => {
+		const line = rentLateLine();
+		line.alerts["R4"] = { ...line.alerts["R1"] };
+		line.notifications.push({ ...rentLateNotification(line, "L1") });
+		const result = rentLateVerdict(line);
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain("reversed charge alerted");
+	});
+
 	it("names a lapsed owner's alert row dropped (D-25)", () => {
 		const line = rentLateLine();
 		delete line.alerts["R8"];
