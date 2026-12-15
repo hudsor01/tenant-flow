@@ -1,0 +1,355 @@
+/**
+ * `send-tenant-notice` source contract (66.5-12, ROLL-03, D-19, D-20, D-26).
+ *
+ * WHAT THIS FILE PROVES. Properties a read of the source text can establish:
+ * the caller comes from the Bearer token and the owner id only ever from that
+ * user; the per-owner daily limiter, the lease and document ownership reads,
+ * the paid-email gate, both suppression layers, the send record, the storage
+ * download and the send run in that order; the document read is scoped to the
+ * owner, the lease, a PDF of at most 2 MB and the lease's own storage folder;
+ * every send carries Reply-To and the per-notice idempotency key; and no
+ * response body carries an error message. It also pins the config.toml block
+ * and the deploy entry.
+ *
+ * WHAT IT DOES NOT PROVE. It never runs the function: the function imports
+ * `../_shared/*.ts` with Deno extensions and calls `Deno.serve`, so Vitest
+ * cannot import it. The behaviour (401, 429, 404, 402, 422, 409, 502, the S8
+ * copy and its escaping) is run in-process by the Deno test
+ * `supabase/functions/tests/send-tenant-notice-test.ts`, by hand.
+ */
+
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { describe, expect, it } from "vitest";
+
+function readRepoSource(relativePath: string): string {
+	return readFileSync(
+		fileURLToPath(new URL(relativePath, import.meta.url)),
+		"utf8",
+	);
+}
+
+/** Comments name what the code must not do; assertions run on code only. */
+function stripComments(source: string): string {
+	return source
+		.replace(/\/\*[\s\S]*?\*\//g, "")
+		.replace(/^[ \t]*\/\/.*$/gm, "");
+}
+
+const RAW = readRepoSource("../send-tenant-notice/index.ts");
+const CODE = stripComments(RAW);
+const CONFIG = readRepoSource("../../config.toml");
+const DEPLOY = readRepoSource("../../../scripts/deploy-edge-functions.ts");
+
+/** The request handler's body, where the order of the steps is decided. */
+function handlerOf(code: string): string {
+	const at = code.indexOf("export async function handleRequest(");
+	return at === -1 ? "" : code.slice(at);
+}
+
+/** A named helper's body: from its declaration to the next top-level declaration. */
+function functionBody(code: string, name: string): string {
+	const at = code.search(new RegExp(`\\nasync function ${name}\\(`));
+	if (at === -1) return "";
+	const rest = code.slice(at + 1);
+	const next = rest.slice(1).search(/\n(?:export )?(?:async )?function |\nconst |\ninterface /);
+	return next === -1 ? rest : rest.slice(0, next + 1);
+}
+
+/** The handler steps, in the order they must run. */
+const STEPS: ReadonlyArray<readonly [string, RegExp]> = [
+	["validateBearerAuth", /validateBearerAuth\(req, supabase\)/],
+	["rateLimit", /rateLimit\(req, \{/],
+	["loadOwnedLease", /loadOwnedLease\(supabase, input\.leaseId, user\.id\)/],
+	["documents query", /loadNoticeDocument\(/],
+	["checkTierEntitlement", /checkTierEntitlement\(req, supabase, user\.id, \{/],
+	["is_notification_suppressed", /"is_notification_suppressed"/],
+	["email_suppressions", /\.from\("email_suppressions"\)/],
+	["tenant_notices insert", /\.from\("tenant_notices"\)\s*\.insert\(/],
+	["storage download", /\.download\(doc\.filePath\)/],
+	["sendEmail", /sendEmail\(\{/],
+];
+
+/** Null when every step is present once, in order; otherwise the violation. */
+function orderViolation(code: string): string | null {
+	const handler = handlerOf(code);
+	if (handler === "") return "no handleRequest";
+	let last = -1;
+	let lastName = "";
+	for (const [name, pattern] of STEPS) {
+		const global = new RegExp(pattern.source, "g");
+		const hits = [...handler.matchAll(global)];
+		if (hits.length === 0) return `no ${name}`;
+		if (hits.length > 1) return `more than one ${name}`;
+		const at = hits[0]?.index ?? -1;
+		if (at < last) return `${name} before ${lastName}`;
+		last = at;
+		lastName = name;
+	}
+	return null;
+}
+
+/** Null when the storage folder check guards the document before any download or send. */
+function folderCheckViolation(code: string): string | null {
+	const loader = functionBody(code, "loadNoticeDocument");
+	if (!/isInStorageFolder\(data\.file_path, "lease", leaseId\)/.test(loader)) {
+		return "the document loader does not check the lease folder";
+	}
+	const handler = handlerOf(code);
+	const load = handler.indexOf("loadNoticeDocument(");
+	const send = handler.indexOf("sendEmail(");
+	const download = handler.indexOf(".download(");
+	if (load === -1) return "the handler does not load the document";
+	if (send !== -1 && send < load) return "sendEmail before isInStorageFolder";
+	if (download !== -1 && download < load) return "download before isInStorageFolder";
+	return null;
+}
+
+/** Each `<callee>` call's argument list, delimiter-balanced. */
+function callArgs(code: string, callee: string): string[] {
+	const calls: string[] = [];
+	let at = code.indexOf(callee);
+	while (at !== -1) {
+		const open = at + callee.length - 1;
+		let depth = 0;
+		for (let i = open; i < code.length; i += 1) {
+			if (code[i] === "(") depth += 1;
+			else if (code[i] === ")") {
+				depth -= 1;
+				if (depth === 0) {
+					calls.push(code.slice(open, i + 1));
+					break;
+				}
+			}
+		}
+		at = code.indexOf(callee, open);
+	}
+	return calls;
+}
+
+function responseBodies(code: string): string[] {
+	return callArgs(code, "new Response(");
+}
+
+/** Every log or Sentry call's arguments: the places PII must never reach. */
+function logCalls(code: string): string[] {
+	return ["logEvent(", "captureWebhookError(", "errorResponse("].flatMap(
+		(callee) => callArgs(code, callee),
+	);
+}
+
+const PII_IN_LOG = /tenantEmail|ownerEmail|lookupEmail|ownerName|tenantName|full_name|\.email\b|filePath|file_path/;
+
+/** A `config.toml` block: from its header to the next line-initial `[`. */
+function tomlBlock(source: string, header: string): string {
+	const at = source.indexOf(`${header}\n`);
+	if (at === -1) return "";
+	const after = source.slice(at + header.length + 1);
+	const next = after.search(/^\[/m);
+	return next === -1 ? after : after.slice(0, next);
+}
+
+describe("send-tenant-notice runs its checks in order", () => {
+	it("authenticates, limits, checks ownership, gates, checks suppression, records, downloads, sends", () => {
+		expect(orderViolation(CODE)).toBeNull();
+	});
+
+	it("catches a planted source without the is_notification_suppressed layer", () => {
+		const planted = CODE.replace('"is_notification_suppressed"', '"noop"');
+		expect(planted).not.toBe(CODE);
+		expect(orderViolation(planted)).toBe("no is_notification_suppressed");
+	});
+
+	it("catches a planted source that gates before the ownership checks", () => {
+		const handler = handlerOf(CODE);
+		const gateStart = handler.indexOf("const entitlementBlock");
+		const gateEnd = handler.indexOf("if (entitlementBlock) return entitlementBlock;");
+		const leaseStart = handler.indexOf("const lease = await loadOwnedLease");
+		expect(leaseStart).toBeGreaterThan(-1);
+		expect(gateStart).toBeGreaterThan(leaseStart);
+		const gate = handler.slice(gateStart, gateEnd);
+		const planted =
+			handler.slice(0, leaseStart) +
+			gate +
+			handler.slice(leaseStart, gateStart) +
+			handler.slice(gateEnd);
+		expect(orderViolation(planted)).toBe(
+			"checkTierEntitlement before documents query",
+		);
+	});
+
+	it("keeps the service-role download inside the lease's own folder", () => {
+		expect(folderCheckViolation(CODE)).toBeNull();
+		expect(CODE).toContain('.from(DOCUMENT_BUCKET)');
+		expect(CODE).toContain('const DOCUMENT_BUCKET = "tenant-documents";');
+	});
+
+	it("catches a planted source that sends before the folder check", () => {
+		const handler = handlerOf(CODE);
+		const sendStart = handler.indexOf("const result = await sendEmail(");
+		const sendEnd = handler.indexOf("if (!result.success)");
+		const docStart = handler.indexOf("const doc = await loadNoticeDocument(");
+		expect(docStart).toBeGreaterThan(-1);
+		expect(sendStart).toBeGreaterThan(docStart);
+		const planted =
+			handler.slice(0, docStart) +
+			handler.slice(sendStart, sendEnd) +
+			handler.slice(docStart, sendStart) +
+			handler.slice(sendEnd);
+		const code = CODE.slice(0, CODE.indexOf("export async function handleRequest(")) + planted;
+		expect(folderCheckViolation(code)).toBe("sendEmail before isInStorageFolder");
+	});
+});
+
+describe("send-tenant-notice scopes every read to the caller", () => {
+	it("reads the caller from the Bearer token and limits 20 sends per owner per day", () => {
+		expect(CODE).toContain("const { user } = auth;");
+		expect(CODE).toMatch(
+			/rateLimit\(req, \{\s*maxRequests: 20,\s*windowMs: (?:86_400_000|86400000),\s*prefix: "tenant-notice-email",\s*identifier: user\.id,\s*\}\)/,
+		);
+		expect(CODE).toContain("if (limited) return limited;");
+	});
+
+	it("takes owner_user_id only from the authenticated user", () => {
+		const uses = CODE.match(/owner_user_id[^\n]*/g) ?? [];
+		expect(uses.length).toBeGreaterThan(0);
+		for (const use of uses) {
+			expect(use).toMatch(
+				/^owner_user_id(?:, primary_tenant_id| !== userId|", user(?:Id|\.id)\)|: user\.id,)/,
+			);
+		}
+		expect(CODE).not.toMatch(/body\.owner_user_id|raw\.owner_user_id|input\.owner/);
+		expect(CODE).toContain(
+			"const { leaseId, documentId, periodMonth, totalOwed, resend } = body;",
+		);
+	});
+
+	it("loads the lease by id and compares the owner after the read", () => {
+		const loader = functionBody(CODE, "loadOwnedLease");
+		expect(loader).toContain('.eq("id", leaseId)');
+		expect(loader).toContain("data.owner_user_id !== userId");
+		expect(loader).toContain("tenants:primary_tenant_id");
+	});
+
+	it("loads the document by owner, lease, PDF type and size", () => {
+		const loader = functionBody(CODE, "loadNoticeDocument");
+		expect(loader).toContain('.from("documents")');
+		expect(loader).toContain('.eq("owner_user_id", userId)');
+		expect(loader).toContain('.eq("entity_type", "lease")');
+		expect(loader).toContain('.eq("entity_id", leaseId)');
+		expect(loader).toContain('.eq("mime_type", "application/pdf")');
+		expect(loader).toContain('.lte("file_size", MAX_PDF_BYTES)');
+		expect(CODE).toMatch(/const MAX_PDF_BYTES = (?:2_097_152|2097152);/);
+		expect(CODE).toContain('magic !== "%PDF-"');
+	});
+
+	it("gates the email on Growth or Max with the tenant_notice feature", () => {
+		expect(CODE).toMatch(
+			/checkTierEntitlement\(req, supabase, user\.id, \{\s*feature: "tenant_notice",\s*upgrade_source: "tenant_notice_gate",\s*entitled_plans: GROWTH_AND_MAX_PLANS,\s*\}\)/,
+		);
+		expect(CODE).toContain("if (entitlementBlock) return entitlementBlock;");
+	});
+
+	it("refuses on a suppression lookup error instead of sending", () => {
+		expect(CODE).toMatch(
+			/if \(suppressedError\) \{\s*return errorResponse\(req, 500, suppressedError,/,
+		);
+		expect(CODE).toMatch(
+			/if \(bouncedError\) \{\s*return errorResponse\(req, 500, bouncedError,/,
+		);
+	});
+});
+
+describe("send-tenant-notice sends once per notice, as the owner", () => {
+	it("sets Reply-To, the per-notice idempotency key, the attachment name and the tag", () => {
+		expect(CODE.match(/sendEmail\(/g)).toHaveLength(1);
+		expect(CODE).toContain("replyTo: ownerEmail,");
+		expect(CODE).toContain("idempotencyKey: `tenant-notice-${noticeId}`,");
+		expect(CODE).toContain(
+			"filename: `late-rent-notice-${periodLabel(input.periodMonth)}.pdf`,",
+		);
+		expect(CODE).toContain(
+			'tags: [{ name: "type", value: "tenant_notice_late_rent" }],',
+		);
+		expect(CODE).toContain("subject: `Late rent notice from ${ownerName}`,");
+	});
+
+	it("refuses an already-emailed month unless the owner asks to resend", () => {
+		expect(CODE).toMatch(/if \(isRecord\(latest\) && !input\.resend\) \{/);
+		expect(CODE).toContain('.eq("email_status", "sent")');
+		expect(CODE).toContain('codeResponse(req, 409, "already_sent",');
+	});
+
+	it("records every attempt: pending, then sent or failed", () => {
+		expect(CODE).toContain('email_status: "pending",');
+		expect(CODE).toMatch(/email_status: "sent",\s*emailed_at: emailedAt,\s*resend_message_id: result\.id,/);
+		expect(CODE.match(/email_status: "failed"/g)?.length).toBeGreaterThanOrEqual(3);
+	});
+});
+
+describe("send-tenant-notice leaks nothing", () => {
+	it("answers errors with fixed codes or errorResponse and never puts an error message in a body", () => {
+		expect(CODE).toContain("errorResponse(req, 500, err, { action: \"send-tenant-notice\" })");
+		const bodies = responseBodies(CODE);
+		expect(bodies.length).toBeGreaterThanOrEqual(3);
+		for (const body of bodies) {
+			expect(body).not.toMatch(/\.message|\berr\b|Error\b/);
+		}
+		expect(CODE).not.toMatch(/err\.message|error\.message/);
+	});
+
+	it("catches a planted body that echoes an error message", () => {
+		const planted = CODE.replace(
+			'JSON.stringify({ error: "An error occurred", code, ...extra })',
+			"JSON.stringify({ error: err.message, code })",
+		);
+		expect(planted).not.toBe(CODE);
+		expect(responseBodies(planted).some((body) => /\.message/.test(body))).toBe(
+			true,
+		);
+	});
+
+	it("logs ids only", () => {
+		const calls = logCalls(CODE);
+		expect(calls.length).toBeGreaterThanOrEqual(8);
+		for (const call of calls) {
+			expect(call).not.toMatch(PII_IN_LOG);
+		}
+	});
+
+	it("catches a planted log that carries the tenant's address", () => {
+		const planted = CODE.replace(
+			"notice_id: noticeId,\n\t\t\tlease_id: lease.id,\n\t\t});",
+			"notice_id: noticeId,\n\t\t\tlease_id: lease.id,\n\t\t\tto: tenantEmail,\n\t\t});",
+		);
+		expect(planted).not.toBe(CODE);
+		expect(logCalls(planted).some((call) => PII_IN_LOG.test(call))).toBe(true);
+	});
+
+	it("contains none of the banned rent phrases", () => {
+		const source = RAW.toLowerCase();
+		for (const phrase of [
+			"unpaid rent",
+			"pay rent",
+			"collect rent",
+			"rent collection",
+			"online rent",
+		]) {
+			expect(source).not.toContain(phrase);
+		}
+	});
+});
+
+describe("send-tenant-notice is registered for a manual deploy", () => {
+	it("config.toml has verify_jwt = false and the shared import map", () => {
+		const block = tomlBlock(CONFIG, "[functions.send-tenant-notice]");
+		expect(block).toMatch(/^verify_jwt = false$/m);
+		expect(block).toContain('import_map = "./functions/deno.json"');
+	});
+
+	it("the deploy script lists it with verify_jwt false", () => {
+		expect(DEPLOY).toContain(
+			'{ slug: "send-tenant-notice", entrypoint: "index.ts", verify_jwt: false },',
+		);
+	});
+});
