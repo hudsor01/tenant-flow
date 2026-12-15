@@ -4960,6 +4960,24 @@ describe("assertRentRoll", () => {
 		);
 	});
 
+	it.each([
+		["charged", 1],
+		["month_balance", 1],
+		["earlier_balance", -1],
+	] as const)(
+		"names an opening line moved into a_previous's %s alone",
+		(key, sign) => {
+			const line = rentRollLine();
+			const l1 = rentRollRow(line.a_previous, RENT_ROLL_L1);
+			l1[key] = Number(l1[key]) + sign * RENT_ROLL_SEED.l1.opening;
+			const result = assertRentRoll(JSON.stringify(line));
+			expect(result.ok).toBe(false);
+			expect(result.message).toContain(
+				"opening balance counted in Month balance",
+			);
+		},
+	);
+
 	it("names a receipt attributed by lease_id (Pitfall 6)", () => {
 		const line = rentRollLine();
 		const moved = RENT_ROLL_SEED.l2.receiptOnL1;
@@ -4971,6 +4989,19 @@ describe("assertRentRoll", () => {
 		expect(result.ok).toBe(false);
 		expect(result.message).toContain("receipt attributed by lease_id");
 		expect(result.message).toContain("Pitfall 6");
+	});
+
+	it.each([
+		[RENT_ROLL_L1, 1],
+		[RENT_ROLL_L2, -1],
+	])("names a receipt attributed by lease_id on %s alone", (leaseId, sign) => {
+		const line = rentRollLine();
+		const row = rentRollRow(line.a_current, leaseId);
+		row["received"] =
+			Number(row["received"]) + sign * RENT_ROLL_SEED.l2.receiptOnL1;
+		const result = assertRentRoll(JSON.stringify(line));
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain("receipt attributed by lease_id");
 	});
 
 	it("names a cross-owner row in owner A's roll", () => {
@@ -5093,6 +5124,28 @@ describe("assertRentRoll", () => {
 		const result = assertRentRoll(JSON.stringify(line));
 		expect(result.ok).toBe(false);
 		expect(result.message).toContain("a_previous: absent or not an object");
+	});
+
+	it("reports an extra property", () => {
+		const line = rentRollLine();
+		const beta = line.a_current.properties[1];
+		if (beta === undefined) throw new Error("no Beta House");
+		line.a_current.properties.push(beta);
+		const result = assertRentRoll(JSON.stringify(line));
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain("a_current.properties: expected 2, got 3");
+	});
+
+	it("reports an extra row", () => {
+		const line = rentRollLine();
+		const alpha = line.a_current.properties[0];
+		if (alpha === undefined) throw new Error("no Alpha Court");
+		alpha.rows.push({ ...rentRollRow(line.a_current, RENT_ROLL_L5) });
+		const result = assertRentRoll(JSON.stringify(line));
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain(
+			"a_current.properties[0].rows: expected 5, got 6",
+		);
 	});
 
 	it("reports a row out of order", () => {
@@ -5604,6 +5657,37 @@ describe("assertRentLateAlerts", () => {
 			"owner_a_visible.total: expected 6, got 0",
 		],
 	])("reports %s through EXPECTED_RENT_LATE_ALERTS", (_case, plant, text) => {
+		const line = rentLateLine();
+		plant(line);
+		const result = rentLateVerdict(line);
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain("EXPECTED_RENT_LATE_ALERTS");
+		expect(result.message).toContain(text);
+	});
+
+	it.each([
+		[
+			"claim_scoped",
+			(line: RentLateAlertsLine) => {
+				line.claim_scoped = [];
+			},
+			'claim_scoped: expected ["R10"], got []',
+		],
+		[
+			"scoped_alerted",
+			(line: RentLateAlertsLine) => {
+				line.scoped_alerted = ["R10", "R11"];
+			},
+			'scoped_alerted: expected ["R10"], got ["R10","R11"]',
+		],
+		[
+			"labels",
+			(line: RentLateAlertsLine) => {
+				line.labels = [];
+			},
+			"labels: expected [",
+		],
+	])("reports a wrong %s list", (_key, plant, text) => {
 		const line = rentLateLine();
 		plant(line);
 		const result = rentLateVerdict(line);

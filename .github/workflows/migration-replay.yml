@@ -60,6 +60,8 @@ on:
       - scripts/migration-replay-subscription-write-guard.sql
       - scripts/migration-replay-local-day-and-trim.sql
       - scripts/migration-replay-expenses.sql
+      - scripts/migration-replay-rent-roll.sql
+      - scripts/migration-replay-rent-late-alerts.sql
       # The negative controls, and the shared result module: a change that
       # weakens a control has to run the gate it guards. (The result module's
       # own controls are in scripts/assertion-result.test.ts, because a green
@@ -361,6 +363,50 @@ jobs:
             -v ON_ERROR_STOP=1 < scripts/migration-replay-expenses.sql)
           printf '%s\n' "$result"
           bun scripts/assert-migration-replay.ts expenses <<<"$result"
+
+      - name: Assert the rent roll reads the ledger as owners need it
+        run: |
+          set -euo pipefail
+          # Phase 66.5's _rent_ledger_late_rule (public.rent_charge_is_late,
+          # the one late rule) and _rent_roll (public.get_rent_roll) build the
+          # month's roll from rent_charges and rent_receipts: a row per lease
+          # overlapping the month and a Vacant row per empty unit, voided
+          # pairs out, credits subtracting, opening lines in Earlier balance,
+          # receipts matched by charge_id, days late counted only over lines
+          # due by the month's end, null (never 0) for a lease the ledger does
+          # not track, each owner to its own rows and 42501 for a caller with
+          # no user. The fixture seeds two properties of owner A and one of
+          # owner B relative to today (so it runs after the cast step), calls
+          # the roll as each owner and with no caller, prints ONE JSON line
+          # and rolls back. The expected roll lives in
+          # scripts/migration-replay-assertions.ts. A herestring, as above.
+          result=$(docker exec -i supabase_db_tenant-flow psql -U postgres -X -q -t -A \
+            -v ON_ERROR_STOP=1 < scripts/migration-replay-rent-roll.sql)
+          printf '%s\n' "$result"
+          bun scripts/assert-migration-replay.ts rent-roll <<<"$result"
+
+      - name: Assert a late rent charge alerts once and a stale alert never mails
+        run: |
+          set -euo pipefail
+          # Phase 66.5's _rent_late_alerts (public.rent_late_alerts,
+          # unit_display_label, queue_rent_late_alerts and
+          # claim_rent_late_alerts, on _rent_ledger_late_rule's late rule)
+          # must alert each late rent charge exactly once, with its in-app
+          # rent_late notification in the same transaction (ROLL-02): only
+          # rent lines late 1 to 3 days on a live lease, a lapsed owner's
+          # included (D-25). The email claim must expire a since-paid, a stale
+          # and an out-of-window alert before it claims, so turning the email
+          # flag on mails no backlog, and take one charge when asked for one.
+          # The fixture seeds a ledger for the seeded owners A and B (so it
+          # runs after the cast step), runs the queue twice, the claim, the
+          # single-lease queue and the single-charge claim as postgres, reads
+          # the table and calls both functions as owner A, prints ONE JSON
+          # line and rolls back. The expected outcome lives in
+          # scripts/migration-replay-assertions.ts. A herestring, as above.
+          result=$(docker exec -i supabase_db_tenant-flow psql -U postgres -X -q -t -A \
+            -v ON_ERROR_STOP=1 < scripts/migration-replay-rent-late-alerts.sql)
+          printf '%s\n' "$result"
+          bun scripts/assert-migration-replay.ts rent-late-alerts <<<"$result"
 
       - name: Stop the stack
         if: always()

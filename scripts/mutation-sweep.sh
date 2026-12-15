@@ -683,6 +683,171 @@ mutate "$REPLAY" $'past_last_date_message:\n\t\t\t"The date must be before <date
 mutate "$REPLAY" 'if (expensesMismatches.length > 0) {' 'if (false) {' \
                  'an expenses mismatch passes'
 
+mutate "$REPLAY" 'if (rollText === "") {' 'if (false) {' \
+                 'empty rent roll output is not reported as a broken fixture'
+mutate "$REPLAY" 'if (rollParsed === null) {' 'if (false) {' \
+                 'unparseable rent roll output is compared anyway'
+mutate "$REPLAY" 'if (typeof today !== "string" || ownerDay === null) {' 'if (false) {' \
+                 'a rent roll fixture that printed no day is compared anyway'
+mutate "$REPLAY" 'if (rollParsed["anon_error"] !== "42501") {' 'if (false) {' \
+                 'a rent roll answered to a caller with no user is not named'
+mutate "$REPLAY" 'if (leaked.length > 0) {' 'if (false) {' \
+                 'a cross-owner rent roll row is not named'
+mutate "$REPLAY" 'label === "b_current" ? RENT_ROLL_OWNER_A_IDS : RENT_ROLL_OWNER_B_IDS;' \
+                 'label === "b_current" ? new Set<string>() : RENT_ROLL_OWNER_B_IDS;' \
+                 'owner B'"'"'s rent roll is never checked for owner A'"'"'s rows'
+mutate "$REPLAY" 'label === "b_current" ? RENT_ROLL_OWNER_A_IDS : RENT_ROLL_OWNER_B_IDS;' \
+                 'label === "b_current" ? RENT_ROLL_OWNER_A_IDS : new Set<string>();' \
+                 'owner A'"'"'s rent rolls are never checked for owner B'"'"'s rows'
+mutate "$REPLAY" 'if (excluded.length > 0) {' 'if (false) {' \
+                 'a soft-deleted unit, property or lease, or a draft, in the rent roll is not named'
+mutate "$REPLAY" 'if (zero !== undefined) {' 'if (false) {' \
+                 'an untracked lease shown as $0 is not named'
+mutate "$REPLAY" 'if (shown !== undefined) {' 'if (false) {' \
+                 'an untracked lease showing a ledger figure is not named'
+mutate "$REPLAY" '].filter(([, value]) => value !== null);' '].filter(() => false);' \
+                 'the untracked-figure checks read no figure'
+mutate "$REPLAY" 'return subtotal?.["tracked_leases"] === 0;' 'return false;' \
+                 'an untracked-only subtotal is never checked for $0'
+mutate "$REPLAY" 'if (roll !== null && !vacant) {' 'if (false) {' \
+                 'a dropped vacant unit is not named'
+mutate "$REPLAY" 'if (unit103.length === 1) {' 'if (false) {' \
+                 'a merged move-out and move-in is not named'
+mutate "$REPLAY" $'\t\t\tSEED_L1.voidedCharge,\n\t\t) ||' $'\t\t\tSEED_L1.voidedCharge,\n\t\t) && false ||' \
+                 'a voided charge counted in Charged is not named'
+mutate "$REPLAY" $'\t\t\t-SEED_L1.voidedCharge,\n\t\t)\n\t) {' $'\t\t\t-SEED_L1.voidedCharge,\n\t\t) && false\n\t) {' \
+                 'a voided reversal counted in Charged is not named'
+mutate "$REPLAY" $'l1PreviousExpected["month_balance"],\n\t\t\tSEED_L1.opening,\n\t\t) ||' \
+                 $'l1PreviousExpected["month_balance"],\n\t\t\tSEED_L1.opening,\n\t\t) && false ||' \
+                 'an opening line in Month balance is not named'
+mutate "$REPLAY" $'l1PreviousExpected["charged"],\n\t\t\tSEED_L1.opening,\n\t\t) ||' \
+                 $'l1PreviousExpected["charged"],\n\t\t\tSEED_L1.opening,\n\t\t) && false ||' \
+                 'an opening line in Charged is not named'
+mutate "$REPLAY" $'\t\t\t-SEED_L1.opening,\n\t\t)\n\t) {' $'\t\t\t-SEED_L1.opening,\n\t\t) && false\n\t) {' \
+                 'an opening line missing from Earlier balance is not named'
+mutate "$REPLAY" $'\t\t\tSEED_L2.receiptOnL1,\n\t\t) ||' $'\t\t\tSEED_L2.receiptOnL1,\n\t\t) && false ||' \
+                 'a receipt counted on the lease it names is not named'
+mutate "$REPLAY" $'\t\t\t-SEED_L2.receiptOnL1,\n\t\t)\n\t) {' $'\t\t\t-SEED_L2.receiptOnL1,\n\t\t) && false\n\t) {' \
+                 'a receipt missing from the charge it pays is not named'
+mutate "$REPLAY" 'if (l5Previous !== null && l5Previous["days_late"] !== null) {' 'if (false) {' \
+                 'a past month'"'"'s days late counting a later charge is not named'
+mutate "$REPLAY" 'if (inRow !== undefined || inTotal !== undefined) {' 'if (inTotal !== undefined) {' \
+                 'a lease rent_amount inside a row figure is not named'
+mutate "$REPLAY" 'if (inRow !== undefined || inTotal !== undefined) {' 'if (inRow !== undefined) {' \
+                 'a lease rent_amount inside a rent roll total is not named'
+mutate "$REPLAY" 'expectedRentRollLateOn(today),' '{},' \
+                 'the rent roll fixture'"'"'s late dates are not compared'
+mutate "$REPLAY" 'today: ownerDay,' 'today,' \
+                 'the rent roll expectation reads the UTC day as the owner'"'"'s day'
+mutate "$REPLAY" 'expected.totals,' '{},' \
+                 'the rent roll totals are not compared'
+mutate "$REPLAY" 'if (properties.length !== expected.properties.length) {' 'if (false) {' \
+                 'an extra rent roll property is not reported'
+mutate "$REPLAY" 'if (rows.length !== property.rows.length) {' 'if (false) {' \
+                 'an extra rent roll row is not reported'
+mutate "$REPLAY" ': daysBetween(lateDate, ownerDay),' ': null,' \
+                 'the rent roll expectation drops days late'
+mutate "$REPLAY" 'if (rollMismatches.length > 0) {' 'if (false) {' \
+                 'a rent roll mismatch passes'
+
+mutate "$REPLAY" 'if (alertsText === "") {' 'if (false) {' \
+                 'empty late-rent alerts output is not reported as a broken fixture'
+mutate "$REPLAY" 'if (alertsParsed === null) {' 'if (false) {' \
+                 'unparseable late-rent alerts output is compared anyway'
+mutate "$REPLAY" $'if (typeof today !== "string" || shiftYmd(today, 0) === null) {\n\t\treturn {\n\t\t\tok: false,\n\t\t\tmessage: `the late-rent alerts' \
+                 $'if (false) {\n\t\treturn {\n\t\t\tok: false,\n\t\t\tmessage: `the late-rent alerts' \
+                 'a late-rent alerts fixture that printed no day is compared anyway'
+mutate "$REPLAY" 'if (isPositiveCount(counts?.["count2"])) {' 'if (false) {' \
+                 'a second queue run that alerted again is not named (ROLL-02)'
+mutate "$REPLAY" 'if (copies > 1) {' 'if (false) {' \
+                 'a duplicated in-app alert is not named'
+mutate "$REPLAY" 'if (alerts !== null && Object.hasOwn(alerts, ref)) {' 'if (false) {' \
+                 'an alerted charge the queue must skip is not named'
+mutate "$REPLAY" $'\t\tref: "R3",\n\t\tdefect:' $'\t\tref: "none",\n\t\tdefect:' \
+                 'an alerted late fee is not named (D-12)'
+mutate "$REPLAY" $'\t\tref: "R4",\n\t\tdefect:' $'\t\tref: "none",\n\t\tdefect:' \
+                 'an alerted reversed charge is not named'
+mutate "$REPLAY" $'\t\tref: "R5",\n\t\tdefect:' $'\t\tref: "none",\n\t\tdefect:' \
+                 'an alerted paid charge is not named'
+mutate "$REPLAY" $'\t\tref: "R6",\n\t\tdefect:' $'\t\tref: "none",\n\t\tdefect:' \
+                 'an alert before the grace period ended is not named'
+mutate "$REPLAY" $'\t\tref: "R2",\n\t\tdefect:' $'\t\tref: "none",\n\t\tdefect:' \
+                 'an alert outside the 3-day window is not named'
+mutate "$REPLAY" $'\t\tref: "RD",\n\t\tdefect:' $'\t\tref: "none",\n\t\tdefect:' \
+                 'an alerted draft lease is not named'
+mutate "$REPLAY" '(!Object.hasOwn(alerts, "R8") ||' '(false ||' \
+                 'a lapsed owner'"'"'s missing alert row is not named (D-25)'
+mutate "$REPLAY" '!notifications.some((actual) => asJsonObject(actual)?.["lease"] === "LB"))' 'false)' \
+                 'a lapsed owner'"'"'s missing notification is not named (D-25)'
+mutate "$REPLAY" 'claimAll.includes("R7") ||' 'false ||' \
+                 'a since-paid alert the claim returned is not named'
+mutate "$REPLAY" '(Array.isArray(alertsParsed["expired"]) && !expired.includes("R7"))' 'false' \
+                 'a since-paid alert the claim did not expire is not named'
+mutate "$REPLAY" 'if (claimAll.includes("R9")) {' 'if (false) {' \
+                 'a stale backlog alert the claim returned is not named (Pitfall 8)'
+mutate "$REPLAY" 'if (claimAll.includes("R12")) {' 'if (false) {' \
+                 'an out-of-window alert the claim returned is not named'
+mutate "$REPLAY" 'if (claimScoped.some((ref) => ref !== "R10")) {' 'if (false) {' \
+                 'a single-charge claim taking another alert is not named'
+mutate "$REPLAY" 'if (notifications.length > 0 && noTab !== undefined) {' 'if (false) {' \
+                 'a late-rent action URL without the ledger tab is not named'
+mutate "$REPLAY" '.find((url) => typeof url !== "string" || !url.endsWith("?tab=ledger"));' \
+                 '.find((url) => typeof url !== "string");' \
+                 'the late-rent action URL check reads only its type'
+mutate "$REPLAY" 'if (unpaidRent !== undefined) {' 'if (false) {' \
+                 'a late-rent notification saying unpaid rent is not named'
+mutate "$REPLAY" 'if (labels.length > 0 && wrongLabel !== undefined) {' 'if (false) {' \
+                 'a unit label differing from formatUnitName is not named'
+mutate "$REPLAY" 'if (alertsParsed["owner_a_queue_error"] !== "42501") {' 'if (false) {' \
+                 'an owner that can run the late-rent queue is not named'
+mutate "$REPLAY" 'if (isPositiveCount(visible?.["foreign"])) {' 'if (false) {' \
+                 'an owner reading another owner'"'"'s alert is not named'
+mutate "$REPLAY" 'EXPECTED_RENT_LATE_ALERTS.counts,' '{},' \
+                 'the late-rent queue counts are not compared'
+mutate "$REPLAY" $'Object.entries(\n\t\tEXPECTED_RENT_LATE_ALERTS.alerts,\n\t)' 'Object.entries({})' \
+                 'no late-rent alert row is compared'
+mutate "$REPLAY" 'if (extraAlerts.length > 0) {' 'if (false) {' \
+                 'an unexpected late-rent alert row passes'
+mutate "$REPLAY" 'if (!notifications.some((actual) => sameJson(actual, notification))) {' 'if (false) {' \
+                 'a missing or misworded late-rent notification passes'
+mutate "$REPLAY" 'if (notifications.length !== expectedNotifications.length) {' 'if (false) {' \
+                 'an extra late-rent notification passes'
+mutate "$REPLAY" 'if (printedClaim.length !== EXPECTED_RENT_LATE_ALERTS.claimAll.length) {' 'if (false) {' \
+                 'a late-rent claim of the wrong size passes'
+mutate "$REPLAY" 'EXPECTED_RENT_LATE_ALERTS.claimAll.forEach(' '[].forEach(' \
+                 'no late-rent claim row is compared'
+mutate "$REPLAY" '["claim_scoped", EXPECTED_RENT_LATE_ALERTS.claimScoped],' '' \
+                 'the single-charge claim'"'"'s rows are not compared'
+mutate "$REPLAY" '["expired", EXPECTED_RENT_LATE_ALERTS.expired],' '' \
+                 'the expired late-rent alerts are not compared'
+mutate "$REPLAY" '["scoped_alerted", EXPECTED_RENT_LATE_ALERTS.scopedAlerted],' '' \
+                 'the single-lease queue'"'"'s alerts are not compared'
+mutate "$REPLAY" '["labels", EXPECTED_RENT_LATE_ALERTS.labels],' '' \
+                 'the unit labels are not compared'
+mutate "$REPLAY" 'if (!sameJson(alertsParsed[key], expected)) {' 'if (false) {' \
+                 'a wrong late-rent claim, expiry, scope or label list passes'
+mutate "$REPLAY" 'EXPECTED_RENT_LATE_ALERTS.ownerAVisible,' '{},' \
+                 'owner A'"'"'s view of its own alerts is not compared'
+mutate "$REPLAY" 'EXPECTED_RENT_LATE_ALERTS.errors,' '{},' \
+                 'an owner'"'"'s insert and claim refusals are not compared'
+mutate "$REPLAY" 'if (alertMismatches.length > 0) {' 'if (false) {' \
+                 'a late-rent alerts mismatch passes'
+mutate "$REPLAY" 'counts: { count1: 3, count2: 0, scoped: 1, global_after: 1 },' \
+                 'counts: { count1: 2, count2: 0, scoped: 1, global_after: 1 },' \
+                 'the late-rent expectation accepts a first run that missed an alert'
+mutate "$REPLAY" $'Object.keys(object)\n\t\t\t\t.sort()\n' $'Object.keys(object)\n' \
+                 'the late-rent comparison depends on key order'
+mutate "$REPLAY" '${String(day)}, ${String(year)}' '${String(day).padStart(2, "0")}, ${String(year)}' \
+                 'the late-rent expectation prints a due day with a leading zero'
+mutate "$REPLAY" 'minimumFractionDigits: 2,' 'minimumFractionDigits: 0,' \
+                 'the late-rent expectation prints whole dollars without cents'
+mutate "$REPLAY" 'action_url: `/leases/${lease.id}?tab=ledger`,' 'action_url: `/leases/${lease.id}`,' \
+                 'the late-rent expectation drops the ledger tab'
+mutate "$REPLAY" 'return Array.isArray(value) ? value : [];' 'return [];' \
+                 'the late-rent verdict reads every printed list as empty'
+mutate "$REPLAY" 'return String(object === null ? entry : object["ref"]);' 'return String(entry);' \
+                 'the late-rent verdict reads no ref from a claimed row'
+
 section "platform-config assertions"
 mutate "$PLATFORM" 'if (missing.length === 0 && unexpected.length === 0) {' 'if (true) {' \
                    'required-check drift always passes'
@@ -823,6 +988,12 @@ mutate "$REPLAY_CLI" 'finish(assertLocalDayAndTrim(readFileSync(0, "utf8")));' \
 mutate "$REPLAY_CLI" 'finish(assertExpenses(readFileSync(0, "utf8")));' \
                      'finish({ ok: true, message: "expenses" });' \
                      'the replay CLI ignores the expenses input'
+mutate "$REPLAY_CLI" 'finish(assertRentRoll(readFileSync(0, "utf8")));' \
+                     'finish({ ok: true, message: "rent-roll" });' \
+                     'the replay CLI ignores the rent-roll input'
+mutate "$REPLAY_CLI" 'finish(assertRentLateAlerts(readFileSync(0, "utf8")));' \
+                     'finish({ ok: true, message: "rent-late-alerts" });' \
+                     'the replay CLI ignores the rent-late-alerts input'
 
 if [ "$LIST" = 1 ]; then
   if [ "$ran" -eq 0 ]; then echo "shard $SHARD/$SHARDS holds none of the $row rows"; exit 1; fi
