@@ -175,9 +175,11 @@ function firstRowAllowed(data: unknown): unknown {
 
 /**
  * Arguments for every Phase 66.5 function, by name, so PostgREST resolves the
- * real signature rather than answering PGRST202. Each is safe even if a grant
- * regressed: the zero ids are no lease and no charge, so the queue and the
- * claim would match nothing.
+ * real signature rather than answering PGRST202. If a grant regressed, the
+ * queue and the claim stay safe (the zero ids are no lease and no charge, so
+ * they match nothing) and the two helpers only compute. The invoker takes no
+ * id: it is inert only while `rent_late.drain_url` is empty, so a regressed
+ * grant on it would fire the live drain once that URL is set.
  */
 const ROLL_FUNCTIONS: Array<{
 	name: string;
