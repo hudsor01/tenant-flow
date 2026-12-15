@@ -26,6 +26,7 @@ import type { LedgerEntryRow } from "#hooks/api/query-keys/rent-ledger-keys";
 import { PaywallError } from "#hooks/api/query-keys/report-keys";
 import { TenantNoticeError } from "#hooks/api/query-keys/tenant-notice-keys";
 import { buildLateNoticeHtml } from "#lib/notices/late-rent-notice-html";
+import { expectAvailable } from "#test/utils/availability";
 import { createTestWrapper, render } from "#test/utils/test-render";
 import { buildLateNoticeData } from "../late-notice-data";
 import { LateNoticeDialog } from "../late-notice-dialog";
@@ -219,7 +220,7 @@ async function ready() {
 	return screen
 		.findByRole("button", { name: "Download PDF" })
 		.then(async (button) => {
-			await waitFor(() => expect(button).toBeEnabled());
+			await waitFor(() => expectAvailable(button));
 			return button;
 		});
 }
@@ -458,13 +459,25 @@ describe("LateNoticeDialog", () => {
 		const running = screen.getByRole("button", {
 			name: "Saving and emailing...",
 		});
-		expect(running).toBeDisabled();
-		expect(screen.getByRole("button", { name: "Download PDF" })).toBeDisabled();
-		expect(screen.getByRole("button", { name: "Save only" })).toBeDisabled();
+		// aria-disabled, not disabled: the running button keeps focus.
+		for (const button of [
+			running,
+			screen.getByRole("button", { name: "Download PDF" }),
+			screen.getByRole("button", { name: "Save only" }),
+		]) {
+			expect(button).toHaveAttribute("aria-disabled", "true");
+		}
+		expect(running).toHaveFocus();
 		await user.click(running);
 		await user.click(screen.getByRole("button", { name: "Save only" }));
 		expect(mocks.send).toHaveBeenCalledTimes(1);
 		expect(mocks.upload).toHaveBeenCalledTimes(1);
+
+		// Not dismissible until the send ends: its close must not land on
+		// another dialog opened meanwhile.
+		expect(screen.queryByRole("button", { name: "Close" })).toBeNull();
+		await user.keyboard("{Escape}");
+		expect(onOpenChange).not.toHaveBeenCalled();
 
 		pendingSend.resolve({ noticeId: "n1", emailedAt: "2026-12-14T16:00:00Z" });
 		await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
@@ -515,6 +528,68 @@ describe("LateNoticeDialog", () => {
 		);
 		await waitFor(() => expect(mocks.send).toHaveBeenCalledTimes(1));
 		expect(mocks.send.mock.calls[0]?.[0]).toMatchObject({ resend: true });
+	});
+
+	it("returns focus to the running primary after Email again (S6 focus)", async () => {
+		const user = userEvent.setup();
+		const pendingSend = deferred<{ noticeId: string; emailedAt: string }>();
+		mocks.send.mockReturnValue(pendingSend.promise);
+		mocks.latest.mockResolvedValue({
+			id: "n0",
+			emailStatus: "sent",
+			emailedAt: "2026-12-10T15:00:00Z",
+			documentId: "d0",
+			createdAt: "2026-12-10T14:59:58Z",
+		});
+		renderDialog();
+		await ready();
+		await screen.findByText(
+			"Late notice for December 2026 emailed on Dec 10, 2026.",
+		);
+		await user.click(screen.getByRole("button", { name: "Save and email" }));
+		await user.click(
+			within(await screen.findByRole("alertdialog")).getByRole("button", {
+				name: "Email again",
+			}),
+		);
+		await waitFor(() =>
+			expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument(),
+		);
+		expect(
+			screen.getByRole("button", { name: "Saving and emailing..." }),
+		).toHaveFocus();
+		pendingSend.resolve({ noticeId: "n1", emailedAt: "2026-12-14T16:00:00Z" });
+		await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
+	});
+
+	it("shows and emails the saved notice after a refused email, its note fixed", async () => {
+		const user = userEvent.setup();
+		mocks.send.mockRejectedValueOnce(
+			new TenantNoticeError("email_suppressed", 422),
+		);
+		renderDialog();
+		await ready();
+		const note = screen.getByLabelText("Note to your tenant (optional)");
+		await user.type(note, "Call me on Friday");
+		await user.click(screen.getByRole("button", { name: "Save and email" }));
+		await screen.findByText("Saved to Documents. The email wasn't sent.");
+
+		// The note is the saved one: editing it would change the preview but
+		// never the PDF the primary emails.
+		expect(note).toHaveAttribute("readonly");
+		expect(note).toHaveValue("Call me on Friday");
+		await user.type(note, " and Monday");
+		expect(note).toHaveValue("Call me on Friday");
+		expect(
+			screen.getByText("Saved on the notice above your name."),
+		).toBeInTheDocument();
+
+		// A download is the saved notice too.
+		await user.click(screen.getByRole("button", { name: "Download PDF" }));
+		await waitFor(() => expect(mocks.fetchPdf).toHaveBeenCalledTimes(2));
+		expect(mocks.fetchPdf.mock.calls[1]?.[0]).toBe(
+			mocks.fetchPdf.mock.calls[0]?.[0],
+		);
 	});
 
 	it("keeps a saved notice when the email is refused and emails it without a second upload", async () => {
@@ -656,7 +731,7 @@ describe("LateNoticeDialog", () => {
 		expect(
 			screen.queryByRole("button", { name: "Save and email" }),
 		).not.toBeInTheDocument();
-		expect(screen.getByRole("button", { name: "Save only" })).toBeEnabled();
+		expectAvailable(screen.getByRole("button", { name: "Save only" }));
 	});
 
 	it("names the delivery address and the reply-to with a tenant email", async () => {

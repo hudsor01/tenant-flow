@@ -11,12 +11,17 @@
  * email is the paid part, and the plan check stays on the server: a 402 is
  * the paywall toast (UI-22).
  *
- * While any action runs, every footer action is disabled and a second click
- * does nothing (a ref guards the same tick): two concurrent sends would get
- * different idempotency keys and both email the tenant (66.5-12). If the save
+ * While any action runs, every footer action is aria-disabled and a second
+ * click does nothing (a ref guards the same tick): two concurrent sends would
+ * get different idempotency keys and both email the tenant (66.5-12). The
+ * buttons stay focusable, so the running one keeps focus, and the confirm can
+ * hand focus back to the primary. The dialog cannot be dismissed until the
+ * action ends: its result closes this dialog, or holds the saved notice for
+ * UI-21, and must never land on another dialog opened meanwhile. If the save
  * succeeds and the email fails, the dialog stays open and the primary emails
- * the saved document, never a second upload (UI-21). No toast shows a raw
- * error message (T-66.5-81).
+ * the saved document, never a second upload (UI-21); the note and preview
+ * then show that saved notice, which is what the email attaches. No toast
+ * shows a raw error message (T-66.5-81).
  */
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -32,6 +37,10 @@ import {
 } from "lucide-react";
 import { type ReactNode, useId, useRef, useState } from "react";
 import { toast } from "sonner";
+import {
+	UNAVAILABLE_DEFAULT_BUTTON_CLASSES,
+	UNAVAILABLE_OUTLINE_BUTTON_CLASSES,
+} from "#components/shared/unavailable-outline-button";
 import { Alert, AlertDescription } from "#components/ui/alert";
 import { Button } from "#components/ui/button";
 import { ConfirmDialog } from "#components/ui/confirm-dialog";
@@ -94,11 +103,17 @@ import { LateNoticePreview } from "./late-notice-preview";
 
 type PendingAction = "download" | "save" | "save-email" | "email" | null;
 
+/** A notice this dialog saved to the vault: its document and the data it holds. */
+interface SavedNotice {
+	documentId: string;
+	notice: LateNoticeData;
+}
+
 interface ResendConfirm {
 	/** The earlier send the confirm names (timestamptz), when known. */
 	emailedAt: string | null;
-	/** A document this dialog already saved, emailed without a new upload. */
-	documentId: string | null;
+	/** A notice this dialog already saved, emailed without a new upload. */
+	saved: SavedNotice | null;
 }
 
 const NOTE_MAX_LENGTH = 1000;
@@ -128,13 +143,22 @@ export function LateNoticeDialog({
 	onOpenChange: (open: boolean) => void;
 	leaseId: string;
 }) {
+	const [busy, setBusy] = useState(false);
 	return (
-		<Dialog open={open} onOpenChange={onOpenChange}>
-			<DialogContent size="wide">
+		<Dialog
+			open={open}
+			onOpenChange={(next) => {
+				// Esc, an outside click or the close control wait for the action.
+				if (!next && busy) return;
+				onOpenChange(next);
+			}}
+		>
+			<DialogContent size="wide" showCloseButton={!busy}>
 				<LateNoticeDialogContent
 					key={leaseId}
 					leaseId={leaseId}
 					onOpenChange={onOpenChange}
+					onBusyChange={setBusy}
 				/>
 			</DialogContent>
 		</Dialog>
@@ -149,9 +173,11 @@ export function LateNoticeDialog({
 function LateNoticeDialogContent({
 	leaseId,
 	onOpenChange,
+	onBusyChange,
 }: {
 	leaseId: string;
 	onOpenChange: (open: boolean) => void;
+	onBusyChange: (busy: boolean) => void;
 }) {
 	const queryClient = useQueryClient();
 	const today = useLocalToday();
@@ -175,7 +201,7 @@ function LateNoticeDialogContent({
 	const [note, setNote] = useState("");
 	const [pending, setPending] = useState<PendingAction>(null);
 	const busyRef = useRef(false);
-	const [savedDocumentId, setSavedDocumentId] = useState<string | null>(null);
+	const [saved, setSaved] = useState<SavedNotice | null>(null);
 	const [resendConfirm, setResendConfirm] = useState<ResendConfirm | null>(
 		null,
 	);
@@ -194,10 +220,14 @@ function LateNoticeDialogContent({
 	const loadFailed =
 		leaseQuery.isError || entriesQuery.isError || profileQuery.isError;
 
+	// Once a notice is saved and its email failed, the dialog shows that saved
+	// notice: the primary emails it as saved, so the preview, the note and a
+	// download must match it, not a re-render of the live ledger.
 	const data: LateNoticeData | null =
-		lease && entries && profile
+		saved?.notice ??
+		(lease && entries && profile
 			? buildLateNoticeData({ lease, entries, profile, today, note })
-			: null;
+			: null);
 	const nothingOwed =
 		data !== null &&
 		(data.lines.length === 0 || data.totalOwed <= CENT_TOLERANCE);
@@ -226,11 +256,13 @@ function LateNoticeDialogContent({
 		if (busyRef.current) return;
 		busyRef.current = true;
 		setPending(action);
+		onBusyChange(true);
 		try {
 			await task();
 		} finally {
 			busyRef.current = false;
 			setPending(null);
+			onBusyChange(false);
 		}
 	};
 
@@ -282,7 +314,7 @@ function LateNoticeDialogContent({
 		}
 	};
 
-	const showSendError = (error: unknown, documentId: string) => {
+	const showSendError = (error: unknown, savedNotice: SavedNotice) => {
 		if (error instanceof PaywallError) {
 			if (error.reason === "subscription_inactive") {
 				toast.error(PAYWALL_BILLING_TOAST.title, {
@@ -311,7 +343,7 @@ function LateNoticeDialogContent({
 					// Another tab emailed it first: ask before a second email.
 					setResendConfirm({
 						emailedAt: error.emailedAt ?? latest?.emailedAt ?? null,
-						documentId,
+						saved: savedNotice,
 					});
 					return;
 				case "no_tenant_email":
@@ -354,8 +386,9 @@ function LateNoticeDialogContent({
 			});
 		} catch (error) {
 			// The document is saved: the primary now emails it (UI-21).
-			setSavedDocumentId(documentId);
-			showSendError(error, documentId);
+			const savedNotice = { documentId, notice };
+			setSaved(savedNotice);
+			showSendError(error, savedNotice);
 			return;
 		} finally {
 			void queryClient.invalidateQueries({
@@ -368,11 +401,11 @@ function LateNoticeDialogContent({
 		onOpenChange(false);
 	};
 
-	const emailNotice = (resend: boolean, existingDocumentId: string | null) => {
-		if (!data) return;
-		const notice = data;
-		void run(existingDocumentId ? "email" : "save-email", async () => {
-			const documentId = existingDocumentId ?? (await saveNotice(notice));
+	const emailNotice = (resend: boolean, existing: SavedNotice | null) => {
+		const notice = existing?.notice ?? data;
+		if (!notice) return;
+		void run(existing ? "email" : "save-email", async () => {
+			const documentId = existing?.documentId ?? (await saveNotice(notice));
 			if (!documentId) return;
 			await sendNotice(notice, documentId, resend);
 		});
@@ -406,19 +439,17 @@ function LateNoticeDialogContent({
 		if (latest?.emailedAt) {
 			setResendConfirm({
 				emailedAt: latest.emailedAt,
-				documentId: savedDocumentId,
+				saved,
 			});
 			return;
 		}
-		emailNotice(false, savedDocumentId);
+		emailNotice(false, saved);
 	};
 
 	const confirmEmailedOn = resendConfirm?.emailedAt
 		? emailedOn(resendConfirm.emailedAt)
 		: "";
-	const primaryLabel = savedDocumentId
-		? "Email saved notice"
-		: "Save and email";
+	const primaryLabel = saved ? "Email saved notice" : "Save and email";
 	const primaryPendingLabel =
 		pending === "email" ? "Emailing..." : "Saving and emailing...";
 	const primaryPending = pending === "email" || pending === "save-email";
@@ -440,7 +471,7 @@ function LateNoticeDialogContent({
 						</AlertDescription>
 					</Alert>
 				) : null}
-				{savedDocumentId ? (
+				{saved ? (
 					<Alert className="[&>svg]:text-success-text">
 						<CircleCheck aria-hidden="true" />
 						<AlertDescription className="text-foreground">
@@ -487,12 +518,15 @@ function LateNoticeDialogContent({
 								rows={3}
 								maxLength={NOTE_MAX_LENGTH}
 								placeholder="For example, how to reach you or a payment arrangement you've agreed on."
-								value={note}
+								value={saved ? saved.notice.note : note}
 								onChange={(event) => setNote(event.target.value)}
+								readOnly={saved !== null}
 								autoFocus
 							/>
 							<FieldDescription>
-								Appears on the notice above your name.
+								{saved
+									? "Saved on the notice above your name."
+									: "Appears on the notice above your name."}
 							</FieldDescription>
 						</Field>
 						<p className="mb-0 text-xs text-muted-foreground">
@@ -508,7 +542,9 @@ function LateNoticeDialogContent({
 					<Button
 						type="button"
 						variant="outline"
-						disabled={!ready || busy}
+						disabled={!ready}
+						aria-disabled={busy || undefined}
+						className={UNAVAILABLE_OUTLINE_BUTTON_CLASSES}
 						onClick={handleDownload}
 					>
 						<PendingIcon
@@ -520,7 +556,9 @@ function LateNoticeDialogContent({
 					<Button
 						type="button"
 						variant="outline"
-						disabled={!ready || busy}
+						disabled={!ready}
+						aria-disabled={busy || undefined}
+						className={UNAVAILABLE_OUTLINE_BUTTON_CLASSES}
 						onClick={handleSaveOnly}
 					>
 						<PendingIcon
@@ -533,7 +571,9 @@ function LateNoticeDialogContent({
 						<Button
 							ref={primaryRef}
 							type="button"
-							disabled={!ready || busy}
+							disabled={!ready}
+							aria-disabled={busy || undefined}
+							className={UNAVAILABLE_DEFAULT_BUTTON_CLASSES}
 							onClick={handlePrimary}
 						>
 							<PendingIcon
@@ -558,7 +598,7 @@ function LateNoticeDialogContent({
 				onConfirm={() => {
 					const pendingConfirm = resendConfirm;
 					setResendConfirm(null);
-					if (pendingConfirm) emailNotice(true, pendingConfirm.documentId);
+					if (pendingConfirm) emailNotice(true, pendingConfirm.saved);
 				}}
 				onCloseAutoFocus={(event) => {
 					// Back to the primary, which the confirm replaced (S6 focus).

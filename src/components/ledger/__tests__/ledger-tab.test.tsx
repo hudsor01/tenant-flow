@@ -20,6 +20,7 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { expectAvailable } from "#test/utils/availability";
 
 const summaryQueryMock = vi.hoisted(() => vi.fn());
 const entriesQueryMock = vi.hoisted(() => vi.fn());
@@ -296,7 +297,7 @@ describe("LedgerTab", () => {
 			render(<LedgerTab leaseId={LEASE_ID} isTracked={true} />);
 
 			const send = screen.getByRole("button", { name: "Send late notice" });
-			expect(send).toBeEnabled();
+			expectAvailable(send);
 			const actions = send.parentElement;
 			if (!actions) throw new Error("Send late notice has no action row");
 			expect(
