@@ -341,7 +341,10 @@ const QUERY_CACHE_KEY = "tenantflow-query-cache";
 // unit_number, and maintenanceQueries.expenses' rows carry category (Phase
 // 66.4). A v18 entry would print vendor names as categories and list rows
 // with none of the new fields until the refetch landed.
-const QUERY_CACHE_BUSTER = "tenantflow-cache-v19";
+// v20: the owner notification settings gained categories.rentLate (Phase
+// 66.5, the Late Rent switch). A v19 entry has none, so the switch would
+// fall back to its default until the refetch landed.
+const QUERY_CACHE_BUSTER = "tenantflow-cache-v20";
 const QUERY_CACHE_MAX_AGE = 1000 * 60 * 60 * 24; // 24 hours
 
 declare global {

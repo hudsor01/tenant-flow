@@ -21,7 +21,9 @@ vi.mock("#hooks/api/use-owner-notification-settings", () => ({
 // them. No assertion below reads or writes them: the honest preference surface
 // is email + the three categories only.
 function makeSettings(
-	overrides: Partial<OwnerNotificationSettings>,
+	overrides: Partial<Omit<OwnerNotificationSettings, "categories">> & {
+		categories?: Partial<OwnerNotificationSettings["categories"]>;
+	},
 ): OwnerNotificationSettings {
 	return {
 		email: true,
@@ -32,6 +34,7 @@ function makeSettings(
 		categories: {
 			maintenance: true,
 			leases: true,
+			rentLate: true,
 			general: true,
 			...overrides.categories,
 		},
