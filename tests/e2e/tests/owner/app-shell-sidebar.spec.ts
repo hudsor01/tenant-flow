@@ -624,6 +624,7 @@ const CORE_LABELS = [
 	"Properties",
 	"Tenants",
 	"Leases",
+	"Rent Roll",
 	"Applications",
 	"Maintenance",
 	"Expenses",
@@ -654,8 +655,8 @@ test.describe("desktop rail at 1280px", () => {
 		const coreRows = coreMenu.locator(
 			':scope > [data-slot="sidebar-menu-item"] > [data-slot="sidebar-menu-button"]',
 		);
-		const rows = await boxesOf(coreRows, { min: 8 });
-		expect(rows).toHaveLength(8);
+		const rows = await boxesOf(coreRows, { min: 9 });
+		expect(rows).toHaveLength(9);
 		record("core rows", rows);
 		rows.forEach((row, index) => {
 			expectNear(row.width, widths.coreW, `core row ${index} width`);
@@ -732,7 +733,7 @@ test.describe("desktop rail at 1280px", () => {
 			.evaluateAll((nodes) =>
 				nodes.map((node) => getComputedStyle(node).marginBottom),
 			);
-		expect(listItems).toHaveLength(12);
+		expect(listItems).toHaveLength(13);
 		expect(listItems.every((value) => value === "0px")).toBe(true);
 
 		// The S-2 survivors twMerge keeps and the cascade decides (66.2-34): the
@@ -1580,9 +1581,9 @@ for (const viewport of SHEET_VIEWPORTS) {
 					page.locator(
 						`${MOBILE_SHEET} [data-slot="sidebar-menu-button"], ${MOBILE_SHEET} [data-slot="collapsible-trigger"], ${MOBILE_SHEET} [data-slot="sidebar-menu-sub-button"]`,
 					),
-					{ min: 22 },
+					{ min: 23 },
 				);
-				expect(rows).toHaveLength(22);
+				expect(rows).toHaveLength(23);
 				record("sheet row heights at 375", {
 					min: Math.min(...rows.map((row) => row.height)),
 					heights: rows.map((row) => row.height),

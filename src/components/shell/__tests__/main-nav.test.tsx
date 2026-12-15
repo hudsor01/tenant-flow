@@ -610,4 +610,14 @@ describe("MainNav", () => {
 			).toBeNull();
 		});
 	});
+
+	// VD-34: jsdom has no layout, so the ring geometry itself is measured by
+	// app-shell-sidebar.spec.ts in a real browser; this pins the class that
+	// keeps a Tab-scrolled row 8px in from the scroll edge.
+	it("pads the scrolling content's edges by its own padding (VD-34)", () => {
+		render(<NavHarness />);
+
+		const content = document.querySelector('[data-slot="sidebar-content"]');
+		expect(content).toHaveClass("py-2", "scroll-py-2");
+	});
 });

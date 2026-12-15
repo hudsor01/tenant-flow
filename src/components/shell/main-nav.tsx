@@ -225,7 +225,10 @@ export function MainNav({ onNavigate, sections }: MainNavProps) {
 			className="flex min-h-0 flex-1 flex-col"
 			inert={collapsedInert}
 		>
-			<SidebarContent className="gap-0 px-3 py-2">
+			{/* scroll-py-2 matches py-2: a row Tab scrolls into view stops 8px in from
+			    the scroll edge, like the unscrolled first and last rows, so its 3px
+			    outset focus ring is not clipped once the menu overflows (VD-34). */}
+			<SidebarContent className="gap-0 px-3 py-2 scroll-py-2">
 				<SidebarGroup className="p-0">
 					<SidebarMenu className="gap-0.5">
 						{coreItems.map((item) =>
