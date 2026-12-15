@@ -464,8 +464,8 @@ Plans:
 - [x] 66.5-06-PLAN.md — Extracted MetricCard, labelled export buttons, rent_late notification visual
 - [x] 66.5-07-PLAN.md — get_rent_roll RPC migration (owner-scoped DEFINER, null-not-zero for untracked)
 - [x] 66.5-08-PLAN.md — rent_late_alerts migration: once-only queue with in-app notice, claim, drain invoker, rent_late setting, flag; crons left unscheduled (D-32)
-- [ ] 66.5-09-PLAN.md — Replay fixture and tested assertRentRoll
-- [ ] 66.5-10-PLAN.md — send-rent-late-alerts Edge Function (email only, flag-gated, idempotent)
+- [x] 66.5-09-PLAN.md — Replay fixture and tested assertRentRoll
+- [x] 66.5-10-PLAN.md — send-rent-late-alerts Edge Function (email only, flag-gated, idempotent)
 - [ ] 66.5-11-PLAN.md — Replay fixture and tested assertRentLateAlerts; CLI, workflow and mutation-sweep wiring
 - [ ] 66.5-12-PLAN.md — send-tenant-notice Edge Function (owner of lease and document, suppression, tier gate, rate limit)
 - [ ] 66.5-13-PLAN.md — Pre-apply gates, local replay of the whole chain, Aikido
@@ -609,7 +609,7 @@ Phases execute in this order: 52 → 53 → 54 → 55 → 56 → 65 → 66 → 6
 | 66.3 | 12/12 | Complete | 2026-12-01 |
 | 66.3.1 | 13/13 | Complete | 2026-12-03 |
 | 66.4 | 21/22 | In progress | - |
-| 66.5 | 8/26 | In progress | - |
+| 66.5 | 10/26 | In progress | - |
 | 66.6 | 0/TBD | Not started | - |
 | 66.7 | 0/TBD | Not started | - |
 | 67 | 0/TBD | Not started | - |
