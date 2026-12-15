@@ -1,4 +1,4 @@
-import { parseAsStringLiteral } from "nuqs";
+import { parseAsString, parseAsStringLiteral } from "nuqs";
 
 /**
  * The Overview / Insights `?tab=` of the properties, leases and maintenance
@@ -66,3 +66,16 @@ export function toLeaseDetailTab(value: string): LeaseDetailTab {
 		? value
 		: "details";
 }
+
+/**
+ * The rent roll's `?month=YYYY-MM` (66.5 D-06, UI-02). Each pick is pushed
+ * onto history, so Back steps back through the months the owner viewed, and
+ * the page keeps its scroll. The raw text is read here: the page validates it
+ * against the owner's today and the earliest ledger month, drops anything
+ * malformed, future or before the floor with `history: "replace"`, and
+ * leaves no param for the current month.
+ */
+export const rentRollMonthParser = parseAsString.withOptions({
+	history: "push",
+	scroll: false,
+});

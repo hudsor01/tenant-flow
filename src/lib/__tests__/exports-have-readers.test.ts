@@ -286,6 +286,18 @@ const TEST_SEAMS: readonly Seam[] = [
 		why: RENT_ROLL_PAGE,
 	},
 	{
+		file: "src/components/rent-roll/month-picker.tsx",
+		name: "MonthPicker",
+		reader: "src/components/rent-roll/__tests__/month-picker.test.tsx",
+		why: RENT_ROLL_PAGE,
+	},
+	{
+		file: "src/lib/routes/page-tab-param.ts",
+		name: "rentRollMonthParser",
+		reader: "src/lib/__tests__/page-tab-param.test.ts",
+		why: RENT_ROLL_PAGE,
+	},
+	{
 		file: "src/hooks/use-mobile.ts",
 		name: "MOBILE_MEDIA_QUERY",
 		reader: "src/components/shell/__tests__/app-shell-sections.test.tsx",

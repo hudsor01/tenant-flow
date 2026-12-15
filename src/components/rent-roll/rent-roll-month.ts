@@ -18,10 +18,40 @@ function monthIndex(month: string): number | null {
 	return Number(match[1]) * 12 + monthOfYear - 1;
 }
 
+function monthFromIndex(index: number): string {
+	const year = Math.floor(index / 12);
+	const monthOfYear = (index % 12) + 1;
+	return `${String(year).padStart(4, "0")}-${String(monthOfYear).padStart(2, "0")}`;
+}
+
 /** "December 2026" for `2026-12`; text that is no month stays as it is. */
 export function rentRollMonthLabel(month: string): string {
 	const first = parseLocalYmd(`${month}-01`);
 	return first ? format(first, "MMMM yyyy") : month;
+}
+
+/** `month` moved by `delta` months: `2026-01` back one is `2025-12`. */
+export function shiftRentRollMonth(month: string, delta: number): string {
+	const index = monthIndex(month);
+	return index === null ? month : monthFromIndex(index + delta);
+}
+
+/**
+ * Every month the picker offers, newest first: the owner's current month back
+ * to the earliest ledger month. Only the current month when nothing is tracked
+ * (`earliest` null) or the floor is not before it.
+ */
+export function rentRollMonthOptions(
+	current: string,
+	earliest: string | null,
+): string[] {
+	const top = monthIndex(current);
+	if (top === null) return [current];
+	const floor = earliest === null ? null : monthIndex(earliest);
+	const bottom = floor === null || floor > top ? top : floor;
+	return Array.from({ length: top - bottom + 1 }, (_, offset) =>
+		monthFromIndex(top - offset),
+	);
 }
 
 /** The month's last day, `YYYY-MM-DD` (day 0 of the next month, local). */

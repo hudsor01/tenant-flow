@@ -7,6 +7,7 @@ import {
 	expensesTabParser,
 	leaseDetailTabParser,
 	pageTabParser,
+	rentRollMonthParser,
 	toExpensesTab,
 	toLeaseDetailTab,
 	toPageTab,
@@ -79,5 +80,18 @@ describe("leaseDetailTabParser (66.5 D-10a)", () => {
 		expect(toLeaseDetailTab("terms")).toBe("terms");
 		expect(toLeaseDetailTab("details")).toBe("details");
 		expect(toLeaseDetailTab("x")).toBe("details");
+	});
+});
+
+describe("rentRollMonthParser (66.5 D-06, UI-02)", () => {
+	it("pushes each month pick onto history, keeping the scroll position", () => {
+		expect(rentRollMonthParser.history).toBe("push");
+		expect(rentRollMonthParser.scroll).toBe(false);
+		expect(rentRollMonthParser.shallow).not.toBe(false);
+	});
+
+	it("reads the raw text: the page validates the month (UI-02)", () => {
+		expect(rentRollMonthParser.parse("2026-11")).toBe("2026-11");
+		expect(rentRollMonthParser.serialize("2026-11")).toBe("2026-11");
 	});
 });
