@@ -350,11 +350,10 @@ function SubtotalRow({
 	virtualRow: VirtualItem;
 }) {
 	const { subtotal } = property;
+	// No top border of its own: the body's divide-y already rules the line
+	// above it, and a second 1px under that read as a 2px rule (66.5-24).
 	return (
-		<tr
-			{...rowProps(virtualRow)}
-			className={cn(VIRTUAL_ROW_CLASS, "border-t border-border")}
-		>
+		<tr {...rowProps(virtualRow)} className={VIRTUAL_ROW_CLASS}>
 			<td className={cn(RENT_ROLL_COLUMN_CLASS.unit, "py-0")} role="cell">
 				<div className="min-w-0 flex-1">
 					<div className="truncate text-sm font-medium text-foreground">
