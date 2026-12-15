@@ -5,7 +5,7 @@ milestone_name: Claims Integrity + Canonical Feature Expansion
 status: executing
 last_updated: "2026-12-14T22:21:43.400Z"
 last_activity: 2026-12-14 -- Phase 66.5 execution started
-stopped_at: "Phase 66.5 plan 14 Task 2 (blocking owner checkpoint): plans 01-13 done; production pre-checks clean (no drift, names free). Awaiting owner \"apply\" for the four migrations 20261214120000-120300."
+stopped_at: "Phase 66.5 plans 01-14 done; the four migrations are live in production (20261215015149-015340), types regenerated. Next: wave 7 (plans 15-17)."
 progress:
   total_phases: 22
   completed_phases: 12
@@ -70,7 +70,7 @@ See: .planning/PROJECT.md
 ## Current Position
 
 Phase: 66.5 (rent-roll-and-late-rent-alerts) — EXECUTING
-Plan: 14 of 26
+Plan: 15 of 26
 Status: Executing Phase 66.5
 
 Phase 66.2 (history, merged 2026-11-09 as #1057):
