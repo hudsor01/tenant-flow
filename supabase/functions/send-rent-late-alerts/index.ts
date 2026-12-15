@@ -1,0 +1,402 @@
+// Supabase Edge Function: send-rent-late-alerts
+//
+// The email half of the late-rent alert (ROLL-02, D-13, D-14, D-24). The SQL
+// queue (queue_rent_late_alerts, 06:20 UTC) inserts one rent_late_alerts row
+// per charge that went late and writes the in-app alert in the same
+// transaction, so the in-app alert never waits on this function. pg_cron calls
+// this drain at 06:45 UTC through invoke_send_rent_late_alerts(); it claims
+// pending rows and emails the owner once per charge.
+//
+// Machine-invoked (verify_jwt=false): the caller is authenticated by a
+// constant-time compare of the whole Authorization header against
+// `Bearer ${RENT_LATE_INVOKE_SECRET}` (mirrored into
+// app_config.rent_late.drain_secret). While
+// app_config.rent_late_delivery_enabled != 'true' the cron call returns
+// 200 skipped and claims nothing, so deploying it sends nothing.
+//
+// The single-send verification seam: a secret-holding caller may POST
+// `{ "charge_id": "<uuid>" }`. That one charge is claimed alone, skipping only
+// the flag; the owner email gate, the claim's expiry rules and the idempotency
+// key all still apply. It exists for the one verified send before the flag is
+// turned on (plan 26).
+//
+// Per claimed row: the shared owner email gate (_shared/owner-email-gate.ts,
+// category "rent_late": Growth/Max active or trialing, both suppression
+// layers, notification_settings email and rent_late) decides; a refusal
+// stamps 'suppressed'. Otherwise one email goes out with Resend
+// Idempotency-Key `rent-late-<charge_id>` and the row is stamped 'sent' or
+// 'failed'. Every stamp is conditioned on the row still being 'claimed'. A
+// row that throws, or that comes back malformed, is left 'claimed' for the
+// claim's 1-hour reclaim.
+
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { getJsonHeaders, handleCorsOptions } from "../_shared/cors.ts";
+import {
+	emailButton,
+	emailHeading,
+	emailNote,
+	emailText,
+	wrapEmailLayout,
+} from "../_shared/email-layout.ts";
+import { validateEnv } from "../_shared/env.ts";
+import {
+	captureWebhookError,
+	errorResponse,
+	logEvent,
+} from "../_shared/errors.ts";
+import { escapeHtml } from "../_shared/escape-html.ts";
+import { shouldEmailOwner } from "../_shared/owner-email-gate.ts";
+import { formatReportCell } from "../_shared/report-format.ts";
+import { sendEmail } from "../_shared/resend.ts";
+import { createAdminClient } from "../_shared/supabase-client.ts";
+import { timingSafeEqualStr } from "../_shared/timing-safe.ts";
+
+/** A claim_rent_late_alerts row, narrowed to the fields the drain uses. */
+interface ClaimedAlert {
+	charge_id: string;
+	lease_id: string;
+	owner_user_id: string;
+	owner_email: string;
+	subscription_status: string | null;
+	subscription_plan: string | null;
+	tenant_name: string | null;
+	property_name: string | null;
+	unit_label: string;
+	amount: number;
+	due_date: string;
+	grace_days: number;
+}
+
+/** Dependency seam so the Deno test can inject a fake SupabaseClient. */
+export interface DrainDeps {
+	createClient?: (url: string, key: string) => SupabaseClient;
+}
+
+const UUID_RE =
+	/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const YMD_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+const MONTHS = [
+	"January",
+	"February",
+	"March",
+	"April",
+	"May",
+	"June",
+	"July",
+	"August",
+	"September",
+	"October",
+	"November",
+	"December",
+] as const;
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+	return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function optionalText(value: unknown): string | null {
+	return typeof value === "string" && value.trim() !== "" ? value : null;
+}
+
+/** PostgREST sends numeric as a JSON number; accept a numeric string too. */
+function toFiniteNumber(value: unknown): number | null {
+	const n =
+		typeof value === "number"
+			? value
+			: typeof value === "string" && value.trim() !== ""
+				? Number(value)
+				: Number.NaN;
+	return Number.isFinite(n) ? n : null;
+}
+
+/** Narrow one claim row; null when a field the email needs is missing. */
+function toClaimedAlert(value: unknown): ClaimedAlert | null {
+	if (!isRecord(value)) return null;
+	const {
+		charge_id,
+		lease_id,
+		owner_user_id,
+		owner_email,
+		unit_label,
+		due_date,
+	} = value;
+	const amount = toFiniteNumber(value.amount);
+	const grace = toFiniteNumber(value.grace_days);
+	if (
+		typeof charge_id !== "string" ||
+		!UUID_RE.test(charge_id) ||
+		typeof lease_id !== "string" ||
+		!UUID_RE.test(lease_id) ||
+		typeof owner_user_id !== "string" ||
+		owner_user_id === "" ||
+		typeof owner_email !== "string" ||
+		owner_email.trim() === "" ||
+		typeof unit_label !== "string" ||
+		unit_label.trim() === "" ||
+		typeof due_date !== "string" ||
+		!YMD_RE.test(due_date) ||
+		amount === null
+	) {
+		return null;
+	}
+	return {
+		charge_id,
+		lease_id,
+		owner_user_id,
+		owner_email,
+		subscription_status: optionalText(value.subscription_status),
+		subscription_plan: optionalText(value.subscription_plan),
+		tenant_name: optionalText(value.tenant_name),
+		property_name: optionalText(value.property_name),
+		unit_label,
+		amount,
+		due_date,
+		grace_days: grace !== null && grace > 0 ? Math.trunc(grace) : 0,
+	};
+}
+
+/** A date-only column as "December 10, 2026", read from its own digits (no
+ *  Date parsing, so no runtime time zone can shift the day). */
+function formatDueDate(ymd: string): string {
+	const match = YMD_RE.exec(ymd);
+	const month = match ? MONTHS[Number(match[2]) - 1] : undefined;
+	if (!match || !month) return ymd;
+	return `${month} ${Number(match[3])}, ${match[1]}`;
+}
+
+/** "Elm Court, Unit 4B", or the unit label alone when the property has no name. */
+function placeLabel(alert: ClaimedAlert): string {
+	return alert.property_name
+		? `${alert.property_name}, ${alert.unit_label}`
+		: alert.unit_label;
+}
+
+/** The owner email (UI-SPEC S9). Every value is escaped on its way in. */
+function buildLateRentEmail(alert: ClaimedAlert, ctaUrl: string): string {
+	const amount = formatReportCell(alert.amount, "money");
+	const due = formatDueDate(alert.due_date);
+	const tenant = alert.tenant_name ? ` for ${alert.tenant_name}` : "";
+	const state =
+		alert.grace_days > 0
+			? `is past its ${alert.grace_days}-day grace period`
+			: "is past due";
+	const sentence = `Rent of ${amount} due ${due}${tenant} at ${placeLabel(alert)} ${state} and has not been paid in full.`;
+	const body = [
+		emailHeading("Rent is late"),
+		emailText(escapeHtml(sentence)),
+		emailButton(ctaUrl, "Open the ledger"),
+		emailText(
+			escapeHtml(
+				"From the ledger you can record a payment or send your tenant a late rent notice.",
+			),
+		),
+		emailNote(
+			escapeHtml(
+				"You get this email because Late Rent emails are on in Settings > Notifications. Turning them off there keeps the in-app alert.",
+			),
+		),
+	].join("\n");
+	return wrapEmailLayout(body, { preheader: sentence, title: "Rent is late" });
+}
+
+/** The verification seam's charge id, or null for the cron path. The body is
+ *  never echoed back. */
+async function singleChargeId(req: Request): Promise<string | null> {
+	let text: string;
+	try {
+		text = await req.text();
+	} catch {
+		return null;
+	}
+	if (text.trim() === "") return null;
+	let parsed: unknown;
+	try {
+		parsed = JSON.parse(text);
+	} catch {
+		return null;
+	}
+	if (!isRecord(parsed)) return null;
+	const chargeId = parsed.charge_id;
+	return typeof chargeId === "string" && UUID_RE.test(chargeId)
+		? chargeId
+		: null;
+}
+
+function isFlagRow(value: unknown): value is { value: string } {
+	return isRecord(value) && typeof value.value === "string";
+}
+
+/** Stamp a terminal outcome, only while this run still holds the claim. */
+async function stamp(
+	supabase: SupabaseClient,
+	chargeId: string,
+	payload: Record<string, string>,
+): Promise<void> {
+	const { error } = await supabase
+		.from("rent_late_alerts")
+		.update(payload)
+		.eq("charge_id", chargeId)
+		.eq("delivery_status", "claimed");
+	if (error) {
+		captureWebhookError(error, {
+			action: "rent_late_stamp",
+			charge_id: chargeId,
+			delivery_status: payload.delivery_status,
+		});
+	}
+}
+
+/** Core request handler. Exported so the Deno test can drive it with a fake
+ *  Request and an injected client, without binding a listener. */
+export async function handleRequest(
+	req: Request,
+	deps: DrainDeps = {},
+): Promise<Response> {
+	const optionsResponse = handleCorsOptions(req);
+	if (optionsResponse) return optionsResponse;
+
+	try {
+		const env = validateEnv({
+			required: [
+				"SUPABASE_URL",
+				"SUPABASE_SERVICE_ROLE_KEY",
+				"NEXT_PUBLIC_APP_URL",
+				"RESEND_API_KEY",
+				"RENT_LATE_INVOKE_SECRET",
+			],
+		});
+
+		// 1. Machine-caller auth, first after env: constant-time compare of the
+		//    whole Authorization header.
+		const authHeader = req.headers.get("Authorization") ?? "";
+		const expected = `Bearer ${env["RENT_LATE_INVOKE_SECRET"]}`;
+		if (!timingSafeEqualStr(authHeader, expected)) {
+			return new Response(JSON.stringify({ error: "unauthorized" }), {
+				status: 401,
+				headers: getJsonHeaders(req),
+			});
+		}
+
+		const appUrl = env["NEXT_PUBLIC_APP_URL"].replace(/\/$/, "");
+		const makeClient = deps.createClient ?? createAdminClient;
+		const supabase = makeClient(
+			env["SUPABASE_URL"],
+			env["SUPABASE_SERVICE_ROLE_KEY"],
+		);
+
+		// 2. The delivery flag gates the cron path. Only the secret-holding
+		//    caller naming one charge skips it, and that charge still passes
+		//    every gate below. A flag read error reads as "off".
+		const chargeId = await singleChargeId(req);
+		if (chargeId === null) {
+			const { data: flag } = await supabase
+				.from("app_config")
+				.select("value")
+				.eq("key", "rent_late_delivery_enabled")
+				.maybeSingle();
+			if (!isFlagRow(flag) || flag.value !== "true") {
+				return new Response(JSON.stringify({ ok: true, skipped: true }), {
+					status: 200,
+					headers: getJsonHeaders(req),
+				});
+			}
+		}
+
+		// 3. Claim. The RPC expires rows that are no longer late or are past the
+		//    3-day window, then claims pending (or 1-hour-stale claimed) rows
+		//    FOR UPDATE SKIP LOCKED, so overlapping runs never share a row.
+		const { data: claimed, error: claimError } = await supabase.rpc(
+			"claim_rent_late_alerts",
+			chargeId === null
+				? { p_limit: 100 }
+				: { p_limit: 1, p_charge_id: chargeId },
+		);
+		if (claimError) {
+			return errorResponse(req, 500, claimError, { action: "claim" });
+		}
+		const rows: unknown[] = Array.isArray(claimed) ? claimed : [];
+
+		let sent = 0;
+		for (const raw of rows) {
+			const alert = toClaimedAlert(raw);
+			if (!alert) {
+				// Left 'claimed': the claim reclaims it after an hour and expires it
+				// after the 3-day window.
+				captureWebhookError(new Error("malformed rent_late_alerts claim row"), {
+					action: "rent_late_claim_row",
+				});
+				continue;
+			}
+			// Per-row try/catch: one bad row never aborts the batch, and a row
+			// that throws stays 'claimed' for the 1-hour reclaim.
+			try {
+				const owner = {
+					id: alert.owner_user_id,
+					email: alert.owner_email,
+					subscription_status: alert.subscription_status,
+					subscription_plan: alert.subscription_plan,
+				};
+				// The gate fails closed: a lookup error inside it reads as a refusal.
+				const emailAllowed = await shouldEmailOwner(supabase, owner, "rent_late");
+				if (!emailAllowed) {
+					await stamp(supabase, alert.charge_id, {
+						delivery_status: "suppressed",
+					});
+					continue;
+				}
+
+				// At-least-once residual (accepted, as in send-lease-reminders): a
+				// crash between Resend accepting and the stamp leaves the row
+				// 'claimed'; the reclaim re-sends with the same Idempotency-Key, which
+				// Resend collapses inside its 24-hour window.
+				const result = await sendEmail({
+					to: [alert.owner_email],
+					subject: `Rent is late: ${placeLabel(alert)}`,
+					html: buildLateRentEmail(
+						alert,
+						`${appUrl}/leases/${alert.lease_id}?tab=ledger`,
+					),
+					tags: [{ name: "type", value: "rent_late" }],
+					idempotencyKey: `rent-late-${alert.charge_id}`,
+				});
+
+				if (result.success) {
+					await stamp(supabase, alert.charge_id, {
+						delivery_status: "sent",
+						emailed_at: new Date().toISOString(),
+						resend_message_id: result.id,
+					});
+					sent++;
+				} else {
+					// send-lease-reminders' rule: a failed send is terminal (no retry
+					// cap, no return to pending). sendEmail already captured the cause.
+					await stamp(supabase, alert.charge_id, { delivery_status: "failed" });
+				}
+			} catch (rowErr) {
+				captureWebhookError(rowErr, {
+					action: "rent_late_drain_row",
+					charge_id: alert.charge_id,
+				});
+			}
+		}
+
+		logEvent("send-rent-late-alerts drain complete", {
+			processed: rows.length,
+			sent,
+			single_charge: chargeId !== null,
+		});
+		return new Response(
+			JSON.stringify({ ok: true, processed: rows.length, sent }),
+			{ status: 200, headers: getJsonHeaders(req) },
+		);
+	} catch (err) {
+		return errorResponse(req, 500, err, { fn: "send-rent-late-alerts" });
+	}
+}
+
+// The unit test sets DENO_TEST_NO_SERVE=1 and imports this module to drive
+// handleRequest() directly; in production the variable is never set.
+if (!Deno.env.get("DENO_TEST_NO_SERVE")) {
+	Deno.serve((req: Request) => handleRequest(req));
+}
