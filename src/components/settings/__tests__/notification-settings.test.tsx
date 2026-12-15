@@ -19,7 +19,7 @@ vi.mock("#hooks/api/use-owner-notification-settings", () => ({
 // The OwnerNotificationSettings type still carries sms/push/inApp (the DB
 // columns stay — orchestrator scope decision #3), so the fixture keeps setting
 // them. No assertion below reads or writes them: the honest preference surface
-// is email + the three categories only.
+// is email + the four categories only.
 function makeSettings(
 	overrides: Partial<Omit<OwnerNotificationSettings, "categories">> & {
 		categories?: Partial<OwnerNotificationSettings["categories"]>;
@@ -68,7 +68,12 @@ describe("NotificationSettings — Enable All (FORMFIX-07)", () => {
 		expect(mockMutate).toHaveBeenCalledTimes(1);
 		expect(mockMutate).toHaveBeenCalledWith({
 			email: true,
-			categories: { maintenance: true, leases: true, general: true },
+			categories: {
+				maintenance: true,
+				leases: true,
+				rentLate: true,
+				general: true,
+			},
 		});
 	});
 
@@ -85,6 +90,44 @@ describe("NotificationSettings — Enable All (FORMFIX-07)", () => {
 		expect(
 			screen.getByRole("switch", { name: /enable all notifications/i }),
 		).not.toBeChecked();
+	});
+
+	it("reads checked=false when only Late Rent is off", () => {
+		mockUseSettings.mockReturnValue({
+			data: makeSettings({ categories: { rentLate: false } }),
+			isLoading: false,
+		});
+
+		render(<NotificationSettings />);
+
+		expect(
+			screen.getByRole("switch", { name: /enable all notifications/i }),
+		).not.toBeChecked();
+	});
+
+	it("turns Late Rent on with the rest when only Late Rent was off", async () => {
+		const user = userEvent.setup();
+		mockUseSettings.mockReturnValue({
+			data: makeSettings({ categories: { rentLate: false } }),
+			isLoading: false,
+		});
+
+		render(<NotificationSettings />);
+
+		await user.click(
+			screen.getByRole("switch", { name: /enable all notifications/i }),
+		);
+
+		expect(mockMutate).toHaveBeenCalledTimes(1);
+		expect(mockMutate).toHaveBeenCalledWith({
+			email: true,
+			categories: {
+				maintenance: true,
+				leases: true,
+				rentLate: true,
+				general: true,
+			},
+		});
 	});
 
 	it("reads checked=true only when email and all categories are on", () => {
@@ -119,7 +162,12 @@ describe("NotificationSettings — Enable All (FORMFIX-07)", () => {
 		expect(mockMutate).toHaveBeenCalledTimes(1);
 		expect(mockMutate).toHaveBeenCalledWith({
 			email: false,
-			categories: { maintenance: false, leases: false, general: false },
+			categories: {
+				maintenance: false,
+				leases: false,
+				rentLate: false,
+				general: false,
+			},
 		});
 	});
 });
@@ -153,6 +201,9 @@ describe("NotificationSettings — accessible switch names (C4/a11y)", () => {
 			screen.getByRole("switch", { name: "Lease Updates" }),
 		).toBeInTheDocument();
 		expect(
+			screen.getByRole("switch", { name: "Late Rent" }),
+		).toBeInTheDocument();
+		expect(
 			screen.getByRole("switch", { name: "General Notifications" }),
 		).toBeInTheDocument();
 	});
@@ -175,6 +226,7 @@ describe("NotificationSettings — channel honesty (HONEST-01/02)", () => {
 		expect(screen.getByText("Email Notifications")).toBeInTheDocument();
 		expect(screen.getByText("Maintenance Requests")).toBeInTheDocument();
 		expect(screen.getByText("Lease Updates")).toBeInTheDocument();
+		expect(screen.getByText("Late Rent")).toBeInTheDocument();
 		expect(screen.getByText("General Notifications")).toBeInTheDocument();
 
 		// Dishonest channels gone — no delivery infra (SMS/push) and in-app is
@@ -183,5 +235,79 @@ describe("NotificationSettings — channel honesty (HONEST-01/02)", () => {
 		expect(screen.queryByText("Push Notifications")).toBeNull();
 		expect(screen.queryByText(/Browser push/i)).toBeNull();
 		expect(screen.queryByText("In-App Notifications")).toBeNull();
+	});
+});
+
+describe("NotificationSettings — Late Rent (66.5 UI-24, D-14)", () => {
+	const DESCRIPTION =
+		"Email when rent passes its grace period unpaid (Growth and Max plans). The in-app alert always appears.";
+
+	beforeEach(() => {
+		vi.clearAllMocks();
+	});
+
+	it("renders the Late Rent switch right after Lease Updates, with its description", () => {
+		mockUseSettings.mockReturnValue({
+			data: makeSettings({}),
+			isLoading: false,
+		});
+
+		render(<NotificationSettings />);
+
+		const names = screen
+			.getAllByRole("switch")
+			.map((element) => element.getAttribute("id"));
+		const leasesIndex = names.indexOf("notify-leases");
+		expect(leasesIndex).toBeGreaterThanOrEqual(0);
+		expect(names[leasesIndex + 1]).toBe("notify-rent-late");
+
+		const lateRent = screen.getByRole("switch", { name: "Late Rent" });
+		expect(lateRent).toHaveAttribute("id", "notify-rent-late");
+		expect(screen.getByText(DESCRIPTION)).toBeInTheDocument();
+	});
+
+	it("writes only rentLate when toggled off, never the leases category", async () => {
+		const user = userEvent.setup();
+		mockUseSettings.mockReturnValue({
+			data: makeSettings({}),
+			isLoading: false,
+		});
+
+		render(<NotificationSettings />);
+
+		const lateRent = screen.getByRole("switch", { name: "Late Rent" });
+		expect(lateRent).toBeChecked();
+
+		await user.click(lateRent);
+
+		expect(mockMutate).toHaveBeenCalledTimes(1);
+		expect(mockMutate).toHaveBeenCalledWith({
+			categories: { rentLate: false },
+		});
+		for (const [payload] of mockMutate.mock.calls) {
+			expect(payload.categories).not.toHaveProperty("leases");
+		}
+	});
+
+	it("reads its own column: Lease Updates off leaves Late Rent on", () => {
+		mockUseSettings.mockReturnValue({
+			data: makeSettings({ categories: { leases: false } }),
+			isLoading: false,
+		});
+
+		render(<NotificationSettings />);
+
+		expect(
+			screen.getByRole("switch", { name: "Lease Updates" }),
+		).not.toBeChecked();
+		expect(screen.getByRole("switch", { name: "Late Rent" })).toBeChecked();
+	});
+
+	it("renders checked when the owner has no settings yet (default on)", () => {
+		mockUseSettings.mockReturnValue({ data: undefined, isLoading: false });
+
+		render(<NotificationSettings />);
+
+		expect(screen.getByRole("switch", { name: "Late Rent" })).toBeChecked();
 	});
 });

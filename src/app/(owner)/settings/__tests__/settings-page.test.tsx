@@ -125,6 +125,7 @@ vi.mock("#hooks/api/use-owner-notification-settings", () => ({
 			categories: {
 				maintenance: true,
 				leases: true,
+				rentLate: true,
 				general: true,
 			},
 		},
