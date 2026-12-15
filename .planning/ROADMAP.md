@@ -473,8 +473,8 @@ Plans:
 - [x] 66.5-15-PLAN.md — Production RLS/integration tests for the roll, receipts fix, alerts and notices
 - [x] 66.5-16-PLAN.md — Rent roll data layer: keys, zod mapper, ledger and lease invalidation
 - [x] 66.5-17-PLAN.md — Late Rent email toggle in Settings > Notifications
-- [ ] 66.5-18-PLAN.md — Rent roll status, virtualized grouped table, CSV and PDF exports, URL month picker
-- [ ] 66.5-19-PLAN.md — /rent-roll page, private route, breadcrumb and reflow pins in the same commit
+- [x] 66.5-18-PLAN.md — Rent roll status, virtualized grouped table, CSV and PDF exports, URL month picker
+- [x] 66.5-19-PLAN.md — /rent-roll page, private route, breadcrumb and reflow pins in the same commit
 - [ ] 66.5-20-PLAN.md — Sidebar, command palette and Reports hub entries; owner-axe e2e smoke
 - [ ] 66.5-21-PLAN.md — Tenant notice data layer and LateNoticeDialog (download, save, save and email)
 - [ ] 66.5-22-PLAN.md — Late notice from the ledger tab and late rent roll rows
@@ -609,7 +609,7 @@ Phases execute in this order: 52 → 53 → 54 → 55 → 56 → 65 → 66 → 6
 | 66.3 | 12/12 | Complete | 2026-12-01 |
 | 66.3.1 | 13/13 | Complete | 2026-12-03 |
 | 66.4 | 21/22 | In progress | - |
-| 66.5 | 17/26 | In progress | - |
+| 66.5 | 19/26 | In progress | - |
 | 66.6 | 0/TBD | Not started | - |
 | 66.7 | 0/TBD | Not started | - |
 | 67 | 0/TBD | Not started | - |
