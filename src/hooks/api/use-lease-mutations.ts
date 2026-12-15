@@ -2,6 +2,9 @@
  * Lease Mutation Hooks
  * TanStack Query mutation hooks for lease management
  *
+ * Every mutation here can change which leases, tenants, rents or dates the
+ * monthly rent roll shows, so each invalidates `rentRollKeys.all`.
+ *
  * Split from use-lease.ts for the 300-line file size rule.
  * Query hooks remain in use-lease.ts.
  *
@@ -16,6 +19,7 @@ import type { Lease } from "#types/core";
 import { leaseQueries } from "./query-keys/lease-keys";
 import { leaseMutations } from "./query-keys/lease-mutation-options";
 import { ownerDashboardKeys } from "./query-keys/owner-dashboard-keys";
+import { rentRollKeys } from "./query-keys/rent-roll-keys";
 import { tenantQueries } from "./query-keys/tenant-keys";
 import { unitQueries } from "./query-keys/unit-keys";
 
@@ -34,6 +38,7 @@ export function useCreateLeaseMutation() {
 				tenantQueries.lists(),
 				unitQueries.all(),
 				ownerDashboardKeys.all,
+				rentRollKeys.all,
 			],
 			successMessage: "Lease created successfully",
 			errorContext: "Create lease",
@@ -61,6 +66,7 @@ export function useMarkSignedOnPaperMutation() {
 				tenantQueries.lists(),
 				unitQueries.all(),
 				ownerDashboardKeys.all,
+				rentRollKeys.all,
 			],
 			// No success toast: the dialog states the result and offers the
 			// signed-copy upload in its place. A lease no longer a draft fails
@@ -91,6 +97,7 @@ export function useUpdateLeaseMutation() {
 					tenantQueries.lists(),
 					unitQueries.all(),
 					ownerDashboardKeys.all,
+					rentRollKeys.all,
 				],
 				successMessage: "Lease updated successfully",
 				errorContext: "Update lease",
@@ -114,6 +121,7 @@ export function useDeleteLeaseMutation() {
 				leaseQueries.all(),
 				tenantQueries.lists(),
 				ownerDashboardKeys.all,
+				rentRollKeys.all,
 			],
 			removeDetail: (_data, id) => [leaseQueries.detail(id).queryKey],
 			successMessage: "Lease deleted",

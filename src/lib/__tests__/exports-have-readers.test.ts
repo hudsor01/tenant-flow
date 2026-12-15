@@ -253,6 +253,12 @@ const TEST_SEAMS: readonly Seam[] = [
 		why: "shadcn's Sheet API, kept whole in the vendored file: the app opens its sheets from state since mobile-nav.tsx, its one caller, went (66.2-26)",
 	},
 	{
+		file: "src/hooks/api/query-keys/rent-roll-keys.ts",
+		name: "rentRollQueries",
+		reader: "src/hooks/api/query-keys/__tests__/rent-roll-keys.test.ts",
+		why: "the rent roll query leaf, read by the /rent-roll page from plan 19, which deletes this entry",
+	},
+	{
 		file: "src/hooks/use-mobile.ts",
 		name: "MOBILE_MEDIA_QUERY",
 		reader: "src/components/shell/__tests__/app-shell-sections.test.tsx",

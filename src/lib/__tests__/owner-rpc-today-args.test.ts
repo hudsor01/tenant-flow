@@ -46,6 +46,7 @@ const OWNER_DAY_RPCS = [
 	"get_property_performance_analytics",
 	"get_collection_rate",
 	"get_lease_ledger_summary",
+	"get_rent_roll",
 	"reverse_charge",
 	"reverse_receipt",
 	"calculate_monthly_metrics",
@@ -248,9 +249,9 @@ describe("owner-day RPC calls pass p_today (V-2)", () => {
 		]),
 	);
 
-	it("lists the 16 owner-day RPCs", () => {
-		expect(OWNER_DAY_RPCS).toHaveLength(16);
-		expect(new Set(OWNER_DAY_RPCS).size).toBe(16);
+	it("lists the 17 owner-day RPCs", () => {
+		expect(OWNER_DAY_RPCS).toHaveLength(17);
+		expect(new Set(OWNER_DAY_RPCS).size).toBe(17);
 	});
 
 	it("flags each shape that omits p_today, and passes the ones that send it", () => {

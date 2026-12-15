@@ -42,6 +42,7 @@ import { leaseQueries } from "../query-keys/lease-keys";
 import { ownerDashboardKeys } from "../query-keys/owner-dashboard-keys";
 import { propertyQueries } from "../query-keys/property-keys";
 import { rentLedgerQueries } from "../query-keys/rent-ledger-keys";
+import { rentRollQueries } from "../query-keys/rent-roll-keys";
 import { reportAnalyticsQueries } from "../query-keys/report-analytics-keys";
 import { analyticsQueries } from "../use-analytics";
 import {
@@ -101,6 +102,7 @@ const LEDGER_FED: ReadonlyArray<readonly [string, readonly unknown[]]> = [
 		"property Performance card",
 		propertyQueries.performance("p1", "2026-12-01").queryKey,
 	],
+	["rent roll", rentRollQueries.month("2026-12", "2026-12-01").queryKey],
 ];
 
 /** A query no ledger write can change. */
@@ -205,7 +207,7 @@ describe("a rent-ledger write invalidates every ledger-fed query", () => {
 
 /** A ledger-backed RPC, or a fetcher built on one, named in source. */
 const LEDGER_READ =
-	/\b(?:get_billing_insights|get_collection_rate|get_financial_overview|get_property_performance_analytics|get_revenue_trends_optimized|get_lease_ledger(?:_summary)?|fetchRentReceivedInYear|fetchEveryPropertyPerformanceRow)\b/;
+	/\b(?:get_billing_insights|get_collection_rate|get_financial_overview|get_property_performance_analytics|get_revenue_trends_optimized|get_lease_ledger(?:_summary)?|get_rent_roll|fetchRentReceivedInYear|fetchEveryPropertyPerformanceRow)\b/;
 
 /**
  * The modules that read the ledger, with where their keys sit in the fan-out:
@@ -214,7 +216,8 @@ const LEDGER_READ =
  * `propertyQueries.performances()`; property-performance-mappers (read by the
  * report and analytics queries) and report-analytics-keys under
  * `reportKeys.all` and `analyticsQueries.all()`; rent-ledger-keys under
- * `rentLedgerKeys.forLease`; use-analytics under `analyticsQueries.all()`;
+ * `rentLedgerKeys.forLease`; rent-roll-keys under `rentRollKeys.all`;
+ * use-analytics under `analyticsQueries.all()`;
  * use-owner-dashboard-financial under `ownerDashboardKeys.all`.
  */
 const LEDGER_READERS = [
@@ -223,6 +226,7 @@ const LEDGER_READERS = [
 	"src/hooks/api/query-keys/property-keys.ts",
 	"src/hooks/api/query-keys/property-performance-mappers.ts",
 	"src/hooks/api/query-keys/rent-ledger-keys.ts",
+	"src/hooks/api/query-keys/rent-roll-keys.ts",
 	"src/hooks/api/query-keys/report-analytics-keys.ts",
 	"src/hooks/api/query-keys/report-keys.ts",
 	"src/hooks/api/use-analytics.ts",

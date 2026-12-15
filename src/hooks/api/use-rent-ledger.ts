@@ -20,7 +20,9 @@
  *     report's (fetchRentReceivedInYear, get_property_performance_analytics);
  *   - `analyticsQueries.all()`: the payment summary, the lease profitability,
  *     the financial page's Collected and the property performance page;
- *   - `propertyQueries.performances()`: each property's Performance card.
+ *   - `propertyQueries.performances()`: each property's Performance card;
+ *   - `rentRollKeys.all`: the monthly rent roll's figures and days late
+ *     (get_rent_roll), every month and day.
  *
  * APPEND-ONLY (D-06): nothing here does an optimistic edit or rollback. A ledger
  * write only ever APPENDS a row, and a correction appends an offsetting row, so
@@ -40,6 +42,7 @@ import {
 	rentLedgerQueries,
 } from "./query-keys/rent-ledger-keys";
 import { rentLedgerMutations } from "./query-keys/rent-ledger-mutation-options";
+import { rentRollKeys } from "./query-keys/rent-roll-keys";
 import { reportKeys } from "./query-keys/report-keys";
 import { analyticsQueries } from "./use-analytics";
 
@@ -52,6 +55,7 @@ function ledgerFanout(leaseId: string): ReadonlyArray<readonly unknown[]> {
 		reportKeys.all,
 		analyticsQueries.all(),
 		propertyQueries.performances(),
+		rentRollKeys.all,
 	];
 }
 
