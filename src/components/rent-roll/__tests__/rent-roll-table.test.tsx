@@ -17,7 +17,10 @@ import { RentRollTable } from "../rent-roll-table";
 import {
 	LATE_LEASE_ID,
 	MAPLE_COURT,
+	OAK_LEASE_ID,
+	OAK_ROW,
 	rentRollFixture,
+	trackedRow,
 	UNTRACKED_LEASE_ID,
 } from "./rent-roll-fixture";
 
@@ -84,6 +87,36 @@ describe("RentRollTable (UI-04)", () => {
 		expect(
 			Array.from({ length: 7 }, (_, index) => options.estimateSize(index)),
 		).toEqual([44, 64, 64, 64, 56, 44, 64]);
+	});
+
+	// The real virtualizer re-measures on a getItemKey change, never on an
+	// estimateSize change: without item keys, a same-length roll with another
+	// mix of kinds kept the previous roll's row heights.
+	it("keys rows by item, so a same-length roll with another mix re-measures", () => {
+		const { rerender } = render(<RentRollTable roll={rentRollFixture()} />);
+		const first = mocks.virtualizerOptions.mock.calls.at(-1)?.[0];
+		const reshaped = rentRollFixture({
+			properties: [
+				{ ...MAPLE_COURT, subtotal: OAK_ROW.subtotal },
+				{
+					...OAK_ROW,
+					rows: [trackedRow({ leaseId: OAK_LEASE_ID })],
+					subtotal: MAPLE_COURT.subtotal,
+				},
+			],
+		});
+		rerender(<RentRollTable roll={reshaped} />);
+		const second = mocks.virtualizerOptions.mock.calls.at(-1)?.[0];
+
+		expect(second.count).toBe(first.count);
+		expect(first.getItemKey(4)).toBe(`subtotal:${MAPLE_COURT.propertyId}`);
+		expect(second.getItemKey(4)).toBe(`property:${OAK_ROW.propertyId}`);
+		expect(second.getItemKey).not.toBe(first.getItemKey);
+		expect(
+			Array.from({ length: second.count }, (_, index) =>
+				second.estimateSize(index),
+			),
+		).toEqual([44, 64, 64, 64, 44, 64, 56]);
 	});
 
 	it("names the table's rows and its 8 columns", () => {

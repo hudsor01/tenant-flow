@@ -72,6 +72,13 @@ export function RentRollTable({ roll, onSendLateNotice }: RentRollTableProps) {
 		getScrollElement: () => tableScrollRef.current,
 		estimateSize: (index) =>
 			RENT_ROLL_ITEM_HEIGHT[items[index]?.kind ?? "lease"],
+		// The virtualizer re-measures when getItemKey changes, never when only
+		// estimateSize does: keying by item (a new function per roll) makes a
+		// roll of the same length but another mix of kinds take its own heights.
+		getItemKey: (index) => {
+			const item = items[index];
+			return item ? itemKey(item) : index;
+		},
 		overscan: 5,
 	});
 

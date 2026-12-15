@@ -377,11 +377,12 @@ export default function RentRollPage() {
 								/>
 							) : null}
 						</h2>
-						{/* A live region: a month change announces its counts once
-						    that month's own result is in. */}
+						{/* A live region: it names the month, so a month change is
+						    announced once that month's own result is in (the counts
+						    alone are the same every month). */}
 						<p role="status" className="mb-0 text-sm text-muted-foreground">
 							{hasUnits
-								? `${formatCount(shown.totals.units, "unit")} across ${formatCount(shown.totals.properties, "property", "properties")}`
+								? `${shownMonthLabel}: ${formatCount(shown.totals.units, "unit")} across ${formatCount(shown.totals.properties, "property", "properties")}`
 								: ""}
 						</p>
 					</CardHeader>

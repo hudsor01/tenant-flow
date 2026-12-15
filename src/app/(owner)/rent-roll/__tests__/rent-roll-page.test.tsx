@@ -302,7 +302,7 @@ describe("/rent-roll with no ?month=", () => {
 			screen.getByRole("heading", { level: 2, name: "December 2026" }),
 		).toBeInTheDocument();
 		expect(screen.getByRole("status")).toHaveTextContent(
-			"4 units across 2 properties",
+			"December 2026: 4 units across 2 properties",
 		);
 		expect(
 			screen.getByRole("link", { name: "Unit 1, Ana Diaz, open ledger" }),
@@ -495,6 +495,7 @@ describe("?month= (D-06, UI-02, UI-03)", () => {
 		expect(
 			screen.getByRole("heading", { level: 2, name: "November 2026" }),
 		).toBeInTheDocument();
+		expect(screen.getByRole("status")).toHaveTextContent(/^November 2026: /);
 		expect(
 			screen.getByRole("link", { name: "Unit 1, Ana Diaz, open ledger" }),
 		).toBeInTheDocument();
@@ -516,6 +517,9 @@ describe("?month= (D-06, UI-02, UI-03)", () => {
 		expect(
 			await screen.findByRole("heading", { level: 2, name: "October 2026" }),
 		).toBeInTheDocument();
+		// The live region's text changes with the month, so it is announced
+		// even though the unit and property counts are the same.
+		expect(screen.getByRole("status")).toHaveTextContent(/^October 2026: /);
 		expect(exportButton("Export CSV")).not.toHaveAttribute("aria-disabled");
 	});
 });
