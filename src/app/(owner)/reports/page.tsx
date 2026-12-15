@@ -1,5 +1,5 @@
 /**
- * The `/reports` hub index — a summary strip over a directory of 7 destinations
+ * The `/reports` hub index — a summary strip over a directory of 8 destinations
  * in 2 labelled groups (D-30, D-31).
  *
  * SERVER COMPONENT. No `"use client"`, no hooks, no `dynamic()` import. The one

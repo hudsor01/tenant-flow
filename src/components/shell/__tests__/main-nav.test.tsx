@@ -91,6 +91,7 @@ const CORE = [
 	["Properties", "/properties"],
 	["Tenants", "/tenants"],
 	["Leases", "/leases"],
+	["Rent Roll", "/rent-roll"],
 	["Applications", "/applications"],
 	["Maintenance", "/maintenance"],
 	["Expenses", "/expenses"],
@@ -127,7 +128,7 @@ describe("MainNav", () => {
 	});
 
 	describe("core navigation items", () => {
-		it("renders the eight core links in order with their hrefs", () => {
+		it("renders the nine core links in order with their hrefs", () => {
 			render(<NavHarness />);
 
 			const coreList = getList('ul[data-slot="sidebar-menu"]', 0);
@@ -157,6 +158,28 @@ describe("MainNav", () => {
 			expect(screen.getByRole("link", { name: /^expenses$/i })).toHaveAttribute(
 				"href",
 				"/expenses",
+			);
+		});
+
+		// Phase 66.5 (D-07, S4, UI-14): Rent Roll is a daily task, so it is a flat
+		// core link right after Leases, and the sidebar holds exactly one link by
+		// that name even with both sections open (the Reports children are
+		// unchanged; the hub tile lives on /reports, not in the sidebar).
+		it("renders Rent Roll as the one flat Rent Roll link, right after Leases", async () => {
+			const user = userEvent.setup();
+			render(<NavHarness />);
+			await openAllSections(user);
+
+			expect(
+				screen.queryByRole("button", { name: /rent roll/i }),
+			).not.toBeInTheDocument();
+			const nav = screen.getByRole("navigation", { name: "Main" });
+			const links = within(nav).getAllByRole("link", { name: /rent roll/i });
+			expect(links).toHaveLength(1);
+			expect(links[0]).toHaveAttribute("href", "/rent-roll");
+			expect(links[0]?.textContent?.trim()).toBe("Rent Roll");
+			expect(links[0]?.querySelector("svg")).toHaveClass(
+				"lucide-table-properties",
 			);
 		});
 
@@ -348,7 +371,7 @@ describe("MainNav", () => {
 			expect(hrefs).toHaveLength(
 				CORE.length + ANALYTICS_CHILDREN.length + REPORTS_CHILDREN.length + 2,
 			);
-			expect(hrefs).toHaveLength(20);
+			expect(hrefs).toHaveLength(21);
 			expect(
 				hrefs.filter(
 					(href) => href === "/documents" || href.startsWith("/documents/"),

@@ -13,6 +13,7 @@ import {
 	type LucideIcon,
 	Receipt,
 	Settings,
+	TableProperties,
 	Users,
 	Wrench,
 } from "lucide-react";
@@ -60,6 +61,11 @@ const coreItems: NavigationItem[] = [
 	{ label: "Properties", href: "/properties", icon: Building2 },
 	{ label: "Tenants", href: "/tenants", icon: Users },
 	{ label: "Leases", href: "/leases", icon: ClipboardList },
+	// Phase 66.5 (D-07, S4): FLAT for the same reason Documents is (below);
+	// checking who owes rent is a daily task, so it sits right after Leases
+	// rather than under the Reports section (whose children are unchanged).
+	// `TableProperties` is unused elsewhere in the shell.
+	{ label: "Rent Roll", href: "/rent-roll", icon: TableProperties },
 	// Phase 66 (APPLY-03, UI-11): FLAT for the same reason Documents is — see the
 	// note below. No unread badge this phase: a per-status count needs its own
 	// query nothing else on this page issues. `Inbox` is unused elsewhere in src/;
@@ -100,7 +106,8 @@ const analyticsItems: NavigationItem[] = [
 		// D-29 FULL SEPARATION: Reports and Analytics are two peer sections, each
 		// owning its own URL tree. Reports = statements + exports ("what do I owe /
 		// what did I collect"); Analytics = charts ("how is the portfolio
-		// trending"). The children mirror REPORTS_HUB_ENTRIES order exactly.
+		// trending"). The children mirror REPORTS_HUB_ENTRIES order exactly,
+		// minus the hub's Rent Roll tile: /rent-roll is a core item above.
 		label: "Reports",
 		href: "/reports",
 		icon: FileText,

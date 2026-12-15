@@ -107,6 +107,8 @@ describe("AppShell command palette route table", () => {
 			"/properties",
 			"/tenants",
 			"/leases",
+			// Phase 66.5 (D-07): the rent roll page shipped in plan 66.5-19.
+			"/rent-roll",
 			// Phase 66 (APPLY-03). The allowlist exists to catch palette rows left
 			// pointing at a tree that was consolidated AWAY, which is the failure
 			// this root is not: /applications ships in plan 66-13 of this same
@@ -203,11 +205,27 @@ describe("AppShell command palette route table", () => {
 			["Properties", "/properties"],
 			["Tenants", "/tenants"],
 			["Leases", "/leases"],
+			["Rent Roll", "/rent-roll"],
 			["Applications", "/applications"],
 			["Maintenance", "/maintenance"],
 			["Expenses", "/expenses"],
 			["Documents", "/documents"],
 		]);
+	});
+
+	// Phase 66.5 (D-07, S4): the palette twin of the sidebar's Rent Roll link,
+	// in the Navigation group directly after Leases, and only there.
+	it("lists Rent Roll once, in Navigation, directly after Leases", () => {
+		render(<AppShell>Content</AppShell>);
+
+		const rows = screen
+			.getAllByRole("listitem")
+			.filter((node) => node.textContent === "/rent-roll");
+		expect(rows).toHaveLength(1);
+		expect(rows[0]).toHaveAttribute("data-label", "Rent Roll");
+		expect(rows[0]).toHaveAttribute("data-heading", "Navigation");
+		const previous = rows[0]?.previousElementSibling;
+		expect(previous).toHaveAttribute("data-label", "Leases");
 	});
 
 	it("names the expense report row Expense Report", () => {
