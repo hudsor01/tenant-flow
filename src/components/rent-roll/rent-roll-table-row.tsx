@@ -1,0 +1,450 @@
+"use client";
+
+/**
+ * One item of the rent roll's virtual list (66.5 UI-SPEC S2): a property
+ * header (44px), a lease or vacant row (64px) or a property subtotal (56px).
+ *
+ * - UI-06: an untracked lease reads "Not tracked" in every ledger cell and
+ *   offers Start tracking, never a $0.00 or a dash (D-04, ROLL-04).
+ * - UI-07: a vacant unit shows its label and Vacant, and nothing else.
+ * - UI-08: the Days late cell and the narrow line 2 read the one status.
+ * - UI-09: Total owed is never coloured; the badge carries the meaning.
+ * - UI-10: the unit label opens the lease's ledger; the only action is Send
+ *   late notice, on late rows, when the page supplies the handler.
+ * - The subtotal's figures are the ones SQL summed, never added up here.
+ *
+ * Each cell carries `py-0`: globals.css' base `th, td` padding would push the
+ * 44px touch-floor button past the fixed row (fixed-virtual-row-cells).
+ */
+
+import type { VirtualItem } from "@tanstack/react-virtual";
+import { CircleCheck, Send, TriangleAlert } from "lucide-react";
+import Link from "next/link";
+import {
+	getVirtualRowStyle,
+	VIRTUAL_ROW_CLASS,
+} from "#components/shared/virtualized-table-row";
+import { Badge } from "#components/ui/badge";
+import { IconButton } from "#components/ui/icon-button";
+import type {
+	RentRollProperty,
+	RentRollRow,
+} from "#hooks/api/query-keys/rent-roll-keys";
+import { formatCount } from "#lib/formatters/count";
+import { formatUnitName } from "#lib/formatters/unit-label";
+import { cn } from "#lib/utils";
+import { formatCurrency } from "#lib/utils/currency";
+import type { RentRollItem } from "./rent-roll-items";
+import {
+	deriveRentRollRowStatus,
+	RENT_ROLL_STATUS_LABELS,
+	type RentRollRowStatus,
+	rentRollTenantName,
+} from "./rent-roll-row-status";
+
+/**
+ * The roll's columns (UI-SPEC S2), each class applied to its header and its
+ * cells so they line up. They step on the table card's own width
+ * (`@container/rent-roll`, UI-05), not the viewport's: the sidebar decides
+ * what fits. Unit takes the room left over and truncates. Actions has no
+ * side padding so the 44px button fits its 48px column.
+ */
+export const RENT_ROLL_COLUMN_CLASS = {
+	unit: "flex flex-1 min-w-0 items-center px-4",
+	leaseRent:
+		"hidden @min-[60rem]/rent-roll:flex w-28 shrink-0 items-center justify-end px-2",
+	charged:
+		"hidden @min-[44rem]/rent-roll:flex w-28 shrink-0 items-center justify-end px-2",
+	received:
+		"hidden @min-[44rem]/rent-roll:flex w-28 shrink-0 items-center justify-end px-2",
+	earlierBalance:
+		"hidden @min-[52rem]/rent-roll:flex w-32 shrink-0 items-center justify-end px-2",
+	totalOwed: "flex w-28 shrink-0 items-center justify-end px-2",
+	daysLate:
+		"hidden @min-[30rem]/rent-roll:flex w-32 shrink-0 items-center pl-6 pr-2",
+	actions: "flex w-12 shrink-0 items-center justify-center px-0",
+} as const;
+
+/** Below 480px the Days late column is hidden and line 2 leads with the status. */
+const NARROW_ONLY = "@min-[30rem]/rent-roll:hidden";
+
+const START_TRACKING_CLASS =
+	"text-primary-text underline-offset-4 hover:underline";
+
+const FIGURE_CLASS =
+	"whitespace-nowrap text-sm font-medium tabular-nums text-foreground";
+
+type SendLateNotice = (row: RentRollRow, property: RentRollProperty) => void;
+
+interface RentRollTableRowProps {
+	item: RentRollItem;
+	virtualRow: VirtualItem;
+	onSendLateNotice: SendLateNotice | undefined;
+}
+
+function ledgerHref(leaseId: string | null): string {
+	return `/leases/${leaseId ?? ""}?tab=ledger`;
+}
+
+/** A ledger figure in dollars, or Not tracked for an untracked lease (UI-06). */
+function LedgerFigure({ value }: { value: number | null }) {
+	return value === null ? (
+		<span className="text-xs text-muted-foreground">
+			{RENT_ROLL_STATUS_LABELS.not_tracked}
+		</span>
+	) : (
+		<span className={FIGURE_CLASS}>{formatCurrency(value)}</span>
+	);
+}
+
+function StartTrackingLink({
+	href,
+	label,
+	className,
+}: {
+	href: string;
+	label: string;
+	className?: string;
+}) {
+	return (
+		<Link
+			href={href}
+			aria-label={label}
+			className={cn(START_TRACKING_CLASS, className)}
+		>
+			Start tracking
+		</Link>
+	);
+}
+
+/** The Days late cell (UI-08). */
+function DaysLate({
+	status,
+	href,
+	startTrackingLabel,
+}: {
+	status: RentRollRowStatus;
+	href: string;
+	startTrackingLabel: string;
+}) {
+	switch (status.kind) {
+		case "late":
+			return (
+				<Badge variant="danger" size="sm">
+					<TriangleAlert aria-hidden="true" />
+					{`${formatCount(status.daysLate, "day")} late`}
+				</Badge>
+			);
+		case "paid":
+			return (
+				<Badge variant="success" size="sm">
+					<CircleCheck aria-hidden="true" />
+					{RENT_ROLL_STATUS_LABELS.paid}
+				</Badge>
+			);
+		case "not_late":
+			return (
+				<>
+					<span aria-hidden="true" className="text-sm text-muted-foreground">
+						–
+					</span>
+					<span className="sr-only">{RENT_ROLL_STATUS_LABELS.not_late}</span>
+				</>
+			);
+		case "not_tracked":
+			return (
+				<StartTrackingLink
+					href={href}
+					label={startTrackingLabel}
+					className="text-sm"
+				/>
+			);
+		case "vacant":
+			return null;
+	}
+}
+
+/** Line 2's lead below 480px, where the Days late column is hidden. */
+function NarrowStatus({
+	status,
+	href,
+	startTrackingLabel,
+}: {
+	status: RentRollRowStatus;
+	href: string;
+	startTrackingLabel: string;
+}) {
+	if (status.kind === "late") {
+		return (
+			<span className={NARROW_ONLY}>
+				<span className="text-destructive-text">
+					{`${formatCount(status.daysLate, "day")} late`}
+				</span>
+				{" · "}
+			</span>
+		);
+	}
+	if (status.kind === "paid") {
+		return (
+			<span className={NARROW_ONLY}>
+				<span className="text-success-text">
+					{RENT_ROLL_STATUS_LABELS.paid}
+				</span>
+				{" · "}
+			</span>
+		);
+	}
+	if (status.kind === "not_tracked") {
+		return (
+			<span className={NARROW_ONLY}>
+				<StartTrackingLink href={href} label={startTrackingLabel} />
+				{" · "}
+			</span>
+		);
+	}
+	return null;
+}
+
+function rowProps(virtualRow: VirtualItem) {
+	return {
+		"data-index": virtualRow.index,
+		"aria-rowindex": virtualRow.index + 2,
+		role: "row",
+		style: getVirtualRowStyle(virtualRow),
+	} as const;
+}
+
+function LeaseRow({
+	property,
+	row,
+	virtualRow,
+	onSendLateNotice,
+}: {
+	property: RentRollProperty;
+	row: RentRollRow;
+	virtualRow: VirtualItem;
+	onSendLateNotice: SendLateNotice | undefined;
+}) {
+	const status = deriveRentRollRowStatus(row);
+	const unitText = formatUnitName(row.unitNumber);
+	const tenantName = rentRollTenantName(row);
+	const href = ledgerHref(row.leaseId);
+	const startTrackingLabel = `Start tracking, ${unitText}, ${tenantName}`;
+
+	return (
+		<tr
+			{...rowProps(virtualRow)}
+			className={cn(VIRTUAL_ROW_CLASS, "hover:bg-muted/50 transition-colors")}
+		>
+			<td className={cn(RENT_ROLL_COLUMN_CLASS.unit, "py-0")} role="cell">
+				<div className="min-w-0 flex-1">
+					{/* The visible label leads the name (label in name); the tenant
+					    tells two leases on one unit apart. */}
+					<Link
+						href={href}
+						aria-label={`${unitText}, ${tenantName}, open ledger`}
+						className="block truncate text-sm font-medium text-foreground hover:text-primary-text hover:underline"
+					>
+						{unitText}
+					</Link>
+					<div className="truncate text-xs text-muted-foreground">
+						<NarrowStatus
+							status={status}
+							href={href}
+							startTrackingLabel={startTrackingLabel}
+						/>
+						{tenantName}
+					</div>
+				</div>
+			</td>
+			<td className={cn(RENT_ROLL_COLUMN_CLASS.leaseRent, "py-0")} role="cell">
+				{row.rentAmount === null ? null : (
+					<span className="whitespace-nowrap text-sm tabular-nums text-muted-foreground">
+						{formatCurrency(row.rentAmount)}
+					</span>
+				)}
+			</td>
+			<td className={cn(RENT_ROLL_COLUMN_CLASS.charged, "py-0")} role="cell">
+				<LedgerFigure value={row.charged} />
+			</td>
+			<td className={cn(RENT_ROLL_COLUMN_CLASS.received, "py-0")} role="cell">
+				<LedgerFigure value={row.received} />
+			</td>
+			<td
+				className={cn(RENT_ROLL_COLUMN_CLASS.earlierBalance, "py-0")}
+				role="cell"
+			>
+				<LedgerFigure value={row.earlierBalance} />
+			</td>
+			<td className={cn(RENT_ROLL_COLUMN_CLASS.totalOwed, "py-0")} role="cell">
+				<LedgerFigure value={row.totalOwed} />
+			</td>
+			<td className={cn(RENT_ROLL_COLUMN_CLASS.daysLate, "py-0")} role="cell">
+				<DaysLate
+					status={status}
+					href={href}
+					startTrackingLabel={startTrackingLabel}
+				/>
+			</td>
+			<td className={cn(RENT_ROLL_COLUMN_CLASS.actions, "py-0")} role="cell">
+				{onSendLateNotice && status.kind === "late" ? (
+					<IconButton
+						variant="ghost"
+						label={`Send late notice to ${tenantName}, ${unitText}`}
+						onClick={() => onSendLateNotice(row, property)}
+					>
+						<Send className="size-4" aria-hidden="true" />
+					</IconButton>
+				) : null}
+			</td>
+		</tr>
+	);
+}
+
+/** UI-07: the unit and Vacant; no link, no figure, no action. */
+function VacantRow({
+	row,
+	virtualRow,
+}: {
+	row: RentRollRow;
+	virtualRow: VirtualItem;
+}) {
+	return (
+		<tr {...rowProps(virtualRow)} className={VIRTUAL_ROW_CLASS}>
+			<td className={cn(RENT_ROLL_COLUMN_CLASS.unit, "py-0")} role="cell">
+				<div className="min-w-0 flex-1">
+					<div className="truncate text-sm font-medium text-foreground">
+						{formatUnitName(row.unitNumber)}
+					</div>
+					<div className="truncate text-xs text-muted-foreground">
+						{RENT_ROLL_STATUS_LABELS.vacant}
+					</div>
+				</div>
+			</td>
+			<td
+				className={cn(RENT_ROLL_COLUMN_CLASS.leaseRent, "py-0")}
+				role="cell"
+			/>
+			<td className={cn(RENT_ROLL_COLUMN_CLASS.charged, "py-0")} role="cell" />
+			<td className={cn(RENT_ROLL_COLUMN_CLASS.received, "py-0")} role="cell" />
+			<td
+				className={cn(RENT_ROLL_COLUMN_CLASS.earlierBalance, "py-0")}
+				role="cell"
+			/>
+			<td
+				className={cn(RENT_ROLL_COLUMN_CLASS.totalOwed, "py-0")}
+				role="cell"
+			/>
+			<td className={cn(RENT_ROLL_COLUMN_CLASS.daysLate, "py-0")} role="cell" />
+			<td className={cn(RENT_ROLL_COLUMN_CLASS.actions, "py-0")} role="cell" />
+		</tr>
+	);
+}
+
+/** The property's figures as SQL summed them; Lease rent is never totalled. */
+function SubtotalRow({
+	property,
+	virtualRow,
+}: {
+	property: RentRollProperty;
+	virtualRow: VirtualItem;
+}) {
+	const { subtotal } = property;
+	return (
+		<tr
+			{...rowProps(virtualRow)}
+			className={cn(VIRTUAL_ROW_CLASS, "border-t border-border")}
+		>
+			<td className={cn(RENT_ROLL_COLUMN_CLASS.unit, "py-0")} role="cell">
+				<div className="min-w-0 flex-1">
+					<div className="truncate text-sm font-medium text-foreground">
+						{`${property.propertyName} total`}
+					</div>
+					{subtotal.untrackedLeases > 0 ? (
+						<div className="truncate text-xs text-muted-foreground">
+							{`${formatCount(subtotal.untrackedLeases, "lease")} not tracked, left out`}
+						</div>
+					) : null}
+				</div>
+			</td>
+			<td
+				className={cn(RENT_ROLL_COLUMN_CLASS.leaseRent, "py-0")}
+				role="cell"
+			/>
+			<td className={cn(RENT_ROLL_COLUMN_CLASS.charged, "py-0")} role="cell">
+				<LedgerFigure value={subtotal.charged} />
+			</td>
+			<td className={cn(RENT_ROLL_COLUMN_CLASS.received, "py-0")} role="cell">
+				<LedgerFigure value={subtotal.received} />
+			</td>
+			<td
+				className={cn(RENT_ROLL_COLUMN_CLASS.earlierBalance, "py-0")}
+				role="cell"
+			>
+				<LedgerFigure value={subtotal.earlierBalance} />
+			</td>
+			<td className={cn(RENT_ROLL_COLUMN_CLASS.totalOwed, "py-0")} role="cell">
+				<LedgerFigure value={subtotal.totalOwed} />
+			</td>
+			<td className={cn(RENT_ROLL_COLUMN_CLASS.daysLate, "py-0")} role="cell" />
+			<td className={cn(RENT_ROLL_COLUMN_CLASS.actions, "py-0")} role="cell" />
+		</tr>
+	);
+}
+
+/**
+ * The property's name and unit count, one header cell spanning the row. The
+ * base `th` rule's semibold weight and muted fill are cancelled: the row
+ * carries the tint.
+ */
+function PropertyHeaderRow({
+	property,
+	virtualRow,
+}: {
+	property: RentRollProperty;
+	virtualRow: VirtualItem;
+}) {
+	return (
+		<tr
+			{...rowProps(virtualRow)}
+			className={cn(VIRTUAL_ROW_CLASS, "bg-muted/40")}
+		>
+			<th
+				role="rowheader"
+				aria-colspan={8}
+				className="flex min-w-0 flex-1 items-center bg-transparent px-4 py-0 text-sm font-medium text-foreground"
+			>
+				<span className="truncate">{property.propertyName}</span>
+				<span className="ml-2 shrink-0 text-xs font-normal text-muted-foreground">
+					{formatCount(property.unitCount, "unit")}
+				</span>
+			</th>
+		</tr>
+	);
+}
+
+export function RentRollTableRow({
+	item,
+	virtualRow,
+	onSendLateNotice,
+}: RentRollTableRowProps) {
+	switch (item.kind) {
+		case "property":
+			return (
+				<PropertyHeaderRow property={item.property} virtualRow={virtualRow} />
+			);
+		case "lease":
+			return (
+				<LeaseRow
+					property={item.property}
+					row={item.row}
+					virtualRow={virtualRow}
+					onSendLateNotice={onSendLateNotice}
+				/>
+			);
+		case "vacant":
+			return <VacantRow row={item.row} virtualRow={virtualRow} />;
+		case "subtotal":
+			return <SubtotalRow property={item.property} virtualRow={virtualRow} />;
+	}
+}

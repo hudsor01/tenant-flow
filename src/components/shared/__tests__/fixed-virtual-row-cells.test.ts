@@ -36,6 +36,8 @@ import type { AtRule, ChildNode, Container, Root, Rule } from "postcss";
 import { describe, expect, it } from "vitest";
 import { EXPENSE_COLUMN_CLASS } from "#components/expenses/expenses-table-row";
 import { PROPERTY_COLUMN_CLASS } from "#components/properties/property-table-types";
+import { RENT_ROLL_ITEM_HEIGHT } from "#components/rent-roll/rent-roll-items";
+import { RENT_ROLL_COLUMN_CLASS } from "#components/rent-roll/rent-roll-table-row";
 import { VIRTUAL_ROW_CLASS } from "#components/shared/virtualized-table-row";
 import { TENANT_COLUMN_CLASS } from "#components/tenants/tenant-table-helpers";
 import { compileCandidates, parseCss } from "#test/utils/tailwind-engine";
@@ -58,6 +60,8 @@ const FIXED_ROWS: Record<string, string> = {
 		"src/components/expenses/expenses-table.tsx",
 	"src/components/properties/property-table-row.tsx":
 		"src/components/properties/property-table.tsx",
+	"src/components/rent-roll/rent-roll-table-row.tsx":
+		"src/components/rent-roll/rent-roll-table.tsx",
 	"src/components/tenants/tenant-table-row.tsx":
 		"src/components/tenants/tenant-table.tsx",
 };
@@ -66,8 +70,16 @@ const FIXED_ROWS: Record<string, string> = {
 const COLUMN_CONSTANTS: Record<string, Readonly<Record<string, string>>> = {
 	EXPENSE_COLUMN_CLASS,
 	PROPERTY_COLUMN_CLASS,
+	RENT_ROLL_COLUMN_CLASS,
 	TENANT_COLUMN_CLASS,
 };
+
+/**
+ * The rent roll sizes its rows by kind (66.5 UI-04: property header 44px,
+ * lease or vacant 64px, subtotal 56px) rather than with one estimateSize; its
+ * touch-floor check reads the kind that holds the button.
+ */
+const SIZED_BY_KIND = "src/components/rent-roll/rent-roll-table-row.tsx";
 
 // ---------------------------------------------------------------- source scan
 
@@ -477,7 +489,7 @@ async function cellBlockPadding(
 const ZERO_EVERYWHERE = WIDTHS.map((width) => ({ width, top: 0, bottom: 0 }));
 
 describe("fixed-height virtual rows", () => {
-	it("are the three known tables (so the scan below reads something)", () => {
+	it("are the four known tables (so the scan below reads something)", () => {
 		expect(fixedRowModules).toEqual(Object.keys(FIXED_ROWS).sort());
 	});
 
@@ -526,7 +538,7 @@ describe("fixed-height virtual rows", () => {
 		ENGINE_TIMEOUT_MS,
 	);
 
-	it.each(Object.entries(FIXED_ROWS))(
+	it.each(Object.entries(FIXED_ROWS).filter(([row]) => row !== SIZED_BY_KIND))(
 		"%s: the row holds the 44px touch floor",
 		(_row, table) => {
 			const source = readFileSync(join(ROOT, table), "utf8");
@@ -536,4 +548,25 @@ describe("fixed-height virtual rows", () => {
 			expect(height - DIVIDER_PX).toBeGreaterThanOrEqual(TOUCH_FLOOR_PX);
 		},
 	);
+
+	it(`${SIZED_BY_KIND}: the lease row, the one kind with a button, holds the 44px touch floor`, () => {
+		const table = readFileSync(
+			join(ROOT, FIXED_ROWS[SIZED_BY_KIND] ?? ""),
+			"utf8",
+		);
+		expect(table).toMatch(
+			/estimateSize:\s*\(index\)\s*=>\s*RENT_ROLL_ITEM_HEIGHT\[/,
+		);
+		const row = readFileSync(join(ROOT, SIZED_BY_KIND), "utf8");
+		const leaseRow = row.slice(
+			row.indexOf("function LeaseRow("),
+			row.indexOf("function VacantRow("),
+		);
+		expect(leaseRow.length).toBeGreaterThan(0);
+		expect(row.match(/<(IconButton|Button)\b/g)).toHaveLength(1);
+		expect(leaseRow).toMatch(/<IconButton\b/);
+		expect(RENT_ROLL_ITEM_HEIGHT.lease - DIVIDER_PX).toBeGreaterThanOrEqual(
+			TOUCH_FLOOR_PX,
+		);
+	});
 });

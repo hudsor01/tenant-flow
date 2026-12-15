@@ -49,6 +49,9 @@ const CORPUS =
 const ROTATE_PASSWORD =
 	"the test-account password rotation's allow list, password and .env.local update, pinned by the test (its CLI entry is the only production caller)";
 
+const RENT_ROLL_PAGE =
+	"read by the /rent-roll page from plan 19, which deletes this entry";
+
 const TEST_SEAMS: readonly Seam[] = [
 	{
 		file: "src/lib/validation/expense-refusals.ts",
@@ -257,6 +260,30 @@ const TEST_SEAMS: readonly Seam[] = [
 		name: "rentRollQueries",
 		reader: "src/hooks/api/query-keys/__tests__/rent-roll-keys.test.ts",
 		why: "the rent roll query leaf, read by the /rent-roll page from plan 19, which deletes this entry",
+	},
+	{
+		file: "src/components/rent-roll/rent-roll-table.tsx",
+		name: "RentRollTable",
+		reader: "src/components/rent-roll/__tests__/rent-roll-table.test.tsx",
+		why: RENT_ROLL_PAGE,
+	},
+	{
+		file: "src/components/rent-roll/rent-roll-export.ts",
+		name: "buildRentRollCsv",
+		reader: "src/components/rent-roll/__tests__/rent-roll-export.test.ts",
+		why: RENT_ROLL_PAGE,
+	},
+	{
+		file: "src/components/rent-roll/rent-roll-export.ts",
+		name: "buildRentRollReport",
+		reader: "src/components/rent-roll/__tests__/rent-roll-export.test.ts",
+		why: RENT_ROLL_PAGE,
+	},
+	{
+		file: "src/components/rent-roll/rent-roll-export.ts",
+		name: "rentRollFilename",
+		reader: "src/components/rent-roll/__tests__/rent-roll-export.test.ts",
+		why: RENT_ROLL_PAGE,
 	},
 	{
 		file: "src/hooks/use-mobile.ts",

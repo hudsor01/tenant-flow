@@ -1,0 +1,241 @@
+/**
+ * 66.5 UI-SPEC S2 (UI-04..UI-10): the grouped, virtualized rent roll table.
+ *
+ * Pins the virtualizer's per-kind heights, the table's roles and row count,
+ * the column headers, and every row kind: a late lease (figures, badge, ledger
+ * link), an untracked lease ("Not tracked" in each ledger cell, never $0.00,
+ * and Start tracking), a vacant unit (no link, no figure), the property
+ * header and the subtotal (the SQL figure, not the row sum). The Send late
+ * notice action renders on late rows only, and only when the page passes a
+ * handler. Total owed is never coloured (UI-09).
+ */
+import type { VirtualItem } from "@tanstack/react-virtual";
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { RentRollTable } from "../rent-roll-table";
+import {
+	LATE_LEASE_ID,
+	MAPLE_COURT,
+	rentRollFixture,
+	UNTRACKED_LEASE_ID,
+} from "./rent-roll-fixture";
+
+const mocks = vi.hoisted(() => ({ virtualizerOptions: vi.fn() }));
+
+vi.mock("@tanstack/react-virtual", () => ({
+	useVirtualizer: (options: {
+		count: number;
+		estimateSize: (index: number) => number;
+	}) => {
+		mocks.virtualizerOptions(options);
+		const sizes = Array.from({ length: options.count }, (_, index) =>
+			options.estimateSize(index),
+		);
+		const starts = sizes.map((_, index) =>
+			sizes.slice(0, index).reduce((sum, size) => sum + size, 0),
+		);
+		return {
+			getTotalSize: () => sizes.reduce((sum, size) => sum + size, 0),
+			getVirtualItems: (): VirtualItem[] =>
+				sizes.map((size, index) => ({
+					index,
+					start: starts[index] ?? 0,
+					size,
+					end: (starts[index] ?? 0) + size,
+					key: index,
+					lane: 0,
+				})),
+			measureElement: () => undefined,
+		};
+	},
+}));
+
+const LATE_LINK = "Unit 1, Ana Diaz, open ledger";
+const UNTRACKED_LINK = 'Unit 3, =HYPERLINK("x"), open ledger';
+
+function rowOf(element: HTMLElement): HTMLElement {
+	const row = element.closest("tr");
+	if (!row) throw new Error("not inside a table row");
+	return row;
+}
+
+function rowWithText(text: string): HTMLElement {
+	return rowOf(screen.getByText(text));
+}
+
+/** The row's cells in column order: Unit .. Actions. */
+function cellsOf(row: HTMLElement): HTMLElement[] {
+	return within(row).getAllByRole("cell");
+}
+
+const TOTAL_OWED = 5;
+
+beforeEach(() => {
+	vi.clearAllMocks();
+});
+
+describe("RentRollTable (UI-04)", () => {
+	it("virtualizes the items at 44 / 64 / 56px with overscan 5", () => {
+		render(<RentRollTable roll={rentRollFixture()} />);
+		const options = mocks.virtualizerOptions.mock.calls[0]?.[0];
+		expect(options.count).toBe(7);
+		expect(options.overscan).toBe(5);
+		expect(
+			Array.from({ length: 7 }, (_, index) => options.estimateSize(index)),
+		).toEqual([44, 64, 64, 64, 56, 44, 64]);
+	});
+
+	it("names the table's rows and its 8 columns", () => {
+		render(<RentRollTable roll={rentRollFixture()} />);
+		expect(screen.getByRole("table")).toHaveAttribute("aria-rowcount", "8");
+		expect(
+			screen.getAllByRole("columnheader").map((header) => header.textContent),
+		).toEqual([
+			"Unit",
+			"Lease rent",
+			"Charged",
+			"Received",
+			"Earlier balance",
+			"Total owed",
+			"Days late",
+			"Actions",
+		]);
+		expect(screen.getByText("Actions")).toHaveClass("sr-only");
+		const rows = screen.getAllByRole("row");
+		expect(rows.map((row) => row.getAttribute("aria-rowindex"))).toEqual([
+			"1",
+			"2",
+			"3",
+			"4",
+			"5",
+			"6",
+			"7",
+			"8",
+		]);
+	});
+
+	it("heads each property with its name and unit count", () => {
+		render(<RentRollTable roll={rentRollFixture()} />);
+		const headers = screen.getAllByRole("rowheader");
+		expect(headers.map((header) => header.textContent)).toEqual([
+			"Maple Court3 units",
+			"Oak Row1 unit",
+		]);
+		expect(headers[0]).toHaveAttribute("aria-colspan", "8");
+	});
+});
+
+describe("RentRollTable rows (UI-06..UI-10)", () => {
+	it("shows a late lease's figures, its badge and its ledger link", () => {
+		render(<RentRollTable roll={rentRollFixture()} />);
+		const link = screen.getByRole("link", { name: LATE_LINK });
+		expect(link).toHaveAttribute("href", `/leases/${LATE_LEASE_ID}?tab=ledger`);
+		expect(link).toHaveTextContent("Unit 1");
+		const cells = cellsOf(rowOf(link));
+		expect(cells.slice(1, 6).map((cell) => cell.textContent)).toEqual([
+			"$1,500.00",
+			"$1,500.00",
+			"$0.00",
+			"$200.00",
+			"$1,700.00",
+		]);
+		expect(cells[6]).toHaveTextContent("3 days late");
+		expect(within(rowOf(link)).getAllByText("3 days late")).toHaveLength(2);
+	});
+
+	it("reads Not tracked in each ledger cell of an untracked lease, never $0.00", () => {
+		render(<RentRollTable roll={rentRollFixture()} />);
+		const row = rowOf(screen.getByRole("link", { name: UNTRACKED_LINK }));
+		const cells = cellsOf(row);
+		expect(cells[1]).toHaveTextContent("$1,200.00");
+		expect(cells.slice(2, 6).map((cell) => cell.textContent)).toEqual([
+			"Not tracked",
+			"Not tracked",
+			"Not tracked",
+			"Not tracked",
+		]);
+		expect(row.textContent).not.toContain("$0.00");
+		const startTracking = within(row).getAllByRole("link", {
+			name: 'Start tracking, Unit 3, =HYPERLINK("x")',
+		});
+		expect(startTracking.length).toBeGreaterThan(0);
+		for (const link of startTracking) {
+			expect(link).toHaveAttribute(
+				"href",
+				`/leases/${UNTRACKED_LEASE_ID}?tab=ledger`,
+			);
+		}
+	});
+
+	it("shows a vacant unit with Vacant, no link and no figure", () => {
+		render(<RentRollTable roll={rentRollFixture()} />);
+		const row = rowWithText("Unit 2");
+		expect(within(row).getByText("Vacant")).toBeInTheDocument();
+		expect(within(row).queryByRole("link")).toBeNull();
+		expect(within(row).queryByRole("button")).toBeNull();
+		expect(row.textContent).not.toContain("$");
+	});
+
+	it("totals a property with the subtotal SQL sent, not the row sum", () => {
+		render(<RentRollTable roll={rentRollFixture()} />);
+		const row = rowWithText("Maple Court total");
+		const cells = cellsOf(row);
+		expect(cells[0]).toHaveTextContent(
+			"Maple Court total1 lease not tracked, left out",
+		);
+		expect(cells.slice(1, 6).map((cell) => cell.textContent)).toEqual([
+			"",
+			"$1,500.00",
+			"$0.00",
+			"$200.00",
+			"$9,999.99",
+		]);
+		expect(screen.queryByText("Oak Row total")).toBeNull();
+	});
+
+	it("offers no Send late notice without a handler", () => {
+		render(<RentRollTable roll={rentRollFixture()} />);
+		expect(
+			screen.queryByRole("button", { name: /Send late notice/ }),
+		).toBeNull();
+	});
+
+	it("offers Send late notice on late rows only, calling the handler", async () => {
+		const onSendLateNotice = vi.fn();
+		render(
+			<RentRollTable
+				roll={rentRollFixture()}
+				onSendLateNotice={onSendLateNotice}
+			/>,
+		);
+		const buttons = screen.getAllByRole("button", {
+			name: /Send late notice/,
+		});
+		expect(buttons).toHaveLength(1);
+		expect(buttons[0]).toHaveAccessibleName(
+			"Send late notice to Ana Diaz, Unit 1",
+		);
+		await userEvent.click(buttons[0] as HTMLElement);
+		expect(onSendLateNotice).toHaveBeenCalledWith(
+			MAPLE_COURT.rows[0],
+			MAPLE_COURT,
+		);
+	});
+
+	it("never colours Total owed (UI-09)", () => {
+		render(<RentRollTable roll={rentRollFixture()} />);
+		const lateRow = rowOf(screen.getByRole("link", { name: LATE_LINK }));
+		const subtotal = rowWithText("Maple Court total");
+		for (const cell of [
+			cellsOf(lateRow)[TOTAL_OWED],
+			cellsOf(subtotal)[TOTAL_OWED],
+		]) {
+			const classes = [cell, ...(cell?.querySelectorAll("*") ?? [])]
+				.map((element) => element?.getAttribute("class") ?? "")
+				.join(" ");
+			expect(classes).not.toMatch(/destructive|success|warning/);
+			expect(classes).toContain("text-foreground");
+		}
+	});
+});
