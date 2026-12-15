@@ -223,6 +223,11 @@ const REVIEWED: Record<string, { reads: number; reason: string }> = {
 		reads: 1,
 		reason: "?tab= (nuqs, a fixed literal set) selects a tab; labels are fixed",
 	},
+	"src/app/(owner)/rent-roll/page.tsx": {
+		reads: 1,
+		reason:
+			"?month= is read only when it is YYYY-MM with a real month before the current one (anything else is dropped), and shown only as a month name built from its numbers",
+	},
 	"src/app/(owner)/settings/page.tsx": {
 		reads: 1,
 		reason: "?tab= (nuqs) resolved against the fixed tab list and its aliases",

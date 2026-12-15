@@ -49,9 +49,6 @@ const CORPUS =
 const ROTATE_PASSWORD =
 	"the test-account password rotation's allow list, password and .env.local update, pinned by the test (its CLI entry is the only production caller)";
 
-const RENT_ROLL_PAGE =
-	"read by the /rent-roll page from plan 19, which deletes this entry";
-
 const TEST_SEAMS: readonly Seam[] = [
 	{
 		file: "src/lib/validation/expense-refusals.ts",
@@ -254,48 +251,6 @@ const TEST_SEAMS: readonly Seam[] = [
 		name: "SheetTrigger",
 		reader: "src/components/ui/__tests__/sheet.test.tsx",
 		why: "shadcn's Sheet API, kept whole in the vendored file: the app opens its sheets from state since mobile-nav.tsx, its one caller, went (66.2-26)",
-	},
-	{
-		file: "src/hooks/api/query-keys/rent-roll-keys.ts",
-		name: "rentRollQueries",
-		reader: "src/hooks/api/query-keys/__tests__/rent-roll-keys.test.ts",
-		why: "the rent roll query leaf, read by the /rent-roll page from plan 19, which deletes this entry",
-	},
-	{
-		file: "src/components/rent-roll/rent-roll-table.tsx",
-		name: "RentRollTable",
-		reader: "src/components/rent-roll/__tests__/rent-roll-table.test.tsx",
-		why: RENT_ROLL_PAGE,
-	},
-	{
-		file: "src/components/rent-roll/rent-roll-export.ts",
-		name: "buildRentRollCsv",
-		reader: "src/components/rent-roll/__tests__/rent-roll-export.test.ts",
-		why: RENT_ROLL_PAGE,
-	},
-	{
-		file: "src/components/rent-roll/rent-roll-export.ts",
-		name: "buildRentRollReport",
-		reader: "src/components/rent-roll/__tests__/rent-roll-export.test.ts",
-		why: RENT_ROLL_PAGE,
-	},
-	{
-		file: "src/components/rent-roll/rent-roll-export.ts",
-		name: "rentRollFilename",
-		reader: "src/components/rent-roll/__tests__/rent-roll-export.test.ts",
-		why: RENT_ROLL_PAGE,
-	},
-	{
-		file: "src/components/rent-roll/month-picker.tsx",
-		name: "MonthPicker",
-		reader: "src/components/rent-roll/__tests__/month-picker.test.tsx",
-		why: RENT_ROLL_PAGE,
-	},
-	{
-		file: "src/lib/routes/page-tab-param.ts",
-		name: "rentRollMonthParser",
-		reader: "src/lib/__tests__/page-tab-param.test.ts",
-		why: RENT_ROLL_PAGE,
 	},
 	{
 		file: "src/hooks/use-mobile.ts",

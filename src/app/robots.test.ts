@@ -56,6 +56,14 @@ describe("robots()", () => {
 		}
 	});
 
+	it("disallows /rent-roll for every crawler (Phase 66.5 D-07)", () => {
+		const rules = Array.isArray(ROUTE.rules) ? ROUTE.rules : [ROUTE.rules];
+		for (const userAgent of ["*", ...AI_USER_AGENTS]) {
+			const rule = rules.find((r) => r.userAgent === userAgent);
+			expect(asArray(rule?.disallow), userAgent).toContain("/rent-roll");
+		}
+	});
+
 	it("emits a wildcard rule with public allow + full private disallow", () => {
 		const rules = Array.isArray(ROUTE.rules) ? ROUTE.rules : [ROUTE.rules];
 		const wildcard = rules.find((r) => r.userAgent === "*");

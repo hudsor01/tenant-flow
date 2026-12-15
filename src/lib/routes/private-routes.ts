@@ -85,6 +85,10 @@ export const PRIVATE_ROUTE_PREFIXES = [
 	"/profile",
 	"/properties",
 	"/reports",
+	// Phase 66.5 (ROLL-01, D-07): the owner's rent roll. Added in the same
+	// commit as src/app/(owner)/rent-roll/page.tsx, which the route group does
+	// not gate (see the /applications note above).
+	"/rent-roll",
 	"/settings",
 	"/tenants",
 	"/units",

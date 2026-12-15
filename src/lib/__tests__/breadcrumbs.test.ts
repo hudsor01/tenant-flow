@@ -137,6 +137,12 @@ describe("generateBreadcrumbs", () => {
 			});
 		});
 
+		it("names the Rent Roll page (66.5 S4)", () => {
+			expect(generateBreadcrumbs("/rent-roll")).toEqual([
+				{ href: "/rent-roll", label: "Rent Roll" },
+			]);
+		});
+
 		it("should still map the live /analytics/financial route", () => {
 			expect(generateBreadcrumbs("/analytics/financial")).toEqual([
 				{ href: "/analytics", label: "Analytics" },

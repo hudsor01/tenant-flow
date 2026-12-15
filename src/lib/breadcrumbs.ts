@@ -26,6 +26,7 @@ const LABEL_MAP: Record<string, string> = {
 	notifications: "Notifications",
 	profile: "Profile",
 	vendors: "Vendors",
+	"rent-roll": "Rent Roll",
 
 	// Billing routes
 	billing: "Billing",
