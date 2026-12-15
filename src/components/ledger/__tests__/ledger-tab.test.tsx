@@ -9,6 +9,9 @@
  *   mutation is called WITHOUT a client amount, and the reversed original stays
  *   visible with no second reverse affordance
  * - Loading renders skeletons, error renders the inline copy plus Retry
+ * - Send late notice (UI-16, S5) shows only on a tracked lease with a late
+ *   charge, after Record receipt and Add line; it opens the late notice
+ *   dialog for this lease and focus returns to it on close
  */
 
 import { render, screen, waitFor, within } from "@testing-library/react";
@@ -42,6 +45,33 @@ vi.mock("#hooks/api/use-rent-ledger", () => ({
 }));
 
 vi.mock("sonner", () => ({ toast: toastMock }));
+
+// The real Dialog primitive around a stand-in body: the trigger's wiring and
+// the focus return are the tab's, the dialog's own behaviour is plan 21's.
+vi.mock("#components/notices/late-notice-dialog", async () => {
+	const { Dialog, DialogContent, DialogDescription, DialogTitle } =
+		await vi.importActual<typeof import("#components/ui/dialog")>(
+			"#components/ui/dialog",
+		);
+	return {
+		LateNoticeDialog: ({
+			open,
+			onOpenChange,
+			leaseId,
+		}: {
+			open: boolean;
+			onOpenChange: (open: boolean) => void;
+			leaseId: string;
+		}) => (
+			<Dialog open={open} onOpenChange={onOpenChange}>
+				<DialogContent>
+					<DialogTitle>Late notice</DialogTitle>
+					<DialogDescription>{`Late notice for lease ${leaseId}`}</DialogDescription>
+				</DialogContent>
+			</Dialog>
+		),
+	};
+});
 
 import type {
 	LedgerEntryRow,
@@ -251,6 +281,86 @@ describe("LedgerTab", () => {
 				screen.getByRole("button", { name: /Record receipt/ }),
 			).toBeDisabled();
 			expect(screen.getByRole("button", { name: /Add line/ })).toBeDisabled();
+		});
+	});
+
+	describe("Send late notice (UI-16, S5)", () => {
+		it("follows Record receipt and Add line on a tracked lease with a late charge", () => {
+			render(<LedgerTab leaseId={LEASE_ID} isTracked={true} />);
+
+			const send = screen.getByRole("button", { name: "Send late notice" });
+			expect(send).toBeEnabled();
+			const actions = send.parentElement;
+			if (!actions) throw new Error("Send late notice has no action row");
+			expect(
+				within(actions)
+					.getAllByRole("button")
+					.map((button) => button.textContent),
+			).toEqual(["Record receipt", "Add line", "Send late notice"]);
+		});
+
+		it("opens the late notice dialog for this lease and returns focus on close", async () => {
+			const user = userEvent.setup();
+			render(<LedgerTab leaseId={LEASE_ID} isTracked={true} />);
+
+			expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+			const send = screen.getByRole("button", { name: "Send late notice" });
+			await user.click(send);
+
+			const dialog = await screen.findByRole("dialog", { name: "Late notice" });
+			expect(dialog).toHaveAccessibleDescription(
+				`Late notice for lease ${LEASE_ID}`,
+			);
+
+			await user.click(within(dialog).getByRole("button", { name: "Close" }));
+			await waitFor(() => {
+				expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+			});
+			await waitFor(() => {
+				expect(send).toHaveFocus();
+			});
+		});
+
+		it("is absent, not disabled, when nothing is late", () => {
+			summaryQueryMock.mockReturnValue({
+				data: { ...SUMMARY, lateCount: 0 },
+				isPending: false,
+				isError: false,
+			});
+			render(<LedgerTab leaseId={LEASE_ID} isTracked={true} />);
+
+			expect(
+				screen.getByRole("button", { name: /Add line/ }),
+			).toBeInTheDocument();
+			expect(
+				screen.queryByRole("button", { name: /Send late notice/ }),
+			).not.toBeInTheDocument();
+		});
+
+		it("is absent while the summary is still loading", () => {
+			summaryQueryMock.mockReturnValue({
+				data: undefined,
+				isPending: true,
+				isError: false,
+			});
+			render(<LedgerTab leaseId={LEASE_ID} isTracked={true} />);
+
+			expect(
+				screen.queryByRole("button", { name: /Send late notice/ }),
+			).not.toBeInTheDocument();
+		});
+
+		it("is absent on an untracked lease, which keeps its empty state", () => {
+			// A stale summary still claiming late charges must not surface it.
+			render(<LedgerTab leaseId={LEASE_ID} isTracked={false} />);
+
+			expect(screen.getByText("No rent ledger yet")).toBeInTheDocument();
+			expect(
+				screen.getByRole("button", { name: "Start tracking rent" }),
+			).toBeInTheDocument();
+			expect(
+				screen.queryByRole("button", { name: /Send late notice/ }),
+			).not.toBeInTheDocument();
 		});
 	});
 

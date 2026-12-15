@@ -277,12 +277,6 @@ const TEST_SEAMS: readonly Seam[] = [
 		why: "the one property-type label map, which the label guards read",
 	},
 	{
-		file: "src/components/notices/late-notice-dialog.tsx",
-		name: "LateNoticeDialog",
-		reader: "src/components/notices/__tests__/late-notice-dialog.test.tsx",
-		why: "opened by the ledger tab and the rent roll row from plan 22, which deletes this entry",
-	},
-	{
 		file: "src/lib/reports/csv.ts",
 		name: "neutralizeCsvFormula",
 		reader: "src/lib/reports/__tests__/csv.test.ts",
