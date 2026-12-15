@@ -75,6 +75,7 @@ function AlertDialogContent({
 	className,
 	onOpenAutoFocus,
 	onCloseAutoFocus,
+	onFocus,
 	returnFocusTo,
 	...props
 }: ComponentProps<typeof AlertDialogPrimitive.Content> & {
@@ -84,6 +85,7 @@ function AlertDialogContent({
 	const focusReturn = useOverlayFocusReturn({
 		onOpenAutoFocus,
 		onCloseAutoFocus,
+		onFocus,
 		returnFocusTo,
 	});
 	return (

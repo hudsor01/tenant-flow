@@ -12,6 +12,9 @@
  * - Send late notice (UI-16, S5) shows only on a tracked lease with a late
  *   charge, after Record receipt and Add line; it opens the late notice
  *   dialog for this lease and focus returns to it on close
+ * - Record receipt and Send late notice get focus back on close although each
+ *   dialog's first field takes focus as it mounts (66.5-24: Chrome measured
+ *   <body>)
  */
 
 import { render, screen, waitFor, within } from "@testing-library/react";
@@ -48,6 +51,9 @@ vi.mock("sonner", () => ({ toast: toastMock }));
 
 // The real Dialog primitive around a stand-in body: the trigger's wiring and
 // the focus return are the tab's, the dialog's own behaviour is plan 21's.
+// The stand-in's note field takes focus as it mounts, as the real dialog's
+// does on the lease page, where the lease and its ledger are already cached
+// (66.5-24): that is what kept Radix from reporting the opener.
 vi.mock("#components/notices/late-notice-dialog", async () => {
 	const { Dialog, DialogContent, DialogDescription, DialogTitle } =
 		await vi.importActual<typeof import("#components/ui/dialog")>(
@@ -67,6 +73,7 @@ vi.mock("#components/notices/late-notice-dialog", async () => {
 				<DialogContent>
 					<DialogTitle>Late notice</DialogTitle>
 					<DialogDescription>{`Late notice for lease ${leaseId}`}</DialogDescription>
+					<textarea aria-label="Note to your tenant (optional)" autoFocus />
 				</DialogContent>
 			</Dialog>
 		),
@@ -311,8 +318,11 @@ describe("LedgerTab", () => {
 			expect(dialog).toHaveAccessibleDescription(
 				`Late notice for lease ${LEASE_ID}`,
 			);
+			expect(
+				within(dialog).getByLabelText("Note to your tenant (optional)"),
+			).toHaveFocus();
 
-			await user.click(within(dialog).getByRole("button", { name: "Close" }));
+			await user.keyboard("{Escape}");
 			await waitFor(() => {
 				expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 			});
@@ -361,6 +371,31 @@ describe("LedgerTab", () => {
 			expect(
 				screen.queryByRole("button", { name: /Send late notice/ }),
 			).not.toBeInTheDocument();
+		});
+	});
+
+	describe("Record receipt", () => {
+		it("returns focus to Record receipt when its dialog closes (66.5-24)", async () => {
+			const user = userEvent.setup();
+			render(<LedgerTab leaseId={LEASE_ID} isTracked={true} />);
+
+			const recordReceipt = screen.getByRole("button", {
+				name: "Record receipt",
+			});
+			await user.click(recordReceipt);
+			const dialog = await screen.findByRole("dialog", {
+				name: "Record a payment received",
+			});
+			// The amount field takes focus as the dialog mounts.
+			expect(within(dialog).getByLabelText("Amount received")).toHaveFocus();
+
+			await user.keyboard("{Escape}");
+			await waitFor(() => {
+				expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+			});
+			await waitFor(() => {
+				expect(recordReceipt).toHaveFocus();
+			});
 		});
 	});
 

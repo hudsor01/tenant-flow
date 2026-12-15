@@ -5,21 +5,28 @@
  * the three actions (Download, Save only, Save and email), the resend confirm
  * (UI-20), the saved-but-not-emailed state that emails the saved document
  * without a second upload (UI-21), each refusal's toast, the one-action-at-
- * a-time guard (two sends would email the tenant twice, 66.5-12), and the
- * loading, error and nothing-owed states.
+ * a-time guard (two sends would email the tenant twice, 66.5-12), the
+ * loading, error and nothing-owed states, and the focus return to the button
+ * that opened it when its note field took focus as it mounted (66.5-24).
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { queryOptions } from "@tanstack/react-query";
-import { screen, waitFor, within } from "@testing-library/react";
+import { QueryClient, queryOptions } from "@tanstack/react-query";
+import {
+	render as rtlRender,
+	screen,
+	waitFor,
+	within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { LeaseDetailRow } from "#hooks/api/query-keys/lease-keys";
 import type { LedgerEntryRow } from "#hooks/api/query-keys/rent-ledger-keys";
 import { PaywallError } from "#hooks/api/query-keys/report-keys";
 import { TenantNoticeError } from "#hooks/api/query-keys/tenant-notice-keys";
 import { buildLateNoticeHtml } from "#lib/notices/late-rent-notice-html";
-import { render } from "#test/utils/test-render";
+import { createTestWrapper, render } from "#test/utils/test-render";
 import { buildLateNoticeData } from "../late-notice-data";
 import { LateNoticeDialog } from "../late-notice-dialog";
 
@@ -232,7 +239,49 @@ beforeEach(() => {
 	});
 });
 
+/** The dialog behind a button that opens it, as the Ledger tab and the rent roll do. */
+function OpenedFromButton() {
+	const [open, setOpen] = useState(false);
+	return (
+		<>
+			<button type="button" onClick={() => setOpen(true)}>
+				Send late notice
+			</button>
+			<LateNoticeDialog open={open} onOpenChange={setOpen} leaseId={LEASE_ID} />
+		</>
+	);
+}
+
 describe("LateNoticeDialog", () => {
+	it("returns focus to the button that opened it when the note field took focus as it mounted (66.5-24)", async () => {
+		// The lease page has the lease and its ledger cached, so the note field
+		// mounts with the dialog and takes focus before Radix's FocusScope looks.
+		// The cache is kept and fresh: nothing is fetched while it opens.
+		const { Wrapper, queryClient } = createTestWrapper(
+			new QueryClient({
+				defaultOptions: {
+					queries: { retry: false, gcTime: Infinity, staleTime: Infinity },
+				},
+			}),
+		);
+		queryClient.setQueryData(["leases", "detail", LEASE_ID], leaseRow());
+		queryClient.setQueryData(["rent-ledger", LEASE_ID, "entries"], ENTRIES);
+		const user = userEvent.setup();
+		rtlRender(<OpenedFromButton />, { wrapper: Wrapper });
+
+		const opener = screen.getByRole("button", { name: "Send late notice" });
+		await user.click(opener);
+		expect(
+			screen.getByLabelText("Note to your tenant (optional)"),
+		).toHaveFocus();
+		expect(mocks.lease).not.toHaveBeenCalled();
+		expect(mocks.entries).not.toHaveBeenCalled();
+
+		await user.keyboard("{Escape}");
+		await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+		await waitFor(() => expect(opener).toHaveFocus());
+	});
+
 	it("opens on the note field, with the title and the not-a-legal-notice description", async () => {
 		renderDialog();
 		const dialog = await screen.findByRole("dialog");

@@ -146,6 +146,9 @@ vi.mock("sonner", () => ({
 // The real Dialog primitive around a stand-in body: the page owns the
 // trigger, which lease opens and the unmount on close; the dialog's own
 // behaviour is plan 21's. The marker outside the Dialog shows it is mounted.
+// The stand-in's note field takes focus as it mounts, as the real dialog's
+// does once the lease and its ledger are cached (66.5-24): that is what kept
+// Radix from reporting the opener, and focus fell to <body> on close.
 vi.mock("#components/notices/late-notice-dialog", async () => {
 	const { Dialog, DialogContent, DialogDescription, DialogTitle } =
 		await vi.importActual<typeof import("#components/ui/dialog")>(
@@ -167,6 +170,7 @@ vi.mock("#components/notices/late-notice-dialog", async () => {
 					<DialogContent>
 						<DialogTitle>Late notice</DialogTitle>
 						<DialogDescription>{`Late notice for lease ${leaseId}`}</DialogDescription>
+						<textarea aria-label="Note to your tenant (optional)" autoFocus />
 					</DialogContent>
 				</Dialog>
 			</>
@@ -600,8 +604,11 @@ describe("Send late notice (UI-10, D-17, ROLL-03)", () => {
 		expect(dialog).toHaveAccessibleDescription(
 			`Late notice for lease ${LATE_LEASE_ID}`,
 		);
+		expect(
+			within(dialog).getByLabelText("Note to your tenant (optional)"),
+		).toHaveFocus();
 
-		await user.click(within(dialog).getByRole("button", { name: "Close" }));
+		await user.keyboard("{Escape}");
 		await waitFor(() => {
 			expect(screen.queryByRole("dialog")).toBeNull();
 		});
