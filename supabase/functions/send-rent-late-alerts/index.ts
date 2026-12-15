@@ -227,24 +227,39 @@ function isFlagRow(value: unknown): value is { value: string } {
 	return isRecord(value) && typeof value.value === "string";
 }
 
-/** Stamp a terminal outcome, only while this run still holds the claim. */
+const STAMP_ATTEMPTS = 3;
+
+/**
+ * Stamp a terminal outcome, only while this run still holds the claim. A
+ * failed write is tried again, up to STAMP_ATTEMPTS in all: a row left
+ * 'claimed' after Resend accepted it is reclaimed by the next daily run, about
+ * 24 hours later and so at or past Resend's idempotency window, and emailed
+ * again.
+ */
 async function stamp(
 	supabase: SupabaseClient,
 	chargeId: string,
 	payload: Record<string, string>,
 ): Promise<void> {
-	const { error } = await supabase
-		.from("rent_late_alerts")
-		.update(payload)
-		.eq("charge_id", chargeId)
-		.eq("delivery_status", "claimed");
-	if (error) {
-		captureWebhookError(error, {
-			action: "rent_late_stamp",
-			charge_id: chargeId,
-			delivery_status: payload.delivery_status,
-		});
+	let lastError: { message: string } | null = null;
+	for (let attempt = 1; attempt <= STAMP_ATTEMPTS; attempt += 1) {
+		const { error } = await supabase
+			.from("rent_late_alerts")
+			.update(payload)
+			.eq("charge_id", chargeId)
+			.eq("delivery_status", "claimed");
+		if (!error) return;
+		lastError = error;
+		if (attempt < STAMP_ATTEMPTS) {
+			await new Promise((resolve) => setTimeout(resolve, 250 * attempt));
+		}
 	}
+	captureWebhookError(new Error(lastError?.message ?? "stamp failed"), {
+		action: "rent_late_stamp",
+		charge_id: chargeId,
+		delivery_status: payload.delivery_status,
+		attempts: STAMP_ATTEMPTS,
+	});
 }
 
 /** Core request handler. Exported so the Deno test can drive it with a fake
@@ -352,9 +367,11 @@ export async function handleRequest(
 				}
 
 				// At-least-once residual (accepted, as in send-lease-reminders): a
-				// crash between Resend accepting and the stamp leaves the row
-				// 'claimed'; the reclaim re-sends with the same Idempotency-Key, which
-				// Resend collapses inside its 24-hour window.
+				// crash between Resend accepting and the stamp, or a stamp that fails
+				// every attempt, leaves the row 'claimed'. The next daily run reclaims
+				// it while the charge is still late and emails again; that run is
+				// about 24 hours later, at or past Resend's 24-hour idempotency
+				// window, so the same Idempotency-Key may not collapse the duplicate.
 				const result = await sendEmail({
 					to: [alert.owner_email],
 					subject: `Rent is late: ${placeLabel(alert)}`,

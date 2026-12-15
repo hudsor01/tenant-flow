@@ -2,6 +2,9 @@
 // Sends emails via Resend REST API using fetch().
 // NEVER throws -- all errors returned as { success: false, error: string }.
 // Logs errors via captureWebhookError (Sentry + structured console.error).
+// Neither the log nor the returned error carries a recipient, the subject or
+// Resend's error text (which can echo an address): the status and Resend's
+// error name only. Callers log their own ids, and some log `error` as is.
 
 import { captureWebhookError } from "./errors.ts";
 
@@ -37,6 +40,26 @@ export function uint8ToBase64(bytes: Uint8Array): string {
 		binary += String.fromCharCode(...bytes.subarray(i, i + CHUNK));
 	}
 	return btoa(binary);
+}
+
+/**
+ * Resend's error `name` (e.g. `validation_error`, `rate_limit_exceeded`): a
+ * fixed code, unlike its `message`, which can quote the request. Null when
+ * the body is not JSON or the name is not a plain snake_case code.
+ */
+async function resendErrorName(res: Response): Promise<string | null> {
+	try {
+		const body: unknown = await res.json();
+		if (typeof body !== "object" || body === null || !("name" in body)) {
+			return null;
+		}
+		const name = body.name;
+		return typeof name === "string" && /^[a-z_]{1,64}$/.test(name)
+			? name
+			: null;
+	} catch {
+		return null;
+	}
 }
 
 /**
@@ -93,18 +116,14 @@ export async function sendEmail(
 		});
 
 		if (!res.ok) {
-			const errBody = await res.text().catch(() => res.statusText);
-			captureWebhookError(new Error(`Resend API error ${res.status}`), {
+			const errorName = await resendErrorName(res);
+			const error = `Resend API error ${res.status}${errorName ? `: ${errorName}` : ""}`;
+			captureWebhookError(new Error(error), {
 				message: "[RESEND_ERROR] Resend API non-OK response",
 				status: res.status,
-				err_body: errBody,
-				recipients: params.to,
-				subject: params.subject,
+				error_name: errorName,
 			});
-			return {
-				success: false,
-				error: `Resend API error ${res.status}: ${errBody}`,
-			};
+			return { success: false, error };
 		}
 
 		const data = (await res.json()) as { id: string };
@@ -113,8 +132,6 @@ export async function sendEmail(
 		const message = err instanceof Error ? err.message : String(err);
 		captureWebhookError(err, {
 			message: "[RESEND_ERROR] Unexpected error",
-			recipients: params.to,
-			subject: params.subject,
 		});
 		return { success: false, error: message };
 	}

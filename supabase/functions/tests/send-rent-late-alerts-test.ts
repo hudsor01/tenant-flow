@@ -73,6 +73,8 @@ interface Scenario {
 	notificationSettingsError: { message: string } | null;
 	/** A settings payload that is not an object (overrides notificationSettings). */
 	notificationSettingsRaw?: unknown;
+	/** How many rent_late_alerts stamp writes fail before one succeeds. */
+	stampFailures?: number;
 }
 
 interface UpdateCall {
@@ -93,6 +95,7 @@ function makeClient(scenario: Scenario): {
 	calls: FakeCalls;
 } {
 	const calls: FakeCalls = { rpcs: [], updates: [], tables: [], selects: [] };
+	let stampFailuresLeft = scenario.stampFailures ?? 0;
 
 	const builder = (table: string) => {
 		calls.tables.push(table);
@@ -137,9 +140,14 @@ function makeClient(scenario: Scenario): {
 				return { data: null, error: null };
 			},
 			// Awaiting an update chain (the delivery stamp) lands here.
-			then: (resolve: (v: { data: null; error: null }) => void) => {
+			then: (resolve: (v: { data: null; error: { message: string } | null }) => void) => {
 				if (updatePayload) {
 					calls.updates.push({ table, payload: updatePayload, filters: [...filters] });
+					if (table === "rent_late_alerts" && stampFailuresLeft > 0) {
+						stampFailuresLeft -= 1;
+						resolve({ data: null, error: { message: "transient" } });
+						return;
+					}
 				}
 				resolve({ data: null, error: null });
 			},
@@ -479,6 +487,34 @@ Deno.test(
 			["charge_id", CHARGE_A],
 			["delivery_status", "claimed"],
 		]);
+	}),
+);
+
+Deno.test(
+	"send-rent-late-alerts: a failed 'sent' stamp is written again, so the next run does not re-send",
+	withResendStub({ ok: true }, async (fetchCount) => {
+		const { json, calls } = await run(scenario({ stampFailures: 2 }));
+		assertEquals(json, { ok: true, processed: 1, sent: 1 });
+		assertEquals(fetchCount(), 1);
+		const s = stamps(calls);
+		assertEquals(s.length, 3);
+		for (const stamp of s) {
+			assertEquals(stamp.payload.delivery_status, "sent");
+			assertEquals(stamp.filters, [
+				["charge_id", CHARGE_A],
+				["delivery_status", "claimed"],
+			]);
+		}
+	}),
+);
+
+Deno.test(
+	"send-rent-late-alerts: a stamp that keeps failing stops after three writes",
+	withResendStub({ ok: true }, async (fetchCount) => {
+		const { json, calls } = await run(scenario({ stampFailures: 5 }));
+		assertEquals(json, { ok: true, processed: 1, sent: 1 });
+		assertEquals(fetchCount(), 1);
+		assertEquals(stamps(calls).length, 3);
 	}),
 );
 

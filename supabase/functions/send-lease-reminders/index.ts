@@ -73,6 +73,38 @@ export interface DrainDeps {
 /** Human-facing days-remaining label derived from the queued reminder_type — NOT
  *  from now() (Pitfall 5: the drainer never recomputes thresholds, it drains what
  *  queue_lease_reminders already enqueued at the 30/7/1 cadence). */
+const STAMP_ATTEMPTS = 3;
+
+/**
+ * Stamp the outcome of a send Resend has answered. A failed write is tried
+ * again, up to STAMP_ATTEMPTS in all: a row left 'claimed' after Resend
+ * accepted it is re-sent by the next daily run, past the idempotency window.
+ */
+async function stampAfterSend(
+	supabase: SupabaseClient,
+	reminderId: string,
+	payload: Record<string, string>,
+): Promise<void> {
+	let lastError: { message: string } | null = null;
+	for (let attempt = 1; attempt <= STAMP_ATTEMPTS; attempt += 1) {
+		const { error } = await supabase
+			.from("lease_reminders")
+			.update(payload)
+			.eq("id", reminderId);
+		if (!error) return;
+		lastError = error;
+		if (attempt < STAMP_ATTEMPTS) {
+			await new Promise((resolve) => setTimeout(resolve, 250 * attempt));
+		}
+	}
+	captureWebhookError(new Error(lastError?.message ?? "stamp failed"), {
+		action: "reminder_stamp",
+		reminder_id: reminderId,
+		delivery_status: payload.delivery_status,
+		attempts: STAMP_ATTEMPTS,
+	});
+}
+
 function reminderDaysLabel(reminderType: string): string {
 	switch (reminderType) {
 		case "30_days":
@@ -312,11 +344,12 @@ export async function handleRequest(
 				// 4c. Build + send the reminder email (D-04/D-05). CTA is absolute.
 				//     At-least-once residual (ACCEPTED): if the isolate is torn down in
 				//     the ms window between Resend accepting this send and the 4d stamp
-				//     below, the row stays 'claimed', the WR-02 reaper reclaims it, and
-				//     the next run re-sends. The Resend Idempotency-Key = row.id collapses
-				//     that duplicate inside Resend's 24h idempotency window, so the owner
-				//     still receives at most one email. Documented rather than guarded with
-				//     a two-phase send (over-engineering for a sub-second crash window).
+				//     below, or the stamp fails every attempt, the row stays 'claimed',
+				//     the WR-02 reaper reclaims it, and the next daily run re-sends. That
+				//     run is about 24 hours later, at or past Resend's 24h idempotency
+				//     window, so the Idempotency-Key = row.id may not collapse the
+				//     duplicate. Documented rather than guarded with a two-phase send
+				//     (over-engineering for a sub-second crash window).
 				const plainPropertyLabel = propertyName ?? "your property";
 				const result = await sendEmail({
 					to: [owner.email],
@@ -333,20 +366,16 @@ export async function handleRequest(
 
 				// 4d. Stamp the terminal delivery state.
 				if (result.success) {
-					await supabase
-						.from("lease_reminders")
-						.update({
-							delivery_status: "sent",
-							delivered_at: new Date().toISOString(),
-							resend_message_id: result.id,
-						})
-						.eq("id", row.id);
+					await stampAfterSend(supabase, row.id, {
+						delivery_status: "sent",
+						delivered_at: new Date().toISOString(),
+						resend_message_id: result.id,
+					});
 					sent++;
 				} else {
-					await supabase
-						.from("lease_reminders")
-						.update({ delivery_status: "failed" })
-						.eq("id", row.id);
+					await stampAfterSend(supabase, row.id, {
+						delivery_status: "failed",
+					});
 					captureWebhookError(new Error(result.error), {
 						action: "send_reminder",
 						reminder_id: row.id,

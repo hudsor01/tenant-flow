@@ -317,6 +317,54 @@ describe("send-tenant-notice leaks nothing", () => {
 		}
 	});
 
+	describe("sendEmail, which every send goes through", () => {
+		const RESEND = stripComments(
+			readRepoSource("../_shared/resend.ts"),
+		);
+		/** The recipient, the subject (the owner's name), or Resend's error
+		 *  text (which can quote the request). */
+		const SEND_PII = /params\.(to|subject|html|replyTo)\b|\.text\(\)|\.message\b/;
+
+		/** Its log calls, and the error text it hands back to callers that log it. */
+		function sendEmailOutputs(code: string): string[] {
+			return [
+				...callArgs(code, "captureWebhookError("),
+				...code.match(/error: `[^`]*`/g) ?? [],
+				...code.match(/const error = `[^`]*`/g) ?? [],
+			];
+		}
+
+		it("logs and returns the status and Resend's error name only", () => {
+			const outputs = sendEmailOutputs(RESEND);
+			expect(outputs.length).toBeGreaterThanOrEqual(4);
+			for (const output of outputs) {
+				expect(output).not.toMatch(SEND_PII);
+			}
+		});
+
+		it("catches a planted log that carries the recipients", () => {
+			const planted = RESEND.replace(
+				'message: "[RESEND_ERROR] Unexpected error",',
+				'message: "[RESEND_ERROR] Unexpected error",\n\t\t\trecipients: params.to,',
+			);
+			expect(planted).not.toBe(RESEND);
+			expect(sendEmailOutputs(planted).some((o) => SEND_PII.test(o))).toBe(
+				true,
+			);
+		});
+
+		it("catches a planted error that returns Resend's body text", () => {
+			const planted = RESEND.replace(
+				"const error = `Resend API error ${res.status}",
+				"const error = `Resend API error ${await res.text()}",
+			);
+			expect(planted).not.toBe(RESEND);
+			expect(sendEmailOutputs(planted).some((o) => SEND_PII.test(o))).toBe(
+				true,
+			);
+		});
+	});
+
 	it("catches a planted log that carries the tenant's address", () => {
 		const planted = CODE.replace(
 			"notice_id: noticeId,\n\t\t\tlease_id: lease.id,\n\t\t});",
