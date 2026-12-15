@@ -5,8 +5,10 @@
  * Pins the header, the totals strip and its note, the month in `?month=`
  * (what is queried, what a pick writes and how, what a malformed, future or
  * before-the-floor value does), the zero-tracked callout with no money figure
- * anywhere, the no-units and error states, and the two exports (the month
- * shown, jsPDF loaded only on click).
+ * anywhere, the no-units and error states, the two exports (the month
+ * shown, jsPDF loaded only on click) and the late rows' Send late notice
+ * (UI-10, D-17, ROLL-03): only a late row offers it, and it opens the late
+ * notice dialog for that row's lease.
  *
  * nuqs is replaced by an in-memory URL that records each write's history
  * mode, so a write re-renders the page with the new value, as the real
@@ -26,9 +28,14 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import RentRollPage from "#app/(owner)/rent-roll/page";
 import {
+	LATE_LEASE_ID,
+	MAPLE_COURT,
+	OAK_ROW,
 	rentRollFixture,
 	trackedRow,
 	untrackedOnlyRoll,
+	untrackedRow,
+	vacantRow,
 } from "#components/rent-roll/__tests__/rent-roll-fixture";
 import {
 	buildRentRollCsv,
@@ -135,6 +142,37 @@ vi.mock("#lib/reports/generate-pdf", () => {
 vi.mock("sonner", () => ({
 	toast: { error: mocks.toastError, success: vi.fn() },
 }));
+
+// The real Dialog primitive around a stand-in body: the page owns the
+// trigger, which lease opens and the unmount on close; the dialog's own
+// behaviour is plan 21's. The marker outside the Dialog shows it is mounted.
+vi.mock("#components/notices/late-notice-dialog", async () => {
+	const { Dialog, DialogContent, DialogDescription, DialogTitle } =
+		await vi.importActual<typeof import("#components/ui/dialog")>(
+			"#components/ui/dialog",
+		);
+	return {
+		LateNoticeDialog: ({
+			open,
+			onOpenChange,
+			leaseId,
+		}: {
+			open: boolean;
+			onOpenChange: (open: boolean) => void;
+			leaseId: string;
+		}) => (
+			<>
+				<span data-testid="late-notice-mounted" />
+				<Dialog open={open} onOpenChange={onOpenChange}>
+					<DialogContent>
+						<DialogTitle>Late notice</DialogTitle>
+						<DialogDescription>{`Late notice for lease ${leaseId}`}</DialogDescription>
+					</DialogContent>
+				</Dialog>
+			</>
+		),
+	};
+});
 
 vi.mock("@tanstack/react-virtual", () => ({
 	useVirtualizer: ({ count }: { count: number }) => ({
@@ -265,9 +303,12 @@ describe("/rent-roll with no ?month=", () => {
 		expect(
 			screen.getByRole("link", { name: "Unit 1, Ana Diaz, open ledger" }),
 		).toBeInTheDocument();
-		expect(screen.queryByRole("button", { name: /Send late notice/ })).toBe(
-			null,
-		);
+		// The fixture's one late row, and only it, offers the notice.
+		expect(
+			screen
+				.getAllByRole("button", { name: /Send late notice/ })
+				.map((button) => button.getAttribute("aria-label")),
+		).toEqual(["Send late notice to Ana Diaz, Unit 1"]);
 		expect(mocks.writes).toEqual([]);
 	});
 
@@ -472,6 +513,102 @@ describe("?month= (D-06, UI-02, UI-03)", () => {
 			await screen.findByRole("heading", { level: 2, name: "October 2026" }),
 		).toBeInTheDocument();
 		expect(exportButton("Export CSV")).not.toHaveAttribute("aria-disabled");
+	});
+});
+
+const PAID_LEASE_ID = "3c4d5e6f-0000-4000-8000-000000000005";
+const DUE_LEASE_ID = "3c4d5e6f-0000-4000-8000-000000000006";
+
+/** One row of each status: late, paid, not late, vacant and not tracked. */
+function everyStatusRoll(): RentRoll {
+	return rollFor("2026-12", {
+		properties: [
+			{
+				...MAPLE_COURT,
+				unitCount: 5,
+				rows: [
+					trackedRow(),
+					trackedRow({
+						unitId: "2b3c4d5e-0000-4000-8000-000000000005",
+						unitNumber: "4",
+						leaseId: PAID_LEASE_ID,
+						tenantName: "Cara Paid",
+						received: 1500,
+						monthBalance: 0,
+						earlierBalance: 0,
+						totalOwed: 0,
+						daysLate: null,
+					}),
+					trackedRow({
+						unitId: "2b3c4d5e-0000-4000-8000-000000000006",
+						unitNumber: "5",
+						leaseId: DUE_LEASE_ID,
+						tenantName: "Dev Due",
+						earlierBalance: 0,
+						totalOwed: 1500,
+						daysLate: null,
+					}),
+					vacantRow(),
+					untrackedRow(),
+				],
+			},
+			OAK_ROW,
+		],
+	});
+}
+
+describe("Send late notice (UI-10, D-17, ROLL-03)", () => {
+	it("is offered on the late row only", async () => {
+		mocks.fetchRoll.mockResolvedValue(everyStatusRoll());
+		renderPage();
+
+		const sends = await screen.findAllByRole("button", {
+			name: /Send late notice/,
+		});
+		expect(sends.map((button) => button.getAttribute("aria-label"))).toEqual([
+			"Send late notice to Ana Diaz, Unit 1",
+		]);
+		// The other rows are on screen, each with its own status, and offer none.
+		for (const { unit, status } of [
+			{ unit: "Unit 4", status: "Paid" },
+			{ unit: "Unit 5", status: "Not late" },
+			{ unit: "Unit 2", status: "Vacant" },
+			{ unit: "Unit 3", status: "Not tracked" },
+			{ unit: "Main House", status: "Not tracked" },
+		]) {
+			const row = screen
+				.getAllByRole("row")
+				.find((element) => element.textContent?.includes(unit));
+			if (!row) throw new Error(`no row for ${unit}`);
+			expect(within(row).getAllByText(status).length).toBeGreaterThan(0);
+			expect(within(row).queryByRole("button")).toBeNull();
+		}
+		expect(screen.queryByTestId("late-notice-mounted")).toBeNull();
+	});
+
+	it("opens the late notice for that row's lease, and unmounts it on close with focus back on the row", async () => {
+		const user = userEvent.setup();
+		mocks.fetchRoll.mockResolvedValue(everyStatusRoll());
+		renderPage();
+
+		const send = await screen.findByRole("button", {
+			name: "Send late notice to Ana Diaz, Unit 1",
+		});
+		await user.click(send);
+
+		const dialog = await screen.findByRole("dialog", { name: "Late notice" });
+		expect(dialog).toHaveAccessibleDescription(
+			`Late notice for lease ${LATE_LEASE_ID}`,
+		);
+
+		await user.click(within(dialog).getByRole("button", { name: "Close" }));
+		await waitFor(() => {
+			expect(screen.queryByRole("dialog")).toBeNull();
+		});
+		expect(screen.queryByTestId("late-notice-mounted")).toBeNull();
+		await waitFor(() => {
+			expect(send).toHaveFocus();
+		});
 	});
 });
 

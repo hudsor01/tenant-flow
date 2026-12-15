@@ -21,6 +21,10 @@
  *   (keepPreviousData); the exports wait for the current month's own result,
  *   so a file always holds exactly the month on screen (D-08). jsPDF loads
  *   only when Export PDF is clicked. Every plan can export (D-09).
+ * - A late row, and only a late row, offers Send late notice (UI-10, D-17),
+ *   which opens the late notice dialog for that row's lease. The dialog is
+ *   mounted only while a lease is chosen, and stays on that lease if a
+ *   refetch moves the row out of late while it is open.
  *
  * Data loads in the browser; the (owner) route group renders no gate, so
  * `/rent-roll` is private only through PRIVATE_ROUTE_PREFIXES (D-07).
@@ -45,6 +49,7 @@ import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { ReportExportButton } from "#app/(owner)/reports/report-export-button";
 import { MetricCard } from "#components/ledger/ledger-metric-card";
+import { LateNoticeDialog } from "#components/notices/late-notice-dialog";
 import { MonthPicker } from "#components/rent-roll/month-picker";
 import {
 	buildRentRollCsv,
@@ -206,6 +211,7 @@ export default function RentRollPage() {
 
 	const [pdfPending, setPdfPending] = useState(false);
 	const exportInFlight = useRef(false);
+	const [noticeLeaseId, setNoticeLeaseId] = useState<string | null>(null);
 
 	const loadFailed = isError && data === undefined;
 	const exportable = current && shown !== undefined ? shown : undefined;
@@ -409,7 +415,12 @@ export default function RentRollPage() {
 								</EmptyContent>
 							</Empty>
 						) : hasUnits ? (
-							<RentRollTable roll={shown} />
+							<RentRollTable
+								roll={shown}
+								onSendLateNotice={(row) => {
+									if (row.leaseId) setNoticeLeaseId(row.leaseId);
+								}}
+							/>
 						) : (
 							<Empty>
 								<EmptyMedia className="bg-primary/10 text-primary-text size-16 rounded-sm mb-6 [&_svg]:size-8">
@@ -435,6 +446,17 @@ export default function RentRollPage() {
 					</CardContent>
 				</Card>
 			</div>
+
+			{noticeLeaseId !== null ? (
+				<LateNoticeDialog
+					key={noticeLeaseId}
+					open
+					onOpenChange={(open) => {
+						if (!open) setNoticeLeaseId(null);
+					}}
+					leaseId={noticeLeaseId}
+				/>
+			) : null}
 		</div>
 	);
 }
