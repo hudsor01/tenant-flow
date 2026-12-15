@@ -5,7 +5,7 @@ milestone_name: Claims Integrity + Canonical Feature Expansion
 status: executing
 last_updated: "2026-12-14T22:21:43.400Z"
 last_activity: 2026-12-14 -- Phase 66.5 execution started
-stopped_at: "Phase 66.5 plans 01-14 done; the four migrations are live in production (20261215015149-015340), types regenerated. Next: wave 7 (plans 15-17)."
+stopped_at: "Phase 66.5 plans 01-17 done (migrations live). Next: wave 8 (plan 18, rent roll table)."
 progress:
   total_phases: 22
   completed_phases: 12
@@ -70,7 +70,7 @@ See: .planning/PROJECT.md
 ## Current Position
 
 Phase: 66.5 (rent-roll-and-late-rent-alerts) — EXECUTING
-Plan: 15 of 26
+Plan: 18 of 26
 Status: Executing Phase 66.5
 
 Phase 66.2 (history, merged 2026-11-09 as #1057):

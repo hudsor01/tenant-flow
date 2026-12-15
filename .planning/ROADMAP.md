@@ -470,9 +470,9 @@ Plans:
 - [x] 66.5-12-PLAN.md — send-tenant-notice Edge Function (owner of lease and document, suppression, tier gate, rate limit)
 - [x] 66.5-13-PLAN.md — Pre-apply gates, local replay of the whole chain, Aikido
 - [x] 66.5-14-PLAN.md — Owner-gated production apply of the four migrations, fidelity, probes, types regeneration
-- [ ] 66.5-15-PLAN.md — Production RLS/integration tests for the roll, receipts fix, alerts and notices
-- [ ] 66.5-16-PLAN.md — Rent roll data layer: keys, zod mapper, ledger and lease invalidation
-- [ ] 66.5-17-PLAN.md — Late Rent email toggle in Settings > Notifications
+- [x] 66.5-15-PLAN.md — Production RLS/integration tests for the roll, receipts fix, alerts and notices
+- [x] 66.5-16-PLAN.md — Rent roll data layer: keys, zod mapper, ledger and lease invalidation
+- [x] 66.5-17-PLAN.md — Late Rent email toggle in Settings > Notifications
 - [ ] 66.5-18-PLAN.md — Rent roll status, virtualized grouped table, CSV and PDF exports, URL month picker
 - [ ] 66.5-19-PLAN.md — /rent-roll page, private route, breadcrumb and reflow pins in the same commit
 - [ ] 66.5-20-PLAN.md — Sidebar, command palette and Reports hub entries; owner-axe e2e smoke
@@ -609,7 +609,7 @@ Phases execute in this order: 52 → 53 → 54 → 55 → 56 → 65 → 66 → 6
 | 66.3 | 12/12 | Complete | 2026-12-01 |
 | 66.3.1 | 13/13 | Complete | 2026-12-03 |
 | 66.4 | 21/22 | In progress | - |
-| 66.5 | 14/26 | In progress | - |
+| 66.5 | 17/26 | In progress | - |
 | 66.6 | 0/TBD | Not started | - |
 | 66.7 | 0/TBD | Not started | - |
 | 67 | 0/TBD | Not started | - |
