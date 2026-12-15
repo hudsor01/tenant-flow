@@ -4495,3 +4495,599 @@ export function assertRentRoll(raw: string): AssertionResult {
 		message: `get_rent_roll returns owner A's roll for ${monthStartYmd(today, 0)} and ${monthStartYmd(today, -1)} as the ledger has it: a Vacant row for the unit with only a draft lease, two rows for a mid-month move-out and move-in, a voided charge and its reversal out of Charged, credits subtracting, the opening line in Earlier balance, receipts counted by charge_id, days late from the oldest late line due by the month's end (owner's day ${ownerDay}), untracked leases null and counted (subtotal null when none is tracked), no soft-deleted unit, property or lease and no draft; owner B sees only its own roll and a caller with no user gets 42501`,
 	};
 }
+
+/**
+ * The leases `scripts/migration-replay-rent-late-alerts.sql` seeds whose rent
+ * alerts: owner, id (the action URL names it), tenant, property and the unit
+ * label unit_display_label gives the unit number.
+ */
+const RENT_LATE_LEASES = {
+	L1: {
+		owner: "a",
+		id: "f4000000-0000-4000-8000-000000000001",
+		tenant: "Ada Lane",
+		property: "Elm Court",
+		unitLabel: "Unit 4B",
+	},
+	L2: {
+		owner: "a",
+		id: "f4000000-0000-4000-8000-000000000002",
+		tenant: "Bo Reyes",
+		property: "Elm Court",
+		unitLabel: "Main House",
+	},
+	LB: {
+		owner: "b",
+		id: "f4000000-0000-4000-8000-0000000000b1",
+		tenant: "Cy Moss",
+		property: "Oak Row",
+		unitLabel: "Unit PH-A",
+	},
+} as const;
+
+type RentLateLease = keyof typeof RENT_LATE_LEASES;
+
+/** An alerting charge: its lease, amount and due date as days from today. */
+interface RentLateCharge {
+	readonly lease: RentLateLease;
+	readonly amount: number;
+	readonly dueOffset: number;
+}
+
+/** A charge the queue must never alert, and the defect its alert would be. */
+interface RentLateExcluded {
+	readonly ref: string;
+	readonly defect: string;
+	readonly rule: string;
+}
+
+/**
+ * What `scripts/migration-replay-rent-late-alerts.sql` must print, on a chain
+ * that carries _rent_ledger_late_rule and _rent_late_alerts.
+ *
+ * counts: the first global queue run alerts R1, R7 and R8; the second finds
+ * them all alerted (ROLL-02); the run scoped to L2 alerts R10 and not L1's
+ * R11, which the next global run alerts.
+ *
+ * alerts: every rent_late_alerts row at the end, by charge. late_on_offset is
+ * late_on minus today (due date plus grace). R7 (paid after its alert), R9
+ * (created four days ago) and R12 (late four days ago) expired in the first
+ * claim; R1 and R8 were claimed by it and R10 by the single-charge claim; R11
+ * waits. The queue notified each row it inserted; R9 and R12 were inserted
+ * directly, never notified.
+ *
+ * charges: what each notified alert's notification text reads, built from the
+ * fixture's today. claimAll: the first claim's rows, owner B's with its
+ * canceled status (D-25: the drain decides the email, the alert is never
+ * dropped). labels: unit_display_label for each fixed input, the test checks
+ * every one against formatUnitName. ownerAVisible and the three errors are
+ * owner A's view: only its own six rows, and 42501 for an insert, the queue
+ * and the claim.
+ */
+export const EXPECTED_RENT_LATE_ALERTS = {
+	counts: { count1: 3, count2: 0, scoped: 1, global_after: 1 },
+	alerts: {
+		R1: {
+			lease: "L1",
+			owner: "a",
+			late_on_offset: -2,
+			delivery_status: "claimed",
+			attempt_count: 1,
+			notified_at_set: true,
+		},
+		R7: {
+			lease: "L2",
+			owner: "a",
+			late_on_offset: -1,
+			delivery_status: "expired",
+			attempt_count: 0,
+			notified_at_set: true,
+		},
+		R8: {
+			lease: "LB",
+			owner: "b",
+			late_on_offset: -1,
+			delivery_status: "claimed",
+			attempt_count: 1,
+			notified_at_set: true,
+		},
+		R9: {
+			lease: "L2",
+			owner: "a",
+			late_on_offset: -2,
+			delivery_status: "expired",
+			attempt_count: 0,
+			notified_at_set: false,
+		},
+		R10: {
+			lease: "L2",
+			owner: "a",
+			late_on_offset: -3,
+			delivery_status: "claimed",
+			attempt_count: 1,
+			notified_at_set: true,
+		},
+		R11: {
+			lease: "L1",
+			owner: "a",
+			late_on_offset: -3,
+			delivery_status: "pending",
+			attempt_count: 0,
+			notified_at_set: true,
+		},
+		R12: {
+			lease: "L1",
+			owner: "a",
+			late_on_offset: -4,
+			delivery_status: "expired",
+			attempt_count: 0,
+			notified_at_set: false,
+		},
+	},
+	charges: {
+		R1: { lease: "L1", amount: 1000, dueOffset: -4 },
+		R7: { lease: "L2", amount: 900, dueOffset: -1 },
+		R8: { lease: "LB", amount: 800, dueOffset: -1 },
+		R10: { lease: "L2", amount: 900, dueOffset: -3 },
+		R11: { lease: "L1", amount: 1000, dueOffset: -5 },
+	},
+	claimAll: [
+		{
+			ref: "R1",
+			owner: "a",
+			attempt_count: 1,
+			late_on_offset: -2,
+			subscription_status: "active",
+			tenant_name: "Ada Lane",
+			property_name: "Elm Court",
+			unit_label: "Unit 4B",
+			amount: 1000,
+			due_offset: -4,
+			grace_days: 2,
+		},
+		{
+			ref: "R8",
+			owner: "b",
+			attempt_count: 1,
+			late_on_offset: -1,
+			subscription_status: "canceled",
+			tenant_name: "Cy Moss",
+			property_name: "Oak Row",
+			unit_label: "Unit PH-A",
+			amount: 800,
+			due_offset: -1,
+			grace_days: 0,
+		},
+	],
+	claimScoped: ["R10"],
+	expired: ["R12", "R7", "R9"],
+	scopedAlerted: ["R10"],
+	labels: [
+		{ input: "4B", label: "Unit 4B" },
+		{ input: "Main House", label: "Main House" },
+		{ input: "   ", label: "Unnamed unit" },
+		{ input: "PH-A", label: "Unit PH-A" },
+		{ input: "b2", label: "Unit b2" },
+		{ input: "Loft", label: "Loft" },
+		{ input: "#12", label: "Unit #12" },
+		{ input: " 4B", label: "Unit 4B" },
+		{ input: null, label: "Unnamed unit" },
+	],
+	ownerAVisible: { total: 6, foreign: 0 },
+	errors: {
+		owner_a_insert_error: "42501",
+		owner_a_queue_error: "42501",
+		owner_a_claim_error: "42501",
+	},
+} as const satisfies {
+	counts: Readonly<Record<string, number>>;
+	alerts: Readonly<
+		Record<string, Readonly<Record<string, string | number | boolean>>>
+	>;
+	charges: Readonly<Record<string, RentLateCharge>>;
+	claimAll: ReadonlyArray<Readonly<Record<string, string | number>>>;
+	claimScoped: readonly string[];
+	expired: readonly string[];
+	scopedAlerted: readonly string[];
+	labels: ReadonlyArray<{
+		readonly input: string | null;
+		readonly label: string;
+	}>;
+	ownerAVisible: Readonly<Record<string, number>>;
+	errors: Readonly<Record<string, string>>;
+};
+
+/**
+ * The fixture's charges the queue must never alert (D-12, D-01, the 3-day
+ * window, the grace period), each with the defect an alert for it would be.
+ */
+const RENT_LATE_EXCLUDED: readonly RentLateExcluded[] = [
+	{
+		ref: "R3",
+		defect: "late fee alerted",
+		rule: "only `rent` lines alert; late_fee and manual_charge lines never do (D-12)",
+	},
+	{
+		ref: "R4",
+		defect: "reversed charge alerted",
+		rule: "a charge a reversal names is voided and never late",
+	},
+	{
+		ref: "R5",
+		defect: "paid charge alerted",
+		rule: "a charge whose receipts cover its amount is not late (rent_charge_is_late)",
+	},
+	{
+		ref: "R6",
+		defect: "alert before the grace period ended",
+		rule: "a charge is late only after due_date plus the grace period, so R6 (due two days ago, grace 2) is late from tomorrow",
+	},
+	{
+		ref: "R2",
+		defect: "alert outside the 3-day window",
+		rule: "the queue alerts only charges whose late date is 1 to 3 days before today, so a backlog never alerts at once",
+	},
+	{
+		ref: "RD",
+		defect: "draft lease alerted",
+		rule: "charges on a draft, pending_signature or inactive lease never alert",
+	},
+];
+
+const RENT_LATE_MONTHS = [
+	"Jan",
+	"Feb",
+	"Mar",
+	"Apr",
+	"May",
+	"Jun",
+	"Jul",
+	"Aug",
+	"Sep",
+	"Oct",
+	"Nov",
+	"Dec",
+] as const;
+
+/** 'YYYY-MM-DD' as to_char(date, 'Mon FMDD, YYYY') prints it ("Dec 1, 2026"). */
+function rentLateDueText(ymd: string): string {
+	const [year, month, day] = ymd.split("-").map(Number);
+	return `${RENT_LATE_MONTHS[(month ?? 1) - 1] ?? "?"} ${String(day)}, ${String(year)}`;
+}
+
+/** Dollars as to_char(amount, 'FM$999,999,990.00') prints them. */
+function rentLateDollars(amount: number): string {
+	return `$${amount.toLocaleString("en-US", {
+		minimumFractionDigits: 2,
+		maximumFractionDigits: 2,
+	})}`;
+}
+
+/** The notification the queue must create for alert `ref`, on `today`. */
+function expectedRentLateNotification(
+	ref: keyof typeof EXPECTED_RENT_LATE_ALERTS.charges,
+	today: string,
+): Record<string, string> {
+	const charge: RentLateCharge = EXPECTED_RENT_LATE_ALERTS.charges[ref];
+	const lease = RENT_LATE_LEASES[charge.lease];
+	const due = shiftYmd(today, charge.dueOffset) ?? today;
+	return {
+		owner: lease.owner,
+		type: "rent_late",
+		title: "Rent is late",
+		message: `Rent of ${rentLateDollars(charge.amount)} due ${rentLateDueText(due)} is unpaid for ${lease.tenant} at ${lease.property}, ${lease.unitLabel}.`,
+		entity_type: "lease",
+		lease: charge.lease,
+		action_url: `/leases/${lease.id}?tab=ledger`,
+	};
+}
+
+/** A JSON array's elements, or [] for anything else. */
+function jsonArrayOf(value: unknown): unknown[] {
+	return Array.isArray(value) ? value : [];
+}
+
+/** The `ref` of each element of a printed claim (objects or bare refs). */
+function rentLateRefs(value: unknown): string[] {
+	return jsonArrayOf(value).map((entry) => {
+		const object = asJsonObject(entry);
+		return String(object === null ? entry : object["ref"]);
+	});
+}
+
+/** Whether two JSON values print the same, key order ignored for objects. */
+function sameJson(left: unknown, right: unknown): boolean {
+	const canonical = (value: unknown): unknown => {
+		if (Array.isArray(value)) return value.map(canonical);
+		const object = asJsonObject(value);
+		if (object === null) return value;
+		return Object.fromEntries(
+			Object.keys(object)
+				.sort()
+				.map((key) => [key, canonical(object[key])]),
+		);
+	};
+	return JSON.stringify(canonical(left)) === JSON.stringify(canonical(right));
+}
+
+/**
+ * The late-rent alert migrations must alert each late rent charge exactly
+ * once, in-app in the same transaction, and only rent lines late 1 to 3 days
+ * on a live lease, a lapsed owner's included; the email claim must expire
+ * what was paid, what is stale and what is out of the window before it
+ * claims, take one charge when asked for one, and stay out of an owner's
+ * reach.
+ *
+ * Production has no staging: this replay is where the queue and the claim
+ * run against a ledger before the owner-gated apply. The plan's named
+ * defects come before the expectation comparison because each has a cause a
+ * mismatch line would not say.
+ */
+export function assertRentLateAlerts(raw: string): AssertionResult {
+	const alertsText = raw.trim();
+	if (alertsText === "") {
+		return {
+			ok: false,
+			message:
+				"empty late-rent alerts output: the fixture did not run. psql ran scripts/migration-replay-rent-late-alerts.sql without producing its one JSON line, so this is a broken fixture or query (an owner not seeded, or a seed insert refused), NOT a decision about the alerts.",
+		};
+	}
+	const alertsParsed = parseJsonObject(alertsText);
+	if (alertsParsed === null) {
+		return {
+			ok: false,
+			message: `the late-rent alerts fixture did not print a JSON object, read ${JSON.stringify(alertsText)}. The fixture's final select or the psql flags (-t -A -q) changed, so nothing here can compare an outcome.`,
+		};
+	}
+	const today = alertsParsed["today"];
+	if (typeof today !== "string" || shiftYmd(today, 0) === null) {
+		return {
+			ok: false,
+			message: `the late-rent alerts fixture printed no calendar day as today (read ${JSON.stringify(today)}), and every due date and notification text here is relative to it. The fixture's \`today\` row changed.`,
+		};
+	}
+	const counts = asJsonObject(alertsParsed["counts"]);
+	const alerts = asJsonObject(alertsParsed["alerts"]);
+	const notifications = jsonArrayOf(alertsParsed["notifications"]);
+	const claimAll = rentLateRefs(alertsParsed["claim_all"]);
+	const expired = rentLateRefs(alertsParsed["expired"]);
+
+	// THE DEFECT THIS CHECK EXISTS FOR (ROLL-02, D-11): a queue that does not
+	// skip an alerted charge alerts it again on every run.
+	if (isPositiveCount(counts?.["count2"])) {
+		return {
+			ok: false,
+			message: `queue alerted twice: the second queue_rent_late_alerts() run returned ${String(counts?.["count2"])}, with nothing new to alert. A charge alerts once: rent_late_alerts.charge_id is the primary key and the insert must be ON CONFLICT (charge_id) DO NOTHING, notifying only the rows it inserted (ROLL-02, _rent_late_alerts.sql).`,
+		};
+	}
+
+	// THE DEFECT THIS CHECK EXISTS FOR (ROLL-02, D-24): a notification made
+	// outside the insert's RETURNING loop (or by a second writer) shows the
+	// owner one late charge twice.
+	const notified = Object.keys(EXPECTED_RENT_LATE_ALERTS.charges).filter(
+		(ref): ref is keyof typeof EXPECTED_RENT_LATE_ALERTS.charges =>
+			Object.hasOwn(EXPECTED_RENT_LATE_ALERTS.charges, ref),
+	);
+	const expectedNotifications = notified.map((ref) => ({
+		ref,
+		notification: expectedRentLateNotification(ref, today),
+	}));
+	for (const { ref, notification } of expectedNotifications) {
+		const copies = notifications.filter((actual) =>
+			sameJson(actual, notification),
+		).length;
+		if (copies > 1) {
+			return {
+				ok: false,
+				message: `in-app alert duplicated: ${ref}'s rent_late notification appears ${String(copies)} times. queue_rent_late_alerts must call create_notification once per row its insert returned, in the same loop (ROLL-02, D-24, _rent_late_alerts.sql).`,
+			};
+		}
+	}
+
+	// THE DEFECT THIS CHECK EXISTS FOR (D-12, D-01): each of these charges is
+	// one selection rule, and an alert for it means the rule is gone.
+	for (const { ref, defect, rule } of RENT_LATE_EXCLUDED) {
+		if (alerts !== null && Object.hasOwn(alerts, ref)) {
+			return {
+				ok: false,
+				message: `${defect}: ${ref} has a rent_late_alerts row. ${rule} (_rent_late_alerts.sql queue_rent_late_alerts).`,
+			};
+		}
+	}
+
+	// THE DEFECT THIS CHECK EXISTS FOR (D-25): the in-app alert is never gated
+	// on the plan; only the email drain reads the status.
+	if (
+		alerts !== null &&
+		(!Object.hasOwn(alerts, "R8") ||
+			!notifications.some((actual) => asJsonObject(actual)?.["lease"] === "LB"))
+	) {
+		return {
+			ok: false,
+			message: `lapsed owner's in-app alert dropped: owner B (subscription_status canceled) has late rent R8 but ${Object.hasOwn(alerts, "R8") ? "no rent_late notification" : "no rent_late_alerts row"}. The queue must not filter on the plan; the drain decides the email (D-25, _rent_late_alerts.sql).`,
+		};
+	}
+
+	// THE DEFECT THIS CHECK EXISTS FOR (D-24): R7 was paid after its alert;
+	// mailing it tells the owner a paid charge is late.
+	if (
+		claimAll.includes("R7") ||
+		(Array.isArray(alertsParsed["expired"]) && !expired.includes("R7"))
+	) {
+		return {
+			ok: false,
+			message: `since-paid alert emailed: R7 was paid in full after its alert was queued, and the claim ${claimAll.includes("R7") ? "returned it" : "did not expire it"}. claim_rent_late_alerts must expire a row whose charge rent_charge_is_late no longer calls late before it claims (D-24, _rent_late_alerts.sql).`,
+		};
+	}
+
+	// THE DEFECT THIS CHECK EXISTS FOR (Pitfall 8): rows that waited while the
+	// email flag was off must not all mail the day it is turned on.
+	if (claimAll.includes("R9")) {
+		return {
+			ok: false,
+			message: `stale backlog emailed: R9's alert row was created four days ago and the claim returned it. claim_rent_late_alerts must expire a row created more than 3 days ago, so turning rent_late_delivery_enabled on mails no backlog (Pitfall 8, _rent_late_alerts.sql).`,
+		};
+	}
+	if (claimAll.includes("R12")) {
+		return {
+			ok: false,
+			message: `out-of-window alert emailed: R12 became late four days ago and the claim returned it. claim_rent_late_alerts must expire a row whose late_on is more than 3 days before today (Pitfall 8, _rent_late_alerts.sql).`,
+		};
+	}
+
+	// THE DEFECT THIS CHECK EXISTS FOR (D-24, plan 26): the single
+	// verification send claims one charge, never the queue.
+	const claimScoped = rentLateRefs(alertsParsed["claim_scoped"]);
+	if (claimScoped.some((ref) => ref !== "R10")) {
+		return {
+			ok: false,
+			message: `the single-charge claim took another alert: claim_rent_late_alerts(100, R10) returned ${JSON.stringify(claimScoped)}. p_charge_id must restrict both the expire and the claim step to that charge (D-24, _rent_late_alerts.sql).`,
+		};
+	}
+
+	// THE DEFECT THIS CHECK EXISTS FOR (D-13): the alert opens the lease on
+	// its ledger tab, where the late charge is.
+	const noTab = notifications
+		.map((actual) => asJsonObject(actual)?.["action_url"])
+		.find((url) => typeof url !== "string" || !url.endsWith("?tab=ledger"));
+	if (notifications.length > 0 && noTab !== undefined) {
+		return {
+			ok: false,
+			message: `action URL without ?tab=ledger: a rent_late notification links to ${JSON.stringify(noTab)}. The action URL must be /leases/<id>?tab=ledger (D-13, _rent_late_alerts.sql).`,
+		};
+	}
+
+	// THE DEFECT THIS CHECK EXISTS FOR (UI-27): "unpaid rent" holds "paid
+	// rent", a phrase the copy guard rejects everywhere.
+	const unpaidRent = notifications
+		.map((actual) => asJsonObject(actual)?.["message"])
+		.find(
+			(message) =>
+				typeof message === "string" &&
+				message.toLowerCase().includes("unpaid rent"),
+		);
+	if (unpaidRent !== undefined) {
+		return {
+			ok: false,
+			message: `a notification says "unpaid rent": ${JSON.stringify(unpaidRent)}. The copy says "Rent of $X due <date> is unpaid", never "unpaid rent", which holds the banned "paid rent" (UI-27, _rent_late_alerts.sql).`,
+		};
+	}
+
+	// THE DEFECT THIS CHECK EXISTS FOR (D-13): the email and the in-app text
+	// name the unit as the app does, formatUnitName
+	// (src/lib/formatters/unit-label.ts).
+	const labels = jsonArrayOf(alertsParsed["labels"]);
+	const wrongLabel = EXPECTED_RENT_LATE_ALERTS.labels.find(
+		(expected, index) => !sameJson(labels[index], expected),
+	);
+	if (labels.length > 0 && wrongLabel !== undefined) {
+		return {
+			ok: false,
+			message: `unit label differs from formatUnitName: for ${JSON.stringify(wrongLabel.input)} unit_display_label printed ${JSON.stringify(asJsonObject(labels[EXPECTED_RENT_LATE_ALERTS.labels.indexOf(wrongLabel)])?.["label"] ?? null)}, the app prints ${JSON.stringify(wrongLabel.label)}. public.unit_display_label must stay the SQL twin of formatUnitName (_rent_late_alerts.sql).`,
+		};
+	}
+
+	// THE DEFECT THIS CHECK EXISTS FOR (T-66.5-26): the queue is SECURITY
+	// DEFINER and global; an owner that can run it alerts every account.
+	if (alertsParsed["owner_a_queue_error"] !== "42501") {
+		return {
+			ok: false,
+			message: `an owner can run the queue: queue_rent_late_alerts() as owner A gave ${JSON.stringify(alertsParsed["owner_a_queue_error"])}, not 42501. EXECUTE must be revoked from public, anon and authenticated and granted to service_role only (_rent_late_alerts.sql).`,
+		};
+	}
+
+	// THE DEFECT THIS CHECK EXISTS FOR (T-66.5-25): owners read their own
+	// alerts only; the table holds every owner's.
+	const visible = asJsonObject(alertsParsed["owner_a_visible"]);
+	if (isPositiveCount(visible?.["foreign"])) {
+		return {
+			ok: false,
+			message: `an owner reads another owner's alert: owner A sees ${String(visible?.["foreign"])} rent_late_alerts row(s) it does not own. The one SELECT policy must be owner_user_id = (select auth.uid()) (_rent_late_alerts.sql).`,
+		};
+	}
+
+	const alertMismatches: string[] = [];
+	collectMismatches(
+		"counts",
+		counts,
+		EXPECTED_RENT_LATE_ALERTS.counts,
+		alertMismatches,
+	);
+	for (const [ref, expected] of Object.entries(
+		EXPECTED_RENT_LATE_ALERTS.alerts,
+	)) {
+		collectMismatches(
+			`alerts.${ref}`,
+			asJsonObject(alerts?.[ref]),
+			expected,
+			alertMismatches,
+		);
+	}
+	const extraAlerts = Object.keys(alerts ?? {}).filter(
+		(ref) => !Object.hasOwn(EXPECTED_RENT_LATE_ALERTS.alerts, ref),
+	);
+	if (extraAlerts.length > 0) {
+		alertMismatches.push(`alerts: unexpected rows ${extraAlerts.join(", ")}`);
+	}
+	for (const { ref, notification } of expectedNotifications) {
+		if (!notifications.some((actual) => sameJson(actual, notification))) {
+			alertMismatches.push(
+				`notifications: none for ${ref}, expected ${JSON.stringify(notification)}`,
+			);
+		}
+	}
+	if (notifications.length !== expectedNotifications.length) {
+		alertMismatches.push(
+			`notifications: expected ${String(expectedNotifications.length)}, got ${String(notifications.length)}: ${JSON.stringify(notifications)}`,
+		);
+	}
+	const printedClaim = jsonArrayOf(alertsParsed["claim_all"]);
+	if (printedClaim.length !== EXPECTED_RENT_LATE_ALERTS.claimAll.length) {
+		alertMismatches.push(
+			`claim_all: expected ${String(EXPECTED_RENT_LATE_ALERTS.claimAll.length)} rows, got ${String(printedClaim.length)}`,
+		);
+	}
+	EXPECTED_RENT_LATE_ALERTS.claimAll.forEach((expected, index) => {
+		collectMismatches(
+			`claim_all[${String(index)}]`,
+			asJsonObject(printedClaim[index]),
+			expected,
+			alertMismatches,
+		);
+	});
+	for (const [key, expected] of [
+		["claim_scoped", EXPECTED_RENT_LATE_ALERTS.claimScoped],
+		["expired", EXPECTED_RENT_LATE_ALERTS.expired],
+		["scoped_alerted", EXPECTED_RENT_LATE_ALERTS.scopedAlerted],
+		["labels", EXPECTED_RENT_LATE_ALERTS.labels],
+	] as const) {
+		if (!sameJson(alertsParsed[key], expected)) {
+			alertMismatches.push(
+				`${key}: expected ${JSON.stringify(expected)}, got ${JSON.stringify(alertsParsed[key])}`,
+			);
+		}
+	}
+	collectMismatches(
+		"owner_a_visible",
+		visible,
+		EXPECTED_RENT_LATE_ALERTS.ownerAVisible,
+		alertMismatches,
+	);
+	collectMismatches(
+		"errors",
+		alertsParsed,
+		EXPECTED_RENT_LATE_ALERTS.errors,
+		alertMismatches,
+	);
+
+	if (alertMismatches.length > 0) {
+		return {
+			ok: false,
+			message: `the late-rent alert queue and claim do not behave as phase 66.5 requires (_rent_ledger_late_rule, _rent_late_alerts). EXPECTED_RENT_LATE_ALERTS in scripts/migration-replay-assertions.ts gives every count, alert row, notification, claim and refusal; fix the migration (or, if the fixture changed, both files together), not this check.\n${alertMismatches.join("\n")}`,
+		};
+	}
+	return {
+		ok: true,
+		message: `queue_rent_late_alerts alerts each late rent charge once (3, then 0 on the second run), with one rent_late notification per alert linking to the lease's ledger tab, owner B's lapsed plan included; a late fee, a reversed, a paid, a not-yet-late, an out-of-window charge and a draft lease's never alert; claim_rent_late_alerts expires the since-paid, the stale and the out-of-window rows and claims the rest, and with one charge claims only it; the single-lease queue alerts only that lease; unit_display_label prints formatUnitName's label for every fixed input; an owner reads only its own alerts and cannot insert one, run the queue or claim (today ${today})`,
+	};
+}

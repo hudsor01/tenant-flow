@@ -136,6 +136,18 @@ const TEST_SEAMS: readonly Seam[] = [
 	},
 	{
 		file: "scripts/migration-replay-assertions.ts",
+		name: "EXPECTED_RENT_LATE_ALERTS",
+		reader: "scripts/migration-replay-assertions.test.ts",
+		why: REPLAY,
+	},
+	{
+		file: "scripts/migration-replay-assertions.ts",
+		name: "assertRentLateAlerts",
+		reader: "scripts/migration-replay-assertions.test.ts",
+		why: "the late-rent alert verdict, until 66.5-11's next commit gives it its CLI subcommand in scripts/assert-migration-replay.ts (its production reader; this entry goes then)",
+	},
+	{
+		file: "scripts/migration-replay-assertions.ts",
 		name: "assertRentRoll",
 		reader: "scripts/migration-replay-assertions.test.ts",
 		why: "the rent roll verdict, until 66.5-11 gives it its CLI subcommand in scripts/assert-migration-replay.ts (its production reader; this entry goes then)",
