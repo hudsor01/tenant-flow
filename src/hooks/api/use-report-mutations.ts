@@ -52,14 +52,14 @@ function handleReportMutationError(err: unknown, action: string): void {
 }
 
 /**
- * Call the generate-pdf Edge Function with pre-built HTML content.
- * Use this when the component already has the data.
- * Triggers a browser file download on success.
+ * Call the generate-pdf Edge Function with pre-built HTML content (Mode 2)
+ * and resolve the rendered PDF. The caller decides what happens to it: the
+ * late-notice dialog downloads it or saves it to the vault.
  */
-export async function callGeneratePdfFromHtml(
+export async function fetchPdfFromHtml(
 	html: string,
 	filename: string,
-): Promise<void> {
+): Promise<Blob> {
 	const supabase = createClient();
 	const {
 		data: { session },
@@ -83,7 +83,19 @@ export async function callGeneratePdfFromHtml(
 		);
 	}
 
-	downloadBlob(await response.blob(), filename);
+	return response.blob();
+}
+
+/**
+ * Call the generate-pdf Edge Function with pre-built HTML content.
+ * Use this when the component already has the data.
+ * Triggers a browser file download on success.
+ */
+export async function callGeneratePdfFromHtml(
+	html: string,
+	filename: string,
+): Promise<void> {
+	downloadBlob(await fetchPdfFromHtml(html, filename), filename);
 }
 
 /** The label each export format carries in the UI and its toasts. */

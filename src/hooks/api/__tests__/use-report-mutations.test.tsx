@@ -77,6 +77,7 @@ vi.mock("../query-keys/report-keys", () => ({
 
 import {
 	callGeneratePdfFromHtml,
+	fetchPdfFromHtml,
 	useDownloadTaxDocumentPdf,
 	useDownloadYearEndPdf,
 } from "../use-report-mutations";
@@ -254,6 +255,70 @@ describe("callGeneratePdfFromHtml", () => {
 		appendSpy.mockRestore();
 		removeSpy.mockRestore();
 		clickSpy.mockRestore();
+	});
+});
+
+describe("fetchPdfFromHtml", () => {
+	const originalFetch = globalThis.fetch;
+	const originalCreateObjectURL = globalThis.URL.createObjectURL;
+
+	beforeEach(() => {
+		vi.clearAllMocks();
+		vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "http://test-supabase");
+		globalThis.URL.createObjectURL = vi.fn(() => "blob:fake-url");
+	});
+
+	afterEach(() => {
+		globalThis.fetch = originalFetch;
+		globalThis.URL.createObjectURL = originalCreateObjectURL;
+		vi.unstubAllEnvs();
+	});
+
+	it("resolves the rendered PDF as a Blob and downloads nothing", async () => {
+		mockGetSession.mockResolvedValue({
+			data: { session: { access_token: "test-token" } },
+		});
+		const blob = new Blob(["pdf-bytes"], { type: "application/pdf" });
+		const response = new Response(blob, { status: 200 });
+		vi.spyOn(response, "blob").mockResolvedValue(blob);
+		const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(response);
+		globalThis.fetch = fetchMock;
+		const clickSpy = vi
+			.spyOn(HTMLAnchorElement.prototype, "click")
+			.mockImplementation(() => {});
+
+		const result = await fetchPdfFromHtml("<h1>Notice</h1>", "notice.pdf");
+
+		expect(result).toBe(blob);
+		const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+		expect(url).toBe("http://test-supabase/functions/v1/generate-pdf");
+		expect((init.headers as Record<string, string>).Authorization).toBe(
+			"Bearer test-token",
+		);
+		expect(JSON.parse(init.body as string)).toEqual({
+			html: "<h1>Notice</h1>",
+			filename: "notice.pdf",
+		});
+		expect(globalThis.URL.createObjectURL).not.toHaveBeenCalled();
+		expect(clickSpy).not.toHaveBeenCalled();
+		clickSpy.mockRestore();
+	});
+
+	it("rejects a failed render with the same PDF ApiError", async () => {
+		mockGetSession.mockResolvedValue({
+			data: { session: { access_token: "test-token" } },
+		});
+		globalThis.fetch = vi
+			.fn<typeof fetch>()
+			.mockResolvedValue(new Response(null, { status: 502 }));
+
+		const error = await fetchPdfFromHtml("<html></html>", "notice.pdf").catch(
+			(e: unknown) => e,
+		);
+		expect(error).toMatchObject({
+			code: ApiErrorCode.PDF_GENERATION_FAILED,
+			statusCode: 502,
+		});
 	});
 });
 

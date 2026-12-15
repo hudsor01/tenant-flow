@@ -1,0 +1,667 @@
+/**
+ * 66.5-21, UI-SPEC S6: the late rent notice dialog.
+ *
+ * Pins the copy, the preview built from the same data as the PDF (UI-17),
+ * the three actions (Download, Save only, Save and email), the resend confirm
+ * (UI-20), the saved-but-not-emailed state that emails the saved document
+ * without a second upload (UI-21), each refusal's toast, the one-action-at-
+ * a-time guard (two sends would email the tenant twice, 66.5-12), and the
+ * loading, error and nothing-owed states.
+ */
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { queryOptions } from "@tanstack/react-query";
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { LeaseDetailRow } from "#hooks/api/query-keys/lease-keys";
+import type { LedgerEntryRow } from "#hooks/api/query-keys/rent-ledger-keys";
+import { PaywallError } from "#hooks/api/query-keys/report-keys";
+import { TenantNoticeError } from "#hooks/api/query-keys/tenant-notice-keys";
+import { buildLateNoticeHtml } from "#lib/notices/late-rent-notice-html";
+import { render } from "#test/utils/test-render";
+import { buildLateNoticeData } from "../late-notice-data";
+import { LateNoticeDialog } from "../late-notice-dialog";
+
+const LEASE_ID = "3c4d5e6f-0000-4000-8000-000000000001";
+const DOCUMENT_ID = "4d5e6f70-0000-4000-8000-000000000001";
+const TODAY = "2026-12-14";
+
+const mocks = vi.hoisted(() => ({
+	lease: vi.fn(),
+	entries: vi.fn(),
+	latest: vi.fn(),
+	profile: {
+		data: { full_name: "Rita Owner", email: "rita@example.com" } as
+			| { full_name: string; email: string }
+			| undefined,
+		isError: false,
+		refetch: vi.fn(),
+	},
+	upload: vi.fn(),
+	send: vi.fn(),
+	fetchPdf: vi.fn(),
+	downloadBlob: vi.fn(),
+	toastSuccess: vi.fn(),
+	toastError: vi.fn(),
+	handleMutationError: vi.fn(),
+}));
+
+vi.mock("#lib/supabase/client", () => ({ createClient: () => ({}) }));
+
+vi.mock("#hooks/use-local-today", () => ({
+	useLocalToday: () => "2026-12-14",
+}));
+
+vi.mock("#hooks/api/use-profile", () => ({
+	useProfile: () => mocks.profile,
+}));
+
+vi.mock("#hooks/api/query-keys/lease-keys", () => ({
+	leaseQueries: {
+		detail: (id: string) =>
+			queryOptions({
+				queryKey: ["leases", "detail", id],
+				queryFn: () => mocks.lease(),
+			}),
+	},
+}));
+
+vi.mock("#hooks/api/query-keys/rent-ledger-keys", () => ({
+	rentLedgerQueries: {
+		entries: (id: string) =>
+			queryOptions({
+				queryKey: ["rent-ledger", id, "entries"],
+				queryFn: () => mocks.entries(),
+			}),
+	},
+}));
+
+vi.mock("#hooks/api/query-keys/tenant-notice-keys", async (importActual) => {
+	const actual =
+		await importActual<
+			typeof import("#hooks/api/query-keys/tenant-notice-keys")
+		>();
+	return {
+		...actual,
+		tenantNoticeQueries: {
+			latest: (leaseId: string, periodMonth: string) =>
+				queryOptions({
+					queryKey: actual.tenantNoticeKeys.latest(leaseId, periodMonth),
+					queryFn: () => mocks.latest(leaseId, periodMonth),
+				}),
+		},
+		tenantNoticeMutations: {
+			send: () => ({
+				mutationKey: ["mutations", "tenantNotices", "send"],
+				mutationFn: mocks.send,
+			}),
+		},
+	};
+});
+
+vi.mock("#hooks/api/query-keys/document-keys", async (importActual) => ({
+	...(await importActual<
+		typeof import("#hooks/api/query-keys/document-keys")
+	>()),
+	documentMutations: {
+		upload: () => ({
+			mutationKey: ["mutations", "documents", "upload"],
+			mutationFn: mocks.upload,
+		}),
+	},
+}));
+
+vi.mock("#hooks/api/use-report-mutations", () => ({
+	fetchPdfFromHtml: mocks.fetchPdf,
+}));
+
+vi.mock("#lib/reports/download-blob", () => ({
+	downloadBlob: mocks.downloadBlob,
+}));
+
+vi.mock("sonner", () => ({
+	toast: { success: mocks.toastSuccess, error: mocks.toastError },
+}));
+
+vi.mock("#lib/mutation-error-handler", async (importActual) => ({
+	...(await importActual<typeof import("#lib/mutation-error-handler")>()),
+	handleMutationError: mocks.handleMutationError,
+}));
+
+function charge(
+	id: string,
+	type: string,
+	amount: number,
+	dueDate: string,
+	receiptsSum: number,
+): LedgerEntryRow {
+	return {
+		id,
+		kind: "charge",
+		type,
+		amount,
+		entryDate: dueDate,
+		dueDate,
+		lateAfter: dueDate,
+		description: null,
+		method: null,
+		reversesId: null,
+		chargeId: null,
+		receiptsSum,
+		createdAt: null,
+	};
+}
+
+const ENTRIES: LedgerEntryRow[] = [
+	charge("rent", "rent", 1500, "2026-12-01", 500),
+	charge("fee", "late_fee", 50, "2026-12-06", 0),
+];
+
+function leaseRow(tenantEmail: string | null = "ada@example.com") {
+	return {
+		id: LEASE_ID,
+		late_fee_amount: 50,
+		grace_period_days: 3,
+		tenant: {
+			id: "t1",
+			name: "Ada Lane",
+			first_name: "Ada",
+			last_name: "Lane",
+			email: tenantEmail,
+		},
+		unit: {
+			id: "u1",
+			unit_number: "4B",
+			bedrooms: 2,
+			bathrooms: 1,
+			square_feet: 800,
+			property_id: "p1",
+			property: {
+				name: "Maple Court",
+				address_line1: "12 Maple St",
+				city: "Springfield",
+				state: "IL",
+			},
+		},
+	} satisfies Pick<
+		LeaseDetailRow,
+		"id" | "late_fee_amount" | "grace_period_days" | "tenant" | "unit"
+	>;
+}
+
+const PDF = new Blob(["%PDF-1.7"], { type: "application/pdf" });
+
+function deferred<T>() {
+	let resolve: (value: T) => void = () => undefined;
+	const promise = new Promise<T>((r) => {
+		resolve = r;
+	});
+	return { promise, resolve };
+}
+
+const onOpenChange = vi.fn();
+
+function renderDialog() {
+	return render(
+		<LateNoticeDialog open onOpenChange={onOpenChange} leaseId={LEASE_ID} />,
+	);
+}
+
+async function ready() {
+	return screen
+		.findByRole("button", { name: "Download PDF" })
+		.then(async (button) => {
+			await waitFor(() => expect(button).toBeEnabled());
+			return button;
+		});
+}
+
+beforeEach(() => {
+	vi.clearAllMocks();
+	mocks.lease.mockResolvedValue(leaseRow());
+	mocks.entries.mockResolvedValue(ENTRIES);
+	mocks.latest.mockResolvedValue(null);
+	mocks.profile.data = { full_name: "Rita Owner", email: "rita@example.com" };
+	mocks.profile.isError = false;
+	mocks.fetchPdf.mockResolvedValue(PDF);
+	mocks.upload.mockResolvedValue({ id: DOCUMENT_ID });
+	mocks.send.mockResolvedValue({
+		noticeId: "n1",
+		emailedAt: "2026-12-14T16:00:00Z",
+	});
+});
+
+describe("LateNoticeDialog", () => {
+	it("opens on the note field, with the title and the not-a-legal-notice description", async () => {
+		renderDialog();
+		const dialog = await screen.findByRole("dialog");
+		expect(
+			within(dialog).getByRole("heading", { name: "Late rent notice" }),
+		).toBeInTheDocument();
+		const note = await screen.findByLabelText("Note to your tenant (optional)");
+		await waitFor(() => expect(note).toHaveFocus());
+		expect(note).toHaveAttribute("maxlength", "1000");
+		expect(dialog).toHaveAccessibleDescription(
+			"Ada Lane, Maple Court, Unit 4B. A reminder of the balance owed as of Dec 14, 2026, from you to your tenant. It is not a legal notice.",
+		);
+	});
+
+	it("previews each line and the total, updates the note live, and never injects HTML", async () => {
+		const user = userEvent.setup();
+		renderDialog();
+		const preview = await screen.findByRole("region", {
+			name: "Notice of Late Rent",
+		});
+		expect(within(preview).getByText("Rent")).toBeInTheDocument();
+		expect(within(preview).getByText("Late fee")).toBeInTheDocument();
+		expect(within(preview).getByText("$1,000.00")).toBeInTheDocument();
+		const total = within(preview).getByText("Total owed").closest("tr");
+		expect(total).toHaveTextContent("$1,050.00");
+		expect(
+			within(preview).getByText(
+				"Your lease provides for a late fee of $50 after a 3-day grace period.",
+			),
+		).toBeInTheDocument();
+		expect(
+			within(preview).getByText(
+				"This is a reminder of an unpaid balance under your lease. It is not a legal notice.",
+			),
+		).toBeInTheDocument();
+
+		await user.type(
+			screen.getByLabelText("Note to your tenant (optional)"),
+			"<b>Call me</b>",
+		);
+		expect(within(preview).getByText("<b>Call me</b>")).toBeInTheDocument();
+		expect(preview.querySelector("b, iframe")).toBeNull();
+
+		for (const file of ["late-notice-dialog.tsx", "late-notice-preview.tsx"]) {
+			const source = readFileSync(
+				join(process.cwd(), "src/components/notices", file),
+				"utf8",
+			);
+			expect(source).not.toMatch(/dangerouslySetInnerHTML|<iframe/);
+		}
+	});
+
+	it("downloads the PDF of the same data, named for the month, and stays open", async () => {
+		const user = userEvent.setup();
+		renderDialog();
+		await user.click(await ready());
+
+		await waitFor(() => expect(mocks.downloadBlob).toHaveBeenCalled());
+		const expected = buildLateNoticeHtml(
+			buildLateNoticeData({
+				lease: leaseRow(),
+				entries: ENTRIES,
+				profile: { full_name: "Rita Owner", email: "rita@example.com" },
+				today: TODAY,
+				note: "",
+			}),
+		);
+		expect(mocks.fetchPdf).toHaveBeenCalledWith(
+			expected,
+			"late-rent-notice-2026-12.pdf",
+		);
+		expect(mocks.downloadBlob).toHaveBeenCalledWith(
+			PDF,
+			"late-rent-notice-2026-12.pdf",
+		);
+		expect(mocks.toastSuccess).toHaveBeenCalledWith("Notice downloaded");
+		expect(onOpenChange).not.toHaveBeenCalled();
+		expect(mocks.upload).not.toHaveBeenCalled();
+	});
+
+	it("saves only: uploads to the lease's documents and closes without emailing", async () => {
+		const user = userEvent.setup();
+		renderDialog();
+		await ready();
+		await user.click(screen.getByRole("button", { name: "Save only" }));
+
+		await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
+		expect(mocks.upload).toHaveBeenCalledTimes(1);
+		const [input] = mocks.upload.mock.calls[0] ?? [];
+		expect(input).toMatchObject({
+			entityType: "lease",
+			entityId: LEASE_ID,
+			mimeType: "application/pdf",
+			category: "other",
+			title: "Late rent notice for December 2026",
+		});
+		expect(input.file).toBeInstanceOf(File);
+		expect(input.file.name).toBe("late-rent-notice-2026-12.pdf");
+		expect(input.file.type).toBe("application/pdf");
+		expect(mocks.toastSuccess).toHaveBeenCalledWith(
+			"Notice saved to Documents",
+		);
+		expect(mocks.send).not.toHaveBeenCalled();
+	});
+
+	it("saves and emails: uploads, then sends the saved document, then closes", async () => {
+		const user = userEvent.setup();
+		renderDialog();
+		await ready();
+		await user.click(screen.getByRole("button", { name: "Save and email" }));
+
+		await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
+		expect(mocks.send.mock.calls[0]?.[0]).toEqual({
+			leaseId: LEASE_ID,
+			documentId: DOCUMENT_ID,
+			periodMonth: "2026-12-01",
+			totalOwed: 1050,
+			resend: false,
+		});
+		expect(mocks.upload.mock.invocationCallOrder[0]).toBeLessThan(
+			mocks.send.mock.invocationCallOrder[0] ?? 0,
+		);
+		expect(mocks.toastSuccess).toHaveBeenCalledWith(
+			"Notice emailed to Ada Lane",
+			{ description: "A copy is saved in Documents." },
+		);
+	});
+
+	it("never sends when the upload fails, and the save failure goes to the handler", async () => {
+		const user = userEvent.setup();
+		const failure = new Error("storage refused");
+		mocks.upload.mockRejectedValue(failure);
+		renderDialog();
+		await ready();
+		await user.click(screen.getByRole("button", { name: "Save and email" }));
+
+		await waitFor(() =>
+			expect(mocks.handleMutationError).toHaveBeenCalledWith(
+				failure,
+				"Save notice",
+			),
+		);
+		expect(mocks.send).not.toHaveBeenCalled();
+		expect(onOpenChange).not.toHaveBeenCalled();
+		expect(mocks.toastError).not.toHaveBeenCalled();
+	});
+
+	it("toasts a failed render without its message and saves nothing", async () => {
+		const user = userEvent.setup();
+		mocks.fetchPdf.mockRejectedValue(new Error("TypeError: stirling 500"));
+		renderDialog();
+		await ready();
+		await user.click(screen.getByRole("button", { name: "Save only" }));
+
+		await waitFor(() =>
+			expect(mocks.toastError).toHaveBeenCalledWith(
+				"Couldn't create the notice",
+				expect.objectContaining({ description: expect.any(String) }),
+			),
+		);
+		expect(mocks.upload).not.toHaveBeenCalled();
+	});
+
+	it("disables every action while a send runs, and a second click does nothing", async () => {
+		const user = userEvent.setup();
+		const pendingSend = deferred<{ noticeId: string; emailedAt: string }>();
+		mocks.send.mockReturnValue(pendingSend.promise);
+		renderDialog();
+		await ready();
+		const primary = screen.getByRole("button", { name: "Save and email" });
+		await user.click(primary);
+
+		await waitFor(() => expect(mocks.send).toHaveBeenCalledTimes(1));
+		const running = screen.getByRole("button", {
+			name: "Saving and emailing...",
+		});
+		expect(running).toBeDisabled();
+		expect(screen.getByRole("button", { name: "Download PDF" })).toBeDisabled();
+		expect(screen.getByRole("button", { name: "Save only" })).toBeDisabled();
+		await user.click(running);
+		await user.click(screen.getByRole("button", { name: "Save only" }));
+		expect(mocks.send).toHaveBeenCalledTimes(1);
+		expect(mocks.upload).toHaveBeenCalledTimes(1);
+
+		pendingSend.resolve({ noticeId: "n1", emailedAt: "2026-12-14T16:00:00Z" });
+		await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
+		expect(mocks.send).toHaveBeenCalledTimes(1);
+	});
+
+	it("names an earlier email this month and asks before a second one", async () => {
+		const user = userEvent.setup();
+		mocks.latest.mockResolvedValue({
+			id: "n0",
+			emailStatus: "sent",
+			emailedAt: "2026-12-10T15:00:00Z",
+			documentId: "d0",
+			createdAt: "2026-12-10T14:59:58Z",
+		});
+		renderDialog();
+		await ready();
+		expect(
+			await screen.findByText(
+				"Late notice for December 2026 emailed on Dec 10, 2026.",
+			),
+		).toBeInTheDocument();
+
+		await user.click(screen.getByRole("button", { name: "Save and email" }));
+		const confirm = await screen.findByRole("alertdialog");
+		expect(
+			within(confirm).getByRole("heading", {
+				name: "Email this notice again?",
+			}),
+		).toBeInTheDocument();
+		expect(confirm).toHaveTextContent(
+			"Ada Lane was emailed a late notice for December 2026 on Dec 10, 2026. Send another email with a new copy?",
+		);
+		await user.click(
+			within(confirm).getByRole("button", { name: "Don't send" }),
+		);
+		await waitFor(() =>
+			expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument(),
+		);
+		expect(mocks.upload).not.toHaveBeenCalled();
+		expect(mocks.send).not.toHaveBeenCalled();
+
+		await user.click(screen.getByRole("button", { name: "Save and email" }));
+		await user.click(
+			within(await screen.findByRole("alertdialog")).getByRole("button", {
+				name: "Email again",
+			}),
+		);
+		await waitFor(() => expect(mocks.send).toHaveBeenCalledTimes(1));
+		expect(mocks.send.mock.calls[0]?.[0]).toMatchObject({ resend: true });
+	});
+
+	it("keeps a saved notice when the email is refused and emails it without a second upload", async () => {
+		const user = userEvent.setup();
+		mocks.send.mockRejectedValueOnce(
+			new TenantNoticeError("email_suppressed", 422),
+		);
+		renderDialog();
+		await ready();
+		await user.click(screen.getByRole("button", { name: "Save and email" }));
+
+		await waitFor(() =>
+			expect(mocks.toastError).toHaveBeenCalledWith("Can't email this tenant", {
+				description:
+					"Email to this tenant's address can't be delivered right now. Download the notice and deliver it yourself.",
+			}),
+		);
+		expect(
+			screen.getByText("Saved to Documents. The email wasn't sent."),
+		).toBeInTheDocument();
+		expect(onOpenChange).not.toHaveBeenCalled();
+		const savedAlert = screen
+			.getByText("Saved to Documents. The email wasn't sent.")
+			.closest("[data-slot=alert]");
+		expect(savedAlert?.className).toContain("[&>svg]:text-success-text");
+		expect(savedAlert?.className).not.toContain("[&>svg]:text-current");
+
+		await user.click(
+			await screen.findByRole("button", { name: "Email saved notice" }),
+		);
+		await waitFor(() => expect(mocks.send).toHaveBeenCalledTimes(2));
+		expect(mocks.send.mock.calls[1]?.[0]).toMatchObject({
+			documentId: DOCUMENT_ID,
+			resend: false,
+		});
+		expect(mocks.upload).toHaveBeenCalledTimes(1);
+		await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
+	});
+
+	it.each([
+		[
+			"no_tenant_email",
+			422,
+			"This tenant has no email address",
+			"Add one on the tenant's page, or download the notice and deliver it yourself.",
+		],
+		[
+			"rate_limited",
+			429,
+			"Daily email limit reached",
+			"You can email up to 20 notices a day. Try again tomorrow, or download the notice.",
+		],
+	] as const)(
+		"maps %s to its toast",
+		async (code, status, title, description) => {
+			const user = userEvent.setup();
+			mocks.send.mockRejectedValue(new TenantNoticeError(code, status));
+			renderDialog();
+			await ready();
+			await user.click(screen.getByRole("button", { name: "Save and email" }));
+			await waitFor(() =>
+				expect(mocks.toastError).toHaveBeenCalledWith(title, { description }),
+			);
+			expect(mocks.handleMutationError).not.toHaveBeenCalled();
+		},
+	);
+
+	it("shows the Upgrade toast on a plan 402 and keeps the saved state", async () => {
+		const user = userEvent.setup();
+		mocks.send.mockRejectedValue(
+			new PaywallError(
+				"x",
+				"/billing/plans?source=tenant_notice_gate",
+				"tenant_notice",
+				"plan",
+			),
+		);
+		renderDialog();
+		await ready();
+		await user.click(screen.getByRole("button", { name: "Save and email" }));
+		await waitFor(() =>
+			expect(mocks.toastError).toHaveBeenCalledWith("Upgrade required", {
+				description:
+					"Emailing notices to tenants is on the Growth and Max plans. You can still save or download this notice.",
+				action: { label: "Upgrade", onClick: expect.any(Function) },
+			}),
+		);
+		expect(
+			screen.getByText("Saved to Documents. The email wasn't sent."),
+		).toBeInTheDocument();
+	});
+
+	it("opens the resend confirm on a 409 race and resends the saved document", async () => {
+		const user = userEvent.setup();
+		mocks.send.mockRejectedValueOnce(
+			new TenantNoticeError("already_sent", 409, "2026-12-14T10:00:00Z"),
+		);
+		renderDialog();
+		await ready();
+		await user.click(screen.getByRole("button", { name: "Save and email" }));
+		const confirm = await screen.findByRole("alertdialog");
+		expect(confirm).toHaveTextContent("on Dec 14, 2026");
+		await user.click(
+			within(confirm).getByRole("button", { name: "Email again" }),
+		);
+		await waitFor(() => expect(mocks.send).toHaveBeenCalledTimes(2));
+		expect(mocks.send.mock.calls[1]?.[0]).toMatchObject({
+			documentId: DOCUMENT_ID,
+			resend: true,
+		});
+		expect(mocks.upload).toHaveBeenCalledTimes(1);
+		expect(mocks.toastError).not.toHaveBeenCalled();
+	});
+
+	it("routes any other send failure through the shared handler", async () => {
+		const user = userEvent.setup();
+		const failure = new TenantNoticeError(null, 500);
+		mocks.send.mockRejectedValue(failure);
+		renderDialog();
+		await ready();
+		await user.click(screen.getByRole("button", { name: "Save and email" }));
+		await waitFor(() =>
+			expect(mocks.handleMutationError).toHaveBeenCalledWith(
+				failure,
+				"Email notice",
+			),
+		);
+	});
+
+	it("offers no email without a tenant address and says how to deliver it", async () => {
+		mocks.lease.mockResolvedValue(leaseRow(null));
+		renderDialog();
+		await ready();
+		expect(
+			screen.getByText(
+				"This tenant has no email address. Save or download the notice and deliver it yourself.",
+			),
+		).toBeInTheDocument();
+		expect(
+			screen.queryByRole("button", { name: "Save and email" }),
+		).not.toBeInTheDocument();
+		expect(screen.getByRole("button", { name: "Save only" })).toBeEnabled();
+	});
+
+	it("names the delivery address and the reply-to with a tenant email", async () => {
+		renderDialog();
+		await ready();
+		expect(
+			screen.getByText(
+				"Save and email sends the PDF to ada@example.com. Replies go to rita@example.com.",
+			),
+		).toBeInTheDocument();
+	});
+
+	it("says nothing is owed today and offers no action", async () => {
+		mocks.entries.mockResolvedValue([
+			charge("rent", "rent", 1500, "2026-12-01", 1500),
+			charge("later", "manual_charge", 40, "2026-12-20", 0),
+		]);
+		renderDialog();
+		expect(
+			await screen.findByText("Nothing is owed on this lease today."),
+		).toBeInTheDocument();
+		expect(
+			screen.queryByRole("button", { name: "Download PDF" }),
+		).not.toBeInTheDocument();
+		expect(
+			screen.queryByLabelText("Note to your tenant (optional)"),
+		).not.toBeInTheDocument();
+	});
+
+	it("shows the ledger load error with Try again, and the footer disabled", async () => {
+		const user = userEvent.setup();
+		mocks.entries.mockRejectedValueOnce(new Error("boom"));
+		renderDialog();
+		expect(
+			await screen.findByText("Couldn't load this lease's ledger."),
+		).toBeInTheDocument();
+		expect(screen.getByRole("button", { name: "Download PDF" })).toBeDisabled();
+		expect(screen.getByRole("button", { name: "Save only" })).toBeDisabled();
+		expect(screen.queryByText("boom")).not.toBeInTheDocument();
+
+		await user.click(screen.getByRole("button", { name: "Try again" }));
+		await ready();
+		expect(mocks.entries).toHaveBeenCalledTimes(2);
+	});
+
+	it("disables the footer while the ledger loads", async () => {
+		const pendingEntries = deferred<LedgerEntryRow[]>();
+		mocks.entries.mockReturnValue(pendingEntries.promise);
+		renderDialog();
+		expect(
+			await screen.findByRole("button", { name: "Download PDF" }),
+		).toBeDisabled();
+		expect(screen.getByRole("button", { name: "Save only" })).toBeDisabled();
+		pendingEntries.resolve(ENTRIES);
+		await ready();
+	});
+});

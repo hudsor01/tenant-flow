@@ -1,0 +1,571 @@
+"use client";
+
+/**
+ * The late rent notice dialog (66.5 ROLL-03; D-15..D-20, D-26, D-27, D-31;
+ * UI-SPEC S6). One dialog previews the notice and downloads it, saves it to
+ * the lease's documents, or saves and emails it to the tenant.
+ *
+ * The notice is always as of the owner's today, for the owner's current month
+ * (UI-18). One `LateNoticeData` feeds the preview and `buildLateNoticeHtml`
+ * (UI-17); generate-pdf (Mode 2) renders the HTML on every plan (D-26). The
+ * email is the paid part, and the plan check stays on the server: a 402 is
+ * the paywall toast (UI-22).
+ *
+ * While any action runs, every footer action is disabled and a second click
+ * does nothing (a ref guards the same tick): two concurrent sends would get
+ * different idempotency keys and both email the tenant (66.5-12). If the save
+ * succeeds and the email fails, the dialog stays open and the primary emails
+ * the saved document, never a second upload (UI-21). No toast shows a raw
+ * error message (T-66.5-81).
+ */
+
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { format } from "date-fns";
+import {
+	AlertTriangle,
+	CircleCheck,
+	Download,
+	FileText,
+	Loader2,
+	MailCheck,
+	Send,
+} from "lucide-react";
+import { type ReactNode, useId, useRef, useState } from "react";
+import { toast } from "sonner";
+import { Alert, AlertDescription } from "#components/ui/alert";
+import { Button } from "#components/ui/button";
+import { ConfirmDialog } from "#components/ui/confirm-dialog";
+import {
+	Dialog,
+	DialogBody,
+	DialogContent,
+	DialogDescription,
+	DialogFooter,
+	DialogHeader,
+	DialogTitle,
+} from "#components/ui/dialog";
+import {
+	Empty,
+	EmptyContent,
+	EmptyHeader,
+	EmptyMedia,
+	EmptyTitle,
+} from "#components/ui/empty";
+import { Field, FieldDescription, FieldLabel } from "#components/ui/field";
+import { Skeleton } from "#components/ui/skeleton";
+import { Textarea } from "#components/ui/textarea";
+import {
+	documentMutations,
+	documentQueries,
+} from "#hooks/api/query-keys/document-keys";
+import { documentSearchQueries } from "#hooks/api/query-keys/document-search-keys";
+import { leaseQueries } from "#hooks/api/query-keys/lease-keys";
+import { ownerDashboardKeys } from "#hooks/api/query-keys/owner-dashboard-keys";
+import { rentLedgerQueries } from "#hooks/api/query-keys/rent-ledger-keys";
+import { PaywallError } from "#hooks/api/query-keys/report-keys";
+import {
+	TenantNoticeError,
+	tenantNoticeKeys,
+	tenantNoticeMutations,
+	tenantNoticeQueries,
+} from "#hooks/api/query-keys/tenant-notice-keys";
+import { usageQueries } from "#hooks/api/query-keys/usage-keys";
+import { useProfile } from "#hooks/api/use-profile";
+import { fetchPdfFromHtml } from "#hooks/api/use-report-mutations";
+import { useLocalToday } from "#hooks/use-local-today";
+import {
+	formatDate,
+	formatLocalYmd,
+	parseLocalYmd,
+} from "#lib/formatters/date";
+import { CENT_TOLERANCE } from "#lib/ledger/ledger-math";
+import {
+	handleMutationError,
+	PAYWALL_BILLING_TOAST,
+	userFacingErrorMessage,
+} from "#lib/mutation-error-handler";
+import {
+	buildLateNoticeHtml,
+	type LateNoticeData,
+} from "#lib/notices/late-rent-notice-html";
+import { downloadBlob } from "#lib/reports/download-blob";
+import { buildLateNoticeData } from "./late-notice-data";
+import { LateNoticePreview } from "./late-notice-preview";
+
+type PendingAction = "download" | "save" | "save-email" | "email" | null;
+
+interface ResendConfirm {
+	/** The earlier send the confirm names (timestamptz), when known. */
+	emailedAt: string | null;
+	/** A document this dialog already saved, emailed without a new upload. */
+	documentId: string | null;
+}
+
+const NOTE_MAX_LENGTH = 1000;
+
+/** A timestamptz as the owner's local day, for "emailed on {date}". */
+function emailedOn(emailedAt: string): string {
+	const instant = new Date(emailedAt);
+	return Number.isNaN(instant.getTime())
+		? ""
+		: formatDate(formatLocalYmd(instant));
+}
+
+function PendingIcon({ pending, icon }: { pending: boolean; icon: ReactNode }) {
+	return pending ? (
+		<Loader2 aria-hidden="true" className="size-4 animate-spin" />
+	) : (
+		icon
+	);
+}
+
+export function LateNoticeDialog({
+	open,
+	onOpenChange,
+	leaseId,
+}: {
+	open: boolean;
+	onOpenChange: (open: boolean) => void;
+	leaseId: string;
+}) {
+	return (
+		<Dialog open={open} onOpenChange={onOpenChange}>
+			<DialogContent size="wide">
+				<LateNoticeDialogContent
+					key={leaseId}
+					leaseId={leaseId}
+					onOpenChange={onOpenChange}
+				/>
+			</DialogContent>
+		</Dialog>
+	);
+}
+
+/**
+ * Mounted only while the dialog is open (Radix unmounts closed content), so
+ * its queries run only then and its note and saved-document state start
+ * fresh on each open.
+ */
+function LateNoticeDialogContent({
+	leaseId,
+	onOpenChange,
+}: {
+	leaseId: string;
+	onOpenChange: (open: boolean) => void;
+}) {
+	const queryClient = useQueryClient();
+	const today = useLocalToday();
+	const periodMonth = `${today.slice(0, 7)}-01`;
+	const monthLabel = format(
+		parseLocalYmd(periodMonth) ?? new Date(),
+		"MMMM yyyy",
+	);
+	const filename = `late-rent-notice-${today.slice(0, 7)}.pdf`;
+	const noteId = useId();
+
+	const leaseQuery = useQuery(leaseQueries.detail(leaseId));
+	const entriesQuery = useQuery(rentLedgerQueries.entries(leaseId));
+	const profileQuery = useProfile();
+	const latestQuery = useQuery(
+		tenantNoticeQueries.latest(leaseId, periodMonth),
+	);
+	const uploadMutation = useMutation(documentMutations.upload());
+	const sendMutation = useMutation(tenantNoticeMutations.send());
+
+	const [note, setNote] = useState("");
+	const [pending, setPending] = useState<PendingAction>(null);
+	const busyRef = useRef(false);
+	const [savedDocumentId, setSavedDocumentId] = useState<string | null>(null);
+	const [resendConfirm, setResendConfirm] = useState<ResendConfirm | null>(
+		null,
+	);
+	const primaryRef = useRef<HTMLButtonElement>(null);
+
+	// The app keeps previous data on id-keyed queries: another lease's rows
+	// never stand in for this one's.
+	const lease = leaseQuery.isPlaceholderData ? undefined : leaseQuery.data;
+	const entries = entriesQuery.isPlaceholderData
+		? undefined
+		: entriesQuery.data;
+	const profile = profileQuery.data;
+	const latest = latestQuery.isPlaceholderData
+		? null
+		: (latestQuery.data ?? null);
+	const loadFailed =
+		leaseQuery.isError || entriesQuery.isError || profileQuery.isError;
+
+	const data: LateNoticeData | null =
+		lease && entries && profile
+			? buildLateNoticeData({ lease, entries, profile, today, note })
+			: null;
+	const nothingOwed =
+		data !== null &&
+		(data.lines.length === 0 || data.totalOwed <= CENT_TOLERANCE);
+	const tenantEmail = lease?.tenant?.email?.trim() || null;
+	const ready = data !== null && !nothingOwed && !loadFailed;
+	const busy = pending !== null;
+
+	const descriptionNames = data
+		? [data.tenantName, lease?.unit?.property?.name, data.unitLabel]
+				.filter((part): part is string => Boolean(part))
+				.join(", ")
+		: "";
+	const description = `${descriptionNames ? `${descriptionNames}. ` : ""}A reminder of the balance owed as of ${formatDate(today)}, from you to your tenant. It is not a legal notice.`;
+
+	const retry = () => {
+		if (leaseQuery.isError) void leaseQuery.refetch();
+		if (entriesQuery.isError) void entriesQuery.refetch();
+		if (profileQuery.isError) void profileQuery.refetch();
+	};
+
+	/** One action at a time; a click while another runs does nothing. */
+	const run = async (
+		action: Exclude<PendingAction, null>,
+		task: () => Promise<void>,
+	) => {
+		if (busyRef.current) return;
+		busyRef.current = true;
+		setPending(action);
+		try {
+			await task();
+		} finally {
+			busyRef.current = false;
+			setPending(null);
+		}
+	};
+
+	const renderPdf = async (notice: LateNoticeData): Promise<Blob | null> => {
+		try {
+			return await fetchPdfFromHtml(buildLateNoticeHtml(notice), filename);
+		} catch (error) {
+			toast.error("Couldn't create the notice", {
+				description: userFacingErrorMessage(error, "Please try again."),
+			});
+			return null;
+		}
+	};
+
+	/** The keys a vault upload changes, as the documents section names them. */
+	const invalidateDocuments = () => {
+		void queryClient.invalidateQueries({
+			queryKey: documentQueries.list({ entityType: "lease", entityId: leaseId })
+				.queryKey,
+		});
+		void queryClient.invalidateQueries({
+			queryKey: documentSearchQueries.all(),
+		});
+		void queryClient.invalidateQueries({ queryKey: ownerDashboardKeys.all });
+		void queryClient.invalidateQueries({
+			queryKey: usageQueries.storage().queryKey,
+		});
+	};
+
+	/** Render and save the notice; the new document's id, or null. */
+	const saveNotice = async (notice: LateNoticeData): Promise<string | null> => {
+		const blob = await renderPdf(notice);
+		if (!blob) return null;
+		try {
+			const saved = await uploadMutation.mutateAsync({
+				entityType: "lease",
+				entityId: leaseId,
+				file: new File([blob], filename, { type: "application/pdf" }),
+				mimeType: "application/pdf",
+				category: "other",
+				title: `Late rent notice for ${monthLabel}`,
+			});
+			invalidateDocuments();
+			return saved.id;
+		} catch (error) {
+			// Plan-inactive, quota and storage copy are the handler's (Pitfall 9).
+			handleMutationError(error, "Save notice");
+			return null;
+		}
+	};
+
+	const showSendError = (error: unknown, documentId: string) => {
+		if (error instanceof PaywallError) {
+			if (error.reason === "subscription_inactive") {
+				toast.error(PAYWALL_BILLING_TOAST.title, {
+					description:
+						"Update your billing to email notices to tenants. You can still save or download this notice.",
+					action: {
+						label: PAYWALL_BILLING_TOAST.action,
+						onClick: () => window.location.assign(error.upgradeUrl),
+					},
+				});
+				return;
+			}
+			toast.error("Upgrade required", {
+				description:
+					"Emailing notices to tenants is on the Growth and Max plans. You can still save or download this notice.",
+				action: {
+					label: "Upgrade",
+					onClick: () => window.location.assign(error.upgradeUrl),
+				},
+			});
+			return;
+		}
+		if (error instanceof TenantNoticeError) {
+			switch (error.code) {
+				case "already_sent":
+					// Another tab emailed it first: ask before a second email.
+					setResendConfirm({
+						emailedAt: error.emailedAt ?? latest?.emailedAt ?? null,
+						documentId,
+					});
+					return;
+				case "no_tenant_email":
+					toast.error("This tenant has no email address", {
+						description:
+							"Add one on the tenant's page, or download the notice and deliver it yourself.",
+					});
+					return;
+				case "email_suppressed":
+					toast.error("Can't email this tenant", {
+						description:
+							"Email to this tenant's address can't be delivered right now. Download the notice and deliver it yourself.",
+					});
+					return;
+				case "rate_limited":
+					toast.error("Daily email limit reached", {
+						description:
+							"You can email up to 20 notices a day. Try again tomorrow, or download the notice.",
+					});
+					return;
+				default:
+					break;
+			}
+		}
+		handleMutationError(error, "Email notice");
+	};
+
+	const sendNotice = async (
+		notice: LateNoticeData,
+		documentId: string,
+		resend: boolean,
+	) => {
+		try {
+			await sendMutation.mutateAsync({
+				leaseId,
+				documentId,
+				periodMonth,
+				totalOwed: notice.totalOwed,
+				resend,
+			});
+		} catch (error) {
+			// The document is saved: the primary now emails it (UI-21).
+			setSavedDocumentId(documentId);
+			showSendError(error, documentId);
+			return;
+		} finally {
+			void queryClient.invalidateQueries({
+				queryKey: tenantNoticeKeys.forLease(leaseId),
+			});
+		}
+		toast.success(`Notice emailed to ${notice.tenantName}`, {
+			description: "A copy is saved in Documents.",
+		});
+		onOpenChange(false);
+	};
+
+	const emailNotice = (resend: boolean, existingDocumentId: string | null) => {
+		if (!data) return;
+		const notice = data;
+		void run(existingDocumentId ? "email" : "save-email", async () => {
+			const documentId = existingDocumentId ?? (await saveNotice(notice));
+			if (!documentId) return;
+			await sendNotice(notice, documentId, resend);
+		});
+	};
+
+	const handleDownload = () => {
+		if (!data) return;
+		const notice = data;
+		void run("download", async () => {
+			const blob = await renderPdf(notice);
+			if (!blob) return;
+			downloadBlob(blob, filename);
+			toast.success("Notice downloaded");
+		});
+	};
+
+	const handleSaveOnly = () => {
+		if (!data) return;
+		const notice = data;
+		void run("save", async () => {
+			const documentId = await saveNotice(notice);
+			if (!documentId) return;
+			toast.success("Notice saved to Documents");
+			onOpenChange(false);
+		});
+	};
+
+	const handlePrimary = () => {
+		if (busyRef.current) return;
+		// Already emailed this month: an explicit second click (D-20, UI-20).
+		if (latest?.emailedAt) {
+			setResendConfirm({
+				emailedAt: latest.emailedAt,
+				documentId: savedDocumentId,
+			});
+			return;
+		}
+		emailNotice(false, savedDocumentId);
+	};
+
+	const confirmEmailedOn = resendConfirm?.emailedAt
+		? emailedOn(resendConfirm.emailedAt)
+		: "";
+	const primaryLabel = savedDocumentId
+		? "Email saved notice"
+		: "Save and email";
+	const primaryPendingLabel =
+		pending === "email" ? "Emailing..." : "Saving and emailing...";
+	const primaryPending = pending === "email" || pending === "save-email";
+
+	return (
+		<>
+			<DialogHeader>
+				<DialogTitle>Late rent notice</DialogTitle>
+				<DialogDescription className="mb-0">{description}</DialogDescription>
+			</DialogHeader>
+			{/* space-y-4 (DialogBody's): the only <p> with mb-0 is always the
+			    last child, which space-y leaves alone. */}
+			<DialogBody className="mt-4">
+				{latest?.emailedAt && !loadFailed ? (
+					<Alert>
+						<MailCheck aria-hidden="true" />
+						<AlertDescription className="text-foreground">
+							{`Late notice for ${monthLabel} emailed on ${emailedOn(latest.emailedAt)}.`}
+						</AlertDescription>
+					</Alert>
+				) : null}
+				{savedDocumentId ? (
+					<Alert className="[&>svg]:text-success-text">
+						<CircleCheck aria-hidden="true" />
+						<AlertDescription className="text-foreground">
+							Saved to Documents. The email wasn't sent.
+						</AlertDescription>
+					</Alert>
+				) : null}
+				{loadFailed ? (
+					<Empty className="border">
+						<EmptyMedia className="mb-6 size-16 rounded-sm bg-destructive/10 text-destructive-text [&_svg]:size-8">
+							<AlertTriangle aria-hidden="true" />
+						</EmptyMedia>
+						<EmptyHeader>
+							{/* Never a raw PostgREST string: handlePostgrestError
+							    logged it. */}
+							<EmptyTitle>Couldn't load this lease's ledger.</EmptyTitle>
+						</EmptyHeader>
+						<EmptyContent>
+							<Button type="button" variant="outline" size="sm" onClick={retry}>
+								Try again
+							</Button>
+						</EmptyContent>
+					</Empty>
+				) : data === null ? (
+					<div className="grid gap-2" aria-hidden="true">
+						<Skeleton className="h-6" />
+						<Skeleton className="h-6" />
+						<Skeleton className="h-6" />
+						<Skeleton className="h-6" />
+					</div>
+				) : nothingOwed ? (
+					<p className="mb-0 text-sm text-muted-foreground">
+						Nothing is owed on this lease today.
+					</p>
+				) : (
+					<>
+						<LateNoticePreview data={data} />
+						<Field>
+							<FieldLabel htmlFor={noteId}>
+								Note to your tenant (optional)
+							</FieldLabel>
+							<Textarea
+								id={noteId}
+								rows={3}
+								maxLength={NOTE_MAX_LENGTH}
+								placeholder="For example, how to reach you or a payment arrangement you've agreed on."
+								value={note}
+								onChange={(event) => setNote(event.target.value)}
+								autoFocus
+							/>
+							<FieldDescription>
+								Appears on the notice above your name.
+							</FieldDescription>
+						</Field>
+						<p className="mb-0 text-xs text-muted-foreground">
+							{tenantEmail
+								? `Save and email sends the PDF to ${tenantEmail}. Replies go to ${data.ownerEmail}.`
+								: "This tenant has no email address. Save or download the notice and deliver it yourself."}
+						</p>
+					</>
+				)}
+			</DialogBody>
+			{nothingOwed && !loadFailed ? null : (
+				<DialogFooter>
+					<Button
+						type="button"
+						variant="outline"
+						disabled={!ready || busy}
+						onClick={handleDownload}
+					>
+						<PendingIcon
+							pending={pending === "download"}
+							icon={<Download aria-hidden="true" className="size-4" />}
+						/>
+						{pending === "download" ? "Preparing PDF..." : "Download PDF"}
+					</Button>
+					<Button
+						type="button"
+						variant="outline"
+						disabled={!ready || busy}
+						onClick={handleSaveOnly}
+					>
+						<PendingIcon
+							pending={pending === "save"}
+							icon={<FileText aria-hidden="true" className="size-4" />}
+						/>
+						{pending === "save" ? "Saving..." : "Save only"}
+					</Button>
+					{tenantEmail ? (
+						<Button
+							ref={primaryRef}
+							type="button"
+							disabled={!ready || busy}
+							onClick={handlePrimary}
+						>
+							<PendingIcon
+								pending={primaryPending}
+								icon={<Send aria-hidden="true" className="size-4" />}
+							/>
+							{primaryPending ? primaryPendingLabel : primaryLabel}
+						</Button>
+					) : null}
+				</DialogFooter>
+			)}
+			<ConfirmDialog
+				open={resendConfirm !== null}
+				onOpenChange={(next) => {
+					if (!next) setResendConfirm(null);
+				}}
+				title="Email this notice again?"
+				description={`${data?.tenantName ?? "Your tenant"} was emailed a late notice for ${monthLabel}${confirmEmailedOn ? ` on ${confirmEmailedOn}` : ""}. Send another email with a new copy?`}
+				confirmText="Email again"
+				cancelText="Don't send"
+				confirmVariant="default"
+				onConfirm={() => {
+					const pendingConfirm = resendConfirm;
+					setResendConfirm(null);
+					if (pendingConfirm) emailNotice(true, pendingConfirm.documentId);
+				}}
+				onCloseAutoFocus={(event) => {
+					// Back to the primary, which the confirm replaced (S6 focus).
+					event.preventDefault();
+					primaryRef.current?.focus();
+				}}
+			/>
+		</>
+	);
+}

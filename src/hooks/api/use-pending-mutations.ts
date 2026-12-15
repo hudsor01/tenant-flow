@@ -100,9 +100,9 @@ type MutationKeyTable = typeof mutationKeys;
  * `false`: nothing of the owner's is being saved, so a failure is not "Not
  * saved". Sign-in and security steps (a wrong MFA code, a rejected password),
  * downloads and exports, Stripe subscription changes, notification read
- * marks, and the e-sign actions, which run through the lease-signature Edge
- * Function, can answer 402 with an upgrade prompt, and report their own
- * outcome. Each of those still toasts its failure (handleMutationError).
+ * marks, and the e-sign actions and the tenant notice email, which run
+ * through an Edge Function (lease-signature, send-tenant-notice), can answer
+ * 402 with an upgrade prompt, and report their own outcome. Each of those still toasts its failure (handleMutationError).
  */
 const SAVES_RECORDS: {
 	readonly [D in keyof MutationKeyTable]: {
@@ -134,6 +134,7 @@ const SAVES_RECORDS: {
 	vendors: { create: true, update: true, delete: true },
 	units: { create: true, update: true, delete: true },
 	documents: { delete: true, upload: true },
+	tenantNotices: { send: false },
 	documentCategories: {
 		create: true,
 		update: true,

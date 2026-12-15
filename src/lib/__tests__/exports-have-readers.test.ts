@@ -277,10 +277,10 @@ const TEST_SEAMS: readonly Seam[] = [
 		why: "the one property-type label map, which the label guards read",
 	},
 	{
-		file: "src/lib/notices/late-rent-notice-html.ts",
-		name: "buildLateNoticeHtml",
-		reader: "src/lib/notices/__tests__/late-rent-notice-html.test.ts",
-		why: "the late notice builder, read by the late-notice dialog from plan 20, which deletes this entry",
+		file: "src/components/notices/late-notice-dialog.tsx",
+		name: "LateNoticeDialog",
+		reader: "src/components/notices/__tests__/late-notice-dialog.test.tsx",
+		why: "opened by the ledger tab and the rent roll row from plan 22, which deletes this entry",
 	},
 	{
 		file: "src/lib/reports/csv.ts",
@@ -447,7 +447,7 @@ src/components/ui/number-ticker.tsx default
 src/components/ui/stepper-context.tsx ActivationMode Direction Orientation ROOT_NAME
 src/components/ui/stepper-types.ts GetDataStateFn GetFocusIntentFn
 src/components/ui/stepper.tsx StepperContent StepperNext StepperPrev StepperProps useStepper
-src/components/ui/table.tsx TableCaption TableFooter
+src/components/ui/table.tsx TableCaption
 src/config/pricing.ts PRICING_PLANS UsageMetrics checkPlanLimits getRecommendedUpgrade getStripePriceId getTrialConfig hasTrial
 src/env.ts Env
 src/hooks/api/query-keys/application-keys.ts ApplicationConversionResult RecordApplicationConversionInput SetApplicationStatusInput applicationKeys mapRentalApplicationRow mapRentalApplicationSummaryRow

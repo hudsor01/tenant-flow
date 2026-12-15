@@ -25,7 +25,7 @@
  * smaller than half a cent is float dust, not a real balance. Used instead of
  * rounding so this module contains no money-scale arithmetic at all.
  */
-const CENT_TOLERANCE = 0.005;
+export const CENT_TOLERANCE = 0.005;
 
 /** One entry in a lease's chronological ledger stream (charge or receipt). */
 export type LedgerEntry = {
@@ -67,10 +67,26 @@ export type LedgerEntryWithBalance<T extends LedgerEntry = LedgerEntry> = T & {
 };
 
 /**
+ * The ids of every voided entry: each entry that reverses another, and each
+ * entry another reverses (D-06). A voided pair keeps its place on the ledger
+ * and nets to zero, so nothing reads either half as owed. The same rule as
+ * get_rent_roll's `voided` column.
+ */
+export function voidedEntryIds(entries: readonly LedgerEntry[]): Set<string> {
+	const voided = new Set<string>();
+	for (const entry of entries) {
+		if (entry.reversesId === null) continue;
+		voided.add(entry.id);
+		voided.add(entry.reversesId);
+	}
+	return voided;
+}
+
+/**
  * Round a dollar figure to the numeric(10,2) scale the database stores, so
  * accumulated float error never surfaces in the running balance.
  */
-function toLedgerScale(value: number): number {
+export function toLedgerScale(value: number): number {
 	return Number(value.toFixed(2));
 }
 
