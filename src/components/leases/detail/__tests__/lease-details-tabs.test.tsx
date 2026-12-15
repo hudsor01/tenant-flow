@@ -11,12 +11,21 @@
  *
  * nuqs is replaced by an in-memory URL so a write re-renders the page with
  * the new value, as the real adapter does.
+ *
+ * The scrolled list must clear the app header (66.5-24): the header is
+ * sticky at the top of the viewport, and with no scroll margin Chrome parked
+ * the tabs 0.4px above the viewport's top, under it. jsdom lays nothing out,
+ * so the list's scroll-margin-top and the header's top and height are read
+ * off the project's compiled utilities, from each element's own classes.
  */
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { StrictMode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createQueryChain } from "#test/mocks/supabase-query-mock";
+import { compileCandidates, parseCss } from "#test/utils/tailwind-engine";
 import { DEFAULT_LEASE } from "#test/utils/test-data";
 import { render } from "#test/utils/test-render";
 import { LeaseDetails } from "../lease-details.client";
@@ -158,6 +167,71 @@ function answer() {
 
 let scrollIntoView: ReturnType<typeof vi.spyOn>;
 
+const ENGINE_TIMEOUT_MS = 60_000;
+const ROOT_FONT_PX = 16;
+/** The least gap between the header's bottom edge and the scrolled tabs. */
+const MIN_HEADER_GAP_PX = 8;
+
+/** The owner shell's sticky header, carrying the classes its source gives it. */
+function appShellHeader(): HTMLElement {
+	const source = readFileSync(
+		join(process.cwd(), "src/components/shell/app-shell-header.tsx"),
+		"utf8",
+	);
+	const headers = [...source.matchAll(/<header className="([^"]+)"/g)];
+	expect(headers).toHaveLength(1);
+	const header = document.createElement("header");
+	header.className = headers[0]?.[1] ?? "";
+	return header;
+}
+
+/**
+ * The px `prop` the compiled utilities give `element` at every width: the
+ * last unconditioned `@layer utilities` rule that matches it (utilities share
+ * one specificity, so source order decides). A rule under a media query or a
+ * variant is not read, so a value that holds only at some widths reads 0.
+ */
+async function utilityPx(element: Element, prop: string): Promise<number> {
+	const root = parseCss(await compileCandidates([...element.classList]));
+	let spacing: string | undefined;
+	root.walkDecls("--spacing", (decl) => {
+		spacing ??= decl.value;
+	});
+	let value: string | undefined;
+	root.each((layer) => {
+		if (
+			layer.type !== "atrule" ||
+			layer.name !== "layer" ||
+			layer.params !== "utilities"
+		) {
+			return;
+		}
+		layer.each((rule) => {
+			if (rule.type !== "rule" || !element.matches(rule.selector)) return;
+			rule.walkDecls(prop, (decl) => {
+				value = decl.value;
+			});
+		});
+	});
+	const px = (length: string): number => {
+		if (length === "0") return 0;
+		const unit = /^(-?[\d.]+)(px|rem)$/.exec(length);
+		if (unit) return Number(unit[1]) * (unit[2] === "rem" ? ROOT_FONT_PX : 1);
+		const step = /^calc\(var\(--spacing\) \* (-?[\d.]+)\)$/.exec(length);
+		if (step && spacing !== undefined) return Number(step[1]) * px(spacing);
+		throw new Error(`unread length for ${prop}: ${length}`);
+	};
+	return value === undefined ? 0 : px(value);
+}
+
+/** How far below the header's bottom edge a list scrolled to the top stops. */
+async function gapBelowHeader(list: Element): Promise<number> {
+	const header = appShellHeader();
+	const covered =
+		(await utilityPx(header, "top")) + (await utilityPx(header, "height"));
+	return (await utilityPx(list, "scroll-margin-top")) - covered;
+}
+
 /** Renders the page and waits for the lease (the tab list) to load. */
 async function openPage({ strict = false } = {}) {
 	const page = <LeaseDetails id={LEASE_ID} />;
@@ -198,6 +272,30 @@ describe("the lease detail tabs (66.5 D-10a, UI-15)", () => {
 		expect(scrollIntoView).toHaveBeenCalledWith({ block: "start" });
 		expect(scrollIntoView.mock.contexts[0]).toBe(tablist);
 	});
+
+	it(
+		"stops the scrolled tab list clear of the sticky app header",
+		async () => {
+			mocks.url.set("tab", "ledger");
+			const tablist = await openPage();
+			expect(scrollIntoView.mock.contexts[0]).toBe(tablist);
+			const header = appShellHeader();
+			expect(header).toHaveClass("sticky");
+			expect(await utilityPx(header, "height")).toBe(56);
+			expect(await gapBelowHeader(tablist)).toBeGreaterThanOrEqual(
+				MIN_HEADER_GAP_PX,
+			);
+			// Planted negative: the list without its scroll margin stops under
+			// the header, as Chrome measured (66.5-24).
+			const bare = tablist.cloneNode(false);
+			if (!(bare instanceof Element)) throw new Error("not an element");
+			for (const token of [...bare.classList]) {
+				if (token.startsWith("scroll-m")) bare.classList.remove(token);
+			}
+			expect(await gapBelowHeader(bare)).toBe(-56);
+		},
+		ENGINE_TIMEOUT_MS,
+	);
 
 	it("scrolls once under React's dev double-invoke of the tab list's ref", async () => {
 		mocks.url.set("tab", "ledger");

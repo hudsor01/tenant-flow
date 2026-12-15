@@ -88,7 +88,10 @@ export function LeaseDetails({ id }: LeaseDetailsProps) {
 	// metric tiles at 320px (UI-15). The list mounts only once the lease has
 	// loaded, so this runs from its ref, not a mount effect; the flag keeps a
 	// remount (or React's dev double-invoke) from scrolling again, and a click
-	// never scrolls because the list is already mounted by then.
+	// never scrolls because the list is already mounted by then. The list's
+	// scroll-mt-20 (80px) clears the app header, sticky at the top at 56px,
+	// with a 24px gap, as the lease wizard's does: with no scroll margin the
+	// scroll parked the tabs under the header (66.5-24).
 	const [tab, setTab] = useQueryState("tab", leaseDetailTabParser);
 	const scrolledToTabsRef = useRef(false);
 	const openedOnDetails = useRef(tab === "details");
@@ -243,7 +246,10 @@ export function LeaseDetails({ id }: LeaseDetailsProps) {
 						}}
 						className="w-full"
 					>
-						<TabsList ref={tabListRef} className="grid w-full grid-cols-4">
+						<TabsList
+							ref={tabListRef}
+							className="grid w-full grid-cols-4 scroll-mt-20"
+						>
 							<TabsTrigger value="details">Details</TabsTrigger>
 							<TabsTrigger value="ledger">Ledger</TabsTrigger>
 							<TabsTrigger value="timeline">Timeline</TabsTrigger>
