@@ -188,7 +188,7 @@ interface ResendCapture {
 }
 
 function withResendStub(
-	opts: { ok: boolean },
+	opts: { ok: boolean; status?: number },
 	fn: (fetchCount: () => number, captured: ResendCapture) => Promise<void>,
 ): () => Promise<void> {
 	return async () => {
@@ -204,7 +204,7 @@ function withResendStub(
 			captured.idempotencyKeys.push(headers.get("Idempotency-Key"));
 			if (typeof init?.body === "string") captured.bodies.push(JSON.parse(init.body));
 			return new Response(JSON.stringify({ id: `email-${count}` }), {
-				status: opts.ok ? 200 : 500,
+				status: opts.ok ? 200 : (opts.status ?? 422),
 			});
 		};
 		try {
@@ -289,9 +289,12 @@ function assertSuppressed(calls: FakeCalls, fetchCount: () => number): void {
 	]);
 }
 
-async function run(s: Scenario, body?: string) {
+async function run(s: Scenario, body?: string, sendSpacingMs = 0) {
 	const { client, calls } = makeClient(s);
-	const res = await handleRequest(makeReq(AUTH, body), { createClient: () => client });
+	const res = await handleRequest(makeReq(AUTH, body), {
+		createClient: () => client,
+		sendSpacingMs,
+	});
 	return { res, calls, json: await res.json() };
 }
 
@@ -496,8 +499,8 @@ Deno.test(
 );
 
 Deno.test(
-	"send-rent-late-alerts: Resend failure -> stamped failed, not counted, error kept out of the response",
-	withResendStub({ ok: false }, async (fetchCount) => {
+	"send-rent-late-alerts: a refused send (422) -> stamped failed, not counted, error kept out of the response",
+	withResendStub({ ok: false, status: 422 }, async (fetchCount) => {
 		const { res, calls, json } = await run(scenario());
 		assertEquals(res.status, 200);
 		assertEquals(json, { ok: true, processed: 1, sent: 0 });
@@ -537,6 +540,33 @@ Deno.test(
 		assertEquals(json, { ok: true, processed: 1, sent: 1 });
 		assertEquals(fetchCount(), 1);
 		assertEquals(stamps(calls).length, 3);
+	}),
+);
+
+for (const status of [429, 500, 503]) {
+	Deno.test(
+		`send-rent-late-alerts: a retryable Resend answer (${status}) stamps nothing, so a later run retries`,
+		withResendStub({ ok: false, status }, async (fetchCount) => {
+			const { json, calls } = await run(scenario());
+			assertEquals(json, { ok: true, processed: 1, sent: 0 });
+			assertEquals(fetchCount(), 1);
+			assertEquals(stamps(calls).length, 0);
+		}),
+	);
+}
+
+Deno.test(
+	"send-rent-late-alerts: sends are spaced apart, under Resend's team rate limit",
+	withResendStub({ ok: true }, async (fetchCount) => {
+		const rows = [0, 1, 2].map((i) =>
+			claimRow({ charge_id: `11111111-1111-4111-8111-00000000000${i}` }),
+		);
+		const started = Date.now();
+		const { json } = await run(scenario({ claimed: rows }), undefined, 60);
+		assertEquals(json, { ok: true, processed: 3, sent: 3 });
+		assertEquals(fetchCount(), 3);
+		// Three sends, two gaps of at least 60 ms.
+		assert(Date.now() - started >= 120);
 	}),
 );
 

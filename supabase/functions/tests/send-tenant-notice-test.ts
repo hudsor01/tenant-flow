@@ -847,14 +847,15 @@ Deno.test(
 // -----------------------------------------------------------------------------
 
 Deno.test(
-	"a stored object that is not a PDF -> 422 invalid_document, row failed, no send",
+	"a stored object that is not a PDF -> 422 invalid_document, no record, no send, no limiter count",
 	withFetchStub({}, async (stub) => {
 		const { res, json, calls } = await run(
 			baseScenario({ objectBytes: new TextEncoder().encode("<html>not a pdf</html>") }),
 		);
 		assertEquals(res.status, 422);
 		assertEquals(json, { error: "An error occurred", code: "invalid_document" });
-		assertEquals(noticeStamps(calls), [{ email_status: "failed" }]);
+		assertEquals(noticeInserts(calls).length, 0);
+		assertEquals(stub.limiterCalls.length, 0);
 		assertEquals(stub.emails.length, 0);
 	}),
 );
@@ -866,20 +867,21 @@ Deno.test(
 		big.set(new TextEncoder().encode("%PDF-1.7"));
 		const { res, calls } = await run(baseScenario({ objectBytes: big }));
 		assertEquals(res.status, 422);
-		assertEquals(noticeStamps(calls), [{ email_status: "failed" }]);
+		assertEquals(noticeInserts(calls).length, 0);
 		assertEquals(stub.emails.length, 0);
 	}),
 );
 
 Deno.test(
-	"a download error -> 500 generic, row failed, no send",
+	"a download error -> 500 generic, no record, no send, no limiter count",
 	withFetchStub({}, async (stub) => {
 		const { res, json, calls } = await run(
 			baseScenario({ downloadError: { message: "storage down" } }),
 		);
 		assertEquals(res.status, 500);
 		assertEquals(json, { error: "An error occurred" });
-		assertEquals(noticeStamps(calls), [{ email_status: "failed" }]);
+		assertEquals(noticeInserts(calls).length, 0);
+		assertEquals(stub.limiterCalls.length, 0);
 		assertEquals(stub.emails.length, 0);
 	}),
 );
@@ -962,14 +964,13 @@ Deno.test(
 );
 
 Deno.test(
-	"a record insert error -> 500 generic, no download, no send",
+	"a record insert error -> 500 generic, no send",
 	withFetchStub({}, async (stub) => {
-		const { res, json, calls } = await run(
+		const { res, json } = await run(
 			baseScenario({ insertError: { message: "insert failed" } }),
 		);
 		assertEquals(res.status, 500);
 		assertEquals(json, { error: "An error occurred" });
-		assertEquals(calls.downloads.length, 0);
 		assertEquals(stub.emails.length, 0);
 	}),
 );

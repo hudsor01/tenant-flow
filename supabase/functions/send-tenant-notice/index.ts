@@ -17,9 +17,12 @@
 // a plan without the feature (checkTierEntitlement, feature tenant_notice);
 // 422 no_tenant_email; 422 email_suppressed (both suppression layers; a lookup
 // error refuses with the generic 500); 409 already_sent when this lease and
-// month were already emailed and the owner did not ask to resend; 429 past 20
-// send attempts per owner per day (the shared limiter fails closed). The
-// limiter runs last, so a refused request never uses up a send.
+// month were already emailed and the owner did not ask to resend; 422
+// invalid_document when the stored file is not a PDF of at most 2 MB; 429 past
+// 20 send attempts per owner per day (the shared limiter fails closed). The
+// limiter runs after every refusal, so a refused request never uses up a
+// send; an attempt that passes it and then fails to send (the record, Resend)
+// does.
 //
 // Each attempt is recorded in tenant_notices: pending, then sent (emailed_at,
 // resend_message_id) or failed. The email goes from TenantFlow's noreply
@@ -464,8 +467,29 @@ export async function handleRequest(
 			});
 		}
 
-		// 8. 20 send attempts per owner per day, counted only for a request
+		// 8. The saved PDF, read with the service role from the lease's folder
+		//    (checked in loadNoticeDocument), then checked again as bytes. Before
+		//    the limiter and the record, so a bad document costs no send.
+		const { data: blob, error: downloadError } = await supabase.storage
+			.from(DOCUMENT_BUCKET)
+			.download(doc.filePath);
+		if (downloadError || !blob) {
+			return errorResponse(
+				req,
+				500,
+				downloadError ?? new Error("notice download returned no data"),
+				{ action: "send-tenant-notice-download", lease_id: lease.id },
+			);
+		}
+		const bytes = new Uint8Array(await blob.arrayBuffer());
+		const magic = new TextDecoder().decode(bytes.subarray(0, 5));
+		if (bytes.length === 0 || bytes.length > MAX_PDF_BYTES || magic !== "%PDF-") {
+			return codeResponse(req, 422, "invalid_document");
+		}
+
+		// 9. 20 send attempts per owner per day, counted only for a request
 		//    that passed every refusal above; the limiter denies on any error.
+		//    An attempt whose send then fails (the record, Resend) still counts.
 		const limited = await rateLimit(req, {
 			maxRequests: 20,
 			windowMs: 86_400_000,
@@ -474,7 +498,7 @@ export async function handleRequest(
 		});
 		if (limited) return limited;
 
-		// 9. Record the attempt before anything leaves.
+		// 10. Record the attempt before anything leaves.
 		const { data: notice, error: insertError } = await supabase
 			.from("tenant_notices")
 			.insert({
@@ -497,27 +521,6 @@ export async function handleRequest(
 			);
 		}
 		const noticeId = notice.id;
-
-		// 10. The saved PDF, read with the service role from the lease's folder
-		//     (checked in loadNoticeDocument), then checked again as bytes.
-		const { data: blob, error: downloadError } = await supabase.storage
-			.from(DOCUMENT_BUCKET)
-			.download(doc.filePath);
-		if (downloadError || !blob) {
-			await stampNotice(supabase, noticeId, { email_status: "failed" });
-			return errorResponse(
-				req,
-				500,
-				downloadError ?? new Error("notice download returned no data"),
-				{ action: "send-tenant-notice-download", notice_id: noticeId },
-			);
-		}
-		const bytes = new Uint8Array(await blob.arrayBuffer());
-		const magic = new TextDecoder().decode(bytes.subarray(0, 5));
-		if (bytes.length === 0 || bytes.length > MAX_PDF_BYTES || magic !== "%PDF-") {
-			await stampNotice(supabase, noticeId, { email_status: "failed" });
-			return codeResponse(req, 422, "invalid_document");
-		}
 
 		// 11. Send. The owner's name is folded to one line before it reaches the
 		//     subject; Resend takes the headers as JSON fields, not raw text.

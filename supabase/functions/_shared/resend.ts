@@ -20,9 +20,14 @@ export interface SendEmailParams {
 	attachments?: Array<{ filename: string; content: string }>;
 }
 
+/**
+ * `retryable` is true when the same send may succeed later: Resend's rate
+ * limit (429), a Resend server error (5xx) or a request that never got an
+ * answer. A 4xx validation answer, or a missing API key, is not retryable.
+ */
 export type SendEmailResult =
 	| { success: true; id: string }
-	| { success: false; error: string };
+	| { success: false; error: string; retryable: boolean };
 
 const RESEND_API_URL = "https://api.resend.com/emails";
 const FROM_ADDRESS = "TenantFlow <noreply@tenantflow.app>";
@@ -78,7 +83,11 @@ export async function sendEmail(
 			captureWebhookError(new Error("RESEND_API_KEY not configured"), {
 				message: "[RESEND_ERROR] RESEND_API_KEY not configured",
 			});
-			return { success: false, error: "RESEND_API_KEY not configured" };
+			return {
+				success: false,
+				error: "RESEND_API_KEY not configured",
+				retryable: false,
+			};
 		}
 
 		const body: Record<string, unknown> = {
@@ -123,16 +132,25 @@ export async function sendEmail(
 				status: res.status,
 				error_name: errorName,
 			});
-			return { success: false, error };
+			return {
+				success: false,
+				error,
+				retryable: res.status === 429 || res.status >= 500,
+			};
 		}
 
 		const data = (await res.json()) as { id: string };
 		return { success: true, id: data.id };
 	} catch (err) {
-		const message = err instanceof Error ? err.message : String(err);
+		// The cause goes to the log; callers get a fixed string, since a
+		// thrown message is not ours to vouch for.
 		captureWebhookError(err, {
 			message: "[RESEND_ERROR] Unexpected error",
 		});
-		return { success: false, error: message };
+		return {
+			success: false,
+			error: "Resend request failed",
+			retryable: true,
+		};
 	}
 }

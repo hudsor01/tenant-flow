@@ -4,9 +4,9 @@
  * WHAT THIS FILE PROVES. Properties a read of the source text can establish:
  * the caller comes from the Bearer token and the owner id only ever from that
  * user; the lease and document ownership reads, the paid-email gate, both
- * suppression layers, the per-owner daily limiter (after every refusal, so a
- * refused request uses up no send), the send record, the storage download
- * and the send run in that order; the document read is scoped to the
+ * suppression layers, the storage download and its byte check, the per-owner
+ * daily limiter (after every refusal, so a refused request uses up no send),
+ * the send record and the send run in that order; the document read is scoped to the
  * owner, the lease, a PDF of at most 2 MB and the lease's own storage folder;
  * every send carries Reply-To and the per-notice idempotency key; and no
  * response body carries an error message. It also pins the config.toml block
@@ -65,9 +65,9 @@ const STEPS: ReadonlyArray<readonly [string, RegExp]> = [
 	["checkTierEntitlement", /checkTierEntitlement\(req, supabase, user\.id, \{/],
 	["is_notification_suppressed", /"is_notification_suppressed"/],
 	["email_suppressions", /\.from\("email_suppressions"\)/],
+	["storage download", /\.download\(doc\.filePath\)/],
 	["rateLimit", /rateLimit\(req, \{/],
 	["tenant_notices insert", /\.from\("tenant_notices"\)\s*\.insert\(/],
-	["storage download", /\.download\(doc\.filePath\)/],
 	["sendEmail", /sendEmail\(\{/],
 ];
 
@@ -151,7 +151,7 @@ function tomlBlock(source: string, header: string): string {
 }
 
 describe("send-tenant-notice runs its checks in order", () => {
-	it("authenticates, checks ownership, gates, checks suppression, limits, records, downloads, sends", () => {
+	it("authenticates, checks ownership, gates, checks suppression, downloads, limits, records, sends", () => {
 		expect(orderViolation(CODE)).toBeNull();
 	});
 
@@ -170,7 +170,7 @@ describe("send-tenant-notice runs its checks in order", () => {
 			"\n" +
 			handler.slice(leaseStart, limitStart) +
 			handler.slice(limitEnd);
-		expect(orderViolation(planted)).toBe("rateLimit before email_suppressions");
+		expect(orderViolation(planted)).toBe("rateLimit before storage download");
 	});
 
 	it("catches a planted source without the is_notification_suppressed layer", () => {
@@ -302,7 +302,9 @@ describe("send-tenant-notice sends once per notice, as the owner", () => {
 	it("records every attempt: pending, then sent or failed", () => {
 		expect(CODE).toContain('email_status: "pending",');
 		expect(CODE).toMatch(/email_status: "sent",\s*emailed_at: emailedAt,\s*resend_message_id: result\.id,/);
-		expect(CODE.match(/email_status: "failed"/g)?.length).toBeGreaterThanOrEqual(3);
+		// The record is written only once the document passed, so the one
+		// failed stamp is the send's own failure (Resend refused it).
+		expect(CODE.match(/email_status: "failed"/g)?.length).toBe(1);
 	});
 });
 
@@ -359,6 +361,40 @@ describe("send-tenant-notice leaks nothing", () => {
 			for (const output of outputs) {
 				expect(output).not.toMatch(SEND_PII);
 			}
+		});
+
+		/** Every `error:` value sendEmail returns: a fixed string literal, or
+		 *  the `error` status line checked above, never a variable that could
+		 *  carry thrown or provider text. */
+		function returnedErrorValues(code: string): string[] {
+			return [...code.matchAll(/\berror:\s*([^,}\n]+)/g)]
+				.map((m) => (m[1] ?? "").trim())
+				// The SendEmailResult type's own `error: string` field.
+				.filter((value) => !value.startsWith("string"));
+		}
+
+		it("returns a fixed error string or the status line, nothing else", () => {
+			const values = returnedErrorValues(RESEND);
+			expect(values.length).toBeGreaterThanOrEqual(2);
+			for (const value of values) {
+				expect(value).toMatch(/^"[^"]*"$|^error$/);
+			}
+		});
+
+		it.each([
+			["the recipients", 'params.to.join(", ")'],
+			["a thrown message", "message"],
+		])("catches a planted return of %s", (_, planted) => {
+			const code = RESEND.replace(
+				'error: "Resend request failed"',
+				`error: ${planted}`,
+			);
+			expect(code).not.toBe(RESEND);
+			expect(
+				returnedErrorValues(code).some(
+					(value) => !/^"[^"]*"$|^error$/.test(value),
+				),
+			).toBe(true);
 		});
 
 		it("catches a planted log that carries the recipients", () => {

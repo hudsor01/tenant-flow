@@ -70,6 +70,8 @@ interface ClaimedAlert {
 /** Dependency seam so the Deno test can inject a fake SupabaseClient. */
 export interface DrainDeps {
 	createClient?: (url: string, key: string) => SupabaseClient;
+	/** The least time between two sends; SEND_SPACING_MS unless a test sets it. */
+	sendSpacingMs?: number;
 }
 
 const UUID_RE =
@@ -235,6 +237,12 @@ const CLAIM_BATCH = 100;
 /** No new batch is claimed once a run has spent this long. */
 const DRAIN_BUDGET_MS = 100_000;
 
+/** The least time between two sends: 2 a second, Resend's default team limit. */
+const SEND_SPACING_MS = 500;
+
+const sleep = (ms: number) =>
+	new Promise<void>((resolve) => setTimeout(resolve, ms));
+
 /**
  * Stamp a terminal outcome, only while this run still holds the claim. A
  * failed write is tried again, up to STAMP_ATTEMPTS in all: a row left
@@ -333,6 +341,8 @@ export async function handleRequest(
 		//    would expire unmailed. A row this run leaves 'claimed' is not
 		//    claimed again within the hour, so the loop always ends.
 		const startedAt = Date.now();
+		const spacingMs = deps.sendSpacingMs ?? SEND_SPACING_MS;
+		let lastSendAt = 0;
 		let processed = 0;
 		let sent = 0;
 		for (;;) {
@@ -387,6 +397,12 @@ export async function handleRequest(
 					// it while the charge is still late and emails again; that run is
 					// about 24 hours later, at or past Resend's 24-hour idempotency
 					// window, so the same Idempotency-Key may not collapse the duplicate.
+					//
+					// Sends are spaced SEND_SPACING_MS apart, under Resend's per-team
+					// rate limit, which the other drains and auth email share.
+					const wait = lastSendAt + spacingMs - Date.now();
+					if (wait > 0) await sleep(wait);
+					lastSendAt = Date.now();
 					const result = await sendEmail({
 						to: [alert.owner_email],
 						subject: `Rent is late: ${placeLabel(alert)}`,
@@ -405,9 +421,14 @@ export async function handleRequest(
 							resend_message_id: result.id,
 						});
 						sent++;
+					} else if (result.retryable) {
+						// Rate limited, a Resend server error or no answer: left
+						// 'claimed', so a later run reclaims it after the hour while
+						// the claim's 3-day window allows. sendEmail captured the cause.
+						continue;
 					} else {
-						// send-lease-reminders' rule: a failed send is terminal (no retry
-						// cap, no return to pending). sendEmail already captured the cause.
+						// A refused send (a 4xx validation answer) is terminal, as in
+						// send-lease-reminders. sendEmail already captured the cause.
 						await stamp(supabase, alert.charge_id, { delivery_status: "failed" });
 					}
 				} catch (rowErr) {
