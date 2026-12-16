@@ -25,15 +25,16 @@
 --   OWNER A, Elm Court: unit '4B' with L1 (active, grace 2, tenant Ada Lane),
 --     unit 'Main House' with L2 (active, grace 0, tenant Bo Reyes), unit
 --     'Loft' with LD (a DRAFT lease, grace 0).
---     L1: R1 rent 1000 due today - 4, late since today - 2, 400 of it paid:
+--     L1: R1 rent 1000 due today - 4, late_on today - 2 (late from
+--         today - 1), 400 of it paid:
 --         ALERTS, with the full 1000 and "has not been paid in full".
---         R2 rent 1002 due today - 7, late since today - 5: outside the
+--         R2 rent 1002 due today - 7, late_on today - 5: outside the
 --            3-day window, no alert.
 --         R3 late_fee 50 due today - 4: not a rent line, no alert (D-12).
 --         R4 rent 1004 due today - 4, voided by a -1004 reversal: no alert.
 --         R5 rent 1005 due today - 4, paid in full: no alert.
---         R6 rent 1006 due today - 2, late only from today (grace 2): not
---            yet late, no alert.
+--         R6 rent 1006 due today - 2, late_on today, so late only from
+--            tomorrow (grace 2): not yet late, no alert.
 --     L2: R7 rent 900 due today - 1 (grace 0): ALERTS; paid in full after the
 --         queue runs, so the claim must expire it, not mail it.
 --     LD: RD rent 600 due today - 2: a draft lease, no alert.

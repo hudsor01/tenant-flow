@@ -3984,8 +3984,8 @@ const { l1: SEED_L1, l2: SEED_L2, l5: SEED_L5, lb: SEED_LB } = RENT_ROLL_SEED;
  *       charged this month (placed by its period, the 1st) and owed, but never
  *       late: L2 is not late, as the ledger summary says (D-05); L3
  *       untracked, every figure null.
- *     105 L5: this month's rent unpaid, late from the 1st (grace 0); last
- *       month's paid in full.
+ *     105 L5: this month's rent unpaid, late from the 2nd (due the 1st,
+ *       grace 0); last month's paid in full.
  *   Beta House
  *     201 L4: tracked only from next month, so untracked (its 70 charge is
  *       never read) and the subtotal figures are null, not 0.
@@ -4596,7 +4596,7 @@ interface RentLateExcluded {
  *
  * alerts: every rent_late_alerts row at the end, by charge. late_on_offset is
  * late_on minus today (due date plus grace). R7 (paid after its alert), R9
- * (created four days ago) and R12 (late four days ago) expired in the first
+ * (created four days ago) and R12 (late_on four days ago) expired in the first
  * claim; R1 and R8 were claimed by it and R10 by the single-charge claim; R11
  * waits. The queue notified each row it inserted; R9 and R12 were inserted
  * directly, never notified.
@@ -4986,7 +4986,7 @@ export function assertRentLateAlerts(raw: string): AssertionResult {
 	if (claimAll.includes("R12")) {
 		return {
 			ok: false,
-			message: `out-of-window alert emailed: R12 became late four days ago and the claim returned it. claim_rent_late_alerts must expire a row whose late_on is more than 3 days before today (Pitfall 8, _rent_late_alerts.sql).`,
+			message: `out-of-window alert emailed: R12's late_on is four days before today and the claim returned it. claim_rent_late_alerts must expire a row whose late_on is more than 3 days before today (Pitfall 8, _rent_late_alerts.sql).`,
 		};
 	}
 
