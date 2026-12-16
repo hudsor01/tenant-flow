@@ -510,7 +510,8 @@ import_map = "./functions/deno.json"
 # lease's primary tenant. Owner-called; verify_jwt=false and the function
 # validates the Bearer token itself (validateBearerAuth), then checks the
 # caller owns the lease and the vault document. Growth/Max only (402 otherwise),
-# 20 sends per owner per day, both suppression layers on the tenant address.
+# 20 send attempts per owner per day (counted after every refusal), both
+# suppression layers on the tenant address.
 [functions.send-tenant-notice]
 verify_jwt = false
 import_map = "./functions/deno.json"

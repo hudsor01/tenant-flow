@@ -6,7 +6,8 @@
 //
 // Branches:
 //   - missing or rejected Bearer -> 401, nothing read
-//   - the limiter: 20 per owner per day, the 21st call 429; a limiter error 429
+//   - the limiter: 20 send attempts per owner per day, counted after every
+//     refusal (a refused request costs nothing), the 21st 429; a limiter error 429
 //   - a malformed body -> 400 invalid_request
 //   - another owner's lease, a deleted lease -> 404 and no document read
 //   - a document on another lease, of another owner, not a PDF, over 2 MB, of
@@ -68,6 +69,8 @@ interface Scenario {
 	insertError: { message: string } | null;
 	objectBytes: Uint8Array<ArrayBuffer> | null;
 	downloadError: { message: string } | null;
+	/** How many tenant_notices stamp writes fail before one succeeds. */
+	stampFailures?: number;
 }
 
 function leaseRow(overrides: Row = {}): Row {
@@ -185,6 +188,7 @@ function makeClient(scenario: Scenario): {
 		rpcs: [],
 		downloads: [],
 	};
+	let stampFailuresLeft = scenario.stampFailures ?? 0;
 
 	const builder = (table: string) => {
 		let select = "";
@@ -213,6 +217,10 @@ function makeClient(scenario: Scenario): {
 				return { data: null, error: null };
 			}
 			calls.updates.push({ table, payload, filters: [...filters] });
+			if (table === "tenant_notices" && stampFailuresLeft > 0) {
+				stampFailuresLeft -= 1;
+				return { data: null, error: { message: "transient" } };
+			}
 			return { data: null, error: null };
 		};
 
@@ -467,17 +475,30 @@ Deno.test(
 );
 
 Deno.test(
-	"20 calls a day per owner pass the limiter; the 21st -> 429 before any read",
+	"a refused request is never counted: 25 invalid bodies -> 400, no limiter call",
 	withFetchStub({}, async (stub) => {
-		for (let i = 0; i < 20; i++) {
-			// An invalid body is refused after the limiter counted the call.
+		for (let i = 0; i < 25; i++) {
 			const { res } = await run(baseScenario(), { leaseId: "nope" });
 			assertEquals(res.status, 400);
 		}
+		assertEquals(stub.limiterCalls.length, 0);
+		const { res } = await run(baseScenario());
+		assertEquals(res.status, 200);
+	}),
+);
+
+Deno.test(
+	"20 sends a day per owner pass the limiter; the 21st -> 429, nothing recorded or sent",
+	withFetchStub({}, async (stub) => {
+		for (let i = 0; i < 20; i++) {
+			const { res } = await run(baseScenario());
+			assertEquals(res.status, 200);
+		}
+		assertEquals(stub.emails.length, 20);
 		const { res, calls } = await run(baseScenario());
 		assertEquals(res.status, 429);
-		assertEquals(calls.reads.length, 0);
-		assertEquals(stub.emails.length, 0);
+		assertEquals(noticeInserts(calls).length, 0);
+		assertEquals(stub.emails.length, 20);
 		assertEquals(stub.limiterCalls.length, 21);
 		const call = stub.limiterCalls[20];
 		assertEquals(call?.p_bucket_key, `tenant-notice-email:${OWNER_ID}`);
@@ -487,11 +508,11 @@ Deno.test(
 );
 
 Deno.test(
-	"a limiter error -> 429 (fail closed), nothing read, nothing sent",
+	"a limiter error -> 429 (fail closed), nothing recorded, nothing sent",
 	withFetchStub({ limiterFails: true }, async (stub) => {
 		const { res, calls } = await run(baseScenario());
 		assertEquals(res.status, 429);
-		assertEquals(calls.reads.length, 0);
+		assertEquals(noticeInserts(calls).length, 0);
 		assertEquals(stub.emails.length, 0);
 	}),
 );
@@ -866,6 +887,18 @@ Deno.test(
 // -----------------------------------------------------------------------------
 // The send
 // -----------------------------------------------------------------------------
+
+Deno.test(
+	"a failed 'sent' stamp is written again, so the row does not stay pending",
+	withFetchStub({}, async (stub) => {
+		const { res, calls } = await run({ ...baseScenario(), stampFailures: 2 });
+		assertEquals(res.status, 200);
+		assertEquals(stub.emails.length, 1);
+		const stamps = calls.updates.filter((u) => u.table === "tenant_notices");
+		assertEquals(stamps.length, 3);
+		for (const stamp of stamps) assertEquals(stamp.payload.email_status, "sent");
+	}),
+);
 
 Deno.test(
 	"success -> one email as the owner, with the PDF and the notice's idempotency key; row sent",

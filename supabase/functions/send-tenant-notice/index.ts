@@ -13,12 +13,13 @@
 // most 2 MB stored inside lease/<leaseId>/. A miss on either is one 404 that
 // never says which.
 //
-// Refusals, in order: 429 past 20 sends per owner per day (the shared limiter
-// fails closed); 400 for a malformed body; 404 lease or document; 402 for a
-// plan without the feature (checkTierEntitlement, feature tenant_notice);
+// Refusals, in order: 400 for a malformed body; 404 lease or document; 402 for
+// a plan without the feature (checkTierEntitlement, feature tenant_notice);
 // 422 no_tenant_email; 422 email_suppressed (both suppression layers; a lookup
 // error refuses with the generic 500); 409 already_sent when this lease and
-// month were already emailed and the owner did not ask to resend.
+// month were already emailed and the owner did not ask to resend; 429 past 20
+// send attempts per owner per day (the shared limiter fails closed). The
+// limiter runs last, so a refused request never uses up a send.
 //
 // Each attempt is recorded in tenant_notices: pending, then sent (emailed_at,
 // resend_message_id) or failed. The email goes from TenantFlow's noreply
@@ -304,23 +305,37 @@ export function buildTenantNoticeEmail(params: {
 	});
 }
 
-/** Record the attempt's outcome. A failed write is captured, never thrown. */
+const STAMP_ATTEMPTS = 3;
+
+/**
+ * Record the attempt's outcome. A failed write is tried again, up to
+ * STAMP_ATTEMPTS in all, then captured, never thrown: a 'sent' stamp that
+ * never lands leaves the row 'pending', which neither the 409 guard nor the
+ * dialog's "emailed on" line reads, so the owner could email the tenant again.
+ */
 async function stampNotice(
 	supabase: SupabaseClient,
 	noticeId: string,
 	payload: Record<string, string>,
 ): Promise<void> {
-	const { error } = await supabase
-		.from("tenant_notices")
-		.update(payload)
-		.eq("id", noticeId);
-	if (error) {
-		captureWebhookError(error, {
-			action: "tenant_notice_stamp",
-			notice_id: noticeId,
-			email_status: payload.email_status,
-		});
+	let lastError: { message: string } | null = null;
+	for (let attempt = 1; attempt <= STAMP_ATTEMPTS; attempt += 1) {
+		const { error } = await supabase
+			.from("tenant_notices")
+			.update(payload)
+			.eq("id", noticeId);
+		if (!error) return;
+		lastError = error;
+		if (attempt < STAMP_ATTEMPTS) {
+			await new Promise((resolve) => setTimeout(resolve, 250 * attempt));
+		}
 	}
+	captureWebhookError(new Error(lastError?.message ?? "stamp failed"), {
+		action: "tenant_notice_stamp",
+		notice_id: noticeId,
+		email_status: payload.email_status,
+		attempts: STAMP_ATTEMPTS,
+	});
 }
 
 /** Core request handler. Exported so the Deno test can drive it with a fake
@@ -357,23 +372,14 @@ export async function handleRequest(
 		}
 		const { user } = auth;
 
-		// 2. 20 tenant emails per owner per day; the limiter denies on any error.
-		const limited = await rateLimit(req, {
-			maxRequests: 20,
-			windowMs: 86_400_000,
-			prefix: "tenant-notice-email",
-			identifier: user.id,
-		});
-		if (limited) return limited;
-
-		// 3. The body. totalOwed only fills the email sentence: the owner wrote
+		// 2. The body. totalOwed only fills the email sentence: the owner wrote
 		//    the PDF that carries the same figure, so it is trusted at the
 		//    owner's own level.
 		const raw: unknown = await req.json().catch(() => null);
 		const input = parseNoticeRequest(raw);
 		if (!input) return codeResponse(req, 400, "invalid_request");
 
-		// 4. Ownership of the lease, then of the document filed against it.
+		// 3. Ownership of the lease, then of the document filed against it.
 		const lease = await loadOwnedLease(supabase, input.leaseId, user.id);
 		if (!lease) return codeResponse(req, 404, "not_found");
 		const doc = await loadNoticeDocument(
@@ -384,7 +390,7 @@ export async function handleRequest(
 		);
 		if (!doc) return codeResponse(req, 404, "not_found");
 
-		// 5. The paid-email gate: Growth or Max, active or trialing.
+		// 4. The paid-email gate: Growth or Max, active or trialing.
 		const entitlementBlock = await checkTierEntitlement(req, supabase, user.id, {
 			feature: "tenant_notice",
 			upgrade_source: "tenant_notice_gate",
@@ -392,7 +398,7 @@ export async function handleRequest(
 		});
 		if (entitlementBlock) return entitlementBlock;
 
-		// 6. A deliverable tenant address: one address, no CR/LF.
+		// 5. A deliverable tenant address: one address, no CR/LF.
 		const tenantEmail = lease.tenantEmail;
 		if (!lease.tenantId || !tenantEmail || !SINGLE_EMAIL_RE.test(tenantEmail)) {
 			return codeResponse(req, 422, "no_tenant_email");
@@ -405,7 +411,7 @@ export async function handleRequest(
 			});
 		}
 
-		// 7. Both suppression layers on the tenant address (stored lower-case
+		// 6. Both suppression layers on the tenant address (stored lower-case
 		//    by resend-webhook). A lookup that fails refuses: nothing is sent.
 		const lookupEmail = tenantEmail.toLowerCase();
 		const { data: suppressed, error: suppressedError } = await supabase.rpc(
@@ -434,7 +440,7 @@ export async function handleRequest(
 		}
 		if (bounced) return codeResponse(req, 422, "email_suppressed");
 
-		// 8. Once per lease and month unless the owner asks again.
+		// 7. Once per lease and month unless the owner asks again.
 		const { data: prior, error: priorError } = await supabase
 			.from("tenant_notices")
 			.select("emailed_at")
@@ -457,6 +463,16 @@ export async function handleRequest(
 				emailedAt: typeof latest.emailed_at === "string" ? latest.emailed_at : "",
 			});
 		}
+
+		// 8. 20 send attempts per owner per day, counted only for a request
+		//    that passed every refusal above; the limiter denies on any error.
+		const limited = await rateLimit(req, {
+			maxRequests: 20,
+			windowMs: 86_400_000,
+			prefix: "tenant-notice-email",
+			identifier: user.id,
+		});
+		if (limited) return limited;
 
 		// 9. Record the attempt before anything leaves.
 		const { data: notice, error: insertError } = await supabase

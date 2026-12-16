@@ -229,6 +229,12 @@ function isFlagRow(value: unknown): value is { value: string } {
 
 const STAMP_ATTEMPTS = 3;
 
+/** Rows per claim. */
+const CLAIM_BATCH = 100;
+
+/** No new batch is claimed once a run has spent this long. */
+const DRAIN_BUDGET_MS = 100_000;
+
 /**
  * Stamp a terminal outcome, only while this run still holds the claim. A
  * failed write is tried again, up to STAMP_ATTEMPTS in all: a row left
@@ -320,96 +326,114 @@ export async function handleRequest(
 
 		// 3. Claim. The RPC expires rows that are no longer late or are past the
 		//    3-day window, then claims pending (or 1-hour-stale claimed) rows
-		//    FOR UPDATE SKIP LOCKED, so overlapping runs never share a row.
-		const { data: claimed, error: claimError } = await supabase.rpc(
-			"claim_rent_late_alerts",
-			chargeId === null
-				? { p_limit: 100 }
-				: { p_limit: 1, p_charge_id: chargeId },
-		);
-		if (claimError) {
-			return errorResponse(req, 500, claimError, { action: "claim" });
-		}
-		const rows: unknown[] = Array.isArray(claimed) ? claimed : [];
-
+		//    FOR UPDATE SKIP LOCKED, so overlapping runs never share a row. The
+		//    daily run claims batch after batch until one comes back short or
+		//    the time budget is spent: one batch a day would cap the mail at
+		//    CLAIM_BATCH a day, and a rent-day spike past three days' worth
+		//    would expire unmailed. A row this run leaves 'claimed' is not
+		//    claimed again within the hour, so the loop always ends.
+		const startedAt = Date.now();
+		let processed = 0;
 		let sent = 0;
-		for (const raw of rows) {
-			const alert = toClaimedAlert(raw);
-			if (!alert) {
-				// Left 'claimed': the claim reclaims it after an hour and expires it
-				// after the 3-day window.
-				captureWebhookError(new Error("malformed rent_late_alerts claim row"), {
-					action: "rent_late_claim_row",
-				});
-				continue;
+		for (;;) {
+			const { data: claimed, error: claimError } = await supabase.rpc(
+				"claim_rent_late_alerts",
+				chargeId === null
+					? { p_limit: CLAIM_BATCH }
+					: { p_limit: 1, p_charge_id: chargeId },
+			);
+			if (claimError) {
+				return errorResponse(req, 500, claimError, { action: "claim" });
 			}
-			// Per-row try/catch: one bad row never aborts the batch, and a row
-			// that throws stays 'claimed' for the 1-hour reclaim.
-			try {
-				const owner = {
-					id: alert.owner_user_id,
-					email: alert.owner_email,
-					subscription_status: alert.subscription_status,
-					subscription_plan: alert.subscription_plan,
-				};
-				const decision = await ownerEmailDecision(supabase, owner, "rent_late");
-				// A gate lookup failed (already captured by the gate): send nothing
-				// and stamp nothing, so the reclaim retries this row within the
-				// claim's 3-day window.
-				if (decision === "error") {
-					continue;
-				}
-				if (decision !== "send") {
-					await stamp(supabase, alert.charge_id, {
-						delivery_status: "suppressed",
+			const rows: unknown[] = Array.isArray(claimed) ? claimed : [];
+			processed += rows.length;
+
+			for (const raw of rows) {
+				const alert = toClaimedAlert(raw);
+				if (!alert) {
+					// Left 'claimed': the claim reclaims it after an hour and expires it
+					// after the 3-day window.
+					captureWebhookError(new Error("malformed rent_late_alerts claim row"), {
+						action: "rent_late_claim_row",
 					});
 					continue;
 				}
+				// Per-row try/catch: one bad row never aborts the batch, and a row
+				// that throws stays 'claimed' for the 1-hour reclaim.
+				try {
+					const owner = {
+						id: alert.owner_user_id,
+						email: alert.owner_email,
+						subscription_status: alert.subscription_status,
+						subscription_plan: alert.subscription_plan,
+					};
+					const decision = await ownerEmailDecision(supabase, owner, "rent_late");
+					// A gate lookup failed (already captured by the gate): send nothing
+					// and stamp nothing, so the reclaim retries this row within the
+					// claim's 3-day window.
+					if (decision === "error") {
+						continue;
+					}
+					if (decision !== "send") {
+						await stamp(supabase, alert.charge_id, {
+							delivery_status: "suppressed",
+						});
+						continue;
+					}
 
-				// At-least-once residual (accepted, as in send-lease-reminders): a
-				// crash between Resend accepting and the stamp, or a stamp that fails
-				// every attempt, leaves the row 'claimed'. The next daily run reclaims
-				// it while the charge is still late and emails again; that run is
-				// about 24 hours later, at or past Resend's 24-hour idempotency
-				// window, so the same Idempotency-Key may not collapse the duplicate.
-				const result = await sendEmail({
-					to: [alert.owner_email],
-					subject: `Rent is late: ${placeLabel(alert)}`,
-					html: buildLateRentEmail(
-						alert,
-						`${appUrl}/leases/${alert.lease_id}?tab=ledger`,
-					),
-					tags: [{ name: "type", value: "rent_late" }],
-					idempotencyKey: `rent-late-${alert.charge_id}`,
-				});
-
-				if (result.success) {
-					await stamp(supabase, alert.charge_id, {
-						delivery_status: "sent",
-						emailed_at: new Date().toISOString(),
-						resend_message_id: result.id,
+					// At-least-once residual (accepted, as in send-lease-reminders): a
+					// crash between Resend accepting and the stamp, or a stamp that fails
+					// every attempt, leaves the row 'claimed'. The next daily run reclaims
+					// it while the charge is still late and emails again; that run is
+					// about 24 hours later, at or past Resend's 24-hour idempotency
+					// window, so the same Idempotency-Key may not collapse the duplicate.
+					const result = await sendEmail({
+						to: [alert.owner_email],
+						subject: `Rent is late: ${placeLabel(alert)}`,
+						html: buildLateRentEmail(
+							alert,
+							`${appUrl}/leases/${alert.lease_id}?tab=ledger`,
+						),
+						tags: [{ name: "type", value: "rent_late" }],
+						idempotencyKey: `rent-late-${alert.charge_id}`,
 					});
-					sent++;
-				} else {
-					// send-lease-reminders' rule: a failed send is terminal (no retry
-					// cap, no return to pending). sendEmail already captured the cause.
-					await stamp(supabase, alert.charge_id, { delivery_status: "failed" });
+
+					if (result.success) {
+						await stamp(supabase, alert.charge_id, {
+							delivery_status: "sent",
+							emailed_at: new Date().toISOString(),
+							resend_message_id: result.id,
+						});
+						sent++;
+					} else {
+						// send-lease-reminders' rule: a failed send is terminal (no retry
+						// cap, no return to pending). sendEmail already captured the cause.
+						await stamp(supabase, alert.charge_id, { delivery_status: "failed" });
+					}
+				} catch (rowErr) {
+					captureWebhookError(rowErr, {
+						action: "rent_late_drain_row",
+						charge_id: alert.charge_id,
+					});
 				}
-			} catch (rowErr) {
-				captureWebhookError(rowErr, {
-					action: "rent_late_drain_row",
-					charge_id: alert.charge_id,
-				});
+			}
+
+			// The one-charge seam claims at most one row, so it ends here too.
+			if (
+				rows.length < CLAIM_BATCH ||
+				Date.now() - startedAt >= DRAIN_BUDGET_MS
+			) {
+				break;
 			}
 		}
 
 		logEvent("send-rent-late-alerts drain complete", {
-			processed: rows.length,
+			processed,
 			sent,
 			single_charge: chargeId !== null,
 		});
 		return new Response(
-			JSON.stringify({ ok: true, processed: rows.length, sent }),
+			JSON.stringify({ ok: true, processed, sent }),
 			{ status: 200, headers: getJsonHeaders(req) },
 		);
 	} catch (err) {

@@ -70,9 +70,6 @@ export interface DrainDeps {
 	createClient?: (url: string, key: string) => SupabaseClient;
 }
 
-/** Human-facing days-remaining label derived from the queued reminder_type — NOT
- *  from now() (Pitfall 5: the drainer never recomputes thresholds, it drains what
- *  queue_lease_reminders already enqueued at the 30/7/1 cadence). */
 const STAMP_ATTEMPTS = 3;
 
 /**
@@ -105,6 +102,9 @@ async function stampAfterSend(
 	});
 }
 
+/** Human-facing days-remaining label derived from the queued reminder_type — NOT
+ *  from now() (Pitfall 5: the drainer never recomputes thresholds, it drains what
+ *  queue_lease_reminders already enqueued at the 30/7/1 cadence). */
 function reminderDaysLabel(reminderType: string): string {
 	switch (reminderType) {
 		case "30_days":

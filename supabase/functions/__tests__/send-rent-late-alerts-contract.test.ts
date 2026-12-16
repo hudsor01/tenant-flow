@@ -157,10 +157,11 @@ describe("send-rent-late-alerts authenticates, then honours the flag, then claim
 		expect(orderViolation(planted)).toBe("no skipped return between flag and claim");
 	});
 
-	it("limits the cron claim to 100 and the seam to the one named charge", () => {
+	it("claims the cron path in batches of 100 and the seam as the one named charge", () => {
 		expect(CODE).toMatch(
-			/chargeId === null\s*\?\s*\{ p_limit: 100 \}\s*:\s*\{ p_limit: 1, p_charge_id: chargeId \}/,
+			/chargeId === null\s*\?\s*\{ p_limit: CLAIM_BATCH \}\s*:\s*\{ p_limit: 1, p_charge_id: chargeId \}/,
 		);
+		expect(CODE).toContain("const CLAIM_BATCH = 100;");
 	});
 });
 

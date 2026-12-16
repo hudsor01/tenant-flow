@@ -3,9 +3,10 @@
  *
  * WHAT THIS FILE PROVES. Properties a read of the source text can establish:
  * the caller comes from the Bearer token and the owner id only ever from that
- * user; the per-owner daily limiter, the lease and document ownership reads,
- * the paid-email gate, both suppression layers, the send record, the storage
- * download and the send run in that order; the document read is scoped to the
+ * user; the lease and document ownership reads, the paid-email gate, both
+ * suppression layers, the per-owner daily limiter (after every refusal, so a
+ * refused request uses up no send), the send record, the storage download
+ * and the send run in that order; the document read is scoped to the
  * owner, the lease, a PDF of at most 2 MB and the lease's own storage folder;
  * every send carries Reply-To and the per-notice idempotency key; and no
  * response body carries an error message. It also pins the config.toml block
@@ -59,12 +60,12 @@ function functionBody(code: string, name: string): string {
 /** The handler steps, in the order they must run. */
 const STEPS: ReadonlyArray<readonly [string, RegExp]> = [
 	["validateBearerAuth", /validateBearerAuth\(req, supabase\)/],
-	["rateLimit", /rateLimit\(req, \{/],
 	["loadOwnedLease", /loadOwnedLease\(supabase, input\.leaseId, user\.id\)/],
 	["documents query", /loadNoticeDocument\(/],
 	["checkTierEntitlement", /checkTierEntitlement\(req, supabase, user\.id, \{/],
 	["is_notification_suppressed", /"is_notification_suppressed"/],
 	["email_suppressions", /\.from\("email_suppressions"\)/],
+	["rateLimit", /rateLimit\(req, \{/],
 	["tenant_notices insert", /\.from\("tenant_notices"\)\s*\.insert\(/],
 	["storage download", /\.download\(doc\.filePath\)/],
 	["sendEmail", /sendEmail\(\{/],
@@ -150,8 +151,26 @@ function tomlBlock(source: string, header: string): string {
 }
 
 describe("send-tenant-notice runs its checks in order", () => {
-	it("authenticates, limits, checks ownership, gates, checks suppression, records, downloads, sends", () => {
+	it("authenticates, checks ownership, gates, checks suppression, limits, records, downloads, sends", () => {
 		expect(orderViolation(CODE)).toBeNull();
+	});
+
+	it("catches a planted limiter that counts requests before the refusals", () => {
+		const handler = handlerOf(CODE);
+		const limitStart = handler.indexOf("const limited = await rateLimit");
+		const limitEnd =
+			handler.indexOf("if (limited) return limited;") +
+			"if (limited) return limited;".length;
+		const leaseStart = handler.indexOf("const lease = await loadOwnedLease");
+		expect(leaseStart).toBeGreaterThan(-1);
+		expect(limitStart).toBeGreaterThan(leaseStart);
+		const planted =
+			handler.slice(0, leaseStart) +
+			handler.slice(limitStart, limitEnd) +
+			"\n" +
+			handler.slice(leaseStart, limitStart) +
+			handler.slice(limitEnd);
+		expect(orderViolation(planted)).toBe("rateLimit before email_suppressions");
 	});
 
 	it("catches a planted source without the is_notification_suppressed layer", () => {
@@ -202,7 +221,7 @@ describe("send-tenant-notice runs its checks in order", () => {
 });
 
 describe("send-tenant-notice scopes every read to the caller", () => {
-	it("reads the caller from the Bearer token and limits 20 sends per owner per day", () => {
+	it("reads the caller from the Bearer token and limits 20 send attempts per owner per day", () => {
 		expect(CODE).toContain("const { user } = auth;");
 		expect(CODE).toMatch(
 			/rateLimit\(req, \{\s*maxRequests: 20,\s*windowMs: (?:86_400_000|86400000),\s*prefix: "tenant-notice-email",\s*identifier: user\.id,\s*\}\)/,

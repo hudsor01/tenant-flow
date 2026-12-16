@@ -62,6 +62,8 @@ interface Scenario {
 	/** app_config.rent_late_delivery_enabled; null = no row. */
 	flagValue: string | null;
 	claimed: ClaimRow[];
+	/** Later claims' rows, one array per call after the first (default: none). */
+	laterBatches?: ClaimRow[][];
 	claimError: { message: string } | null;
 	suppressed: boolean;
 	suppressedError: { message: string } | null;
@@ -160,9 +162,10 @@ function makeClient(scenario: Scenario): {
 		rpc: async (name: string, args: Record<string, unknown>) => {
 			calls.rpcs.push({ name, args });
 			if (name === "claim_rent_late_alerts") {
-				return scenario.claimError
-					? { data: null, error: scenario.claimError }
-					: { data: scenario.claimed, error: null };
+				if (scenario.claimError) return { data: null, error: scenario.claimError };
+				const call = calls.rpcs.filter((r) => r.name === "claim_rent_late_alerts").length;
+				const batch = call === 1 ? scenario.claimed : (scenario.laterBatches?.[call - 2] ?? []);
+				return { data: batch, error: null };
 			}
 			if (name === "is_notification_suppressed") {
 				if (scenario.suppressedThrowsFor === args.p_email) {
@@ -424,6 +427,25 @@ Deno.test(
 		]);
 		const flagRead = calls.selects.find((s) => s.table === "app_config");
 		assertEquals(flagRead?.columns, "value");
+	}),
+);
+
+Deno.test(
+	"send-rent-late-alerts: a full batch is followed by another claim until one comes back short",
+	withResendStub({ ok: true }, async (fetchCount) => {
+		const batch = (from: number, count: number) =>
+			Array.from({ length: count }, (_, i) =>
+				claimRow({ charge_id: `11111111-1111-4111-8111-${String(from + i).padStart(12, "0")}` }),
+			);
+		const { json, calls } = await run(
+			scenario({ claimed: batch(0, 100), laterBatches: [batch(100, 100), batch(200, 3)] }),
+		);
+		assertEquals(claimCalls(calls).length, 3);
+		for (const call of claimCalls(calls)) {
+			assertEquals(call.args, { p_limit: 100 });
+		}
+		assertEquals(json, { ok: true, processed: 203, sent: 203 });
+		assertEquals(fetchCount(), 203);
 	}),
 );
 
