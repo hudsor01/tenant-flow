@@ -23,7 +23,13 @@ import {
 	queryOptions,
 } from "@tanstack/react-query";
 import type { VirtualItem } from "@tanstack/react-virtual";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import {
+	fireEvent,
+	render,
+	screen,
+	waitFor,
+	within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import RentRollPage from "#app/(owner)/rent-roll/page";
@@ -42,6 +48,7 @@ import {
 	buildRentRollReport,
 } from "#components/rent-roll/rent-roll-export";
 import type { RentRoll } from "#hooks/api/query-keys/rent-roll-keys";
+import { expectUnavailable } from "#test/utils/availability";
 
 const mocks = vi.hoisted(() => {
 	const url = new Map<string, string>();
@@ -383,9 +390,7 @@ describe("?month= (D-06, UI-02, UI-03)", () => {
 			await screen.findByRole("heading", { level: 2, name: "October 2026" }),
 		).toBeInTheDocument();
 		// October is the floor (earliest_month 2026-10-01).
-		expect(
-			screen.getByRole("button", { name: "Previous month" }),
-		).toBeDisabled();
+		expectUnavailable(screen.getByRole("button", { name: "Previous month" }));
 
 		await user.click(screen.getByRole("button", { name: "Next month" }));
 		await user.click(screen.getByRole("button", { name: "Next month" }));
@@ -398,7 +403,7 @@ describe("?month= (D-06, UI-02, UI-03)", () => {
 		expect(
 			await screen.findByRole("heading", { level: 2, name: "December 2026" }),
 		).toBeInTheDocument();
-		expect(screen.getByRole("button", { name: "Next month" })).toBeDisabled();
+		expectUnavailable(screen.getByRole("button", { name: "Next month" }));
 	});
 
 	it.each([
@@ -674,10 +679,8 @@ describe("the States Matrix", () => {
 			);
 		}
 		// The picker holds the current month only.
-		expect(
-			screen.getByRole("button", { name: "Previous month" }),
-		).toBeDisabled();
-		expect(screen.getByRole("button", { name: "Next month" })).toBeDisabled();
+		expectUnavailable(screen.getByRole("button", { name: "Previous month" }));
+		expectUnavailable(screen.getByRole("button", { name: "Next month" }));
 	});
 
 	it("offers Try again on a load error, with the header usable and no export", async () => {
@@ -737,6 +740,23 @@ describe("exports (D-08, D-09, UI-12)", () => {
 		});
 		const [, filename] = mocks.downloadBlob.mock.calls[0] as [Blob, string];
 		expect(filename).toBe("rent-roll-2026-12.pdf");
+	});
+
+	it("exports the CSV while the PDF's jsPDF import is still in flight", async () => {
+		renderPage();
+		await screen.findByText("Charged in December 2026");
+		// Same tick: the PDF export has started and awaits its import.
+		fireEvent.click(exportButton("Export PDF"));
+		fireEvent.click(exportButton("Export CSV"));
+		const filenames = () =>
+			mocks.downloadBlob.mock.calls.map((call) => (call as [Blob, string])[1]);
+		expect(filenames()).toEqual(["rent-roll-2026-12.csv"]);
+		await waitFor(() =>
+			expect(filenames()).toEqual([
+				"rent-roll-2026-12.csv",
+				"rent-roll-2026-12.pdf",
+			]),
+		);
 	});
 
 	it("toasts a sanitized message when the PDF fails", async () => {

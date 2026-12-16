@@ -5,7 +5,10 @@
  * every month from the owner's current month back to the earliest ledger
  * month (newest first), Next. Previous stops at the floor, Next at the
  * current month; with no tracked lease ever (`earliestMonth` null) the Select
- * holds only the current month and both arrows are off.
+ * holds only the current month and both arrows are off. An arrow at its
+ * bound is aria-disabled, not disabled: the arrow just pressed keeps focus
+ * when the month it reaches is the last one, rather than dropping it to the
+ * page (the reports' export buttons do the same).
  *
  * Months are `YYYY-MM` text and step on integers (`rent-roll-month.ts`), so
  * `YYYY-MM` strings also compare in calendar order. The trigger's name leads
@@ -13,6 +16,7 @@
  */
 
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { UNAVAILABLE_OUTLINE_BUTTON_CLASSES } from "#components/shared/unavailable-outline-button";
 import { IconButton } from "#components/ui/icon-button";
 import {
 	Select,
@@ -46,14 +50,19 @@ export function MonthPicker({
 	const options = rentRollMonthOptions(currentMonth, earliestMonth);
 	const floor = options[options.length - 1] ?? currentMonth;
 	const monthLabel = rentRollMonthLabel(month);
+	const atFloor = month <= floor;
+	const atCurrent = month >= currentMonth;
 
 	return (
 		<div role="group" aria-label="Month" className="flex items-center gap-2">
 			<IconButton
 				variant="outline"
 				label="Previous month"
-				disabled={month <= floor}
-				onClick={() => onChange(shiftRentRollMonth(month, -1))}
+				aria-disabled={atFloor || undefined}
+				className={UNAVAILABLE_OUTLINE_BUTTON_CLASSES}
+				onClick={() => {
+					if (!atFloor) onChange(shiftRentRollMonth(month, -1));
+				}}
 			>
 				<ChevronLeft className="size-4" aria-hidden="true" />
 			</IconButton>
@@ -72,8 +81,11 @@ export function MonthPicker({
 			<IconButton
 				variant="outline"
 				label="Next month"
-				disabled={month >= currentMonth}
-				onClick={() => onChange(shiftRentRollMonth(month, 1))}
+				aria-disabled={atCurrent || undefined}
+				className={UNAVAILABLE_OUTLINE_BUTTON_CLASSES}
+				onClick={() => {
+					if (!atCurrent) onChange(shiftRentRollMonth(month, 1));
+				}}
 			>
 				<ChevronRight className="size-4" aria-hidden="true" />
 			</IconButton>

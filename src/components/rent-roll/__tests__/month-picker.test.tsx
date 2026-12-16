@@ -5,8 +5,9 @@
  * month; month steps roll over the year on integers, never through a
  * `new Date("YYYY-MM-DD")`.
  */
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import { expectAvailable, expectUnavailable } from "#test/utils/availability";
 import { MonthPicker } from "../month-picker";
 import { rentRollMonthOptions, shiftRentRollMonth } from "../rent-roll-month";
 
@@ -55,20 +56,45 @@ describe("MonthPicker (UI-03)", () => {
 		]);
 	});
 
+	it("keeps focus on Next when the month it reaches is the last one", () => {
+		const onChange = vi.fn();
+		const { rerender } = render(
+			<MonthPicker
+				month="2026-11"
+				currentMonth="2026-12"
+				earliestMonth="2026-10"
+				onChange={onChange}
+			/>,
+		);
+		const next = screen.getByRole("button", { name: "Next month" });
+		// The arrow's tooltip opens on focus: a state update, inside act.
+		act(() => next.focus());
+		fireEvent.click(next);
+		expect(onChange).toHaveBeenCalledWith("2026-12");
+		rerender(
+			<MonthPicker
+				month="2026-12"
+				currentMonth="2026-12"
+				earliestMonth="2026-10"
+				onChange={onChange}
+			/>,
+		);
+		// aria-disabled, never disabled: a disabled focused button drops focus
+		// to the page.
+		expect(next).toHaveFocus();
+		expectUnavailable(next, { handler: onChange });
+	});
+
 	it("disables Next at the current month and Previous at the floor", () => {
 		renderPicker();
-		expect(screen.getByRole("button", { name: "Next month" })).toBeDisabled();
-		expect(
-			screen.getByRole("button", { name: "Previous month" }),
-		).toBeEnabled();
+		expectUnavailable(screen.getByRole("button", { name: "Next month" }));
+		expectAvailable(screen.getByRole("button", { name: "Previous month" }));
 	});
 
 	it("disables Previous at the earliest month", () => {
 		renderPicker({ month: "2026-10" });
-		expect(
-			screen.getByRole("button", { name: "Previous month" }),
-		).toBeDisabled();
-		expect(screen.getByRole("button", { name: "Next month" })).toBeEnabled();
+		expectUnavailable(screen.getByRole("button", { name: "Previous month" }));
+		expectAvailable(screen.getByRole("button", { name: "Next month" }));
 		expect(screen.getByRole("combobox")).toHaveAccessibleName(
 			"October 2026 (month)",
 		);
@@ -76,10 +102,8 @@ describe("MonthPicker (UI-03)", () => {
 
 	it("lists only the current month, both arrows off, when nothing is tracked", () => {
 		renderPicker({ earliestMonth: null });
-		expect(
-			screen.getByRole("button", { name: "Previous month" }),
-		).toBeDisabled();
-		expect(screen.getByRole("button", { name: "Next month" })).toBeDisabled();
+		expectUnavailable(screen.getByRole("button", { name: "Previous month" }));
+		expectUnavailable(screen.getByRole("button", { name: "Next month" }));
 		expect(optionLabels()).toEqual(["December 2026"]);
 	});
 

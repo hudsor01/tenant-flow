@@ -126,9 +126,14 @@ describe("RentRollTable (UI-04)", () => {
 		vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(320);
 		try {
 			render(<RentRollTable roll={rentRollFixture()} />);
-			const box = screen.getByRole("table").parentElement;
+			const box = screen.getByRole("region", {
+				name: "Rent roll, December 2026",
+			});
+			expect(box).toContainElement(screen.getByRole("table"));
 			expect(box).toHaveAttribute("tabindex", "0");
-			expect(box?.className).toContain("overflow-auto");
+			expect(box.className).toContain("overflow-auto");
+			// Tab scrolls a row control to below the 45px sticky header.
+			expect(box.className).toContain("scroll-pt-12");
 		} finally {
 			vi.restoreAllMocks();
 		}

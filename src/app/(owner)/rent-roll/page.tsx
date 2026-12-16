@@ -230,8 +230,10 @@ export default function RentRollPage() {
 		});
 	};
 
+	// Synchronous, so it needs no in-flight guard: it works while a PDF
+	// builds, and its button never looks available while ignoring a click.
 	const exportCsv = () => {
-		if (!exportable || exportInFlight.current) return;
+		if (!exportable) return;
 		try {
 			downloadBlob(
 				new Blob([buildRentRollCsv(exportable)], { type: CSV_MIME_TYPE }),

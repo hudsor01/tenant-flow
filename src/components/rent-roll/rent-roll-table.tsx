@@ -25,6 +25,7 @@ import {
 	RENT_ROLL_ITEM_HEIGHT,
 	type RentRollItem,
 } from "./rent-roll-items";
+import { rentRollMonthLabel } from "./rent-roll-month";
 import {
 	RENT_ROLL_COLUMN_CLASS,
 	RentRollTableRow,
@@ -86,9 +87,14 @@ export function RentRollTable({ roll, onSendLateNotice }: RentRollTableProps) {
 	return (
 		// A tab stop while it scrolls (WCAG 2.1.1): a roll of vacant rows only,
 		// or one whose links are not yet rendered, has nothing else to focus.
+		// A named region, so that stop says what it is (4.1.2). scroll-pt-12
+		// (48px) clears the 45px sticky header: a row control Tab scrolls into
+		// view stops below it, never under it (2.4.11).
 		<ScrollRegion
 			ref={tableScrollRef}
-			className="overflow-auto max-h-[max(20rem,calc(100dvh-420px))]"
+			role="region"
+			aria-label={`Rent roll, ${rentRollMonthLabel(roll.month.slice(0, 7))}`}
+			className="overflow-auto scroll-pt-12 max-h-[max(20rem,calc(100dvh-420px))]"
 		>
 			{/* grid/flex strip the implicit table ARIA roles, so explicit role
 			    attributes are restored on every structural element (the
