@@ -3715,13 +3715,19 @@ const RENT_ROLL_MONEY = [
 
 /**
  * What get_lease_ledger_summary must print for L2 on the roll's owner's day:
- * no late line. Its only unpaid line has no due date, and the summary passes
- * the raw due_date to rent_charge_is_late, so that line is never late; the
- * roll must say the same of L2 (D-05).
+ * one late line of 300, never the undated 60 charge (that would read 2 and
+ * 360). The summary passes the raw due_date to rent_charge_is_late, so a line
+ * with no due date is never late, the rule the roll must share (D-05).
+ *
+ * The 300 is the part of L2's rent paid by the receipt the fixture files
+ * under L1's lease_id (Pitfall 6): the summary reads receipts by lease_id and
+ * misses it, while the roll matches by charge_id and shows L2 paid. Only that
+ * legacy shape splits them; production holds no such receipt (0 rows on
+ * 2026-12-15), and rent_receipts_insert has refused one since D-29.
  */
 export const EXPECTED_RENT_ROLL_L2_SUMMARY = {
-	late_count: 0,
-	late_amount: 0,
+	late_count: 1,
+	late_amount: 300,
 } as const;
 
 /** Which of the fixture's printed late dates a row's days late count from. */
@@ -4400,7 +4406,7 @@ export function assertRentRoll(raw: string): AssertionResult {
 	if (l2Current !== null && l2Current["days_late"] !== null) {
 		return {
 			ok: false,
-			message: `undated charge counted late: a_current shows L2 ${JSON.stringify(l2Current["days_late"])} days late, though its only unpaid line (a ${String(SEED_L2.undatedCharge)} manual charge) has no due date, and get_lease_ledger_summary counts ${JSON.stringify(l2Summary?.["late_count"] ?? null)} late lines for L2 on the same day. get_rent_roll must pass the line's raw due_date to rent_charge_is_late and to its late date, and use the coalesced date only to place the line in a month (D-05, _rent_late_followups.sql).`,
+			message: `undated charge counted late: a_current shows L2 ${JSON.stringify(l2Current["days_late"])} days late, though its only unpaid line (a ${String(SEED_L2.undatedCharge)} manual charge) has no due date, and get_lease_ledger_summary never counts a line without a due date late (it reports ${JSON.stringify(l2Summary?.["late_amount"] ?? null)} late for L2, none of it that line). get_rent_roll must pass the line's raw due_date to rent_charge_is_late and to its late date, and use the coalesced date only to place the line in a month (D-05, _rent_late_followups.sql).`,
 		};
 	}
 
@@ -4526,7 +4532,7 @@ export function assertRentRoll(raw: string): AssertionResult {
 	if (rollMismatches.length > 0) {
 		return {
 			ok: false,
-			message: `get_rent_roll does not return the roll phase 66.5 requires (_rent_ledger_late_rule, _rent_roll, _rent_late_followups). EXPECTED_RENT_ROLL in scripts/migration-replay-assertions.ts gives every row, subtotal and total, and EXPECTED_RENT_ROLL_L2_SUMMARY the ledger summary the roll must agree with; fix the migration (or, if the fixture changed, both files together), not this check.\n${rollMismatches.join("\n")}`,
+			message: `get_rent_roll does not return the roll phase 66.5 requires (_rent_ledger_late_rule, _rent_roll, _rent_late_followups). EXPECTED_RENT_ROLL in scripts/migration-replay-assertions.ts gives every row, subtotal and total, and EXPECTED_RENT_ROLL_L2_SUMMARY the ledger summary, which leaves the undated line out as the roll must; fix the migration (or, if the fixture changed, both files together), not this check.\n${rollMismatches.join("\n")}`,
 		};
 	}
 	return {

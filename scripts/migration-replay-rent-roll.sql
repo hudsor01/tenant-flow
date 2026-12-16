@@ -48,8 +48,10 @@
 --     previous month) and this month's rent 700 unpaid.
 -- Then it calls get_rent_roll as owner A (set local role authenticated plus
 -- request.jwt.claims) for this month and the previous month, and
--- get_lease_ledger_summary for L2 on the same owner's day (the late count the
--- ledger tab shows, which the roll must agree with: D-05), as owner B for
+-- get_lease_ledger_summary for L2 on the same owner's day (the ledger tab's
+-- late figures: they must leave the undated line out, as the roll does, D-05;
+-- the summary reads receipts by lease_id, so it shows the 300 filed under L1
+-- as unpaid, a legacy shape production does not hold), as owner B for
 -- this month, and once with no caller (authenticated, no claims), catching the
 -- error and recording its SQLSTATE.
 --
