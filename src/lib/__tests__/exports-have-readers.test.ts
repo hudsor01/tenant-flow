@@ -136,6 +136,12 @@ const TEST_SEAMS: readonly Seam[] = [
 	},
 	{
 		file: "scripts/migration-replay-assertions.ts",
+		name: "EXPECTED_RENT_ROLL_L2_SUMMARY",
+		reader: "scripts/migration-replay-assertions.test.ts",
+		why: REPLAY,
+	},
+	{
+		file: "scripts/migration-replay-assertions.ts",
 		name: "EXPECTED_RENT_LATE_ALERTS",
 		reader: "scripts/migration-replay-assertions.test.ts",
 		why: REPLAY,

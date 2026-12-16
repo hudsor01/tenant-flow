@@ -3631,7 +3631,13 @@ export const RENT_ROLL_SEED = {
 		voidedCharge: 25,
 		credit: -100,
 	},
-	l2: { rent: 800, monthRent: 800, receipt: 500, receiptOnL1: 300 },
+	l2: {
+		rent: 800,
+		monthRent: 800,
+		receipt: 500,
+		receiptOnL1: 300,
+		undatedCharge: 60,
+	},
 	l3: { rent: 850 },
 	l4: { rent: 1500 },
 	l5: {
@@ -3706,6 +3712,17 @@ const RENT_ROLL_MONEY = [
 	"earlier_balance",
 	"total_owed",
 ] as const;
+
+/**
+ * What get_lease_ledger_summary must print for L2 on the roll's owner's day:
+ * no late line. Its only unpaid line has no due date, and the summary passes
+ * the raw due_date to rent_charge_is_late, so that line is never late; the
+ * roll must say the same of L2 (D-05).
+ */
+export const EXPECTED_RENT_ROLL_L2_SUMMARY = {
+	late_count: 0,
+	late_amount: 0,
+} as const;
 
 /** Which of the fixture's printed late dates a row's days late count from. */
 type RentRollLateKey = "l1" | "l5" | "lb";
@@ -3957,7 +3974,10 @@ const { l1: SEED_L1, l2: SEED_L2, l5: SEED_L5, lb: SEED_LB } = RENT_ROLL_SEED;
  *     103 L2 then L3 (move-out, move-in: two rows, by start date): L2's rent
  *       paid in full by its own 500 and the 300 whose lease_id names L1 (by
  *       charge_id, Pitfall 6), and tracked though its ledger starts on
- *       the month's 5th; L3 untracked, every figure null.
+ *       the month's 5th; its 60 manual charge has no due date, so it is
+ *       charged this month (placed by its period, the 1st) and owed, but never
+ *       late: L2 is not late, as the ledger summary says (D-05); L3
+ *       untracked, every figure null.
  *     105 L5: this month's rent unpaid, late from the 1st (grace 0); last
  *       month's paid in full.
  *   Beta House
@@ -3987,7 +4007,7 @@ export const EXPECTED_RENT_ROLL: Readonly<
 			}),
 			rentRollVacantRow(RENT_ROLL_IDS.u102, "102"),
 			rentRollLeaseRow(RENT_ROLL_L2, {
-				charged: SEED_L2.monthRent,
+				charged: SEED_L2.monthRent + SEED_L2.undatedCharge,
 				received: SEED_L2.receipt + SEED_L2.receiptOnL1,
 				earlier: 0,
 				lateOn: null,
@@ -4371,6 +4391,19 @@ export function assertRentRoll(raw: string): AssertionResult {
 		};
 	}
 
+	// THE DEFECT THIS CHECK EXISTS FOR (D-05): one late rule for the ledger.
+	// get_lease_ledger_summary (the ledger tab) passes a line's raw due_date
+	// to rent_charge_is_late, so a line with no due date is never late there;
+	// a roll that reads such a line's period start as its due date shows the
+	// lease late while its ledger tab shows nothing late.
+	const l2Summary = asJsonObject(rollParsed["l2_summary"]);
+	if (l2Current !== null && l2Current["days_late"] !== null) {
+		return {
+			ok: false,
+			message: `undated charge counted late: a_current shows L2 ${JSON.stringify(l2Current["days_late"])} days late, though its only unpaid line (a ${String(SEED_L2.undatedCharge)} manual charge) has no due date, and get_lease_ledger_summary counts ${JSON.stringify(l2Summary?.["late_count"] ?? null)} late lines for L2 on the same day. get_rent_roll must pass the line's raw due_date to rent_charge_is_late and to its late date, and use the coalesced date only to place the line in a month (D-05, _rent_late_followups.sql).`,
+		};
+	}
+
 	// THE DEFECT THIS CHECK EXISTS FOR (D-02): rent_amount is the lease's
 	// contract figure, printed for reference; summed, it reports scheduled
 	// rent as money owed.
@@ -4410,6 +4443,12 @@ export function assertRentRoll(raw: string): AssertionResult {
 	}
 
 	const rollMismatches: string[] = [];
+	collectMismatches(
+		"l2_summary",
+		l2Summary,
+		EXPECTED_RENT_ROLL_L2_SUMMARY,
+		rollMismatches,
+	);
 	const lateOn = asJsonObject(rollParsed["late_on"]);
 	collectMismatches(
 		"late_on",
@@ -4487,12 +4526,12 @@ export function assertRentRoll(raw: string): AssertionResult {
 	if (rollMismatches.length > 0) {
 		return {
 			ok: false,
-			message: `get_rent_roll does not return the roll phase 66.5 requires (_rent_ledger_late_rule, _rent_roll). EXPECTED_RENT_ROLL in scripts/migration-replay-assertions.ts gives every row, subtotal and total; fix the migration (or, if the fixture changed, both files together), not this check.\n${rollMismatches.join("\n")}`,
+			message: `get_rent_roll does not return the roll phase 66.5 requires (_rent_ledger_late_rule, _rent_roll, _rent_late_followups). EXPECTED_RENT_ROLL in scripts/migration-replay-assertions.ts gives every row, subtotal and total, and EXPECTED_RENT_ROLL_L2_SUMMARY the ledger summary the roll must agree with; fix the migration (or, if the fixture changed, both files together), not this check.\n${rollMismatches.join("\n")}`,
 		};
 	}
 	return {
 		ok: true,
-		message: `get_rent_roll returns owner A's roll for ${monthStartYmd(today, 0)} and ${monthStartYmd(today, -1)} as the ledger has it: a Vacant row for the unit with only a draft lease, two rows for a mid-month move-out and move-in, a voided charge and its reversal out of Charged, credits subtracting, the opening line in Earlier balance, receipts counted by charge_id, days late from the oldest late line due by the month's end (owner's day ${ownerDay}), untracked leases null and counted (subtotal null when none is tracked), no soft-deleted unit, property or lease and no draft; owner B sees only its own roll and a caller with no user gets 42501`,
+		message: `get_rent_roll returns owner A's roll for ${monthStartYmd(today, 0)} and ${monthStartYmd(today, -1)} as the ledger has it: a Vacant row for the unit with only a draft lease, two rows for a mid-month move-out and move-in, a voided charge and its reversal out of Charged, credits subtracting, the opening line in Earlier balance, receipts counted by charge_id, days late from the oldest late line due by the month's end (owner's day ${ownerDay}) and never from a line with no due date, as the ledger summary has it, untracked leases null and counted (subtotal null when none is tracked), no soft-deleted unit, property or lease and no draft; owner B sees only its own roll and a caller with no user gets 42501`,
 	};
 }
 
@@ -4557,12 +4596,19 @@ interface RentLateExcluded {
  * directly, never notified.
  *
  * charges: what each notified alert's notification text reads, built from the
- * fixture's today. claimAll: the first claim's rows, owner B's with its
+ * fixture's today: the charge's full amount, and "has not been paid in full",
+ * which holds for R1 too, 400 of whose 1000 was paid before the queue ran. claimAll: the first claim's rows, owner B's with its
  * canceled status (D-25: the drain decides the email, the alert is never
  * dropped). labels: unit_display_label for each fixed input, the test checks
  * every one against formatUnitName. ownerAVisible and the three errors are
  * owner A's view: only its own six rows, and 42501 for an insert, the queue
  * and the claim.
+ *
+ * batch: after everything above is printed, 10000 more late rent charges on
+ * L1, every id below R13's, each with an alert row already, and then R13, late
+ * and in its window: one global run must alert R13 alone. 10000 is the
+ * queue's batch cap, so a queue that leaves the alerted charges to ON
+ * CONFLICT spends its whole batch on them and returns 0.
  */
 export const EXPECTED_RENT_LATE_ALERTS = {
 	counts: { count1: 3, count2: 0, scoped: 1, global_after: 1 },
@@ -4674,6 +4720,7 @@ export const EXPECTED_RENT_LATE_ALERTS = {
 		{ input: null, label: "Unnamed unit" },
 	],
 	ownerAVisible: { total: 6, foreign: 0 },
+	batch: { count: 1, r13_alerted: true },
 	errors: {
 		owner_a_insert_error: "42501",
 		owner_a_queue_error: "42501",
@@ -4694,6 +4741,7 @@ export const EXPECTED_RENT_LATE_ALERTS = {
 		readonly label: string;
 	}>;
 	ownerAVisible: Readonly<Record<string, number>>;
+	batch: Readonly<Record<string, number | boolean>>;
 	errors: Readonly<Record<string, string>>;
 };
 
@@ -4775,7 +4823,7 @@ function expectedRentLateNotification(
 		owner: lease.owner,
 		type: "rent_late",
 		title: "Rent is late",
-		message: `Rent of ${rentLateDollars(charge.amount)} due ${rentLateDueText(due)} is unpaid for ${lease.tenant} at ${lease.property}, ${lease.unitLabel}.`,
+		message: `Rent of ${rentLateDollars(charge.amount)} due ${rentLateDueText(due)} for ${lease.tenant} at ${lease.property}, ${lease.unitLabel} has not been paid in full.`,
 		entity_type: "lease",
 		lease: charge.lease,
 		action_url: `/leases/${lease.id}?tab=ledger`,
@@ -4970,7 +5018,36 @@ export function assertRentLateAlerts(raw: string): AssertionResult {
 	if (unpaidRent !== undefined) {
 		return {
 			ok: false,
-			message: `a notification says "unpaid rent": ${JSON.stringify(unpaidRent)}. The copy says "Rent of $X due <date> is unpaid", never "unpaid rent", which holds the banned "paid rent" (UI-27, _rent_late_alerts.sql).`,
+			message: `a notification says "unpaid rent": ${JSON.stringify(unpaidRent)}. The copy says "Rent of $X due <date> for <tenant> at <place> has not been paid in full", never "unpaid rent", which holds the banned "paid rent" (UI-27, _rent_late_followups.sql).`,
+		};
+	}
+
+	// THE DEFECT THIS CHECK EXISTS FOR (UI-SPEC S9): the alert shows the
+	// charge's full amount and fires for a part-paid charge too (R1), so "is
+	// unpaid" tells the owner nothing was paid. The email the drain sends says
+	// the rent "has not been paid in full"; the in-app text says the same.
+	const calledUnpaid = notifications
+		.map((actual) => asJsonObject(actual)?.["message"])
+		.find(
+			(message) =>
+				typeof message === "string" && message.includes(" is unpaid"),
+		);
+	if (calledUnpaid !== undefined) {
+		return {
+			ok: false,
+			message: `a late-rent notification calls the charge unpaid: ${JSON.stringify(calledUnpaid)}. It shows the charge's full amount and alerts a part-paid charge as well, so it must read "Rent of $X due <date> for <tenant> at <place> has not been paid in full.", as the send-rent-late-alerts email does (UI-SPEC S9, _rent_late_followups.sql).`,
+		};
+	}
+
+	// THE DEFECT THIS CHECK EXISTS FOR (D-11, D-12): the queue caps its insert
+	// at 10000 rows ordered by charge id. An alerted charge stays a candidate
+	// for 3 days; left to ON CONFLICT, the alerted charges fill the batch and
+	// a newly late charge can leave its window with no alert.
+	const batch = asJsonObject(alertsParsed["batch"]);
+	if (batch !== null && batch["r13_alerted"] !== true) {
+		return {
+			ok: false,
+			message: `alerted charges filled the queue's batch: with 10000 charges already alerted, every id below R13's, queue_rent_late_alerts() returned ${JSON.stringify(batch["count"])} and left R13, late and in its window, without an alert. The insert's select must leave out a charge that already has a rent_late_alerts row (NOT EXISTS) before its order by c.id limit 10000, keeping ON CONFLICT (charge_id) DO NOTHING for a concurrent run (D-11, D-12, _rent_late_followups.sql).`,
 		};
 	}
 
@@ -5075,6 +5152,12 @@ export function assertRentLateAlerts(raw: string): AssertionResult {
 		alertMismatches,
 	);
 	collectMismatches(
+		"batch",
+		batch,
+		EXPECTED_RENT_LATE_ALERTS.batch,
+		alertMismatches,
+	);
+	collectMismatches(
 		"errors",
 		alertsParsed,
 		EXPECTED_RENT_LATE_ALERTS.errors,
@@ -5084,11 +5167,11 @@ export function assertRentLateAlerts(raw: string): AssertionResult {
 	if (alertMismatches.length > 0) {
 		return {
 			ok: false,
-			message: `the late-rent alert queue and claim do not behave as phase 66.5 requires (_rent_ledger_late_rule, _rent_late_alerts). EXPECTED_RENT_LATE_ALERTS in scripts/migration-replay-assertions.ts gives every count, alert row, notification, claim and refusal; fix the migration (or, if the fixture changed, both files together), not this check.\n${alertMismatches.join("\n")}`,
+			message: `the late-rent alert queue and claim do not behave as phase 66.5 requires (_rent_ledger_late_rule, _rent_late_alerts, _rent_late_followups). EXPECTED_RENT_LATE_ALERTS in scripts/migration-replay-assertions.ts gives every count, alert row, notification, claim and refusal; fix the migration (or, if the fixture changed, both files together), not this check.\n${alertMismatches.join("\n")}`,
 		};
 	}
 	return {
 		ok: true,
-		message: `queue_rent_late_alerts alerts each late rent charge once (3, then 0 on the second run), with one rent_late notification per alert linking to the lease's ledger tab, owner B's lapsed plan included; a late fee, a reversed, a paid, a not-yet-late, an out-of-window charge and a draft lease's never alert; claim_rent_late_alerts expires the since-paid, the stale and the out-of-window rows and claims the rest, and with one charge claims only it; the single-lease queue alerts only that lease; unit_display_label prints formatUnitName's label for every fixed input; an owner reads only its own alerts and cannot insert one, run the queue or claim (today ${today})`,
+		message: `queue_rent_late_alerts alerts each late rent charge once (3, then 0 on the second run), with one rent_late notification per alert saying the rent has not been paid in full and linking to the lease's ledger tab, owner B's lapsed plan included, and 10000 charges already alerted never fill its batch; a late fee, a reversed, a paid, a not-yet-late, an out-of-window charge and a draft lease's never alert; claim_rent_late_alerts expires the since-paid, the stale and the out-of-window rows and claims the rest, and with one charge claims only it; the single-lease queue alerts only that lease; unit_display_label prints formatUnitName's label for every fixed input; an owner reads only its own alerts and cannot insert one, run the queue or claim (today ${today})`,
 	};
 }

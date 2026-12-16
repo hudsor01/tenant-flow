@@ -18,7 +18,12 @@
  *   client that renders rent_late is deployed.
  *
  * Files are found by suffix, not version: they are renamed to the production
- * version after the apply.
+ * version after the apply. What the queue does now is read from the NEWEST
+ * migration that creates it, and the late_on comment from the newest that
+ * sets it: `*_rent_late_followups.sql` re-creates the queue so an alerted
+ * charge never fills its batch and its text says the rent "has not been paid
+ * in full", and restates late_on as the last day the charge is not late.
+ * Everything else here is this file's own.
  */
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -27,6 +32,23 @@ import { describe, expect, it } from "vitest";
 const MIGRATIONS = join(process.cwd(), "supabase/migrations");
 const ROLLBACKS = join(MIGRATIONS, "rollbacks");
 const NAME = "_rent_late_alerts";
+
+/** Every migration file, oldest first: the version prefix sorts by time. */
+const MIGRATION_FILES = readdirSync(MIGRATIONS)
+	.filter((file) => file.endsWith(".sql"))
+	.sort();
+
+/**
+ * The raw text of the newest migration whose code (comments stripped)
+ * contains `needle`: the one whose statement is live.
+ */
+function newestWith(needle: string): string {
+	const texts = MIGRATION_FILES.map((file) =>
+		readFileSync(join(MIGRATIONS, file), "utf8"),
+	).filter((text) => code(text).includes(needle));
+	expect(texts.length, needle).toBeGreaterThan(0);
+	return texts.at(-1) ?? "";
+}
 
 function readBySuffix(dir: string, suffix: string): string {
 	const files = readdirSync(dir).filter((file) => file.endsWith(suffix));
@@ -159,6 +181,39 @@ function seedDefects(sql: string): string[] {
 		);
 }
 
+/** The queue's skip of alerted charges, which must come before its cap. */
+const SKIP_ALERTED =
+	"and not exists (select 1 from public.rent_late_alerts a where a.charge_id = c.id) order by c.id limit 10000 on conflict (charge_id) do nothing";
+
+function batchDefects(queue: string): string[] {
+	const defects: string[] = [];
+	if (!queue.includes(SKIP_ALERTED)) {
+		defects.push("alerted charges are left to ON CONFLICT, after the cap");
+	}
+	return defects;
+}
+
+/** The S9 text: the charge "has not been paid in full", never "is unpaid". */
+const S9_MESSAGE =
+	"'Rent of ' || to_char(v_amount, 'FM$999,999,990.00') || ' due ' || to_char(v_due, 'Mon FMDD, YYYY') || coalesce(' for ' || v_tenant, '') || ' at ' || coalesce(v_property || ', ', '') || public.unit_display_label(v_unit_number) || ' has not been paid in full.'";
+
+function messageDefects(queue: string): string[] {
+	const defects: string[] = [];
+	if (!queue.includes(S9_MESSAGE)) defects.push("not the S9 message");
+	if (queue.includes("is unpaid")) defects.push("says is unpaid");
+	return defects;
+}
+
+/** late_on = due + grace: the LAST day the charge is not late. */
+function lateOnDefects(comment: string): string[] {
+	const defects: string[] = [];
+	if (!comment.includes("The last day the charge is not late")) {
+		defects.push("not the last day the charge is not late");
+	}
+	if (comment.includes("became late")) defects.push("says became late");
+	return defects;
+}
+
 function tableGrants(sql: string): string[] {
 	return (
 		sql.match(
@@ -177,7 +232,14 @@ function tablePolicies(sql: string): string[] {
 const RAW = readBySuffix(MIGRATIONS, `${NAME}.sql`);
 const SQL = code(RAW);
 const ROLLBACK = code(readBySuffix(ROLLBACKS, `${NAME}.rollback.sql`));
-const QUEUE = definition(SQL, "queue_rent_late_alerts");
+const RAW_QUEUE_FILE = newestWith(
+	"create or replace function public.queue_rent_late_alerts(",
+);
+const QUEUE = definition(code(RAW_QUEUE_FILE), "queue_rent_late_alerts");
+const LATE_ON_COMMENT = statement(
+	code(newestWith("comment on column public.rent_late_alerts.late_on is")),
+	"comment on column public.rent_late_alerts.late_on is",
+);
 const CLAIM = definition(SQL, "claim_rent_late_alerts");
 const INVOKER = definition(SQL, "invoke_send_rent_late_alerts");
 const LABEL = definition(SQL, "unit_display_label");
@@ -204,6 +266,10 @@ describe("rent_late_alerts: one alert per charge, owner read-only (D-11)", () =>
 			expect(table).toContain(`${column} timestamptz`);
 		}
 		expect(table).toContain("resend_message_id text");
+	});
+
+	it("documents late_on as the last day the charge is not late", () => {
+		expect(lateOnDefects(LATE_ON_COMMENT)).toEqual([]);
 	});
 
 	it("indexes the claim order, the owner and the lease", () => {
@@ -261,6 +327,10 @@ describe("queue_rent_late_alerts: in-app alert in the same transaction (D-12, D-
 		expect(QUEUE).toContain("order by c.id limit 10000");
 	});
 
+	it("leaves out an alerted charge before the cap, so alerted charges never fill it", () => {
+		expect(batchDefects(QUEUE)).toEqual([]);
+	});
+
 	it("notifies only the rows it inserted, inside the insert-returning loop", () => {
 		const loop =
 			/for r in insert into public\.rent_late_alerts \(charge_id, lease_id, owner_user_id, late_on\) select .*? on conflict \(charge_id\) do nothing returning (.*?) loop (.*?) end loop;/i.exec(
@@ -281,12 +351,12 @@ describe("queue_rent_late_alerts: in-app alert in the same transaction (D-12, D-
 	});
 
 	it("writes the S9 message, never the banned phrase", () => {
-		expect(QUEUE).toContain(
-			"'Rent of ' || to_char(v_amount, 'FM$999,999,990.00') || ' due ' || to_char(v_due, 'Mon FMDD, YYYY') || ' is unpaid'",
-		);
+		expect(messageDefects(QUEUE)).toEqual([]);
 		expect(QUEUE).toContain("coalesce(' for ' || v_tenant, '')");
 		expect(QUEUE).toContain("public.unit_display_label(v_unit_number)");
-		expect(RAW.toLowerCase()).not.toMatch(/(paid|pay|record|collect) rent/);
+		for (const raw of [RAW, RAW_QUEUE_FILE]) {
+			expect(raw.toLowerCase()).not.toMatch(/(paid|pay|record|collect) rent/);
+		}
 	});
 
 	it("has no plan filter: a lapsed owner still gets the in-app alert (D-25)", () => {
@@ -294,7 +364,7 @@ describe("queue_rent_late_alerts: in-app alert in the same transaction (D-12, D-
 	});
 
 	it("documents the UTC day and the 06:20 UTC slot (DATE-03, D-24)", () => {
-		const raw = rawDefinition(RAW, "queue_rent_late_alerts");
+		const raw = rawDefinition(RAW_QUEUE_FILE, "queue_rent_late_alerts");
 		expect(raw).toContain("UTC day on purpose (66.3.1 DATE-03");
 		expect(raw).toContain("06:20 UTC");
 	});
@@ -452,6 +522,27 @@ describe("file hygiene", () => {
 });
 
 describe("negative controls (planted defects are reported)", () => {
+	it("reports the 66.5 queue, which left alerted charges to ON CONFLICT", () => {
+		expect(batchDefects(definition(SQL, "queue_rent_late_alerts"))).toEqual([
+			"alerted charges are left to ON CONFLICT, after the cap",
+		]);
+	});
+
+	it("reports the 66.5 queue's text, which said is unpaid", () => {
+		expect(messageDefects(definition(SQL, "queue_rent_late_alerts"))).toEqual([
+			"not the S9 message",
+			"says is unpaid",
+		]);
+	});
+
+	it("reports the 66.5 late_on comment, which said became late", () => {
+		expect(
+			lateOnDefects(
+				statement(SQL, "comment on column public.rent_late_alerts.late_on is"),
+			),
+		).toEqual(["not the last day the charge is not late", "says became late"]);
+	});
+
 	it("reports a planted cron.schedule (D-32: scheduling belongs to plan 25)", () => {
 		expect(
 			cronCalls(

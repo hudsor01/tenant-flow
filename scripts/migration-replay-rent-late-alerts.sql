@@ -16,13 +16,17 @@
 --      queue_rent_late_alerts and claim_rent_late_alerts, under test here.
 --   _rent_roll.sql and _tenant_notices.sql: replayed with the chain; the rent
 --      roll fixture (scripts/migration-replay-rent-roll.sql) drives the roll.
+--   _rent_late_followups.sql: re-creates queue_rent_late_alerts, which leaves
+--      out an alerted charge before its batch cap and says the rent "has not
+--      been paid in full".
 --
--- It seeds, as postgres, inside one transaction it rolls back (refs R1..R12
+-- It seeds, as postgres, inside one transaction it rolls back (refs R1..R13
 -- and RD name the charges; the JSON carries refs, never uuids):
 --   OWNER A, Elm Court: unit '4B' with L1 (active, grace 2, tenant Ada Lane),
 --     unit 'Main House' with L2 (active, grace 0, tenant Bo Reyes), unit
 --     'Loft' with LD (a DRAFT lease, grace 0).
---     L1: R1 rent 1000 due today - 4, late since today - 2, unpaid: ALERTS.
+--     L1: R1 rent 1000 due today - 4, late since today - 2, 400 of it paid:
+--         ALERTS, with the full 1000 and "has not been paid in full".
 --         R2 rent 1002 due today - 7, late since today - 5: outside the
 --            3-day window, no alert.
 --         R3 late_fee 50 due today - 4: not a rent line, no alert (D-12).
@@ -53,6 +57,12 @@
 --   visible alert rows (total, and how many are not owner A's), and the
 --   SQLSTATE of an INSERT into rent_late_alerts, of queue_rent_late_alerts()
 --   and of claim_rent_late_alerts(100).
+--   After every key above is printed (so none of them sees it): 10000 more
+--   rent charges on L1, due today - 4 and unpaid, with ids 00000000-...-1 to
+--   -10000 (below every f5... id), each given an alert row directly, then R13
+--   (L1, rent 1013 due today - 4, unpaid). One global queue run must return
+--   1 and alert R13: 10000 is the queue's batch cap, so a queue that leaves
+--   alerted charges to ON CONFLICT spends the whole batch on them (batch).
 --   Each of owner A's calls runs in a block that undoes it, so a write the
 --   function wrongly allows leaves nothing behind for the checks after it.
 --   The excluded charges carry amounts of their own (1002..1006), so an alert
@@ -73,7 +83,7 @@
 --   { "today", "counts", "alerts", "notifications", "claim_all",
 --     "claim_scoped", "expired", "scoped_alerted", "labels",
 --     "owner_a_visible", "owner_a_insert_error", "owner_a_queue_error",
---     "owner_a_claim_error" }
+--     "owner_a_claim_error", "batch" }
 -- scripts/migration-replay-assertions.ts (assertRentLateAlerts,
 -- EXPECTED_RENT_LATE_ALERTS) holds the expected outcome; keep the two in
 -- step.
@@ -152,6 +162,7 @@ insert into replay_rent_late_refs values
   ('R10', 'f5000000-0000-4000-8000-000000000010'),
   ('R11', 'f5000000-0000-4000-8000-000000000011'),
   ('R12', 'f5000000-0000-4000-8000-000000000012'),
+  ('R13', 'f5000000-0000-4000-8000-000000000013'),
   ('RD', 'f5000000-0000-4000-8000-0000000000d1');
 
 -- The ledger, inserted directly as postgres (rent_charges_no_mutate blocks
@@ -183,7 +194,9 @@ values
 insert into public.rent_receipts (lease_id, charge_id, owner_user_id, amount, method, received_date, description)
 values
   ('f4000000-0000-4000-8000-000000000001', 'f5000000-0000-4000-8000-000000000005', :'owner_a',
-   1005, 'check', current_date - 4, 'R5 paid in full');
+   1005, 'check', current_date - 4, 'R5 paid in full'),
+  ('f4000000-0000-4000-8000-000000000001', 'f5000000-0000-4000-8000-000000000001', :'owner_a',
+   400, 'check', current_date - 3, 'R1 part paid');
 
 update public.users set subscription_status = 'canceled' where id = :'owner_b';
 
@@ -354,6 +367,33 @@ select 'notifications', coalesce(jsonb_agg(jsonb_build_object(
   left join replay_rent_late_refs lr on lr.id = n.entity_id
  where n.id not in (select b.id from replay_rent_late_before b);
 
+-- The batch: 10000 alerted late charges below R13's id, then R13. Inserted
+-- as postgres, after every printed list above was taken.
+insert into public.rent_charges (id, lease_id, owner_user_id, type, amount, period_start, due_date, description, reverses_id)
+select ('00000000-0000-4000-8000-' || lpad(n::text, 12, '0'))::uuid, 'f4000000-0000-4000-8000-000000000001', :'owner_a',
+       'rent', 1000, null, current_date - 4, 'Batch filler', null
+  from generate_series(1, 10000) as n;
+
+insert into public.rent_late_alerts (charge_id, lease_id, owner_user_id, late_on)
+select ('00000000-0000-4000-8000-' || lpad(n::text, 12, '0'))::uuid, 'f4000000-0000-4000-8000-000000000001', :'owner_a',
+       current_date - 2
+  from generate_series(1, 10000) as n;
+
+insert into public.rent_charges (id, lease_id, owner_user_id, type, amount, period_start, due_date, description, reverses_id)
+values
+  ('f5000000-0000-4000-8000-000000000013', 'f4000000-0000-4000-8000-000000000001', :'owner_a',
+   'rent', 1013, null, current_date - 4, 'Rent R13', null);
+
+insert into replay_rent_late values
+  ('batch_count', to_jsonb(public.queue_rent_late_alerts()));
+
+insert into replay_rent_late
+select 'batch_r13_alerted', to_jsonb(exists (
+         select 1
+           from public.rent_late_alerts a
+           join replay_rent_late_refs r on r.id = a.charge_id
+          where r.ref = 'R13'));
+
 insert into replay_rent_late values ('today', to_jsonb(current_date));
 
 select jsonb_build_object(
@@ -373,6 +413,9 @@ select jsonb_build_object(
          'owner_a_visible', (select p.payload from replay_rent_late p where p.label = 'owner_a_visible'),
          'owner_a_insert_error', (select p.payload from replay_rent_late p where p.label = 'owner_a_insert_error'),
          'owner_a_queue_error', (select p.payload from replay_rent_late p where p.label = 'owner_a_queue_error'),
-         'owner_a_claim_error', (select p.payload from replay_rent_late p where p.label = 'owner_a_claim_error'))::text;
+         'owner_a_claim_error', (select p.payload from replay_rent_late p where p.label = 'owner_a_claim_error'),
+         'batch', jsonb_build_object(
+           'count', (select p.payload from replay_rent_late p where p.label = 'batch_count'),
+           'r13_alerted', (select p.payload from replay_rent_late p where p.label = 'batch_r13_alerted')))::text;
 
 rollback;

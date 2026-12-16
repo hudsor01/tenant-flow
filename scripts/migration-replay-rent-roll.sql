@@ -16,6 +16,8 @@
 --   _rent_late_alerts.sql and _tenant_notices.sql: replayed with the chain;
 --      the alerts fixture (scripts/migration-replay-rent-late-alerts.sql)
 --      drives them, not this one.
+--   _rent_late_followups.sql: re-creates get_rent_roll so a line with no due
+--      date is never late, as in get_lease_ledger_summary (D-05).
 --
 -- It seeds, as postgres, inside one transaction it rolls back:
 --   OWNER A, Alpha Court (active): unit 101 with L1 (active, grace 3, tracked
@@ -29,9 +31,11 @@
 --     (ended on the 10th of this month, tracked from this month's 5th, so
 --     tracked for the month though its ledger starts inside it, rent 800
 --     paid in full by a 500 receipt and a 300 receipt whose lease_id names
---     L1: the roll matches receipts by charge_id, so it counts on L2) and L3
---     (active from the 15th, never tracked): two rows, move-out first. Unit
---     104, INACTIVE, with a tracked lease L7 (a 777 charge this month): no
+--     L1: the roll matches receipts by charge_id, so it counts on L2, and a
+--     60 manual charge with NO due date, dated by its period (this month's
+--     1st), unpaid: never late, so L2 is not late) and L3 (active from the
+--     15th, never tracked): two rows, move-out first.
+--     Unit 104, INACTIVE, with a tracked lease L7 (a 777 charge this month): no
 --     row. Unit 105 with L5 (active, grace 0, tracked from the previous
 --     month): last month's rent 900 paid in full, this month's 900 unpaid.
 --   OWNER A, Beta House (active): unit 201 with L4, tracked only from the 1st
@@ -43,7 +47,9 @@
 --   OWNER B, West Place: unit W1 with LB (active, grace 0, tracked from the
 --     previous month) and this month's rent 700 unpaid.
 -- Then it calls get_rent_roll as owner A (set local role authenticated plus
--- request.jwt.claims) for this month and the previous month, as owner B for
+-- request.jwt.claims) for this month and the previous month, and
+-- get_lease_ledger_summary for L2 on the same owner's day (the late count the
+-- ledger tab shows, which the roll must agree with: D-05), as owner B for
 -- this month, and once with no caller (authenticated, no claims), catching the
 -- error and recording its SQLSTATE.
 --
@@ -54,15 +60,17 @@
 -- Every call passes p_today = current_date + 1, the latest day
 -- owner_local_day accepts, so the owner's day is always after the 1st of this
 -- month: a grace-0 line due on the 1st (L5's and LB's rent) is late whatever
--- the calendar says, and the D-28 bound (a past month's days late count only
--- lines due by that month's end) is observable on every run. The days late
--- themselves move with the calendar, so the fixture prints the late dates
--- (`late_on`) and the assertion compares days_late with the owner's day minus
--- them; no other figure depends on the date.
+-- the calendar says (so L2's undated line, dated the 1st by its period, would
+-- be late on every run if the roll read its period as its due date), and the
+-- D-28 bound (a past month's days late count only lines due by that month's
+-- end) is observable on every run. The days late themselves move with the
+-- calendar, so the fixture prints the late dates (`late_on`) and the
+-- assertion compares days_late with the owner's day minus them; no other
+-- figure depends on the date.
 --
 -- It prints ONE line of JSON:
---   { "a_current", "a_previous", "b_current", "anon_error", "today",
---     "late_on" }
+--   { "a_current", "a_previous", "l2_summary", "b_current", "anon_error",
+--     "today", "late_on" }
 -- scripts/migration-replay-assertions.ts (assertRentRoll, EXPECTED_RENT_ROLL)
 -- holds the expected roll; keep the two in step.
 
@@ -178,6 +186,8 @@ values
   -- L2
   ('e5000000-0000-4000-8000-000000000201', 'e4000000-0000-4000-8000-000000000002', :'owner_a',
    'rent', 800, :'m0'::date, :'m0'::date, 'Rent', null),
+  ('e5000000-0000-4000-8000-000000000202', 'e4000000-0000-4000-8000-000000000002', :'owner_a',
+   'manual_charge', 60, :'m0'::date, null, 'Undated charge', null),
   -- L4 (untracked this month: never read)
   ('e5000000-0000-4000-8000-000000000401', 'e4000000-0000-4000-8000-000000000004', :'owner_a',
    'manual_charge', 70, null, :'m0'::date, 'Not yet tracked', null),
@@ -224,6 +234,10 @@ set local role authenticated;
 insert into replay_rent_roll values
   ('a_current', public.get_rent_roll(:'m0'::date, current_date + 1)),
   ('a_previous', public.get_rent_roll(:'mp'::date, current_date + 1));
+
+insert into replay_rent_roll
+select 'l2_summary', jsonb_build_object('late_count', s.late_count, 'late_amount', s.late_amount)
+  from public.get_lease_ledger_summary('e4000000-0000-4000-8000-000000000002', current_date + 1) s;
 
 -- As owner B.
 select set_config('request.jwt.claims', json_build_object('sub', :'owner_b', 'role', 'authenticated')::text, true) as ignored \gset

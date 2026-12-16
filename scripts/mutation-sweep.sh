@@ -731,6 +731,12 @@ mutate "$REPLAY" $'\t\t\t-SEED_L2.receiptOnL1,\n\t\t)\n\t) {' $'\t\t\t-SEED_L2.r
                  'a receipt missing from the charge it pays is not named'
 mutate "$REPLAY" 'if (l5Previous !== null && l5Previous["days_late"] !== null) {' 'if (false) {' \
                  'a past month'"'"'s days late counting a later charge is not named'
+mutate "$REPLAY" 'if (l2Current !== null && l2Current["days_late"] !== null) {' 'if (false) {' \
+                 'an undated charge counted late in the rent roll is not named (D-05)'
+mutate "$REPLAY" 'EXPECTED_RENT_ROLL_L2_SUMMARY,' '{},' \
+                 'the ledger summary the rent roll must agree with is not compared'
+mutate "$REPLAY" 'charged: SEED_L2.monthRent + SEED_L2.undatedCharge,' 'charged: SEED_L2.monthRent,' \
+                 'the rent roll expectation leaves the undated charge out of Charged'
 mutate "$REPLAY" 'if (inRow !== undefined || inTotal !== undefined) {' 'if (inTotal !== undefined) {' \
                  'a lease rent_amount inside a row figure is not named'
 mutate "$REPLAY" 'if (inRow !== undefined || inTotal !== undefined) {' 'if (inRow !== undefined) {' \
@@ -796,6 +802,12 @@ mutate "$REPLAY" '.find((url) => typeof url !== "string" || !url.endsWith("?tab=
                  'the late-rent action URL check reads only its type'
 mutate "$REPLAY" 'if (unpaidRent !== undefined) {' 'if (false) {' \
                  'a late-rent notification saying unpaid rent is not named'
+mutate "$REPLAY" 'if (calledUnpaid !== undefined) {' 'if (false) {' \
+                 'a late-rent notification calling a part-paid charge unpaid is not named'
+mutate "$REPLAY" 'message.includes(" is unpaid")' 'message.includes(" is never written")' \
+                 'the is-unpaid check reads no notification text'
+mutate "$REPLAY" 'if (batch !== null && batch["r13_alerted"] !== true) {' 'if (false) {' \
+                 'alerted charges filling the late-rent queue'"'"'s batch are not named'
 mutate "$REPLAY" 'if (labels.length > 0 && wrongLabel !== undefined) {' 'if (false) {' \
                  'a unit label differing from formatUnitName is not named'
 mutate "$REPLAY" 'if (alertsParsed["owner_a_queue_error"] !== "42501") {' 'if (false) {' \
@@ -826,6 +838,8 @@ mutate "$REPLAY" '["labels", EXPECTED_RENT_LATE_ALERTS.labels],' '' \
                  'the unit labels are not compared'
 mutate "$REPLAY" 'if (!sameJson(alertsParsed[key], expected)) {' 'if (false) {' \
                  'a wrong late-rent claim, expiry, scope or label list passes'
+mutate "$REPLAY" 'EXPECTED_RENT_LATE_ALERTS.batch,' '{},' \
+                 'the late-rent batch outcome is not compared'
 mutate "$REPLAY" 'EXPECTED_RENT_LATE_ALERTS.ownerAVisible,' '{},' \
                  'owner A'"'"'s view of its own alerts is not compared'
 mutate "$REPLAY" 'EXPECTED_RENT_LATE_ALERTS.errors,' '{},' \
@@ -841,6 +855,8 @@ mutate "$REPLAY" '${String(day)}, ${String(year)}' '${String(day).padStart(2, "0
                  'the late-rent expectation prints a due day with a leading zero'
 mutate "$REPLAY" 'minimumFractionDigits: 2,' 'minimumFractionDigits: 0,' \
                  'the late-rent expectation prints whole dollars without cents'
+mutate "$REPLAY" '${lease.unitLabel} has not been paid in full.`,' '${lease.unitLabel} is unpaid.`,' \
+                 'the late-rent expectation accepts a text that calls the charge unpaid'
 mutate "$REPLAY" 'action_url: `/leases/${lease.id}?tab=ledger`,' 'action_url: `/leases/${lease.id}`,' \
                  'the late-rent expectation drops the ledger tab'
 mutate "$REPLAY" 'return Array.isArray(value) ? value : [];' 'return [];' \

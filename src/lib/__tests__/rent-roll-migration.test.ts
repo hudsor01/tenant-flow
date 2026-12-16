@@ -14,7 +14,12 @@
  * Its figures on seeded data are proven by the migration-replay fixture and by
  * the production RLS test; this file pins the text those rest on. Files are
  * found by suffix, not version: they are renamed to the production version
- * after the apply.
+ * after the apply. The body is read from the NEWEST migration that creates
+ * get_rent_roll: `*_rent_late_followups.sql` re-creates it so the late test
+ * and the late date read a line's raw due_date (a line with no due date is
+ * never late, as in get_lease_ledger_summary, D-05) while the coalesced date
+ * still places the line. The grants, comment and rollback checked here are
+ * this file's own.
  */
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -23,6 +28,23 @@ import { describe, expect, it } from "vitest";
 const MIGRATIONS = join(process.cwd(), "supabase/migrations");
 const ROLLBACKS = join(MIGRATIONS, "rollbacks");
 const NAME = "_rent_roll";
+
+/** Every migration file, oldest first: the version prefix sorts by time. */
+const MIGRATION_FILES = readdirSync(MIGRATIONS)
+	.filter((file) => file.endsWith(".sql"))
+	.sort();
+
+/**
+ * The code (comments stripped) of the newest migration that contains
+ * `needle`: the one whose statement is live.
+ */
+function newestWith(needle: string): string {
+	const texts = MIGRATION_FILES.map((file) =>
+		code(readFileSync(join(MIGRATIONS, file), "utf8")),
+	).filter((text) => text.includes(needle));
+	expect(texts.length, needle).toBeGreaterThan(0);
+	return texts.at(-1) ?? "";
+}
 
 function readBySuffix(dir: string, suffix: string): string {
 	const files = readdirSync(dir).filter((file) => file.endsWith(suffix));
@@ -64,6 +86,30 @@ function callArgs(sql: string, fn: string): string[] {
 		args.push(sql.slice(start, at - 1));
 	}
 	return args;
+}
+
+/**
+ * The due date the late rule and the late date read: the raw x.due_date, so a
+ * line with no due date is never late (D-05). x.due, the coalesced date, only
+ * places a line in a month.
+ */
+function lateDueDefects(sql: string): string[] {
+	const defects = callArgs(sql, "rent_charge_is_late")
+		.map((args) => args.split(", ")[2] ?? "")
+		.filter((due) => due !== "x.due_date")
+		.map((due) => `rent_charge_is_late reads ${due}`);
+	const lateDates = [
+		...sql.matchAll(
+			/then (\S+) \+ greatest\(coalesce\(x\.grace_period_days, 0\), 0\) end as late_on/g,
+		),
+	].map((match) => match[1] ?? "");
+	if (lateDates.length !== 1) defects.push("no single late date");
+	defects.push(
+		...lateDates
+			.filter((due) => due !== "x.due_date")
+			.map((due) => `the late date counts from ${due}`),
+	);
+	return defects;
 }
 
 const SIGNATURE = "public.get_rent_roll(date, date)";
@@ -137,7 +183,10 @@ function grantDefects(sql: string): string[] {
 const RAW = readBySuffix(MIGRATIONS, `${NAME}.sql`);
 const RAW_ROLLBACK = readBySuffix(ROLLBACKS, `${NAME}.rollback.sql`);
 const SQL = code(RAW);
-const ROLL = definition(SQL, "get_rent_roll");
+const ROLL = definition(
+	newestWith("create or replace function public.get_rent_roll("),
+	"get_rent_roll",
+);
 
 describe("get_rent_roll: the owner's monthly roll, its own authorization boundary", () => {
 	it("is a stable security definer plpgsql function returning jsonb, path pinned", () => {
@@ -262,7 +311,7 @@ describe("get_rent_roll: ledger money only (D-02)", () => {
 			"(c.reverses_id is not null or exists (select 1 from public.rent_charges v where v.reverses_id = c.id and v.owner_user_id = v_owner)) as voided",
 		);
 		expect(ROLL).toContain(
-			"coalesce(c.due_date, c.period_start, c.created_at::date) as due",
+			"c.due_date, coalesce(c.due_date, c.period_start, c.created_at::date) as due",
 		);
 		expect(ROLL).toContain(
 			"(not x.voided and x.type <> 'opening' and x.due between v_month and v_end) as month_line",
@@ -274,9 +323,13 @@ describe("get_rent_roll: ledger money only (D-02)", () => {
 
 	it("measures days late with the shared rule over charges due by the month's end (D-28)", () => {
 		expect(ROLL).toContain(
-			"case when x.due <= v_end and public.rent_charge_is_late(x.type, x.voided, x.due, x.grace_period_days, x.amount, x.paid, v_today) then x.due + greatest(coalesce(x.grace_period_days, 0), 0) end as late_on",
+			"case when x.due <= v_end and public.rent_charge_is_late(x.type, x.voided, x.due_date, x.grace_period_days, x.amount, x.paid, v_today) then x.due_date + greatest(coalesce(x.grace_period_days, 0), 0) end as late_on",
 		);
 		expect(ROLL).toContain("v_today - min(c.late_on) as days_late");
+	});
+
+	it("tests lateness on the raw due_date, as get_lease_ledger_summary does (D-05)", () => {
+		expect(lateDueDefects(ROLL)).toEqual([]);
 	});
 });
 
@@ -301,6 +354,13 @@ describe("grants, comment and file", () => {
 });
 
 describe("negative controls: each finder reports its planted defect", () => {
+	it("reports the 66.5 roll, which tested lateness on the coalesced date", () => {
+		expect(lateDueDefects(definition(SQL, "get_rent_roll"))).toEqual([
+			"rent_charge_is_late reads x.due",
+			"the late date counts from x.due",
+		]);
+	});
+
 	it("reports a sum over the lease's rent", () => {
 		const planted = ROLL.replace(
 			"sum(r.charged) filter (where r.tracked)",
