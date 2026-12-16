@@ -36,7 +36,7 @@
 --    counts, by the same date). A line with a due date is unchanged, its
 --    coalesced date being its due date, so days late is the same for it.
 --
--- Rollback: rollbacks/20261216000000_rent_late_followups.rollback.sql.
+-- Rollback: rollbacks/20261216041057_rent_late_followups.rollback.sql.
 
 create or replace function public.queue_rent_late_alerts(p_lease_id uuid default null)
 returns integer

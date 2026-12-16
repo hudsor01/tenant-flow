@@ -1,4 +1,4 @@
--- Rollback of 20261216000000_rent_late_followups.sql: production as it was
+-- Rollback of 20261216041057_rent_late_followups.sql: production as it was
 -- before it, which is the text of 20261215015320_rent_late_alerts.sql and
 -- 20261215015226_rent_roll.sql (their bodies equal production's; md5(prosrc)
 -- compared 2026-12-15). Each statement below is copied from those files byte
