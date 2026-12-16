@@ -21,7 +21,7 @@ const logger = createLogger({ component: "Sitemap" });
 //
 // Source: src/app/{terms,privacy,security-policy}/page.tsx visible
 // "Last Updated" line.
-const TERMS_LAST_UPDATED = "2026-11-25";
+const TERMS_LAST_UPDATED = "2026-12-15";
 const PRIVACY_LAST_UPDATED = "2026-12-12";
 const SECURITY_POLICY_LAST_UPDATED = "2026-11-26";
 

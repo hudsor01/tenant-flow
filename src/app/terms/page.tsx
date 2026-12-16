@@ -18,7 +18,7 @@ export default function TermsPage() {
 			<div className="mx-auto min-h-screen max-w-4xl px-6 lg:px-8 section-spacing">
 				<h1 className="mb-8 typography-h1">Terms of Service</h1>
 				<p className="mb-6 text-muted-foreground">
-					Last Updated: November 25, 2026
+					Last Updated: December 15, 2026
 				</p>
 
 				<div className="prose prose-gray dark:prose-invert max-w-none">
@@ -178,8 +178,9 @@ export default function TermsPage() {
 								<strong>Failed Payments:</strong> If a payment fails, we will
 								attempt to collect payment again. Until it is collected, the
 								Growth and Max plans&apos; e-signature requests, Year-End, Tax
-								Documents and Financial Analytics report exports, and lease
-								renewal reminder emails are paused. If every attempt fails, your
+								Documents and Financial Analytics report exports, lease renewal
+								reminder and late rent alert emails, and emailing late rent
+								notices to tenants are paused. If every attempt fails, your
 								subscription is canceled, and the Service, other than your
 								account settings, is unavailable until you subscribe again
 							</li>
@@ -628,7 +629,7 @@ export default function TermsPage() {
 							understood, and agree to be bound by these Terms of Service.
 						</p>
 						<p className="mt-4 mb-0">
-							<strong>Last Updated:</strong> November 25, 2026
+							<strong>Last Updated:</strong> December 15, 2026
 						</p>
 						<p className="mt-2 mb-0">
 							<strong>Effective Date:</strong> October 5, 2025
