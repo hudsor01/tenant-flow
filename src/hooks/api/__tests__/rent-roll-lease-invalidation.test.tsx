@@ -39,6 +39,7 @@ vi.mock("../query-keys/lease-mutation-options", async (importOriginal) => {
 });
 
 import { blogQueries } from "../query-keys/blog-keys";
+import { rentLedgerKeys } from "../query-keys/rent-ledger-keys";
 import { rentRollQueries } from "../query-keys/rent-roll-keys";
 import {
 	useRenewLeaseMutation,
@@ -129,6 +130,26 @@ const CASES: ReadonlyArray<{
 			}).result.current.mutateAsync("lease-1"),
 	},
 ];
+
+describe("a lease edit refreshes the lease's ledger", () => {
+	// The grace period decides which lines are late; the Ledger tab's late
+	// count gates Send late notice, so it must not keep the old answer.
+	it("marks the lease's ledger summary and entries stale, not another lease's", async () => {
+		const { queryClient, wrapper } = setup();
+		const summary = rentLedgerKeys.summary("lease-1", "2026-12-14");
+		const entries = rentLedgerKeys.entries("lease-1");
+		const other = rentLedgerKeys.summary("lease-2", "2026-12-14");
+		for (const key of [summary, entries, other]) {
+			queryClient.setQueryData(key, { seeded: 1 });
+		}
+		await renderHook(() => useUpdateLeaseMutation(), {
+			wrapper,
+		}).result.current.mutateAsync({ id: "lease-1", data: {} });
+		expect(isStale(queryClient, summary)).toBe(true);
+		expect(isStale(queryClient, entries)).toBe(true);
+		expect(isStale(queryClient, other)).toBe(false);
+	});
+});
 
 describe("a lease write refreshes the rent roll", () => {
 	it.each(CASES)("$name", async ({ run }) => {

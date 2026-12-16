@@ -562,12 +562,12 @@ describe("LateNoticeDialog", () => {
 		await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
 	});
 
-	it("shows and emails the saved notice after a refused email, its note fixed", async () => {
+	it("shows the saved notice after a refused email: note fixed, no second save", async () => {
 		const user = userEvent.setup();
 		mocks.send.mockRejectedValueOnce(
 			new TenantNoticeError("email_suppressed", 422),
 		);
-		renderDialog();
+		const { rerender } = renderDialog();
 		await ready();
 		const note = screen.getByLabelText("Note to your tenant (optional)");
 		await user.type(note, "Call me on Friday");
@@ -584,11 +584,26 @@ describe("LateNoticeDialog", () => {
 			screen.getByText("Saved on the notice above your name."),
 		).toBeInTheDocument();
 
-		// A download is the saved notice too.
+		// Already in Documents: no Save only, so no duplicate upload.
+		expect(screen.queryByRole("button", { name: "Save only" })).toBeNull();
+		expect(mocks.upload).toHaveBeenCalledTimes(1);
+
+		// The live inputs change (the owner's name on the profile); a download
+		// is still the saved notice, byte for byte, not a re-render.
+		mocks.profile.data = {
+			full_name: "Renamed Owner",
+			email: "rita@example.com",
+		};
+		rerender(
+			<LateNoticeDialog open onOpenChange={onOpenChange} leaseId={LEASE_ID} />,
+		);
 		await user.click(screen.getByRole("button", { name: "Download PDF" }));
 		await waitFor(() => expect(mocks.fetchPdf).toHaveBeenCalledTimes(2));
 		expect(mocks.fetchPdf.mock.calls[1]?.[0]).toBe(
 			mocks.fetchPdf.mock.calls[0]?.[0],
+		);
+		expect(String(mocks.fetchPdf.mock.calls[1]?.[0])).not.toContain(
+			"Renamed Owner",
 		);
 	});
 

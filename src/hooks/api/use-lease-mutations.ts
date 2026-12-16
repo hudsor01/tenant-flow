@@ -19,6 +19,7 @@ import type { Lease } from "#types/core";
 import { leaseQueries } from "./query-keys/lease-keys";
 import { leaseMutations } from "./query-keys/lease-mutation-options";
 import { ownerDashboardKeys } from "./query-keys/owner-dashboard-keys";
+import { rentLedgerKeys } from "./query-keys/rent-ledger-keys";
 import { rentRollKeys } from "./query-keys/rent-roll-keys";
 import { tenantQueries } from "./query-keys/tenant-keys";
 import { unitQueries } from "./query-keys/unit-keys";
@@ -98,6 +99,9 @@ export function useUpdateLeaseMutation() {
 					unitQueries.all(),
 					ownerDashboardKeys.all,
 					rentRollKeys.all,
+					// The grace period decides which of the lease's lines are late,
+					// and the Ledger tab's late count gates Send late notice.
+					rentLedgerKeys.forLease(id),
 				],
 				successMessage: "Lease updated successfully",
 				errorContext: "Update lease",

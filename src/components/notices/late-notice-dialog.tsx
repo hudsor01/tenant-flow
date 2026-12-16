@@ -553,20 +553,24 @@ function LateNoticeDialogContent({
 						/>
 						{pending === "download" ? "Preparing PDF..." : "Download PDF"}
 					</Button>
-					<Button
-						type="button"
-						variant="outline"
-						disabled={!ready}
-						aria-disabled={busy || undefined}
-						className={UNAVAILABLE_OUTLINE_BUTTON_CLASSES}
-						onClick={handleSaveOnly}
-					>
-						<PendingIcon
-							pending={pending === "save"}
-							icon={<FileText aria-hidden="true" className="size-4" />}
-						/>
-						{pending === "save" ? "Saving..." : "Save only"}
-					</Button>
+					{/* The saved notice is already in Documents (UI-21): saving it
+					    again would only store a duplicate. */}
+					{saved ? null : (
+						<Button
+							type="button"
+							variant="outline"
+							disabled={!ready}
+							aria-disabled={busy || undefined}
+							className={UNAVAILABLE_OUTLINE_BUTTON_CLASSES}
+							onClick={handleSaveOnly}
+						>
+							<PendingIcon
+								pending={pending === "save"}
+								icon={<FileText aria-hidden="true" className="size-4" />}
+							/>
+							{pending === "save" ? "Saving..." : "Save only"}
+						</Button>
+					)}
 					{tenantEmail ? (
 						<Button
 							ref={primaryRef}
