@@ -77,7 +77,12 @@ export interface RentRoll {
 	properties: readonly RentRollProperty[];
 }
 
-const MONTH_PATTERN = /^\d{4}-\d{2}$/;
+/**
+ * A month the roll can be asked for: `YYYY-MM`, a real month in 1900-2099.
+ * Postgres has no year 0, and `parseLocalYmd` reads no year below 100, so a
+ * looser pattern let `?month=0000-06` through to an RPC that always fails.
+ */
+export const RENT_ROLL_MONTH_PATTERN = /^(19|20)\d{2}-(0[1-9]|1[0-2])$/;
 
 export const rentRollKeys = {
 	/** Invalidation target for every ledger and lease write that moves the roll. */
@@ -104,7 +109,7 @@ export const rentRollQueries = {
 				if (error) handlePostgrestError(error, "rent roll");
 				return mapRentRoll(data);
 			},
-			enabled: MONTH_PATTERN.test(month),
+			enabled: RENT_ROLL_MONTH_PATTERN.test(month),
 			...QUERY_CACHE_TIMES.DETAIL,
 		}),
 };

@@ -64,7 +64,8 @@ const coreItems: NavigationItem[] = [
 	// Phase 66.5 (D-07, S4): FLAT for the same reason Documents is (below);
 	// checking who owes rent is a daily task, so it sits right after Leases
 	// rather than under the Reports section (whose children are unchanged).
-	// `TableProperties` is unused elsewhere in the shell.
+	// No other nav item uses `TableProperties`; the Cmd+K twin in app-shell.tsx
+	// carries this same entry.
 	{ label: "Rent Roll", href: "/rent-roll", icon: TableProperties },
 	// Phase 66 (APPLY-03, UI-11): FLAT for the same reason Documents is — see the
 	// note below. No unread badge this phase: a per-status count needs its own

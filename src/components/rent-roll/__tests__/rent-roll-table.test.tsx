@@ -119,6 +119,21 @@ describe("RentRollTable (UI-04)", () => {
 		).toEqual([44, 64, 64, 64, 44, 64, 56]);
 	});
 
+	// WCAG 2.1.1: a roll of vacant rows only has no focusable row, so the
+	// scroll box itself takes the tab stop while it overflows.
+	it("makes its scroll box a tab stop while the rows overflow it", () => {
+		vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockReturnValue(900);
+		vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(320);
+		try {
+			render(<RentRollTable roll={rentRollFixture()} />);
+			const box = screen.getByRole("table").parentElement;
+			expect(box).toHaveAttribute("tabindex", "0");
+			expect(box?.className).toContain("overflow-auto");
+		} finally {
+			vi.restoreAllMocks();
+		}
+	});
+
 	it("names the table's rows and its 8 columns", () => {
 		render(<RentRollTable roll={rentRollFixture()} />);
 		expect(screen.getByRole("table")).toHaveAttribute("aria-rowcount", "8");

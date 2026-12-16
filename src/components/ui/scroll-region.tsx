@@ -11,11 +11,12 @@
  * /compare and security deposit card tables. The box takes `tabIndex={0}`
  * while its content overflows (measured on mount, on resize and when its
  * children change), and no tab stop while it fits. The focus ring is the
- * global `*:focus-visible` outline.
+ * global `*:focus-visible` outline. A caller's `ref` (the rent roll's
+ * virtualizer reads its scroll element) gets the same node.
  */
 import { type ComponentProps, useEffect, useRef, useState } from "react";
 
-function ScrollRegion(props: Omit<ComponentProps<"div">, "ref">) {
+function ScrollRegion({ ref, ...props }: ComponentProps<"div">) {
 	const box = useRef<HTMLDivElement>(null);
 	const [scrolls, setScrolls] = useState(false);
 
@@ -46,7 +47,17 @@ function ScrollRegion(props: Omit<ComponentProps<"div">, "ref">) {
 		};
 	}, []);
 
-	return <div ref={box} tabIndex={scrolls ? 0 : undefined} {...props} />;
+	return (
+		<div
+			ref={(node) => {
+				box.current = node;
+				if (typeof ref === "function") return ref(node);
+				if (ref) ref.current = node;
+			}}
+			tabIndex={scrolls ? 0 : undefined}
+			{...props}
+		/>
+	);
 }
 
 export { ScrollRegion };

@@ -77,6 +77,7 @@ import {
 } from "#components/ui/empty";
 import { Skeleton } from "#components/ui/skeleton";
 import {
+	RENT_ROLL_MONTH_PATTERN,
 	type RentRoll,
 	rentRollQueries,
 } from "#hooks/api/query-keys/rent-roll-keys";
@@ -91,9 +92,6 @@ import { rentRollMonthParser } from "#lib/routes/page-tab-param";
 import { formatCurrency } from "#lib/utils/currency";
 
 const logger = createLogger({ component: "RentRollPage" });
-
-/** A `?month=` value the page reads at all: `YYYY-MM` with a real month. */
-const MONTH_PARAM = /^\d{4}-(0[1-9]|1[0-2])$/;
 
 const DROP_MONTH = { history: "replace" as const };
 
@@ -185,7 +183,7 @@ export default function RentRollPage() {
 	// the floor its response carries.
 	const requested =
 		monthParam !== null &&
-		MONTH_PARAM.test(monthParam) &&
+		RENT_ROLL_MONTH_PATTERN.test(monthParam) &&
 		monthParam < currentMonth
 			? monthParam
 			: null;

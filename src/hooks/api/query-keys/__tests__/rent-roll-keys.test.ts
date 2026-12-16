@@ -198,6 +198,9 @@ describe("rentRollQueries.month", () => {
 		expect(rentRollQueries.month("2026-1", TODAY).enabled).toBe(false);
 		expect(rentRollQueries.month("", TODAY).enabled).toBe(false);
 		expect(rentRollQueries.month("2026-12-01", TODAY).enabled).toBe(false);
+		expect(rentRollQueries.month("2026-13", TODAY).enabled).toBe(false);
+		expect(rentRollQueries.month("0000-06", TODAY).enabled).toBe(false);
+		expect(rentRollQueries.month("1899-12", TODAY).enabled).toBe(false);
 		expect(rentRollQueries.month(MONTH, TODAY).enabled).toBe(true);
 	});
 

@@ -405,6 +405,8 @@ describe("?month= (D-06, UI-02, UI-03)", () => {
 		["a future month", "2027-01"],
 		["a malformed value", "banana"],
 		["month 13", "2026-13"],
+		["year 0, which Postgres refuses", "0000-06"],
+		["a year before 1900", "1899-12"],
 		["a whole day", "2026-11-05"],
 		["the current month itself", "2026-12"],
 	])("drops %s with replace and shows the current month", async (_, value) => {

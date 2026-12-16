@@ -13,6 +13,7 @@
 
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { useRef } from "react";
+import { ScrollRegion } from "#components/ui/scroll-region";
 import type {
 	RentRoll,
 	RentRollProperty,
@@ -83,7 +84,9 @@ export function RentRollTable({ roll, onSendLateNotice }: RentRollTableProps) {
 	});
 
 	return (
-		<div
+		// A tab stop while it scrolls (WCAG 2.1.1): a roll of vacant rows only,
+		// or one whose links are not yet rendered, has nothing else to focus.
+		<ScrollRegion
 			ref={tableScrollRef}
 			className="overflow-auto max-h-[max(20rem,calc(100dvh-420px))]"
 		>
@@ -136,6 +139,6 @@ export function RentRollTable({ roll, onSendLateNotice }: RentRollTableProps) {
 					})}
 				</tbody>
 			</table>
-		</div>
+		</ScrollRegion>
 	);
 }
