@@ -22,14 +22,26 @@ export interface SendEmailParams {
 
 /**
  * `retryable` is true when the same send may succeed later: Resend's rate
- * limit (429), a Resend server error (5xx) or a request that never got an
- * answer. A 4xx validation answer, or a missing API key, is not retryable.
+ * limit (429), a key or domain it does not accept yet (401, 403: account
+ * setup, not this message), a concurrent request with the same idempotency
+ * key (409), a Resend server error (5xx), or a request that got no answer
+ * within RESEND_TIMEOUT_MS. Any other 4xx is about the message itself, and a
+ * missing API key is a deploy error: neither is retryable.
+ *
+ * A 2xx whose body cannot be read is still a send Resend accepted: success,
+ * with an empty id, never a failure that would send it again.
  */
 export type SendEmailResult =
 	| { success: true; id: string }
 	| { success: false; error: string; retryable: boolean };
 
 const RESEND_API_URL = "https://api.resend.com/emails";
+
+/** The longest a send may wait for Resend's answer. */
+const RESEND_TIMEOUT_MS = 15_000;
+
+/** Statuses whose same send may succeed later (see SendEmailResult). */
+const RETRYABLE_STATUSES: ReadonlySet<number> = new Set([401, 403, 409, 429]);
 const FROM_ADDRESS = "TenantFlow <noreply@tenantflow.app>";
 
 /**
@@ -65,6 +77,28 @@ async function resendErrorName(res: Response): Promise<string | null> {
 	} catch {
 		return null;
 	}
+}
+
+/**
+ * The id of a send Resend accepted, or "" when its body cannot be read: an
+ * unreadable body is captured, never turned into a failure that would send
+ * the email again.
+ */
+async function acceptedId(res: Response): Promise<string> {
+	try {
+		const body: unknown = await res.json();
+		if (typeof body === "object" && body !== null && "id" in body) {
+			const id = body.id;
+			if (typeof id === "string") return id;
+		}
+	} catch {
+		// Fall through to the capture below.
+	}
+	captureWebhookError(new Error("Resend accepted a send with an unreadable body"), {
+		message: "[RESEND_ERROR] Unreadable 2xx body",
+		status: res.status,
+	});
+	return "";
 }
 
 /**
@@ -122,6 +156,7 @@ export async function sendEmail(
 			method: "POST",
 			headers,
 			body: JSON.stringify(body),
+			signal: AbortSignal.timeout(RESEND_TIMEOUT_MS),
 		});
 
 		if (!res.ok) {
@@ -135,12 +170,13 @@ export async function sendEmail(
 			return {
 				success: false,
 				error,
-				retryable: res.status === 429 || res.status >= 500,
+				retryable: RETRYABLE_STATUSES.has(res.status) || res.status >= 500,
 			};
 		}
 
-		const data = (await res.json()) as { id: string };
-		return { success: true, id: data.id };
+		// Accepted: whatever its body says, the email is on its way.
+		const id = await acceptedId(res);
+		return { success: true, id };
 	} catch (err) {
 		// The cause goes to the log; callers get a fixed string, since a
 		// thrown message is not ours to vouch for.

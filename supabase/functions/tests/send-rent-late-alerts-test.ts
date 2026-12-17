@@ -9,7 +9,12 @@
 //   - flag off, one valid charge_id -> claim(p_limit 1, p_charge_id), every gate applies
 //   - flag on -> claim(p_limit 100); each email gate layer stamps 'suppressed' with zero sends
 //   - entitled + all clear -> one send keyed rent-late-<charge_id>, stamped 'sent'
-//   - Resend failure -> 'failed' (send-lease-reminders' rule: no retry cap, no reset to pending)
+//   - a refused send (a 4xx about the message) -> 'failed'; a retryable answer (401, 403,
+//     409, 429, 5xx, no answer) stamps nothing and stays 'claimed' for a later run; a 2xx
+//     with an unreadable body is still 'sent'
+//   - further claims until a batch comes back short, each sized to the time left; no send
+//     past the send deadline; sends spaced apart; 3 stamp attempts; the run registered
+//     with EdgeRuntime.waitUntil
 //   - a gate lookup error or a thrown row error sends nothing and leaves the row claimed
 //   - the email copy (UI-SPEC S9): escaped values, CTA, grace wording
 //   - the drain never writes an in-app notification (SQL owns it, D-24)
@@ -188,7 +193,7 @@ interface ResendCapture {
 }
 
 function withResendStub(
-	opts: { ok: boolean; status?: number },
+	opts: { ok: boolean; status?: number; body?: string },
 	fn: (fetchCount: () => number, captured: ResendCapture) => Promise<void>,
 ): () => Promise<void> {
 	return async () => {
@@ -203,7 +208,7 @@ function withResendStub(
 			const headers = new Headers(init?.headers);
 			captured.idempotencyKeys.push(headers.get("Idempotency-Key"));
 			if (typeof init?.body === "string") captured.bodies.push(JSON.parse(init.body));
-			return new Response(JSON.stringify({ id: `email-${count}` }), {
+			return new Response(opts.body ?? JSON.stringify({ id: `email-${count}` }), {
 				status: opts.ok ? 200 : (opts.status ?? 422),
 			});
 		};
@@ -289,11 +294,17 @@ function assertSuppressed(calls: FakeCalls, fetchCount: () => number): void {
 	]);
 }
 
-async function run(s: Scenario, body?: string, sendSpacingMs = 0) {
+async function run(
+	s: Scenario,
+	body?: string,
+	sendSpacingMs = 0,
+	now: () => number = () => 0,
+) {
 	const { client, calls } = makeClient(s);
 	const res = await handleRequest(makeReq(AUTH, body), {
 		createClient: () => client,
 		sendSpacingMs,
+		now,
 	});
 	return { res, calls, json: await res.json() };
 }
@@ -543,7 +554,7 @@ Deno.test(
 	}),
 );
 
-for (const status of [429, 500, 503]) {
+for (const status of [401, 403, 409, 429, 500, 503]) {
 	Deno.test(
 		`send-rent-late-alerts: a retryable Resend answer (${status}) stamps nothing, so a later run retries`,
 		withResendStub({ ok: false, status }, async (fetchCount) => {
@@ -562,11 +573,101 @@ Deno.test(
 			claimRow({ charge_id: `11111111-1111-4111-8111-00000000000${i}` }),
 		);
 		const started = Date.now();
-		const { json } = await run(scenario({ claimed: rows }), undefined, 60);
+		const { json } = await run(scenario({ claimed: rows }), undefined, 60, Date.now);
 		assertEquals(json, { ok: true, processed: 3, sent: 3 });
 		assertEquals(fetchCount(), 3);
 		// Three sends, two gaps of at least 60 ms.
 		assert(Date.now() - started >= 120);
+	}),
+);
+
+Deno.test(
+	"send-rent-late-alerts: a 2xx with an unreadable body is a send, stamped sent, never retried",
+	withResendStub({ ok: true, body: "<html>gateway</html>" }, async (fetchCount) => {
+		const { json, calls } = await run(scenario());
+		assertEquals(json, { ok: true, processed: 1, sent: 1 });
+		assertEquals(fetchCount(), 1);
+		const s = stamps(calls);
+		assertEquals(s.length, 1);
+		assertEquals(s[0]?.payload.delivery_status, "sent");
+		assertEquals(s[0]?.payload.resend_message_id, "");
+	}),
+);
+
+/**
+ * A clock that reads `first` for the run's start and its first claim's size
+ * (two reads), then `later` for everything after.
+ */
+function clockFrom(first: number, later: number): () => number {
+	let reads = 0;
+	return () => (reads++ < 2 ? first : later);
+}
+
+Deno.test(
+	"send-rent-late-alerts: a claim takes no more rows than the time left allows",
+	withResendStub({ ok: true }, async () => {
+		const full = Array.from({ length: 100 }, (_, i) =>
+			claimRow({ charge_id: `11111111-1111-4111-8111-${String(i).padStart(12, "0")}` }),
+		);
+		const { calls } = await run(
+			scenario({ claimed: full, laterBatches: [[]] }),
+			undefined,
+			0,
+			clockFrom(0, 95_500),
+		);
+		// 4.5 s of the 100 s budget left at 1 s a row: a claim of 4.
+		assertEquals(
+			claimCalls(calls).map((c) => c.args),
+			[{ p_limit: 100 }, { p_limit: 4 }],
+		);
+	}),
+);
+
+Deno.test(
+	"send-rent-late-alerts: no send starts past the send deadline; the rows stay claimed",
+	withResendStub({ ok: true }, async (fetchCount) => {
+		const rows = [0, 1, 2].map((i) =>
+			claimRow({ charge_id: `11111111-1111-4111-8111-00000000000${i}` }),
+		);
+		const { json, calls } = await run(
+			scenario({ claimed: rows }),
+			undefined,
+			0,
+			clockFrom(0, 121_000),
+		);
+		assertEquals(json, { ok: true, processed: 3, sent: 0 });
+		assertEquals(fetchCount(), 0);
+		assertEquals(stamps(calls).length, 0);
+	}),
+);
+
+Deno.test(
+	"send-rent-late-alerts: the run is kept running past its caller with EdgeRuntime.waitUntil",
+	withResendStub({ ok: true }, async () => {
+		const registered: Array<Promise<unknown>> = [];
+		Reflect.set(globalThis, "EdgeRuntime", {
+			waitUntil: (task: Promise<unknown>) => {
+				registered.push(task);
+			},
+		});
+		try {
+			const { client } = makeClient(scenario());
+			const res = await handleRequest(makeReq(AUTH), {
+				createClient: () => client,
+				sendSpacingMs: 0,
+			});
+			assertEquals(registered.length, 1);
+			// The registered run is the one the caller waited for.
+			assertEquals(await registered[0], res);
+			assertEquals(res.status, 200);
+
+			// A refused request starts no run.
+			const { client: refused } = makeClient(scenario());
+			await handleRequest(makeReq("Bearer wrong"), { createClient: () => refused });
+			assertEquals(registered.length, 1);
+		} finally {
+			Reflect.deleteProperty(globalThis, "EdgeRuntime");
+		}
 	}),
 );
 

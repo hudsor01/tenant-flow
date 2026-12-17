@@ -26,8 +26,17 @@
 // stamps 'suppressed'. A gate lookup that failed stamps nothing: the row stays
 // 'claimed' for the claim's 1-hour reclaim, as does a row that throws or comes
 // back malformed. Otherwise one email goes out with Resend Idempotency-Key
-// `rent-late-<charge_id>` and the row is stamped 'sent' or 'failed'. Every
+// `rent-late-<charge_id>` and the row is stamped 'sent', or 'failed' when
+// Resend refuses the send; a retryable answer (rate limit, server error, no
+// answer) stamps nothing and leaves the row 'claimed' for a later run. Every
 // stamp is conditioned on the row still being 'claimed'.
+//
+// The run outlives its caller: invoke_send_rent_late_alerts() hangs up after
+// 5 s (pg_net), so the run is registered with EdgeRuntime.waitUntil, as
+// storage-cleanup's is, and only the wall-clock limit (150 s) ends it. Its
+// claims are sized to the time left and no send starts past SEND_DEADLINE_MS,
+// so a run ends inside that limit; an instance shut down with a run still
+// going reports it (action rent_late_drain_cut_short).
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getJsonHeaders, handleCorsOptions } from "../_shared/cors.ts";
@@ -70,6 +79,8 @@ interface ClaimedAlert {
 /** Dependency seam so the Deno test can inject a fake SupabaseClient. */
 export interface DrainDeps {
 	createClient?: (url: string, key: string) => SupabaseClient;
+	/** The run's clock; Date.now unless a test sets it. */
+	now?: () => number;
 	/** The least time between two sends; SEND_SPACING_MS unless a test sets it. */
 	sendSpacingMs?: number;
 }
@@ -231,11 +242,24 @@ function isFlagRow(value: unknown): value is { value: string } {
 
 const STAMP_ATTEMPTS = 3;
 
-/** Rows per claim. */
+/** Rows per claim at most. */
 const CLAIM_BATCH = 100;
 
-/** No new batch is claimed once a run has spent this long. */
+/**
+ * No new batch is claimed once a run has spent this long, and each claim
+ * takes no more rows than the time left allows at ROW_BUDGET_MS a row.
+ */
 const DRAIN_BUDGET_MS = 100_000;
+
+/** The time a row is planned at: the gate's reads, the spaced send, the stamp. */
+const ROW_BUDGET_MS = 1_000;
+
+/**
+ * No send starts once a run has spent this long; a row reached later stays
+ * 'claimed' for a later run. With one send after it, the run ends inside the
+ * 150 s wall-clock limit even when rows run slower than ROW_BUDGET_MS.
+ */
+const SEND_DEADLINE_MS = 120_000;
 
 /** The least time between two sends: 2 a second, Resend's default team limit. */
 const SEND_SPACING_MS = 500;
@@ -274,6 +298,30 @@ async function stamp(
 		delivery_status: payload.delivery_status,
 		attempts: STAMP_ATTEMPTS,
 	});
+}
+
+/** Runs still going in this instance (see the beforeunload report). */
+let runsInFlight = 0;
+
+/**
+ * Keeps the instance running until `run` settles, past a caller that stops
+ * waiting (EdgeRuntime.waitUntil; absent outside the Edge runtime, where the
+ * run goes on as any promise does). storage-cleanup's pattern.
+ */
+function keepRunning(run: Promise<unknown>): void {
+	runsInFlight++;
+	const done = () => {
+		runsInFlight--;
+	};
+	run.then(done, done);
+	const runtime: unknown = Reflect.get(globalThis, "EdgeRuntime");
+	const waitUntil =
+		typeof runtime === "object" && runtime !== null
+			? Reflect.get(runtime, "waitUntil")
+			: undefined;
+	if (typeof waitUntil === "function") {
+		Reflect.apply(waitUntil, runtime, [run]);
+	}
 }
 
 /** Core request handler. Exported so the Deno test can drive it with a fake
@@ -340,123 +388,140 @@ export async function handleRequest(
 		//    CLAIM_BATCH a day, and a rent-day spike past three days' worth
 		//    would expire unmailed. A row this run leaves 'claimed' is not
 		//    claimed again within the hour, so the loop always ends.
-		const startedAt = Date.now();
+		const now = deps.now ?? Date.now;
 		const spacingMs = deps.sendSpacingMs ?? SEND_SPACING_MS;
-		let lastSendAt = 0;
-		let processed = 0;
-		let sent = 0;
-		for (;;) {
-			const { data: claimed, error: claimError } = await supabase.rpc(
-				"claim_rent_late_alerts",
-				chargeId === null
-					? { p_limit: CLAIM_BATCH }
-					: { p_limit: 1, p_charge_id: chargeId },
+		const run = (async (): Promise<Response> => {
+			const startedAt = now();
+			let lastSendAt = 0;
+			let processed = 0;
+			let sent = 0;
+			for (;;) {
+				const limit =
+					chargeId === null
+						? Math.min(
+								CLAIM_BATCH,
+								Math.floor((DRAIN_BUDGET_MS - (now() - startedAt)) / ROW_BUDGET_MS),
+							)
+						: 1;
+				if (limit < 1) break;
+				const { data: claimed, error: claimError } = await supabase.rpc(
+					"claim_rent_late_alerts",
+					chargeId === null
+						? { p_limit: limit }
+						: { p_limit: 1, p_charge_id: chargeId },
+				);
+				if (claimError) {
+					return errorResponse(req, 500, claimError, { action: "claim" });
+				}
+				const rows: unknown[] = Array.isArray(claimed) ? claimed : [];
+				processed += rows.length;
+
+				for (const raw of rows) {
+					const alert = toClaimedAlert(raw);
+					if (!alert) {
+						// Left 'claimed': the claim reclaims it after an hour and expires it
+						// after the 3-day window.
+						captureWebhookError(new Error("malformed rent_late_alerts claim row"), {
+							action: "rent_late_claim_row",
+						});
+						continue;
+					}
+					// Past the send deadline the rest of the batch stays 'claimed' for
+					// a later run, so the run ends inside the wall-clock limit.
+					if (now() - startedAt >= SEND_DEADLINE_MS) continue;
+					// Per-row try/catch: one bad row never aborts the batch, and a row
+					// that throws stays 'claimed' for the 1-hour reclaim.
+					try {
+						const owner = {
+							id: alert.owner_user_id,
+							email: alert.owner_email,
+							subscription_status: alert.subscription_status,
+							subscription_plan: alert.subscription_plan,
+						};
+						const decision = await ownerEmailDecision(supabase, owner, "rent_late");
+						// A gate lookup failed (already captured by the gate): send nothing
+						// and stamp nothing, so the reclaim retries this row within the
+						// claim's 3-day window.
+						if (decision === "error") {
+							continue;
+						}
+						if (decision !== "send") {
+							await stamp(supabase, alert.charge_id, {
+								delivery_status: "suppressed",
+							});
+							continue;
+						}
+
+						// At-least-once residual (accepted, as in send-lease-reminders): a
+						// crash between Resend accepting and the stamp, or a stamp that fails
+						// every attempt, leaves the row 'claimed'. The next daily run reclaims
+						// it while the charge is still late and emails again; that run is
+						// about 24 hours later, at or past Resend's 24-hour idempotency
+						// window, so the same Idempotency-Key may not collapse the duplicate.
+						//
+						// Sends are spaced SEND_SPACING_MS apart, under Resend's per-team
+						// rate limit, which the other drains and auth email share.
+						const wait = lastSendAt + spacingMs - now();
+						if (wait > 0) await sleep(wait);
+						lastSendAt = now();
+						const result = await sendEmail({
+							to: [alert.owner_email],
+							subject: `Rent is late: ${placeLabel(alert)}`,
+							html: buildLateRentEmail(
+								alert,
+								`${appUrl}/leases/${alert.lease_id}?tab=ledger`,
+							),
+							tags: [{ name: "type", value: "rent_late" }],
+							idempotencyKey: `rent-late-${alert.charge_id}`,
+						});
+
+						if (result.success) {
+							await stamp(supabase, alert.charge_id, {
+								delivery_status: "sent",
+								emailed_at: new Date().toISOString(),
+								resend_message_id: result.id,
+							});
+							sent++;
+						} else if (result.retryable) {
+							// Rate limited, a Resend server error or no answer: left
+							// 'claimed', so a later run reclaims it after the hour while
+							// the claim's 3-day window allows. sendEmail captured the cause.
+							continue;
+						} else {
+							// A refused send (a 4xx validation answer) is terminal, as in
+							// send-lease-reminders. sendEmail already captured the cause.
+							await stamp(supabase, alert.charge_id, { delivery_status: "failed" });
+						}
+					} catch (rowErr) {
+						captureWebhookError(rowErr, {
+							action: "rent_late_drain_row",
+							charge_id: alert.charge_id,
+						});
+					}
+				}
+
+				// The one-charge seam claims its one charge, once.
+				if (
+					chargeId !== null ||
+					rows.length < limit ||
+					now() - startedAt >= DRAIN_BUDGET_MS
+				) {
+					break;
+				}
+			}
+
+			logEvent("send-rent-late-alerts drain complete", {
+				processed,
+				sent,
+				single_charge: chargeId !== null,
+			});
+			return new Response(
+				JSON.stringify({ ok: true, processed, sent }),
+				{ status: 200, headers: getJsonHeaders(req) },
 			);
-			if (claimError) {
-				return errorResponse(req, 500, claimError, { action: "claim" });
-			}
-			const rows: unknown[] = Array.isArray(claimed) ? claimed : [];
-			processed += rows.length;
-
-			for (const raw of rows) {
-				const alert = toClaimedAlert(raw);
-				if (!alert) {
-					// Left 'claimed': the claim reclaims it after an hour and expires it
-					// after the 3-day window.
-					captureWebhookError(new Error("malformed rent_late_alerts claim row"), {
-						action: "rent_late_claim_row",
-					});
-					continue;
-				}
-				// Per-row try/catch: one bad row never aborts the batch, and a row
-				// that throws stays 'claimed' for the 1-hour reclaim.
-				try {
-					const owner = {
-						id: alert.owner_user_id,
-						email: alert.owner_email,
-						subscription_status: alert.subscription_status,
-						subscription_plan: alert.subscription_plan,
-					};
-					const decision = await ownerEmailDecision(supabase, owner, "rent_late");
-					// A gate lookup failed (already captured by the gate): send nothing
-					// and stamp nothing, so the reclaim retries this row within the
-					// claim's 3-day window.
-					if (decision === "error") {
-						continue;
-					}
-					if (decision !== "send") {
-						await stamp(supabase, alert.charge_id, {
-							delivery_status: "suppressed",
-						});
-						continue;
-					}
-
-					// At-least-once residual (accepted, as in send-lease-reminders): a
-					// crash between Resend accepting and the stamp, or a stamp that fails
-					// every attempt, leaves the row 'claimed'. The next daily run reclaims
-					// it while the charge is still late and emails again; that run is
-					// about 24 hours later, at or past Resend's 24-hour idempotency
-					// window, so the same Idempotency-Key may not collapse the duplicate.
-					//
-					// Sends are spaced SEND_SPACING_MS apart, under Resend's per-team
-					// rate limit, which the other drains and auth email share.
-					const wait = lastSendAt + spacingMs - Date.now();
-					if (wait > 0) await sleep(wait);
-					lastSendAt = Date.now();
-					const result = await sendEmail({
-						to: [alert.owner_email],
-						subject: `Rent is late: ${placeLabel(alert)}`,
-						html: buildLateRentEmail(
-							alert,
-							`${appUrl}/leases/${alert.lease_id}?tab=ledger`,
-						),
-						tags: [{ name: "type", value: "rent_late" }],
-						idempotencyKey: `rent-late-${alert.charge_id}`,
-					});
-
-					if (result.success) {
-						await stamp(supabase, alert.charge_id, {
-							delivery_status: "sent",
-							emailed_at: new Date().toISOString(),
-							resend_message_id: result.id,
-						});
-						sent++;
-					} else if (result.retryable) {
-						// Rate limited, a Resend server error or no answer: left
-						// 'claimed', so a later run reclaims it after the hour while
-						// the claim's 3-day window allows. sendEmail captured the cause.
-						continue;
-					} else {
-						// A refused send (a 4xx validation answer) is terminal, as in
-						// send-lease-reminders. sendEmail already captured the cause.
-						await stamp(supabase, alert.charge_id, { delivery_status: "failed" });
-					}
-				} catch (rowErr) {
-					captureWebhookError(rowErr, {
-						action: "rent_late_drain_row",
-						charge_id: alert.charge_id,
-					});
-				}
-			}
-
-			// The one-charge seam claims at most one row, so it ends here too.
-			if (
-				rows.length < CLAIM_BATCH ||
-				Date.now() - startedAt >= DRAIN_BUDGET_MS
-			) {
-				break;
-			}
-		}
-
-		logEvent("send-rent-late-alerts drain complete", {
-			processed,
-			sent,
-			single_charge: chargeId !== null,
-		});
-		return new Response(
-			JSON.stringify({ ok: true, processed, sent }),
-			{ status: 200, headers: getJsonHeaders(req) },
-		);
+		})();
+		keepRunning(run);
+		return await run;
 	} catch (err) {
 		return errorResponse(req, 500, err, { fn: "send-rent-late-alerts" });
 	}
@@ -465,5 +530,21 @@ export async function handleRequest(
 // The unit test sets DENO_TEST_NO_SERVE=1 and imports this module to drive
 // handleRequest() directly; in production the variable is never set.
 if (!Deno.env.get("DENO_TEST_NO_SERVE")) {
+	// An instance shut down (the wall-clock limit) with a run still going:
+	// its claimed rows wait for the 1-hour reclaim, and a send Resend accepted
+	// before its stamp may go again. Say so, by count.
+	addEventListener("beforeunload", (event) => {
+		if (runsInFlight === 0) return;
+		const detail: unknown = Reflect.get(event, "detail");
+		const reason =
+			typeof detail === "object" && detail !== null
+				? Reflect.get(detail, "reason")
+				: undefined;
+		captureWebhookError(new Error("rent late drain run cut short"), {
+			action: "rent_late_drain_cut_short",
+			runs: runsInFlight,
+			reason: typeof reason === "string" ? reason : "unknown",
+		});
+	});
 	Deno.serve((req: Request) => handleRequest(req));
 }

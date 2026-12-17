@@ -157,11 +157,54 @@ describe("send-rent-late-alerts authenticates, then honours the flag, then claim
 		expect(orderViolation(planted)).toBe("no skipped return between flag and claim");
 	});
 
-	it("claims the cron path in batches of 100 and the seam as the one named charge", () => {
+	it("claims the cron path in batches of at most 100 and the seam as the one named charge", () => {
 		expect(CODE).toMatch(
-			/chargeId === null\s*\?\s*\{ p_limit: CLAIM_BATCH \}\s*:\s*\{ p_limit: 1, p_charge_id: chargeId \}/,
+			/chargeId === null\s*\?\s*\{ p_limit: limit \}\s*:\s*\{ p_limit: 1, p_charge_id: chargeId \}/,
 		);
 		expect(CODE).toContain("const CLAIM_BATCH = 100;");
+	});
+});
+
+describe("a drain run outlives its caller and fits the wall-clock limit", () => {
+	/** A `const NAME = <digits, underscores>;` of the function, as a number. */
+	function constant(name: string): number {
+		const match = new RegExp(`const ${name} = ([\\d_]+);`).exec(CODE);
+		expect(match, name).not.toBeNull();
+		return Number((match?.[1] ?? "").replaceAll("_", ""));
+	}
+
+	it("registers the run with EdgeRuntime.waitUntil before waiting for it, after the secret check", () => {
+		const register = CODE.indexOf("keepRunning(run);");
+		expect(register).toBeGreaterThan(CODE.indexOf("timingSafeEqualStr("));
+		expect(CODE.indexOf("return await run;")).toBeGreaterThan(register);
+		expect(CODE).toContain('Reflect.get(globalThis, "EdgeRuntime")');
+		expect(CODE).toContain("Reflect.apply(waitUntil, runtime, [run]);");
+	});
+
+	it("starts no send past its deadline, which leaves room inside the 150 s limit", () => {
+		const budget = constant("DRAIN_BUDGET_MS");
+		const deadline = constant("SEND_DEADLINE_MS");
+		expect(budget).toBeLessThanOrEqual(deadline);
+		// The last send may start just before the deadline: it waits at most
+		// sendEmail's timeout, then its stamp (three attempts, 750 ms apart).
+		const resend = readRepoSource("../_shared/resend.ts");
+		const timeout = Number(
+			(/const RESEND_TIMEOUT_MS = ([\d_]+);/.exec(resend)?.[1] ?? "").replaceAll("_", ""),
+		);
+		expect(timeout).toBeGreaterThan(0);
+		expect(resend).toContain("signal: AbortSignal.timeout(RESEND_TIMEOUT_MS),");
+		expect(deadline + timeout + 15_000).toBeLessThanOrEqual(150_000);
+		expect(CODE).toContain(
+			"if (now() - startedAt >= SEND_DEADLINE_MS) continue;",
+		);
+	});
+
+	it("reports an instance shut down with a run still going, by count", () => {
+		expect(CODE).toContain('addEventListener("beforeunload", (event) => {');
+		expect(CODE).toContain("if (runsInFlight === 0) return;");
+		expect(CODE).toMatch(
+			/action: "rent_late_drain_cut_short",\s+runs: runsInFlight,/,
+		);
 	});
 });
 

@@ -16,10 +16,12 @@
 --    that has an alert row (NOT EXISTS); ON CONFLICT stays for two runs that
 --    race (D-11, D-12).
 -- 2. The same function's in-app text said a charge "is unpaid" and showed its
---    full amount, a part-paid charge included. It now says what the
---    send-rent-late-alerts email says: 'Rent of $X due <date> for <tenant> at
---    <place> has not been paid in full.', with ' for <tenant>' only when the
---    lease has a tenant name, as before (UI-SPEC S9).
+--    full amount, a part-paid charge included. It now reads 'Rent of $X due
+--    <date> for <tenant> at <place> has not been paid in full.' (UI-SPEC S9),
+--    with ' for <tenant>' only when the lease has a tenant name, as before. It
+--    shares the send-rent-late-alerts email's amount, tenant, place and "has
+--    not been paid in full" ending; the email's sentence is longer (its grace
+--    clause, the month spelled out), so the two are not the same text.
 -- 3. The comment on rent_late_alerts.late_on called it the day the charge
 --    became late. It is due_date plus the clamped grace, the LAST day the
 --    charge is not late: rent_charge_is_late tests due + grace < the day, so
