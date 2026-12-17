@@ -391,7 +391,8 @@ jobs:
           set -euo pipefail
           # Phase 66.5's _rent_late_alerts (public.rent_late_alerts,
           # unit_display_label, queue_rent_late_alerts and
-          # claim_rent_late_alerts, on _rent_ledger_late_rule's late rule)
+          # claim_rent_late_alerts, on _rent_ledger_late_rule's late rule;
+          # the queue's live body is _rent_late_followups')
           # must alert each late rent charge exactly once, with its in-app
           # rent_late notification in the same transaction (ROLL-02): only
           # rent lines late 1 to 3 days on a live lease, a lapsed owner's
@@ -399,10 +400,13 @@ jobs:
           # and an out-of-window alert before it claims, so turning the email
           # flag on mails no backlog, and take one charge when asked for one.
           # The fixture seeds a ledger for the seeded owners A and B (so it
-          # runs after the cast step), runs the queue twice, the claim, the
-          # single-lease queue and the single-charge claim as postgres, reads
-          # the table and calls both functions as owner A, prints ONE JSON
-          # line and rolls back. The expected outcome lives in
+          # runs after the cast step) and, as postgres, runs the global queue
+          # twice, the claim, the single-lease queue, the global queue a third
+          # time and the single-charge claim; it reads the table and calls
+          # both functions as owner A; then it seeds 10000 already-alerted
+          # charges that sort below R13 and runs the global queue once more,
+          # which must alert R13 alone (the batch cap counts only charges
+          # with no alert). It prints ONE JSON line and rolls back. The expected outcome lives in
           # scripts/migration-replay-assertions.ts. A herestring, as above.
           result=$(docker exec -i supabase_db_tenant-flow psql -U postgres -X -q -t -A \
             -v ON_ERROR_STOP=1 < scripts/migration-replay-rent-late-alerts.sql)
