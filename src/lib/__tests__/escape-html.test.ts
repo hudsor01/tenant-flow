@@ -1,5 +1,6 @@
 /**
- * The browser's one `escapeHtml` (66.5 D-15): owner-entered text reaches
+ * The shared browser `escapeHtml` (66.5 D-15; the document template builder
+ * still has a local copy of its own): owner-entered text reaches
  * HTML that generate-pdf renders, so the five markup characters must come
  * out as entities, `&` first so no entity is escaped twice in one pass.
  */

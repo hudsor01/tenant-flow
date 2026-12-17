@@ -673,6 +673,38 @@ describe("LateNoticeDialog", () => {
 		},
 	);
 
+	it.each([
+		["invalid_document", 422],
+		["not_found", 404],
+	] as const)(
+		"drops a saved notice the server cannot attach (%s), so the next try saves a new copy",
+		async (code, status) => {
+			const user = userEvent.setup();
+			mocks.send.mockRejectedValueOnce(new TenantNoticeError(code, status));
+			renderDialog();
+			await ready();
+			await user.click(screen.getByRole("button", { name: "Save and email" }));
+			await waitFor(() =>
+				expect(mocks.toastError).toHaveBeenCalledWith(
+					"Couldn't attach the saved notice",
+					{
+						description:
+							"Save and email again to make a new copy, or download the notice.",
+					},
+				),
+			);
+			expect(
+				screen.queryByText("Saved to Documents. The email wasn't sent."),
+			).toBeNull();
+			await user.click(
+				await screen.findByRole("button", { name: "Save and email" }),
+			);
+			await waitFor(() => expect(mocks.send).toHaveBeenCalledTimes(2));
+			expect(mocks.upload).toHaveBeenCalledTimes(2);
+			expect(mocks.handleMutationError).not.toHaveBeenCalled();
+		},
+	);
+
 	it("shows the Upgrade toast on a plan 402 and keeps the saved state", async () => {
 		const user = userEvent.setup();
 		mocks.send.mockRejectedValue(

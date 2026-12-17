@@ -364,6 +364,17 @@ function LateNoticeDialogContent({
 							"You can email up to 20 notices a day. Try again tomorrow, or download the notice.",
 					});
 					return;
+				case "invalid_document":
+				case "not_found":
+					// The saved file cannot be attached (not a PDF, too large, or
+					// gone): resending it would fail the same way, so the primary
+					// saves a fresh copy instead.
+					setSaved(null);
+					toast.error("Couldn't attach the saved notice", {
+						description:
+							"Save and email again to make a new copy, or download the notice.",
+					});
+					return;
 				default:
 					break;
 			}

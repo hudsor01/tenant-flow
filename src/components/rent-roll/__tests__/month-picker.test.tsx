@@ -7,6 +7,7 @@
  */
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import { UNAVAILABLE_OUTLINE_BUTTON_CLASSES } from "#components/shared/unavailable-outline-button";
 import { expectAvailable, expectUnavailable } from "#test/utils/availability";
 import { MonthPicker } from "../month-picker";
 import { rentRollMonthOptions, shiftRentRollMonth } from "../rent-roll-month";
@@ -83,6 +84,19 @@ describe("MonthPicker (UI-03)", () => {
 		// to the page.
 		expect(next).toHaveFocus();
 		expectUnavailable(next, { handler: onChange });
+	});
+
+	// button-caller-states does not measure IconButton sites, so the arrows
+	// pin the shared classes that keep an off arrow's hover at rest.
+	it("gives both arrows the outline variant and the shared unavailable classes", () => {
+		renderPicker();
+		for (const name of ["Previous month", "Next month"]) {
+			const arrow = screen.getByRole("button", { name });
+			expect(arrow).toHaveAttribute("data-variant", "outline");
+			for (const token of UNAVAILABLE_OUTLINE_BUTTON_CLASSES.split(" ")) {
+				expect(arrow).toHaveClass(token);
+			}
+		}
 	});
 
 	it("disables Next at the current month and Previous at the floor", () => {
