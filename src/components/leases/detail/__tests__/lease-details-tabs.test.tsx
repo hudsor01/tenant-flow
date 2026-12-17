@@ -233,10 +233,13 @@ async function gapBelowHeader(list: Element): Promise<number> {
 }
 
 /** Renders the page and waits for the lease (the tab list) to load. */
+/** The page with its tab list, one frame on: the deep-link scroll waits a frame. */
 async function openPage({ strict = false } = {}) {
 	const page = <LeaseDetails id={LEASE_ID} />;
 	render(strict ? <StrictMode>{page}</StrictMode> : page);
-	return screen.findByRole("tablist");
+	const tablist = await screen.findByRole("tablist");
+	await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+	return tablist;
 }
 
 function selectedTab(): string | null {
@@ -269,7 +272,11 @@ describe("the lease detail tabs (66.5 D-10a, UI-15)", () => {
 		expect(screen.getByTestId("ledger-panel")).toBeInTheDocument();
 		expect(screen.queryByTestId("details-panel")).toBeNull();
 		expect(scrollIntoView).toHaveBeenCalledTimes(1);
-		expect(scrollIntoView).toHaveBeenCalledWith({ block: "start" });
+		// Instant: the page's html is scroll-behavior: smooth (UI-15).
+		expect(scrollIntoView).toHaveBeenCalledWith({
+			block: "start",
+			behavior: "instant",
+		});
 		expect(scrollIntoView.mock.contexts[0]).toBe(tablist);
 	});
 

@@ -589,7 +589,8 @@ describe("LateNoticeDialog", () => {
 		expect(mocks.upload).toHaveBeenCalledTimes(1);
 
 		// The live inputs change (the owner's name on the profile); a download
-		// is still the saved notice, byte for byte, not a re-render.
+		// re-renders the saved notice's HTML (the input the upload used), never
+		// the live profile or ledger.
 		mocks.profile.data = {
 			full_name: "Renamed Owner",
 			email: "rita@example.com",
@@ -688,7 +689,7 @@ describe("LateNoticeDialog", () => {
 		await waitFor(() =>
 			expect(mocks.toastError).toHaveBeenCalledWith("Upgrade required", {
 				description:
-					"Emailing notices to tenants is on the Growth and Max plans. You can still save or download this notice.",
+					"Emailing notices to tenants is on the Growth and Max plans. The notice is saved in Documents, and you can still download it.",
 				action: { label: "Upgrade", onClick: expect.any(Function) },
 			}),
 		);

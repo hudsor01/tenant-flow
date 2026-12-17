@@ -120,7 +120,7 @@ export function buildLateNoticeHtml(data: LateNoticeData): string {
   </div>
 
   <div class="section">
-    <p>Our records show that the following balance under your lease is past due as of ${escapeHtml(date)}.</p>
+    <p>Our records show the following unpaid balance under your lease as of ${escapeHtml(date)}.</p>
   </div>
 
   <table class="charges">

@@ -319,7 +319,7 @@ function LateNoticeDialogContent({
 			if (error.reason === "subscription_inactive") {
 				toast.error(PAYWALL_BILLING_TOAST.title, {
 					description:
-						"Update your billing to email notices to tenants. You can still save or download this notice.",
+						"Update your billing to email notices to tenants. The notice is saved in Documents, and you can still download it.",
 					action: {
 						label: PAYWALL_BILLING_TOAST.action,
 						onClick: () => window.location.assign(error.upgradeUrl),
@@ -329,7 +329,7 @@ function LateNoticeDialogContent({
 			}
 			toast.error("Upgrade required", {
 				description:
-					"Emailing notices to tenants is on the Growth and Max plans. You can still save or download this notice.",
+					"Emailing notices to tenants is on the Growth and Max plans. The notice is saved in Documents, and you can still download it.",
 				action: {
 					label: "Upgrade",
 					onClick: () => window.location.assign(error.upgradeUrl),

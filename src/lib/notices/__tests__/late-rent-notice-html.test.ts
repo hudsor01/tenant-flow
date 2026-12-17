@@ -102,7 +102,7 @@ describe("buildLateNoticeHtml", () => {
 			"<strong>Property:</strong> 12 Main St, Unit 4B",
 			"<strong>From:</strong> Pat Owner",
 			"<strong>Contact:</strong> owner@example.com",
-			`Our records show that the following balance under your lease is past due as of ${longDate("2026-12-14")}.`,
+			`Our records show the following unpaid balance under your lease as of ${longDate("2026-12-14")}.`,
 			"<th>Description</th>",
 			"<th>Due date</th>",
 			'<th class="money">Amount</th>',

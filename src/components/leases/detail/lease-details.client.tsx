@@ -91,14 +91,21 @@ export function LeaseDetails({ id }: LeaseDetailsProps) {
 	// never scrolls because the list is already mounted by then. The list's
 	// scroll-mt-20 (80px) clears the app header, sticky at the top at 56px,
 	// with a 24px gap, as the lease wizard's does: with no scroll margin the
-	// scroll parked the tabs under the header (66.5-24).
+	// scroll parked the tabs under the header (66.5-24). The scroll waits a
+	// frame, so Next's own route scroll (a parent's layout effect, after this
+	// ref) cannot undo it, and is "instant": `html` has scroll-behavior:
+	// smooth, which a default scroll would animate.
 	const [tab, setTab] = useQueryState("tab", leaseDetailTabParser);
 	const scrolledToTabsRef = useRef(false);
 	const openedOnDetails = useRef(tab === "details");
 	const tabListRef = useCallback((node: HTMLDivElement | null) => {
 		if (!node || scrolledToTabsRef.current) return;
 		scrolledToTabsRef.current = true;
-		if (!openedOnDetails.current) node.scrollIntoView({ block: "start" });
+		if (!openedOnDetails.current) {
+			requestAnimationFrame(() =>
+				node.scrollIntoView({ block: "start", behavior: "instant" }),
+			);
+		}
 	}, []);
 
 	if (isLoading) {
