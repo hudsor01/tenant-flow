@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v10.0
 milestone_name: Claims Integrity + Canonical Feature Expansion
 status: executing
-last_updated: "2026-12-14T22:21:43.400Z"
-last_activity: 2026-12-14 -- Phase 66.5 execution started
-stopped_at: "Phase 66.5 plans 01-23 done. Plan 24 Task 1 (blocking): owner go-ahead to write QA records to production for the Chrome check."
+last_updated: "2026-12-18T18:00:00.000Z"
+last_activity: 2026-12-18 -- Phase 66.5 plan 24 done (PR #1171 review loop closed; merge on green CI)
+stopped_at: "Phase 66.5 plans 01-24 done: PR #1171 green, gate waived by the owner after review cycle 6 (2026-12-18); it merges on green CI. Plan 25 next: owner OK on 20261218000000_rent_late_overflow_guard SQL, apply it first, then the Edge deploys, drain secret, app_config and the D-32 scheduling migration."
 progress:
   total_phases: 22
   completed_phases: 12
   total_plans: 172
-  completed_plans: 146
+  completed_plans: 147
   percent: 85
 ---
 
