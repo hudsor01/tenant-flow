@@ -14,7 +14,9 @@
  * cross-section overlap this phase exists to remove.
  */
 
+import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
+import { ReportHubTile } from "../report-hub-tile";
 import {
 	hasGrowthBadge,
 	REPORTS_HUB_ENTRIES,
@@ -23,9 +25,17 @@ import {
 
 const DELETED_HUB_ANALYTICS_HREF = "/reports/analytics";
 
+// 66.5 D-07/S4: the rent roll is a first-level page at /rent-roll (a daily
+// task, in the sidebar's core items), listed in the hub for owners who look
+// under Reports. It is the only hub entry outside /reports/, pinned by
+// equality so a second stray href cannot ride in on this exemption.
+const ENTRIES_OUTSIDE_REPORTS: ReadonlyArray<readonly [string, string]> = [
+	["rent-roll", "/rent-roll"],
+];
+
 describe("reports hub directory", () => {
-	it("holds exactly 7 entries", () => {
-		expect(REPORTS_HUB_ENTRIES).toHaveLength(7);
+	it("holds exactly 8 entries", () => {
+		expect(REPORTS_HUB_ENTRIES).toHaveLength(8);
 	});
 
 	it("holds exactly 2 groups, ordered statements then exports", () => {
@@ -35,22 +45,50 @@ describe("reports hub directory", () => {
 		]);
 	});
 
-	it("puts exactly 5 entries in statements and 2 in exports", () => {
+	it("puts exactly 6 entries in statements and 2 in exports", () => {
 		const statements = REPORTS_HUB_ENTRIES.filter(
 			(entry) => entry.group === "statements",
 		);
 		const exports = REPORTS_HUB_ENTRIES.filter(
 			(entry) => entry.group === "exports",
 		);
-		expect(statements).toHaveLength(5);
+		expect(statements).toHaveLength(6);
 		expect(exports).toHaveLength(2);
 	});
 
-	it("gives every entry an href under /reports/", () => {
+	it("gives every entry an href under /reports/, except the rent roll", () => {
 		const strays = REPORTS_HUB_ENTRIES.filter(
 			(entry) => !entry.href.startsWith("/reports/"),
-		).map((entry) => `${entry.id} -> ${entry.href}`);
-		expect(strays).toEqual([]);
+		).map((entry) => [entry.id, entry.href] as const);
+		expect(strays).toEqual(ENTRIES_OUTSIDE_REPORTS);
+	});
+
+	// 66.5 S4, UI-14, D-09: Rent Roll sits in Statements right after Balance
+	// Sheet, ungated (its exports are client-side, no edge call), so the tile
+	// carries no Growth badge and links straight to the page.
+	it("lists Rent Roll in statements right after Balance Sheet, ungated", () => {
+		const ids = REPORTS_HUB_ENTRIES.map((entry) => entry.id);
+		expect(ids.indexOf("rent-roll")).toBe(ids.indexOf("balance-sheet") + 1);
+		const entry = REPORTS_HUB_ENTRIES.find((e) => e.id === "rent-roll");
+		expect(entry).toMatchObject({
+			group: "statements",
+			title: "Rent Roll",
+			href: "/rent-roll",
+			description:
+				"Who owes what for each unit, month by month, from your rent ledger.",
+			gatedReportType: null,
+		});
+		expect(entry?.icon.displayName).toBe("TableProperties");
+	});
+
+	it("renders the Rent Roll tile as a link to /rent-roll with no Growth badge", () => {
+		const entry = REPORTS_HUB_ENTRIES.find((e) => e.id === "rent-roll");
+		if (!entry) throw new Error("no rent-roll entry");
+		render(<ReportHubTile entry={entry} />);
+
+		const link = screen.getByRole("link", { name: /^Rent Roll/ });
+		expect(link).toHaveAttribute("href", "/rent-roll");
+		expect(screen.queryByText("Growth")).not.toBeInTheDocument();
 	});
 
 	it("points no entry at the index, the deleted analytics route, or /analytics", () => {

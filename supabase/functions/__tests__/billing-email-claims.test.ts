@@ -77,7 +77,7 @@ describe("the failed-payment email", () => {
 			"<p>Your TenantFlow subscription payment failed. Update your payment method to keep access.</p>",
 		);
 		expect(html).toContain(
-			"<p>We'll retry the payment. Until it goes through, Growth and Max plans can't send new e-signature requests, export the Year-End, Tax Documents or Financial Analytics reports, or send renewal reminder emails.</p>",
+			"<p>We'll retry the payment. Until it goes through, Growth and Max plans can't send new e-signature requests, export the Year-End, Tax Documents or Financial Analytics reports, send renewal reminder or late rent alert emails, or email late rent notices to tenants.</p>",
 		);
 		expect(html).toContain(
 			"<p>If every retry fails, your subscription is canceled, and every page except Settings closes until you choose a plan again.</p>",
@@ -98,14 +98,15 @@ describe("the failed-payment email", () => {
 
 	it("names only what the gates stop while past due", () => {
 		const gate = readRepoSource("../_shared/tier-gate.ts");
-		const reminders = readRepoSource("../send-lease-reminders/index.ts");
+		// Renewal reminder emails pass the shared owner email gate (66.5-03).
+		const reminders = readRepoSource("../_shared/owner-email-gate-decision.ts");
 		const esign = readRepoSource("../lease-signature/index.ts");
 		// Both gates admit active and trialing only, so past_due is refused.
 		expect(setMembers(gate, "ACTIVE_SUB_STATUSES")).toEqual([
 			'"active"',
 			'"trialing"',
 		]);
-		expect(setMembers(reminders, "ACTIVE_SUB_STATUSES")).toEqual([
+		expect(setMembers(reminders, "EMAIL_ACTIVE_SUB_STATUSES")).toEqual([
 			'"active"',
 			'"trialing"',
 		]);
@@ -136,6 +137,17 @@ describe("the failed-payment email", () => {
 			),
 		).toContain('ownerPageMetadata("Financial Analytics")');
 		for (const name of Object.values(names)) expect(html).toContain(name);
+		// Late rent alert emails pass the same owner email gate, and emailing
+		// a notice to a tenant passes the tier gate (66.5): both stop while
+		// past due, so the email names both.
+		expect(readRepoSource("../send-rent-late-alerts/index.ts")).toMatch(
+			/ownerEmailDecision\(supabase, owner, "rent_late"\)/,
+		);
+		expect(readRepoSource("../send-tenant-notice/index.ts")).toMatch(
+			/checkTierEntitlement\(req, supabase, user\.id, \{\s*feature: "tenant_notice",/,
+		);
+		expect(html).toContain("late rent alert emails");
+		expect(html).toContain("email late rent notices to tenants");
 	});
 });
 
@@ -249,7 +261,7 @@ describe("the terms' Failed Payments passage", () => {
 
 	it("says what the email says: retried, the paid features paused at once, canceled if every attempt fails", () => {
 		expect(terms).toContain(
-			"<strong>Failed Payments:</strong> If a payment fails, we will attempt to collect payment again. Until it is collected, the Growth and Max plans' e-signature requests, Year-End, Tax Documents and Financial Analytics report exports, and lease renewal reminder emails are paused. If every attempt fails, your subscription is canceled, and the Service, other than your account settings, is unavailable until you subscribe again",
+			"<strong>Failed Payments:</strong> If a payment fails, we will attempt to collect payment again. Until it is collected, the Growth and Max plans' e-signature requests, Year-End, Tax Documents and Financial Analytics report exports, lease renewal reminder and late rent alert emails, and emailing late rent notices to tenants are paused. If every attempt fails, your subscription is canceled, and the Service, other than your account settings, is unavailable until you subscribe again",
 		);
 		expect(terms).not.toMatch(/continued payment failure/i);
 	});

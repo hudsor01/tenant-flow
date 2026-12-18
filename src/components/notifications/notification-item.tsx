@@ -5,6 +5,7 @@ import {
 	AlertTriangle,
 	Bell,
 	CalendarClock,
+	CalendarX,
 	ChevronRight,
 	FileCheck,
 	FileSignature,
@@ -37,11 +38,18 @@ const TYPE_VISUALS: Record<string, TypeVisual> = {
 	// Phase 66 (D-17). `Inbox` is the same glyph the sidebar Applications entry
 	// uses, so the notification and its destination read as one feature. This is
 	// POLISH, not correctness: without the entry the row still renders via
-	// FALLBACK_VISUAL's neutral Bell. The correctness half lives in plan 66-01 —
-	// the live notifications_notification_type_check has no application value, so
-	// create_notification raises 23514 and aborts the applicant's whole
-	// submission transaction until that CHECK is extended.
+	// FALLBACK_VISUAL's neutral Bell. The correctness half was plan 66-01, which
+	// added application_received to notifications_notification_type_check (a
+	// type missing from that CHECK makes create_notification raise 23514 and
+	// abort the write that fired it).
 	application_received: { Icon: Inbox, chip: "icon-bg-primary" },
+	// Phase 66.5 (UI-23). Late rent is a tenant state, so CalendarX on the
+	// destructive chip (the ledger's late badge colours), not AlertTriangle,
+	// which means a system failure (lease_finalize_failed).
+	rent_late: {
+		Icon: CalendarX,
+		chip: "bg-destructive/10 text-destructive-text",
+	},
 };
 
 // Neutral fallback for any future / unmapped notification_type (required by

@@ -17,6 +17,8 @@
  *   bun scripts/assert-migration-replay.ts subscription-write-guard   # JSON on stdin
  *   bun scripts/assert-migration-replay.ts local-day-and-trim   # JSON on stdin
  *   bun scripts/assert-migration-replay.ts expenses   # JSON on stdin
+ *   bun scripts/assert-migration-replay.ts rent-roll   # JSON on stdin
+ *   bun scripts/assert-migration-replay.ts rent-late-alerts   # JSON on stdin
  *
  * Exit 0 on success, 1 on a failed assertion (with a GitHub `::error::`
  * annotation), 2 on misuse.
@@ -36,6 +38,8 @@ import {
 	assertNoMigrationReachedTheNetwork,
 	assertOwnerFiguresComputed,
 	assertPropertyPerformanceRentReceived,
+	assertRentLateAlerts,
+	assertRentRoll,
 	assertSeededCast,
 	assertSubscriptionWriteGuard,
 } from "./migration-replay-assertions";
@@ -50,7 +54,9 @@ const USAGE = `usage:
   bun scripts/assert-migration-replay.ts blog-banlist   # JSON on stdin
   bun scripts/assert-migration-replay.ts subscription-write-guard   # JSON on stdin
   bun scripts/assert-migration-replay.ts local-day-and-trim   # JSON on stdin
-  bun scripts/assert-migration-replay.ts expenses   # JSON on stdin`;
+  bun scripts/assert-migration-replay.ts expenses   # JSON on stdin
+  bun scripts/assert-migration-replay.ts rent-roll   # JSON on stdin
+  bun scripts/assert-migration-replay.ts rent-late-alerts   # JSON on stdin`;
 
 function finish(result: AssertionResult): never {
 	if (!result.ok) {
@@ -123,5 +129,11 @@ if (subcommand === "local-day-and-trim") {
 }
 if (subcommand === "expenses") {
 	finish(assertExpenses(readFileSync(0, "utf8")));
+}
+if (subcommand === "rent-roll") {
+	finish(assertRentRoll(readFileSync(0, "utf8")));
+}
+if (subcommand === "rent-late-alerts") {
+	finish(assertRentLateAlerts(readFileSync(0, "utf8")));
 }
 misuse(`unknown subcommand ${JSON.stringify(subcommand ?? "")}`);

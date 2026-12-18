@@ -34,6 +34,25 @@ describe("ScrollRegion", () => {
 		expect(screen.getByTestId("box")).toHaveAttribute("tabindex", "0");
 	});
 
+	it("hands a caller's ref the same node", () => {
+		size(640, 320);
+		const objectRef = { current: null as HTMLDivElement | null };
+		const callbackRef = vi.fn();
+		const { rerender } = render(
+			<ScrollRegion ref={objectRef} data-testid="box">
+				wide
+			</ScrollRegion>,
+		);
+		expect(objectRef.current).toBe(screen.getByTestId("box"));
+		rerender(
+			<ScrollRegion ref={callbackRef} data-testid="box">
+				wide
+			</ScrollRegion>,
+		);
+		expect(callbackRef).toHaveBeenCalledWith(screen.getByTestId("box"));
+		expect(screen.getByTestId("box")).toHaveAttribute("tabindex", "0");
+	});
+
 	it("is no tab stop while its content fits", () => {
 		size(320, 320);
 		render(<ScrollRegion data-testid="box">fits</ScrollRegion>);

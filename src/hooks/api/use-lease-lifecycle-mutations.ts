@@ -1,6 +1,7 @@
 /**
  * Lease Lifecycle Mutation Hooks
- * Terminate and renew lease operations.
+ * Terminate and renew lease operations. Both change a lease's status and
+ * dates, so both invalidate the monthly rent roll (`rentRollKeys.all`).
  *
  * Split from use-lease-mutations.ts for the 300-line file size rule.
  * Core CRUD mutations remain in use-lease-mutations.ts.
@@ -15,6 +16,7 @@ import type { Lease } from "#types/core";
 import { leaseQueries } from "./query-keys/lease-keys";
 import { leaseMutations } from "./query-keys/lease-mutation-options";
 import { ownerDashboardKeys } from "./query-keys/owner-dashboard-keys";
+import { rentRollKeys } from "./query-keys/rent-roll-keys";
 import { tenantQueries } from "./query-keys/tenant-keys";
 import { unitQueries } from "./query-keys/unit-keys";
 
@@ -38,6 +40,7 @@ export function useTerminateLeaseMutation() {
 				tenantQueries.lists(),
 				unitQueries.all(),
 				ownerDashboardKeys.all,
+				rentRollKeys.all,
 			],
 			successMessage: "Lease terminated successfully",
 			errorContext: "Terminate lease",
@@ -69,6 +72,7 @@ export function useRenewLeaseMutation() {
 				tenantQueries.lists(),
 				unitQueries.all(),
 				ownerDashboardKeys.all,
+				rentRollKeys.all,
 			],
 			successMessage: "Lease renewed successfully",
 			errorContext: "Renew lease",

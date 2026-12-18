@@ -64,10 +64,6 @@ const DEFERRED: Record<string, readonly [hits: number, blob: string]> = {
 		1,
 		"1b436ec887f6dc09f2ac34555988092dfd922189",
 	],
-	"src/app/(owner)/reports/report-hub-tile.tsx": [
-		1,
-		"74de3ec2156c1275f875684e57cb3000bca0d05e",
-	],
 	"src/app/auth/confirm-email/loading.tsx": [
 		1,
 		"0b2dbc8d536722f4b448b00f7eae79a2e2d7d2a3",
@@ -79,10 +75,6 @@ const DEFERRED: Record<string, readonly [hits: number, blob: string]> = {
 	"src/components/admin/funnel-chart.tsx": [
 		1,
 		"ce62d176c6450b577c36f6d52e8edac7203283e8",
-	],
-	"src/components/admin/gate-conversion-table.tsx": [
-		1,
-		"5b5e8a8b111d06fcbb5e168f2f96dd50cdb661ef",
 	],
 	"src/components/error-boundary/error-fallback.tsx": [
 		1,

@@ -16,6 +16,7 @@ import { documentSearchQueries } from "./query-keys/document-search-keys";
 import { leaseQueries } from "./query-keys/lease-keys";
 import { leaseMutations } from "./query-keys/lease-mutation-options";
 import { ownerDashboardKeys } from "./query-keys/owner-dashboard-keys";
+import { rentRollKeys } from "./query-keys/rent-roll-keys";
 import { PaywallError } from "./query-keys/report-keys";
 import { unitQueries } from "./query-keys/unit-keys";
 import { usageQueries } from "./query-keys/usage-keys";
@@ -125,6 +126,8 @@ export function useSignLeaseAsOwnerMutation() {
 			// Owner-signing can complete signing and ACTIVATE the lease, which
 			// occupies the unit — refresh the units views (incl. by-property).
 			queryClient.invalidateQueries({ queryKey: unitQueries.all() });
+			// An activated lease joins the monthly rent roll.
+			queryClient.invalidateQueries({ queryKey: rentRollKeys.all });
 			// Also refreshes the dashboard. The response does not say whether this
 			// was the second signature; when it was, finalize has already filed the
 			// signed copy.

@@ -29,6 +29,15 @@
  * measured row grows to its cells, so padding is safe there). Each fixed
  * row's height, less the divider, must also hold the 44px touch floor
  * (Button's `min-h-11`), the tallest thing a cell renders.
+ *
+ * ONE DIVIDER BETWEEN ROWS (66.5-24). The body's `divide-y` gives every row
+ * but the last a 1px bottom border, and the rows sit flush. The rent roll's
+ * subtotal row also carried `border-t`, so Chrome measured a 2px rule above
+ * every subtotal where every other line is 1px. For each fixed table, every
+ * ordered pair of its row kinds is stacked in its real body, and the upper
+ * row's bottom border plus the lower row's top border, read off the same
+ * compiled cascade (`var()` and `calc()` evaluated), must be the divider's
+ * 1px at every width.
  */
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
@@ -36,6 +45,8 @@ import type { AtRule, ChildNode, Container, Root, Rule } from "postcss";
 import { describe, expect, it } from "vitest";
 import { EXPENSE_COLUMN_CLASS } from "#components/expenses/expenses-table-row";
 import { PROPERTY_COLUMN_CLASS } from "#components/properties/property-table-types";
+import { RENT_ROLL_ITEM_HEIGHT } from "#components/rent-roll/rent-roll-items";
+import { RENT_ROLL_COLUMN_CLASS } from "#components/rent-roll/rent-roll-table-row";
 import { VIRTUAL_ROW_CLASS } from "#components/shared/virtualized-table-row";
 import { TENANT_COLUMN_CLASS } from "#components/tenants/tenant-table-helpers";
 import { compileCandidates, parseCss } from "#test/utils/tailwind-engine";
@@ -58,6 +69,8 @@ const FIXED_ROWS: Record<string, string> = {
 		"src/components/expenses/expenses-table.tsx",
 	"src/components/properties/property-table-row.tsx":
 		"src/components/properties/property-table.tsx",
+	"src/components/rent-roll/rent-roll-table-row.tsx":
+		"src/components/rent-roll/rent-roll-table.tsx",
 	"src/components/tenants/tenant-table-row.tsx":
 		"src/components/tenants/tenant-table.tsx",
 };
@@ -66,8 +79,16 @@ const FIXED_ROWS: Record<string, string> = {
 const COLUMN_CONSTANTS: Record<string, Readonly<Record<string, string>>> = {
 	EXPENSE_COLUMN_CLASS,
 	PROPERTY_COLUMN_CLASS,
+	RENT_ROLL_COLUMN_CLASS,
 	TENANT_COLUMN_CLASS,
 };
+
+/**
+ * The rent roll sizes its rows by kind (66.5 UI-04: property header 44px,
+ * lease or vacant 64px, subtotal 56px) rather than with one estimateSize; its
+ * touch-floor check reads the kind that holds the button.
+ */
+const SIZED_BY_KIND = "src/components/rent-roll/rent-roll-table-row.tsx";
 
 // ---------------------------------------------------------------- source scan
 
@@ -102,26 +123,40 @@ function attributeValue(source: string, start: number): string {
 	throw new Error(`unbalanced attribute value at ${start}`);
 }
 
-/** Every `<td>`'s className expression in a module's source. */
-function cellClassNames(source: string): string[] {
+/** Every `<tag>`'s className expression in a module's source. */
+function tagClassNames(source: string, tag: "td" | "tr" | "tbody"): string[] {
 	const out: string[] = [];
-	for (const match of source.matchAll(/<td\b/g)) {
+	for (const match of source.matchAll(new RegExp(`<${tag}\\b`, "g"))) {
 		const from = match.index ?? 0;
 		const attr = source.indexOf("className=", from);
 		const tagEnd = source.indexOf(">", from);
 		if (attr === -1 || attr > tagEnd) {
-			throw new Error(`a <td> without a className at ${from}`);
+			throw new Error(`a <${tag}> without a className at ${from}`);
 		}
 		out.push(attributeValue(source, attr + "className=".length));
 	}
 	return out;
 }
 
-/** The classes a className expression applies: its literals and constants. */
+/** The shared class constants a row's className may name. */
+const SHARED_CLASSES: Record<string, string> = { VIRTUAL_ROW_CLASS };
+
+/**
+ * The classes a className expression applies: its literals and constants. A
+ * conditional class (`isSelected && "..."`) is read as applied.
+ */
 function expressionClasses(expression: string): string[] {
 	const literals = [
 		...expression.matchAll(/"([^"]*)"|'([^']*)'|`([^`]*)`/g),
 	].map((m) => m[1] ?? m[2] ?? m[3] ?? "");
+	const shared = [...expression.matchAll(/\b([A-Z][A-Z0-9_]*_CLASS)\b(?!\.)/g)]
+		.map((m) => m[1] ?? "")
+		.filter((name) => !name.endsWith("_COLUMN_CLASS"))
+		.map((name) => {
+			const value = SHARED_CLASSES[name];
+			if (value === undefined) throw new Error(`unresolved class ${name}`);
+			return value;
+		});
 	const constants = [
 		...expression.matchAll(/\b([A-Z][A-Z0-9_]*_COLUMN_CLASS)\.(\w+)/g),
 	].map((m) => {
@@ -132,7 +167,7 @@ function expressionClasses(expression: string): string[] {
 		}
 		return value;
 	});
-	return [...literals, ...constants]
+	return [...literals, ...shared, ...constants]
 		.join(" ")
 		.split(/\s+/)
 		.filter((token) => token !== "");
@@ -326,11 +361,11 @@ interface Winner {
 	value: string;
 }
 
-/** The block-axis longhands a padding declaration writes. */
-function blockLonghands(
-	prop: string,
-	value: string,
-): Array<["top" | "bottom", string]> {
+/** The keys one declaration writes: a shorthand writes several. */
+type Expand = (prop: string, value: string) => Array<[string, string]>;
+
+/** The block-axis padding longhands a padding declaration writes. */
+const paddingSides: Expand = (prop, value) => {
 	const parts = splitTopLevel(value, /\s/);
 	switch (prop) {
 		case "padding": {
@@ -356,6 +391,156 @@ function blockLonghands(
 		default:
 			return [];
 	}
+};
+
+/** The width part of a border shorthand (`0 solid`, `1px solid red`). */
+function borderShorthandWidth(value: string): string {
+	return (
+		splitTopLevel(value, /\s/).find((part) =>
+			/^(-?[\d.]+(px|rem)?|calc\(.*\)|thin|medium|thick)$/.test(part),
+		) ?? "medium"
+	);
+}
+
+/**
+ * The top and bottom border widths a declaration writes, and the custom
+ * properties it sets (the `divide-y` widths are `calc()`s of one). Every
+ * border here is solid: preflight gives every element `border: 0 solid` and
+ * each border utility the `--tw-border-style` it defaults to.
+ */
+const borderSides: Expand = (prop, value) => {
+	if (prop.startsWith("--")) return [[prop, value]];
+	const parts = splitTopLevel(value, /\s/);
+	switch (prop) {
+		case "border":
+		case "border-block":
+			return [
+				["top", borderShorthandWidth(value)],
+				["bottom", borderShorthandWidth(value)],
+			];
+		case "border-top":
+		case "border-block-start":
+			return [["top", borderShorthandWidth(value)]];
+		case "border-bottom":
+		case "border-block-end":
+			return [["bottom", borderShorthandWidth(value)]];
+		case "border-width": {
+			const top = parts[0] ?? "";
+			return [
+				["top", top],
+				["bottom", parts[2] ?? top],
+			];
+		}
+		case "border-block-width": {
+			const start = parts[0] ?? "";
+			return [
+				["top", start],
+				["bottom", parts[1] ?? start],
+			];
+		}
+		case "border-top-width":
+		case "border-block-start-width":
+			return [["top", value]];
+		case "border-bottom-width":
+		case "border-block-end-width":
+			return [["bottom", value]];
+		default:
+			return [];
+	}
+};
+
+/**
+ * A compiled sheet's layer ranking: a layer ranks by its first appearance,
+ * block or statement (the compiled sheet declares properties, theme, base,
+ * components, utilities, in that order); unlayered rules outrank every layer.
+ */
+function layerRanker(root: Root): (layer: string | null) => number {
+	const layerOrder: string[] = [];
+	root.each((node) => {
+		if (node.type === "atrule" && (node as AtRule).name === "layer") {
+			for (const name of splitTopLevel((node as AtRule).params, /,/)) {
+				if (!layerOrder.includes(name)) layerOrder.push(name);
+			}
+		}
+	});
+	if (!layerOrder.includes("base") || !layerOrder.includes("utilities")) {
+		throw new Error(`unread layer order: ${layerOrder.join(", ")}`);
+	}
+	return (layer) =>
+		layer === null
+			? layerOrder.length
+			: layerOrder.indexOf(layer.split(".")[0] ?? "");
+}
+
+/**
+ * The value of each key `expand` reads off the declarations that win the
+ * compiled cascade for `element` at `width`: layer, then specificity, then
+ * source order, with the media conditions read at that width.
+ */
+function cascadeAt(
+	root: Root,
+	element: Element,
+	width: number,
+	expand: Expand,
+): Record<string, string> {
+	const layerRank = layerRanker(root);
+	const winners: Record<string, Winner> = {};
+	let order = 0;
+	const visit = (container: Container, layer: string | null) => {
+		container.each((node: ChildNode) => {
+			order += 1;
+			if (node.type === "atrule") {
+				const at = node as AtRule;
+				if (at.name === "layer" && at.nodes) {
+					visit(at, layer === null ? at.params : `${layer}.${at.params}`);
+				} else if (at.name === "media") {
+					if (holds(at.params, width)) visit(at, layer);
+				} else if (at.name === "supports" && at.nodes) {
+					visit(at, layer);
+				}
+				return;
+			}
+			if (node.type !== "rule") return;
+			const rule = node as Rule;
+			const matched = splitTopLevel(rule.selector, /,/).filter((part) => {
+				try {
+					return element.matches(part);
+				} catch {
+					return false;
+				}
+			});
+			if (matched.length === 0) return;
+			const spec = matched.map(specificity).sort(compareSpecificity).at(-1) ?? [
+				0, 0, 0,
+			];
+			const rank = layerRank(layer);
+			rule.walkDecls((decl) => {
+				for (const [key, value] of expand(decl.prop, decl.value)) {
+					const current = winners[key];
+					const candidate: Winner = {
+						layer: rank,
+						specificity: spec,
+						order,
+						value,
+					};
+					const bySpecificity = current
+						? compareSpecificity(candidate.specificity, current.specificity)
+						: 0;
+					const beats =
+						!current ||
+						candidate.layer > current.layer ||
+						(candidate.layer === current.layer &&
+							(bySpecificity > 0 ||
+								(bySpecificity === 0 && candidate.order >= current.order)));
+					if (beats) winners[key] = candidate;
+				}
+			});
+		});
+	};
+	visit(root, null);
+	return Object.fromEntries(
+		Object.entries(winners).map(([key, winner]) => [key, winner.value]),
+	);
 }
 
 /** A body cell of a fixed virtual row, carrying `classes`. */
@@ -386,98 +571,181 @@ async function cellBlockPadding(
 	const root = parseCss(await compileCandidates(classes));
 	const cell = fixedRowCell(classes);
 	const spacing = spacingPx(root);
-
-	// A layer ranks by its first appearance, block or statement (the compiled
-	// sheet declares properties, theme, base, components, utilities, in that
-	// order); unlayered rules outrank every layer.
-	const layerOrder: string[] = [];
-	root.each((node) => {
-		if (node.type === "atrule" && (node as AtRule).name === "layer") {
-			for (const name of splitTopLevel((node as AtRule).params, /,/)) {
-				if (!layerOrder.includes(name)) layerOrder.push(name);
-			}
-		}
-	});
-	if (!layerOrder.includes("base") || !layerOrder.includes("utilities")) {
-		throw new Error(`unread layer order: ${layerOrder.join(", ")}`);
-	}
-	const layerRank = (name: string | null) =>
-		name === null ? layerOrder.length : layerOrder.indexOf(name);
-
 	return WIDTHS.map((width) => {
-		const winners: Partial<Record<"top" | "bottom", Winner>> = {};
-		let order = 0;
-		const visit = (container: Container, layer: string | null) => {
-			container.each((node: ChildNode) => {
-				order += 1;
-				if (node.type === "atrule") {
-					const at = node as AtRule;
-					if (at.name === "layer" && at.nodes) {
-						visit(at, layer === null ? at.params : `${layer}.${at.params}`);
-					} else if (at.name === "media") {
-						if (holds(at.params, width)) visit(at, layer);
-					} else if (at.name === "supports" && at.nodes) {
-						visit(at, layer);
-					}
-					return;
-				}
-				if (node.type !== "rule") return;
-				const rule = node as Rule;
-				const matched = splitTopLevel(rule.selector, /,/).filter((part) => {
-					try {
-						return cell.matches(part);
-					} catch {
-						return false;
-					}
-				});
-				if (matched.length === 0) return;
-				const spec = matched
-					.map(specificity)
-					.sort(compareSpecificity)
-					.at(-1) ?? [0, 0, 0];
-				const rank = layerRank(
-					layer === null ? null : (layer.split(".")[0] ?? null),
-				);
-				rule.walkDecls((decl) => {
-					for (const [side, value] of blockLonghands(decl.prop, decl.value)) {
-						const current = winners[side];
-						const candidate: Winner = {
-							layer: rank,
-							specificity: spec,
-							order,
-							value,
-						};
-						const beats =
-							!current ||
-							candidate.layer > current.layer ||
-							(candidate.layer === current.layer &&
-								(compareSpecificity(
-									candidate.specificity,
-									current.specificity,
-								) > 0 ||
-									(compareSpecificity(
-										candidate.specificity,
-										current.specificity,
-									) === 0 &&
-										candidate.order >= current.order)));
-						if (beats) winners[side] = candidate;
-					}
-				});
-			});
-		};
-		visit(root, null);
+		const won = cascadeAt(root, cell, width, paddingSides);
 		return {
 			width,
-			top: winners.top ? lengthPx(winners.top.value, spacing) : 0,
-			bottom: winners.bottom ? lengthPx(winners.bottom.value, spacing) : 0,
+			top: won.top === undefined ? 0 : lengthPx(won.top, spacing),
+			bottom: won.bottom === undefined ? 0 : lengthPx(won.bottom, spacing),
 		};
 	});
+}
+
+/** The initial value of each registered (`@property`) custom property. */
+function registeredInitials(root: Root): Record<string, string> {
+	const out: Record<string, string> = {};
+	root.walkAtRules("property", (at) => {
+		at.walkDecls("initial-value", (decl) => {
+			out[at.params.trim()] = decl.value;
+		});
+	});
+	return out;
+}
+
+/** `value` with every `var()` replaced, innermost first. */
+function substituteVars(value: string, vars: Record<string, string>): string {
+	let text = value;
+	for (let pass = 0; pass < 16; pass += 1) {
+		const next = text.replace(
+			/var\((--[\w-]+)(?:,\s*([^()]*))?\)/g,
+			(_match, name: string, fallback: string | undefined) => {
+				const resolved = vars[name] ?? fallback;
+				if (resolved === undefined) {
+					throw new Error(`unset ${name} in ${value}`);
+				}
+				return resolved;
+			},
+		);
+		if (next === text) return text;
+		text = next;
+	}
+	throw new Error(`unresolvable var() chain in ${value}`);
+}
+
+const BORDER_KEYWORD_PX: Record<string, string> = {
+	thin: "1px",
+	medium: "3px",
+	thick: "5px",
+};
+
+/**
+ * A border width in px: its `var()`s substituted, then its `calc()`
+ * arithmetic (`calc(1px * calc(1 - 0))`) evaluated.
+ */
+function borderWidthPx(value: string, vars: Record<string, string>): number {
+	const expression = substituteVars(value, vars)
+		.replace(
+			/\b(thin|medium|thick)\b/g,
+			(word) => BORDER_KEYWORD_PX[word] ?? word,
+		)
+		.replace(/calc\(/g, "(");
+	const tokens =
+		expression.match(/-?[\d.]+(?:px|rem)?|[()*/+]|-(?![\d.])|\S+/g) ?? [];
+	let i = 0;
+	const primary = (): number => {
+		const token = tokens[i];
+		i += 1;
+		if (token === "(") {
+			const inner = sum();
+			if (tokens[i] !== ")") throw new Error(`unbalanced: ${value}`);
+			i += 1;
+			return inner;
+		}
+		const number = token ? /^(-?[\d.]+)(px|rem)?$/.exec(token) : null;
+		if (!number) throw new Error(`unread token ${token} in ${value}`);
+		return Number(number[1]) * (number[2] === "rem" ? ROOT_FONT_PX : 1);
+	};
+	const product = (): number => {
+		let result = primary();
+		while (tokens[i] === "*" || tokens[i] === "/") {
+			const op = tokens[i];
+			i += 1;
+			const right = primary();
+			result = op === "*" ? result * right : result / right;
+		}
+		return result;
+	};
+	const sum = (): number => {
+		let result = product();
+		while (tokens[i] === "+" || tokens[i] === "-") {
+			const op = tokens[i];
+			i += 1;
+			const right = product();
+			result = op === "+" ? result + right : result - right;
+		}
+		return result;
+	};
+	const result = sum();
+	if (i !== tokens.length) throw new Error(`unread tail in ${value}`);
+	return result;
+}
+
+/** Two adjacent rows of a fixed virtual table's body: `upper` is not its last child. */
+function adjacentRows(
+	bodyClasses: readonly string[],
+	upperClasses: readonly string[],
+	lowerClasses: readonly string[],
+): [HTMLTableRowElement, HTMLTableRowElement] {
+	document.body.replaceChildren();
+	const table = document.createElement("table");
+	table.className = "grid w-full";
+	const body = document.createElement("tbody");
+	body.className = bodyClasses.join(" ");
+	const upper = document.createElement("tr");
+	upper.className = upperClasses.join(" ");
+	const lower = document.createElement("tr");
+	lower.className = lowerClasses.join(" ");
+	body.append(upper, lower);
+	table.append(body);
+	document.body.append(table);
+	return [upper, lower];
+}
+
+interface RowLine {
+	upper: number;
+	lower: number;
+	width: number;
+	px: number;
+}
+
+/**
+ * The px of border between each ordered pair of `rows` placed one above the
+ * other in a body carrying `bodyClasses`, at each width: the upper row's
+ * bottom border plus the lower row's top border, as the compiled cascade
+ * resolves them.
+ */
+async function linesBetweenRows(
+	bodyClasses: readonly string[],
+	rows: ReadonlyArray<readonly string[]>,
+): Promise<RowLine[]> {
+	const root = parseCss(
+		await compileCandidates([...bodyClasses, ...rows.flat()]),
+	);
+	const initials = registeredInitials(root);
+	const side = (element: Element, width: number, key: "top" | "bottom") => {
+		const won = cascadeAt(root, element, width, borderSides);
+		const value = won[key];
+		if (value === undefined) return 0;
+		const own = Object.fromEntries(
+			Object.entries(won).filter(([name]) => name.startsWith("--")),
+		);
+		return borderWidthPx(value, { ...initials, ...own });
+	};
+	const lines: RowLine[] = [];
+	rows.forEach((upperClasses, upper) => {
+		rows.forEach((lowerClasses, lower) => {
+			const [above, below] = adjacentRows(
+				bodyClasses,
+				upperClasses,
+				lowerClasses,
+			);
+			for (const width of WIDTHS) {
+				lines.push({
+					upper,
+					lower,
+					width,
+					px: side(above, width, "bottom") + side(below, width, "top"),
+				});
+			}
+		});
+	});
+	return lines;
 }
 
 const ZERO_EVERYWHERE = WIDTHS.map((width) => ({ width, top: 0, bottom: 0 }));
 
 describe("fixed-height virtual rows", () => {
-	it("are the three known tables (so the scan below reads something)", () => {
+	it("are the four known tables (so the scan below reads something)", () => {
 		expect(fixedRowModules).toEqual(Object.keys(FIXED_ROWS).sort());
 	});
 
@@ -511,8 +779,9 @@ describe("fixed-height virtual rows", () => {
 	it.each(Object.keys(FIXED_ROWS))(
 		"%s: every cell computes zero block padding at every width",
 		async (file) => {
-			const expressions = cellClassNames(
+			const expressions = tagClassNames(
 				readFileSync(join(ROOT, file), "utf8"),
+				"td",
 			);
 			expect(expressions.length).toBeGreaterThan(0);
 			for (const expression of expressions) {
@@ -526,7 +795,7 @@ describe("fixed-height virtual rows", () => {
 		ENGINE_TIMEOUT_MS,
 	);
 
-	it.each(Object.entries(FIXED_ROWS))(
+	it.each(Object.entries(FIXED_ROWS).filter(([row]) => row !== SIZED_BY_KIND))(
 		"%s: the row holds the 44px touch floor",
 		(_row, table) => {
 			const source = readFileSync(join(ROOT, table), "utf8");
@@ -535,5 +804,79 @@ describe("fixed-height virtual rows", () => {
 			const height = Number(sizes[0]?.[1]);
 			expect(height - DIVIDER_PX).toBeGreaterThanOrEqual(TOUCH_FLOOR_PX);
 		},
+	);
+
+	it(`${SIZED_BY_KIND}: the lease row, the one kind with a button, holds the 44px touch floor`, () => {
+		const table = readFileSync(
+			join(ROOT, FIXED_ROWS[SIZED_BY_KIND] ?? ""),
+			"utf8",
+		);
+		expect(table).toMatch(
+			/estimateSize:\s*\(index\)\s*=>\s*RENT_ROLL_ITEM_HEIGHT\[/,
+		);
+		const row = readFileSync(join(ROOT, SIZED_BY_KIND), "utf8");
+		const leaseRow = row.slice(
+			row.indexOf("function LeaseRow("),
+			row.indexOf("function VacantRow("),
+		);
+		expect(leaseRow.length).toBeGreaterThan(0);
+		expect(row.match(/<(IconButton|Button)\b/g)).toHaveLength(1);
+		expect(leaseRow).toMatch(/<IconButton\b/);
+		expect(RENT_ROLL_ITEM_HEIGHT.lease - DIVIDER_PX).toBeGreaterThanOrEqual(
+			TOUCH_FLOOR_PX,
+		);
+	});
+});
+
+describe("fixed-height virtual rows: one divider between rows (66.5-24)", () => {
+	const PLAIN = VIRTUAL_ROW_CLASS.split(" ");
+	const BODY = ["relative", "grid", "divide-y", "divide-border"];
+
+	it(
+		"planted negatives: a row's own top border doubles the divider, and no divider reads 0",
+		async () => {
+			const lines = await linesBetweenRows(BODY, [
+				PLAIN,
+				[...PLAIN, "border-t", "border-border"],
+			]);
+			const at = (upper: number, lower: number) =>
+				lines
+					.filter((line) => line.upper === upper && line.lower === lower)
+					.map((line) => line.px);
+			// Two plain rows: the divider alone.
+			expect(at(0, 0)).toEqual(WIDTHS.map(() => DIVIDER_PX));
+			// The 66.5-24 defect: the subtotal's border-t under the divider.
+			expect(at(0, 1)).toEqual(WIDTHS.map(() => 2));
+			// Its own top border is above it, so the line below it is the divider.
+			expect(at(1, 0)).toEqual(WIDTHS.map(() => DIVIDER_PX));
+			// A body without divide-y draws nothing: the divider is what was read.
+			const bare = await linesBetweenRows(["relative", "grid"], [PLAIN, PLAIN]);
+			expect(bare).toHaveLength(4 * WIDTHS.length);
+			expect(bare.filter((line) => line.px !== 0)).toEqual([]);
+		},
+		ENGINE_TIMEOUT_MS,
+	);
+
+	it.each(Object.entries(FIXED_ROWS))(
+		"%s: every pair of row kinds meets at the divider's 1px",
+		async (rowFile, tableFile) => {
+			const bodies = tagClassNames(
+				readFileSync(join(ROOT, tableFile), "utf8"),
+				"tbody",
+			);
+			expect(bodies).toHaveLength(1);
+			const rows = tagClassNames(
+				readFileSync(join(ROOT, rowFile), "utf8"),
+				"tr",
+			).map(expressionClasses);
+			expect(rows.length).toBeGreaterThan(0);
+			const lines = await linesBetweenRows(
+				expressionClasses(bodies[0] ?? ""),
+				rows,
+			);
+			expect(lines).toHaveLength(rows.length * rows.length * WIDTHS.length);
+			expect(lines.filter((line) => line.px !== DIVIDER_PX)).toEqual([]);
+		},
+		ENGINE_TIMEOUT_MS,
 	);
 });

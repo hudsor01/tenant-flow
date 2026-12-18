@@ -102,6 +102,7 @@ export interface NotificationChannelPreferences {
 	categories: {
 		maintenance: boolean;
 		leases: boolean;
+		rentLate: boolean;
 		general: boolean;
 	};
 }

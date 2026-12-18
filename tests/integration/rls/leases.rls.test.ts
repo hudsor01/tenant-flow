@@ -103,19 +103,24 @@ describe("Leases RLS — cross-tenant isolation", () => {
 			"owner A has no editable lease to test UPDATE against",
 		).toBeTruthy();
 
+		// The sentinel differs from the original, so the update changes the row,
+		// and stays inside 0..30: leases_grace_period_days_check refuses any
+		// other grace with 23514.
 		const original = lease!.grace_period_days;
+		const sentinel = original === 30 ? 29 : 30;
 		try {
 			const { error } = await clientA
 				.from("leases")
-				.update({ grace_period_days: 99 })
+				.update({ grace_period_days: sentinel })
 				.eq("id", lease!.id);
 
 			expect(error).toBeNull();
 		} finally {
 			// RESTORE IN `finally`. Previously the restore sat after the assertion,
-			// so a failing run left the sentinel 99 behind -- lease
-			// 05b0ba0e-9882-46f9-9177-7a0d8e22475b still carried it from an earlier
-			// failure, which is how a test leaks state into the next run's fixtures.
+			// so a failing run left its sentinel behind -- lease
+			// 05b0ba0e-9882-46f9-9177-7a0d8e22475b carried the then-sentinel 99
+			// from an earlier failure, which is how a test leaks state into the
+			// next run's fixtures.
 			await clientA
 				.from("leases")
 				.update({ grace_period_days: original })

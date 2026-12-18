@@ -8,7 +8,8 @@ import {
 	CreditCard,
 	DollarSign,
 } from "lucide-react";
-import { useRef } from "react";
+import { useQueryState } from "nuqs";
+import { useCallback, useRef, useState } from "react";
 import {
 	DocumentsSection,
 	type DocumentsSectionHandle,
@@ -26,6 +27,10 @@ import { useCancelSignatureRequestMutation } from "#hooks/api/use-lease-signatur
 import { formatCount } from "#lib/formatters/count";
 import { getOrdinalSuffix } from "#lib/formatters/date";
 import { createLogger } from "#lib/frontend-logger";
+import {
+	leaseDetailTabParser,
+	toLeaseDetailTab,
+} from "#lib/routes/page-tab-param";
 import { formatLeaseMoney } from "#lib/utils/currency";
 import { generateTimelineEvents } from "./lease-detail-utils";
 import { LeaseDetailsSkeleton } from "./lease-details-skeleton";
@@ -76,6 +81,43 @@ export function LeaseDetails({ id }: LeaseDetailsProps) {
 	// The header's "Upload signed copy" opens this page's Documents picker.
 	const documentsRef = useRef<DocumentsSectionHandle>(null);
 
+	// The tab lives in `?tab=` (66.5 D-10a): the rent roll's unit and Start
+	// tracking links, the rent_late notification and the late-rent alert
+	// email's Open the ledger button open `?tab=ledger`. A page opened on a tab
+	// other than Details scrolls the tab list into view once, instantly, so
+	// the ledger is not below the four metric tiles at 320px (UI-15). The list
+	// mounts only once the lease has loaded, so this runs from its ref, not a
+	// mount effect; the flag keeps a remount (or React's dev double-invoke)
+	// from scrolling again, and a click never scrolls because the list is
+	// already mounted by then. The list's scroll-mt-20 (80px) clears the app
+	// header, sticky at the top at 56px, with a 24px gap, as the lease
+	// wizard's does: with no scroll margin the scroll parked the tabs under
+	// the header (66.5-24). The scroll waits a frame, so Next's own route
+	// scroll (a parent's layout effect, after this ref) cannot undo it, and is
+	// "instant": `html` has scroll-behavior: smooth, which a default scroll
+	// would animate.
+	const [tab, setTab] = useQueryState("tab", leaseDetailTabParser);
+	const scrolledToTabsRef = useRef(false);
+	const openedOnDetails = useRef(tab === "details");
+	const tabListRef = useCallback((node: HTMLDivElement | null) => {
+		if (!node || scrolledToTabsRef.current) return;
+		scrolledToTabsRef.current = true;
+		if (!openedOnDetails.current) {
+			requestAnimationFrame(() =>
+				node.scrollIntoView({ block: "start", behavior: "instant" }),
+			);
+		}
+	}, []);
+
+	// The lease this page has shown live. When that lease is deleted while
+	// the page is open (the late notice dialog's lease_not_found refreshes it,
+	// or a refetch after a delete elsewhere), the page swaps to DeletedRecord,
+	// the controls the owner was using go with the live page, and focus moves
+	// to its way back. A deleted lease the page opened on (a bookmark, an old
+	// link) moves no focus. Render-phase state, as the rent roll's framed
+	// flag: the React Compiler rules out reading a ref during render.
+	const [shownLiveId, setShownLiveId] = useState<string | null>(null);
+
 	if (isLoading) {
 		return <LeaseDetailsSkeleton />;
 	}
@@ -108,8 +150,17 @@ export function LeaseDetails({ id }: LeaseDetailsProps) {
 	}
 
 	if (lease.lease_status === "inactive") {
-		return <DeletedRecord noun="lease" listHref="/leases" listLabel="Leases" />;
+		return (
+			<DeletedRecord
+				noun="lease"
+				listHref="/leases"
+				listLabel="Leases"
+				focusOnMount={shownLiveId === lease.id}
+			/>
+		);
 	}
+
+	if (shownLiveId !== lease.id) setShownLiveId(lease.id);
 
 	const handleCancelSignature = async () => {
 		await cancelSignature.mutateAsync(lease.id);
@@ -214,8 +265,17 @@ export function LeaseDetails({ id }: LeaseDetailsProps) {
 					</div>
 
 					{/* Tabbed content */}
-					<Tabs defaultValue="details" className="w-full">
-						<TabsList className="grid w-full grid-cols-4">
+					<Tabs
+						value={tab}
+						onValueChange={(value) => {
+							void setTab(toLeaseDetailTab(value));
+						}}
+						className="w-full"
+					>
+						<TabsList
+							ref={tabListRef}
+							className="grid w-full grid-cols-4 scroll-mt-20"
+						>
 							<TabsTrigger value="details">Details</TabsTrigger>
 							<TabsTrigger value="ledger">Ledger</TabsTrigger>
 							<TabsTrigger value="timeline">Timeline</TabsTrigger>

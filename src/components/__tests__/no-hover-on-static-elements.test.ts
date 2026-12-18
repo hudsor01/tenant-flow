@@ -69,6 +69,11 @@ const REVIEWED: readonly Reviewed[] = [
 		reason: ROW_WITH_CONTROLS,
 	},
 	{
+		file: "src/components/rent-roll/rent-roll-table-row.tsx",
+		tag: "tr",
+		reason: ROW_WITH_CONTROLS,
+	},
+	{
 		file: "src/app/(owner)/reports/expenses/_components/expense-table.tsx",
 		tag: "TableRow",
 		reason: "the header row's hover:bg-transparent cancels the row tint",

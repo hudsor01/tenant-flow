@@ -13,6 +13,7 @@ import {
 	Inbox,
 	Receipt,
 	Settings,
+	TableProperties,
 	Users,
 	Wrench,
 } from "lucide-react";
@@ -126,6 +127,7 @@ function AppShellFrame({
 				{ label: "Properties", href: "/properties", icon: Building2 },
 				{ label: "Tenants", href: "/tenants", icon: Users },
 				{ label: "Leases", href: "/leases", icon: ClipboardList },
+				{ label: "Rent Roll", href: "/rent-roll", icon: TableProperties },
 				// Twin of `coreItems` in main-nav.tsx — these two arrays are
 				// duplicated by design and must stay in sync, same entry, same
 				// position. Adding a nav destination to only one of them ships a

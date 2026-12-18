@@ -13,11 +13,11 @@
 
 /**
  * When an unpaid charge counts as late: the DATABASE decides. A charge is late
- * once its `due_date` plus the lease's Grace Period (`grace_period_days`) has
- * passed; `get_lease_ledger` returns that date per charge as `late_after`, and
- * `get_lease_ledger_summary` counts late charges with the same expression
- * (`20261128164030_ledger_payment_day_and_grace.sql`). The table only compares
- * `late_after` with today, so there is no grace constant here to drift.
+ * once the owner's day is past its `due_date` plus the lease's Grace Period
+ * (`grace_period_days`); `get_lease_ledger` returns that date per charge as
+ * `late_after`, and `get_lease_ledger_summary` counts late charges by the same
+ * rule, through `rent_charge_is_late`. The table only compares `late_after`
+ * with today, so there is no grace constant here to drift.
  */
 
 /**
@@ -25,7 +25,7 @@
  * smaller than half a cent is float dust, not a real balance. Used instead of
  * rounding so this module contains no money-scale arithmetic at all.
  */
-const CENT_TOLERANCE = 0.005;
+export const CENT_TOLERANCE = 0.005;
 
 /** One entry in a lease's chronological ledger stream (charge or receipt). */
 export type LedgerEntry = {
@@ -67,10 +67,26 @@ export type LedgerEntryWithBalance<T extends LedgerEntry = LedgerEntry> = T & {
 };
 
 /**
+ * The ids of every voided entry: each entry that reverses another, and each
+ * entry another reverses (D-06). A voided pair keeps its place on the ledger
+ * and nets to zero, so nothing reads either half as owed. The same rule as
+ * get_rent_roll's `voided` column.
+ */
+export function voidedEntryIds(entries: readonly LedgerEntry[]): Set<string> {
+	const voided = new Set<string>();
+	for (const entry of entries) {
+		if (entry.reversesId === null) continue;
+		voided.add(entry.id);
+		voided.add(entry.reversesId);
+	}
+	return voided;
+}
+
+/**
  * Round a dollar figure to the numeric(10,2) scale the database stores, so
  * accumulated float error never surfaces in the running balance.
  */
-function toLedgerScale(value: number): number {
+export function toLedgerScale(value: number): number {
 	return Number(value.toFixed(2));
 }
 
@@ -85,15 +101,16 @@ function parseLedgerDate(date: string): number {
 /**
  * Is this charge past its grace window with money still owed?
  *
- * Mirrors the SQL predicate in `get_lease_ledger_summary(p_today)`:
- * `remaining > 0 AND due_date + grace_period_days < <the owner's day>`, with
- * `lateAfter` = `due_date + grace_period_days` from the database: that day is
- * NOT late, the following day IS. `today` is compared on its LOCAL calendar
- * day (the owner's day, the same one the summary receives as `p_today`), not
- * the database's UTC `current_date`, so the row badges and the summary's late
- * count agree in the evening. The local day is encoded at UTC midnight to
- * compare with `parseLedgerDate`. A charge with no `lateAfter` (a receipt, or a
- * charge with no due date) is never late.
+ * Applies the rule `get_lease_ledger_summary(p_today)` applies through
+ * `rent_charge_is_late`: money still owed, and the owner's day past
+ * `due_date` plus `grace_period_days`. `lateAfter` is that date from the
+ * database (`get_lease_ledger`): that day is NOT late, the following day IS.
+ * `today` is compared on its LOCAL calendar day (the owner's day, the same
+ * one the summary receives as `p_today`), not the database's UTC
+ * `current_date`, so the row badges and the summary's late count agree in
+ * the evening. The local day is encoded at UTC midnight to compare with
+ * `parseLedgerDate`. A charge with no `lateAfter` (a receipt, or a charge
+ * with no due date) is never late.
  */
 export function isLate(
 	remaining: number,

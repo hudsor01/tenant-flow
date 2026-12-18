@@ -123,6 +123,30 @@ const TEST_SEAMS: readonly Seam[] = [
 		why: REPLAY,
 	},
 	{
+		file: "scripts/migration-replay-assertions.ts",
+		name: "EXPECTED_RENT_ROLL",
+		reader: "scripts/migration-replay-assertions.test.ts",
+		why: REPLAY,
+	},
+	{
+		file: "scripts/migration-replay-assertions.ts",
+		name: "RENT_ROLL_SEED",
+		reader: "scripts/migration-replay-assertions.test.ts",
+		why: REPLAY,
+	},
+	{
+		file: "scripts/migration-replay-assertions.ts",
+		name: "EXPECTED_RENT_ROLL_L2_SUMMARY",
+		reader: "scripts/migration-replay-assertions.test.ts",
+		why: REPLAY,
+	},
+	{
+		file: "scripts/migration-replay-assertions.ts",
+		name: "EXPECTED_RENT_LATE_ALERTS",
+		reader: "scripts/migration-replay-assertions.test.ts",
+		why: REPLAY,
+	},
+	{
 		file: "src/app/(owner)/reports/balance-sheet/balance-sheet-csv.ts",
 		name: "BALANCE_SHEET_CSV_HEADER",
 		reader: "src/app/(owner)/reports/__tests__/balance-sheet-csv.test.ts",
@@ -423,7 +447,7 @@ src/components/ui/number-ticker.tsx default
 src/components/ui/stepper-context.tsx ActivationMode Direction Orientation ROOT_NAME
 src/components/ui/stepper-types.ts GetDataStateFn GetFocusIntentFn
 src/components/ui/stepper.tsx StepperContent StepperNext StepperPrev StepperProps useStepper
-src/components/ui/table.tsx TableCaption TableFooter
+src/components/ui/table.tsx TableCaption
 src/config/pricing.ts PRICING_PLANS UsageMetrics checkPlanLimits getRecommendedUpgrade getStripePriceId getTrialConfig hasTrial
 src/env.ts Env
 src/hooks/api/query-keys/application-keys.ts ApplicationConversionResult RecordApplicationConversionInput SetApplicationStatusInput applicationKeys mapRentalApplicationRow mapRentalApplicationSummaryRow
@@ -448,7 +472,6 @@ src/lib/constants/lease-signature-errors.ts LeaseSignatureErrorCategory LeaseSig
 src/lib/constants/status-types.ts CacheInvalidationReason CacheableEntityType CustomerInvoiceStatus DocumentType ErrorSeverity LateFeeType LeaseType PermissionType ProcessStatus ReminderStatus ReminderType RequestStatus Result SecurityMonitoringEventType SortDirection Status TimePeriod UploadStatus UserRole
 src/lib/forms/form-hook.tsx withFieldGroup
 src/lib/generate-metadata.ts getJsonLd
-src/lib/ledger/ledger-math.ts isLate
 src/lib/reports/generate-excel.ts computeColumnWidths sanitizeSheetName
 src/lib/reports/report-data.ts isMissingRelationError safeFetch
 src/lib/seo/evergreen-topics.ts EVERGREEN_TOPICS EvergreenTopic

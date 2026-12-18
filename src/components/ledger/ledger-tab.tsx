@@ -17,9 +17,11 @@
  *
  * W3 (no drift): the aggregate figures in the balance strip come from the SQL
  * summary RPC. The per-row running balance and paid/partial/unpaid/late badges
- * are derived on the client by `ledger-math`, which mirrors the same 5-day
- * grace and signed-balance rules the RPC uses, because the table is interactive
- * and cannot round-trip the database per row.
+ * are derived on the client by `ledger-math`, which compares each charge's
+ * `late_after` from `get_lease_ledger` (its due date plus the lease's grace
+ * period, the late rule the summary RPC applies) with the owner's today and
+ * keeps the RPC's signed-balance rule, because the table is interactive and
+ * cannot round-trip the database per row.
  *
  * MONEY (D-00): dollars end to end, rendered through `formatCurrency`. There is
  * no cents representation in this subsystem, so any scaling here would be the
@@ -27,10 +29,16 @@
  *
  * Toasts: the mutations own the single success and failure toast via
  * `createMutationCallbacks`. Nothing on this surface toasts again.
+ *
+ * Send late notice (66.5 UI-16, S5): offered only on a tracked lease whose
+ * summary counts a late charge, and hidden (never disabled) otherwise, since a
+ * notice with nothing late would be wrong. It opens the late notice dialog
+ * for this lease.
  */
 
-import { Plus, ReceiptText } from "lucide-react";
+import { Plus, ReceiptText, Send } from "lucide-react";
 import { useState } from "react";
+import { LateNoticeDialog } from "#components/notices/late-notice-dialog";
 import { Button } from "#components/ui/button";
 import { Card, CardContent } from "#components/ui/card";
 import { ConfirmDialog } from "#components/ui/confirm-dialog";
@@ -66,7 +74,7 @@ const logger = createLogger({ component: "LedgerTab" });
 /** numeric(10,2) dust threshold: below half a cent nothing is still owed. */
 const CENT_TOLERANCE = 0.005;
 
-type OpenDialog = "receipt" | "line" | "track" | null;
+type OpenDialog = "receipt" | "line" | "track" | "late-notice" | null;
 
 /**
  * Attach the running balance and the derived per-charge state to the ordered
@@ -130,10 +138,13 @@ function LedgerActions({
 	disabled,
 	onRecordReceipt,
 	onAddLine,
+	onSendLateNotice,
 }: {
 	disabled: boolean;
 	onRecordReceipt: () => void;
 	onAddLine: () => void;
+	/** Passed only when the lease is tracked and has a late charge (UI-16). */
+	onSendLateNotice?: (() => void) | undefined;
 }) {
 	return (
 		<div className="flex flex-wrap gap-2">
@@ -150,6 +161,12 @@ function LedgerActions({
 				<Plus className="h-4 w-4" aria-hidden="true" />
 				Add line
 			</Button>
+			{onSendLateNotice ? (
+				<Button type="button" variant="outline" onClick={onSendLateNotice}>
+					<Send className="h-4 w-4" aria-hidden="true" />
+					Send late notice
+				</Button>
+			) : null}
 		</div>
 	);
 }
@@ -188,6 +205,8 @@ export function LedgerTab({ leaseId, isTracked }: LedgerTabProps) {
 		)
 		.map((row) => row.entry);
 
+	const hasLateCharge = isTracked && (summaryQuery.data?.lateCount ?? 0) > 0;
+
 	const closeDialog = (open: boolean) =>
 		setOpenDialog(open ? openDialog : null);
 
@@ -218,6 +237,9 @@ export function LedgerTab({ leaseId, isTracked }: LedgerTabProps) {
 				disabled={!isTracked}
 				onRecordReceipt={() => setOpenDialog("receipt")}
 				onAddLine={() => setOpenDialog("line")}
+				onSendLateNotice={
+					hasLateCharge ? () => setOpenDialog("late-notice") : undefined
+				}
 			/>
 
 			{isTracked ? (
@@ -252,6 +274,11 @@ export function LedgerTab({ leaseId, isTracked }: LedgerTabProps) {
 			<TrackSinceDialog
 				leaseId={leaseId}
 				open={openDialog === "track"}
+				onOpenChange={closeDialog}
+			/>
+			<LateNoticeDialog
+				leaseId={leaseId}
+				open={openDialog === "late-notice"}
 				onOpenChange={closeDialog}
 			/>
 			<ConfirmDialog

@@ -117,6 +117,7 @@ function DialogContent({
 	size,
 	onOpenAutoFocus,
 	onCloseAutoFocus,
+	onFocus,
 	returnFocusTo,
 	...props
 }: ComponentProps<typeof DialogPrimitive.Content> & {
@@ -129,6 +130,7 @@ function DialogContent({
 	const focusReturn = useOverlayFocusReturn({
 		onOpenAutoFocus,
 		onCloseAutoFocus,
+		onFocus,
 		returnFocusTo,
 	});
 	return (

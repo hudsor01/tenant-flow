@@ -245,6 +245,42 @@ describe("proxy routing", () => {
 			expect(redirectUrl.searchParams.get("redirect")).toBe("/expenses");
 		});
 
+		it("redirects unauthenticated user on /rent-roll to /login (Phase 66.5 D-07 gate pin)", async () => {
+			// PRIVATE_ROUTE_PREFIXES membership is the rent roll page's ONLY auth
+			// barrier ((owner)/layout does no auth check): this pin makes its
+			// removal fail the gate suite instead of silently exposing the route.
+			mockUpdateSession.mockResolvedValue({
+				user: null,
+				supabaseResponse: makeSupabaseResponse(),
+			});
+
+			await proxy(buildRequest("/rent-roll?month=2026-11"));
+
+			expect(NextResponse.redirect).toHaveBeenCalledOnce();
+			const redirectUrl = (NextResponse.redirect as ReturnType<typeof vi.fn>)
+				.mock.calls[0]![0] as URL;
+			expect(redirectUrl.pathname).toBe("/login");
+			expect(redirectUrl.searchParams.get("redirect")).toBe(
+				"/rent-roll?month=2026-11",
+			);
+		});
+
+		it("lets a subscribed owner through to /rent-roll after the users read (Phase 66.5 D-07)", async () => {
+			const supabaseResponse = makeSupabaseResponse();
+			mockUpdateSession.mockResolvedValue({
+				user: makeUser(),
+				supabaseResponse,
+			});
+			mockUserRow = { is_admin: false, subscription_status: "active" };
+
+			const result = await proxy(buildRequest("/rent-roll"));
+
+			expect(NextResponse.redirect).not.toHaveBeenCalled();
+			expect(result).toBe(supabaseResponse);
+			// Gated, not public: the proxy read the owner's subscription.
+			expect(userReads.n).toBe(1);
+		});
+
 		it("preserves the destination query string in the redirect param (AUTH-12)", async () => {
 			// AUTH-12: buildLoginRedirect keeps pathname + search so post-login
 			// navigation restores `?page=2`-style state instead of truncating it.

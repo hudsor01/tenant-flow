@@ -98,8 +98,12 @@ export function OwnerOnboardingTour({
 						// the tour waits for the owner's first data rather than
 						// pointing at blocks that are not there (dashboard audit
 						// 2026-12-12).
+						// It also waits for the page's load: a reload restores the
+						// page's scroll at load, and a restore after the tour opened
+						// would move its first step's target (which the tour scrolls
+						// into view as it opens) back off screen (66.5 review cycle 5).
 						const firstTarget = document.querySelector(TOUR_READY_SELECTOR);
-						if (firstTarget) {
+						if (firstTarget && document.readyState === "complete") {
 							timer = setTimeout(() => {
 								if (isActive) setOpen(true);
 							}, TOUR_AUTO_START_DELAY_MS);
@@ -108,7 +112,7 @@ export function OwnerOnboardingTour({
 							setTimeout(() => waitForTarget(retriesLeft - 1), 500);
 						} else {
 							logger.debug(
-								"Tour skipped: first step target not found after retries",
+								"Tour skipped: first step target or page load not ready after retries",
 							);
 						}
 					};

@@ -61,6 +61,7 @@ function SheetContent({
 	side = "right",
 	onOpenAutoFocus,
 	onCloseAutoFocus,
+	onFocus,
 	returnFocusTo,
 	...props
 }: ComponentProps<typeof SheetPrimitive.Content> & {
@@ -71,6 +72,7 @@ function SheetContent({
 	const focusReturn = useOverlayFocusReturn({
 		onOpenAutoFocus,
 		onCloseAutoFocus,
+		onFocus,
 		returnFocusTo,
 	});
 	return (

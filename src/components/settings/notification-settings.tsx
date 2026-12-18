@@ -18,41 +18,57 @@ import {
 	useUpdateOwnerNotificationSettingsMutation,
 } from "#hooks/api/use-owner-notification-settings";
 
+// D-14 / UI-24: late-rent EMAIL is the only thing this switch mutes; the
+// in-app alert is always created, and the email is a paid-plan feature.
+const LATE_RENT_DESCRIPTION =
+	"Email when rent passes its grace period unpaid (Growth and Max plans). The in-app alert always appears.";
+
 export function NotificationSettings() {
 	const { data: settings, isLoading } = useOwnerNotificationSettings();
 	const updateSettings = useUpdateOwnerNotificationSettingsMutation();
 
+	// One save at a time. While one runs, every switch is aria-disabled, not
+	// disabled, so the switch the owner just toggled keeps keyboard focus
+	// (66.5 review cycle 5), and each handler ignores a toggle until it ends.
+	const saving = updateSettings.isPending;
+
 	const handleEmailToggle = (value: boolean) => {
+		if (saving) return;
 		updateSettings.mutate({ email: value });
 	};
 
 	// FORMFIX-07 / HONEST-01/02: "Enable All" reflects/controls the honest
-	// preference surface only — the Email channel plus the three categories.
-	// Text-message and browser delivery channels have no infrastructure, and
-	// in-app records are always created (D-05), so none of those are togglable
-	// here. Read ON only when email and all three categories are ON, and write
-	// only email + categories in a single mutate on toggle.
+	// preference surface only — the Email channel plus the four categories
+	// (Late Rent joined in 66.5, UI-24). Text-message and browser delivery
+	// channels have no infrastructure, and in-app records are always created
+	// (D-05), so none of those are togglable here. Read ON only when email and
+	// all four categories are ON, and write only email + categories in a
+	// single mutate on toggle.
 	const allChannelsEnabled =
 		(settings?.email ?? true) &&
 		(settings?.categories?.maintenance ?? true) &&
 		(settings?.categories?.leases ?? true) &&
+		(settings?.categories?.rentLate ?? true) &&
 		(settings?.categories?.general ?? true);
 
 	const handleEnableAllToggle = (value: boolean) => {
+		if (saving) return;
 		updateSettings.mutate({
 			email: value,
 			categories: {
 				maintenance: value,
 				leases: value,
+				rentLate: value,
 				general: value,
 			},
 		});
 	};
 
 	const handleCategoryToggle = (
-		category: "maintenance" | "leases" | "general",
+		category: "maintenance" | "leases" | "rentLate" | "general",
 		value: boolean,
 	) => {
+		if (saving) return;
 		updateSettings.mutate({
 			categories: { [category]: value },
 		});
@@ -95,7 +111,7 @@ export function NotificationSettings() {
 							id="notify-enable-all"
 							checked={allChannelsEnabled}
 							onCheckedChange={handleEnableAllToggle}
-							disabled={updateSettings.isPending}
+							aria-disabled={saving || undefined}
 						/>
 					</Field>
 				</section>
@@ -126,7 +142,7 @@ export function NotificationSettings() {
 									id="notify-email"
 									checked={settings?.email ?? true}
 									onCheckedChange={handleEmailToggle}
-									disabled={updateSettings.isPending}
+									aria-disabled={saving || undefined}
 								/>
 							</Field>
 						</FieldGroup>
@@ -160,7 +176,7 @@ export function NotificationSettings() {
 									onCheckedChange={(value) =>
 										handleCategoryToggle("maintenance", value)
 									}
-									disabled={updateSettings.isPending}
+									aria-disabled={saving || undefined}
 								/>
 							</Field>
 
@@ -177,7 +193,24 @@ export function NotificationSettings() {
 									onCheckedChange={(value) =>
 										handleCategoryToggle("leases", value)
 									}
-									disabled={updateSettings.isPending}
+									aria-disabled={saving || undefined}
+								/>
+							</Field>
+
+							<Field orientation="horizontal" className="py-2">
+								<FieldContent>
+									<FieldLabel htmlFor="notify-rent-late">Late Rent</FieldLabel>
+									<FieldDescription className="text-xs">
+										{LATE_RENT_DESCRIPTION}
+									</FieldDescription>
+								</FieldContent>
+								<Switch
+									id="notify-rent-late"
+									checked={settings?.categories?.rentLate ?? true}
+									onCheckedChange={(value) =>
+										handleCategoryToggle("rentLate", value)
+									}
+									aria-disabled={saving || undefined}
 								/>
 							</Field>
 
@@ -196,7 +229,7 @@ export function NotificationSettings() {
 									onCheckedChange={(value) =>
 										handleCategoryToggle("general", value)
 									}
-									disabled={updateSettings.isPending}
+									aria-disabled={saving || undefined}
 								/>
 							</Field>
 						</FieldGroup>

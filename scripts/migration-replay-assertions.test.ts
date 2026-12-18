@@ -12,6 +12,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { formatUnitName } from "../src/lib/formatters/unit-label";
 import {
 	assertBillingInsightsFromLedger,
 	assertBlogBanlistGate,
@@ -21,14 +22,20 @@ import {
 	assertNoMigrationReachedTheNetwork,
 	assertOwnerFiguresComputed,
 	assertPropertyPerformanceRentReceived,
+	assertRentLateAlerts,
+	assertRentRoll,
 	assertSeededCast,
 	assertSubscriptionWriteGuard,
 	EXPECTED_BILLING_INSIGHTS,
 	EXPECTED_BLOG_BANLIST,
+	EXPECTED_RENT_LATE_ALERTS,
+	EXPECTED_RENT_ROLL,
+	EXPECTED_RENT_ROLL_L2_SUMMARY,
 	EXPECTED_SEEDED_CAST,
 	expectedOwnerFigures,
 	expectedPropertyPerformance,
 	occupancySeriesMonth,
+	RENT_ROLL_SEED,
 } from "./migration-replay-assertions";
 
 const CORRECT_ROWS = EXPECTED_SEEDED_CAST.join("\n");
@@ -4676,6 +4683,1340 @@ describe("assertExpenses", () => {
 		const result = assertExpenses(raw);
 		expect(result.ok).toBe(false);
 		expect(result.message).toContain(phrase);
+	});
+});
+
+/**
+ * What `scripts/migration-replay-rent-roll.sql` printed on the local replayed
+ * stack on 2026-12-14 (the owner's day passed as the day after). Every
+ * negative control below plants one defect in a copy of it. The 66.5
+ * follow-up (_rent_late_followups) added L2's undated 60 charge and the
+ * l2_summary key; both are written in by hand (L2's Charged, Month balance
+ * and Total owed, Alpha Court's subtotal and the totals each 60 higher, L2
+ * still not late, the summary 1 late line of 300), not yet printed by a local
+ * stack: the migration-replay job is the first run that prints them.
+ */
+const REPLAYED_RENT_ROLL_LINE =
+	'{"today": "2026-12-14", "late_on": {"l1": "2026-11-04", "l5": "2026-12-01", "lb": "2026-12-01"}, "a_current": {"month": "2026-12-01", "today": "2026-12-15", "totals": {"units": 5, "charged": 2710.00, "received": 1200.00, "properties": 2, "total_owed": 2810.00, "late_leases": 2, "vacant_units": 1, "month_balance": 1510.00, "tracked_leases": 3, "earlier_balance": 1300.00, "untracked_leases": 2}, "properties": [{"rows": [{"kind": "lease", "charged": 950.00, "tracked": true, "unit_id": "e2000000-0000-4000-8000-000000000101", "lease_id": "e4000000-0000-4000-8000-000000000001", "received": 400.00, "days_late": 41, "total_owed": 1850.00, "rent_amount": 1000, "tenant_name": "Ann Alpha", "unit_number": "101", "lease_status": "active", "month_balance": 550.00, "earlier_balance": 1300.00, "has_month_charge": true}, {"kind": "vacant", "charged": null, "tracked": null, "unit_id": "e2000000-0000-4000-8000-000000000102", "lease_id": null, "received": null, "days_late": null, "total_owed": null, "rent_amount": null, "tenant_name": null, "unit_number": "102", "lease_status": null, "month_balance": null, "earlier_balance": null, "has_month_charge": null}, {"kind": "lease", "charged": 860.00, "tracked": true, "unit_id": "e2000000-0000-4000-8000-000000000103", "lease_id": "e4000000-0000-4000-8000-000000000002", "received": 800.00, "days_late": null, "total_owed": 60.00, "rent_amount": 800, "tenant_name": "Bo Alpha", "unit_number": "103", "lease_status": "ended", "month_balance": 60.00, "earlier_balance": 0.00, "has_month_charge": true}, {"kind": "lease", "charged": null, "tracked": false, "unit_id": "e2000000-0000-4000-8000-000000000103", "lease_id": "e4000000-0000-4000-8000-000000000003", "received": null, "days_late": null, "total_owed": null, "rent_amount": 850, "tenant_name": "Cy Alpha", "unit_number": "103", "lease_status": "active", "month_balance": null, "earlier_balance": null, "has_month_charge": null}, {"kind": "lease", "charged": 900.00, "tracked": true, "unit_id": "e2000000-0000-4000-8000-000000000105", "lease_id": "e4000000-0000-4000-8000-000000000005", "received": 0.00, "days_late": 14, "total_owed": 900.00, "rent_amount": 900, "tenant_name": "Ed Alpha", "unit_number": "105", "lease_status": "active", "month_balance": 900.00, "earlier_balance": 0.00, "has_month_charge": true}], "subtotal": {"charged": 2710.00, "received": 1200.00, "total_owed": 2810.00, "month_balance": 1510.00, "tracked_leases": 3, "earlier_balance": 1300.00, "untracked_leases": 1}, "unit_count": 4, "property_id": "e1000000-0000-4000-8000-0000000000a1", "address_line1": "1 Roll St", "property_name": "Alpha Court"}, {"rows": [{"kind": "lease", "charged": null, "tracked": false, "unit_id": "e2000000-0000-4000-8000-000000000201", "lease_id": "e4000000-0000-4000-8000-000000000004", "received": null, "days_late": null, "total_owed": null, "rent_amount": 1500, "tenant_name": "Di Beta", "unit_number": "201", "lease_status": "active", "month_balance": null, "earlier_balance": null, "has_month_charge": null}], "subtotal": {"charged": null, "received": null, "total_owed": null, "month_balance": null, "tracked_leases": 0, "earlier_balance": null, "untracked_leases": 1}, "unit_count": 1, "property_id": "e1000000-0000-4000-8000-0000000000a2", "address_line1": "2 Roll St", "property_name": "Beta House"}], "earliest_month": "2026-11-01"}, "b_current": {"month": "2026-12-01", "today": "2026-12-15", "totals": {"units": 1, "charged": 700.00, "received": 0.00, "properties": 1, "total_owed": 700.00, "late_leases": 1, "vacant_units": 0, "month_balance": 700.00, "tracked_leases": 1, "earlier_balance": 0.00, "untracked_leases": 0}, "properties": [{"rows": [{"kind": "lease", "charged": 700.00, "tracked": true, "unit_id": "e2000000-0000-4000-8000-0000000000b1", "lease_id": "e4000000-0000-4000-8000-0000000000b1", "received": 0.00, "days_late": 14, "total_owed": 700.00, "rent_amount": 700, "tenant_name": "Jo West", "unit_number": "W1", "lease_status": "active", "month_balance": 700.00, "earlier_balance": 0.00, "has_month_charge": true}], "subtotal": {"charged": 700.00, "received": 0.00, "total_owed": 700.00, "month_balance": 700.00, "tracked_leases": 1, "earlier_balance": 0.00, "untracked_leases": 0}, "unit_count": 1, "property_id": "e1000000-0000-4000-8000-0000000000b1", "address_line1": "4 Roll St", "property_name": "West Place"}], "earliest_month": "2026-11-01"}, "a_previous": {"month": "2026-11-01", "today": "2026-12-15", "totals": {"units": 5, "charged": 1900.00, "received": 900.00, "properties": 2, "total_owed": 1300.00, "late_leases": 1, "vacant_units": 1, "month_balance": 1000.00, "tracked_leases": 2, "earlier_balance": 300.00, "untracked_leases": 2}, "properties": [{"rows": [{"kind": "lease", "charged": 1000.00, "tracked": true, "unit_id": "e2000000-0000-4000-8000-000000000101", "lease_id": "e4000000-0000-4000-8000-000000000001", "received": 0.00, "days_late": 41, "total_owed": 1300.00, "rent_amount": 1000, "tenant_name": "Ann Alpha", "unit_number": "101", "lease_status": "active", "month_balance": 1000.00, "earlier_balance": 300.00, "has_month_charge": true}, {"kind": "vacant", "charged": null, "tracked": null, "unit_id": "e2000000-0000-4000-8000-000000000102", "lease_id": null, "received": null, "days_late": null, "total_owed": null, "rent_amount": null, "tenant_name": null, "unit_number": "102", "lease_status": null, "month_balance": null, "earlier_balance": null, "has_month_charge": null}, {"kind": "lease", "charged": null, "tracked": false, "unit_id": "e2000000-0000-4000-8000-000000000103", "lease_id": "e4000000-0000-4000-8000-000000000002", "received": null, "days_late": null, "total_owed": null, "rent_amount": 800, "tenant_name": "Bo Alpha", "unit_number": "103", "lease_status": "ended", "month_balance": null, "earlier_balance": null, "has_month_charge": null}, {"kind": "lease", "charged": 900.00, "tracked": true, "unit_id": "e2000000-0000-4000-8000-000000000105", "lease_id": "e4000000-0000-4000-8000-000000000005", "received": 900.00, "days_late": null, "total_owed": 0.00, "rent_amount": 900, "tenant_name": "Ed Alpha", "unit_number": "105", "lease_status": "active", "month_balance": 0.00, "earlier_balance": 0.00, "has_month_charge": true}], "subtotal": {"charged": 1900.00, "received": 900.00, "total_owed": 1300.00, "month_balance": 1000.00, "tracked_leases": 2, "earlier_balance": 300.00, "untracked_leases": 1}, "unit_count": 4, "property_id": "e1000000-0000-4000-8000-0000000000a1", "address_line1": "1 Roll St", "property_name": "Alpha Court"}, {"rows": [{"kind": "lease", "charged": null, "tracked": false, "unit_id": "e2000000-0000-4000-8000-000000000201", "lease_id": "e4000000-0000-4000-8000-000000000004", "received": null, "days_late": null, "total_owed": null, "rent_amount": 1500, "tenant_name": "Di Beta", "unit_number": "201", "lease_status": "active", "month_balance": null, "earlier_balance": null, "has_month_charge": null}], "subtotal": {"charged": null, "received": null, "total_owed": null, "month_balance": null, "tracked_leases": 0, "earlier_balance": null, "untracked_leases": 1}, "unit_count": 1, "property_id": "e1000000-0000-4000-8000-0000000000a2", "address_line1": "2 Roll St", "property_name": "Beta House"}], "earliest_month": "2026-11-01"}, "anon_error": "42501", "l2_summary": {"late_count": 1, "late_amount": 300}}';
+
+interface RentRollRowJson {
+	kind: string;
+	unit_id: string;
+	lease_id: string | null;
+	[key: string]: unknown;
+}
+
+interface RentRollPropertyJson {
+	property_id: string;
+	rows: RentRollRowJson[];
+	subtotal: Record<string, unknown>;
+	[key: string]: unknown;
+}
+
+interface RentRollJson {
+	month: string;
+	today: string;
+	earliest_month: string | null;
+	totals: Record<string, unknown>;
+	properties: RentRollPropertyJson[];
+}
+
+interface RentRollLine {
+	today: string;
+	late_on: Record<string, string>;
+	a_current: RentRollJson;
+	a_previous: RentRollJson;
+	b_current: RentRollJson;
+	anon_error: string;
+	l2_summary: Record<string, number>;
+}
+
+const RENT_ROLL_L1 = "e4000000-0000-4000-8000-000000000001";
+const RENT_ROLL_L2 = "e4000000-0000-4000-8000-000000000002";
+const RENT_ROLL_L3 = "e4000000-0000-4000-8000-000000000003";
+const RENT_ROLL_L5 = "e4000000-0000-4000-8000-000000000005";
+const RENT_ROLL_L7 = "e4000000-0000-4000-8000-000000000007";
+const RENT_ROLL_U102 = "e2000000-0000-4000-8000-000000000102";
+
+function rentRollLine(): RentRollLine {
+	return JSON.parse(REPLAYED_RENT_ROLL_LINE);
+}
+
+/** The row of `roll` for `leaseId`; a missing row is a broken test. */
+function rentRollRow(roll: RentRollJson, leaseId: string): RentRollRowJson {
+	const row = roll.properties
+		.flatMap((property) => property.rows)
+		.find((candidate) => candidate.lease_id === leaseId);
+	if (row === undefined) throw new Error(`no row for ${leaseId}`);
+	return row;
+}
+
+/** `ymd` moved by `days`, as 'YYYY-MM-DD'. */
+function rentRollShift(ymd: string, days: number): string {
+	const at = new Date(`${ymd}T00:00:00Z`);
+	at.setUTCDate(at.getUTCDate() + days);
+	return at.toISOString().slice(0, 10);
+}
+
+/** The first day of the month `offset` months from `ymd`'s. */
+function rentRollMonth(ymd: string, offset: number): string {
+	const at = new Date(`${ymd}T00:00:00Z`);
+	return new Date(Date.UTC(at.getUTCFullYear(), at.getUTCMonth() + offset, 1))
+		.toISOString()
+		.slice(0, 10);
+}
+
+/**
+ * The line a correct roll prints on `today`, built from EXPECTED_RENT_ROLL
+ * and the fixture's late dates (the previous month's 1st plus L1's grace, and
+ * this month's 1st for the grace-0 leases), so the verdict is exercised on
+ * days the stack was not run.
+ */
+function builtRentRollLine(today: string): RentRollLine {
+	const ownerDay = rentRollShift(today, 1);
+	const lateOn: Record<string, string> = {
+		l1: rentRollShift(rentRollMonth(today, -1), RENT_ROLL_SEED.l1.grace),
+		l5: rentRollMonth(today, 0),
+		lb: rentRollMonth(today, 0),
+	};
+	const daysLate = (key: string | null): number | null => {
+		const from = key === null ? undefined : lateOn[key];
+		return from === undefined
+			? null
+			: (Date.parse(`${ownerDay}T00:00:00Z`) -
+					Date.parse(`${from}T00:00:00Z`)) /
+					86_400_000;
+	};
+	const roll = (label: keyof typeof EXPECTED_RENT_ROLL): RentRollJson => {
+		const expected = EXPECTED_RENT_ROLL[label];
+		return {
+			month: rentRollMonth(today, expected.monthOffset),
+			today: ownerDay,
+			earliest_month:
+				expected.earliestMonthOffset === null
+					? null
+					: rentRollMonth(today, expected.earliestMonthOffset),
+			totals: { ...expected.totals },
+			properties: expected.properties.map((property) => ({
+				property_id: String(property.fields["property_id"]),
+				...property.fields,
+				subtotal: { ...property.subtotal },
+				rows: property.rows.map((row) => ({
+					kind: String(row.fields["kind"]),
+					unit_id: String(row.fields["unit_id"]),
+					lease_id:
+						row.fields["lease_id"] === null
+							? null
+							: String(row.fields["lease_id"]),
+					...row.fields,
+					days_late: daysLate(row.lateOn),
+				})),
+			})),
+		};
+	};
+	return {
+		today,
+		late_on: lateOn,
+		a_current: roll("a_current"),
+		a_previous: roll("a_previous"),
+		b_current: roll("b_current"),
+		anon_error: "42501",
+		l2_summary: { ...EXPECTED_RENT_ROLL_L2_SUMMARY },
+	};
+}
+
+describe("assertRentRoll", () => {
+	it("passes on the line the replayed stack printed", () => {
+		const result = assertRentRoll(`${REPLAYED_RENT_ROLL_LINE}\n`);
+		expect(result.message).toContain("get_rent_roll returns");
+		expect(result.ok).toBe(true);
+	});
+
+	it("expects exactly the roll the replayed stack printed", () => {
+		expect(builtRentRollLine("2026-12-14")).toEqual(rentRollLine());
+	});
+
+	it.each([
+		"2027-03-01",
+		"2027-02-28",
+		"2028-03-01",
+		"2026-12-31",
+		"2027-01-15",
+	])("passes on the roll a correct stack prints on %s", (today) => {
+		const result = assertRentRoll(JSON.stringify(builtRentRollLine(today)));
+		expect(result.message).toContain("get_rent_roll returns");
+		expect(result.ok).toBe(true);
+	});
+
+	it("derives the expected roll from the seed, not from copied totals", () => {
+		const l1 = RENT_ROLL_SEED.l1;
+		const l2 = RENT_ROLL_SEED.l2;
+		const l5 = RENT_ROLL_SEED.l5;
+		const current = EXPECTED_RENT_ROLL.a_current.totals;
+		expect(current["charged"]).toBe(
+			l1.monthRent +
+				l1.lateFee +
+				l1.credit +
+				l2.monthRent +
+				l2.undatedCharge +
+				l5.monthRent,
+		);
+		expect(current["received"]).toBe(
+			l1.monthReceipt + l2.receipt + l2.receiptOnL1,
+		);
+		expect(current["earlier_balance"]).toBe(
+			l1.opening + l1.lastMonthRent + l5.lastMonthRent - l5.lastMonthReceipt,
+		);
+		expect(current["total_owed"]).toBe(
+			Number(current["month_balance"]) + Number(current["earlier_balance"]),
+		);
+		expect(current["untracked_leases"]).toBe(2);
+		expect(current["vacant_units"]).toBe(1);
+		expect(current["properties"]).toBe(2);
+	});
+
+	it("names the fixture as broken on empty output", () => {
+		const result = assertRentRoll("  \n");
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain("empty rent roll output");
+		expect(result.message).toContain("NOT a decision about the roll");
+	});
+
+	it("names the fixture as broken on output that is not a JSON object", () => {
+		for (const raw of ["not json", "[1, 2]", "42"]) {
+			const result = assertRentRoll(raw);
+			expect(result.ok).toBe(false);
+			expect(result.message).toContain(
+				"the rent roll fixture did not print a JSON object",
+			);
+		}
+	});
+
+	it("names the fixture as broken when it prints no day", () => {
+		const line = rentRollLine();
+		const result = assertRentRoll(
+			JSON.stringify({ ...line, today: "2026-02-30" }),
+		);
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain("printed no calendar day as today");
+	});
+
+	it.each([
+		["a figure of 0", 0, "untracked lease shown as $0"],
+		["a figure", 70, "untracked lease shows a ledger figure"],
+	])("names an untracked lease with %s (ROLL-04)", (_case, value, text) => {
+		const line = rentRollLine();
+		rentRollRow(line.a_current, RENT_ROLL_L3)["charged"] = value;
+		const result = assertRentRoll(JSON.stringify(line));
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain(text);
+		expect(result.message).toContain("ROLL-04");
+		expect(result.message).not.toContain("EXPECTED_RENT_ROLL");
+	});
+
+	it("names an untracked-only property whose subtotal reads $0 (ROLL-04)", () => {
+		const line = rentRollLine();
+		const beta = line.a_previous.properties[1];
+		if (beta === undefined) throw new Error("no Beta House");
+		beta.subtotal["total_owed"] = 0;
+		const result = assertRentRoll(JSON.stringify(line));
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain("untracked lease shown as $0");
+	});
+
+	it("names a dropped vacant unit (D-01)", () => {
+		const line = rentRollLine();
+		const alpha = line.a_current.properties[0];
+		if (alpha === undefined) throw new Error("no Alpha Court");
+		alpha.rows = alpha.rows.filter((row) => row.unit_id !== RENT_ROLL_U102);
+		const result = assertRentRoll(JSON.stringify(line));
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain("vacant unit dropped");
+		expect(result.message).toContain("D-01");
+	});
+
+	it("names a move-out and move-in merged into one row (D-01)", () => {
+		const line = rentRollLine();
+		const alpha = line.a_current.properties[0];
+		if (alpha === undefined) throw new Error("no Alpha Court");
+		alpha.rows = alpha.rows.filter((row) => row.lease_id !== RENT_ROLL_L3);
+		const result = assertRentRoll(JSON.stringify(line));
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain("move-out and move-in merged");
+	});
+
+	it.each([RENT_ROLL_SEED.l1.voidedCharge, -RENT_ROLL_SEED.l1.voidedCharge])(
+		"names a voided manual charge counted in Charged (%d)",
+		(delta) => {
+			const line = rentRollLine();
+			const l1 = rentRollRow(line.a_current, RENT_ROLL_L1);
+			l1["charged"] = Number(l1["charged"]) + delta;
+			const result = assertRentRoll(JSON.stringify(line));
+			expect(result.ok).toBe(false);
+			expect(result.message).toContain(
+				"voided manual charge counted in Charged",
+			);
+		},
+	);
+
+	it("names an opening balance counted in Month balance, not Earlier balance", () => {
+		const line = rentRollLine();
+		const l1 = rentRollRow(line.a_previous, RENT_ROLL_L1);
+		const opening = RENT_ROLL_SEED.l1.opening;
+		l1["charged"] = Number(l1["charged"]) + opening;
+		l1["month_balance"] = Number(l1["month_balance"]) + opening;
+		l1["earlier_balance"] = Number(l1["earlier_balance"]) - opening;
+		const result = assertRentRoll(JSON.stringify(line));
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain(
+			"opening balance counted in Month balance",
+		);
+	});
+
+	it.each([
+		["charged", 1],
+		["month_balance", 1],
+		["earlier_balance", -1],
+	] as const)(
+		"names an opening line moved into a_previous's %s alone",
+		(key, sign) => {
+			const line = rentRollLine();
+			const l1 = rentRollRow(line.a_previous, RENT_ROLL_L1);
+			l1[key] = Number(l1[key]) + sign * RENT_ROLL_SEED.l1.opening;
+			const result = assertRentRoll(JSON.stringify(line));
+			expect(result.ok).toBe(false);
+			expect(result.message).toContain(
+				"opening balance counted in Month balance",
+			);
+		},
+	);
+
+	it("names a receipt attributed by lease_id (Pitfall 6)", () => {
+		const line = rentRollLine();
+		const moved = RENT_ROLL_SEED.l2.receiptOnL1;
+		const l1 = rentRollRow(line.a_current, RENT_ROLL_L1);
+		const l2 = rentRollRow(line.a_current, RENT_ROLL_L2);
+		l1["received"] = Number(l1["received"]) + moved;
+		l2["received"] = Number(l2["received"]) - moved;
+		const result = assertRentRoll(JSON.stringify(line));
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain("receipt attributed by lease_id");
+		expect(result.message).toContain("Pitfall 6");
+	});
+
+	it.each([
+		[RENT_ROLL_L1, 1],
+		[RENT_ROLL_L2, -1],
+	])("names a receipt attributed by lease_id on %s alone", (leaseId, sign) => {
+		const line = rentRollLine();
+		const row = rentRollRow(line.a_current, leaseId);
+		row["received"] =
+			Number(row["received"]) + sign * RENT_ROLL_SEED.l2.receiptOnL1;
+		const result = assertRentRoll(JSON.stringify(line));
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain("receipt attributed by lease_id");
+	});
+
+	it("names a cross-owner row in owner A's roll", () => {
+		const line = rentRollLine();
+		const west = line.b_current.properties[0];
+		if (west === undefined) throw new Error("no West Place");
+		line.a_current.properties.push(west);
+		const result = assertRentRoll(JSON.stringify(line));
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain("cross-owner row");
+	});
+
+	it("names a cross-owner row in owner B's roll", () => {
+		const line = rentRollLine();
+		const alpha = line.a_current.properties[0];
+		if (alpha === undefined) throw new Error("no Alpha Court");
+		line.b_current.properties.push(alpha);
+		const result = assertRentRoll(JSON.stringify(line));
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain("cross-owner row");
+	});
+
+	it.each(["none", "42883", "22023"])(
+		"names a caller with no user that does not get 42501 (%s)",
+		(state) => {
+			const result = assertRentRoll(
+				JSON.stringify({ ...rentRollLine(), anon_error: state }),
+			);
+			expect(result.ok).toBe(false);
+			expect(result.message).toContain("a caller with no user got");
+			expect(result.message).toContain(state);
+		},
+	);
+
+	it("names a past month's days late counting a charge due after its end (D-28)", () => {
+		const line = rentRollLine();
+		rentRollRow(line.a_previous, RENT_ROLL_L5)["days_late"] = 14;
+		const result = assertRentRoll(JSON.stringify(line));
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain(
+			"counts a charge due after the month's end",
+		);
+		expect(result.message).toContain("D-28");
+	});
+
+	it("names an undated charge counted late (D-05)", () => {
+		const line = rentRollLine();
+		rentRollRow(line.a_current, RENT_ROLL_L2)["days_late"] = 14;
+		const result = assertRentRoll(JSON.stringify(line));
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain("undated charge counted late");
+		expect(result.message).toContain(
+			"never counts a line without a due date late (it reports 300 late for L2",
+		);
+		expect(result.message).toContain("D-05");
+		expect(result.message).not.toContain("EXPECTED_RENT_ROLL");
+	});
+
+	it.each([
+		["late_count", 2, "l2_summary.late_count: expected 1, got 2"],
+		["late_amount", 360, "l2_summary.late_amount: expected 300, got 360"],
+	] as const)(
+		"reports a ledger summary that counts L2's undated line late (%s)",
+		(key, value, text) => {
+			const line = rentRollLine();
+			line.l2_summary[key] = value;
+			const result = assertRentRoll(JSON.stringify(line));
+			expect(result.ok).toBe(false);
+			expect(result.message).toContain("EXPECTED_RENT_ROLL_L2_SUMMARY");
+			expect(result.message).toContain(text);
+		},
+	);
+
+	it("reports a missing ledger summary", () => {
+		const line: Record<string, unknown> = { ...rentRollLine() };
+		delete line["l2_summary"];
+		const result = assertRentRoll(JSON.stringify(line));
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain("l2_summary: absent or not an object");
+	});
+
+	it("names a lease's rent_amount inside a row's total", () => {
+		const line = rentRollLine();
+		const l1 = rentRollRow(line.a_current, RENT_ROLL_L1);
+		l1["total_owed"] = Number(l1["total_owed"]) + Number(l1["rent_amount"]);
+		const result = assertRentRoll(JSON.stringify(line));
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain("rent_amount inside a total");
+	});
+
+	it("names a lease's rent_amount inside the grand total", () => {
+		const line = rentRollLine();
+		line.a_current.totals["charged"] =
+			Number(line.a_current.totals["charged"]) + 1000 + 800 + 900;
+		const result = assertRentRoll(JSON.stringify(line));
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain("rent_amount inside a total");
+	});
+
+	it("names a soft-deleted unit's lease in the roll", () => {
+		const line = rentRollLine();
+		const alpha = line.a_current.properties[0];
+		const l5 = rentRollRow(line.a_current, RENT_ROLL_L5);
+		if (alpha === undefined) throw new Error("no Alpha Court");
+		alpha.rows.push({ ...l5, lease_id: RENT_ROLL_L7 });
+		const result = assertRentRoll(JSON.stringify(line));
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain(
+			"a soft-deleted unit, property or lease, or a draft lease, is in the roll",
+		);
+	});
+
+	it("reports a planted wrong grand total through EXPECTED_RENT_ROLL", () => {
+		const line = rentRollLine();
+		line.a_current.totals["total_owed"] =
+			Number(line.a_current.totals["total_owed"]) + 1;
+		const result = assertRentRoll(JSON.stringify(line));
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain(
+			"a_current.totals.total_owed: expected 2810, got 2811",
+		);
+		expect(result.message).toContain("EXPECTED_RENT_ROLL");
+	});
+
+	it("reports a days_late that is not the owner's day minus the late date", () => {
+		const line = rentRollLine();
+		rentRollRow(line.a_current, RENT_ROLL_L1)["days_late"] = 40;
+		const result = assertRentRoll(JSON.stringify(line));
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain("days_late: expected 41, got 40");
+	});
+
+	it("reports a roll whose day is not the owner's day passed in", () => {
+		const line = rentRollLine();
+		line.b_current.today = "2026-12-14";
+		const result = assertRentRoll(JSON.stringify(line));
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain(
+			'b_current.today: expected "2026-12-15", got "2026-12-14"',
+		);
+	});
+
+	it("reports a late date the fixture moved", () => {
+		const line = rentRollLine();
+		line.late_on["l1"] = "2026-11-01";
+		const result = assertRentRoll(JSON.stringify(line));
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain(
+			'late_on.l1: expected "2026-11-04", got "2026-11-01"',
+		);
+	});
+
+	it("reports a missing roll", () => {
+		const line: Record<string, unknown> = { ...rentRollLine() };
+		delete line["a_previous"];
+		const result = assertRentRoll(JSON.stringify(line));
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain("a_previous: absent or not an object");
+	});
+
+	it("reports an extra property", () => {
+		const line = rentRollLine();
+		const beta = line.a_current.properties[1];
+		if (beta === undefined) throw new Error("no Beta House");
+		line.a_current.properties.push(beta);
+		const result = assertRentRoll(JSON.stringify(line));
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain("a_current.properties: expected 2, got 3");
+	});
+
+	it("reports an extra row", () => {
+		const line = rentRollLine();
+		const alpha = line.a_current.properties[0];
+		if (alpha === undefined) throw new Error("no Alpha Court");
+		alpha.rows.push({ ...rentRollRow(line.a_current, RENT_ROLL_L5) });
+		const result = assertRentRoll(JSON.stringify(line));
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain(
+			"a_current.properties[0].rows: expected 5, got 6",
+		);
+	});
+
+	it("reports a row out of order", () => {
+		const line = rentRollLine();
+		const alpha = line.a_current.properties[0];
+		if (alpha === undefined) throw new Error("no Alpha Court");
+		alpha.rows.reverse();
+		const result = assertRentRoll(JSON.stringify(line));
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain("a_current.properties[0].rows[0].unit_id");
+	});
+
+	it("names every key the fixture prints in its SQL", () => {
+		const sql = readFileSync(
+			join(process.cwd(), "scripts/migration-replay-rent-roll.sql"),
+			"utf8",
+		);
+		for (const label of Object.keys(rentRollLine())) {
+			expect(sql, label).toContain(`'${label}'`);
+		}
+	});
+});
+
+/**
+ * What `scripts/migration-replay-rent-late-alerts.sql` printed on the local
+ * replayed stack on 2026-12-15 (UTC). Every negative control below plants one
+ * defect in a copy of it. The 66.5 follow-up (_rent_late_followups) changed
+ * the notification text to "... has not been paid in full." and added the
+ * batch key (R1's 400 part payment prints nowhere), and the overflow guard
+ * (_rent_late_overflow_guard) added the overflow key; all three are written
+ * in by hand, not yet printed by a local stack: the migration-replay job is
+ * the first run that prints them.
+ */
+const REPLAYED_RENT_LATE_ALERTS_LINE =
+	'{"batch": {"count": 1, "r13_alerted": true}, "today": "2026-12-15", "alerts": {"R1": {"lease": "L1", "owner": "a", "attempt_count": 1, "late_on_offset": -2, "delivery_status": "claimed", "notified_at_set": true}, "R7": {"lease": "L2", "owner": "a", "attempt_count": 0, "late_on_offset": -1, "delivery_status": "expired", "notified_at_set": true}, "R8": {"lease": "LB", "owner": "b", "attempt_count": 1, "late_on_offset": -1, "delivery_status": "claimed", "notified_at_set": true}, "R9": {"lease": "L2", "owner": "a", "attempt_count": 0, "late_on_offset": -2, "delivery_status": "expired", "notified_at_set": false}, "R10": {"lease": "L2", "owner": "a", "attempt_count": 1, "late_on_offset": -3, "delivery_status": "claimed", "notified_at_set": true}, "R11": {"lease": "L1", "owner": "a", "attempt_count": 0, "late_on_offset": -3, "delivery_status": "pending", "notified_at_set": true}, "R12": {"lease": "L1", "owner": "a", "attempt_count": 0, "late_on_offset": -4, "delivery_status": "expired", "notified_at_set": false}}, "counts": {"count1": 3, "count2": 0, "scoped": 1, "global_after": 1}, "labels": [{"input": "4B", "label": "Unit 4B"}, {"input": "Main House", "label": "Main House"}, {"input": "   ", "label": "Unnamed unit"}, {"input": "PH-A", "label": "Unit PH-A"}, {"input": "b2", "label": "Unit b2"}, {"input": "Loft", "label": "Loft"}, {"input": "#12", "label": "Unit #12"}, {"input": "\u00a04B", "label": "Unit 4B"}, {"input": null, "label": "Unnamed unit"}], "expired": ["R12", "R7", "R9"], "overflow": {"alerted": ["R14"], "claimed": ["R11", "R14"], "rx_alert": "expired", "claim_error": "none", "queue_count": 1, "queue_error": "none", "grace_30_error": "none", "grace_31_error": "23514", "due_infinite_error": "23514", "ledger_start_9999_error": "none", "ledger_start_294277_error": "23514"}, "claim_all": [{"ref": "R1", "owner": "a", "amount": 1000.00, "due_offset": -4, "grace_days": 2, "unit_label": "Unit 4B", "tenant_name": "Ada Lane", "attempt_count": 1, "property_name": "Elm Court", "late_on_offset": -2, "subscription_status": "active"}, {"ref": "R8", "owner": "b", "amount": 800.00, "due_offset": -1, "grace_days": 0, "unit_label": "Unit PH-A", "tenant_name": "Cy Moss", "attempt_count": 1, "property_name": "Oak Row", "late_on_offset": -1, "subscription_status": "canceled"}], "claim_scoped": ["R10"], "notifications": [{"type": "rent_late", "lease": "L1", "owner": "a", "title": "Rent is late", "message": "Rent of $1,000.00 due Dec 10, 2026 for Ada Lane at Elm Court, Unit 4B has not been paid in full.", "action_url": "/leases/f4000000-0000-4000-8000-000000000001?tab=ledger", "entity_type": "lease"}, {"type": "rent_late", "lease": "L1", "owner": "a", "title": "Rent is late", "message": "Rent of $1,000.00 due Dec 11, 2026 for Ada Lane at Elm Court, Unit 4B has not been paid in full.", "action_url": "/leases/f4000000-0000-4000-8000-000000000001?tab=ledger", "entity_type": "lease"}, {"type": "rent_late", "lease": "L2", "owner": "a", "title": "Rent is late", "message": "Rent of $900.00 due Dec 12, 2026 for Bo Reyes at Elm Court, Main House has not been paid in full.", "action_url": "/leases/f4000000-0000-4000-8000-000000000002?tab=ledger", "entity_type": "lease"}, {"type": "rent_late", "lease": "L2", "owner": "a", "title": "Rent is late", "message": "Rent of $900.00 due Dec 14, 2026 for Bo Reyes at Elm Court, Main House has not been paid in full.", "action_url": "/leases/f4000000-0000-4000-8000-000000000002?tab=ledger", "entity_type": "lease"}, {"type": "rent_late", "lease": "LB", "owner": "b", "title": "Rent is late", "message": "Rent of $800.00 due Dec 14, 2026 for Cy Moss at Oak Row, Unit PH-A has not been paid in full.", "action_url": "/leases/f4000000-0000-4000-8000-0000000000b1?tab=ledger", "entity_type": "lease"}], "scoped_alerted": ["R10"], "owner_a_visible": {"total": 6, "foreign": 0}, "owner_a_claim_error": "42501", "owner_a_queue_error": "42501", "owner_a_insert_error": "42501"}';
+
+interface RentLateNotificationJson {
+	owner: string;
+	type: string;
+	title: string;
+	message: string;
+	entity_type: string;
+	lease: string;
+	action_url: string;
+}
+
+interface RentLateAlertsLine {
+	today: string;
+	counts: Record<string, number>;
+	alerts: Record<string, Record<string, unknown>>;
+	notifications: RentLateNotificationJson[];
+	claim_all: Record<string, unknown>[];
+	claim_scoped: string[];
+	expired: string[];
+	scoped_alerted: string[];
+	labels: { input: string | null; label: string }[];
+	owner_a_visible: Record<string, number>;
+	owner_a_insert_error: string;
+	owner_a_queue_error: string;
+	owner_a_claim_error: string;
+	overflow: Record<string, unknown>;
+	batch: Record<string, number | boolean>;
+}
+
+function rentLateLine(): RentLateAlertsLine {
+	return JSON.parse(REPLAYED_RENT_LATE_ALERTS_LINE);
+}
+
+/** The `index`-th printed notification for `lease` (0, the first); throws when there is none. */
+function rentLateNotification(
+	line: RentLateAlertsLine,
+	lease: string,
+	index = 0,
+): RentLateNotificationJson {
+	const found = line.notifications.filter((n) => n.lease === lease)[index];
+	if (found === undefined) throw new Error(`no notification for ${lease}`);
+	return found;
+}
+
+/** The tenant, property, unit and lease id of each alerting lease. */
+const RENT_LATE_TEST_LEASES: Readonly<
+	Record<string, { owner: string; id: string; where: string }>
+> = {
+	L1: {
+		owner: "a",
+		id: "f4000000-0000-4000-8000-000000000001",
+		where: "for Ada Lane at Elm Court, Unit 4B",
+	},
+	L2: {
+		owner: "a",
+		id: "f4000000-0000-4000-8000-000000000002",
+		where: "for Bo Reyes at Elm Court, Main House",
+	},
+	LB: {
+		owner: "b",
+		id: "f4000000-0000-4000-8000-0000000000b1",
+		where: "for Cy Moss at Oak Row, Unit PH-A",
+	},
+};
+
+/**
+ * The line a correct stack prints on `today`, built here from the expected
+ * alert rows with Intl's own date and money formatting (not the module's), so
+ * the verdict is exercised on days the stack was not run, across a month and
+ * a year end.
+ */
+function builtRentLateAlertsLine(today: string): RentLateAlertsLine {
+	const due = (offset: number) =>
+		new Date(
+			Date.parse(`${today}T00:00:00Z`) + offset * 86_400_000,
+		).toLocaleDateString("en-US", {
+			month: "short",
+			day: "numeric",
+			year: "numeric",
+			timeZone: "UTC",
+		});
+	const money = (amount: number) =>
+		new Intl.NumberFormat("en-US", {
+			style: "currency",
+			currency: "USD",
+		}).format(amount);
+	const notifications = Object.entries(EXPECTED_RENT_LATE_ALERTS.charges)
+		.map(([, charge]) => {
+			const lease = RENT_LATE_TEST_LEASES[charge.lease];
+			if (lease === undefined) throw new Error(charge.lease);
+			return {
+				owner: lease.owner,
+				type: "rent_late",
+				title: "Rent is late",
+				message: `Rent of ${money(charge.amount)} due ${due(charge.dueOffset)} ${lease.where} has not been paid in full.`,
+				entity_type: "lease",
+				lease: charge.lease,
+				action_url: `/leases/${lease.id}?tab=ledger`,
+			};
+		})
+		.sort((left, right) =>
+			left.lease === right.lease
+				? left.message < right.message
+					? -1
+					: 1
+				: left.lease < right.lease
+					? -1
+					: 1,
+		);
+	return {
+		today,
+		counts: { ...EXPECTED_RENT_LATE_ALERTS.counts },
+		alerts: Object.fromEntries(
+			Object.entries(EXPECTED_RENT_LATE_ALERTS.alerts).map(([ref, row]) => [
+				ref,
+				{ ...row },
+			]),
+		),
+		notifications,
+		claim_all: EXPECTED_RENT_LATE_ALERTS.claimAll.map((row) => ({ ...row })),
+		claim_scoped: [...EXPECTED_RENT_LATE_ALERTS.claimScoped],
+		expired: [...EXPECTED_RENT_LATE_ALERTS.expired],
+		scoped_alerted: [...EXPECTED_RENT_LATE_ALERTS.scopedAlerted],
+		labels: EXPECTED_RENT_LATE_ALERTS.labels.map((entry) => ({ ...entry })),
+		owner_a_visible: { ...EXPECTED_RENT_LATE_ALERTS.ownerAVisible },
+		...EXPECTED_RENT_LATE_ALERTS.errors,
+		overflow: {
+			...EXPECTED_RENT_LATE_ALERTS.overflow,
+			alerted: [...EXPECTED_RENT_LATE_ALERTS.overflow.alerted],
+			claimed: [...EXPECTED_RENT_LATE_ALERTS.overflow.claimed],
+		},
+		batch: { ...EXPECTED_RENT_LATE_ALERTS.batch },
+	};
+}
+
+/** `line` through the verdict; the reason text when it fails. */
+function rentLateVerdict(line: unknown): { ok: boolean; message: string } {
+	return assertRentLateAlerts(JSON.stringify(line));
+}
+
+describe("assertRentLateAlerts", () => {
+	it("passes on the line the replayed stack printed", () => {
+		const result = assertRentLateAlerts(`${REPLAYED_RENT_LATE_ALERTS_LINE}\n`);
+		expect(result.message).toContain("queue_rent_late_alerts alerts each");
+		expect(result.ok).toBe(true);
+	});
+
+	it("expects exactly the line the replayed stack printed", () => {
+		expect(builtRentLateAlertsLine("2026-12-15")).toEqual(rentLateLine());
+	});
+
+	it.each([
+		"2027-01-02",
+		"2027-03-01",
+		"2028-03-02",
+		"2026-12-31",
+		"2027-06-15",
+	])("passes on the line a correct stack prints on %s", (today) => {
+		const result = rentLateVerdict(builtRentLateAlertsLine(today));
+		expect(result.message).toContain("queue_rent_late_alerts alerts each");
+		expect(result.ok).toBe(true);
+	});
+
+	it("expects formatUnitName's label for every unit_display_label input", () => {
+		expect(EXPECTED_RENT_LATE_ALERTS.labels.length).toBeGreaterThanOrEqual(9);
+		for (const { input, label } of EXPECTED_RENT_LATE_ALERTS.labels) {
+			expect(label, JSON.stringify(input)).toBe(formatUnitName(input));
+		}
+		expect(
+			EXPECTED_RENT_LATE_ALERTS.labels.some(({ input }) =>
+				input?.startsWith(" "),
+			),
+		).toBe(true);
+	});
+
+	it("names the fixture as broken on empty output", () => {
+		const result = assertRentLateAlerts(" \n");
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain("empty late-rent alerts output");
+		expect(result.message).toContain("NOT a decision about the alerts");
+	});
+
+	it.each(["not json", "[1, 2]", "42"])(
+		"names the fixture as broken on output that is not a JSON object (%s)",
+		(raw) => {
+			const result = assertRentLateAlerts(raw);
+			expect(result.ok).toBe(false);
+			expect(result.message).toContain(
+				"the late-rent alerts fixture did not print a JSON object",
+			);
+		},
+	);
+
+	it("names the fixture as broken when it prints no day", () => {
+		const result = rentLateVerdict({ ...rentLateLine(), today: "2026-02-30" });
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain("printed no calendar day as today");
+	});
+
+	it.each([1, 2, 3])(
+		"names a second queue run that alerted again (%d, ROLL-02)",
+		(count2) => {
+			const line = rentLateLine();
+			line.counts["count2"] = count2;
+			const result = rentLateVerdict(line);
+			expect(result.ok).toBe(false);
+			expect(result.message).toContain("queue alerted twice");
+			expect(result.message).toContain("ROLL-02");
+		},
+	);
+
+	it("names an in-app alert made twice for one charge", () => {
+		const line = rentLateLine();
+		line.notifications.push({ ...rentLateNotification(line, "L1") });
+		const result = rentLateVerdict(line);
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain("in-app alert duplicated");
+	});
+
+	it.each([
+		["R3", "late fee alerted", "D-12"],
+		["R4", "reversed charge alerted", "reversal"],
+		["R5", "paid charge alerted", "receipts"],
+		["R6", "alert before the grace period ended", "grace"],
+		["R2", "alert outside the 3-day window", "1 to 3 days"],
+		["RD", "draft lease alerted", "draft"],
+	])("names %s alerted: %s", (ref, defect, rule) => {
+		const line = rentLateLine();
+		line.alerts[ref] = { ...line.alerts["R1"] };
+		const result = rentLateVerdict(line);
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain(defect);
+		expect(result.message).toContain(rule);
+		expect(result.message).not.toContain("EXPECTED_RENT_LATE_ALERTS");
+	});
+
+	it("names an excluded charge for its rule before a duplicate notification", () => {
+		const line = rentLateLine();
+		line.alerts["R4"] = { ...line.alerts["R1"] };
+		line.notifications.push({ ...rentLateNotification(line, "L1") });
+		const result = rentLateVerdict(line);
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain("reversed charge alerted");
+	});
+
+	it("names a lapsed owner's alert row dropped (D-25)", () => {
+		const line = rentLateLine();
+		delete line.alerts["R8"];
+		const result = rentLateVerdict(line);
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain("lapsed owner's in-app alert dropped");
+		expect(result.message).toContain("no rent_late_alerts row");
+		expect(result.message).toContain("D-25");
+	});
+
+	it("names a lapsed owner's notification dropped (D-25)", () => {
+		const line = rentLateLine();
+		line.notifications = line.notifications.filter((n) => n.lease !== "LB");
+		const result = rentLateVerdict(line);
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain("lapsed owner's in-app alert dropped");
+		expect(result.message).toContain("no rent_late notification");
+	});
+
+	it("names a since-paid alert the claim returned", () => {
+		const line = rentLateLine();
+		line.claim_all.push({ ...line.claim_all[0], ref: "R7" });
+		const result = rentLateVerdict(line);
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain("since-paid alert emailed");
+		expect(result.message).toContain("returned it");
+	});
+
+	it("names a since-paid alert the claim did not expire", () => {
+		const line = rentLateLine();
+		line.expired = line.expired.filter((ref) => ref !== "R7");
+		const result = rentLateVerdict(line);
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain("since-paid alert emailed");
+		expect(result.message).toContain("did not expire it");
+	});
+
+	it("names a stale backlog row the claim returned (Pitfall 8)", () => {
+		const line = rentLateLine();
+		line.claim_all.push({ ...line.claim_all[0], ref: "R9" });
+		const result = rentLateVerdict(line);
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain("stale backlog emailed");
+		expect(result.message).toContain("Pitfall 8");
+	});
+
+	it("names an out-of-window row the claim returned", () => {
+		const line = rentLateLine();
+		line.claim_all.push({ ...line.claim_all[0], ref: "R12" });
+		const result = rentLateVerdict(line);
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain("out-of-window alert emailed");
+	});
+
+	it.each([[["R10", "R11"]], [["R11"]]])(
+		"names a single-charge claim that took another alert (%j)",
+		(claimed) => {
+			const line = rentLateLine();
+			line.claim_scoped = claimed;
+			const result = rentLateVerdict(line);
+			expect(result.ok).toBe(false);
+			expect(result.message).toContain(
+				"the single-charge claim took another alert",
+			);
+		},
+	);
+
+	it("names an action URL without ?tab=ledger", () => {
+		const line = rentLateLine();
+		const n = rentLateNotification(line, "L2");
+		n.action_url = n.action_url.replace("?tab=ledger", "");
+		const result = rentLateVerdict(line);
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain("action URL without ?tab=ledger");
+	});
+
+	it("names a notification that says unpaid rent", () => {
+		const line = rentLateLine();
+		const n = rentLateNotification(line, "L1");
+		n.message = n.message.replace(
+			"has not been paid in full",
+			"is unpaid rent",
+		);
+		const result = rentLateVerdict(line);
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain('a notification says "unpaid rent"');
+		expect(result.message).toContain("UI-27");
+	});
+
+	it.each(["L1", "L2", "LB"])(
+		"names a notification for %s that calls a part-paid charge unpaid",
+		(lease) => {
+			const line = rentLateLine();
+			const n = rentLateNotification(line, lease);
+			n.message = n.message.replace(
+				/ (for .*) has not been paid in full\.$/,
+				" is unpaid $1.",
+			);
+			expect(n.message).toContain(" is unpaid for ");
+			const result = rentLateVerdict(line);
+			expect(result.ok).toBe(false);
+			expect(result.message).toContain(
+				"a late-rent notification calls the charge unpaid",
+			);
+			expect(result.message).toContain("has not been paid in full");
+			expect(result.message).not.toContain("EXPECTED_RENT_LATE_ALERTS");
+		},
+	);
+
+	it.each([
+		[{ count: 0, r13_alerted: false }],
+		[{ count: 1, r13_alerted: false }],
+		[{ count: 0 }],
+	])("names alerted charges that filled the queue's batch (%j)", (batch) => {
+		const line = rentLateLine();
+		line.batch = batch;
+		const result = rentLateVerdict(line);
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain(
+			"alerted charges filled the queue's batch",
+		);
+		expect(result.message).toContain("NOT EXISTS");
+		expect(result.message).not.toContain("EXPECTED_RENT_LATE_ALERTS");
+	});
+
+	it("names the global queue stopped by an owner's row, as before the guard", () => {
+		const line = rentLateLine();
+		line.overflow = {
+			alerted: [],
+			claimed: [],
+			rx_alert: "pending",
+			claim_error: "22008",
+			queue_count: null,
+			queue_error: "22008",
+			grace_30_error: "none",
+			grace_31_error: "none",
+			due_infinite_error: "none",
+			ledger_start_9999_error: "none",
+			ledger_start_294277_error: "none",
+		};
+		const result = rentLateVerdict(line);
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain("an owner's row stopped the global queue");
+		expect(result.message).toContain('gave "22008"');
+		expect(result.message).toContain("_rent_late_overflow_guard.sql");
+		expect(result.message).not.toContain("EXPECTED_RENT_LATE_ALERTS");
+	});
+
+	it("names the global claim stopped by an owner's row", () => {
+		const line = rentLateLine();
+		line.overflow["claim_error"] = "22008";
+		line.overflow["claimed"] = [];
+		const result = rentLateVerdict(line);
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain("an owner's row stopped the global claim");
+		expect(result.message).toContain("answer 500 for every owner");
+		expect(result.message).not.toContain("EXPECTED_RENT_LATE_ALERTS");
+	});
+
+	it("names a grace past 30 days accepted", () => {
+		const line = rentLateLine();
+		line.overflow["grace_31_error"] = "none";
+		const result = rentLateVerdict(line);
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain(
+			'a grace period past 30 days was accepted: setting L2\'s grace_period_days to 31 gave "none", not 23514.',
+		);
+		expect(result.message).toContain("leases_grace_period_days_check");
+		expect(result.message).not.toContain("was refused");
+		expect(result.message).not.toContain("EXPECTED_RENT_LATE_ALERTS");
+	});
+
+	it("names a grace past 30 days refused by something other than its CHECK (23505)", () => {
+		const line = rentLateLine();
+		line.overflow["grace_31_error"] = "23505";
+		const result = rentLateVerdict(line);
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain(
+			'a grace period past 30 days was refused with "23505", not 23514, so leases_grace_period_days_check did not decide it',
+		);
+		expect(result.message).toContain('gave "23505"');
+		expect(result.message).not.toContain("was accepted");
+		expect(result.message).not.toContain("EXPECTED_RENT_LATE_ALERTS");
+	});
+
+	it("names a rent line due -infinity accepted", () => {
+		const line = rentLateLine();
+		line.overflow["due_infinite_error"] = "none";
+		const result = rentLateVerdict(line);
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain("a rent line due -infinity was accepted");
+		expect(result.message).toContain('gave "none"');
+		expect(result.message).toContain("rent_charges_due_date_finite");
+		expect(result.message).not.toContain("was refused");
+		expect(result.message).not.toContain("EXPECTED_RENT_LATE_ALERTS");
+	});
+
+	it("names a rent line due -infinity refused by something other than its CHECK (22008)", () => {
+		const line = rentLateLine();
+		line.overflow["due_infinite_error"] = "22008";
+		const result = rentLateVerdict(line);
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain(
+			'a rent line due -infinity was refused with "22008", not 23514, so rent_charges_due_date_finite did not decide it',
+		);
+		expect(result.message).toContain('gave "22008"');
+		expect(result.message).not.toContain("was accepted");
+		expect(result.message).not.toContain("EXPECTED_RENT_LATE_ALERTS");
+	});
+
+	it("names a ledger start past a four-digit year accepted", () => {
+		const line = rentLateLine();
+		line.overflow["ledger_start_294277_error"] = "none";
+		const result = rentLateVerdict(line);
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain(
+			"a ledger start date past a four-digit year was accepted",
+		);
+		expect(result.message).toContain('gave "none"');
+		expect(result.message).toContain("leases_ledger_start_date_check");
+		expect(result.message).not.toContain("was refused");
+		expect(result.message).not.toContain("EXPECTED_RENT_LATE_ALERTS");
+	});
+
+	it("names a ledger start past a four-digit year refused by something other than its CHECK (22008)", () => {
+		const line = rentLateLine();
+		line.overflow["ledger_start_294277_error"] = "22008";
+		const result = rentLateVerdict(line);
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain(
+			'a ledger start date past a four-digit year was refused with "22008", not 23514, so leases_ledger_start_date_check did not decide it',
+		);
+		expect(result.message).toContain('gave "22008"');
+		expect(result.message).not.toContain("was accepted");
+		expect(result.message).not.toContain("EXPECTED_RENT_LATE_ALERTS");
+	});
+
+	it.each([
+		["grace_31_error", "a grace period past 30 days"],
+		["due_infinite_error", "a rent line due -infinity"],
+		["ledger_start_294277_error", "a ledger start date past a four-digit year"],
+	])(
+		"names no SQLSTATE printed for %s, neither accepted nor refused",
+		(key, subject) => {
+			const line = rentLateLine();
+			line.overflow[key] = null;
+			const result = rentLateVerdict(line);
+			expect(result.ok).toBe(false);
+			expect(result.message).toContain(
+				`no SQLSTATE was printed for ${subject}:`,
+			);
+			expect(result.message).toContain("gave null, not 23514");
+			expect(result.message).not.toContain("was accepted");
+			expect(result.message).not.toContain("was refused");
+			expect(result.message).not.toContain("EXPECTED_RENT_LATE_ALERTS");
+		},
+	);
+
+	it.each([
+		["the far-future charge alerted", { alerted: ["R14", "RX"] }],
+		["the late charge beside it not alerted", { alerted: [], queue_count: 0 }],
+		["its alert row left pending", { rx_alert: "pending" }],
+		["a late charge left unclaimed", { claimed: ["R11"] }],
+		["a grace of 30 refused", { grace_30_error: "23514" }],
+		[
+			"a ledger start of 9999-12-31 refused",
+			{ ledger_start_9999_error: "23514" },
+		],
+	])("reports the overflow block with %s", (_case, planted) => {
+		const line = rentLateLine();
+		line.overflow = { ...line.overflow, ...planted };
+		const result = rentLateVerdict(line);
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain("EXPECTED_RENT_LATE_ALERTS");
+		expect(result.message).toContain("overflow: expected {");
+		expect(result.message).toContain("_rent_late_overflow_guard");
+	});
+
+	it.each([
+		[7, "Unit  4B"],
+		[1, "Unit Main House"],
+		[8, "Unit"],
+	])(
+		"names a unit label that differs from formatUnitName (input %d)",
+		(index, label) => {
+			const line = rentLateLine();
+			const entry = line.labels[index];
+			if (entry === undefined) throw new Error(`no label ${index}`);
+			entry.label = label;
+			const result = rentLateVerdict(line);
+			expect(result.ok).toBe(false);
+			expect(result.message).toContain(
+				"unit label differs from formatUnitName",
+			);
+			expect(result.message).toContain(JSON.stringify(label));
+		},
+	);
+
+	it.each(["none", "42883", "22023"])(
+		"names an owner that can run the queue (%s)",
+		(state) => {
+			const result = rentLateVerdict({
+				...rentLateLine(),
+				owner_a_queue_error: state,
+			});
+			expect(result.ok).toBe(false);
+			expect(result.message).toContain("an owner can run the queue");
+			expect(result.message).toContain(state);
+		},
+	);
+
+	it("names an owner that reads another owner's alert", () => {
+		const line = rentLateLine();
+		line.owner_a_visible = { total: 7, foreign: 1 };
+		const result = rentLateVerdict(line);
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain("an owner reads another owner's alert");
+	});
+
+	it.each([
+		[
+			"an owner's insert accepted",
+			(line: RentLateAlertsLine) => {
+				line.owner_a_insert_error = "none";
+			},
+			'errors.owner_a_insert_error: expected "42501", got "none"',
+		],
+		[
+			"an owner's claim accepted",
+			(line: RentLateAlertsLine) => {
+				line.owner_a_claim_error = "none";
+			},
+			'errors.owner_a_claim_error: expected "42501", got "none"',
+		],
+		[
+			"a late_on without the grace period",
+			(line: RentLateAlertsLine) => {
+				const r1 = line.alerts["R1"];
+				if (r1 !== undefined) r1["late_on_offset"] = -4;
+			},
+			"alerts.R1.late_on_offset: expected -2, got -4",
+		],
+		[
+			"an alert the queue did not notify",
+			(line: RentLateAlertsLine) => {
+				const r11 = line.alerts["R11"];
+				if (r11 !== undefined) r11["notified_at_set"] = false;
+			},
+			"alerts.R11.notified_at_set: expected true, got false",
+		],
+		[
+			"a claim that did not count its attempt",
+			(line: RentLateAlertsLine) => {
+				const r10 = line.alerts["R10"];
+				if (r10 !== undefined) r10["attempt_count"] = 0;
+			},
+			"alerts.R10.attempt_count: expected 1, got 0",
+		],
+		[
+			"a single-charge claim that left its alert pending",
+			(line: RentLateAlertsLine) => {
+				const r10 = line.alerts["R10"];
+				if (r10 !== undefined) r10["delivery_status"] = "pending";
+			},
+			'alerts.R10.delivery_status: expected "claimed", got "pending"',
+		],
+		[
+			"an alert row for an unknown charge",
+			(line: RentLateAlertsLine) => {
+				line.alerts["R99"] = { ...line.alerts["R11"] };
+			},
+			"alerts: unexpected rows R99",
+		],
+		[
+			"the claim hiding a lapsed owner's status",
+			(line: RentLateAlertsLine) => {
+				const b = line.claim_all[1];
+				if (b !== undefined) b["subscription_status"] = "active";
+			},
+			'claim_all[1].subscription_status: expected "canceled", got "active"',
+		],
+		[
+			"the claim's unit label",
+			(line: RentLateAlertsLine) => {
+				const a = line.claim_all[0];
+				if (a !== undefined) a["unit_label"] = "4B";
+			},
+			'claim_all[0].unit_label: expected "Unit 4B", got "4B"',
+		],
+		[
+			"a notification amount printed without cents",
+			(line: RentLateAlertsLine) => {
+				const n = rentLateNotification(line, "LB");
+				n.message = n.message.replace("$800.00", "$800");
+			},
+			"notifications: none for R8",
+		],
+		[
+			"a notification for the wrong lease",
+			(line: RentLateAlertsLine) => {
+				const n = rentLateNotification(line, "L2", 1);
+				n.action_url = n.action_url.replace("000000000002", "000000000001");
+			},
+			"notifications: none for R7",
+		],
+		[
+			"a notification of another type",
+			(line: RentLateAlertsLine) => {
+				rentLateNotification(line, "L1", 1).type = "payment_overdue";
+			},
+			"notifications: none for R1",
+		],
+		[
+			"an extra notification",
+			(line: RentLateAlertsLine) => {
+				line.notifications.push({
+					...rentLateNotification(line, "L1"),
+					message: "Rent is late.",
+				});
+			},
+			"notifications: expected 5, got 6",
+		],
+		[
+			"a scoped queue that alerted another lease",
+			(line: RentLateAlertsLine) => {
+				line.counts["scoped"] = 2;
+				line.scoped_alerted = ["R10", "R11"];
+			},
+			"counts.scoped: expected 1, got 2",
+		],
+		[
+			"a claim that returned nothing",
+			(line: RentLateAlertsLine) => {
+				line.claim_all = [];
+			},
+			"claim_all: expected 2 rows, got 0",
+		],
+		[
+			"a batch run that alerted more than R13",
+			(line: RentLateAlertsLine) => {
+				line.batch["count"] = 2;
+			},
+			"batch.count: expected 1, got 2",
+		],
+		[
+			"no batch outcome",
+			(line: RentLateAlertsLine) => {
+				Reflect.deleteProperty(line, "batch");
+			},
+			"batch: absent or not an object",
+		],
+		[
+			"an owner that sees fewer of its own alerts",
+			(line: RentLateAlertsLine) => {
+				line.owner_a_visible = { total: 0, foreign: 0 };
+			},
+			"owner_a_visible.total: expected 6, got 0",
+		],
+	])("reports %s through EXPECTED_RENT_LATE_ALERTS", (_case, plant, text) => {
+		const line = rentLateLine();
+		plant(line);
+		const result = rentLateVerdict(line);
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain("EXPECTED_RENT_LATE_ALERTS");
+		expect(result.message).toContain(text);
+	});
+
+	it.each([
+		[
+			"claim_scoped",
+			(line: RentLateAlertsLine) => {
+				line.claim_scoped = [];
+			},
+			'claim_scoped: expected ["R10"], got []',
+		],
+		[
+			"scoped_alerted",
+			(line: RentLateAlertsLine) => {
+				line.scoped_alerted = ["R10", "R11"];
+			},
+			'scoped_alerted: expected ["R10"], got ["R10","R11"]',
+		],
+		[
+			"labels",
+			(line: RentLateAlertsLine) => {
+				line.labels = [];
+			},
+			"labels: expected [",
+		],
+	])("reports a wrong %s list", (_key, plant, text) => {
+		const line = rentLateLine();
+		plant(line);
+		const result = rentLateVerdict(line);
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain("EXPECTED_RENT_LATE_ALERTS");
+		expect(result.message).toContain(text);
+	});
+
+	it("reports a missing key", () => {
+		const line: Record<string, unknown> = { ...rentLateLine() };
+		delete line["counts"];
+		delete line["expired"];
+		delete line["overflow"];
+		const result = rentLateVerdict(line);
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain("counts: absent or not an object");
+		expect(result.message).toContain('expired: expected ["R12","R7","R9"]');
+		expect(result.message).toContain("overflow: expected {");
+		expect(result.message).toContain("got undefined");
+	});
+
+	it("names every key the fixture prints in its SQL", () => {
+		const sql = readFileSync(
+			join(process.cwd(), "scripts/migration-replay-rent-late-alerts.sql"),
+			"utf8",
+		);
+		// The one select that prints the line: a key must be built there, not
+		// only named somewhere else in the file.
+		const printed = sql.slice(sql.lastIndexOf("select jsonb_build_object("));
+		expect(sql.split("select jsonb_build_object(")).toHaveLength(2);
+		for (const label of [
+			...Object.keys(rentLateLine()),
+			...Object.keys(rentLateLine().counts),
+		]) {
+			expect(printed, label).toContain(`'${label}', `);
+		}
+		for (const ref of [
+			...Object.keys(EXPECTED_RENT_LATE_ALERTS.alerts),
+			"R2",
+			"R3",
+			"R4",
+			"R5",
+			"R6",
+			"RD",
+			"R14",
+			"RX",
+		]) {
+			expect(sql, ref).toContain(`('${ref}', `);
+		}
+		for (const key of Object.keys(EXPECTED_RENT_LATE_ALERTS.overflow)) {
+			expect(sql, key).toContain(`'${key}', v_`);
+		}
 	});
 });
 

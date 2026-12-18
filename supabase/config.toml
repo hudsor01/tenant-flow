@@ -495,6 +495,29 @@ import_map = "./functions/deno.json"
 verify_jwt = false
 import_map = "./functions/deno.json"
 
+# Send rent late alerts (66.5-10): the cron-invoked late-rent email drain.
+# verify_jwt=false; the auth boundary is the function's constant-time Bearer
+# check against its own RENT_LATE_INVOKE_SECRET, set to the same value as
+# app_config.rent_late.drain_secret, which invoke_send_rent_late_alerts()
+# sends: change both together. Its cron call returns 200 skipped while
+# app_config.rent_late_delivery_enabled != 'true'; a secret-holding POST
+# naming one charge (the plan-26 verification seam) skips only the flag and
+# still passes the owner email gate. Email only: the in-app alert is written
+# in SQL by queue_rent_late_alerts().
+[functions.send-rent-late-alerts]
+verify_jwt = false
+import_map = "./functions/deno.json"
+
+# Send tenant notice (66.5-12): emails a saved late notice PDF (late rent, or an
+# unpaid balance) to the lease's primary tenant. Owner-called; verify_jwt=false
+# and the function validates the Bearer token itself (validateBearerAuth), then
+# checks the caller owns the lease and the vault document. Growth/Max only (402
+# otherwise), 20 send attempts per owner per day (counted after every refusal),
+# both suppression layers on the tenant address.
+[functions.send-tenant-notice]
+verify_jwt = false
+import_map = "./functions/deno.json"
+
 # Storage cleanup — cron-invoked every 10 minutes. verify_jwt=false; the auth
 # boundary is the function's constant-time Bearer check against its own
 # STORAGE_CLEANUP_INVOKE_SECRET, set to the same value as

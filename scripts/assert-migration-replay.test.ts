@@ -665,6 +665,25 @@ const EXPENSES_LINE = JSON.stringify({
 	},
 });
 
+/**
+ * What scripts/migration-replay-rent-roll.sql printed on the local replayed
+ * stack (2026-12-14), with the 66.5 follow-up's undated L2 charge and
+ * l2_summary written in by hand (see REPLAYED_RENT_ROLL_LINE in
+ * scripts/migration-replay-assertions.test.ts).
+ */
+const RENT_ROLL_LINE =
+	'{"today": "2026-12-14", "late_on": {"l1": "2026-11-04", "l5": "2026-12-01", "lb": "2026-12-01"}, "a_current": {"month": "2026-12-01", "today": "2026-12-15", "totals": {"units": 5, "charged": 2710.00, "received": 1200.00, "properties": 2, "total_owed": 2810.00, "late_leases": 2, "vacant_units": 1, "month_balance": 1510.00, "tracked_leases": 3, "earlier_balance": 1300.00, "untracked_leases": 2}, "properties": [{"rows": [{"kind": "lease", "charged": 950.00, "tracked": true, "unit_id": "e2000000-0000-4000-8000-000000000101", "lease_id": "e4000000-0000-4000-8000-000000000001", "received": 400.00, "days_late": 41, "total_owed": 1850.00, "rent_amount": 1000, "tenant_name": "Ann Alpha", "unit_number": "101", "lease_status": "active", "month_balance": 550.00, "earlier_balance": 1300.00, "has_month_charge": true}, {"kind": "vacant", "charged": null, "tracked": null, "unit_id": "e2000000-0000-4000-8000-000000000102", "lease_id": null, "received": null, "days_late": null, "total_owed": null, "rent_amount": null, "tenant_name": null, "unit_number": "102", "lease_status": null, "month_balance": null, "earlier_balance": null, "has_month_charge": null}, {"kind": "lease", "charged": 860.00, "tracked": true, "unit_id": "e2000000-0000-4000-8000-000000000103", "lease_id": "e4000000-0000-4000-8000-000000000002", "received": 800.00, "days_late": null, "total_owed": 60.00, "rent_amount": 800, "tenant_name": "Bo Alpha", "unit_number": "103", "lease_status": "ended", "month_balance": 60.00, "earlier_balance": 0.00, "has_month_charge": true}, {"kind": "lease", "charged": null, "tracked": false, "unit_id": "e2000000-0000-4000-8000-000000000103", "lease_id": "e4000000-0000-4000-8000-000000000003", "received": null, "days_late": null, "total_owed": null, "rent_amount": 850, "tenant_name": "Cy Alpha", "unit_number": "103", "lease_status": "active", "month_balance": null, "earlier_balance": null, "has_month_charge": null}, {"kind": "lease", "charged": 900.00, "tracked": true, "unit_id": "e2000000-0000-4000-8000-000000000105", "lease_id": "e4000000-0000-4000-8000-000000000005", "received": 0.00, "days_late": 14, "total_owed": 900.00, "rent_amount": 900, "tenant_name": "Ed Alpha", "unit_number": "105", "lease_status": "active", "month_balance": 900.00, "earlier_balance": 0.00, "has_month_charge": true}], "subtotal": {"charged": 2710.00, "received": 1200.00, "total_owed": 2810.00, "month_balance": 1510.00, "tracked_leases": 3, "earlier_balance": 1300.00, "untracked_leases": 1}, "unit_count": 4, "property_id": "e1000000-0000-4000-8000-0000000000a1", "address_line1": "1 Roll St", "property_name": "Alpha Court"}, {"rows": [{"kind": "lease", "charged": null, "tracked": false, "unit_id": "e2000000-0000-4000-8000-000000000201", "lease_id": "e4000000-0000-4000-8000-000000000004", "received": null, "days_late": null, "total_owed": null, "rent_amount": 1500, "tenant_name": "Di Beta", "unit_number": "201", "lease_status": "active", "month_balance": null, "earlier_balance": null, "has_month_charge": null}], "subtotal": {"charged": null, "received": null, "total_owed": null, "month_balance": null, "tracked_leases": 0, "earlier_balance": null, "untracked_leases": 1}, "unit_count": 1, "property_id": "e1000000-0000-4000-8000-0000000000a2", "address_line1": "2 Roll St", "property_name": "Beta House"}], "earliest_month": "2026-11-01"}, "b_current": {"month": "2026-12-01", "today": "2026-12-15", "totals": {"units": 1, "charged": 700.00, "received": 0.00, "properties": 1, "total_owed": 700.00, "late_leases": 1, "vacant_units": 0, "month_balance": 700.00, "tracked_leases": 1, "earlier_balance": 0.00, "untracked_leases": 0}, "properties": [{"rows": [{"kind": "lease", "charged": 700.00, "tracked": true, "unit_id": "e2000000-0000-4000-8000-0000000000b1", "lease_id": "e4000000-0000-4000-8000-0000000000b1", "received": 0.00, "days_late": 14, "total_owed": 700.00, "rent_amount": 700, "tenant_name": "Jo West", "unit_number": "W1", "lease_status": "active", "month_balance": 700.00, "earlier_balance": 0.00, "has_month_charge": true}], "subtotal": {"charged": 700.00, "received": 0.00, "total_owed": 700.00, "month_balance": 700.00, "tracked_leases": 1, "earlier_balance": 0.00, "untracked_leases": 0}, "unit_count": 1, "property_id": "e1000000-0000-4000-8000-0000000000b1", "address_line1": "4 Roll St", "property_name": "West Place"}], "earliest_month": "2026-11-01"}, "a_previous": {"month": "2026-11-01", "today": "2026-12-15", "totals": {"units": 5, "charged": 1900.00, "received": 900.00, "properties": 2, "total_owed": 1300.00, "late_leases": 1, "vacant_units": 1, "month_balance": 1000.00, "tracked_leases": 2, "earlier_balance": 300.00, "untracked_leases": 2}, "properties": [{"rows": [{"kind": "lease", "charged": 1000.00, "tracked": true, "unit_id": "e2000000-0000-4000-8000-000000000101", "lease_id": "e4000000-0000-4000-8000-000000000001", "received": 0.00, "days_late": 41, "total_owed": 1300.00, "rent_amount": 1000, "tenant_name": "Ann Alpha", "unit_number": "101", "lease_status": "active", "month_balance": 1000.00, "earlier_balance": 300.00, "has_month_charge": true}, {"kind": "vacant", "charged": null, "tracked": null, "unit_id": "e2000000-0000-4000-8000-000000000102", "lease_id": null, "received": null, "days_late": null, "total_owed": null, "rent_amount": null, "tenant_name": null, "unit_number": "102", "lease_status": null, "month_balance": null, "earlier_balance": null, "has_month_charge": null}, {"kind": "lease", "charged": null, "tracked": false, "unit_id": "e2000000-0000-4000-8000-000000000103", "lease_id": "e4000000-0000-4000-8000-000000000002", "received": null, "days_late": null, "total_owed": null, "rent_amount": 800, "tenant_name": "Bo Alpha", "unit_number": "103", "lease_status": "ended", "month_balance": null, "earlier_balance": null, "has_month_charge": null}, {"kind": "lease", "charged": 900.00, "tracked": true, "unit_id": "e2000000-0000-4000-8000-000000000105", "lease_id": "e4000000-0000-4000-8000-000000000005", "received": 900.00, "days_late": null, "total_owed": 0.00, "rent_amount": 900, "tenant_name": "Ed Alpha", "unit_number": "105", "lease_status": "active", "month_balance": 0.00, "earlier_balance": 0.00, "has_month_charge": true}], "subtotal": {"charged": 1900.00, "received": 900.00, "total_owed": 1300.00, "month_balance": 1000.00, "tracked_leases": 2, "earlier_balance": 300.00, "untracked_leases": 1}, "unit_count": 4, "property_id": "e1000000-0000-4000-8000-0000000000a1", "address_line1": "1 Roll St", "property_name": "Alpha Court"}, {"rows": [{"kind": "lease", "charged": null, "tracked": false, "unit_id": "e2000000-0000-4000-8000-000000000201", "lease_id": "e4000000-0000-4000-8000-000000000004", "received": null, "days_late": null, "total_owed": null, "rent_amount": 1500, "tenant_name": "Di Beta", "unit_number": "201", "lease_status": "active", "month_balance": null, "earlier_balance": null, "has_month_charge": null}], "subtotal": {"charged": null, "received": null, "total_owed": null, "month_balance": null, "tracked_leases": 0, "earlier_balance": null, "untracked_leases": 1}, "unit_count": 1, "property_id": "e1000000-0000-4000-8000-0000000000a2", "address_line1": "2 Roll St", "property_name": "Beta House"}], "earliest_month": "2026-11-01"}, "anon_error": "42501", "l2_summary": {"late_count": 1, "late_amount": 300}}';
+
+/**
+ * What scripts/migration-replay-rent-late-alerts.sql printed on the local
+ * replayed stack (2026-12-15), with the 66.5 follow-up's notification text
+ * and batch key and the overflow guard's overflow key written in by hand (see
+ * REPLAYED_RENT_LATE_ALERTS_LINE in
+ * scripts/migration-replay-assertions.test.ts).
+ */
+const RENT_LATE_ALERTS_LINE =
+	'{"batch": {"count": 1, "r13_alerted": true}, "today": "2026-12-15", "alerts": {"R1": {"lease": "L1", "owner": "a", "attempt_count": 1, "late_on_offset": -2, "delivery_status": "claimed", "notified_at_set": true}, "R7": {"lease": "L2", "owner": "a", "attempt_count": 0, "late_on_offset": -1, "delivery_status": "expired", "notified_at_set": true}, "R8": {"lease": "LB", "owner": "b", "attempt_count": 1, "late_on_offset": -1, "delivery_status": "claimed", "notified_at_set": true}, "R9": {"lease": "L2", "owner": "a", "attempt_count": 0, "late_on_offset": -2, "delivery_status": "expired", "notified_at_set": false}, "R10": {"lease": "L2", "owner": "a", "attempt_count": 1, "late_on_offset": -3, "delivery_status": "claimed", "notified_at_set": true}, "R11": {"lease": "L1", "owner": "a", "attempt_count": 0, "late_on_offset": -3, "delivery_status": "pending", "notified_at_set": true}, "R12": {"lease": "L1", "owner": "a", "attempt_count": 0, "late_on_offset": -4, "delivery_status": "expired", "notified_at_set": false}}, "counts": {"count1": 3, "count2": 0, "scoped": 1, "global_after": 1}, "labels": [{"input": "4B", "label": "Unit 4B"}, {"input": "Main House", "label": "Main House"}, {"input": "   ", "label": "Unnamed unit"}, {"input": "PH-A", "label": "Unit PH-A"}, {"input": "b2", "label": "Unit b2"}, {"input": "Loft", "label": "Loft"}, {"input": "#12", "label": "Unit #12"}, {"input": "\u00a04B", "label": "Unit 4B"}, {"input": null, "label": "Unnamed unit"}], "expired": ["R12", "R7", "R9"], "overflow": {"alerted": ["R14"], "claimed": ["R11", "R14"], "rx_alert": "expired", "claim_error": "none", "queue_count": 1, "queue_error": "none", "grace_30_error": "none", "grace_31_error": "23514", "due_infinite_error": "23514", "ledger_start_9999_error": "none", "ledger_start_294277_error": "23514"}, "claim_all": [{"ref": "R1", "owner": "a", "amount": 1000.00, "due_offset": -4, "grace_days": 2, "unit_label": "Unit 4B", "tenant_name": "Ada Lane", "attempt_count": 1, "property_name": "Elm Court", "late_on_offset": -2, "subscription_status": "active"}, {"ref": "R8", "owner": "b", "amount": 800.00, "due_offset": -1, "grace_days": 0, "unit_label": "Unit PH-A", "tenant_name": "Cy Moss", "attempt_count": 1, "property_name": "Oak Row", "late_on_offset": -1, "subscription_status": "canceled"}], "claim_scoped": ["R10"], "notifications": [{"type": "rent_late", "lease": "L1", "owner": "a", "title": "Rent is late", "message": "Rent of $1,000.00 due Dec 10, 2026 for Ada Lane at Elm Court, Unit 4B has not been paid in full.", "action_url": "/leases/f4000000-0000-4000-8000-000000000001?tab=ledger", "entity_type": "lease"}, {"type": "rent_late", "lease": "L1", "owner": "a", "title": "Rent is late", "message": "Rent of $1,000.00 due Dec 11, 2026 for Ada Lane at Elm Court, Unit 4B has not been paid in full.", "action_url": "/leases/f4000000-0000-4000-8000-000000000001?tab=ledger", "entity_type": "lease"}, {"type": "rent_late", "lease": "L2", "owner": "a", "title": "Rent is late", "message": "Rent of $900.00 due Dec 12, 2026 for Bo Reyes at Elm Court, Main House has not been paid in full.", "action_url": "/leases/f4000000-0000-4000-8000-000000000002?tab=ledger", "entity_type": "lease"}, {"type": "rent_late", "lease": "L2", "owner": "a", "title": "Rent is late", "message": "Rent of $900.00 due Dec 14, 2026 for Bo Reyes at Elm Court, Main House has not been paid in full.", "action_url": "/leases/f4000000-0000-4000-8000-000000000002?tab=ledger", "entity_type": "lease"}, {"type": "rent_late", "lease": "LB", "owner": "b", "title": "Rent is late", "message": "Rent of $800.00 due Dec 14, 2026 for Cy Moss at Oak Row, Unit PH-A has not been paid in full.", "action_url": "/leases/f4000000-0000-4000-8000-0000000000b1?tab=ledger", "entity_type": "lease"}], "scoped_alerted": ["R10"], "owner_a_visible": {"total": 6, "foreign": 0}, "owner_a_claim_error": "42501", "owner_a_queue_error": "42501", "owner_a_insert_error": "42501"}';
+
 describe("exit codes", () => {
 	it("exits 0 and annotates nothing when the chain is complete", () => {
 		const { status, out } = run(["applied", "348", "348"]);
@@ -879,6 +898,103 @@ describe("exit codes", () => {
 		const { status, out } = run(["expenses"], "");
 		expect(status).toBe(1);
 		expect(out).toContain("empty expenses output");
+	});
+
+	it("exits 0 on the rent roll line the replayed stack printed", () => {
+		const { status, out } = run(["rent-roll"], `${RENT_ROLL_LINE}\n`);
+		expect(status).toBe(0);
+		expect(out).not.toContain("::error::");
+		expect(out).toContain("get_rent_roll returns");
+	});
+
+	it("exits 1 when a caller with no user gets a rent roll", () => {
+		const line = JSON.parse(RENT_ROLL_LINE);
+		line["anon_error"] = "none";
+		const { status, out } = run(["rent-roll"], `${JSON.stringify(line)}\n`);
+		expect(status).toBe(1);
+		expect(out).toContain("::error::");
+		expect(out).toContain("a caller with no user got");
+	});
+
+	it("exits 1 when the rent roll counts an undated charge late", () => {
+		const line = JSON.parse(RENT_ROLL_LINE);
+		const l2 = line["a_current"]["properties"][0]["rows"][2];
+		expect(l2["lease_id"]).toBe("e4000000-0000-4000-8000-000000000002");
+		l2["days_late"] = 14;
+		const { status, out } = run(["rent-roll"], `${JSON.stringify(line)}\n`);
+		expect(status).toBe(1);
+		expect(out).toContain("::error::");
+		expect(out).toContain("undated charge counted late");
+	});
+
+	it("exits 1 when the rent roll fixture printed nothing", () => {
+		const { status, out } = run(["rent-roll"], "");
+		expect(status).toBe(1);
+		expect(out).toContain("empty rent roll output");
+	});
+
+	it("exits 0 on the late-rent alerts line the replayed stack printed", () => {
+		const { status, out } = run(
+			["rent-late-alerts"],
+			`${RENT_LATE_ALERTS_LINE}\n`,
+		);
+		expect(status).toBe(0);
+		expect(out).not.toContain("::error::");
+		expect(out).toContain("queue_rent_late_alerts alerts each");
+	});
+
+	it("exits 1 when the second queue run alerted again", () => {
+		const line = JSON.parse(RENT_LATE_ALERTS_LINE);
+		line["counts"]["count2"] = 2;
+		const { status, out } = run(
+			["rent-late-alerts"],
+			`${JSON.stringify(line)}\n`,
+		);
+		expect(status).toBe(1);
+		expect(out).toContain("::error::");
+		expect(out).toContain("queue alerted twice");
+	});
+
+	it("exits 1 when alerted charges filled the late-rent queue's batch", () => {
+		const line = JSON.parse(RENT_LATE_ALERTS_LINE);
+		line["batch"] = { count: 0, r13_alerted: false };
+		const { status, out } = run(
+			["rent-late-alerts"],
+			`${JSON.stringify(line)}\n`,
+		);
+		expect(status).toBe(1);
+		expect(out).toContain("::error::");
+		expect(out).toContain("alerted charges filled the queue's batch");
+	});
+
+	it("exits 1 when an owner's row stopped the global late-rent queue", () => {
+		const line = JSON.parse(RENT_LATE_ALERTS_LINE);
+		line["overflow"]["queue_error"] = "22008";
+		const { status, out } = run(
+			["rent-late-alerts"],
+			`${JSON.stringify(line)}\n`,
+		);
+		expect(status).toBe(1);
+		expect(out).toContain("::error::");
+		expect(out).toContain("an owner's row stopped the global queue");
+	});
+
+	it("exits 1 when a rent line due -infinity was accepted", () => {
+		const line = JSON.parse(RENT_LATE_ALERTS_LINE);
+		line["overflow"]["due_infinite_error"] = "none";
+		const { status, out } = run(
+			["rent-late-alerts"],
+			`${JSON.stringify(line)}\n`,
+		);
+		expect(status).toBe(1);
+		expect(out).toContain("::error::");
+		expect(out).toContain("a rent line due -infinity was accepted");
+	});
+
+	it("exits 1 when the late-rent alerts fixture printed nothing", () => {
+		const { status, out } = run(["rent-late-alerts"], "");
+		expect(status).toBe(1);
+		expect(out).toContain("empty late-rent alerts output");
 	});
 
 	it("exits 2 on misuse, which is neither a pass nor a gate failure", () => {

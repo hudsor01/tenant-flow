@@ -1,5 +1,5 @@
 /**
- * The `/reports` hub directory — 7 entries in 2 groups (D-31).
+ * The `/reports` hub directory — 8 entries in 2 groups (D-31).
  *
  * Route-colocated typed data module, mirroring the shape of
  * `generate/components/report-types.ts`. This is NOT a barrel file (ZT-2): it
@@ -21,6 +21,7 @@ import {
 	FileSpreadsheet,
 	FileText,
 	Receipt,
+	TableProperties,
 	TrendingUp,
 } from "lucide-react";
 import { PREMIUM_REPORT_SLUGS } from "#lib/reports/premium-report-slugs";
@@ -96,6 +97,19 @@ export const REPORTS_HUB_ENTRIES: readonly ReportsHubEntry[] = [
 		href: "/reports/balance-sheet",
 		icon: Building2,
 		description: "A point-in-time snapshot of assets, liabilities, and equity.",
+		gatedReportType: null,
+	},
+	{
+		// 66.5 D-07/S4: the one entry outside /reports/. The page is a core
+		// sidebar item (a daily task); this tile serves owners who look under
+		// Reports. Its exports are client-side, so it reaches no gated edge call.
+		id: "rent-roll",
+		group: "statements",
+		title: "Rent Roll",
+		href: "/rent-roll",
+		icon: TableProperties,
+		description:
+			"Who owes what for each unit, month by month, from your rent ledger.",
 		gatedReportType: null,
 	},
 	{

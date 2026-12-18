@@ -294,6 +294,12 @@ export default defineConfig({
 				// storageState). Listed here so it gates a PR; the public half runs
 				// under the `public` project (tests/public/reflow-320.spec.ts).
 				"**/owner-reflow-320.spec.ts",
+				// Phase 66.5 rent roll smoke (ROLL-01, UI-SPEC Accessibility
+				// Contract) — self-authenticates via loginAsOwner (no storageState).
+				// axe over /rent-roll at 320 and 1280 and its 320px reflow, read-only
+				// (writes are blocked in-test). Listing it here is what makes it gate
+				// a PR — CI runs `--project=owner-axe` and never runs `chromium`.
+				"**/rent-roll.spec.ts",
 			],
 		},
 
@@ -317,6 +323,7 @@ export default defineConfig({
 				"**/reports-hub.spec.ts",
 				"**/documents-hub.spec.ts",
 				"**/owner-reflow-320.spec.ts",
+				"**/rent-roll.spec.ts",
 			],
 		},
 

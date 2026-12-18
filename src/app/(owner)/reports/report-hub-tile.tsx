@@ -1,5 +1,5 @@
 /**
- * The uniform `/reports` hub tile — one shape for all 7 entries (D-31).
+ * The uniform `/reports` hub tile — one shape for all 8 entries (D-31).
  *
  * Presentational and Server-Component-safe: no client directive, no hooks, no
  * data dependency. Uniformity IS the design; the summary strip is the page's
@@ -41,7 +41,7 @@ export function ReportHubTile({ entry }: { entry: ReportsHubEntry }) {
 				)}
 			</div>
 			<h3 className="font-semibold text-foreground mb-1">{entry.title}</h3>
-			<p className="text-sm text-muted-foreground">{entry.description}</p>
+			<p className="mb-0 text-sm text-muted-foreground">{entry.description}</p>
 		</Link>
 	);
 }

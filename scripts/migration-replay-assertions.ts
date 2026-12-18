@@ -3613,3 +3613,1672 @@ export function assertExpenses(raw: string): AssertionResult {
 			"an authenticated owner records a property expense with no request, and the deployed client's maintenance insert is derived (owner, property, unit, category repairs); cross-owner properties, units and requests, a zero amount and an unknown category are refused by the guard meant for each; owner B can neither read, change, delete nor link to owner A's expenses, receipts or rules, and a lapsed owner is refused; a moved request moves its costs, a deleted unit keeps a whole-property cost, and a hard-deleted property takes its expenses and rules with it, and an expense or rule left without its property can still be updated but not moved to another owner's property; receipts upload under expense/<id>/ for the owner only, are charged to the owner and are cleaned up with their expense; recurrences clamp to the month's end, catch up to the owner's day within 12 months, generate when due for an owner whose plan admits them, wait while it has lapsed and catch up when it returns and never re-create a deleted entry; the client can neither insert a rule, change its schedule, restart it, extend an ended one nor run the generator; one failing rule is skipped and logged while every other rule generates; a moved unit moves its expenses and rules; soft deleting a property stops its rules for good, and so does soft or hard deleting a unit, while the generator skips and the rule check refuses a live rule on a soft-deleted unit; a default document category cannot be deleted, unmarked or renamed; a rule's last date cannot fall before an entry it added, an entry keeps the property and unit it was added at (moving only with its unit, clearing its unit only when the unit is deleted) and takes no maintenance request, and only the recurring expense itself links an entry to it, and an entry of a live rule never takes a date its rule still adds, no entry is ever dated after its rule's last date, whichever side moves, and the owner reads a rule's date limits from the same helpers the triggers refuse by; each reader counts a property expense once, maintenance spend not at all, and a lease only its unit's costs, and no monthly series counts an expense dated after today; deleting a document or a photo queues its file only when the object exists and the deleting owner owns it (another owner's object, an unprovable owner, a missing object or a blank path queue nothing; a server actor is trusted), deleting a maintenance request drops its documents and its cascaded expenses' receipts and queues all three files in the one statement, and a rolled-back delete queues nothing; the storage-cleanup claim drops a path a live document, lease or photo names again, refuses a p_limit outside 1..1000 and does not retake a row it just claimed, the settle removes what was removed and records the error on the rest, the invoker sends nothing without a URL or a queue and otherwise one Bearer POST with a 5 s timeout, and the queue is service_role only; a row is parked only by the settle that records its tenth failure or a later one (the settle counts it once), and only a settle counts an attempt, so a run lost between claim and settle parks nothing and spends nothing, and a claim takes a row never claimed before one whose run was lost; a parked row is never claimed again, is still dropped when a live row names its path, the invoker sends nothing for a queue of parked rows, and clearing parked_at makes it claimable again; the queue records each object's owner and the claim keeps a queued file only for a live document, lease or photo of that owner (any live row when the owner is unknown, and a server-written document); every new function's EXECUTE grants are as written",
 	};
 }
+
+/**
+ * The ledger amounts `scripts/migration-replay-rent-roll.sql` seeds, in
+ * dollars, as its header lists them. EXPECTED_RENT_ROLL is derived from these,
+ * never copied, so a fixture amount changes in one place.
+ */
+export const RENT_ROLL_SEED = {
+	l1: {
+		rent: 1000,
+		grace: 3,
+		opening: 300,
+		lastMonthRent: 1000,
+		monthRent: 1000,
+		monthReceipt: 400,
+		lateFee: 50,
+		voidedCharge: 25,
+		credit: -100,
+	},
+	l2: {
+		rent: 800,
+		monthRent: 800,
+		receipt: 500,
+		receiptOnL1: 300,
+		undatedCharge: 60,
+	},
+	l3: { rent: 850 },
+	l4: { rent: 1500 },
+	l5: {
+		rent: 900,
+		lastMonthRent: 900,
+		lastMonthReceipt: 900,
+		monthRent: 900,
+	},
+	lb: { rent: 700, monthRent: 700 },
+} as const;
+
+/** The fixture's fixed ids. */
+const RENT_ROLL_IDS = {
+	alphaCourt: "e1000000-0000-4000-8000-0000000000a1",
+	betaHouse: "e1000000-0000-4000-8000-0000000000a2",
+	gammaLofts: "e1000000-0000-4000-8000-0000000000a3",
+	westPlace: "e1000000-0000-4000-8000-0000000000b1",
+	u101: "e2000000-0000-4000-8000-000000000101",
+	u102: "e2000000-0000-4000-8000-000000000102",
+	u103: "e2000000-0000-4000-8000-000000000103",
+	u104: "e2000000-0000-4000-8000-000000000104",
+	u105: "e2000000-0000-4000-8000-000000000105",
+	u201: "e2000000-0000-4000-8000-000000000201",
+	u301: "e2000000-0000-4000-8000-000000000301",
+	uW1: "e2000000-0000-4000-8000-0000000000b1",
+	l1: "e4000000-0000-4000-8000-000000000001",
+	l2: "e4000000-0000-4000-8000-000000000002",
+	l3: "e4000000-0000-4000-8000-000000000003",
+	l4: "e4000000-0000-4000-8000-000000000004",
+	l5: "e4000000-0000-4000-8000-000000000005",
+	l6: "e4000000-0000-4000-8000-000000000006",
+	l7: "e4000000-0000-4000-8000-000000000007",
+	l8: "e4000000-0000-4000-8000-000000000008",
+	ld: "e4000000-0000-4000-8000-000000000009",
+	lb: "e4000000-0000-4000-8000-0000000000b1",
+} as const;
+
+/** Owner B's ids: never in owner A's roll. */
+const RENT_ROLL_OWNER_B_IDS: ReadonlySet<string> = new Set([
+	RENT_ROLL_IDS.westPlace,
+	RENT_ROLL_IDS.uW1,
+	RENT_ROLL_IDS.lb,
+]);
+
+/** Owner A's ids, the excluded ones included: never in owner B's roll. */
+const RENT_ROLL_OWNER_A_IDS: ReadonlySet<string> = new Set(
+	Object.entries(RENT_ROLL_IDS)
+		.filter(([, id]) => !RENT_ROLL_OWNER_B_IDS.has(id))
+		.map(([, id]) => id),
+);
+
+/**
+ * Owner A's rows no roll may show: the soft-deleted property and its unit and
+ * lease, the soft-deleted unit and its lease, the soft-deleted lease and the
+ * draft lease.
+ */
+const RENT_ROLL_EXCLUDED_IDS: ReadonlySet<string> = new Set([
+	RENT_ROLL_IDS.gammaLofts,
+	RENT_ROLL_IDS.u301,
+	RENT_ROLL_IDS.l6,
+	RENT_ROLL_IDS.u104,
+	RENT_ROLL_IDS.l7,
+	RENT_ROLL_IDS.l8,
+	RENT_ROLL_IDS.ld,
+]);
+
+/** The ledger figures of a row; null on an untracked row, never 0. */
+const RENT_ROLL_MONEY = [
+	"charged",
+	"received",
+	"month_balance",
+	"earlier_balance",
+	"total_owed",
+] as const;
+
+/**
+ * What get_lease_ledger_summary must print for L2 on the roll's owner's day:
+ * one late line of 300, never the undated 60 charge (that would read 2 and
+ * 360). The summary passes the raw due_date to rent_charge_is_late, so a line
+ * with no due date is never late, the rule the roll must share (D-05).
+ *
+ * The 300 is the part of L2's rent paid by the receipt the fixture files
+ * under L1's lease_id (Pitfall 6): the summary reads receipts by lease_id and
+ * misses it, while the roll matches by charge_id and shows L2 paid. Only that
+ * legacy shape splits them; production holds no such receipt (0 rows on
+ * 2026-12-15), and rent_receipts_insert has refused one since D-29.
+ */
+export const EXPECTED_RENT_ROLL_L2_SUMMARY = {
+	late_count: 1,
+	late_amount: 300,
+} as const;
+
+/** Which of the fixture's printed late dates a row's days late count from. */
+type RentRollLateKey = "l1" | "l5" | "lb";
+
+type RentRollValue = number | boolean | string | null;
+
+interface RentRollRowExpectation {
+	/** Every key the row prints except days_late. */
+	readonly fields: Readonly<Record<string, RentRollValue>>;
+	/** days_late = the owner's day minus this late date; null when not late. */
+	readonly lateOn: RentRollLateKey | null;
+}
+
+interface RentRollPropertyExpectation {
+	readonly fields: Readonly<Record<string, RentRollValue>>;
+	readonly subtotal: Readonly<Record<string, RentRollValue>>;
+	readonly rows: readonly RentRollRowExpectation[];
+}
+
+interface RentRollExpectation {
+	/** `month` = the 1st of the month this many months from today's. */
+	readonly monthOffset: number;
+	/** `earliest_month`, likewise. */
+	readonly earliestMonthOffset: number | null;
+	readonly totals: Readonly<Record<string, RentRollValue>>;
+	readonly properties: readonly RentRollPropertyExpectation[];
+}
+
+interface RentRollLease {
+	readonly unitId: string;
+	readonly unitNumber: string;
+	readonly leaseId: string;
+	readonly status: string;
+	readonly tenant: string;
+	readonly rent: number;
+}
+
+interface RentRollLedger {
+	readonly charged: number;
+	readonly received: number;
+	readonly earlier: number;
+	readonly lateOn: RentRollLateKey | null;
+}
+
+/** A lease row: tracked with its ledger figures, or untracked (null). */
+function rentRollLeaseRow(
+	lease: RentRollLease,
+	ledger: RentRollLedger | null,
+): RentRollRowExpectation {
+	const base = {
+		kind: "lease",
+		unit_id: lease.unitId,
+		unit_number: lease.unitNumber,
+		lease_id: lease.leaseId,
+		lease_status: lease.status,
+		tenant_name: lease.tenant,
+		rent_amount: lease.rent,
+	};
+	if (ledger === null) {
+		return {
+			fields: {
+				...base,
+				tracked: false,
+				charged: null,
+				received: null,
+				month_balance: null,
+				earlier_balance: null,
+				total_owed: null,
+				has_month_charge: null,
+			},
+			lateOn: null,
+		};
+	}
+	const monthBalance = ledger.charged - ledger.received;
+	return {
+		fields: {
+			...base,
+			tracked: true,
+			charged: ledger.charged,
+			received: ledger.received,
+			month_balance: monthBalance,
+			earlier_balance: ledger.earlier,
+			total_owed: monthBalance + ledger.earlier,
+			has_month_charge: true,
+		},
+		lateOn: ledger.lateOn,
+	};
+}
+
+/** A Vacant row: every lease field null. */
+function rentRollVacantRow(
+	unitId: string,
+	unitNumber: string,
+): RentRollRowExpectation {
+	return {
+		fields: {
+			kind: "vacant",
+			unit_id: unitId,
+			unit_number: unitNumber,
+			lease_id: null,
+			lease_status: null,
+			tenant_name: null,
+			rent_amount: null,
+			tracked: null,
+			charged: null,
+			received: null,
+			month_balance: null,
+			earlier_balance: null,
+			total_owed: null,
+			has_month_charge: null,
+		},
+		lateOn: null,
+	};
+}
+
+/** A figure summed over the tracked rows: null when there is none (D-04). */
+function rentRollTrackedSum(
+	rows: readonly RentRollRowExpectation[],
+	key: string,
+): number | null {
+	const tracked = rows.filter((row) => row.fields["tracked"] === true);
+	return tracked.length === 0
+		? null
+		: tracked.reduce((sum, row) => sum + Number(row.fields[key]), 0);
+}
+
+function rentRollCount(
+	rows: readonly RentRollRowExpectation[],
+	tracked: boolean,
+): number {
+	return rows.filter(
+		(row) =>
+			row.fields["kind"] === "lease" && row.fields["tracked"] === tracked,
+	).length;
+}
+
+function rentRollProperty(
+	id: string,
+	name: string,
+	address: string,
+	rows: readonly RentRollRowExpectation[],
+): RentRollPropertyExpectation {
+	return {
+		fields: {
+			property_id: id,
+			property_name: name,
+			address_line1: address,
+			unit_count: new Set(rows.map((row) => row.fields["unit_id"])).size,
+		},
+		subtotal: {
+			...Object.fromEntries(
+				RENT_ROLL_MONEY.map((key) => [key, rentRollTrackedSum(rows, key)]),
+			),
+			tracked_leases: rentRollCount(rows, true),
+			untracked_leases: rentRollCount(rows, false),
+		},
+		rows,
+	};
+}
+
+function rentRollExpectation(
+	monthOffset: number,
+	earliestMonthOffset: number | null,
+	properties: readonly RentRollPropertyExpectation[],
+): RentRollExpectation {
+	const rows = properties.flatMap((property) => property.rows);
+	return {
+		monthOffset,
+		earliestMonthOffset,
+		totals: {
+			...Object.fromEntries(
+				RENT_ROLL_MONEY.map((key) => [key, rentRollTrackedSum(rows, key)]),
+			),
+			late_leases: rows.filter((row) => row.lateOn !== null).length,
+			tracked_leases: rentRollCount(rows, true),
+			untracked_leases: rentRollCount(rows, false),
+			vacant_units: rows.filter((row) => row.fields["kind"] === "vacant")
+				.length,
+			units: new Set(rows.map((row) => row.fields["unit_id"])).size,
+			properties: properties.length,
+		},
+		properties,
+	};
+}
+
+const RENT_ROLL_L1: RentRollLease = {
+	unitId: RENT_ROLL_IDS.u101,
+	unitNumber: "101",
+	leaseId: RENT_ROLL_IDS.l1,
+	status: "active",
+	tenant: "Ann Alpha",
+	rent: RENT_ROLL_SEED.l1.rent,
+};
+const RENT_ROLL_L2: RentRollLease = {
+	unitId: RENT_ROLL_IDS.u103,
+	unitNumber: "103",
+	leaseId: RENT_ROLL_IDS.l2,
+	status: "ended",
+	tenant: "Bo Alpha",
+	rent: RENT_ROLL_SEED.l2.rent,
+};
+const RENT_ROLL_L3: RentRollLease = {
+	unitId: RENT_ROLL_IDS.u103,
+	unitNumber: "103",
+	leaseId: RENT_ROLL_IDS.l3,
+	status: "active",
+	tenant: "Cy Alpha",
+	rent: RENT_ROLL_SEED.l3.rent,
+};
+const RENT_ROLL_L4: RentRollLease = {
+	unitId: RENT_ROLL_IDS.u201,
+	unitNumber: "201",
+	leaseId: RENT_ROLL_IDS.l4,
+	status: "active",
+	tenant: "Di Beta",
+	rent: RENT_ROLL_SEED.l4.rent,
+};
+const RENT_ROLL_L5: RentRollLease = {
+	unitId: RENT_ROLL_IDS.u105,
+	unitNumber: "105",
+	leaseId: RENT_ROLL_IDS.l5,
+	status: "active",
+	tenant: "Ed Alpha",
+	rent: RENT_ROLL_SEED.l5.rent,
+};
+const RENT_ROLL_LB: RentRollLease = {
+	unitId: RENT_ROLL_IDS.uW1,
+	unitNumber: "W1",
+	leaseId: RENT_ROLL_IDS.lb,
+	status: "active",
+	tenant: "Jo West",
+	rent: RENT_ROLL_SEED.lb.rent,
+};
+
+const { l1: SEED_L1, l2: SEED_L2, l5: SEED_L5, lb: SEED_LB } = RENT_ROLL_SEED;
+
+/**
+ * What `scripts/migration-replay-rent-roll.sql` must print, by call; every
+ * figure is the seed's arithmetic (the fixture's header lists the seed):
+ *
+ * a_current (this month, as owner A):
+ *   Alpha Court
+ *     101 L1: Charged = this month's rent + the late fee + the credit (the
+ *       voided manual charge and its reversal net out: neither counts);
+ *       Received = the 400 receipt; Earlier = the opening line (always
+ *       Earlier) + last month's unpaid rent; days late from last month's
+ *       rent, the oldest late line (its 1st + grace 3).
+ *     102 Vacant: its only lease is a draft.
+ *     103 L2 then L3 (move-out, move-in: two rows, by start date): L2's rent
+ *       paid in full by its own 500 and the 300 whose lease_id names L1 (by
+ *       charge_id, Pitfall 6), and tracked though its ledger starts on
+ *       the month's 5th; its 60 manual charge has no due date, so it is
+ *       charged this month (placed by its period, the 1st) and owed, but never
+ *       late, so L2 adds no days late; the ledger summary leaves that line out
+ *       too, though it reports one late line of 300 for L2: the part of its
+ *       rent paid by the receipt filed under L1's lease_id, which the summary,
+ *       reading receipts by lease_id, misses (Pitfall 6); L3 untracked, every
+ *       figure null.
+ *     105 L5: this month's rent unpaid, late from the 2nd (due the 1st,
+ *       grace 0); last month's paid in full.
+ *   Beta House
+ *     201 L4: tracked only from next month, so untracked (its 70 charge is
+ *       never read) and the subtotal figures are null, not 0.
+ *   Gamma Lofts (soft-deleted), unit 104 (soft-deleted), L8 (soft-deleted
+ *   lease) and the draft lease: no row. Totals over tracked rows only;
+ *   untracked L3 and L4 counted.
+ * a_previous (last month, as owner A): L1's Charged = last month's rent, its
+ *   Earlier = the opening line dated in that month (never Month balance); L2
+ *   untracked (tracked from this month's 5th); L5 paid in full and NOT late, though
+ *   this month's rent is (D-28: lines due by the month's end only).
+ * b_current (this month, as owner B): West Place only.
+ * earliest_month: the 1st of last month (L8's earlier start is a soft-deleted
+ * lease's).
+ */
+export const EXPECTED_RENT_ROLL: Readonly<
+	Record<"a_current" | "a_previous" | "b_current", RentRollExpectation>
+> = {
+	a_current: rentRollExpectation(0, -1, [
+		rentRollProperty(RENT_ROLL_IDS.alphaCourt, "Alpha Court", "1 Roll St", [
+			rentRollLeaseRow(RENT_ROLL_L1, {
+				charged: SEED_L1.monthRent + SEED_L1.lateFee + SEED_L1.credit,
+				received: SEED_L1.monthReceipt,
+				earlier: SEED_L1.opening + SEED_L1.lastMonthRent,
+				lateOn: "l1",
+			}),
+			rentRollVacantRow(RENT_ROLL_IDS.u102, "102"),
+			rentRollLeaseRow(RENT_ROLL_L2, {
+				charged: SEED_L2.monthRent + SEED_L2.undatedCharge,
+				received: SEED_L2.receipt + SEED_L2.receiptOnL1,
+				earlier: 0,
+				lateOn: null,
+			}),
+			rentRollLeaseRow(RENT_ROLL_L3, null),
+			rentRollLeaseRow(RENT_ROLL_L5, {
+				charged: SEED_L5.monthRent,
+				received: 0,
+				earlier: SEED_L5.lastMonthRent - SEED_L5.lastMonthReceipt,
+				lateOn: "l5",
+			}),
+		]),
+		rentRollProperty(RENT_ROLL_IDS.betaHouse, "Beta House", "2 Roll St", [
+			rentRollLeaseRow(RENT_ROLL_L4, null),
+		]),
+	]),
+	a_previous: rentRollExpectation(-1, -1, [
+		rentRollProperty(RENT_ROLL_IDS.alphaCourt, "Alpha Court", "1 Roll St", [
+			rentRollLeaseRow(RENT_ROLL_L1, {
+				charged: SEED_L1.lastMonthRent,
+				received: 0,
+				earlier: SEED_L1.opening,
+				lateOn: "l1",
+			}),
+			rentRollVacantRow(RENT_ROLL_IDS.u102, "102"),
+			rentRollLeaseRow(RENT_ROLL_L2, null),
+			rentRollLeaseRow(RENT_ROLL_L5, {
+				charged: SEED_L5.lastMonthRent,
+				received: SEED_L5.lastMonthReceipt,
+				earlier: 0,
+				lateOn: null,
+			}),
+		]),
+		rentRollProperty(RENT_ROLL_IDS.betaHouse, "Beta House", "2 Roll St", [
+			rentRollLeaseRow(RENT_ROLL_L4, null),
+		]),
+	]),
+	b_current: rentRollExpectation(0, -1, [
+		rentRollProperty(RENT_ROLL_IDS.westPlace, "West Place", "4 Roll St", [
+			rentRollLeaseRow(RENT_ROLL_LB, {
+				charged: SEED_LB.monthRent,
+				received: 0,
+				earlier: 0,
+				lateOn: "lb",
+			}),
+		]),
+	]),
+};
+
+/** The rows of a printed roll, each a JSON object; [] when it has none. */
+function rentRollRows(
+	roll: Record<string, unknown> | null,
+): Record<string, unknown>[] {
+	const properties = roll?.["properties"];
+	if (!Array.isArray(properties)) return [];
+	return properties.flatMap((property) => {
+		const rows = asJsonObject(property)?.["rows"];
+		return Array.isArray(rows)
+			? rows.flatMap((row) => {
+					const object = asJsonObject(row);
+					return object === null ? [] : [object];
+				})
+			: [];
+	});
+}
+
+/** The property objects of a printed roll; [] when it has none. */
+function rentRollProperties(
+	roll: Record<string, unknown> | null,
+): Record<string, unknown>[] {
+	const properties = roll?.["properties"];
+	if (!Array.isArray(properties)) return [];
+	return properties.flatMap((property) => {
+		const object = asJsonObject(property);
+		return object === null ? [] : [object];
+	});
+}
+
+/** The ids a printed roll names: properties, units and leases. */
+function rentRollNamedIds(roll: Record<string, unknown> | null): string[] {
+	return [
+		...rentRollProperties(roll).map((property) => property["property_id"]),
+		...rentRollRows(roll).flatMap((row) => [row["unit_id"], row["lease_id"]]),
+	].filter((id): id is string => typeof id === "string");
+}
+
+/** The printed row for `leaseId`, or null. */
+function rentRollRowFor(
+	roll: Record<string, unknown> | null,
+	leaseId: string,
+): Record<string, unknown> | null {
+	return rentRollRows(roll).find((row) => row["lease_id"] === leaseId) ?? null;
+}
+
+/** The expected row for `leaseId` in `label`'s roll. */
+function expectedRentRollRow(
+	label: keyof typeof EXPECTED_RENT_ROLL,
+	leaseId: string,
+): Readonly<Record<string, RentRollValue>> {
+	return (
+		EXPECTED_RENT_ROLL[label].properties
+			.flatMap((property) => property.rows)
+			.find((row) => row.fields["lease_id"] === leaseId)?.fields ?? {}
+	);
+}
+
+/** Whether `actual` is the number `expected` moved by `delta`. */
+function rentRollMovedBy(
+	actual: unknown,
+	expected: RentRollValue | undefined,
+	delta: number,
+): boolean {
+	return (
+		typeof actual === "number" &&
+		typeof expected === "number" &&
+		Math.round((actual - expected - delta) * 100) === 0
+	);
+}
+
+/** The sum of rent_amount over an expectation's tracked lease rows. */
+function rentRollTrackedRent(rows: readonly RentRollRowExpectation[]): number {
+	return rows
+		.filter((row) => row.fields["tracked"] === true)
+		.reduce((sum, row) => sum + Number(row.fields["rent_amount"]), 0);
+}
+
+/** The late dates the fixture must print, from the day it ran. */
+function expectedRentRollLateOn(today: string): Record<string, string | null> {
+	return {
+		l1: shiftYmd(monthStartYmd(today, -1), SEED_L1.grace),
+		l5: monthStartYmd(today, 0),
+		lb: monthStartYmd(today, 0),
+	};
+}
+
+/**
+ * The monthly rent roll (ROLL-01, ROLL-04; D-01..D-04, D-23, D-28) must list
+ * every live unit (a Vacant row when nothing runs on it, a row per lease when
+ * two do), take every figure from the ledger (receipts by charge_id, voided
+ * pairs out, credits subtracting, opening lines in Earlier balance, never a
+ * lease's rent_amount), print null and never 0 for a lease the ledger does not
+ * track, count days late only over lines due by the month's end, keep each
+ * owner to its own rows and refuse a caller with no user.
+ *
+ * Production has no staging: this replay is where get_rent_roll's money is
+ * executed before the owner-gated apply. The plan's named defects come before
+ * the expectation loop because each has a cause a mismatch line would not
+ * say.
+ */
+export function assertRentRoll(raw: string): AssertionResult {
+	const rollText = raw.trim();
+	if (rollText === "") {
+		return {
+			ok: false,
+			message:
+				"empty rent roll output: the fixture did not run. psql ran scripts/migration-replay-rent-roll.sql without producing its one JSON line, so this is a broken fixture or query (an owner not seeded, or a seed insert refused), NOT a decision about the roll.",
+		};
+	}
+	const rollParsed = parseJsonObject(rollText);
+	if (rollParsed === null) {
+		return {
+			ok: false,
+			message: `the rent roll fixture did not print a JSON object, read ${JSON.stringify(rollText)}. The fixture's final select or the psql flags (-t -A -q) changed, so nothing here can compare an outcome.`,
+		};
+	}
+	const today = rollParsed["today"];
+	const ownerDay = typeof today === "string" ? shiftYmd(today, 1) : null;
+	if (typeof today !== "string" || ownerDay === null) {
+		return {
+			ok: false,
+			message: `the rent roll fixture printed no calendar day as today (read ${JSON.stringify(today)}), and every month and days-late figure here is relative to it. The fixture's \`today\` row changed.`,
+		};
+	}
+	const rolls = {
+		a_current: asJsonObject(rollParsed["a_current"]),
+		a_previous: asJsonObject(rollParsed["a_previous"]),
+		b_current: asJsonObject(rollParsed["b_current"]),
+	};
+	const ownerARolls = [
+		["a_current", rolls.a_current],
+		["a_previous", rolls.a_previous],
+	] as const;
+
+	// THE DEFECT THIS CHECK EXISTS FOR (D-23): get_rent_roll is SECURITY
+	// DEFINER and bypasses RLS; with no caller, auth.uid() is null and every
+	// owner filter compares with null. It must refuse, not answer.
+	if (rollParsed["anon_error"] !== "42501") {
+		return {
+			ok: false,
+			message: `a caller with no user got ${JSON.stringify(rollParsed["anon_error"])} from get_rent_roll, not 42501: the function must raise 42501 when (select auth.uid()) is null, before reading a row (D-23, _rent_roll.sql).`,
+		};
+	}
+
+	// THE DEFECT THIS CHECK EXISTS FOR (D-23): a DEFINER read that loses one
+	// owner filter shows another owner's property, unit or lease.
+	for (const [label, roll] of [
+		...ownerARolls,
+		["b_current", rolls.b_current],
+	] as const) {
+		const foreign =
+			label === "b_current" ? RENT_ROLL_OWNER_A_IDS : RENT_ROLL_OWNER_B_IDS;
+		const leaked = rentRollNamedIds(roll).filter((id) => foreign.has(id));
+		if (leaked.length > 0) {
+			return {
+				ok: false,
+				message: `cross-owner row: ${label} shows ${leaked.join(", ")}, which the other owner owns. Every read in get_rent_roll (properties, units, leases, tenants, charges, receipts) must be filtered by the caller's (select auth.uid()) (D-23, _rent_roll.sql).`,
+			};
+		}
+	}
+
+	// THE DEFECT THIS CHECK EXISTS FOR (D-01): the roll lists live units and
+	// running leases; a soft-deleted unit or property, a soft-deleted lease or
+	// a draft is not a tenancy.
+	for (const [label, roll] of ownerARolls) {
+		const excluded = rentRollNamedIds(roll).filter((id) =>
+			RENT_ROLL_EXCLUDED_IDS.has(id),
+		);
+		if (excluded.length > 0) {
+			return {
+				ok: false,
+				message: `a soft-deleted unit, property or lease, or a draft lease, is in the roll: ${label} shows ${excluded.join(", ")}. get_rent_roll must skip units and properties with status 'inactive' and leases in draft, pending_signature or inactive (D-01, _rent_roll.sql).`,
+			};
+		}
+	}
+
+	// THE DEFECT THIS CHECK EXISTS FOR (ROLL-04, D-04): an untracked lease
+	// (no ledger_start_date, or one after the month's end) has no ledger
+	// figures, and a 0 there tells the owner nothing is owed.
+	for (const [label, roll] of Object.entries(rolls)) {
+		const untrackedFigures: [string, unknown][] = [
+			...rentRollRows(roll)
+				.filter((row) => row["tracked"] === false)
+				.flatMap((row) =>
+					[...RENT_ROLL_MONEY, "has_month_charge", "days_late"].map(
+						(key): [string, unknown] => [
+							`${label} lease ${String(row["lease_id"])}.${key}`,
+							row[key],
+						],
+					),
+				),
+			...rentRollProperties(roll)
+				.filter((property) => {
+					const subtotal = asJsonObject(property["subtotal"]);
+					return subtotal?.["tracked_leases"] === 0;
+				})
+				.flatMap((property) =>
+					RENT_ROLL_MONEY.map((key): [string, unknown] => [
+						`${label} ${String(property["property_name"])} subtotal.${key}`,
+						asJsonObject(property["subtotal"])?.[key],
+					]),
+				),
+		].filter(([, value]) => value !== null);
+		const zero = untrackedFigures.find(([, value]) => value === 0);
+		if (zero !== undefined) {
+			return {
+				ok: false,
+				message: `untracked lease shown as $0: ${zero[0]} reads 0. A lease the ledger does not track for the month (ledger_start_date null or after its end) must print null for every figure, and a subtotal or total over no tracked lease must be null, never 0 (ROLL-04, D-04, _rent_roll.sql).`,
+			};
+		}
+		const shown = untrackedFigures[0];
+		if (shown !== undefined) {
+			return {
+				ok: false,
+				message: `untracked lease shows a ledger figure: ${shown[0]} reads ${JSON.stringify(shown[1])}. An untracked lease's ledger rows are never read; every figure must be null (ROLL-04, D-04, _rent_roll.sql).`,
+			};
+		}
+	}
+
+	// THE DEFECT THIS CHECK EXISTS FOR (D-01): a roll built from leases
+	// rather than units drops the unit nothing runs on.
+	for (const [label, roll] of ownerARolls) {
+		const vacant = rentRollRows(roll).some(
+			(row) =>
+				row["unit_id"] === RENT_ROLL_IDS.u102 && row["kind"] === "vacant",
+		);
+		if (roll !== null && !vacant) {
+			return {
+				ok: false,
+				message: `vacant unit dropped: ${label} has no Vacant row for unit 102, whose only lease is a draft. Every live unit with no running lease must appear as a Vacant row (D-01, _rent_roll.sql).`,
+			};
+		}
+	}
+
+	// THE DEFECT THIS CHECK EXISTS FOR (D-01): one row per unit hides the
+	// lease that ended this month or the one that began.
+	const unit103 = rentRollRows(rolls.a_current).filter(
+		(row) => row["unit_id"] === RENT_ROLL_IDS.u103,
+	);
+	if (unit103.length === 1) {
+		return {
+			ok: false,
+			message: `move-out and move-in merged: a_current shows one row for unit 103, where L2 ended on the 10th and L3 began on the 15th. Each lease overlapping the month is its own row, ordered by start date (D-01, _rent_roll.sql).`,
+		};
+	}
+
+	const l1Current = rentRollRowFor(rolls.a_current, RENT_ROLL_IDS.l1);
+	const l1CurrentExpected = expectedRentRollRow("a_current", RENT_ROLL_IDS.l1);
+
+	// THE DEFECT THIS CHECK EXISTS FOR (D-02): a voided line (a reversal, or
+	// one a reversal names) is not a charge; counting either half of the pair
+	// moves Charged by its amount.
+	if (
+		rentRollMovedBy(
+			l1Current?.["charged"],
+			l1CurrentExpected["charged"],
+			SEED_L1.voidedCharge,
+		) ||
+		rentRollMovedBy(
+			l1Current?.["charged"],
+			l1CurrentExpected["charged"],
+			-SEED_L1.voidedCharge,
+		)
+	) {
+		return {
+			ok: false,
+			message: `voided manual charge counted in Charged: L1's Charged is ${String(l1Current?.["charged"])}, ${String(SEED_L1.voidedCharge)} off ${String(l1CurrentExpected["charged"])}. A line with reverses_id, or one another line reverses, must be left out of every figure (D-02, _rent_roll.sql).`,
+		};
+	}
+
+	// THE DEFECT THIS CHECK EXISTS FOR (D-02): an opening line is the balance
+	// carried in, owed before the ledger began; bucketed by its date it lands
+	// in the month it is dated in.
+	const l1Previous = rentRollRowFor(rolls.a_previous, RENT_ROLL_IDS.l1);
+	const l1PreviousExpected = expectedRentRollRow(
+		"a_previous",
+		RENT_ROLL_IDS.l1,
+	);
+	if (
+		rentRollMovedBy(
+			l1Previous?.["month_balance"],
+			l1PreviousExpected["month_balance"],
+			SEED_L1.opening,
+		) ||
+		rentRollMovedBy(
+			l1Previous?.["charged"],
+			l1PreviousExpected["charged"],
+			SEED_L1.opening,
+		) ||
+		rentRollMovedBy(
+			l1Previous?.["earlier_balance"],
+			l1PreviousExpected["earlier_balance"],
+			-SEED_L1.opening,
+		)
+	) {
+		return {
+			ok: false,
+			message: `opening balance counted in Month balance instead of Earlier balance: in a_previous, the month L1's ${String(SEED_L1.opening)} opening line is dated in, L1 reads Charged ${String(l1Previous?.["charged"])}, Month balance ${String(l1Previous?.["month_balance"])} and Earlier balance ${String(l1Previous?.["earlier_balance"])}. An opening line counts in Earlier balance in every month from its date on, never in Charged (D-02, _rent_roll.sql).`,
+		};
+	}
+
+	// THE DEFECT THIS CHECK EXISTS FOR (Pitfall 6): a receipt pays the charge
+	// it names. Matched by its lease_id, the 300 recorded with L1's lease_id
+	// against L2's rent moves from L2 to L1.
+	const l2Current = rentRollRowFor(rolls.a_current, RENT_ROLL_IDS.l2);
+	if (
+		rentRollMovedBy(
+			l1Current?.["received"],
+			l1CurrentExpected["received"],
+			SEED_L2.receiptOnL1,
+		) ||
+		rentRollMovedBy(
+			l2Current?.["received"],
+			expectedRentRollRow("a_current", RENT_ROLL_IDS.l2)["received"],
+			-SEED_L2.receiptOnL1,
+		)
+	) {
+		return {
+			ok: false,
+			message: `receipt attributed by lease_id: L1 received ${String(l1Current?.["received"])} and L2 ${String(l2Current?.["received"])}, where the ${String(SEED_L2.receiptOnL1)} receipt naming L1's lease pays L2's charge. Received must join rent_receipts by charge_id, never lease_id (Pitfall 6, _rent_roll.sql).`,
+		};
+	}
+
+	// THE DEFECT THIS CHECK EXISTS FOR (D-28): a past month's days late count
+	// only lines due by that month's end. L5 paid last month in full; only
+	// this month's rent, due after it, is late.
+	const l5Previous = rentRollRowFor(rolls.a_previous, RENT_ROLL_IDS.l5);
+	if (l5Previous !== null && l5Previous["days_late"] !== null) {
+		return {
+			ok: false,
+			message: `a past month's days late counts a charge due after the month's end: a_previous shows L5 ${JSON.stringify(l5Previous["days_late"])} days late, though everything due by that month's end is paid and only this month's rent is late. Days late must consider only lines whose due date is on or before the month's end (D-28, _rent_roll.sql).`,
+		};
+	}
+
+	// THE DEFECT THIS CHECK EXISTS FOR (D-05): one late rule for the ledger.
+	// get_lease_ledger_summary (the ledger tab) passes a line's raw due_date
+	// to rent_charge_is_late, so a line with no due date is never late there;
+	// a roll that reads such a line's period start as its due date shows the
+	// lease late while its ledger tab shows nothing late.
+	const l2Summary = asJsonObject(rollParsed["l2_summary"]);
+	if (l2Current !== null && l2Current["days_late"] !== null) {
+		return {
+			ok: false,
+			message: `undated charge counted late: a_current shows L2 ${JSON.stringify(l2Current["days_late"])} days late, though its only unpaid line (a ${String(SEED_L2.undatedCharge)} manual charge) has no due date, and get_lease_ledger_summary never counts a line without a due date late (it reports ${JSON.stringify(l2Summary?.["late_amount"] ?? null)} late for L2, none of it that line). get_rent_roll must pass the line's raw due_date to rent_charge_is_late and to its late date, and use the coalesced date only to place the line in a month (D-05, _rent_late_followups.sql).`,
+		};
+	}
+
+	// THE DEFECT THIS CHECK EXISTS FOR (D-02): rent_amount is the lease's
+	// contract figure, printed for reference; summed, it reports scheduled
+	// rent as money owed.
+	for (const label of ["a_current", "a_previous", "b_current"] as const) {
+		const roll = rolls[label];
+		const expected = EXPECTED_RENT_ROLL[label];
+		const inRow = rentRollRows(roll).find((row) => {
+			if (row["tracked"] !== true || typeof row["lease_id"] !== "string") {
+				return false;
+			}
+			const fields = expectedRentRollRow(label, row["lease_id"]);
+			const rent = fields["rent_amount"];
+			return (
+				typeof rent === "number" &&
+				RENT_ROLL_MONEY.some((key) =>
+					rentRollMovedBy(row[key], fields[key], rent),
+				)
+			);
+		});
+		const totals = asJsonObject(roll?.["totals"]);
+		const trackedRent = rentRollTrackedRent(
+			expected.properties.flatMap((property) => property.rows),
+		);
+		const inTotal = RENT_ROLL_MONEY.find((key) =>
+			rentRollMovedBy(totals?.[key], expected.totals[key], trackedRent),
+		);
+		if (inRow !== undefined || inTotal !== undefined) {
+			return {
+				ok: false,
+				message: `a lease rent_amount inside a total: ${
+					inRow !== undefined
+						? `${label} lease ${String(inRow["lease_id"])} is off by its rent_amount`
+						: `${label} totals.${String(inTotal)} is off by the tracked leases' rent_amount`
+				}. Every figure comes from rent_charges and rent_receipts; rent_amount is a per-row reference and never enters a sum (D-02, _rent_roll.sql).`,
+			};
+		}
+	}
+
+	const rollMismatches: string[] = [];
+	collectMismatches(
+		"l2_summary",
+		l2Summary,
+		EXPECTED_RENT_ROLL_L2_SUMMARY,
+		rollMismatches,
+	);
+	const lateOn = asJsonObject(rollParsed["late_on"]);
+	collectMismatches(
+		"late_on",
+		lateOn,
+		expectedRentRollLateOn(today),
+		rollMismatches,
+	);
+	for (const label of ["a_current", "a_previous", "b_current"] as const) {
+		const roll = rolls[label];
+		const expected = EXPECTED_RENT_ROLL[label];
+		collectMismatches(
+			label,
+			roll,
+			{
+				month: monthStartYmd(today, expected.monthOffset),
+				today: ownerDay,
+				earliest_month:
+					expected.earliestMonthOffset === null
+						? null
+						: monthStartYmd(today, expected.earliestMonthOffset),
+			},
+			rollMismatches,
+		);
+		if (roll === null) continue;
+		collectMismatches(
+			`${label}.totals`,
+			asJsonObject(roll["totals"]),
+			expected.totals,
+			rollMismatches,
+		);
+		const properties = rentRollProperties(roll);
+		if (properties.length !== expected.properties.length) {
+			rollMismatches.push(
+				`${label}.properties: expected ${String(expected.properties.length)}, got ${String(properties.length)}`,
+			);
+		}
+		expected.properties.forEach((property, index) => {
+			const at = `${label}.properties[${String(index)}]`;
+			const actual = properties[index] ?? null;
+			collectMismatches(at, actual, property.fields, rollMismatches);
+			if (actual === null) return;
+			collectMismatches(
+				`${at}.subtotal`,
+				asJsonObject(actual["subtotal"]),
+				property.subtotal,
+				rollMismatches,
+			);
+			const rows = rentRollRows({ properties: [actual] });
+			if (rows.length !== property.rows.length) {
+				rollMismatches.push(
+					`${at}.rows: expected ${String(property.rows.length)}, got ${String(rows.length)}`,
+				);
+			}
+			property.rows.forEach((row, rowIndex) => {
+				const lateDate =
+					row.lateOn === null
+						? null
+						: expectedRentRollLateOn(today)[row.lateOn];
+				collectMismatches(
+					`${at}.rows[${String(rowIndex)}]`,
+					rows[rowIndex] ?? null,
+					{
+						...row.fields,
+						days_late:
+							lateDate === null || lateDate === undefined
+								? null
+								: daysBetween(lateDate, ownerDay),
+					},
+					rollMismatches,
+				);
+			});
+		});
+	}
+
+	if (rollMismatches.length > 0) {
+		return {
+			ok: false,
+			message: `get_rent_roll does not return the roll phase 66.5 requires (_rent_ledger_late_rule, _rent_roll, _rent_late_followups, _rent_late_overflow_guard). EXPECTED_RENT_ROLL in scripts/migration-replay-assertions.ts gives every row, subtotal and total, and EXPECTED_RENT_ROLL_L2_SUMMARY the ledger summary, which leaves the undated line out as the roll must; fix the migration (or, if the fixture changed, both files together), not this check.\n${rollMismatches.join("\n")}`,
+		};
+	}
+	return {
+		ok: true,
+		message: `get_rent_roll returns owner A's roll for ${monthStartYmd(today, 0)} and ${monthStartYmd(today, -1)} as the ledger has it: a Vacant row for the unit with only a draft lease, two rows for a mid-month move-out and move-in, a voided charge and its reversal out of Charged, credits subtracting, the opening line in Earlier balance, receipts counted by charge_id, days late from the oldest late line due by the month's end (owner's day ${ownerDay}) and never from a line with no due date, as the ledger summary has it, untracked leases null and counted (subtotal null when none is tracked), no soft-deleted unit, property or lease and no draft; owner B sees only its own roll and a caller with no user gets 42501`,
+	};
+}
+
+/**
+ * The leases `scripts/migration-replay-rent-late-alerts.sql` seeds whose rent
+ * alerts: owner, id (the action URL names it), tenant, property and the unit
+ * label unit_display_label gives the unit number.
+ */
+const RENT_LATE_LEASES = {
+	L1: {
+		owner: "a",
+		id: "f4000000-0000-4000-8000-000000000001",
+		tenant: "Ada Lane",
+		property: "Elm Court",
+		unitLabel: "Unit 4B",
+	},
+	L2: {
+		owner: "a",
+		id: "f4000000-0000-4000-8000-000000000002",
+		tenant: "Bo Reyes",
+		property: "Elm Court",
+		unitLabel: "Main House",
+	},
+	LB: {
+		owner: "b",
+		id: "f4000000-0000-4000-8000-0000000000b1",
+		tenant: "Cy Moss",
+		property: "Oak Row",
+		unitLabel: "Unit PH-A",
+	},
+} as const;
+
+type RentLateLease = keyof typeof RENT_LATE_LEASES;
+
+/** An alerting charge: its lease, amount and due date as days from today. */
+interface RentLateCharge {
+	readonly lease: RentLateLease;
+	readonly amount: number;
+	readonly dueOffset: number;
+}
+
+/** A charge the queue must never alert, and the defect its alert would be. */
+interface RentLateExcluded {
+	readonly ref: string;
+	readonly defect: string;
+	readonly rule: string;
+}
+
+/**
+ * What `scripts/migration-replay-rent-late-alerts.sql` must print, on a chain
+ * that carries _rent_ledger_late_rule, _rent_late_alerts,
+ * _rent_late_followups and _rent_late_overflow_guard.
+ *
+ * counts: the first global queue run alerts R1, R7 and R8; the second finds
+ * them all alerted (ROLL-02); the run scoped to L2 alerts R10 and not L1's
+ * R11, which the next global run alerts.
+ *
+ * alerts: every rent_late_alerts row at the end, by charge. late_on_offset is
+ * late_on minus today (due date plus grace). R7 (paid after its alert), R9
+ * (created four days ago) and R12 (late_on four days ago) expired in the first
+ * claim; R1 and R8 were claimed by it and R10 by the single-charge claim; R11
+ * waits. The queue notified each row it inserted; R9 and R12 were inserted
+ * directly, never notified.
+ *
+ * charges: what each notified alert's notification text reads, built from the
+ * fixture's today: the charge's full amount, and "has not been paid in full",
+ * which holds for R1 too, 400 of whose 1000 was paid before the queue ran. claimAll: the first claim's rows, owner B's with its
+ * canceled status (D-25: the drain decides the email, the alert is never
+ * dropped). labels: unit_display_label for each fixed input, the test checks
+ * every one against formatUnitName. ownerAVisible and the three errors are
+ * owner A's view: only its own six rows, and 42501 for an insert, the queue
+ * and the claim.
+ *
+ * overflow: one block the fixture undoes at its end (_rent_late_overflow_guard).
+ * Beside RX, owner B's rent line due 5874897-12-31 (the last day a date can
+ * hold) on LB at grace 1, the global queue runs (queue_error "none") and
+ * alerts R14 alone, owner A's line late in its window; the global claim runs,
+ * expires the alert row put directly on RX (RX is not late) and claims R11
+ * and R14. A grace of 30 on L2 is accepted and 31 refused with 23514
+ * (leases_grace_period_days_check). A rent line on L2 due -infinity is
+ * refused with 23514 (rent_charges_due_date_finite), and L2's
+ * ledger_start_date is accepted at 9999-12-31 and refused at 294277-01-01
+ * with 23514 (leases_ledger_start_date_check). Accepted, either can make
+ * get_rent_roll raise 22008 for its owner: the -infinity line in every month
+ * that tracks its lease, the far start date while it is the owner's earliest.
+ *
+ * batch: after everything above is printed, 10000 more late rent charges on
+ * L1, every id below R13's, each with an alert row already, and then R13, late
+ * and in its window: one global run must alert R13 alone. 10000 is the
+ * queue's batch cap, so a queue that leaves the alerted charges to ON
+ * CONFLICT spends its whole batch on them and returns 0.
+ */
+export const EXPECTED_RENT_LATE_ALERTS = {
+	counts: { count1: 3, count2: 0, scoped: 1, global_after: 1 },
+	alerts: {
+		R1: {
+			lease: "L1",
+			owner: "a",
+			late_on_offset: -2,
+			delivery_status: "claimed",
+			attempt_count: 1,
+			notified_at_set: true,
+		},
+		R7: {
+			lease: "L2",
+			owner: "a",
+			late_on_offset: -1,
+			delivery_status: "expired",
+			attempt_count: 0,
+			notified_at_set: true,
+		},
+		R8: {
+			lease: "LB",
+			owner: "b",
+			late_on_offset: -1,
+			delivery_status: "claimed",
+			attempt_count: 1,
+			notified_at_set: true,
+		},
+		R9: {
+			lease: "L2",
+			owner: "a",
+			late_on_offset: -2,
+			delivery_status: "expired",
+			attempt_count: 0,
+			notified_at_set: false,
+		},
+		R10: {
+			lease: "L2",
+			owner: "a",
+			late_on_offset: -3,
+			delivery_status: "claimed",
+			attempt_count: 1,
+			notified_at_set: true,
+		},
+		R11: {
+			lease: "L1",
+			owner: "a",
+			late_on_offset: -3,
+			delivery_status: "pending",
+			attempt_count: 0,
+			notified_at_set: true,
+		},
+		R12: {
+			lease: "L1",
+			owner: "a",
+			late_on_offset: -4,
+			delivery_status: "expired",
+			attempt_count: 0,
+			notified_at_set: false,
+		},
+	},
+	charges: {
+		R1: { lease: "L1", amount: 1000, dueOffset: -4 },
+		R7: { lease: "L2", amount: 900, dueOffset: -1 },
+		R8: { lease: "LB", amount: 800, dueOffset: -1 },
+		R10: { lease: "L2", amount: 900, dueOffset: -3 },
+		R11: { lease: "L1", amount: 1000, dueOffset: -5 },
+	},
+	claimAll: [
+		{
+			ref: "R1",
+			owner: "a",
+			attempt_count: 1,
+			late_on_offset: -2,
+			subscription_status: "active",
+			tenant_name: "Ada Lane",
+			property_name: "Elm Court",
+			unit_label: "Unit 4B",
+			amount: 1000,
+			due_offset: -4,
+			grace_days: 2,
+		},
+		{
+			ref: "R8",
+			owner: "b",
+			attempt_count: 1,
+			late_on_offset: -1,
+			subscription_status: "canceled",
+			tenant_name: "Cy Moss",
+			property_name: "Oak Row",
+			unit_label: "Unit PH-A",
+			amount: 800,
+			due_offset: -1,
+			grace_days: 0,
+		},
+	],
+	claimScoped: ["R10"],
+	expired: ["R12", "R7", "R9"],
+	scopedAlerted: ["R10"],
+	labels: [
+		{ input: "4B", label: "Unit 4B" },
+		{ input: "Main House", label: "Main House" },
+		{ input: "   ", label: "Unnamed unit" },
+		{ input: "PH-A", label: "Unit PH-A" },
+		{ input: "b2", label: "Unit b2" },
+		{ input: "Loft", label: "Loft" },
+		{ input: "#12", label: "Unit #12" },
+		{ input: " 4B", label: "Unit 4B" },
+		{ input: null, label: "Unnamed unit" },
+	],
+	ownerAVisible: { total: 6, foreign: 0 },
+	overflow: {
+		queue_error: "none",
+		queue_count: 1,
+		alerted: ["R14"],
+		claim_error: "none",
+		claimed: ["R11", "R14"],
+		rx_alert: "expired",
+		grace_30_error: "none",
+		grace_31_error: "23514",
+		due_infinite_error: "23514",
+		ledger_start_9999_error: "none",
+		ledger_start_294277_error: "23514",
+	},
+	batch: { count: 1, r13_alerted: true },
+	errors: {
+		owner_a_insert_error: "42501",
+		owner_a_queue_error: "42501",
+		owner_a_claim_error: "42501",
+	},
+} as const satisfies {
+	counts: Readonly<Record<string, number>>;
+	alerts: Readonly<
+		Record<string, Readonly<Record<string, string | number | boolean>>>
+	>;
+	charges: Readonly<Record<string, RentLateCharge>>;
+	claimAll: ReadonlyArray<Readonly<Record<string, string | number>>>;
+	claimScoped: readonly string[];
+	expired: readonly string[];
+	scopedAlerted: readonly string[];
+	labels: ReadonlyArray<{
+		readonly input: string | null;
+		readonly label: string;
+	}>;
+	ownerAVisible: Readonly<Record<string, number>>;
+	overflow: Readonly<Record<string, string | number | readonly string[]>>;
+	batch: Readonly<Record<string, number | boolean>>;
+	errors: Readonly<Record<string, string>>;
+};
+
+/**
+ * The fixture's charges the queue must never alert (D-12, D-01, the 3-day
+ * window, the grace period), each with the defect an alert for it would be.
+ */
+const RENT_LATE_EXCLUDED: readonly RentLateExcluded[] = [
+	{
+		ref: "R3",
+		defect: "late fee alerted",
+		rule: "only `rent` lines alert; late_fee and manual_charge lines never do (D-12)",
+	},
+	{
+		ref: "R4",
+		defect: "reversed charge alerted",
+		rule: "a charge a reversal names is voided and never late",
+	},
+	{
+		ref: "R5",
+		defect: "paid charge alerted",
+		rule: "a charge whose receipts cover its amount is not late (rent_charge_is_late)",
+	},
+	{
+		ref: "R6",
+		defect: "alert before the grace period ended",
+		rule: "a charge is late only after due_date plus the grace period, so R6 (due two days ago, grace 2) is late from tomorrow",
+	},
+	{
+		ref: "R2",
+		defect: "alert outside the 3-day window",
+		rule: "the queue alerts only charges whose late date is 1 to 3 days before today, so a backlog never alerts at once",
+	},
+	{
+		ref: "RD",
+		defect: "draft lease alerted",
+		rule: "charges on a draft, pending_signature or inactive lease never alert",
+	},
+];
+
+const RENT_LATE_MONTHS = [
+	"Jan",
+	"Feb",
+	"Mar",
+	"Apr",
+	"May",
+	"Jun",
+	"Jul",
+	"Aug",
+	"Sep",
+	"Oct",
+	"Nov",
+	"Dec",
+] as const;
+
+/** 'YYYY-MM-DD' as to_char(date, 'Mon FMDD, YYYY') prints it ("Dec 1, 2026"). */
+function rentLateDueText(ymd: string): string {
+	const [year, month, day] = ymd.split("-").map(Number);
+	return `${RENT_LATE_MONTHS[(month ?? 1) - 1] ?? "?"} ${String(day)}, ${String(year)}`;
+}
+
+/** Dollars as to_char(amount, 'FM$999,999,990.00') prints them. */
+function rentLateDollars(amount: number): string {
+	return `$${amount.toLocaleString("en-US", {
+		minimumFractionDigits: 2,
+		maximumFractionDigits: 2,
+	})}`;
+}
+
+/** The notification the queue must create for alert `ref`, on `today`. */
+function expectedRentLateNotification(
+	ref: keyof typeof EXPECTED_RENT_LATE_ALERTS.charges,
+	today: string,
+): Record<string, string> {
+	const charge: RentLateCharge = EXPECTED_RENT_LATE_ALERTS.charges[ref];
+	const lease = RENT_LATE_LEASES[charge.lease];
+	const due = shiftYmd(today, charge.dueOffset) ?? today;
+	return {
+		owner: lease.owner,
+		type: "rent_late",
+		title: "Rent is late",
+		message: `Rent of ${rentLateDollars(charge.amount)} due ${rentLateDueText(due)} for ${lease.tenant} at ${lease.property}, ${lease.unitLabel} has not been paid in full.`,
+		entity_type: "lease",
+		lease: charge.lease,
+		action_url: `/leases/${lease.id}?tab=ledger`,
+	};
+}
+
+/** A JSON array's elements, or [] for anything else. */
+function jsonArrayOf(value: unknown): unknown[] {
+	return Array.isArray(value) ? value : [];
+}
+
+/** The `ref` of each element of a printed claim (objects or bare refs). */
+function rentLateRefs(value: unknown): string[] {
+	return jsonArrayOf(value).map((entry) => {
+		const object = asJsonObject(entry);
+		return String(object === null ? entry : object["ref"]);
+	});
+}
+
+/** Whether two JSON values print the same, key order ignored for objects. */
+function sameJson(left: unknown, right: unknown): boolean {
+	const canonical = (value: unknown): unknown => {
+		if (Array.isArray(value)) return value.map(canonical);
+		const object = asJsonObject(value);
+		if (object === null) return value;
+		return Object.fromEntries(
+			Object.keys(object)
+				.sort()
+				.map((key) => [key, canonical(object[key])]),
+		);
+	};
+	return JSON.stringify(canonical(left)) === JSON.stringify(canonical(right));
+}
+
+/**
+ * The opening of the message for a write that a CHECK must refuse with
+ * 23514, when the fixture printed something else for it: "none" means the
+ * write went through; another SQLSTATE means something other than the CHECK
+ * refused it, so the CHECK did not decide it; any other value (a missing
+ * key, null, a number) is no SQLSTATE at all.
+ */
+function checkRefusalOpening(
+	subject: string,
+	printed: unknown,
+	constraint: string,
+): string {
+	if (printed === "none") return `${subject} was accepted`;
+	if (typeof printed === "string") {
+		return `${subject} was refused with ${JSON.stringify(printed)}, not 23514, so ${constraint} did not decide it`;
+	}
+	return `no SQLSTATE was printed for ${subject}`;
+}
+
+/**
+ * The late-rent alert migrations must alert each late rent charge exactly
+ * once, in-app in the same transaction, and only rent lines late 1 to 3 days
+ * on a live lease, a lapsed owner's included; the email claim must expire
+ * what was paid, what is stale and what is out of the window before it
+ * claims, take one charge when asked for one, and stay out of an owner's
+ * reach.
+ *
+ * Production has no staging: this replay is where the queue and the claim
+ * run against a ledger before the owner-gated apply. The plan's named
+ * defects come before the expectation comparison because each has a cause a
+ * mismatch line would not say.
+ */
+export function assertRentLateAlerts(raw: string): AssertionResult {
+	const alertsText = raw.trim();
+	if (alertsText === "") {
+		return {
+			ok: false,
+			message:
+				"empty late-rent alerts output: the fixture did not run. psql ran scripts/migration-replay-rent-late-alerts.sql without producing its one JSON line, so this is a broken fixture or query (an owner not seeded, or a seed insert refused), NOT a decision about the alerts.",
+		};
+	}
+	const alertsParsed = parseJsonObject(alertsText);
+	if (alertsParsed === null) {
+		return {
+			ok: false,
+			message: `the late-rent alerts fixture did not print a JSON object, read ${JSON.stringify(alertsText)}. The fixture's final select or the psql flags (-t -A -q) changed, so nothing here can compare an outcome.`,
+		};
+	}
+	const today = alertsParsed["today"];
+	if (typeof today !== "string" || shiftYmd(today, 0) === null) {
+		return {
+			ok: false,
+			message: `the late-rent alerts fixture printed no calendar day as today (read ${JSON.stringify(today)}), and every due date and notification text here is relative to it. The fixture's \`today\` row changed.`,
+		};
+	}
+	const counts = asJsonObject(alertsParsed["counts"]);
+	const alerts = asJsonObject(alertsParsed["alerts"]);
+	const notifications = jsonArrayOf(alertsParsed["notifications"]);
+	const claimAll = rentLateRefs(alertsParsed["claim_all"]);
+	const expired = rentLateRefs(alertsParsed["expired"]);
+
+	// THE DEFECT THIS CHECK EXISTS FOR (ROLL-02, D-11): a queue that does not
+	// skip an alerted charge alerts it again on every run.
+	if (isPositiveCount(counts?.["count2"])) {
+		return {
+			ok: false,
+			message: `queue alerted twice: the second queue_rent_late_alerts() run returned ${String(counts?.["count2"])}, with nothing new to alert. A charge alerts once: rent_late_alerts.charge_id is the primary key and the insert must be ON CONFLICT (charge_id) DO NOTHING, notifying only the rows it inserted (ROLL-02, _rent_late_alerts.sql).`,
+		};
+	}
+
+	// THE DEFECT THIS CHECK EXISTS FOR (D-12, D-01): each of these charges is
+	// one selection rule, and an alert for it means the rule is gone. Before the
+	// duplicate check, so an excluded charge's alert is named for its rule.
+	for (const { ref, defect, rule } of RENT_LATE_EXCLUDED) {
+		if (alerts !== null && Object.hasOwn(alerts, ref)) {
+			return {
+				ok: false,
+				message: `${defect}: ${ref} has a rent_late_alerts row. ${rule} (_rent_late_alerts.sql queue_rent_late_alerts).`,
+			};
+		}
+	}
+
+	// THE DEFECT THIS CHECK EXISTS FOR (ROLL-02, D-24): a notification made
+	// outside the insert's RETURNING loop (or by a second writer) shows the
+	// owner one late charge twice.
+	const notified = Object.keys(EXPECTED_RENT_LATE_ALERTS.charges).filter(
+		(ref): ref is keyof typeof EXPECTED_RENT_LATE_ALERTS.charges =>
+			Object.hasOwn(EXPECTED_RENT_LATE_ALERTS.charges, ref),
+	);
+	const expectedNotifications = notified.map((ref) => ({
+		ref,
+		notification: expectedRentLateNotification(ref, today),
+	}));
+	for (const { ref, notification } of expectedNotifications) {
+		const copies = notifications.filter((actual) =>
+			sameJson(actual, notification),
+		).length;
+		if (copies > 1) {
+			return {
+				ok: false,
+				message: `in-app alert duplicated: ${ref}'s rent_late notification appears ${String(copies)} times. queue_rent_late_alerts must call create_notification once per row its insert returned, in the same loop (ROLL-02, D-24, _rent_late_alerts.sql).`,
+			};
+		}
+	}
+
+	// THE DEFECT THIS CHECK EXISTS FOR (D-25): the in-app alert is never gated
+	// on the plan; only the email drain reads the status.
+	if (
+		alerts !== null &&
+		(!Object.hasOwn(alerts, "R8") ||
+			!notifications.some((actual) => asJsonObject(actual)?.["lease"] === "LB"))
+	) {
+		return {
+			ok: false,
+			message: `lapsed owner's in-app alert dropped: owner B (subscription_status canceled) has late rent R8 but ${Object.hasOwn(alerts, "R8") ? "no rent_late notification" : "no rent_late_alerts row"}. The queue must not filter on the plan; the drain decides the email (D-25, _rent_late_alerts.sql).`,
+		};
+	}
+
+	// THE DEFECT THIS CHECK EXISTS FOR (D-24): R7 was paid after its alert;
+	// mailing it tells the owner a paid charge is late.
+	if (
+		claimAll.includes("R7") ||
+		(Array.isArray(alertsParsed["expired"]) && !expired.includes("R7"))
+	) {
+		return {
+			ok: false,
+			message: `since-paid alert emailed: R7 was paid in full after its alert was queued, and the claim ${claimAll.includes("R7") ? "returned it" : "did not expire it"}. claim_rent_late_alerts must expire a row whose charge rent_charge_is_late no longer calls late before it claims (D-24, _rent_late_alerts.sql).`,
+		};
+	}
+
+	// THE DEFECT THIS CHECK EXISTS FOR (Pitfall 8): rows that waited while the
+	// email flag was off must not all mail the day it is turned on.
+	if (claimAll.includes("R9")) {
+		return {
+			ok: false,
+			message: `stale backlog emailed: R9's alert row was created four days ago and the claim returned it. claim_rent_late_alerts must expire a row created more than 3 days ago, so turning rent_late_delivery_enabled on mails no backlog (Pitfall 8, _rent_late_alerts.sql).`,
+		};
+	}
+	if (claimAll.includes("R12")) {
+		return {
+			ok: false,
+			message: `out-of-window alert emailed: R12's late_on is four days before today and the claim returned it. claim_rent_late_alerts must expire a row whose late_on is more than 3 days before today (Pitfall 8, _rent_late_alerts.sql).`,
+		};
+	}
+
+	// THE DEFECT THIS CHECK EXISTS FOR (D-24, plan 26): the single
+	// verification send claims one charge, never the queue.
+	const claimScoped = rentLateRefs(alertsParsed["claim_scoped"]);
+	if (claimScoped.some((ref) => ref !== "R10")) {
+		return {
+			ok: false,
+			message: `the single-charge claim took another alert: claim_rent_late_alerts(100, R10) returned ${JSON.stringify(claimScoped)}. p_charge_id must restrict both the expire and the claim step to that charge (D-24, _rent_late_alerts.sql).`,
+		};
+	}
+
+	// THE DEFECT THIS CHECK EXISTS FOR (D-13): the alert opens the lease on
+	// its ledger tab, where the late charge is.
+	const noTab = notifications
+		.map((actual) => asJsonObject(actual)?.["action_url"])
+		.find((url) => typeof url !== "string" || !url.endsWith("?tab=ledger"));
+	if (notifications.length > 0 && noTab !== undefined) {
+		return {
+			ok: false,
+			message: `action URL without ?tab=ledger: a rent_late notification links to ${JSON.stringify(noTab)}. The action URL must be /leases/<id>?tab=ledger (D-13, _rent_late_alerts.sql).`,
+		};
+	}
+
+	// THE DEFECT THIS CHECK EXISTS FOR (UI-27): "unpaid rent" holds "paid
+	// rent", a phrase the copy guard rejects everywhere.
+	const unpaidRent = notifications
+		.map((actual) => asJsonObject(actual)?.["message"])
+		.find(
+			(message) =>
+				typeof message === "string" &&
+				message.toLowerCase().includes("unpaid rent"),
+		);
+	if (unpaidRent !== undefined) {
+		return {
+			ok: false,
+			message: `a notification says "unpaid rent": ${JSON.stringify(unpaidRent)}. The copy says "Rent of $X due <date> for <tenant> at <place> has not been paid in full", never "unpaid rent", which holds the banned "paid rent" (UI-27, _rent_late_followups.sql).`,
+		};
+	}
+
+	// THE DEFECT THIS CHECK EXISTS FOR (UI-SPEC S9): the alert shows the
+	// charge's full amount and fires for a part-paid charge too (R1), so "is
+	// unpaid" tells the owner nothing was paid. The email the drain sends says
+	// the rent "has not been paid in full"; the in-app text says the same.
+	const calledUnpaid = notifications
+		.map((actual) => asJsonObject(actual)?.["message"])
+		.find(
+			(message) =>
+				typeof message === "string" && message.includes(" is unpaid"),
+		);
+	if (calledUnpaid !== undefined) {
+		return {
+			ok: false,
+			message: `a late-rent notification calls the charge unpaid: ${JSON.stringify(calledUnpaid)}. It shows the charge's full amount and alerts a part-paid charge as well, so it must read "Rent of $X due <date> for <tenant> at <place> has not been paid in full." (the send-rent-late-alerts email's longer sentence ends the same way) (UI-SPEC S9, _rent_late_followups.sql).`,
+		};
+	}
+
+	// THE DEFECT THIS CHECK EXISTS FOR (D-11, D-12): the queue caps its insert
+	// at 10000 rows ordered by charge id. An alerted charge stays a candidate
+	// for 3 days; left to ON CONFLICT, the alerted charges fill the batch and
+	// a newly late charge can leave its window with no alert.
+	const batch = asJsonObject(alertsParsed["batch"]);
+	if (batch !== null && batch["r13_alerted"] !== true) {
+		return {
+			ok: false,
+			message: `alerted charges filled the queue's batch: with 10000 charges already alerted, every id below R13's, queue_rent_late_alerts() returned ${JSON.stringify(batch["count"])} and left R13, late and in its window, without an alert. The insert's select must leave out a charge that already has a rent_late_alerts row (NOT EXISTS) before its order by c.id limit 10000, keeping ON CONFLICT (charge_id) DO NOTHING for a concurrent run (D-11, D-12, _rent_late_followups.sql).`,
+		};
+	}
+
+	// THE DEFECT THIS CHECK EXISTS FOR (ROLL-02, D-12): the queue reads every
+	// owner's ledger in one call, so a date one owner set that overflows
+	// (22008) would stop every owner's alerts.
+	const overflow = asJsonObject(alertsParsed["overflow"]);
+	if (overflow !== null && overflow["queue_error"] !== "none") {
+		return {
+			ok: false,
+			message: `an owner's row stopped the global queue: beside owner B's rent line due 5874897-12-31 on a lease with grace 1, queue_rent_late_alerts() gave ${JSON.stringify(overflow["queue_error"])}, not "none", so no owner would get that day's alerts. Neither the late rule nor the queue's window may add the grace to an owner's due date: rent_charge_is_late tests p_due_date < p_today - grace, and the window is c.due_date between current_date - 3 - grace and current_date - 1 - grace (_rent_late_overflow_guard.sql).`,
+		};
+	}
+
+	// THE DEFECT THIS CHECK EXISTS FOR (D-24): the drain's claim reads every
+	// owner's alerts in one call, and the drain answers 500 when it fails.
+	if (overflow !== null && overflow["claim_error"] !== "none") {
+		return {
+			ok: false,
+			message: `an owner's row stopped the global claim: with an alert row on owner B's rent line due 5874897-12-31 (grace 1), claim_rent_late_alerts(100) gave ${JSON.stringify(overflow["claim_error"])}, not "none", so the drain would answer 500 for every owner until that row left the claim's 3-day window. Its expiry check calls rent_charge_is_late, which must test p_due_date < p_today - grace, never add the grace to the due date (_rent_late_overflow_guard.sql).`,
+		};
+	}
+
+	// THE DEFECT THIS CHECK EXISTS FOR (D-05): the grace is a lease term an
+	// owner writes through the API; only a CHECK bounds it for every writer.
+	if (overflow !== null && overflow["grace_31_error"] !== "23514") {
+		return {
+			ok: false,
+			message: `${checkRefusalOpening("a grace period past 30 days", overflow["grace_31_error"], "leases_grace_period_days_check")}: setting L2's grace_period_days to 31 gave ${JSON.stringify(overflow["grace_31_error"])}, not 23514. leases_grace_period_days_check must bound it to 0..30, the app's zod bound, so no row can push the late rule's date math out of range (_rent_late_overflow_guard.sql).`,
+		};
+	}
+
+	// THE DEFECT THIS CHECK EXISTS FOR (ROLL-01, D-05): an owner posts a ledger
+	// line through the API with any due date. An owed rent line due -infinity
+	// is late by the rule, its late date stays -infinity, and get_rent_roll's
+	// days late cannot subtract it.
+	if (overflow !== null && overflow["due_infinite_error"] !== "23514") {
+		return {
+			ok: false,
+			message: `${checkRefusalOpening("a rent line due -infinity", overflow["due_infinite_error"], "rent_charges_due_date_finite")}: inserting one on L2 gave ${JSON.stringify(overflow["due_infinite_error"])}, not 23514. rent_charges_due_date_finite must refuse an infinite due date: the late rule calls such a line late while it is owed, its late date stays -infinity, and get_rent_roll's days late (the owner's day minus that date) raises 22008, so the owner's rent roll fails for every month that tracks the lease (_rent_late_overflow_guard.sql).`,
+		};
+	}
+
+	// THE DEFECT THIS CHECK EXISTS FOR (ROLL-01): an owner sets a lease's
+	// ledger start through start_lease_ledger or a lease insert, and
+	// get_rent_roll truncates the earliest one to its month as a timestamptz.
+	if (overflow !== null && overflow["ledger_start_294277_error"] !== "23514") {
+		return {
+			ok: false,
+			message: `${checkRefusalOpening("a ledger start date past a four-digit year", overflow["ledger_start_294277_error"], "leases_ledger_start_date_check")}: setting L2's ledger_start_date to 294277-01-01 gave ${JSON.stringify(overflow["ledger_start_294277_error"])}, not 23514. leases_ledger_start_date_check must hold it to 0001-01-01..9999-12-31: get_rent_roll's earliest month truncates the owner's earliest ledger_start_date as a timestamptz, whose range ends before 294277, and raises 22008, so while that date is the owner's earliest their rent roll fails for every month (_rent_late_overflow_guard.sql).`,
+		};
+	}
+
+	// THE DEFECT THIS CHECK EXISTS FOR (D-13): the email and the in-app text
+	// name the unit as the app does, formatUnitName
+	// (src/lib/formatters/unit-label.ts).
+	const labels = jsonArrayOf(alertsParsed["labels"]);
+	const wrongLabel = EXPECTED_RENT_LATE_ALERTS.labels.find(
+		(expected, index) => !sameJson(labels[index], expected),
+	);
+	if (labels.length > 0 && wrongLabel !== undefined) {
+		return {
+			ok: false,
+			message: `unit label differs from formatUnitName: for ${JSON.stringify(wrongLabel.input)} unit_display_label printed ${JSON.stringify(asJsonObject(labels[EXPECTED_RENT_LATE_ALERTS.labels.indexOf(wrongLabel)])?.["label"] ?? null)}, the app prints ${JSON.stringify(wrongLabel.label)}. public.unit_display_label must stay the SQL twin of formatUnitName (_rent_late_alerts.sql).`,
+		};
+	}
+
+	// THE DEFECT THIS CHECK EXISTS FOR (T-66.5-26): the queue is SECURITY
+	// DEFINER and global; an owner that can run it alerts every account.
+	if (alertsParsed["owner_a_queue_error"] !== "42501") {
+		return {
+			ok: false,
+			message: `an owner can run the queue: queue_rent_late_alerts() as owner A gave ${JSON.stringify(alertsParsed["owner_a_queue_error"])}, not 42501. EXECUTE must be revoked from public, anon and authenticated and granted to service_role only (_rent_late_alerts.sql).`,
+		};
+	}
+
+	// THE DEFECT THIS CHECK EXISTS FOR (T-66.5-25): owners read their own
+	// alerts only; the table holds every owner's.
+	const visible = asJsonObject(alertsParsed["owner_a_visible"]);
+	if (isPositiveCount(visible?.["foreign"])) {
+		return {
+			ok: false,
+			message: `an owner reads another owner's alert: owner A sees ${String(visible?.["foreign"])} rent_late_alerts row(s) it does not own. The one SELECT policy must be owner_user_id = (select auth.uid()) (_rent_late_alerts.sql).`,
+		};
+	}
+
+	const alertMismatches: string[] = [];
+	collectMismatches(
+		"counts",
+		counts,
+		EXPECTED_RENT_LATE_ALERTS.counts,
+		alertMismatches,
+	);
+	for (const [ref, expected] of Object.entries(
+		EXPECTED_RENT_LATE_ALERTS.alerts,
+	)) {
+		collectMismatches(
+			`alerts.${ref}`,
+			asJsonObject(alerts?.[ref]),
+			expected,
+			alertMismatches,
+		);
+	}
+	const extraAlerts = Object.keys(alerts ?? {}).filter(
+		(ref) => !Object.hasOwn(EXPECTED_RENT_LATE_ALERTS.alerts, ref),
+	);
+	if (extraAlerts.length > 0) {
+		alertMismatches.push(`alerts: unexpected rows ${extraAlerts.join(", ")}`);
+	}
+	for (const { ref, notification } of expectedNotifications) {
+		if (!notifications.some((actual) => sameJson(actual, notification))) {
+			alertMismatches.push(
+				`notifications: none for ${ref}, expected ${JSON.stringify(notification)}`,
+			);
+		}
+	}
+	if (notifications.length !== expectedNotifications.length) {
+		alertMismatches.push(
+			`notifications: expected ${String(expectedNotifications.length)}, got ${String(notifications.length)}: ${JSON.stringify(notifications)}`,
+		);
+	}
+	const printedClaim = jsonArrayOf(alertsParsed["claim_all"]);
+	if (printedClaim.length !== EXPECTED_RENT_LATE_ALERTS.claimAll.length) {
+		alertMismatches.push(
+			`claim_all: expected ${String(EXPECTED_RENT_LATE_ALERTS.claimAll.length)} rows, got ${String(printedClaim.length)}`,
+		);
+	}
+	EXPECTED_RENT_LATE_ALERTS.claimAll.forEach((expected, index) => {
+		collectMismatches(
+			`claim_all[${String(index)}]`,
+			asJsonObject(printedClaim[index]),
+			expected,
+			alertMismatches,
+		);
+	});
+	for (const [key, expected] of [
+		["claim_scoped", EXPECTED_RENT_LATE_ALERTS.claimScoped],
+		["expired", EXPECTED_RENT_LATE_ALERTS.expired],
+		["scoped_alerted", EXPECTED_RENT_LATE_ALERTS.scopedAlerted],
+		["labels", EXPECTED_RENT_LATE_ALERTS.labels],
+		["overflow", EXPECTED_RENT_LATE_ALERTS.overflow],
+	] as const) {
+		if (!sameJson(alertsParsed[key], expected)) {
+			alertMismatches.push(
+				`${key}: expected ${JSON.stringify(expected)}, got ${JSON.stringify(alertsParsed[key])}`,
+			);
+		}
+	}
+	collectMismatches(
+		"owner_a_visible",
+		visible,
+		EXPECTED_RENT_LATE_ALERTS.ownerAVisible,
+		alertMismatches,
+	);
+	collectMismatches(
+		"batch",
+		batch,
+		EXPECTED_RENT_LATE_ALERTS.batch,
+		alertMismatches,
+	);
+	collectMismatches(
+		"errors",
+		alertsParsed,
+		EXPECTED_RENT_LATE_ALERTS.errors,
+		alertMismatches,
+	);
+
+	if (alertMismatches.length > 0) {
+		return {
+			ok: false,
+			message: `the late-rent alert queue and claim do not behave as phase 66.5 requires (_rent_ledger_late_rule, _rent_late_alerts, _rent_late_followups, _rent_late_overflow_guard). EXPECTED_RENT_LATE_ALERTS in scripts/migration-replay-assertions.ts gives every count, alert row, notification, claim and refusal; fix the migration (or, if the fixture changed, both files together), not this check.\n${alertMismatches.join("\n")}`,
+		};
+	}
+	return {
+		ok: true,
+		message: `queue_rent_late_alerts alerts each late rent charge once (3, then 0 on the second run), with one rent_late notification per alert saying the rent has not been paid in full and linking to the lease's ledger tab, owner B's lapsed plan included, and 10000 charges already alerted never fill its batch; a late fee, a reversed, a paid, a not-yet-late, an out-of-window charge and a draft lease's never alert; claim_rent_late_alerts expires the since-paid, the stale and the out-of-window rows and claims the rest, and with one charge claims only it; the single-lease queue alerts only that lease; unit_display_label prints formatUnitName's label for every fixed input; an owner reads only its own alerts and cannot insert one, run the queue or claim; beside another owner's rent line due on the last day a date can hold, the global queue and claim still run, and a grace of 31 days, a rent line due -infinity and a ledger start past a four-digit year are refused (today ${today})`,
+	};
+}

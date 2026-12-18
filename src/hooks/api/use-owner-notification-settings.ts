@@ -50,6 +50,8 @@ const ownerNotificationSettingsMutationFactories = {
 					dbUpdate.maintenance = updates.categories.maintenance;
 				if (updates.categories?.leases !== undefined)
 					dbUpdate.leases = updates.categories.leases;
+				if (updates.categories?.rentLate !== undefined)
+					dbUpdate.rent_late = updates.categories.rentLate;
 				if (updates.categories?.general !== undefined)
 					dbUpdate.general = updates.categories.general;
 				dbUpdate.updated_at = new Date().toISOString();
@@ -104,6 +106,8 @@ export function useUpdateOwnerNotificationSettingsMutation() {
 											updatedCategories.maintenance ??
 											old.categories.maintenance,
 										leases: updatedCategories.leases ?? old.categories.leases,
+										rentLate:
+											updatedCategories.rentLate ?? old.categories.rentLate,
 										general:
 											updatedCategories.general ?? old.categories.general,
 									}

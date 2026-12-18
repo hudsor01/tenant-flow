@@ -68,6 +68,13 @@ export const mutationKeys = {
 		upload: ["mutations", "documents", "upload"] as const,
 	},
 
+	// Tenant notices (Phase 66.5, ROLL-03): `send` emails a saved late notice
+	// (late rent, or an unpaid balance) through the send-tenant-notice Edge
+	// Function.
+	tenantNotices: {
+		send: ["mutations", "tenantNotices", "send"] as const,
+	},
+
 	// Document Categories (v2.6 Phase 66)
 	documentCategories: {
 		create: ["mutations", "documentCategories", "create"] as const,

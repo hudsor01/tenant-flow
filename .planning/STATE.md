@@ -3,15 +3,15 @@ gsd_state_version: 1.0
 milestone: v10.0
 milestone_name: Claims Integrity + Canonical Feature Expansion
 status: executing
-last_updated: "2026-12-13T00:45:00.000Z"
-last_activity: 2026-12-12
-stopped_at: "Phase 66.4 complete: PR #1156 merged 2026-12-12 6:33 PM CST (03526c1f4) after 35 review cycles (owner waived the two-clean-cycle gate on green CI). storage-cleanup v1, export-report v156, generate-pdf v151, export-user-data v83 deployed from main and verified; Vercel READY. storage_cleanup.url set after the deploy, so cleanup runs. Follow-ups in issue #1158. Next: Phase 66.5."
+last_updated: "2026-12-18T18:00:00.000Z"
+last_activity: 2026-12-18 -- Phase 66.5 plan 24 done (PR #1171 review loop closed; merge on green CI)
+stopped_at: "Phase 66.5 plans 01-24 done: PR #1171 green, gate waived by the owner after review cycle 6 (2026-12-18); it merges on green CI. Plan 25 next: owner OK on 20261218000000_rent_late_overflow_guard SQL, apply it first, then the Edge deploys, drain secret, app_config and the D-32 scheduling migration."
 progress:
   total_phases: 22
   completed_phases: 12
-  total_plans: 146
-  completed_plans: 146
-  percent: 100
+  total_plans: 172
+  completed_plans: 147
+  percent: 85
 ---
 
 <!--
@@ -65,13 +65,13 @@ See: .planning/PROJECT.md
 
 **Core value (v10.0):** Every claim sold on the marketing surface is delivered end-to-end in the product, the built-but-unshipped backend becomes user-facing features, and the canonical landlord feature set ships within Next.js 16 idioms — extending, never violating, the landlord-only / no-rent-facilitation / tenants-are-records positioning. Grounded in the 2026-07-19 full feature audit (4 confirmed claims gaps + orphaned backend + canonical feature roadmap).
 
-**Current focus:** Phase 66.3.1 — owner-local dates and unit whitespace (planned; next to execute)
+**Current focus:** Phase 66.5 — rent-roll-and-late-rent-alerts
 
 ## Current Position
 
-Phase: 66.3 (lease-and-analytics-fixes) — COMPLETE, merged 2026-12-01 as #1142; follow-ups PR #1153
-Plan: 12 of 12
-Status: Phase 66.3.1 planned 2026-12-01 (13 plans, 8 waves); next is /gsd:execute-phase 66.3.1, then Phase 66.4.
+Phase: 66.5 (rent-roll-and-late-rent-alerts) — EXECUTING
+Plan: 24 of 26
+Status: Executing Phase 66.5
 
 Phase 66.2 (history, merged 2026-11-09 as #1057):
 Status: PR open for the merge gates; the owner merges (2026-11-09). Re-frozen after perfect-PR
@@ -203,7 +203,7 @@ Separately, RESEARCH's honeypot assertion (`toBeHidden()`) is wrong — Playwrig
 is geometric, so `left:-9999px` reads as visible; UI-SPEC §E-6/E-7 carries the fix.
 Numeric order now equals execution order, so the tool and the roadmap agree — see
 the note in the frontmatter above for why that matters.
-Last activity: 2026-11-01
+Last activity: 2026-12-14 -- Phase 66.5 execution started
 perfect-PR two consecutive clean cycles; merged as `8dce5c6d6` and deployed
 (`dpl_CYSWsXj68wT7pj7KABdzi9Mranw4`, READY, zero runtime errors)
 

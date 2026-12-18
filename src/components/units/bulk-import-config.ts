@@ -20,6 +20,7 @@ import type {
 	BulkImportParseResult,
 } from "#components/bulk-import/types";
 import { ownerDashboardKeys } from "#hooks/api/query-keys/owner-dashboard-keys";
+import { rentRollKeys } from "#hooks/api/query-keys/rent-roll-keys";
 import { unitQueries } from "#hooks/api/query-keys/unit-keys";
 import { omitUndefined } from "#lib/db-insert";
 import { requireOwnerUserId } from "#lib/require-owner-user-id";
@@ -193,6 +194,10 @@ export function unitBulkImportConfig(
 				.insert(omitUndefined({ ...row, owner_user_id: ownerId }));
 			return { error };
 		},
-		invalidateKeys: [unitQueries.all(), ownerDashboardKeys.all],
+		invalidateKeys: [
+			unitQueries.all(),
+			ownerDashboardKeys.all,
+			rentRollKeys.all,
+		],
 	};
 }

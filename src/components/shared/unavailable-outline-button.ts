@@ -10,8 +10,22 @@
  * resting fill and label under the pointer: `bg-background` in light,
  * `bg-input/30` in dark (later in the compiled CSS, so it wins there), and
  * the inherited label. Each beats the variant's hover by one attribute of
- * specificity. `button-caller-states.test.ts` measures every `aria-disabled`
- * Button site's hover against its rest in both themes.
+ * specificity. `button-caller-states.test.ts` measures the hover of every
+ * `aria-disabled` `<Button>` site, and of every wrapper that takes
+ * `className` by name, against its rest in both themes. It does not see
+ * `IconButton` sites (IconButton passes `className` in its rest props): the
+ * rent roll's month arrows, whose tests pin these classes instead.
  */
 export const UNAVAILABLE_OUTLINE_BUTTON_CLASSES =
 	"aria-disabled:cursor-not-allowed aria-disabled:opacity-50 aria-disabled:hover:bg-background aria-disabled:hover:text-inherit dark:aria-disabled:hover:bg-input/30";
+
+/**
+ * The same for a default (primary) Button: the variant's hover darkens the
+ * fill (`hover:bg-primary-text`, `dark:hover:bg-primary/90`), so the resting
+ * `bg-primary` and its `text-primary-foreground` label are restated in both
+ * themes.
+ * The late notice dialog's primary is aria-disabled while an action runs, so
+ * it keeps focus (66.5-24).
+ */
+export const UNAVAILABLE_DEFAULT_BUTTON_CLASSES =
+	"aria-disabled:cursor-not-allowed aria-disabled:opacity-50 aria-disabled:hover:bg-primary aria-disabled:hover:text-primary-foreground dark:aria-disabled:hover:bg-primary";

@@ -7,6 +7,7 @@ import {
 	CardHeader,
 	CardTitle,
 } from "#components/ui/card";
+import { lateFeeTerms } from "#lib/ledger/late-fee-terms";
 import { formatLeaseMoney } from "#lib/utils/currency";
 import type { Lease } from "#types/core";
 
@@ -154,12 +155,4 @@ export function LeaseTermsTab({ lease }: LeaseTermsTabProps) {
 			</CardContent>
 		</Card>
 	);
-}
-
-/** "$50 after a 3-day grace period", or "$50, no grace period". */
-function lateFeeTerms(amount: number, graceDays: number): string {
-	const fee = formatLeaseMoney(amount);
-	return graceDays > 0
-		? `${fee} after a ${graceDays}-day grace period`
-		: `${fee}, no grace period`;
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { type RefObject, useRef } from "react";
+import { type FocusEvent, type RefObject, useRef } from "react";
 
 /**
  * Focus return for the Radix modal overlays (DialogContent, AlertDialogContent,
@@ -13,10 +13,22 @@ import { type RefObject, useRef } from "react";
  * FocusScope's own return to the previously focused element is cancelled and
  * focus falls to <body> on close.
  *
- * This hook records the opener when the overlay mounts (onOpenAutoFocus runs
- * while the opener still holds focus) and returns focus to it on close:
- * - the caller's onOpenAutoFocus / onCloseAutoFocus run as before; a caller
- *   that calls preventDefault() in onCloseAutoFocus keeps full control;
+ * This hook records the opener when the overlay mounts and returns focus to
+ * it on close. It is recorded from whichever comes first:
+ * - onOpenAutoFocus, which runs while the opener still holds focus;
+ * - the first focus event inside the content, whose relatedTarget is the
+ *   element focus left. Radix's FocusScope dispatches onOpenAutoFocus only
+ *   when focus is not already inside the content, and a field carrying
+ *   `autoFocus` takes focus in React's commit, before FocusScope's mount
+ *   effect runs. With only onOpenAutoFocus, an overlay opened from state
+ *   whose content mounted with an autoFocus field recorded nothing and
+ *   dropped focus to <body> on close: the lease Ledger tab's Record receipt
+ *   and Send late notice, and the rent roll's late-row notice (66.5-24).
+ *
+ * Then:
+ * - the caller's onOpenAutoFocus / onCloseAutoFocus / onFocus run as before;
+ *   a caller that calls preventDefault() in onCloseAutoFocus keeps full
+ *   control;
  * - an opener inside a `[role="menu"]` (a dropdown item, unmounted once it is
  *   selected) resolves to the menu's trigger, through the menu's
  *   aria-labelledby or the trigger's aria-controls, nested menus included;
@@ -61,25 +73,38 @@ function resolveOverlayOpener(active: Element | null): HTMLElement | null {
 interface OverlayFocusReturnOptions {
 	onOpenAutoFocus?: ((event: Event) => void) | undefined;
 	onCloseAutoFocus?: ((event: Event) => void) | undefined;
+	onFocus?: ((event: FocusEvent<HTMLDivElement>) => void) | undefined;
 	returnFocusTo?: RefObject<HTMLElement | null> | undefined;
 }
 
 export function useOverlayFocusReturn({
 	onOpenAutoFocus,
 	onCloseAutoFocus,
+	onFocus,
 	returnFocusTo,
 }: OverlayFocusReturnOptions) {
-	const openerRef = useRef<HTMLElement | null>(null);
+	// undefined: not recorded yet for this opening; null: recorded, no opener.
+	const openerRef = useRef<HTMLElement | null | undefined>(undefined);
 
 	const handleOpenAutoFocus = (event: Event) => {
 		openerRef.current = resolveOverlayOpener(document.activeElement);
 		onOpenAutoFocus?.(event);
 	};
 
+	const handleFocus = (event: FocusEvent<HTMLDivElement>) => {
+		onFocus?.(event);
+		if (openerRef.current !== undefined) return;
+		const from = event.relatedTarget;
+		openerRef.current =
+			from instanceof Element && !event.currentTarget.contains(from)
+				? resolveOverlayOpener(from)
+				: null;
+	};
+
 	const handleCloseAutoFocus = (event: Event) => {
 		onCloseAutoFocus?.(event);
-		const opener = openerRef.current;
-		openerRef.current = null;
+		const opener = openerRef.current ?? null;
+		openerRef.current = undefined;
 		if (event.defaultPrevented) return;
 		const fallback = returnFocusTo?.current ?? null;
 		const target = opener?.isConnected
@@ -95,5 +120,6 @@ export function useOverlayFocusReturn({
 	return {
 		onOpenAutoFocus: handleOpenAutoFocus,
 		onCloseAutoFocus: handleCloseAutoFocus,
+		onFocus: handleFocus,
 	};
 }

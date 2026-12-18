@@ -453,7 +453,35 @@ Plans:
   2. Rent that passes its lease's grace period without full payment raises an in-app notification and (opt-out-able) owner email, exactly once per charge, through the existing notification/Resend rails
   3. From a late row the owner can generate the Tenant Notice (late rent) prefilled from the lease and ledger, save it to the vault, and email it to the tenant (no tenant login; suppression honored)
   4. Untracked leases (no ledger) are shown as such, never as $0 owed
-**Plans**: TBD
+**Plans**: 26 plans
+
+Plans:
+- [x] 66.5-01-PLAN.md — Ledger-core migration: shared rent_charge_is_late helper, summary re-created on it, rent_receipts_insert fix (D-29), rent_late notification type; prod baseline
+- [x] 66.5-02-PLAN.md — tenant_notices migration (owner read-only) and the tenant_notice gate_events value; admin label
+- [x] 66.5-03-PLAN.md — Shared owner email gate (_shared/owner-email-gate) with category parameter; send-lease-reminders on it
+- [x] 66.5-04-PLAN.md — Late rent notice HTML builder, shared browser escapeHtml, lateFeeTerms moved to src/lib
+- [x] 66.5-05-PLAN.md — Addressable lease detail tabs (?tab=ledger) with scroll-on-open
+- [x] 66.5-06-PLAN.md — Extracted MetricCard, labelled export buttons, rent_late notification visual
+- [x] 66.5-07-PLAN.md — get_rent_roll RPC migration (owner-scoped DEFINER, null-not-zero for untracked)
+- [x] 66.5-08-PLAN.md — rent_late_alerts migration: once-only queue with in-app notice, claim, drain invoker, rent_late setting, flag; crons left unscheduled (D-32)
+- [x] 66.5-09-PLAN.md — Replay fixture and tested assertRentRoll
+- [x] 66.5-10-PLAN.md — send-rent-late-alerts Edge Function (email only, flag-gated, idempotent)
+- [x] 66.5-11-PLAN.md — Replay fixture and tested assertRentLateAlerts; CLI, workflow and mutation-sweep wiring
+- [x] 66.5-12-PLAN.md — send-tenant-notice Edge Function (owner of lease and document, suppression, tier gate, rate limit)
+- [x] 66.5-13-PLAN.md — Pre-apply gates, local replay of the whole chain, Aikido
+- [x] 66.5-14-PLAN.md — Owner-gated production apply of the four migrations, fidelity, probes, types regeneration
+- [x] 66.5-15-PLAN.md — Production RLS/integration tests for the roll, receipts fix, alerts and notices
+- [x] 66.5-16-PLAN.md — Rent roll data layer: keys, zod mapper, ledger and lease invalidation
+- [x] 66.5-17-PLAN.md — Late Rent email toggle in Settings > Notifications
+- [x] 66.5-18-PLAN.md — Rent roll status, virtualized grouped table, CSV and PDF exports, URL month picker
+- [x] 66.5-19-PLAN.md — /rent-roll page, private route, breadcrumb and reflow pins in the same commit
+- [x] 66.5-20-PLAN.md — Sidebar, command palette and Reports hub entries; owner-axe e2e smoke
+- [x] 66.5-21-PLAN.md — Tenant notice data layer and LateNoticeDialog (download, save, save and email)
+- [x] 66.5-22-PLAN.md — Late notice from the ledger tab and late rent roll rows
+- [x] 66.5-23-PLAN.md — Final gates, Aikido, validation sign-off
+- [x] 66.5-24-PLAN.md — Owner go-ahead for QA writes, Claude in Chrome verification, owner go-ahead PR, CI + perfect-PR loop (PR #1171; gate waived by the owner after review cycle 6, 2026-12-18)
+- [ ] 66.5-25-PLAN.md — Post-merge Edge deploys, drain secret, owner-approved migration scheduling the 06:20/06:45 UTC jobs (D-32)
+- [ ] 66.5-26-PLAN.md — Verified late-rent and tenant notice sends, delivery flag flip, QA cleanup
 **Note**: the emailed notice should write into Phase 67's communication log once that ships; until then it records a vault document and send date.
 **UI hint**: yes
 
@@ -581,7 +609,7 @@ Phases execute in this order: 52 → 53 → 54 → 55 → 56 → 65 → 66 → 6
 | 66.3 | 12/12 | Complete | 2026-12-01 |
 | 66.3.1 | 13/13 | Complete | 2026-12-03 |
 | 66.4 | 21/22 | In progress | - |
-| 66.5 | 0/TBD | Not started | - |
+| 66.5 | 24/26 | In progress | - |
 | 66.6 | 0/TBD | Not started | - |
 | 66.7 | 0/TBD | Not started | - |
 | 67 | 0/TBD | Not started | - |

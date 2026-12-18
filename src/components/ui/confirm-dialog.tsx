@@ -18,6 +18,8 @@ interface ConfirmDialogProps {
 	title: string;
 	description: string;
 	confirmText?: string;
+	/** The cancel button's label; "Cancel" unless the action names its own. */
+	cancelText?: string;
 	confirmVariant?: "default" | "destructive";
 	onConfirm: () => void;
 	loading?: boolean;
@@ -34,6 +36,7 @@ export function ConfirmDialog({
 	title,
 	description,
 	confirmText = "Confirm",
+	cancelText = "Cancel",
 	confirmVariant = "destructive",
 	onConfirm,
 	loading = false,
@@ -55,7 +58,7 @@ export function ConfirmDialog({
 					</AlertDialogDescription>
 				</AlertDialogHeader>
 				<AlertDialogFooter>
-					<AlertDialogCancel disabled={loading}>Cancel</AlertDialogCancel>
+					<AlertDialogCancel disabled={loading}>{cancelText}</AlertDialogCancel>
 					<AlertDialogAction
 						onClick={onConfirm}
 						disabled={loading}

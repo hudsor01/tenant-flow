@@ -8,6 +8,8 @@
  * - Tabbed content (Details, Ledger, Timeline, Terms)
  * - Responsive layout
  * - Loading and error states
+ * - A deleted lease: its page, and focus on its way back when a lease the
+ *   page showed live is deleted
  */
 
 import { screen, waitFor, within } from "@testing-library/react";
@@ -143,6 +145,25 @@ const queryState = vi.hoisted(() => {
 	};
 });
 
+// The tabs live in `?tab=` (66.5 D-10a). The global nuqs mock swallows
+// writes, so a tab click would select nothing: here the param is the
+// component's own state, starting at the parser's default, as an empty URL.
+vi.mock("nuqs", async () => {
+	const actual = await vi.importActual<typeof import("nuqs")>("nuqs");
+	const { useState } = await vi.importActual<typeof import("react")>("react");
+	return {
+		...actual,
+		useQueryState: (_key: string, parser: { defaultValue?: unknown }) => {
+			const [value, setValue] = useState<unknown>(parser.defaultValue ?? null);
+			const write = async (next: unknown) => {
+				setValue(next ?? parser.defaultValue ?? null);
+				return new URLSearchParams();
+			};
+			return [value, write];
+		},
+	};
+});
+
 vi.mock("@tanstack/react-query", async () => {
 	const actual = await vi.importActual("@tanstack/react-query");
 	return {
@@ -238,10 +259,35 @@ describe("LeaseDetails", () => {
 				expect(
 					await screen.findByText("This lease was deleted"),
 				).toBeInTheDocument();
-				expect(
-					screen.getByRole("link", { name: "Back to Leases" }),
-				).toHaveAttribute("href", "/leases");
+				const back = screen.getByRole("link", { name: "Back to Leases" });
+				expect(back).toHaveAttribute("href", "/leases");
 				expect(screen.queryByRole("tab")).toBeNull();
+				// Opened on the deleted lease (a bookmark, an old link): nothing
+				// the owner was using went away, so focus stays put.
+				expect(back).not.toHaveFocus();
+			} finally {
+				mockLease.lease_status = original;
+			}
+		});
+
+		// 66.5 review cycle 6: when the page swapped to this (the late notice
+		// dialog's lease_not_found now refreshes the lease), the control that
+		// held focus went with the live page, and focus fell to <body>.
+		test("moves focus to the way back when a lease it showed live is deleted", async () => {
+			const original = mockLease.lease_status;
+			try {
+				const { rerender } = render(<LeaseDetails id="lease-test-123" />);
+				expect(
+					await screen.findByRole("tab", { name: /details/i }),
+				).toBeInTheDocument();
+
+				mockLease.lease_status = "inactive";
+				rerender(<LeaseDetails id="lease-test-123" />);
+
+				const back = await screen.findByRole("link", {
+					name: "Back to Leases",
+				});
+				await waitFor(() => expect(back).toHaveFocus());
 			} finally {
 				mockLease.lease_status = original;
 			}

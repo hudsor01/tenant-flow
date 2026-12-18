@@ -1252,6 +1252,11 @@
      "what": "the unchecked track is bg-input in dark too, where upstream fades it to bg-input/80: the faded track read 2.61-2.65:1 against the page",
      "reason": "D-26 customization",
      "ref": "WCAG 1.4.11; 66.2-39 fix round 4 Part 5b (F1 rendered sweep)"
+    },
+    {
+     "what": "aria-disabled:cursor-not-allowed aria-disabled:opacity-50 beside the disabled: pair on the Switch root: a switch that keeps its tab stop during a save (aria-disabled, not disabled) reads unavailable",
+     "reason": "D-26 customization",
+     "ref": "66.5 review cycle 5 (the notification settings switches keep keyboard focus during a save)"
     }
    ]
   },
@@ -1404,6 +1409,11 @@
      "what": "TourClose draws the primitives' one focus style, outline-none with focus-visible:ring-ring focus-visible:ring-[3px], where DiceUI draws ring-offset-background focus:ring-2 focus:ring-ring focus:ring-offset-2 focus:outline-hidden (a 2px ring, offset 2px, on any focus, a pointer press included). The file's 66.2-39 DiceUI divergences are recorded inline beside each change",
      "reason": "D-26 customization",
      "ref": "QA 2026-11-28 S-06 (D10)"
+    },
+    {
+     "what": "a tour that opens after it has mounted brings the step it opens on into view (onScrollToElement, when autoScroll is on), where DiceUI scrolls only on an uncontrolled step change; a tour open at its first render does not scroll, as its steps register in the next commit: a page opened scrolled down, as a reload restores it, left the owner tour's first target above the viewport and its step 250px above the top edge at 1280x800 and 1280x720",
+     "reason": "D-26 customization",
+     "ref": "66.5 review cycle 5 (owner-axe onboarding tour pointer check)"
     }
    ]
   }

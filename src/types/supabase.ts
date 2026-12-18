@@ -1389,6 +1389,7 @@ export type Database = {
 					leases: boolean;
 					maintenance: boolean;
 					push: boolean;
+					rent_late: boolean;
 					sms: boolean;
 					updated_at: string | null;
 					user_id: string;
@@ -1404,6 +1405,7 @@ export type Database = {
 					leases?: boolean;
 					maintenance?: boolean;
 					push?: boolean;
+					rent_late?: boolean;
 					sms?: boolean;
 					updated_at?: string | null;
 					user_id: string;
@@ -1418,6 +1420,7 @@ export type Database = {
 					leases?: boolean;
 					maintenance?: boolean;
 					push?: boolean;
+					rent_late?: boolean;
 					sms?: boolean;
 					updated_at?: string | null;
 					user_id?: string;
@@ -1779,6 +1782,71 @@ export type Database = {
 						columns: ["reverses_id"];
 						isOneToOne: false;
 						referencedRelation: "rent_charges";
+						referencedColumns: ["id"];
+					},
+				];
+			};
+			rent_late_alerts: {
+				Row: {
+					attempt_count: number;
+					charge_id: string;
+					claimed_at: string | null;
+					created_at: string;
+					delivery_status: string;
+					emailed_at: string | null;
+					late_on: string;
+					lease_id: string;
+					notified_at: string | null;
+					owner_user_id: string;
+					resend_message_id: string | null;
+				};
+				ComputedFields: never;
+				Insert: {
+					attempt_count?: number;
+					charge_id: string;
+					claimed_at?: string | null;
+					created_at?: string;
+					delivery_status?: string;
+					emailed_at?: string | null;
+					late_on: string;
+					lease_id: string;
+					notified_at?: string | null;
+					owner_user_id: string;
+					resend_message_id?: string | null;
+				};
+				Update: {
+					attempt_count?: number;
+					charge_id?: string;
+					claimed_at?: string | null;
+					created_at?: string;
+					delivery_status?: string;
+					emailed_at?: string | null;
+					late_on?: string;
+					lease_id?: string;
+					notified_at?: string | null;
+					owner_user_id?: string;
+					resend_message_id?: string | null;
+				};
+				Relationships: [
+					{
+						foreignKeyName: "rent_late_alerts_charge_id_fkey";
+						columns: ["charge_id"];
+						isOneToOne: true;
+						referencedRelation: "rent_charges";
+						referencedColumns: ["id"];
+					},
+					{
+						foreignKeyName: "rent_late_alerts_lease_id_fkey";
+						columns: ["lease_id"];
+						isOneToOne: false;
+						referencedRelation: "leases";
+						referencedColumns: ["id"];
+					},
+					{
+						foreignKeyName: "rent_late_alerts_owner_user_id_fkey";
+						columns: ["owner_user_id"];
+						isOneToOne: false;
+						referencedRelation: "users";
 						referencedColumns: ["id"];
 					},
 				];
@@ -2428,6 +2496,78 @@ export type Database = {
 					status?: string | null;
 				};
 				Relationships: [];
+			};
+			tenant_notices: {
+				Row: {
+					created_at: string;
+					document_id: string | null;
+					email_status: string;
+					emailed_at: string | null;
+					id: string;
+					kind: string;
+					lease_id: string;
+					owner_user_id: string;
+					period_month: string;
+					resend_message_id: string | null;
+					tenant_id: string;
+				};
+				ComputedFields: never;
+				Insert: {
+					created_at?: string;
+					document_id?: string | null;
+					email_status?: string;
+					emailed_at?: string | null;
+					id?: string;
+					kind: string;
+					lease_id: string;
+					owner_user_id: string;
+					period_month: string;
+					resend_message_id?: string | null;
+					tenant_id: string;
+				};
+				Update: {
+					created_at?: string;
+					document_id?: string | null;
+					email_status?: string;
+					emailed_at?: string | null;
+					id?: string;
+					kind?: string;
+					lease_id?: string;
+					owner_user_id?: string;
+					period_month?: string;
+					resend_message_id?: string | null;
+					tenant_id?: string;
+				};
+				Relationships: [
+					{
+						foreignKeyName: "tenant_notices_document_id_fkey";
+						columns: ["document_id"];
+						isOneToOne: false;
+						referencedRelation: "documents";
+						referencedColumns: ["id"];
+					},
+					{
+						foreignKeyName: "tenant_notices_lease_id_fkey";
+						columns: ["lease_id"];
+						isOneToOne: false;
+						referencedRelation: "leases";
+						referencedColumns: ["id"];
+					},
+					{
+						foreignKeyName: "tenant_notices_owner_user_id_fkey";
+						columns: ["owner_user_id"];
+						isOneToOne: false;
+						referencedRelation: "users";
+						referencedColumns: ["id"];
+					},
+					{
+						foreignKeyName: "tenant_notices_tenant_id_fkey";
+						columns: ["tenant_id"];
+						isOneToOne: false;
+						referencedRelation: "tenants";
+						referencedColumns: ["id"];
+					},
+				];
 			};
 			tenants: {
 				Row: {
@@ -3348,6 +3488,26 @@ export type Database = {
 					isSetofReturn: true;
 				};
 			};
+			claim_rent_late_alerts: {
+				Args: { p_charge_id?: string; p_limit?: number };
+				Returns: {
+					amount: number;
+					attempt_count: number;
+					charge_id: string;
+					due_date: string;
+					grace_days: number;
+					late_on: string;
+					lease_id: string;
+					owner_email: string;
+					owner_name: string;
+					owner_user_id: string;
+					property_name: string;
+					subscription_plan: string;
+					subscription_status: string;
+					tenant_name: string;
+					unit_label: string;
+				}[];
+			};
 			claim_storage_object_deletions: {
 				Args: { p_limit: number };
 				Returns: {
@@ -3754,6 +3914,10 @@ export type Database = {
 					trend_percentage: number;
 				}[];
 			};
+			get_rent_roll: {
+				Args: { p_month: string; p_today?: string };
+				Returns: Json;
+			};
 			get_revenue_trends_optimized: {
 				Args: { p_months?: number; p_today?: string; p_user_id: string };
 				Returns: Json;
@@ -3846,6 +4010,10 @@ export type Database = {
 				Returns: Record<string, unknown>[];
 			};
 			invoke_send_lease_reminders: {
+				Args: Record<PropertyKey, never>;
+				Returns: undefined;
+			};
+			invoke_send_rent_late_alerts: {
 				Args: Record<PropertyKey, never>;
 				Returns: undefined;
 			};
@@ -3959,6 +4127,10 @@ export type Database = {
 				Args: Record<PropertyKey, never>;
 				Returns: undefined;
 			};
+			queue_rent_late_alerts: {
+				Args: { p_lease_id?: string };
+				Returns: number;
+			};
 			range: { Args: Record<PropertyKey, never>; Returns: string[] };
 			reassign_document_category: {
 				Args: { p_from_id: string; p_to_id: string };
@@ -3984,6 +4156,18 @@ export type Database = {
 					error_message: string;
 					success: boolean;
 				}[];
+			};
+			rent_charge_is_late: {
+				Args: {
+					p_amount: number;
+					p_due_date: string;
+					p_grace: number;
+					p_is_voided: boolean;
+					p_paid: number;
+					p_today: string;
+					p_type: string;
+				};
+				Returns: boolean;
 			};
 			rent_ledger_leases: {
 				Args: { p_owner_id: string };
@@ -4153,6 +4337,7 @@ export type Database = {
 					success: boolean;
 				}[];
 			};
+			unit_display_label: { Args: { p_unit_number: string }; Returns: string };
 		};
 		Enums: {
 			[_ in never]: never;
