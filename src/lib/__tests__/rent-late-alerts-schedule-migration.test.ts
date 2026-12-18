@@ -257,7 +257,7 @@ describe("rollback", () => {
 });
 
 describe("file hygiene", () => {
-	it("is printable ASCII with \\n line ends, with its rollback", () => {
+	it("is printable ASCII with \\n line ends and no backslash, with its rollback", () => {
 		for (const text of [RAW, RAW_ROLLBACK]) {
 			expect(
 				[...text].filter((char) => {
@@ -265,6 +265,9 @@ describe("file hygiene", () => {
 					return charCode > 126 || (charCode < 32 && char !== "\n");
 				}),
 			).toEqual([]);
+			// The MCP apply decodes `\uXXXX` text, so an escape in a comment would
+			// not reach Postgres as the text these checks read.
+			expect(text).not.toContain("\\");
 		}
 	});
 });
