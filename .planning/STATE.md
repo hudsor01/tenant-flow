@@ -5,7 +5,7 @@ milestone_name: Claims Integrity + Canonical Feature Expansion
 status: executing
 last_updated: "2026-12-18T18:00:00.000Z"
 last_activity: 2026-12-18 -- Phase 66.5 plan 24 done (PR #1171 review loop closed; merge on green CI)
-stopped_at: "Phase 66.5 plans 01-24 done: PR #1171 green, gate waived by the owner after review cycle 6 (2026-12-18); it merges on green CI. Plan 25 next: owner OK on 20261218000000_rent_late_overflow_guard SQL, apply it first, then the Edge deploys, drain secret, app_config and the D-32 scheduling migration."
+stopped_at: "Phase 66.5 plans 01-24 done: PR #1171 merged as 44139b230 (2026-12-18). Plan 25 in progress: 20261218170056_rent_late_overflow_guard applied 2026-12-18, the three Edge Functions deployed from 44139b230 and the drain's app_config keys set (rent_late_delivery_enabled still 'false'); next the D-32 scheduling migration, applied only on the owner's OK."
 progress:
   total_phases: 22
   completed_phases: 12
