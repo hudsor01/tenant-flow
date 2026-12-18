@@ -778,6 +778,23 @@ function Tour(props: TourProps) {
 		if (open && !wasOpen) {
 			previouslyFocusedElementRef.current =
 				document.activeElement as HTMLElement | null;
+			// 66.5 review cycle 5 divergence from DiceUI (recorded in the
+			// divergence register), which scrolls only on a step change: the step
+			// the tour opens on brings its target into view too. A page opened scrolled down (a reload restores the scroll) left
+			// the first step's target above the viewport, and the step, kept
+			// touching its target, sat 250px above the top edge (owner tour,
+			// 1280x800 and 1280x720).
+			if (propsRef.current.autoScroll) {
+				const step = stateRef.current.steps[stateRef.current.value];
+				const targetElement = step ? getTargetElement(step.target) : null;
+				if (targetElement) {
+					onScrollToElement(
+						targetElement,
+						propsRef.current.scrollBehavior,
+						propsRef.current.scrollOffset,
+					);
+				}
+			}
 		} else if (!open && wasOpen) {
 			setTimeout(() => {
 				const container = portal ?? document.body;

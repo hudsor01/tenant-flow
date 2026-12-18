@@ -1409,6 +1409,11 @@
      "what": "TourClose draws the primitives' one focus style, outline-none with focus-visible:ring-ring focus-visible:ring-[3px], where DiceUI draws ring-offset-background focus:ring-2 focus:ring-ring focus:ring-offset-2 focus:outline-hidden (a 2px ring, offset 2px, on any focus, a pointer press included). The file's 66.2-39 DiceUI divergences are recorded inline beside each change",
      "reason": "D-26 customization",
      "ref": "QA 2026-11-28 S-06 (D10)"
+    },
+    {
+     "what": "the step the tour opens on brings its target into view (onScrollToElement, when autoScroll is on), where DiceUI scrolls only on a step change: a page opened scrolled down, as a reload restores it, left the owner tour's first target above the viewport and its step 250px above the top edge at 1280x800 and 1280x720",
+     "reason": "D-26 customization",
+     "ref": "66.5 review cycle 5 (owner-axe onboarding tour pointer check)"
     }
    ]
   }
