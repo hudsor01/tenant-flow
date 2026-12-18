@@ -683,10 +683,16 @@ describe("the States Matrix", () => {
 		expectUnavailable(screen.getByRole("button", { name: "Next month" }));
 	});
 
-	it("offers Try again on a load error, with the header usable and no export", async () => {
+	// 66.5 review cycle 5: the retry has nothing to show, and the page
+	// skeleton replaced the whole page, Try again and the focus on it
+	// included.
+	it("offers Try again on a load error, keeping the page and moving focus to the table heading while it retries", async () => {
 		const user = userEvent.setup();
-		mocks.fetchRoll.mockRejectedValueOnce(new Error("boom"));
-		renderPage();
+		const retry = deferred<RentRoll>();
+		mocks.fetchRoll
+			.mockRejectedValueOnce(new Error("boom"))
+			.mockImplementationOnce(() => retry.promise);
+		const { container } = renderPage();
 
 		expect(
 			await screen.findByText("Couldn't load the rent roll."),
@@ -702,9 +708,116 @@ describe("the States Matrix", () => {
 
 		await user.click(screen.getByRole("button", { name: "Try again" }));
 		expect(mocks.fetchRoll).toHaveBeenCalledTimes(2);
+		await waitFor(() =>
+			expect(screen.queryByRole("button", { name: "Try again" })).toBe(null),
+		);
+		// The header stays, the skeleton rows sit in the table card only, and
+		// focus is on the card's heading, not <body>.
+		expect(
+			screen.getByRole("heading", { level: 1, name: "Rent Roll" }),
+		).toBeInTheDocument();
+		const heading = screen.getByRole("heading", {
+			level: 2,
+			name: "December 2026",
+		});
+		expect(heading).toHaveFocus();
+		const skeletons = container.querySelectorAll<HTMLElement>(
+			"[data-slot='skeleton']",
+		);
+		expect(skeletons).toHaveLength(6);
+		const card = heading.closest("[data-slot='card']");
+		for (const skeleton of skeletons) expect(card).toContainElement(skeleton);
+
+		retry.resolve(rollFor("2026-12"));
 		expect(
 			await screen.findByText("Charged in December 2026"),
 		).toBeInTheDocument();
+		expect(
+			screen.getByRole("heading", { level: 2, name: "December 2026" }),
+		).toHaveFocus();
+	});
+
+	// The page skeleton would have dropped the arrow just pressed.
+	it("keeps the header and the picker when a month is picked after a failed first load", async () => {
+		const user = userEvent.setup();
+		const december = deferred<RentRoll>();
+		mocks.fetchRoll.mockImplementation((month) =>
+			month === "2026-11"
+				? Promise.reject(new Error("boom"))
+				: december.promise,
+		);
+		renderPage({ month: "2026-11" });
+		expect(
+			await screen.findByText("Couldn't load the rent roll."),
+		).toBeInTheDocument();
+
+		const next = screen.getByRole("button", { name: "Next month" });
+		await user.click(next);
+		await waitFor(() =>
+			expect(mocks.fetchRoll).toHaveBeenCalledWith("2026-12", TODAY),
+		);
+		expect(
+			await screen.findByRole("heading", { level: 2, name: "December 2026" }),
+		).toBeInTheDocument();
+		expect(
+			screen.getByRole("heading", { level: 1, name: "Rent Roll" }),
+		).toBeInTheDocument();
+		expect(next).toBeInTheDocument();
+		expect(next).toHaveFocus();
+
+		december.resolve(rollFor("2026-12"));
+		expect(
+			await screen.findByText("Charged in December 2026"),
+		).toBeInTheDocument();
+	});
+
+	// 66.5 review cycle 5: the live region emptied and the error was in no
+	// live region, so a picked month that failed was never announced (WCAG
+	// 4.1.3); and Try again left the DOM as the previous month's rows stood
+	// in for the retry (keepPreviousData).
+	it("announces a picked month that fails, and keeps focus on the table heading through its retry", async () => {
+		const user = userEvent.setup();
+		const retry = deferred<RentRoll>();
+		let octoberCalls = 0;
+		mocks.fetchRoll.mockImplementation((month) => {
+			if (month !== "2026-10") return Promise.resolve(rollFor(month));
+			octoberCalls += 1;
+			return octoberCalls === 1
+				? Promise.reject(new Error("boom"))
+				: retry.promise;
+		});
+		renderPage({ month: "2026-11" });
+		await screen.findByRole("heading", { level: 2, name: "November 2026" });
+
+		await user.click(screen.getByRole("button", { name: "Previous month" }));
+
+		expect(
+			await screen.findByText("Couldn't load the rent roll."),
+		).toBeInTheDocument();
+		const failure = "October 2026: couldn't load the rent roll.";
+		expect(screen.getByRole("status")).toHaveTextContent(failure);
+		// Out of sight: the card already shows the error.
+		expect(within(screen.getByRole("status")).getByText(failure)).toHaveClass(
+			"sr-only",
+		);
+
+		await user.click(screen.getByRole("button", { name: "Try again" }));
+		await waitFor(() =>
+			expect(screen.queryByRole("button", { name: "Try again" })).toBe(null),
+		);
+		// November stands in while October retries; the heading kept focus.
+		expect(
+			screen.getByRole("link", { name: "Unit 1, Ana Diaz, open ledger" }),
+		).toBeInTheDocument();
+		expect(
+			screen.getByRole("heading", { level: 2, name: "November 2026" }),
+		).toHaveFocus();
+
+		retry.resolve(rollFor("2026-10"));
+		expect(
+			await screen.findByRole("heading", { level: 2, name: "October 2026" }),
+		).toHaveFocus();
+		expect(screen.getByRole("status")).toHaveTextContent(/^October 2026: /);
 	});
 });
 

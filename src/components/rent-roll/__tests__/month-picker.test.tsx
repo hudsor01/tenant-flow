@@ -1,9 +1,9 @@
 /**
- * 66.5 UI-03 (D-06): the rent roll's Previous / Select / Next month picker.
- * The Select lists the owner's current month back to the earliest ledger
- * month, newest first; Previous stops at the floor and Next at the current
- * month; month steps roll over the year on integers, never through a
- * `new Date("YYYY-MM-DD")`.
+ * 66.5 UI-03 (D-06): the rent roll's Previous / Select / Next month picker,
+ * one joined ButtonGroup. The Select lists the owner's current month back to
+ * the earliest ledger month, newest first; Previous stops at the floor and
+ * Next at the current month; month steps roll over the year on integers,
+ * never through a `new Date("YYYY-MM-DD")`.
  */
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
@@ -46,6 +46,26 @@ describe("MonthPicker (UI-03)", () => {
 		expect(screen.getByRole("combobox")).toHaveAccessibleName(
 			"December 2026 (month)",
 		);
+	});
+
+	// At a 320px viewport the page's content box is 240px. Separate controls
+	// with a fixed 160px Select needed 264px and ran past it (a fixed width
+	// does not shrink in the header's wrapping row). Joined, the group takes
+	// the row below sm and the Select fills what the 44px arrows leave, which
+	// fits "September YYYY" with room to spare (measured in Chromium).
+	it("is one joined group that the Select fills below sm, 160px from sm", () => {
+		renderPicker();
+		const group = screen.getByRole("group", { name: "Month" });
+		expect(group).toHaveAttribute("data-slot", "button-group");
+		expect(group).toHaveClass("w-full", "sm:w-fit");
+		expect(group).not.toHaveClass("w-fit");
+		const trigger = screen.getByRole("combobox");
+		expect(trigger).toHaveClass("min-w-0", "flex-1", "px-2");
+		expect(trigger).toHaveClass("sm:w-40", "sm:flex-none", "sm:px-3");
+		expect(trigger).not.toHaveClass("w-40");
+		for (const name of ["Previous month", "Next month"]) {
+			expect(screen.getByRole("button", { name })).toHaveClass("border-input");
+		}
 	});
 
 	it("lists the current month back to the earliest, newest first", () => {

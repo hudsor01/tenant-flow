@@ -1,6 +1,7 @@
 /**
- * Unit tests for the rent roll's key factory, query leaf and RPC-boundary
- * mapper (`rent-roll-keys.ts`, 66.5-16).
+ * Unit tests for the rent roll's key factory and query leaf
+ * (`rent-roll-keys.ts`) and, through the leaf, its RPC-boundary mapper
+ * (`rent-roll-mapper.ts`) (66.5-16).
  *
  * Load-bearing here:
  *  - MONEY BOUNDARY (D-02): `get_rent_roll` returns dollars, as a JSON number

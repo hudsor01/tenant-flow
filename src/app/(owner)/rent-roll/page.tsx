@@ -15,12 +15,20 @@
  *   param. A malformed or future value, the current month spelled out, or a
  *   month before the owner's earliest ledger month is dropped with replace,
  *   and the current month shows. A past month is checked against the floor
- *   its own response carries, so until then it shows the skeleton, never its
- *   rows.
+ *   its own response carries; until then the page shows the last month that
+ *   loaded (keepPreviousData) when that month may be shown, else the
+ *   skeleton, never the past month's own rows.
  * - The previous month stays on screen while the next loads
  *   (keepPreviousData); the exports wait for the current month's own result,
  *   so a file always holds exactly the month on screen (D-08). jsPDF loads
  *   only when Export PDF is clicked. Every plan can export (D-09).
+ * - The page skeleton stands in only until there is first something to show
+ *   (a roll or the load error). After that, a load with nothing to show (a
+ *   retry, or a month picked after a failed first load) keeps the header and
+ *   the table card and shows the skeleton rows inside the card, so the picker
+ *   and the card's heading stay mounted. Try again moves focus to that
+ *   heading before it retries, as the button leaves the DOM once the retry
+ *   starts.
  * - A late row, and only a late row, offers Send late notice (UI-10, D-17),
  *   which opens the late notice dialog for that row's lease. The dialog is
  *   mounted only while a lease is chosen, and stays on that lease if a
@@ -122,6 +130,17 @@ function isShowable(roll: RentRoll, currentMonth: string): boolean {
 	);
 }
 
+/** The table card's skeleton rows (States Matrix S1). */
+function RentRollRowsSkeleton() {
+	return (
+		<div className="space-y-2 p-4">
+			{[0, 1, 2, 3, 4, 5].map((row) => (
+				<Skeleton key={row} className="h-14 w-full" />
+			))}
+		</div>
+	);
+}
+
 /** The first-load skeleton (States Matrix S1): header, strip, table card. */
 function RentRollPageSkeleton() {
 	return (
@@ -142,11 +161,7 @@ function RentRollPageSkeleton() {
 					</div>
 				</div>
 				<Card>
-					<div className="space-y-2 p-4">
-						{[0, 1, 2, 3, 4, 5].map((row) => (
-							<Skeleton key={row} className="h-14 w-full" />
-						))}
-					</div>
+					<RentRollRowsSkeleton />
 				</Card>
 			</div>
 		</div>
@@ -210,8 +225,16 @@ export default function RentRollPage() {
 	const [pdfPending, setPdfPending] = useState(false);
 	const exportInFlight = useRef(false);
 	const [noticeLeaseId, setNoticeLeaseId] = useState<string | null>(null);
+	const [framed, setFramed] = useState(false);
+	// Where Try again moves focus: the card's heading outlives the button.
+	const tableHeadingRef = useRef<HTMLHeadingElement>(null);
 
 	const loadFailed = isError && data === undefined;
+	// Once there has been something to show (a roll or the load error), a
+	// load with nothing to show keeps the page, with the skeleton rows in the
+	// table card. The page skeleton would unmount the header and the card's
+	// heading, and with them whatever held focus.
+	if (!framed && (shown !== undefined || loadFailed)) setFramed(true);
 	const exportable = current && shown !== undefined ? shown : undefined;
 	const exportUnavailableReason = loadFailed
 		? "The rent roll couldn't be loaded."
@@ -263,7 +286,9 @@ export default function RentRollPage() {
 		}
 	};
 
-	if (shown === undefined && !loadFailed) return <RentRollPageSkeleton />;
+	if (!framed && shown === undefined && !loadFailed) {
+		return <RentRollPageSkeleton />;
+	}
 
 	// The picker always offers the month it shows: after a load error the
 	// floor is unknown, so the month asked for stands in for it.
@@ -364,10 +389,13 @@ export default function RentRollPage() {
 				<Card aria-busy={isFetching} className="@container/rent-roll">
 					<CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3 space-y-0">
 						{/* A real heading (CardTitle renders a div), sized as
-						    CardTitle. */}
+						    CardTitle. tabIndex -1: where Try again moves focus, as
+						    the heading stays through every state of the card. */}
 						<h2
+							ref={tableHeadingRef}
+							tabIndex={-1}
 							data-slot="card-title"
-							className="flex items-center gap-2 text-base font-medium leading-none"
+							className="flex items-center gap-2 text-base font-medium leading-none outline-none"
 						>
 							{shownMonthLabel}
 							{isFetching && !isLoading ? (
@@ -379,11 +407,19 @@ export default function RentRollPage() {
 						</h2>
 						{/* A live region: it names the month, so a month change is
 						    announced once that month's own result is in (the counts
-						    alone are the same every month). */}
+						    alone are the same every month). A picked month or a
+						    retry that fails is announced there too, out of sight,
+						    as the card already shows the error (WCAG 4.1.3). */}
 						<p role="status" className="mb-0 text-sm text-muted-foreground">
-							{hasUnits
-								? `${shownMonthLabel}: ${formatCount(shown.totals.units, "unit")} across ${formatCount(shown.totals.properties, "property", "properties")}`
-								: ""}
+							{hasUnits ? (
+								`${shownMonthLabel}: ${formatCount(shown.totals.units, "unit")} across ${formatCount(shown.totals.properties, "property", "properties")}`
+							) : loadFailed ? (
+								<span className="sr-only">
+									{`${shownMonthLabel}: couldn't load the rent roll.`}
+								</span>
+							) : (
+								""
+							)}
 						</p>
 					</CardHeader>
 					{hasUnits ? (
@@ -408,6 +444,9 @@ export default function RentRollPage() {
 										variant="outline"
 										size="sm"
 										onClick={() => {
+											// Focus first: the retry replaces this Empty (with
+											// the skeleton rows, or the last month that loaded).
+											tableHeadingRef.current?.focus();
 											void refetch();
 										}}
 									>
@@ -415,6 +454,8 @@ export default function RentRollPage() {
 									</Button>
 								</EmptyContent>
 							</Empty>
+						) : shown === undefined ? (
+							<RentRollRowsSkeleton />
 						) : hasUnits ? (
 							<RentRollTable
 								roll={shown}

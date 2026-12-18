@@ -47,7 +47,10 @@ import {
  * cells so they line up. They step on the table card's own width
  * (`@container/rent-roll`, UI-05), not the viewport's: the sidebar decides
  * what fits. Unit takes the room left over and truncates. Actions has no
- * side padding so the 44px button fits its 48px column.
+ * side padding so the 44px button fits its 48px column. The column ends at
+ * the scroll box's clipping edge, so the button sits at its start: the 4px
+ * left on its right holds the 3px focus ring, which centring (2px a side)
+ * clipped by 1px (66.5 review cycle 5).
  */
 export const RENT_ROLL_COLUMN_CLASS = {
 	unit: "flex flex-1 min-w-0 items-center px-4",
@@ -62,7 +65,7 @@ export const RENT_ROLL_COLUMN_CLASS = {
 	totalOwed: "flex w-28 shrink-0 items-center justify-end px-2",
 	daysLate:
 		"hidden @min-[30rem]/rent-roll:flex w-32 shrink-0 items-center pl-6 pr-2",
-	actions: "flex w-12 shrink-0 items-center justify-center px-0",
+	actions: "flex w-12 shrink-0 items-center justify-start px-0",
 } as const;
 
 /** Below 480px the Days late column is hidden and line 2 leads with the status. */
@@ -164,7 +167,16 @@ function DaysLate({
 	}
 }
 
-/** Line 2's lead below 480px, where the Days late column is hidden. */
+/**
+ * Line 2's lead below 480px, where the Days late column is hidden: one
+ * element per status, a flex item that truncates itself. No box around it
+ * clips, so the Start tracking link keeps its 3px focus ring on every side
+ * (the VD-34 class; 66.5 review cycle 5). That link is underlined at rest:
+ * beside the muted tenant name its colour alone does not set it apart
+ * (1.11:1, WCAG 1.4.1). globals.css draws a link's underline transparent
+ * until hover, so `decoration-current` paints it, and offset 2 keeps it
+ * inside the link's own 16px truncating box.
+ */
 function NarrowStatus({
 	status,
 	href,
@@ -176,30 +188,30 @@ function NarrowStatus({
 }) {
 	if (status.kind === "late") {
 		return (
-			<span className={NARROW_ONLY}>
-				<span className="text-destructive-text">
-					{`${formatCount(status.daysLate, "day")} late`}
-				</span>
-				{" · "}
+			<span
+				className={cn(NARROW_ONLY, "min-w-0 truncate text-destructive-text")}
+			>
+				{`${formatCount(status.daysLate, "day")} late`}
 			</span>
 		);
 	}
 	if (status.kind === "paid") {
 		return (
-			<span className={NARROW_ONLY}>
-				<span className="text-success-text">
-					{RENT_ROLL_STATUS_LABELS.paid}
-				</span>
-				{" · "}
+			<span className={cn(NARROW_ONLY, "min-w-0 truncate text-success-text")}>
+				{RENT_ROLL_STATUS_LABELS.paid}
 			</span>
 		);
 	}
 	if (status.kind === "not_tracked") {
 		return (
-			<span className={NARROW_ONLY}>
-				<StartTrackingLink href={href} label={startTrackingLabel} />
-				{" · "}
-			</span>
+			<StartTrackingLink
+				href={href}
+				label={startTrackingLabel}
+				className={cn(
+					NARROW_ONLY,
+					"min-w-0 truncate underline decoration-current underline-offset-2",
+				)}
+			/>
 		);
 	}
 	return null;
@@ -247,13 +259,26 @@ function LeaseRow({
 					>
 						{unitText}
 					</Link>
-					<div className="truncate text-xs text-muted-foreground">
+					{/* Line 2 is a flex row, not one truncating box. The status
+					    lead truncates itself (NarrowStatus); the separator sits in
+					    the name's own truncating span, so when the lead takes the
+					    whole line at 320px no "·" is left hanging after it. */}
+					<div className="flex min-w-0 items-center text-xs text-muted-foreground">
 						<NarrowStatus
 							status={status}
 							href={href}
 							startTrackingLabel={startTrackingLabel}
 						/>
-						{tenantName}
+						<span className="min-w-0 flex-1 truncate">
+							{status.kind === "late" ||
+							status.kind === "paid" ||
+							status.kind === "not_tracked" ? (
+								<span className={cn(NARROW_ONLY, "whitespace-pre")}>
+									{" · "}
+								</span>
+							) : null}
+							{tenantName}
+						</span>
 					</div>
 				</div>
 			</td>

@@ -89,12 +89,15 @@ export function RentRollTable({ roll, onSendLateNotice }: RentRollTableProps) {
 		// or one whose links are not yet rendered, has nothing else to focus.
 		// A named region, so that stop says what it is (4.1.2). scroll-pt-12
 		// (48px) clears the 45px sticky header: a row control Tab scrolls into
-		// view stops below it, never under it (2.4.11).
+		// view stops below it, never under it (2.4.11). scroll-pb-1 (4px) pads
+		// the bottom edge: a control forward Tab brings in there stops 4px
+		// above it, so the edge clips none of its 3px focus ring, as the
+		// sidebar's scroll-py-2 does (VD-34).
 		<ScrollRegion
 			ref={tableScrollRef}
 			role="region"
 			aria-label={`Rent roll, ${rentRollMonthLabel(roll.month.slice(0, 7))}`}
-			className="overflow-auto scroll-pt-12 max-h-[max(20rem,calc(100dvh-420px))]"
+			className="overflow-auto scroll-pt-12 scroll-pb-1 max-h-[max(20rem,calc(100dvh-420px))]"
 		>
 			{/* grid/flex strip the implicit table ARIA roles, so explicit role
 			    attributes are restored on every structural element (the

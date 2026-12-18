@@ -8,6 +8,12 @@
  * header and the subtotal (the SQL figure, not the row sum). The Send late
  * notice action renders on late rows only, and only when the page passes a
  * handler. Total owed is never coloured (UI-09).
+ *
+ * jsdom has no layout, so the focus-ring and underline geometry of 66.5
+ * review cycle 5 was measured in Chromium; these tests pin the classes that
+ * keep it: the scroll box's bottom scroll padding, the Send late notice
+ * button at its column's start, and line 2's Start tracking link truncating
+ * itself with no clipping box around it, underlined at rest.
  */
 import type { VirtualItem } from "@tanstack/react-virtual";
 import { render, screen, within } from "@testing-library/react";
@@ -15,6 +21,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { RentRollTable } from "../rent-roll-table";
 import {
+	FORMULA_TENANT,
 	LATE_LEASE_ID,
 	MAPLE_COURT,
 	OAK_LEASE_ID,
@@ -71,6 +78,26 @@ function rowWithText(text: string): HTMLElement {
 function cellsOf(row: HTMLElement): HTMLElement[] {
 	return within(row).getAllByRole("cell");
 }
+
+/** The Unit cell of the row holding `element`. */
+function unitCellOf(element: HTMLElement): HTMLElement {
+	const cell = cellsOf(rowOf(element))[0];
+	if (!cell) throw new Error("a row without cells");
+	return cell;
+}
+
+/** `element`'s ancestors, from its parent up to and including `root`. */
+function ancestorsUpTo(element: HTMLElement, root: HTMLElement): HTMLElement[] {
+	const ancestors: HTMLElement[] = [];
+	for (let node = element.parentElement; node; node = node.parentElement) {
+		ancestors.push(node);
+		if (node === root) return ancestors;
+	}
+	throw new Error("root is not an ancestor of the element");
+}
+
+/** Classes that make a box clip what overflows it, focus rings included. */
+const CLIPPING_CLASSES = ["truncate", "overflow-hidden", "overflow-clip"];
 
 const TOTAL_OWED = 5;
 
@@ -134,6 +161,8 @@ describe("RentRollTable (UI-04)", () => {
 			expect(box.className).toContain("overflow-auto");
 			// Tab scrolls a row control to below the 45px sticky header.
 			expect(box.className).toContain("scroll-pt-12");
+			// And to 4px above the bottom edge, clear of its 3px focus ring.
+			expect(box.className).toContain("scroll-pb-1");
 		} finally {
 			vi.restoreAllMocks();
 		}
@@ -221,6 +250,54 @@ describe("RentRollTable rows (UI-06..UI-10)", () => {
 		}
 	});
 
+	// 66.5 review cycle 5: inside one truncating line 2, at 320px the link's
+	// 3px focus ring kept 1px above and below and none at the sides, and
+	// beside the muted name its blue alone set it apart at 1.11:1 (WCAG
+	// 1.4.1).
+	it("lets line 2's Start tracking link truncate itself, unclipped, underlined at rest", () => {
+		render(<RentRollTable roll={rentRollFixture()} />);
+		const unitCell = unitCellOf(
+			screen.getByRole("link", { name: UNTRACKED_LINK }),
+		);
+		const link = within(unitCell).getByRole("link", {
+			name: `Start tracking, Unit 3, ${FORMULA_TENANT}`,
+		});
+		expect(link).toHaveClass(
+			"min-w-0",
+			"truncate",
+			"underline",
+			"decoration-current",
+			"underline-offset-2",
+		);
+		const clipping = ancestorsUpTo(link, unitCell).filter((node) =>
+			CLIPPING_CLASSES.some((name) => node.classList.contains(name)),
+		);
+		expect(clipping.map((node) => node.className)).toEqual([]);
+		// The separator truncates with the name, so a lead that takes the
+		// whole line leaves no "·" hanging after it.
+		const line = link.parentElement;
+		expect(line).toHaveClass("flex", "min-w-0");
+		const name = link.nextElementSibling;
+		expect(name).toHaveClass("min-w-0", "flex-1", "truncate");
+		expect(name?.firstElementChild).toHaveClass("whitespace-pre");
+		expect(name?.textContent).toBe(` · ${FORMULA_TENANT}`);
+		// Underlined on line 2 only: the Days late cell's link sits alone in
+		// its cell, with no text beside it to tell it apart from.
+		const daysLateLink = within(
+			cellsOf(rowOf(link))[6] as HTMLElement,
+		).getByRole("link");
+		expect(daysLateLink).not.toHaveClass("underline");
+	});
+
+	it("leads a late row's line 2 with the status as one truncating item", () => {
+		render(<RentRollTable roll={rentRollFixture()} />);
+		const unitCell = unitCellOf(screen.getByRole("link", { name: LATE_LINK }));
+		const lead = within(unitCell).getByText("3 days late");
+		expect(lead).toHaveClass("min-w-0", "truncate", "text-destructive-text");
+		expect(lead.parentElement).toHaveClass("flex", "min-w-0");
+		expect(lead.parentElement?.textContent).toBe("3 days late · Ana Diaz");
+	});
+
 	it("shows a vacant unit with Vacant, no link and no figure", () => {
 		render(<RentRollTable roll={rentRollFixture()} />);
 		const row = rowWithText("Unit 2");
@@ -274,6 +351,21 @@ describe("RentRollTable rows (UI-06..UI-10)", () => {
 			MAPLE_COURT.rows[0],
 			MAPLE_COURT,
 		);
+	});
+
+	// 66.5 review cycle 5: the Actions column ends at the scroll box's
+	// clipping edge. Centred in its 48px column, the 44px button kept 2px on
+	// its right, and the edge clipped 1px of its 3px focus ring; at the
+	// column's start it keeps 4px.
+	it("puts Send late notice at its column's start", () => {
+		render(
+			<RentRollTable roll={rentRollFixture()} onSendLateNotice={vi.fn()} />,
+		);
+		const cell = screen
+			.getByRole("button", { name: /Send late notice/ })
+			.closest("td");
+		expect(cell).toHaveClass("w-12", "px-0", "justify-start");
+		expect(cell).not.toHaveClass("justify-center");
 	});
 
 	it("never colours Total owed (UI-09)", () => {

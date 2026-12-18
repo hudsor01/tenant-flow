@@ -35,8 +35,8 @@ export const RENT_ROLL_STATUS_LABELS = {
 
 /**
  * A lease row's tenant as the roll names it. The RPC sends null when the
- * lease has no primary tenant with a name; the app's one fallback for that
- * is "Unnamed tenant" (the maintenance form's).
+ * lease has no primary tenant with a name; the roll then shows "Unnamed
+ * tenant", the fallback the maintenance form and the late notice use.
  */
 export function rentRollTenantName(row: RentRollRow): string {
 	return row.tenantName?.trim() || "Unnamed tenant";
