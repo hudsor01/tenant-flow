@@ -1,4 +1,4 @@
--- Rollback of 20261218200000_schedule_rent_late_alerts.sql: production as it
+-- Rollback of 20261218182904_schedule_rent_late_alerts.sql: production as it
 -- was before it, with neither late-rent job scheduled (D-32). The alerts the
 -- queue wrote, their rent_late notifications and any email the drain sent
 -- stay. Rolling back phase 66.5 further: run this first, as

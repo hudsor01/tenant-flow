@@ -46,7 +46,7 @@
 -- cron.job_run_details joined to cron.job and names no job (66.5-08), so it
 -- covers both jobs as they are.
 --
--- Rollback: rollbacks/20261218200000_schedule_rent_late_alerts.rollback.sql.
+-- Rollback: rollbacks/20261218182904_schedule_rent_late_alerts.rollback.sql.
 
 select cron.schedule('queue-rent-late-alerts', '20 6 * * *', $$select public.queue_rent_late_alerts()$$);
 select cron.schedule('send-rent-late-alerts-drain', '45 6 * * *', $$select public.invoke_send_rent_late_alerts()$$);

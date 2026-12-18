@@ -4,13 +4,13 @@ milestone: v10.0
 milestone_name: Claims Integrity + Canonical Feature Expansion
 status: executing
 last_updated: "2026-12-18T18:00:00.000Z"
-last_activity: 2026-12-18 -- Phase 66.5 plan 24 done (PR #1171 review loop closed; merge on green CI)
-stopped_at: "Phase 66.5 plans 01-24 done: PR #1171 merged as 44139b230 (2026-12-18). Plan 25 in progress: 20261218170056_rent_late_overflow_guard applied 2026-12-18, the three Edge Functions deployed from 44139b230 and the drain's app_config keys set (rent_late_delivery_enabled still 'false'); next the D-32 scheduling migration, applied only on the owner's OK."
+last_activity: 2026-12-18 -- Phase 66.5 plan 25 done (functions deployed, drain secret set, late-rent jobs scheduled)
+stopped_at: "Phase 66.5 plans 01-24 done: PR #1171 merged as 44139b230 (2026-12-18). Plan 25: 20261218170056_rent_late_overflow_guard applied, the three Edge Functions deployed from 44139b230, the drain secret set (flag-off invoke 200 skipped), and 20261218182904_schedule_rent_late_alerts applied (queue 06:20 UTC, drain 06:45 UTC; rent_late_delivery_enabled still 'false'); its PR is open. Plan 26 next: verified sends, then the flag flip and QA cleanup."
 progress:
   total_phases: 22
   completed_phases: 12
   total_plans: 172
-  completed_plans: 147
+  completed_plans: 148
   percent: 85
 ---
 
