@@ -32,10 +32,14 @@ function fileBySuffix(dir: string, suffix: string): string {
 	return files[0] ?? "";
 }
 
-/** The SQL without its `--` comments, its whitespace collapsed. */
+/**
+ * The SQL without its `--` comments, its whitespace collapsed. A comment ends
+ * at `\n` or `\r`, as Postgres's lexer ends it (scan.l: non_newline is
+ * [^\n\r]): stripping past a `\r` would hide the statement after it.
+ */
 function code(sql: string): string {
 	return sql
-		.replace(/--[^\n]*/g, "")
+		.replace(/--[^\n\r]*/g, "")
 		.replace(/\s+/g, " ")
 		.trim();
 }
@@ -253,9 +257,14 @@ describe("rollback", () => {
 });
 
 describe("file hygiene", () => {
-	it("is pure ASCII, with its rollback", () => {
+	it("is printable ASCII with \\n line ends, with its rollback", () => {
 		for (const text of [RAW, RAW_ROLLBACK]) {
-			expect([...text].filter((char) => char.charCodeAt(0) > 127)).toEqual([]);
+			expect(
+				[...text].filter((char) => {
+					const charCode = char.charCodeAt(0);
+					return charCode > 126 || (charCode < 32 && char !== "\n");
+				}),
+			).toEqual([]);
 		}
 	});
 });
@@ -360,6 +369,30 @@ describe("negative controls (planted defects are reported)", () => {
 		expect(planted).not.toBe(RAW);
 		expect(code(planted)).toBe(SQL);
 		expect(planted.slice(HEADER.length)).not.toBe(BODY);
+	});
+
+	it("reports a statement hidden behind a `\\r` in a header comment", () => {
+		const planted = RAW.replace(
+			"-- covers both jobs as they are.",
+			() =>
+				"-- covers both jobs as they are.\rupdate public.app_config set value = 'true' where key = 'rent_late_delivery_enabled';",
+		);
+		expect(planted).not.toBe(RAW);
+		expect(otherStatements(code(planted))).toEqual([
+			"update public.app_config set value = 'true' where key = 'rent_late_delivery_enabled'",
+		]);
+	});
+
+	it("reports a statement hidden behind a `\\r` in a rollback comment", () => {
+		const planted = RAW_ROLLBACK.replace(
+			"select cron.unschedule('send-rent-late-alerts-drain');",
+			() =>
+				"select cron.unschedule('send-rent-late-alerts-drain'); -- both gone\rselect cron.schedule('send-rent-late-alerts-drain', '45 6 * * *', $$select public.invoke_send_rent_late_alerts()$$);",
+		);
+		expect(planted).not.toBe(RAW_ROLLBACK);
+		expect(rollbackDefects(code(planted))).toEqual([
+			"runs select cron.schedule('send-rent-late-alerts-drain', '45 6 * * *', $$select public.invoke_send_rent_late_alerts()$$)",
+		]);
 	});
 
 	it("reports a rollback that unschedules the queue twice", () => {
