@@ -3,18 +3,35 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { OwnerNotificationSettings } from "#hooks/api/query-keys/owner-notification-settings-keys";
+import { expectAvailable, expectUnavailable } from "#test/utils/availability";
 import { NotificationSettings } from "../notification-settings";
 
 const mockUseSettings = vi.fn();
 const mockMutate = vi.fn();
+/** The save's pending flag; a test sets it before rendering. */
+const mutationState = vi.hoisted(() => ({ isPending: false }));
 
 vi.mock("#hooks/api/use-owner-notification-settings", () => ({
 	useOwnerNotificationSettings: () => mockUseSettings(),
 	useUpdateOwnerNotificationSettingsMutation: () => ({
 		mutate: mockMutate,
-		isPending: false,
+		isPending: mutationState.isPending,
 	}),
 }));
+
+beforeEach(() => {
+	mutationState.isPending = false;
+});
+
+/** Every switch on the page, by its visible label. */
+const SWITCH_NAMES = [
+	"Enable All Notifications",
+	"Email Notifications",
+	"Maintenance Requests",
+	"Lease Updates",
+	"Late Rent",
+	"General Notifications",
+] as const;
 
 // The OwnerNotificationSettings type still carries sms/push/inApp (the DB
 // columns stay — orchestrator scope decision #3), so the fixture keeps setting
@@ -309,5 +326,62 @@ describe("NotificationSettings — Late Rent (66.5 UI-24, D-14)", () => {
 		render(<NotificationSettings />);
 
 		expect(screen.getByRole("switch", { name: "Late Rent" })).toBeChecked();
+	});
+});
+
+describe("NotificationSettings — a save in progress (66.5 review cycle 5)", () => {
+	beforeEach(() => {
+		vi.clearAllMocks();
+		mockUseSettings.mockReturnValue({
+			data: makeSettings({}),
+			isLoading: false,
+		});
+	});
+
+	it("keeps every switch focusable but unavailable while a save runs, and ignores a toggle", () => {
+		mutationState.isPending = true;
+
+		render(<NotificationSettings />);
+
+		for (const name of SWITCH_NAMES) {
+			const control = screen.getByRole("switch", { name });
+			expectUnavailable(control, { handler: mockMutate });
+			// The Switch primitive draws aria-disabled as it draws disabled.
+			expect(control).toHaveClass(
+				"aria-disabled:cursor-not-allowed",
+				"aria-disabled:opacity-50",
+			);
+		}
+		expect(mockMutate).not.toHaveBeenCalled();
+	});
+
+	it("keeps the toggled switch in the tab order while its save runs, and Space on it does nothing until the save ends", async () => {
+		const user = userEvent.setup();
+		const { rerender } = render(<NotificationSettings />);
+		const leases = screen.getByRole("switch", { name: "Lease Updates" });
+		const lateRent = screen.getByRole("switch", { name: "Late Rent" });
+
+		lateRent.focus();
+		await user.keyboard(" ");
+		expect(mockMutate).toHaveBeenCalledTimes(1);
+
+		// jsdom does not blur an element that becomes disabled, as a browser
+		// does, so the tab order stands in: Tab skips a disabled switch.
+		mutationState.isPending = true;
+		rerender(<NotificationSettings />);
+		leases.focus();
+		await user.tab();
+		expect(lateRent).toHaveFocus();
+		await user.keyboard(" ");
+		expect(mockMutate).toHaveBeenCalledTimes(1);
+	});
+
+	it("leaves every switch available when no save runs", () => {
+		render(<NotificationSettings />);
+
+		for (const name of SWITCH_NAMES) {
+			expectAvailable(screen.getByRole("switch", { name }), mockMutate);
+		}
+		expect(mockMutate).toHaveBeenCalledTimes(SWITCH_NAMES.length);
 	});
 });

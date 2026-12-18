@@ -1252,6 +1252,11 @@
      "what": "the unchecked track is bg-input in dark too, where upstream fades it to bg-input/80: the faded track read 2.61-2.65:1 against the page",
      "reason": "D-26 customization",
      "ref": "WCAG 1.4.11; 66.2-39 fix round 4 Part 5b (F1 rendered sweep)"
+    },
+    {
+     "what": "aria-disabled:cursor-not-allowed aria-disabled:opacity-50 beside the disabled: pair on the Switch root: a switch that keeps its tab stop during a save (aria-disabled, not disabled) reads unavailable",
+     "reason": "D-26 customization",
+     "ref": "66.5 review cycle 5 (the notification settings switches keep keyboard focus during a save)"
     }
    ]
   },

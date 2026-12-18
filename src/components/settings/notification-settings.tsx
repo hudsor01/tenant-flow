@@ -27,7 +27,13 @@ export function NotificationSettings() {
 	const { data: settings, isLoading } = useOwnerNotificationSettings();
 	const updateSettings = useUpdateOwnerNotificationSettingsMutation();
 
+	// One save at a time. While one runs, every switch is aria-disabled, not
+	// disabled, so the switch the owner just toggled keeps keyboard focus
+	// (66.5 review cycle 5), and each handler ignores a toggle until it ends.
+	const saving = updateSettings.isPending;
+
 	const handleEmailToggle = (value: boolean) => {
+		if (saving) return;
 		updateSettings.mutate({ email: value });
 	};
 
@@ -46,6 +52,7 @@ export function NotificationSettings() {
 		(settings?.categories?.general ?? true);
 
 	const handleEnableAllToggle = (value: boolean) => {
+		if (saving) return;
 		updateSettings.mutate({
 			email: value,
 			categories: {
@@ -61,6 +68,7 @@ export function NotificationSettings() {
 		category: "maintenance" | "leases" | "rentLate" | "general",
 		value: boolean,
 	) => {
+		if (saving) return;
 		updateSettings.mutate({
 			categories: { [category]: value },
 		});
@@ -103,7 +111,7 @@ export function NotificationSettings() {
 							id="notify-enable-all"
 							checked={allChannelsEnabled}
 							onCheckedChange={handleEnableAllToggle}
-							disabled={updateSettings.isPending}
+							aria-disabled={saving || undefined}
 						/>
 					</Field>
 				</section>
@@ -134,7 +142,7 @@ export function NotificationSettings() {
 									id="notify-email"
 									checked={settings?.email ?? true}
 									onCheckedChange={handleEmailToggle}
-									disabled={updateSettings.isPending}
+									aria-disabled={saving || undefined}
 								/>
 							</Field>
 						</FieldGroup>
@@ -168,7 +176,7 @@ export function NotificationSettings() {
 									onCheckedChange={(value) =>
 										handleCategoryToggle("maintenance", value)
 									}
-									disabled={updateSettings.isPending}
+									aria-disabled={saving || undefined}
 								/>
 							</Field>
 
@@ -185,7 +193,7 @@ export function NotificationSettings() {
 									onCheckedChange={(value) =>
 										handleCategoryToggle("leases", value)
 									}
-									disabled={updateSettings.isPending}
+									aria-disabled={saving || undefined}
 								/>
 							</Field>
 
@@ -202,7 +210,7 @@ export function NotificationSettings() {
 									onCheckedChange={(value) =>
 										handleCategoryToggle("rentLate", value)
 									}
-									disabled={updateSettings.isPending}
+									aria-disabled={saving || undefined}
 								/>
 							</Field>
 
@@ -221,7 +229,7 @@ export function NotificationSettings() {
 									onCheckedChange={(value) =>
 										handleCategoryToggle("general", value)
 									}
-									disabled={updateSettings.isPending}
+									aria-disabled={saving || undefined}
 								/>
 							</Field>
 						</FieldGroup>
