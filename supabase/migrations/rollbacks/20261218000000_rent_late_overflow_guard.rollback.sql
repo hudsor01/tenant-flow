@@ -4,9 +4,10 @@
 -- for byte from the file that was live before: rent_charge_is_late with its
 -- comment and revoke from 20261215015149_rent_ledger_late_rule.sql;
 -- queue_rent_late_alerts with its comment, revoke and grant from
--- 20261216041057_rent_late_followups.sql; and claim_rent_late_alerts with
--- its comment, revoke and grant, then the rent_late_alerts.delivery_status
--- comment, from 20261215015320_rent_late_alerts.sql. Signatures are
+-- 20261216041057_rent_late_followups.sql; claim_rent_late_alerts with its
+-- comment, revoke and grant, then the rent_late_alerts.delivery_status
+-- comment, from 20261215015320_rent_late_alerts.sql; and the tenant_notices
+-- table comment from 20261215015340_tenant_notices.sql. Signatures are
 -- unchanged, so CREATE OR REPLACE keeps every ACL. Rolling back phase 66.5
 -- further: run this first, then 20261216041057's rollback, then the
 -- 2026121501* rollbacks, newest first.
@@ -245,3 +246,6 @@ grant execute on function public.claim_rent_late_alerts(integer, uuid) to servic
 
 comment on column public.rent_late_alerts.delivery_status is
   'Email lifecycle: pending = queued; claimed = taken by a drain run (reclaimable after 1 hour); sent = Resend accepted; suppressed = an email gate said no (the in-app alert exists regardless); failed = send error; expired = no longer late, or older than the 3-day window, before it was mailed.';
+
+comment on table public.tenant_notices is
+  'One row per late-rent notice email attempt. Written only by the send-tenant-notice Edge Function with the service role (pending, then sent or failed) and read by the owner''s late-notice dialog. Owners have SELECT only.';

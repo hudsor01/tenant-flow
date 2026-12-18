@@ -11,7 +11,8 @@
  * email is the paid part, and the plan check stays on the server: a 402 is
  * the paywall toast (UI-22). The notice's `rentIsLate` (a rent line on it is
  * late) names it late rent, else an unpaid balance (66.5 review cycle 5): the
- * dialog's title, the preview's and the PDF's heading, the vault title, the
+ * dialog's title (the neutral "Late notice" until its data is in, and while
+ * nothing is owed), the preview's and the PDF's heading, the vault title, the
  * file name, and, sent with the email, its subject and attachment.
  *
  * While any action runs, every footer action is aria-disabled and a second
@@ -26,8 +27,15 @@
  * then show that saved notice, which is what the email attaches. The
  * exceptions: invalid_document or the document's not_found means the saved
  * file cannot be attached, so the dialog drops it and the primary saves a new
- * copy; lease_not_found means the lease was deleted, so the dialog closes. No
- * toast shows a raw error message (T-66.5-81).
+ * copy; lease_not_found means the lease was deleted, so the dialog refreshes
+ * the lease and the rent roll and closes. Once those refetches land, the
+ * lease page shows the lease as deleted and the roll no longer lists it, so
+ * neither offers the send again. That close puts focus on the caller's
+ * `returnFocusTo` when it gives one that is on the page (the rent roll's
+ * table heading: the refetch takes the row and its button away); otherwise
+ * focus goes back to the button that opened the dialog (the Ledger tab gives
+ * none, and the lease page moves focus to its way back once it shows the
+ * lease as deleted). No toast shows a raw error message (T-66.5-81).
  */
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -41,7 +49,7 @@ import {
 	MailCheck,
 	Send,
 } from "lucide-react";
-import { type ReactNode, useId, useRef, useState } from "react";
+import { type ReactNode, type RefObject, useId, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
 	UNAVAILABLE_DEFAULT_BUTTON_CLASSES,
@@ -77,6 +85,7 @@ import { documentSearchQueries } from "#hooks/api/query-keys/document-search-key
 import { leaseQueries } from "#hooks/api/query-keys/lease-keys";
 import { ownerDashboardKeys } from "#hooks/api/query-keys/owner-dashboard-keys";
 import { rentLedgerQueries } from "#hooks/api/query-keys/rent-ledger-keys";
+import { rentRollKeys } from "#hooks/api/query-keys/rent-roll-keys";
 import { PaywallError } from "#hooks/api/query-keys/report-keys";
 import {
 	TenantNoticeError,
@@ -161,12 +170,23 @@ export function LateNoticeDialog({
 	open,
 	onOpenChange,
 	leaseId,
+	returnFocusTo,
 }: {
 	open: boolean;
 	onOpenChange: (open: boolean) => void;
 	leaseId: string;
+	/**
+	 * Where focus goes on a close when the button that opened the dialog has
+	 * left the page, and on a lease_not_found close, as the refetch that
+	 * close starts takes the rent roll's row, and its button, away. It must
+	 * be focusable (tabIndex={-1} on a heading) and outlive that refetch.
+	 */
+	returnFocusTo?: RefObject<HTMLElement | null>;
 }) {
 	const [busy, setBusy] = useState(false);
+	// Set by the content just before it closes the dialog on lease_not_found;
+	// onCloseAutoFocus reads it once the content has unmounted, then clears it.
+	const leaseDeletedRef = useRef(false);
 	return (
 		<Dialog
 			open={open}
@@ -176,12 +196,33 @@ export function LateNoticeDialog({
 				onOpenChange(next);
 			}}
 		>
-			<DialogContent size="wide" showCloseButton={!busy}>
+			<DialogContent
+				size="wide"
+				showCloseButton={!busy}
+				{...(returnFocusTo ? { returnFocusTo } : {})}
+				onCloseAutoFocus={(event) => {
+					// A lease_not_found close puts focus on returnFocusTo when the
+					// caller gave one and it is on the page, even while the opener
+					// is still there: the refetch that close started takes the
+					// opener away. Otherwise DialogContent's own return runs: to
+					// the opener, or to returnFocusTo once the opener has left
+					// the page.
+					const leaseDeleted = leaseDeletedRef.current;
+					leaseDeletedRef.current = false;
+					const target = returnFocusTo?.current;
+					if (!leaseDeleted || !target?.isConnected) return;
+					event.preventDefault();
+					target.focus();
+				}}
+			>
 				<LateNoticeDialogContent
 					key={leaseId}
 					leaseId={leaseId}
 					onOpenChange={onOpenChange}
 					onBusyChange={setBusy}
+					onLeaseDeleted={() => {
+						leaseDeletedRef.current = true;
+					}}
 				/>
 			</DialogContent>
 		</Dialog>
@@ -197,10 +238,13 @@ function LateNoticeDialogContent({
 	leaseId,
 	onOpenChange,
 	onBusyChange,
+	onLeaseDeleted,
 }: {
 	leaseId: string;
 	onOpenChange: (open: boolean) => void;
 	onBusyChange: (busy: boolean) => void;
+	/** Called just before a lease_not_found close (see onCloseAutoFocus). */
+	onLeaseDeleted: () => void;
 }) {
 	const queryClient = useQueryClient();
 	const today = useLocalToday();
@@ -260,8 +304,9 @@ function LateNoticeDialogContent({
 	const ready = data !== null && !nothingOwed && !loadFailed;
 	const busy = pending !== null;
 	// Until the notice's data is in (loading, or a load error) its kind is not
-	// known, so the title is the neutral "Late notice" its trigger names.
-	const title = data ? noticeName(data) : "Late notice";
+	// known, and when nothing is owed there is no notice to name: the title
+	// is then the neutral "Late notice" its trigger names.
+	const title = data && !nothingOwed ? noticeName(data) : "Late notice";
 
 	const descriptionNames = data
 		? [data.tenantName, lease?.unit?.property?.name, data.unitLabel]
@@ -410,12 +455,23 @@ function LateNoticeDialogContent({
 					return;
 				case "lease_not_found":
 					// The lease was deleted: every send for it would answer the
-					// same, so the dialog closes rather than offer one. The saved
-					// notice stays in Documents, which lists a deleted lease's
-					// documents too.
+					// same, so the dialog closes rather than offer one. It first
+					// refreshes the lease and the rent roll, whose cached copies
+					// still offer the send: the lease page then shows the lease
+					// as deleted, and the roll, which skips deleted leases, no
+					// longer lists it. onLeaseDeleted marks the close for
+					// onCloseAutoFocus, which puts focus on the caller's
+					// returnFocusTo when it gives one that is on the page. The
+					// saved notice stays in Documents, which lists a deleted
+					// lease's documents too.
 					toast.error("This lease was deleted", {
 						description: "The notice is saved in Documents. It wasn't emailed.",
 					});
+					void queryClient.invalidateQueries({
+						queryKey: leaseQueries.detail(leaseId).queryKey,
+					});
+					void queryClient.invalidateQueries({ queryKey: rentRollKeys.all });
+					onLeaseDeleted();
 					onOpenChange(false);
 					return;
 				default:

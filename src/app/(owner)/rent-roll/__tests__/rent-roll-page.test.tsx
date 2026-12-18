@@ -7,8 +7,9 @@
  * before-the-floor value does), the zero-tracked callout with no money figure
  * anywhere, the no-units and error states, the two exports (the month
  * shown, jsPDF loaded only on click) and the late rows' Send late notice
- * (UI-10, D-17, ROLL-03): only a late row offers it, and it opens the late
- * notice dialog for that row's lease.
+ * (UI-10, D-17, ROLL-03): only a late row offers it, it opens the late
+ * notice dialog for that row's lease, and the dialog's returnFocusTo is the
+ * table card's heading, which outlives the row (UI-SPEC S6 Focus).
  *
  * nuqs is replaced by an in-memory URL that records each write's history
  * mode, so a write re-renders the page with the new value, as the real
@@ -24,6 +25,7 @@ import {
 } from "@tanstack/react-query";
 import type { VirtualItem } from "@tanstack/react-virtual";
 import {
+	act,
 	fireEvent,
 	render,
 	screen,
@@ -31,6 +33,7 @@ import {
 	within,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import type { RefObject } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import RentRollPage from "#app/(owner)/rent-roll/page";
 import {
@@ -47,7 +50,10 @@ import {
 	buildRentRollCsv,
 	buildRentRollReport,
 } from "#components/rent-roll/rent-roll-export";
-import type { RentRoll } from "#hooks/api/query-keys/rent-roll-keys";
+import {
+	type RentRoll,
+	rentRollKeys,
+} from "#hooks/api/query-keys/rent-roll-keys";
 import { expectUnavailable } from "#test/utils/availability";
 
 const mocks = vi.hoisted(() => {
@@ -66,6 +72,8 @@ const mocks = vi.hoisted(() => {
 			for (const listener of listeners) listener();
 		},
 		fetchRoll: vi.fn<(month: string, today: string) => Promise<RentRoll>>(),
+		/** The returnFocusTo the page last gave the dialog. */
+		returnFocusTo: null as RefObject<HTMLElement | null> | null,
 		downloadBlob: vi.fn(),
 		pdfModuleLoaded: vi.fn(),
 		generatePdfBlob: vi.fn(),
@@ -151,11 +159,13 @@ vi.mock("sonner", () => ({
 }));
 
 // The real Dialog primitive around a stand-in body: the page owns the
-// trigger, which lease opens and the unmount on close; the dialog's own
-// behaviour is plan 21's. The marker outside the Dialog shows it is mounted.
-// The stand-in's note field takes focus as it mounts, as the real dialog's
-// does once the lease and its ledger are cached (66.5-24): that is what kept
-// Radix from reporting the opener, and focus fell to <body> on close.
+// trigger, which lease opens, the unmount on close and the returnFocusTo it
+// gives; the dialog's own behaviour is plan 21's. The stand-in records that
+// returnFocusTo and hands it to DialogContent, as the real dialog does. The
+// marker outside the Dialog shows it is mounted. The stand-in's note field
+// takes focus as it mounts, as the real dialog's does once the lease and its
+// ledger are cached (66.5-24): that is what kept Radix from reporting the
+// opener, and focus fell to <body> on close.
 vi.mock("#components/notices/late-notice-dialog", async () => {
 	const { Dialog, DialogContent, DialogDescription, DialogTitle } =
 		await vi.importActual<typeof import("#components/ui/dialog")>(
@@ -166,22 +176,27 @@ vi.mock("#components/notices/late-notice-dialog", async () => {
 			open,
 			onOpenChange,
 			leaseId,
+			returnFocusTo,
 		}: {
 			open: boolean;
 			onOpenChange: (open: boolean) => void;
 			leaseId: string;
-		}) => (
-			<>
-				<span data-testid="late-notice-mounted" />
-				<Dialog open={open} onOpenChange={onOpenChange}>
-					<DialogContent>
-						<DialogTitle>Late notice</DialogTitle>
-						<DialogDescription>{`Late notice for lease ${leaseId}`}</DialogDescription>
-						<textarea aria-label="Note to your tenant (optional)" autoFocus />
-					</DialogContent>
-				</Dialog>
-			</>
-		),
+			returnFocusTo?: RefObject<HTMLElement | null>;
+		}) => {
+			mocks.returnFocusTo = returnFocusTo ?? null;
+			return (
+				<>
+					<span data-testid="late-notice-mounted" />
+					<Dialog open={open} onOpenChange={onOpenChange}>
+						<DialogContent {...(returnFocusTo ? { returnFocusTo } : {})}>
+							<DialogTitle>Late notice</DialogTitle>
+							<DialogDescription>{`Late notice for lease ${leaseId}`}</DialogDescription>
+							<textarea aria-label="Note to your tenant (optional)" autoFocus />
+						</DialogContent>
+					</Dialog>
+				</>
+			);
+		},
 	};
 });
 
@@ -244,11 +259,14 @@ function renderPage(params: Record<string, string> = {}) {
 			queries: { retry: false, gcTime: 0, placeholderData: keepPreviousData },
 		},
 	});
-	return render(
-		<QueryClientProvider client={client}>
-			<RentRollPage />
-		</QueryClientProvider>,
-	);
+	return {
+		client,
+		...render(
+			<QueryClientProvider client={client}>
+				<RentRollPage />
+			</QueryClientProvider>,
+		),
+	};
 }
 
 /** The strip tile labelled `label` (the table's column headers share some labels). */
@@ -269,6 +287,7 @@ beforeEach(() => {
 	vi.clearAllMocks();
 	mocks.url.clear();
 	mocks.writes.length = 0;
+	mocks.returnFocusTo = null;
 	mocks.fetchRoll.mockImplementation(async (month) => rollFor(month));
 	mocks.generatePdfBlob.mockReturnValue(new Blob(["%PDF"]));
 });
@@ -627,6 +646,59 @@ describe("Send late notice (UI-10, D-17, ROLL-03)", () => {
 		await waitFor(() => {
 			expect(send).toHaveFocus();
 		});
+	});
+
+	// 66.5 review cycle 6: when a refetch took the late row's button away (its
+	// lease deleted; the dialog's lease_not_found refreshes the roll for
+	// this), focus fell to <body> on close.
+	it("gives the dialog the table card's heading to return focus to, which outlives the row a refetch takes away", async () => {
+		const user = userEvent.setup();
+		mocks.fetchRoll.mockResolvedValue(everyStatusRoll());
+		const { client } = renderPage();
+
+		const heading = await screen.findByRole("heading", {
+			level: 2,
+			name: "December 2026",
+		});
+		await user.click(
+			await screen.findByRole("button", {
+				name: "Send late notice to Ana Diaz, Unit 1",
+			}),
+		);
+		await screen.findByRole("dialog", { name: "Late notice" });
+		expect(mocks.returnFocusTo?.current).toBe(heading);
+
+		// The lease is deleted while the dialog is open: the roll no longer
+		// lists it, and unit 1 reads Vacant.
+		const [maple, ...others] = everyStatusRoll().properties;
+		if (!maple) throw new Error("no Maple Court in the fixture");
+		mocks.fetchRoll.mockResolvedValue(
+			rollFor("2026-12", {
+				properties: [
+					{
+						...maple,
+						rows: [
+							vacantRow({ unitId: trackedRow().unitId, unitNumber: "1" }),
+							...maple.rows.slice(1),
+						],
+					},
+					...others,
+				],
+			}),
+		);
+		await act(() => client.invalidateQueries({ queryKey: rentRollKeys.all }));
+		await waitFor(() =>
+			expect(
+				screen.queryByRole("button", {
+					name: "Send late notice to Ana Diaz, Unit 1",
+					hidden: true,
+				}),
+			).toBeNull(),
+		);
+
+		await user.keyboard("{Escape}");
+		await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+		await waitFor(() => expect(heading).toHaveFocus());
 	});
 });
 

@@ -5634,49 +5634,101 @@ describe("assertRentLateAlerts", () => {
 		expect(result.message).not.toContain("EXPECTED_RENT_LATE_ALERTS");
 	});
 
-	it.each(["none", "23505"])(
-		"names a grace past 30 days accepted (%s)",
-		(state) => {
-			const line = rentLateLine();
-			line.overflow["grace_31_error"] = state;
-			const result = rentLateVerdict(line);
-			expect(result.ok).toBe(false);
-			expect(result.message).toContain(
-				"a grace period past 30 days was accepted",
-			);
-			expect(result.message).toContain("leases_grace_period_days_check");
-			expect(result.message).not.toContain("EXPECTED_RENT_LATE_ALERTS");
-		},
-	);
+	it("names a grace past 30 days accepted", () => {
+		const line = rentLateLine();
+		line.overflow["grace_31_error"] = "none";
+		const result = rentLateVerdict(line);
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain(
+			'a grace period past 30 days was accepted: setting L2\'s grace_period_days to 31 gave "none", not 23514.',
+		);
+		expect(result.message).toContain("leases_grace_period_days_check");
+		expect(result.message).not.toContain("was refused");
+		expect(result.message).not.toContain("EXPECTED_RENT_LATE_ALERTS");
+	});
 
-	it.each(["none", "22008"])(
-		"names a rent line due -infinity accepted (%s)",
-		(state) => {
-			const line = rentLateLine();
-			line.overflow["due_infinite_error"] = state;
-			const result = rentLateVerdict(line);
-			expect(result.ok).toBe(false);
-			expect(result.message).toContain(
-				"a rent line due -infinity was accepted",
-			);
-			expect(result.message).toContain(`gave ${JSON.stringify(state)}`);
-			expect(result.message).toContain("rent_charges_due_date_finite");
-			expect(result.message).not.toContain("EXPECTED_RENT_LATE_ALERTS");
-		},
-	);
+	it("names a grace past 30 days refused by something other than its CHECK (23505)", () => {
+		const line = rentLateLine();
+		line.overflow["grace_31_error"] = "23505";
+		const result = rentLateVerdict(line);
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain(
+			'a grace period past 30 days was refused with "23505", not 23514, so leases_grace_period_days_check did not decide it',
+		);
+		expect(result.message).toContain('gave "23505"');
+		expect(result.message).not.toContain("was accepted");
+		expect(result.message).not.toContain("EXPECTED_RENT_LATE_ALERTS");
+	});
 
-	it.each(["none", "22008"])(
-		"names a ledger start past a four-digit year accepted (%s)",
-		(state) => {
+	it("names a rent line due -infinity accepted", () => {
+		const line = rentLateLine();
+		line.overflow["due_infinite_error"] = "none";
+		const result = rentLateVerdict(line);
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain("a rent line due -infinity was accepted");
+		expect(result.message).toContain('gave "none"');
+		expect(result.message).toContain("rent_charges_due_date_finite");
+		expect(result.message).not.toContain("was refused");
+		expect(result.message).not.toContain("EXPECTED_RENT_LATE_ALERTS");
+	});
+
+	it("names a rent line due -infinity refused by something other than its CHECK (22008)", () => {
+		const line = rentLateLine();
+		line.overflow["due_infinite_error"] = "22008";
+		const result = rentLateVerdict(line);
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain(
+			'a rent line due -infinity was refused with "22008", not 23514, so rent_charges_due_date_finite did not decide it',
+		);
+		expect(result.message).toContain('gave "22008"');
+		expect(result.message).not.toContain("was accepted");
+		expect(result.message).not.toContain("EXPECTED_RENT_LATE_ALERTS");
+	});
+
+	it("names a ledger start past a four-digit year accepted", () => {
+		const line = rentLateLine();
+		line.overflow["ledger_start_294277_error"] = "none";
+		const result = rentLateVerdict(line);
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain(
+			"a ledger start date past a four-digit year was accepted",
+		);
+		expect(result.message).toContain('gave "none"');
+		expect(result.message).toContain("leases_ledger_start_date_check");
+		expect(result.message).not.toContain("was refused");
+		expect(result.message).not.toContain("EXPECTED_RENT_LATE_ALERTS");
+	});
+
+	it("names a ledger start past a four-digit year refused by something other than its CHECK (22008)", () => {
+		const line = rentLateLine();
+		line.overflow["ledger_start_294277_error"] = "22008";
+		const result = rentLateVerdict(line);
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain(
+			'a ledger start date past a four-digit year was refused with "22008", not 23514, so leases_ledger_start_date_check did not decide it',
+		);
+		expect(result.message).toContain('gave "22008"');
+		expect(result.message).not.toContain("was accepted");
+		expect(result.message).not.toContain("EXPECTED_RENT_LATE_ALERTS");
+	});
+
+	it.each([
+		["grace_31_error", "a grace period past 30 days"],
+		["due_infinite_error", "a rent line due -infinity"],
+		["ledger_start_294277_error", "a ledger start date past a four-digit year"],
+	])(
+		"names no SQLSTATE printed for %s, neither accepted nor refused",
+		(key, subject) => {
 			const line = rentLateLine();
-			line.overflow["ledger_start_294277_error"] = state;
+			line.overflow[key] = null;
 			const result = rentLateVerdict(line);
 			expect(result.ok).toBe(false);
 			expect(result.message).toContain(
-				"a ledger start date past a four-digit year was accepted",
+				`no SQLSTATE was printed for ${subject}:`,
 			);
-			expect(result.message).toContain(`gave ${JSON.stringify(state)}`);
-			expect(result.message).toContain("leases_ledger_start_date_check");
+			expect(result.message).toContain("gave null, not 23514");
+			expect(result.message).not.toContain("was accepted");
+			expect(result.message).not.toContain("was refused");
 			expect(result.message).not.toContain("EXPECTED_RENT_LATE_ALERTS");
 		},
 	);

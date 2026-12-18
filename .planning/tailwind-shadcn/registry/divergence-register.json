@@ -1411,7 +1411,7 @@
      "ref": "QA 2026-11-28 S-06 (D10)"
     },
     {
-     "what": "the step the tour opens on brings its target into view (onScrollToElement, when autoScroll is on), where DiceUI scrolls only on a step change: a page opened scrolled down, as a reload restores it, left the owner tour's first target above the viewport and its step 250px above the top edge at 1280x800 and 1280x720",
+     "what": "a tour that opens after it has mounted brings the step it opens on into view (onScrollToElement, when autoScroll is on), where DiceUI scrolls only on an uncontrolled step change; a tour open at its first render does not scroll, as its steps register in the next commit: a page opened scrolled down, as a reload restores it, left the owner tour's first target above the viewport and its step 250px above the top edge at 1280x800 and 1280x720",
      "reason": "D-26 customization",
      "ref": "66.5 review cycle 5 (owner-axe onboarding tour pointer check)"
     }

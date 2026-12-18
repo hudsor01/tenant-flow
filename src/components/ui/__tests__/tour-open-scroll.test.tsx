@@ -1,10 +1,13 @@
 /**
- * The step a tour opens on brings its target into view, as a step change
- * does (66.5 review cycle 5, a divergence from DiceUI, which scrolls only on a
- * step change). A page opened scrolled down, as a reload restores it, left the
+ * A tour that opens after it has mounted (closed at mount, then opened, as the
+ * owner tour is) brings the step it opens on into view (66.5 review cycle 5,
+ * a divergence from DiceUI, which scrolls only on an uncontrolled step
+ * change). A page opened scrolled down, as a reload restores it, left the
  * owner tour's first target above the viewport, and the step, kept touching
  * it, sat 250px above the top edge at 1280x800 and 1280x720 (the owner-axe
- * pointer check in tests/e2e/tests/owner/app-shell-sidebar.spec.ts).
+ * pointer check in tests/e2e/tests/owner/app-shell-sidebar.spec.ts). A tour
+ * open at its first render does not scroll: its steps register in the commit
+ * after the effect that would.
  *
  * jsdom has no layout: each test gives the target the rect a browser would
  * and records the window.scrollTo the tour asks for.
@@ -56,7 +59,7 @@ function tour(open: boolean, autoScroll = true) {
 	);
 }
 
-describe("Tour scrolls the step it opens on into view (66.5 review cycle 5)", () => {
+describe("Tour opened after mount scrolls its step into view (66.5 review cycle 5)", () => {
 	beforeEach(() => {
 		scrollTo.mockClear();
 		vi.spyOn(window, "scrollTo").mockImplementation(scrollTo);

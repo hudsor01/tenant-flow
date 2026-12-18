@@ -1,5 +1,8 @@
+"use client";
+
 import { Trash2 } from "lucide-react";
 import Link from "next/link";
+import { useEffect, useRef } from "react";
 import { Button } from "#components/ui/button";
 import {
 	Empty,
@@ -17,6 +20,15 @@ interface DeletedRecordProps {
 	listHref: string;
 	/** That list's name ("Leases"). */
 	listLabel: string;
+	/**
+	 * Moves focus to the way back as this mounts with it on (or when it turns
+	 * on). For a page that showed the record live and swapped to this when
+	 * the record was deleted: the controls the owner was using went with the
+	 * live page. Off for a page that opened on the deleted record (a bookmark,
+	 * an old link): nothing the owner was using went away, so focus is left
+	 * where it is.
+	 */
+	focusOnMount?: boolean;
 }
 
 /**
@@ -29,7 +41,12 @@ export function DeletedRecord({
 	noun,
 	listHref,
 	listLabel,
+	focusOnMount = false,
 }: DeletedRecordProps) {
+	const backRef = useRef<HTMLAnchorElement>(null);
+	useEffect(() => {
+		if (focusOnMount) backRef.current?.focus();
+	}, [focusOnMount]);
 	return (
 		<Empty data-testid="deleted-record">
 			<EmptyHeader>
@@ -43,7 +60,9 @@ export function DeletedRecord({
 			</EmptyHeader>
 			<EmptyContent>
 				<Button asChild variant="outline">
-					<Link href={listHref}>Back to {listLabel}</Link>
+					<Link ref={backRef} href={listHref}>
+						Back to {listLabel}
+					</Link>
 				</Button>
 			</EmptyContent>
 		</Empty>

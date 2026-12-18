@@ -20,6 +20,8 @@
  *   which would abort the global queue or claim for every owner.
  * - claim_rent_late_alerts' step-2 comment and the rent_late_alerts
  *   .delivery_status comment describe the drain as it is.
+ * - The tenant_notices table comment names both notices a row records, a
+ *   late rent or an unpaid balance notice, both kind late_rent (D-33).
  *
  * Each function was live with the body of the file that last created it, so
  * each new body is pinned as that body with only the targeted change, and
@@ -156,9 +158,20 @@ const NEW_STEP_2 = [
 const STATUS_COMMENT_START =
 	"comment on column public.rent_late_alerts.delivery_status is";
 const NEW_STATUS_COMMENT = `${STATUS_COMMENT_START}
-  'Email lifecycle: pending = queued; claimed = taken by a drain run; a row the run did not stamp (a gate lookup error, a retryable send error such as 429, 5xx or no answer, a row that threw or came back malformed, a failed stamp, a row reached after the send deadline, a run cut short) stays claimed and a later run reclaims it after 1 hour; sent = Resend accepted; suppressed = an email gate said no (the in-app alert exists regardless); failed = Resend refused the message with a status sendEmail does not retry (one under 500 other than 401, 403, 409 or 429) or no API key is set; expired = no longer late, or past the 3-day window, before a run stamped an outcome (a send whose sent stamp never landed can end here too).';`;
+  'Email lifecycle: pending = queued; claimed = taken by a drain run; a row the run did not stamp (a gate lookup error, a retryable send error such as 429, 5xx or no answer, a row that threw or came back malformed, a failed stamp, a row reached after the send deadline, a run cut short) stays claimed and a later run reclaims it after 1 hour; sent = Resend accepted; suppressed = an email gate said no (the in-app alert exists regardless); failed = Resend refused the message with a status sendEmail does not retry (one under 500 other than 401, 403, 409 or 429); expired = no longer late, or past the 3-day window, before a run stamped an outcome (a send whose sent stamp never landed can end here too).';`;
 /** The statuses the column comment says sendEmail retries below 500. */
 const COMMENT_RETRYABLE_STATUSES = [401, 403, 409, 429];
+const NOTICES_COMMENT_START = "comment on table public.tenant_notices is";
+/** The table comment as 20261215015340_tenant_notices.sql left it live. */
+const LIVE_NOTICES_COMMENT = `${NOTICES_COMMENT_START}
+  'One row per late-rent notice email attempt. Written only by the send-tenant-notice Edge Function with the service role (pending, then sent or failed) and read by the owner''s late-notice dialog. Owners have SELECT only.';`;
+const NEW_NOTICES_COMMENT = `${NOTICES_COMMENT_START}
+  'One row per late notice email attempt (a late rent or an unpaid balance notice, both kind late_rent). Written only by the send-tenant-notice Edge Function with the service role (pending, then sent or failed) and read by the owner''s late-notice dialog. Owners have SELECT only.';`;
+/** The one sentence of the table comment the guard changes, live and new. */
+const LIVE_NOTICES_FIRST_SENTENCE =
+	"One row per late-rent notice email attempt.";
+const NEW_NOTICES_FIRST_SENTENCE =
+	"One row per late notice email attempt (a late rent or an unpaid balance notice, both kind late_rent).";
 
 const RULE_START = "create or replace function public.rent_charge_is_late(";
 const RULE_END = `revoke all on function public.rent_charge_is_late(${RULE_ARGS}) from public, anon, authenticated;`;
@@ -191,6 +204,7 @@ const ROLLBACK = code(RAW_ROLLBACK);
 const RAW_RULE_FILE = readBySuffix(MIGRATIONS, "_rent_ledger_late_rule.sql");
 const RAW_QUEUE_FILE = readBySuffix(MIGRATIONS, "_rent_late_followups.sql");
 const RAW_ALERTS_FILE = readBySuffix(MIGRATIONS, "_rent_late_alerts.sql");
+const RAW_NOTICES_FILE = readBySuffix(MIGRATIONS, "_tenant_notices.sql");
 
 const RULE = definition(SQL, "rent_charge_is_late");
 const QUEUE = definition(SQL, "queue_rent_late_alerts");
@@ -205,6 +219,7 @@ const LIVE = [
 	through(RAW_QUEUE_FILE, QUEUE_START, QUEUE_END),
 	through(RAW_ALERTS_FILE, CLAIM_START, CLAIM_END),
 	through(RAW_ALERTS_FILE, STATUS_COMMENT_START, "';"),
+	through(RAW_NOTICES_FILE, NOTICES_COMMENT_START, "';"),
 ];
 
 /* Finders: each returns the defects it sees; the negative controls plant one. */
@@ -309,7 +324,28 @@ function statusCommentDefects(comment: string): string[] {
 	if (!comment.includes("stays claimed and a later run reclaims it")) {
 		defects.push("the left-claimed causes are missing");
 	}
+	if (/\bAPI key\b/i.test(comment)) {
+		defects.push(
+			"names a missing API key, which fails the whole run with 500 before the claim",
+		);
+	}
 	if (comment !== NEW_STATUS_COMMENT) defects.push("not the new text");
+	return defects;
+}
+
+/** What keeps a tenant_notices table comment from naming both notices. */
+function noticesCommentDefects(comment: string): string[] {
+	const defects: string[] = [];
+	if (comment.includes(LIVE_NOTICES_FIRST_SENTENCE)) {
+		defects.push("a row is a late-rent notice only");
+	}
+	if (!/\bunpaid balance notice\b/.test(comment)) {
+		defects.push("the unpaid balance notice is missing");
+	}
+	if (!comment.includes("both kind late_rent")) {
+		defects.push("the kind both notices share is missing");
+	}
+	if (comment !== NEW_NOTICES_COMMENT) defects.push("not the new text");
 	return defects;
 }
 
@@ -355,7 +391,7 @@ const TRACK_SINCE_DIALOG = withoutTsComments(
 /** get_rent_roll as the newest migration that creates it defines it. */
 const ROLL = definition(code(newestCreating("get_rent_roll")), "get_rent_roll");
 
-describe("the guard: three CHECKs, three functions, one column comment", () => {
+describe("the guard: three CHECKs, three functions, a column and a table comment", () => {
 	it("creates rent_charge_is_late, queue_rent_late_alerts and claim_rent_late_alerts, and no other schema object", () => {
 		expect(createdFunctions(SQL)).toEqual([
 			"rent_charge_is_late",
@@ -371,7 +407,16 @@ describe("the guard: three CHECKs, three functions, one column comment", () => {
 			/\b(create|drop) (table|index|trigger|policy|view|type)\b|\bcron\.\w+\s*\(/i,
 		);
 		expect(SQL.match(/\bcomment on constraint\b/gi)).toHaveLength(3);
-		expect(SQL.match(/\bcomment on\b/gi)).toHaveLength(7);
+		expect(SQL.match(/\bcomment on function\b/gi)).toHaveLength(3);
+		expect(
+			SQL.match(
+				/\bcomment on column public\.rent_late_alerts\.delivery_status is\b/gi,
+			),
+		).toHaveLength(1);
+		expect(
+			SQL.match(/\bcomment on table public\.tenant_notices is\b/gi),
+		).toHaveLength(1);
+		expect(SQL.match(/\bcomment on\b/gi)).toHaveLength(8);
 	});
 
 	it("keeps each signature, volatility, SECURITY DEFINER and search_path", () => {
@@ -463,7 +508,7 @@ describe("leases.ledger_start_date: a four-digit year at the source", () => {
 		expect(constraintDefects(SQL)).toEqual([]);
 		expect(SQL).toContain(LEDGER_CONSTRAINT_COMMENT);
 		expect(PROSE).toContain(
-			"Production's ledger start dates were not read for this migration: check that none is outside the bound before applying it",
+			"Production held ledger start dates only from 2026-11-01 to 2026-12-12 on 2026-12-17; check again right before applying it that none is outside the bound",
 		);
 	});
 
@@ -541,6 +586,32 @@ describe("claim_rent_late_alerts and delivery_status: the drain as it is", () =>
 	});
 });
 
+describe("tenant_notices: the table comment names both notices", () => {
+	it("says a row is a late rent or an unpaid balance notice, both kind late_rent", () => {
+		expect(
+			noticesCommentDefects(statement(RAW, NOTICES_COMMENT_START)),
+		).toEqual([]);
+	});
+
+	it("changes only the comment's first sentence", () => {
+		expect(
+			NEW_NOTICES_COMMENT.replace(
+				NEW_NOTICES_FIRST_SENTENCE,
+				LIVE_NOTICES_FIRST_SENTENCE,
+			),
+		).toBe(LIVE_NOTICES_COMMENT);
+		expect(statement(RAW_NOTICES_FILE, NOTICES_COMMENT_START)).toBe(
+			LIVE_NOTICES_COMMENT,
+		);
+	});
+
+	it("matches the table: kind allows late_rent alone", () => {
+		expect(code(RAW_NOTICES_FILE)).toContain(
+			"kind text not null check (kind in ('late_rent')),",
+		);
+	});
+});
+
 describe("the rent roll's body and the ledger summary need no change", () => {
 	it("get_rent_roll adds the grace to a due date only once the rule calls the line late", () => {
 		expect(ROLL.match(/\bdue(?:_date)?\s*\+/g)).toEqual(["due_date +"]);
@@ -570,6 +641,25 @@ describe("rollback: the constraints dropped, the live statements byte for byte",
 
 	it("holds nothing else", () => {
 		expect(ROLLBACK).toBe(code([...DROP_CONSTRAINTS, ...LIVE].join("\n")));
+	});
+
+	it("restores the live delivery_status and tenant_notices comments, one each", () => {
+		expect(statement(RAW_ROLLBACK, STATUS_COMMENT_START)).toBe(
+			statement(RAW_ALERTS_FILE, STATUS_COMMENT_START),
+		);
+		expect(statement(RAW_ROLLBACK, NOTICES_COMMENT_START)).toBe(
+			LIVE_NOTICES_COMMENT,
+		);
+		expect(ROLLBACK.match(/\bcomment on function\b/gi)).toHaveLength(3);
+		expect(
+			ROLLBACK.match(
+				/\bcomment on column public\.rent_late_alerts\.delivery_status is\b/gi,
+			),
+		).toHaveLength(1);
+		expect(
+			ROLLBACK.match(/\bcomment on table public\.tenant_notices is\b/gi),
+		).toHaveLength(1);
+		expect(ROLLBACK.match(/\bcomment on\b/gi)).toHaveLength(5);
 	});
 });
 
@@ -700,6 +790,29 @@ describe("negative controls: a planted defect is reported", () => {
 		).toEqual([
 			"failed is any send error",
 			"the left-claimed causes are missing",
+			"not the new text",
+		]);
+	});
+
+	it("reports a missing API key named as a cause of failed", () => {
+		expect(
+			statusCommentDefects(
+				NEW_STATUS_COMMENT.replace(
+					"409 or 429);",
+					"409 or 429) or no API key is set;",
+				),
+			),
+		).toEqual([
+			"names a missing API key, which fails the whole run with 500 before the claim",
+			"not the new text",
+		]);
+	});
+
+	it("reports the live tenant_notices comment", () => {
+		expect(noticesCommentDefects(LIVE_NOTICES_COMMENT)).toEqual([
+			"a row is a late-rent notice only",
+			"the unpaid balance notice is missing",
+			"the kind both notices share is missing",
 			"not the new text",
 		]);
 	});

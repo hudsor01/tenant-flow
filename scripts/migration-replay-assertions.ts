@@ -4591,7 +4591,8 @@ interface RentLateExcluded {
 
 /**
  * What `scripts/migration-replay-rent-late-alerts.sql` must print, on a chain
- * that carries _rent_ledger_late_rule and _rent_late_alerts.
+ * that carries _rent_ledger_late_rule, _rent_late_alerts,
+ * _rent_late_followups and _rent_late_overflow_guard.
  *
  * counts: the first global queue run alerts R1, R7 and R8; the second finds
  * them all alerted (ROLL-02); the run scoped to L2 alerts R10 and not L1's
@@ -4895,6 +4896,25 @@ function sameJson(left: unknown, right: unknown): boolean {
 }
 
 /**
+ * The opening of the message for a write that a CHECK must refuse with
+ * 23514, when the fixture printed something else for it: "none" means the
+ * write went through; another SQLSTATE means something other than the CHECK
+ * refused it, so the CHECK did not decide it; any other value (a missing
+ * key, null, a number) is no SQLSTATE at all.
+ */
+function checkRefusalOpening(
+	subject: string,
+	printed: unknown,
+	constraint: string,
+): string {
+	if (printed === "none") return `${subject} was accepted`;
+	if (typeof printed === "string") {
+		return `${subject} was refused with ${JSON.stringify(printed)}, not 23514, so ${constraint} did not decide it`;
+	}
+	return `no SQLSTATE was printed for ${subject}`;
+}
+
+/**
  * The late-rent alert migrations must alert each late rent charge exactly
  * once, in-app in the same transaction, and only rent lines late 1 to 3 days
  * on a live lease, a lapsed owner's included; the email claim must expire
@@ -5112,7 +5132,7 @@ export function assertRentLateAlerts(raw: string): AssertionResult {
 	if (overflow !== null && overflow["grace_31_error"] !== "23514") {
 		return {
 			ok: false,
-			message: `a grace period past 30 days was accepted: setting L2's grace_period_days to 31 gave ${JSON.stringify(overflow["grace_31_error"])}, not 23514. leases_grace_period_days_check must bound it to 0..30, the app's zod bound, so no row can push the late rule's date math out of range (_rent_late_overflow_guard.sql).`,
+			message: `${checkRefusalOpening("a grace period past 30 days", overflow["grace_31_error"], "leases_grace_period_days_check")}: setting L2's grace_period_days to 31 gave ${JSON.stringify(overflow["grace_31_error"])}, not 23514. leases_grace_period_days_check must bound it to 0..30, the app's zod bound, so no row can push the late rule's date math out of range (_rent_late_overflow_guard.sql).`,
 		};
 	}
 
@@ -5123,7 +5143,7 @@ export function assertRentLateAlerts(raw: string): AssertionResult {
 	if (overflow !== null && overflow["due_infinite_error"] !== "23514") {
 		return {
 			ok: false,
-			message: `a rent line due -infinity was accepted: inserting one on L2 gave ${JSON.stringify(overflow["due_infinite_error"])}, not 23514. rent_charges_due_date_finite must refuse an infinite due date: the late rule calls such a line late while it is owed, its late date stays -infinity, and get_rent_roll's days late (the owner's day minus that date) raises 22008, so the owner's rent roll fails for every month that tracks the lease (_rent_late_overflow_guard.sql).`,
+			message: `${checkRefusalOpening("a rent line due -infinity", overflow["due_infinite_error"], "rent_charges_due_date_finite")}: inserting one on L2 gave ${JSON.stringify(overflow["due_infinite_error"])}, not 23514. rent_charges_due_date_finite must refuse an infinite due date: the late rule calls such a line late while it is owed, its late date stays -infinity, and get_rent_roll's days late (the owner's day minus that date) raises 22008, so the owner's rent roll fails for every month that tracks the lease (_rent_late_overflow_guard.sql).`,
 		};
 	}
 
@@ -5133,7 +5153,7 @@ export function assertRentLateAlerts(raw: string): AssertionResult {
 	if (overflow !== null && overflow["ledger_start_294277_error"] !== "23514") {
 		return {
 			ok: false,
-			message: `a ledger start date past a four-digit year was accepted: setting L2's ledger_start_date to 294277-01-01 gave ${JSON.stringify(overflow["ledger_start_294277_error"])}, not 23514. leases_ledger_start_date_check must hold it to 0001-01-01..9999-12-31: get_rent_roll's earliest month truncates the owner's earliest ledger_start_date as a timestamptz, whose range ends before 294277, and raises 22008, so while that date is the owner's earliest their rent roll fails for every month (_rent_late_overflow_guard.sql).`,
+			message: `${checkRefusalOpening("a ledger start date past a four-digit year", overflow["ledger_start_294277_error"], "leases_ledger_start_date_check")}: setting L2's ledger_start_date to 294277-01-01 gave ${JSON.stringify(overflow["ledger_start_294277_error"])}, not 23514. leases_ledger_start_date_check must hold it to 0001-01-01..9999-12-31: get_rent_roll's earliest month truncates the owner's earliest ledger_start_date as a timestamptz, whose range ends before 294277, and raises 22008, so while that date is the owner's earliest their rent roll fails for every month (_rent_late_overflow_guard.sql).`,
 		};
 	}
 

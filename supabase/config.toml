@@ -508,12 +508,12 @@ import_map = "./functions/deno.json"
 verify_jwt = false
 import_map = "./functions/deno.json"
 
-# Send tenant notice (66.5-12): emails a saved late-rent notice PDF to the
-# lease's primary tenant. Owner-called; verify_jwt=false and the function
-# validates the Bearer token itself (validateBearerAuth), then checks the
-# caller owns the lease and the vault document. Growth/Max only (402 otherwise),
-# 20 send attempts per owner per day (counted after every refusal), both
-# suppression layers on the tenant address.
+# Send tenant notice (66.5-12): emails a saved late notice PDF (late rent, or an
+# unpaid balance) to the lease's primary tenant. Owner-called; verify_jwt=false
+# and the function validates the Bearer token itself (validateBearerAuth), then
+# checks the caller owns the lease and the vault document. Growth/Max only (402
+# otherwise), 20 send attempts per owner per day (counted after every refusal),
+# both suppression layers on the tenant address.
 [functions.send-tenant-notice]
 verify_jwt = false
 import_map = "./functions/deno.json"

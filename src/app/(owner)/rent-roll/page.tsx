@@ -32,7 +32,10 @@
  * - A late row, and only a late row, offers Send late notice (UI-10, D-17),
  *   which opens the late notice dialog for that row's lease. The dialog is
  *   mounted only while a lease is chosen, and stays on that lease if a
- *   refetch moves the row out of late while it is open.
+ *   refetch moves the row out of late while it is open. The table card's
+ *   heading is its returnFocusTo: focus goes there on a close once that
+ *   refetch has taken the row's button, and when the dialog closes on a
+ *   deleted lease, whose refetch takes the row (UI-SPEC S6 Focus).
  *
  * Data loads in the browser; the (owner) route group renders no gate, so
  * `/rent-roll` is private only through PRIVATE_ROUTE_PREFIXES (D-07).
@@ -226,7 +229,9 @@ export default function RentRollPage() {
 	const exportInFlight = useRef(false);
 	const [noticeLeaseId, setNoticeLeaseId] = useState<string | null>(null);
 	const [framed, setFramed] = useState(false);
-	// Where Try again moves focus: the card's heading outlives the button.
+	// Where Try again moves focus, and where the late notice dialog returns it
+	// when the row that opened it has gone, or is going (a deleted lease): the
+	// card's heading outlives both.
 	const tableHeadingRef = useRef<HTMLHeadingElement>(null);
 
 	const loadFailed = isError && data === undefined;
@@ -389,8 +394,9 @@ export default function RentRollPage() {
 				<Card aria-busy={isFetching} className="@container/rent-roll">
 					<CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3 space-y-0">
 						{/* A real heading (CardTitle renders a div), sized as
-						    CardTitle. tabIndex -1: where Try again moves focus, as
-						    the heading stays through every state of the card. */}
+						    CardTitle. tabIndex -1: where Try again and the late
+						    notice dialog move focus, as the heading stays through
+						    every state of the card. */}
 						<h2
 							ref={tableHeadingRef}
 							tabIndex={-1}
@@ -497,6 +503,7 @@ export default function RentRollPage() {
 						if (!open) setNoticeLeaseId(null);
 					}}
 					leaseId={noticeLeaseId}
+					returnFocusTo={tableHeadingRef}
 				/>
 			) : null}
 		</div>

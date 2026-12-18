@@ -70,9 +70,11 @@
 --   owner A adds R14 (L2, rent 914 due today - 1, late and in the window).
 --   The global queue must run and alert R14 alone (RX is not late). RX then
 --   gets an alert row directly, and the global claim must run, expire RX's
---   row and claim R11 and R14. A late rule or a queue window that adds the
---   grace to RX's due date raises 22008 and stops both for every owner. Then
---   grace 30 on L2 is accepted and 31 refused with 23514
+--   row and claim R11 and R14. A queue window that adds the grace to RX's
+--   due date raises 22008 in the queue, and a late rule that does raises it
+--   in the claim (whose expiry check calls the rule on RX's row); either
+--   stops that call for every owner. Then grace 30 on L2 is accepted and 31
+--   refused with 23514
 --   (leases_grace_period_days_check; the accepted 30 shows the lease's own
 --   term lock, which also raises 23514, does not refuse the change). Last, a
 --   rent line on L2 due -infinity is refused with 23514

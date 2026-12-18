@@ -9,8 +9,11 @@
  * emailed state that emails the saved document without a second upload
  * (UI-21), each refusal's toast, the one-action-at-a-time guard (two sends
  * would email the tenant twice, 66.5-12), the loading, error and nothing-owed
- * states, and the focus return to the button that opened it when its note
- * field took focus as it mounted (66.5-24).
+ * states (loading and nothing owed under the neutral `Late notice`), the
+ * focus return to the button that opened it when its note field took focus
+ * as it mounted (66.5-24), and the deleted lease (lease_not_found): the lease
+ * and the rent roll refreshed, and focus on the caller's returnFocusTo (66.5
+ * review cycle 6).
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -22,10 +25,11 @@ import {
 	within,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { LeaseDetailRow } from "#hooks/api/query-keys/lease-keys";
 import type { LedgerEntryRow } from "#hooks/api/query-keys/rent-ledger-keys";
+import { rentRollKeys } from "#hooks/api/query-keys/rent-roll-keys";
 import { PaywallError } from "#hooks/api/query-keys/report-keys";
 import { TenantNoticeError } from "#hooks/api/query-keys/tenant-notice-keys";
 import { buildLateNoticeHtml } from "#lib/notices/late-rent-notice-html";
@@ -249,15 +253,37 @@ beforeEach(() => {
 	});
 });
 
-/** The dialog behind a button that opens it, as the Ledger tab and the rent roll do. */
-function OpenedFromButton() {
+/**
+ * The dialog behind a button that opens it, as the Ledger tab and the rent
+ * roll do. `returnTarget` passes the heading as its returnFocusTo, as the
+ * rent roll passes its table card's; `showOpener={false}` takes the button
+ * away, as a roll refetch takes a row that is no longer late.
+ */
+function OpenedFromButton({
+	returnTarget = false,
+	showOpener = true,
+}: {
+	returnTarget?: boolean;
+	showOpener?: boolean;
+}) {
 	const [open, setOpen] = useState(false);
+	const headingRef = useRef<HTMLHeadingElement>(null);
 	return (
 		<>
-			<button type="button" onClick={() => setOpen(true)}>
-				Send late notice
-			</button>
-			<LateNoticeDialog open={open} onOpenChange={setOpen} leaseId={LEASE_ID} />
+			<h2 ref={headingRef} tabIndex={-1}>
+				December 2026
+			</h2>
+			{showOpener ? (
+				<button type="button" onClick={() => setOpen(true)}>
+					Send late notice
+				</button>
+			) : null}
+			<LateNoticeDialog
+				open={open}
+				onOpenChange={setOpen}
+				leaseId={LEASE_ID}
+				{...(returnTarget ? { returnFocusTo: headingRef } : {})}
+			/>
 		</>
 	);
 }
@@ -759,13 +785,33 @@ describe("LateNoticeDialog", () => {
 		},
 	);
 
-	it("closes on a deleted lease (lease_not_found) without a second upload", async () => {
+	it("closes on a deleted lease (lease_not_found) without a second upload, refreshing the lease and the rent roll", async () => {
 		const user = userEvent.setup();
 		mocks.send.mockRejectedValueOnce(
 			new TenantNoticeError("lease_not_found", 404),
 		);
-		renderDialog();
+		// gcTime Infinity: the roll month below has no observer, and would be
+		// collected before it is read.
+		const { Wrapper, queryClient } = createTestWrapper(
+			new QueryClient({
+				defaultOptions: {
+					queries: { retry: false, gcTime: Infinity },
+					mutations: { retry: false },
+				},
+			}),
+		);
+		// A month of the rent roll the owner viewed, its row still offering the
+		// send: invalidated, and refetched when the roll is next on screen.
+		const rollMonth = rentRollKeys.month("2026-12", TODAY);
+		queryClient.setQueryData(rollMonth, "December's roll, as cached");
+		rtlRender(
+			<LateNoticeDialog open onOpenChange={onOpenChange} leaseId={LEASE_ID} />,
+			{ wrapper: Wrapper },
+		);
 		await ready();
+		// The lease's refetch (the dialog still observes it) never settles here,
+		// so its state still reads invalidated at the end.
+		mocks.lease.mockReturnValue(new Promise(() => undefined));
 		await user.click(screen.getByRole("button", { name: "Save and email" }));
 
 		await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
@@ -776,6 +822,61 @@ describe("LateNoticeDialog", () => {
 		expect(mocks.upload).toHaveBeenCalledTimes(1);
 		expect(mocks.send).toHaveBeenCalledTimes(1);
 		expect(mocks.handleMutationError).not.toHaveBeenCalled();
+		// The lease page then shows the lease deleted and the roll drops it, so
+		// neither offers the send again.
+		expect(
+			queryClient.getQueryState(["leases", "detail", LEASE_ID])?.isInvalidated,
+		).toBe(true);
+		expect(mocks.lease).toHaveBeenCalledTimes(2);
+		expect(queryClient.getQueryState(rollMonth)?.isInvalidated).toBe(true);
+	});
+
+	it("puts focus on the caller's returnFocusTo when it closes on a deleted lease, not on the opener the refetch takes away (S6 focus)", async () => {
+		const user = userEvent.setup();
+		mocks.send.mockRejectedValueOnce(
+			new TenantNoticeError("lease_not_found", 404),
+		);
+		render(<OpenedFromButton returnTarget />);
+		const heading = screen.getByRole("heading", { name: "December 2026" });
+		const opener = screen.getByRole("button", { name: "Send late notice" });
+		await user.click(opener);
+		await ready();
+		await user.click(screen.getByRole("button", { name: "Save and email" }));
+
+		// The opener is still on the page here, so DialogContent's own return
+		// would have chosen it: the heading has focus by the lease_not_found
+		// path alone.
+		await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+		await waitFor(() => expect(heading).toHaveFocus());
+	});
+
+	it("returns focus to the opener when it closes on a deleted lease with no returnFocusTo (the Ledger tab)", async () => {
+		const user = userEvent.setup();
+		mocks.send.mockRejectedValueOnce(
+			new TenantNoticeError("lease_not_found", 404),
+		);
+		render(<OpenedFromButton />);
+		const opener = screen.getByRole("button", { name: "Send late notice" });
+		await user.click(opener);
+		await ready();
+		await user.click(screen.getByRole("button", { name: "Save and email" }));
+
+		await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+		await waitFor(() => expect(opener).toHaveFocus());
+	});
+
+	it("falls back to returnFocusTo on any close once the opener has left the page (a roll refetch took its row)", async () => {
+		const user = userEvent.setup();
+		const { rerender } = render(<OpenedFromButton returnTarget />);
+		const heading = screen.getByRole("heading", { name: "December 2026" });
+		await user.click(screen.getByRole("button", { name: "Send late notice" }));
+		await ready();
+		rerender(<OpenedFromButton returnTarget showOpener={false} />);
+		expect(screen.queryByText("Send late notice")).toBeNull();
+
+		await user.keyboard("{Escape}");
+		await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+		await waitFor(() => expect(heading).toHaveFocus());
 	});
 
 	it("shows the Upgrade toast on a plan 402 and keeps the saved state", async () => {
@@ -897,7 +998,7 @@ describe("LateNoticeDialog", () => {
 		).toBeInTheDocument();
 	});
 
-	it("says nothing is owed today and offers no action", async () => {
+	it("says nothing is owed today and offers no action, under the neutral title", async () => {
 		mocks.entries.mockResolvedValue([
 			charge("rent", "rent", 1500, "2026-12-01", 1500),
 			charge("later", "manual_charge", 40, "2026-12-20", 0),
@@ -906,12 +1007,32 @@ describe("LateNoticeDialog", () => {
 		expect(
 			await screen.findByText("Nothing is owed on this lease today."),
 		).toBeInTheDocument();
+		// No rent is late, but there is no unpaid balance to name either.
+		expect(
+			screen.getByRole("dialog", { name: "Late notice" }),
+		).toBeInTheDocument();
 		expect(
 			screen.queryByRole("button", { name: "Download PDF" }),
 		).not.toBeInTheDocument();
 		expect(
 			screen.queryByLabelText("Note to your tenant (optional)"),
 		).not.toBeInTheDocument();
+	});
+
+	it("keeps the neutral title when a credit cancels late rent, as nothing is owed", async () => {
+		// The rent is late (rentIsLate), and a credit brings the total to zero:
+		// two lines, so it is the total, not an empty list, that owes nothing.
+		mocks.entries.mockResolvedValue([
+			charge("rent", "rent", 1500, "2026-12-01", 0),
+			charge("credit", "credit", -1500, "2026-12-05", 0),
+		]);
+		renderDialog();
+		expect(
+			await screen.findByText("Nothing is owed on this lease today."),
+		).toBeInTheDocument();
+		expect(
+			screen.getByRole("dialog", { name: "Late notice" }),
+		).toBeInTheDocument();
 	});
 
 	it("shows the load error with Try again, and the footer disabled, when the ledger fails", async () => {

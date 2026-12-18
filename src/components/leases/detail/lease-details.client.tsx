@@ -9,7 +9,7 @@ import {
 	DollarSign,
 } from "lucide-react";
 import { useQueryState } from "nuqs";
-import { useCallback, useRef } from "react";
+import { useCallback, useRef, useState } from "react";
 import {
 	DocumentsSection,
 	type DocumentsSectionHandle,
@@ -109,6 +109,15 @@ export function LeaseDetails({ id }: LeaseDetailsProps) {
 		}
 	}, []);
 
+	// The lease this page has shown live. When that lease is deleted while
+	// the page is open (the late notice dialog's lease_not_found refreshes it,
+	// or a refetch after a delete elsewhere), the page swaps to DeletedRecord,
+	// the controls the owner was using go with the live page, and focus moves
+	// to its way back. A deleted lease the page opened on (a bookmark, an old
+	// link) moves no focus. Render-phase state, as the rent roll's framed
+	// flag: the React Compiler rules out reading a ref during render.
+	const [shownLiveId, setShownLiveId] = useState<string | null>(null);
+
 	if (isLoading) {
 		return <LeaseDetailsSkeleton />;
 	}
@@ -141,8 +150,17 @@ export function LeaseDetails({ id }: LeaseDetailsProps) {
 	}
 
 	if (lease.lease_status === "inactive") {
-		return <DeletedRecord noun="lease" listHref="/leases" listLabel="Leases" />;
+		return (
+			<DeletedRecord
+				noun="lease"
+				listHref="/leases"
+				listLabel="Leases"
+				focusOnMount={shownLiveId === lease.id}
+			/>
+		);
 	}
+
+	if (shownLiveId !== lease.id) setShownLiveId(lease.id);
 
 	const handleCancelSignature = async () => {
 		await cancelSignature.mutateAsync(lease.id);

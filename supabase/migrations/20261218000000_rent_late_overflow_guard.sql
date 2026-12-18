@@ -38,9 +38,10 @@
 --    any. get_rent_roll's earliest_month truncates the owner's earliest
 --    ledger_start_date to its month as a timestamptz, which raised 22008
 --    when that month starts outside timestamptz's range (a date from
---    294277-01-01 on, or in November 4714 BC). Production's ledger start
---    dates were not read for this migration: check that none is outside the
---    bound before applying it, as one outside it aborts the whole migration.
+--    294277-01-01 on, or in November 4714 BC). Production held ledger start
+--    dates only from 2026-11-01 to 2026-12-12 on 2026-12-17; check again
+--    right before applying it that none is outside the bound, as one outside
+--    it aborts the whole migration.
 -- 4. rent_charge_is_late tests p_due_date < p_today - grace, not
 --    p_due_date + grace < p_today: the same rule for every in-range value,
 --    with nothing added to the owner's date. p_today is the UTC day in the
@@ -59,9 +60,16 @@
 --    leaves a row 'claimed' for that reclaim on a gate lookup error, a
 --    retryable send error, a malformed or thrown row, a failed stamp, the
 --    send deadline or a run cut short, and stamps 'failed' only for a
---    refusal sendEmail does not retry or a missing API key; attempt_count
---    counts claims. Both comments now say so. The claim's code is
---    unchanged: only that comment in its body differs.
+--    refusal sendEmail does not retry; attempt_count counts claims. Both
+--    comments now say so. The claim's code is unchanged: only that comment
+--    in its body differs.
+-- 7. The tenant_notices table comment (20261215015340_tenant_notices.sql)
+--    still called each row a late-rent notice email attempt (PR #1171
+--    review cycle 6; D-20, D-33). send-tenant-notice emails a late rent
+--    notice when a rent line on it is late and an unpaid balance notice when
+--    none is, and records both as kind late_rent, so the month's already-sent
+--    check covers both. The comment now names both; the rest of its text is
+--    unchanged.
 --
 -- get_rent_roll's body needs no change: it adds the grace to a due date only
 -- inside its CASE, once rent_charge_is_late has called the line late, so for
@@ -333,4 +341,7 @@ revoke all on function public.claim_rent_late_alerts(integer, uuid) from public,
 grant execute on function public.claim_rent_late_alerts(integer, uuid) to service_role;
 
 comment on column public.rent_late_alerts.delivery_status is
-  'Email lifecycle: pending = queued; claimed = taken by a drain run; a row the run did not stamp (a gate lookup error, a retryable send error such as 429, 5xx or no answer, a row that threw or came back malformed, a failed stamp, a row reached after the send deadline, a run cut short) stays claimed and a later run reclaims it after 1 hour; sent = Resend accepted; suppressed = an email gate said no (the in-app alert exists regardless); failed = Resend refused the message with a status sendEmail does not retry (one under 500 other than 401, 403, 409 or 429) or no API key is set; expired = no longer late, or past the 3-day window, before a run stamped an outcome (a send whose sent stamp never landed can end here too).';
+  'Email lifecycle: pending = queued; claimed = taken by a drain run; a row the run did not stamp (a gate lookup error, a retryable send error such as 429, 5xx or no answer, a row that threw or came back malformed, a failed stamp, a row reached after the send deadline, a run cut short) stays claimed and a later run reclaims it after 1 hour; sent = Resend accepted; suppressed = an email gate said no (the in-app alert exists regardless); failed = Resend refused the message with a status sendEmail does not retry (one under 500 other than 401, 403, 409 or 429); expired = no longer late, or past the 3-day window, before a run stamped an outcome (a send whose sent stamp never landed can end here too).';
+
+comment on table public.tenant_notices is
+  'One row per late notice email attempt (a late rent or an unpaid balance notice, both kind late_rent). Written only by the send-tenant-notice Edge Function with the service role (pending, then sent or failed) and read by the owner''s late-notice dialog. Owners have SELECT only.';
