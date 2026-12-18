@@ -40,10 +40,11 @@ export function toExpensesTab(value: string): ExpensesTab {
 
 /**
  * The Details / Ledger / Timeline / Terms `?tab=` of the lease detail page
- * (66.5 D-10a), shallow like the parsers above. The rent roll's Start
- * tracking link, the rent_late notification's action URL and the late rent
- * notice flow all land on `?tab=ledger`. Details, the default, leaves no
- * `?tab=` in the URL; an unknown value reads as it.
+ * (66.5 D-10a), shallow like the parsers above. The rent roll's unit and
+ * Start tracking links, the rent_late notification's action URL and the
+ * late-rent alert email's Open the ledger button all land on `?tab=ledger`.
+ * Details, the default, leaves no `?tab=` in the URL; an unknown value reads
+ * as it.
  */
 const LEASE_DETAIL_TAB_VALUES = [
 	"details",

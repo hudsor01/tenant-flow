@@ -1,13 +1,16 @@
 /**
- * 66.5-21, UI-SPEC S6: the late rent notice dialog.
+ * 66.5-21, UI-SPEC S6: the late notice dialog.
  *
  * Pins the copy, the preview built from the same data as the PDF (UI-17),
- * the three actions (Download, Save only, Save and email), the resend confirm
- * (UI-20), the saved-but-not-emailed state that emails the saved document
- * without a second upload (UI-21), each refusal's toast, the one-action-at-
- * a-time guard (two sends would email the tenant twice, 66.5-12), the
- * loading, error and nothing-owed states, and the focus return to the button
- * that opened it when its note field took focus as it mounted (66.5-24).
+ * the notice's names by its kind (late rent only when a rent line is late,
+ * else an unpaid balance: title, heading, file names, vault title and the
+ * send's rentIsLate; 66.5 review cycle 5), the three actions (Download, Save
+ * only, Save and email), the resend confirm (UI-20), the saved-but-not-
+ * emailed state that emails the saved document without a second upload
+ * (UI-21), each refusal's toast, the one-action-at-a-time guard (two sends
+ * would email the tenant twice, 66.5-12), the loading, error and nothing-owed
+ * states, and the focus return to the button that opened it when its note
+ * field took focus as it mounted (66.5-24).
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -166,6 +169,12 @@ const ENTRIES: LedgerEntryRow[] = [
 	charge("fee", "late_fee", 50, "2026-12-06", 0),
 ];
 
+/** The rent paid in full; the only late line is an owner-added charge. */
+const BALANCE_ENTRIES: LedgerEntryRow[] = [
+	charge("rent", "rent", 1500, "2026-12-01", 1500),
+	charge("carpet", "manual_charge", 75, "2026-12-03", 0),
+];
+
 function leaseRow(tenantEmail: string | null = "ada@example.com") {
 	return {
 		id: LEASE_ID,
@@ -257,7 +266,8 @@ describe("LateNoticeDialog", () => {
 	it("returns focus to the button that opened it when the note field took focus as it mounted (66.5-24)", async () => {
 		// The lease page has the lease and its ledger cached, so the note field
 		// mounts with the dialog and takes focus before Radix's FocusScope looks.
-		// The cache is kept and fresh: nothing is fetched while it opens.
+		// The lease and its ledger are cached and fresh, so neither is fetched
+		// while it opens (only the notice history is).
 		const { Wrapper, queryClient } = createTestWrapper(
 			new QueryClient({
 				defaultOptions: {
@@ -287,7 +297,7 @@ describe("LateNoticeDialog", () => {
 		renderDialog();
 		const dialog = await screen.findByRole("dialog");
 		expect(
-			within(dialog).getByRole("heading", { name: "Late rent notice" }),
+			await within(dialog).findByRole("heading", { name: "Late rent notice" }),
 		).toBeInTheDocument();
 		const note = await screen.findByLabelText("Note to your tenant (optional)");
 		await waitFor(() => expect(note).toHaveFocus());
@@ -400,6 +410,7 @@ describe("LateNoticeDialog", () => {
 			documentId: DOCUMENT_ID,
 			periodMonth: "2026-12-01",
 			totalOwed: 1050,
+			rentIsLate: true,
 			resend: false,
 		});
 		expect(mocks.upload.mock.invocationCallOrder[0]).toBeLessThan(
@@ -409,6 +420,49 @@ describe("LateNoticeDialog", () => {
 			"Notice emailed to Ada Lane",
 			{ description: "A copy is saved in Documents." },
 		);
+	});
+
+	it("names a notice with no rent late an unpaid balance: title, heading, files, vault title and send", async () => {
+		const user = userEvent.setup();
+		mocks.entries.mockResolvedValue(BALANCE_ENTRIES);
+		renderDialog();
+		await ready();
+		const dialog = screen.getByRole("dialog", {
+			name: "Unpaid balance notice",
+		});
+		expect(
+			within(dialog).getByRole("region", { name: "Notice of Unpaid Balance" }),
+		).toBeInTheDocument();
+		expect(dialog).not.toHaveTextContent(/late rent/i);
+
+		await user.click(screen.getByRole("button", { name: "Download PDF" }));
+		await waitFor(() =>
+			expect(mocks.downloadBlob).toHaveBeenCalledWith(
+				PDF,
+				"unpaid-balance-notice-2026-12.pdf",
+			),
+		);
+		expect(mocks.fetchPdf).toHaveBeenCalledWith(
+			expect.stringContaining("<h1>Notice of Unpaid Balance</h1>"),
+			"unpaid-balance-notice-2026-12.pdf",
+		);
+		await ready();
+
+		await user.click(screen.getByRole("button", { name: "Save and email" }));
+		await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
+		const [input] = mocks.upload.mock.calls[0] ?? [];
+		expect(input).toMatchObject({
+			title: "Unpaid balance notice for December 2026",
+		});
+		expect(input.file.name).toBe("unpaid-balance-notice-2026-12.pdf");
+		expect(mocks.send.mock.calls[0]?.[0]).toEqual({
+			leaseId: LEASE_ID,
+			documentId: DOCUMENT_ID,
+			periodMonth: "2026-12-01",
+			totalOwed: 75,
+			rentIsLate: false,
+			resend: false,
+		});
 	});
 
 	it("never sends when the upload fails, and the save failure goes to the handler", async () => {
@@ -705,6 +759,25 @@ describe("LateNoticeDialog", () => {
 		},
 	);
 
+	it("closes on a deleted lease (lease_not_found) without a second upload", async () => {
+		const user = userEvent.setup();
+		mocks.send.mockRejectedValueOnce(
+			new TenantNoticeError("lease_not_found", 404),
+		);
+		renderDialog();
+		await ready();
+		await user.click(screen.getByRole("button", { name: "Save and email" }));
+
+		await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
+		expect(mocks.toastError).toHaveBeenCalledWith("This lease was deleted", {
+			description: "The notice is saved in Documents. It wasn't emailed.",
+		});
+		expect(mocks.toastError).toHaveBeenCalledTimes(1);
+		expect(mocks.upload).toHaveBeenCalledTimes(1);
+		expect(mocks.send).toHaveBeenCalledTimes(1);
+		expect(mocks.handleMutationError).not.toHaveBeenCalled();
+	});
+
 	it("shows the Upgrade toast on a plan 402 and keeps the saved state", async () => {
 		const user = userEvent.setup();
 		mocks.send.mockRejectedValue(
@@ -727,6 +800,38 @@ describe("LateNoticeDialog", () => {
 		);
 		expect(
 			screen.getByText("Saved to Documents. The email wasn't sent."),
+		).toBeInTheDocument();
+	});
+
+	it("shows the billing toast on a subscription_inactive 402 and keeps the saved state", async () => {
+		const user = userEvent.setup();
+		mocks.send.mockRejectedValue(
+			new PaywallError(
+				"x",
+				"/settings?tab=billing",
+				"tenant_notice",
+				"subscription_inactive",
+			),
+		);
+		renderDialog();
+		await ready();
+		await user.click(screen.getByRole("button", { name: "Save and email" }));
+		await waitFor(() =>
+			expect(mocks.toastError).toHaveBeenCalledWith("Billing needs attention", {
+				description:
+					"Update your billing to email notices to tenants. The notice is saved in Documents, and you can still download it.",
+				action: { label: "Billing Settings", onClick: expect.any(Function) },
+			}),
+		);
+		expect(mocks.toastError).not.toHaveBeenCalledWith(
+			"Upgrade required",
+			expect.anything(),
+		);
+		expect(
+			screen.getByText("Saved to Documents. The email wasn't sent."),
+		).toBeInTheDocument();
+		expect(
+			screen.getByRole("button", { name: "Email saved notice" }),
 		).toBeInTheDocument();
 	});
 
@@ -809,12 +914,12 @@ describe("LateNoticeDialog", () => {
 		).not.toBeInTheDocument();
 	});
 
-	it("shows the ledger load error with Try again, and the footer disabled", async () => {
+	it("shows the load error with Try again, and the footer disabled, when the ledger fails", async () => {
 		const user = userEvent.setup();
 		mocks.entries.mockRejectedValueOnce(new Error("boom"));
 		renderDialog();
 		expect(
-			await screen.findByText("Couldn't load this lease's ledger."),
+			await screen.findByText("Couldn't load this notice's details."),
 		).toBeInTheDocument();
 		expect(screen.getByRole("button", { name: "Download PDF" })).toBeDisabled();
 		expect(screen.getByRole("button", { name: "Save only" })).toBeDisabled();
@@ -825,7 +930,22 @@ describe("LateNoticeDialog", () => {
 		expect(mocks.entries).toHaveBeenCalledTimes(2);
 	});
 
-	it("disables the footer while the ledger loads", async () => {
+	it("shows the same load error when only the owner's profile fails, and Try again refetches it", async () => {
+		const user = userEvent.setup();
+		mocks.profile.isError = true;
+		renderDialog();
+		expect(
+			await screen.findByText("Couldn't load this notice's details."),
+		).toBeInTheDocument();
+		expect(screen.getByRole("button", { name: "Download PDF" })).toBeDisabled();
+
+		await user.click(screen.getByRole("button", { name: "Try again" }));
+		expect(mocks.profile.refetch).toHaveBeenCalledTimes(1);
+		expect(mocks.entries).toHaveBeenCalledTimes(1);
+		expect(mocks.lease).toHaveBeenCalledTimes(1);
+	});
+
+	it("disables the footer while the ledger loads, under the neutral title until the notice's kind is known", async () => {
 		const pendingEntries = deferred<LedgerEntryRow[]>();
 		mocks.entries.mockReturnValue(pendingEntries.promise);
 		renderDialog();
@@ -833,7 +953,13 @@ describe("LateNoticeDialog", () => {
 			await screen.findByRole("button", { name: "Download PDF" }),
 		).toBeDisabled();
 		expect(screen.getByRole("button", { name: "Save only" })).toBeDisabled();
+		expect(
+			screen.getByRole("dialog", { name: "Late notice" }),
+		).toBeInTheDocument();
 		pendingEntries.resolve(ENTRIES);
 		await ready();
+		expect(
+			screen.getByRole("dialog", { name: "Late rent notice" }),
+		).toBeInTheDocument();
 	});
 });

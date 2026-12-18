@@ -14,7 +14,9 @@
  * reads it off disk and pins the layer order (tier, then
  * is_notification_suppressed, then email_suppressions, then
  * notification_settings), that every failed read answers "error" (never
- * "skip", never "send"), and that `shouldEmailOwner` is `=== "send"` over it.
+ * "skip", never "send"), that a failed email_suppressions lookup (a GET whose
+ * URL carries the owner's address) is logged as a fixed Error, never its raw
+ * error, and that `shouldEmailOwner` is `=== "send"` over it.
  * The in-process Deno tests `tests/send-lease-reminders-test.ts` and
  * `tests/send-rent-late-alerts-test.ts` run the whole gate through both drains.
  */
@@ -190,8 +192,71 @@ function layerOrderViolation(source: string): string | null {
 	return null;
 }
 
+/** Each `captureWebhookError(` call's argument list, delimiter-balanced. */
+function captureCalls(source: string): string[] {
+	const calls: string[] = [];
+	const callee = "captureWebhookError(";
+	let at = source.indexOf(callee);
+	while (at !== -1) {
+		const open = at + callee.length - 1;
+		let depth = 0;
+		for (let i = open; i < source.length; i += 1) {
+			if (source[i] === "(") depth += 1;
+			else if (source[i] === ")") {
+				depth -= 1;
+				if (depth === 0) {
+					calls.push(source.slice(open, i + 1));
+					break;
+				}
+			}
+		}
+		at = source.indexOf(callee, open);
+	}
+	return calls;
+}
+
+/** The email_suppressions lookup's fixed Error, as the gate builds it. */
+const BOUNCED_FIXED_ERROR =
+	/new Error\(\s*`email_suppressions lookup failed\$\{bouncedError\.code \? ` \(\$\{bouncedError\.code\}\)` : ""\}`,\s*\)/;
+
+/**
+ * Null when the email_suppressions lookup's error reaches captureWebhookError
+ * only through BOUNCED_FIXED_ERROR (reading its `code` is allowed): the GET's
+ * URL carries the owner's address, and a failed request's error can quote it.
+ */
+function rawBouncedErrorViolation(source: string): string | null {
+	const calls = captureCalls(source);
+	if (!calls.some((call) => BOUNCED_FIXED_ERROR.test(call))) {
+		return "the lookup's failure is not logged as the fixed Error";
+	}
+	if (calls.some((call) => /\bbouncedError\b(?!\.code\b)/.test(call))) {
+		return "the lookup's raw error reaches the log";
+	}
+	return null;
+}
+
 describe("owner-email-gate.ts runs the layers in order and fails closed", () => {
 	const gate = stripComments(readRepoSource("../_shared/owner-email-gate.ts"));
+
+	it("logs a failed email_suppressions lookup as a fixed Error, never the raw error", () => {
+		expect(rawBouncedErrorViolation(gate)).toBeNull();
+	});
+
+	it("catches a planted gate that logs the lookup's raw error", () => {
+		const planted = gate.replace(BOUNCED_FIXED_ERROR, "bouncedError");
+		expect(planted).not.toBe(gate);
+		expect(rawBouncedErrorViolation(planted)).toBe(
+			"the lookup's failure is not logged as the fixed Error",
+		);
+		const alongside = gate.replace(
+			"category,\n\t\t\t},\n\t\t);\n\t\treturn \"error\";",
+			"category,\n\t\t\t\tcause: bouncedError,\n\t\t\t},\n\t\t);\n\t\treturn \"error\";",
+		);
+		expect(alongside).not.toBe(gate);
+		expect(rawBouncedErrorViolation(alongside)).toBe(
+			"the lookup's raw error reaches the log",
+		);
+	});
 
 	it("checks tier, then is_notification_suppressed, then email_suppressions, then settings", () => {
 		expect(layerOrderViolation(gate)).toBeNull();

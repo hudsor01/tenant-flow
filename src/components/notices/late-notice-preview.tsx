@@ -19,7 +19,10 @@ import {
 } from "#components/ui/table";
 import { formatDate } from "#lib/formatters/date";
 import { lateFeeTerms } from "#lib/ledger/late-fee-terms";
-import type { LateNoticeData } from "#lib/notices/late-rent-notice-html";
+import {
+	type LateNoticeData,
+	lateNoticeHeading,
+} from "#lib/notices/late-rent-notice-html";
 import { formatCurrency } from "#lib/utils/currency";
 
 const MONEY_CELL = "text-right tabular-nums whitespace-nowrap";
@@ -40,7 +43,7 @@ export function LateNoticePreview({ data }: { data: LateNoticeData }) {
 			className="grid gap-3 rounded-lg border border-border bg-muted/30 p-4"
 		>
 			<h3 id={headingId} className="text-base font-medium">
-				Notice of Late Rent
+				{lateNoticeHeading(data)}
 			</h3>
 			<dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
 				<dt className="text-muted-foreground">To</dt>

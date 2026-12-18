@@ -1,6 +1,7 @@
 /**
- * Tenant notices (66.5 ROLL-03; D-19, D-20): the record of each late rent
- * notice email, and the call that sends one.
+ * Tenant notices (66.5 ROLL-03; D-19, D-20): the record of each late notice
+ * email (late rent or unpaid balance, both of kind `late_rent`), and the call
+ * that sends one.
  *
  * `tenant_notices` is written only by the send-tenant-notice Edge Function
  * (service role); owners SELECT their own rows. The late-notice dialog reads
@@ -27,6 +28,7 @@ import { PaywallError, paywallReason } from "./report-keys";
 /** The refusal codes send-tenant-notice answers with, plus the limiter's 429. */
 const TENANT_NOTICE_REFUSAL_CODES = [
 	"invalid_request",
+	"lease_not_found",
 	"not_found",
 	"already_sent",
 	"no_tenant_email",
@@ -79,6 +81,11 @@ interface SendTenantNoticeInput {
 	periodMonth: string;
 	/** Dollars, the notice's Total owed (fills the email sentence). */
 	totalOwed: number;
+	/**
+	 * The notice's `rentIsLate`: names the email's subject, title and
+	 * attachment late rent, else an unpaid balance, as the PDF's heading reads.
+	 */
+	rentIsLate: boolean;
 	/** True only after the owner confirmed a second email for the month. */
 	resend: boolean;
 }

@@ -11,14 +11,20 @@
  * equals the rent roll's current-month Total owed less any charge due after
  * today: that charge is in the roll's month figures, but a notice never asks
  * for money that is not yet due.
+ *
+ * `rentIsLate` names the notice (66.5 review cycle 5): the ledger counts a
+ * late fee or an owner-added charge as late too, so the notice can be offered
+ * with no rent late, and it is then an unpaid balance notice.
  */
 
 import { LEDGER_TYPE_LABELS } from "#components/ledger/ledger-table-row";
 import type { LeaseDetailRow } from "#hooks/api/query-keys/lease-keys";
 import type { LedgerEntryRow } from "#hooks/api/query-keys/rent-ledger-keys";
+import { parseLocalYmd } from "#lib/formatters/date";
 import { formatUnitLabel } from "#lib/formatters/unit-label";
 import {
 	CENT_TOLERANCE,
+	isLate,
 	toLedgerScale,
 	voidedEntryIds,
 } from "#lib/ledger/ledger-math";
@@ -76,6 +82,30 @@ function lateNoticeLines(
 		.sort((a, b) => a.dueDate.localeCompare(b.dueDate));
 }
 
+/**
+ * Whether a non-voided rent charge is late on `today` (YYYY-MM-DD, the
+ * owner's day) by the ledger's rule: `isLate` compares its `late_after` (due
+ * date plus the lease's grace period) with today, as the ledger tab's badges
+ * do. Such a charge is always one of the notice's lines: it is unpaid, and
+ * its due date is on or before its `late_after`, so before today. A today
+ * that does not parse finds no rent late.
+ */
+function rentChargeIsLate(
+	entries: readonly LedgerEntryRow[],
+	today: string,
+): boolean {
+	const day = parseLocalYmd(today);
+	if (!day) return false;
+	const voided = voidedEntryIds(entries);
+	return entries.some(
+		(entry) =>
+			entry.kind === "charge" &&
+			entry.type === "rent" &&
+			!voided.has(entry.id) &&
+			isLate(entry.amount - entry.receiptsSum, entry.lateAfter, day),
+	);
+}
+
 export function buildLateNoticeData({
 	lease,
 	entries,
@@ -101,6 +131,7 @@ export function buildLateNoticeData({
 		ownerEmail: profile.email,
 		lines,
 		totalOwed: toLedgerScale(lines.reduce((sum, line) => sum + line.unpaid, 0)),
+		rentIsLate: rentChargeIsLate(entries, today),
 		lateFee:
 			typeof lateFeeAmount === "number" && lateFeeAmount > 0
 				? { amount: lateFeeAmount, graceDays: lease.grace_period_days ?? 0 }

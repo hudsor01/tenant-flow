@@ -18,15 +18,22 @@ export interface SendEmailParams {
 	replyTo?: string;
 	/** Base64-encoded file attachments (e.g. a signed lease PDF). */
 	attachments?: Array<{ filename: string; content: string }>;
+	/**
+	 * The longest this send waits for Resend's answer before it is abandoned
+	 * as no answer (retryable). Only the late-rent drain sets it, to fit its
+	 * wall clock; other callers wait for Resend's answer.
+	 */
+	timeoutMs?: number;
 }
 
 /**
  * `retryable` is true when the same send may succeed later: Resend's rate
  * limit (429), a key or domain it does not accept yet (401, 403: account
  * setup, not this message), a concurrent request with the same idempotency
- * key (409), a Resend server error (5xx), or a request that got no answer
- * within RESEND_TIMEOUT_MS. Any other 4xx is about the message itself, and a
- * missing API key is a deploy error: neither is retryable.
+ * key (409), a Resend server error (5xx), or a request that got no answer (it
+ * failed in transit, or the caller's timeoutMs passed). Any other 4xx is about
+ * the message itself, and a missing API key is a deploy error: neither is
+ * retryable.
  *
  * A 2xx whose body cannot be read is still a send Resend accepted: success,
  * with an empty id, never a failure that would send it again.
@@ -36,9 +43,6 @@ export type SendEmailResult =
 	| { success: false; error: string; retryable: boolean };
 
 const RESEND_API_URL = "https://api.resend.com/emails";
-
-/** The longest a send may wait for Resend's answer. */
-const RESEND_TIMEOUT_MS = 15_000;
 
 /** Statuses whose same send may succeed later (see SendEmailResult). */
 const RETRYABLE_STATUSES: ReadonlySet<number> = new Set([401, 403, 409, 429]);
@@ -156,7 +160,10 @@ export async function sendEmail(
 			method: "POST",
 			headers,
 			body: JSON.stringify(body),
-			signal: AbortSignal.timeout(RESEND_TIMEOUT_MS),
+			signal:
+				params.timeoutMs === undefined
+					? undefined
+					: AbortSignal.timeout(params.timeoutMs),
 		});
 
 		if (!res.ok) {

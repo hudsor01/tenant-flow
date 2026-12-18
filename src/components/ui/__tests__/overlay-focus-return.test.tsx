@@ -328,7 +328,12 @@ describe("overlay focus return (C-01)", () => {
 			expect(screen.getByRole("button", { name: "Next field" })).toHaveFocus();
 
 			await user.keyboard("{Escape}");
-			await waitFor(() => expect(screen.queryByRole(kind)).toBeNull());
+			// A sheet is Radix Dialog content: its role is dialog.
+			await waitFor(() =>
+				expect(
+					screen.queryByRole(kind === "sheet" ? "dialog" : kind),
+				).toBeNull(),
+			);
 			await waitFor(() => expect(document.activeElement).toBe(opener));
 		},
 	);

@@ -1,9 +1,10 @@
 /**
- * The late rent notice document (66.5 D-15, D-16, D-27, D-31; UI-SPEC S7):
- * one LateNoticeData object in, the HTML generate-pdf renders out. It is a
+ * The late notice document (66.5 D-15, D-16, D-27, D-31; UI-SPEC S7): one
+ * LateNoticeData object in, the HTML generate-pdf renders out. It is a
  * courtesy reminder from the owner, so the output must carry no legal-demand
  * wording, no payment link and no TenantFlow payment claim, and every value
- * the owner or the tenant record supplies must reach the HTML escaped.
+ * the owner or the tenant record supplies must reach the HTML escaped. It is
+ * headed late rent only when a rent line on it is late (66.5 review cycle 5).
  */
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
@@ -12,6 +13,7 @@ import { lateFeeTerms } from "#lib/ledger/late-fee-terms";
 import {
 	buildLateNoticeHtml,
 	type LateNoticeData,
+	lateNoticeHeading,
 } from "#lib/notices/late-rent-notice-html";
 import { formatCurrency } from "#lib/utils/currency";
 
@@ -37,6 +39,7 @@ const BASE: LateNoticeData = {
 		},
 	],
 	totalOwed: 1480.25,
+	rentIsLate: true,
 	lateFee: { amount: 75, graceDays: 5 },
 	note: "",
 };
@@ -90,6 +93,7 @@ const FIXTURES = {
 		totalOwed: 1430.25,
 	},
 	note: { ...BASE, note: "Please call me this week.\nThanks." },
+	unpaidBalance: { ...BASE, rentIsLate: false },
 } satisfies Record<string, LateNoticeData>;
 
 describe("buildLateNoticeHtml", () => {
@@ -122,6 +126,23 @@ describe("buildLateNoticeHtml", () => {
 			from = at + fragment.length;
 		}
 		expect(html.startsWith("<!DOCTYPE html>")).toBe(true);
+	});
+
+	it("heads the notice late rent only when a rent line is late, else an unpaid balance", () => {
+		const late = buildLateNoticeHtml(BASE);
+		expect(late).toContain("<title>Notice of Late Rent</title>");
+		expect(late).toContain("<h1>Notice of Late Rent</h1>");
+		expect(late).not.toContain("Unpaid Balance");
+
+		const balance = buildLateNoticeHtml(FIXTURES.unpaidBalance);
+		expect(balance).toContain("<title>Notice of Unpaid Balance</title>");
+		expect(balance).toContain("<h1>Notice of Unpaid Balance</h1>");
+		expect(balance).not.toContain("Late Rent");
+
+		expect(lateNoticeHeading(BASE)).toBe("Notice of Late Rent");
+		expect(lateNoticeHeading(FIXTURES.unpaidBalance)).toBe(
+			"Notice of Unpaid Balance",
+		);
 	});
 
 	it("renders one table row per line with its formatted figures", () => {

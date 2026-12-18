@@ -2,12 +2,12 @@
  * @vitest-environment jsdom
  * 66.5 D-10a, UI-15: the lease detail tabs live in `?tab=`.
  *
- * The rent roll's Start tracking link, the rent_late notification's action
- * URL and the late rent notice flow all open `/leases/{id}?tab=ledger`, so the
- * page selects the tab the URL names (an unknown one reads as Details), a
- * click writes the tab back, and a page opened on a non-default tab scrolls
- * the tab list into view once, instantly, so the ledger is not below the fold
- * at 320px. A click never scrolls.
+ * The rent roll's unit and Start tracking links, the rent_late notification's
+ * action URL and the late-rent alert email's Open the ledger button all open
+ * `/leases/{id}?tab=ledger`, so the page selects the tab the URL names (an
+ * unknown one reads as Details), a click writes the tab back, and a page
+ * opened on a non-default tab scrolls the tab list into view once, instantly,
+ * so the ledger is not below the fold at 320px. A click never scrolls.
  *
  * nuqs is replaced by an in-memory URL so a write re-renders the page with
  * the new value, as the real adapter does.

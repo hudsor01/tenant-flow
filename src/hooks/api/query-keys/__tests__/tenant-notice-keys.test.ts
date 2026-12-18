@@ -3,10 +3,11 @@
  * latest-sent leaf the late-notice dialog reads, and the send-tenant-notice
  * call with its refusal mapping (66.5-12's response contract).
  *
- * Load-bearing: a 402 becomes a PaywallError (feature tenant_notice) carrying
- * the gate's reason, each fixed refusal code keeps its code, an unknown code
- * maps to null, 409 carries the `emailedAt` the resend confirm names, and no
- * error's message is the server's text.
+ * Load-bearing: the posted body is the input as given (the notice's
+ * rentIsLate included, which names the email), a 402 becomes a PaywallError
+ * (feature tenant_notice) carrying the gate's reason, each fixed refusal code
+ * keeps its code, an unknown code maps to null, 409 carries the `emailedAt`
+ * the resend confirm names, and no error's message is the server's text.
  */
 
 import { QueryClient } from "@tanstack/react-query";
@@ -53,6 +54,7 @@ const PAYLOAD = {
 	documentId: DOCUMENT,
 	periodMonth: PERIOD,
 	totalOwed: 1540,
+	rentIsLate: false,
 	resend: false,
 };
 
@@ -276,6 +278,7 @@ describe("tenantNoticeMutations.send", () => {
 	it.each([
 		["no_tenant_email", 422],
 		["email_suppressed", 422],
+		["lease_not_found", 404],
 		["not_found", 404],
 		["invalid_request", 400],
 		["invalid_document", 422],

@@ -16,7 +16,9 @@
 // ordered suppression stack (tier -> is_notification_suppressed -> email_suppressions
 // -> notification_settings, shared with the late-rent drain in
 // _shared/owner-email-gate.ts). Sends carry Resend Idempotency-Key = lease_reminders.id
-// and stamp delivery_status so a re-drain never re-sends (REMIND-01..03, REMIND-05).
+// and stamp delivery_status, so a stamped row is never re-sent; a row whose stamp
+// never lands stays 'claimed' and the next daily run can send it again, as 4c
+// below explains (REMIND-01..03, REMIND-05).
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getJsonHeaders, handleCorsOptions } from "../_shared/cors.ts";
@@ -73,9 +75,10 @@ export interface DrainDeps {
 const STAMP_ATTEMPTS = 3;
 
 /**
- * Stamp the outcome of a send Resend has answered. A failed write is tried
- * again, up to STAMP_ATTEMPTS in all: a row left 'claimed' after Resend
- * accepted it is re-sent by the next daily run, past the idempotency window.
+ * Stamp the outcome sendEmail returned ('failed' includes a request that got
+ * no answer, which Resend may have accepted). A failed write is tried again,
+ * up to STAMP_ATTEMPTS in all: a row left 'claimed' after Resend accepted it
+ * is re-sent by the next daily run, past the idempotency window.
  */
 async function stampAfterSend(
 	supabase: SupabaseClient,

@@ -17,9 +17,11 @@
  *
  * W3 (no drift): the aggregate figures in the balance strip come from the SQL
  * summary RPC. The per-row running balance and paid/partial/unpaid/late badges
- * are derived on the client by `ledger-math`, which mirrors the same 5-day
- * grace and signed-balance rules the RPC uses, because the table is interactive
- * and cannot round-trip the database per row.
+ * are derived on the client by `ledger-math`, which compares each charge's
+ * `late_after` from `get_lease_ledger` (its due date plus the lease's grace
+ * period, the late rule the summary RPC applies) with the owner's today and
+ * keeps the RPC's signed-balance rule, because the table is interactive and
+ * cannot round-trip the database per row.
  *
  * MONEY (D-00): dollars end to end, rendered through `formatCurrency`. There is
  * no cents representation in this subsystem, so any scaling here would be the

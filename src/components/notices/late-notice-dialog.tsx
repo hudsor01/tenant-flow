@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * The late rent notice dialog (66.5 ROLL-03; D-15..D-20, D-26, D-27, D-31;
+ * The late notice dialog (66.5 ROLL-03; D-15..D-20, D-26, D-27, D-31;
  * UI-SPEC S6). One dialog previews the notice and downloads it, saves it to
  * the lease's documents, or saves and emails it to the tenant.
  *
@@ -9,7 +9,10 @@
  * (UI-18). One `LateNoticeData` feeds the preview and `buildLateNoticeHtml`
  * (UI-17); generate-pdf (Mode 2) renders the HTML on every plan (D-26). The
  * email is the paid part, and the plan check stays on the server: a 402 is
- * the paywall toast (UI-22).
+ * the paywall toast (UI-22). The notice's `rentIsLate` (a rent line on it is
+ * late) names it late rent, else an unpaid balance (66.5 review cycle 5): the
+ * dialog's title, the preview's and the PDF's heading, the vault title, the
+ * file name, and, sent with the email, its subject and attachment.
  *
  * While any action runs, every footer action is aria-disabled and a second
  * click does nothing (a ref guards the same tick): two concurrent sends would
@@ -20,8 +23,11 @@
  * UI-21, and must never land on another dialog opened meanwhile. If the save
  * succeeds and the email fails, the dialog stays open and the primary emails
  * the saved document, never a second upload (UI-21); the note and preview
- * then show that saved notice, which is what the email attaches. No toast
- * shows a raw error message (T-66.5-81).
+ * then show that saved notice, which is what the email attaches. The
+ * exceptions: invalid_document or the document's not_found means the saved
+ * file cannot be attached, so the dialog drops it and the primary saves a new
+ * copy; lease_not_found means the lease was deleted, so the dialog closes. No
+ * toast shows a raw error message (T-66.5-81).
  */
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -118,6 +124,23 @@ interface ResendConfirm {
 
 const NOTE_MAX_LENGTH = 1000;
 
+/**
+ * The notice's name by its kind: the dialog's title, and its vault title
+ * before " for {Month YYYY}" (UI-26).
+ */
+function noticeName(notice: Pick<LateNoticeData, "rentIsLate">): string {
+	return notice.rentIsLate ? "Late rent notice" : "Unpaid balance notice";
+}
+
+/** The notice's PDF file name for the owner's month (`YYYY-MM`). */
+function noticeFilename(
+	notice: Pick<LateNoticeData, "rentIsLate">,
+	month: string,
+): string {
+	const base = notice.rentIsLate ? "late-rent-notice" : "unpaid-balance-notice";
+	return `${base}-${month}.pdf`;
+}
+
 /** A timestamptz as the owner's local day, for "emailed on {date}". */
 function emailedOn(emailedAt: string): string {
 	const instant = new Date(emailedAt);
@@ -186,7 +209,7 @@ function LateNoticeDialogContent({
 		parseLocalYmd(periodMonth) ?? new Date(),
 		"MMMM yyyy",
 	);
-	const filename = `late-rent-notice-${today.slice(0, 7)}.pdf`;
+	const month = today.slice(0, 7);
 	const noteId = useId();
 
 	const leaseQuery = useQuery(leaseQueries.detail(leaseId));
@@ -220,9 +243,11 @@ function LateNoticeDialogContent({
 	const loadFailed =
 		leaseQuery.isError || entriesQuery.isError || profileQuery.isError;
 
-	// Once a notice is saved and its email failed, the dialog shows that saved
-	// notice: the primary emails it as saved, so the preview, the note and a
-	// download must match it, not a re-render of the live ledger.
+	// Once a notice is saved and its email failed (other than invalid_document
+	// or the document's not_found, which drop it, and lease_not_found, which
+	// closes the dialog), the dialog shows that saved notice: the primary
+	// emails it as saved, so the preview, the note and a download must match
+	// it, not a re-render of the live ledger.
 	const data: LateNoticeData | null =
 		saved?.notice ??
 		(lease && entries && profile
@@ -234,6 +259,9 @@ function LateNoticeDialogContent({
 	const tenantEmail = lease?.tenant?.email?.trim() || null;
 	const ready = data !== null && !nothingOwed && !loadFailed;
 	const busy = pending !== null;
+	// Until the notice's data is in (loading, or a load error) its kind is not
+	// known, so the title is the neutral "Late notice" its trigger names.
+	const title = data ? noticeName(data) : "Late notice";
 
 	const descriptionNames = data
 		? [data.tenantName, lease?.unit?.property?.name, data.unitLabel]
@@ -268,7 +296,10 @@ function LateNoticeDialogContent({
 
 	const renderPdf = async (notice: LateNoticeData): Promise<Blob | null> => {
 		try {
-			return await fetchPdfFromHtml(buildLateNoticeHtml(notice), filename);
+			return await fetchPdfFromHtml(
+				buildLateNoticeHtml(notice),
+				noticeFilename(notice, month),
+			);
 		} catch (error) {
 			toast.error("Couldn't create the notice", {
 				description: userFacingErrorMessage(error, "Please try again."),
@@ -300,10 +331,12 @@ function LateNoticeDialogContent({
 			const saved = await uploadMutation.mutateAsync({
 				entityType: "lease",
 				entityId: leaseId,
-				file: new File([blob], filename, { type: "application/pdf" }),
+				file: new File([blob], noticeFilename(notice, month), {
+					type: "application/pdf",
+				}),
 				mimeType: "application/pdf",
 				category: "other",
-				title: `Late rent notice for ${monthLabel}`,
+				title: `${noticeName(notice)} for ${monthLabel}`,
 			});
 			invalidateDocuments();
 			return saved.id;
@@ -366,14 +399,24 @@ function LateNoticeDialogContent({
 					return;
 				case "invalid_document":
 				case "not_found":
-					// The saved file cannot be attached (not a PDF, too large, or
-					// gone): resending it would fail the same way, so the primary
-					// saves a fresh copy instead.
+					// The saved document cannot be attached (not a PDF, over 2 MB,
+					// or no longer in Documents): resending it would fail the same
+					// way, so the primary saves a fresh copy instead.
 					setSaved(null);
 					toast.error("Couldn't attach the saved notice", {
 						description:
 							"Save and email again to make a new copy, or download the notice.",
 					});
+					return;
+				case "lease_not_found":
+					// The lease was deleted: every send for it would answer the
+					// same, so the dialog closes rather than offer one. The saved
+					// notice stays in Documents, which lists a deleted lease's
+					// documents too.
+					toast.error("This lease was deleted", {
+						description: "The notice is saved in Documents. It wasn't emailed.",
+					});
+					onOpenChange(false);
 					return;
 				default:
 					break;
@@ -393,10 +436,13 @@ function LateNoticeDialogContent({
 				documentId,
 				periodMonth,
 				totalOwed: notice.totalOwed,
+				rentIsLate: notice.rentIsLate,
 				resend,
 			});
 		} catch (error) {
-			// The document is saved: the primary now emails it (UI-21).
+			// The document is saved: the primary now emails it (UI-21), unless
+			// showSendError drops it (invalid_document, the document's
+			// not_found) or closes the dialog (lease_not_found).
 			const savedNotice = { documentId, notice };
 			setSaved(savedNotice);
 			showSendError(error, savedNotice);
@@ -428,7 +474,7 @@ function LateNoticeDialogContent({
 		void run("download", async () => {
 			const blob = await renderPdf(notice);
 			if (!blob) return;
-			downloadBlob(blob, filename);
+			downloadBlob(blob, noticeFilename(notice, month));
 			toast.success("Notice downloaded");
 		});
 	};
@@ -468,7 +514,7 @@ function LateNoticeDialogContent({
 	return (
 		<>
 			<DialogHeader>
-				<DialogTitle>Late rent notice</DialogTitle>
+				<DialogTitle>{title}</DialogTitle>
 				<DialogDescription className="mb-0">{description}</DialogDescription>
 			</DialogHeader>
 			{/* space-y-4 (DialogBody's): the only <p> with mb-0 is always the
@@ -496,9 +542,10 @@ function LateNoticeDialogContent({
 							<AlertTriangle aria-hidden="true" />
 						</EmptyMedia>
 						<EmptyHeader>
-							{/* Never a raw PostgREST string: handlePostgrestError
-							    logged it. */}
-							<EmptyTitle>Couldn't load this lease's ledger.</EmptyTitle>
+							{/* Never a raw PostgREST string: the title is fixed copy,
+							    whichever query failed (the lease, its ledger or the
+							    owner's profile). */}
+							<EmptyTitle>Couldn't load this notice's details.</EmptyTitle>
 						</EmptyHeader>
 						<EmptyContent>
 							<Button type="button" variant="outline" size="sm" onClick={retry}>

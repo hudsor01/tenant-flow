@@ -1,34 +1,43 @@
 // Supabase Edge Function: send-tenant-notice
 //
-// Emails a saved late-rent notice PDF to the lease's primary tenant (ROLL-03,
-// D-19, D-20, D-26, UI-SPEC S8). Generating, saving and downloading the notice
+// Emails a saved late notice PDF (late rent, or an unpaid balance) to the
+// lease's primary tenant (ROLL-03, D-19, D-20, D-26, D-33, UI-SPEC S8). Generating, saving and downloading the notice
 // are free and happen in the browser; the TenantFlow-sent email is the paid
-// part, like every other TenantFlow email.
+// part, like every other TenantFlow email. The body's rentIsLate, the flag the
+// browser titled the PDF by, names the email: "Late rent notice" when a rent
+// line on the notice is late, "Unpaid balance notice" when none is, in the
+// subject, the layout title and the attachment name.
 //
 // Owner-authenticated (verify_jwt=false): validateBearerAuth resolves the
 // caller from the Bearer token, and the owner id comes only from that user,
 // never from the body. The service-role client bypasses RLS, so every read is
-// scoped here: the lease must be the caller's, and the vault document must be
-// the caller's, filed against that lease (entity lease/<leaseId>), a PDF of at
-// most 2 MB stored inside lease/<leaseId>/. A miss on either is one 404 that
-// never says which.
+// scoped here: the lease must be the caller's and not deleted, and the vault
+// document must be the caller's, filed against that lease (entity
+// lease/<leaseId>), a PDF of at most 2 MB stored inside lease/<leaseId>/. A
+// lease miss is 404 lease_not_found and a document miss is 404 not_found; in
+// each, another owner's row and a missing one look the same.
 //
-// Refusals, in order: 400 for a malformed body; 404 lease or document; 402 for
-// a plan without the feature (checkTierEntitlement, feature tenant_notice);
-// 422 no_tenant_email; 422 email_suppressed (both suppression layers; a lookup
-// error refuses with the generic 500); 409 already_sent when this lease and
-// month were already emailed and the owner did not ask to resend; 422
-// invalid_document when the stored file is not a PDF of at most 2 MB; 429 past
-// 20 send attempts per owner per day (the shared limiter fails closed). The
-// limiter runs after every refusal, so a refused request never uses up a
-// send; an attempt that passes it and then fails to send (the record, Resend)
-// does.
+// Refusals, in order: 400 for a malformed body; 404 lease_not_found, then 404
+// not_found for the document; 402 for a plan without the feature
+// (checkTierEntitlement, feature tenant_notice); 422 no_tenant_email; 422
+// email_suppressed (both suppression layers; a lookup error refuses with the
+// generic 500); 409 already_sent when this lease and month were already
+// emailed and the owner did not ask to resend; 422 invalid_document when the
+// stored file is not a PDF of at most 2 MB; 429 past 20 send attempts per
+// owner per day (the shared limiter fails closed). The limiter runs after
+// every refusal, so a refused request never uses up a send; an attempt that
+// passes it and then fails to send (the record, Resend) does.
 //
-// Each attempt is recorded in tenant_notices: pending, then sent (emailed_at,
+// Each attempt is recorded in tenant_notices, kind 'late_rent' under either
+// name (the already-sent check reads it): pending, then sent (emailed_at,
 // resend_message_id) or failed. The email goes from TenantFlow's noreply
 // address with Reply-To set to the owner, carries Resend Idempotency-Key
-// tenant-notice-<notice id>, and has no link or button. Clients see fixed codes
-// or the generic error only; logs and Sentry carry ids only.
+// tenant-notice-<notice id>, and has no button and no link to a TenantFlow
+// page (the shared layout's support mailto aside, as UI-SPEC S8 allows).
+// Clients see fixed codes or the generic error only; logs and Sentry carry
+// ids only: a request whose URL carries the tenant's address or a stored file
+// name logs a fixed Error when it fails, never its raw error, which can quote
+// that URL.
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { validateBearerAuth } from "../_shared/auth.ts";
@@ -72,6 +81,7 @@ const CONTROL_CHARS_RE = /[\u0000-\u001f\u007f-\u009f]+/g;
 
 type NoticeCode =
 	| "invalid_request"
+	| "lease_not_found"
 	| "not_found"
 	| "already_sent"
 	| "no_tenant_email"
@@ -84,6 +94,8 @@ interface NoticeRequest {
 	documentId: string;
 	periodMonth: string;
 	totalOwed: number;
+	/** A rent line on the notice is late; it names the email (see the header). */
+	rentIsLate: boolean;
 	resend: boolean;
 }
 
@@ -145,19 +157,21 @@ function isMoney(value: unknown): value is number {
 /** The validated body, or null. Ids come back lower-case, as Postgres prints a uuid. */
 function parseNoticeRequest(body: unknown): NoticeRequest | null {
 	if (!isRecord(body)) return null;
-	const { leaseId, documentId, periodMonth, totalOwed, resend } = body;
+	const { leaseId, documentId, periodMonth, totalOwed, rentIsLate, resend } = body;
 	if (typeof leaseId !== "string" || !UUID_RE.test(leaseId)) return null;
 	if (typeof documentId !== "string" || !UUID_RE.test(documentId)) return null;
 	if (typeof periodMonth !== "string" || !PERIOD_MONTH_RE.test(periodMonth)) {
 		return null;
 	}
 	if (!isMoney(totalOwed)) return null;
+	if (typeof rentIsLate !== "boolean") return null;
 	if (resend !== undefined && typeof resend !== "boolean") return null;
 	return {
 		leaseId: leaseId.toLowerCase(),
 		documentId: documentId.toLowerCase(),
 		periodMonth,
 		totalOwed,
+		rentIsLate,
 		resend: resend === true,
 	};
 }
@@ -280,6 +294,8 @@ export function buildTenantNoticeEmail(params: {
 	ownerName: string;
 	total: string;
 	place: string;
+	/** "Late rent notice" or "Unpaid balance notice": the layout's title. */
+	title: string;
 }): string {
 	const greeting = params.tenantName ? `Hello ${params.tenantName},` : "Hello,";
 	const summary = `${params.ownerName} sent you the attached notice about a balance of ${params.total} owed under your lease at ${params.place}.`;
@@ -304,7 +320,7 @@ export function buildTenantNoticeEmail(params: {
 	].join("\n");
 	return wrapEmailLayout(body, {
 		preheader: summary,
-		title: "Late rent notice",
+		title: params.title,
 	});
 }
 
@@ -375,16 +391,18 @@ export async function handleRequest(
 		}
 		const { user } = auth;
 
-		// 2. The body. totalOwed only fills the email sentence: the owner wrote
-		//    the PDF that carries the same figure, so it is trusted at the
-		//    owner's own level.
+		// 2. The body. totalOwed only fills the email sentence and rentIsLate
+		//    only names the email: the owner's browser wrote the PDF that
+		//    carries the same figure and heading, so both are trusted at the
+		//    owner's own level (an owner can only mislabel their own notice).
 		const raw: unknown = await req.json().catch(() => null);
 		const input = parseNoticeRequest(raw);
 		if (!input) return codeResponse(req, 400, "invalid_request");
 
-		// 3. Ownership of the lease, then of the document filed against it.
+		// 3. Ownership of the lease (404 lease_not_found), then of the
+		//    document filed against it (404 not_found).
 		const lease = await loadOwnedLease(supabase, input.leaseId, user.id);
-		if (!lease) return codeResponse(req, 404, "not_found");
+		if (!lease) return codeResponse(req, 404, "lease_not_found");
 		const doc = await loadNoticeDocument(
 			supabase,
 			input.documentId,
@@ -436,10 +454,19 @@ export async function handleRequest(
 			.eq("email", lookupEmail)
 			.maybeSingle();
 		if (bouncedError) {
-			return errorResponse(req, 500, bouncedError, {
-				action: "send-tenant-notice-email-suppressions",
-				lease_id: lease.id,
-			});
+			// This GET's URL carries the tenant's address, and a failed
+			// request's error can quote that URL: the log gets a fixed Error.
+			return errorResponse(
+				req,
+				500,
+				new Error(
+					`email_suppressions lookup failed${bouncedError.code ? ` (${bouncedError.code})` : ""}`,
+				),
+				{
+					action: "send-tenant-notice-email-suppressions",
+					lease_id: lease.id,
+				},
+			);
 		}
 		if (bounced) return codeResponse(req, 422, "email_suppressed");
 
@@ -474,12 +501,16 @@ export async function handleRequest(
 			.from(DOCUMENT_BUCKET)
 			.download(doc.filePath);
 		if (downloadError || !blob) {
-			return errorResponse(
-				req,
-				500,
-				downloadError ?? new Error("notice download returned no data"),
-				{ action: "send-tenant-notice-download", lease_id: lease.id },
-			);
+			// The download URL carries the stored file's name, which the owner
+			// chose and which can hold a person's name, and a failed request's
+			// error can quote that URL: the log gets a fixed Error.
+			const failure = downloadError
+				? `notice download failed${downloadError.status ? ` (${downloadError.status})` : ""}`
+				: "notice download returned no data";
+			return errorResponse(req, 500, new Error(failure), {
+				action: "send-tenant-notice-download",
+				lease_id: lease.id,
+			});
 		}
 		const bytes = new Uint8Array(await blob.arrayBuffer());
 		const magic = new TextDecoder().decode(bytes.subarray(0, 5));
@@ -524,6 +555,9 @@ export async function handleRequest(
 
 		// 11. Send. The owner's name is folded to one line before it reaches the
 		//     subject; Resend takes the headers as JSON fields, not raw text.
+		//     rentIsLate names the subject, the layout title and the attachment.
+		const noticeTitle = input.rentIsLate ? "Late rent notice" : "Unpaid balance notice";
+		const fileBase = input.rentIsLate ? "late-rent-notice" : "unpaid-balance-notice";
 		const ownerName = plainName(lease.ownerName ?? "") || ownerEmail;
 		const tenantName = lease.tenantFirstName ?? lease.tenantFullName;
 		const unitLabel = formatUnitName(lease.unitNumber);
@@ -531,16 +565,17 @@ export async function handleRequest(
 		const result = await sendEmail({
 			to: [tenantEmail],
 			replyTo: ownerEmail,
-			subject: `Late rent notice from ${ownerName}`,
+			subject: `${noticeTitle} from ${ownerName}`,
 			html: buildTenantNoticeEmail({
 				tenantName: tenantName ? plainName(tenantName) : null,
 				ownerName,
 				total: formatReportCell(input.totalOwed, "money"),
 				place: placeName ? `${placeName}, ${unitLabel}` : unitLabel,
+				title: noticeTitle,
 			}),
 			attachments: [
 				{
-					filename: `late-rent-notice-${periodLabel(input.periodMonth)}.pdf`,
+					filename: `${fileBase}-${periodLabel(input.periodMonth)}.pdf`,
 					content: uint8ToBase64(bytes),
 				},
 			],

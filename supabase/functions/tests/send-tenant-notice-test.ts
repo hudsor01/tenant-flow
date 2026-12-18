@@ -8,16 +8,21 @@
 //   - missing or rejected Bearer -> 401, nothing read
 //   - the limiter: 20 send attempts per owner per day, counted after every
 //     refusal (a refused request costs nothing), the 21st 429; a limiter error 429
-//   - a malformed body -> 400 invalid_request
-//   - another owner's lease, a deleted lease -> 404 and no document read
+//   - a malformed body (rentIsLate missing or not a boolean included) -> 400
+//     invalid_request
+//   - another owner's lease, a missing or deleted lease -> 404 lease_not_found and no
+//     document read
 //   - a document on another lease, of another owner, not a PDF, over 2 MB, of
-//     unknown size or stored outside the lease folder -> 404, no download
+//     unknown size or stored outside the lease folder -> 404 not_found, no download
 //   - Starter, or Growth past due -> 402 + upgrade_url, gate_events row, no send
 //   - no tenant, no address, a multi-line address -> 422 no_tenant_email
 //   - suppressed on either layer -> 422 email_suppressed; a lookup error -> 500
-//   - a month already emailed -> 409 already_sent unless resend is true
+//   - a month already emailed -> 409 already_sent, no limiter count, unless resend is true
 //   - a downloaded object that is not a PDF or is too large -> 422 invalid_document
-//   - success -> one send (Reply-To, attachment, idempotency key), row sent
+//   - success -> one send (Reply-To, attachment, idempotency key, no abort signal: it
+//     waits for Resend's answer), row sent
+//   - rentIsLate false -> the "Unpaid balance notice" subject, layout title and
+//     attachment name; the record's kind stays late_rent
 //   - Resend failure -> 502 email_failed, row failed
 //   - S8 copy, escaping, a subject without CR/LF, the local unit-label rule
 //
@@ -324,6 +329,8 @@ function makeClient(scenario: Scenario): {
 interface SentEmail {
 	body: Row;
 	headers: Headers;
+	/** The request's abort signal, or null when it had none. */
+	signal: AbortSignal | null;
 }
 
 interface Stub {
@@ -380,7 +387,11 @@ function withFetchStub(
 					{ status: 200, headers: { "Content-Type": "application/json" } },
 				);
 			}
-			stub.emails.push({ body, headers: new Headers(init?.headers) });
+			stub.emails.push({
+				body,
+				headers: new Headers(init?.headers),
+				signal: init?.signal ?? null,
+			});
 			return new Response(JSON.stringify({ id: "resend-1" }), {
 				status: opts.resendOk === false ? 500 : 200,
 			});
@@ -399,8 +410,14 @@ function validBody(overrides: Row = {}): Row {
 		documentId: DOC_ID,
 		periodMonth: PERIOD,
 		totalOwed: 1234.5,
+		rentIsLate: true,
 		...overrides,
 	};
+}
+
+/** `row` without `key`. */
+function without(row: Row, key: string): Row {
+	return Object.fromEntries(Object.entries(row).filter(([k]) => k !== key));
 }
 
 function makeReq(body: unknown, auth: string | null = "Bearer owner-jwt"): Request {
@@ -538,6 +555,10 @@ Deno.test(
 			validBody({ totalOwed: 100_000_000 }),
 			validBody({ totalOwed: null }),
 			validBody({ resend: "yes" }),
+			without(validBody(), "rentIsLate"),
+			validBody({ rentIsLate: "true" }),
+			validBody({ rentIsLate: 1 }),
+			validBody({ rentIsLate: null }),
 		];
 		for (const body of bad) {
 			const { res, json, calls } = await run(baseScenario(), body);
@@ -567,13 +588,13 @@ Deno.test(
 // -----------------------------------------------------------------------------
 
 Deno.test(
-	"another owner's lease -> 404 not_found, no document read, no send",
+	"another owner's lease -> 404 lease_not_found, no document read, no send",
 	withFetchStub({}, async (stub) => {
 		const { res, json, calls } = await run(
 			baseScenario({ leases: [leaseRow({ owner_user_id: OTHER_OWNER_ID })] }),
 		);
 		assertEquals(res.status, 404);
-		assertEquals(json, { error: "An error occurred", code: "not_found" });
+		assertEquals(json, { error: "An error occurred", code: "lease_not_found" });
 		assert(!readTables(calls).includes("documents"));
 		assertEquals(calls.downloads.length, 0);
 		assertEquals(stub.emails.length, 0);
@@ -581,11 +602,12 @@ Deno.test(
 );
 
 Deno.test(
-	"a missing or deleted lease -> 404 not_found, no document read",
+	"a missing or deleted lease -> 404 lease_not_found, no document read",
 	withFetchStub({}, async (stub) => {
 		for (const leases of [[], [leaseRow({ lease_status: "inactive" })]]) {
-			const { res, calls } = await run(baseScenario({ leases }));
+			const { res, json, calls } = await run(baseScenario({ leases }));
 			assertEquals(res.status, 404);
+			assertEquals(json, { error: "An error occurred", code: "lease_not_found" });
 			assert(!readTables(calls).includes("documents"));
 		}
 		assertEquals(stub.emails.length, 0);
@@ -797,6 +819,7 @@ Deno.test(
 			emailedAt: "2026-03-08T15:00:00.000Z",
 		});
 		assertEquals(noticeInserts(calls).length, 0);
+		assertEquals(stub.limiterCalls.length, 0);
 		assertEquals(stub.emails.length, 0);
 	}),
 );
@@ -921,6 +944,9 @@ Deno.test(
 			{ name: "type", value: "tenant_notice_late_rent" },
 		]);
 		assertEquals(email?.headers.get("Idempotency-Key"), `tenant-notice-${NOTICE_ID}`);
+		// No send timeout: the request waits for Resend's answer.
+		assertEquals(email?.signal, null);
+		assertStringIncludes(emailHtml(stub), "<title>Late rent notice</title>");
 		const attachments = email?.body.attachments;
 		assert(Array.isArray(attachments));
 		assertEquals(attachments.length, 1);
@@ -953,6 +979,27 @@ Deno.test(
 );
 
 Deno.test(
+	"rentIsLate false -> the Unpaid balance notice subject, layout title and attachment; kind stays late_rent",
+	withFetchStub({}, async (stub) => {
+		const { res, calls } = await run(
+			baseScenario(),
+			validBody({ rentIsLate: false }),
+		);
+		assertEquals(res.status, 200);
+		assertEquals(stub.emails.length, 1);
+		const email = stub.emails[0];
+		assertEquals(email?.body.subject, "Unpaid balance notice from Olivia Owner");
+		const attachments = email?.body.attachments;
+		assert(Array.isArray(attachments));
+		assertEquals(attachments[0].filename, "unpaid-balance-notice-2026-03.pdf");
+		const html = emailHtml(stub);
+		assertStringIncludes(html, "<title>Unpaid balance notice</title>");
+		assert(!html.toLowerCase().includes("late rent"), "no late-rent wording");
+		assertEquals(noticeInserts(calls)[0]?.kind, "late_rent");
+	}),
+);
+
+Deno.test(
 	"a Resend failure -> 502 email_failed, row failed",
 	withFetchStub({ resendOk: false }, async (stub) => {
 		const { res, json, calls } = await run(baseScenario());
@@ -980,7 +1027,7 @@ Deno.test(
 // -----------------------------------------------------------------------------
 
 Deno.test(
-	"the S8 body: greeting, balance, reply line, not-a-legal-notice line, footer; no link or button",
+	"the S8 body: greeting, balance, reply line, not-a-legal-notice line, footer; no button and no link to a TenantFlow page",
 	withFetchStub({}, async (stub) => {
 		await run(baseScenario());
 		const html = emailHtml(stub);

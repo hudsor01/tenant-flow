@@ -1,8 +1,14 @@
 /**
- * The Notice of Late Rent document (66.5 ROLL-03; D-15, D-16, D-27, D-31;
- * UI-SPEC S7). One `LateNoticeData` object feeds both this HTML and the
- * dialog's React preview; generate-pdf (Mode 2) renders the HTML to the PDF
- * the owner saves, downloads or emails. Rendering is ungated on every plan.
+ * The late notice document (66.5 ROLL-03; D-15, D-16, D-27, D-31; UI-SPEC
+ * S7). One `LateNoticeData` object feeds both this HTML and the dialog's
+ * React preview; generate-pdf (Mode 2) renders the HTML to the PDF the owner
+ * saves, downloads or emails. Rendering is ungated on every plan.
+ *
+ * Its heading is "Notice of Late Rent" when a rent line on it is late and
+ * "Notice of Unpaid Balance" otherwise (`lateNoticeHeading`, 66.5 review
+ * cycle 5): the ledger counts a late fee or an owner-added charge as late
+ * too, and a notice whose late lines are only those must not tell the tenant
+ * their rent is late.
  *
  * It is a courtesy reminder from the owner (D-15): it states the unpaid lines
  * due on or before the notice date and the total it is given (D-31, never
@@ -48,6 +54,12 @@ export interface LateNoticeData {
 	lines: readonly LateNoticeLine[];
 	/** The sum of the listed lines' unpaid amounts (D-31); rendered as given. */
 	totalOwed: number;
+	/**
+	 * True when a non-voided rent line on the notice is late by the ledger's
+	 * rule (its `late_after` has passed with money left on it); it names the
+	 * notice late rent, else an unpaid balance.
+	 */
+	rentIsLate: boolean;
 	/** Present only when the lease sets `late_fee_amount`. */
 	lateFee: { amount: number; graceDays: number } | null;
 	/** The owner's optional note, "" when empty. */
@@ -69,6 +81,11 @@ const STYLE = `
 `;
 
 const longDate = (ymd: string): string => formatDate(ymd, { style: "long" });
+
+/** The document's heading: its PDF title and h1, and the preview's heading. */
+export function lateNoticeHeading(data: Pick<LateNoticeData, "rentIsLate">) {
+	return data.rentIsLate ? "Notice of Late Rent" : "Notice of Unpaid Balance";
+}
 
 /** Escape first, then turn each line break into <br>. */
 function noteHtml(note: string): string {
@@ -101,16 +118,17 @@ export function buildLateNoticeHtml(data: LateNoticeData): string {
 	const noteBlock = data.note.trim()
 		? `\n  <div class="section">\n    <p><strong>Note from ${escapeHtml(signer)}:</strong><br>${noteHtml(data.note)}</p>\n  </div>\n`
 		: "";
+	const heading = escapeHtml(lateNoticeHeading(data));
 
 	return `<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <title>Notice of Late Rent</title>
+  <title>${heading}</title>
   <style>${STYLE}  </style>
 </head>
 <body>
-  <h1>Notice of Late Rent</h1>
+  <h1>${heading}</h1>
   <p class="meta">Date: ${escapeHtml(date)}</p>
 
   <div class="section">

@@ -499,9 +499,11 @@ import_map = "./functions/deno.json"
 # verify_jwt=false; the auth boundary is the function's constant-time Bearer
 # check against its own RENT_LATE_INVOKE_SECRET, set to the same value as
 # app_config.rent_late.drain_secret, which invoke_send_rent_late_alerts()
-# sends: change both together. It returns 200 skipped while
-# app_config.rent_late_delivery_enabled != 'true'. Email only: the in-app
-# alert is written in SQL by queue_rent_late_alerts().
+# sends: change both together. Its cron call returns 200 skipped while
+# app_config.rent_late_delivery_enabled != 'true'; a secret-holding POST
+# naming one charge (the plan-26 verification seam) skips only the flag and
+# still passes the owner email gate. Email only: the in-app alert is written
+# in SQL by queue_rent_late_alerts().
 [functions.send-rent-late-alerts]
 verify_jwt = false
 import_map = "./functions/deno.json"

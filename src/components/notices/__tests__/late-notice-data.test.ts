@@ -7,6 +7,11 @@
  * ledger with nothing due after today that equals the roll's current-month
  * Total owed; a charge due later in the month is in the roll's figure and
  * not on the notice, so the two differ by exactly its unpaid amount.
+ *
+ * `rentIsLate` (66.5 review cycle 5) is true only when a non-voided rent
+ * charge is past its late_after on the owner's today: a late fee or an
+ * owner-added charge alone, or rent still inside its grace period, never
+ * names the notice late rent.
  */
 
 import { describe, expect, it } from "vitest";
@@ -226,6 +231,61 @@ describe("buildLateNoticeData total (D-31)", () => {
 			charge("b", "manual_charge", 0.2, "2026-12-02", 0),
 		]);
 		expect(data.totalOwed).toBe(0.3);
+	});
+});
+
+describe("buildLateNoticeData rentIsLate (66.5 review cycle 5)", () => {
+	it("is true when a rent charge is past its late_after with money left on it", () => {
+		expect(build(BASE_ENTRIES).rentIsLate).toBe(true);
+	});
+
+	it("is false when the only late line is an owner-added charge", () => {
+		const data = build([
+			charge("rent", "rent", 1500, "2026-12-01", 1500),
+			charge("carpet", "manual_charge", 75, "2026-12-03", 0, {
+				description: "Carpet repair",
+			}),
+		]);
+		expect(data.rentIsLate).toBe(false);
+		expect(data.lines.map((l) => l.description)).toEqual(["Carpet repair"]);
+	});
+
+	it("is false when the only late line is a late fee", () => {
+		const data = build([
+			charge("rent", "rent", 1500, "2026-12-01", 1500),
+			charge("fee", "late_fee", 50, "2026-12-06", 0),
+		]);
+		expect(data.rentIsLate).toBe(false);
+		expect(data.totalOwed).toBe(50);
+	});
+
+	it("is false while unpaid rent is inside its grace period (through its late_after), and true the day after", () => {
+		const graced = [
+			charge("rent", "rent", 1500, "2026-12-12", 0, {
+				lateAfter: "2026-12-14",
+			}),
+			charge("fee", "late_fee", 50, "2026-12-06", 0),
+		];
+		const inGrace = build(graced);
+		expect(inGrace.rentIsLate).toBe(false);
+		expect(inGrace.lines.map((l) => l.dueDate)).toContain("2026-12-12");
+		expect(build(graced, { today: "2026-12-15" }).rentIsLate).toBe(true);
+	});
+
+	it("is false for a reversed rent charge", () => {
+		expect(
+			build([
+				charge("rent", "rent", 1500, "2026-12-01", 0),
+				charge("rent-rev", "rent", -1500, "2026-12-01", 0, {
+					reversesId: "rent",
+				}),
+				charge("fee", "late_fee", 50, "2026-12-06", 0),
+			]).rentIsLate,
+		).toBe(false);
+	});
+
+	it("is false when today does not parse", () => {
+		expect(build(BASE_ENTRIES, { today: "not-a-day" }).rentIsLate).toBe(false);
 	});
 });
 

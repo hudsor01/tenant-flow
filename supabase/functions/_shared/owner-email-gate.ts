@@ -95,11 +95,18 @@ export async function ownerEmailDecision(
 		.eq("email", owner.email)
 		.maybeSingle();
 	if (bouncedError) {
-		captureWebhookError(bouncedError, {
-			action: "should_email_email_suppressions",
-			owner_id: owner.id,
-			category,
-		});
+		// This GET's URL carries the owner's address, and a failed request's
+		// error can quote that URL: the log gets a fixed Error.
+		captureWebhookError(
+			new Error(
+				`email_suppressions lookup failed${bouncedError.code ? ` (${bouncedError.code})` : ""}`,
+			),
+			{
+				action: "should_email_email_suppressions",
+				owner_id: owner.id,
+				category,
+			},
+		);
 		return "error";
 	}
 	if (bounced) return "skip";

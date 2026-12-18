@@ -81,20 +81,21 @@ export function LeaseDetails({ id }: LeaseDetailsProps) {
 	// The header's "Upload signed copy" opens this page's Documents picker.
 	const documentsRef = useRef<DocumentsSectionHandle>(null);
 
-	// The tab lives in `?tab=` (66.5 D-10a): the rent roll's Start tracking
-	// link, the rent_late notification and the late rent notice open
-	// `?tab=ledger`. A page opened on a tab other than Details scrolls the tab
-	// list into view once, instantly, so the ledger is not below the four
-	// metric tiles at 320px (UI-15). The list mounts only once the lease has
-	// loaded, so this runs from its ref, not a mount effect; the flag keeps a
-	// remount (or React's dev double-invoke) from scrolling again, and a click
-	// never scrolls because the list is already mounted by then. The list's
-	// scroll-mt-20 (80px) clears the app header, sticky at the top at 56px,
-	// with a 24px gap, as the lease wizard's does: with no scroll margin the
-	// scroll parked the tabs under the header (66.5-24). The scroll waits a
-	// frame, so Next's own route scroll (a parent's layout effect, after this
-	// ref) cannot undo it, and is "instant": `html` has scroll-behavior:
-	// smooth, which a default scroll would animate.
+	// The tab lives in `?tab=` (66.5 D-10a): the rent roll's unit and Start
+	// tracking links, the rent_late notification and the late-rent alert
+	// email's Open the ledger button open `?tab=ledger`. A page opened on a tab
+	// other than Details scrolls the tab list into view once, instantly, so
+	// the ledger is not below the four metric tiles at 320px (UI-15). The list
+	// mounts only once the lease has loaded, so this runs from its ref, not a
+	// mount effect; the flag keeps a remount (or React's dev double-invoke)
+	// from scrolling again, and a click never scrolls because the list is
+	// already mounted by then. The list's scroll-mt-20 (80px) clears the app
+	// header, sticky at the top at 56px, with a 24px gap, as the lease
+	// wizard's does: with no scroll margin the scroll parked the tabs under
+	// the header (66.5-24). The scroll waits a frame, so Next's own route
+	// scroll (a parent's layout effect, after this ref) cannot undo it, and is
+	// "instant": `html` has scroll-behavior: smooth, which a default scroll
+	// would animate.
 	const [tab, setTab] = useQueryState("tab", leaseDetailTabParser);
 	const scrolledToTabsRef = useRef(false);
 	const openedOnDetails = useRef(tab === "details");

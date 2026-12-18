@@ -1,6 +1,7 @@
 /**
- * The shared browser `escapeHtml` (66.5 D-15; the document template builder
- * still has a local copy of its own): owner-entered text reaches
+ * The shared browser `escapeHtml` (66.5 D-16; the document template builder,
+ * the rent increase notice dialog, the work-order template and the lease
+ * template still keep local copies of their own): owner-entered text reaches
  * HTML that generate-pdf renders, so the five markup characters must come
  * out as entities, `&` first so no entity is escaped twice in one pass.
  */

@@ -8,13 +8,14 @@
 //   - flag off, cron body -> 200 skipped, no claim, zero sends (an ungated send fails here)
 //   - flag off, one valid charge_id -> claim(p_limit 1, p_charge_id), every gate applies
 //   - flag on -> claim(p_limit 100); each email gate layer stamps 'suppressed' with zero sends
-//   - entitled + all clear -> one send keyed rent-late-<charge_id>, stamped 'sent'
+//   - entitled + all clear -> one send keyed rent-late-<charge_id>, stamped 'sent', its
+//     request carrying the send timeout's abort signal
 //   - a refused send (a 4xx about the message) -> 'failed'; a retryable answer (401, 403,
 //     409, 429, 5xx, no answer) stamps nothing and stays 'claimed' for a later run; a 2xx
 //     with an unreadable body is still 'sent'
-//   - further claims until a batch comes back short, each sized to the time left; no send
-//     past the send deadline; sends spaced apart; 3 stamp attempts; the run registered
-//     with EdgeRuntime.waitUntil
+//   - further claims until a batch comes back short, each sized to the time left; no row
+//     reached past the send deadline is sent; sends spaced apart; 3 stamp attempts; the
+//     run registered with EdgeRuntime.waitUntil
 //   - a gate lookup error or a thrown row error sends nothing and leaves the row claimed
 //   - the email copy (UI-SPEC S9): escaped values, CTA, grace wording
 //   - the drain never writes an in-app notification (SQL owns it, D-24)
@@ -190,16 +191,18 @@ function makeClient(scenario: Scenario): {
 interface ResendCapture {
 	idempotencyKeys: Array<string | null>;
 	bodies: Array<Record<string, unknown>>;
+	/** Each request's abort signal, or null when it had none. */
+	signals: Array<AbortSignal | null>;
 }
 
 function withResendStub(
-	opts: { ok: boolean; status?: number; body?: string },
+	opts: { ok: boolean; status?: number; body?: string; throws?: boolean },
 	fn: (fetchCount: () => number, captured: ResendCapture) => Promise<void>,
 ): () => Promise<void> {
 	return async () => {
 		const prevFetch = globalThis.fetch;
 		let count = 0;
-		const captured: ResendCapture = { idempotencyKeys: [], bodies: [] };
+		const captured: ResendCapture = { idempotencyKeys: [], bodies: [], signals: [] };
 		globalThis.fetch = async (
 			_url: string | URL | Request,
 			init?: RequestInit,
@@ -208,6 +211,9 @@ function withResendStub(
 			const headers = new Headers(init?.headers);
 			captured.idempotencyKeys.push(headers.get("Idempotency-Key"));
 			if (typeof init?.body === "string") captured.bodies.push(JSON.parse(init.body));
+			captured.signals.push(init?.signal ?? null);
+			// What fetch throws when the send timeout's signal fires.
+			if (opts.throws) throw new DOMException("Signal timed out.", "TimeoutError");
 			return new Response(opts.body ?? JSON.stringify({ id: `email-${count}` }), {
 				status: opts.ok ? 200 : (opts.status ?? 422),
 			});
@@ -473,6 +479,10 @@ Deno.test(
 		assertEquals(json, { ok: true, processed: 1, sent: 1 });
 		assertEquals(fetchCount(), 1);
 		assertEquals(captured.idempotencyKeys, [`rent-late-${CHARGE_A}`]);
+		// The send timeout (SEND_TIMEOUT_MS) reaches the request as its signal.
+		const signal = captured.signals[0];
+		assert(signal instanceof AbortSignal, "the send carries an abort signal");
+		assert(!signal.aborted);
 		const body = captured.bodies[0];
 		assertEquals(body?.to, ["owner@example.com"]);
 		assertEquals(body?.tags, [{ name: "type", value: "rent_late" }]);
@@ -567,6 +577,16 @@ for (const status of [401, 403, 409, 429, 500, 503]) {
 }
 
 Deno.test(
+	"send-rent-late-alerts: no answer from Resend (a timeout) stamps nothing, so a later run retries",
+	withResendStub({ ok: false, throws: true }, async (fetchCount) => {
+		const { json, calls } = await run(scenario());
+		assertEquals(json, { ok: true, processed: 1, sent: 0 });
+		assertEquals(fetchCount(), 1);
+		assertEquals(stamps(calls).length, 0);
+	}),
+);
+
+Deno.test(
 	"send-rent-late-alerts: sends are spaced apart, under Resend's team rate limit",
 	withResendStub({ ok: true }, async (fetchCount) => {
 		const rows = [0, 1, 2].map((i) =>
@@ -624,7 +644,7 @@ Deno.test(
 );
 
 Deno.test(
-	"send-rent-late-alerts: no send starts past the send deadline; the rows stay claimed",
+	"send-rent-late-alerts: a row reached past the send deadline is not sent; the rows stay claimed",
 	withResendStub({ ok: true }, async (fetchCount) => {
 		const rows = [0, 1, 2].map((i) =>
 			claimRow({ charge_id: `11111111-1111-4111-8111-00000000000${i}` }),

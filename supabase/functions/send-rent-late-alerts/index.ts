@@ -27,16 +27,22 @@
 // 'claimed' for the claim's 1-hour reclaim, as does a row that throws or comes
 // back malformed. Otherwise one email goes out with Resend Idempotency-Key
 // `rent-late-<charge_id>` and the row is stamped 'sent', or 'failed' when
-// Resend refuses the send; a retryable answer (rate limit, server error, no
-// answer) stamps nothing and leaves the row 'claimed' for a later run. Every
-// stamp is conditioned on the row still being 'claimed'.
+// Resend refuses the message (a 4xx other than 401, 403, 409 and 429). A
+// retryable answer (401, 403, 409, 429, 5xx, or no answer within the send
+// timeout) stamps nothing and leaves the row 'claimed' for the next daily run,
+// and a cause that outlasts the claim's 3-day window ends it 'expired'. When
+// Resend had in fact accepted such a send (one that got no answer, or a 5xx),
+// a later run that reclaims the row emails it again unless Resend's 24-hour
+// idempotency window still holds the first send. Every stamp is conditioned on
+// the row still being 'claimed'.
 //
 // The run outlives its caller: invoke_send_rent_late_alerts() hangs up after
 // 5 s (pg_net), so the run is registered with EdgeRuntime.waitUntil, as
 // storage-cleanup's is, and only the wall-clock limit (150 s) ends it. Its
-// claims are sized to the time left and no send starts past SEND_DEADLINE_MS,
-// so a run ends inside that limit; an instance shut down with a run still
-// going reports it (action rent_late_drain_cut_short).
+// claims are sized to the time left, no row is admitted to a send past
+// SEND_DEADLINE_MS and each send waits at most SEND_TIMEOUT_MS for Resend's
+// answer, so a run ends inside that limit; an instance shut down with a run
+// still going reports it (action rent_late_drain_cut_short).
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getJsonHeaders, handleCorsOptions } from "../_shared/cors.ts";
@@ -255,11 +261,21 @@ const DRAIN_BUDGET_MS = 100_000;
 const ROW_BUDGET_MS = 1_000;
 
 /**
- * No send starts once a run has spent this long; a row reached later stays
- * 'claimed' for a later run. With one send after it, the run ends inside the
- * 150 s wall-clock limit even when rows run slower than ROW_BUDGET_MS.
+ * A row reached once a run has spent this long is not sent and stays
+ * 'claimed' for a later run; one admitted just before still runs its gate
+ * reads and spacing wait, so its send can start shortly after. With that one
+ * send after it, the run ends inside the 150 s wall-clock limit even when rows
+ * run slower than ROW_BUDGET_MS.
  */
 const SEND_DEADLINE_MS = 120_000;
+
+/**
+ * The longest a send waits for Resend's answer (sendEmail's timeoutMs); past
+ * it the send counts as no answer, which is retryable, so the row stays
+ * 'claimed'. This drain is sendEmail's only caller that sets a timeout: it
+ * keeps the run's last send inside the wall-clock limit.
+ */
+const SEND_TIMEOUT_MS = 15_000;
 
 /** The least time between two sends: 2 a second, Resend's default team limit. */
 const SEND_SPACING_MS = 500;
@@ -453,11 +469,13 @@ export async function handleRequest(
 						}
 
 						// At-least-once residual (accepted, as in send-lease-reminders): a
-						// crash between Resend accepting and the stamp, or a stamp that fails
-						// every attempt, leaves the row 'claimed'. The next daily run reclaims
-						// it while the charge is still late and emails again; that run is
-						// about 24 hours later, at or past Resend's 24-hour idempotency
-						// window, so the same Idempotency-Key may not collapse the duplicate.
+						// crash between Resend accepting and the stamp, a stamp that fails
+						// every attempt, or a retryable answer to a send Resend in fact
+						// accepted (no answer within the send timeout, or a 5xx) leaves the
+						// row 'claimed'. The next daily run reclaims it while the charge is
+						// still late and emails again; that run is about 24 hours later, at
+						// or past Resend's 24-hour idempotency window, so the same
+						// Idempotency-Key may not collapse the duplicate.
 						//
 						// Sends are spaced SEND_SPACING_MS apart, under Resend's per-team
 						// rate limit, which the other drains and auth email share.
@@ -473,6 +491,7 @@ export async function handleRequest(
 							),
 							tags: [{ name: "type", value: "rent_late" }],
 							idempotencyKey: `rent-late-${alert.charge_id}`,
+							timeoutMs: SEND_TIMEOUT_MS,
 						});
 
 						if (result.success) {
@@ -483,13 +502,16 @@ export async function handleRequest(
 							});
 							sent++;
 						} else if (result.retryable) {
-							// Rate limited, a Resend server error or no answer: left
-							// 'claimed', so a later run reclaims it after the hour while
-							// the claim's 3-day window allows. sendEmail captured the cause.
+							// A retryable answer (401, 403, 409, 429, 5xx, or no answer
+							// within the send timeout) stamps nothing: the row stays
+							// 'claimed' for the next daily run, and a cause that outlasts
+							// the claim's 3-day window ends it 'expired'. sendEmail
+							// captured the cause.
 							continue;
 						} else {
-							// A refused send (a 4xx validation answer) is terminal, as in
-							// send-lease-reminders. sendEmail already captured the cause.
+							// Resend refused the message (a 4xx other than those above):
+							// terminal, as in send-lease-reminders. sendEmail already
+							// captured the cause.
 							await stamp(supabase, alert.charge_id, { delivery_status: "failed" });
 						}
 					} catch (rowErr) {

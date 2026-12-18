@@ -4,8 +4,12 @@
  * WHAT THIS FILE PROVES. Properties a read of the source text can establish:
  * the caller is checked with the constant-time shared-secret compare before
  * anything else runs; the delivery flag is read before the claim on the cron
- * path; the shared owner email gate's three-way decision is called once
- * with the `rent_late` category, and its "error" answer stamps nothing; every send carries the per-charge idempotency key; error bodies
+ * path; the run is kept going with EdgeRuntime.waitUntil, and its send
+ * deadline plus the send timeout (the drain passes SEND_TIMEOUT_MS, which
+ * sendEmail applies only for a caller that sets one) leave room inside the
+ * 150 s wall clock; the shared owner email gate's three-way decision is
+ * called once with the `rent_late` category, and its "error" answer stamps
+ * nothing; every send carries the per-charge idempotency key; error bodies
  * are the generic `errorResponse`; and the drain writes no in-app
  * notification (SQL owns it). It also pins the config.toml block.
  *
@@ -35,6 +39,7 @@ function stripComments(source: string): string {
 }
 
 const CODE = stripComments(readRepoSource("../send-rent-late-alerts/index.ts"));
+const RESEND = stripComments(readRepoSource("../_shared/resend.ts"));
 const CONFIG = readRepoSource("../../config.toml");
 
 const FLAG_READ = /\.eq\(\s*"key",\s*"rent_late_delivery_enabled"\s*\)/;
@@ -82,6 +87,44 @@ function errorBranchViolation(code: string): string | null {
 		)
 	) {
 		return "a non-send answer is not suppressed";
+	}
+	return null;
+}
+
+/** The first `sendEmail({` call's argument list, delimiter-balanced; "" when absent. */
+function sendEmailArgs(code: string): string {
+	const at = code.indexOf("sendEmail({");
+	if (at === -1) return "";
+	const open = at + "sendEmail".length;
+	let depth = 0;
+	for (let i = open; i < code.length; i += 1) {
+		if (code[i] === "(") depth += 1;
+		else if (code[i] === ")") {
+			depth -= 1;
+			if (depth === 0) return code.slice(open, i + 1);
+		}
+	}
+	return "";
+}
+
+const RESEND_SIGNAL =
+	/signal:\s*params\.timeoutMs === undefined\s*\?\s*undefined\s*:\s*AbortSignal\.timeout\(params\.timeoutMs\),/;
+
+/**
+ * Null when the drain's send passes SEND_TIMEOUT_MS as sendEmail's timeoutMs,
+ * and sendEmail turns a set timeoutMs, and only a set one, into the request's
+ * abort signal; otherwise the violation. Both sources come comment-stripped.
+ */
+function sendTimeoutViolation(drain: string, resend: string): string | null {
+	if (!/timeoutMs: SEND_TIMEOUT_MS,/.test(sendEmailArgs(drain))) {
+		return "the send does not pass SEND_TIMEOUT_MS";
+	}
+	if (!/timeoutMs\?: number;/.test(resend)) return "sendEmail takes no timeoutMs";
+	if (!RESEND_SIGNAL.test(resend)) {
+		return "sendEmail does not abort at the caller's timeoutMs";
+	}
+	if ((resend.match(/AbortSignal\./g) ?? []).length !== 1) {
+		return "sendEmail sets another abort signal";
 	}
 	return null;
 }
@@ -181,21 +224,57 @@ describe("a drain run outlives its caller and fits the wall-clock limit", () => 
 		expect(CODE).toContain("Reflect.apply(waitUntil, runtime, [run]);");
 	});
 
-	it("starts no send past its deadline, which leaves room inside the 150 s limit", () => {
+	it("admits no row to a send past its deadline, which leaves room inside the 150 s limit", () => {
 		const budget = constant("DRAIN_BUDGET_MS");
 		const deadline = constant("SEND_DEADLINE_MS");
 		expect(budget).toBeLessThanOrEqual(deadline);
-		// The last send may start just before the deadline: it waits at most
-		// sendEmail's timeout, then its stamp (three attempts, 750 ms apart).
-		const resend = readRepoSource("../_shared/resend.ts");
-		const timeout = Number(
-			(/const RESEND_TIMEOUT_MS = ([\d_]+);/.exec(resend)?.[1] ?? "").replaceAll("_", ""),
-		);
+		// A row admitted just before the deadline still runs its gate reads
+		// and its spacing wait (at most SEND_SPACING_MS) before its send, which
+		// waits at most the send timeout; its stamp then makes up to three
+		// writes, 250 ms and then 500 ms apart. The 15 s of slack is for
+		// everything but the send.
+		const timeout = constant("SEND_TIMEOUT_MS");
 		expect(timeout).toBeGreaterThan(0);
-		expect(resend).toContain("signal: AbortSignal.timeout(RESEND_TIMEOUT_MS),");
 		expect(deadline + timeout + 15_000).toBeLessThanOrEqual(150_000);
 		expect(CODE).toContain(
 			"if (now() - startedAt >= SEND_DEADLINE_MS) continue;",
+		);
+	});
+
+	it("bounds the send at SEND_TIMEOUT_MS, which sendEmail applies only for a caller that sets it", () => {
+		expect(sendTimeoutViolation(CODE, RESEND)).toBeNull();
+	});
+
+	it("catches a planted drain whose send sets no timeout", () => {
+		const planted = CODE.replace("timeoutMs: SEND_TIMEOUT_MS,", "");
+		expect(planted).not.toBe(CODE);
+		expect(sendTimeoutViolation(planted, RESEND)).toBe(
+			"the send does not pass SEND_TIMEOUT_MS",
+		);
+	});
+
+	it("catches a planted sendEmail that aborts every send, so other callers stop waiting for Resend", () => {
+		const planted = RESEND.replace(
+			RESEND_SIGNAL,
+			"signal: AbortSignal.timeout(15_000),",
+		);
+		expect(planted).not.toBe(RESEND);
+		expect(sendTimeoutViolation(CODE, planted)).toBe(
+			"sendEmail does not abort at the caller's timeoutMs",
+		);
+	});
+
+	it("reads sendEmail without its comments, so a commented-out signal fails", () => {
+		const raw = readRepoSource("../_shared/resend.ts");
+		const planted = raw.replace(
+			RESEND_SIGNAL,
+			"// signal: params.timeoutMs === undefined ? undefined : AbortSignal.timeout(params.timeoutMs),",
+		);
+		expect(planted).not.toBe(raw);
+		// Read raw, the comment would still satisfy the check.
+		expect(sendTimeoutViolation(CODE, planted)).toBeNull();
+		expect(sendTimeoutViolation(CODE, stripComments(planted))).toBe(
+			"sendEmail does not abort at the caller's timeoutMs",
 		);
 	});
 
