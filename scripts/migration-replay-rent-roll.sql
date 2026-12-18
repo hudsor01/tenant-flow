@@ -13,11 +13,18 @@
 --   _rent_ledger_late_rule.sql: public.rent_charge_is_late, the one late rule.
 --   _rent_roll.sql: public.get_rent_roll(p_month, p_today), the roll under
 --      test.
---   _rent_late_alerts.sql and _tenant_notices.sql: replayed with the chain;
---      the alerts fixture (scripts/migration-replay-rent-late-alerts.sql)
---      drives them, not this one.
+--   _rent_late_alerts.sql: replayed with the chain and driven by the alerts
+--      fixture (scripts/migration-replay-rent-late-alerts.sql), not this one.
+--   _tenant_notices.sql: replayed with the chain; neither fixture drives it.
 --   _rent_late_followups.sql: re-creates get_rent_roll so a line with no due
 --      date is never late, as in get_lease_ledger_summary (D-05).
+--   _rent_late_overflow_guard.sql: re-creates rent_charge_is_late, which the
+--      roll and the ledger summary call, testing due_date < the day - grace
+--      (the same rule, with nothing added to the owner's due date);
+--      get_rent_roll itself is unchanged. Its CHECKs on rent_charges.due_date
+--      (finite) and leases.ledger_start_date (a four-digit year) keep the
+--      roll's days late and earliest month in range; the alerts fixture
+--      tests them.
 --
 -- It seeds, as postgres, inside one transaction it rolls back:
 --   OWNER A, Alpha Court (active): unit 101 with L1 (active, grace 3, tracked

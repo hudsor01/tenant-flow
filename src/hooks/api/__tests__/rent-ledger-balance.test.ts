@@ -6,9 +6,9 @@
  * round-tripping the DB per row (W3). Whether a charge is late is the
  * DATABASE's call: `get_lease_ledger` returns each charge's `late_after`
  * (`due_date + the lease's grace_period_days`), and `get_lease_ledger_summary`
- * counts late charges with the same expression; this module only compares
- * `late_after` with today, so the late-after day is NOT late and the next day
- * IS. "Today" is the owner's LOCAL day, the one `get_lease_ledger_summary`
+ * counts late charges by the same rule, through `rent_charge_is_late`; this
+ * module only compares `late_after` with today, so the late-after day is NOT
+ * late and the next day IS. "Today" is the owner's LOCAL day, the one `get_lease_ledger_summary`
  * receives as `p_today` (66.3.1 DATE-01), so the badges and the summary's late
  * count agree in the evening.
  *

@@ -19,9 +19,15 @@
 --   _rent_late_followups.sql: re-creates queue_rent_late_alerts, which leaves
 --      out an alerted charge before its batch cap and says the rent "has not
 --      been paid in full".
+--   _rent_late_overflow_guard.sql: bounds leases.grace_period_days to 0..30,
+--      refuses an infinite rent_charges.due_date, holds
+--      leases.ledger_start_date to a four-digit year, and re-creates
+--      rent_charge_is_late and queue_rent_late_alerts so neither adds the
+--      grace to an owner's due date (and claim_rent_late_alerts, with a new
+--      comment only).
 --
--- It seeds, as postgres, inside one transaction it rolls back (refs R1..R13
--- and RD name the charges; the JSON carries refs, never uuids):
+-- It seeds, as postgres, inside one transaction it rolls back (refs R1..R14,
+-- RD and RX name the charges; the JSON carries refs, never uuids):
 --   OWNER A, Elm Court: unit '4B' with L1 (active, grace 2, tenant Ada Lane),
 --     unit 'Main House' with L2 (active, grace 0, tenant Bo Reyes), unit
 --     'Loft' with LD (a DRAFT lease, grace 0).
@@ -58,6 +64,25 @@
 --   visible alert rows (total, and how many are not owner A's), and the
 --   SQLSTATE of an INSERT into rent_late_alerts, of queue_rent_late_alerts()
 --   and of claim_rent_late_alerts(100).
+--   After the alerts and notifications lists are taken, one block, undone at
+--   its end (overflow): LB takes grace 1 and owner B adds RX, a rent line due
+--   5874897-12-31, the last day a date can hold;
+--   owner A adds R14 (L2, rent 914 due today - 1, late and in the window).
+--   The global queue must run and alert R14 alone (RX is not late). RX then
+--   gets an alert row directly, and the global claim must run, expire RX's
+--   row and claim R11 and R14. A late rule or a queue window that adds the
+--   grace to RX's due date raises 22008 and stops both for every owner. Then
+--   grace 30 on L2 is accepted and 31 refused with 23514
+--   (leases_grace_period_days_check; the accepted 30 shows the lease's own
+--   term lock, which also raises 23514, does not refuse the change). Last, a
+--   rent line on L2 due -infinity is refused with 23514
+--   (rent_charges_due_date_finite: get_rent_roll's days late cannot subtract
+--   its late date), and L2's ledger_start_date is accepted at 9999-12-31 and
+--   refused at 294277-01-01 with 23514 (leases_ledger_start_date_check:
+--   get_rent_roll truncates the earliest start to its month as a
+--   timestamptz, whose range ends before 294277). Each call is caught and
+--   its SQLSTATE kept; the block rolls itself back, so only its outcome
+--   reaches the output.
 --   After every key above is printed (so none of them sees it): 10000 more
 --   rent charges on L1, due today - 4 and unpaid, with ids 00000000-...-1 to
 --   -10000 (below every f5... id), each given an alert row directly, then R13
@@ -75,16 +100,19 @@
 --
 -- WHY EVERY DAY IS RELATIVE. The queue and the claim read the UTC
 -- current_date (D-24, D-30), the same clock this file reads in the replay
--- container, and both only look 1 to 3 days back. Every due date below is
--- current_date minus a fixed number of days; no absolute date appears. The
--- fixture prints `today` so the assertion can build the notification text
--- ("due Dec 10, 2026") and compare each late_on as an offset.
+-- container, and both only look 1 to 3 days back. Every due date below but
+-- RX's is current_date minus a fixed number of days; RX's, the last day a
+-- date can hold, is the only absolute date stored, and no outcome counts
+-- days from it. The overflow block also writes -infinity, 9999-12-31 and
+-- 294277-01-01, each refused or undone at once. The fixture prints `today`
+-- so the assertion can build the notification text ("due Dec 10, 2026") and
+-- compare each late_on as an offset.
 --
 -- It prints ONE line of JSON:
 --   { "today", "counts", "alerts", "notifications", "claim_all",
 --     "claim_scoped", "expired", "scoped_alerted", "labels",
 --     "owner_a_visible", "owner_a_insert_error", "owner_a_queue_error",
---     "owner_a_claim_error", "batch" }
+--     "owner_a_claim_error", "overflow", "batch" }
 -- scripts/migration-replay-assertions.ts (assertRentLateAlerts,
 -- EXPECTED_RENT_LATE_ALERTS) holds the expected outcome; keep the two in
 -- step.
@@ -164,7 +192,9 @@ insert into replay_rent_late_refs values
   ('R11', 'f5000000-0000-4000-8000-000000000011'),
   ('R12', 'f5000000-0000-4000-8000-000000000012'),
   ('R13', 'f5000000-0000-4000-8000-000000000013'),
-  ('RD', 'f5000000-0000-4000-8000-0000000000d1');
+  ('R14', 'f5000000-0000-4000-8000-000000000014'),
+  ('RD', 'f5000000-0000-4000-8000-0000000000d1'),
+  ('RX', 'f5000000-0000-4000-8000-0000000000e1');
 
 -- The ledger, inserted directly as postgres (rent_charges_no_mutate blocks
 -- only UPDATE and DELETE). period_start is null on every line: several rent
@@ -368,6 +398,138 @@ select 'notifications', coalesce(jsonb_agg(jsonb_build_object(
   left join replay_rent_late_refs lr on lr.id = n.entity_id
  where n.id not in (select b.id from replay_rent_late_before b);
 
+-- The overflow guard (_rent_late_overflow_guard). Everything the block writes
+-- is undone by its closing P0099; only the outcome, held in variables (which
+-- a rollback does not touch), is recorded after it. A call that fails is
+-- caught and its SQLSTATE kept, so the defect is named, not the fixture.
+do $$
+declare
+  v_queue_error text := 'none';
+  v_queue_count integer;
+  v_alerted jsonb;
+  v_claim_error text := 'none';
+  v_claimed jsonb := '[]'::jsonb;
+  v_rx_alert text;
+  v_grace_30 text;
+  v_grace_31 text;
+  v_due_infinite text;
+  v_ledger_9999 text;
+  v_ledger_294277 text;
+begin
+  begin
+    -- LB (owner B's) takes grace 1; RX on it is due on the last day a date
+    -- can hold, R14 on L2 (owner A's, grace 0) is late and in the window.
+    update public.leases set grace_period_days = 1
+     where id = 'f4000000-0000-4000-8000-0000000000b1';
+    insert into public.rent_charges (id, lease_id, owner_user_id, type, amount, period_start, due_date, description, reverses_id)
+    select v.id, l.id, l.owner_user_id, 'rent', v.amount, null, v.due_date, v.description, null
+      from (values
+              ('f5000000-0000-4000-8000-0000000000e1'::uuid, 'f4000000-0000-4000-8000-0000000000b1'::uuid,
+               1::numeric, date '5874897-12-31', 'Rent RX'),
+              ('f5000000-0000-4000-8000-000000000014'::uuid, 'f4000000-0000-4000-8000-000000000002'::uuid,
+               914::numeric, current_date - 1, 'Rent R14')
+           ) as v(id, lease_id, amount, due_date, description)
+      join public.leases l on l.id = v.lease_id;
+
+    begin
+      v_queue_count := public.queue_rent_late_alerts();
+    exception when others then
+      v_queue_error := sqlstate;
+    end;
+
+    select coalesce(jsonb_agg(r.ref order by r.ref), '[]'::jsonb) into v_alerted
+      from public.rent_late_alerts a
+      join replay_rent_late_refs r on r.id = a.charge_id
+     where r.ref in ('R14', 'RX');
+
+    -- An alert row on RX, inserted directly as R9's and R12's are, puts RX in
+    -- the claim's expiry check.
+    insert into public.rent_late_alerts (charge_id, lease_id, owner_user_id, late_on)
+    select c.id, c.lease_id, c.owner_user_id, current_date - 1
+      from public.rent_charges c
+     where c.id = 'f5000000-0000-4000-8000-0000000000e1';
+
+    begin
+      select coalesce(jsonb_agg(coalesce(r.ref, c.charge_id::text) order by r.ref), '[]'::jsonb) into v_claimed
+        from public.claim_rent_late_alerts(100) c
+        left join replay_rent_late_refs r on r.id = c.charge_id;
+    exception when others then
+      v_claim_error := sqlstate;
+    end;
+
+    select a.delivery_status into v_rx_alert
+      from public.rent_late_alerts a
+     where a.charge_id = 'f5000000-0000-4000-8000-0000000000e1';
+
+    begin
+      update public.leases set grace_period_days = 30
+       where id = 'f4000000-0000-4000-8000-000000000002';
+      raise exception 'undo' using errcode = 'P0099';
+    exception
+      when sqlstate 'P0099' then v_grace_30 := 'none';
+      when others then v_grace_30 := sqlstate;
+    end;
+
+    begin
+      update public.leases set grace_period_days = 31
+       where id = 'f4000000-0000-4000-8000-000000000002';
+      raise exception 'undo' using errcode = 'P0099';
+    exception
+      when sqlstate 'P0099' then v_grace_31 := 'none';
+      when others then v_grace_31 := sqlstate;
+    end;
+
+    -- A rent line due -infinity on L2, as an owner may post one: late by the
+    -- rule, its late date in get_rent_roll would stay -infinity.
+    begin
+      insert into public.rent_charges (id, lease_id, owner_user_id, type, amount, period_start, due_date, description, reverses_id)
+      select 'f5000000-0000-4000-8000-0000000000e2', l.id, l.owner_user_id, 'rent', 914, null, '-infinity'::date, 'Rent due -infinity', null
+        from public.leases l
+       where l.id = 'f4000000-0000-4000-8000-000000000002';
+      raise exception 'undo' using errcode = 'P0099';
+    exception
+      when sqlstate 'P0099' then v_due_infinite := 'none';
+      when others then v_due_infinite := sqlstate;
+    end;
+
+    begin
+      update public.leases set ledger_start_date = date '9999-12-31'
+       where id = 'f4000000-0000-4000-8000-000000000002';
+      raise exception 'undo' using errcode = 'P0099';
+    exception
+      when sqlstate 'P0099' then v_ledger_9999 := 'none';
+      when others then v_ledger_9999 := sqlstate;
+    end;
+
+    begin
+      update public.leases set ledger_start_date = date '294277-01-01'
+       where id = 'f4000000-0000-4000-8000-000000000002';
+      raise exception 'undo' using errcode = 'P0099';
+    exception
+      when sqlstate 'P0099' then v_ledger_294277 := 'none';
+      when others then v_ledger_294277 := sqlstate;
+    end;
+
+    raise exception 'undo' using errcode = 'P0099';
+  exception
+    when sqlstate 'P0099' then null;
+  end;
+
+  insert into replay_rent_late values ('overflow', jsonb_build_object(
+    'queue_error', v_queue_error,
+    'queue_count', v_queue_count,
+    'alerted', v_alerted,
+    'claim_error', v_claim_error,
+    'claimed', v_claimed,
+    'rx_alert', v_rx_alert,
+    'grace_30_error', v_grace_30,
+    'grace_31_error', v_grace_31,
+    'due_infinite_error', v_due_infinite,
+    'ledger_start_9999_error', v_ledger_9999,
+    'ledger_start_294277_error', v_ledger_294277));
+end
+$$;
+
 -- The batch: 10000 alerted late charges below R13's id, then R13. Inserted
 -- as postgres, after every printed list above was taken.
 insert into public.rent_charges (id, lease_id, owner_user_id, type, amount, period_start, due_date, description, reverses_id)
@@ -415,6 +577,7 @@ select jsonb_build_object(
          'owner_a_insert_error', (select p.payload from replay_rent_late p where p.label = 'owner_a_insert_error'),
          'owner_a_queue_error', (select p.payload from replay_rent_late p where p.label = 'owner_a_queue_error'),
          'owner_a_claim_error', (select p.payload from replay_rent_late p where p.label = 'owner_a_claim_error'),
+         'overflow', (select p.payload from replay_rent_late p where p.label = 'overflow'),
          'batch', jsonb_build_object(
            'count', (select p.payload from replay_rent_late p where p.label = 'batch_count'),
            'r13_alerted', (select p.payload from replay_rent_late p where p.label = 'batch_r13_alerted')))::text;

@@ -808,6 +808,16 @@ mutate "$REPLAY" 'message.includes(" is unpaid")' 'message.includes(" is never w
                  'the is-unpaid check reads no notification text'
 mutate "$REPLAY" 'if (batch !== null && batch["r13_alerted"] !== true) {' 'if (false) {' \
                  'alerted charges filling the late-rent queue'"'"'s batch are not named'
+mutate "$REPLAY" 'if (overflow !== null && overflow["queue_error"] !== "none") {' 'if (false) {' \
+                 'an owner'"'"'s row stopping the global late-rent queue is not named'
+mutate "$REPLAY" 'if (overflow !== null && overflow["claim_error"] !== "none") {' 'if (false) {' \
+                 'an owner'"'"'s row stopping the global late-rent claim is not named'
+mutate "$REPLAY" 'if (overflow !== null && overflow["grace_31_error"] !== "23514") {' 'if (false) {' \
+                 'a lease grace past 30 days accepted is not named'
+mutate "$REPLAY" 'if (overflow !== null && overflow["due_infinite_error"] !== "23514") {' 'if (false) {' \
+                 'a rent line due -infinity accepted is not named'
+mutate "$REPLAY" 'if (overflow !== null && overflow["ledger_start_294277_error"] !== "23514") {' 'if (false) {' \
+                 'a ledger start past a four-digit year accepted is not named'
 mutate "$REPLAY" 'if (labels.length > 0 && wrongLabel !== undefined) {' 'if (false) {' \
                  'a unit label differing from formatUnitName is not named'
 mutate "$REPLAY" 'if (alertsParsed["owner_a_queue_error"] !== "42501") {' 'if (false) {' \
@@ -836,6 +846,8 @@ mutate "$REPLAY" '["scoped_alerted", EXPECTED_RENT_LATE_ALERTS.scopedAlerted],' 
                  'the single-lease queue'"'"'s alerts are not compared'
 mutate "$REPLAY" '["labels", EXPECTED_RENT_LATE_ALERTS.labels],' '' \
                  'the unit labels are not compared'
+mutate "$REPLAY" '["overflow", EXPECTED_RENT_LATE_ALERTS.overflow],' '' \
+                 'the overflow block'"'"'s queue, claim and grace outcomes are not compared'
 mutate "$REPLAY" 'if (!sameJson(alertsParsed[key], expected)) {' 'if (false) {' \
                  'a wrong late-rent claim, expiry, scope or label list passes'
 mutate "$REPLAY" 'EXPECTED_RENT_LATE_ALERTS.batch,' '{},' \

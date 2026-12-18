@@ -3982,8 +3982,11 @@ const { l1: SEED_L1, l2: SEED_L2, l5: SEED_L5, lb: SEED_LB } = RENT_ROLL_SEED;
  *       charge_id, Pitfall 6), and tracked though its ledger starts on
  *       the month's 5th; its 60 manual charge has no due date, so it is
  *       charged this month (placed by its period, the 1st) and owed, but never
- *       late: L2 is not late, as the ledger summary says (D-05); L3
- *       untracked, every figure null.
+ *       late, so L2 adds no days late; the ledger summary leaves that line out
+ *       too, though it reports one late line of 300 for L2: the part of its
+ *       rent paid by the receipt filed under L1's lease_id, which the summary,
+ *       reading receipts by lease_id, misses (Pitfall 6); L3 untracked, every
+ *       figure null.
  *     105 L5: this month's rent unpaid, late from the 2nd (due the 1st,
  *       grace 0); last month's paid in full.
  *   Beta House
@@ -4532,7 +4535,7 @@ export function assertRentRoll(raw: string): AssertionResult {
 	if (rollMismatches.length > 0) {
 		return {
 			ok: false,
-			message: `get_rent_roll does not return the roll phase 66.5 requires (_rent_ledger_late_rule, _rent_roll, _rent_late_followups). EXPECTED_RENT_ROLL in scripts/migration-replay-assertions.ts gives every row, subtotal and total, and EXPECTED_RENT_ROLL_L2_SUMMARY the ledger summary, which leaves the undated line out as the roll must; fix the migration (or, if the fixture changed, both files together), not this check.\n${rollMismatches.join("\n")}`,
+			message: `get_rent_roll does not return the roll phase 66.5 requires (_rent_ledger_late_rule, _rent_roll, _rent_late_followups, _rent_late_overflow_guard). EXPECTED_RENT_ROLL in scripts/migration-replay-assertions.ts gives every row, subtotal and total, and EXPECTED_RENT_ROLL_L2_SUMMARY the ledger summary, which leaves the undated line out as the roll must; fix the migration (or, if the fixture changed, both files together), not this check.\n${rollMismatches.join("\n")}`,
 		};
 	}
 	return {
@@ -4609,6 +4612,19 @@ interface RentLateExcluded {
  * every one against formatUnitName. ownerAVisible and the three errors are
  * owner A's view: only its own six rows, and 42501 for an insert, the queue
  * and the claim.
+ *
+ * overflow: one block the fixture undoes at its end (_rent_late_overflow_guard).
+ * Beside RX, owner B's rent line due 5874897-12-31 (the last day a date can
+ * hold) on LB at grace 1, the global queue runs (queue_error "none") and
+ * alerts R14 alone, owner A's line late in its window; the global claim runs,
+ * expires the alert row put directly on RX (RX is not late) and claims R11
+ * and R14. A grace of 30 on L2 is accepted and 31 refused with 23514
+ * (leases_grace_period_days_check). A rent line on L2 due -infinity is
+ * refused with 23514 (rent_charges_due_date_finite), and L2's
+ * ledger_start_date is accepted at 9999-12-31 and refused at 294277-01-01
+ * with 23514 (leases_ledger_start_date_check). Accepted, either can make
+ * get_rent_roll raise 22008 for its owner: the -infinity line in every month
+ * that tracks its lease, the far start date while it is the owner's earliest.
  *
  * batch: after everything above is printed, 10000 more late rent charges on
  * L1, every id below R13's, each with an alert row already, and then R13, late
@@ -4726,6 +4742,19 @@ export const EXPECTED_RENT_LATE_ALERTS = {
 		{ input: null, label: "Unnamed unit" },
 	],
 	ownerAVisible: { total: 6, foreign: 0 },
+	overflow: {
+		queue_error: "none",
+		queue_count: 1,
+		alerted: ["R14"],
+		claim_error: "none",
+		claimed: ["R11", "R14"],
+		rx_alert: "expired",
+		grace_30_error: "none",
+		grace_31_error: "23514",
+		due_infinite_error: "23514",
+		ledger_start_9999_error: "none",
+		ledger_start_294277_error: "23514",
+	},
 	batch: { count: 1, r13_alerted: true },
 	errors: {
 		owner_a_insert_error: "42501",
@@ -4747,6 +4776,7 @@ export const EXPECTED_RENT_LATE_ALERTS = {
 		readonly label: string;
 	}>;
 	ownerAVisible: Readonly<Record<string, number>>;
+	overflow: Readonly<Record<string, string | number | readonly string[]>>;
 	batch: Readonly<Record<string, number | boolean>>;
 	errors: Readonly<Record<string, string>>;
 };
@@ -5041,7 +5071,7 @@ export function assertRentLateAlerts(raw: string): AssertionResult {
 	if (calledUnpaid !== undefined) {
 		return {
 			ok: false,
-			message: `a late-rent notification calls the charge unpaid: ${JSON.stringify(calledUnpaid)}. It shows the charge's full amount and alerts a part-paid charge as well, so it must read "Rent of $X due <date> for <tenant> at <place> has not been paid in full.", as the send-rent-late-alerts email does (UI-SPEC S9, _rent_late_followups.sql).`,
+			message: `a late-rent notification calls the charge unpaid: ${JSON.stringify(calledUnpaid)}. It shows the charge's full amount and alerts a part-paid charge as well, so it must read "Rent of $X due <date> for <tenant> at <place> has not been paid in full." (the send-rent-late-alerts email's longer sentence ends the same way) (UI-SPEC S9, _rent_late_followups.sql).`,
 		};
 	}
 
@@ -5054,6 +5084,56 @@ export function assertRentLateAlerts(raw: string): AssertionResult {
 		return {
 			ok: false,
 			message: `alerted charges filled the queue's batch: with 10000 charges already alerted, every id below R13's, queue_rent_late_alerts() returned ${JSON.stringify(batch["count"])} and left R13, late and in its window, without an alert. The insert's select must leave out a charge that already has a rent_late_alerts row (NOT EXISTS) before its order by c.id limit 10000, keeping ON CONFLICT (charge_id) DO NOTHING for a concurrent run (D-11, D-12, _rent_late_followups.sql).`,
+		};
+	}
+
+	// THE DEFECT THIS CHECK EXISTS FOR (ROLL-02, D-12): the queue reads every
+	// owner's ledger in one call, so a date one owner set that overflows
+	// (22008) would stop every owner's alerts.
+	const overflow = asJsonObject(alertsParsed["overflow"]);
+	if (overflow !== null && overflow["queue_error"] !== "none") {
+		return {
+			ok: false,
+			message: `an owner's row stopped the global queue: beside owner B's rent line due 5874897-12-31 on a lease with grace 1, queue_rent_late_alerts() gave ${JSON.stringify(overflow["queue_error"])}, not "none", so no owner would get that day's alerts. Neither the late rule nor the queue's window may add the grace to an owner's due date: rent_charge_is_late tests p_due_date < p_today - grace, and the window is c.due_date between current_date - 3 - grace and current_date - 1 - grace (_rent_late_overflow_guard.sql).`,
+		};
+	}
+
+	// THE DEFECT THIS CHECK EXISTS FOR (D-24): the drain's claim reads every
+	// owner's alerts in one call, and the drain answers 500 when it fails.
+	if (overflow !== null && overflow["claim_error"] !== "none") {
+		return {
+			ok: false,
+			message: `an owner's row stopped the global claim: with an alert row on owner B's rent line due 5874897-12-31 (grace 1), claim_rent_late_alerts(100) gave ${JSON.stringify(overflow["claim_error"])}, not "none", so the drain would answer 500 for every owner until that row left the claim's 3-day window. Its expiry check calls rent_charge_is_late, which must test p_due_date < p_today - grace, never add the grace to the due date (_rent_late_overflow_guard.sql).`,
+		};
+	}
+
+	// THE DEFECT THIS CHECK EXISTS FOR (D-05): the grace is a lease term an
+	// owner writes through the API; only a CHECK bounds it for every writer.
+	if (overflow !== null && overflow["grace_31_error"] !== "23514") {
+		return {
+			ok: false,
+			message: `a grace period past 30 days was accepted: setting L2's grace_period_days to 31 gave ${JSON.stringify(overflow["grace_31_error"])}, not 23514. leases_grace_period_days_check must bound it to 0..30, the app's zod bound, so no row can push the late rule's date math out of range (_rent_late_overflow_guard.sql).`,
+		};
+	}
+
+	// THE DEFECT THIS CHECK EXISTS FOR (ROLL-01, D-05): an owner posts a ledger
+	// line through the API with any due date. An owed rent line due -infinity
+	// is late by the rule, its late date stays -infinity, and get_rent_roll's
+	// days late cannot subtract it.
+	if (overflow !== null && overflow["due_infinite_error"] !== "23514") {
+		return {
+			ok: false,
+			message: `a rent line due -infinity was accepted: inserting one on L2 gave ${JSON.stringify(overflow["due_infinite_error"])}, not 23514. rent_charges_due_date_finite must refuse an infinite due date: the late rule calls such a line late while it is owed, its late date stays -infinity, and get_rent_roll's days late (the owner's day minus that date) raises 22008, so the owner's rent roll fails for every month that tracks the lease (_rent_late_overflow_guard.sql).`,
+		};
+	}
+
+	// THE DEFECT THIS CHECK EXISTS FOR (ROLL-01): an owner sets a lease's
+	// ledger start through start_lease_ledger or a lease insert, and
+	// get_rent_roll truncates the earliest one to its month as a timestamptz.
+	if (overflow !== null && overflow["ledger_start_294277_error"] !== "23514") {
+		return {
+			ok: false,
+			message: `a ledger start date past a four-digit year was accepted: setting L2's ledger_start_date to 294277-01-01 gave ${JSON.stringify(overflow["ledger_start_294277_error"])}, not 23514. leases_ledger_start_date_check must hold it to 0001-01-01..9999-12-31: get_rent_roll's earliest month truncates the owner's earliest ledger_start_date as a timestamptz, whose range ends before 294277, and raises 22008, so while that date is the owner's earliest their rent roll fails for every month (_rent_late_overflow_guard.sql).`,
 		};
 	}
 
@@ -5144,6 +5224,7 @@ export function assertRentLateAlerts(raw: string): AssertionResult {
 		["expired", EXPECTED_RENT_LATE_ALERTS.expired],
 		["scoped_alerted", EXPECTED_RENT_LATE_ALERTS.scopedAlerted],
 		["labels", EXPECTED_RENT_LATE_ALERTS.labels],
+		["overflow", EXPECTED_RENT_LATE_ALERTS.overflow],
 	] as const) {
 		if (!sameJson(alertsParsed[key], expected)) {
 			alertMismatches.push(
@@ -5173,11 +5254,11 @@ export function assertRentLateAlerts(raw: string): AssertionResult {
 	if (alertMismatches.length > 0) {
 		return {
 			ok: false,
-			message: `the late-rent alert queue and claim do not behave as phase 66.5 requires (_rent_ledger_late_rule, _rent_late_alerts, _rent_late_followups). EXPECTED_RENT_LATE_ALERTS in scripts/migration-replay-assertions.ts gives every count, alert row, notification, claim and refusal; fix the migration (or, if the fixture changed, both files together), not this check.\n${alertMismatches.join("\n")}`,
+			message: `the late-rent alert queue and claim do not behave as phase 66.5 requires (_rent_ledger_late_rule, _rent_late_alerts, _rent_late_followups, _rent_late_overflow_guard). EXPECTED_RENT_LATE_ALERTS in scripts/migration-replay-assertions.ts gives every count, alert row, notification, claim and refusal; fix the migration (or, if the fixture changed, both files together), not this check.\n${alertMismatches.join("\n")}`,
 		};
 	}
 	return {
 		ok: true,
-		message: `queue_rent_late_alerts alerts each late rent charge once (3, then 0 on the second run), with one rent_late notification per alert saying the rent has not been paid in full and linking to the lease's ledger tab, owner B's lapsed plan included, and 10000 charges already alerted never fill its batch; a late fee, a reversed, a paid, a not-yet-late, an out-of-window charge and a draft lease's never alert; claim_rent_late_alerts expires the since-paid, the stale and the out-of-window rows and claims the rest, and with one charge claims only it; the single-lease queue alerts only that lease; unit_display_label prints formatUnitName's label for every fixed input; an owner reads only its own alerts and cannot insert one, run the queue or claim (today ${today})`,
+		message: `queue_rent_late_alerts alerts each late rent charge once (3, then 0 on the second run), with one rent_late notification per alert saying the rent has not been paid in full and linking to the lease's ledger tab, owner B's lapsed plan included, and 10000 charges already alerted never fill its batch; a late fee, a reversed, a paid, a not-yet-late, an out-of-window charge and a draft lease's never alert; claim_rent_late_alerts expires the since-paid, the stale and the out-of-window rows and claims the rest, and with one charge claims only it; the single-lease queue alerts only that lease; unit_display_label prints formatUnitName's label for every fixed input; an owner reads only its own alerts and cannot insert one, run the queue or claim; beside another owner's rent line due on the last day a date can hold, the global queue and claim still run, and a grace of 31 days, a rent line due -infinity and a ledger start past a four-digit year are refused (today ${today})`,
 	};
 }

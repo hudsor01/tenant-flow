@@ -392,7 +392,10 @@ jobs:
           # Phase 66.5's _rent_late_alerts (public.rent_late_alerts,
           # unit_display_label, queue_rent_late_alerts and
           # claim_rent_late_alerts, on _rent_ledger_late_rule's late rule;
-          # the queue's live body is _rent_late_followups')
+          # the live bodies of the rule, the queue and the claim are
+          # _rent_late_overflow_guard's, which also bounds the lease grace
+          # to 0..30, refuses an infinite rent due date and holds a lease's
+          # ledger start date to a four-digit year)
           # must alert each late rent charge exactly once, with its in-app
           # rent_late notification in the same transaction (ROLL-02): only
           # rent lines late 1 to 3 days on a live lease, a lapsed owner's
@@ -403,7 +406,13 @@ jobs:
           # runs after the cast step) and, as postgres, runs the global queue
           # twice, the claim, the single-lease queue, the global queue a third
           # time and the single-charge claim; it reads the table and calls
-          # both functions as owner A; then it seeds 10000 already-alerted
+          # both functions as owner A; in a block it undoes, it runs the
+          # global queue and claim beside another owner's rent line due
+          # 5874897-12-31 on a lease with grace 1 (both must still run),
+          # sets a lease's grace to 30 and to 31, adds a rent line due
+          # -infinity and sets a ledger start date to 9999-12-31 and to
+          # 294277-01-01 (grace 31, the -infinity line and 294277-01-01 must
+          # be refused with 23514); then it seeds 10000 already-alerted
           # charges that sort below R13 and runs the global queue once more,
           # which must alert R13 alone (the batch cap counts only charges
           # with no alert). It prints ONE JSON line and rolls back. The expected outcome lives in

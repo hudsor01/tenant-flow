@@ -5223,12 +5223,13 @@ describe("assertRentRoll", () => {
  * replayed stack on 2026-12-15 (UTC). Every negative control below plants one
  * defect in a copy of it. The 66.5 follow-up (_rent_late_followups) changed
  * the notification text to "... has not been paid in full." and added the
- * batch key (R1's 400 part payment prints nowhere); both are written in by
- * hand, not yet printed by a local stack: the migration-replay job is the
- * first run that prints them.
+ * batch key (R1's 400 part payment prints nowhere), and the overflow guard
+ * (_rent_late_overflow_guard) added the overflow key; all three are written
+ * in by hand, not yet printed by a local stack: the migration-replay job is
+ * the first run that prints them.
  */
 const REPLAYED_RENT_LATE_ALERTS_LINE =
-	'{"batch": {"count": 1, "r13_alerted": true}, "today": "2026-12-15", "alerts": {"R1": {"lease": "L1", "owner": "a", "attempt_count": 1, "late_on_offset": -2, "delivery_status": "claimed", "notified_at_set": true}, "R7": {"lease": "L2", "owner": "a", "attempt_count": 0, "late_on_offset": -1, "delivery_status": "expired", "notified_at_set": true}, "R8": {"lease": "LB", "owner": "b", "attempt_count": 1, "late_on_offset": -1, "delivery_status": "claimed", "notified_at_set": true}, "R9": {"lease": "L2", "owner": "a", "attempt_count": 0, "late_on_offset": -2, "delivery_status": "expired", "notified_at_set": false}, "R10": {"lease": "L2", "owner": "a", "attempt_count": 1, "late_on_offset": -3, "delivery_status": "claimed", "notified_at_set": true}, "R11": {"lease": "L1", "owner": "a", "attempt_count": 0, "late_on_offset": -3, "delivery_status": "pending", "notified_at_set": true}, "R12": {"lease": "L1", "owner": "a", "attempt_count": 0, "late_on_offset": -4, "delivery_status": "expired", "notified_at_set": false}}, "counts": {"count1": 3, "count2": 0, "scoped": 1, "global_after": 1}, "labels": [{"input": "4B", "label": "Unit 4B"}, {"input": "Main House", "label": "Main House"}, {"input": "   ", "label": "Unnamed unit"}, {"input": "PH-A", "label": "Unit PH-A"}, {"input": "b2", "label": "Unit b2"}, {"input": "Loft", "label": "Loft"}, {"input": "#12", "label": "Unit #12"}, {"input": "\u00a04B", "label": "Unit 4B"}, {"input": null, "label": "Unnamed unit"}], "expired": ["R12", "R7", "R9"], "claim_all": [{"ref": "R1", "owner": "a", "amount": 1000.00, "due_offset": -4, "grace_days": 2, "unit_label": "Unit 4B", "tenant_name": "Ada Lane", "attempt_count": 1, "property_name": "Elm Court", "late_on_offset": -2, "subscription_status": "active"}, {"ref": "R8", "owner": "b", "amount": 800.00, "due_offset": -1, "grace_days": 0, "unit_label": "Unit PH-A", "tenant_name": "Cy Moss", "attempt_count": 1, "property_name": "Oak Row", "late_on_offset": -1, "subscription_status": "canceled"}], "claim_scoped": ["R10"], "notifications": [{"type": "rent_late", "lease": "L1", "owner": "a", "title": "Rent is late", "message": "Rent of $1,000.00 due Dec 10, 2026 for Ada Lane at Elm Court, Unit 4B has not been paid in full.", "action_url": "/leases/f4000000-0000-4000-8000-000000000001?tab=ledger", "entity_type": "lease"}, {"type": "rent_late", "lease": "L1", "owner": "a", "title": "Rent is late", "message": "Rent of $1,000.00 due Dec 11, 2026 for Ada Lane at Elm Court, Unit 4B has not been paid in full.", "action_url": "/leases/f4000000-0000-4000-8000-000000000001?tab=ledger", "entity_type": "lease"}, {"type": "rent_late", "lease": "L2", "owner": "a", "title": "Rent is late", "message": "Rent of $900.00 due Dec 12, 2026 for Bo Reyes at Elm Court, Main House has not been paid in full.", "action_url": "/leases/f4000000-0000-4000-8000-000000000002?tab=ledger", "entity_type": "lease"}, {"type": "rent_late", "lease": "L2", "owner": "a", "title": "Rent is late", "message": "Rent of $900.00 due Dec 14, 2026 for Bo Reyes at Elm Court, Main House has not been paid in full.", "action_url": "/leases/f4000000-0000-4000-8000-000000000002?tab=ledger", "entity_type": "lease"}, {"type": "rent_late", "lease": "LB", "owner": "b", "title": "Rent is late", "message": "Rent of $800.00 due Dec 14, 2026 for Cy Moss at Oak Row, Unit PH-A has not been paid in full.", "action_url": "/leases/f4000000-0000-4000-8000-0000000000b1?tab=ledger", "entity_type": "lease"}], "scoped_alerted": ["R10"], "owner_a_visible": {"total": 6, "foreign": 0}, "owner_a_claim_error": "42501", "owner_a_queue_error": "42501", "owner_a_insert_error": "42501"}';
+	'{"batch": {"count": 1, "r13_alerted": true}, "today": "2026-12-15", "alerts": {"R1": {"lease": "L1", "owner": "a", "attempt_count": 1, "late_on_offset": -2, "delivery_status": "claimed", "notified_at_set": true}, "R7": {"lease": "L2", "owner": "a", "attempt_count": 0, "late_on_offset": -1, "delivery_status": "expired", "notified_at_set": true}, "R8": {"lease": "LB", "owner": "b", "attempt_count": 1, "late_on_offset": -1, "delivery_status": "claimed", "notified_at_set": true}, "R9": {"lease": "L2", "owner": "a", "attempt_count": 0, "late_on_offset": -2, "delivery_status": "expired", "notified_at_set": false}, "R10": {"lease": "L2", "owner": "a", "attempt_count": 1, "late_on_offset": -3, "delivery_status": "claimed", "notified_at_set": true}, "R11": {"lease": "L1", "owner": "a", "attempt_count": 0, "late_on_offset": -3, "delivery_status": "pending", "notified_at_set": true}, "R12": {"lease": "L1", "owner": "a", "attempt_count": 0, "late_on_offset": -4, "delivery_status": "expired", "notified_at_set": false}}, "counts": {"count1": 3, "count2": 0, "scoped": 1, "global_after": 1}, "labels": [{"input": "4B", "label": "Unit 4B"}, {"input": "Main House", "label": "Main House"}, {"input": "   ", "label": "Unnamed unit"}, {"input": "PH-A", "label": "Unit PH-A"}, {"input": "b2", "label": "Unit b2"}, {"input": "Loft", "label": "Loft"}, {"input": "#12", "label": "Unit #12"}, {"input": "\u00a04B", "label": "Unit 4B"}, {"input": null, "label": "Unnamed unit"}], "expired": ["R12", "R7", "R9"], "overflow": {"alerted": ["R14"], "claimed": ["R11", "R14"], "rx_alert": "expired", "claim_error": "none", "queue_count": 1, "queue_error": "none", "grace_30_error": "none", "grace_31_error": "23514", "due_infinite_error": "23514", "ledger_start_9999_error": "none", "ledger_start_294277_error": "23514"}, "claim_all": [{"ref": "R1", "owner": "a", "amount": 1000.00, "due_offset": -4, "grace_days": 2, "unit_label": "Unit 4B", "tenant_name": "Ada Lane", "attempt_count": 1, "property_name": "Elm Court", "late_on_offset": -2, "subscription_status": "active"}, {"ref": "R8", "owner": "b", "amount": 800.00, "due_offset": -1, "grace_days": 0, "unit_label": "Unit PH-A", "tenant_name": "Cy Moss", "attempt_count": 1, "property_name": "Oak Row", "late_on_offset": -1, "subscription_status": "canceled"}], "claim_scoped": ["R10"], "notifications": [{"type": "rent_late", "lease": "L1", "owner": "a", "title": "Rent is late", "message": "Rent of $1,000.00 due Dec 10, 2026 for Ada Lane at Elm Court, Unit 4B has not been paid in full.", "action_url": "/leases/f4000000-0000-4000-8000-000000000001?tab=ledger", "entity_type": "lease"}, {"type": "rent_late", "lease": "L1", "owner": "a", "title": "Rent is late", "message": "Rent of $1,000.00 due Dec 11, 2026 for Ada Lane at Elm Court, Unit 4B has not been paid in full.", "action_url": "/leases/f4000000-0000-4000-8000-000000000001?tab=ledger", "entity_type": "lease"}, {"type": "rent_late", "lease": "L2", "owner": "a", "title": "Rent is late", "message": "Rent of $900.00 due Dec 12, 2026 for Bo Reyes at Elm Court, Main House has not been paid in full.", "action_url": "/leases/f4000000-0000-4000-8000-000000000002?tab=ledger", "entity_type": "lease"}, {"type": "rent_late", "lease": "L2", "owner": "a", "title": "Rent is late", "message": "Rent of $900.00 due Dec 14, 2026 for Bo Reyes at Elm Court, Main House has not been paid in full.", "action_url": "/leases/f4000000-0000-4000-8000-000000000002?tab=ledger", "entity_type": "lease"}, {"type": "rent_late", "lease": "LB", "owner": "b", "title": "Rent is late", "message": "Rent of $800.00 due Dec 14, 2026 for Cy Moss at Oak Row, Unit PH-A has not been paid in full.", "action_url": "/leases/f4000000-0000-4000-8000-0000000000b1?tab=ledger", "entity_type": "lease"}], "scoped_alerted": ["R10"], "owner_a_visible": {"total": 6, "foreign": 0}, "owner_a_claim_error": "42501", "owner_a_queue_error": "42501", "owner_a_insert_error": "42501"}';
 
 interface RentLateNotificationJson {
 	owner: string;
@@ -5254,6 +5255,7 @@ interface RentLateAlertsLine {
 	owner_a_insert_error: string;
 	owner_a_queue_error: string;
 	owner_a_claim_error: string;
+	overflow: Record<string, unknown>;
 	batch: Record<string, number | boolean>;
 }
 
@@ -5261,7 +5263,7 @@ function rentLateLine(): RentLateAlertsLine {
 	return JSON.parse(REPLAYED_RENT_LATE_ALERTS_LINE);
 }
 
-/** The printed notification for `lease` whose message names `due`. */
+/** The `index`-th printed notification for `lease` (0, the first); throws when there is none. */
 function rentLateNotification(
 	line: RentLateAlertsLine,
 	lease: string,
@@ -5354,6 +5356,11 @@ function builtRentLateAlertsLine(today: string): RentLateAlertsLine {
 		labels: EXPECTED_RENT_LATE_ALERTS.labels.map((entry) => ({ ...entry })),
 		owner_a_visible: { ...EXPECTED_RENT_LATE_ALERTS.ownerAVisible },
 		...EXPECTED_RENT_LATE_ALERTS.errors,
+		overflow: {
+			...EXPECTED_RENT_LATE_ALERTS.overflow,
+			alerted: [...EXPECTED_RENT_LATE_ALERTS.overflow.alerted],
+			claimed: [...EXPECTED_RENT_LATE_ALERTS.overflow.claimed],
+		},
 		batch: { ...EXPECTED_RENT_LATE_ALERTS.batch },
 	};
 }
@@ -5593,6 +5600,107 @@ describe("assertRentLateAlerts", () => {
 		expect(result.message).not.toContain("EXPECTED_RENT_LATE_ALERTS");
 	});
 
+	it("names the global queue stopped by an owner's row, as before the guard", () => {
+		const line = rentLateLine();
+		line.overflow = {
+			alerted: [],
+			claimed: [],
+			rx_alert: "pending",
+			claim_error: "22008",
+			queue_count: null,
+			queue_error: "22008",
+			grace_30_error: "none",
+			grace_31_error: "none",
+			due_infinite_error: "none",
+			ledger_start_9999_error: "none",
+			ledger_start_294277_error: "none",
+		};
+		const result = rentLateVerdict(line);
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain("an owner's row stopped the global queue");
+		expect(result.message).toContain('gave "22008"');
+		expect(result.message).toContain("_rent_late_overflow_guard.sql");
+		expect(result.message).not.toContain("EXPECTED_RENT_LATE_ALERTS");
+	});
+
+	it("names the global claim stopped by an owner's row", () => {
+		const line = rentLateLine();
+		line.overflow["claim_error"] = "22008";
+		line.overflow["claimed"] = [];
+		const result = rentLateVerdict(line);
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain("an owner's row stopped the global claim");
+		expect(result.message).toContain("answer 500 for every owner");
+		expect(result.message).not.toContain("EXPECTED_RENT_LATE_ALERTS");
+	});
+
+	it.each(["none", "23505"])(
+		"names a grace past 30 days accepted (%s)",
+		(state) => {
+			const line = rentLateLine();
+			line.overflow["grace_31_error"] = state;
+			const result = rentLateVerdict(line);
+			expect(result.ok).toBe(false);
+			expect(result.message).toContain(
+				"a grace period past 30 days was accepted",
+			);
+			expect(result.message).toContain("leases_grace_period_days_check");
+			expect(result.message).not.toContain("EXPECTED_RENT_LATE_ALERTS");
+		},
+	);
+
+	it.each(["none", "22008"])(
+		"names a rent line due -infinity accepted (%s)",
+		(state) => {
+			const line = rentLateLine();
+			line.overflow["due_infinite_error"] = state;
+			const result = rentLateVerdict(line);
+			expect(result.ok).toBe(false);
+			expect(result.message).toContain(
+				"a rent line due -infinity was accepted",
+			);
+			expect(result.message).toContain(`gave ${JSON.stringify(state)}`);
+			expect(result.message).toContain("rent_charges_due_date_finite");
+			expect(result.message).not.toContain("EXPECTED_RENT_LATE_ALERTS");
+		},
+	);
+
+	it.each(["none", "22008"])(
+		"names a ledger start past a four-digit year accepted (%s)",
+		(state) => {
+			const line = rentLateLine();
+			line.overflow["ledger_start_294277_error"] = state;
+			const result = rentLateVerdict(line);
+			expect(result.ok).toBe(false);
+			expect(result.message).toContain(
+				"a ledger start date past a four-digit year was accepted",
+			);
+			expect(result.message).toContain(`gave ${JSON.stringify(state)}`);
+			expect(result.message).toContain("leases_ledger_start_date_check");
+			expect(result.message).not.toContain("EXPECTED_RENT_LATE_ALERTS");
+		},
+	);
+
+	it.each([
+		["the far-future charge alerted", { alerted: ["R14", "RX"] }],
+		["the late charge beside it not alerted", { alerted: [], queue_count: 0 }],
+		["its alert row left pending", { rx_alert: "pending" }],
+		["a late charge left unclaimed", { claimed: ["R11"] }],
+		["a grace of 30 refused", { grace_30_error: "23514" }],
+		[
+			"a ledger start of 9999-12-31 refused",
+			{ ledger_start_9999_error: "23514" },
+		],
+	])("reports the overflow block with %s", (_case, planted) => {
+		const line = rentLateLine();
+		line.overflow = { ...line.overflow, ...planted };
+		const result = rentLateVerdict(line);
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain("EXPECTED_RENT_LATE_ALERTS");
+		expect(result.message).toContain("overflow: expected {");
+		expect(result.message).toContain("_rent_late_overflow_guard");
+	});
+
 	it.each([
 		[7, "Unit  4B"],
 		[1, "Unit Main House"],
@@ -5817,10 +5925,13 @@ describe("assertRentLateAlerts", () => {
 		const line: Record<string, unknown> = { ...rentLateLine() };
 		delete line["counts"];
 		delete line["expired"];
+		delete line["overflow"];
 		const result = rentLateVerdict(line);
 		expect(result.ok).toBe(false);
 		expect(result.message).toContain("counts: absent or not an object");
 		expect(result.message).toContain('expired: expected ["R12","R7","R9"]');
+		expect(result.message).toContain("overflow: expected {");
+		expect(result.message).toContain("got undefined");
 	});
 
 	it("names every key the fixture prints in its SQL", () => {
@@ -5828,11 +5939,15 @@ describe("assertRentLateAlerts", () => {
 			join(process.cwd(), "scripts/migration-replay-rent-late-alerts.sql"),
 			"utf8",
 		);
+		// The one select that prints the line: a key must be built there, not
+		// only named somewhere else in the file.
+		const printed = sql.slice(sql.lastIndexOf("select jsonb_build_object("));
+		expect(sql.split("select jsonb_build_object(")).toHaveLength(2);
 		for (const label of [
 			...Object.keys(rentLateLine()),
 			...Object.keys(rentLateLine().counts),
 		]) {
-			expect(sql, label).toContain(`'${label}'`);
+			expect(printed, label).toContain(`'${label}', `);
 		}
 		for (const ref of [
 			...Object.keys(EXPECTED_RENT_LATE_ALERTS.alerts),
@@ -5842,8 +5957,13 @@ describe("assertRentLateAlerts", () => {
 			"R5",
 			"R6",
 			"RD",
+			"R14",
+			"RX",
 		]) {
 			expect(sql, ref).toContain(`('${ref}', `);
+		}
+		for (const key of Object.keys(EXPECTED_RENT_LATE_ALERTS.overflow)) {
+			expect(sql, key).toContain(`'${key}', v_`);
 		}
 	});
 });

@@ -22,8 +22,11 @@
  * migration that creates it, and the late_on comment from the newest that
  * sets it: `*_rent_late_followups.sql` re-creates the queue so an alerted
  * charge never fills its batch and its text says the rent "has not been paid
- * in full", and restates late_on as the last day the charge is not late.
- * Everything else here is this file's own.
+ * in full", and restates late_on as the last day the charge is not late;
+ * `*_rent_late_overflow_guard.sql` re-creates the queue again so its window
+ * bounds the due date by today - 3 - grace and today - 1 - grace, adding
+ * nothing to an owner's due date (it also re-creates the claim with one new
+ * comment, its code unchanged). Everything else here is this file's own.
  */
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -322,7 +325,7 @@ describe("queue_rent_late_alerts: in-app alert in the same transaction (D-12, D-
 
 	it("looks back 3 days and caps the batch", () => {
 		expect(QUEUE).toContain(
-			"c.due_date + greatest(coalesce(l.grace_period_days, 0), 0) between current_date - 3 and current_date - 1",
+			"c.due_date between current_date - 3 - greatest(coalesce(l.grace_period_days, 0), 0) and current_date - 1 - greatest(coalesce(l.grace_period_days, 0), 0)",
 		);
 		expect(QUEUE).toContain("order by c.id limit 10000");
 	});

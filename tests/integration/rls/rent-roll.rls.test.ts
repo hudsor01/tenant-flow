@@ -15,9 +15,10 @@ import { REVOKED_CODES } from "./_helpers/revoked-codes";
  *   - anon cannot execute it (EXECUTE granted to authenticated only).
  *
  * Seeding is service role (setup only, bypasses RLS); every assertion runs as
- * a synthetic owner. Teardown hard-deletes the fixture leases: the ledger's
- * append-only guard lets a parent cascade remove their charges and receipts
- * (20260725131659), then the tenant, units and property go.
+ * a synthetic owner or as anon, never as the service role. Teardown
+ * hard-deletes the fixture leases: the ledger's append-only guard lets a
+ * parent cascade remove their charges and receipts (20260725131659), then the
+ * tenant, units and property go.
  */
 
 const SUPABASE_URL = process.env["NEXT_PUBLIC_SUPABASE_URL"];
