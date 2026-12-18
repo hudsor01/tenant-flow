@@ -144,13 +144,21 @@ function otherStatements(sql: string): string[] {
 	);
 }
 
-/** A planned job the rollback leaves scheduled, and anything else it runs. */
+/**
+ * A planned job the rollback leaves scheduled or unschedules twice, and
+ * anything else it runs.
+ */
 function rollbackDefects(sql: string): string[] {
 	const defects: string[] = [];
 	const unscheduled: string[] = [];
 	for (const statement of statements(sql)) {
 		const name = /^select cron\.unschedule\('([^']*)'\)$/i.exec(statement)?.[1];
 		if (name !== undefined && JOBS.some((job) => job.name === name)) {
+			if (unscheduled.includes(name)) {
+				// pg_cron's cron.unschedule(name) raises for a job no longer there,
+				// which can leave the other job scheduled.
+				defects.push(`${name} unscheduled twice`);
+			}
 			unscheduled.push(name);
 		} else {
 			defects.push(`runs ${statement}`);
@@ -195,6 +203,13 @@ const SQL = code(RAW);
 const ROLLBACK = code(RAW_ROLLBACK);
 /** The comment block above the first statement. */
 const HEADER = RAW.slice(0, RAW.indexOf("\nselect "));
+/**
+ * Everything below the header, byte for byte. code() strips `--` to the end
+ * of a line even inside a $$ command, where Postgres reads it as text, so the
+ * checks on SQL cannot see what a crafted command hides behind one.
+ */
+const BODY =
+	"\nselect cron.schedule('queue-rent-late-alerts', '20 6 * * *', $$select public.queue_rent_late_alerts()$$);\nselect cron.schedule('send-rent-late-alerts-drain', '45 6 * * *', $$select public.invoke_send_rent_late_alerts()$$);\n";
 
 describe("the late-rent jobs, scheduled now that the client is live (D-32)", () => {
 	it("schedules the queue at 06:20 UTC and the drain at 06:45 UTC, each running its own function", () => {
@@ -203,6 +218,10 @@ describe("the late-rent jobs, scheduled now that the client is live (D-32)", () 
 
 	it("runs nothing else: no flag, grant or check_cron_health change", () => {
 		expect(otherStatements(SQL)).toEqual([]);
+	});
+
+	it("holds exactly the two calls below its header, byte for byte", () => {
+		expect(RAW.slice(HEADER.length)).toBe(BODY);
 	});
 
 	it("records D-32's precondition, the Central-day slots and check_cron_health", () => {
@@ -328,6 +347,31 @@ describe("negative controls (planted defects are reported)", () => {
 		);
 		expect(planted).not.toBe(SQL);
 		expect(otherStatements(planted)).toHaveLength(1);
+	});
+
+	it("reports SQL hidden behind a `--` inside a $$ command", () => {
+		// Postgres would schedule a no-op `select`, run the update and select a
+		// text literal; with the `--` lines stripped, SQL is unchanged.
+		const planted = RAW.replace(
+			"select cron.schedule('queue-rent-late-alerts', '20 6 * * *', $$select public.queue_rent_late_alerts()$$);",
+			() =>
+				"select cron.schedule('queue-rent-late-alerts', '20 6 * * *', $$select\n-- x$$); update public.app_config set value = 'true' where key = 'rent_late_delivery_enabled'; select ($$\npublic.queue_rent_late_alerts()$$);",
+		);
+		expect(planted).not.toBe(RAW);
+		expect(code(planted)).toBe(SQL);
+		expect(planted.slice(HEADER.length)).not.toBe(BODY);
+	});
+
+	it("reports a rollback that unschedules the queue twice", () => {
+		const planted = ROLLBACK.replace(
+			"select cron.unschedule('queue-rent-late-alerts');",
+			() =>
+				"select cron.unschedule('queue-rent-late-alerts'); select cron.unschedule('queue-rent-late-alerts');",
+		);
+		expect(planted).not.toBe(ROLLBACK);
+		expect(rollbackDefects(planted)).toEqual([
+			"queue-rent-late-alerts unscheduled twice",
+		]);
 	});
 
 	it("reports a rollback that leaves the drain scheduled", () => {

@@ -3,15 +3,15 @@ gsd_state_version: 1.0
 milestone: v10.0
 milestone_name: Claims Integrity + Canonical Feature Expansion
 status: executing
-last_updated: "2026-12-18T18:00:00.000Z"
+last_updated: "2026-12-18T19:35:13.000Z"
 last_activity: 2026-12-18 -- Phase 66.5 plan 25 done (functions deployed, drain secret set, late-rent jobs scheduled)
 stopped_at: "Phase 66.5 plans 01-24 done: PR #1171 merged as 44139b230 (2026-12-18). Plan 25: 20261218170056_rent_late_overflow_guard applied, the three Edge Functions deployed from 44139b230, the drain secret set (flag-off invoke 200 skipped), and 20261218182904_schedule_rent_late_alerts applied (queue 06:20 UTC, drain 06:45 UTC; rent_late_delivery_enabled still 'false'); its PR is open. Plan 26 next: verified sends, then the flag flip and QA cleanup."
 progress:
   total_phases: 22
   completed_phases: 12
   total_plans: 172
-  completed_plans: 148
-  percent: 85
+  completed_plans: 171
+  percent: 99
 ---
 
 <!--
@@ -70,7 +70,7 @@ See: .planning/PROJECT.md
 ## Current Position
 
 Phase: 66.5 (rent-roll-and-late-rent-alerts) — EXECUTING
-Plan: 24 of 26
+Plan: 26 of 26
 Status: Executing Phase 66.5
 
 Phase 66.2 (history, merged 2026-11-09 as #1057):
@@ -203,7 +203,7 @@ Separately, RESEARCH's honeypot assertion (`toBeHidden()`) is wrong — Playwrig
 is geometric, so `left:-9999px` reads as visible; UI-SPEC §E-6/E-7 carries the fix.
 Numeric order now equals execution order, so the tool and the roadmap agree — see
 the note in the frontmatter above for why that matters.
-Last activity: 2026-12-14 -- Phase 66.5 execution started
+Last activity: 2026-12-18 -- Phase 66.5 plan 25 done (functions deployed, drain secret set, late-rent jobs scheduled)
 perfect-PR two consecutive clean cycles; merged as `8dce5c6d6` and deployed
 (`dpl_CYSWsXj68wT7pj7KABdzi9Mranw4`, READY, zero runtime errors)
 
@@ -281,7 +281,7 @@ perfect-PR two consecutive clean cycles; merged as `8dce5c6d6` and deployed
 > itself is proven to fire in production (3 `gate_events` denials) and the
 > frontend upgrade CTA is now automated.
 
-Progress: [██████████] 98%
+Progress: [██████████] 99%
 
 ## Roadmap Summary (v10.0 — phases 52-64)
 
