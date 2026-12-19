@@ -8,8 +8,8 @@
 --   docker exec -i supabase_db_tenant-flow psql -U postgres -X -q -t -A \
 --     -v ON_ERROR_STOP=1 < scripts/migration-replay-rent-roll.sql
 --
--- The 66.5 migrations (found by suffix; each is renamed to its production
--- version after the apply):
+-- The 66.5 migrations (named by the text after the version; each is renamed
+-- to its production version after the apply):
 --   _rent_ledger_late_rule.sql: public.rent_charge_is_late, the one late rule.
 --   _rent_roll.sql: public.get_rent_roll(p_month, p_today), the roll under
 --      test.
@@ -25,6 +25,10 @@
 --      (finite) and leases.ledger_start_date (a four-digit year) keep the
 --      roll's days late and earliest month in range; the alerts fixture
 --      tests them.
+--   _schedule_rent_late_alerts.sql: replayed with the chain; it schedules
+--      queue-rent-late-alerts (20 6 * * *) and send-rent-late-alerts-drain
+--      (45 6 * * *), and a job that fires during a run sees none of this
+--      fixture's rows (seeded in one transaction it rolls back).
 --
 -- It seeds, as postgres, inside one transaction it rolls back:
 --   OWNER A, Alpha Court (active): unit 101 with L1 (active, grace 3, tracked

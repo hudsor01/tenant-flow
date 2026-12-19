@@ -103,8 +103,10 @@ export default function BlogPostPage({
 			<BlogPostBreadcrumb title={post.title} category={post.category} />
 
 			{/* Article — outer column 4xl; text content reads at 3xl (~75ch)
-			    while the hero spans the full 4xl for editorial contrast. */}
-			<article className="container mx-auto px-6 pb-16 max-w-4xl">
+			    while the hero spans the full 4xl for editorial contrast. A word
+			    too long for the line (a file-name pattern, a URL) breaks at the
+			    edge instead of widening the page at 320px (WCAG 1.4.10). */}
+			<article className="container mx-auto px-6 pb-16 max-w-4xl wrap-break-word">
 				{/* Header BEFORE the hero: the generated cover already carries the
 				    title, so leading with it stacked two titles back-to-back. */}
 				<header className="mx-auto max-w-3xl pt-10 mb-10">

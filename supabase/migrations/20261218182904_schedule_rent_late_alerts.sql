@@ -1,0 +1,52 @@
+-- Phase 66.5: schedule the late-rent queue and its email drain (ROLL-02;
+-- D-24, D-30, D-32; plan 25).
+--
+-- D-32: 20261215015320_rent_late_alerts.sql created the functions both jobs
+-- call and scheduled neither, so that no job would run before the client
+-- that renders a rent_late alert and the phase's Edge Functions were live.
+-- As read on 2026-12-18, they are: PR #1171 merged as 44139b230 and
+-- Vercel's production deployment of it is Ready; send-rent-late-alerts v1,
+-- send-tenant-notice v1 and send-lease-reminders v73 were deployed from
+-- 44139b230 with explicit slugs, their sources byte-identical to that
+-- commit; 20261218170056_rent_late_overflow_guard.sql is applied; app_config
+-- holds the drain's URL in rent_late.drain_url and a secret in
+-- rent_late.drain_secret, and rent_late_delivery_enabled is still 'false'.
+-- A flag-off call of invoke_send_rent_late_alerts() at 17:52 UTC that day
+-- got 200 {"ok":true,"skipped":true}: the drain's RENT_LATE_INVOKE_SECRET
+-- matches rent_late.drain_secret.
+--
+-- 1. queue-rent-late-alerts, 20 6 * * *, runs
+--    public.queue_rent_late_alerts() with no argument: the global run over
+--    every owner's ledger, which writes one in-app rent_late alert per rent
+--    charge that became late within the last 3 days (D-12, D-25).
+-- 2. send-rent-late-alerts-drain, 45 6 * * *, runs
+--    public.invoke_send_rent_late_alerts(), which posts to the
+--    send-rent-late-alerts drain. While rent_late_delivery_enabled is not
+--    'true', the drain answers this job's call 200 skipped and claims
+--    nothing, so the job sends no email until the flag is turned on (plan
+--    26).
+-- Each command is that one call. Both functions are SECURITY DEFINER with a
+-- pinned search_path, and no client role may execute either.
+--
+-- 06:20 and 06:45 UTC (DATE-03, D-24, D-30): the queue, and the claim the
+-- drain makes, compare dates with current_date, the UTC day. At 06:20 UTC it
+-- is 00:20 CST / 01:20 CDT, so the UTC date is the Central date; before
+-- 06:00 UTC it can still be the previous Central day (05:30 UTC is 23:30
+-- CST), and the queue would alert a day early (RESEARCH Pitfall 1). The
+-- drain runs 25 minutes after the queue, on the same Central day (00:45 CST
+-- / 01:45 CDT), so its claim reads the same UTC day. Owners in other time
+-- zones may get an alert a few hours off their local midnight (D-30).
+--
+-- The slots were free on 2026-12-18: production's cron.job held no rent-late
+-- job and nothing at 06:20 or 06:45 UTC. Its jobs around them include
+-- generate-rent-charges (0 5 * * *), queue-lease-reminders (0 6 * * *) and
+-- send-lease-reminders-drain (30 6 * * *).
+--
+-- check_cron_health needs no change: it reports any failed run it finds in
+-- cron.job_run_details joined to cron.job and names no job (66.5-08), so it
+-- covers both jobs as they are.
+--
+-- Rollback: rollbacks/20261218182904_schedule_rent_late_alerts.rollback.sql.
+
+select cron.schedule('queue-rent-late-alerts', '20 6 * * *', $$select public.queue_rent_late_alerts()$$);
+select cron.schedule('send-rent-late-alerts-drain', '45 6 * * *', $$select public.invoke_send_rent_late_alerts()$$);
