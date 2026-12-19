@@ -608,7 +608,7 @@ Phases execute in this order: 52 → 53 → 54 → 55 → 56 → 65 → 66 → 6
 | 66.2 | 39/39 | Complete | 2026-11-09 |
 | 66.3 | 12/12 | Complete | 2026-12-01 |
 | 66.3.1 | 13/13 | Complete | 2026-12-03 |
-| 66.4 | 21/22 | In progress | - |
+| 66.4 | 22/22 | Complete | 2026-12-12 |
 | 66.5 | 25/26 | In progress | - |
 | 66.6 | 0/TBD | Not started | - |
 | 66.7 | 0/TBD | Not started | - |
