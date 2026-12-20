@@ -14,9 +14,11 @@ export function BlogCard({ post, className }: BlogCardProps) {
 		// The link is the heading, so its name is the title alone (2026-11-24
 		// SEO audit BL5); its ::after covers the card, so the whole card stays
 		// clickable. The cover is decorative: the link already names the post.
+		// A title word too long for the card (a file-name pattern) breaks
+		// instead of running past it at 320px.
 		<article
 			className={cn(
-				"group relative flex flex-col overflow-hidden rounded-lg border bg-card transition-all duration-200 hover:-translate-y-1 hover:shadow-lg has-[a:focus-visible]:ring-[3px] has-[a:focus-visible]:ring-ring",
+				"group relative flex flex-col overflow-hidden rounded-lg border bg-card wrap-break-word transition-all duration-200 hover:-translate-y-1 hover:shadow-lg has-[a:focus-visible]:ring-[3px] has-[a:focus-visible]:ring-ring",
 				className,
 			)}
 		>

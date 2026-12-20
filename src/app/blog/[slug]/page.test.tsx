@@ -303,6 +303,22 @@ describe("BlogArticlePage", () => {
 		expect(container.innerHTML).toContain("## Introduction");
 	});
 
+	it("breaks a word too long for the line instead of widening the page (WCAG 1.4.10)", () => {
+		// A post naming files "PropertyAddress_TenantName_DocumentType" scrolled
+		// sideways at 320px until the article set overflow-wrap.
+		const { container } = render(
+			<BlogArticlePage
+				post={mockPost}
+				slug="test-post"
+				articleBody={mockArticleBody}
+				relatedPosts={[]}
+			/>,
+		);
+		const article = container.querySelector("article");
+		expect(article).not.toBeNull();
+		expect(article?.className.split(/\s+/)).toContain("wrap-break-word");
+	});
+
 	it("renders MarkdownContent with post content", () => {
 		render(
 			<BlogArticlePage

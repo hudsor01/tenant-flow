@@ -480,7 +480,7 @@ Plans:
 - [x] 66.5-22-PLAN.md — Late notice from the ledger tab and late rent roll rows
 - [x] 66.5-23-PLAN.md — Final gates, Aikido, validation sign-off
 - [x] 66.5-24-PLAN.md — Owner go-ahead for QA writes, Claude in Chrome verification, owner go-ahead PR, CI + perfect-PR loop (PR #1171; gate waived by the owner after review cycle 6, 2026-12-18)
-- [ ] 66.5-25-PLAN.md — Post-merge Edge deploys, drain secret, owner-approved migration scheduling the 06:20/06:45 UTC jobs (D-32)
+- [x] 66.5-25-PLAN.md — Post-merge Edge deploys, drain secret, owner-approved migration scheduling the 06:20/06:45 UTC jobs (D-32) (2026-12-18: functions deployed from 44139b230, 20261218182904 schedule applied)
 - [ ] 66.5-26-PLAN.md — Verified late-rent and tenant notice sends, delivery flag flip, QA cleanup
 **Note**: the emailed notice should write into Phase 67's communication log once that ships; until then it records a vault document and send date.
 **UI hint**: yes
@@ -608,8 +608,8 @@ Phases execute in this order: 52 → 53 → 54 → 55 → 56 → 65 → 66 → 6
 | 66.2 | 39/39 | Complete | 2026-11-09 |
 | 66.3 | 12/12 | Complete | 2026-12-01 |
 | 66.3.1 | 13/13 | Complete | 2026-12-03 |
-| 66.4 | 21/22 | In progress | - |
-| 66.5 | 24/26 | In progress | - |
+| 66.4 | 22/22 | Complete | 2026-12-12 |
+| 66.5 | 25/26 | In progress | - |
 | 66.6 | 0/TBD | Not started | - |
 | 66.7 | 0/TBD | Not started | - |
 | 67 | 0/TBD | Not started | - |

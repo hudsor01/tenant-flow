@@ -8,8 +8,8 @@
 --   docker exec -i supabase_db_tenant-flow psql -U postgres -X -q -t -A \
 --     -v ON_ERROR_STOP=1 < scripts/migration-replay-rent-late-alerts.sql
 --
--- The 66.5 migrations (found by suffix; each is renamed to its production
--- version after the apply):
+-- The 66.5 migrations (named by the text after the version; each is renamed
+-- to its production version after the apply):
 --   _rent_ledger_late_rule.sql: public.rent_charge_is_late, the one late rule
 --      the queue and the claim both call.
 --   _rent_late_alerts.sql: public.rent_late_alerts, unit_display_label,
@@ -25,6 +25,11 @@
 --      rent_charge_is_late and queue_rent_late_alerts so neither adds the
 --      grace to an owner's due date (and claim_rent_late_alerts, with a new
 --      comment only).
+--   _schedule_rent_late_alerts.sql: schedules queue-rent-late-alerts
+--      (20 6 * * *) and send-rent-late-alerts-drain (45 6 * * *). A job that
+--      fires during a run sees none of this fixture's rows (seeded in one
+--      transaction it rolls back), and the drain invoker returns at once
+--      (the replayed rent_late.drain_url is empty).
 --
 -- It seeds, as postgres, inside one transaction it rolls back (refs R1..R14,
 -- RD and RX name the charges; the JSON carries refs, never uuids):

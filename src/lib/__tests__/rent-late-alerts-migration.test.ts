@@ -53,8 +53,15 @@ function newestWith(needle: string): string {
 	return texts.at(-1) ?? "";
 }
 
+/**
+ * The one file in `dir` named a version and then `suffix`: the version must
+ * come right before it, or `*_schedule_rent_late_alerts.sql` and its
+ * rollback would match too.
+ */
 function readBySuffix(dir: string, suffix: string): string {
-	const files = readdirSync(dir).filter((file) => file.endsWith(suffix));
+	const files = readdirSync(dir).filter(
+		(file) => /^\d{14}_/.test(file) && file.slice(14) === suffix,
+	);
 	expect(files, suffix).toHaveLength(1);
 	return readFileSync(join(dir, files[0] ?? ""), "utf8");
 }

@@ -1,20 +1,114 @@
--- Rollback of 20261218000000_rent_late_overflow_guard.sql: production as it
--- was before it. Its three constraints are dropped, the last added first,
--- and their comments with them. Every other statement below is copied byte
--- for byte from the file that was live before: rent_charge_is_late with its
--- comment and revoke from 20261215015149_rent_ledger_late_rule.sql;
--- queue_rent_late_alerts with its comment, revoke and grant from
--- 20261216041057_rent_late_followups.sql; claim_rent_late_alerts with its
--- comment, revoke and grant, then the rent_late_alerts.delivery_status
--- comment, from 20261215015320_rent_late_alerts.sql; and the tenant_notices
--- table comment from 20261215015340_tenant_notices.sql. Signatures are
--- unchanged, so CREATE OR REPLACE keeps every ACL. Rolling back phase 66.5
--- further: run this first, then 20261216041057's rollback, then the
--- 2026121501* rollbacks, newest first.
+-- Phase 66.5 follow-up: no date an owner writes can stop the late-rent queue
+-- or the claim for every owner, or that owner's rent roll (PR #1171 review
+-- cycle 5; D-05, D-11, D-12, D-24).
+--
+-- queue_rent_late_alerts and claim_rent_late_alerts are the first global
+-- jobs to run the late rule: each global call reads every owner's ledger.
+-- The rule and the queue's window added the lease grace period to the
+-- charge's due date, two values an owner sets. Nothing bounded
+-- leases.grace_period_days (no CHECK; only the app's zod schema caps it at
+-- 30), and an owner may add a rent line with any due date. A sum past the
+-- last day a date can hold raises 22008 and aborts the whole call, so one
+-- owner's lease with grace 2147483647, or a rent line due 5874897-12-31 on a
+-- lease with grace 1 or more, would stop every owner's alerts that day, and
+-- a grace raised after an alert was queued would make the claim, and so the
+-- drain, fail for every owner. get_rent_roll reads one owner's rows, and two
+-- more of that owner's dates made it raise 22008 (items 2 and 3).
+--
+-- 1. leases_grace_period_days_check bounds grace_period_days to 0..30, the
+--    app's zod bound; null still passes, as the nullable zod field allows.
+--    Production held no grace outside 0..30 on 2026-12-17 (39 leases, grace
+--    0 to 3), so no row is repaired here: ADD CONSTRAINT validates every row
+--    at once, and a row out of range would abort this whole migration,
+--    atomically.
+-- 2. rent_charges_due_date_finite refuses an infinite due date; null still
+--    passes (a line may have none). rent_charges_insert checks only the
+--    owner and the lease, so an owner may add a line due -infinity. The rule
+--    calls such a rent, late_fee or manual_charge line late while any of it
+--    is owed, get_rent_roll's late date for it (due_date + grace) stays
+--    -infinity, and its days late, v_today - min(late_on), raised 22008
+--    (cannot subtract infinite dates) for every month the roll tracks that
+--    lease. A line due infinity is never late and falls in no month.
+--    Production held due dates only from 2026-11-01 to 2026-12-12 on
+--    2026-12-17.
+-- 3. leases_ledger_start_date_check holds ledger_start_date to a four-digit
+--    year (0001-01-01 to 9999-12-31), the form the app's ledger date field
+--    takes; null still passes (an untracked lease). start_lease_ledger
+--    writes whatever date the owner passes, and a lease insert may carry
+--    any. get_rent_roll's earliest_month truncates the owner's earliest
+--    ledger_start_date to its month as a timestamptz, which raised 22008
+--    when that month starts outside timestamptz's range (a date from
+--    294277-01-01 on, or in November 4714 BC). Production held ledger start
+--    dates only from 2026-11-01 to 2026-12-12 on 2026-12-17; check again
+--    right before applying it that none is outside the bound, as one outside
+--    it aborts the whole migration.
+-- 4. rent_charge_is_late tests p_due_date < p_today - grace, not
+--    p_due_date + grace < p_today: the same rule for every in-range value,
+--    with nothing added to the owner's date. p_today is the UTC day in the
+--    queue and the claim and owner_local_day's day in the ledger summary and
+--    the rent roll, and grace is now at most 30, so p_today - grace stays in
+--    range.
+-- 5. queue_rent_late_alerts selects c.due_date between current_date - 3 -
+--    grace and current_date - 1 - grace: the same 1-to-3-day window on the
+--    late date, with nothing added to the owner's date. late_on
+--    (due_date + grace) stays in its select list; only a row inside the
+--    window reaches it, so that sum is in range.
+-- 6. Two comments still described the drain as it was before review cycle
+--    3. The rent_late_alerts.delivery_status comment called 'failed' any
+--    send error, and claim_rent_late_alerts' step-2 comment called a claim
+--    left over an hour a crashed run and attempt_count the tries. The drain
+--    leaves a row 'claimed' for that reclaim on a gate lookup error, a
+--    retryable send error, a malformed or thrown row, a failed stamp, the
+--    send deadline or a run cut short, and stamps 'failed' only for a
+--    refusal sendEmail does not retry; attempt_count counts claims. Both
+--    comments now say so. The claim's code is unchanged: only that comment
+--    in its body differs.
+-- 7. The tenant_notices table comment (20261215015340_tenant_notices.sql)
+--    still called each row a late-rent notice email attempt (PR #1171
+--    review cycle 6; D-20, D-33). send-tenant-notice emails a late rent
+--    notice when a rent line on it is late and an unpaid balance notice when
+--    none is, and records both as kind late_rent, so the month's already-sent
+--    check covers both. The comment now names both; the rest of its text is
+--    unchanged.
+--
+-- get_rent_roll's body needs no change: it adds the grace to a due date only
+-- inside its CASE, once rent_charge_is_late has called the line late, so for
+-- a finite due date (item 2) that sum is before the owner's day, and item 3
+-- keeps its earliest month in range. get_lease_ledger_summary only calls the
+-- rule.
+--
+-- Each function starts from its live body, which equals the file that last
+-- created it (md5(prosrc) compared 2026-12-17): rent_charge_is_late
+-- 79e22d0ab0209bc3030e9253eaa17801 (20261215015149_rent_ledger_late_rule.sql),
+-- queue_rent_late_alerts 0aaa43c7a9361b59759d97bf9b10d33b
+-- (20261216041057_rent_late_followups.sql) and claim_rent_late_alerts
+-- 0738750d6008f9de908386ebe019b5c8 (20261215015320_rent_late_alerts.sql).
+-- Signatures, volatility, SECURITY DEFINER, search_path, revokes, grants and
+-- function comments are restated unchanged; each function comment states its
+-- rule in terms that still hold.
+--
+-- Rollback: rollbacks/20261218170056_rent_late_overflow_guard.rollback.sql.
 
-alter table public.leases drop constraint leases_ledger_start_date_check;
-alter table public.rent_charges drop constraint rent_charges_due_date_finite;
-alter table public.leases drop constraint leases_grace_period_days_check;
+alter table public.leases
+  add constraint leases_grace_period_days_check
+  check (grace_period_days between 0 and 30);
+
+comment on constraint leases_grace_period_days_check on public.leases is
+  'The app''s zod bound on the grace period (0 to 30 days; null allowed), enforced at the source so no row can push the late rule''s date math out of range.';
+
+alter table public.rent_charges
+  add constraint rent_charges_due_date_finite
+  check (isfinite(due_date));
+
+comment on constraint rent_charges_due_date_finite on public.rent_charges is
+  'No infinite due date (null allowed: a line may have none), enforced at the source so no line can make get_rent_roll''s days late subtract an infinite late date.';
+
+alter table public.leases
+  add constraint leases_ledger_start_date_check
+  check (ledger_start_date between date '0001-01-01' and date '9999-12-31');
+
+comment on constraint leases_ledger_start_date_check on public.leases is
+  'A four-digit year (0001-01-01 to 9999-12-31; null allowed), the form the app''s ledger date field takes, enforced at the source so get_rent_roll''s earliest month always truncates within timestamptz''s range.';
 
 create or replace function public.rent_charge_is_late(
   p_type text,
@@ -32,7 +126,7 @@ set search_path = ''
 as $function$
   select p_type in ('rent', 'late_fee', 'manual_charge')
     and not p_is_voided
-    and p_due_date + greatest(coalesce(p_grace, 0), 0) < p_today
+    and p_due_date < p_today - greatest(coalesce(p_grace, 0), 0)
     and p_amount > coalesce(p_paid, 0)
 $function$;
 
@@ -85,7 +179,7 @@ begin
        and (p_lease_id is null or c.lease_id = p_lease_id)
        and l.lease_status not in ('draft', 'pending_signature', 'inactive')
        and public.rent_charge_is_late(c.type, false, c.due_date, l.grace_period_days, c.amount, (select sum(rr.amount) from public.rent_receipts rr where rr.charge_id = c.id and rr.owner_user_id = c.owner_user_id), current_date)
-       and c.due_date + greatest(coalesce(l.grace_period_days, 0), 0) between current_date - 3 and current_date - 1
+       and c.due_date between current_date - 3 - greatest(coalesce(l.grace_period_days, 0), 0) and current_date - 1 - greatest(coalesce(l.grace_period_days, 0), 0)
        and not exists (select 1 from public.rent_late_alerts a where a.charge_id = c.id)
      order by c.id
      limit 10000
@@ -190,9 +284,11 @@ begin
        )
      );
 
-  -- Step 2: claim. A claimed row left over an hour (a crashed drain run) is
-  -- claimed again; attempt_count counts the tries. Rows that survived step 1
-  -- have their charge and lease, so the inner joins drop nothing.
+  -- Step 2: claim. A claimed row older than an hour is one a run left
+  -- unstamped (a crash or cut-short run, a gate or retryable send error, a
+  -- malformed or thrown row, a failed stamp, the send deadline) and is
+  -- claimed again; attempt_count counts claims, not sends. Rows that survived
+  -- step 1 have their charge and lease, so the inner joins drop nothing.
   return query
   with claimed as (
     update public.rent_late_alerts a
@@ -245,7 +341,7 @@ revoke all on function public.claim_rent_late_alerts(integer, uuid) from public,
 grant execute on function public.claim_rent_late_alerts(integer, uuid) to service_role;
 
 comment on column public.rent_late_alerts.delivery_status is
-  'Email lifecycle: pending = queued; claimed = taken by a drain run (reclaimable after 1 hour); sent = Resend accepted; suppressed = an email gate said no (the in-app alert exists regardless); failed = send error; expired = no longer late, or older than the 3-day window, before it was mailed.';
+  'Email lifecycle: pending = queued; claimed = taken by a drain run; a row the run did not stamp (a gate lookup error, a retryable send error such as 429, 5xx or no answer, a row that threw or came back malformed, a failed stamp, a row reached after the send deadline, a run cut short) stays claimed and a later run reclaims it after 1 hour; sent = Resend accepted; suppressed = an email gate said no (the in-app alert exists regardless); failed = Resend refused the message with a status sendEmail does not retry (one under 500 other than 401, 403, 409 or 429); expired = no longer late, or past the 3-day window, before a run stamped an outcome (a send whose sent stamp never landed can end here too).';
 
 comment on table public.tenant_notices is
-  'One row per late-rent notice email attempt. Written only by the send-tenant-notice Edge Function with the service role (pending, then sent or failed) and read by the owner''s late-notice dialog. Owners have SELECT only.';
+  'One row per late notice email attempt (a late rent or an unpaid balance notice, both kind late_rent). Written only by the send-tenant-notice Edge Function with the service role (pending, then sent or failed) and read by the owner''s late-notice dialog. Owners have SELECT only.';
