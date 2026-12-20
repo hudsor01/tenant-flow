@@ -77,6 +77,14 @@ export default async function RootLayout({
 				<meta name="apple-mobile-web-app-title" content="TenantFlow" />
 				<meta name="application-name" content="TenantFlow" />
 				<meta name="msapplication-TileColor" content="#0064ef" />
+				{/* Meta Business domain verification for tenantflow.app (the
+				    Hudson Digital Solutions portfolio). Meta reads it from the
+				    server-rendered home page head and can re-check it, so keep
+				    it while the domain stays verified there. */}
+				<meta
+					name="facebook-domain-verification"
+					content="t80dukh4msc6jhdavabhex5lleye68"
+				/>
 				{/* Blog discovery: every RSS-aware reader (Feedly, NetNewsWire,
 				    Slack/Discord bots, AI crawlers fetching fresh content) checks
 				    for this <link>. Cheap to ship and there's a real ecosystem
