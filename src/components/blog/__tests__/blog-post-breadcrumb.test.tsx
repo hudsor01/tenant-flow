@@ -86,4 +86,19 @@ describe("BlogPostBreadcrumb", () => {
 		const nav = screen.getByRole("navigation", { name: /breadcrumb/i });
 		expect(nav).toBeInTheDocument();
 	});
+
+	it("breaks a title word too long for the line instead of widening the page (WCAG 1.4.10)", () => {
+		// The item and its span are flex items: without min-w-0 on both, a
+		// title holding "PropertyAddress_TenantName_DocumentType" kept the page
+		// wider than 320px even with wrap-break-word on the span.
+		const title = "Naming files PropertyAddress_TenantName_DocumentType";
+		render(<BlogPostBreadcrumb title={title} category="maintenance" />);
+		const current = screen.getByText(title);
+		expect(current).toHaveAttribute("aria-current", "page");
+		expect(current.className.split(/\s+/)).toEqual(
+			expect.arrayContaining(["min-w-0", "wrap-break-word"]),
+		);
+		expect(current.parentElement?.tagName).toBe("LI");
+		expect(current.parentElement?.className.split(/\s+/)).toContain("min-w-0");
+	});
 });

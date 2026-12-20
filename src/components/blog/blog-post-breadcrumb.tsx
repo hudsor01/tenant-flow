@@ -64,8 +64,14 @@ export function BlogPostBreadcrumb({
 						</>
 					)}
 					<BreadcrumbSeparator />
-					<BreadcrumbItem>
-						<BreadcrumbPage>{title}</BreadcrumbPage>
+					{/* The post's own title: a word too long for the line (a
+					    file-name pattern) breaks here instead of widening the page
+					    at 320px. The item and its span are both flex items, so each
+					    needs min-w-0 to shrink below the word. */}
+					<BreadcrumbItem className="min-w-0">
+						<BreadcrumbPage className="min-w-0 wrap-break-word">
+							{title}
+						</BreadcrumbPage>
 					</BreadcrumbItem>
 				</BreadcrumbList>
 			</Breadcrumb>
