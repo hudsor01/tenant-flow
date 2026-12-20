@@ -180,6 +180,17 @@ function rollbackDefects(sql: string): string[] {
  * The rollback carries the migration's version, the migration's Rollback line
  * names it, and the rollback's first line names the migration.
  */
+/**
+ * The text from the first "\nselect " to the end of the file is BODY, byte
+ * for byte, so nothing can hide behind a `--` inside a $$ command.
+ */
+function bodyDefects(raw: string): string[] {
+	const below = raw.slice(raw.indexOf("\nselect "));
+	return below === BODY
+		? []
+		: ["the text below the header is not the two calls"];
+}
+
 function pairingDefects(
 	migrationFile: string,
 	migrationRaw: string,
@@ -225,7 +236,7 @@ describe("the late-rent jobs, scheduled now that the client is live (D-32)", () 
 	});
 
 	it("holds exactly the two calls below its header, byte for byte", () => {
-		expect(RAW.slice(HEADER.length)).toBe(BODY);
+		expect(bodyDefects(RAW)).toEqual([]);
 	});
 
 	it("records D-32's precondition, the Central-day slots and check_cron_health", () => {
@@ -371,7 +382,9 @@ describe("negative controls (planted defects are reported)", () => {
 		);
 		expect(planted).not.toBe(RAW);
 		expect(code(planted)).toBe(SQL);
-		expect(planted.slice(HEADER.length)).not.toBe(BODY);
+		expect(bodyDefects(planted)).toEqual([
+			"the text below the header is not the two calls",
+		]);
 	});
 
 	it("reports a statement hidden behind a `\\r` in a header comment", () => {
@@ -396,6 +409,28 @@ describe("negative controls (planted defects are reported)", () => {
 		expect(rollbackDefects(code(planted))).toEqual([
 			"runs select cron.schedule('send-rent-late-alerts-drain', '45 6 * * *', $$select public.invoke_send_rent_late_alerts()$$)",
 		]);
+	});
+
+	it("reports a rollback that runs SQL in front of an unschedule call", () => {
+		// Postgres always runs a data-modifying CTE: this would empty app_config.
+		const planted = ROLLBACK.replace(
+			"select cron.unschedule('queue-rent-late-alerts');",
+			() =>
+				"with d as (delete from public.app_config returning 1) select cron.unschedule('queue-rent-late-alerts');",
+		);
+		expect(planted).not.toBe(ROLLBACK);
+		expect(rollbackDefects(planted)).toEqual([
+			"runs with d as (delete from public.app_config returning 1) select cron.unschedule('queue-rent-late-alerts')",
+			"queue-rent-late-alerts stays scheduled",
+		]);
+	});
+
+	it("reports a rollback that unschedules a job this migration did not schedule", () => {
+		expect(
+			rollbackDefects(
+				`${ROLLBACK} select cron.unschedule('generate-rent-charges');`,
+			),
+		).toEqual(["runs select cron.unschedule('generate-rent-charges')"]);
 	});
 
 	it("reports a rollback that unschedules the queue twice", () => {
