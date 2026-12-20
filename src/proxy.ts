@@ -119,9 +119,19 @@ function needsNonceCsp(pathname: string): boolean {
  *
  * `style-src` keeps `'unsafe-inline'` (locked CISEC-02 decision —
  * script-src-scoped only; runtime-injected inline styles are a
- * documented MEDIUM-risk follow-up, not part of this plan). The
- * directive set otherwise mirrors `vercel.json` so private routes lose
- * nothing except `script-src 'unsafe-inline'`.
+ * documented MEDIUM-risk follow-up, not part of this plan).
+ *
+ * This CSP and `vercel.json`'s static one differ ON PURPOSE, and must not
+ * be synced: this one has no `script-src 'unsafe-inline'`, adds
+ * `object-src 'none'`, and allows none of Meta's hosts. The static CSP
+ * allows `https://connect.facebook.net` (script-src) and
+ * `https://www.facebook.com` (img-src, connect-src) for the Meta pixel on
+ * the public pages (pre-campaign fix list P0-1). The pixel never runs on a
+ * route this CSP covers (`META_PIXEL_EXCLUDED_PREFIXES` in
+ * `#lib/routes/private-routes` lists every private route plus `/login` and
+ * `/auth`), so copying those hosts here would only widen what an injected
+ * script could reach. Every other directive is the same in both;
+ * csp-header.test.ts pins both CSPs.
  */
 /**
  * next-themes injects a deterministic inline no-flash <script> (it sets the

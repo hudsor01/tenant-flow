@@ -431,6 +431,22 @@ import_map = "./functions/deno.json"
 verify_jwt = false
 import_map = "./functions/deno.json"
 
+# Meta Conversions API (pre-campaign fix list P0-1): the server copy of the
+# CompleteRegistration event the pricing page's sign-up dialog sends through
+# the pixel. Unauthenticated by design, and the one function that takes an
+# identity from the body, an exception to CLAUDE.md's "never identity from the
+# body": while email confirmation is on a new account has no session. Without
+# a Bearer token it acts only for an unconfirmed account created at most ten
+# minutes ago (checked through the admin API); a confirmed account needs a
+# Bearer token for that same user. Either way it sends only for an account
+# whose sign-up browser allowed ad measurement then (the ad_measurement flag
+# the dialog saves in the account's user metadata), and nothing under Global
+# Privacy Control. Rate limited per IP, and to one send per account per clock
+# hour (at most two per account), both fail-closed.
+[functions.meta-capi]
+verify_jwt = false
+import_map = "./functions/deno.json"
+
 # Auth email send — the Supabase Auth Send Email hook. Supabase Auth signs
 # each request with Standard Webhooks headers (NOT a Supabase user JWT), and
 # the function verifies them against its SEND_EMAIL_HOOK_SECRET secret

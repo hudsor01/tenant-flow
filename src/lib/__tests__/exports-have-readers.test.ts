@@ -518,8 +518,7 @@ src/types/stripe.ts AttachPaymentMethodParams BillingInterval BillingPeriod Crea
 supabase/functions/_shared/application-guards.ts FORBIDDEN_SUBMISSION_KEYS MAX_FIELD_LENGTHS MIN_ELAPSED_MS SUBMISSION_OPTIONAL_KEYS SUBMISSION_REQUIRED_KEYS
 supabase/functions/_shared/email-layout.ts TAGLINE
 supabase/functions/_shared/lease-signing.ts SIGNED_LEASE_BUCKET formatMoney signedLeasePath
-supabase/functions/_shared/rate-limit-decision.ts ERROR_RETRY_AFTER_CAP_SEC FORWARD_REJECT_REASONS MAX_FORWARDED_IP_LENGTH RATE_LIMIT_ERROR_CLASSES RateLimitVerdictRow normalizeForwardedIp readVerdictRow
-supabase/functions/_shared/rate-limit.ts getClientIp
+supabase/functions/_shared/rate-limit-decision.ts ERROR_RETRY_AFTER_CAP_SEC FORWARD_REJECT_REASONS MAX_FORWARDED_IP_LENGTH RATE_LIMIT_ERROR_CLASSES RateLimitVerdictRow readVerdictRow
 `;
 
 /** `vitest.config.ts` aliases `recharts` to this mock, so every test reads it whole. */

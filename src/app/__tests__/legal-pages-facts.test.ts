@@ -8,6 +8,11 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { PRICING_PLANS } from "#config/pricing";
+import {
+	META_PIXEL_EXCLUDED_PREFIXES,
+	PRIVATE_ROUTE_PREFIXES,
+} from "#lib/routes/private-routes";
+import { LLMS_FULL_TAIL } from "#lib/seo/llms-full-facts";
 
 /** Collapse JSX line wrapping, so a sentence matches as one string. */
 const flat = (source: string) => source.replace(/\s+/g, " ");
@@ -31,6 +36,18 @@ const GOOGLE_SIGN_IN = readFileSync(
 	"utf8",
 );
 const SECURITY_TXT = readFileSync("public/.well-known/security.txt", "utf8");
+const META_PIXEL = readFileSync("src/lib/analytics/meta-pixel.ts", "utf8");
+const AD_CONSENT = readFileSync("src/lib/analytics/ad-consent.ts", "utf8");
+const META_CAPI_EVENT = readFileSync(
+	"supabase/functions/_shared/meta-capi-event.ts",
+	"utf8",
+);
+const META_CAPI = readFileSync("supabase/functions/meta-capi/index.ts", "utf8");
+const FOOTER = readFileSync("src/components/layout/footer.tsx", "utf8");
+const SIGN_UP_DIALOG = readFileSync(
+	"src/components/pricing/owner-subscribe-dialog.tsx",
+	"utf8",
+);
 
 describe("Terms of Service", () => {
 	it("states the trial length the product grants (TM1)", () => {
@@ -65,6 +82,8 @@ describe("Privacy Policy", () => {
 	it("names every service the site sends data to (PV1)", () => {
 		expect(ROOT_LAYOUT).toContain("@vercel/analytics/next");
 		expect(GOOGLE_SIGN_IN).toContain('provider: "google"');
+		expect(ROOT_LAYOUT).toContain("<MetaPixel />");
+		expect(META_PIXEL).toContain("https://connect.facebook.net/");
 		for (const name of [
 			"Supabase",
 			"Stripe",
@@ -72,9 +91,75 @@ describe("Privacy Policy", () => {
 			"Resend",
 			"Sentry",
 			"Google",
+			"Meta",
 		])
 			expect(PRIVACY).toContain(`<strong>${name}:</strong>`);
 		expect(PRIVACY).toContain("We also run n8n");
+	});
+
+	it("says what Meta receives, where its pixel does not run, and how to turn it off (P0-1)", () => {
+		// Its cookies, named as the pixel sets them, in Section 2.2 and Section 8.
+		expect(PRIVACY).toContain(
+			"Meta&apos;s advertising cookies (_fbp and _fbc) on our public pages",
+		);
+		expect(PRIVACY).toContain("<strong>_fbp:</strong>");
+		expect(PRIVACY).toContain("<strong>_fbc:</strong>");
+		// The pages it never runs on are the code's exclusion list: every
+		// private route, sign-in and /auth, the two token pages and search.
+		expect(META_PIXEL).toContain("META_PIXEL_EXCLUDED_PREFIXES");
+		for (const prefix of [
+			...PRIVATE_ROUTE_PREFIXES,
+			"/login",
+			"/auth",
+			"/sign",
+			"/apply",
+			"/search",
+		])
+			expect(META_PIXEL_EXCLUDED_PREFIXES).toContain(prefix);
+		expect(PRIVACY).toContain(
+			"It does not run in the app (your dashboard and every page behind sign-in), on the sign-in pages (including password reset and email confirmation), on lease signing and rental application links, or on search results.",
+		);
+		// The server's report: the email and account id hashed, as built.
+		expect(META_CAPI_EVENT).toContain("em: [emailHash]");
+		expect(META_CAPI_EVENT).toContain("external_id: [accountHash]");
+		expect(PRIVACY).toContain(
+			"Our server&apos;s report also carries your email address and account ID, each hashed",
+		);
+		// Global Privacy Control, honoured in the browser and by the function.
+		expect(AD_CONSENT).toContain("navigator.globalPrivacyControl === true");
+		expect(META_CAPI).toContain('isGpcSignal(req.headers.get("sec-gpc"))');
+		expect(PRIVACY).toContain("We do honor Global Privacy Control");
+		// The opt-out the policy points to exists, in the policy and the footer.
+		expect(PRIVACY).toContain("<PrivacyChoicesButton");
+		expect(FOOTER).toContain("<PrivacyChoicesButton");
+		expect(PRIVACY).toContain(
+			"Turning it off also deletes the _fbp and _fbc cookies",
+		);
+		expect(META_PIXEL).toContain('const META_COOKIES = ["_fbp", "_fbc"]');
+	});
+
+	it("does not claim it shares nothing for advertising (P0-1)", () => {
+		expect(PRIVACY).not.toContain("We do not sell your personal information.");
+		expect(PRIVACY).not.toContain("(we do not sell data)");
+		expect(PRIVACY).toContain(
+			"California law calls that &quot;sharing&quot; for cross-context behavioral advertising",
+		);
+		expect(PRIVACY).toContain(
+			"Right to opt out of the sale or sharing of personal information",
+		);
+	});
+
+	it("says the server reports a sign-up only if the creating browser allowed the sharing (P0-1)", () => {
+		// The dialog saves the browser's choice with the account; the
+		// function reads it back from the admin lookup and refuses without it.
+		expect(SIGN_UP_DIALOG).toContain("ad_measurement: adTrackingAllowed(),");
+		expect(META_CAPI).toContain(
+			"adMeasurement: user.user_metadata?.ad_measurement === true,",
+		);
+		expect(META_CAPI_EVENT).toContain('reason: "measurement_off"');
+		expect(PRIVACY).toContain(
+			"Your new account records whether the browser you created it in allowed this sharing at that moment, and our server reports the sign-up only if it did.",
+		);
 	});
 
 	it("does not claim analytics cookies (PV2)", () => {
@@ -103,6 +188,27 @@ describe("Privacy Policy", () => {
 		expect(PRIVACY).toContain("90 days after you read them");
 		expect(PRIVACY).toContain("180 days after they arrive if unread");
 		expect(PRIVACY).toContain("anonymized 730 days after");
+	});
+});
+
+describe("/llms-full.txt's legal summary (P0-1)", () => {
+	// Served to AI crawlers and embedded as the blog factory's grounding facts,
+	// so it must say what the Privacy Policy says (Sections 4, 4.2 and 14).
+	const tail = flat(LLMS_FULL_TAIL);
+
+	it("claims neither no selling at all nor analytics limited to product usage", () => {
+		expect(tail).not.toContain("No selling of customer data");
+		expect(tail).not.toContain("analytics limited to product usage");
+		expect(tail).toContain("TenantFlow does not sell customer data for money.");
+		expect(PRIVACY).toContain(
+			"We do not sell your personal information for money.",
+		);
+	});
+
+	it("says what is shared with Meta and how to opt out", () => {
+		expect(tail).toContain(
+			"Page views and sign-ups on its public pages are shared with Meta to measure TenantFlow's ads; visitors can opt out with Your Privacy Choices or Global Privacy Control.",
+		);
 	});
 });
 

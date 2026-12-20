@@ -1,5 +1,8 @@
 import Image from "next/image";
 import Link from "next/link";
+import { PrivacyChoicesButton } from "#components/analytics/privacy-choices-button";
+
+const FOOTER_LINK_CLASS = "hover:text-foreground transition-colors";
 
 // Sitewide footer links double as the primary internal-link distributor —
 // every marketing surface should appear here at least once so PageRank
@@ -9,6 +12,8 @@ import Link from "next/link";
 const FOOTER_SECTIONS: ReadonlyArray<{
 	heading: string;
 	links: ReadonlyArray<{ label: string; href: string; external?: boolean }>;
+	/** Ends the list with the Your Privacy Choices control (P0-1). */
+	privacyChoices?: true;
 }> = [
 	{
 		heading: "Product",
@@ -47,6 +52,7 @@ const FOOTER_SECTIONS: ReadonlyArray<{
 			{ label: "Security Policy", href: "/security-policy" },
 			{ label: "Sitemap", href: "/sitemap.xml", external: true },
 		],
+		privacyChoices: true,
 	},
 ];
 
@@ -74,12 +80,17 @@ export default function Footer() {
 														rel: "noopener",
 													}
 												: {})}
-											className="hover:text-foreground transition-colors"
+											className={FOOTER_LINK_CLASS}
 										>
 											{link.label}
 										</Link>
 									</li>
 								))}
+								{section.privacyChoices ? (
+									<li>
+										<PrivacyChoicesButton className={FOOTER_LINK_CLASS} />
+									</li>
+								) : null}
 							</ul>
 						</nav>
 					))}
@@ -107,7 +118,7 @@ export default function Footer() {
 						href="https://hudsondigitalsolutions.com"
 						target="_blank"
 						rel="noopener noreferrer"
-						className="hover:text-foreground transition-colors"
+						className={FOOTER_LINK_CLASS}
 					>
 						Powered by Hudson Digital
 					</Link>

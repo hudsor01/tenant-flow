@@ -3,6 +3,7 @@ import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
+import { MetaPixel } from "#components/analytics/meta-pixel";
 import { UtmCapture } from "#components/analytics/utm-capture";
 
 import { ErrorBoundary } from "#components/error-boundary/error-boundary";
@@ -115,6 +116,8 @@ export default async function RootLayout({
 						{/* Register service worker silently for performance/offline */}
 						<RegisterServiceWorker />
 						<UtmCapture />
+						{/* Meta's pixel, on the public pages only (P0-1). */}
+						<MetaPixel />
 						{/* Toasts start below the owner shell's 56px sticky header (16px
 						    under it): at Sonner's 24px offset they sat over the bell and the
 						    avatar, and a toast pauses while the pointer is over it

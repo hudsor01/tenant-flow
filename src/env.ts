@@ -108,6 +108,20 @@ export const env = createEnv({
 		NEXT_PUBLIC_JWT_ALGORITHM: z
 			.enum(["ES256", "RS256", "HS256"])
 			.default("ES256"),
+
+		// The Meta pixel's dataset id (pre-campaign fix list P0-1). Optional:
+		// unset, the pixel and the sign-up event to Meta never run. Validated
+		// here so a malformed value fails the build; the browser code reads
+		// process.env directly (`#lib/analytics/meta-pixel`), not through this
+		// schema, so no public page ships zod.
+		NEXT_PUBLIC_META_PIXEL_ID: z
+			.string()
+			.trim()
+			.regex(
+				/^\d+$/,
+				"NEXT_PUBLIC_META_PIXEL_ID must be the pixel's numeric ID",
+			)
+			.optional(),
 	},
 
 	/**
@@ -138,6 +152,7 @@ export const env = createEnv({
 		NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY:
 			process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY,
 		NEXT_PUBLIC_JWT_ALGORITHM: process.env.NEXT_PUBLIC_JWT_ALGORITHM,
+		NEXT_PUBLIC_META_PIXEL_ID: process.env.NEXT_PUBLIC_META_PIXEL_ID,
 	},
 
 	/**
