@@ -32,6 +32,7 @@ export function TenantActionBar({
 	return createPortal(
 		<div
 			role="toolbar"
+			data-slot="selection-bar"
 			aria-orientation="horizontal"
 			className="fixed z-50 rounded-lg border bg-card shadow-lg outline-none fade-in-0 zoom-in-95 animate-in duration-250 slide-in-from-bottom-4 flex flex-row items-center gap-2 px-2 py-1.5 bottom-6 left-1/2 -translate-x-1/2"
 		>

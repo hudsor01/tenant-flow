@@ -2,6 +2,8 @@
  * The Needs attention card (dashboard audit 2026-12-12): what to look at
  * next, from the dashboard's stats and the shared 60-day expiring count.
  */
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { DashboardStats } from "#types/stats";
@@ -25,6 +27,7 @@ type AttentionStats = Pick<DashboardStats, "units" | "maintenance">;
 function stats(
 	overrides: {
 		vacant?: number;
+		available?: number;
 		total?: number;
 		open?: number;
 		high?: number;
@@ -32,13 +35,14 @@ function stats(
 	} = {},
 ): AttentionStats {
 	const { vacant = 0, total = 5, open = 0, high = 0, urgent = 0 } = overrides;
+	const { available = vacant } = overrides;
 	return {
 		units: {
 			total,
 			occupied: total - vacant,
 			vacant,
 			maintenance: 0,
-			available: vacant,
+			available,
 			averageRent: 0,
 			occupancyRate: 0,
 			totalPotentialRent: 0,
@@ -103,19 +107,43 @@ describe("NeedsAttentionCard", () => {
 		expect(screen.queryByRole("link")).toBeNull();
 	});
 
-	it("lists each pending kind as a link to its list, zeros left out", () => {
+	it("lists each pending kind as a link to where it is acted on, zeros left out", () => {
 		setExpiring(2);
 		render(<NeedsAttentionCard stats={stats({ vacant: 1, open: 0 })} />);
 
 		const links = screen.getAllByRole("link");
 		expect(links.map((link) => link.getAttribute("href"))).toEqual([
-			"/units",
+			"/applications#application-links",
 			"/leases",
 		]);
 		expect(links[0]).toHaveTextContent("1 vacant unit");
-		expect(links[0]).toHaveTextContent("5 units in all");
+		expect(links[0]).toHaveTextContent(
+			"5 units in all · Share an application link",
+		);
 		expect(links[1]).toHaveTextContent("2 leases ending soon");
 		expect(links[1]).toHaveTextContent("Within 60 days");
+	});
+
+	// UX-16: the hash is the id of the Applications page's link panel, and the
+	// panel lists units marked Vacant only.
+	it("points at the id the Applications page gives its link panel", () => {
+		render(<NeedsAttentionCard stats={stats({ vacant: 1 })} />);
+		const hash = screen
+			.getByRole("link", { name: /1 vacant unit/ })
+			.getAttribute("href")
+			?.split("#")[1];
+		const page = readFileSync(
+			path.join(process.cwd(), "src/app/(owner)/applications/page.tsx"),
+			"utf8",
+		);
+		expect(page).toContain(`id="${hash}"`);
+	});
+
+	it("keeps the units list when no unlet unit is marked Vacant", () => {
+		render(<NeedsAttentionCard stats={stats({ vacant: 1, available: 0 })} />);
+		const row = screen.getByRole("link", { name: /1 vacant unit/ });
+		expect(row).toHaveAttribute("href", "/units");
+		expect(row).not.toHaveTextContent("application link");
 	});
 
 	it("calls out open urgent requests, and says nothing extra when there are none", () => {

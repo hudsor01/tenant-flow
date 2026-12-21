@@ -1,12 +1,16 @@
-import { notFound } from "next/navigation";
+"use client";
+
+import { notFound, useRouter } from "next/navigation";
+import { use } from "react";
 import { TenantEditForm } from "#app/(owner)/tenants/components/tenant-edit-form.client";
 import { RouteModal } from "#components/ui/route-modal";
-import { createLogger } from "#lib/frontend-logger";
-
-const logger = createLogger({ component: "EditTenantModal" });
 
 /**
  * Edit Tenant Modal (Intercepting Route)
+ *
+ * A successful save closes the dialog in place (`router.back()`), over the
+ * list or the tenant page it was opened from (UX-9). The full page
+ * (tenants/[id]/edit) passes no `onSuccess` and opens the tenant's page.
  *
  * NOTE: Tenants use separate forms intentionally - the add-tenant form also
  * hands a chosen property/unit on to lease creation, while TenantEditForm
@@ -14,33 +18,22 @@ const logger = createLogger({ component: "EditTenantModal" });
  * (L-14). This differs from other entities where create/edit forms share the
  * same fields.
  */
-export default async function EditTenantModal({
+export default function EditTenantModal({
 	params,
 }: {
 	params: Promise<{ id: string }>;
 }) {
-	try {
-		const { id } = await params;
+	const router = useRouter();
+	const id = use(params).id.trim();
+	if (!id) notFound();
 
-		// Validate id parameter
-		if (!id?.trim()) {
-			notFound();
-		}
-
-		return (
-			<RouteModal
-				size="wide"
-				title="Edit Tenant"
-				description="Update the tenant's name, contact details and emergency contact"
-			>
-				<TenantEditForm id={id.trim()} />
-			</RouteModal>
-		);
-	} catch (error) {
-		logger.error("Failed to load tenant edit modal", {
-			message: error instanceof Error ? error.message : String(error),
-			stack: error instanceof Error ? error.stack : undefined,
-		});
-		notFound();
-	}
+	return (
+		<RouteModal
+			size="wide"
+			title="Edit Tenant"
+			description="Update the tenant's name, contact details and emergency contact"
+		>
+			<TenantEditForm id={id} onSuccess={() => router.back()} />
+		</RouteModal>
+	);
 }

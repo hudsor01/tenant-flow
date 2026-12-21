@@ -11,6 +11,7 @@ import {
 	useCreatePropertyMutation,
 	useUpdatePropertyMutation,
 } from "#hooks/api/use-property-mutations";
+import { useBackOr } from "#hooks/use-back-or";
 import { useCurrentUser } from "#hooks/use-current-user";
 import { useUnsavedChangesWarning } from "#hooks/use-unsaved-changes";
 import { toPropertyType } from "#lib/constants/status-types";
@@ -37,8 +38,9 @@ interface PropertyFormProps {
 	property?: Property;
 	/**
 	 * Replaces the default after a save: create opens the new property (where
-	 * its units are added), edit goes back. The route modals pass one that
-	 * closes them.
+	 * its units are added), edit goes back, or to the property when the page
+	 * was opened by its URL and there is nothing to go back to. The create
+	 * modal passes one that closes it.
 	 */
 	onSuccess?: () => void;
 	className?: string;
@@ -64,6 +66,9 @@ export function PropertyForm({
 	const { data: user } = useSupabaseUser();
 	const { isLoading: isAuthLoading } = useCurrentUser();
 	const router = useRouter();
+	const goBack = useBackOr(
+		property ? `/properties/${property.id}` : "/properties",
+	);
 	const queryClient = useQueryClient();
 	const logger = createLogger({ component: "PropertyForm" });
 	const supabase = createClient();
@@ -241,8 +246,12 @@ export function PropertyForm({
 		// FORMFIX-08: the update mutation's createMutationCallbacks fires the single
 		// success toast; no form-level duplicate.
 
+		// The saved values are the form's new defaults (UX-6): the form is clean
+		// before it navigates, so the unsaved-changes warning is off, and it
+		// arms again on the next edit.
+		form.reset(value);
 		if (!onSuccess) {
-			router.back();
+			goBack();
 		}
 	}
 
@@ -290,6 +299,7 @@ export function PropertyForm({
 					isPending={mutation.isPending}
 					uploadingImages={uploadingImages}
 					isAuthLoading={isAuthLoading}
+					onCancel={goBack}
 				/>
 			</form>
 		</div>

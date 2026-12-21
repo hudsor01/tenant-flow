@@ -21,9 +21,6 @@ import "./globals.css";
 // The previous `var(--color-info)` rendered as a literal string and was
 // silently ignored by browsers. #0064ef is the light-theme `--primary`
 // (oklch(0.54 0.23 257) in globals.css) as the browser paints it.
-/** The owner shell's sticky header (h-14, 56px) plus a 16px gap. */
-const TOAST_TOP_OFFSET_PX = 72;
-
 export const viewport: Viewport = {
 	width: "device-width",
 	initialScale: 1,
@@ -118,17 +115,12 @@ export default async function RootLayout({
 						<UtmCapture />
 						{/* Meta's pixel, on the public pages only (P0-1). */}
 						<MetaPixel />
-						{/* Toasts start below the owner shell's 56px sticky header (16px
-						    under it): at Sonner's 24px offset they sat over the bell and the
-						    avatar, and a toast pauses while the pointer is over it
-						    (QA 2026-11-28 E-03 / L-18). */}
-						<Toaster
-							position="top-right"
-							richColors
-							closeButton
-							offset={{ top: TOAST_TOP_OFFSET_PX }}
-							mobileOffset={{ top: TOAST_TOP_OFFSET_PX }}
-						/>
+						{/* Toasts sit at the bottom right, clear of every page header's
+						    buttons and of the quick-actions dock: the placement is the
+						    Toaster's own (fix list 2026-12 UX-15). At the top right one
+						    covered "New Request", and before that the bell and the
+						    avatar (QA 2026-11-28 E-03 / L-18). */}
+						<Toaster richColors closeButton />
 					</div>
 				</Providers>
 				{process.env.NODE_ENV === "production" && (

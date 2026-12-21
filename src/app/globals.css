@@ -988,10 +988,29 @@
 }
 
 @layer base {
+	:root {
+		/* The gap under the toast stack (src/components/ui/sonner.tsx), bottom
+		   right: Sonner's own 24px, and above the dock's band while the dock is
+		   mounted and shown, so a toast never lies over it (UX-15). In the base
+		   layer, as the overrides below are: an unlayered :root would beat them. */
+		--toast-bottom-offset: --spacing(6);
+		/* The same gap at Sonner's mobile width: its 16px plus the device's inset. */
+		--toast-mobile-bottom-offset: calc(
+			--spacing(4) +
+			env(safe-area-inset-bottom, 0px)
+		);
+	}
 	html:has([data-slot="quick-actions-dock"]) {
 		@variant lg {
 			scroll-padding-bottom: var(--dock-clearance);
+			--toast-bottom-offset: calc(var(--dock-clearance) + --spacing(4));
 		}
+	}
+	/* A list's floating selection bar and the "Report a Bug" button
+	   (feedback-widget.tsx) sit in the dock's band at every width. */
+	html:has([data-slot="selection-bar"], [data-slot="feedback-button"]) {
+		--toast-bottom-offset: calc(var(--dock-clearance) + --spacing(4));
+		--toast-mobile-bottom-offset: calc(var(--dock-clearance) + --spacing(4));
 	}
 }
 

@@ -361,3 +361,27 @@ describe("AddTenantForm - conversion recording (APPLY-04, D-08)", () => {
 		});
 	});
 });
+
+// Fix list 2026-12 UX-6: the form stayed dirty after its save, so the page
+// still asked "Leave site?" while the next one opened.
+describe("AddTenantForm - unsaved-changes warning", () => {
+	function warnsOnLeave(): boolean {
+		const event = new Event("beforeunload", { cancelable: true });
+		window.dispatchEvent(event);
+		return event.defaultPrevented;
+	}
+
+	it("warns while there are unsaved changes, and not once they are saved", async () => {
+		const user = userEvent.setup();
+		renderForm({
+			initialValues: applicationToTenantInitialValues(APPLICATION_ROW),
+		});
+		expect(warnsOnLeave()).toBe(false);
+		await user.type(lastNameInput(), "-Cole");
+		await waitFor(() => expect(warnsOnLeave()).toBe(true));
+
+		await user.click(screen.getByRole("button", { name: /add tenant/i }));
+		await waitFor(() => expect(mockRouterPush).toHaveBeenCalled());
+		expect(warnsOnLeave()).toBe(false);
+	});
+});

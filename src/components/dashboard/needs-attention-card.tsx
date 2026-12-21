@@ -34,7 +34,7 @@ import { useLocalToday } from "#hooks/use-local-today";
 import { formatCount } from "#lib/formatters/count";
 import type { DashboardStats } from "#types/stats";
 
-/** One thing to look at: a count, what it is, and the list that holds it. */
+/** One thing to look at: a count, what it is, and where to act on it. */
 interface AttentionItem {
 	id: "vacant-units" | "open-maintenance" | "expiring-leases";
 	icon: LucideIcon;
@@ -54,6 +54,12 @@ interface AttentionItem {
  * 20261213224546). A zero is left out, so an
  * owner with nothing pending sees one "all clear" line, not three zeros.
  *
+ * Vacant units open the Applications page's link panel, which lists them to
+ * share an application link for each (fix list 2026-12 UX-16: the units list
+ * offered nothing to do about a vacancy). The panel lists units marked Vacant
+ * (`available`); when the count holds only others (Maintenance, Reserved) the
+ * row keeps the units list.
+ *
  * It took the place of the Quick Actions card (dashboard audit 2026-12-12):
  * its four "add" shortcuts were already the dock's and the command
  * palette's, so the dashboard's third column listed tasks, not news.
@@ -66,12 +72,14 @@ function buildAttentionItems(
 	const items: AttentionItem[] = [];
 	const vacant = stats.units.vacant;
 	if (vacant > 0) {
+		const inUnits = `${formatCount(stats.units.total, "unit")} in all`;
+		const listable = stats.units.available > 0;
 		items.push({
 			id: "vacant-units",
 			icon: DoorOpen,
 			title: formatCount(vacant, "vacant unit"),
-			detail: `${formatCount(stats.units.total, "unit")} in all`,
-			href: "/units",
+			detail: listable ? `${inUnits} · Share an application link` : inUnits,
+			href: listable ? "/applications#application-links" : "/units",
 		});
 	}
 	const open = stats.maintenance.open;

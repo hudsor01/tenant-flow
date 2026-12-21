@@ -16,6 +16,8 @@
  * extraction check therefore proves Oxide found each class in its non-test
  * source: the dock, or app-shell.tsx for the main column's clearance.
  */
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
 	loadProjectTailwindEngine,
@@ -132,6 +134,46 @@ describe("QuickActionsDock centering classes (D-39, D-51)", () => {
 		},
 		ENGINE_TIMEOUT_MS,
 	);
+
+	// UX-15: toasts sit at the bottom right, over the dock's band, a list's
+	// floating selection bar and the "Report a Bug" button, never on them.
+	it(
+		"keeps the toast stack above the dock, the selection bars and the bug button",
+		async () => {
+			const css = (await projectEngine()).compiledCss;
+			const clear =
+				"calc\\(var\\(--dock-clearance\\) \\+ calc\\(var\\(--spacing\\) \\* 4\\)\\)";
+			// In the overrides' layer: an unlayered :root would beat them.
+			expect(css).toMatch(
+				/@layer base\s*\{\s*:root\s*\{\s*--toast-bottom-offset:\s*calc\(var\(--spacing\) \* 6\);/,
+			);
+			expect(css).toMatch(
+				/--toast-mobile-bottom-offset:\s*calc\(\s*calc\(var\(--spacing\) \* 4\) \+\s+env\(safe-area-inset-bottom, 0px\)\s*\);/,
+			);
+			expect(css).toMatch(
+				new RegExp(
+					`@media \\(width >= 64rem\\)\\s*\\{\\s*html:has\\(\\[data-slot="quick-actions-dock"\\]\\)\\s*\\{[^}]*--toast-bottom-offset:\\s*${clear};`,
+				),
+			);
+			expect(css).toMatch(
+				new RegExp(
+					`html:has\\(\\[data-slot="selection-bar"\\], \\[data-slot="feedback-button"\\]\\)\\s*\\{\\s*--toast-bottom-offset:\\s*${clear};\\s*--toast-mobile-bottom-offset:\\s*${clear};`,
+				),
+			);
+		},
+		ENGINE_TIMEOUT_MS,
+	);
+
+	it("renders the hooks those rules select on both selection bars", () => {
+		for (const bar of [
+			"src/components/tenants/tenant-action-bar.tsx",
+			"src/components/properties/property-action-bar.tsx",
+		]) {
+			expect(readFileSync(path.join(process.cwd(), bar), "utf8")).toContain(
+				'data-slot="selection-bar"',
+			);
+		}
+	});
 
 	it(
 		"declares the 14rem sidebar width token and no 16rem leftover (D-51)",

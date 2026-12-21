@@ -19,6 +19,12 @@ const logger = createLogger({ component: "TenantEditForm" });
 
 export interface TenantEditFormProps {
 	id: string;
+	/**
+	 * Replaces the default after a save, opening the tenant's page. The route
+	 * modal passes one that closes it: a push leaves the modal's slot as it is,
+	 * so the dialog stayed open over the page it opened (UX-9).
+	 */
+	onSuccess?: () => void;
 }
 
 export function TenantEditForm(props: TenantEditFormProps) {
@@ -29,7 +35,7 @@ export function TenantEditForm(props: TenantEditFormProps) {
 	return <TenantEditFormContent {...props} />;
 }
 
-function TenantEditFormContent({ id }: TenantEditFormProps) {
+function TenantEditFormContent({ id, onSuccess }: TenantEditFormProps) {
 	const { data: tenant } = useSuspenseQuery(tenantQueries.detail(id));
 	const router = useRouter();
 	const updateMutation = useUpdateTenantMutation();
@@ -64,7 +70,11 @@ function TenantEditFormContent({ id }: TenantEditFormProps) {
 				await updateMutation.mutateAsync({ id, data: updateData });
 				// FORMFIX-08: useUpdateTenantMutation's createMutationCallbacks fires the
 				// single success toast; no form-level duplicate.
-				router.push(`/tenants/${id}`);
+				if (onSuccess) {
+					onSuccess();
+				} else {
+					router.push(`/tenants/${id}`);
+				}
 			} catch (error) {
 				// FORMFIX-08: the mutation's onError surfaces the single error toast; only log.
 				logger.error("Update tenant failed", {

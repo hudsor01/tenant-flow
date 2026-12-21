@@ -12,10 +12,11 @@ import type { FeedbackApi } from "./feedback-integration";
  * product. This component loads and registers the feedback integration when
  * the owner shell mounts (`./feedback-integration`, a dynamic import, so its
  * code never ships to marketing pages: 2026-11-24 SEO audit S1), adds the
- * button, and takes it off the page when the shell unmounts. It renders
- * nothing itself; the widget lives in its own shadow root on <body>, in the
- * bottom-right corner, clear of the bottom-center quick-actions dock and the
- * top-right toasts.
+ * button, and takes it off the page when the shell unmounts. The widget lives
+ * in its own shadow root on <body>, in the bottom-right corner, clear of the
+ * bottom-center quick-actions dock. Page CSS can't select into that root, so
+ * while the button is up this component renders a hidden `feedback-button`
+ * slot, and globals.css raises the bottom-right toasts above the button.
  *
  * The widget follows the app's resolved theme, not the OS: its colors are the
  * app's tokens in both schemes, but its borders come only from its own light
@@ -48,5 +49,5 @@ export function FeedbackWidget() {
 		feedback?.setTheme(resolvedTheme === "dark" ? "dark" : "light");
 	}, [feedback, resolvedTheme]);
 
-	return null;
+	return feedback ? <span data-slot="feedback-button" hidden /> : null;
 }
