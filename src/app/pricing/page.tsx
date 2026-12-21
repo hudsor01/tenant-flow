@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import type { SoftwareApplication, WithContext } from "schema-dts";
 import { PageLayout } from "#components/layout/page-layout";
 import { LeadCaptureModal } from "#components/marketing/lead-capture-modal";
+import { SignedInSwitch } from "#components/marketing/signed-in-switch";
 import { StickyConversionCta } from "#components/marketing/sticky-conversion-cta";
 import { JsonLdScript } from "#components/seo/json-ld-script";
 import { getPricingPlan, type PlanId } from "#config/pricing";
@@ -87,15 +88,29 @@ export default async function PricingPage() {
 					<div id="plans">
 						<PricingSection />
 					</div>
+					{/* A signed-in visitor's plan click opens Stripe Checkout, which
+					    takes a card; the no-card trial is the signed-out path. */}
 					<div className="flex flex-wrap items-center justify-center gap-6 text-sm text-muted-foreground">
-						<div className="flex items-center gap-2">
-							<CheckCircle2 className="h-4 w-4 text-success" />
-							No credit card required
-						</div>
-						<div className="flex items-center gap-2">
-							<CheckCircle2 className="h-4 w-4 text-success" />
-							14-day free trial
-						</div>
+						<SignedInSwitch
+							signedOut={
+								<>
+									<div className="flex items-center gap-2">
+										<CheckCircle2 className="h-4 w-4 text-success" />
+										No credit card required
+									</div>
+									<div className="flex items-center gap-2">
+										<CheckCircle2 className="h-4 w-4 text-success" />
+										14-day free trial
+									</div>
+								</>
+							}
+							signedIn={
+								<div className="flex items-center gap-2">
+									<CheckCircle2 className="h-4 w-4 text-success" />
+									Checkout takes a card
+								</div>
+							}
+						/>
 						<div className="flex items-center gap-2">
 							<CheckCircle2 className="h-4 w-4 text-success" />
 							Cancel anytime

@@ -1,10 +1,11 @@
 "use client";
 
-import { Building2, Shield, Users } from "lucide-react";
+import { Building2, CreditCard, Shield, Users } from "lucide-react";
 import { useState } from "react";
 import { Field, FieldLabel } from "#components/ui/field";
 import { Switch } from "#components/ui/switch";
 import { getAllPricingPlans } from "#config/pricing";
+import { useHasAuthCookie } from "#hooks/use-has-auth-cookie";
 import { PricingCardFeatured } from "./pricing-card-featured";
 import { PricingCardStandard } from "./pricing-card-standard";
 import { PricingComparisonTable } from "./pricing-comparison-table";
@@ -19,6 +20,7 @@ export function BentoPricingSection({
 	const [billingCycle, setBillingCycle] = useState<"monthly" | "yearly">(
 		defaultBillingCycle,
 	);
+	const hasAuthCookie = useHasAuthCookie();
 
 	// Get pricing plans from config
 	const allPlans = getAllPricingPlans()
@@ -64,13 +66,24 @@ export function BentoPricingSection({
 						tenant logins)
 					</span>
 				</div>
-				<div className="flex items-center gap-2 text-sm text-muted-foreground">
-					<Shield className="size-4 text-success" />
-					<span>
-						<strong className="text-foreground">14-day</strong> free trial, no
-						credit card
-					</span>
-				</div>
+				{/* Signed in, a plan click opens Stripe Checkout, which takes a
+				    card; the no-card trial is the signed-out path. */}
+				{hasAuthCookie ? (
+					<div className="flex items-center gap-2 text-sm text-muted-foreground">
+						<CreditCard className="size-4 text-success" />
+						<span>
+							<strong className="text-foreground">Checkout</strong> takes a card
+						</span>
+					</div>
+				) : (
+					<div className="flex items-center gap-2 text-sm text-muted-foreground">
+						<Shield className="size-4 text-success" />
+						<span>
+							<strong className="text-foreground">14-day</strong> free trial, no
+							credit card
+						</span>
+					</div>
+				)}
 			</div>
 
 			{/* Enhanced Billing Toggle */}

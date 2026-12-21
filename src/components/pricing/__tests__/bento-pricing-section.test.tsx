@@ -21,7 +21,7 @@
  */
 
 import { render, screen, within } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@tanstack/react-query", () => ({
 	useMutation: () => ({ mutateAsync: vi.fn(), isPending: false }),
@@ -45,6 +45,9 @@ vi.mock("sonner", () => ({
 }));
 vi.mock("../owner-subscribe-dialog", () => ({
 	OwnerSubscribeDialog: () => null,
+}));
+vi.mock("#lib/supabase/cookie-name", () => ({
+	SUPABASE_AUTH_COOKIE_NAME: "sb-test-project-auth-token",
 }));
 
 import { PRICING_PLANS } from "#config/pricing";
@@ -165,5 +168,37 @@ describe("BentoPricingSection", () => {
 				expect(line, `${name}: ${line.textContent}`).toHaveClass("text-pretty");
 			}
 		}
+	});
+});
+
+// Signed in, every plan button opens Stripe Checkout, which takes a card:
+// no line of the section may promise a free or card-less start.
+describe("BentoPricingSection — copy by auth cookie", () => {
+	afterEach(() => {
+		document.cookie =
+			"sb-test-project-auth-token=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/";
+	});
+
+	it("signed out: the no-card trial line and three Start free buttons", () => {
+		const { container } = render(<BentoPricingSection />);
+		expect(container.textContent).toContain(
+			"14-day free trial, no credit card",
+		);
+		expect(screen.getAllByRole("button", { name: "Start free" })).toHaveLength(
+			3,
+		);
+		expect(screen.queryByText(/takes a card/)).toBeNull();
+	});
+
+	it("signed in: Choose buttons, the card line, and no no-card or trial claim anywhere", () => {
+		document.cookie = "sb-test-project-auth-token=stub-token; path=/";
+		const { container } = render(<BentoPricingSection />);
+		for (const name of ["Choose Starter", "Choose Growth", "Choose Max"]) {
+			expect(screen.getByRole("button", { name })).toBeInTheDocument();
+		}
+		expect(container.textContent).toContain("Checkout takes a card");
+		expect(container.textContent).not.toMatch(
+			/no credit card|no card|free trial|start free/i,
+		);
 	});
 });

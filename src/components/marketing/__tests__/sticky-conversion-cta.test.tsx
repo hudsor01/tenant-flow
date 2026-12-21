@@ -27,6 +27,10 @@ vi.mock("next/link", () => ({
 	),
 }));
 
+vi.mock("#lib/supabase/cookie-name", () => ({
+	SUPABASE_AUTH_COOKIE_NAME: "sb-test-project-auth-token",
+}));
+
 import { StickyConversionCta } from "#components/marketing/sticky-conversion-cta";
 
 function setScrollY(y: number) {
@@ -66,6 +70,42 @@ describe("StickyConversionCta", () => {
 
 	afterEach(() => {
 		vi.unstubAllGlobals();
+		document.cookie =
+			"sb-test-project-auth-token=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/";
+	});
+
+	function revealBar() {
+		act(() => {
+			setScrollY(800);
+			window.dispatchEvent(new Event("scroll"));
+		});
+		return screen.getByRole("complementary", { name: /call to action/i });
+	}
+
+	it("signed out: Start free and the no-card trial line", () => {
+		render(<StickyConversionCta scrollThresholdPx={500} />);
+		const bar = revealBar();
+		expect(bar).toHaveTextContent(
+			"14-day free trial. No credit card required.",
+		);
+		expect(screen.getByRole("link", { name: /Start free/ })).toHaveAttribute(
+			"href",
+			"/pricing",
+		);
+	});
+
+	it("signed in: Choose a plan, the card line, and no no-card or trial claim", () => {
+		document.cookie = "sb-test-project-auth-token=stub-token; path=/";
+		render(<StickyConversionCta scrollThresholdPx={500} />);
+		const bar = revealBar();
+		expect(bar).toHaveTextContent("Checkout takes a card.");
+		expect(screen.getByRole("link", { name: /Choose a plan/ })).toHaveAttribute(
+			"href",
+			"/pricing",
+		);
+		expect(bar.textContent).not.toMatch(
+			/no credit card|no card|free trial|start free/i,
+		);
 	});
 
 	it("is hidden before the scroll threshold", () => {

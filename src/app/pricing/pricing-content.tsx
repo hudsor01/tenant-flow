@@ -6,6 +6,7 @@ import {
 	Home,
 } from "lucide-react";
 import Link from "next/link";
+import { SignedInSwitch } from "#components/marketing/signed-in-switch";
 import { PricingFaqItem } from "#components/pricing/pricing-faq-item";
 import { Button } from "#components/ui/button";
 import { Card } from "#components/ui/card";
@@ -188,7 +189,10 @@ export function PricingCtaSection() {
 						<div className="flex flex-col gap-3 sm:flex-row sm:items-center">
 							<Button size="lg" className="px-8" asChild>
 								<Link href="#plans" {...ctaTrackAttributes("pricing-bottom")}>
-									Start free — no card
+									<SignedInSwitch
+										signedOut="Start free — no card"
+										signedIn="Choose a plan"
+									/>
 									<ArrowRight className="ml-2 h-4 w-4" />
 								</Link>
 							</Button>
