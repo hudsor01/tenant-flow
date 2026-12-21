@@ -1,4 +1,4 @@
--- Rollback of 20261220150200_occupancy_trends_calendar_months.sql:
+-- Rollback of 20261221013925_occupancy_trends_calendar_months.sql:
 -- production as it was before it (read 2026-12-20).
 --
 -- get_occupancy_trends_optimized: production's body, the text of

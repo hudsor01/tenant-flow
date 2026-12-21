@@ -5,7 +5,7 @@
 -- text of 20261203000405_owner_local_dates_analytics, md5(prosrc)
 -- f7700f1e4c0dc67b3248aa18cd7f085a on 2026-12-20) has the rolling months
 -- get_revenue_trends_optimized had before
--- 20261220150100_revenue_trends_calendar_months: month n ran from v_today
+-- 20261221013844_revenue_trends_calendar_months: month n ran from v_today
 -- less n months to one month later and was labelled with the month it
 -- starts in. On 2026-12-20 the row labelled 2026-11 covered Nov 20 to Dec
 -- 19, so a lease starting Dec 1 marked its unit occupied in November: every
@@ -73,7 +73,7 @@
 --     public f, anon f, authenticated t, service_role t (as before)
 --   and the proacl text and obj_description as this file sets them.
 --
--- ROLLBACK: rollbacks/20261220150200_occupancy_trends_calendar_months.rollback.sql
+-- ROLLBACK: rollbacks/20261221013925_occupancy_trends_calendar_months.rollback.sql
 -- restores production's body, its grants and its null comment. It changes
 -- no data or signature, so applying either file is instant and loses
 -- nothing, and the frontend needs no order: the month axis reads the same

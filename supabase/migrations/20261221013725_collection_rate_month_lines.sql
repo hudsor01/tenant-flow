@@ -107,7 +107,7 @@
 -- between its $function$ markers, and the proacl of both functions reads as
 -- it did before.
 --
--- ROLLBACK: rollbacks/20261220150000_collection_rate_month_lines.rollback.sql restores
+-- ROLLBACK: rollbacks/20261221013725_collection_rate_month_lines.rollback.sql restores
 -- both functions, their grants and their comments as production had them.
 -- Revert and deploy the frontend first: its mapper requires the two counts
 -- and refuses a rate above 100, so a database rolled back under it turns

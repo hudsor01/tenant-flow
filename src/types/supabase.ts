@@ -3686,6 +3686,8 @@ export type Database = {
 					collected: number;
 					rate: number;
 					scheduled: number;
+					tracked_leases: number;
+					untracked_leases: number;
 				}[];
 			};
 			get_common_errors: {

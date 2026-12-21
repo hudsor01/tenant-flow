@@ -1,4 +1,4 @@
--- Rollback of 20261220150100_revenue_trends_calendar_months.sql:
+-- Rollback of 20261221013844_revenue_trends_calendar_months.sql:
 -- production as it was before it (read 2026-12-20).
 --
 -- get_revenue_trends_optimized: production's body and comment, the text of
@@ -8,9 +8,12 @@
 -- so the grant that follows rebuilds production's proacl text exactly,
 -- {postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}, as
 -- the migration's does: the privileges are production's either way.
--- dashboard_lease_position: its comment of
--- 20261110123118_dashboard_trends_from_leases.sql, verbatim. Signatures are
--- unchanged, so CREATE OR REPLACE keeps both ACLs.
+-- dashboard_lease_position: production's comment as it was (read
+-- 2026-12-20, md5 c9c544a3c7691fd17e12b8d4e4dd0f9e): the text of
+-- 20261110123118_dashboard_trends_from_leases.sql except that it cites
+-- 20261102200501, the version that file's occupancy migration had when it
+-- was applied, where the repo text cites the renamed 20261110123126.
+-- Signatures are unchanged, so CREATE OR REPLACE keeps both ACLs.
 --
 -- AFTER APPLYING (production, read-only): md5(prosrc) is
 -- 3a5fbaaed0c390a20b5045aa92685ae0 again, and role by role
@@ -80,4 +83,4 @@ comment on function public.get_revenue_trends_optimized(uuid, integer, date) is
   'Per-month revenue trend (LEDGER-07). revenue = SCHEDULED (Sum leases.rent_amount, calc unchanged); collections = COLLECTED (Sum rent_receipts.amount by month, filled from the ledger - no longer hardcoded 0); outstanding = scheduled - collected. Scheduled and collected are never summed. SECURITY DEFINER, owner-guarded. Keys stay {month, revenue, collections, outstanding} (RevenueTrendRow contract).';
 
 comment on function public.dashboard_lease_position(uuid, date) is
-  'Private helper of get_dashboard_stats and get_dashboard_data_v2: on p_on, over the counted units (the owner''s units not inactive on properties not inactive), the occupancy rate (counted units with a lease in status active/ended/expired/terminated running on p_on, over the counted units, percent, 2 decimals), the scheduled monthly rent (sum of those leases'' rent_amount) and the tenants (distinct primary tenants of those leases). The rule get_occupancy_trends_optimized applies to a month (20261110123126). No client role may execute it.';
+  'Private helper of get_dashboard_stats and get_dashboard_data_v2: on p_on, over the counted units (the owner''s units not inactive on properties not inactive), the occupancy rate (counted units with a lease in status active/ended/expired/terminated running on p_on, over the counted units, percent, 2 decimals), the scheduled monthly rent (sum of those leases'' rent_amount) and the tenants (distinct primary tenants of those leases). The rule get_occupancy_trends_optimized applies to a month (20261102200501). No client role may execute it.';

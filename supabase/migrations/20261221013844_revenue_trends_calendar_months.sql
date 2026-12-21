@@ -77,7 +77,7 @@
 --     public f, anon f, authenticated t, service_role t (as before)
 --   and the proacl text as before, the value above.
 --
--- ROLLBACK: rollbacks/20261220150100_revenue_trends_calendar_months.rollback.sql
+-- ROLLBACK: rollbacks/20261221013844_revenue_trends_calendar_months.rollback.sql
 -- restores production's body and both comments. It changes no data, ACL or
 -- signature, so applying either file is instant and loses nothing.
 --

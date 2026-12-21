@@ -109,6 +109,23 @@ function md5(text: string): string {
 	return createHash("md5").update(text).digest("hex");
 }
 
+/**
+ * Production's comment on dashboard_lease_position before this migration
+ * (read 2026-12-20): 20261110123118's text, except that it cites the version
+ * the occupancy migration had when it was applied, 20261102200501, where the
+ * repo file, edited after the rename, cites 20261110123126. The rollback must
+ * restore production's text, so it is pinned by its md5, not by the file.
+ */
+const PRODUCTION_HELPER_COMMENT_MD5 = "c9c544a3c7691fd17e12b8d4e4dd0f9e";
+
+/** The rollback's helper comment, compared with production's as stored ('' read as '). */
+function helperCommentDefects(raw: string): string[] {
+	const stored = functionComment(raw, HELPER_SIGNATURE).replaceAll("''", "'");
+	return md5(stored) === PRODUCTION_HELPER_COMMENT_MD5
+		? []
+		: ["the helper comment is not production's"];
+}
+
 /** `before` with each `[old, new]` line swap applied, each old line once. */
 function swapped(
 	before: readonly string[],
@@ -380,14 +397,23 @@ describe("rollback: production's body and both comments", () => {
 		expect(functionComment(RAW_ROLLBACK, SIGNATURE)).toBe(
 			functionComment(RAW_LIVE, SIGNATURE),
 		);
-		expect(functionComment(RAW_ROLLBACK, HELPER_SIGNATURE)).toBe(
-			functionComment(RAW_HELPER, HELPER_SIGNATURE),
-		);
+		expect(helperCommentDefects(RAW_ROLLBACK)).toEqual([]);
 		expect(aclDefects(code(RAW_ROLLBACK))).toEqual([]);
 	});
 });
 
 describe("negative controls: each check fails on its planted defect", () => {
+	it("reports a rollback that restores the repo's helper comment instead of production's", () => {
+		const planted = RAW_ROLLBACK.replace(
+			"(20261102200501)",
+			"(20261110123126)",
+		);
+		expect(planted).not.toBe(RAW_ROLLBACK);
+		expect(helperCommentDefects(planted)).toEqual([
+			"the helper comment is not production's",
+		]);
+	});
+
 	it("the live body fails the swap and the rule (it is what the rollback holds)", () => {
 		expect(swapDefects(BEFORE, BEFORE)).toEqual([
 			`line ${BEFORE.indexOf(MONTH_SWAPS[0][0])}: ${JSON.stringify(MONTH_SWAPS[0][0])}, not ${JSON.stringify(MONTH_SWAPS[0][1])}`,

@@ -1,4 +1,4 @@
--- Rollback of 20261220150000_collection_rate_month_lines.sql: production
+-- Rollback of 20261221013725_collection_rate_month_lines.sql: production
 -- as it was before it (read 2026-12-20).
 --
 -- Deploy the frontend that predates the migration FIRST: its successor's
