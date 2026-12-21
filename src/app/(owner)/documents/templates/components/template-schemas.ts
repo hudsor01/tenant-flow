@@ -1,11 +1,12 @@
 import { z } from "zod";
 import { phoneSchema } from "#lib/validation/common";
+import { dateYearSchema } from "#lib/validation/date-year";
 
 export const propertyInspectionSchema = z.object({
 	propertyName: z.string().min(1, "Property name is required"),
 	propertyAddress: z.string().min(1, "Property address is required"),
 	inspectionType: z.enum(["pre", "post"]),
-	inspectionDate: z.string().min(1, "Inspection date is required"),
+	inspectionDate: dateYearSchema().min(1, "Inspection date is required"),
 	inspectorName: z.string().min(1, "Inspector name is required"),
 	notes: z.string().optional(),
 	checklist: z
@@ -44,8 +45,8 @@ export const rentalApplicationSchema = z.object({
 
 export const tenantNoticeSchema = z.object({
 	noticeType: z.enum(["late-rent", "lease-violation", "move-out"]),
-	issueDate: z.string().min(1, "Issue date is required"),
-	dueDate: z.string().min(1, "Cure date is required"),
+	issueDate: dateYearSchema().min(1, "Issue date is required"),
+	dueDate: dateYearSchema().min(1, "Cure date is required"),
 	amountDue: z.string().min(1, "Amount due is required"),
 	tenantName: z.string().min(1, "Tenant name is required"),
 	propertyAddress: z.string().min(1, "Property address is required"),
@@ -64,7 +65,7 @@ export const maintenanceRequestSchema = z.object({
 			issue.code === "invalid_format" ? "Valid email required" : undefined,
 	}),
 	priority: z.enum(["low", "medium", "high", "urgent"]),
-	preferredDate: z.string().min(1, "Preferred date is required"),
+	preferredDate: dateYearSchema().min(1, "Preferred date is required"),
 	description: z.string().min(1, "Issue description is required"),
 	accessNotes: z.string().min(1, "Access instructions are required"),
 });

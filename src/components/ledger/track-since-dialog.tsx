@@ -64,8 +64,8 @@ import {
 } from "#lib/ledger/tracking-start";
 import { formatCurrency } from "#lib/utils/currency";
 import {
-	LEDGER_DATE_PATTERN,
 	LedgerDateField,
+	ledgerDateSchema,
 	toLedgerDateString,
 } from "./ledger-date-field";
 
@@ -97,9 +97,7 @@ function shortDay(ymd: string): string {
 function makeTrackSinceFormSchema(lease: LedgerLeaseTerms) {
 	return z
 		.object({
-			startDate: z
-				.string()
-				.regex(LEDGER_DATE_PATTERN, "Choose a start date for the ledger."),
+			startDate: ledgerDateSchema("Choose a start date for the ledger."),
 			openingBalance: z
 				.number({ error: "Enter the balance owed on the start date." })
 				.min(-MAX_LEDGER_AMOUNT, "That balance is too large to record.")
@@ -177,7 +175,7 @@ export function TrackSinceDialog({
 
 	const form = useAppForm({
 		defaultValues: makeDefaultValues(lease),
-		// onChange only — see the note in record-receipt-dialog: the calendar sets
+		// onChange only — see the note in record-receipt-dialog: a Select sets
 		// its value without a blur, and registering the same schema twice renders
 		// each message twice.
 		validators: { onChange: trackSinceFormSchema },

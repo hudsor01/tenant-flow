@@ -9,7 +9,7 @@
  * - The form never fires its own success toast (the mutation owns it)
  */
 
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { format } from "date-fns";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -201,9 +201,7 @@ describe("RecordReceiptDialog", () => {
 
 			// 1500 charged - 500 received.
 			expect(screen.getByLabelText("Amount received")).toHaveValue(1000);
-			expect(screen.getByLabelText("Date received")).toHaveTextContent(
-				"Jul 1, 2026",
-			);
+			expect(screen.getByLabelText("Date received")).toHaveValue("2026-07-01");
 
 			await user.click(screen.getByRole("button", { name: "Zelle" }));
 			await user.click(screen.getByRole("button", { name: "Record receipt" }));
@@ -232,8 +230,8 @@ describe("RecordReceiptDialog", () => {
 			await pick(user, /Rent January 2099/);
 
 			expect(screen.getByLabelText("Amount received")).toHaveValue(1000);
-			expect(screen.getByLabelText("Date received")).toHaveTextContent(
-				format(new Date(), "MMM d, yyyy"),
+			expect(screen.getByLabelText("Date received")).toHaveValue(
+				format(new Date(), "yyyy-MM-dd"),
 			);
 		});
 
@@ -274,9 +272,7 @@ describe("RecordReceiptDialog", () => {
 
 			expect(screen.getByLabelText("Amount received")).toHaveValue(250);
 			// The date was the form's own fill, so it follows the new charge.
-			expect(screen.getByLabelText("Date received")).toHaveTextContent(
-				"Jul 8, 2026",
-			);
+			expect(screen.getByLabelText("Date received")).toHaveValue("2026-07-08");
 		});
 
 		it("refills an amount the form filled in when the charge changes", async () => {
@@ -296,9 +292,7 @@ describe("RecordReceiptDialog", () => {
 				screen.getByRole("combobox", { name: /applies to charge/i }),
 			).toHaveTextContent("Rent July 2026");
 			expect(screen.getByLabelText("Amount received")).toHaveValue(1000);
-			expect(screen.getByLabelText("Date received")).toHaveTextContent(
-				"Jul 1, 2026",
-			);
+			expect(screen.getByLabelText("Date received")).toHaveValue("2026-07-01");
 		});
 
 		it("keeps what it filled in when the charges are refetched while it is open", () => {
@@ -386,5 +380,47 @@ describe("RecordReceiptDialog", () => {
 		// the single failure toast.
 		expect(onOpenChange).not.toHaveBeenCalledWith(false);
 		expect(toastMock.error).not.toHaveBeenCalled();
+	});
+
+	// Fix list P3 UX-12: the date was a calendar button that took no typing.
+	it("takes a typed date, keeps it when the charge changes, and records it", async () => {
+		const user = userEvent.setup();
+		renderDialog();
+		fireEvent.change(screen.getByLabelText("Date received"), {
+			target: { value: "2026-07-03" },
+		});
+
+		await user.click(
+			screen.getByRole("combobox", { name: /applies to charge/i }),
+		);
+		await user.click(await screen.findByRole("option", { name: /Late fee/ }));
+		expect(screen.getByLabelText("Date received")).toHaveValue("2026-07-03");
+
+		await user.click(screen.getByRole("button", { name: "Cash" }));
+		await user.click(screen.getByRole("button", { name: "Record receipt" }));
+		await waitFor(() => {
+			expect(mutateAsyncMock).toHaveBeenCalledWith(
+				expect.objectContaining({ receivedDate: "2026-07-03" }),
+			);
+		});
+	});
+
+	it("refuses a year outside the range and an emptied date", async () => {
+		const user = userEvent.setup();
+		renderDialog(charges.slice(0, 1));
+		const date = screen.getByLabelText("Date received");
+		await user.click(screen.getByRole("button", { name: "Cash" }));
+
+		fireEvent.change(date, { target: { value: "2126-07-01" } });
+		expect(
+			screen.getByText("Enter a year from 1900 to 2100."),
+		).toBeInTheDocument();
+		fireEvent.change(date, { target: { value: "" } });
+		expect(
+			screen.getByText("Choose the date you received this payment."),
+		).toBeInTheDocument();
+
+		await user.click(screen.getByRole("button", { name: "Record receipt" }));
+		expect(mutateAsyncMock).not.toHaveBeenCalled();
 	});
 });

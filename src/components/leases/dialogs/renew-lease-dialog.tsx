@@ -23,6 +23,7 @@ import {
 } from "#components/ui/dialog";
 import { useRenewLeaseMutation } from "#hooks/api/use-lease-lifecycle-mutations";
 import { createLogger } from "#lib/frontend-logger";
+import { DATE_YEAR_MESSAGE, hasAllowedYear } from "#lib/validation/date-year";
 import type { Lease } from "#types/core";
 import { isLeaseTermsLocked } from "../lease-terms-lock";
 import {
@@ -69,6 +70,10 @@ export function RenewLeaseDialog({
 		e.preventDefault();
 		if (!newEndDate) {
 			toast.error("Please select an end date");
+			return;
+		}
+		if (!hasAllowedYear(newEndDate)) {
+			toast.error(DATE_YEAR_MESSAGE);
 			return;
 		}
 		if (

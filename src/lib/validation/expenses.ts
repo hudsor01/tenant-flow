@@ -24,6 +24,7 @@ import {
 	requiredUuidSelectionSchema,
 	uuidSchema,
 } from "./common";
+import { dateYearSchema } from "./date-year";
 import {
 	RECURRENCE_FIRST_DATE_CAP_MESSAGE,
 	RECURRENCE_LAST_DATE_ORDER_MESSAGE,
@@ -32,20 +33,22 @@ import {
 	recurrenceLastDateBeforeEntryMessage,
 } from "./expense-messages";
 
-/** A real calendar day as YYYY-MM-DD, or fails with `message`. */
-function ymdSchema(message: string) {
-	return z
-		.string()
-		.refine((value) => parseLocalYmd(value) !== undefined, message);
+/**
+ * A real calendar day as YYYY-MM-DD, or fails with `message`. `date` carries
+ * the year rule (`dateYearSchema`); a plain string has none, for the update
+ * mutations' own check, where a saved date of any year may come back.
+ */
+function ymdSchema(message: string, date: z.ZodString = z.string()) {
+	return date.refine((value) => parseLocalYmd(value) !== undefined, message);
 }
 
 /** "" for no date, else a real calendar day. */
-const optionalEndDateSchema = z
-	.string()
-	.refine(
+function optionalEndDateSchema(date: z.ZodString = z.string()) {
+	return date.refine(
 		(value) => value === "" || parseLocalYmd(value) !== undefined,
 		"Select the last date or leave it empty",
 	);
+}
 
 /**
  * The category as the form holds it: a string ("" before one is chosen),
@@ -65,16 +68,28 @@ const descriptionSchema = z
 	.trim()
 	.max(500, "Keep the description under 500 characters");
 
+const EXPENSE_DATE_MESSAGE = "Select the date of the expense";
+
 /** One expense: add or edit, from any entry point. */
 export const expenseFormSchema = z.object({
 	amount: requiredCentsAmountStringSchema("Enter the amount"),
-	expense_date: ymdSchema("Select the date of the expense"),
+	expense_date: ymdSchema(EXPENSE_DATE_MESSAGE),
 	property_id: requiredUuidSelectionSchema("Choose a property"),
 	unit_id: uuidSchema.nullable(),
 	category: categorySchema,
 	vendor_name: vendorNameSchema,
 	description: descriptionSchema,
 });
+
+/**
+ * One expense as a form or an insert checks it: the year rule too. An edit
+ * passes the date the row was saved with, which stays allowed.
+ */
+export function makeExpenseFormSchema(savedDate?: string) {
+	return expenseFormSchema.extend({
+		expense_date: ymdSchema(EXPENSE_DATE_MESSAGE, dateYearSchema(savedDate)),
+	});
+}
 
 /** A trimmed optional text value, or NULL when it is empty. */
 export function optionalText(value: string): string | null {
@@ -110,19 +125,20 @@ export function makeExpenseRecurrenceFormSchema(today: string) {
 	// date-fns clamps to the target month's last day, as Postgres's
 	// `date - interval '12 months'` does: 2028-02-29 gives 2027-02-28.
 	const earliest = formatLocalYmd(subMonths(day, RECURRENCE_BACKFILL_MONTHS));
-	const firstDateSchema = ymdSchema("Select the date of the expense").refine(
-		(value) => value >= earliest,
-		RECURRENCE_FIRST_DATE_CAP_MESSAGE,
-	);
+	const firstDateSchema = ymdSchema(
+		EXPENSE_DATE_MESSAGE,
+		dateYearSchema(),
+	).refine((value) => value >= earliest, RECURRENCE_FIRST_DATE_CAP_MESSAGE);
+	const lastDateSchema = optionalEndDateSchema(dateYearSchema());
 	const datesSchema = z.object({
 		expense_date: firstDateSchema,
-		end_date: optionalEndDateSchema,
+		end_date: lastDateSchema,
 	});
 	return expenseFormSchema
 		.extend({
 			expense_date: firstDateSchema,
 			frequency: expenseRecurrenceFrequencySchema,
-			end_date: optionalEndDateSchema,
+			end_date: lastDateSchema,
 		})
 		.refine(
 			(values) =>
@@ -154,7 +170,7 @@ export const expenseRecurrenceUpdateSchema = expenseFormSchema
 		vendor_name: true,
 		description: true,
 	})
-	.extend({ end_date: optionalEndDateSchema });
+	.extend({ end_date: optionalEndDateSchema() });
 
 export type ExpenseRecurrenceUpdateValues = z.input<
 	typeof expenseRecurrenceUpdateSchema
@@ -174,7 +190,8 @@ export type ExpenseRecurrenceUpdateValues = z.input<
  * rule then ends once its next date passes it.
  */
 export function makeExpenseRecurrenceUpdateFormSchema(
-	rule: Pick<Tables<"expense_recurrences">, "start_date">,
+	rule: Pick<Tables<"expense_recurrences">, "start_date"> &
+		Partial<Pick<Tables<"expense_recurrences">, "end_date">>,
 	latestEntryDate: string | null = null,
 ) {
 	const lastEntry = latestEntryDate;
@@ -186,17 +203,18 @@ export function makeExpenseRecurrenceUpdateFormSchema(
 		lastEntry === null
 			? RECURRENCE_LAST_DATE_ORDER_MESSAGE
 			: recurrenceLastDateBeforeEntryMessage(formatDate(lastEntry));
-	const endDateOnly = z.object({ end_date: optionalEndDateSchema });
-	return expenseRecurrenceUpdateSchema.refine(
-		(values) => values.end_date === "" || values.end_date >= earliest,
-		{
+	const endDateOnly = z.object({
+		end_date: optionalEndDateSchema(dateYearSchema(rule.end_date)),
+	});
+	return expenseRecurrenceUpdateSchema
+		.extend(endDateOnly.shape)
+		.refine((values) => values.end_date === "" || values.end_date >= earliest, {
 			path: ["end_date"],
 			message,
 			// Runs once the last date is valid, even while another field is
 			// invalid, unless a rule stopped the parse (`abort: true`).
 			when: (payload) => endDateOnly.safeParse(payload.value).success,
-		},
-	);
+		});
 }
 
 /**

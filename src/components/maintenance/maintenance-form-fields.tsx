@@ -20,10 +20,12 @@ import { useAllTenants } from "#hooks/api/use-tenant";
 import type { useMaintenanceForm } from "#hooks/use-maintenance-form";
 import { MAINTENANCE_PRIORITY_OPTIONS } from "#lib/constants/status-types";
 import { formatUnitName } from "#lib/formatters/unit-label";
+import { DateInputWithYearMessage } from "#lib/forms/fields/date-input";
 import {
 	optionalWholeDollarStringSchema,
 	requiredUuidSelectionSchema,
 } from "#lib/validation/common";
+import { dateYearSchema } from "#lib/validation/date-year";
 import { maintenanceRequestCreateSchema } from "#lib/validation/maintenance";
 import type { MaintenancePriority, Property, Unit } from "#types/core";
 import { VendorSelect } from "./vendor-select";
@@ -399,7 +401,12 @@ export function MaintenanceFormFields({
 			</form.Field>
 
 			{/* Scheduled Date Field */}
-			<form.Field name="scheduled_date">
+			<form.Field
+				name="scheduled_date"
+				validators={{
+					onChange: dateYearSchema(form.options.defaultValues?.scheduled_date),
+				}}
+			>
 				{(field) => {
 					const isInvalid =
 						field.state.meta.isTouched && !field.state.meta.isValid;
@@ -408,18 +415,15 @@ export function MaintenanceFormFields({
 							<FieldLabel htmlFor="scheduled_date">
 								Scheduled Date (optional)
 							</FieldLabel>
-							<Input
+							<DateInputWithYearMessage
 								id="scheduled_date"
 								name="scheduled_date"
-								type="date"
 								value={field.state.value ?? ""}
 								onChange={(e: ChangeEvent<HTMLInputElement>) =>
 									field.handleChange(e.target.value)
 								}
 								onBlur={field.handleBlur}
-								aria-invalid={isInvalid}
 							/>
-							{isInvalid && <FieldError errors={field.state.meta.errors} />}
 						</Field>
 					);
 				}}

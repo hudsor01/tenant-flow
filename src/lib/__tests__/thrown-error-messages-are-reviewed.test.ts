@@ -50,6 +50,7 @@ const REVIEWED: ReadonlyMap<string, Reason> = new Map<string, Reason>([
 	['"Move out date is required"', "COPY"],
 	['"Invalid date format"', "COPY"],
 	['"Move out date cannot be in the past"', "COPY"],
+	["DATE_YEAR_MESSAGE", "COPY"],
 	['"Passwords do not match"', "COPY"],
 	[
 		"`Password must be at least ${VALIDATION_LIMITS.PASSWORD_MIN_LENGTH} characters`",

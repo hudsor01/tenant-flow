@@ -11,6 +11,7 @@
 
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { toast } from "sonner";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { render } from "#test/utils/test-render";
 import type { Lease } from "#types/core";
@@ -168,5 +169,33 @@ describe("RenewLeaseDialog", () => {
 		};
 		expect(payload.data).not.toHaveProperty("rent_amount");
 		expect(payload.data).toHaveProperty("end_date");
+	});
+
+	// Fix list P3 UX-12.
+	test("bounds the end date from a month past the current one to 2100", () => {
+		render(
+			<RenewLeaseDialog
+				open
+				onOpenChange={vi.fn()}
+				lease={createMockLease()}
+			/>,
+		);
+		const date = screen.getByLabelText(/new end date/i);
+		expect(date).toHaveAttribute("min", "2025-01-31");
+		expect(date).toHaveAttribute("max", "2100-12-31");
+	});
+
+	test("refuses a renewal past 2100 that the form itself filled in", async () => {
+		const user = userEvent.setup();
+		render(
+			<RenewLeaseDialog
+				open
+				onOpenChange={vi.fn()}
+				lease={createMockLease({ end_date: "2100-06-30" })}
+			/>,
+		);
+		await user.click(screen.getByRole("button", { name: /renew lease/i }));
+		expect(toast.error).toHaveBeenCalledWith("Enter a year from 1900 to 2100.");
+		expect(mockRenewLease.mutateAsync).not.toHaveBeenCalled();
 	});
 });

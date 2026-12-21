@@ -688,6 +688,33 @@ describe("MaintenanceForm", () => {
 			scheduled_date: "2024-06-15",
 		};
 
+		// Fix list P3 UX-12.
+		test("a scheduled date with a wrong year is refused; a saved one is kept", async () => {
+			const user = userEvent.setup();
+			await act(async () => {
+				renderWithQueryClient(
+					<MaintenanceForm
+						mode="edit"
+						request={{ ...requestWithSchedule, scheduled_date: "2150-06-15" }}
+					/>,
+				);
+			});
+			const date = await screen.findByLabelText(/scheduled date/i);
+
+			fireEvent.change(date, { target: { value: "2151-06-15" } });
+			expect(
+				screen.getByText("Enter a year from 1900 to 2100."),
+			).toBeInTheDocument();
+			await user.click(screen.getByRole("button", { name: /save changes/i }));
+			expect(mockUpdateMutateAsync).not.toHaveBeenCalled();
+
+			fireEvent.change(date, { target: { value: "2150-06-15" } });
+			await user.click(screen.getByRole("button", { name: /save changes/i }));
+			await waitFor(() => {
+				expect(mockUpdateMutateAsync).toHaveBeenCalledTimes(1);
+			});
+		});
+
 		test("clearing estimated cost + scheduled date sends explicit null; NOT-NULL fields persist", async () => {
 			const user = userEvent.setup();
 			await act(async () => {

@@ -1,7 +1,8 @@
 import { formOptions } from "@tanstack/react-form";
 import { z } from "zod";
+import { dateYearSchema } from "#lib/validation/date-year";
 import { propertyFormSchema } from "#lib/validation/properties";
-import type { PropertyType } from "#types/core";
+import type { Property, PropertyType } from "#types/core";
 
 /**
  * Required text/select fields validated on blur + submit. Extended to the full
@@ -23,8 +24,20 @@ const validationSchema = propertyFormSchema
 	.extend({
 		address_line2: z.string(),
 		acquisition_cost: z.number().nullable(),
-		acquisition_date: z.string(),
+		acquisition_date: dateYearSchema(),
 	});
+
+/**
+ * The form's schema for a saved property: its own purchase date stays allowed
+ * whatever its year, so an old out-of-range date never blocks another edit.
+ */
+export function propertyEditSchema(
+	property: Pick<Property, "acquisition_date">,
+) {
+	return validationSchema.extend({
+		acquisition_date: dateYearSchema(property.acquisition_date),
+	});
+}
 
 /**
  * Shared options for the property create/edit form — spread into both

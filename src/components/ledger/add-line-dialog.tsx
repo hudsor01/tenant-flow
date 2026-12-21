@@ -41,8 +41,8 @@ import { useAddLineMutation } from "#hooks/api/use-rent-ledger";
 import { useAppForm } from "#lib/forms/form-hook";
 import { createLogger } from "#lib/frontend-logger";
 import {
-	LEDGER_DATE_PATTERN,
 	LedgerDateField,
+	ledgerDateSchema,
 	toLedgerDateString,
 } from "./ledger-date-field";
 
@@ -65,7 +65,7 @@ const addLineFormSchema = z.object({
 	amount: z
 		.number({ error: "Enter an amount greater than $0." })
 		.positive("Enter an amount greater than $0."),
-	date: z.string().regex(LEDGER_DATE_PATTERN, "Choose the date for this line."),
+	date: ledgerDateSchema("Choose the date for this line."),
 	description: z
 		.string()
 		.trim()
@@ -97,7 +97,7 @@ export function AddLineDialog({
 
 	const form = useAppForm({
 		defaultValues: makeDefaultValues(),
-		// onChange only — see the note in record-receipt-dialog: the calendar sets
+		// onChange only — see the note in record-receipt-dialog: a Select sets
 		// its value without a blur, and registering the same schema twice renders
 		// each message twice.
 		validators: { onChange: addLineFormSchema },

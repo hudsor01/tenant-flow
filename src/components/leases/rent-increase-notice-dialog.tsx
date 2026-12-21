@@ -17,8 +17,10 @@ import { Field, FieldLabel } from "#components/ui/field";
 import { Input } from "#components/ui/input";
 import { Textarea } from "#components/ui/textarea";
 import { callGeneratePdfFromHtml } from "#hooks/api/use-report-mutations";
+import { DateInputWithYearMessage } from "#lib/forms/fields/date-input";
 import { userFacingErrorMessage } from "#lib/mutation-error-handler";
 import { formatLeaseMoney } from "#lib/utils/currency";
+import { DATE_YEAR_MESSAGE, hasAllowedYear } from "#lib/validation/date-year";
 import type { Lease } from "#types/core";
 
 function escapeHtml(text: string): string {
@@ -158,6 +160,10 @@ export function RentIncreaseNoticeDialog({
 			toast.error("Choose an effective date for the increase.");
 			return;
 		}
+		if (!hasAllowedYear(effectiveDate)) {
+			toast.error(DATE_YEAR_MESSAGE);
+			return;
+		}
 
 		setIsSubmitting(true);
 		try {
@@ -242,9 +248,8 @@ export function RentIncreaseNoticeDialog({
 					</Field>
 					<Field>
 						<FieldLabel htmlFor="effective-date">Effective date</FieldLabel>
-						<Input
+						<DateInputWithYearMessage
 							id="effective-date"
-							type="date"
 							value={effectiveDate}
 							onChange={(e) => setEffectiveDate(e.target.value)}
 						/>

@@ -17,6 +17,7 @@ import {
 } from "#components/ui/field";
 import { Input } from "#components/ui/input";
 import { formatLocalYmd, parseLocalYmd } from "#lib/formatters/date";
+import { DateInput } from "#lib/forms/fields/date-input";
 import { cn } from "#lib/utils";
 import type { TermsStepData } from "#lib/validation/lease-wizard.schemas";
 
@@ -173,10 +174,9 @@ export function TermsStep({
 				<div className="grid grid-cols-1 gap-4 @min-[24rem]/terms-step:grid-cols-2">
 					<Field data-invalid={Boolean(errors?.start_date)}>
 						<FieldLabel htmlFor="start_date">Start Date *</FieldLabel>
-						<Input
+						<DateInput
 							id="start_date"
 							aria-invalid={Boolean(errors?.start_date)}
-							type="date"
 							value={data.start_date ?? ""}
 							onChange={(e) => handleStartDateChange(e.target.value)}
 						/>
@@ -191,10 +191,9 @@ export function TermsStep({
 						<FieldLabel htmlFor="end_date">
 							{isMonthToMonth ? "End Date" : "End Date *"}
 						</FieldLabel>
-						<Input
+						<DateInput
 							id="end_date"
 							aria-invalid={Boolean(errors?.end_date)}
-							type="date"
 							value={data.end_date ?? ""}
 							disabled={isMonthToMonth}
 							onChange={(e) => handleEndDateChange(e.target.value)}

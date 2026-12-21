@@ -523,7 +523,8 @@ describe("leases.ledger_start_date: a four-digit year at the source", () => {
 	});
 
 	it("bounds the date to the year width of the app's ledger date field", () => {
-		expect(TRACK_SINCE_DIALOG).toContain(".regex(LEDGER_DATE_PATTERN,");
+		expect(TRACK_SINCE_DIALOG).toContain("startDate: ledgerDateSchema(");
+		expect(LEDGER_DATE_FIELD).toContain(".regex(LEDGER_DATE_PATTERN,");
 		const digits = ledgerFieldYearDigits(LEDGER_DATE_FIELD);
 		expect(digits).toBe(4);
 		expect(LEDGER_CONSTRAINT_STATEMENT).toContain(ledgerBound(digits ?? 0));

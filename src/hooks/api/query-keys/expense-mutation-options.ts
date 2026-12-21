@@ -32,7 +32,11 @@ import { createClient } from "#lib/supabase/client";
 import { getCachedUser } from "#lib/supabase/get-cached-user";
 import { uuidSchema } from "#lib/validation/common";
 import { isExpenseDateRefusal } from "#lib/validation/expense-refusals";
-import { expenseFormSchema, optionalText } from "#lib/validation/expenses";
+import {
+	expenseFormSchema,
+	makeExpenseFormSchema,
+	optionalText,
+} from "#lib/validation/expenses";
 import { parseInput } from "#lib/validation/parse-input";
 import type { TablesInsert } from "#types/supabase";
 import { mutationKeys } from "../mutation-keys";
@@ -50,7 +54,7 @@ type RequestCostInsert = Omit<ExpenseInsert, "property_id" | "unit_id"> & {
 };
 
 /** An expense to add: the form's values, and the request it is a cost of. */
-const createExpenseSchema = expenseFormSchema.extend({
+const createExpenseSchema = makeExpenseFormSchema().extend({
 	maintenance_request_id: uuidSchema.nullable().optional(),
 });
 

@@ -20,15 +20,17 @@
  *     on an inactive property keeps its property and unit. No Repeat (D-09:
  *     an entry never becomes a rule). Receipts sit under the form.
  *
- * After a single expense is added the dialog becomes the receipts step
- * (UI-06): the expense now has an id, so DocumentsSection can store files at
- * expense/<id>/ with its own type, size and quota checks. A recurring
- * expense closes on save.
+ * An add takes receipts in the form (fix list P3 UX-11): the files wait in the
+ * form, and once the expense is saved they upload to expense/<id>/ and the
+ * dialog closes. Only when one fails does the dialog stay, on a step that
+ * retries the files alone (ExpenseReceiptsRetry). A recurring expense takes
+ * no receipts: its entries do, once added.
  *
  * The form state lives in ExpenseForm, which mounts inside DialogContent:
  * Radix unmounts the content on close, so each opening starts from fresh
  * defaults (today's date, the request's current vendor) and closing resets
- * the form and the receipts step without extra code.
+ * the form and its receipts without extra code. An add can't be closed while
+ * it saves and uploads.
  */
 
 import { useSelector } from "@tanstack/react-form";
@@ -37,6 +39,7 @@ import { Loader2 } from "lucide-react";
 import { useEffect, useId, useState } from "react";
 import { z } from "zod";
 import { DocumentsSection } from "#components/documents/documents-section";
+import { useDocumentUpload } from "#components/documents/use-document-upload";
 import { Button } from "#components/ui/button";
 import {
 	Dialog,
@@ -60,6 +63,7 @@ import {
 	useUpdateExpenseMutation,
 } from "#hooks/api/use-expense-mutations";
 import { useLocalToday } from "#hooks/use-local-today";
+import { useUnsavedChangesWarning } from "#hooks/use-unsaved-changes";
 import { parseLocalYmd } from "#lib/formatters/date";
 import { joinPresent } from "#lib/formatters/text";
 import { formatUnitLabel } from "#lib/formatters/unit-label";
@@ -69,7 +73,7 @@ import { expenseDateRefusal } from "#lib/validation/expense-refusals";
 import {
 	type EntryDateBound,
 	type ExpenseRecurrenceFormValues,
-	expenseFormSchema,
+	makeExpenseFormSchema,
 	makeExpenseRecurrenceFormSchema,
 	recurrenceEntryDateBound,
 } from "#lib/validation/expenses";
@@ -90,6 +94,11 @@ import {
 	withoutServerRefusal,
 	withServerRefusal,
 } from "./expense-form-fields";
+import {
+	ExpenseReceiptsPicker,
+	ExpenseReceiptsRetry,
+	type UnsentReceipts,
+} from "./expense-receipts";
 
 const logger = createLogger({ component: "ExpenseDialog" });
 
@@ -141,12 +150,15 @@ interface EntryDateLimit {
  * rule's bound (the entry trigger checks a changed date only). Issues keep
  * their field paths, so each renders under its field.
  */
-function makeDialogSchema(today: string, entryLimit: EntryDateLimit | null) {
+function makeDialogSchema(
+	today: string,
+	savedDate: string | undefined,
+	entryLimit: EntryDateLimit | null,
+) {
 	const recurring = makeExpenseRecurrenceFormSchema(today);
+	const single = makeExpenseFormSchema(savedDate);
 	return z.custom<ExpenseDialogValues>().superRefine((values, ctx) => {
-		const result = (values.repeat ? recurring : expenseFormSchema).safeParse(
-			values,
-		);
+		const result = (values.repeat ? recurring : single).safeParse(values);
 		if (!result.success) {
 			for (const issue of result.error.issues) {
 				ctx.addIssue({
@@ -339,10 +351,23 @@ export function ExpenseDialog({
 	onOpenChange,
 	...props
 }: ExpenseDialogProps) {
+	// An add is saving or its receipts are uploading: closing would lose the
+	// files, and leaving the page would stop them.
+	const [busy, setBusy] = useState(false);
+	useUnsavedChangesWarning(busy);
 	return (
-		<Dialog open={open} onOpenChange={onOpenChange}>
+		<Dialog
+			open={open}
+			onOpenChange={(next) => {
+				if (next || !busy) onOpenChange(next);
+			}}
+		>
 			<DialogContent>
-				<ExpenseForm {...props} onClose={() => onOpenChange(false)} />
+				<ExpenseForm
+					{...props}
+					onClose={() => onOpenChange(false)}
+					onBusyChange={setBusy}
+				/>
 			</DialogContent>
 		</Dialog>
 	);
@@ -350,8 +375,12 @@ export function ExpenseDialog({
 
 function ExpenseForm({
 	onClose,
+	onBusyChange,
 	...given
-}: ExpenseDialogMode & { onClose: () => void }) {
+}: ExpenseDialogMode & {
+	onClose: () => void;
+	onBusyChange: (busy: boolean) => void;
+}) {
 	// The row an edit saved, as the server returned it, and the row the page
 	// handed in then. The dialog stays open after a save, and a save that
 	// moves the row out of the page's filtered list leaves the page holding
@@ -373,8 +402,12 @@ function ExpenseForm({
 	const createExpense = useCreateExpenseMutation();
 	const updateExpense = useUpdateExpenseMutation();
 	const createRecurrence = useCreateExpenseRecurrenceMutation();
-	// The id of the expense just added: the dialog shows its receipts step.
-	const [savedExpenseId, setSavedExpenseId] = useState<string | null>(null);
+	const { uploadFiles } = useDocumentUpload();
+	const [receipts, setReceipts] = useState<File[]>([]);
+	const [uploading, setUploading] = useState(false);
+	// Set once the expense is saved and a receipt failed: the form is gone, so
+	// a retry can only upload.
+	const [unsent, setUnsent] = useState<UnsentReceipts | null>(null);
 
 	const isEdit = props.mode === "edit";
 	// An entry of a recurring expense stays on its rule's property and unit:
@@ -422,7 +455,11 @@ function ExpenseForm({
 			? { savedDate: props.expense.expense_date, bound: entryBound }
 			: null;
 
-	const schema = makeDialogSchema(today, entryLimit);
+	const schema = makeDialogSchema(
+		today,
+		props.mode === "edit" ? props.expense.expense_date : undefined,
+		entryLimit,
+	);
 	const form = useAppForm({
 		defaultValues: makeDefaultValues(props, today),
 		// onChange ONLY, deliberately:
@@ -470,12 +507,26 @@ function ExpenseForm({
 					onClose();
 					return;
 				}
+				onBusyChange(true);
 				const id = await createExpense.mutateAsync({
 					...expenseValues(value),
 					maintenance_request_id:
 						props.mode === "maintenance" ? props.maintenanceRequestId : null,
 				});
-				setSavedExpenseId(id);
+				if (receipts.length > 0) {
+					setUploading(true);
+					const { failed } = await uploadFiles({
+						entityType: "expense",
+						entityId: id,
+						files: receipts,
+						category: "receipt",
+					});
+					if (failed.length > 0) {
+						setUnsent({ expenseId: id, failed });
+						return;
+					}
+				}
+				onClose();
 			} catch (error) {
 				// A refusal of the date belongs on the date field: the mutation
 				// skipped its toast for it with the same reader
@@ -504,6 +555,8 @@ function ExpenseForm({
 				logger.error("Save expense failed", {
 					error: error instanceof Error ? error.message : String(error),
 				});
+			} finally {
+				onBusyChange(false);
 			}
 		},
 	});
@@ -534,37 +587,13 @@ function ExpenseForm({
 		}
 	}, [properties, form]);
 
-	if (savedExpenseId !== null) {
+	if (unsent !== null) {
 		return (
-			<div>
-				<DialogHeader>
-					<DialogTitle>Attach receipts</DialogTitle>
-					<DialogDescription className="mb-0">
-						Expense saved. Attach the receipt, or select Done if you don't have
-						one.
-					</DialogDescription>
-				</DialogHeader>
-				<DialogBody>
-					<div className="mt-4">
-						{/* The receipts step takes focus on its Upload control
-						    (Accessibility Contract): the button that pressed Save is
-						    gone. */}
-						<DocumentsSection
-							entityType="expense"
-							entityId={savedExpenseId}
-							defaultCategory="receipt"
-							embedded
-							autoFocusUpload
-							title="Receipts"
-						/>
-					</div>
-				</DialogBody>
-				<DialogFooter className="mt-4">
-					<Button type="button" onClick={onClose}>
-						Done
-					</Button>
-				</DialogFooter>
-			</div>
+			<ExpenseReceiptsRetry
+				unsent={unsent}
+				onBusyChange={onBusyChange}
+				onDone={onClose}
+			/>
 		);
 	}
 
@@ -677,6 +706,24 @@ function ExpenseForm({
 						<form.AppField name="description">
 							{() => <ExpenseDescriptionInput />}
 						</form.AppField>
+						{isEdit ? null : repeat ? (
+							receipts.length > 0 ? (
+								<p className="text-sm text-muted-foreground">
+									The receipts you chose won't be saved with a recurring
+									expense. Attach them to one of its entries instead.
+								</p>
+							) : null
+						) : (
+							<form.Subscribe selector={(state) => state.isSubmitting}>
+								{(isSubmitting) => (
+									<ExpenseReceiptsPicker
+										files={receipts}
+										onChange={setReceipts}
+										disabled={isSubmitting}
+									/>
+								)}
+							</form.Subscribe>
+						)}
 						{allowsRepeat ? (
 							<form.AppField
 								name="repeat"
@@ -745,7 +792,11 @@ function ExpenseForm({
 								{isSubmitting ? (
 									<Loader2 aria-hidden="true" className="size-4 animate-spin" />
 								) : null}
-								{isSubmitting ? "Saving..." : submitLabel}
+								{isSubmitting
+									? uploading
+										? "Uploading receipts..."
+										: "Saving..."
+									: submitLabel}
 							</Button>
 						</>
 					)}

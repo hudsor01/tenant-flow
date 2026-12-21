@@ -19,8 +19,8 @@ import { CalendarPlus, Info, Loader2 } from "lucide-react";
 import type { ComponentProps } from "react";
 import { z } from "zod";
 import {
-	LEDGER_DATE_PATTERN,
 	LedgerDateField,
+	ledgerDateSchema,
 } from "#components/ledger/ledger-date-field";
 import { Button } from "#components/ui/button";
 import {
@@ -40,9 +40,7 @@ import { createLogger } from "#lib/frontend-logger";
 const logger = createLogger({ component: "StartTrackingAllDialog" });
 
 const startTrackingAllFormSchema = z.object({
-	startDate: z
-		.string()
-		.regex(LEDGER_DATE_PATTERN, "Choose a start date for the ledgers."),
+	startDate: ledgerDateSchema("Choose a start date for the ledgers."),
 });
 
 interface StartTrackingAllDialogProps {

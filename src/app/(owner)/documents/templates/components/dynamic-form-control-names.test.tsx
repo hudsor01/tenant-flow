@@ -99,3 +99,15 @@ describe("the template form's controls", () => {
 		).toBeInTheDocument();
 	});
 });
+
+it("renders a date field as the shared, bounded date control", () => {
+	render(
+		<DynamicForm
+			form={form}
+			fields={[{ name: "issueDate", label: "Issue date", type: "date" }]}
+		/>,
+	);
+	const input = screen.getByLabelText("Issue date");
+	expect(input).toHaveAttribute("type", "date");
+	expect(input).toHaveAttribute("max", "2100-12-31");
+});

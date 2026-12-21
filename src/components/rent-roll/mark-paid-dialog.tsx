@@ -15,8 +15,8 @@ import { Loader2, ReceiptText } from "lucide-react";
 import type { ComponentProps } from "react";
 import { z } from "zod";
 import {
-	LEDGER_DATE_PATTERN,
 	LedgerDateField,
+	ledgerDateSchema,
 	toLedgerDateString,
 } from "#components/ledger/ledger-date-field";
 import { ReceiptMethodField } from "#components/ledger/receipt-method-field";
@@ -44,13 +44,12 @@ const logger = createLogger({ component: "MarkPaidDialog" });
 // The date rule and the method's copy are the Record receipt form's; the
 // future date is refused here because one slip would repeat on every lease.
 const markPaidFormSchema = z.object({
-	receivedDate: z
-		.string()
-		.regex(LEDGER_DATE_PATTERN, "Choose the date you received the payments.")
-		.refine(
-			(value) => value <= toLedgerDateString(new Date()),
-			"Choose today or an earlier date.",
-		),
+	receivedDate: ledgerDateSchema(
+		"Choose the date you received the payments.",
+	).refine(
+		(value) => value <= toLedgerDateString(new Date()),
+		"Choose today or an earlier date.",
+	),
 	method: z
 		.string()
 		.trim()
