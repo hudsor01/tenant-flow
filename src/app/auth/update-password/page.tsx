@@ -15,6 +15,7 @@ import { AlertTriangle, ArrowRight } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { AuthBrandMark } from "#components/auth/auth-brand-mark";
 import { ForgotPasswordModal } from "#components/auth/forgot-password-modal";
 import { UpdatePasswordForm } from "#components/auth/update-password-form";
 import { Button } from "#components/ui/button";
@@ -182,26 +183,7 @@ export default function UpdatePasswordPage() {
 
 						<div className="relative text-center space-y-6 section-spacing-compact px-8 z-20">
 							{/* Logo */}
-							<div className="size-16 mx-auto mb-8 relative">
-								<div className="absolute inset-0 bg-linear-to-r from-primary/50 to-primary/60 rounded-2xl blur-xl" />
-								<div className="relative w-full h-full bg-primary rounded-2xl flex-center border border-glass-light shadow-lg">
-									<svg
-										aria-hidden="true"
-										viewBox="0 0 24 24"
-										fill="none"
-										xmlns="http://www.w3.org/2000/svg"
-										className="size-8 text-primary-foreground"
-									>
-										<path
-											d="M3 21L21 21M5 21V7L12 3L19 7V21M9 12H15M9 16H15"
-											stroke="currentColor"
-											strokeWidth="1.5"
-											strokeLinecap="round"
-											strokeLinejoin="round"
-										/>
-									</svg>
-								</div>
-							</div>
+							<AuthBrandMark size="panel" />
 
 							{state === "error" ? (
 								<>
@@ -249,23 +231,7 @@ export default function UpdatePasswordPage() {
 					{/* Logo (Mobile only) */}
 					<div className="lg:hidden flex justify-center">
 						<Link href="/" className="flex items-center space-x-3">
-							<div className="size-10 rounded-xl overflow-hidden bg-primary border border-border flex-center shadow-lg">
-								<svg
-									aria-hidden="true"
-									viewBox="0 0 24 24"
-									fill="none"
-									xmlns="http://www.w3.org/2000/svg"
-									className="size-6 text-primary-foreground"
-								>
-									<path
-										d="M3 21L21 21M5 21V7L12 3L19 7V21M9 12H15M9 16H15"
-										stroke="currentColor"
-										strokeWidth="1.5"
-										strokeLinecap="round"
-										strokeLinejoin="round"
-									/>
-								</svg>
-							</div>
+							<AuthBrandMark size="inline" />
 							<span className="typography-h3 text-foreground tracking-tight">
 								TenantFlow
 							</span>
