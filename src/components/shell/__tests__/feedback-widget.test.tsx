@@ -32,9 +32,18 @@ describe("FeedbackWidget", () => {
 		expect(container).toBeEmptyDOMElement();
 		await waitFor(() => expect(createWidget).toHaveBeenCalledTimes(1));
 		expect(removeFromDom).not.toHaveBeenCalled();
+		// The slot globals.css selects to raise the toasts above the button.
+		await waitFor(() =>
+			expect(
+				document.querySelector('[data-slot="feedback-button"]'),
+			).toBeInTheDocument(),
+		);
 
 		unmount();
 		expect(removeFromDom).toHaveBeenCalledTimes(1);
+		expect(
+			document.querySelector('[data-slot="feedback-button"]'),
+		).not.toBeInTheDocument();
 	});
 
 	it("follows the app's resolved theme, not the OS", async () => {
@@ -50,8 +59,9 @@ describe("FeedbackWidget", () => {
 
 	it("adds no button when Sentry isn't sending", async () => {
 		ensure.mockReturnValue(null);
-		const { unmount } = render(<FeedbackWidget />);
+		const { container, unmount } = render(<FeedbackWidget />);
 		await waitFor(() => expect(ensure).toHaveBeenCalled());
+		expect(container).toBeEmptyDOMElement();
 		expect(() => unmount()).not.toThrow();
 	});
 

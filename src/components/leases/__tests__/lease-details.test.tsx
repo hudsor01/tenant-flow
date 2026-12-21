@@ -14,6 +14,7 @@
 
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { toast } from "sonner";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import type { LeaseDetailRow } from "#hooks/api/query-keys/lease-keys";
 import { render } from "#test/utils/test-render";
@@ -239,6 +240,7 @@ vi.mock("sonner", () => ({
 	toast: {
 		success: vi.fn(),
 		error: vi.fn(),
+		dismiss: vi.fn(),
 	},
 }));
 
@@ -778,6 +780,7 @@ describe("LeaseDetails", () => {
 			signedOnPaper.mutateAsync.mockReset().mockResolvedValue({});
 			try {
 				const user = userEvent.setup();
+				vi.mocked(toast.success).mockClear();
 				render(<LeaseDetails id="lease-test-123" />);
 				const input = await screen.findByLabelText("Upload lease documents");
 				const click = vi.spyOn(input, "click");
@@ -787,6 +790,20 @@ describe("LeaseDetails", () => {
 				);
 				await user.click(
 					await screen.findByRole("button", { name: "Mark as signed" }),
+				);
+				// The result is a toast (UX-4); its action is the upload.
+				await waitFor(() => expect(toast.success).toHaveBeenCalledTimes(1));
+				const [message, options] = vi.mocked(toast.success).mock.calls[0] ?? [];
+				expect(message).toBe("Lease marked as signed");
+				const action = options?.action;
+				if (!action || typeof action !== "object" || !("onClick" in action)) {
+					throw new Error("the toast carries no action");
+				}
+				expect(click).not.toHaveBeenCalled();
+				render(
+					<button type="button" onClick={action.onClick}>
+						{action.label}
+					</button>,
 				);
 				await user.click(
 					await screen.findByRole("button", { name: "Upload signed copy" }),

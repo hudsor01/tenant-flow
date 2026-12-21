@@ -116,6 +116,8 @@ export function AddTenantForm({
 	const [selectedPropertyId, setSelectedPropertyId] = useState("");
 	const createTenant = useCreateTenantMutation();
 	const isSubmitting = createTenant.isPending;
+	// Set by a save: what was typed is stored, so leaving loses nothing (UX-6).
+	const [saved, setSaved] = useState(false);
 	const queryClient = useQueryClient();
 	const recordConversion = useMutation(
 		recordApplicationConversionMutationOptions(queryClient),
@@ -177,6 +179,7 @@ export function AddTenantForm({
 				};
 
 				const created = await createTenant.mutateAsync(payload);
+				setSaved(true);
 
 				logger.info("Tenant added", {
 					action: "tenant_add",
@@ -225,7 +228,7 @@ export function AddTenantForm({
 	// re-renders as the user types (a `form.state.isDirty` snapshot is read once
 	// at mount and never re-arms the guard's effect).
 	const isDirty = useSelector(form.store, (s) => s.isDirty);
-	useUnsavedChangesWarning(isDirty);
+	useUnsavedChangesWarning(isDirty && !saved);
 
 	// Filter units based on selected property
 	const availableUnits = units.filter(

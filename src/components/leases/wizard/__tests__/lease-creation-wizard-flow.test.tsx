@@ -17,18 +17,18 @@ import type {
 } from "#lib/validation/lease-wizard.schemas";
 import { render } from "#test/utils/test-render";
 
-const { inserts, termsSeen, PROPERTY_ID, UNIT_ID, TENANT_ID } = vi.hoisted(
-	() => ({
+const { inserts, termsSeen, unsavedWarning, PROPERTY_ID, UNIT_ID, TENANT_ID } =
+	vi.hoisted(() => ({
 		inserts: [] as unknown[],
 		termsSeen: [] as Partial<TermsStepData>[],
+		unsavedWarning: vi.fn<(isDirty: boolean) => void>(),
 		PROPERTY_ID: "11111111-1111-4111-8111-111111111111",
 		UNIT_ID: "22222222-2222-4222-8222-222222222222",
 		TENANT_ID: "33333333-3333-4333-8333-333333333333",
-	}),
-);
+	}));
 
 vi.mock("#hooks/use-unsaved-changes", () => ({
-	useUnsavedChangesWarning: () => undefined,
+	useUnsavedChangesWarning: unsavedWarning,
 }));
 
 vi.mock("#lib/supabase/get-cached-user", () => ({
@@ -143,6 +143,7 @@ import { LeaseCreationWizard } from "../lease-creation-wizard";
 beforeEach(() => {
 	inserts.length = 0;
 	termsSeen.length = 0;
+	unsavedWarning.mockClear();
 });
 
 function errorItems() {
@@ -239,6 +240,10 @@ describe("LeaseCreationWizard", () => {
 		);
 
 		await waitFor(() => expect(onSuccess).toHaveBeenCalledWith("lease-1"));
+		// UX-6: past the first step the wizard warns before leaving, until the
+		// draft is saved.
+		expect(unsavedWarning).toHaveBeenCalledWith(true);
+		await waitFor(() => expect(unsavedWarning).toHaveBeenLastCalledWith(false));
 		expect(inserts).toHaveLength(1);
 		expect(inserts[0]).toMatchObject({
 			max_occupants: null,

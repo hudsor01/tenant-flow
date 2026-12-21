@@ -12,6 +12,8 @@
  *   arbitrary properties on the toaster className (zero-tolerance rule 5),
  *   referencing the `--color-*` theme variables;
  * - a 4000 ms default duration, overridable through `toastOptions`;
+ * - placement: bottom right, above the owner shell's quick-actions dock
+ *   (`--toast-bottom-offset` in globals.css), overridable through props;
  * - the caller className is merged with `cn`;
  * - rich-color map: the success, info, warning and error toast variables
  *   point at the AA `-text` companions on a 10% status tint over the popover
@@ -48,6 +50,21 @@ const TOAST_ICONS = {
 	loading: <Loader2Icon className="size-4 animate-spin" />,
 } satisfies NonNullable<ToasterProps["icons"]>;
 
+/**
+ * Where toasts sit (fix list 2026-12 UX-15): bottom right. At the top right
+ * one covered the page header's buttons ("New Request") for its four
+ * seconds, and its action caught a click meant for the button under it. The
+ * desktop gap under the stack is the `--toast-bottom-offset` token in
+ * globals.css: Sonner's own 24px, and above the quick-actions dock's band
+ * (`--dock-clearance`) while the dock is mounted and shown. At Sonner's
+ * mobile width (600px and under) `--toast-mobile-bottom-offset` takes over:
+ * its 16px plus the device's bottom inset. Both also clear a list's floating
+ * selection bar and the "Report a Bug" button.
+ */
+const TOAST_POSITION = "bottom-right";
+const TOAST_OFFSET = { bottom: "var(--toast-bottom-offset)" };
+const TOAST_MOBILE_OFFSET = { bottom: "var(--toast-mobile-bottom-offset)" };
+
 const Toaster = ({ className, toastOptions, ...props }: ToasterProps) => {
 	const theme = useTheme().theme ?? "system";
 
@@ -56,6 +73,9 @@ const Toaster = ({ className, toastOptions, ...props }: ToasterProps) => {
 			theme={theme as NonNullable<ToasterProps["theme"]>}
 			className={cn(TOAST_TOKEN_CLASSES, TOAST_RICH_COLOR_CLASSES, className)}
 			icons={TOAST_ICONS}
+			position={TOAST_POSITION}
+			offset={TOAST_OFFSET}
+			mobileOffset={TOAST_MOBILE_OFFSET}
 			toastOptions={{
 				...toastOptions,
 				duration: toastOptions?.duration ?? 4000,

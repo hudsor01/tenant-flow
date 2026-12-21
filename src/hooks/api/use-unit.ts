@@ -64,7 +64,8 @@ export function useCreateUnitMutation() {
 				ownerDashboardKeys.all,
 				rentRollKeys.all,
 			],
-			successMessage: "Unit created successfully",
+			// No success toast here: the form fires it, with the lease as the
+			// next step (UX-8).
 			errorContext: "Create unit",
 		}),
 	});

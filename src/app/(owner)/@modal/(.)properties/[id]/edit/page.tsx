@@ -20,7 +20,7 @@ import { propertyQueries } from "#hooks/api/query-keys/property-keys";
  * - Back button: closes the modal, returns to the list
  * - URL: /properties/[id]/edit (shareable, bookmarkable)
  *
- * PropertyForm's edit path ends with `if (!onSuccess) router.back()`, so it
+ * PropertyForm's edit path goes back when it gets no `onSuccess`, so it
  * dismisses the modal on a successful save without extra wiring here.
  */
 export default function EditPropertyModal({

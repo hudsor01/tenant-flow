@@ -9,6 +9,7 @@ interface PropertyFormActionsProps {
 	isPending: boolean;
 	uploadingImages: boolean;
 	isAuthLoading?: boolean;
+	onCancel: () => void;
 }
 
 export function PropertyFormActions({
@@ -16,6 +17,7 @@ export function PropertyFormActions({
 	isPending,
 	uploadingImages,
 	isAuthLoading,
+	onCancel,
 }: PropertyFormActionsProps) {
 	const submitLabel = uploadingImages
 		? "Uploading images..."
@@ -29,11 +31,7 @@ export function PropertyFormActions({
 
 	return (
 		<div className="flex justify-end gap-4 pt-6 border-t">
-			<Button
-				type="button"
-				variant="outline"
-				onClick={() => window.history.back()}
-			>
+			<Button type="button" variant="outline" onClick={onCancel}>
 				Cancel
 			</Button>
 

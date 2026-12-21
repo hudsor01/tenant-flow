@@ -73,9 +73,9 @@ export function useMarkSignedOnPaperMutation() {
 				ownerDashboardKeys.all,
 				rentRollKeys.all,
 			],
-			// No success toast: the dialog states the result and offers the
-			// signed-copy upload in its place. A lease no longer a draft fails
-			// with its own copy in the one error toast.
+			// No success toast here: the button fires it, with the page's
+			// "Upload signed copy" action (UX-4). A lease no longer a draft
+			// fails with its own copy in the one error toast.
 			errorContext: "Mark lease as signed",
 		}),
 	});

@@ -166,9 +166,9 @@ export function LeaseHeader({
 				)}
 				{/* After Send for Signature: e-signing stays the first path. Mounted
 				    whatever the status, its trigger on a draft only: the save
-				    makes the lease active, and its "Upload signed copy" step
-				    stays open through the refetch. Focus takes the heading once
-				    it closes over a trigger that is gone. */}
+				    makes the lease active and takes the trigger away while the
+				    dialog closes, so focus takes the heading. The result is a
+				    toast whose "Upload signed copy" opens the Documents picker. */}
 				<MarkSignedOnPaperButton
 					leaseId={lease.id}
 					showTrigger={isDraft}

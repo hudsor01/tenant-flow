@@ -77,6 +77,24 @@ describe("Toaster", () => {
 		expect(screen.getByText("Probe neutral")).toBeInTheDocument();
 	});
 
+	// UX-15: at the top right a toast covered the page header's buttons.
+	test("sits at the bottom right, over the gaps globals.css sets", async () => {
+		render(<Toaster />);
+		await raise(
+			() => toast("Probe place", { duration: Number.POSITIVE_INFINITY }),
+			"default",
+		);
+		const ol = toaster();
+		expect(ol).toHaveAttribute("data-y-position", "bottom");
+		expect(ol).toHaveAttribute("data-x-position", "right");
+		expect(ol.style.getPropertyValue("--offset-bottom")).toBe(
+			"var(--toast-bottom-offset)",
+		);
+		expect(ol.style.getPropertyValue("--mobile-offset-bottom")).toBe(
+			"var(--toast-mobile-bottom-offset)",
+		);
+	});
+
 	test("merges a caller className with the token classes", async () => {
 		render(<Toaster className="probe-extra" />);
 		await raise(

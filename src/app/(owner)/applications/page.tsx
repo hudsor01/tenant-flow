@@ -72,7 +72,8 @@ export default function ApplicationsPage() {
 			 * and that button resolves this element by id, scrolls to it and focuses
 			 * it. Renaming the id silently turns that CTA into a no-op — the handler
 			 * guards on a missing element rather than throwing, so nothing would
-			 * fail visibly.
+			 * fail visibly. The dashboard's vacant-units row links to it by hash
+			 * (UX-16); `scroll-mt-20` keeps its heading clear of the sticky header.
 			 *
 			 * `tabIndex={-1}` is what makes the second half of that CTA real. A
 			 * `<section>` is not focusable by default, so `.focus()` on it is a
@@ -86,7 +87,7 @@ export default function ApplicationsPage() {
 				id="application-links"
 				tabIndex={-1}
 				aria-labelledby="application-links-heading"
-				className="rounded-lg border bg-card p-6 flex flex-col gap-4"
+				className="scroll-mt-20 rounded-lg border bg-card p-6 flex flex-col gap-4"
 			>
 				<h2
 					id="application-links-heading"

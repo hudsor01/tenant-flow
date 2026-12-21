@@ -163,6 +163,23 @@ function renderWithQueryClient(ui: ReactElement) {
 	);
 }
 
+/** Runs `act` in a tab whose Navigation API says whether Back stays in the app. */
+async function withHistory(canGoBack: boolean, act: () => Promise<void>) {
+	vi.stubGlobal("navigation", { canGoBack });
+	try {
+		await act();
+	} finally {
+		vi.unstubAllGlobals();
+	}
+}
+
+/** Whether leaving the page now would ask "Leave site?". */
+function warnsOnLeave(): boolean {
+	const event = new Event("beforeunload", { cancelable: true });
+	window.dispatchEvent(event);
+	return event.defaultPrevented;
+}
+
 describe("PropertyForm", () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
@@ -494,11 +511,34 @@ describe("PropertyForm", () => {
 			renderWithQueryClient(<PropertyForm mode="create" />);
 
 			const cancelButton = screen.getByRole("button", { name: /cancel/i });
-			await user.click(cancelButton);
+			await withHistory(true, () => user.click(cancelButton));
 
-			// Note: window.history.back() is called, which we can't easily test in jsdom
-			// This test verifies the button exists and is clickable
+			expect(mockBack).toHaveBeenCalledTimes(1);
+			expect(mockPush).not.toHaveBeenCalled();
 		});
+
+		// UX-6: on a page opened by its URL, going back alone did nothing.
+		test.each([
+			[
+				"edit",
+				<PropertyForm mode="edit" property={DEFAULT_PROPERTY} />,
+				"/properties/property-1",
+			],
+			["create", <PropertyForm mode="create" />, "/properties"],
+		])(
+			"cancel with nothing to go back to leaves the %s page",
+			async (_mode, form, href) => {
+				const user = userEvent.setup();
+				renderWithQueryClient(form);
+
+				await withHistory(false, () =>
+					user.click(screen.getByRole("button", { name: "Cancel" })),
+				);
+
+				expect(mockPush).toHaveBeenCalledExactlyOnceWith(href);
+				expect(mockBack).not.toHaveBeenCalled();
+			},
+		);
 	});
 
 	describe("Accessibility", () => {
@@ -608,6 +648,46 @@ describe("PropertyForm", () => {
 			});
 
 			addSpy.mockRestore();
+		});
+
+		// UX-6: the saved form stayed dirty, so the page still asked "Leave
+		// site?". The saved values are its new defaults: clean, and armed again
+		// by the next edit.
+		test("a saved edit stops the leave warning, and the next edit arms it", async () => {
+			const user = userEvent.setup();
+			renderWithQueryClient(
+				<PropertyForm mode="edit" property={DEFAULT_PROPERTY} />,
+			);
+
+			const name = screen.getByLabelText(/property name/i);
+			await user.type(name, " West");
+			await waitFor(() => expect(warnsOnLeave()).toBe(true));
+
+			await user.click(
+				screen.getByRole("button", { name: /update property/i }),
+			);
+			await waitFor(() => expect(warnsOnLeave()).toBe(false));
+			expect(mockUpdateProperty).toHaveBeenCalledTimes(1);
+
+			await user.type(name, "!");
+			await waitFor(() => expect(warnsOnLeave()).toBe(true));
+		});
+
+		test("a failed edit keeps the leave warning", async () => {
+			mockUpdateProperty.mockRejectedValueOnce(new Error("offline"));
+			const user = userEvent.setup();
+			renderWithQueryClient(
+				<PropertyForm mode="edit" property={DEFAULT_PROPERTY} />,
+			);
+			await user.type(screen.getByLabelText(/property name/i), " West");
+			await user.click(
+				screen.getByRole("button", { name: /update property/i }),
+			);
+
+			await waitFor(() => expect(mockUpdateProperty).toHaveBeenCalled());
+			expect(warnsOnLeave()).toBe(true);
+			expect(mockPush).not.toHaveBeenCalled();
+			expect(mockBack).not.toHaveBeenCalled();
 		});
 
 		test("create submit fires no form-level success toast", async () => {

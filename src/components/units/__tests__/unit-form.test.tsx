@@ -27,7 +27,14 @@ import "@testing-library/jest-dom/vitest";
 // Mock the unit mutation hooks the component imports so a submit resolves
 // without PostgREST and the payload assertion captures the real call args.
 const { mockCreateUnit, mockUpdateUnit } = vi.hoisted(() => ({
-	mockCreateUnit: vi.fn().mockResolvedValue({ id: "new-unit-id" }),
+	mockCreateUnit: vi.fn(
+		async (
+			data: Pick<Unit, "property_id" | "status">,
+		): Promise<Pick<Unit, "id" | "property_id" | "status">> => ({
+			...data,
+			id: "new-unit-id",
+		}),
+	),
 	mockUpdateUnit: vi.fn().mockResolvedValue({ id: "unit-1" }),
 }));
 
@@ -346,6 +353,69 @@ describe("UnitForm", () => {
 			);
 			// The full page returns to the property it was opened from.
 			expect(mockRouterPush).toHaveBeenCalledWith(`/properties/${PROPERTY_ID}`);
+		});
+
+		// UX-8: a save ended on the property page with no next step.
+		test("offers a lease for the unit just created, prefilled with it", async () => {
+			const { toast } = await import("sonner");
+			const onSuccess = vi.fn();
+			const user = userEvent.setup();
+			renderWithQueryClient(
+				<UnitForm
+					mode="create"
+					propertyId={PROPERTY_ID}
+					onSuccess={onSuccess}
+				/>,
+			);
+
+			await fillRequired(user, "101", "1500");
+			await user.click(screen.getByRole("button", { name: /create unit/i }));
+
+			await waitFor(() => expect(onSuccess).toHaveBeenCalledTimes(1));
+			expect(toast.success).toHaveBeenCalledExactlyOnceWith(
+				"Unit created successfully",
+				expect.objectContaining({
+					description: "Next, add a lease for this unit.",
+					action: { label: "Add a lease", onClick: expect.any(Function) },
+				}),
+			);
+			expect(mockRouterPush).not.toHaveBeenCalled();
+			const action = vi.mocked(toast.success).mock.calls[0]?.[1]?.action;
+			if (!action || typeof action !== "object" || !("onClick" in action)) {
+				throw new Error("the toast carries no action");
+			}
+			render(
+				<button type="button" onClick={action.onClick}>
+					{action.label}
+				</button>,
+			);
+			await user.click(screen.getByRole("button", { name: "Add a lease" }));
+			expect(mockRouterPush).toHaveBeenCalledExactlyOnceWith(
+				`/leases/new?property=${PROPERTY_ID}&unit=new-unit-id`,
+			);
+		});
+
+		// The lease wizard lists vacant units only.
+		test("offers no lease for a unit saved as Maintenance", async () => {
+			const { toast } = await import("sonner");
+			mockCreateUnit.mockResolvedValueOnce({
+				id: "new-unit-id",
+				property_id: PROPERTY_ID,
+				status: "maintenance",
+			});
+			const user = userEvent.setup();
+			renderWithQueryClient(
+				<UnitForm mode="create" propertyId={PROPERTY_ID} />,
+			);
+
+			await fillRequired(user, "101", "1500");
+			await user.click(screen.getByRole("button", { name: /create unit/i }));
+
+			await waitFor(() =>
+				expect(toast.success).toHaveBeenCalledExactlyOnceWith(
+					"Unit created successfully",
+				),
+			);
 		});
 
 		test("ignores a ?property= that is not an id", async () => {

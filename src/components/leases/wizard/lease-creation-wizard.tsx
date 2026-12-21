@@ -58,7 +58,6 @@ export function LeaseCreationWizard({ onSuccess }: LeaseCreationWizardProps) {
 	const searchParams = useSearchParams();
 	const queryClient = useQueryClient();
 	const [currentStep, setCurrentStep] = useState<WizardStep>("selection");
-	useUnsavedChangesWarning(currentStep !== "selection");
 	// FORMFIX-04: seed the selection from preselection query params carried over
 	// from the add-tenant flow (?tenant=&property=&unit=) so a property/unit
 	// chosen there is not dropped — the tenant↔unit association is completed here.
@@ -203,6 +202,11 @@ export function LeaseCreationWizard({ onSuccess }: LeaseCreationWizardProps) {
 			queryClient.invalidateQueries({ queryKey: ownerDashboardKeys.all });
 		},
 	});
+	// Off once the draft is saved, while the wizard waits for the lease page
+	// to open (UX-6).
+	useUnsavedChangesWarning(
+		currentStep !== "selection" && !createLeaseMutation.isSuccess,
+	);
 
 	// FORM-09: per-field validation messages for the current step, surfaced when
 	// the user tries to advance with invalid input (the Next/Create buttons stay

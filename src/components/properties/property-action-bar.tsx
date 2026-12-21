@@ -39,7 +39,10 @@ export function PropertyActionBar({
 	if (!portalRoot) return null;
 
 	return createPortal(
-		<div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 animate-in fade-in slide-in-from-bottom-4 duration-300">
+		<div
+			data-slot="selection-bar"
+			className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 animate-in fade-in slide-in-from-bottom-4 duration-300"
+		>
 			<div className="flex items-center gap-3 px-4 py-3 bg-background/95 backdrop-blur-sm border border-border rounded-full shadow-lg">
 				<span className="text-sm font-medium text-foreground tabular-nums">
 					{selectedCount} of {totalCount} selected

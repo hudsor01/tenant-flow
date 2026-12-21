@@ -1,7 +1,8 @@
 "use client";
 
 import { FilePenLine } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
 import {
 	AlertDialog,
 	AlertDialogAction,
@@ -27,18 +28,25 @@ interface MarkSignedOnPaperButtonProps {
 	leaseId: string;
 	/**
 	 * Whether the trigger shows: on a draft only. The dialog stays mounted
-	 * without it, so the step after the save survives the refetch that makes
-	 * the lease active and removes the trigger.
+	 * without it, so it closes in order through the refetch that makes the
+	 * lease active and removes the trigger.
 	 */
 	showTrigger: boolean;
 	/**
 	 * Opens the lease page's file picker for the signed copy. Called inside
-	 * the click on "Upload signed copy", so the browser lets the picker open.
+	 * the click on the toast's "Upload signed copy", so the browser lets the
+	 * picker open.
 	 */
 	onUploadSignedCopy: () => void;
-	/** Where focus goes once the dialog closes over a trigger that is gone. */
+	/**
+	 * Where focus goes once the dialog closes after a save (its trigger is
+	 * going with the draft status) or over a trigger already gone.
+	 */
 	onFocusAfterClose: () => void;
 }
+
+/** Long enough to read the result and reach for the upload. */
+const SIGNED_TOAST_DURATION_MS = 10_000;
 
 /**
  * "Signed on paper" for a draft lease (dashboard audit 2026-12-12): an owner
@@ -46,10 +54,13 @@ interface MarkSignedOnPaperButtonProps {
  * form to make it active. E-signing stays the first action on a draft (Send
  * for Signature sits before this); this is the plain path for the paper copy.
  *
+ * The save closes the dialog and says so in one toast, whose "Upload signed
+ * copy" action opens the page's Documents picker (fix list 2026-12 UX-4: a
+ * second dialog, "Upload signed copy / Not now", opened after every save).
+ *
  * The host keeps it mounted whatever the lease's status and passes
  * `showTrigger`: the save makes the lease active, the detail refetches, and
- * a button mounted on drafts only took its "Lease marked as signed" step
- * away with it.
+ * the trigger goes while the dialog is still closing.
  */
 export function MarkSignedOnPaperButton({
 	leaseId,
@@ -58,25 +69,38 @@ export function MarkSignedOnPaperButton({
 	onFocusAfterClose,
 }: MarkSignedOnPaperButtonProps) {
 	const [open, setOpen] = useState(false);
-	// After the save the dialog offers the signed copy's upload, optional.
-	const [done, setDone] = useState(false);
+	// Set by a save: the trigger is on its way out, so focus goes to the host.
+	const savedRef = useRef(false);
 	const mutation = useMarkSignedOnPaperMutation();
-
-	const onOpenChange = (next: boolean) => {
-		setOpen(next);
-		if (!next) setDone(false);
-	};
-
-	const uploadSignedCopy = () => {
-		// In the click's own task, so the file picker may open.
-		onUploadSignedCopy();
-		onOpenChange(false);
-	};
+	// The toast outlives this render: its action calls the host's current
+	// callback, and it leaves with the page whose picker it opens.
+	const uploadRef = useRef(onUploadSignedCopy);
+	useEffect(() => {
+		uploadRef.current = onUploadSignedCopy;
+	}, [onUploadSignedCopy]);
+	const toastIdRef = useRef<string | number | null>(null);
+	useEffect(
+		() => () => {
+			if (toastIdRef.current !== null) toast.dismiss(toastIdRef.current);
+		},
+		[],
+	);
 
 	const confirm = async () => {
 		try {
 			await mutation.mutateAsync(leaseId);
-			setDone(true);
+			savedRef.current = true;
+			setOpen(false);
+			toastIdRef.current = toast.success("Lease marked as signed", {
+				description:
+					"It's Active now. Keep the signed copy with the lease, now or later from Documents.",
+				duration: SIGNED_TOAST_DURATION_MS,
+				action: {
+					label: "Upload signed copy",
+					// In the click's own task, so the file picker may open.
+					onClick: () => uploadRef.current(),
+				},
+			});
 		} catch (error) {
 			// createMutationCallbacks' onError fires the one sanitized toast.
 			logger.error("Mark signed on paper failed", {
@@ -86,7 +110,7 @@ export function MarkSignedOnPaperButton({
 	};
 
 	return (
-		<AlertDialog open={open} onOpenChange={onOpenChange}>
+		<AlertDialog open={open} onOpenChange={setOpen}>
 			{showTrigger && (
 				<AlertDialogTrigger asChild>
 					<Button variant="outline" size="sm">
@@ -96,59 +120,36 @@ export function MarkSignedOnPaperButton({
 				</AlertDialogTrigger>
 			)}
 			<AlertDialogContent
-				// Once the lease is active its trigger is gone, and focus would
-				// drop to <body>: the host names where it goes instead.
+				// After a save the trigger goes with the draft status (at once, or
+				// when the detail refetches), and focus would drop to <body>: the
+				// host names where it goes instead.
 				onCloseAutoFocus={(event) => {
-					if (showTrigger) return;
+					if (showTrigger && !savedRef.current) return;
+					savedRef.current = false;
 					event.preventDefault();
 					onFocusAfterClose();
 				}}
 			>
-				{done ? (
-					<>
-						<AlertDialogHeader>
-							<AlertDialogTitle>Lease marked as signed</AlertDialogTitle>
-							<AlertDialogDescription className="mb-0">
-								It&apos;s Active now. Upload the signed copy to keep it with the
-								lease, or do it later from Documents.
-							</AlertDialogDescription>
-						</AlertDialogHeader>
-						<AlertDialogFooter>
-							<AlertDialogCancel>Not now</AlertDialogCancel>
-							<AlertDialogAction
-								onClick={(event) => {
-									event.preventDefault();
-									uploadSignedCopy();
-								}}
-							>
-								Upload signed copy
-							</AlertDialogAction>
-						</AlertDialogFooter>
-					</>
-				) : (
-					<>
-						<AlertDialogHeader>
-							<AlertDialogTitle>{CONFIRM_TEXT.title}</AlertDialogTitle>
-							<AlertDialogDescription className="mb-0">
-								{CONFIRM_TEXT.description}
-							</AlertDialogDescription>
-						</AlertDialogHeader>
-						<AlertDialogFooter>
-							<AlertDialogCancel disabled={mutation.isPending}>
-								{CONFIRM_TEXT.keep}
-							</AlertDialogCancel>
-							<AlertDialogAction
-								onClick={(event) => {
-									event.preventDefault();
-									void confirm();
-								}}
-								disabled={mutation.isPending}
-							>
-								{mutation.isPending ? "Marking…" : "Mark as signed"}
-							</AlertDialogAction>
-						</AlertDialogFooter>
-					</>
-				)}
+				<AlertDialogHeader>
+					<AlertDialogTitle>{CONFIRM_TEXT.title}</AlertDialogTitle>
+					<AlertDialogDescription className="mb-0">
+						{CONFIRM_TEXT.description}
+					</AlertDialogDescription>
+				</AlertDialogHeader>
+				<AlertDialogFooter>
+					<AlertDialogCancel disabled={mutation.isPending}>
+						{CONFIRM_TEXT.keep}
+					</AlertDialogCancel>
+					<AlertDialogAction
+						onClick={(event) => {
+							event.preventDefault();
+							void confirm();
+						}}
+						disabled={mutation.isPending}
+					>
+						{mutation.isPending ? "Marking…" : "Mark as signed"}
+					</AlertDialogAction>
+				</AlertDialogFooter>
 			</AlertDialogContent>
 		</AlertDialog>
 	);

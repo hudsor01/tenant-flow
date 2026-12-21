@@ -45,6 +45,9 @@ function unitFormReturnPath(propertyId: string | null): string {
 	return propertyId ? `/properties/${propertyId}` : "/units";
 }
 
+/** Long enough to read the result and reach for the next step. */
+const CREATED_TOAST_DURATION_MS = 10_000;
+
 /**
  * Unit Form Component
  *
@@ -92,6 +95,28 @@ export function UnitForm({
 		}
 	}, [mode, unit, unit?.id, queryClient]);
 
+	// The create's one success toast (UX-8): a vacant unit's next step is its
+	// lease, so the toast opens the lease wizard on this unit. The wizard lists
+	// vacant units only, so a unit saved as Maintenance gets the plain toast.
+	const announceCreated = (created: Unit) => {
+		if (created.status !== "available") {
+			toast.success("Unit created successfully");
+			return;
+		}
+		const params = new URLSearchParams({
+			property: created.property_id,
+			unit: created.id,
+		});
+		toast.success("Unit created successfully", {
+			description: "Next, add a lease for this unit.",
+			duration: CREATED_TOAST_DURATION_MS,
+			action: {
+				label: "Add a lease",
+				onClick: () => router.push(`/leases/new?${params.toString()}`),
+			},
+		});
+	};
+
 	const form = useAppForm({
 		...unitFormOptions,
 		defaultValues: {
@@ -132,9 +157,8 @@ export function UnitForm({
 				};
 
 				if (mode === "create") {
-					await createUnitMutation.mutateAsync(unitData);
-					// FORMFIX-08: the create mutation's createMutationCallbacks fires the
-					// single success toast; no form-level duplicate.
+					const created = await createUnitMutation.mutateAsync(unitData);
+					announceCreated(created);
 				} else {
 					if (!unit?.id) {
 						toast.error("Unit ID is missing");

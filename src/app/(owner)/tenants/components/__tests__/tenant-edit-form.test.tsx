@@ -8,16 +8,28 @@
  * as on the add-tenant form (phone optional), with the errors under each field.
  */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { Suspense } from "react";
+import { type ReactElement, Suspense } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import EditTenantModal from "#app/(owner)/@modal/(.)tenants/[id]/edit/page";
 import { TenantDetailSheet } from "#components/tenants/tenant-detail-sheet";
 import { tenantQueries } from "#hooks/api/query-keys/tenant-keys";
 import { DEFAULT_TENANT } from "#test/utils/test-data";
 import { TenantEditForm } from "../tenant-edit-form.client";
 
-const mocks = vi.hoisted(() => ({ update: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+	update: vi.fn(),
+	push: vi.fn(),
+	back: vi.fn(),
+}));
+
+vi.mock("next/navigation", () => ({
+	useRouter: () => ({ push: mocks.push, back: mocks.back }),
+	notFound: () => {
+		throw new Error("NEXT_NOT_FOUND");
+	},
+}));
 
 vi.mock("#hooks/api/use-tenant-mutations", () => ({
 	useUpdateTenantMutation: () => ({
@@ -28,7 +40,9 @@ vi.mock("#hooks/api/use-tenant-mutations", () => ({
 
 const TENANT_ID = "7b1f4a0e-0000-4000-8000-000000000002";
 
-async function renderForm() {
+async function renderForm(
+	form: ReactElement = <TenantEditForm id={TENANT_ID} />,
+) {
 	const queryClient = new QueryClient({
 		defaultOptions: {
 			queries: { retry: false, staleTime: Number.POSITIVE_INFINITY },
@@ -44,13 +58,13 @@ async function renderForm() {
 		email: "jane@example.com",
 		phone: "(512) 555-0111",
 	});
-	render(
-		<QueryClientProvider client={queryClient}>
-			<Suspense fallback={null}>
-				<TenantEditForm id={TENANT_ID} />
-			</Suspense>
-		</QueryClientProvider>,
-	);
+	await act(async () => {
+		render(
+			<QueryClientProvider client={queryClient}>
+				<Suspense fallback={null}>{form}</Suspense>
+			</QueryClientProvider>,
+		);
+	});
 	return screen.findByRole("button", { name: /save changes/i });
 }
 
@@ -111,6 +125,60 @@ describe("TenantEditForm (L-14)", () => {
 		).toBeInTheDocument();
 		expect(screen.getByText("Valid email is required")).toBeInTheDocument();
 		expect(mocks.update).not.toHaveBeenCalled();
+	});
+});
+
+// Fix list 2026-12 UX-9: the modal pushed the tenant's page on a save, which
+// leaves the modal's slot as it is, so the dialog stayed open over it.
+describe("after a save (UX-9)", () => {
+	beforeEach(() => {
+		mocks.push.mockReset();
+		mocks.back.mockReset();
+		mocks.update.mockReset().mockResolvedValue({ ...DEFAULT_TENANT });
+	});
+
+	/** Resolved for React's use(), so the modal renders without suspending. */
+	function resolvedParams(id: string): Promise<{ id: string }> {
+		return Object.assign(Promise.resolve({ id }), {
+			status: "fulfilled",
+			value: { id },
+		});
+	}
+
+	it("the modal closes in place and opens no other page", async () => {
+		const save = await renderForm(
+			<EditTenantModal params={resolvedParams(TENANT_ID)} />,
+		);
+		expect(
+			screen.getByRole("dialog", { name: "Edit Tenant" }),
+		).toBeInTheDocument();
+		await userEvent.setup().click(save);
+
+		await waitFor(() => expect(mocks.back).toHaveBeenCalledTimes(1));
+		expect(mocks.push).not.toHaveBeenCalled();
+	});
+
+	it("the modal stays open when the save fails", async () => {
+		mocks.update.mockRejectedValueOnce(new Error("offline"));
+		const save = await renderForm(
+			<EditTenantModal params={resolvedParams(TENANT_ID)} />,
+		);
+		await userEvent.setup().click(save);
+
+		await waitFor(() => expect(mocks.update).toHaveBeenCalledTimes(1));
+		expect(mocks.back).not.toHaveBeenCalled();
+	});
+
+	it("the full page opens the tenant's page", async () => {
+		const save = await renderForm();
+		await userEvent.setup().click(save);
+
+		await waitFor(() =>
+			expect(mocks.push).toHaveBeenCalledExactlyOnceWith(
+				`/tenants/${TENANT_ID}`,
+			),
+		);
+		expect(mocks.back).not.toHaveBeenCalled();
 	});
 });
 
