@@ -290,7 +290,11 @@ export function LeaseDetails({ id }: LeaseDetailsProps) {
 							{/* No ledger_start_date means the owner has not started tracking
 							    this lease, so the tab shows its empty state instead of an
 							    all-zero ledger (D-04). */}
-							<LedgerTab leaseId={lease.id} isTracked={isTracked} />
+							<LedgerTab
+								leaseId={lease.id}
+								isTracked={isTracked}
+								lease={lease}
+							/>
 						</TabsContent>
 
 						<TabsContent value="timeline" className="mt-4">

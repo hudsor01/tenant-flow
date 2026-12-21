@@ -57,20 +57,6 @@ function functionComment(sql: string): string {
 	return match?.[1] ?? "";
 }
 
-/** The newest migration that creates a function holds its live body. */
-function latestDefinition(name: string): string {
-	const creates = new RegExp(
-		`create\\s+(or\\s+replace\\s+)?function\\s+public\\.${name}\\(`,
-		"i",
-	);
-	const files = readdirSync(MIGRATIONS)
-		.filter((f) => f.endsWith(".sql"))
-		.sort()
-		.filter((f) => creates.test(readFileSync(join(MIGRATIONS, f), "utf8")));
-	expect(files.length).toBeGreaterThan(0);
-	return readFileSync(join(MIGRATIONS, files.at(-1) ?? ""), "utf8");
-}
-
 /** One-line form of a SQL expression: single spaces, none inside parens. */
 function squash(sql: string): string {
 	return sql
@@ -119,10 +105,11 @@ describe("get_collection_rate over the rent the ledger charges", () => {
 	});
 
 	it("charges a month by generate_lease_rent_charges's due-date rule", () => {
-		const generator = rawBody(
-			latestDefinition("generate_lease_rent_charges"),
-			"generate_lease_rent_charges",
-		);
+		// The generator as it was when this migration was applied (BEFORE's
+		// body). 20261221182921_ledger_first_charge_and_tracking_month dropped
+		// the start-date clamp since; that rule is pinned by
+		// ledger-first-charge-migration.test.ts.
+		const generator = rawBody(migration(BEFORE), "generate_lease_rent_charges");
 		const dueDate = /(greatest\([\s\S]*?\))\s+as due_date/.exec(generator)?.[1];
 		expect(dueDate).toBeTruthy();
 		expect(squash(generator)).toContain("where due_date >= ledger_start_date");

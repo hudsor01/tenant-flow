@@ -461,6 +461,67 @@ describe("rentLedgerMutations", () => {
 		);
 	});
 
+	it("startTracking sends neither new argument unless it is given (the arguments default in SQL)", async () => {
+		await run(rentLedgerMutations.startTracking(), {
+			leaseId: LEASE_ID,
+			startDate: "2026-12-05",
+			openingBalance: 2000,
+			balanceIncludesMonthRent: false,
+		});
+
+		expect(mockRpc).toHaveBeenCalledWith("start_lease_ledger", {
+			p_lease_id: LEASE_ID,
+			p_start_date: "2026-12-05",
+			p_opening_balance: 2000,
+		});
+	});
+
+	it("startTracking sends p_balance_includes_month_rent when the balance holds the month's rent (P1-10)", async () => {
+		await run(rentLedgerMutations.startTracking(), {
+			leaseId: LEASE_ID,
+			startDate: "2026-12-05",
+			openingBalance: 2000,
+			balanceIncludesMonthRent: true,
+		});
+
+		expect(mockRpc).toHaveBeenCalledWith("start_lease_ledger", {
+			p_lease_id: LEASE_ID,
+			p_start_date: "2026-12-05",
+			p_opening_balance: 2000,
+			p_balance_includes_month_rent: true,
+		});
+	});
+
+	it("startTracking sends p_first_month_rent in dollars (P1-2)", async () => {
+		await run(rentLedgerMutations.startTracking(), {
+			leaseId: LEASE_ID,
+			startDate: "2026-12-18",
+			openingBalance: 0,
+			firstMonthRent: 654.84,
+		});
+
+		expect(mockRpc).toHaveBeenCalledWith("start_lease_ledger", {
+			p_lease_id: LEASE_ID,
+			p_start_date: "2026-12-18",
+			p_opening_balance: 0,
+			p_first_month_rent: 654.84,
+		});
+	});
+
+	it("startTracking refuses a first-month rent of $0 before any request", async () => {
+		await expect(
+			run(rentLedgerMutations.startTracking(), {
+				leaseId: LEASE_ID,
+				startDate: "2026-12-18",
+				openingBalance: 0,
+				firstMonthRent: 0,
+			}),
+		).rejects.toMatchObject({
+			message: expect.stringContaining("Enter an amount greater than $0."),
+		});
+		expect(mockRpc).not.toHaveBeenCalled();
+	});
+
 	describe("reverseEntry on the owner's local day at click time", () => {
 		beforeEach(() => {
 			// The zone took effect: 03:30 UTC on Dec 2 is still Dec 1 in Chicago.

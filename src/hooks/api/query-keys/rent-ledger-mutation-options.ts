@@ -92,6 +92,17 @@ const startTrackingSchema = z.object({
 		.number({ error: "Enter the balance owed on the start date." })
 		.min(-MAX_LEDGER_AMOUNT, "That balance is too large to record.")
 		.max(MAX_LEDGER_AMOUNT, "That balance is too large to record."),
+	/**
+	 * The balance holds the tracking month's rent, which fell due before the
+	 * start date: recorded as that month's rent charge and taken out of the
+	 * opening balance (fix list P1-10). Absent means no.
+	 */
+	balanceIncludesMonthRent: z.boolean().optional(),
+	/**
+	 * A prorated rent charge for a start month that fell due before the lease
+	 * began (fix list P1-2). Absent means the month is left off the ledger.
+	 */
+	firstMonthRent: amountSchema.optional(),
 });
 
 const reverseEntrySchema = z.object({
@@ -177,19 +188,35 @@ export const rentLedgerMutations = {
 		mutationOptions<void, Error, StartTrackingInput>({
 			mutationKey: mutationKeys.rentLedger.startTracking,
 			mutationFn: async (input) => {
-				const { leaseId, startDate, openingBalance } = parseInput(
-					startTrackingSchema,
-					input,
-				);
+				const {
+					leaseId,
+					startDate,
+					openingBalance,
+					balanceIncludesMonthRent,
+					firstMonthRent,
+				} = parseInput(startTrackingSchema, input);
 				const supabase = createClient();
 
-				// Sets leases.ledger_start_date and posts the opening-balance line in
-				// one transaction (D-04). No history backfill.
-				const { error } = await supabase.rpc("start_lease_ledger", {
+				// The two answers go only when given: both arguments default in SQL,
+				// so a start without them sends the three arguments it always has.
+				// They are newer than the generated src/types/supabase.ts, which
+				// only a production regeneration can change, so they are spread into
+				// the argument object rather than written in the call's literal.
+				const args = {
 					p_lease_id: leaseId,
 					p_start_date: startDate,
 					p_opening_balance: openingBalance,
-				});
+					...(balanceIncludesMonthRent === true
+						? { p_balance_includes_month_rent: true }
+						: {}),
+					...(firstMonthRent !== undefined
+						? { p_first_month_rent: firstMonthRent }
+						: {}),
+				};
+
+				// Sets leases.ledger_start_date and posts the opening-balance line in
+				// one transaction (D-04). No history backfill.
+				const { error } = await supabase.rpc("start_lease_ledger", args);
 				if (error) handlePostgrestError(error, "start lease ledger");
 			},
 		}),

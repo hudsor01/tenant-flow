@@ -3512,6 +3512,7 @@ export type Database = {
 			bulk_import_create_lease: {
 				Args: {
 					p_end_date: string;
+					p_grace_period_days?: number;
 					p_lease_status?: string;
 					p_payment_day: number;
 					p_primary_tenant_id: string;
@@ -4459,6 +4460,8 @@ export type Database = {
 			};
 			start_lease_ledger: {
 				Args: {
+					p_balance_includes_month_rent?: boolean;
+					p_first_month_rent?: number;
 					p_lease_id: string;
 					p_opening_balance: number;
 					p_start_date: string;
