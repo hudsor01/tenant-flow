@@ -1,4 +1,4 @@
--- Rollback of 20261221120000_signup_attribution.sql: production as it was
+-- Rollback of 20261221075836_signup_attribution.sql: production as it was
 -- before it (read 2026-12-21).
 --
 -- Deploy order does not matter for the app: the browser keeps sending
