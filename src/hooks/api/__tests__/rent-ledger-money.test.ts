@@ -38,6 +38,7 @@ const LEDGER_PATHS: readonly string[] = [
 	// 55-05 to stay under the 300-line cap. Listed explicitly so the split did
 	// not quietly move every ledger INSERT outside this guard's reach.
 	"src/hooks/api/query-keys/rent-ledger-mutation-options.ts",
+	"src/hooks/api/query-keys/rent-ledger-bulk-mutation-options.ts",
 ];
 
 /**

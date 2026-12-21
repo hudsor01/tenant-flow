@@ -384,3 +384,100 @@ describe("RentRollTable rows (UI-06..UI-10)", () => {
 		}
 	});
 });
+
+describe("the checkbox column (fix list P3 UX-2)", () => {
+	const PAID_ID = "3c4d5e6f-0000-4000-8000-000000000011";
+	const EARLIER_ID = "3c4d5e6f-0000-4000-8000-000000000012";
+	const roll = rentRollFixture({
+		properties: [
+			{
+				...MAPLE_COURT,
+				rows: [
+					...MAPLE_COURT.rows,
+					trackedRow({
+						leaseId: PAID_ID,
+						unitNumber: "5",
+						tenantName: "Paid Pat",
+						received: 1500,
+						monthBalance: 0,
+						totalOwed: 200,
+					}),
+					// Nothing charged this month: no charge to record against,
+					// whatever the balance reads.
+					trackedRow({
+						leaseId: EARLIER_ID,
+						unitNumber: "6",
+						tenantName: "Earlier Eve",
+						charged: 0,
+						monthBalance: 100,
+						hasMonthCharge: false,
+					}),
+				],
+			},
+			OAK_ROW,
+		],
+	});
+	const selection = {
+		selectedIds: new Set<string>(),
+		onToggle: vi.fn(),
+		onToggleAll: vi.fn(),
+		allSelected: false,
+	};
+
+	it("is absent without a selection", () => {
+		render(<RentRollTable roll={roll} />);
+		expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+	});
+
+	it("offers a checkbox only on a row with an unpaid balance this month", async () => {
+		const user = userEvent.setup();
+		render(<RentRollTable roll={roll} selection={selection} />);
+
+		expect(
+			screen
+				.getAllByRole("checkbox")
+				.map((box) => box.getAttribute("aria-label")),
+		).toEqual([
+			"Select all leases with an unpaid balance",
+			"Select Unit 1, Ana Diaz",
+		]);
+
+		await user.click(
+			screen.getByRole("checkbox", { name: "Select Unit 1, Ana Diaz" }),
+		);
+		expect(selection.onToggle).toHaveBeenCalledWith(LATE_LEASE_ID);
+		await user.click(
+			screen.getByRole("checkbox", {
+				name: "Select all leases with an unpaid balance",
+			}),
+		);
+		expect(selection.onToggleAll).toHaveBeenCalledTimes(1);
+	});
+
+	it("keeps every row at the header's 9 columns", () => {
+		render(<RentRollTable roll={roll} selection={selection} />);
+		expect(screen.getAllByRole("columnheader")).toHaveLength(9);
+		for (const row of screen.getAllByRole("row")) {
+			if (row.closest("thead")) continue;
+			const header = within(row).queryByRole("rowheader");
+			if (header) expect(header).toHaveAttribute("aria-colspan", "9");
+			else expect(cellsOf(row)).toHaveLength(9);
+		}
+	});
+
+	it("shows which rows are checked", () => {
+		render(
+			<RentRollTable
+				roll={roll}
+				selection={{
+					...selection,
+					selectedIds: new Set([LATE_LEASE_ID]),
+					allSelected: true,
+				}}
+			/>,
+		);
+		for (const box of screen.getAllByRole("checkbox")) {
+			expect(box).toBeChecked();
+		}
+	});
+});

@@ -438,8 +438,10 @@ describe("LedgerTab", () => {
 			const dialog = await screen.findByRole("dialog", {
 				name: "Record a payment received",
 			});
-			// The amount field takes focus as the dialog mounts.
-			expect(within(dialog).getByLabelText("Amount received")).toHaveFocus();
+			// The charge comes first: picking it fills in the amount (UX-1).
+			expect(
+				within(dialog).getByRole("combobox", { name: /applies to charge/i }),
+			).toHaveFocus();
 
 			await user.keyboard("{Escape}");
 			await waitFor(() => {

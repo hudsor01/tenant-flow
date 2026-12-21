@@ -4,7 +4,8 @@
  * Rent-ledger hooks (LEDGER-02/03/04/05/06) — the only surface the ledger UI
  * touches. Query keys, typed RPC mappers, and mutation options live in
  * `query-keys/rent-ledger-keys.ts` and `query-keys/rent-ledger-mutation-options.ts`;
- * these are thin wrappers over those factories.
+ * these are thin wrappers over those factories. The rent roll's two bulk
+ * writes live in `query-keys/rent-ledger-bulk-mutation-options.ts`.
  *
  * INVALIDATION FANOUT (`ledgerFanout`): every mutation invalidates each query
  * that reads the rent ledger, so a recorded payment never leaves a stale
@@ -31,12 +32,20 @@
  */
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 import { createMutationCallbacks } from "#hooks/create-mutation-callbacks";
 import { useLocalToday } from "#hooks/use-local-today";
+import { formatCount } from "#lib/formatters/count";
 import { financialKeys } from "./query-keys/financial-keys";
 import { leaseQueries } from "./query-keys/lease-keys";
 import { ownerDashboardKeys } from "./query-keys/owner-dashboard-keys";
 import { propertyQueries } from "./query-keys/property-keys";
+import {
+	type BulkLedgerResult,
+	type MarkMonthPaidInput,
+	rentLedgerBulkMutations,
+	type StartTrackingBulkInput,
+} from "./query-keys/rent-ledger-bulk-mutation-options";
 import {
 	rentLedgerKeys,
 	rentLedgerQueries,
@@ -46,10 +55,12 @@ import { rentRollKeys } from "./query-keys/rent-roll-keys";
 import { reportKeys } from "./query-keys/report-keys";
 import { analyticsQueries } from "./use-analytics";
 
-/** Every query a write to `leaseId`'s ledger can change (INVALIDATION FANOUT). */
-function ledgerFanout(leaseId: string): ReadonlyArray<readonly unknown[]> {
+/** Every query a write to these leases' ledgers can change (INVALIDATION FANOUT). */
+function ledgerFanout(
+	...leaseIds: readonly string[]
+): ReadonlyArray<readonly unknown[]> {
 	return [
-		rentLedgerKeys.forLease(leaseId),
+		...leaseIds.map((leaseId) => rentLedgerKeys.forLease(leaseId)),
 		ownerDashboardKeys.all,
 		financialKeys.all,
 		reportKeys.all,
@@ -87,6 +98,41 @@ export function useRecordReceiptMutation(leaseId: string) {
 	});
 }
 
+/** One toast with both counts; a run that left a lease out is a warning. */
+function reportBulkRun(result: BulkLedgerResult, message: string): void {
+	if (result.failed > 0) toast.warning(message);
+	else toast.success(message);
+}
+
+/**
+ * The rent roll's bulk Mark paid (fix list P3 UX-2): the single receipt's
+ * write, one lease at a time, refreshing what it refreshes for every lease
+ * asked for (one that failed may have changed in another tab). The run
+ * resolves even when leases fail, so the counts are the report.
+ */
+export function useMarkMonthPaidBulkMutation() {
+	const queryClient = useQueryClient();
+
+	return useMutation({
+		...rentLedgerBulkMutations.markMonthPaid(),
+		...createMutationCallbacks<BulkLedgerResult, MarkMonthPaidInput>(
+			queryClient,
+			{
+				invalidate: ({ leases }) =>
+					ledgerFanout(...leases.map((lease) => lease.leaseId)),
+				onSuccessExtra: (result) =>
+					reportBulkRun(
+						result,
+						result.failed > 0
+							? `${result.done} marked paid, ${result.failed} could not be`
+							: `${result.done} marked paid`,
+					),
+				errorContext: "Mark leases as paid",
+			},
+		),
+	});
+}
+
 export function useAddLineMutation(leaseId: string) {
 	const queryClient = useQueryClient();
 
@@ -114,6 +160,37 @@ export function useStartTrackingMutation(leaseId: string) {
 			successMessage: "Rent tracking started",
 			errorContext: "Start rent tracking",
 		}),
+	});
+}
+
+/**
+ * The rent roll's bulk Start tracking (fix list P3 UX-3): the per-lease
+ * dialog's RPC, one lease at a time, refreshing what it refreshes.
+ */
+export function useStartTrackingBulkMutation() {
+	const queryClient = useQueryClient();
+
+	return useMutation({
+		...rentLedgerBulkMutations.startTracking(),
+		...createMutationCallbacks<BulkLedgerResult, StartTrackingBulkInput>(
+			queryClient,
+			{
+				invalidate: ({ leaseIds }) => [
+					...ledgerFanout(...leaseIds),
+					leaseQueries.all(),
+				],
+				onSuccessExtra: (result) => {
+					const started = `Tracking started for ${formatCount(result.done, "lease")}`;
+					reportBulkRun(
+						result,
+						result.failed > 0
+							? `${started}, ${result.failed} could not be started`
+							: started,
+					);
+				},
+				errorContext: "Start rent tracking",
+			},
+		),
 	});
 }
 

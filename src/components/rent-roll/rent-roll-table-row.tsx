@@ -11,6 +11,8 @@
  * - UI-09: Total owed is never coloured; the badge carries the meaning.
  * - UI-10: the unit label opens the lease's ledger; the only action is Send
  *   late notice, on late rows, when the page supplies the handler.
+ * - P3 UX-2: with a selection, a lease with an unpaid balance this month has a
+ *   checkbox; every other row keeps the column's cell empty.
  * - The subtotal's figures are the ones SQL summed, never added up here.
  *
  * Each cell carries `py-0`: globals.css' base `th, td` padding would push the
@@ -25,6 +27,7 @@ import {
 	VIRTUAL_ROW_CLASS,
 } from "#components/shared/virtualized-table-row";
 import { Badge } from "#components/ui/badge";
+import { Checkbox } from "#components/ui/checkbox";
 import { IconButton } from "#components/ui/icon-button";
 import type {
 	RentRollProperty,
@@ -34,6 +37,7 @@ import { formatCount } from "#lib/formatters/count";
 import { formatUnitName } from "#lib/formatters/unit-label";
 import { cn } from "#lib/utils";
 import { formatCurrency } from "#lib/utils/currency";
+import { payableLease } from "./rent-roll-bulk";
 import type { RentRollItem } from "./rent-roll-items";
 import {
 	deriveRentRollRowStatus,
@@ -51,9 +55,15 @@ import {
  * the scroll box's clipping edge, so the button sits at its start: the 4px
  * left on its right holds the 3px focus ring, which centring (2px a side)
  * clipped by 1px (66.5 review cycle 5).
+ *
+ * `select` renders only when a lease can be marked paid; the table then
+ * carries `data-selectable`, and Unit gives up its left padding. Below 480px
+ * Unit's right padding and Total owed give up the rest of the 40px, so the
+ * unit's name and status keep the width they have without the column.
  */
 export const RENT_ROLL_COLUMN_CLASS = {
-	unit: "flex flex-1 min-w-0 items-center px-4",
+	select: "flex w-10 shrink-0 items-center pl-4 pr-2",
+	unit: "flex flex-1 min-w-0 items-center px-4 group-data-selectable/rent-roll:pl-0 @max-[30rem]/rent-roll:group-data-selectable/rent-roll:pr-2",
 	leaseRent:
 		"hidden @min-[60rem]/rent-roll:flex w-28 shrink-0 items-center justify-end px-2",
 	charged:
@@ -62,7 +72,8 @@ export const RENT_ROLL_COLUMN_CLASS = {
 		"hidden @min-[44rem]/rent-roll:flex w-28 shrink-0 items-center justify-end px-2",
 	earlierBalance:
 		"hidden @min-[52rem]/rent-roll:flex w-32 shrink-0 items-center justify-end px-2",
-	totalOwed: "flex w-28 shrink-0 items-center justify-end px-2",
+	totalOwed:
+		"flex w-28 shrink-0 items-center justify-end px-2 @max-[30rem]/rent-roll:group-data-selectable/rent-roll:w-24 @max-[30rem]/rent-roll:group-data-selectable/rent-roll:px-1",
 	daysLate:
 		"hidden @min-[30rem]/rent-roll:flex w-32 shrink-0 items-center pl-6 pr-2",
 	actions: "flex w-12 shrink-0 items-center justify-start px-0",
@@ -77,12 +88,30 @@ const START_TRACKING_CLASS =
 const FIGURE_CLASS =
 	"whitespace-nowrap text-sm font-medium tabular-nums text-foreground";
 
+/** The rows checked for the bulk Mark paid, by lease (fix list P3 UX-2). */
+export interface RentRollSelection {
+	selectedIds: ReadonlySet<string>;
+	onToggle: (leaseId: string) => void;
+	onToggleAll: () => void;
+	/** Whether every lease that can be selected is. */
+	allSelected: boolean;
+}
+
 type SendLateNotice = (row: RentRollRow, property: RentRollProperty) => void;
 
 interface RentRollTableRowProps {
 	item: RentRollItem;
 	virtualRow: VirtualItem;
 	onSendLateNotice: SendLateNotice | undefined;
+	/** Present when the table has its checkbox column. */
+	selection: RentRollSelection | undefined;
+}
+
+/** The checkbox column's cell on a row that has nothing to select. */
+function EmptySelectCell() {
+	return (
+		<td className={cn(RENT_ROLL_COLUMN_CLASS.select, "py-0")} role="cell" />
+	);
 }
 
 function ledgerHref(leaseId: string | null): string {
@@ -231,23 +260,37 @@ function LeaseRow({
 	row,
 	virtualRow,
 	onSendLateNotice,
+	selection,
 }: {
 	property: RentRollProperty;
 	row: RentRollRow;
 	virtualRow: VirtualItem;
 	onSendLateNotice: SendLateNotice | undefined;
+	selection: RentRollSelection | undefined;
 }) {
 	const status = deriveRentRollRowStatus(row);
 	const unitText = formatUnitName(row.unitNumber);
 	const tenantName = rentRollTenantName(row);
 	const href = ledgerHref(row.leaseId);
 	const startTrackingLabel = `Start tracking, ${unitText}, ${tenantName}`;
+	const payable = payableLease(row);
 
 	return (
 		<tr
 			{...rowProps(virtualRow)}
 			className={cn(VIRTUAL_ROW_CLASS, "hover:bg-muted/50 transition-colors")}
 		>
+			{selection === undefined ? null : payable === null ? (
+				<EmptySelectCell />
+			) : (
+				<td className={cn(RENT_ROLL_COLUMN_CLASS.select, "py-0")} role="cell">
+					<Checkbox
+						aria-label={`Select ${unitText}, ${tenantName}`}
+						checked={selection.selectedIds.has(payable.leaseId)}
+						onCheckedChange={() => selection.onToggle(payable.leaseId)}
+					/>
+				</td>
+			)}
 			<td className={cn(RENT_ROLL_COLUMN_CLASS.unit, "py-0")} role="cell">
 				<div className="min-w-0 flex-1">
 					{/* The visible label leads the name (label in name); the tenant
@@ -330,12 +373,15 @@ function LeaseRow({
 function VacantRow({
 	row,
 	virtualRow,
+	selectable,
 }: {
 	row: RentRollRow;
 	virtualRow: VirtualItem;
+	selectable: boolean;
 }) {
 	return (
 		<tr {...rowProps(virtualRow)} className={VIRTUAL_ROW_CLASS}>
+			{selectable ? <EmptySelectCell /> : null}
 			<td className={cn(RENT_ROLL_COLUMN_CLASS.unit, "py-0")} role="cell">
 				<div className="min-w-0 flex-1">
 					<div className="truncate text-sm font-medium text-foreground">
@@ -370,15 +416,18 @@ function VacantRow({
 function SubtotalRow({
 	property,
 	virtualRow,
+	selectable,
 }: {
 	property: RentRollProperty;
 	virtualRow: VirtualItem;
+	selectable: boolean;
 }) {
 	const { subtotal } = property;
 	// No top border of its own: the body's divide-y already rules the line
 	// above it, and a second 1px under that read as a 2px rule (66.5-24).
 	return (
 		<tr {...rowProps(virtualRow)} className={VIRTUAL_ROW_CLASS}>
+			{selectable ? <EmptySelectCell /> : null}
 			<td className={cn(RENT_ROLL_COLUMN_CLASS.unit, "py-0")} role="cell">
 				<div className="min-w-0 flex-1">
 					<div className="truncate text-sm font-medium text-foreground">
@@ -424,9 +473,11 @@ function SubtotalRow({
 function PropertyHeaderRow({
 	property,
 	virtualRow,
+	selectable,
 }: {
 	property: RentRollProperty;
 	virtualRow: VirtualItem;
+	selectable: boolean;
 }) {
 	return (
 		<tr
@@ -435,7 +486,7 @@ function PropertyHeaderRow({
 		>
 			<th
 				role="rowheader"
-				aria-colspan={8}
+				aria-colspan={selectable ? 9 : 8}
 				className="flex min-w-0 flex-1 items-center bg-transparent px-4 py-0 text-sm font-medium text-foreground"
 			>
 				<span className="truncate">{property.propertyName}</span>
@@ -451,11 +502,17 @@ export function RentRollTableRow({
 	item,
 	virtualRow,
 	onSendLateNotice,
+	selection,
 }: RentRollTableRowProps) {
+	const selectable = selection !== undefined;
 	switch (item.kind) {
 		case "property":
 			return (
-				<PropertyHeaderRow property={item.property} virtualRow={virtualRow} />
+				<PropertyHeaderRow
+					property={item.property}
+					virtualRow={virtualRow}
+					selectable={selectable}
+				/>
 			);
 		case "lease":
 			return (
@@ -464,11 +521,24 @@ export function RentRollTableRow({
 					row={item.row}
 					virtualRow={virtualRow}
 					onSendLateNotice={onSendLateNotice}
+					selection={selection}
 				/>
 			);
 		case "vacant":
-			return <VacantRow row={item.row} virtualRow={virtualRow} />;
+			return (
+				<VacantRow
+					row={item.row}
+					virtualRow={virtualRow}
+					selectable={selectable}
+				/>
+			);
 		case "subtotal":
-			return <SubtotalRow property={item.property} virtualRow={virtualRow} />;
+			return (
+				<SubtotalRow
+					property={item.property}
+					virtualRow={virtualRow}
+					selectable={selectable}
+				/>
+			);
 	}
 }

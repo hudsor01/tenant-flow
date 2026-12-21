@@ -133,31 +133,75 @@ async function currentOwnerUserId(): Promise<string> {
 	return requireOwnerUserId(user?.id);
 }
 
+/**
+ * Records one receipt against one charge: the only client write to
+ * `rent_receipts`, used by the Record receipt dialog and, once per charge, by
+ * the rent roll's bulk Mark paid.
+ */
+export async function recordReceipt(input: RecordReceiptInput): Promise<void> {
+	const { chargeId, leaseId, amount, method, receivedDate } = parseInput(
+		recordReceiptSchema,
+		input,
+	);
+	const supabase = createClient();
+	const ownerUserId = await currentOwnerUserId();
+
+	// Per-charge allocation (D-02): a receipt always names the charge it
+	// pays down. A partial payment is simply a receipt for less than the
+	// remaining balance; multiple receipts per charge are expected.
+	const { error } = await supabase.from("rent_receipts").insert({
+		charge_id: chargeId,
+		lease_id: leaseId,
+		owner_user_id: ownerUserId,
+		amount,
+		method,
+		received_date: receivedDate,
+	});
+	if (error) handlePostgrestError(error, "rent receipts");
+}
+
+/**
+ * Starts one lease's ledger: used by the lease's own start-tracking dialog
+ * and, once per lease, by the rent roll's bulk start.
+ */
+export async function startTracking(input: StartTrackingInput): Promise<void> {
+	const {
+		leaseId,
+		startDate,
+		openingBalance,
+		balanceIncludesMonthRent,
+		firstMonthRent,
+	} = parseInput(startTrackingSchema, input);
+	const supabase = createClient();
+
+	// The two answers go only when given: both arguments default in SQL,
+	// so a start without them sends the three arguments it always has.
+	// They are newer than the generated src/types/supabase.ts, which
+	// only a production regeneration can change, so they are spread into
+	// the argument object rather than written in the call's literal.
+	const args = {
+		p_lease_id: leaseId,
+		p_start_date: startDate,
+		p_opening_balance: openingBalance,
+		...(balanceIncludesMonthRent === true
+			? { p_balance_includes_month_rent: true }
+			: {}),
+		...(firstMonthRent !== undefined
+			? { p_first_month_rent: firstMonthRent }
+			: {}),
+	};
+
+	// Sets leases.ledger_start_date and posts the opening-balance line in
+	// one transaction (D-04). No history backfill.
+	const { error } = await supabase.rpc("start_lease_ledger", args);
+	if (error) handlePostgrestError(error, "start lease ledger");
+}
+
 export const rentLedgerMutations = {
 	recordReceipt: () =>
 		mutationOptions<void, Error, RecordReceiptInput>({
 			mutationKey: mutationKeys.rentLedger.recordReceipt,
-			mutationFn: async (input) => {
-				const { chargeId, leaseId, amount, method, receivedDate } = parseInput(
-					recordReceiptSchema,
-					input,
-				);
-				const supabase = createClient();
-				const ownerUserId = await currentOwnerUserId();
-
-				// Per-charge allocation (D-02): a receipt always names the charge it
-				// pays down. A partial payment is simply a receipt for less than the
-				// remaining balance; multiple receipts per charge are expected.
-				const { error } = await supabase.from("rent_receipts").insert({
-					charge_id: chargeId,
-					lease_id: leaseId,
-					owner_user_id: ownerUserId,
-					amount,
-					method,
-					received_date: receivedDate,
-				});
-				if (error) handlePostgrestError(error, "rent receipts");
-			},
+			mutationFn: recordReceipt,
 		}),
 
 	addLine: () =>
@@ -187,38 +231,7 @@ export const rentLedgerMutations = {
 	startTracking: () =>
 		mutationOptions<void, Error, StartTrackingInput>({
 			mutationKey: mutationKeys.rentLedger.startTracking,
-			mutationFn: async (input) => {
-				const {
-					leaseId,
-					startDate,
-					openingBalance,
-					balanceIncludesMonthRent,
-					firstMonthRent,
-				} = parseInput(startTrackingSchema, input);
-				const supabase = createClient();
-
-				// The two answers go only when given: both arguments default in SQL,
-				// so a start without them sends the three arguments it always has.
-				// They are newer than the generated src/types/supabase.ts, which
-				// only a production regeneration can change, so they are spread into
-				// the argument object rather than written in the call's literal.
-				const args = {
-					p_lease_id: leaseId,
-					p_start_date: startDate,
-					p_opening_balance: openingBalance,
-					...(balanceIncludesMonthRent === true
-						? { p_balance_includes_month_rent: true }
-						: {}),
-					...(firstMonthRent !== undefined
-						? { p_first_month_rent: firstMonthRent }
-						: {}),
-				};
-
-				// Sets leases.ledger_start_date and posts the opening-balance line in
-				// one transaction (D-04). No history backfill.
-				const { error } = await supabase.rpc("start_lease_ledger", args);
-				if (error) handlePostgrestError(error, "start lease ledger");
-			},
+			mutationFn: startTracking,
 		}),
 
 	reverseEntry: () =>

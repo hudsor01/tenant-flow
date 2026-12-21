@@ -36,6 +36,9 @@
  *   heading is its returnFocusTo: focus goes there on a close once that
  *   refetch has taken the row's button, and when the dialog closes on a
  *   deleted lease, whose refetch takes the row (UI-SPEC S6 Focus).
+ * - Bulk actions (fix list P3 UX-2, UX-3): the leases with a balance unpaid this
+ *   month can be checked and marked paid together, and every lease with no
+ *   ledger started at once (`RentRollBulkActions`).
  *
  * Data loads in the browser; the (owner) route group renders no gate, so
  * `/rent-roll` is private only through PRIVATE_ROUTE_PREFIXES (D-07).
@@ -62,6 +65,11 @@ import { ReportExportButton } from "#app/(owner)/reports/report-export-button";
 import { MetricCard } from "#components/ledger/ledger-metric-card";
 import { LateNoticeDialog } from "#components/notices/late-notice-dialog";
 import { MonthPicker } from "#components/rent-roll/month-picker";
+import {
+	payableLeases,
+	untrackedLeaseIds,
+} from "#components/rent-roll/rent-roll-bulk";
+import { RentRollBulkActions } from "#components/rent-roll/rent-roll-bulk-actions";
 import {
 	buildRentRollCsv,
 	buildRentRollReport,
@@ -210,6 +218,11 @@ export default function RentRollPage() {
 	const rollQuery = useQuery(rentRollQueries.month(month, today));
 	const { data, isPlaceholderData, isFetching, isLoading, isError, refetch } =
 		rollQuery;
+	// Only the bulk start reads it, and that is on the current month only.
+	const upcomingLedgers = useQuery({
+		...rentRollQueries.upcomingLedgers(today),
+		enabled: month === currentMonth,
+	});
 	// Whether the result is this month's own, not the previous month kept on
 	// screen while this one loads: only it may be exported or decide the floor.
 	const current = data !== undefined && !isPlaceholderData;
@@ -228,6 +241,12 @@ export default function RentRollPage() {
 	const [pdfPending, setPdfPending] = useState(false);
 	const exportInFlight = useRef(false);
 	const [noticeLeaseId, setNoticeLeaseId] = useState<string | null>(null);
+	// The leases checked for the bulk Mark paid, with the month they were
+	// checked on: a selection never follows the owner to another month.
+	const [checked, setChecked] = useState<{
+		month: string;
+		ids: ReadonlySet<string>;
+	}>({ month: "", ids: new Set() });
 	const [framed, setFramed] = useState(false);
 	// Where Try again moves focus, and where the late notice dialog returns it
 	// when the row that opened it has gone, or is going (a deleted lease): the
@@ -307,6 +326,35 @@ export default function RentRollPage() {
 	const hasUnits = shown !== undefined && shown.totals.units > 0;
 	const tracked = shown !== undefined && shown.totals.trackedLeases > 0;
 
+	// The bulk actions act on the month's own rows only, never on the previous
+	// month's while the next one loads. A lease that is no longer payable
+	// drops out of the selection; one that could not be marked paid stays.
+	const shownMonth = exportable ? monthOf(exportable.month) : month;
+	const payable = exportable ? payableLeases(exportable) : [];
+	const checkedIds: ReadonlySet<string> =
+		checked.month === shownMonth ? checked.ids : new Set();
+	const selected = payable.filter(({ leaseId }) => checkedIds.has(leaseId));
+	const allSelected = selected.length === payable.length;
+	// Until it is known which ledgers start later, none is offered: starting
+	// one of those again fails.
+	const untracked =
+		exportable && upcomingLedgers.data && shownMonth === currentMonth
+			? untrackedLeaseIds(exportable, upcomingLedgers.data)
+			: [];
+	const check = (ids: Iterable<string>) =>
+		setChecked({ month: shownMonth, ids: new Set(ids) });
+	const selection = {
+		selectedIds: checkedIds,
+		onToggle: (leaseId: string) => {
+			const next = new Set(checkedIds);
+			if (!next.delete(leaseId)) next.add(leaseId);
+			check(next);
+		},
+		onToggleAll: () =>
+			check(allSelected ? [] : payable.map(({ leaseId }) => leaseId)),
+		allSelected,
+	};
+
 	return (
 		<div className="p-6 lg:p-8 bg-background min-h-full">
 			<BlurFade delay={0.1}>
@@ -384,14 +432,18 @@ export default function RentRollPage() {
 								{`No lease is tracked for ${shownMonthLabel}`}
 							</CardTitle>
 							<CardDescription className="mb-0">
-								The rent roll reads your rent ledger. Start tracking a lease
-								from its Ledger tab to see what's charged, received and owed.
+								{untracked.length > 0
+									? "The rent roll reads your rent ledger. Start tracking all your leases below, or a single lease from its Ledger tab, to see what's charged, received and owed."
+									: "The rent roll reads your rent ledger. Start tracking a lease from its Ledger tab to see what's charged, received and owed."}
 							</CardDescription>
 						</CardHeader>
 					</Card>
 				) : null}
 
-				<Card aria-busy={isFetching} className="@container/rent-roll">
+				<Card
+					aria-busy={isFetching || upcomingLedgers.isLoading}
+					className="@container/rent-roll"
+				>
 					<CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3 space-y-0">
 						{/* A real heading (CardTitle renders a div), sized as
 						    CardTitle. tabIndex -1: where Try again and the late
@@ -433,6 +485,13 @@ export default function RentRollPage() {
 							{`Charged and Received cover charges due in ${shownMonthLabel}. Earlier balance is what is still owed from before. Lease rent is shown for reference and never added to a total.`}
 						</p>
 					) : null}
+					<RentRollBulkActions
+						month={shownMonth}
+						canMarkPaid={payable.length > 0}
+						selected={selected}
+						untrackedLeaseIds={untracked}
+						headingRef={tableHeadingRef}
+					/>
 					<CardContent className="px-0">
 						{loadFailed ? (
 							<Empty>
@@ -465,6 +524,7 @@ export default function RentRollPage() {
 						) : hasUnits ? (
 							<RentRollTable
 								roll={shown}
+								{...(payable.length > 0 ? { selection } : {})}
 								onSendLateNotice={(row) => {
 									if (row.leaseId) setNoticeLeaseId(row.leaseId);
 								}}
