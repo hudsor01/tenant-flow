@@ -30,10 +30,14 @@ import { describe, expect, it } from "vitest";
 
 const MIGRATIONS = "supabase/migrations";
 
-/** Found by suffix: the file takes production's timestamp when applied. */
-function migrationFile(dir: string, suffix: string): string {
+/**
+ * Found by name: the file takes production's timestamp when applied. The
+ * whole name after the timestamp, so `_claim_signup_attribution.sql` is not
+ * this migration.
+ */
+function migrationFile(dir: string, name: string): string {
 	const matches = readdirSync(dir).filter(
-		(file) => /^\d{14}_/.test(file) && file.endsWith(suffix),
+		(file) => /^\d{14}_/.test(file) && file.slice(14) === name,
 	);
 	expect(matches).toHaveLength(1);
 	return readFileSync(join(dir, matches[0] ?? ""), "utf8");

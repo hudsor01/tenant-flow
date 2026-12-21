@@ -209,7 +209,7 @@ describe("the account-deletion copy is what the job does", () => {
 			"utf8",
 		).replace(/\s+/g, " ");
 		expect(privacy).toContain(
-			"The campaign record saved with your account at sign-up (Section 8) is kept while your account exists, and account deletion deletes it. Your sign-in account, which is kept, still holds the copy it received at sign-up",
+			"The campaign record saved with your new account (Section 8) is kept while your account exists, and account deletion deletes it. If you signed up from our pricing page, your sign-in account, which is kept, still holds the copy it received at sign-up",
 		);
 	});
 

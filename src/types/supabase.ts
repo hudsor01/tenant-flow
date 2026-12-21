@@ -3586,6 +3586,10 @@ export type Database = {
 					unit_label: string;
 				}[];
 			};
+			claim_signup_attribution: {
+				Args: { p_attribution: Json };
+				Returns: boolean;
+			};
 			claim_storage_object_deletions: {
 				Args: { p_limit: number };
 				Returns: {
@@ -4418,6 +4422,10 @@ export type Database = {
 				}[];
 			};
 			unit_display_label: { Args: { p_unit_number: string }; Returns: string };
+			write_signup_attribution: {
+				Args: { p_attribution: Json; p_user_id: string };
+				Returns: boolean;
+			};
 		};
 		Enums: {
 			[_ in never]: never;
