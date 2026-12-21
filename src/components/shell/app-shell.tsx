@@ -11,6 +11,7 @@ import {
 	HelpCircle,
 	Home,
 	Inbox,
+	MessageSquareText,
 	Receipt,
 	Settings,
 	TableProperties,
@@ -231,6 +232,7 @@ function AppShellFrame({
 		{ label: "Settings", href: "/settings", icon: Settings },
 		{ label: "Profile", href: "/profile", icon: Settings },
 		{ label: "Help & Support", href: "/help", icon: HelpCircle },
+		{ label: "Share feedback", href: "/feedback", icon: MessageSquareText },
 	];
 
 	useEffect(() => {

@@ -186,6 +186,7 @@ describe("what the emails say is true", () => {
 			...c.paragraphs,
 			c.note ?? "",
 			c.guide ? `${c.guide.lead} ${c.guide.label}` : "",
+			c.feedback ? `${c.feedback.lead} ${c.feedback.label}` : "",
 		].join(" ");
 
 	it("states the trial length and limits PRICING_PLANS.FREETRIAL holds", () => {
@@ -222,6 +223,61 @@ describe("what the emails say is true", () => {
 		expect(read("supabase/functions/trial-lifecycle/index.ts")).toContain(
 			"${appUrl}${campaignPath(copy.guide.path, kind)}",
 		);
+	});
+
+	// Pre-campaign fix list P0-5: the feedback form is asked for in the email
+	// nearest day 3 of the trial and the one nearest day 10, and in no other.
+	it("asks for feedback in the first-property and trial-ending emails only, linking to /feedback", () => {
+		const asks = all.map(({ kind, copy }) => [kind, copy.feedback?.path ?? null]);
+		expect(asks).toEqual([
+			["welcome", null],
+			["add_first_property", "/feedback"],
+			["trial_ending", "/feedback"],
+			["trial_ended", null],
+		]);
+		for (const { copy } of all) {
+			if (!copy.feedback) continue;
+			expect(`${copy.feedback.lead} ${copy.feedback.label}`).toBe(
+				"Tell us what you think: three short questions",
+			);
+		}
+		// The form exists, and is private: a signed-out reader signs in first.
+		expect(existsSync(repo("src/app/(owner)/feedback/page.tsx"))).toBe(true);
+		expect(read("src/lib/routes/private-routes.ts")).toMatch(/^\t"\/feedback",$/m);
+	});
+
+	it("sends those two emails nearest day 3 and day 10 of the trial, while the form is still open to the owner", () => {
+		const welcomed = new Set<TrialEmailKind>(["welcome"]);
+		// Day 3, no property yet: the first-property email.
+		expect(dueTrialEmail(owner(3, { sent: welcomed }), NOW, LAUNCH)).toBe(
+			"add_first_property",
+		);
+		// Day 10 is before the ending window; the email nearest it goes out
+		// from day 11 (three days before the end).
+		const nudged = new Set<TrialEmailKind>(["welcome", "add_first_property"]);
+		expect(dueTrialEmail(owner(10, { sent: nudged }), NOW, LAUNCH)).toBeNull();
+		expect(
+			dueTrialEmail(
+				owner(TRIAL_DAYS - ENDING_WINDOW_DAYS + 0.01, { sent: nudged }),
+				NOW,
+				LAUNCH,
+			),
+		).toBe("trial_ending");
+		// Both go only to a trialing owner, whom the proxy admits to /feedback;
+		// the trial-ended email's reader is sent to /pricing instead.
+		expect(read("src/lib/routes/private-routes.ts")).toMatch(
+			/PROXY_ADMITTED_SUBSCRIPTION_STATUSES: ReadonlySet<string> =\s*new Set\(\["active", "trialing", "past_due"\]\)/,
+		);
+	});
+
+	it("renders the feedback link under the guide link, to the app's own /feedback, escaped", () => {
+		const fn = read("supabase/functions/trial-lifecycle/index.ts");
+		expect(fn).toContain(
+			'`${escapeHtml(copy.feedback.lead)} <a href="${escapeHtml(`${appUrl}${copy.feedback.path}`)}" style="color:inherit;text-decoration:underline;">${escapeHtml(copy.feedback.label)}</a>.`',
+		);
+		expect(fn.match(/copy\.feedback\b/g)).toHaveLength(4);
+		expect(fn.indexOf("copy.feedback")).toBeGreaterThan(fn.indexOf("copy.guide.label"));
+		expect(fn.indexOf("copy.feedback")).toBeLessThan(fn.indexOf("emailLinkFallback(ctaUrl),"));
 	});
 
 	it("says only Settings and the plans page stay open after the trial, as the proxy does", () => {

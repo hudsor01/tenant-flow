@@ -61,25 +61,38 @@ vi.mock("#components/notifications/notification-bell", () => ({
 vi.mock("../app-shell-search", () => ({
 	AppShellSearch: ({
 		commandGroups,
+		commandActions,
 	}: {
 		commandGroups: {
 			heading: string;
 			items: { label: string; href: string }[];
 		}[];
+		commandActions: { label: string; href: string }[];
 	}) => (
-		<ul data-testid="palette-hrefs">
-			{commandGroups.flatMap((group) =>
-				group.items.map((item) => (
-					<li
-						key={`${group.heading}::${item.href}`}
-						data-heading={group.heading}
-						data-label={item.label}
-					>
-						{item.href}
-					</li>
-				)),
-			)}
-		</ul>
+		<>
+			<ul data-testid="palette-hrefs">
+				{commandGroups.flatMap((group) =>
+					group.items.map((item) => (
+						<li
+							key={`${group.heading}::${item.href}`}
+							data-heading={group.heading}
+							data-label={item.label}
+						>
+							{item.href}
+						</li>
+					)),
+				)}
+			</ul>
+			{/* The palette's action rows, apart from the route table above (not
+			    list items, so the route-table assertions do not read them). */}
+			<div data-testid="palette-actions">
+				{commandActions.map((action) => (
+					<span key={action.href} data-label={action.label}>
+						{action.href}
+					</span>
+				))}
+			</div>
+		</>
 	),
 }));
 
@@ -210,6 +223,23 @@ describe("AppShell command palette route table", () => {
 			["Maintenance", "/maintenance"],
 			["Expenses", "/expenses"],
 			["Documents", "/documents"],
+		]);
+	});
+
+	// Pre-campaign fix list P0-5: the palette twin of the sidebar footer's
+	// Share feedback link, among the actions, after Help & Support.
+	it("lists Share feedback among the palette actions, after Help & Support", () => {
+		render(<AppShell>Content</AppShell>);
+
+		const actions = [
+			...screen.getByTestId("palette-actions").querySelectorAll("span"),
+		].map((node) => [node.getAttribute("data-label"), node.textContent]);
+		expect(actions).toEqual([
+			["Notifications", "/notifications"],
+			["Settings", "/settings"],
+			["Profile", "/profile"],
+			["Help & Support", "/help"],
+			["Share feedback", "/feedback"],
 		]);
 	});
 

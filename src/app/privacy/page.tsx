@@ -81,6 +81,13 @@ export default function PrivacyPage() {
 								<strong>Communications:</strong> Messages, support requests, and
 								feedback you send to us
 							</li>
+							<li>
+								<strong>Feedback Form:</strong> When you send the feedback form
+								in the app, your answers to its three questions and the rating
+								you give, if any, saved with your account and emailed to our
+								support inbox with your name, email address, plan and sign-up
+								date
+							</li>
 						</ul>
 
 						<h3 className="mb-3 typography-h4">
@@ -376,6 +383,13 @@ export default function PrivacyPage() {
 								account exists, and account deletion deletes it. If you signed
 								up from our pricing page, your sign-in account, which is kept,
 								still holds the copy it received at sign-up
+							</li>
+							<li>
+								<strong>Feedback Form Answers:</strong> The answers and rating
+								you send from the feedback form in the app are kept while your
+								account exists, and account deletion deletes them. The copy
+								emailed to our support inbox when you sent them is not deleted
+								with your account
 							</li>
 							<li>
 								<strong>Security Logs:</strong> Moved out of the app after 30

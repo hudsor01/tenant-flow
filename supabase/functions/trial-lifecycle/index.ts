@@ -175,6 +175,13 @@ export function renderEmail(
 					),
 				]
 			: []),
+		...(copy.feedback
+			? [
+					emailText(
+						`${escapeHtml(copy.feedback.lead)} <a href="${escapeHtml(`${appUrl}${copy.feedback.path}`)}" style="color:inherit;text-decoration:underline;">${escapeHtml(copy.feedback.label)}</a>.`,
+					),
+				]
+			: []),
 		emailLinkFallback(ctaUrl),
 		emailNote(
 			`You get this email because you started a TenantFlow trial. To stop these emails, turn off General notifications in <a href="${escapeHtml(settingsUrl)}" style="color:inherit;text-decoration:underline;">Settings</a>.`,

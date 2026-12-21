@@ -55,6 +55,12 @@ export default async function AdminLayout({
 						>
 							Blog Review
 						</Link>
+						<Link
+							href="/admin/feedback"
+							className="text-sm text-muted-foreground hover:text-foreground"
+						>
+							Feedback
+						</Link>
 					</nav>
 				</div>
 			</header>

@@ -150,6 +150,12 @@ export interface TrialEmailCopy {
 	note: string | null;
 	/** A text link under the button to a post that helps with this step. */
 	guide: { lead: string; label: string; path: string } | null;
+	/**
+	 * A text link to the app's feedback form, in the two emails sent while the
+	 * trial is open and the owner has had time to use the app (see
+	 * `FEEDBACK_ASK`). Null in the others.
+	 */
+	feedback: { lead: string; label: string; path: string } | null;
 }
 
 /**
@@ -185,6 +191,23 @@ const SETUP_GUIDE = {
 };
 
 /**
+ * The feedback form (pre-campaign fix list P0-5), a private page: the proxy
+ * sends a signed-out reader to /login?redirect=/feedback, and the password
+ * sign-in there goes on to the form.
+ * It is asked for in `add_first_property` (sent from day 2 of the trial, the
+ * email nearest day 3) and `trial_ending` (sent from day 11, the email
+ * nearest day 10). Not in `welcome`, sent before the owner has used the app,
+ * and not in `trial_ended`, whose reader the proxy sends to /pricing instead
+ * of the form. The link carries no campaign tags: it leads to no purchase.
+ */
+const FEEDBACK_PATH = "/feedback";
+const FEEDBACK_ASK = {
+	lead: "Tell us what you think:",
+	label: "three short questions",
+	path: FEEDBACK_PATH,
+};
+
+/**
  * The copy for one kind. `endText` names the trial's end as
  * `formatTrialEnd` writes it ("December 8, 2026, at 7:52 PM UTC").
  */
@@ -209,6 +232,7 @@ export function trialEmailCopy(
 				ctaPath: ADD_PROPERTY_PATH,
 				note: `During the trial you can add one property with up to five units. Your trial ends on ${endText}.`,
 				guide: SETUP_GUIDE,
+				feedback: null,
 			};
 		case "add_first_property":
 			return {
@@ -224,6 +248,7 @@ export function trialEmailCopy(
 				ctaPath: ADD_PROPERTY_PATH,
 				note: `During the trial you can add one property with up to five units. Your trial ends on ${endText}.`,
 				guide: SETUP_GUIDE,
+				feedback: FEEDBACK_ASK,
 			};
 		case "trial_ending":
 			return {
@@ -239,6 +264,7 @@ export function trialEmailCopy(
 				ctaPath: CHOOSE_PLAN_PATH,
 				note: null,
 				guide: null,
+				feedback: FEEDBACK_ASK,
 			};
 		case "trial_ended":
 			return {
@@ -254,6 +280,7 @@ export function trialEmailCopy(
 				ctaPath: CHOOSE_PLAN_PATH,
 				note: null,
 				guide: null,
+				feedback: null,
 			};
 	}
 }

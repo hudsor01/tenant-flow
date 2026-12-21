@@ -542,6 +542,15 @@ import_map = "./functions/deno.json"
 verify_jwt = false
 import_map = "./functions/deno.json"
 
+# Owner feedback from the app's /feedback page (pre-campaign fix list P0-5).
+# Owner-authenticated: verify_jwt=false with validateBearerAuth in the function,
+# which takes the owner from the token and never from the body. Saves one row
+# in public.owner_feedback (the success condition), then emails the support
+# inbox. 5 submissions per owner per hour.
+[functions.send-feedback]
+verify_jwt = false
+import_map = "./functions/deno.json"
+
 # Storage cleanup — cron-invoked every 10 minutes. verify_jwt=false; the auth
 # boundary is the function's constant-time Bearer check against its own
 # STORAGE_CLEANUP_INVOKE_SECRET, set to the same value as

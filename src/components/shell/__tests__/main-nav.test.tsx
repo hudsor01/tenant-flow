@@ -368,10 +368,11 @@ describe("MainNav", () => {
 			const hrefs = Array.from(container.querySelectorAll("a")).map(
 				(a) => a.getAttribute("href") ?? "",
 			);
+			// The footer's three: Settings, Help & Support, Share feedback.
 			expect(hrefs).toHaveLength(
-				CORE.length + ANALYTICS_CHILDREN.length + REPORTS_CHILDREN.length + 2,
+				CORE.length + ANALYTICS_CHILDREN.length + REPORTS_CHILDREN.length + 3,
 			);
-			expect(hrefs).toHaveLength(21);
+			expect(hrefs).toHaveLength(22);
 			expect(
 				hrefs.filter(
 					(href) => href === "/documents" || href.startsWith("/documents/"),
@@ -389,7 +390,7 @@ describe("MainNav", () => {
 			return footer;
 		}
 
-		it("holds exactly the Settings and Help & Support links", () => {
+		it("holds exactly the Settings, Help & Support and Share feedback links", () => {
 			render(<NavHarness />);
 
 			const links = within(getFooter()).getAllByRole("link");
@@ -401,6 +402,8 @@ describe("MainNav", () => {
 			).toEqual([
 				["Settings", "/settings"],
 				["Help & Support", "/help"],
+				// Pre-campaign fix list P0-5: the feedback form, beside Help.
+				["Share feedback", "/feedback"],
 			]);
 			expect(within(getFooter()).queryAllByRole("button")).toHaveLength(0);
 		});
@@ -425,6 +428,18 @@ describe("MainNav", () => {
 			});
 			expect(settings).toHaveAttribute("aria-current", "true");
 			expect(settings).toHaveAttribute("data-active", "true");
+		});
+
+		it("marks Share feedback current as the page on /feedback", () => {
+			mockPathname.mockReturnValue("/feedback");
+			render(<NavHarness />);
+
+			const feedback = within(getFooter()).getByRole("link", {
+				name: "Share feedback",
+			});
+			expect(feedback).toHaveAttribute("aria-current", "page");
+			expect(feedback).toHaveAttribute("data-active", "true");
+			expect(feedback.querySelector("svg")).not.toBeNull();
 		});
 
 		it("never marks Help & Support current", () => {
