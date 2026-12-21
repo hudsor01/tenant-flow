@@ -1,5 +1,5 @@
 /**
- * Text-level pins on 20261221180000_ledger_first_charge_and_tracking_month
+ * Text-level pins on 20261221182921_ledger_first_charge_and_tracking_month
  * (pre-campaign fix list P1-2 and P1-10) and its rollback.
  *
  * What a wrong edit of that file would break without any query failing:

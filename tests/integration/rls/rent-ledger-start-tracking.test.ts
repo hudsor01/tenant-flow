@@ -18,7 +18,7 @@ import { REVOKED_CODES } from "./_helpers/revoked-codes";
  *   - The per-lease generator is internal: an owner cannot call it.
  *
  * Pre-campaign fix list P1-2 and P1-10
- * (`20261221180000_ledger_first_charge_and_tracking_month.sql`; these cases
+ * (`20261221182921_ledger_first_charge_and_tracking_month.sql`; these cases
  * need that migration applied):
  *   - A month's rent is due on its payment-day date only. A lease that starts
  *     after that date gets no charge for its start month, so no charge is

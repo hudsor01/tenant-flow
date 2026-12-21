@@ -111,7 +111,7 @@
 -- to a lease start, and an opening line that holds a month's rent, stay as
 -- they are until the owner (or an operator, as the owner) reverses them.
 --
--- Rollback: rollbacks/20261221180000_ledger_first_charge_and_tracking_month.rollback.sql.
+-- Rollback: rollbacks/20261221182921_ledger_first_charge_and_tracking_month.rollback.sql.
 --
 -- Pure ASCII.
 

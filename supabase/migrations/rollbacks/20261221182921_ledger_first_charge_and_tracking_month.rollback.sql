@@ -1,4 +1,4 @@
--- Rollback of 20261221180000_ledger_first_charge_and_tracking_month.sql: production as it
+-- Rollback of 20261221182921_ledger_first_charge_and_tracking_month.sql: production as it
 -- was before it (md5(prosrc) read 2026-12-21).
 --
 -- Deploy the frontend that predates the migration FIRST. Its successor sends

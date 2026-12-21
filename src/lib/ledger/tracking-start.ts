@@ -3,7 +3,7 @@
  * them (pre-campaign fix list P1-2 and P1-10).
  *
  * `start_lease_ledger`
- * (20261221180000_ledger_first_charge_and_tracking_month.sql) is the
+ * (20261221182921_ledger_first_charge_and_tracking_month.sql) is the
  * authority: it refuses what these rules refuse. This module mirrors it so
  * the dialog asks a question only when the answer can be recorded, and
  * `tracking-start.test.ts` runs the cases the SQL was exercised with.

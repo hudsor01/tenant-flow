@@ -1,7 +1,7 @@
 /**
  * The start-tracking dialog's two questions, decided as start_lease_ledger
  * decides them (fix list P1-2 and P1-10;
- * 20261221180000_ledger_first_charge_and_tracking_month.sql).
+ * 20261221182921_ledger_first_charge_and_tracking_month.sql).
  *
  * The case tables below are the ones the SQL was run against (stub tables,
  * December 2026): every row the database accepts is a row the helper offers,

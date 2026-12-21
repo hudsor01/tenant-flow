@@ -106,7 +106,7 @@ describe("get_collection_rate over the rent the ledger charges", () => {
 
 	it("charges a month by generate_lease_rent_charges's due-date rule", () => {
 		// The generator as it was when this migration was applied (BEFORE's
-		// body). 20261221180000_ledger_first_charge_and_tracking_month dropped
+		// body). 20261221182921_ledger_first_charge_and_tracking_month dropped
 		// the start-date clamp since; that rule is pinned by
 		// ledger-first-charge-migration.test.ts.
 		const generator = rawBody(migration(BEFORE), "generate_lease_rent_charges");
