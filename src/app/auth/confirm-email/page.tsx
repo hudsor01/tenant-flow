@@ -1,9 +1,16 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useRef, useState } from "react";
+import {
+	Suspense,
+	useEffect,
+	useRef,
+	useState,
+	useSyncExternalStore,
+} from "react";
 import { toast } from "sonner";
 import { GridPattern } from "#components/ui/grid-pattern";
+import { readPendingConfirmationEmail } from "#lib/auth-pending-confirmation";
 import { logger } from "#lib/frontend-logger";
 import { userFacingErrorMessage } from "#lib/mutation-error-handler";
 import { createClient } from "#lib/supabase/client";
@@ -24,6 +31,11 @@ function isEmailShape(value: string): boolean {
 	return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
 }
 
+// Written before this page opens and never while it is open.
+function subscribeToNothing(): () => void {
+	return () => {};
+}
+
 function ConfirmEmailContent() {
 	const [isResending, setIsResending] = useState(false);
 	const [cooldownSeconds, setCooldownSeconds] = useState(0);
@@ -34,11 +46,20 @@ function ConfirmEmailContent() {
 	const errorParam = searchParams.get("error");
 
 	// AUTH-03: resolve the resend address in priority order — (a) the `email`
-	// query param the login form forwards, (b) a logged-in-but-unconfirmed
-	// user's own email, (c) manual entry. The page's traffic is pre-confirmation
+	// query param the login form forwards, (b) the address a sign-up in this tab
+	// has just used, (c) a logged-in-but-unconfirmed user's own email, (d)
+	// manual entry. The page's traffic is pre-confirmation
 	// (no session), so the old getUser()-only gate always aborted.
 	const emailParam = searchParams.get("email");
 	const paramEmail = emailParam && isEmailShape(emailParam) ? emailParam : null;
+	const storedEmail = useSyncExternalStore(
+		subscribeToNothing,
+		readPendingConfirmationEmail,
+		() => null,
+	);
+	const signUpEmail =
+		storedEmail && isEmailShape(storedEmail) ? storedEmail : null;
+	const knownEmail = paramEmail ?? signUpEmail;
 
 	useEffect(() => {
 		return () => {
@@ -48,9 +69,9 @@ function ConfirmEmailContent() {
 		};
 	}, []);
 
-	// Fallback (b): only fetch the current user when no valid param was passed.
+	// Fallback (c): only fetch the current user when no address is known.
 	useEffect(() => {
-		if (paramEmail) return;
+		if (knownEmail) return;
 		let ignore = false;
 		void (async () => {
 			const supabase = createClient();
@@ -62,11 +83,11 @@ function ConfirmEmailContent() {
 		return () => {
 			ignore = true;
 		};
-	}, [paramEmail]);
+	}, [knownEmail]);
 
-	const showEmailInput = !paramEmail && !fetchedEmail;
+	const showEmailInput = !knownEmail && !fetchedEmail;
 	const resolvedEmail =
-		paramEmail ??
+		knownEmail ??
 		fetchedEmail ??
 		(isEmailShape(manualEmail) ? manualEmail : null);
 
@@ -148,7 +169,9 @@ function ConfirmEmailContent() {
 				<div className="w-full max-w-md space-y-8">
 					<ConfirmEmailMobileLogo />
 					{errorParam === "invalid_token" && <ConfirmEmailErrorBanner />}
-					<ConfirmEmailHeader />
+					{/* Only this tab's own sign-up is named: text from the address bar
+					    is never shown. */}
+					<ConfirmEmailHeader sentTo={paramEmail ? null : signUpEmail} />
 					<ConfirmEmailInstructions />
 					<ConfirmEmailActions
 						isResending={isResending}

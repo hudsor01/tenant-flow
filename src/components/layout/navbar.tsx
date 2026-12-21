@@ -9,7 +9,7 @@ import type { Ref } from "react";
 import { useEffect, useState } from "react";
 import { Button } from "#components/ui/button";
 import { ctaTrackAttributes } from "#lib/analytics/cta-attributes";
-import { SUPABASE_AUTH_COOKIE_NAME } from "#lib/supabase/cookie-name";
+import { hasSupabaseAuthCookie } from "#lib/supabase/has-auth-cookie";
 import { cn } from "#lib/utils";
 import { useNavigationStore } from "#stores/navigation-store";
 import { NavbarDesktopNav } from "./navbar/navbar-desktop-nav";
@@ -41,8 +41,7 @@ export function Navbar({
 	// marketing page to choose between two buttons (2026-11-24 SEO audit
 	// S1). A stale cookie shows "Dashboard", and the proxy, which checks the
 	// session with getUser(), sends that click to /login, so nothing is
-	// exposed by trusting the cookie here. The prefix match covers a chunked
-	// cookie (`<name>.0`).
+	// exposed by trusting the cookie here.
 	const [isAuthenticated, setIsAuthenticated] = useState(false);
 
 	const { isMobileMenuOpen, toggleMobileMenu, closeMobileMenu } =
@@ -50,7 +49,7 @@ export function Navbar({
 	const pathname = usePathname();
 
 	useEffect(() => {
-		setIsAuthenticated(document.cookie.includes(SUPABASE_AUTH_COOKIE_NAME));
+		setIsAuthenticated(hasSupabaseAuthCookie());
 	}, []);
 
 	useEffect(() => {

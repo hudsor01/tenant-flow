@@ -131,7 +131,7 @@ export function ConfirmEmailErrorBanner() {
 	);
 }
 
-export function ConfirmEmailHeader() {
+export function ConfirmEmailHeader({ sentTo }: { sentTo: string | null }) {
 	return (
 		<div className="space-y-4">
 			<div className="mx-auto flex-center size-20 rounded-full bg-primary/10 border border-primary/20 shadow-lg">
@@ -142,7 +142,14 @@ export function ConfirmEmailHeader() {
 					Check Your Email
 				</h1>
 				<p className="text-lg text-muted-foreground leading-relaxed">
-					We&apos;ve sent a confirmation link to your email address
+					We&apos;ve sent a confirmation link to{" "}
+					{sentTo ? (
+						<strong className="wrap-anywhere font-medium text-foreground">
+							{sentTo}
+						</strong>
+					) : (
+						"your email address"
+					)}
 				</p>
 			</div>
 		</div>
