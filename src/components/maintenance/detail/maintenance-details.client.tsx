@@ -27,6 +27,7 @@ import { useDeleteMaintenanceRequest } from "#hooks/api/use-maintenance";
 import { callGeneratePdfFromHtml } from "#hooks/api/use-report-mutations";
 import { useIsClient } from "#hooks/use-is-client";
 import { useLocalToday } from "#hooks/use-local-today";
+import { formatPhone, telHref } from "#lib/formatters/phone";
 import { createLogger } from "#lib/frontend-logger";
 import { userFacingErrorMessage } from "#lib/mutation-error-handler";
 import { downloadBlob } from "#lib/reports/download-blob";
@@ -40,7 +41,6 @@ import {
 	generateTimeline,
 	mailtoHref,
 	spendToDate,
-	telHref,
 } from "./maintenance-utils";
 import { PhotosCard } from "./photos-card";
 import { TimelineCard } from "./timeline-card";
@@ -236,7 +236,7 @@ function MaintenanceDetailsContent({ id }: MaintenanceDetailsProps) {
 						<ContactRow
 							icon={<Phone className="size-4 text-primary" />}
 							label="Phone"
-							value={request.tenantPhone}
+							value={request.tenantPhone && formatPhone(request.tenantPhone)}
 							href={telHref(request.tenantPhone)}
 						/>
 					</CardContent>

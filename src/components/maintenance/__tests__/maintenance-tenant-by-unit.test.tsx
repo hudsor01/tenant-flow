@@ -14,8 +14,12 @@ import { render } from "#test/utils/test-render";
 import type { Property, Unit } from "#types/core";
 import { MaintenanceFormFields } from "../maintenance-form-fields";
 
+vi.mock("#hooks/use-current-user", () => ({
+	useCurrentUser: () => ({ isLoading: false }),
+}));
 vi.mock("#hooks/api/query-keys/vendor-keys", () => ({
 	vendorQueries: {
+		lists: () => ["vendors", "list"],
 		allActive: () => ({
 			queryKey: ["vendors", "list", "all-active"],
 			queryFn: async () => [],

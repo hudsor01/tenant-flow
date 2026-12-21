@@ -26,7 +26,7 @@
  */
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactElement } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -55,6 +55,10 @@ const APPLICANT: ApplicantFixture = {
 };
 
 interface Scenario {
+	/** The URL's path: the modal's own while it is open. */
+	pathname: string;
+	/** What the properties query answers with. */
+	properties: { id: string; name: string }[];
 	/** What `?application=` resolves to. */
 	searchParams: string;
 	/** What the application detail query answers with. */
@@ -68,9 +72,43 @@ let scenario: Scenario;
 // The real RouteModal renders: next/navigation is mocked below, and its
 // dialog header is what the D-3 test measures.
 
+const mocks = vi.hoisted(() => ({
+	push: vi.fn(),
+	replace: vi.fn(),
+	back: vi.fn(),
+	create: vi.fn(),
+	convert: vi.fn(),
+}));
+
 vi.mock("next/navigation", () => ({
 	useSearchParams: () => new URLSearchParams(scenario.searchParams),
-	useRouter: () => ({ push: vi.fn(), back: vi.fn(), refresh: vi.fn() }),
+	usePathname: () => scenario.pathname,
+	useRouter: () => ({
+		push: mocks.push,
+		replace: mocks.replace,
+		back: mocks.back,
+		refresh: vi.fn(),
+	}),
+}));
+
+vi.mock("#hooks/api/use-tenant-mutations", () => ({
+	useCreateTenantMutation: () => ({
+		mutateAsync: mocks.create,
+		isPending: false,
+	}),
+}));
+
+vi.mock("#hooks/api/query-keys/application-keys", async (importOriginal) => ({
+	...(await importOriginal<
+		typeof import("#hooks/api/query-keys/application-keys")
+	>()),
+	recordApplicationConversionMutationOptions: () => ({
+		mutationFn: (variables: unknown) => mocks.convert(variables),
+	}),
+}));
+
+vi.mock("sonner", () => ({
+	toast: { info: vi.fn(), success: vi.fn(), error: vi.fn(), warning: vi.fn() },
 }));
 
 /** Typed so `mock.calls` destructures without a cast. */
@@ -98,7 +136,7 @@ function settled(data: unknown) {
  */
 function answer(options: { queryKey: readonly unknown[] }) {
 	const key = options.queryKey;
-	if (key[0] === "properties") return settled([]);
+	if (key[0] === "properties") return settled(scenario.properties);
 	if (key[0] === "units") return settled([]);
 	if (key[0] === "applications") return settled(scenario.application);
 	if (key[0] === "tenants" && key[2] === "by-email") {
@@ -125,7 +163,11 @@ function renderModal(): ReactElement {
 
 beforeEach(() => {
 	vi.clearAllMocks();
+	mocks.create.mockResolvedValue({ id: "tenant-new" });
+	mocks.convert.mockResolvedValue({ success: true, reason: null });
 	scenario = {
+		pathname: "/tenants/new",
+		properties: [],
 		searchParams: "",
 		application: null,
 		duplicateTenant: null,
@@ -371,5 +413,84 @@ describe("AddTenantModal - application prefill (APPLY-04, Pitfall 6)", () => {
 		expect(
 			screen.queryByText(/already matches tenant/i),
 		).not.toBeInTheDocument();
+	});
+});
+
+/**
+ * Fix list 2026-12: the form pushed the next page from inside this modal, and
+ * Next keeps a parallel slot as it is on a push, so the dialog stayed open over
+ * the tenants list, the page behind it or the lease wizard after a save.
+ */
+describe("AddTenantModal - closing", () => {
+	async function save(user: ReturnType<typeof userEvent.setup>) {
+		await user.type(screen.getByLabelText(/first name/i), "Dana");
+		await user.type(screen.getByLabelText(/last name/i), "Reyes");
+		await user.type(
+			screen.getByLabelText(/email address/i),
+			"dana@example.com",
+		);
+		await user.click(screen.getByRole("button", { name: "Add Tenant" }));
+	}
+
+	it("a save closes the dialog in place and opens no other page", async () => {
+		renderModal();
+		await save(userEvent.setup());
+
+		await waitFor(() => expect(mocks.back).toHaveBeenCalledTimes(1));
+		expect(mocks.push).not.toHaveBeenCalled();
+		expect(mocks.replace).not.toHaveBeenCalled();
+	});
+
+	it("a failed save leaves it open", async () => {
+		mocks.create.mockRejectedValueOnce(new Error("offline"));
+		renderModal();
+		await save(userEvent.setup());
+
+		await waitFor(() => expect(mocks.create).toHaveBeenCalledTimes(1));
+		expect(mocks.back).not.toHaveBeenCalled();
+	});
+
+	it("records an application's conversion before it closes", async () => {
+		scenario.searchParams = `application=${APPLICATION_ID}`;
+		scenario.application = APPLICANT;
+		renderModal();
+		await userEvent
+			.setup()
+			.click(screen.getByRole("button", { name: "Add Tenant" }));
+
+		await waitFor(() => expect(mocks.back).toHaveBeenCalledTimes(1));
+		expect(mocks.convert).toHaveBeenCalledExactlyOnceWith({
+			applicationId: APPLICATION_ID,
+			tenantId: "tenant-new",
+		});
+		expect(mocks.convert.mock.invocationCallOrder[0]).toBeLessThan(
+			mocks.back.mock.invocationCallOrder[0] ?? 0,
+		);
+	});
+
+	it("a save with a property opens the lease wizard in the dialog's place", async () => {
+		scenario.properties = [{ id: "prop-1", name: "Maple Court" }];
+		const user = userEvent.setup();
+		renderModal();
+		await user.click(screen.getByRole("combobox", { name: /property/i }));
+		await user.click(
+			await screen.findByRole("option", { name: /maple court/i }),
+		);
+		await save(user);
+
+		await waitFor(() =>
+			expect(mocks.replace).toHaveBeenCalledExactlyOnceWith(
+				"/leases/new?tenant=tenant-new&property=prop-1",
+			),
+		);
+		// Going back as well would undo the move to the wizard.
+		expect(mocks.back).not.toHaveBeenCalled();
+		expect(mocks.push).not.toHaveBeenCalled();
+	});
+
+	it("draws nothing once the URL is another page's, though its slot stays", () => {
+		scenario.pathname = "/leases/new";
+		renderModal();
+		expect(screen.queryByRole("dialog")).toBeNull();
 	});
 });

@@ -7,6 +7,7 @@ import { Field, FieldDescription, FieldLabel } from "#components/ui/field";
 import { Input } from "#components/ui/input";
 import { Skeleton } from "#components/ui/skeleton";
 import { getSubscriptionStatusVariant } from "#lib/billing/subscription-status-display";
+import { formatPhone } from "#lib/formatters/phone";
 import { cn } from "#lib/utils";
 
 interface ProfileData {
@@ -194,7 +195,7 @@ export function PersonalInfoSection({
 								<div className="flex items-center gap-2">
 									<Phone className="h-4 w-4 text-muted-foreground" />
 									<p className="mb-0 text-sm font-medium">
-										{profile.phone || "Not set"}
+										{profile.phone ? formatPhone(profile.phone) : "Not set"}
 									</p>
 								</div>
 							</div>

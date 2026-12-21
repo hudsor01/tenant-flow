@@ -43,6 +43,12 @@ interface RenewLeaseDialogProps {
 		"id" | "end_date" | "rent_amount" | "lease_status" | "tenant_signed_at"
 	>;
 	onSuccess?: () => void;
+	/**
+	 * Radix's close-focus hook, as on TerminateLeaseDialog: call
+	 * `event.preventDefault()` to place focus yourself instead of on the
+	 * trigger.
+	 */
+	onCloseAutoFocus?: (event: Event) => void;
 }
 
 export function RenewLeaseDialog({
@@ -50,6 +56,7 @@ export function RenewLeaseDialog({
 	onOpenChange,
 	lease,
 	onSuccess,
+	onCloseAutoFocus,
 }: RenewLeaseDialogProps) {
 	const renewLease = useRenewLeaseMutation();
 	const defaultNewEndDate = lease.end_date
@@ -144,7 +151,7 @@ export function RenewLeaseDialog({
 
 	return (
 		<Dialog open={open} onOpenChange={handleDialogChange}>
-			<DialogContent>
+			<DialogContent {...(onCloseAutoFocus && { onCloseAutoFocus })}>
 				<form onSubmit={handleSubmit}>
 					<DialogHeader>
 						<DialogTitle>Renew Lease</DialogTitle>

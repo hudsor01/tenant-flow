@@ -352,7 +352,11 @@ const QUERY_CACHE_KEY = "tenantflow-query-cache";
 // entry would paint the tile's start-tracking state (no counts), an
 // annualized margin and net, and the month-early series until the refetch
 // landed.
-const QUERY_CACHE_BUSTER = "tenantflow-cache-v21";
+// v22: leaseQueries.expiringEnriched's rows carry `lease_status` and
+// `tenant_signed_at`, which the dashboard's Renew dialog reads (UX-17). A v21
+// entry has neither, so a signed lease's rent would read as open to change
+// until the refetch landed.
+const QUERY_CACHE_BUSTER = "tenantflow-cache-v22";
 const QUERY_CACHE_MAX_AGE = 1000 * 60 * 60 * 24; // 24 hours
 
 declare global {

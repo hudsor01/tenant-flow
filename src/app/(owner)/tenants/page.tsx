@@ -18,6 +18,7 @@ import {
 import { tenantQueries } from "#hooks/api/query-keys/tenant-keys";
 import { useDeleteTenantMutation } from "#hooks/api/use-tenant-mutations";
 import { useDeleteFocusReturn } from "#hooks/use-delete-focus-return";
+import { telHref } from "#lib/formatters/phone";
 import {
 	transformToTenantItem,
 	transformToTenantSectionDetail,
@@ -104,8 +105,9 @@ export default function TenantsPage() {
 
 		if (method === "email" && tenant.email) {
 			window.location.href = `mailto:${tenant.email}`;
-		} else if (method === "phone" && tenant.phone) {
-			window.location.href = `tel:${tenant.phone}`;
+		} else if (method === "phone") {
+			const href = telHref(tenant.phone);
+			if (href) window.location.href = href;
 		}
 	};
 

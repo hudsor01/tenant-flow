@@ -3,7 +3,7 @@
  * The maintenance detail page's vendor card (vendor assignment): a picker of
  * the owner's active vendors that assigns, changes or clears the request's
  * vendor, the assigned vendor's phone and email as links, and a way to the
- * vendor list (to add the first vendor when there is none).
+ * vendor list. Adding one here is add-vendor-inline.test.tsx.
  */
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -19,11 +19,15 @@ const { mutateAsync, vendors } = vi.hoisted(() => ({
 	},
 }));
 
+vi.mock("#hooks/use-current-user", () => ({
+	useCurrentUser: () => ({ isLoading: false }),
+}));
 vi.mock("#hooks/api/use-maintenance", () => ({
 	useMaintenanceVendorMutation: () => ({ mutateAsync, isPending: false }),
 }));
 vi.mock("#hooks/api/query-keys/vendor-keys", () => ({
 	vendorQueries: {
+		lists: () => ["vendors", "list"],
 		allActive: () => ({
 			queryKey: ["vendors", "list", "all-active"],
 			queryFn: async () => vendors.current,
@@ -145,16 +149,15 @@ describe("the maintenance request's vendor card", () => {
 		]);
 	});
 
-	it("leads to the vendor list when the owner has no vendors", async () => {
+	it("offers to add a vendor when the owner has none", async () => {
 		vendors.current = [];
 		render(<VendorCard request={UNASSIGNED} />);
 		expect(
 			await screen.findByText(/You have no vendors yet\./),
 		).toBeInTheDocument();
-		expect(screen.getByRole("link", { name: "Add a vendor" })).toHaveAttribute(
-			"href",
-			"/maintenance/vendors",
-		);
+		expect(
+			screen.getByRole("button", { name: "Add a vendor" }),
+		).toBeInTheDocument();
 		expect(screen.queryByRole("link", { name: "Manage vendors" })).toBeNull();
 		expect(screen.queryByText("Phone")).toBeNull();
 	});

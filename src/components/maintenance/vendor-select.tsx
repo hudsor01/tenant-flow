@@ -37,7 +37,7 @@ interface VendorSelectProps extends VendorTriggerProps {
 	/**
 	 * The assigned vendor's name, for one the active list does not hold (a
 	 * vendor marked inactive after it was assigned), so the trigger still
-	 * names it.
+	 * names it. It reads as inactive only once the list has loaded.
 	 */
 	currentVendorName?: string | null | undefined;
 	disabled?: boolean | undefined;
@@ -79,7 +79,7 @@ export function VendorSelect({
 				<SelectItem value={NO_VENDOR}>No vendor</SelectItem>
 				{!assignedIsListed && value !== null && (
 					<SelectItem value={value}>
-						{`${currentVendorName ?? "Current vendor"} (inactive)`}
+						{`${currentVendorName ?? "Current vendor"}${vendors ? " (inactive)" : ""}`}
 					</SelectItem>
 				)}
 				{activeVendors.map((vendor) => (

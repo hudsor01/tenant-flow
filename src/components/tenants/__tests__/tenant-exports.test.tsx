@@ -13,6 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useTenantsStore } from "#stores/tenants-store";
 import { expectAvailable } from "#test/utils/availability";
 import type { TenantItem } from "#types/sections/tenants";
+import { tenantBulkImportConfig } from "../bulk-import-config";
 import {
 	buildTenantsCsv,
 	TENANTS_CSV_HEADER,
@@ -112,6 +113,34 @@ afterEach(() => {
 });
 
 describe("buildTenantsCsv", () => {
+	// Fix list 2026-12 UX-10: a phone as the table shows it. An owner who
+	// rebuilds an import file from the export pastes that value in, so the
+	// tenant import must take each one.
+	it("writes phones as the table shows them, which the import accepts", () => {
+		const [ada] = TENANTS;
+		if (!ada) throw new Error("no tenant");
+		const phones = ["9405550126", "+19405550126", "+44 20 7946 0958"];
+		const cells = parse(
+			buildTenantsCsv(phones.map((phone) => ({ ...ada, phone }))),
+		)
+			.slice(1)
+			.map((row) => row[2] ?? "");
+		expect(cells.slice(0, 2)).toEqual(["(940) 555-0126", "(940) 555-0126"]);
+
+		const imported = tenantBulkImportConfig().parseAndValidate(
+			Papa.unparse({
+				fields: ["email", "first_name", "last_name", "phone"],
+				data: cells
+					.slice(0, 2)
+					.map((phone) => ["ada@example.com", "Ada", "Lovelace", phone]),
+			}),
+		);
+		expect(imported.rows.map((row) => row.errors)).toEqual([[], []]);
+		expect(imported.rows.map((row) => row.parsed?.phone)).toEqual(
+			cells.slice(0, 2),
+		);
+	});
+
 	it("writes one row per tenant with the table's fields, formulas neutralized", () => {
 		const rows = parse(buildTenantsCsv(TENANTS));
 		expect(rows[0]).toEqual([...TENANTS_CSV_HEADER]);

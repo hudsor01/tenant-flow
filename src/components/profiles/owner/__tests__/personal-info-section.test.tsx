@@ -59,6 +59,35 @@ describe("A11Y-01: owner PersonalInfoSection programmatic labels", () => {
 	});
 });
 
+// Fix list 2026-12 UX-10: the saved phone showed as typed.
+describe("PersonalInfoSection phone", () => {
+	it.each([
+		["9405550126", "(940) 555-0126"],
+		["+19405550126", "(940) 555-0126"],
+		["+44 20 7946 0958", "+44 20 7946 0958"],
+		[null, "Not set"],
+	])("shows a saved %j as %s", (phone, shown) => {
+		render(
+			<PersonalInfoSection
+				{...baseProps}
+				isEditing={false}
+				profile={{ ...baseProps.profile, phone }}
+			/>,
+		);
+		expect(screen.getByText(shown)).toBeInTheDocument();
+	});
+
+	it("edits the phone as it is stored", () => {
+		render(
+			<PersonalInfoSection
+				{...baseProps}
+				formData={{ ...baseProps.formData, phone: "9405550126" }}
+			/>,
+		);
+		expect(screen.getByLabelText("Phone Number")).toHaveValue("9405550126");
+	});
+});
+
 describe("PersonalInfoSection plan status (QA 2026-11-28 B-01)", () => {
 	const viewProps = { ...baseProps, isEditing: false };
 

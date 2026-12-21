@@ -1,4 +1,5 @@
 import { formatDate } from "#lib/formatters/date";
+import { formatPhone } from "#lib/formatters/phone";
 import { formatCurrency } from "#lib/utils/currency";
 import type { MaintenanceRequest } from "#types/core";
 import type { ExpenseLine } from "./maintenance-utils";
@@ -147,7 +148,9 @@ export function buildWorkOrderHtml(input: WorkOrderInput): string {
     <div>
       <div class="field-label">Vendor contact</div>
       <div class="field-value">${escapeHtml(
-				[vendor?.phone, vendor?.email].filter(Boolean).join(" · ") || "—",
+				[vendor?.phone && formatPhone(vendor.phone), vendor?.email]
+					.filter(Boolean)
+					.join(" · ") || "—",
 			)}</div>
     </div>
   </div>

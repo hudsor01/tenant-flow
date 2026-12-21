@@ -1,17 +1,20 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { Mail, Phone } from "lucide-react";
+import { Mail, Phone, Plus } from "lucide-react";
 import Link from "next/link";
+import { Button } from "#components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "#components/ui/card";
 import { Field, FieldLabel } from "#components/ui/field";
 import type { MaintenanceDetailRow } from "#hooks/api/query-keys/maintenance-mappers";
 import { vendorQueries } from "#hooks/api/query-keys/vendor-keys";
 import { useMaintenanceVendorMutation } from "#hooks/api/use-maintenance";
+import { formatPhone, telHref } from "#lib/formatters/phone";
 import { createLogger } from "#lib/frontend-logger";
+import { VendorFormDialog } from "../vendor-form-dialog";
 import { VendorSelect } from "../vendor-select";
 import { ContactRow } from "./contact-row";
-import { mailtoHref, telHref } from "./maintenance-utils";
+import { mailtoHref } from "./maintenance-utils";
 
 const logger = createLogger({ component: "VendorCard" });
 
@@ -21,7 +24,8 @@ const VENDOR_SELECT_ID = "maintenance-vendor";
  * The request's vendor: a picker to assign, change or clear it, and how to
  * reach the assigned vendor. Assigning one to an open request moves it to
  * Assigned (the database's vendor trigger); the returned row carries the new
- * status into the page.
+ * status into the page. A vendor added here is assigned to the request; if
+ * that fails the vendor is saved all the same, and the picker offers it.
  */
 export function VendorCard({ request }: { request: MaintenanceDetailRow }) {
 	const vendorMutation = useMaintenanceVendorMutation();
@@ -66,7 +70,7 @@ export function VendorCard({ request }: { request: MaintenanceDetailRow }) {
 						<ContactRow
 							icon={<Phone className="size-4 text-primary" />}
 							label="Phone"
-							value={request.vendorPhone}
+							value={request.vendorPhone && formatPhone(request.vendorPhone)}
 							href={telHref(request.vendorPhone)}
 						/>
 						<ContactRow
@@ -78,27 +82,38 @@ export function VendorCard({ request }: { request: MaintenanceDetailRow }) {
 					</>
 				)}
 
-				{hasNoVendors ? (
-					<p className="mb-0 text-sm text-muted-foreground">
-						You have no vendors yet.{" "}
-						<Link
-							href="/maintenance/vendors"
-							className="text-primary-text underline-offset-4 hover:underline"
-						>
-							Add a vendor
-						</Link>{" "}
-						to assign one.
+				{hasNoVendors && (
+					<p className="text-sm text-muted-foreground">
+						You have no vendors yet.
 					</p>
-				) : (
-					<p className="mb-0 text-sm">
+				)}
+				{/* The dialog keeps this one place whether or not there are vendors:
+				    moved, it would remount while closing, as its own save fills the
+				    list. */}
+				<div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+					<VendorFormDialog
+						onCreated={(vendor) => void handleChange(vendor.id)}
+						trigger={
+							<Button
+								type="button"
+								variant="outline"
+								size="sm"
+								disabled={vendorMutation.isPending}
+							>
+								<Plus className="size-4" aria-hidden="true" />
+								Add a vendor
+							</Button>
+						}
+					/>
+					{!hasNoVendors && (
 						<Link
 							href="/maintenance/vendors"
 							className="text-primary-text underline-offset-4 hover:underline"
 						>
 							Manage vendors
 						</Link>
-					</p>
-				)}
+					)}
+				</div>
 			</CardContent>
 		</Card>
 	);

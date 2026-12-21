@@ -266,9 +266,10 @@ export function portfolioOccupancy(
 }
 
 /**
- * SINGLE-UNIT PROPERTY TYPES - Property types that have exactly one unit
- * Used to auto-create a default unit on property creation and
- * to show simplified unit UI (card instead of table).
+ * SINGLE-UNIT PROPERTY TYPES - Property types that usually have one unit.
+ * With at most one unit, the property page shows a card in place of the units
+ * table. Two units or more always show as the table (UX-5): the type is a
+ * guess at the layout, never a limit. No unit is created for them.
  */
 export const SINGLE_UNIT_PROPERTY_TYPES: readonly PropertyType[] = [
 	PROPERTY_TYPES.SINGLE_FAMILY,

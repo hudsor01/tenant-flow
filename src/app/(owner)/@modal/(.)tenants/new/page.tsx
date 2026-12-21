@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense } from "react";
 import {
 	AddTenantForm,
@@ -28,8 +28,16 @@ import { unitQueries } from "#hooks/api/query-keys/unit-keys";
  * navigation and must forward the same application prefill in the same way.
  * This intercepted path is the one that silently drops the prop, and the
  * failure is invisible from the direct-navigation path — so edit both together.
+ *
+ * CLOSING. A save with no property goes back, to the page the dialog was
+ * opened from (`onSuccess`, as Edit Tenant). With a property it opens the
+ * lease wizard, and the duplicate notice links to a tenant: Next keeps this
+ * slot mounted when a push or replace leaves its route, so the dialog would
+ * stay open over that page. It renders only while the URL is its own.
  */
 export default function AddTenantModal() {
+	if (usePathname() !== "/tenants/new") return null;
+
 	return (
 		<RouteModal
 			title="Add Tenant"
@@ -55,6 +63,7 @@ function AddTenantModalSkeleton() {
 }
 
 function AddTenantModalBody() {
+	const router = useRouter();
 	const searchParams = useSearchParams();
 	// UI-SPEC §B-6: the URL carries the application UUID and NOTHING else.
 	// Applicant name, email and phone are resolved from this id under RLS, never
@@ -115,6 +124,7 @@ function AddTenantModalBody() {
 				units={units}
 				initialValues={initialValues}
 				applicationId={applicationId}
+				onSuccess={() => router.back()}
 			/>
 		</div>
 	);

@@ -30,6 +30,10 @@ describe("leaseQueries.expiringEnriched on the owner's day", () => {
 		await new QueryClient().query(options);
 
 		expect(mockFrom).toHaveBeenCalledWith("leases");
+		// What the Renew dialog locks the rent by (UX-17).
+		const select = String(chain.select?.mock.calls[0]?.[0] ?? "");
+		expect(select).toContain("lease_status,");
+		expect(select).toContain("tenant_signed_at,");
 		expect(chain.gte).toHaveBeenCalledWith("end_date", "2026-12-01");
 		expect(chain.lte).toHaveBeenCalledWith("end_date", "2027-01-30");
 	});
