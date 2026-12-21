@@ -396,7 +396,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
 				steps: [
 					"On the Ledger tab, click Record receipt.",
 					"Choose the charge the payment applies to.",
-					"Check the amount and the date. They fill in from the charge, with what is still owed on it and its due date (today, if it isn't due yet); change them to what you received and when.",
+					"Check the amount and the date. They fill in from the charge, with what is still owed on it and its due date (today, if it isn't due yet); change them to what you received and when. The date can't be in the future: record a post-dated check on the day you deposit it.",
 					"Add a method, such as cash, check or Zelle. It's a label for your records only.",
 					"Click Record receipt.",
 				],
