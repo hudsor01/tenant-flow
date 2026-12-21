@@ -1,5 +1,9 @@
-import { Area, AreaChart, CartesianGrid, XAxis, YAxis } from "recharts";
-import { isAllZero } from "#components/shared/chart-series";
+import { Area, AreaChart, CartesianGrid, YAxis } from "recharts";
+import {
+	isAllZero,
+	MonthXAxis,
+	monthAxisRightMargin,
+} from "#components/shared/chart-series";
 import { Badge } from "#components/ui/badge";
 import { type ChartConfig, ChartContainer } from "#components/ui/chart";
 import {
@@ -7,6 +11,7 @@ import {
 	ChartTooltipContent,
 } from "#components/ui/chart-tooltip";
 import { Empty, EmptyDescription, EmptyHeader } from "#components/ui/empty";
+import { monthLabelFormatter } from "#lib/formatters/date";
 import type { OccupancyTrendPoint } from "#types/analytics";
 
 const occupancyConfig = {
@@ -59,15 +64,25 @@ export function OccupancyTrendChart({ data }: OccupancyTrendChartProps) {
 			point.occupancyRate.toFixed?.(2) ?? point.occupancyRate,
 		),
 	}));
+	// get_occupancy_trends_optimized's calendar months ('YYYY-MM'), on the
+	// Dashboard's month axis (MonthXAxis): "Jul", the year once under the
+	// first label in the later year where the months cross one, as many
+	// months as the plot has room for; the tooltip names the month in full
+	// when the twelve cross a year.
+	const periods = chartData.map((point) => point.period);
+	const periodLabel = monthLabelFormatter(periods);
 
 	return (
 		<ChartContainer
 			className="aspect-auto h-75 w-full"
 			config={occupancyConfig}
 		>
-			<AreaChart data={chartData}>
+			<AreaChart
+				data={chartData}
+				margin={{ top: 5, right: monthAxisRightMargin(), bottom: 5, left: 5 }}
+			>
 				<CartesianGrid strokeDasharray="3 3" />
-				<XAxis dataKey="period" tickLine={false} axisLine={false} />
+				<MonthXAxis dataKey="period" months={periods} />
 				<YAxis
 					tickLine={false}
 					axisLine={false}
@@ -75,7 +90,13 @@ export function OccupancyTrendChart({ data }: OccupancyTrendChartProps) {
 					domain={[0, 100]}
 					allowDecimals={false}
 				/>
-				<ChartTooltip content={<ChartTooltipContent />} />
+				<ChartTooltip
+					content={
+						<ChartTooltipContent
+							labelFormatter={(value) => periodLabel(String(value))}
+						/>
+					}
+				/>
 				<Area
 					type="monotone"
 					dataKey="occupancyRate"

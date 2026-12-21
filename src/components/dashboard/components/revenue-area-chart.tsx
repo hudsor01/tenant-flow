@@ -34,8 +34,10 @@ import { Area, AreaChart, CartesianGrid, XAxis, YAxis } from "recharts";
 
 import {
 	isAllZero,
+	MonthXAxis,
 	moneyAxisTick,
 	moneyTooltipFormatter,
+	monthAxisRightMargin,
 } from "#components/shared/chart-series";
 import {
 	Card,
@@ -51,7 +53,7 @@ import {
 } from "#components/ui/chart-tooltip";
 import { ToggleGroup, ToggleGroupItem } from "#components/ui/toggle-group";
 import { useReducedMotion } from "#hooks/use-reduced-motion";
-import { parseLocalYmd } from "#lib/formatters/date";
+import { monthLabelFormatter, parseLocalYmd } from "#lib/formatters/date";
 import type {
 	MonthlyRevenuePoint,
 	TimeSeriesDataPoint,
@@ -106,16 +108,6 @@ function format30dTick(iso: string): string {
 		: iso;
 }
 
-function format6moTick(yyyymm: string): string {
-	const [yearStr, monthStr] = yyyymm.split("-");
-	const year = Number(yearStr);
-	const month = Number(monthStr);
-	if (Number.isNaN(year) || Number.isNaN(month)) return yyyymm;
-	return new Date(year, month - 1).toLocaleDateString("en-US", {
-		month: "short",
-	});
-}
-
 // Recharts widens the `tickFormatter` parameter to `unknown` through its
 // generic axis types — coerce at the boundary so the per-window pure helpers
 // stay strictly typed.
@@ -145,7 +137,13 @@ export function RevenueAreaChart({
 	const is30d = activeWindow === "30d";
 	const description = is30d ? "Last 30 days" : "Last 6 months";
 	const dataKey: "date" | "month" = is30d ? "date" : "month";
-	const tickFormatter = is30d ? format30dTick : format6moTick;
+	// The 6-month axis is the Analytics charts' (MonthXAxis, fix list P2-2):
+	// "Jul", the year once under the first label in the later year where the
+	// six cross one, and every month the plot has room for; the year goes on
+	// a month the axis draws, so it is never the label dropped. The tooltip
+	// names the month in full when the six cross a year.
+	const sixMonths = monthlyRevenue6mo.map((point) => point.month);
+	const tickFormatter = is30d ? format30dTick : monthLabelFormatter(sixMonths);
 	const data = pickActiveSeries(
 		activeWindow,
 		monthlyRevenue,
@@ -192,7 +190,12 @@ export function RevenueAreaChart({
 					<ChartContainer config={revenueConfig} className="h-75 w-full">
 						<AreaChart
 							data={data}
-							margin={{ top: 10, right: 10, left: 0, bottom: 0 }}
+							margin={{
+								top: 10,
+								right: is30d ? 10 : monthAxisRightMargin(),
+								left: 0,
+								bottom: 0,
+							}}
 						>
 							<defs>
 								<linearGradient id="fillRevenue" x1="0" y1="0" x2="0" y2="1">
@@ -209,13 +212,17 @@ export function RevenueAreaChart({
 								</linearGradient>
 							</defs>
 							<CartesianGrid vertical={false} strokeDasharray="3 3" />
-							<XAxis
-								dataKey={dataKey}
-								tickLine={false}
-								axisLine={false}
-								tickMargin={8}
-								tickFormatter={toAxisTickFormatter(tickFormatter)}
-							/>
+							{is30d ? (
+								<XAxis
+									dataKey={dataKey}
+									tickLine={false}
+									axisLine={false}
+									tickMargin={8}
+									tickFormatter={toAxisTickFormatter(tickFormatter)}
+								/>
+							) : (
+								<MonthXAxis dataKey={dataKey} months={sixMonths} />
+							)}
 							<YAxis
 								tickLine={false}
 								axisLine={false}

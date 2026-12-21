@@ -7,9 +7,16 @@
  * fell on or after ledger_start_date, so the month an owner started tracking
  * (rent due the 1st, tracking from the 12th: that rent sits in the opening
  * balance) read $0 due beside the receipts recorded against it, and the tile
- * told the owner to start tracking rent. The newest body must equal the one
- * it replaces with that filter line swapped for the tracking-month bound, so
+ * told the owner to start tracking rent. The body must equal the one it
+ * replaces with that filter line swapped for the tracking-month bound, so
  * the guard, the month bounds, `collected` and the rate formula cannot drift.
+ *
+ * Superseded in production by *_collection_rate_month_lines (fix list P0-2,
+ * 2026-12-20): get_collection_rate now reads get_rent_roll's month lines,
+ * and that file's test pins it as the newest definition (with a matcher
+ * that knows `create function` too; the one this file had knew only
+ * `create or replace` and would have kept passing). This file pins the
+ * applied migration's content, which never changes.
  */
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -45,19 +52,6 @@ function functionComment(sql: string): string {
 	return match?.[1] ?? "";
 }
 
-/** The newest migration that creates get_collection_rate holds its live body. */
-function newestDefinition(): string {
-	const files = readdirSync(MIGRATIONS)
-		.filter((f) => f.endsWith(".sql"))
-		.sort()
-		.filter((f) =>
-			/create\s+or\s+replace\s+function\s+public\.get_collection_rate\(/i.test(
-				readFileSync(join(MIGRATIONS, f), "utf8"),
-			),
-		);
-	return files.at(-1) ?? "";
-}
-
 const BEFORE = "_collection_rate_tracked_leases.sql";
 const AFTER = "_collection_rate_tracking_month.sql";
 
@@ -79,10 +73,6 @@ const TRACKING_MONTH_FILTER =
 describe("get_collection_rate from the month tracking starts", () => {
 	const before = body(readBySuffix(MIGRATIONS, BEFORE));
 	const after = body(readBySuffix(MIGRATIONS, AFTER));
-
-	it("is the newest definition", () => {
-		expect(newestDefinition().endsWith(AFTER)).toBe(true);
-	});
 
 	it("swaps only the due-date filter for the tracking-month bound", () => {
 		const at = before.indexOf(DUE_DATE_FILTER[0] ?? "");

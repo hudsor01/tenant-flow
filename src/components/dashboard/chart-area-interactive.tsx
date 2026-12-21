@@ -2,12 +2,14 @@
 
 import { DollarSign, TrendingDown, TrendingUp } from "lucide-react";
 import { useEffect, useState } from "react";
-import { Area, AreaChart, CartesianGrid, XAxis, YAxis } from "recharts";
+import { Area, AreaChart, CartesianGrid, YAxis } from "recharts";
 import {
 	chartLineKey,
 	isAllZero,
+	MonthXAxis,
 	moneyAxisTick,
 	moneyTooltipFormatter,
+	monthAxisRightMargin,
 	SECOND_SERIES_DASH,
 } from "#components/shared/chart-series";
 import {
@@ -39,6 +41,7 @@ import {
 	useFinancialChartData,
 } from "#hooks/api/use-owner-dashboard-financial";
 import { useMediaQuery } from "#hooks/use-media-query";
+import { monthLabelFormatter } from "#lib/formatters/date";
 import { cn } from "#lib/utils";
 import { formatCurrency } from "#lib/utils/currency";
 
@@ -47,7 +50,13 @@ import { formatCurrency } from "#lib/utils/currency";
  * rent, not money received (as the financial analytics page's month charts
  * name it), so its totals are scheduled too. The expenses area is dashed, and
  * the legend's keys draw each line, so the two differ by more than hue
- * (WCAG 1.4.1).
+ * (WCAG 1.4.1). The areas are monotone, as the Dashboard's is: the natural
+ * spline overshot, so two equal months drew a hump above both (fix list
+ * P2-1). The month axis is the Dashboard's (MonthXAxis): "Jul", the year
+ * once under the first label in the later year where the months cross one
+ * (P2-2), and every month the plot has room for, six of six from a phone's
+ * 320px up (P2-3). The tooltip names the month in full ("Nov 2026") when the
+ * range crosses a year.
  */
 const chartConfig = {
 	revenue: {
@@ -95,6 +104,8 @@ export function ChartAreaInteractive({
 	const shownNet =
 		(Math.sign(netProfit) * Math.round(Math.abs(netProfit) * 100)) / 100 + 0;
 	const profitMargin = totalRevenue > 0 ? (netProfit / totalRevenue) * 100 : 0;
+	const months = chartData?.map((item) => item.date) ?? [];
+	const monthLabel = monthLabelFormatter(months);
 
 	return (
 		<Card className={cn("@container/chart-card", className)}>
@@ -254,7 +265,15 @@ export function ChartAreaInteractive({
 						config={chartConfig}
 						className="aspect-auto h-75 w-full"
 					>
-						<AreaChart data={chartData}>
+						<AreaChart
+							data={chartData}
+							margin={{
+								top: 5,
+								right: monthAxisRightMargin(),
+								bottom: 5,
+								left: 5,
+							}}
+						>
 							<defs>
 								<linearGradient id="fillRevenue" x1="0" y1="0" x2="0" y2="1">
 									<stop
@@ -282,13 +301,7 @@ export function ChartAreaInteractive({
 								</linearGradient>
 							</defs>
 							<CartesianGrid vertical={false} />
-							<XAxis
-								dataKey="date"
-								tickLine={false}
-								axisLine={false}
-								tickMargin={8}
-								minTickGap={32}
-							/>
+							<MonthXAxis dataKey="date" months={months} />
 							<YAxis
 								tickLine={false}
 								axisLine={false}
@@ -299,7 +312,7 @@ export function ChartAreaInteractive({
 								cursor={false}
 								content={
 									<ChartTooltipContent
-										labelFormatter={(value) => value}
+										labelFormatter={(value) => monthLabel(String(value))}
 										formatter={moneyTooltipFormatter(chartConfig)}
 										indicator="dot"
 									/>
@@ -307,7 +320,7 @@ export function ChartAreaInteractive({
 							/>
 							<Area
 								dataKey="expenses"
-								type="natural"
+								type="monotone"
 								fill="url(#fillExpenses)"
 								stroke="var(--color-chart-4)"
 								strokeWidth={2}
@@ -315,7 +328,7 @@ export function ChartAreaInteractive({
 							/>
 							<Area
 								dataKey="revenue"
-								type="natural"
+								type="monotone"
 								fill="url(#fillRevenue)"
 								stroke="var(--color-chart-1)"
 								strokeWidth={2}

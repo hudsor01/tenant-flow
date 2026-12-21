@@ -145,6 +145,17 @@ function revenueTrends(): unknown[] {
 	}));
 }
 
+/**
+ * A revenue trend whose months of the newest month's year (2026) schedule
+ * `thisYear` in all, beside a month of 2025 that the year to date leaves out.
+ */
+function trendsScheduling(thisYear: number): unknown[] {
+	return [
+		{ month: "2026-10", revenue: thisYear, collections: 0, outstanding: 0 },
+		{ month: "2025-12", revenue: 5000, collections: 0, outstanding: 0 },
+	];
+}
+
 function richAnswers(): RpcAnswers {
 	return {
 		get_financial_overview: {
@@ -485,10 +496,14 @@ describe("every figure the page renders is a row of the file", () => {
 		expect(Number.isInteger((collected?.[2] as number) * 100)).toBe(true);
 	});
 
-	it("matches when net_income is absent and revenue is zero", async () => {
+	it("matches when net_income is absent and nothing is scheduled this year", async () => {
 		const answers = richAnswers();
 		answers.get_financial_overview = {
 			data: { overview: { total_revenue: 0, total_expenses: 250 } },
+			error: null,
+		};
+		answers.get_revenue_trends_optimized = {
+			data: trendsScheduling(0),
 			error: null,
 		};
 		const { page, payments } = await screen(answers);
@@ -496,6 +511,23 @@ describe("every figure the page renders is a row of the file", () => {
 		expect(rows).toEqual(rowsFromScreen(page, payments));
 		expect(page.metrics.netIncome).toBe(-250);
 		expect(page.metrics.profitMargin).toBe(0);
+	});
+
+	it("nets this year's scheduled rent, not a year of it, against this year's expenses (P1-1)", async () => {
+		// richAnswers schedules 4200..5100 for 2026-01..2026-10 (46,500) and
+		// a year of rent of 61,200; its expenses are 18,350.75.
+		const answers = richAnswers();
+		const { page, payments } = await screen(answers);
+		const { rows } = await exported(answers);
+		expect(rows).toEqual(rowsFromScreen(page, payments));
+		expect(page.metrics.totalRevenue).toBe(61200);
+		expect(page.metrics.netIncome).toBe(46500 - 18350.75);
+		const net = section(rows, "Overview").find((r) => r[1] === "Scheduled Net");
+		expect(net?.[2]).toBe(28149.25);
+		const margin = section(rows, "Overview").find(
+			(r) => r[1] === "Scheduled Margin (%)",
+		);
+		expect(margin?.[2]).toBe(60.5);
 	});
 
 	it("matches a new owner whose RPCs return no data", async () => {
@@ -562,24 +594,28 @@ describe("every figure the page renders is a row of the file", () => {
 
 describe("each figure is rounded and formatted as the page prints it", () => {
 	it.each([
-		// [total_revenue, net_income]: Scheduled Margin -124.75 (a tie Math.round
-		// took toward +Infinity), 0.15 (toFixed rounds the binary value down),
-		// -24.95.
+		// [this year's scheduled rent, net]: Scheduled Margin -124.75 (a tie
+		// Math.round took toward +Infinity), 0.15 (toFixed rounds the binary
+		// value down), -24.95.
 		[400, -499],
 		[2000, 3],
 		[2000, -499],
 	])(
-		"rounds Scheduled Margin as the card shows it (revenue %d, net %d)",
+		"rounds Scheduled Margin as the card shows it (scheduled %d, net %d)",
 		async (revenue, net) => {
 			const answers = richAnswers();
 			answers.get_financial_overview = {
 				data: {
 					overview: {
-						total_revenue: revenue,
+						total_revenue: revenue * 12,
 						total_expenses: revenue - net,
-						net_income: net,
+						net_income: revenue * 12 - (revenue - net),
 					},
 				},
+				error: null,
+			};
+			answers.get_revenue_trends_optimized = {
+				data: trendsScheduling(revenue),
 				error: null,
 			};
 			const { page, payments } = await screen(answers);
@@ -598,11 +634,15 @@ describe("each figure is rounded and formatted as the page prints it", () => {
 		answers.get_financial_overview = {
 			data: {
 				overview: {
-					total_revenue: 100.005,
+					total_revenue: 1200.06,
 					total_expenses: 300,
-					net_income: -199.995,
+					net_income: 900.06,
 				},
 			},
+			error: null,
+		};
+		answers.get_revenue_trends_optimized = {
+			data: trendsScheduling(100.005),
 			error: null,
 		};
 		const { page, payments } = await screen(answers);

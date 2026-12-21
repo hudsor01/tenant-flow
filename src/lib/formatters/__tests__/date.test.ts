@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { formatDate, formatLocalYmd, parseLocalYmd } from "../date";
+import {
+	formatDate,
+	formatLocalYmd,
+	monthAbbreviation,
+	monthLabelFormatter,
+	parseLocalYmd,
+} from "../date";
 
 describe("parseLocalYmd", () => {
 	it("parses a YYYY-MM-DD string to local-zone midnight", () => {
@@ -83,5 +89,76 @@ describe("formatDate date-only rendering (COMP-05 / COMP-09)", () => {
 		expect(formatDate("2026-12-31", { style: "long", fallback: "—" })).toBe(
 			"December 31, 2026",
 		);
+	});
+});
+
+describe("monthAbbreviation (the month axes' label)", () => {
+	it("names the month the string names, in a zone west of UTC, with no year", () => {
+		expect(new Date("2026-11-01").getMonth()).toBe(9);
+		expect(monthAbbreviation("2026-11")).toBe("Nov");
+		expect(monthAbbreviation("2027-01")).toBe("Jan");
+		expect(monthAbbreviation("2026-12")).toBe("Dec");
+	});
+
+	it("returns anything that is not a YYYY-MM month as it came", () => {
+		for (const raw of ["", "2026-13", "2026-00", "July", "2026-11-01"]) {
+			expect(monthAbbreviation(raw), raw).toBe(raw);
+		}
+	});
+});
+
+describe("monthLabelFormatter (fix list P2-2)", () => {
+	/** The label of `month` within a range of that month alone: no year. */
+	const alone = (month: string) => monthLabelFormatter([month])(month);
+
+	it("runs where a UTC parse of the month's 1st is the evening before", () => {
+		// The unit suite pins America/Chicago (vitest.config.ts): there
+		// `new Date("2026-11-01")` is Oct 31, 19:00, the trap the formatter
+		// must not fall into. Without this the next test could pass in UTC.
+		expect(new Date("2026-11-01").getMonth()).toBe(9);
+	});
+
+	it("names the month the string names, in a zone west of UTC", () => {
+		expect(alone("2026-11")).toBe("Nov");
+		expect(alone("2026-01")).toBe("Jan");
+		expect(alone("2026-12")).toBe("Dec");
+	});
+
+	it("labels months of one year MMM", () => {
+		const label = monthLabelFormatter([
+			"2026-07",
+			"2026-08",
+			"2026-09",
+			"2026-10",
+			"2026-11",
+			"2026-12",
+		]);
+		expect(label("2026-07")).toBe("Jul");
+		expect(label("2026-11")).toBe("Nov");
+	});
+
+	it("adds the year to every label when the months cross a year (the tooltips)", () => {
+		const label = monthLabelFormatter(["2026-11", "2026-12", "2027-01"]);
+		expect(label("2026-11")).toBe("Nov 2026");
+		expect(label("2026-12")).toBe("Dec 2026");
+		expect(label("2027-01")).toBe("Jan 2027");
+	});
+
+	it("labels an empty series' months MMM", () => {
+		expect(monthLabelFormatter([])("2026-05")).toBe("May");
+	});
+
+	it("returns anything that is not a YYYY-MM month as it came", () => {
+		const label = monthLabelFormatter(["2026-11"]);
+		for (const raw of [
+			"",
+			"2026-13",
+			"2026-00",
+			"2026-7",
+			"July",
+			"2026-11-01",
+		]) {
+			expect(label(raw), raw).toBe(raw);
+		}
 	});
 });

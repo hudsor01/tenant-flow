@@ -2,8 +2,8 @@
 -- figures get_dashboard_stats, get_dashboard_data_v2, get_expense_summary,
 -- get_maintenance_analytics and get_financial_overview returned as literals
 -- before 20261110123118..20261110123124, and the occupancy series
--- get_occupancy_trends_optimized counts by the helper's rule
--- (20261110123126).
+-- get_occupancy_trends_optimized counts by the helper's rule on each past
+-- month's last day (20261220150200).
 --
 -- Run by .github/workflows/migration-replay.yml after the test cast is seeded,
 -- against the replayed EMPTY database only:
@@ -317,11 +317,13 @@ insert into replay_figures values
   ('position_a_today', (select to_jsonb(r) from public.dashboard_lease_position(:'owner_a', current_date) r)),
   ('position_a_then', (select to_jsonb(r) from public.dashboard_lease_position(:'owner_a', current_date - 30) r)),
   ('position_nobody', (select to_jsonb(r) from public.dashboard_lease_position('d0000000-0000-4000-8000-000000000999', current_date) r)),
-  -- On the first day of each of the occupancy series' past months (n months
-  -- before T), for the series and the tile to be compared.
+  -- On the last day of each of the occupancy series' past months, the
+  -- calendar months before T's (_occupancy_trends_calendar_months), the day
+  -- the series counts each on, for the series and the tile to be compared.
   ('position_a_months', (select jsonb_agg(jsonb_build_object('months_ago', n, 'occupancy_rate', r.occupancy_rate) order by n)
      from generate_series(1, 11) n,
-     lateral public.dashboard_lease_position(:'owner_a', (current_date - (n || ' months')::interval)::date) r));
+     lateral public.dashboard_lease_position(:'owner_a',
+       (date_trunc('month', current_date) - ((n - 1) || ' months')::interval - interval '1 day')::date) r));
 
 -- From here on, act as each owner, exactly as PostgREST would for the app.
 select set_config('replay.owner_a', :'owner_a', true) as ignored \gset

@@ -20,7 +20,13 @@ import { render } from "#test/utils/test-render";
 
 vi.mock("#hooks/api/use-owner-dashboard-financial", () => ({
 	useCollectionRate: () => ({
-		data: { scheduled: 2000, collected: 1750, rate: 87.5 },
+		data: {
+			scheduled: 2000,
+			collected: 1750,
+			rate: 87.5,
+			trackedLeases: 4,
+			untrackedLeases: 0,
+		},
 		isPending: false,
 		isError: false,
 	}),

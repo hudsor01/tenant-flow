@@ -41,7 +41,12 @@
  * entry holds vendor names, and the expense list rows gained property_id,
  * unit_id, category and recurrence_id (Phase 66.4). v20: the owner
  * notification settings gained categories.rentLate (Phase 66.5), which a v19
- * entry lacks. The buster is module-private, so this reads the source.
+ * entry lacks. v21: the collection rate gained trackedLeases and
+ * untrackedLeases and holds the Rent Roll's figures (fix list P0-2), the
+ * analytics overview and financial page's figures became year to date
+ * (P1-1), and the analytics revenue months are calendar months (P0-3); a v20
+ * entry has no counts, an annualized net and the month-early series. The
+ * buster is module-private, so this reads the source.
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -53,7 +58,7 @@ const SOURCE = readFileSync(
 );
 
 describe("QUERY_CACHE_BUSTER", () => {
-	it("is past v1 to v19, whose entries have old shapes or old keys", () => {
+	it("is past v1 to v20, whose entries have old shapes or old keys", () => {
 		const buster = /const QUERY_CACHE_BUSTER = "([^"]+)";/.exec(SOURCE)?.[1];
 		expect(buster).toBeDefined();
 		expect(buster).not.toBe("tenantflow-cache-v1");
@@ -75,6 +80,7 @@ describe("QUERY_CACHE_BUSTER", () => {
 		expect(buster).not.toBe("tenantflow-cache-v17");
 		expect(buster).not.toBe("tenantflow-cache-v18");
 		expect(buster).not.toBe("tenantflow-cache-v19");
-		expect(buster).toBe("tenantflow-cache-v20");
+		expect(buster).not.toBe("tenantflow-cache-v20");
+		expect(buster).toBe("tenantflow-cache-v21");
 	});
 });

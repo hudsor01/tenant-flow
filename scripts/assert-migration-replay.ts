@@ -19,6 +19,9 @@
  *   bun scripts/assert-migration-replay.ts expenses   # JSON on stdin
  *   bun scripts/assert-migration-replay.ts rent-roll   # JSON on stdin
  *   bun scripts/assert-migration-replay.ts rent-late-alerts   # JSON on stdin
+ *   bun scripts/assert-migration-replay.ts collection-rate   # JSON on stdin
+ *   bun scripts/assert-migration-replay.ts revenue-trends   # JSON on stdin
+ *   bun scripts/assert-migration-replay.ts occupancy-trends   # JSON on stdin
  *
  * Exit 0 on success, 1 on a failed assertion (with a GitHub `::error::`
  * annotation), 2 on misuse.
@@ -32,14 +35,17 @@ import {
 import {
 	assertBillingInsightsFromLedger,
 	assertBlogBanlistGate,
+	assertCollectionRate,
 	assertEveryMigrationApplied,
 	assertExpenses,
 	assertLocalDayAndTrim,
 	assertNoMigrationReachedTheNetwork,
+	assertOccupancyTrends,
 	assertOwnerFiguresComputed,
 	assertPropertyPerformanceRentReceived,
 	assertRentLateAlerts,
 	assertRentRoll,
+	assertRevenueTrends,
 	assertSeededCast,
 	assertSubscriptionWriteGuard,
 } from "./migration-replay-assertions";
@@ -56,7 +62,10 @@ const USAGE = `usage:
   bun scripts/assert-migration-replay.ts local-day-and-trim   # JSON on stdin
   bun scripts/assert-migration-replay.ts expenses   # JSON on stdin
   bun scripts/assert-migration-replay.ts rent-roll   # JSON on stdin
-  bun scripts/assert-migration-replay.ts rent-late-alerts   # JSON on stdin`;
+  bun scripts/assert-migration-replay.ts rent-late-alerts   # JSON on stdin
+  bun scripts/assert-migration-replay.ts collection-rate   # JSON on stdin
+  bun scripts/assert-migration-replay.ts revenue-trends   # JSON on stdin
+  bun scripts/assert-migration-replay.ts occupancy-trends   # JSON on stdin`;
 
 function finish(result: AssertionResult): never {
 	if (!result.ok) {
@@ -135,5 +144,14 @@ if (subcommand === "rent-roll") {
 }
 if (subcommand === "rent-late-alerts") {
 	finish(assertRentLateAlerts(readFileSync(0, "utf8")));
+}
+if (subcommand === "collection-rate") {
+	finish(assertCollectionRate(readFileSync(0, "utf8")));
+}
+if (subcommand === "revenue-trends") {
+	finish(assertRevenueTrends(readFileSync(0, "utf8")));
+}
+if (subcommand === "occupancy-trends") {
+	finish(assertOccupancyTrends(readFileSync(0, "utf8")));
 }
 misuse(`unknown subcommand ${JSON.stringify(subcommand ?? "")}`);

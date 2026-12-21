@@ -254,7 +254,15 @@ describe("the dashboard chart and collection rate on the owner's local day", () 
 			Promise.resolve(
 				fn === "get_collection_rate"
 					? {
-							data: [{ scheduled: 2000, collected: 1500, rate: 75 }],
+							data: [
+								{
+									scheduled: 2000,
+									collected: 1500,
+									rate: 75,
+									tracked_leases: 3,
+									untracked_leases: 1,
+								},
+							],
 							error: null,
 						}
 					: { data: null, error: null },
@@ -270,6 +278,8 @@ describe("the dashboard chart and collection rate on the owner's local day", () 
 			scheduled: 2000,
 			collected: 1500,
 			rate: 75,
+			trackedLeases: 3,
+			untrackedLeases: 1,
 		});
 		expect(
 			queryClient

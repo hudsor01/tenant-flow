@@ -78,16 +78,26 @@ describe("mapOccupancyAnalytics", () => {
 
 describe("mapFinancialOverview (TYPE-02)", () => {
 	it("derives metrics from the RPC overview keys (dollars, no /100)", () => {
-		const mapped = mapFinancialOverview({
-			overview: {
-				total_revenue: 120000,
-				total_expenses: 30000,
-				net_income: 90000,
+		const mapped = mapFinancialOverview(
+			{
+				overview: {
+					total_revenue: 120000,
+					total_expenses: 30000,
+					net_income: 90000,
+				},
 			},
-		});
+			{
+				revenueRows: [
+					{ month: "2026-02", revenue: 10000 },
+					{ month: "2026-01", revenue: 10000 },
+				],
+			},
+		);
+		// Scheduled is the overview's year of rent; the net and its margin are
+		// this year's (fix list P1-1): 20000 scheduled to date less 30000.
 		expect(mapped.metrics.totalRevenue).toBe(120000);
-		expect(mapped.metrics.netIncome).toBe(90000);
-		expect(mapped.metrics.profitMargin).toBeCloseTo(75);
+		expect(mapped.metrics.netIncome).toBe(-10000);
+		expect(mapped.metrics.profitMargin).toBeCloseTo(-50);
 		// The four figures the stat cards show: no cash figure (the overview has
 		// no cash source; it showed netIncome) and no expense total (no card
 		// shows one; Scheduled Net is the revenue less it).
@@ -177,11 +187,58 @@ describe("mapFinancialOverview (TYPE-02)", () => {
 		);
 		expect(mapped.metrics.totalCollected).toBe(17500);
 		// Scheduled is untouched, and nothing anywhere equals scheduled+collected.
+		// The net is the 2024 months' scheduled rent less the expenses.
 		expect(mapped.metrics.totalRevenue).toBe(120000);
-		expect(mapped.metrics.netIncome).toBe(90000);
+		expect(mapped.metrics.netIncome).toBe(20000 - 30000);
 		for (const value of Object.values(mapped.metrics)) {
 			expect(value).not.toBe(137500);
 		}
+	});
+
+	it("nets this year's scheduled rent against this year's expenses (P1-1)", () => {
+		// The demo account on 2026-12-20: the twelve months of 2026 by the
+		// Dashboard's rule sum to $117,700; this year's expenses are $7,178.
+		const scheduled = [
+			1250, 2700, 2700, 2700, 2700, 4350, 7595, 11185, 14935, 19380, 22730,
+			25475,
+		];
+		const revenueRows = scheduled
+			.map((revenue, index) => ({
+				month: `2026-${String(index + 1).padStart(2, "0")}`,
+				revenue,
+			}))
+			.reverse();
+		const mapped = mapFinancialOverview(
+			{
+				overview: {
+					total_revenue: 305700,
+					total_expenses: 7178,
+					net_income: 298522,
+				},
+			},
+			{ revenueRows },
+		);
+		expect(mapped.metrics.totalRevenue).toBe(305700);
+		expect(mapped.metrics.netIncome).toBe(110522);
+		expect(mapped.metrics.netIncome).toBe(117700 - 7178);
+		expect(mapped.metrics.profitMargin).toBeCloseTo((110522 / 117700) * 100);
+	});
+
+	it("leaves last year's months out of the year to date", () => {
+		// On 2027-01-20 the twelve months run 2026-02..2027-01: only January
+		// is this year's.
+		const mapped = mapFinancialOverview(
+			{ overview: { total_revenue: 60000, total_expenses: 100 } },
+			{
+				revenueRows: [
+					{ month: "2027-01", revenue: 5000 },
+					{ month: "2026-12", revenue: 5000 },
+					{ month: "2026-02", revenue: 4000 },
+				],
+			},
+		);
+		expect(mapped.metrics.netIncome).toBe(4900);
+		expect(mapped.metrics.profitMargin).toBeCloseTo(98);
 	});
 
 	it("reports an honest zero Collected when the ledger has no receipts", () => {

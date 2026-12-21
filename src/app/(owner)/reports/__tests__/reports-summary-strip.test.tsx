@@ -1,11 +1,15 @@
 /**
- * Pin the `/reports` hub summary strip contract (RPTHUB-01, D-30/D-18).
+ * Pin the `/reports` hub summary strip contract (RPTHUB-01, D-30/D-18, fix
+ * list P0-2).
  *
  * - Exactly three tiles labelled Due on tracked leases, Collected, Outstanding
- * - All three figures come from ONE `get_collection_rate` payload; Outstanding
- *   is `scheduled - collected` from that same object, never
- *   `get_financial_overview.accounts_receivable` (D-18/D-30 single source)
- * - Scheduled and Collected are never summed — subtraction only
+ * - All three figures come from ONE `get_collection_rate` payload, the Rent
+ *   Roll's month totals; Outstanding is `scheduled - collected` from that
+ *   same object, never `get_financial_overview.accounts_receivable`
+ *   (D-18/D-30 single source)
+ * - Due and Collected are never summed — subtraction only, and collected
+ *   never exceeds what was due (the mapper refuses a row where it does, so
+ *   the strip needs no clamp)
  * - MONEY (Phase 55 D-00): dollars straight through `formatCurrency`, so a
  *   scheduled of 95 renders `$95.00` and never the 100x `$9,500.00`
  * - An owner with no ledger data sees an honest `$0.00` on all three tiles,
@@ -18,6 +22,7 @@
 
 import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { CollectionRateSummary } from "#hooks/api/use-owner-dashboard-financial";
 import { computeParagraphCascade } from "#test/utils/base-rule-cascade";
 
 const useCollectionRateMock = vi.hoisted(() => vi.fn());
@@ -28,15 +33,29 @@ vi.mock("#hooks/api/use-owner-dashboard-financial", () => ({
 
 import { ReportsSummaryStrip } from "#app/(owner)/reports/reports-summary-strip";
 
+/** A payload as useCollectionRate returns it, with `patch` applied. */
+function summary(
+	patch: Partial<CollectionRateSummary> = {},
+): CollectionRateSummary {
+	return {
+		scheduled: 2000,
+		collected: 1750,
+		rate: 87.5,
+		trackedLeases: 4,
+		untrackedLeases: 0,
+		...patch,
+	};
+}
+
 function mockResult(
 	overrides: Partial<{
-		data: { scheduled: number; collected: number; rate: number } | undefined;
+		data: CollectionRateSummary | undefined;
 		isPending: boolean;
 		isError: boolean;
 	}> = {},
 ) {
 	useCollectionRateMock.mockReturnValue({
-		data: { scheduled: 2000, collected: 1750, rate: 87.5 },
+		data: summary(),
 		isPending: false,
 		isError: false,
 		...overrides,
@@ -58,7 +77,7 @@ describe("ReportsSummaryStrip", () => {
 	});
 
 	it("derives Outstanding as scheduled minus collected from the same payload", () => {
-		mockResult({ data: { scheduled: 2000, collected: 1750, rate: 87.5 } });
+		mockResult({ data: summary() });
 		render(<ReportsSummaryStrip />);
 
 		expect(screen.getByText("$2,000.00")).toBeInTheDocument();
@@ -73,7 +92,7 @@ describe("ReportsSummaryStrip", () => {
 		// get_collection_rate resolves the owner's current month. The strip sits above the Statements
 		// group ("for a period you choose") and annual tiles, so an unqualified
 		// dollar figure here reads as year- or portfolio-scope.
-		mockResult({ data: { scheduled: 2000, collected: 1750, rate: 87.5 } });
+		mockResult({ data: summary() });
 		render(<ReportsSummaryStrip />);
 
 		// Exact match, not /this month/i — the regex also matches the three
@@ -100,24 +119,16 @@ describe("ReportsSummaryStrip", () => {
 		).toBeNull();
 	});
 
-	it("clamps Outstanding at zero when collected exceeds scheduled", () => {
-		// `scheduled` and `collected` are not drawn over the same obligations:
-		// get_collection_rate sums scheduled from leases overlapping the month but
-		// sums collected by rent_receipts.received_date, and a receipt's charge_id
-		// may point at a prior month. Tenant skips January, pays both months on
-		// Feb 5 -> February collects 4000 against 2000 scheduled.
-		mockResult({ data: { scheduled: 2000, collected: 4000, rate: 200 } });
+	it("shows $0.00 Outstanding once everything due is collected", () => {
+		mockResult({ data: summary({ collected: 2000, rate: 100 }) });
 		render(<ReportsSummaryStrip />);
 
-		// Never "-$2,000.00" — a negative Outstanding claims the owner owes the
-		// tenant, which is not what this figure can ever mean.
+		expect(screen.getAllByText("$2,000.00")).toHaveLength(2);
 		expect(screen.getByText("$0.00")).toBeInTheDocument();
-		expect(screen.queryByText("-$2,000.00")).not.toBeInTheDocument();
-		expect(screen.queryByText("−$2,000.00")).not.toBeInTheDocument();
 	});
 
 	it("passes dollars straight through with no 100x scaling", () => {
-		mockResult({ data: { scheduled: 95, collected: 95, rate: 100 } });
+		mockResult({ data: summary({ scheduled: 95, collected: 95, rate: 100 }) });
 		render(<ReportsSummaryStrip />);
 
 		expect(screen.getAllByText("$95.00").length).toBeGreaterThan(0);
@@ -125,7 +136,15 @@ describe("ReportsSummaryStrip", () => {
 	});
 
 	it("shows an honest $0.00 on all three tiles with no ledger data", () => {
-		mockResult({ data: { scheduled: 0, collected: 0, rate: 0 } });
+		mockResult({
+			data: summary({
+				scheduled: 0,
+				collected: 0,
+				rate: 0,
+				trackedLeases: 0,
+				untrackedLeases: 0,
+			}),
+		});
 		render(<ReportsSummaryStrip />);
 
 		expect(screen.getAllByText("$0.00")).toHaveLength(3);

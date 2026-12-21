@@ -161,14 +161,43 @@ function expenseBreakdownRows(summary: unknown): FinancialBreakdownRow[] {
 }
 
 /**
- * Shape `get_financial_overview` into `FinancialAnalyticsPageData`. `metrics`
- * always comes from the RPC `overview` (dollars). When `options` carries the two
+ * Scheduled rent from January 1 to the owner's day (fix list P1-1): the
+ * revenue of get_revenue_trends_optimized's months in the year of its newest
+ * month, which is the owner's month. Its twelve months always hold January
+ * to that month, each by the Dashboard's rule (the leases running on the
+ * month's last day, today for this month; P0-3). 0 with no months. Never
+ * throws. The /analytics/financial export computes it the same way
+ * (supabase/functions/_shared/financial-analytics-report.ts).
+ */
+function scheduledRentYearToDate(
+	rows: ReadonlyArray<Record<string, unknown>>,
+): number {
+	const months = rows.map((row) => String(row.month ?? ""));
+	const year = months
+		.reduce((newest, month) => (month > newest ? month : newest), "")
+		.slice(0, 4);
+	if (year === "") return 0;
+	return rows.reduce(
+		(sum, row, index) =>
+			months[index]?.startsWith(`${year}-`)
+				? sum + Number(row.revenue ?? 0)
+				: sum,
+		0,
+	);
+}
+
+/**
+ * Shape `get_financial_overview` into `FinancialAnalyticsPageData`. The
+ * Scheduled figure comes from the RPC `overview` (dollars): the active
+ * leases' rent times twelve. Scheduled Net and its margin are year to date
+ * (fix list P1-1): the scheduled rent of `options.revenueRows`' months of
+ * this year less the overview's expenses, January 1 to today; with no
+ * revenue rows nothing is scheduled to date. When `options` carries the two
  * chart RPCs (financialPageData), the monthly series + expense breakdown +
- * per-month NOI are built from the revenue/expense join; when omitted
- * (overviewPageData, which only reads `metrics`) those degrade to honest empty
- * charts. A non-object overview yields zeroed metrics + empty charts; an
- * expense summary that is not the RPC's shape throws, as the expense
- * summary's own reader does.
+ * per-month NOI are built from the revenue/expense join; when it carries no
+ * expense summary those degrade to honest empty charts. A non-object
+ * overview yields zeroed metrics + empty charts; an expense summary that is
+ * not the RPC's shape throws, as the expense summary's own reader does.
  */
 export function mapFinancialOverview(
 	overviewRaw: unknown,
@@ -181,8 +210,13 @@ export function mapFinancialOverview(
 	const overview = asObject(root?.overview) ?? {};
 	const totalRevenue = Number(overview.total_revenue ?? 0);
 	const totalExpenses = Number(overview.total_expenses ?? 0);
-	const netIncome = Number(overview.net_income ?? totalRevenue - totalExpenses);
-	const profitMargin = totalRevenue > 0 ? (netIncome / totalRevenue) * 100 : 0;
+	// P1-1: the net and its margin are this year's. The overview's own
+	// net_income is a year of rent less only this year's expenses, which the
+	// card labelled "year to date".
+	const scheduledToDate = scheduledRentYearToDate(options?.revenueRows ?? []);
+	const netIncome = scheduledToDate - totalExpenses;
+	const profitMargin =
+		scheduledToDate > 0 ? (netIncome / scheduledToDate) * 100 : 0;
 
 	// D-07: Collected is a SEPARATE figure sourced from ledger receipts, summed
 	// across the same trailing-12-month revenue-trend window the charts use. It

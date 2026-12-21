@@ -1033,16 +1033,6 @@ function monthStartYmd(ymd: string, offset: number): string {
 }
 
 /**
- * `ymd` moved by whole months as Postgres moves a date by `n months`: the same
- * day of the target month, or its last day when it has fewer.
- */
-function addMonthsYmd(ymd: string, months: number): string {
-	const [year, month, day] = ymdParts(ymd) ?? [0, 1, 1];
-	const lastDay = new Date(Date.UTC(year, month + months, 0)).getUTCDate();
-	return utcYmd(year, month - 1 + months, Math.min(day, lastDay));
-}
-
-/**
  * One of owner A's leases, as the fixture's header lists it: days from T, and
  * its monthly rent.
  */
@@ -1138,13 +1128,19 @@ function ownerARent(today: string, day: string): number {
 	);
 }
 
-/** The first and last day of the series' month `monthsAgo` months before T. */
+/**
+ * The first and last day of the occupancy series' month `monthsAgo` months
+ * before T's: a calendar month (_occupancy_trends_calendar_months), whose
+ * last day is the day a past month is counted on.
+ */
 export function occupancySeriesMonth(
 	today: string,
 	monthsAgo: number,
 ): [string, string] {
-	const from = addMonthsYmd(today, -monthsAgo);
-	return [from, shiftYmd(addMonthsYmd(from, 1), -1) ?? ""];
+	return [
+		monthStartYmd(today, -monthsAgo),
+		shiftYmd(monthStartYmd(today, 1 - monthsAgo), -1) ?? "",
+	];
 }
 
 /** Whole days from `from` to `to`, both 'YYYY-MM-DD'. */
@@ -1199,13 +1195,14 @@ interface OwnerFiguresExpectation {
  *   today that ran then (L1: 1), +100%. Every trend states T-30/T as its
  *   window, and its percentChange is the change over the earlier figure
  *   (occupancy -25.00, revenue -25.26).
- * The occupancy series, owner A (get_occupancy_trends_optimized): this month
- *   is the stored occupancy, N1 and N3 of the 4 counted units, 50.00; each
- *   past month the counted units with a lease that overlapped it
- *   (ownerAOccupancy, over the month that starts n months before T). The
- *   helper, on that first day, is the same rule on one day, so the two agree
- *   on every month in which no counted lease starts or ends. The body before
- *   counted L14 on N5 in every past month: 5 of 4 in the latest.
+ * The occupancy series, owner A (get_occupancy_trends_optimized, calendar
+ *   months since _occupancy_trends_calendar_months): this month is the
+ *   stored occupancy, N1 and N3 of the 4 counted units, 50.00; each past
+ *   month the counted units with a lease running on the month's last day
+ *   (ownerAOccupancy over that one day). The fixture reads the helper on
+ *   that same day, the Dashboard's rule, so the two agree on every past
+ *   month. The body before 20261110123126 counted L14 on N5 in every past
+ *   month: 5 of 4 in the latest.
  * The dashboard's series, owner A (get_dashboard_data_v2's time_series,
  *   20261110123118): each of the last 30 days, T-29 .. T, is the rule on that
  *   day (ownerAOccupancy over the one day, and ownerARent), the last of them
@@ -1351,8 +1348,9 @@ export function expectedOwnerFigures(today: string): OwnerFiguresExpectation {
 		window,
 	});
 	const seriesRows = Array.from({ length: 12 }, (_, monthsAgo) => {
-		const [from, to] = occupancySeriesMonth(today, monthsAgo);
-		const occupancy = monthsAgo === 0 ? 50 : ownerAOccupancy(today, from, to);
+		const [from, lastDay] = occupancySeriesMonth(today, monthsAgo);
+		const occupancy =
+			monthsAgo === 0 ? 50 : ownerAOccupancy(today, lastDay, lastDay);
 		return {
 			month: from.slice(0, 7),
 			occupancy_rate: occupancy,
@@ -1415,10 +1413,10 @@ export function expectedOwnerFigures(today: string): OwnerFiguresExpectation {
 		};
 	});
 	const helperMonths = Array.from({ length: 11 }, (_, at) => {
-		const [from] = occupancySeriesMonth(today, at + 1);
+		const [, lastDay] = occupancySeriesMonth(today, at + 1);
 		return {
 			months_ago: at + 1,
-			occupancy_rate: ownerAOccupancy(today, from, from),
+			occupancy_rate: ownerAOccupancy(today, lastDay, lastDay),
 		};
 	});
 	return {
@@ -1922,17 +1920,14 @@ export function assertOwnerFiguresComputed(raw: string): AssertionResult {
 		}
 	}
 
-	// The tile and the chart: on every past month in which no counted lease
-	// starts or ends, the helper on the month's first day must equal the
-	// series' month. One rule in two functions.
+	// The tile and the chart: on every past month the helper on the month's
+	// last day must equal the series' month, both as printed: since
+	// _occupancy_trends_calendar_months a past month is the helper's rule on
+	// its last day. One rule in two functions.
 	const printedSeries = atPath(parsedFigures, "occupancy_series_a");
 	const printedHelper = atPath(parsedFigures, "position_a_months");
-	for (const [at, helperRow] of expected.series[
-		"position_a_months"
-	]?.entries() ?? []) {
+	for (const at of expected.series["position_a_months"]?.keys() ?? []) {
 		const monthsAgo = at + 1;
-		const seriesRow = expected.series["occupancy_series_a"]?.[monthsAgo];
-		if (seriesRow?.["occupancy_rate"] !== helperRow["occupancy_rate"]) continue;
 		const helperRate = Array.isArray(printedHelper)
 			? asJsonObject(printedHelper[at])?.["occupancy_rate"]
 			: undefined;
@@ -1941,7 +1936,7 @@ export function assertOwnerFiguresComputed(raw: string): AssertionResult {
 			: undefined;
 		if (helperRate === undefined || helperRate !== seriesRate) {
 			failures.push(
-				`occupancy ${monthsAgo === 1 ? "1 month" : `${monthsAgo} months`} ago: the helper reads ${JSON.stringify(helperRate)} and the series ${JSON.stringify(seriesRate)}; no counted lease starts or ends in that month, so the tile's rule and the chart's must agree.`,
+				`occupancy ${monthsAgo === 1 ? "1 month" : `${monthsAgo} months`} ago: the helper on ${occupancySeriesMonth(today, monthsAgo)[1]} reads ${JSON.stringify(helperRate)} and the series ${JSON.stringify(seriesRate)}; a past month is the helper's rule on its last day, so the tile's rule and the chart's must agree.`,
 			);
 		}
 	}
@@ -2015,7 +2010,7 @@ export function assertOwnerFiguresComputed(raw: string): AssertionResult {
 	}
 	return {
 		ok: true,
-		message: `the owner figures are computed (owner A: occupancy -25.00 points and scheduled rent -25.26% over ${expected.figures["dashboard_stats_a.units.occupancyChangeWindow"]}, the same in both dashboard functions and their helper; tenants 4 against 3, +33.33%; the occupancy series by the helper's rule, a soft-deleted unit's lease never counted, equal to the helper on every month whose leases hold; the dashboard's 30-day occupancy and scheduled rent series and its 6-month scheduled rent by the same rule, day by day and month by month; owner B's occupancy, revenue and tenant trends with no earlier figure, percentChange null; open maintenance one count in the tile, the trend, each property and get_dashboard_stats (3; 2 against 1, +100%); owners B and C's growth null; expenses +25.00% against 2024-03-01/2024-06-30 and the year to date +61.46%, grouped by category slug largest first (repairs 357.50, supplies 30.00), never by vendor; maintenance 790.50 on 4 requests, 197.63 average, 4 vendors, 12 months; the financial overview's three figures, and each lease's rent received less its expenses, a deleted property's lease listed and an expense on a day two leases ran counted once), every guard refuses another owner, and the helper is no client role's`,
+		message: `the owner figures are computed (owner A: occupancy -25.00 points and scheduled rent -25.26% over ${expected.figures["dashboard_stats_a.units.occupancyChangeWindow"]}, the same in both dashboard functions and their helper; tenants 4 against 3, +33.33%; the occupancy series by the helper's rule on each past month's last day (20261220150200), a soft-deleted unit's lease never counted, equal to the helper on every past month; the dashboard's 30-day occupancy and scheduled rent series and its 6-month scheduled rent by the same rule, day by day and month by month; owner B's occupancy, revenue and tenant trends with no earlier figure, percentChange null; open maintenance one count in the tile, the trend, each property and get_dashboard_stats (3; 2 against 1, +100%); owners B and C's growth null; expenses +25.00% against 2024-03-01/2024-06-30 and the year to date +61.46%, grouped by category slug largest first (repairs 357.50, supplies 30.00), never by vendor; maintenance 790.50 on 4 requests, 197.63 average, 4 vendors, 12 months; the financial overview's three figures, and each lease's rent received less its expenses, a deleted property's lease listed and an expense on a day two leases ran counted once), every guard refuses another owner, and the helper is no client role's`,
 	};
 }
 
@@ -2627,11 +2622,15 @@ function localDayExecute(
  * within one of the UTC day and falls back to the UTC day (offset 0) for a far
  * date or null, and an owner RPC's window and a reversal's date follow it.
  *
- * service_role is true on every function: the local stack's default
- * privileges grant it EXECUTE on each new public function, and no migration
- * here revokes it. Production has no function default privileges, so there
- * the four ledger RPCs, owner_local_day and the trim trigger functions carry
- * no service_role grant. PUBLIC and anon must be false everywhere;
+ * service_role is true on every function but get_collection_rate: the local
+ * stack's default privileges grant it EXECUTE on each new public function,
+ * and of these migrations only _collection_rate_month_lines (fix list P0-2),
+ * which drops and creates get_collection_rate again, revokes it, so that the
+ * function's ACL is production's, {postgres=X/postgres,
+ * authenticated=X/postgres}, on any stack. Production has no function default
+ * privileges, so there the four ledger RPCs, owner_local_day and the trim
+ * trigger functions carry no service_role grant. PUBLIC and anon must be
+ * false everywhere;
  * authenticated must be false on the three internal functions (the helper is
  * called only inside SECURITY DEFINER bodies, and a trigger function needs no
  * EXECUTE to fire).
@@ -2664,7 +2663,10 @@ const EXPECTED_LOCAL_DAY_AND_TRIM: Readonly<
 	"privileges-get_occupancy_trends_optimized": localDayExecute(true),
 	"privileges-get_maintenance_analytics": localDayExecute(true),
 	"privileges-get_property_performance_analytics": localDayExecute(true),
-	"privileges-get_collection_rate": localDayExecute(true),
+	"privileges-get_collection_rate": {
+		...localDayExecute(true),
+		service_role: false,
+	},
 	"privileges-get_lease_ledger_summary": localDayExecute(true),
 	"privileges-reverse_charge": localDayExecute(true),
 	"privileges-reverse_receipt": localDayExecute(true),
@@ -3740,6 +3742,13 @@ interface RentRollRowExpectation {
 	readonly fields: Readonly<Record<string, RentRollValue>>;
 	/** days_late = the owner's day minus this late date; null when not late. */
 	readonly lateOn: RentRollLateKey | null;
+	/**
+	 * What was paid toward the row's month lines, each line's payments capped
+	 * at its amount (a credit adding nothing): null on an untracked or vacant
+	 * row. Rows do not print it; the totals' `collected` sums it
+	 * (_collection_rate_month_lines, fix list P0-2).
+	 */
+	readonly collected: number | null;
 }
 
 interface RentRollPropertyExpectation {
@@ -3769,6 +3778,8 @@ interface RentRollLease {
 interface RentRollLedger {
 	readonly charged: number;
 	readonly received: number;
+	/** Received toward each month line, capped at the line's amount. */
+	readonly collected: number;
 	readonly earlier: number;
 	readonly lateOn: RentRollLateKey | null;
 }
@@ -3800,6 +3811,7 @@ function rentRollLeaseRow(
 				has_month_charge: null,
 			},
 			lateOn: null,
+			collected: null,
 		};
 	}
 	const monthBalance = ledger.charged - ledger.received;
@@ -3815,6 +3827,7 @@ function rentRollLeaseRow(
 			has_month_charge: true,
 		},
 		lateOn: ledger.lateOn,
+		collected: ledger.collected,
 	};
 }
 
@@ -3841,6 +3854,7 @@ function rentRollVacantRow(
 			has_month_charge: null,
 		},
 		lateOn: null,
+		collected: null,
 	};
 }
 
@@ -3853,6 +3867,16 @@ function rentRollTrackedSum(
 	return tracked.length === 0
 		? null
 		: tracked.reduce((sum, row) => sum + Number(row.fields[key]), 0);
+}
+
+/** The rows' Collected summed over the tracked rows: null with none (D-04). */
+function rentRollTrackedCollected(
+	rows: readonly RentRollRowExpectation[],
+): number | null {
+	const tracked = rows.filter((row) => row.fields["tracked"] === true);
+	return tracked.length === 0
+		? null
+		: tracked.reduce((sum, row) => sum + Number(row.collected), 0);
 }
 
 function rentRollCount(
@@ -3902,6 +3926,7 @@ function rentRollExpectation(
 			...Object.fromEntries(
 				RENT_ROLL_MONEY.map((key) => [key, rentRollTrackedSum(rows, key)]),
 			),
+			collected: rentRollTrackedCollected(rows),
 			late_leases: rows.filter((row) => row.lateOn !== null).length,
 			tracked_leases: rentRollCount(rows, true),
 			untracked_leases: rentRollCount(rows, false),
@@ -4002,6 +4027,10 @@ const { l1: SEED_L1, l2: SEED_L2, l5: SEED_L5, lb: SEED_LB } = RENT_ROLL_SEED;
  * b_current (this month, as owner B): West Place only.
  * earliest_month: the 1st of last month (L8's earlier start is a soft-deleted
  * lease's).
+ * totals.collected (_collection_rate_month_lines, fix list P0-2): each tracked
+ * row's receipts toward its month lines, capped at each line's amount, a
+ * credit adding nothing. No line of this seed is overpaid, so it equals
+ * Received (1200, 900, 0); the collection-rate fixture carries the cap.
  */
 export const EXPECTED_RENT_ROLL: Readonly<
 	Record<"a_current" | "a_previous" | "b_current", RentRollExpectation>
@@ -4011,6 +4040,7 @@ export const EXPECTED_RENT_ROLL: Readonly<
 			rentRollLeaseRow(RENT_ROLL_L1, {
 				charged: SEED_L1.monthRent + SEED_L1.lateFee + SEED_L1.credit,
 				received: SEED_L1.monthReceipt,
+				collected: Math.min(SEED_L1.monthReceipt, SEED_L1.monthRent),
 				earlier: SEED_L1.opening + SEED_L1.lastMonthRent,
 				lateOn: "l1",
 			}),
@@ -4018,6 +4048,10 @@ export const EXPECTED_RENT_ROLL: Readonly<
 			rentRollLeaseRow(RENT_ROLL_L2, {
 				charged: SEED_L2.monthRent + SEED_L2.undatedCharge,
 				received: SEED_L2.receipt + SEED_L2.receiptOnL1,
+				collected: Math.min(
+					SEED_L2.receipt + SEED_L2.receiptOnL1,
+					SEED_L2.monthRent,
+				),
 				earlier: 0,
 				lateOn: null,
 			}),
@@ -4025,6 +4059,7 @@ export const EXPECTED_RENT_ROLL: Readonly<
 			rentRollLeaseRow(RENT_ROLL_L5, {
 				charged: SEED_L5.monthRent,
 				received: 0,
+				collected: 0,
 				earlier: SEED_L5.lastMonthRent - SEED_L5.lastMonthReceipt,
 				lateOn: "l5",
 			}),
@@ -4038,6 +4073,7 @@ export const EXPECTED_RENT_ROLL: Readonly<
 			rentRollLeaseRow(RENT_ROLL_L1, {
 				charged: SEED_L1.lastMonthRent,
 				received: 0,
+				collected: 0,
 				earlier: SEED_L1.opening,
 				lateOn: "l1",
 			}),
@@ -4046,6 +4082,7 @@ export const EXPECTED_RENT_ROLL: Readonly<
 			rentRollLeaseRow(RENT_ROLL_L5, {
 				charged: SEED_L5.lastMonthRent,
 				received: SEED_L5.lastMonthReceipt,
+				collected: Math.min(SEED_L5.lastMonthReceipt, SEED_L5.lastMonthRent),
 				earlier: 0,
 				lateOn: null,
 			}),
@@ -4059,6 +4096,7 @@ export const EXPECTED_RENT_ROLL: Readonly<
 			rentRollLeaseRow(RENT_ROLL_LB, {
 				charged: SEED_LB.monthRent,
 				received: 0,
+				collected: 0,
 				earlier: 0,
 				lateOn: "lb",
 			}),
@@ -5280,5 +5318,873 @@ export function assertRentLateAlerts(raw: string): AssertionResult {
 	return {
 		ok: true,
 		message: `queue_rent_late_alerts alerts each late rent charge once (3, then 0 on the second run), with one rent_late notification per alert saying the rent has not been paid in full and linking to the lease's ledger tab, owner B's lapsed plan included, and 10000 charges already alerted never fill its batch; a late fee, a reversed, a paid, a not-yet-late, an out-of-window charge and a draft lease's never alert; claim_rent_late_alerts expires the since-paid, the stale and the out-of-window rows and claims the rest, and with one charge claims only it; the single-lease queue alerts only that lease; unit_display_label prints formatUnitName's label for every fixed input; an owner reads only its own alerts and cannot insert one, run the queue or claim; beside another owner's rent line due on the last day a date can hold, the global queue and claim still run, and a grace of 31 days, a rent line due -infinity and a ledger start past a four-digit year are refused (today ${today})`,
+	};
+}
+
+/**
+ * The ledger amounts `scripts/migration-replay-collection-rate.sql` seeds, in
+ * dollars, as its header lists them. The expected rolls and rates are derived
+ * from these, never copied, so a fixture amount changes in one place.
+ */
+export const COLLECTION_RATE_SEED = {
+	la1: {
+		lastMonthRent: 1000,
+		latePayment: 1000,
+		monthRent: 1000,
+		monthReceipt: 1100,
+	},
+	la2: {
+		opening: 500,
+		openingReceipt: 500,
+		monthRent: 800,
+		prepayment: 800,
+	},
+	la3: { monthRent: 600, manualCharge: 50, manualReceipt: 50, credit: -100 },
+	lb1: { monthRent: 700, monthReceipt: 700, credit: -200 },
+} as const;
+
+type CollectionRateCall =
+	| "a_current"
+	| "a_previous"
+	| "a_default"
+	| "b_current"
+	| "b_previous";
+
+type CollectionRollCall =
+	| "roll_a_current"
+	| "roll_a_previous"
+	| "roll_b_current"
+	| "roll_b_previous";
+
+/**
+ * One get_collection_rate row, in dollars and percent. A type, not an
+ * interface, so collectMismatches takes it as a record of figures.
+ */
+type CollectionRateFigures = {
+	readonly scheduled: number;
+	readonly collected: number;
+	readonly rate: number;
+	readonly tracked_leases: number;
+	readonly untracked_leases: number;
+};
+
+/** The five get_rent_roll totals the fixture prints; null with no tracked lease. */
+type CollectionRollTotals = {
+	readonly charged: number | null;
+	readonly received: number | null;
+	readonly collected: number | null;
+	readonly tracked_leases: number;
+	readonly untracked_leases: number;
+};
+
+const {
+	la1: RATE_LA1,
+	la2: RATE_LA2,
+	la3: RATE_LA3,
+	lb1: RATE_LB1,
+} = COLLECTION_RATE_SEED;
+
+/** A month line's payments counted toward its amount: never more, never < 0. */
+function paidTowardLine(paid: number, amount: number): number {
+	return Math.max(0, Math.min(paid, amount));
+}
+
+/**
+ * What `get_rent_roll(...) -> 'totals'` must print for each month, from the
+ * seed: Charged is the month's non-voided, non-opening lines (credits
+ * subtracting), Received their payments by charge_id whatever their date,
+ * and Collected each line's payments capped at its amount.
+ *
+ * roll_a_current (M0): LA1's rent and LA2's rent and LA3's rent and its
+ *   credit; LA3's manual charge and its reversal are voided, and LA1's
+ *   late payment and LA2's opening line belong to earlier lines. Received
+ *   = LA1's 1100 + LA2's prepayment dated MP; Collected caps LA1's 1100 at
+ *   its 1000. LA4 is untracked.
+ * roll_a_previous (MP): LA1's MP rent, paid by the receipt dated M0; LA2's
+ *   opening line is no month line.
+ * roll_b_current (M0): LB1's rent and its credit (Charged 500), paid 700;
+ *   Collected counts 700 toward the 700 rent line (the credit adds nothing).
+ * roll_b_previous (MP): LB1 is tracked only from M0, so nothing is tracked:
+ *   null figures (D-04), one untracked lease.
+ */
+const EXPECTED_COLLECTION_ROLLS: Readonly<
+	Record<CollectionRollCall, CollectionRollTotals>
+> = {
+	roll_a_current: {
+		charged:
+			RATE_LA1.monthRent +
+			RATE_LA2.monthRent +
+			RATE_LA3.monthRent +
+			RATE_LA3.credit,
+		received: RATE_LA1.monthReceipt + RATE_LA2.prepayment,
+		collected:
+			paidTowardLine(RATE_LA1.monthReceipt, RATE_LA1.monthRent) +
+			paidTowardLine(RATE_LA2.prepayment, RATE_LA2.monthRent),
+		tracked_leases: 3,
+		untracked_leases: 1,
+	},
+	roll_a_previous: {
+		charged: RATE_LA1.lastMonthRent,
+		received: RATE_LA1.latePayment,
+		collected: paidTowardLine(RATE_LA1.latePayment, RATE_LA1.lastMonthRent),
+		tracked_leases: 3,
+		untracked_leases: 1,
+	},
+	roll_b_current: {
+		charged: RATE_LB1.monthRent + RATE_LB1.credit,
+		received: RATE_LB1.monthReceipt,
+		collected: paidTowardLine(RATE_LB1.monthReceipt, RATE_LB1.monthRent),
+		tracked_leases: 1,
+		untracked_leases: 0,
+	},
+	roll_b_previous: {
+		charged: null,
+		received: null,
+		collected: null,
+		tracked_leases: 0,
+		untracked_leases: 1,
+	},
+};
+
+/**
+ * The row get_collection_rate must derive from a roll's totals: scheduled is
+ * Charged floored at 0, collected the roll's Collected capped at scheduled,
+ * the rate round(collected / scheduled * 100, 1) (Postgres rounds half away
+ * from zero, as Math.round does for these non-negative figures) or 0, and
+ * the roll's counts.
+ */
+function rateOfRoll(totals: CollectionRollTotals): CollectionRateFigures {
+	const scheduled = Math.max(totals.charged ?? 0, 0);
+	const collected = Math.min(totals.collected ?? 0, scheduled);
+	return {
+		scheduled,
+		collected,
+		rate: scheduled > 0 ? Math.round((collected * 1000) / scheduled) / 10 : 0,
+		tracked_leases: totals.tracked_leases,
+		untracked_leases: totals.untracked_leases,
+	};
+}
+
+/** Each rate call, beside the roll it must read (a_default is this month's). */
+const COLLECTION_RATE_CALLS: ReadonlyArray<
+	readonly [CollectionRateCall, CollectionRollCall]
+> = [
+	["a_current", "roll_a_current"],
+	["a_previous", "roll_a_previous"],
+	["a_default", "roll_a_current"],
+	["b_current", "roll_b_current"],
+	["b_previous", "roll_b_previous"],
+];
+
+/**
+ * What each get_collection_rate call must return: the rate of its month's
+ * roll. a_current 2300 / 1800 / 78.3 with 3 of 4 leases tracked; a_previous
+ * 1000 / 1000 / 100.0; a_default (no p_month) this month's; b_current
+ * 500 / 500 / 100.0, though the roll's Collected is 700; b_previous
+ * 0 / 0 / 0 with no lease tracked.
+ */
+export const EXPECTED_COLLECTION_RATE: Readonly<
+	Record<CollectionRateCall, CollectionRateFigures>
+> = {
+	a_current: rateOfRoll(EXPECTED_COLLECTION_ROLLS.roll_a_current),
+	a_previous: rateOfRoll(EXPECTED_COLLECTION_ROLLS.roll_a_previous),
+	a_default: rateOfRoll(EXPECTED_COLLECTION_ROLLS.roll_a_current),
+	b_current: rateOfRoll(EXPECTED_COLLECTION_ROLLS.roll_b_current),
+	b_previous: rateOfRoll(EXPECTED_COLLECTION_ROLLS.roll_b_previous),
+};
+
+/**
+ * The receipts the fixture dates in each of owner A's months, whatever they
+ * pay: the numerator of the body before _collection_rate_month_lines (the
+ * late payment, the overpayment, the opening line's payment and the
+ * negation in M0; the prepayment and the voided charge's receipt in MP).
+ */
+const RECEIVED_IN_MONTH: Readonly<Partial<Record<CollectionRateCall, number>>> =
+	{
+		a_current:
+			RATE_LA1.latePayment +
+			RATE_LA1.monthReceipt +
+			RATE_LA2.openingReceipt -
+			RATE_LA3.manualReceipt,
+		a_previous: RATE_LA2.prepayment + RATE_LA3.manualReceipt,
+	};
+
+/** A printed roll's totals, or null when they are not an object. */
+function printedRollTotals(value: unknown): CollectionRollTotals | null {
+	const totals = asJsonObject(value);
+	if (totals === null) return null;
+	const money = (key: string): number | null => {
+		const value = totals[key];
+		return typeof value === "number" ? value : null;
+	};
+	// NaN equals nothing, so a missing count never matches an expected one.
+	const count = (key: string): number => money(key) ?? Number.NaN;
+	return {
+		charged: money("charged"),
+		received: money("received"),
+		collected: money("collected"),
+		tracked_leases: count("tracked_leases"),
+		untracked_leases: count("untracked_leases"),
+	};
+}
+
+/**
+ * The Dashboard's collection rate (fix list P0-2) must share the Rent Roll's
+ * definition: get_collection_rate reads get_rent_roll's totals, so its due is
+ * the month's lines (credits subtracting, voided and opening lines out), its
+ * collected what was paid toward them capped line by line, its rate from 0 to
+ * 100, and its counts the roll's; another owner and a caller with no user
+ * get 42501.
+ *
+ * Production has no staging: this replay is where the rate runs against a
+ * ledger before the owner-gated apply. The named defects come before the
+ * comparison because each has a cause a mismatch line would not say, and
+ * all of them are reported together.
+ */
+export function assertCollectionRate(raw: string): AssertionResult {
+	const rateText = raw.trim();
+	if (rateText === "") {
+		return {
+			ok: false,
+			message:
+				"empty collection-rate output: the fixture did not run. psql ran scripts/migration-replay-collection-rate.sql without producing its one JSON line, so this is a broken fixture or query (an owner not seeded, or a seed insert refused), NOT a decision about the rate.",
+		};
+	}
+	const rateParsed = parseJsonObject(rateText);
+	if (rateParsed === null) {
+		return {
+			ok: false,
+			message: `the collection-rate fixture did not print a JSON object, read ${JSON.stringify(rateText)}. The fixture's final select or the psql flags (-t -A -q) changed, so nothing here can compare an outcome.`,
+		};
+	}
+
+	const calls = COLLECTION_RATE_CALLS;
+	const defects: string[] = [];
+
+	// THE DEFECT THIS CHECK EXISTS FOR (P0-2): a rate above 100, or more
+	// collected than was due (the Dashboard read 100.4% "Excellent").
+	for (const [call] of calls) {
+		const row = asJsonObject(rateParsed[call]);
+		const rate = row?.["rate"];
+		const scheduled = row?.["scheduled"];
+		const collected = row?.["collected"];
+		if (typeof rate === "number" && (rate > 100 || rate < 0)) {
+			defects.push(`${call} reads a rate of ${rate}, outside 0 to 100`);
+		}
+		if (
+			typeof collected === "number" &&
+			typeof scheduled === "number" &&
+			collected > scheduled
+		) {
+			defects.push(
+				`${call} reads ${collected} collected of ${scheduled} due: collected must be capped at scheduled`,
+			);
+		}
+	}
+
+	// THE DEFECT THIS CHECK EXISTS FOR (P0-2): the numerator counted every
+	// receipt dated in the month, whatever it paid.
+	for (const [call, received] of Object.entries(RECEIVED_IN_MONTH)) {
+		if (asJsonObject(rateParsed[call])?.["collected"] === received) {
+			defects.push(
+				`${call}'s collected is ${received}, the receipts dated in the month whatever they paid (late payments, an opening line, a voided line's receipt and its negation), not the payments of the month's lines`,
+			);
+		}
+	}
+
+	// THE DEFECT THIS CHECK EXISTS FOR (P0-2): an overpaid line counted in
+	// full, the roll's Received in place of its capped Collected.
+	for (const [call, roll] of calls) {
+		const row = asJsonObject(rateParsed[call]);
+		const totals = printedRollTotals(rateParsed[roll]);
+		if (
+			totals !== null &&
+			totals.received !== null &&
+			totals.received !== totals.collected &&
+			row?.["collected"] === Math.max(totals.received, 0)
+		) {
+			defects.push(
+				`${call}'s collected is the roll's Received (${totals.received}), not its Collected (${String(totals.collected)}): a line paid more than its amount must count only its amount`,
+			);
+		}
+	}
+
+	// The coverage the tile reads must be the roll's own lease counts. (A
+	// call that printed nothing is left to its mismatch line.)
+	for (const [call, roll] of calls) {
+		const row = asJsonObject(rateParsed[call]);
+		const totals = asJsonObject(rateParsed[roll]);
+		for (const key of ["tracked_leases", "untracked_leases"]) {
+			if (row !== null && totals !== null && row[key] !== totals[key]) {
+				defects.push(
+					`${call}.${key} is ${JSON.stringify(row[key])} where the roll counts ${JSON.stringify(totals[key])}: the tile's coverage must be the roll's lease counts`,
+				);
+			}
+		}
+	}
+
+	// THE DEFECT THIS CHECK EXISTS FOR (D-23): another owner's rate, or a
+	// caller with no user, must be refused, not answered.
+	for (const key of ["a_for_b_error", "anon_error"]) {
+		if (rateParsed[key] !== "42501") {
+			defects.push(
+				`${key} is ${JSON.stringify(rateParsed[key])}, not 42501: get_collection_rate must refuse when p_user_id is distinct from (select auth.uid()), null included`,
+			);
+		}
+	}
+
+	if (defects.length > 0) {
+		return {
+			ok: false,
+			message: `get_collection_rate does not read the month's lines as _collection_rate_month_lines requires (fix list P0-2): one definition with get_rent_roll, due = the roll's Charged floored at 0, collected = the roll's capped Collected capped at that, the rate from 0 to 100, the roll's lease counts, and 42501 for another owner or no user.\n${defects.join("\n")}`,
+		};
+	}
+
+	const rateMismatches: string[] = [];
+	// The rate of the roll printed in the same run, whatever the seed.
+	for (const [call, roll] of calls) {
+		const totals = printedRollTotals(rateParsed[roll]);
+		if (totals === null) continue;
+		collectMismatches(
+			`${call} (from ${roll})`,
+			asJsonObject(rateParsed[call]),
+			rateOfRoll(totals),
+			rateMismatches,
+		);
+	}
+	for (const [roll, expected] of Object.entries(EXPECTED_COLLECTION_ROLLS)) {
+		collectMismatches(
+			roll,
+			asJsonObject(rateParsed[roll]),
+			expected,
+			rateMismatches,
+		);
+	}
+	for (const [call, expected] of Object.entries(EXPECTED_COLLECTION_RATE)) {
+		collectMismatches(
+			call,
+			asJsonObject(rateParsed[call]),
+			expected,
+			rateMismatches,
+		);
+	}
+
+	if (rateMismatches.length > 0) {
+		return {
+			ok: false,
+			message: `get_collection_rate or get_rent_roll's totals do not return what the seed implies (_collection_rate_month_lines). EXPECTED_COLLECTION_RATE in scripts/migration-replay-assertions.ts gives every call, derived from COLLECTION_RATE_SEED through the roll's totals; fix the migration (or, if the fixture changed, both files together), not this check.\n${rateMismatches.join("\n")}`,
+		};
+	}
+	return {
+		ok: true,
+		message:
+			"get_collection_rate reads get_rent_roll's totals: due is the month's lines on tracked leases (a credit subtracting, a voided line and an opening line out), collected what was paid toward them by charge_id capped line by line and at what was due (a late payment, an opening line's payment and a receipt's negation in no month's rate, a prepayment in its line's), the rate from 0 to 100, the roll's lease counts, and another owner or a caller with no user get 42501",
+	};
+}
+
+/**
+ * A day of the revenue-trends seed, and of the occupancy-trends seed, which
+ * dates its leases the same way: [months from M0, day of that month].
+ */
+type RevenueTrendsSeedDay = readonly [number, number | "last"];
+
+interface RevenueTrendsLease {
+	readonly unit: string;
+	readonly status: string;
+	readonly start: RevenueTrendsSeedDay;
+	readonly end: RevenueTrendsSeedDay | null;
+	readonly rent: number;
+}
+
+/**
+ * Owner A's leases and receipts in `scripts/migration-replay-revenue-trends.sql`,
+ * as its header lists them. R4 is soft-deleted after its lease exists, so
+ * the counted units are the other five. LH starts on the last day of T's
+ * month: this month counts it only when T is that day.
+ */
+const REVENUE_TRENDS_SEED: {
+	readonly leases: Readonly<Record<string, RevenueTrendsLease>>;
+	readonly countedUnits: ReadonlySet<string>;
+	readonly receipts: ReadonlyArray<{
+		readonly on: RevenueTrendsSeedDay;
+		readonly amount: number;
+	}>;
+} = {
+	leases: {
+		la: { unit: "R1", status: "active", start: [0, 1], end: null, rent: 1000 },
+		lb: { unit: "R2", status: "active", start: [1, 1], end: null, rent: 700 },
+		lg: { unit: "R2", status: "draft", start: [-2, 1], end: null, rent: 999 },
+		lc: {
+			unit: "R3",
+			status: "ended",
+			start: [-6, 1],
+			end: [-3, 15],
+			rent: 800,
+		},
+		ld: { unit: "R3", status: "active", start: [-3, 16], end: null, rent: 850 },
+		le: {
+			unit: "R5",
+			status: "terminated",
+			start: [-8, 1],
+			end: [-2, 10],
+			rent: 600,
+		},
+		lf: { unit: "R4", status: "active", start: [-11, 1], end: null, rent: 7 },
+		lh: {
+			unit: "R6",
+			status: "active",
+			start: [0, "last"],
+			end: null,
+			rent: 333,
+		},
+	},
+	countedUnits: new Set(["R1", "R2", "R3", "R5", "R6"]),
+	receipts: [
+		{ on: [-4, 1], amount: 500 },
+		{ on: [-4, "last"], amount: 300 },
+		{ on: [-1, "last"], amount: 850 },
+		{ on: [0, 1], amount: 1000 },
+	],
+};
+
+/** A seed day as 'YYYY-MM-DD', from the day the fixture ran. */
+function revenueTrendsDay(
+	today: string,
+	[months, day]: RevenueTrendsSeedDay,
+): string {
+	const [year, month] = ymdParts(today) ?? [0, 1, 1];
+	return day === "last"
+		? utcYmd(year, month + months, 0)
+		: utcYmd(year, month - 1 + months, day);
+}
+
+/** One row of get_revenue_trends_optimized. */
+interface RevenueTrendsRow {
+	readonly month: string;
+	readonly revenue: number;
+	readonly collections: number;
+	readonly outstanding: number;
+}
+
+/**
+ * What get_revenue_trends_optimized(owner A, 12, T) must return, newest
+ * first: the twelve calendar months to T's, each labelled 'YYYY-MM'.
+ * revenue is the rent of the leases running on the month's last day (on T
+ * for T's month), on a counted unit, in a status of a lease that ran
+ * (dashboard_lease_position's rule, as get_dashboard_data_v2's 6-month
+ * series applies it); collections the receipts dated in the month;
+ * outstanding the difference.
+ */
+export function expectedRevenueTrends(today: string): RevenueTrendsRow[] {
+	return Array.from({ length: 12 }, (_, monthsAgo) => {
+		const month = monthStartYmd(today, -monthsAgo).slice(0, 7);
+		const lastDay = shiftYmd(monthStartYmd(today, 1 - monthsAgo), -1) ?? "";
+		const asOf = lastDay < today ? lastDay : today;
+		const revenue = Object.values(REVENUE_TRENDS_SEED.leases)
+			.filter(
+				(lease) =>
+					REVENUE_TRENDS_SEED.countedUnits.has(lease.unit) &&
+					RUNNING_STATUSES.has(lease.status) &&
+					revenueTrendsDay(today, lease.start) <= asOf &&
+					(lease.end === null || revenueTrendsDay(today, lease.end) >= asOf),
+			)
+			.reduce((total, lease) => total + lease.rent, 0);
+		const collections = REVENUE_TRENDS_SEED.receipts
+			.filter(
+				(receipt) => revenueTrendsDay(today, receipt.on).slice(0, 7) === month,
+			)
+			.reduce((total, receipt) => total + receipt.amount, 0);
+		return { month, revenue, collections, outstanding: revenue - collections };
+	});
+}
+
+/**
+ * get_revenue_trends_optimized (fix list P0-3) must count each lease from the
+ * calendar month it starts in: its months are the twelve calendar months to
+ * the owner's day, and a month's revenue is the Dashboard's rule (the
+ * helper's scheduled rent on the month's last day, today for this month),
+ * equal to get_dashboard_data_v2's 6-month series month by month; receipts
+ * land on their calendar month; another owner is refused.
+ *
+ * The fixture's leases start and end on fixed days of months relative to
+ * T's, so each row is modelled from the day it ran.
+ */
+export function assertRevenueTrends(raw: string): AssertionResult {
+	const trendsText = raw.trim();
+	if (trendsText === "") {
+		return {
+			ok: false,
+			message:
+				"empty revenue-trends output: the fixture did not run. psql ran scripts/migration-replay-revenue-trends.sql without producing its one JSON line, so this is a broken fixture or query (owner A not seeded, or a seed insert refused), NOT a decision about the months.",
+		};
+	}
+	const trendsParsed = parseJsonObject(trendsText);
+	if (trendsParsed === null) {
+		return {
+			ok: false,
+			message: `the revenue-trends fixture did not print a JSON object, read ${JSON.stringify(trendsText)}. The fixture's final select or the psql flags (-t -A -q) changed, so nothing here can compare an outcome.`,
+		};
+	}
+	const today = trendsParsed["today"];
+	if (typeof today !== "string" || shiftYmd(today, 0) === null) {
+		return {
+			ok: false,
+			message: `the revenue-trends fixture printed no calendar day as today (read ${JSON.stringify(today)}), and every month here is relative to it. The fixture's \`today\` row changed.`,
+		};
+	}
+	const trendRows = trendsParsed["trends_a"];
+	if (!Array.isArray(trendRows) || trendRows.length !== 12) {
+		return {
+			ok: false,
+			message: `get_revenue_trends_optimized(owner A, 12) printed ${Array.isArray(trendRows) ? `${String(trendRows.length)} rows` : JSON.stringify(trendRows)}, not 12 months: the months CTE must yield p_months calendar months, one row each.`,
+		};
+	}
+	const expected = expectedRevenueTrends(today);
+
+	// THE DEFECT THIS CHECK EXISTS FOR (P0-3): a month that starts on T's day
+	// of the month counts, in the row before T's, a lease that starts on the
+	// 1st of T's month.
+	const monthBefore = asJsonObject(trendRows[1])?.["revenue"];
+	const earlyLease = REVENUE_TRENDS_SEED.leases["la"];
+	if (
+		typeof monthBefore === "number" &&
+		earlyLease !== undefined &&
+		monthBefore - (expected[1]?.revenue ?? 0) >= earlyLease.rent
+	) {
+		return {
+			ok: false,
+			message: `a lease counted in the month before it starts: get_revenue_trends_optimized's row for ${expected[1]?.month ?? ""} reads ${String(monthBefore)}, which takes in LA's ${String(earlyLease.rent)} though LA starts on ${monthStartYmd(today, 0)}. Each row must be a calendar month (date_trunc('month', v_today) - n months) counting the leases running on its last day (P0-3, _revenue_trends_calendar_months.sql).`,
+		};
+	}
+
+	// THE DEFECT THIS CHECK EXISTS FOR: the guard, kept verbatim.
+	if (trendsParsed["guard_refuses_another_owner"] !== true) {
+		return {
+			ok: false,
+			message: `owner A was not refused owner B's months (guard_refuses_another_owner is ${JSON.stringify(trendsParsed["guard_refuses_another_owner"])}): get_revenue_trends_optimized must keep its 'Access denied' guard on p_user_id (_revenue_trends_calendar_months.sql).`,
+		};
+	}
+
+	const trendMismatches: string[] = [];
+	expected.forEach((row, index) => {
+		collectMismatches(
+			`trends_a[${String(index)}]`,
+			asJsonObject(trendRows[index]),
+			{ ...row },
+			trendMismatches,
+		);
+	});
+
+	// One rule with the Dashboard: its 6-month series, oldest first, against
+	// the newest six rows, newest first, aligned by month.
+	const dashboard = trendsParsed["dashboard_6mo_a"];
+	const sixMonths = expected
+		.slice(0, 6)
+		.map((row) => row.month)
+		.reverse();
+	if (!Array.isArray(dashboard) || dashboard.length !== 6) {
+		trendMismatches.push(
+			`dashboard_6mo_a: expected the Dashboard's six months, got ${JSON.stringify(dashboard)}`,
+		);
+	} else {
+		const printedMonths = dashboard.map(
+			(point) => asJsonObject(point)?.["month"],
+		);
+		if (JSON.stringify(printedMonths) !== JSON.stringify(sixMonths)) {
+			trendMismatches.push(
+				`dashboard_6mo_a: expected the months ${JSON.stringify(sixMonths)}, got ${JSON.stringify(printedMonths)}`,
+			);
+		}
+		for (const point of dashboard) {
+			const object = asJsonObject(point);
+			const trend = trendRows
+				.map((row) => asJsonObject(row))
+				.find((row) => row !== null && row["month"] === object?.["month"]);
+			if (trend?.["revenue"] !== object?.["value"]) {
+				trendMismatches.push(
+					`dashboard_6mo_a ${JSON.stringify(object?.["month"])}: the Dashboard reads ${JSON.stringify(object?.["value"])}, the trends ${JSON.stringify(trend?.["revenue"])}; both must apply dashboard_lease_position on the month's last day`,
+				);
+			}
+		}
+	}
+
+	if (trendMismatches.length > 0) {
+		return {
+			ok: false,
+			message: `get_revenue_trends_optimized does not return the calendar months fix list P0-3 requires (_revenue_trends_calendar_months). expectedRevenueTrends in scripts/migration-replay-assertions.ts gives every row from the day the fixture ran; fix the migration (or, if the fixture changed, both files together), not this check.\n${trendMismatches.join("\n")}`,
+		};
+	}
+	return {
+		ok: true,
+		message: `get_revenue_trends_optimized returns the twelve calendar months to ${monthStartYmd(today, 0).slice(0, 7)}, newest first, each with the rent of the leases running on its last day (on ${today} for this month): a lease from the month it starts in and not the month before, a renewal counted once, a terminated lease in the months it ran, no soft-deleted unit's lease and no draft; receipts on their calendar month; the newest six equal to get_dashboard_data_v2's 6-month series; and owner B's months refused to owner A`,
+	};
+}
+
+interface OccupancyTrendsLease {
+	readonly unit: string;
+	readonly status: string;
+	readonly start: RevenueTrendsSeedDay;
+	readonly end: RevenueTrendsSeedDay | null;
+}
+
+/**
+ * Owner A's leases and stored occupancy in
+ * `scripts/migration-replay-occupancy-trends.sql`, as its header lists them.
+ * Q4 is soft-deleted after its lease exists, so the counted units are the
+ * other five; the stored occupancy is Q1 and Q2, 2 of the 5, where the
+ * leases running today would give 4.
+ */
+const OCCUPANCY_TRENDS_SEED: {
+	readonly leases: Readonly<Record<string, OccupancyTrendsLease>>;
+	readonly countedUnits: ReadonlySet<string>;
+	readonly storedOccupied: ReadonlySet<string>;
+} = {
+	leases: {
+		oa: { unit: "Q1", status: "active", start: [0, 1], end: null },
+		ob: { unit: "Q2", status: "ended", start: [-6, 1], end: [-3, 15] },
+		oc: { unit: "Q2", status: "active", start: [-3, 16], end: null },
+		od: { unit: "Q3", status: "ended", start: [-8, 1], end: [-5, 10] },
+		oi: { unit: "Q3", status: "active", start: [-2, "last"], end: null },
+		oe: { unit: "Q5", status: "terminated", start: [-9, 1], end: [-2, 10] },
+		oj: { unit: "Q6", status: "expired", start: [-11, 1], end: [-7, "last"] },
+		oh: { unit: "Q6", status: "active", start: [-1, 20], end: null },
+		og: { unit: "Q6", status: "draft", start: [-4, 1], end: null },
+		of: { unit: "Q4", status: "active", start: [-11, 1], end: null },
+	},
+	countedUnits: new Set(["Q1", "Q2", "Q3", "Q5", "Q6"]),
+	storedOccupied: new Set(["Q1", "Q2"]),
+};
+
+/** One row of get_occupancy_trends_optimized. */
+interface OccupancyTrendsRow {
+	readonly month: string;
+	readonly occupancy_rate: number;
+	readonly total_units: number;
+	readonly occupied_units: number;
+}
+
+/** The last day of the calendar month `monthsAgo` months before `today`'s. */
+function occupancyMonthEnd(today: string, monthsAgo: number): string {
+	return shiftYmd(monthStartYmd(today, 1 - monthsAgo), -1) ?? "";
+}
+
+/**
+ * The counted units of the occupancy-trends seed with a lease running on
+ * `day` ('YYYY-MM-DD'), in a status of a lease that ran: the rule
+ * dashboard_lease_position applies to one day, the fixture run on `today`.
+ */
+function occupancyTrendsOccupied(today: string, day: string): number {
+	return new Set(
+		Object.values(OCCUPANCY_TRENDS_SEED.leases)
+			.filter(
+				(lease) =>
+					OCCUPANCY_TRENDS_SEED.countedUnits.has(lease.unit) &&
+					RUNNING_STATUSES.has(lease.status) &&
+					revenueTrendsDay(today, lease.start) <= day &&
+					(lease.end === null || revenueTrendsDay(today, lease.end) >= day),
+			)
+			.map((lease) => lease.unit),
+	).size;
+}
+
+/** `occupied` of the seed's counted units, in percent to two decimals. */
+function occupancyTrendsRate(occupied: number): number {
+	return (
+		Math.round((occupied / OCCUPANCY_TRENDS_SEED.countedUnits.size) * 10_000) /
+		100
+	);
+}
+
+/**
+ * The seed's occupancy on `day` by dashboard_lease_position's rule, as the
+ * Dashboard's daily series prints it: the fixture run on `today`.
+ */
+export function expectedOccupancyOn(today: string, day: string): number {
+	return occupancyTrendsRate(occupancyTrendsOccupied(today, day));
+}
+
+/**
+ * What get_occupancy_trends_optimized(owner A, 12, T) must return, newest
+ * first: the twelve calendar months to T's, each labelled 'YYYY-MM' by its
+ * first day. This month is the stored occupancy; each past month the
+ * counted units with a lease running on the month's last day, in a status of
+ * a lease that ran (dashboard_lease_position's rule on that day), over the
+ * counted units, in percent to two decimals.
+ */
+export function expectedOccupancyTrends(today: string): OccupancyTrendsRow[] {
+	return Array.from({ length: 12 }, (_, monthsAgo) => {
+		const occupied =
+			monthsAgo === 0
+				? OCCUPANCY_TRENDS_SEED.storedOccupied.size
+				: occupancyTrendsOccupied(today, occupancyMonthEnd(today, monthsAgo));
+		return {
+			month: monthStartYmd(today, -monthsAgo).slice(0, 7),
+			occupancy_rate: occupancyTrendsRate(occupied),
+			total_units: OCCUPANCY_TRENDS_SEED.countedUnits.size,
+			occupied_units: occupied,
+		};
+	});
+}
+
+/**
+ * get_occupancy_trends_optimized (the sibling of fix list P0-3) must count
+ * each unit from the calendar month its lease starts in: its months are the
+ * twelve calendar months to the owner's day, this month the stored
+ * occupancy and each past month the Dashboard's rule on its last day (the
+ * helper there, month by month; this month the Dashboard tile's stored
+ * figure; and the Dashboard's daily occupancy on every month's last day it
+ * shows); another owner is refused.
+ *
+ * The fixture's leases start and end on fixed days of months relative to
+ * T's, so each row is modelled from the day it ran.
+ */
+export function assertOccupancyTrends(raw: string): AssertionResult {
+	const occupancyText = raw.trim();
+	if (occupancyText === "") {
+		return {
+			ok: false,
+			message:
+				"empty occupancy-trends output: the fixture did not run. psql ran scripts/migration-replay-occupancy-trends.sql without producing its one JSON line, so this is a broken fixture or query (owner A not seeded, or a seed insert refused), NOT a decision about the months.",
+		};
+	}
+	const occupancyParsed = parseJsonObject(occupancyText);
+	if (occupancyParsed === null) {
+		return {
+			ok: false,
+			message: `the occupancy-trends fixture did not print a JSON object, read ${JSON.stringify(occupancyText)}. The fixture's final select or the psql flags (-t -A -q) changed, so nothing here can compare an outcome.`,
+		};
+	}
+	const occupancyToday = occupancyParsed["today"];
+	if (
+		typeof occupancyToday !== "string" ||
+		shiftYmd(occupancyToday, 0) === null
+	) {
+		return {
+			ok: false,
+			message: `the occupancy-trends fixture printed no calendar day as today (read ${JSON.stringify(occupancyToday)}), and every month here is relative to it. The fixture's \`today\` row changed.`,
+		};
+	}
+	const today = occupancyToday;
+	const occupancyRows = occupancyParsed["trends_a"];
+	if (!Array.isArray(occupancyRows) || occupancyRows.length !== 12) {
+		return {
+			ok: false,
+			message: `get_occupancy_trends_optimized(owner A, 12) printed ${Array.isArray(occupancyRows) ? `${String(occupancyRows.length)} rows` : JSON.stringify(occupancyRows)}, not 12 months: the months CTE must yield p_months calendar months, one row each.`,
+		};
+	}
+	const expected = expectedOccupancyTrends(today);
+
+	// THE DEFECT THIS CHECK EXISTS FOR: a month that starts on T's day of the
+	// month counts, in the row before T's, Q1, let (OA) only from the 1st of
+	// T's month. A body that counted the soft-deleted unit's lease would raise
+	// the oldest month too; the rolling windows leave it as it is.
+	const unitsMonthBefore = asJsonObject(occupancyRows[1])?.["occupied_units"];
+	const unitsOldest = asJsonObject(occupancyRows[11])?.["occupied_units"];
+	if (
+		typeof unitsMonthBefore === "number" &&
+		unitsMonthBefore > (expected[1]?.occupied_units ?? 0) &&
+		unitsOldest === expected[11]?.occupied_units
+	) {
+		return {
+			ok: false,
+			message: `a unit counted in the month before its lease starts: get_occupancy_trends_optimized's row for ${expected[1]?.month ?? ""} counts ${String(unitsMonthBefore)} occupied units where ${String(expected[1]?.occupied_units ?? "")} counted units have a lease running on its last day, so it takes in Q1, let only from ${monthStartYmd(today, 0)}. Each row must be a calendar month (date_trunc('month', v_today) - n months) counting the leases running on its last day (_occupancy_trends_calendar_months.sql).`,
+		};
+	}
+
+	// THE DEFECT THIS CHECK EXISTS FOR: the guard, kept verbatim.
+	if (occupancyParsed["guard_refuses_another_owner"] !== true) {
+		return {
+			ok: false,
+			message: `owner A was not refused owner B's occupancy months (guard_refuses_another_owner is ${JSON.stringify(occupancyParsed["guard_refuses_another_owner"])}): get_occupancy_trends_optimized must keep its 'Access denied' guard on p_owner_id (_occupancy_trends_calendar_months.sql).`,
+		};
+	}
+
+	const occupancyMismatches: string[] = [];
+	expected.forEach((row, index) => {
+		collectMismatches(
+			`trends_a[${String(index)}]`,
+			asJsonObject(occupancyRows[index]),
+			{ ...row },
+			occupancyMismatches,
+		);
+	});
+
+	// One rule with the Dashboard, three ways. The helper on each past
+	// month's last day, month by month, as printed (both functions' output,
+	// not the model): the trends' past months are that rule on that day.
+	const positions = occupancyParsed["position_months_a"];
+	if (!Array.isArray(positions) || positions.length !== 11) {
+		occupancyMismatches.push(
+			`position_months_a: expected dashboard_lease_position on the last day of each of the 11 months before ${expected[0]?.month ?? ""}, got ${JSON.stringify(positions)}`,
+		);
+	} else {
+		positions.forEach((point, at) => {
+			const monthsAgo = at + 1;
+			const position = asJsonObject(point);
+			const helperRate = position?.["occupancy_rate"];
+			const trendRate = asJsonObject(occupancyRows[monthsAgo])?.[
+				"occupancy_rate"
+			];
+			if (
+				position?.["months_ago"] !== monthsAgo ||
+				helperRate === undefined ||
+				helperRate !== trendRate
+			) {
+				occupancyMismatches.push(
+					`occupancy ${monthsAgo === 1 ? "1 month" : `${String(monthsAgo)} months`} ago: dashboard_lease_position on ${occupancyMonthEnd(today, monthsAgo)} reads ${JSON.stringify(helperRate)} (months_ago ${JSON.stringify(position?.["months_ago"])}) and the trends ${JSON.stringify(trendRate)}; a past month is the helper's rule on its last day, so the two must agree`,
+				);
+			}
+		});
+	}
+
+	// This month is the stored occupancy: the Dashboard tile's figure.
+	const tile = occupancyParsed["dashboard_tile_a"];
+	const thisMonth = asJsonObject(occupancyRows[0])?.["occupancy_rate"];
+	if (tile !== thisMonth) {
+		occupancyMismatches.push(
+			`dashboard_tile_a: the Dashboard's occupancy tile reads ${JSON.stringify(tile)} and the trends' this month ${JSON.stringify(thisMonth)}; this month is the stored occupancy, the tile's figure`,
+		);
+	}
+
+	// The Dashboard's daily occupancy, on every month's last day it shows.
+	const days = occupancyParsed["dashboard_occupancy_a"];
+	let monthEndsShown = 0;
+	if (!Array.isArray(days) || days.length !== 30) {
+		occupancyMismatches.push(
+			`dashboard_occupancy_a: expected the Dashboard's 30 days, got ${JSON.stringify(days)}`,
+		);
+	} else {
+		for (const point of days) {
+			const object = asJsonObject(point);
+			const date = object?.["date"];
+			if (typeof date !== "string" || shiftYmd(date, 0) === null) {
+				occupancyMismatches.push(
+					`dashboard_occupancy_a: a day that is no calendar day, ${JSON.stringify(point)}`,
+				);
+				continue;
+			}
+			const isMonthEnd = (shiftYmd(date, 1) ?? "").endsWith("-01");
+			if (!isMonthEnd || date >= monthStartYmd(today, 0)) continue;
+			monthEndsShown += 1;
+			const trend = occupancyRows
+				.map((row) => asJsonObject(row))
+				.find((row) => row !== null && row["month"] === date.slice(0, 7));
+			if (trend?.["occupancy_rate"] !== object?.["value"]) {
+				occupancyMismatches.push(
+					`dashboard_occupancy_a ${date}: the Dashboard reads ${JSON.stringify(object?.["value"])}, the trends' ${date.slice(0, 7)} ${JSON.stringify(trend?.["occupancy_rate"])}; both are the helper's rule on that day`,
+				);
+			}
+		}
+	}
+
+	if (occupancyMismatches.length > 0) {
+		return {
+			ok: false,
+			message: `get_occupancy_trends_optimized does not return the calendar months _occupancy_trends_calendar_months requires. expectedOccupancyTrends in scripts/migration-replay-assertions.ts gives every row from the day the fixture ran; fix the migration (or, if the fixture changed, both files together), not this check.\n${occupancyMismatches.join("\n")}`,
+		};
+	}
+	return {
+		ok: true,
+		message: `get_occupancy_trends_optimized returns the twelve calendar months to ${expected[0]?.month ?? ""}, newest first: this month the stored occupancy, the Dashboard tile's figure, and each past month the counted units with a lease running on its last day, equal to dashboard_lease_position there month by month and to the Dashboard's daily occupancy on the ${String(monthEndsShown)} month-end ${monthEndsShown === 1 ? "day" : "days"} it shows: a unit from the month its lease starts in and not the month before, a lease that ended before a month's last day out of that month, a terminated lease in the months it ran, no soft-deleted unit's lease and no draft; and owner B's months refused to owner A`,
 	};
 }

@@ -7,7 +7,9 @@
  * and the two figures derived from Scheduled minus expenses say so (66.2-39,
  * part M): get_financial_overview's revenue is the active leases' rent times
  * twelve, so "Net Income", "Portfolio ROI" and "Cash Flow" (Net Income again)
- * named scheduled rent as income and cash.
+ * named scheduled rent as income and cash. Scheduled Net and Scheduled Margin
+ * are year to date (fix list P1-1) and say so, the net's tooltip giving the
+ * rule.
  */
 
 import { render, screen, waitFor } from "@testing-library/react";
@@ -55,10 +57,13 @@ describe("FinancialOverviewStats", () => {
 		});
 
 		expect(
-			screen.getByRole("button", { name: /Scheduled/ }),
+			screen.getByRole("button", { name: "Scheduled" }),
 		).toBeInTheDocument();
 		expect(
-			screen.getByRole("button", { name: /Collected/ }),
+			screen.getByRole("button", { name: "Collected" }),
+		).toBeInTheDocument();
+		expect(
+			screen.getByRole("button", { name: "Scheduled Net" }),
 		).toBeInTheDocument();
 	});
 
@@ -84,14 +89,27 @@ describe("FinancialOverviewStats", () => {
 			"Scheduled Margin",
 		]);
 		expect(labels(container).join(" ")).not.toMatch(/Income|Cash|ROI/);
-		// Its expenses are get_financial_overview's default period, January 1
-		// through today; the description said only "Scheduled minus expenses".
+		// Both the rent and the expenses run January 1 through today (P1-1):
+		// the net was a year of rent less this year's expenses.
 		expect(
-			screen.getByText("Scheduled less expenses, year to date"),
+			screen.getByText("Scheduled rent less expenses, year to date"),
 		).toBeInTheDocument();
 		expect(
-			screen.getByText("Scheduled net over scheduled"),
+			screen.getByText("Scheduled net over scheduled rent, year to date"),
 		).toBeInTheDocument();
+	});
+
+	it("states the year-to-date rule in Scheduled Net's tooltip (P1-1)", async () => {
+		const { userEvent } = await import("@testing-library/user-event");
+		const user = userEvent.setup();
+		render(<FinancialOverviewStats metrics={metrics} />, {
+			wrapper: TooltipProvider,
+		});
+		await user.hover(screen.getByRole("button", { name: "Scheduled Net" }));
+		const tooltip = await screen.findByRole("tooltip");
+		expect(tooltip).toHaveTextContent(
+			"This year's scheduled rent, each month counted by the leases running at its end (this month's today), less this year's expenses.",
+		);
 	});
 
 	// The tooltip said "this period" where the card's description and its

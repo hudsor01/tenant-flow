@@ -7,12 +7,20 @@
  * `setRechartsProbe`: YAxis then prints each probe tick through its
  * `tickFormatter`, Tooltip renders its `content` with the probe's tooltip
  * state, and Legend its `content` with the probe's payload, inside the chart's
- * own ChartContainer context. `resetRechartsProbe` clears it.
+ * own ChartContainer context. `resetRechartsProbe` clears it. XAxis prints
+ * each of its own `ticks` (or, without them, each probe `xTicks` value)
+ * through its `tick` function when it has one (as recharts calls it, with
+ * the tick's payload and Recharts' tick class), else through its
+ * `tickFormatter`, and states its `height`; Area states its curve `type`.
+ * `usePlotArea` returns the probe's `plotArea`, undefined until a test sets
+ * one (as recharts returns before the chart is measured).
  */
 import { cloneElement, isValidElement, type ReactNode } from "react";
 
 interface RechartsProbe {
 	yTicks?: number[];
+	xTicks?: string[];
+	plotArea?: { x: number; y: number; width: number; height: number };
 	tooltip?: {
 		active: boolean;
 		label?: string;
@@ -48,6 +56,30 @@ interface AxisProps {
 	interval?: number | string;
 	domain?: readonly unknown[];
 	allowDecimals?: boolean;
+}
+
+interface XAxisTickProps {
+	x: number;
+	y: number;
+	index: number;
+	payload: { value: string; index: number; coordinate: number; offset: 0 };
+	className: string;
+	fill: undefined;
+}
+
+interface XAxisProps {
+	dataKey?: string;
+	interval?: number | string;
+	ticks?: readonly string[];
+	minTickGap?: number;
+	height?: number;
+	tickFormatter?: (value: string, index: number) => string;
+	tick?: unknown;
+}
+
+/** The plot area a test set with `setRechartsProbe`, as recharts' hook. */
+export function usePlotArea() {
+	return probe.plotArea;
 }
 
 interface TooltipProps {
@@ -103,12 +135,44 @@ export const Bar = ({ dataKey, fill, stroke, name }: BarProps) => (
 	/>
 );
 
-export const XAxis = ({ dataKey, interval }: AxisProps) => (
+export const XAxis = ({
+	dataKey,
+	interval,
+	ticks,
+	minTickGap,
+	height,
+	tickFormatter,
+	tick,
+}: XAxisProps) => (
 	<g
 		data-testid="x-axis"
 		data-key={dataKey}
 		data-interval={interval === undefined ? undefined : String(interval)}
-	/>
+		data-ticks={ticks === undefined ? undefined : JSON.stringify(ticks)}
+		data-min-tick-gap={
+			minTickGap === undefined ? undefined : String(minTickGap)
+		}
+		data-height={height === undefined ? undefined : String(height)}
+	>
+		{(ticks ?? probe.xTicks)?.map((value, index) =>
+			typeof tick === "function" ? (
+				<g key={value} data-testid="x-tick">
+					{(tick as (props: XAxisTickProps) => ReactNode)({
+						x: index * 40,
+						y: 0,
+						index,
+						payload: { value, index, coordinate: index * 40, offset: 0 },
+						className: "recharts-cartesian-axis-tick-value",
+						fill: undefined,
+					})}
+				</g>
+			) : (
+				<text key={value} data-testid="x-tick">
+					{tickFormatter ? tickFormatter(value, index) : value}
+				</text>
+			),
+		)}
+	</g>
 );
 
 export const YAxis = ({
@@ -251,6 +315,7 @@ export const AreaChart = ({ children, data }: ChartProps) => (
 
 export const Area = ({
 	dataKey,
+	type,
 	fill,
 	stroke,
 	name,
@@ -261,6 +326,7 @@ export const Area = ({
 	strokeDasharray,
 }: {
 	dataKey?: string;
+	type?: string;
 	fill?: string;
 	stroke?: string;
 	name?: string;
@@ -273,6 +339,7 @@ export const Area = ({
 	<g
 		data-testid="area"
 		data-key={dataKey}
+		data-type={type}
 		data-fill={fill}
 		data-stroke={stroke}
 		data-name={name}
