@@ -66,6 +66,27 @@ export const formatLeaseMoney = (amount: number): string =>
 		: formatCurrency(amount);
 
 /**
+ * An amount rounded to the dollar, a rounded-away negative folded to zero so
+ * it never prints as "-$0". The number a card's count-up is given.
+ */
+export const toWholeDollars = (amount: number): number => {
+	const rounded = Math.round(amount);
+	return rounded === 0 ? 0 : rounded;
+};
+
+/**
+ * Money on a card or KPI tile: whole dollars, "$3,401" (fix list P2-9). The
+ * one policy: cards and tiles use this, ledgers, statements and tables keep
+ * cents with `formatCurrency`, and only a chart axis is compact
+ * (`formatCompactCurrency`).
+ */
+export const formatWholeDollars = (amount: number): string =>
+	formatCurrency(toWholeDollars(amount), {
+		minimumFractionDigits: 0,
+		maximumFractionDigits: 0,
+	});
+
+/**
  * An amount the owner typed into a number field, as dollars: `formatCurrency`
  * when the text is a number, and the text as typed otherwise, so an empty
  * field stays empty instead of reading "$0.00".

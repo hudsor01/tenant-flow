@@ -1,6 +1,7 @@
 "use client";
 
-import { Search, Sparkles, X } from "lucide-react";
+import { Search, X } from "lucide-react";
+import Image from "next/image";
 import Link from "next/link";
 import { type RefObject, useEffect, useRef } from "react";
 import {
@@ -41,9 +42,22 @@ export function AppShellSidebar({
 						onClick={closeMobile}
 						className="flex items-center gap-3 rounded-lg focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:outline-none hover:opacity-80 transition-opacity no-underline"
 					>
-						<div className="flex items-center justify-center w-8 h-8 rounded-lg bg-sidebar-primary">
-							<Sparkles className="w-4 h-4 text-sidebar-primary-foreground" />
-						</div>
+						{/* The site's own mark (fix list P2-12): the swirl and house the
+						    navbar, the favicon and the link preview show, where a blue
+						    tile with a sparkle stood. It is drawn for a white ground,
+						    so dark mode gives it a light tile, as the navbar does. */}
+						<span
+							data-slot="sidebar-brand-mark"
+							className="flex size-8 shrink-0 items-center justify-center rounded-lg dark:bg-foreground"
+						>
+							<Image
+								src="/brand/tenantflow-mark.png"
+								alt=""
+								width={28}
+								height={28}
+								className="size-7"
+							/>
+						</span>
 						<span className="font-semibold text-foreground text-lg tracking-tight">
 							TenantFlow
 						</span>

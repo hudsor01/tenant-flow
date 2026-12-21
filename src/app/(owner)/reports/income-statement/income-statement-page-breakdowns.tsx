@@ -1,7 +1,9 @@
 import { ArrowDownRight, ArrowUpRight } from "lucide-react";
 import { BlurFade } from "#components/ui/blur-fade";
 import { formatFixed } from "#lib/formatters/signed";
+import { cn } from "#lib/utils";
 import { formatCurrency } from "#lib/utils/currency";
+import { costTextClass } from "#lib/utils/money-tone";
 import type { IncomeStatementLine } from "./income-statement-view";
 
 interface IncomeStatementPageBreakdownsProps {
@@ -97,7 +99,12 @@ export function IncomeStatementPageBreakdowns({
 							<span className="text-sm font-medium text-foreground">
 								Total Expenses
 							</span>
-							<span className="text-sm font-semibold text-destructive-text tabular-nums">
+							<span
+								className={cn(
+									"text-sm font-semibold tabular-nums",
+									costTextClass(totalExpenses),
+								)}
+							>
 								{formatCurrency(totalExpenses)}
 							</span>
 						</div>

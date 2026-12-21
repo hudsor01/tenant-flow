@@ -30,9 +30,11 @@
  */
 
 import { useState } from "react";
-import { Area, AreaChart, CartesianGrid, XAxis, YAxis } from "recharts";
+import { Area, AreaChart, CartesianGrid, YAxis } from "recharts";
 
 import {
+	DayXAxis,
+	dayAxisRightMargin,
 	isAllZero,
 	MonthXAxis,
 	moneyAxisTick,
@@ -109,12 +111,11 @@ function format30dTick(iso: string): string {
 }
 
 // Recharts widens the `tickFormatter` parameter to `unknown` through its
-// generic axis types — coerce at the boundary so the per-window pure helpers
-// stay strictly typed.
-function toAxisTickFormatter(
-	formatter: (raw: string) => string,
-): (value: unknown) => string {
-	return (value) => formatter(String(value));
+// generic axis types — coerce at the boundary so the pure helper stays
+// strictly typed. Declared once: DayXAxis takes a formatter that keeps its
+// identity between renders.
+function day30AxisTick(value: unknown): string {
+	return format30dTick(String(value));
 }
 
 // `ChartTooltipContent.labelFormatter` is typed as
@@ -143,6 +144,10 @@ export function RevenueAreaChart({
 	// a month the axis draws, so it is never the label dropped. The tooltip
 	// names the month in full when the six cross a year.
 	const sixMonths = monthlyRevenue6mo.map((point) => point.month);
+	// The 30-day axis labels every seventh day counted back from today, the
+	// series' newest day (DayXAxis, fix list P2-4): Recharts' own spacing left
+	// gaps of 3 days, then 2, then 4.
+	const thirtyDays = monthlyRevenue.map((point) => point.date);
 	const tickFormatter = is30d ? format30dTick : monthLabelFormatter(sixMonths);
 	const data = pickActiveSeries(
 		activeWindow,
@@ -192,7 +197,7 @@ export function RevenueAreaChart({
 							data={data}
 							margin={{
 								top: 10,
-								right: is30d ? 10 : monthAxisRightMargin(),
+								right: is30d ? dayAxisRightMargin() : monthAxisRightMargin(),
 								left: 0,
 								bottom: 0,
 							}}
@@ -213,12 +218,10 @@ export function RevenueAreaChart({
 							</defs>
 							<CartesianGrid vertical={false} strokeDasharray="3 3" />
 							{is30d ? (
-								<XAxis
+								<DayXAxis
 									dataKey={dataKey}
-									tickLine={false}
-									axisLine={false}
-									tickMargin={8}
-									tickFormatter={toAxisTickFormatter(tickFormatter)}
+									days={thirtyDays}
+									tickFormatter={day30AxisTick}
 								/>
 							) : (
 								<MonthXAxis dataKey={dataKey} months={sixMonths} />

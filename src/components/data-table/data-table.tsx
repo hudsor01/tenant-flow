@@ -40,6 +40,12 @@ export function DataTable<TData>({
 									<TableHead
 										key={header.id}
 										colSpan={header.colSpan}
+										// A right-aligned column's header sits over its
+										// figures (fix list P2-8).
+										className={cn(
+											header.column.columnDef.meta?.align === "right" &&
+												"text-right",
+										)}
 										style={{
 											...getCommonPinningStyles({ column: header.column }),
 										}}

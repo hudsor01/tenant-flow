@@ -1,5 +1,7 @@
 import { BlurFade } from "#components/ui/blur-fade";
+import { cn } from "#lib/utils";
 import { formatCurrency } from "#lib/utils/currency";
+import { costTextClass } from "#lib/utils/money-tone";
 
 interface IncomeStatementPageNetSummaryProps {
 	totalRevenue: number;
@@ -29,7 +31,12 @@ export function IncomeStatementPageNetSummary({
 						<span className="text-sm text-foreground">
 							Total Operating Expenses
 						</span>
-						<span className="text-sm font-medium text-destructive-text tabular-nums">
+						<span
+							className={cn(
+								"text-sm font-medium tabular-nums",
+								costTextClass(totalExpenses),
+							)}
+						>
 							{/* Negated as the CSV writes it, -0 folded: never "-$0.00". */}
 							{formatCurrency(totalExpenses === 0 ? 0 : -totalExpenses)}
 						</span>

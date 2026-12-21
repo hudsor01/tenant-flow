@@ -121,4 +121,89 @@ describe("the analytics charts' series keys", () => {
 		expect(keyHatch?.tagName.toLowerCase()).toBe("pattern");
 		expect(keyHatch?.closest("svg")).toBe(hatched?.closest("svg"));
 	});
+
+	// Fix list P2-7: a long property name, rotated under its bars, ran out of
+	// the axis into the legend below it.
+	describe("the Property Performance chart's long names (P2-7)", () => {
+		const LONG = "The Residences at Willow Creek Commons";
+		const entry = (property_id: string, propertyName: string) => ({
+			property_id,
+			propertyName,
+			occupancyRate: 75,
+			rentReceived: 1200,
+			totalUnits: 4,
+			occupiedUnits: 3,
+		});
+
+		function draw() {
+			render(
+				<PropertyOccupancyChart
+					data={[
+						entry("p1", LONG),
+						entry("p2", "Maple Court"),
+						entry("p3", "Fifteen Chars!!"),
+						entry("p4", "Sixteen Chars!!!"),
+					]}
+				/>,
+			);
+		}
+
+		it("cuts a long tick label to 14 characters and an ellipsis, and leaves a short one whole", async () => {
+			setRechartsProbe({
+				xTicks: [LONG, "Maple Court", "Fifteen Chars!!", "Sixteen Chars!!!"],
+			});
+			draw();
+			const axis = await screen.findByTestId("x-axis");
+			expect(
+				[...axis.querySelectorAll("[data-testid=x-tick]")].map(
+					(tick) => tick.textContent,
+				),
+				// 15 characters fit where 14 and the ellipsis would go.
+			).toEqual([
+				"The Residences…",
+				"Maple Court",
+				"Fifteen Chars!!",
+				"Sixteen Chars!…",
+			]);
+		});
+
+		it("names the property in full in the tooltip", async () => {
+			setRechartsProbe({
+				tooltip: {
+					active: true,
+					label: LONG,
+					payload: [
+						{
+							dataKey: "occupancy",
+							name: "occupancy",
+							value: 75,
+							color: "var(--color-occupancy)",
+							payload: { property: LONG, occupancy: 75, rentReceived: 1200 },
+						},
+					],
+				},
+			});
+			draw();
+			const tooltip = await screen.findByTestId("tooltip");
+			expect(tooltip.textContent).toContain(LONG);
+			expect(tooltip.textContent).not.toContain("…");
+		});
+
+		it("draws the legend above the plot, padded from it below", async () => {
+			setRechartsProbe({
+				legend: [
+					{ value: "occupancy", dataKey: "occupancy", type: "rect" },
+					{ value: "rentReceived", dataKey: "rentReceived", type: "rect" },
+				],
+			});
+			draw();
+			const legend = await screen.findByTestId("legend");
+			expect(legend).toHaveAttribute("data-align", "top");
+			// The mock's legend is an SVG group, so its content's class is read
+			// as an attribute.
+			const classes = legend.firstElementChild?.getAttribute("class") ?? "";
+			expect(classes.split(" ")).toContain("pb-3");
+			expect(classes.split(" ")).not.toContain("pt-3");
+		});
+	});
 });

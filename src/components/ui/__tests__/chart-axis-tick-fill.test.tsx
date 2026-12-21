@@ -186,7 +186,7 @@ const CHARTS: ReadonlyArray<{
 	},
 	{
 		name: "the maintenance trend (maintenance-charts)",
-		months: false,
+		months: true,
 		draw: () => (
 			<MaintenanceTrendChart
 				points={monthsFrom("2026-07", 6).map((period, index) => ({

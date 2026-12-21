@@ -14,9 +14,9 @@
  *
  * The two charts mount their Recharts tree one animation frame late
  * (ChartContainer's mount gate), so their first committed series is read from
- * every commit that holds it. NumberTicker counts from `startValue`; a caller
- * that wants its figure on the first frame passes the value as `startValue`
- * under reduced motion, as KpiBentoRow does.
+ * every commit that holds it. NumberTicker renders its value under reduced
+ * motion whatever it counts from (fix list P2-11); KpiBentoRow also passes
+ * the value as `startValue`.
  */
 
 import { render, screen } from "@testing-library/react";
@@ -280,6 +280,23 @@ describe("useReducedMotion consumers commit the reduced branch first", () => {
 
 		expect(commits[0]).toBe("42");
 		expect(new Set(commits)).toEqual(new Set(["42"]));
+		expect(raf).not.toHaveBeenCalled();
+		raf.mockRestore();
+	});
+
+	// Fix list P2-11: the analytics, tenant and profile cards pass no
+	// startValue, and the ticker set its value from an effect, so each
+	// committed "0" before its figure. It renders the value under reduced
+	// motion now, whatever it counts from.
+	it("NumberTicker: counting from 0, it still commits the value first and schedules no frame", () => {
+		const raf = vi.spyOn(globalThis, "requestAnimationFrame");
+		const { commits, wrap } = recordCommits(
+			() => document.querySelector("[data-probe]")?.textContent ?? "(none)",
+		);
+		render(wrap(<NumberTicker data-probe value={8341} currency />));
+
+		expect(commits[0]).toBe("$8,341");
+		expect(new Set(commits)).toEqual(new Set(["$8,341"]));
 		expect(raf).not.toHaveBeenCalled();
 		raf.mockRestore();
 	});

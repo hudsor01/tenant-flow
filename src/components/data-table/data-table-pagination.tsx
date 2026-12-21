@@ -38,6 +38,12 @@ export function DataTablePagination<TData>({
 	className,
 	...props
 }: DataTablePaginationProps<TData>) {
+	// The table's own page size is always an option (fix list P2-8): a size
+	// the list lacks matched no item, and the select rendered blank.
+	const pageSize = table.getState().pagination.pageSize;
+	const sizeOptions = pageSizeOptions.includes(pageSize)
+		? pageSizeOptions
+		: [...pageSizeOptions, pageSize].sort((a, b) => a - b);
 	const showsSelection =
 		showSelectedCount ??
 		table.getAllLeafColumns().some((column) => column.id === "select");
@@ -62,18 +68,18 @@ export function DataTablePagination<TData>({
 						Rows per page
 					</p>
 					<Select
-						value={`${table.getState().pagination.pageSize}`}
+						value={`${pageSize}`}
 						onValueChange={(value) => {
 							table.setPageSize(Number(value));
 						}}
 					>
 						<SelectTrigger aria-label="Rows per page" className="w-18">
-							<SelectValue placeholder={table.getState().pagination.pageSize} />
+							<SelectValue placeholder={pageSize} />
 						</SelectTrigger>
 						<SelectContent side="top">
-							{pageSizeOptions.map((pageSize) => (
-								<SelectItem key={pageSize} value={`${pageSize}`}>
-									{pageSize}
+							{sizeOptions.map((size) => (
+								<SelectItem key={size} value={`${size}`}>
+									{size}
 								</SelectItem>
 							))}
 						</SelectContent>

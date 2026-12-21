@@ -13,7 +13,9 @@ import {
 	formatSignedOneDecimal,
 	roundHalfAwayFromZero,
 } from "#lib/formatters/signed";
+import { cn } from "#lib/utils";
 import { formatCurrency } from "#lib/utils/currency";
+import { costIndicatorColor, costTextClass } from "#lib/utils/money-tone";
 import type { ExpenseYearOverYear } from "#types/analytics";
 
 // There is no per-category tile: the breakdown below the row gives every
@@ -120,10 +122,18 @@ export function ExpenseStats({
 							/>
 						)}
 						<StatLabel>Total Expenses</StatLabel>
-						<StatValue className="flex items-baseline text-destructive-text">
+						<StatValue
+							className={cn(
+								"flex items-baseline",
+								costTextClass(totalExpenses),
+							)}
+						>
 							{formatCurrency(totalExpenses)}
 						</StatValue>
-						<StatIndicator variant="icon" color="destructive">
+						<StatIndicator
+							variant="icon"
+							color={costIndicatorColor(totalExpenses)}
+						>
 							<TrendingDown />
 						</StatIndicator>
 						<StatDescription>year to date</StatDescription>

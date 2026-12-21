@@ -26,7 +26,7 @@ import type { CollectionRateSummary } from "#hooks/api/use-owner-dashboard-finan
 const useCollectionRateMock = vi.hoisted(() => vi.fn());
 const useReducedMotionMock = vi.hoisted(() => vi.fn(() => true));
 const numberTickerMock = vi.hoisted(() =>
-	vi.fn((props: { value: number; duration?: number }) => (
+	vi.fn((props: { value: number }) => (
 		<span data-testid="ticker">{props.value}</span>
 	)),
 );
@@ -327,7 +327,9 @@ describe("CollectionRateKpi", () => {
 		expect(screen.queryByText("0%")).not.toBeInTheDocument();
 	});
 
-	it("counts up in at most 400 ms when motion is allowed (P2-11)", () => {
+	// NumberTicker has one count-up length, 400 ms, and takes none from a
+	// caller (number-ticker.test.tsx pins it).
+	it("counts up at the ticker's own length when motion is allowed (P2-11)", () => {
 		useReducedMotionMock.mockReturnValue(false);
 		mockResult({ data: summary({ collected: 1600, rate: 80 }) });
 		render(<CollectionRateKpi />);
@@ -335,7 +337,7 @@ describe("CollectionRateKpi", () => {
 		expect(numberTickerMock).toHaveBeenCalled();
 		const props = numberTickerMock.mock.calls.at(-1)?.[0];
 		expect(props?.value).toBe(80);
-		expect(props?.duration).toBeLessThanOrEqual(400);
+		expect(props).not.toHaveProperty("duration");
 		// The ticker owns the digits; the tile still renders the percent sign.
 		expect(screen.getByTestId("collection-rate-kpi").textContent).toContain(
 			"%",

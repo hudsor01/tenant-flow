@@ -57,7 +57,7 @@ function LeaseInsightsSectionContent() {
 						</div>
 						<DollarSign className="w-5 h-5 text-muted-foreground" />
 					</div>
-					<LeaseProfitabilityTable profitability={profitability} pageSize={8} />
+					<LeaseProfitabilityTable profitability={profitability} />
 				</div>
 			</BlurFade>
 		</div>

@@ -179,10 +179,7 @@ export default function FinancialAnalyticsPage() {
 									</p>
 								</div>
 							</div>
-							<LeaseProfitabilityTable
-								profitability={leaseProfitability}
-								pageSize={6}
-							/>
+							<LeaseProfitabilityTable profitability={leaseProfitability} />
 						</div>
 					</BlurFade>
 				</div>

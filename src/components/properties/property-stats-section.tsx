@@ -7,7 +7,7 @@ import {
 	StatValue,
 } from "#components/ui/stat";
 import { UNIT_STATUS_LABELS } from "#lib/constants/status-types";
-import { formatCurrency } from "#lib/utils/currency";
+import { formatCurrency, formatWholeDollars } from "#lib/utils/currency";
 import type { PropertiesSummary } from "./types";
 
 interface PropertyStatsSectionProps {
@@ -64,7 +64,9 @@ export function PropertyStatsSection({ summary }: PropertyStatsSectionProps) {
 					<StatIndicator variant="icon" color="success">
 						<DollarSign />
 					</StatIndicator>
-					<StatValue>{formatCurrency(summary.totalMonthlyRevenue)}</StatValue>
+					<StatValue>
+						{formatWholeDollars(summary.totalMonthlyRevenue)}
+					</StatValue>
 					{/* The average is per OCCUPIED unit, the units whose rent the
 					    figure sums (P1-3): dividing by every unit counted the vacant
 					    ones. No occupied unit, no average. */}

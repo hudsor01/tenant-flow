@@ -51,7 +51,7 @@ export function TenantStats({
 							Total Tenants
 						</StatLabel>
 						<StatValue className="flex items-baseline">
-							<NumberTicker value={totalTenants} duration={1000} />
+							<NumberTicker value={totalTenants} />
 						</StatValue>
 						<StatIndicator variant="icon" color="primary">
 							<Users />
@@ -66,7 +66,7 @@ export function TenantStats({
 							{LEASE_STATUS_LABELS.active}
 						</StatLabel>
 						<StatValue className="flex items-baseline">
-							<NumberTicker value={activeTenants} duration={1000} />
+							<NumberTicker value={activeTenants} />
 						</StatValue>
 						<StatIndicator variant="icon" color="success">
 							<Check />
@@ -89,7 +89,7 @@ export function TenantStats({
 							{LEASE_STATUS_LABELS.pending_signature}
 						</StatLabel>
 						<StatValue className="flex items-baseline">
-							<NumberTicker value={pendingTenants} duration={1000} />
+							<NumberTicker value={pendingTenants} />
 						</StatValue>
 						<StatIndicator variant="icon" color="warning">
 							<Clock />
@@ -104,7 +104,7 @@ export function TenantStats({
 							Ended
 						</StatLabel>
 						<StatValue className="flex items-baseline">
-							<NumberTicker value={endedTenants} duration={1000} />
+							<NumberTicker value={endedTenants} />
 						</StatValue>
 						<StatIndicator variant="icon" color="muted">
 							<AlertCircle />

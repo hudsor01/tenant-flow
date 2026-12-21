@@ -359,6 +359,115 @@ export function MonthXAxis({
 	);
 }
 
+/*
+ * A day axis (fix list P2-4): the Dashboard's 30-day chart. Recharts' own
+ * spacing ("preserveEnd") labelled whichever days fit, 3 days apart, then 2,
+ * then 4 at the end. The axis labels every seventh day counted back from the
+ * newest, so the gaps are equal and the newest day, today, is always
+ * labelled; where a plot is too narrow for a label a week, every
+ * fourteenth, and so on in whole weeks.
+ */
+
+/** The days between two labels of a day axis, and the unit its step grows by. */
+const DAY_AXIS_STEP = 7;
+/**
+ * The widest "MMM D" label, "May 30", in em: the widest month (22.6px at
+ * 12px Roboto, MONTH_LABEL_EM's measurement), a space (0.25em) and two
+ * digits (half the year line's four, 13.5px), 39.1px, rounded up.
+ */
+const DAY_LABEL_EM = 3.3;
+
+/**
+ * The room a chart keeps right of its newest point for that day's label:
+ * half the widest label and 2px, as `monthAxisRightMargin` keeps for a
+ * month's. A day axis draws exactly its ticks (`interval={0}`), so nothing
+ * moves the newest label inside the chart, whose SVG clips it.
+ */
+export function dayAxisRightMargin(): number {
+	return Math.ceil((DAY_LABEL_EM / 2) * monthAxisFontPx()) + 2;
+}
+
+/**
+ * The days a day axis labels, oldest first, for `ticks` with `interval={0}`:
+ * every seventh day counted back from the newest, or every fourteenth,
+ * twenty-first... where `plotWidth` (the plot's width in px) puts two
+ * labels a week apart closer than a widest label and a gap at `fontPx`.
+ * Until the plot is measured, every seventh.
+ */
+function dayAxisTicks(
+	days: readonly string[],
+	{
+		plotWidth,
+		fontPx = 12,
+	}: { plotWidth?: number | undefined; fontPx?: number } = {},
+): string[] {
+	const count = days.length;
+	let step = DAY_AXIS_STEP;
+	if (plotWidth !== undefined && plotWidth > 0) {
+		const pitch = plotWidth / Math.max(count - 1, 1);
+		const needed = (DAY_LABEL_EM + MONTH_LABEL_GAP_EM) * fontPx;
+		while (step < count && pitch * step < needed) step += DAY_AXIS_STEP;
+	}
+	return days.filter((_, index) => (count - 1 - index) % step === 0);
+}
+
+/**
+ * A chart's day axis: `days` (oldest first) under `dataKey`, labelled as
+ * above (`dayAxisTicks`) through `tickFormatter`. A child of the chart, so
+ * it reads the plot's width (usePlotArea). The chart keeps
+ * `dayAxisRightMargin()` on its right. Pass a `tickFormatter` that keeps its
+ * identity between renders, and the ticks are memoised on plain values, for
+ * MonthXAxis' reason.
+ */
+export function DayXAxis({
+	dataKey,
+	days,
+	tickFormatter,
+}: {
+	dataKey: string;
+	days: readonly string[];
+	tickFormatter: (value: unknown) => string;
+}) {
+	const plotWidth = usePlotArea()?.width;
+	const fontPx = monthAxisFontPx();
+	const dayList = days.join(",");
+	const ticks = useMemo(
+		() =>
+			dayAxisTicks(dayList === "" ? [] : dayList.split(","), {
+				plotWidth,
+				fontPx,
+			}),
+		[dayList, plotWidth, fontPx],
+	);
+	return (
+		<XAxis
+			dataKey={dataKey}
+			tickLine={false}
+			axisLine={false}
+			tickMargin={8}
+			interval={0}
+			ticks={ticks}
+			tickFormatter={tickFormatter}
+		/>
+	);
+}
+
+/** The characters a category axis' label keeps before its ellipsis. */
+const AXIS_LABEL_MAX_CHARS = 14;
+
+/**
+ * A category axis' label, cut to its first 14 characters and an ellipsis
+ * when it is longer (fix list P2-7): a long property name, rotated under its
+ * bars, ran out of the axis into the legend. The tooltip names the category
+ * in full: Recharts hands it the data's value, not the tick's text.
+ */
+export function axisLabelEllipsis(value: unknown): string {
+	const label = String(value);
+	return label.length > AXIS_LABEL_MAX_CHARS + 1
+		? `${label.slice(0, AXIS_LABEL_MAX_CHARS).trimEnd()}…`
+		: label;
+}
+
 /**
  * True when no point holds a non-zero value under any of `keys`. The chart
  * RPCs return zero-filled series (a month per bucket whether or not anything

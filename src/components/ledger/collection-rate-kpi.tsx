@@ -51,13 +51,6 @@ interface CollectionRateKpiProps {
 	className?: string | undefined;
 }
 
-/**
- * The count-up's length. A capture taken mid-count shows a figure the owner
- * never has (fix list P2-11: "74.9%"); a short count leaves a short window.
- * Reduced motion skips it altogether.
- */
-const COUNT_UP_MS = 400;
-
 /** Mirrors the dashboard bento's reduced-motion contract for animated values. */
 function CollectionRateValue({ rate }: { rate: number }) {
 	const reducedMotion = useReducedMotion();
@@ -75,7 +68,6 @@ function CollectionRateValue({ rate }: { rate: number }) {
 			<NumberTicker
 				value={rate}
 				decimalPlaces={Number.isInteger(rate) ? 0 : 1}
-				duration={COUNT_UP_MS}
 			/>
 			<span aria-hidden="true">%</span>
 		</>

@@ -210,7 +210,8 @@ export const Tooltip = ({ content }: TooltipProps) => (
 export const Legend = ({ verticalAlign, content }: LegendProps) => (
 	<g data-testid="legend" data-align={verticalAlign}>
 		{probe.legend && isValidElement<Record<string, unknown>>(content)
-			? cloneElement(content, { payload: probe.legend })
+			? // recharts hands its content the legend's own props beside the payload.
+				cloneElement(content, { payload: probe.legend, verticalAlign })
 			: null}
 	</g>
 );

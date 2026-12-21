@@ -23,9 +23,39 @@ describe("OwnerPaymentSummary", () => {
 				}}
 			/>,
 		);
-		expect(screen.getByText("$1,250.00")).toBeInTheDocument();
-		expect(screen.getByText("$3,400.50")).toBeInTheDocument();
-		expect(screen.queryByText("$12.50")).not.toBeInTheDocument();
+		// Whole dollars, the policy for cards (fix list P2-9).
+		expect(screen.getByText("$1,250")).toBeInTheDocument();
+		expect(screen.getByText("$3,401")).toBeInTheDocument();
+		expect(screen.queryByText("$13")).not.toBeInTheDocument();
+		expect(document.body.textContent).not.toMatch(/\.\d{2}\b/);
+	});
+
+	// Fix list P2-5: $0 of late fees rendered red.
+	it("shows no late fees in the neutral colour, and charged ones in red", () => {
+		const figure = (lateFeeTotal: number) => {
+			const { unmount } = render(
+				<OwnerPaymentSummary
+					summary={{
+						lateFeeTotal,
+						unpaidTotal: 0,
+						unpaidCount: 0,
+						tenantCount: 7,
+					}}
+				/>,
+			);
+			const title = screen
+				.getByText("Late fees charged")
+				.closest('[data-slot="card-header"]')
+				?.querySelector('[data-slot="card-title"]');
+			const result = {
+				text: title?.textContent,
+				red: title?.classList.contains("text-destructive-text"),
+			};
+			unmount();
+			return result;
+		};
+		expect(figure(0)).toEqual({ text: "$0", red: false });
+		expect(figure(115)).toEqual({ text: "$115", red: true });
 	});
 
 	it("names the figures in the rent ledger's terms, not invoices", () => {
@@ -60,7 +90,7 @@ describe("OwnerPaymentSummary", () => {
 				'[data-slot="card-title"] [data-slot="skeleton"]',
 			),
 		).toHaveLength(4);
-		expect(screen.queryByText("$0.00")).not.toBeInTheDocument();
+		expect(screen.queryByText(/^\$0/)).not.toBeInTheDocument();
 		expect(screen.queryByText("0")).not.toBeInTheDocument();
 	});
 
@@ -69,7 +99,7 @@ describe("OwnerPaymentSummary", () => {
 		expect(
 			screen.getByText("Couldn't load the payment summary."),
 		).toBeInTheDocument();
-		expect(screen.queryByText("$0.00")).not.toBeInTheDocument();
+		expect(screen.queryByText(/^\$0/)).not.toBeInTheDocument();
 		expect(screen.queryByText("Late fees charged")).not.toBeInTheDocument();
 	});
 
@@ -85,7 +115,7 @@ describe("OwnerPaymentSummary", () => {
 				isError
 			/>,
 		);
-		expect(screen.getByText("$1,185.50")).toBeInTheDocument();
+		expect(screen.getByText("$1,186")).toBeInTheDocument();
 		expect(screen.getByText("4")).toBeInTheDocument();
 	});
 });

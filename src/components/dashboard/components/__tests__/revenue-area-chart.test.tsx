@@ -196,6 +196,87 @@ describe("RevenueAreaChart", () => {
 		).toEqual(["$0", "$500", "$15K"]);
 	});
 
+	// Fix list P2-4: Recharts' own spacing labelled whichever days fit, with
+	// gaps of 3 days, then 2, then 4 at the end. The 30-day axis draws exactly
+	// its own ticks: every seventh day counted back from today, the series'
+	// newest day (get_dashboard_data_v2 returns v_today - 29 to v_today).
+	describe("the 30-day axis (P2-4)", () => {
+		/** Nov 22 to Dec 21, 2026: the RPC's 30 days ending "today". */
+		const thirtyDays: TimeSeriesDataPoint[] = Array.from(
+			{ length: 30 },
+			(_, index) => {
+				const day = new Date(2026, 10, 22 + index);
+				const pad = (n: number) => String(n).padStart(2, "0");
+				return {
+					date: `${day.getFullYear()}-${pad(day.getMonth() + 1)}-${pad(day.getDate())}`,
+					value: 9600,
+				};
+			},
+		);
+
+		async function axisTicks() {
+			const axis = await screen.findByTestId("x-axis");
+			return {
+				axis,
+				labels: within(axis)
+					.queryAllByTestId("x-tick")
+					.map((tick) => tick.textContent),
+			};
+		}
+
+		it("labels every seventh day, ending today, and no other", async () => {
+			render(
+				<RevenueAreaChart
+					monthlyRevenue={thirtyDays}
+					monthlyRevenue6mo={monthly6mo}
+				/>,
+			);
+			const { axis, labels } = await axisTicks();
+			expect(labels).toEqual(["Nov 23", "Nov 30", "Dec 7", "Dec 14", "Dec 21"]);
+			const ticks: string[] = JSON.parse(
+				axis.getAttribute("data-ticks") ?? "[]",
+			);
+			expect(ticks.at(-1)).toBe(thirtyDays.at(-1)?.date);
+			const gaps = ticks
+				.map((tick) => thirtyDays.findIndex((point) => point.date === tick))
+				.map((at, index, all) => at - (all[index - 1] ?? at))
+				.slice(1);
+			expect(gaps).toEqual([7, 7, 7, 7]);
+			// Recharts draws exactly these: it neither drops nor adds a label.
+			expect(axis).toHaveAttribute("data-interval", "0");
+		});
+
+		it("keeps the same five on the Dashboard's wide plot", async () => {
+			setRechartsProbe({ plotArea: { x: 60, y: 10, width: 700, height: 250 } });
+			render(
+				<RevenueAreaChart
+					monthlyRevenue={thirtyDays}
+					monthlyRevenue6mo={monthly6mo}
+				/>,
+			);
+			expect((await axisTicks()).labels).toEqual([
+				"Nov 23",
+				"Nov 30",
+				"Dec 7",
+				"Dec 14",
+				"Dec 21",
+			]);
+		});
+
+		// A week is 41px of a 170px plot, under a label (39.6px) and its gap
+		// (4.8px): every fourteenth day, still even, still ending today.
+		it("labels every fourteenth day where a label a week would collide", async () => {
+			setRechartsProbe({ plotArea: { x: 60, y: 10, width: 170, height: 250 } });
+			render(
+				<RevenueAreaChart
+					monthlyRevenue={thirtyDays}
+					monthlyRevenue6mo={monthly6mo}
+				/>,
+			);
+			expect((await axisTicks()).labels).toEqual(["Nov 23", "Dec 7", "Dec 21"]);
+		});
+	});
+
 	it("renders empty-state in 6mo window when 30d has data but 6mo is empty (D-08 edge)", async () => {
 		const user = userEvent.setup();
 		render(

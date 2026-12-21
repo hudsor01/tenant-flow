@@ -28,6 +28,8 @@ export function TopPropertiesTable({
 		meta: {
 			label: "Rent Received",
 			variant: "number",
+			placeholder: "Rent",
+			align: "right",
 		},
 		enableColumnFilter: true,
 		cell: ({ row }) => (
@@ -55,6 +57,8 @@ export function TopPropertiesTable({
 			meta: {
 				label: "Occupancy Rate",
 				variant: "number",
+				placeholder: "Occupancy",
+				align: "right",
 			},
 			enableColumnFilter: true,
 			cell: ({ row }) => (
@@ -66,6 +70,7 @@ export function TopPropertiesTable({
 		{
 			id: "units",
 			header: "Units",
+			meta: { align: "right" },
 			cell: ({ row }) => (
 				<div className="text-right">
 					{formatNumber(row.original.occupiedUnits)}/
@@ -79,12 +84,9 @@ export function TopPropertiesTable({
 	const { table } = useClientDataTable({
 		data: properties,
 		columns,
-		initialState: {
-			pagination: {
-				pageIndex: 0,
-				pageSize: 6,
-			},
-		},
+		// No page size of its own (fix list P2-8): the hook's default, 10, is one
+		// of the "Rows per page" options, where this table's 6 was not and left
+		// the select blank.
 		// UIX-01: this route also renders ActiveUnitsTable — namespace the nuqs URL
 		// keys so the two client tables don't share (and clobber) page/sort/filter
 		// state.

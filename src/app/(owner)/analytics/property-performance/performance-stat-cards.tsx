@@ -11,7 +11,7 @@ import {
 	StatValue,
 } from "#components/ui/stat";
 import { formatDateWindow } from "#lib/formatters/date";
-import { formatNumber } from "#lib/utils/currency";
+import { formatNumber, toWholeDollars } from "#lib/utils/currency";
 import type { PropertyPerformanceSummary } from "#types/analytics";
 
 interface PerformanceStatCardsProps {
@@ -27,10 +27,11 @@ export function PerformanceStatCards({ metrics }: PerformanceStatCardsProps) {
 	// one-line "Rent received" from 1056 to 1200px, where a release at lg put
 	// the figures 20px apart (fix round 4, K1). Four columns fit the longest
 	// label from 54.1rem. The columns step on the row's width too (Part 8c):
-	// one until two tiles hold its longest figure, $1,234,567.00 (rent received
-	// comes from ledger receipts, so it shows cents: QA 2026-11-28 D-01 / D13),
-	// four from where four do. Measured in Chrome with the compiled tiles, that
-	// figure needs a 33rem row in two columns and a 67rem row in four.
+	// one until two tiles hold $1,234,567.00, four from where four do. Measured
+	// in Chrome with the compiled tiles, that figure needs a 33rem row in two
+	// columns and a 67rem row in four. Rent received now shows whole dollars,
+	// the one policy for cards (fix list P2-9), so the steps measured for the
+	// longer figure with cents still hold it.
 	return (
 		<div className="@container/performance-stats mb-8">
 			<div className="grid grid-cols-1 @min-[33rem]/performance-stats:grid-cols-2 @min-[67rem]/performance-stats:grid-cols-4 gap-4">
@@ -46,7 +47,7 @@ export function PerformanceStatCards({ metrics }: PerformanceStatCardsProps) {
 							Total properties
 						</StatLabel>
 						<StatValue className="flex items-baseline">
-							<NumberTicker value={metrics.totalProperties} duration={1500} />
+							<NumberTicker value={metrics.totalProperties} />
 						</StatValue>
 						<StatIndicator variant="icon" color="primary">
 							<Building2 />
@@ -69,7 +70,6 @@ export function PerformanceStatCards({ metrics }: PerformanceStatCardsProps) {
 						<StatValue className="flex items-baseline gap-0.5 text-success-text">
 							<NumberTicker
 								value={metrics.averageOccupancy}
-								duration={1500}
 								decimalPlaces={1}
 							/>
 							<span className="text-lg">%</span>
@@ -116,9 +116,7 @@ export function PerformanceStatCards({ metrics }: PerformanceStatCardsProps) {
 						) : (
 							<StatValue className="flex items-baseline gap-0.5">
 								<NumberTicker
-									value={metrics.rentReceived}
-									duration={1500}
-									decimalPlaces={2}
+									value={toWholeDollars(metrics.rentReceived)}
 									currency
 									symbolClassName="text-lg mr-0.5"
 								/>
