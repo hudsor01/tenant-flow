@@ -6,7 +6,8 @@ import {
 } from "#components/ui/card";
 import { Skeleton } from "#components/ui/skeleton";
 import { cn } from "#lib/utils";
-import { formatCurrency } from "#lib/utils/currency";
+import { formatWholeDollars } from "#lib/utils/currency";
+import { costTextClass } from "#lib/utils/money-tone";
 import type { OwnerPaymentSummaryResponse } from "#types/api-contracts";
 
 interface OwnerPaymentSummaryProps {
@@ -37,12 +38,13 @@ export function OwnerPaymentSummary({
 	const figures = [
 		{
 			label: "Late fees charged",
-			value: summary && formatCurrency(summary.lateFeeTotal),
-			className: "text-destructive-text",
+			value: summary && formatWholeDollars(summary.lateFeeTotal),
+			// Red only when late fees were charged: $0 is neutral (P2-5).
+			className: summary && costTextClass(summary.lateFeeTotal),
 		},
 		{
 			label: "Unpaid balance",
-			value: summary && formatCurrency(summary.unpaidTotal),
+			value: summary && formatWholeDollars(summary.unpaidTotal),
 		},
 		{
 			label: "Unpaid charges",
@@ -56,7 +58,7 @@ export function OwnerPaymentSummary({
 
 	// The columns step on the row's own width, never the viewport's (66.2-39
 	// fix round 4, Part 8c): one until two cards hold the longest label on one
-	// line and $1,234,567.00, four from where four do. Four at lg with the rail
+	// line and $1,234,567, four from where four do. Four at lg with the rail
 	// expanded wrapped the longest label of the time beside one-line labels and
 	// put its figure 20px below theirs (1024-1088px).
 	return (

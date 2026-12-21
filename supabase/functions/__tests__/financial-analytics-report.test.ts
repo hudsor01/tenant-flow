@@ -281,7 +281,7 @@ function oneDecimal(value: number): number {
 		dispatchEvent: vi.fn(),
 	}));
 	const { container, unmount } = render(
-		createElement(NumberTicker, { value, decimalPlaces: 1, duration: 1500 }),
+		createElement(NumberTicker, { value, decimalPlaces: 1 }),
 	);
 	const text = container.textContent ?? "";
 	unmount();

@@ -5,7 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { Checkbox } from "#components/ui/checkbox";
 import { cn } from "#lib/utils";
-import { formatCompactCurrency } from "#lib/utils/currency";
+import { formatWholeDollars } from "#lib/utils/currency";
 import type { PropertyItem } from "./types";
 
 export interface PropertyCardProps {
@@ -122,7 +122,7 @@ export function PropertyCard({
 						<div className="flex items-center justify-center gap-1">
 							<Banknote className="w-3.5 h-3.5 text-success-text" />
 							<span className="font-semibold text-foreground">
-								{formatCompactCurrency(property.monthlyRevenue)}
+								{formatWholeDollars(property.monthlyRevenue)}
 							</span>
 						</div>
 					</div>

@@ -23,6 +23,7 @@ import {
 } from "#lib/constants/status-types";
 import { cn } from "#lib/utils";
 import { formatCurrency } from "#lib/utils/currency";
+import { OCCUPANCY_FILL_CLASS, occupancyTone } from "#lib/utils/occupancy-tone";
 import type { ColumnId } from "./property-table-types";
 import { PROPERTY_COLUMN_CLASS } from "./property-table-types";
 import type { PropertyItem } from "./types";
@@ -143,12 +144,7 @@ export function PropertyTableRow({
 							<div
 								className={cn(
 									"h-full rounded-full",
-									property.totalUnits > 0 &&
-										property.occupiedUnits >= property.totalUnits
-										? "bg-success-text"
-										: property.occupancyRate >= 80
-											? "bg-info-text"
-											: "bg-warning-text",
+									OCCUPANCY_FILL_CLASS[occupancyTone(property.occupancyRate)],
 								)}
 								style={{ width: `${property.occupancyRate}%` }}
 							/>

@@ -2288,14 +2288,14 @@ test.describe("CP-4 follow-up: dashboard layout at every rail state", () => {
  * icon shrank inside the padding. An owner's figure can be far longer than
  * owner A's, so owner A's properties read is answered in the browser with
  * units that make every tile's figure long: 1234 properties, 1234 occupied
- * units (100%) and $1,234,567.00 of occupied rent. Each tile's figure must sit
+ * units (100%) and $1,234,567 of occupied rent. Each tile's figure must sit
  * on one line inside its content box and each icon keep its declared size.
  * jsdom lays nothing out, so a class-presence test passes either way: only the
  * browser's boxes can tell.
  */
 
 /** The figure Occupied Rent must read once the long properties read lands. */
-const LONG_OCCUPIED_RENT = "$1,234,567.00";
+const LONG_OCCUPIED_RENT = "$1,234,567";
 const LONG_COUNT = 1234;
 
 /** A read's answer: status, headers and body, ready for `route.fulfill`. */
@@ -2308,7 +2308,7 @@ interface ReadAnswer {
 /**
  * Answers owner A's properties-with-units read in the browser (a GET, never a
  * write): production's own rows, each property's units replaced so the four
- * tiles read 1234 properties, 100% occupancy and $1,234,567.00 of occupied
+ * tiles read 1234 properties, 100% occupancy and $1,234,567 of occupied
  * rent. Production is read once; every later read gets the same answer, so a
  * refetch still in flight when the test moves to the next cell holds no
  * production response a navigation can dispose of. The counter is live.

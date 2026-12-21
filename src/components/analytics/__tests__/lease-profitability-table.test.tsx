@@ -63,6 +63,39 @@ afterEach(() => {
 });
 
 describe("LeaseProfitabilityTable", () => {
+	// Fix list P2-8.
+	it("shows 10 rows per page unless told otherwise, the select reading 10", async () => {
+		await act(async () => {
+			render(<LeaseProfitabilityTable profitability={makeLeases(12)} />, {
+				wrapper: Wrapper,
+			});
+		});
+		expect(visibleDataRowCount()).toBe(10);
+		expect(
+			screen.getByRole("combobox", { name: "Rows per page" }).textContent,
+		).toBe("10");
+	});
+
+	it("sets each figure column's header over its right-aligned cells", async () => {
+		await act(async () => {
+			render(<LeaseProfitabilityTable profitability={makeLeases(1)} />, {
+				wrapper: Wrapper,
+			});
+		});
+		for (const name of ["Rent Received", "Expenses", "Net"]) {
+			expect(screen.getByRole("columnheader", { name })).toHaveClass(
+				"text-right",
+			);
+		}
+		for (const name of ["Lease", "Tenant"]) {
+			expect(screen.getByRole("columnheader", { name })).not.toHaveClass(
+				"text-right",
+			);
+		}
+		// The figure columns have no filter box here, so no placeholder to cut.
+		expect(screen.queryByRole("spinbutton")).toBeNull();
+	});
+
 	it("paginates to pageSize (6) on page 1 instead of rendering all rows, and nextPage advances the window", async () => {
 		await act(async () => {
 			render(

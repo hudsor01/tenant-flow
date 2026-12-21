@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { describe, expect, it } from "vitest";
 import {
 	formatCents,
@@ -9,10 +10,12 @@ import {
 	formatPercentage,
 	formatPercentageChange,
 	formatPrice,
+	formatWholeDollars,
 	getCollectionRateStatus,
 	getDashboardCurrency,
 	getDashboardPercentage,
 	getIntervalSuffix,
+	toWholeDollars,
 } from "../currency";
 
 describe("formatCurrency", () => {
@@ -105,6 +108,50 @@ describe("getIntervalSuffix", () => {
 	});
 	it("returns /yr for year", () => {
 		expect(getIntervalSuffix("year")).toBe("/yr");
+	});
+});
+
+// Fix list P2-9: one policy. Cards and tiles show whole dollars, ledgers and
+// statements keep cents (formatCurrency), only a chart axis is compact.
+describe("formatWholeDollars", () => {
+	it.each([
+		[100200, "$100,200"],
+		[3400.5, "$3,401"],
+		[1185.49, "$1,185"],
+		[0, "$0"],
+		[-250, "-$250"],
+		// A rounded-away loss is not a loss.
+		[-0.4, "$0"],
+	])("formats %s as %s", (amount, text) => {
+		expect(formatWholeDollars(amount)).toBe(text);
+	});
+
+	it("agrees with toWholeDollars, the number a card's count-up is given", () => {
+		expect(toWholeDollars(8734.5)).toBe(8735);
+		expect(Object.is(toWholeDollars(-0.4), 0)).toBe(true);
+	});
+
+	it("leaves the ledger format its cents", () => {
+		expect(formatCurrency(3400.5)).toBe("$3,400.50");
+	});
+});
+
+describe("the compact format is a chart axis's alone (fix list P2-9)", () => {
+	it("is called from the shared axis tick and nowhere else", () => {
+		const callers = execFileSync(
+			"git",
+			["grep", "-l", "--untracked", "formatCompactCurrency(", "--", "src"],
+			{ encoding: "utf8" },
+		)
+			.split("\n")
+			.filter(
+				(path) =>
+					path !== "" &&
+					!/\.test\.tsx?$/.test(path) &&
+					path !== "src/lib/utils/currency.ts",
+			);
+		// "$1.9K" stood on a property card beside "$100,200".
+		expect(callers).toEqual(["src/components/shared/chart-series.tsx"]);
 	});
 });
 

@@ -96,7 +96,9 @@ describe("the Rent received tile", () => {
 	it("shows the total and the days it covers", () => {
 		render(createElement(PerformanceStatCards, { metrics: summary({}) }));
 		expect(screen.getByText("Rent received")).toBeInTheDocument();
-		expect(screen.getByText("$2670.75")).toBeInTheDocument();
+		// The tile is given whole dollars, the policy for cards (fix list
+		// P2-9); the mocked ticker prints what it is given.
+		expect(screen.getByText("$2671.00")).toBeInTheDocument();
 		expect(screen.getByText("Oct 3 to Nov 2, 2026")).toBeInTheDocument();
 		expect(screen.queryByText("Monthly revenue")).not.toBeInTheDocument();
 	});
@@ -128,6 +130,45 @@ describe("the Rent received tile", () => {
 });
 
 describe("the Top properties table", () => {
+	// Fix list P2-8.
+	it("shows 10 rows per page, with the select reading 10", () => {
+		render(
+			createElement(TopPropertiesTable, {
+				properties: Array.from({ length: 12 }, (_, index) =>
+					entry({ property_id: `p${index}`, propertyName: `House ${index}` }),
+				),
+			}),
+		);
+		expect(screen.getAllByRole("row")).toHaveLength(11);
+		expect(
+			screen.getByRole("combobox", { name: "Rows per page" }).textContent,
+		).toBe("10");
+	});
+
+	it("sets each figure column's header over its right-aligned cells", () => {
+		render(createElement(TopPropertiesTable, { properties: [entry({})] }));
+		for (const name of [/Occupancy/, /Units/, /Rent received/]) {
+			expect(screen.getByRole("columnheader", { name })).toHaveClass(
+				"text-right",
+			);
+		}
+		expect(
+			screen.getByRole("columnheader", { name: /Property/ }),
+		).not.toHaveClass("text-right");
+	});
+
+	it("gives the 7.5rem number filters placeholders short enough to show whole", () => {
+		render(createElement(TopPropertiesTable, { properties: [entry({})] }));
+		// Named in full for assistive tech; "Occupancy R" and "Rent Receive"
+		// were what the boxes showed.
+		expect(
+			screen.getByRole("spinbutton", { name: "Occupancy Rate" }),
+		).toHaveAttribute("placeholder", "Occupancy");
+		expect(
+			screen.getByRole("spinbutton", { name: "Rent Received" }),
+		).toHaveAttribute("placeholder", "Rent");
+	});
+
 	it("has a Rent received column", () => {
 		render(createElement(TopPropertiesTable, { properties: [entry({})] }));
 		expect(

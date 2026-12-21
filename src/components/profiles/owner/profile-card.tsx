@@ -134,7 +134,6 @@ export function ProfileCard({
 								<StatValue className="flex items-center justify-center text-primary-text">
 									<NumberTicker
 										value={profile.owner_profile.properties_count}
-										duration={1000}
 									/>
 								</StatValue>
 								<StatDescription className="text-center">
@@ -145,10 +144,7 @@ export function ProfileCard({
 						<BlurFade delay={0.25}>
 							<Stat className="text-center">
 								<StatValue className="flex items-center justify-center text-primary-text">
-									<NumberTicker
-										value={profile.owner_profile.units_count}
-										duration={1200}
-									/>
+									<NumberTicker value={profile.owner_profile.units_count} />
 								</StatValue>
 								<StatDescription className="text-center">Units</StatDescription>
 							</Stat>

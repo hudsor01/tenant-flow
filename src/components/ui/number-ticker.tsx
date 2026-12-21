@@ -17,6 +17,14 @@
  * `startAtFinal` renders `value` instead. A ticker that hydrates in view keeps
  * it, unanimated, so nothing flashes; one that hydrates out of view drops to
  * `startValue` while still off-screen and counts up when it scrolls in.
+ *
+ * MOTION (fix list P2-11). Every ticker counts for the same 400ms
+ * (`COUNT_UP_MS`); there is no per-caller length. A capture taken mid-count
+ * shows a figure the owner never has ("74.9%", "$8,341" on the way to the
+ * real ones), and the 1 to 2 second counts the cards used to ask for left a
+ * long window for one. Under `prefers-reduced-motion: reduce` the ticker
+ * renders `value` on its first commit and schedules no frame: the preference
+ * is read during render (useReducedMotion), so no "0" is painted first.
  */
 
 import {
@@ -36,7 +44,6 @@ interface NumberTickerProps extends ComponentPropsWithoutRef<"span"> {
 	direction?: "up" | "down";
 	delay?: number;
 	decimalPlaces?: number;
-	duration?: number;
 	/** Format as US dollars, sign before the symbol, as `formatCurrency` does. */
 	currency?: boolean;
 	/** Classes for the currency symbol's span; only used with `currency`. */
@@ -44,6 +51,9 @@ interface NumberTickerProps extends ComponentPropsWithoutRef<"span"> {
 	/** Render `value` on the server; see SERVER HTML above. */
 	startAtFinal?: boolean;
 }
+
+/** The count-up's length in ms, the same for every ticker; see MOTION above. */
+const COUNT_UP_MS = 400;
 
 /** Each frame's text, split so the currency symbol can carry its own classes. */
 function formatTickerParts(
@@ -65,7 +75,6 @@ export function NumberTicker({
 	delay = 0,
 	className,
 	decimalPlaces = 0,
-	duration = 2000,
 	currency = false,
 	symbolClassName,
 	startAtFinal = false,
@@ -104,11 +113,9 @@ export function NumberTicker({
 	);
 
 	useEffect(() => {
-		if (reducedMotion) {
-			setDisplayValue(to);
-			return;
-		}
-		// A still ticker shows `to` directly (`shown` below), so it writes nothing.
+		// A still ticker, and every ticker under reduced motion, shows `to`
+		// directly (`shown` below), so it writes nothing.
+		if (reducedMotion) return;
 		if (!animates) return;
 		if (!hasIntersected) return;
 
@@ -124,7 +131,7 @@ export function NumberTicker({
 			if (cancelled) return;
 			if (startTime === undefined) startTime = timestamp;
 			const elapsed = timestamp - startTime;
-			const progress = Math.min(elapsed / duration, 1);
+			const progress = Math.min(elapsed / COUNT_UP_MS, 1);
 			const eased = progress * (2 - progress);
 			setDisplayValue(from + change * eased);
 			if (progress < 1) {
@@ -150,9 +157,9 @@ export function NumberTicker({
 			if (rafId) cancelAnimationFrame(rafId);
 			if (timeoutId) clearTimeout(timeoutId);
 		};
-	}, [reducedMotion, animates, hasIntersected, from, to, delay, duration]);
+	}, [reducedMotion, animates, hasIntersected, from, to, delay]);
 
-	const shown = animates ? displayValue : to;
+	const shown = animates && !reducedMotion ? displayValue : to;
 	const parts = formatTickerParts(shown, decimalPlaces, currency);
 	const symbolAt = parts.findIndex((part) => part.type === "currency");
 	const text = (list: Intl.NumberFormatPart[]) =>

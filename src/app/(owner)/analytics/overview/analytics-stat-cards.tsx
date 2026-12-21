@@ -83,11 +83,7 @@ export function AnalyticsStatCards({
 							Occupancy Rate
 						</StatLabel>
 						<StatValue className="flex items-baseline gap-0.5">
-							<NumberTicker
-								value={occupancyRate}
-								duration={1500}
-								decimalPlaces={1}
-							/>
+							<NumberTicker value={occupancyRate} decimalPlaces={1} />
 							<span className="text-lg">%</span>
 						</StatValue>
 						<StatIndicator variant="icon" color="primary">
@@ -107,7 +103,7 @@ export function AnalyticsStatCards({
 							Occupied Units
 						</StatLabel>
 						<StatValue className="flex items-baseline">
-							<NumberTicker value={occupiedUnits} duration={1500} />
+							<NumberTicker value={occupiedUnits} />
 						</StatValue>
 						<StatIndicator variant="icon" color="success">
 							<Users />
@@ -129,7 +125,6 @@ export function AnalyticsStatCards({
 						<StatValue className="flex items-baseline gap-0.5 text-success-text">
 							<NumberTicker
 								value={monthlyRevenue}
-								duration={1500}
 								currency
 								symbolClassName="text-lg mr-0.5"
 							/>
@@ -164,7 +159,7 @@ export function AnalyticsStatCards({
 							Open Maintenance
 						</StatLabel>
 						<StatValue className="flex items-baseline text-warning-text">
-							<NumberTicker value={openMaintenance} duration={1000} />
+							<NumberTicker value={openMaintenance} />
 						</StatValue>
 						<StatIndicator variant="icon" color="warning">
 							<Wrench />

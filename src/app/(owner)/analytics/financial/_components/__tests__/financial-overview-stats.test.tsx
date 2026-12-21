@@ -172,9 +172,42 @@ describe("FinancialOverviewStats", () => {
 			);
 			return stat?.querySelector("[data-slot=stat-value]")?.textContent;
 		};
-		// Scheduled Net carries expenses' cents (QA 2026-11-28 D-01 / D13).
-		await waitFor(() => expect(value("Scheduled Net")).toBe("-$250.00"));
+		// Whole dollars on every tile, the policy for cards (fix list P2-9).
+		await waitFor(() => expect(value("Scheduled Net")).toBe("-$250"));
 		expect(container.textContent).not.toContain("$-");
+		vi.unstubAllGlobals();
+	});
+
+	it("shows every money tile in whole dollars (fix list P2-9)", async () => {
+		// "$100,200" stood beside "$100,200.00". Reduced motion, as above.
+		vi.stubGlobal("matchMedia", (query: string) => ({
+			matches: query.includes("prefers-reduced-motion"),
+			media: query,
+			onchange: null,
+			addEventListener: vi.fn(),
+			removeEventListener: vi.fn(),
+			addListener: vi.fn(),
+			removeListener: vi.fn(),
+			dispatchEvent: vi.fn(),
+		}));
+		const { container } = render(
+			<FinancialOverviewStats
+				metrics={{
+					...metrics,
+					totalRevenue: 100200,
+					totalCollected: 8734.5,
+					netIncome: -0.4,
+				}}
+			/>,
+			{ wrapper: TooltipProvider },
+		);
+		const values = () =>
+			Array.from(
+				container.querySelectorAll("[data-slot=stat-value]"),
+				(node) => node.textContent,
+			).slice(0, 3);
+		// A loss that rounds away is "$0", never "-$0".
+		await waitFor(() => expect(values()).toEqual(["$100,200", "$8,735", "$0"]));
 		vi.unstubAllGlobals();
 	});
 });

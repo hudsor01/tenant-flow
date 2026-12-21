@@ -39,6 +39,7 @@ import {
 	TooltipContent,
 	TooltipTrigger,
 } from "#components/ui/tooltip";
+import { toWholeDollars } from "#lib/utils/currency";
 import type { FinancialMetricSummary } from "#types/analytics";
 
 interface FinancialOverviewStatsProps {
@@ -67,12 +68,12 @@ export function FinancialOverviewStats({
 	metrics,
 }: FinancialOverviewStatsProps) {
 	// The columns step on the row's own width, never the viewport's (66.2-39
-	// fix round 4, Part 8c): one until two tiles hold -$1,234,567.00, its
-	// longest figure (Collected and Scheduled Net show cents, QA 2026-11-28
-	// D-01 / D13), four from where four do. Measured in Chrome with the
-	// compiled tiles, that figure needs a 34.75rem row in two columns and a
-	// 70.5rem row in four. Scheduled is a year of whole-dollar lease rent, so
-	// it keeps whole dollars.
+	// fix round 4, Part 8c): one until two tiles hold -$1,234,567.00, four
+	// from where four do. Measured in Chrome with the compiled tiles, that
+	// figure needs a 34.75rem row in two columns and a 70.5rem row in four.
+	// Every tile now shows whole dollars, the one policy for cards (fix list
+	// P2-9: "$100,200" stood beside "$100,200.00"), so the steps measured for
+	// the longer figure with cents still hold each one.
 	return (
 		<div className="@container/financial-stats mb-8">
 			<div className="grid grid-cols-1 @min-[35rem]/financial-stats:grid-cols-2 @min-[70.5rem]/financial-stats:grid-cols-4 gap-4">
@@ -91,7 +92,6 @@ export function FinancialOverviewStats({
 						<StatValue className="flex items-baseline gap-0.5 text-success-text">
 							<NumberTicker
 								value={metrics.totalRevenue}
-								duration={1500}
 								currency
 								symbolClassName="text-lg mr-0.5"
 							/>
@@ -111,9 +111,7 @@ export function FinancialOverviewStats({
 						/>
 						<StatValue className="flex items-baseline gap-0.5">
 							<NumberTicker
-								value={metrics.totalCollected}
-								duration={1500}
-								decimalPlaces={2}
+								value={toWholeDollars(metrics.totalCollected)}
 								currency
 								symbolClassName="text-lg mr-0.5"
 							/>
@@ -135,9 +133,7 @@ export function FinancialOverviewStats({
 						/>
 						<StatValue className="flex items-baseline gap-0.5">
 							<NumberTicker
-								value={metrics.netIncome}
-								duration={1500}
-								decimalPlaces={2}
+								value={toWholeDollars(metrics.netIncome)}
 								currency
 								symbolClassName="text-lg mr-0.5"
 							/>
@@ -162,7 +158,6 @@ export function FinancialOverviewStats({
 						<StatValue className="flex items-baseline gap-0.5">
 							<NumberTicker
 								value={metrics.profitMargin ?? 0}
-								duration={1500}
 								decimalPlaces={1}
 							/>
 							<span className="text-lg">%</span>

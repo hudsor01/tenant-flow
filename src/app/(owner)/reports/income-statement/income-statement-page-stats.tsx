@@ -8,7 +8,9 @@ import {
 	StatLabel,
 	StatValue,
 } from "#components/ui/stat";
+import { cn } from "#lib/utils";
 import { formatCurrency } from "#lib/utils/currency";
+import { costIndicatorColor, costTextClass } from "#lib/utils/money-tone";
 
 interface IncomeStatementPageStatsProps {
 	totalRevenue: number;
@@ -54,10 +56,18 @@ export function IncomeStatementPageStats({
 				<BlurFade delay={0.2}>
 					<Stat className="@container/stat relative overflow-hidden">
 						<StatLabel>Total Expenses</StatLabel>
-						<StatValue className="flex items-baseline text-2xl leading-none @min-[16rem]/stat:text-stat text-destructive-text">
+						<StatValue
+							className={cn(
+								"flex items-baseline text-2xl leading-none @min-[16rem]/stat:text-stat",
+								costTextClass(totalExpenses),
+							)}
+						>
 							{formatCurrency(totalExpenses)}
 						</StatValue>
-						<StatIndicator variant="icon" color="destructive">
+						<StatIndicator
+							variant="icon"
+							color={costIndicatorColor(totalExpenses)}
+						>
 							<TrendingDown />
 						</StatIndicator>
 						<StatDescription>operating costs</StatDescription>

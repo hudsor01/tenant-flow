@@ -3,6 +3,7 @@
 import { Building2 } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts";
 import {
+	axisLabelEllipsis,
 	ChartHatch,
 	chartBarKey,
 	moneyAxisTick,
@@ -92,6 +93,12 @@ export function PropertyOccupancyChart({ data }: PropertyOccupancyChartProps) {
 					<ChartHatch id={hatchId} color="var(--color-rentReceived)" />
 				</defs>
 				<CartesianGrid strokeDasharray="3 3" vertical={false} />
+				{/* A long property name ran out of the axis into the legend under it
+				    (fix list P2-7): the tick keeps the name's start and an ellipsis,
+				    the tooltip names the property in full (its label is the data's
+				    value, not the tick's text), and the legend sits above the plot,
+				    clear of the rotated names (recharts hands its content the
+				    legend's verticalAlign, which pads it from the plot below). */}
 				<XAxis
 					dataKey="property"
 					tickLine={false}
@@ -100,6 +107,7 @@ export function PropertyOccupancyChart({ data }: PropertyOccupancyChartProps) {
 					angle={-30}
 					textAnchor="end"
 					height={80}
+					tickFormatter={axisLabelEllipsis}
 				/>
 				<YAxis yAxisId="occupancy" tickLine={false} axisLine={false} unit="%" />
 				{rentReceivedAvailable && (
@@ -114,7 +122,7 @@ export function PropertyOccupancyChart({ data }: PropertyOccupancyChartProps) {
 				<ChartTooltip
 					content={<ChartTooltipContent formatter={occupancyAndRentTooltip} />}
 				/>
-				<ChartLegend content={<ChartLegendContent />} />
+				<ChartLegend verticalAlign="top" content={<ChartLegendContent />} />
 				<Bar
 					yAxisId="occupancy"
 					dataKey="occupancy"

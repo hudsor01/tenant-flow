@@ -29,9 +29,11 @@ const selectableColumns: ColumnDef<Row>[] = [{ id: "select" }, ...columns];
 function PaginationHarness({
 	showSelectedCount,
 	selectable = true,
+	pageSize,
 }: {
 	showSelectedCount?: boolean;
 	selectable?: boolean;
+	pageSize?: number;
 }) {
 	const table = useReactTable({
 		data: [{ id: "a" }, { id: "b" }, { id: "c" }],
@@ -39,6 +41,9 @@ function PaginationHarness({
 		getRowId: (row) => row.id,
 		getCoreRowModel: getCoreRowModel(),
 		getPaginationRowModel: getPaginationRowModel(),
+		...(pageSize === undefined
+			? {}
+			: { initialState: { pagination: { pageIndex: 0, pageSize } } }),
 	});
 	return (
 		<DataTablePagination
@@ -49,6 +54,25 @@ function PaginationHarness({
 }
 
 describe("DataTablePagination", () => {
+	// Fix list P2-8: a table paged by 6 or 8, sizes the option list lacked,
+	// matched no item and the "Rows per page" select rendered blank.
+	it.each([
+		["the default", undefined, "10"],
+		["a size outside the option list", 6, "6"],
+	])(
+		"shows the page size on the Rows per page select for %s",
+		(_what, pageSize, shown) => {
+			render(
+				<PaginationHarness
+					selectable={false}
+					{...(pageSize === undefined ? {} : { pageSize })}
+				/>,
+			);
+			const trigger = screen.getByRole("combobox", { name: "Rows per page" });
+			expect(trigger.textContent).toBe(shown);
+		},
+	);
+
 	it("renders the selection summary by default on a table with a select column", () => {
 		render(<PaginationHarness />);
 		expect(screen.getByText(/row\(s\) selected/i)).toBeInTheDocument();

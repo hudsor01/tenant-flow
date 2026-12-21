@@ -25,20 +25,36 @@ describe("NumberTicker", () => {
 	});
 
 	it("renders the start value on mount before animation completes", () => {
-		render(<NumberTicker value={5} duration={2000} />);
+		render(<NumberTicker value={5} />);
 		expect(screen.getByText("0")).toBeInTheDocument();
 	});
 
 	it("animates to the target value after duration elapses (CRIT-02 regression)", async () => {
-		render(<NumberTicker value={5} duration={2000} />);
+		render(<NumberTicker value={5} />);
 		await act(async () => {
 			await vi.advanceTimersByTimeAsync(2100);
 		});
 		expect(screen.getByText("5")).toBeInTheDocument();
 	});
 
+	// Fix list P2-11: a capture taken mid-count showed "74.9%" and "$8,341".
+	// Every ticker counts for the same 400 ms, where the cards asked for 1 to 2
+	// seconds; no caller sets a length (the prop is gone, so tsc refuses one).
+	it("is still counting at 300 ms and has finished by 450 ms (P2-11)", async () => {
+		render(<NumberTicker value={1000} />);
+		await act(async () => {
+			await vi.advanceTimersByTimeAsync(300);
+		});
+		expect(screen.queryByText("1,000")).not.toBeInTheDocument();
+		expect(screen.queryByText("0")).not.toBeInTheDocument();
+		await act(async () => {
+			await vi.advanceTimersByTimeAsync(150);
+		});
+		expect(screen.getByText("1,000")).toBeInTheDocument();
+	});
+
 	it("honors delay before starting the tween (mirrors stats-showcase usage)", async () => {
-		render(<NumberTicker value={500} delay={0.3} duration={2000} />);
+		render(<NumberTicker value={500} delay={0.3} />);
 		await act(async () => {
 			await vi.advanceTimersByTimeAsync(150);
 		});
@@ -77,9 +93,10 @@ describe("NumberTicker", () => {
 
 	it("cancels the rAF chain on unmount (no setState-after-unmount warning)", async () => {
 		const consoleError = expectConsole("error");
-		const { unmount } = render(<NumberTicker value={5} duration={2000} />);
+		const { unmount } = render(<NumberTicker value={5} />);
+		// Mid-count: the count is 400 ms long.
 		await act(async () => {
-			await vi.advanceTimersByTimeAsync(500);
+			await vi.advanceTimersByTimeAsync(100);
 		});
 		unmount();
 		await vi.advanceTimersByTimeAsync(2000);
@@ -106,7 +123,7 @@ describe("NumberTicker", () => {
 		}));
 
 		const rafSpy = vi.spyOn(globalThis, "requestAnimationFrame");
-		render(<NumberTicker value={42} duration={2000} />);
+		render(<NumberTicker value={42} />);
 
 		// Final value rendered with no timer advance: rAF loop was skipped.
 		expect(screen.getByText("42")).toBeInTheDocument();
@@ -161,7 +178,7 @@ describe("NumberTicker", () => {
 		// Direct assignment works because the property is writable (unit-setup.ts sets writable: true)
 		window.IntersectionObserver = CapturingObserver;
 
-		render(<NumberTicker value={5} duration={2000} />);
+		render(<NumberTicker value={5} />);
 
 		// First intersection fires synchronously on observe(); advance to complete the animation
 		await act(async () => {
@@ -206,9 +223,7 @@ describe("NumberTicker", () => {
 
 	describe("currency", () => {
 		it("puts a negative amount's sign before the symbol, as formatCurrency does", async () => {
-			const { container } = render(
-				<NumberTicker value={-250} currency duration={1000} />,
-			);
+			const { container } = render(<NumberTicker value={-250} currency />);
 			await act(async () => {
 				await vi.advanceTimersByTimeAsync(1100);
 			});
@@ -217,9 +232,7 @@ describe("NumberTicker", () => {
 		});
 
 		it("never shows the sign after the symbol while it counts down", async () => {
-			const { container } = render(
-				<NumberTicker value={-1250} currency duration={1000} />,
-			);
+			const { container } = render(<NumberTicker value={-1250} currency />);
 			const frames: string[] = [];
 			for (let step = 0; step < 12; step += 1) {
 				await act(async () => {
@@ -237,12 +250,7 @@ describe("NumberTicker", () => {
 
 		it("formats cents and grouping with decimalPlaces", async () => {
 			const { container } = render(
-				<NumberTicker
-					value={1250.5}
-					currency
-					decimalPlaces={2}
-					duration={500}
-				/>,
+				<NumberTicker value={1250.5} currency decimalPlaces={2} />,
 			);
 			await act(async () => {
 				await vi.advanceTimersByTimeAsync(600);
@@ -273,9 +281,7 @@ describe("NumberTicker", () => {
 		});
 
 		it("renders a plain number without currency", async () => {
-			const { container } = render(
-				<NumberTicker value={-250} duration={500} />,
-			);
+			const { container } = render(<NumberTicker value={-250} />);
 			await act(async () => {
 				await vi.advanceTimersByTimeAsync(600);
 			});
@@ -304,7 +310,7 @@ describe("NumberTicker", () => {
 
 		it("drops to 0 out of view, then counts up to the real value", async () => {
 			place(window.innerHeight + 500);
-			render(<NumberTicker value={1234} startAtFinal duration={2000} />);
+			render(<NumberTicker value={1234} startAtFinal />);
 			expect(screen.getByText("0")).toBeInTheDocument();
 			await act(async () => {
 				await vi.advanceTimersByTimeAsync(2100);

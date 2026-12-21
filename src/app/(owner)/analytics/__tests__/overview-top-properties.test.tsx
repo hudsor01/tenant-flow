@@ -20,7 +20,7 @@ import { render, screen, within } from "@testing-library/react";
 import { createElement } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TooltipProvider } from "#components/ui/tooltip";
-import { formatCurrency } from "#lib/utils/currency";
+import { formatWholeDollars } from "#lib/utils/currency";
 import type { PropertyPerformance } from "#types/core";
 
 const { overviewDays, propertyPerformance } = vi.hoisted(() => ({
@@ -142,10 +142,43 @@ describe("Top Performing Properties", () => {
 		});
 		const card = await renderCard();
 		expect(
-			within(card).getByText(`${formatCurrency(4200)}/mo · 3/4 units occupied`),
+			within(card).getByText(
+				`${formatWholeDollars(4200)}/mo · 3/4 units occupied`,
+			),
 		).toBeInTheDocument();
 		expect(within(card).getByText("75.0%")).toBeInTheDocument();
+		// Whole dollars on a card (fix list P2-9).
+		expect(within(card).getByText(/\/mo/).textContent).toMatch(/^\$4,200\/mo/);
 	});
+
+	// Fix list P2-6: 75% and 83.3% were red badges in a "top" list.
+	it.each([
+		[4, 4, "100.0%", "text-success-text"],
+		[9, 10, "90.0%", "text-success-text"],
+		[5, 6, "83.3%", "text-warning-text"],
+		[3, 4, "75.0%", "text-warning-text"],
+		[2, 3, "66.7%", "text-destructive-text"],
+	])(
+		"colours %s of %s units occupied (%s) %s",
+		async (occupied, total, label, tone) => {
+			propertyPerformance.mockReturnValue({
+				data: [property("Maple Flats", 4200, occupied, total)],
+				isLoading: false,
+				isError: false,
+			});
+			const card = await renderCard();
+			const badge = within(card).getByText(label);
+			expect(badge).toHaveAttribute("data-slot", "badge");
+			const tones = [
+				"text-success-text",
+				"text-warning-text",
+				"text-destructive-text",
+			].filter((name) => badge.classList.contains(name));
+			expect(tones).toEqual([tone]);
+			// Never the solid red fill the badge had under 90%.
+			expect(badge).not.toHaveClass("bg-destructive");
+		},
+	);
 
 	it("says a property has no units instead of a 0.0% occupancy badge", async () => {
 		propertyPerformance.mockReturnValue({
@@ -155,7 +188,7 @@ describe("Top Performing Properties", () => {
 		});
 		const card = await renderCard();
 		expect(
-			within(card).getByText(`${formatCurrency(0)}/mo · No units`),
+			within(card).getByText(`${formatWholeDollars(0)}/mo · No units`),
 		).toBeInTheDocument();
 		expect(within(card).queryByText("0.0%")).toBeNull();
 	});
@@ -169,7 +202,7 @@ describe("Top Performing Properties", () => {
 		const card = await renderCard();
 		for (const text of [
 			"Maple Flats",
-			`${formatCurrency(4200)}/mo · 3/4 units occupied`,
+			`${formatWholeDollars(4200)}/mo · 3/4 units occupied`,
 		]) {
 			expect(within(card).getByText(text).className).toMatch(/\bmb-0\b/);
 		}

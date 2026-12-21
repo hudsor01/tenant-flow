@@ -184,20 +184,97 @@ describe("the trend chart", () => {
 	});
 
 	// recharts' default "preserveEnd" interval dropped October from 12 months
-	// (QA 2026-11-28 L-07): the axis keeps an even step instead.
-	it("labels the month axis at an even step from its start", async () => {
-		render(
+	// (QA 2026-11-28 L-07), and the chart had month formatters of its own
+	// (fix list P2-2, P2-3): its months go on the one month axis, MonthXAxis,
+	// which draws exactly its own ticks at an even step counted back from the
+	// newest month.
+	describe("its month axis is the Dashboard's (P2-2, P2-3)", () => {
+		const trend = (periods: readonly string[]) => (
 			<MaintenanceTrendChart
-				points={["2026-09", "2026-10"].map((period) => ({
+				points={periods.map((period) => ({
 					period,
 					completed: 1,
 					pending: 0,
 				}))}
-			/>,
+			/>
 		);
-		expect(await screen.findByTestId("x-axis")).toHaveAttribute(
-			"data-interval",
-			"equidistantPreserveStart",
-		);
+		const twelveFrom = (year: number, month: number) =>
+			Array.from({ length: 12 }, (_, index) => {
+				const at = new Date(Date.UTC(year, month - 1 + index, 1));
+				return at.toISOString().slice(0, 7);
+			});
+		async function labels() {
+			const axis = await screen.findByTestId("x-axis");
+			return {
+				axis,
+				drawn: [...axis.querySelectorAll("[data-testid=x-tick]")].map((tick) =>
+					[...tick.querySelectorAll("tspan")]
+						.map((line) => line.textContent)
+						.join("/"),
+				),
+			};
+		}
+		const tooltipFor = (label: string) => ({
+			tooltip: {
+				active: true,
+				label,
+				payload: [
+					{
+						dataKey: "completed",
+						name: "completed",
+						value: 1,
+						color: "var(--color-completed)",
+						payload: { period: label, completed: 1, pending: 0 },
+					},
+				],
+			},
+		});
+
+		it("labels six months MMM, every one, and never the raw month", async () => {
+			render(trend(twelveFrom(2026, 7).slice(0, 6)));
+			const { axis, drawn } = await labels();
+			expect(drawn).toEqual(["Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]);
+			expect(axis).toHaveAttribute("data-interval", "0");
+		});
+
+		it("labels every other month of twelve, the newest among them, with the year once", async () => {
+			render(trend(twelveFrom(2026, 1)));
+			expect((await labels()).drawn).toEqual([
+				"Feb",
+				"Apr",
+				"Jun",
+				"Aug",
+				"Oct",
+				"Dec",
+			]);
+		});
+
+		it("shows the year once where the months cross one", async () => {
+			render(trend(twelveFrom(2026, 3)));
+			expect((await labels()).drawn).toEqual([
+				"Apr",
+				"Jun",
+				"Aug",
+				"Oct",
+				"Dec",
+				"Feb/2027",
+			]);
+		});
+
+		it("names the tooltip's month MMM within one year", async () => {
+			setRechartsProbe(tooltipFor("2026-10"));
+			render(trend(twelveFrom(2026, 1)));
+			const tooltip = await screen.findByTestId("tooltip");
+			expect(tooltip.textContent).toContain("Oct");
+			expect(tooltip.textContent).not.toContain("2026");
+		});
+
+		it("names the tooltip's month in full across a year", async () => {
+			setRechartsProbe(tooltipFor("2026-10"));
+			render(trend(twelveFrom(2026, 3)));
+			expect((await screen.findByTestId("tooltip")).textContent).toContain(
+				"Oct 2026",
+			);
+		});
 	});
 });

@@ -83,12 +83,10 @@ const EXTRA_TILE_WAVE_DELAY = 3;
 function KpiNumberTicker({
 	value,
 	decimalPlaces = 0,
-	duration = 800,
 	currency = false,
 }: {
 	value: number;
 	decimalPlaces?: number;
-	duration?: number;
 	currency?: boolean;
 }) {
 	const reducedMotion = useReducedMotion();
@@ -97,7 +95,6 @@ function KpiNumberTicker({
 			value={value}
 			startValue={reducedMotion ? value : 0}
 			decimalPlaces={decimalPlaces}
-			duration={duration}
 			currency={currency}
 		/>
 	);
@@ -306,7 +303,6 @@ function KpiTile({ tile }: { tile: KpiTileConfig }) {
 				<KpiNumberTicker
 					value={tile.value}
 					decimalPlaces={tile.decimalPlaces}
-					duration={800}
 					currency={tile.currency ?? false}
 				/>
 				{tile.suffix ? <span aria-hidden="true">{tile.suffix}</span> : null}

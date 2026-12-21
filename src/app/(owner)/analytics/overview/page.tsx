@@ -24,7 +24,8 @@ import {
 	useDashboardStats,
 	usePropertyPerformance,
 } from "#hooks/api/use-dashboard-hooks";
-import { formatCurrency } from "#lib/utils/currency";
+import { formatWholeDollars } from "#lib/utils/currency";
+import { occupancyTone } from "#lib/utils/occupancy-tone";
 import type { PropertyPerformance } from "#types/core";
 import { AnalyticsStatCards } from "./analytics-stat-cards";
 
@@ -208,7 +209,7 @@ export default function AnalyticsPage() {
 														{property.property}
 													</p>
 													<p className="mb-0 text-sm text-muted-foreground">
-														{formatCurrency(property.monthlyRevenue)}/mo ·{" "}
+														{formatWholeDollars(property.monthlyRevenue)}/mo ·{" "}
 														{property.totalUnits > 0
 															? `${property.occupiedUnits}/${property.totalUnits} ${pluralNoun(property.totalUnits, "unit")} occupied`
 															: "No units"}
@@ -217,11 +218,7 @@ export default function AnalyticsPage() {
 											</div>
 											{property.totalUnits > 0 && (
 												<Badge
-													variant={
-														property.occupancyRate >= 90
-															? "default"
-															: "destructive"
-													}
+													variant={occupancyTone(property.occupancyRate)}
 													className="shrink-0 text-xs"
 												>
 													{property.occupancyRate.toFixed(1)}%

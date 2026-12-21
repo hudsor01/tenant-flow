@@ -10,8 +10,10 @@ import {
 import {
 	chartLineKey,
 	isAllZero,
+	MonthXAxis,
 	moneyAxisTick,
 	moneyTooltipFormatter,
+	monthAxisRightMargin,
 	SECOND_SERIES_DASH,
 } from "#components/shared/chart-series";
 import { Badge } from "#components/ui/badge";
@@ -24,6 +26,7 @@ import {
 	ChartTooltipContent,
 } from "#components/ui/chart-tooltip";
 import { Empty, EmptyDescription, EmptyHeader } from "#components/ui/empty";
+import { monthLabelFormatter } from "#lib/formatters/date";
 import type {
 	MaintenanceCostBreakdownEntry,
 	MaintenanceTrendPoint,
@@ -65,29 +68,6 @@ type MaintenanceCostChartProps = {
 	available: boolean;
 };
 
-/** "2026-10" as the axis prints it: "Oct". */
-function monthTick(period: string): string {
-	const at = Date.parse(`${period}-01T00:00:00Z`);
-	return Number.isNaN(at)
-		? period
-		: new Intl.DateTimeFormat("en-US", {
-				month: "short",
-				timeZone: "UTC",
-			}).format(at);
-}
-
-/** "2026-10" as the tooltip names it: "Oct 2026". */
-function monthLabel(period: string): string {
-	const at = Date.parse(`${period}-01T00:00:00Z`);
-	return Number.isNaN(at)
-		? period
-		: new Intl.DateTimeFormat("en-US", {
-				month: "short",
-				year: "numeric",
-				timeZone: "UTC",
-			}).format(at);
-}
-
 function ChartEmpty({ badge, children }: { badge: string; children: string }) {
 	return (
 		<Empty className="flex-none h-60 gap-3 rounded-lg border border-dashed p-6">
@@ -126,27 +106,31 @@ export function MaintenanceTrendChart({ points }: MaintenanceTrendChartProps) {
 		pending: point.pending,
 	}));
 
+	// The months ('YYYY-MM') go on the Dashboard's month axis (MonthXAxis,
+	// fix list P2-2 and P2-3), as every other month chart's do: "Oct", the
+	// year once under the first label in the later year where the months
+	// cross one, and as many months as the plot has room for at an even step
+	// counted back from the newest. Recharts' default interval dropped
+	// whichever label collided, so 12 months read "... Sep, Nov" with October
+	// missing (QA 2026-11-28 L-07). The tooltip names the month in full when
+	// the months cross a year.
+	const periods = chartData.map((point) => point.period);
+	const periodLabel = monthLabelFormatter(periods);
+
 	return (
 		<ChartContainer className="aspect-auto h-75 w-full" config={trendConfig}>
-			<LineChart data={chartData}>
+			<LineChart
+				data={chartData}
+				margin={{ top: 5, right: monthAxisRightMargin(), bottom: 5, left: 5 }}
+			>
 				<CartesianGrid strokeDasharray="3 3" />
-				{/* recharts' default interval ("preserveEnd") drops whichever label
-				    collides, so 12 months read "... Sep, Nov" with October missing
-				    (QA 2026-11-28 L-07). equidistantPreserveStart shows every month
-				    where they fit and an even step (every 2nd, 3rd...) where not. */}
-				<XAxis
-					dataKey="period"
-					tickLine={false}
-					axisLine={false}
-					tickFormatter={monthTick}
-					interval="equidistantPreserveStart"
-				/>
+				<MonthXAxis dataKey="period" months={periods} />
 				<YAxis tickLine={false} axisLine={false} allowDecimals={false} />
 				<ChartTooltip
 					content={
 						<ChartTooltipContent
 							indicator="line"
-							labelFormatter={(value) => monthLabel(String(value))}
+							labelFormatter={(value) => periodLabel(String(value))}
 						/>
 					}
 				/>

@@ -32,10 +32,15 @@ const UNATTRIBUTED_EXPENSES_NOTE =
  */
 export function LeaseProfitabilityTable({
 	profitability,
-	pageSize,
+	pageSize = 10,
 }: {
 	profitability: LeaseProfitability;
-	pageSize: number;
+	/**
+	 * Rows per page; 10 unless stated, one of the "Rows per page" options
+	 * (fix list P2-8: the pages asked for 6 and 8, which were not, and the
+	 * select rendered blank).
+	 */
+	pageSize?: number;
 }) {
 	// The prop's own array (a copy each render would reset the table's page).
 	const leases =
@@ -73,7 +78,11 @@ export function LeaseProfitabilityTable({
 			id: "rentReceived",
 			accessorKey: "rentReceived",
 			header: "Rent Received",
-			meta: { label: "Rent Received", variant: "number" },
+			meta: {
+				label: "Rent Received",
+				variant: "number",
+				align: "right",
+			},
 			cell: ({ row }) => (
 				<div className="text-right tabular-nums">
 					{formatCurrency(row.original.rentReceived)}
@@ -84,7 +93,7 @@ export function LeaseProfitabilityTable({
 			id: "expenses",
 			accessorKey: "expenses",
 			header: "Expenses",
-			meta: { label: "Expenses", variant: "number" },
+			meta: { label: "Expenses", variant: "number", align: "right" },
 			cell: ({ row }) => (
 				<div className="text-right tabular-nums">
 					{formatCurrency(row.original.expenses)}
@@ -95,7 +104,7 @@ export function LeaseProfitabilityTable({
 			id: "net",
 			accessorKey: "net",
 			header: "Net",
-			meta: { label: "Net", variant: "number" },
+			meta: { label: "Net", variant: "number", align: "right" },
 			cell: ({ row }) => (
 				<div className="text-right font-medium tabular-nums">
 					{formatCurrency(row.original.net)}
