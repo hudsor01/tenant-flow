@@ -423,4 +423,27 @@ describe("RecordReceiptDialog", () => {
 		await user.click(screen.getByRole("button", { name: "Record receipt" }));
 		expect(mutateAsyncMock).not.toHaveBeenCalled();
 	});
+
+	it("refuses a future date, and takes today", async () => {
+		const user = userEvent.setup();
+		renderDialog(charges.slice(0, 1));
+		const date = screen.getByLabelText("Date received");
+		const today = new Date();
+		const tomorrow = new Date(today);
+		tomorrow.setDate(today.getDate() + 1);
+		await user.click(screen.getByRole("button", { name: "Cash" }));
+
+		fireEvent.change(date, {
+			target: { value: format(tomorrow, "yyyy-MM-dd") },
+		});
+		await user.click(screen.getByRole("button", { name: "Record receipt" }));
+		expect(
+			screen.getByText("Choose today or an earlier date."),
+		).toBeInTheDocument();
+		expect(mutateAsyncMock).not.toHaveBeenCalled();
+
+		fireEvent.change(date, { target: { value: format(today, "yyyy-MM-dd") } });
+		await user.click(screen.getByRole("button", { name: "Record receipt" }));
+		await waitFor(() => expect(mutateAsyncMock).toHaveBeenCalledTimes(1));
+	});
 });

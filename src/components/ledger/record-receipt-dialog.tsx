@@ -57,7 +57,7 @@ import { formatCurrency } from "#lib/utils/currency";
 import {
 	LEDGER_DATE_PATTERN,
 	LedgerDateField,
-	ledgerDateSchema,
+	receivedDateSchema,
 	toLedgerDateString,
 } from "./ledger-date-field";
 import { ReceiptMethodField } from "./receipt-method-field";
@@ -77,7 +77,9 @@ const recordReceiptFormSchema = z.object({
 	amount: z
 		.number({ error: "Enter an amount greater than $0." })
 		.positive("Enter an amount greater than $0."),
-	receivedDate: ledgerDateSchema("Choose the date you received this payment."),
+	receivedDate: receivedDateSchema(
+		"Choose the date you received this payment.",
+	),
 	method: z
 		.string()
 		.trim()

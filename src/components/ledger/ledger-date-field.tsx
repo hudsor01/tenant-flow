@@ -28,6 +28,18 @@ export function toLedgerDateString(date: Date): string {
 	return format(date, "yyyy-MM-dd");
 }
 
+/**
+ * The day a payment was received: never a future one. A receipt marks its
+ * charge paid the moment it is recorded, whatever its date, so a post-dated
+ * check would clear rent that has not arrived and silence its late alert.
+ */
+export function receivedDateSchema(message: string) {
+	return ledgerDateSchema(message).refine(
+		(value) => value <= toLedgerDateString(new Date()),
+		"Choose today or an earlier date.",
+	);
+}
+
 export function LedgerDateField(props: ComponentProps<typeof DateField>) {
 	return <DateField {...props} />;
 }
