@@ -1,4 +1,4 @@
--- Rollback of 20261221130000_claim_signup_attribution.sql: the database as
+-- Rollback of 20261221152839_claim_signup_attribution.sql: the database as
 -- 20261221075836_signup_attribution.sql left it.
 --
 -- Deploy order does not matter for the app: the owner shell's claim is one

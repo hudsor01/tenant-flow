@@ -31,7 +31,7 @@
 -- metadata, no copy of it lands in auth.users.
 --
 -- ROLLBACK: supabase/migrations/rollbacks/
--- 20261221130000_claim_signup_attribution.rollback.sql.
+-- 20261221152839_claim_signup_attribution.rollback.sql.
 
 -- -----------------------------------------------------------------------------
 -- 1. The writer both paths share
