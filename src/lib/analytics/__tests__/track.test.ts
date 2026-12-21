@@ -12,8 +12,10 @@ vi.mock("#lib/supabase/client", () => ({
 	createClient: () => ({ auth: { getSession } }),
 }));
 
-import { track, UTM_STORAGE_KEY } from "#lib/analytics/track";
+import { track } from "#lib/analytics/track";
 import { SUPABASE_AUTH_COOKIE_NAME } from "#lib/supabase/cookie-name";
+
+const ATTRIBUTION_STORAGE_KEY = "tf-attribution";
 
 const fetchMock = vi.fn();
 
@@ -29,6 +31,15 @@ async function sent() {
 	};
 }
 
+/** A touch as `#lib/analytics/attribution` stores it, dated now. */
+function touch(tags: Record<string, string>) {
+	return { ...tags, landing_path: "/pricing", at: new Date().toISOString() };
+}
+
+function saveAttribution(record: { first: unknown; last: unknown }) {
+	window.localStorage.setItem(ATTRIBUTION_STORAGE_KEY, JSON.stringify(record));
+}
+
 describe("track", () => {
 	beforeEach(() => {
 		fetchMock
@@ -37,6 +48,7 @@ describe("track", () => {
 		vi.stubGlobal("fetch", fetchMock);
 		getSession.mockResolvedValue({ data: { session: null } });
 		window.sessionStorage.clear();
+		window.localStorage.clear();
 		window.history.replaceState(null, "", "/features");
 	});
 
@@ -84,11 +96,20 @@ describe("track", () => {
 		expect(getSession).not.toHaveBeenCalled();
 	});
 
-	it("attaches the visit's campaign tags to the event's props", async () => {
-		window.sessionStorage.setItem(
-			UTM_STORAGE_KEY,
-			JSON.stringify({ utm_source: "lifecycle", utm_campaign: "trial_ending" }),
-		);
+	it("attaches the last touch's campaign tags to the event's props", async () => {
+		// Kept by UtmCapture in the 90-day attribution record (P0-4). An event
+		// carries the three tags it always has, of the last touch: the link
+		// that brought this visit, not the one that first found the visitor.
+		saveAttribution({
+			first: touch({ utm_source: "facebook", utm_campaign: "launch" }),
+			last: touch({
+				utm_source: "lifecycle",
+				utm_campaign: "trial_ending",
+				utm_term: "not sent",
+				utm_content: "not sent",
+				fbclid: "not-sent",
+			}),
+		});
 		track({ name: "checkout_started", props: { plan: "Growth" } });
 		expect((await sent()).body.props).toEqual({
 			plan: "Growth",
@@ -97,11 +118,17 @@ describe("track", () => {
 		});
 	});
 
+	it("attaches no campaign tags once the record has expired", async () => {
+		const old = new Date(Date.now() - 91 * 24 * 60 * 60 * 1000).toISOString();
+		const expired = { ...touch({ utm_source: "facebook" }), at: old };
+		saveAttribution({ first: expired, last: expired });
+		track({ name: "checkout_started", props: { plan: "Growth" } });
+		expect((await sent()).body.props).toEqual({ plan: "Growth" });
+	});
+
 	it("trims a long campaign tag to the server's 120 characters", async () => {
-		window.sessionStorage.setItem(
-			UTM_STORAGE_KEY,
-			JSON.stringify({ utm_campaign: "x".repeat(300) }),
-		);
+		const long = touch({ utm_campaign: "x".repeat(300) });
+		saveAttribution({ first: long, last: long });
 		track({ name: "checkout_completed", props: {} });
 		const props = (await sent()).body.props as Record<string, string>;
 		expect(props.utm_campaign).toHaveLength(120);

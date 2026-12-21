@@ -2398,6 +2398,84 @@ export type Database = {
 				};
 				Relationships: [];
 			};
+			signup_attribution: {
+				Row: {
+					created_at: string;
+					first_fbclid: string | null;
+					first_landing_path: string | null;
+					first_referrer_host: string | null;
+					first_touch_at: string | null;
+					first_utm_campaign: string | null;
+					first_utm_content: string | null;
+					first_utm_medium: string | null;
+					first_utm_source: string | null;
+					first_utm_term: string | null;
+					last_fbclid: string | null;
+					last_landing_path: string | null;
+					last_referrer_host: string | null;
+					last_touch_at: string | null;
+					last_utm_campaign: string | null;
+					last_utm_content: string | null;
+					last_utm_medium: string | null;
+					last_utm_source: string | null;
+					last_utm_term: string | null;
+					user_id: string;
+				};
+				ComputedFields: never;
+				Insert: {
+					created_at?: string;
+					first_fbclid?: string | null;
+					first_landing_path?: string | null;
+					first_referrer_host?: string | null;
+					first_touch_at?: string | null;
+					first_utm_campaign?: string | null;
+					first_utm_content?: string | null;
+					first_utm_medium?: string | null;
+					first_utm_source?: string | null;
+					first_utm_term?: string | null;
+					last_fbclid?: string | null;
+					last_landing_path?: string | null;
+					last_referrer_host?: string | null;
+					last_touch_at?: string | null;
+					last_utm_campaign?: string | null;
+					last_utm_content?: string | null;
+					last_utm_medium?: string | null;
+					last_utm_source?: string | null;
+					last_utm_term?: string | null;
+					user_id: string;
+				};
+				Update: {
+					created_at?: string;
+					first_fbclid?: string | null;
+					first_landing_path?: string | null;
+					first_referrer_host?: string | null;
+					first_touch_at?: string | null;
+					first_utm_campaign?: string | null;
+					first_utm_content?: string | null;
+					first_utm_medium?: string | null;
+					first_utm_source?: string | null;
+					first_utm_term?: string | null;
+					last_fbclid?: string | null;
+					last_landing_path?: string | null;
+					last_referrer_host?: string | null;
+					last_touch_at?: string | null;
+					last_utm_campaign?: string | null;
+					last_utm_content?: string | null;
+					last_utm_medium?: string | null;
+					last_utm_source?: string | null;
+					last_utm_term?: string | null;
+					user_id?: string;
+				};
+				Relationships: [
+					{
+						foreignKeyName: "signup_attribution_user_id_fkey";
+						columns: ["user_id"];
+						isOneToOne: true;
+						referencedRelation: "users";
+						referencedColumns: ["id"];
+					},
+				];
+			};
 			storage_object_deletions: {
 				Row: {
 					attempts: number;
