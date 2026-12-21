@@ -25,7 +25,7 @@
 -- the support inbox is not removed by either, and the privacy policy says so.
 --
 -- ROLLBACK: supabase/migrations/rollbacks/
--- 20261221160000_owner_feedback.rollback.sql.
+-- 20261221163835_owner_feedback.rollback.sql.
 
 -- -----------------------------------------------------------------------------
 -- 1. The table

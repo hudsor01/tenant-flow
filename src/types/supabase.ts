@@ -1566,6 +1566,45 @@ export type Database = {
 					},
 				];
 			};
+			owner_feedback: {
+				Row: {
+					created_at: string;
+					disliked: string | null;
+					id: string;
+					liked: string | null;
+					owner_user_id: string;
+					rating: number | null;
+					wanted: string | null;
+				};
+				ComputedFields: never;
+				Insert: {
+					created_at?: string;
+					disliked?: string | null;
+					id?: string;
+					liked?: string | null;
+					owner_user_id: string;
+					rating?: number | null;
+					wanted?: string | null;
+				};
+				Update: {
+					created_at?: string;
+					disliked?: string | null;
+					id?: string;
+					liked?: string | null;
+					owner_user_id?: string;
+					rating?: number | null;
+					wanted?: string | null;
+				};
+				Relationships: [
+					{
+						foreignKeyName: "owner_feedback_owner_user_id_fkey";
+						columns: ["owner_user_id"];
+						isOneToOne: false;
+						referencedRelation: "users";
+						referencedColumns: ["id"];
+					},
+				];
+			};
 			processed_internal_events: {
 				Row: {
 					created_at: string;
@@ -3733,6 +3772,29 @@ export type Database = {
 			generate_rent_charges: {
 				Args: Record<PropertyKey, never>;
 				Returns: number;
+			};
+			get_admin_owner_feedback: {
+				Args: { p_limit?: number; p_offset?: number };
+				Returns: {
+					created_at: string;
+					disliked: string;
+					first_utm_campaign: string;
+					first_utm_content: string;
+					first_utm_source: string;
+					first_utm_term: string;
+					id: string;
+					liked: string;
+					owner_email: string;
+					owner_full_name: string;
+					owner_user_id: string;
+					rating: number;
+					signed_up_at: string;
+					subscription_plan: string;
+					subscription_status: string;
+					total_count: number;
+					trial_ends_at: string;
+					wanted: string;
+				}[];
 			};
 			get_application_context: {
 				Args: { p_token_hash: string };

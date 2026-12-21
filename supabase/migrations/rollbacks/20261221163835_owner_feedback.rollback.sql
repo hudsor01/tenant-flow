@@ -1,4 +1,4 @@
--- Rollback of 20261221160000_owner_feedback.sql: production as it was before
+-- Rollback of 20261221163835_owner_feedback.sql: production as it was before
 -- it (the state 20261221075836_signup_attribution.sql and
 -- 20261221152839_claim_signup_attribution.sql left).
 --
