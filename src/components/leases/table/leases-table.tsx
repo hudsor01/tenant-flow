@@ -136,11 +136,11 @@ export function LeasesTable({
 					onStatusFilterChange={onStatusFilterChange}
 				/>
 				{selectedRows.size > 0 && (
-					<div className="px-4 py-2 bg-primary/5 border-b border-primary/20 flex items-center justify-between">
+					<div className="px-4 py-2 bg-primary/5 border-b border-primary/20 flex flex-wrap items-center justify-between gap-2">
 						<span className="text-sm font-medium text-foreground">
 							{selectedRows.size} selected
 						</span>
-						<div className="flex items-center gap-2">
+						<div className="flex flex-wrap items-center gap-2">
 							<BulkMarkSignedButton draftLeaseIds={selectedDraftIds} />
 							<button
 								type="button"
