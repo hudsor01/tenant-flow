@@ -1,6 +1,6 @@
-import Image from "next/image";
 import Link from "next/link";
 import { PrivacyChoicesButton } from "#components/analytics/privacy-choices-button";
+import { BrandWordmark } from "#components/brand/brand-wordmark";
 
 const FOOTER_LINK_CLASS = "hover:text-foreground transition-colors";
 
@@ -102,18 +102,7 @@ export default function Footer() {
 
 				<div className="flex flex-wrap items-center justify-between gap-4 border-t border-border pt-6 text-sm text-muted-foreground">
 					<div className="flex items-center gap-2">
-						{/* Same treatment as the navbar mark: drawn for a white ground,
-						    so dark mode gives it a light tile. */}
-						<span className="flex size-6 items-center justify-center rounded dark:bg-foreground">
-							<Image
-								src="/brand/tenantflow-mark.png"
-								alt=""
-								width={20}
-								height={20}
-								className="size-5"
-							/>
-						</span>
-						<span className="font-medium text-foreground">TenantFlow</span>
+						<BrandWordmark className="h-5" />
 						<span aria-hidden="true">·</span>
 						<span>© 2026 TenantFlow. All rights reserved.</span>
 					</div>

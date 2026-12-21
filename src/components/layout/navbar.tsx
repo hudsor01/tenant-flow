@@ -2,11 +2,11 @@
 
 import { Menu, X } from "lucide-react";
 import dynamic from "next/dynamic";
-import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { Ref } from "react";
 import { useEffect, useState } from "react";
+import { BrandWordmark } from "#components/brand/brand-wordmark";
 import { Button } from "#components/ui/button";
 import { ctaTrackAttributes } from "#lib/analytics/cta-attributes";
 import { hasSupabaseAuthCookie } from "#lib/supabase/has-auth-cookie";
@@ -25,7 +25,6 @@ const NavbarMobileMenu = dynamic(
 
 export function Navbar({
 	className,
-	logo = "TenantFlow",
 	navItems = DEFAULT_NAV_ITEMS,
 	ctaText = "Start free",
 	ctaHref = "/pricing",
@@ -78,21 +77,9 @@ export function Navbar({
 				{/* Logo */}
 				<Link
 					href="/"
-					className="flex items-center gap-2.5 transition-opacity duration-fast hover:opacity-80"
+					className="flex items-center transition-opacity duration-fast hover:opacity-80"
 				>
-					{/* The mark is drawn for a white ground, so dark mode gives it a
-					    light tile instead of recolouring it. */}
-					<span className="flex size-9 items-center justify-center rounded-md dark:bg-foreground">
-						<Image
-							src="/brand/tenantflow-mark.png"
-							alt=""
-							width={28}
-							height={28}
-							className="size-7"
-							priority
-						/>
-					</span>
-					<span className="text-xl font-semibold text-foreground">{logo}</span>
+					<BrandWordmark className="h-7" />
 				</Link>
 
 				<NavbarDesktopNav navItems={navItems} pathname={pathname} />

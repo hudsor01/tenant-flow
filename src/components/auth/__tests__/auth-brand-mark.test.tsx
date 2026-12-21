@@ -10,23 +10,18 @@ import {
 	ConfirmEmailMobileLogo,
 } from "#app/auth/confirm-email/confirm-email-states";
 
-function marks(container: HTMLElement): Element[] {
-	return [...container.querySelectorAll("img")].filter((image) =>
-		decodeURIComponent(image.getAttribute("src") ?? "").includes(
-			"/brand/tenantflow-mark.png",
-		),
-	);
-}
-
-describe("the account pages draw the site's mark", () => {
+describe("the account pages draw the brand icon", () => {
 	it.each([
 		["the confirm-email side panel", ConfirmEmailImagePanel],
 		["the confirm-email mobile header", ConfirmEmailMobileLogo],
 	])("%s", (_name, Part) => {
 		const { container } = render(<Part />);
-		expect(marks(container)).toHaveLength(1);
-		expect(marks(container)[0]).toHaveAttribute("alt", "");
-		expect(container.querySelector("svg")).toBeNull();
+		const tiles = container.querySelectorAll('[data-slot="auth-brand-mark"]');
+		expect(tiles).toHaveLength(1);
+		expect(tiles[0]).toHaveClass("bg-primary");
+		const mark = tiles[0]?.querySelector("svg");
+		expect(mark).toHaveAttribute("aria-hidden", "true");
+		expect(mark?.querySelectorAll("path")).toHaveLength(3);
 	});
 
 	it("both reset-password headers", () => {
