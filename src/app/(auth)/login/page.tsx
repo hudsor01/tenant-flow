@@ -1,11 +1,12 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import { Home, Lock, Smartphone, Zap } from "lucide-react";
+import { Lock, Smartphone, Zap } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { AuthBrandMark } from "#components/auth/auth-brand-mark";
 import { ForgotPasswordModal } from "#components/auth/forgot-password-modal";
 import { MfaVerificationDialog } from "#components/auth/mfa-verification-dialog";
 import { authKeys } from "#hooks/api/use-auth";
@@ -246,11 +247,7 @@ function LoginPageContent() {
 						<div className="relative max-w-lg mx-auto px-8">
 							<div className="absolute inset-0 rounded-3xl bg-card/85 backdrop-blur-sm border border-border/20 shadow-2xl" />
 							<div className="relative text-center space-y-6 py-12 px-8">
-								<div className="size-16 mx-auto mb-8">
-									<div className="relative w-full h-full bg-primary rounded-2xl flex-center border border-glass-light shadow-lg">
-										<Home className="size-8 text-primary-foreground" />
-									</div>
-								</div>
+								<AuthBrandMark size="panel" />
 								<h2 className="text-foreground font-bold text-xl">
 									Welcome back
 								</h2>
@@ -284,11 +281,7 @@ function LoginPageContent() {
 				<div className="flex-1 lg:w-1/2 flex-center p-6 sm:p-8 lg:p-12 min-h-screen">
 					<div className="w-full max-w-sm space-y-8">
 						<div className="text-center space-y-4">
-							<div className="size-14 mx-auto">
-								<div className="w-full h-full bg-primary rounded-xl flex-center shadow-sm">
-									<Home className="size-7 text-primary-foreground" />
-								</div>
-							</div>
+							<AuthBrandMark size="form" />
 							<div className="space-y-2">
 								<h1 className="typography-h3 text-foreground">Welcome back</h1>
 								<p className="text-muted-foreground text-sm">

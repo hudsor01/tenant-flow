@@ -24,15 +24,20 @@ describe("the account pages draw the brand icon", () => {
 		expect(mark?.querySelectorAll("path")).toHaveLength(3);
 	});
 
-	it("both reset-password headers", () => {
-		const source = readFileSync(
-			resolve(process.cwd(), "src/app/auth/update-password/page.tsx"),
-			"utf8",
-		);
-		expect(source.match(/<AuthBrandMark size="(panel|inline)" \/>/g)).toEqual([
-			'<AuthBrandMark size="panel" />',
-			'<AuthBrandMark size="inline" />',
-		]);
+	it.each([
+		["src/app/(auth)/login/page.tsx", ["panel", "form"]],
+		["src/app/auth/update-password/page.tsx", ["panel", "inline"]],
+	])("%s, in both places", (path, sizes) => {
+		const source = readFileSync(resolve(process.cwd(), path), "utf8");
+		expect(
+			[...source.matchAll(/<AuthBrandMark size="(\w+)" \/>/g)].map(
+				(match) => match[1],
+			),
+		).toEqual(sizes);
+		// No hand-drawn or stock icon on a brand tile of its own.
 		expect(source).not.toContain("<svg");
+		expect(source).not.toMatch(
+			/bg-primary[^"]*"\s*>\s*<[A-Z]\w+ className="size-/,
+		);
 	});
 });

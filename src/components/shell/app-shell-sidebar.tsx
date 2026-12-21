@@ -44,7 +44,7 @@ export function AppShellSidebar({
 					>
 						<span
 							data-slot="sidebar-brand-mark"
-							className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground"
+							className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground print:text-black"
 						>
 							<BrandMark className="w-5" />
 						</span>
