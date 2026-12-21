@@ -157,8 +157,9 @@ const REVIEWED: Record<string, { reads: number; reason: string }> = {
 		reason: "record id for the query",
 	},
 	"src/app/(owner)/@modal/(.)tenants/new/page.tsx": {
-		reads: 1,
-		reason: "?application= is an id whose row prefills the form",
+		reads: 2,
+		reason:
+			"?application= is an id whose row prefills the form; the pathname is compared with the modal's own",
 	},
 	"src/app/(owner)/@modal/(.)units/[id]/edit/page.tsx": {
 		reads: 2,

@@ -1,6 +1,8 @@
 import { useSelector } from "@tanstack/react-form";
+import { Plus } from "lucide-react";
 import type { ChangeEvent } from "react";
 
+import { Button } from "#components/ui/button";
 import {
 	Field,
 	FieldDescription,
@@ -26,6 +28,7 @@ import {
 } from "#lib/validation/common";
 import { maintenanceRequestCreateSchema } from "#lib/validation/maintenance";
 import type { MaintenancePriority, Property, Unit } from "#types/core";
+import { VendorFormDialog } from "./vendor-form-dialog";
 import { VendorSelect } from "./vendor-select";
 
 // B-07: the form stores "" until a unit/tenant is picked, so the create
@@ -345,13 +348,25 @@ export function MaintenanceFormFields({
 					return (
 						<Field data-invalid={isInvalid} className="min-w-0">
 							<FieldLabel htmlFor="vendor_id">Vendor (optional)</FieldLabel>
-							<VendorSelect
-								id="vendor_id"
-								aria-invalid={isInvalid}
-								value={field.state.value || null}
-								currentVendorName={currentVendorName}
-								onChange={(vendorId) => field.handleChange(vendorId ?? "")}
-							/>
+							<div className="flex flex-wrap gap-2">
+								<VendorSelect
+									id="vendor_id"
+									aria-invalid={isInvalid}
+									value={field.state.value || null}
+									currentVendorName={currentVendorName}
+									onChange={(vendorId) => field.handleChange(vendorId ?? "")}
+									className="w-auto min-w-48 flex-1"
+								/>
+								<VendorFormDialog
+									onCreated={(vendor) => field.handleChange(vendor.id)}
+									trigger={
+										<Button type="button" variant="outline">
+											<Plus className="size-4" aria-hidden="true" />
+											Add a vendor
+										</Button>
+									}
+								/>
+							</div>
 							{isInvalid && <FieldError errors={field.state.meta.errors} />}
 						</Field>
 					);

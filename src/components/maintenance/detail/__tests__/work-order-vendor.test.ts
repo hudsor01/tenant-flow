@@ -36,6 +36,15 @@ describe("the work order's vendor", () => {
 		expect(html).not.toContain("Assigned to");
 	});
 
+	it("prints a phone saved as bare digits as people read it", () => {
+		const html = workOrder({
+			name: "Ace Plumbing",
+			phone: "9405550126",
+			email: null,
+		});
+		expect(html).toContain(">(940) 555-0126<");
+	});
+
 	it("prints a dash for a missing vendor or contact", () => {
 		const none = workOrder(null);
 		expect(none).toMatch(/>Vendor<\/div>\s*<div class="field-value">—</);

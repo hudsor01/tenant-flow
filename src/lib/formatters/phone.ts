@@ -19,3 +19,10 @@ export function formatPhone(raw: string): string {
 	if (trimmed.startsWith("+") && !trimmed.startsWith("+1")) return trimmed;
 	return `(${national.slice(0, 3)}) ${national.slice(3, 6)}-${national.slice(6)}`;
 }
+
+/** A tel: link for a phone number as typed: its digits and a leading +. */
+export function telHref(phone: string | null): string | undefined {
+	if (!phone) return undefined;
+	const dialable = phone.replace(/[^\d+]/g, "");
+	return dialable === "" ? undefined : `tel:${dialable}`;
+}

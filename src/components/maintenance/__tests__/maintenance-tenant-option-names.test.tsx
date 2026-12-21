@@ -17,8 +17,12 @@ import { render } from "#test/utils/test-render";
 import { MaintenanceFormFields } from "../maintenance-form-fields";
 
 // The form's vendor picker reads the owner's vendors; none here.
+vi.mock("#hooks/use-current-user", () => ({
+	useCurrentUser: () => ({ isLoading: false }),
+}));
 vi.mock("#hooks/api/query-keys/vendor-keys", () => ({
 	vendorQueries: {
+		lists: () => ["vendors", "list"],
 		allActive: () => ({
 			queryKey: ["vendors", "list", "all-active"],
 			queryFn: async () => [],

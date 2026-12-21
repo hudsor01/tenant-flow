@@ -19,6 +19,8 @@ const fullRow = {
 	id: "00000000-0000-0000-0000-000000000001",
 	end_date: "2026-08-01",
 	rent_amount: 1850,
+	lease_status: "active",
+	tenant_signed_at: null,
 	tenants: { name: "Jane Doe" },
 	units: {
 		unit_number: "4B",
@@ -32,6 +34,8 @@ describe("mapExpiringLeaseRow", () => {
 			id: "00000000-0000-0000-0000-000000000001",
 			end_date: "2026-08-01",
 			rent_amount: 1850,
+			lease_status: "active",
+			tenant_signed_at: null,
 			tenant_name: "Jane Doe",
 			unit_name: "4B",
 			property_name: "Maple Court",
@@ -43,6 +47,8 @@ describe("mapExpiringLeaseRow", () => {
 			id: "00000000-0000-0000-0000-000000000002",
 			end_date: "2026-09-15",
 			rent_amount: 2000,
+			lease_status: "active",
+			tenant_signed_at: null,
 			tenants: null,
 			units: null,
 		};
@@ -51,6 +57,8 @@ describe("mapExpiringLeaseRow", () => {
 			id: "00000000-0000-0000-0000-000000000002",
 			end_date: "2026-09-15",
 			rent_amount: 2000,
+			lease_status: "active",
+			tenant_signed_at: null,
 			tenant_name: null,
 			unit_name: null,
 			property_name: null,
@@ -62,6 +70,8 @@ describe("mapExpiringLeaseRow", () => {
 			id: "00000000-0000-0000-0000-000000000003",
 			end_date: "2026-10-01",
 			rent_amount: 1500,
+			lease_status: "active",
+			tenant_signed_at: null,
 			tenants: { name: "Sam Smith" },
 			units: { unit_number: "1A", properties: null },
 		};
@@ -71,6 +81,18 @@ describe("mapExpiringLeaseRow", () => {
 		expect(mapped.property_name).toBeNull();
 		expect(mapped.tenant_name).toBe("Sam Smith");
 	});
+
+	it.each(["lease_status", "tenant_signed_at"])(
+		"throws when %s was not selected: the Renew dialog locks the rent by it",
+		(column) => {
+			const row = Object.fromEntries(
+				Object.entries(fullRow).filter(([key]) => key !== column),
+			);
+			expect(() => mapExpiringLeaseRow(row)).toThrow(
+				new RegExp(`invalid expiring-lease row at '${column}'`),
+			);
+		},
+	);
 
 	it("throws when the NOT-NULL id field is missing", () => {
 		const { id: _omit, ...withoutId } = fullRow;

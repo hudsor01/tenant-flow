@@ -79,6 +79,13 @@ export function applicationToTenantInitialValues(
 interface AddTenantFormProps {
 	properties: Property[];
 	units: Unit[];
+	/**
+	 * Replaces the default after a save with no property chosen, opening the
+	 * tenants list. The route modal passes one that closes it. A save with a
+	 * property opens the lease wizard either way; with an `onSuccess` it takes
+	 * the form's place in history, so Back returns to the page under the modal
+	 * and not to an empty form.
+	 */
 	onSuccess?: () => void;
 	/**
 	 * Prefill from a rental application (APPLY-04). Spread OVER
@@ -191,8 +198,6 @@ export function AddTenantForm({
 				// fires the single success toast ("Tenant created successfully") — no
 				// form-level duplicate here.
 
-				onSuccess?.();
-
 				// FORMFIX-04: a selected property/unit must not be silently dropped.
 				// There is no standalone tenant↔unit link — lease_tenants needs a
 				// lease_id, and a lease needs start/end/rent that this form does not
@@ -208,7 +213,14 @@ export function AddTenantForm({
 					toast.info(
 						"Complete the lease to finish assigning this tenant to the unit.",
 					);
-					router.push(`/leases/new?${params.toString()}`);
+					const leaseHref = `/leases/new?${params.toString()}`;
+					if (onSuccess) {
+						router.replace(leaseHref);
+					} else {
+						router.push(leaseHref);
+					}
+				} else if (onSuccess) {
+					onSuccess();
 				} else {
 					router.push("/tenants");
 					router.refresh();

@@ -458,6 +458,8 @@ export const leaseQueries = {
 						id,
 						end_date,
 						rent_amount,
+						lease_status,
+						tenant_signed_at,
 						tenants:primary_tenant_id (name),
 						units:unit_id!inner (
 							unit_number,

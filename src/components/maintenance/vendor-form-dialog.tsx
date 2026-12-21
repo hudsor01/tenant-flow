@@ -1,7 +1,7 @@
 "use client";
 
 import { Pencil, Plus } from "lucide-react";
-import type { SubmitEvent } from "react";
+import type { ReactElement, SubmitEvent } from "react";
 import { useState } from "react";
 import { Button } from "#components/ui/button";
 import {
@@ -39,9 +39,18 @@ import type {
 interface VendorFormDialogProps {
 	vendor?: Vendor;
 	onSuccess?: () => void;
+	/** Runs with the vendor a create saved, for a caller that picks it. */
+	onCreated?: (vendor: Vendor) => void;
+	/** The button that opens the dialog, in place of the default one. */
+	trigger?: ReactElement;
 }
 
-export function VendorFormDialog({ vendor, onSuccess }: VendorFormDialogProps) {
+export function VendorFormDialog({
+	vendor,
+	onSuccess,
+	onCreated,
+	trigger,
+}: VendorFormDialogProps) {
 	const [open, setOpen] = useState(false);
 	const isEditing = !!vendor;
 
@@ -103,10 +112,11 @@ export function VendorFormDialog({ vendor, onSuccess }: VendorFormDialogProps) {
 				...(notes ? { notes } : {}),
 			};
 			createMutation.mutate(data, {
-				onSuccess: () => {
+				onSuccess: (created) => {
 					setOpen(false);
 					form.reset();
 					onSuccess?.();
+					onCreated?.(created);
 				},
 			});
 		},
@@ -116,19 +126,29 @@ export function VendorFormDialog({ vendor, onSuccess }: VendorFormDialogProps) {
 
 	const handleSubmit = (e: SubmitEvent) => {
 		e.preventDefault();
+		// React bubbles a submit through the portal to the form this dialog is
+		// opened from: saving a vendor would submit the maintenance request too.
+		e.stopPropagation();
 		form.handleSubmit();
 	};
 
 	return (
 		<Dialog open={open} onOpenChange={setOpen}>
 			<DialogTrigger asChild>
-				{isEditing ? (
-					<Button variant="ghost" size="sm" className="gap-1.5 min-h-11">
+				{trigger ? (
+					trigger
+				) : isEditing ? (
+					<Button
+						type="button"
+						variant="ghost"
+						size="sm"
+						className="gap-1.5 min-h-11"
+					>
 						<Pencil className="size-4" />
 						Edit
 					</Button>
 				) : (
-					<Button className="gap-1.5 min-h-11">
+					<Button type="button" className="gap-1.5 min-h-11">
 						<Plus className="size-4" />
 						Add Vendor
 					</Button>

@@ -274,13 +274,6 @@ export function expenseLines(
 	}));
 }
 
-/** A tel: link for a phone number as typed: its digits and a leading +. */
-export function telHref(phone: string | null): string | undefined {
-	if (!phone) return undefined;
-	const dialable = phone.replace(/[^\d+]/g, "");
-	return dialable === "" ? undefined : `tel:${dialable}`;
-}
-
 /** A mailto: link for an email address. */
 export function mailtoHref(email: string | null): string | undefined {
 	return email ? `mailto:${email}` : undefined;

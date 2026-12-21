@@ -39,11 +39,13 @@ interface PropertyUnitsTableProps {
 /**
  * PropertyUnitsTable - Displays units belonging to a property
  *
- * For single-unit property types (SINGLE_FAMILY, CONDO, TOWNHOUSE):
- *   Shows a compact unit details card with edit action
+ * Two units or more always show as the full table, with add, import, edit and
+ * delete, whatever the property's type: a single-unit type used to draw its
+ * first unit alone and hide the rest (UX-5).
  *
- * For multi-unit property types:
- *   Shows full table with add/edit/delete actions
+ * With at most one unit, a single-unit type (SINGLE_FAMILY, CONDO, TOWNHOUSE)
+ * shows a compact card for its unit, or asks "one unit or several?" when it
+ * has none. Every other type shows the table from the start.
  *
  * Add and Edit open the unit routes (C-02): `/units/new?property=<id>` and
  * `/units/<id>/edit?property=<id>`, intercepted as modals over this page.
@@ -52,12 +54,15 @@ export function PropertyUnitsTable({
 	propertyId,
 	propertyType,
 }: PropertyUnitsTableProps) {
+	/** "Several units" chosen on a single-unit type with no unit yet. */
+	const [several, setSeveral] = useState(false);
 	const [deletingUnit, setDeletingUnit] = useState<Unit | null>(null);
 	// C-01: the deleted row's actions menu leaves with the row, so a confirmed
-	// delete sends focus to the units card.
-	const unitsCardRef = useRef<HTMLDivElement>(null);
+	// delete sends focus to the units region. It holds the card or the table, so
+	// it stays when a delete leaves one unit and the table becomes the card.
+	const unitsRegionRef = useRef<HTMLDivElement>(null);
 	const unitsTitleId = useId();
-	const deleteFocus = useDeleteFocusReturn(unitsCardRef);
+	const deleteFocus = useDeleteFocusReturn(unitsRegionRef);
 
 	const {
 		data: units,
@@ -93,6 +98,8 @@ export function PropertyUnitsTable({
 	const isSingleUnit =
 		storedType !== null && SINGLE_UNIT_PROPERTY_TYPES.includes(storedType);
 	const unitList = units ?? [];
+	const singleView = isSingleUnit && !several && unitList.length <= 1;
+	const onlyUnit = unitList[0];
 	const addUnitHref = `/units/new?property=${encodeURIComponent(propertyId)}`;
 
 	// Loading skeleton
@@ -131,92 +138,99 @@ export function PropertyUnitsTable({
 		);
 	}
 
-	// Single-unit property type: compact card view
-	if (isSingleUnit) {
-		const unit = unitList[0];
-
-		if (!unit) {
-			// Legacy data: single-unit property without auto-created unit
-			return <SingleUnitNoData addUnitHref={addUnitHref} />;
-		}
-
-		return <SingleUnitCard unit={unit} />;
-	}
-
-	// Multi-unit property type: full table view
 	return (
 		<>
-			{/* tabIndex -1: where focus lands after a confirmed delete (C-01). */}
-			<Card
-				ref={unitsCardRef}
+			{/* tabIndex -1: where focus lands after a confirmed delete (C-01), and
+			    after "Several units", whose button leaves with its card. */}
+			<div
+				ref={unitsRegionRef}
 				role="region"
 				aria-labelledby={unitsTitleId}
 				tabIndex={-1}
 				className="outline-none"
 			>
-				<CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3">
-					<CardTitle id={unitsTitleId} className="flex items-center gap-2">
-						<Home className="size-5" />
-						Units ({unitList.length})
-					</CardTitle>
-					<div className="flex items-center gap-2">
-						<BulkImportDialog
-							config={unitBulkImportConfig(propertyId)}
-							triggerLabel="Import Units"
-						/>
-						<Button asChild className="gap-2 min-h-11">
-							<Link href={addUnitHref}>
-								<Plus className="size-4" aria-hidden="true" />
-								Add Unit
-							</Link>
-						</Button>
-					</div>
-				</CardHeader>
-				<CardContent>
-					{unitList.length === 0 ? (
-						<div className="text-center py-8">
-							<p className="text-muted-foreground mb-4">
-								No units added to this property yet.
-							</p>
-							<Button asChild variant="outline" className="gap-2 min-h-11">
-								<Link href={addUnitHref}>
-									<Plus className="size-4" aria-hidden="true" />
-									Add Your First Unit
-								</Link>
-							</Button>
-						</div>
+				{singleView ? (
+					onlyUnit ? (
+						<SingleUnitCard unit={onlyUnit} titleId={unitsTitleId} />
 					) : (
-						<div className="overflow-x-auto">
-							<Table>
-								<TableHeader>
-									<TableRow>
-										<TableHead>Unit #</TableHead>
-										<TableHead className="hidden sm:table-cell">
-											Beds/Baths
-										</TableHead>
-										<TableHead className="hidden md:table-cell">Sqft</TableHead>
-										<TableHead>Rent</TableHead>
-										<TableHead>Status</TableHead>
-										<TableHead className="hidden lg:table-cell">
-											Current Tenant
-										</TableHead>
-										<TableHead className="text-right">Actions</TableHead>
-									</TableRow>
-								</TableHeader>
-								<TableBody>
-									{unitList.map((unit) => (
-										<UnitTableRow
-											key={unit.id}
-											unit={unit}
-											onDelete={setDeletingUnit}
-										/>
-									))}
-								</TableBody>
-							</Table>
-						</div>
-					)}
-				</CardContent>
-			</Card>
+						<SingleUnitNoData
+							titleId={unitsTitleId}
+							addUnitHref={addUnitHref}
+							onSeveral={() => {
+								setSeveral(true);
+								unitsRegionRef.current?.focus();
+							}}
+						/>
+					)
+				) : (
+					<Card>
+						<CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3">
+							<CardTitle id={unitsTitleId} className="flex items-center gap-2">
+								<Home className="size-5" />
+								Units ({unitList.length})
+							</CardTitle>
+							<div className="flex flex-wrap items-center gap-2">
+								<BulkImportDialog
+									config={unitBulkImportConfig(propertyId)}
+									triggerLabel="Import Units"
+								/>
+								<Button asChild className="gap-2 min-h-11">
+									<Link href={addUnitHref}>
+										<Plus className="size-4" aria-hidden="true" />
+										Add Unit
+									</Link>
+								</Button>
+							</div>
+						</CardHeader>
+						<CardContent>
+							{unitList.length === 0 ? (
+								<div className="text-center py-8">
+									<p className="text-muted-foreground mb-4">
+										No units added to this property yet.
+									</p>
+									<Button asChild variant="outline" className="gap-2 min-h-11">
+										<Link href={addUnitHref}>
+											<Plus className="size-4" aria-hidden="true" />
+											Add Your First Unit
+										</Link>
+									</Button>
+								</div>
+							) : (
+								<div className="overflow-x-auto">
+									<Table>
+										<TableHeader>
+											<TableRow>
+												<TableHead>Unit #</TableHead>
+												<TableHead className="hidden sm:table-cell">
+													Beds/Baths
+												</TableHead>
+												<TableHead className="hidden md:table-cell">
+													Sqft
+												</TableHead>
+												<TableHead>Rent</TableHead>
+												<TableHead>Status</TableHead>
+												<TableHead className="hidden lg:table-cell">
+													Current Tenant
+												</TableHead>
+												<TableHead className="text-right">Actions</TableHead>
+											</TableRow>
+										</TableHeader>
+										<TableBody>
+											{unitList.map((unit) => (
+												<UnitTableRow
+													key={unit.id}
+													unit={unit}
+													onDelete={setDeletingUnit}
+												/>
+											))}
+										</TableBody>
+									</Table>
+								</div>
+							)}
+						</CardContent>
+					</Card>
+				)}
+			</div>
 
 			{/* Delete Confirmation Dialog */}
 			<UnitDeleteDialog

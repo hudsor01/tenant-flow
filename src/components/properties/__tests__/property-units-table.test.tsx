@@ -308,7 +308,7 @@ describe("PropertyUnitsTable", () => {
 			);
 		});
 
-		it("links a single-unit property with no unit to the create route", () => {
+		it("asks a single-unit type with no unit, and One unit opens the create route", () => {
 			mockUseQuery.mockReturnValue({
 				data: [],
 				isLoading: false,
@@ -319,8 +319,95 @@ describe("PropertyUnitsTable", () => {
 			});
 
 			expect(
-				screen.getByRole("link", { name: /set up unit details/i }),
+				screen.getByText(
+					"No units yet. Does this property have one unit or several?",
+				),
+			).toBeInTheDocument();
+			expect(screen.getByRole("link", { name: "One unit" })).toHaveAttribute(
+				"href",
+				"/units/new?property=prop-1",
+			);
+		});
+	});
+
+	// Fix list 2026-12 UX-5: a single-unit type drew its first unit alone and
+	// hid the rest, with Add Unit and Import Units.
+	describe("the type never hides a unit", () => {
+		const show = (units: Unit[], propertyType: string) => {
+			mockUseQuery.mockReturnValue({
+				data: units,
+				isLoading: false,
+				isError: false,
+			});
+			return <PropertyUnitsTable propertyId="prop-1" {...{ propertyType }} />;
+		};
+
+		it.each(["TOWNHOUSE", "townhouse", "CONDO", "SINGLE_FAMILY"])(
+			"a %s with three units lists all three, with add and import",
+			(type) => {
+				render(show(mockUnits, type), { wrapper: createWrapper() });
+
+				expect(screen.getByText("Units (3)")).toBeInTheDocument();
+				for (const number of ["101", "102", "103"]) {
+					expect(screen.getByText(number)).toBeInTheDocument();
+				}
+				expect(screen.getByRole("link", { name: "Add Unit" })).toBeVisible();
+				expect(
+					screen.getByRole("button", { name: "Import Units" }),
+				).toBeVisible();
+			},
+		);
+
+		it("keeps listing every unit when the type changes to a single-unit one", () => {
+			const { rerender } = render(show(mockUnits, "MULTI_UNIT"), {
+				wrapper: createWrapper(),
+			});
+			rerender(show(mockUnits, "CONDO"));
+			expect(screen.getAllByRole("button", { name: /^Actions/ })).toHaveLength(
+				3,
+			);
+		});
+
+		it("offers another unit from the one-unit card", () => {
+			render(show(mockUnits.slice(0, 1), "TOWNHOUSE"), {
+				wrapper: createWrapper(),
+			});
+			expect(
+				screen.getByRole("link", { name: "Add another unit" }),
 			).toHaveAttribute("href", "/units/new?property=prop-1");
+		});
+
+		it("Several units shows Add Unit and Import Units, keeps focus, and stays with the first unit", async () => {
+			const user = userEvent.setup();
+			const { rerender } = render(show([], "TOWNHOUSE"), {
+				wrapper: createWrapper(),
+			});
+			expect(screen.queryByRole("button", { name: "Import Units" })).toBeNull();
+
+			await user.click(screen.getByRole("button", { name: "Several units" }));
+
+			expect(
+				screen.getByRole("button", { name: "Import Units" }),
+			).toBeVisible();
+			expect(document.activeElement).toBe(
+				screen.getByRole("region", { name: "Units (0)" }),
+			);
+			// An import's first row lands: the dialog's table view must not swap
+			// to the one-unit card under it.
+			rerender(show(mockUnits.slice(0, 1), "TOWNHOUSE"));
+			expect(screen.getByText("Units (1)")).toBeInTheDocument();
+		});
+
+		it("keeps the focused region when a delete leaves one unit and the card returns", () => {
+			const { rerender } = render(show(mockUnits.slice(0, 2), "CONDO"), {
+				wrapper: createWrapper(),
+			});
+			const region = screen.getByRole("region", { name: "Units (2)" });
+			region.focus();
+			rerender(show(mockUnits.slice(0, 1), "CONDO"));
+			expect(document.activeElement).toBe(
+				screen.getByRole("region", { name: /Unit Details/ }),
+			);
 		});
 	});
 

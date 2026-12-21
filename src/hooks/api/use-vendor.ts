@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createMutationCallbacks } from "#hooks/create-mutation-callbacks";
-import type { Vendor, VendorFilters } from "#types/domain";
+import type { Vendor, VendorCreateInput, VendorFilters } from "#types/domain";
 import {
 	maintenanceQueries,
 	vendorMutations,
@@ -16,13 +16,28 @@ export function useVendors(filters?: VendorFilters) {
 
 export function useCreateVendorMutation() {
 	const queryClient = useQueryClient();
-	return useMutation({
-		...vendorMutations.create(),
-		...createMutationCallbacks(queryClient, {
+	const callbacks = createMutationCallbacks<Vendor, VendorCreateInput>(
+		queryClient,
+		{
 			invalidate: [vendorQueries.lists(), ownerDashboardKeys.all],
 			successMessage: "Vendor added successfully",
 			errorContext: "Add vendor",
-		}),
+		},
+	);
+	return useMutation({
+		...vendorMutations.create(),
+		...callbacks,
+		onSuccess: (vendor, variables) => {
+			// A maintenance request picks the new vendor at once (UX-14), before
+			// the refetch lands: a picker whose list lacks it would call it
+			// inactive. A list not loaded yet is left to its own read.
+			queryClient.setQueryData(vendorQueries.allActive().queryKey, (vendors) =>
+				vendors
+					? [...vendors, vendor].sort((a, b) => a.name.localeCompare(b.name))
+					: vendors,
+			);
+			callbacks.onSuccess(vendor, variables);
+		},
 	});
 }
 

@@ -2,7 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { use } from "react";
 import { DeletedRecord } from "#components/shared/deleted-record";
 import { Button } from "#components/ui/button";
 import { Card, CardContent, CardHeader } from "#components/ui/card";
@@ -55,15 +55,23 @@ function PropertyDetailSkeleton() {
 	);
 }
 
-export default function PropertyDetailPage() {
-	const params = useParams();
-	const property_id = params.id as string;
+/**
+ * The id is this page's own `params`, never `useParams()`: Next merges that
+ * over every parallel route, so with the Edit Unit modal open over this page
+ * it returned the unit's id and the page read "Property not found" (UX-7).
+ */
+export default function PropertyDetailPage({
+	params,
+}: {
+	params: Promise<{ id: string }>;
+}) {
+	const { id } = use(params);
 
 	const {
 		data: property,
 		isLoading,
 		isError,
-	} = useQuery(propertyQueries.detail(property_id));
+	} = useQuery(propertyQueries.detail(id));
 
 	if (isLoading) {
 		return <PropertyDetailSkeleton />;

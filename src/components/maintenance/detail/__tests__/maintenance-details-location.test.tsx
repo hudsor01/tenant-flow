@@ -29,6 +29,9 @@ vi.mock("#lib/supabase/client", () => ({
 vi.mock("#lib/supabase/get-cached-user", () => ({
 	getCachedUser: async () => ({ id: "owner-1" }),
 }));
+vi.mock("#hooks/use-current-user", () => ({
+	useCurrentUser: () => ({ isLoading: false }),
+}));
 vi.mock("../photos-card", () => ({ PhotosCard: () => null }));
 vi.mock("../expenses-card", () => ({ ExpensesCard: () => null }));
 vi.mock("../schedule-dialog", () => ({ ScheduleDialog: () => null }));
@@ -172,6 +175,40 @@ describe("the maintenance detail page names the request's unit and property", ()
 		expect(screen.getByText("Sam Lee")).toBeInTheDocument();
 		expect(screen.getByText("sam@example.com")).toBeInTheDocument();
 		expect(screen.getByText("Not provided")).toBeInTheDocument();
+	});
+
+	// Fix list 2026-12 UX-10: both phones showed as typed. The links still dial
+	// the stored digits.
+	it("reads the tenant's and the vendor's phone as people do", async () => {
+		mockFrom.mockImplementation((table: string) =>
+			table === "maintenance_requests"
+				? createQueryChain({
+						data: {
+							...DETAIL_ROW,
+							tenant: { ...DETAIL_ROW.tenant, phone: "9405550126" },
+							vendor_id: "v-1",
+							vendor: {
+								name: "Ace Plumbing",
+								trade: "plumbing",
+								phone: "+19405550199",
+								email: null,
+							},
+						},
+						error: null,
+					})
+				: createQueryChain({ data: [], error: null, count: 0 }),
+		);
+		render(
+			<Suspense fallback={null}>
+				<MaintenanceDetails id="req-1" />
+			</Suspense>,
+		);
+		expect(
+			await screen.findByRole("link", { name: "(940) 555-0126" }),
+		).toHaveAttribute("href", "tel:9405550126");
+		expect(
+			screen.getByRole("link", { name: "(940) 555-0199" }),
+		).toHaveAttribute("href", "tel:+19405550199");
 	});
 
 	it("selects the unit embed for the detail and for an update's result", async () => {

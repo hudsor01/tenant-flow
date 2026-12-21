@@ -94,6 +94,7 @@ vi.mock("#hooks/api/use-maintenance", () => ({
 // The vendor picker's active vendors.
 vi.mock("#hooks/api/query-keys/vendor-keys", () => ({
 	vendorQueries: {
+		lists: () => ["vendors", "list"],
 		allActive: () => ({
 			queryKey: ["vendors", "list", "all-active"],
 			queryFn: async () => [
