@@ -182,13 +182,17 @@ describe("ExpensesCard: Add expense", () => {
 		expect(inserted()[0]).not.toHaveProperty("property_id");
 		expect(inserted()[0]).not.toHaveProperty("unit_id");
 		expect(toastError).not.toHaveBeenCalled();
-		// The dialog moved on to the new expense's receipts.
-		expect(
-			await screen.findByRole("heading", { name: "Attach receipts" }),
-		).toBeInTheDocument();
-		expect(screen.getByRole("region", { name: "Receipts" })).toHaveAttribute(
-			"data-entity-id",
-			EXPENSE,
+		// No receipt chosen, so there is nothing left to do (UX-11).
+		await waitFor(() =>
+			expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+		);
+	});
+
+	it("offers receipts in the form here too", async () => {
+		await openDialog();
+		expect(screen.getByLabelText("Receipts (optional)")).toHaveAttribute(
+			"type",
+			"file",
 		);
 	});
 

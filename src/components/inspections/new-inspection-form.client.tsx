@@ -4,7 +4,6 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Button } from "#components/ui/button";
 import { Field, FieldDescription, FieldLabel } from "#components/ui/field";
-import { Input } from "#components/ui/input";
 import {
 	Select,
 	SelectContent,
@@ -18,8 +17,10 @@ import { useLeaseList } from "#hooks/api/use-lease";
 import { useCurrentUser } from "#hooks/use-current-user";
 import { leaseStatusLabel } from "#lib/constants/status-types";
 import { formatUnitLabel } from "#lib/formatters/unit-label";
+import { DateInputWithYearMessage } from "#lib/forms/fields/date-input";
 import { createLogger } from "#lib/frontend-logger";
 import { cn } from "#lib/utils";
+import { hasAllowedYear } from "#lib/validation/date-year";
 import type { CreateInspectionInput } from "#lib/validation/inspections";
 import type { LeaseStatus } from "#types/core";
 
@@ -80,6 +81,8 @@ export function NewInspectionForm() {
 		e.preventDefault();
 
 		if (!leaseId || !selectedLease) return;
+		// The browser refuses it first; the field shows the message.
+		if (!hasAllowedYear(scheduledDate)) return;
 
 		// Get property_id from the unit's property relationship
 		const propertyId = selectedLease.unit?.property?.id;
@@ -198,9 +201,8 @@ export function NewInspectionForm() {
 				<FieldLabel htmlFor="scheduled-date">
 					Scheduled date (optional)
 				</FieldLabel>
-				<Input
+				<DateInputWithYearMessage
 					id="scheduled-date"
-					type="date"
 					value={scheduledDate}
 					onChange={(e) => setScheduledDate(e.target.value)}
 				/>

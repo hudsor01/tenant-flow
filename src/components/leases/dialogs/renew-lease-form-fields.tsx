@@ -5,6 +5,7 @@ import { Field, FieldLabel } from "#components/ui/field";
 import { Input } from "#components/ui/input";
 import { MONTH_TO_MONTH_LABEL } from "#lib/constants/status-types";
 import { formatFixed } from "#lib/formatters/signed";
+import { DateInput } from "#lib/forms/fields/date-input";
 import { formatLeaseMoney } from "#lib/utils/currency";
 
 interface CurrentLeaseInfoProps {
@@ -66,9 +67,8 @@ export function DateSelector({
 			</FieldLabel>
 			<div className="flex items-center gap-4">
 				<Calendar className="size-5 text-muted-foreground shrink-0" />
-				<Input
+				<DateInput
 					id="end-date"
-					type="date"
 					value={newEndDate}
 					onChange={(e) => onDateChange(e.target.value)}
 					min={

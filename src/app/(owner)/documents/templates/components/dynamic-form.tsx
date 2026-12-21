@@ -14,6 +14,7 @@ import {
 	SelectValue,
 } from "#components/ui/select";
 import { Textarea } from "#components/ui/textarea";
+import { DateInputWithYearMessage } from "#lib/forms/fields/date-input";
 import { cn } from "#lib/utils";
 
 export type ListItemField = {
@@ -301,6 +302,15 @@ export function DynamicForm({ form, fields }: DynamicFormProps) {
 														))}
 													</SelectContent>
 												</Select>
+											) : field.type === "date" ? (
+												<DateInputWithYearMessage
+													id={field.name}
+													value={String(value ?? "")}
+													onChange={(event) =>
+														fieldApi.handleChange(event.target.value)
+													}
+													onBlur={fieldApi.handleBlur}
+												/>
 											) : (
 												<Input
 													id={field.name}

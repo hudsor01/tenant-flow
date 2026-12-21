@@ -7,13 +7,14 @@
  * ended ones, each named with its status; with none to offer the picker is
  * disabled and a hint says why.
  */
-import { screen } from "@testing-library/react";
+import { fireEvent, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "#test/utils/test-render";
 import { NewInspectionForm } from "../new-inspection-form.client";
 
-const { leaseListCalls, leaseRows } = vi.hoisted(() => ({
+const { createInspection, leaseListCalls, leaseRows } = vi.hoisted(() => ({
+	createInspection: vi.fn(),
 	leaseListCalls: [] as { statuses?: readonly string[] }[],
 	leaseRows: {
 		current: [] as {
@@ -45,7 +46,10 @@ vi.mock("#hooks/api/use-lease", () => ({
 }));
 
 vi.mock("#hooks/api/use-inspection-mutations", () => ({
-	useCreateInspection: () => ({ mutateAsync: vi.fn(), isPending: false }),
+	useCreateInspection: () => ({
+		mutateAsync: createInspection,
+		isPending: false,
+	}),
 }));
 
 vi.mock("#hooks/use-current-user", () => ({
@@ -60,6 +64,7 @@ const unit = (n: string) => ({
 
 beforeEach(() => {
 	leaseListCalls.length = 0;
+	createInspection.mockReset().mockResolvedValue({});
 	leaseRows.current = [
 		{ id: "l-draft", lease_status: "draft", unit: unit("101") },
 		{ id: "l-active", lease_status: "active", unit: unit("102") },
@@ -112,6 +117,32 @@ describe("the new-inspection form's lease picker", () => {
 		expect(lease).toBeDisabled();
 		expect(lease).toHaveAccessibleDescription(
 			"No draft, pending or active lease to inspect. Add a lease first.",
+		);
+	});
+});
+
+describe("the new-inspection form's scheduled date (fix list P3 UX-12)", () => {
+	it("refuses a wrong year under the field, then creates with a real one", async () => {
+		const user = userEvent.setup();
+		const { container } = render(<NewInspectionForm />);
+		await user.click(screen.getByRole("combobox", { name: "Lease" }));
+		await user.click(screen.getByRole("option", { name: /Unit 102/ }));
+		const date = screen.getByLabelText("Scheduled date (optional)");
+		const form = container.querySelector("form");
+		if (!form) throw new Error("no form");
+
+		fireEvent.change(date, { target: { value: "2126-07-01" } });
+		expect(
+			screen.getByText("Enter a year from 1900 to 2100."),
+		).toBeInTheDocument();
+		// Past the browser's own check, which a submit event skips.
+		fireEvent.submit(form);
+		expect(createInspection).not.toHaveBeenCalled();
+
+		fireEvent.change(date, { target: { value: "2026-07-01" } });
+		await user.click(screen.getByRole("button", { name: "Create Inspection" }));
+		expect(createInspection).toHaveBeenCalledWith(
+			expect.objectContaining({ scheduled_date: "2026-07-01" }),
 		);
 	});
 });

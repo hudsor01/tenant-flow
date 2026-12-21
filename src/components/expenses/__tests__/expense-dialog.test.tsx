@@ -2,8 +2,8 @@
  * 66.4 D-23, UI-SPEC S2/S3: the one expense dialog every entry point opens.
  *
  * Pins the field order and copy, the Whole property sentinel, the category
- * order, the Repeat block with its owner-day 12-month bound, the receipts
- * step after a single add, the edit mode with its inline slot error, and that
+ * order, the Repeat block with its owner-day 12-month bound, the receipts an
+ * add uploads once it is saved, the edit mode with its inline slot error, and that
  * the dialog toasts nothing itself (the mutation hooks own the toast).
  */
 import { readFileSync } from "node:fs";
@@ -20,6 +20,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ExpenseRow } from "#hooks/api/query-keys/expense-keys";
 import { expenseRecurrenceQueries } from "#hooks/api/query-keys/expense-recurrence-keys";
 import { createQueryChain } from "#test/mocks/supabase-query-mock";
+import { expectConsole } from "#test/utils/expect-console";
 import { createTestWrapper, render } from "#test/utils/test-render";
 import { ExpenseDialog } from "../expense-dialog";
 
@@ -42,6 +43,9 @@ const mocks = vi.hoisted(() => ({
 	units: {} as Record<string, Array<{ id: string; unit_number: string }>>,
 	bounds: null as Record<string, unknown> | null,
 	rpc: vi.fn(),
+	upload: vi.fn(),
+	toastSuccess: vi.fn(),
+	toastError: vi.fn(),
 }));
 
 vi.mock("#hooks/api/use-expense-mutations", async () => ({
@@ -74,7 +78,19 @@ vi.mock("#hooks/use-local-today", () => ({
 }));
 
 vi.mock("#lib/supabase/client", () => ({
-	createClient: () => ({ from: mocks.from, rpc: mocks.rpc }),
+	createClient: () => ({
+		from: mocks.from,
+		rpc: mocks.rpc,
+		storage: { from: () => ({ upload: mocks.upload, remove: vi.fn() }) },
+	}),
+}));
+
+vi.mock("#lib/supabase/get-cached-user", () => ({
+	getCachedUser: async () => ({ id: "00000000-0000-4000-8000-0000000000f1" }),
+}));
+
+vi.mock("sonner", () => ({
+	toast: { success: mocks.toastSuccess, error: mocks.toastError },
 }));
 
 vi.mock("#components/documents/documents-section", () => ({
@@ -83,7 +99,6 @@ vi.mock("#components/documents/documents-section", () => ({
 		entityId: string;
 		defaultCategory?: string;
 		embedded?: boolean;
-		autoFocusUpload?: boolean;
 		title?: string;
 	}) => (
 		<section
@@ -92,12 +107,27 @@ vi.mock("#components/documents/documents-section", () => ({
 			data-entity-id={props.entityId}
 			data-default-category={props.defaultCategory}
 			data-embedded={String(props.embedded)}
-			data-auto-focus-upload={String(props.autoFocusUpload ?? false)}
 		>
 			<button type="button">Upload</button>
 		</section>
 	),
 }));
+
+const DOCUMENT_ROW = {
+	id: "00000000-0000-4000-8000-0000000000f2",
+	entity_type: "expense",
+	entity_id: EXPENSE,
+	document_type: "receipt",
+	mime_type: "application/pdf",
+	file_path: `expense/${EXPENSE}/1-a.pdf`,
+	storage_url: `expense/${EXPENSE}/1-a.pdf`,
+	file_size: 1,
+	title: "a.pdf",
+	tags: null,
+	description: null,
+	owner_user_id: "00000000-0000-4000-8000-0000000000f1",
+	created_at: "2026-12-04T10:00:00Z",
+};
 
 /**
  * Serves properties.selectOptions and units.byProperty from the fixtures
@@ -114,6 +144,9 @@ function serveTables() {
 					state: "IL",
 				})),
 			});
+		}
+		if (table === "documents") {
+			return createQueryChain({ data: DOCUMENT_ROW });
 		}
 		const chain = createQueryChain({ data: [] });
 		chain["eq"] = vi.fn((_column: string, propertyId: string) =>
@@ -144,6 +177,7 @@ beforeEach(() => {
 		row({ id: input.id }),
 	);
 	mocks.createRecurrence.mockResolvedValue(RULE);
+	mocks.upload.mockResolvedValue({ data: {}, error: null });
 	serveTables();
 });
 
@@ -218,6 +252,7 @@ describe("ExpenseDialog, standalone", () => {
 			"Category",
 			"Payee (optional)",
 			"Description (optional)",
+			"Receipts (optional)",
 			"Repeat this expense",
 		]);
 		await screen.findByRole("combobox", { name: "Property" });
@@ -392,7 +427,7 @@ describe("ExpenseDialog, standalone", () => {
 		).toHaveTextContent("Utilities");
 	});
 
-	it("saves a whole-property expense, then shows the receipts step for the new id", async () => {
+	it("saves a whole-property expense and closes, with no second step", async () => {
 		const user = userEvent.setup();
 		const { onOpenChange } = renderStandalone();
 
@@ -417,29 +452,23 @@ describe("ExpenseDialog, standalone", () => {
 			maintenance_request_id: null,
 		});
 
-		expect(
-			await screen.findByRole("heading", { name: "Attach receipts" }),
-		).toBeInTheDocument();
-		expect(
-			screen.getByText(
-				"Expense saved. Attach the receipt, or select Done if you don't have one.",
-			),
-		).toBeInTheDocument();
-		const receipts = screen.getByRole("region", { name: "Receipts" });
-		expect(receipts).toHaveAttribute("data-entity-type", "expense");
-		expect(receipts).toHaveAttribute("data-entity-id", EXPENSE);
-		expect(receipts).toHaveAttribute("data-default-category", "receipt");
-		expect(receipts).toHaveAttribute("data-embedded", "true");
-		// The section focuses its own Upload control (its test pins that);
-		// the dialog asks for it rather than searching the section's DOM.
-		expect(receipts).toHaveAttribute("data-auto-focus-upload", "true");
-		expect(screen.queryByLabelText("Amount")).toBeNull();
-		expect(
-			screen.queryByRole("button", { name: /^Save/ }),
-		).not.toBeInTheDocument();
+		await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
+		expect(mocks.upload).not.toHaveBeenCalled();
+	});
 
-		await user.click(screen.getByRole("button", { name: "Done" }));
-		expect(onOpenChange).toHaveBeenCalledWith(false);
+	// Fix list P3 UX-12.
+	it("refuses a date whose year is outside 1900 to 2100", async () => {
+		const user = userEvent.setup();
+		renderStandalone();
+		await user.click(screen.getByLabelText("Date"));
+		fireEvent.change(screen.getByLabelText("Date"), {
+			target: { value: "0202-12-04" },
+		});
+		await user.click(submitButton("Save expense"));
+		expect(
+			await screen.findByText("Enter a year from 1900 to 2100."),
+		).toBeInTheDocument();
+		expect(mocks.createExpense).not.toHaveBeenCalled();
 	});
 
 	it("shows Saving... with a spinner while the save is pending, never gated on canSubmit", async () => {
@@ -482,6 +511,227 @@ describe("ExpenseDialog, standalone", () => {
 		);
 
 		expect(await screen.findByLabelText("Amount")).toHaveValue(null);
+	});
+});
+
+describe("ExpenseDialog, receipts in the add form (fix list P3 UX-11)", () => {
+	const INPUT = "Receipts (optional)";
+	const pdf = (name: string) =>
+		new File(["%PDF"], name, { type: "application/pdf" });
+
+	/** A maintenance add, whose only empty required field is the amount. */
+	async function openFilled(files: File[]) {
+		const user = userEvent.setup({ applyAccept: false });
+		const onOpenChange = vi.fn();
+		render(
+			<ExpenseDialog
+				mode="maintenance"
+				maintenanceRequestId={REQUEST}
+				propertyId={PROPERTY_A}
+				unitId={UNIT_A1}
+				propertyName="Maple Court"
+				unitNumber="4B"
+				vendorName={null}
+				open
+				onOpenChange={onOpenChange}
+			/>,
+		);
+		await user.type(screen.getByLabelText("Amount"), "40");
+		if (files.length > 0) {
+			await user.upload(screen.getByLabelText(INPUT), files);
+		}
+		return { user, onOpenChange };
+	}
+
+	const uploadedPaths = () => mocks.upload.mock.calls.map((call) => call[0]);
+
+	it("uploads each file under the new expense's id, then closes", async () => {
+		const { user, onOpenChange } = await openFilled([
+			pdf("a.pdf"),
+			pdf("b.pdf"),
+		]);
+		expect(mocks.upload).not.toHaveBeenCalled();
+		await user.click(submitButton("Save expense"));
+
+		await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
+		expect(mocks.createExpense).toHaveBeenCalledOnce();
+		expect(uploadedPaths()).toEqual([
+			expect.stringMatching(new RegExp(`^expense/${EXPENSE}/\\d+-a\\.pdf$`)),
+			expect.stringMatching(new RegExp(`^expense/${EXPENSE}/\\d+-b\\.pdf$`)),
+		]);
+		// "Expense saved" is the save's own toast; the files add no second.
+		expect(mocks.toastSuccess).not.toHaveBeenCalled();
+	});
+
+	it("retries only the file that failed and never adds the expense again", async () => {
+		mocks.upload
+			.mockResolvedValueOnce({ data: {}, error: null })
+			.mockResolvedValueOnce({ data: null, error: { message: "down" } })
+			.mockResolvedValueOnce({ data: null, error: { message: "down" } });
+		const { user, onOpenChange } = await openFilled([
+			pdf("a.pdf"),
+			pdf("b.pdf"),
+		]);
+		await user.click(submitButton("Save expense"));
+
+		expect(
+			await screen.findByRole("heading", { name: "Receipts not uploaded" }),
+		).toBeInTheDocument();
+		const failed = screen.getByRole("alert");
+		expect(failed).toHaveTextContent("b.pdf");
+		expect(failed).toHaveTextContent(
+			"We couldn't save that file. Please try again.",
+		);
+		expect(failed).not.toHaveTextContent("a.pdf");
+		// The form is gone: nothing here can save the expense again.
+		expect(screen.queryByLabelText("Amount")).toBeNull();
+		expect(screen.queryByRole("button", { name: /^Save/ })).toBeNull();
+		const retry = screen.getByRole("button", { name: "Try again" });
+		expect(retry).toHaveFocus();
+		expect(onOpenChange).not.toHaveBeenCalled();
+
+		await user.click(retry);
+		await waitFor(() => expect(mocks.upload).toHaveBeenCalledTimes(3));
+		await user.click(await screen.findByRole("button", { name: "Try again" }));
+		await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
+
+		expect(mocks.createExpense).toHaveBeenCalledOnce();
+		expect(uploadedPaths().slice(2)).toEqual([
+			expect.stringMatching(/-b\.pdf$/),
+			expect.stringMatching(/-b\.pdf$/),
+		]);
+		expect(mocks.toastSuccess).toHaveBeenCalledExactlyOnceWith(
+			"Uploaded 1 file",
+		);
+	});
+
+	it("offers receipts from a property's page too", () => {
+		render(
+			<ExpenseDialog
+				mode="property"
+				propertyId={PROPERTY_A}
+				propertyName="Maple Court"
+				propertyStatus="active"
+				open
+				onOpenChange={vi.fn()}
+			/>,
+		);
+		expect(screen.getByLabelText(INPUT)).toBeInTheDocument();
+	});
+
+	it("closes on Done without another upload", async () => {
+		mocks.upload.mockResolvedValue({ data: null, error: { message: "down" } });
+		const { user, onOpenChange } = await openFilled([pdf("a.pdf")]);
+		await user.click(submitButton("Save expense"));
+		await user.click(await screen.findByRole("button", { name: "Done" }));
+
+		expect(onOpenChange).toHaveBeenCalledWith(false);
+		expect(mocks.upload).toHaveBeenCalledOnce();
+	});
+
+	it("names the storage limit when the plan refuses a file", async () => {
+		mocks.upload.mockResolvedValue({
+			data: null,
+			error: { message: "database error, code: PLIM1", code: "PLIM1" },
+		});
+		const consoleError = expectConsole("error");
+		const { user } = await openFilled([pdf("a.pdf")]);
+		await user.click(submitButton("Save expense"));
+
+		expect(await screen.findByRole("alert")).toHaveTextContent(
+			"This file would go over your plan's storage limit.",
+		);
+		expect(consoleError).toHaveBeenCalledOnce();
+	});
+
+	it("can't be closed while the receipts upload", async () => {
+		let finish: (value: { data: object; error: null }) => void = () => {};
+		mocks.upload.mockReturnValue(
+			new Promise((resolve) => {
+				finish = resolve;
+			}),
+		);
+		const { user, onOpenChange } = await openFilled([pdf("a.pdf")]);
+		await user.click(submitButton("Save expense"));
+		expect(
+			await screen.findByRole("button", { name: "Uploading receipts..." }),
+		).toBeDisabled();
+
+		await user.keyboard("{Escape}");
+		await user.click(screen.getByRole("button", { name: "Close" }));
+		expect(onOpenChange).not.toHaveBeenCalled();
+
+		finish({ data: {}, error: null });
+		await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
+	});
+
+	it("keeps the form and the files when the expense isn't saved", async () => {
+		mocks.createExpense.mockRejectedValueOnce(new Error("no"));
+		const { user, onOpenChange } = await openFilled([pdf("a.pdf")]);
+		await user.click(submitButton("Save expense"));
+
+		await waitFor(() => expect(mocks.logError).toHaveBeenCalled());
+		expect(mocks.upload).not.toHaveBeenCalled();
+		expect(screen.getByText("a.pdf")).toBeInTheDocument();
+		// And it can be closed again.
+		await user.keyboard("{Escape}");
+		expect(onOpenChange).toHaveBeenCalledWith(false);
+	});
+
+	it("refuses a wrong type and a file over 10 MB, and keeps the rest", async () => {
+		const big = pdf("big.pdf");
+		Object.defineProperty(big, "size", { value: 10 * 1024 * 1024 + 1 });
+		const heic = new File(["x"], "photo.heic", { type: "image/heic" });
+		await openFilled([pdf("a.pdf"), heic, big]);
+
+		const refused = screen.getByRole("alert");
+		expect(refused).toHaveTextContent("photo.heic");
+		expect(refused).toHaveTextContent("big.pdf");
+		expect(
+			Array.from(
+				screen
+					.getByRole("list", { name: "Chosen receipts" })
+					.querySelectorAll("li"),
+			).map((item) => item.textContent),
+		).toEqual(["a.pdf"]);
+	});
+
+	it("adds a second pick, skips a repeated file, and removes one", async () => {
+		const a = pdf("a.pdf");
+		const { user } = await openFilled([a]);
+		await user.upload(screen.getByLabelText(INPUT), [a, pdf("b.pdf")]);
+		expect(screen.getAllByRole("button", { name: /^Remove / })).toHaveLength(2);
+
+		await user.click(screen.getByRole("button", { name: "Remove a.pdf" }));
+		expect(screen.queryByText("a.pdf")).toBeNull();
+		expect(screen.getByRole("button", { name: "Choose files" })).toHaveFocus();
+	});
+
+	it("hides the picker while Repeat is on, and says the chosen files won't go", async () => {
+		const user = userEvent.setup();
+		render(<ExpenseDialog mode="standalone" open onOpenChange={vi.fn()} />);
+		await user.upload(screen.getByLabelText(INPUT), pdf("a.pdf"));
+		const repeat = screen.getByRole("switch", { name: "Repeat this expense" });
+
+		await user.click(repeat);
+		expect(screen.queryByLabelText(INPUT)).toBeNull();
+		expect(
+			screen.getByText(/won't be saved with a recurring expense/),
+		).toBeInTheDocument();
+
+		await user.click(repeat);
+		expect(screen.getByLabelText(INPUT)).toBeInTheDocument();
+		expect(screen.getByText("a.pdf")).toBeInTheDocument();
+	});
+
+	it("is not in the edit form, which has its Receipts section", () => {
+		render(
+			<ExpenseDialog mode="edit" expense={row()} open onOpenChange={vi.fn()} />,
+		);
+		expect(screen.queryByLabelText(INPUT)).toBeNull();
+		expect(
+			screen.getByRole("region", { name: "Receipts" }),
+		).toBeInTheDocument();
 	});
 });
 
@@ -917,8 +1167,6 @@ describe("ExpenseDialog, edit", () => {
 		const receipts = screen.getByRole("region", { name: "Receipts" });
 		expect(receipts).toHaveAttribute("data-entity-id", EXPENSE);
 		expect(receipts).toHaveAttribute("data-default-category", "receipt");
-		// The edit form keeps focus on its own fields.
-		expect(receipts).toHaveAttribute("data-auto-focus-upload", "false");
 		expect(receipts.previousElementSibling?.getAttribute("data-slot")).toBe(
 			"separator",
 		);

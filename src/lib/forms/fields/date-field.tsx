@@ -1,24 +1,24 @@
 "use client";
 
-import type { ComponentProps } from "react";
+import { type ComponentProps, useState } from "react";
 import {
 	Field,
 	FieldDescription,
 	FieldError,
 	FieldLabel,
 } from "#components/ui/field";
-import { Input } from "#components/ui/input";
 import { useFieldContext } from "../form-contexts";
+import { DateInput } from "./date-input";
 
 type DateFieldProps = Omit<
-	ComponentProps<typeof Input>,
-	"value" | "onChange" | "onBlur" | "name" | "type"
+	ComponentProps<typeof DateInput>,
+	"value" | "onChange" | "onBlur" | "name" | "onYearTyping"
 > & {
 	label: string;
 	description?: string;
 };
 
-/** `<input type="date">` bound to the active TanStack field (string value). */
+/** The app's date control bound to the active TanStack field (string value). */
 export function DateField({
 	label,
 	description,
@@ -26,18 +26,20 @@ export function DateField({
 	...inputProps
 }: DateFieldProps) {
 	const field = useFieldContext<string>();
+	const [typing, setTyping] = useState(false);
 	const fieldId = id ?? field.name;
-	const isInvalid = field.state.meta.isTouched && !field.state.meta.isValid;
+	const isInvalid =
+		!typing && field.state.meta.isTouched && !field.state.meta.isValid;
 	return (
 		<Field data-invalid={isInvalid}>
 			<FieldLabel htmlFor={fieldId}>{label}</FieldLabel>
-			<Input
+			<DateInput
 				id={fieldId}
 				name={field.name}
-				type="date"
 				value={field.state.value}
 				onChange={(event) => field.handleChange(event.target.value)}
 				onBlur={field.handleBlur}
+				onYearTyping={setTyping}
 				aria-invalid={isInvalid}
 				{...inputProps}
 			/>

@@ -21,6 +21,7 @@ import {
 	requiredString,
 	uuidSchema,
 } from "./common";
+import { dateYearSchema } from "./date-year";
 
 // Maintenance priority enum validation
 // DB enum values: 'low' | 'normal' | 'medium' | 'high' | 'urgent'
@@ -282,7 +283,6 @@ export type TransformedMaintenanceRequestData = ReturnType<
  * The Schedule Work dialog's date: required, today or later (the owner's local
  * calendar day, matching the date input's `min`).
  */
-export const scheduledDateFieldSchema = z
-	.string()
+export const scheduledDateFieldSchema = dateYearSchema()
 	.min(1, { error: "Select a date", abort: true })
 	.refine((v) => v >= formatLocalYmd(new Date()), "Pick today or a later date");

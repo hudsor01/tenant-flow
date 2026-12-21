@@ -28,6 +28,7 @@ import { LeaseFormDetailFields } from "./lease-form-detail-fields";
 import { LeaseFormFinancialFields } from "./lease-form-financial-fields";
 import {
 	leaseCreatePayload,
+	leaseEditSchema,
 	leaseFormOptions,
 	leaseUpdatePayload,
 } from "./lease-form-options";
@@ -103,6 +104,7 @@ export function LeaseForm({ mode, lease, onSuccess }: LeaseFormProps) {
 
 	const form = useAppForm({
 		...leaseFormOptions,
+		...(lease ? { validators: { onChange: leaseEditSchema(lease) } } : {}),
 		defaultValues: {
 			unit_id: lease?.unit_id ?? "",
 			primary_tenant_id: lease?.primary_tenant_id ?? "",

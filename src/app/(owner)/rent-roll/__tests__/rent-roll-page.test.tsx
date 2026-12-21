@@ -1071,6 +1071,32 @@ describe("bulk actions (fix list P3 UX-2, UX-3)", () => {
 		expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 	});
 
+	// Fix list P3 UX-12: the date takes typing, so a future one can be entered.
+	it("focuses the date, and refuses a future date or a wrong year", async () => {
+		const user = userEvent.setup();
+		renderPage();
+		await screen.findByRole("button", { name: "Mark paid (0)" });
+		await user.click(box(SELECT_ALL));
+		await user.click(screen.getByRole("button", { name: "Mark paid (1)" }));
+		const dialog = await screen.findByRole("dialog");
+		const date = within(dialog).getByLabelText("Date received");
+		expect(date).toHaveFocus();
+		await user.click(within(dialog).getByRole("button", { name: "Zelle" }));
+
+		fireEvent.change(date, { target: { value: "2099-01-01" } });
+		expect(
+			within(dialog).getByText("Choose today or an earlier date."),
+		).toBeInTheDocument();
+		await user.click(within(dialog).getByRole("button", { name: "Mark paid" }));
+
+		fireEvent.change(date, { target: { value: "1026-12-01" } });
+		expect(
+			within(dialog).getByText("Enter a year from 1900 to 2100."),
+		).toBeInTheDocument();
+		await user.click(within(dialog).getByRole("button", { name: "Mark paid" }));
+		expect(mocks.markPaid).not.toHaveBeenCalled();
+	});
+
 	it("select-all checks every payable lease, then none", async () => {
 		mocks.fetchRoll.mockImplementation(async (month) => twoOwing(month));
 		const user = userEvent.setup();
@@ -1131,9 +1157,10 @@ describe("bulk actions (fix list P3 UX-2, UX-3)", () => {
 		expect(dialog).toHaveTextContent(
 			"Start that lease from its own Ledger tab first, then start the rest here.",
 		);
-		expect(
-			within(dialog).getByLabelText("Start tracking from"),
-		).toHaveTextContent("Dec 1, 2026");
+		expect(within(dialog).getByLabelText("Start tracking from")).toHaveValue(
+			"2026-12-01",
+		);
+		expect(within(dialog).getByLabelText("Start tracking from")).toHaveFocus();
 
 		await user.click(
 			within(dialog).getByRole("button", { name: "Start tracking 2 leases" }),

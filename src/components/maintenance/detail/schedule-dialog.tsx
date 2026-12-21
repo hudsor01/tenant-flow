@@ -84,10 +84,9 @@ export function ScheduleDialog({
 						validators={{ onChange: scheduledDateFieldSchema }}
 					>
 						{(field) => (
-							<field.TextField
+							<field.DateField
 								id="schedule_date"
 								label="Date *"
-								type="date"
 								min={formatLocalYmd(new Date())}
 							/>
 						)}

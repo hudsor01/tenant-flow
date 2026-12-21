@@ -1,9 +1,11 @@
 import { formOptions } from "@tanstack/react-form";
 import { z } from "zod";
+import type { LeaseDetailRow } from "#hooks/api/query-keys/lease-keys";
 import {
 	nonNegativeWholeDollarSchema,
 	positiveWholeDollarSchema,
 } from "#lib/validation/common";
+import { dateYearSchema, hasAllowedYear } from "#lib/validation/date-year";
 import {
 	leaseDetailsStepSchema,
 	UTILITIES_OVERLAP_ERROR,
@@ -34,6 +36,10 @@ function dateFieldsParsed(payload: z.core.ParsePayload): boolean {
 	);
 }
 
+function requiredStartDate(saved?: string | null) {
+	return dateYearSchema(saved).min(1, "Start date is required");
+}
+
 /**
  * Validates the full lease form on blur + submit. Passed as a Standard Schema
  * directly (no `safeParse` / `z.treeifyError`) — its shape already matches the
@@ -43,9 +49,9 @@ export const validationSchema = z
 	.object({
 		unit_id: z.string().min(1, "Unit is required"),
 		primary_tenant_id: z.string().min(1, "Primary tenant is required"),
-		start_date: z.string().min(1, "Start date is required"),
+		start_date: requiredStartDate(),
 		// Required unless the lease is month-to-month (the refine below).
-		end_date: z.string(),
+		end_date: dateYearSchema(),
 		month_to_month: z.boolean(),
 		// leases.rent_amount / security_deposit are integer (whole-dollar) columns.
 		rent_amount: positiveWholeDollarSchema,
@@ -81,6 +87,10 @@ export const validationSchema = z
 			if (data.month_to_month || !data.start_date || !data.end_date) {
 				return true;
 			}
+			// A saved out-of-range date (leaseEditSchema) has no usable order.
+			if (!hasAllowedYear(data.start_date) || !hasAllowedYear(data.end_date)) {
+				return true;
+			}
 			const start = new Date(`${data.start_date}T00:00:00.000Z`);
 			const end = new Date(`${data.end_date}T00:00:00.000Z`);
 			return end > start;
@@ -92,6 +102,20 @@ export const validationSchema = z
 		},
 	)
 	.refine(utilitiesDoNotOverlap, UTILITIES_OVERLAP_ERROR);
+
+/**
+ * The form's schema for a saved lease: its own dates stay allowed whatever
+ * their year, so an old out-of-range date, which a signed lease's lock keeps
+ * the owner from changing, never blocks another edit.
+ */
+export function leaseEditSchema(
+	lease: Pick<LeaseDetailRow, "start_date" | "end_date">,
+) {
+	return validationSchema.safeExtend({
+		start_date: requiredStartDate(lease.start_date),
+		end_date: dateYearSchema(lease.end_date),
+	});
+}
 
 /**
  * Shared options for the lease create/edit form — spread into both `useAppForm`

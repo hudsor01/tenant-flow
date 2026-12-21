@@ -57,6 +57,7 @@ import { formatCurrency } from "#lib/utils/currency";
 import {
 	LEDGER_DATE_PATTERN,
 	LedgerDateField,
+	ledgerDateSchema,
 	toLedgerDateString,
 } from "./ledger-date-field";
 import { ReceiptMethodField } from "./receipt-method-field";
@@ -76,9 +77,7 @@ const recordReceiptFormSchema = z.object({
 	amount: z
 		.number({ error: "Enter an amount greater than $0." })
 		.positive("Enter an amount greater than $0."),
-	receivedDate: z
-		.string()
-		.regex(LEDGER_DATE_PATTERN, "Choose the date you received this payment."),
+	receivedDate: ledgerDateSchema("Choose the date you received this payment."),
 	method: z
 		.string()
 		.trim()
@@ -171,7 +170,7 @@ function RecordReceiptForm({
 	const form = useAppForm({
 		defaultValues: initialValues,
 		// onChange ONLY, deliberately:
-		//  - not onBlur, because the method chips and the calendar popover set
+		//  - not onBlur, because the charge Select and the method chips set
 		//    values programmatically without ever blurring a field, and TanStack's
 		//    `handleSubmit` early-returns on a stale `canSubmit` before it
 		//    revalidates — a filled form would refuse to submit.

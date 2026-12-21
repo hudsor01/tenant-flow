@@ -8,7 +8,6 @@ import {
 	DialogTitle,
 } from "#components/ui/dialog";
 import { Field, FieldDescription, FieldLabel } from "#components/ui/field";
-import { Input } from "#components/ui/input";
 import {
 	Select,
 	SelectContent,
@@ -22,6 +21,7 @@ import {
 	MOVE_OUT_REASON_LABELS,
 } from "#lib/constants/status-types";
 import { pluralNoun } from "#lib/formatters/count";
+import { DateInputWithYearMessage } from "#lib/forms/fields/date-input";
 
 interface MoveOutDialogProps {
 	/** The tenant the confirmation names. */
@@ -74,9 +74,8 @@ export function MoveOutDialog({
 				<div className="space-y-4 py-4">
 					<Field>
 						<FieldLabel htmlFor="moveOutDate">Move Out Date *</FieldLabel>
-						<Input
+						<DateInputWithYearMessage
 							id="moveOutDate"
-							type="date"
 							value={moveOutDate}
 							onChange={(e) => onMoveOutDateChange(e.target.value)}
 							required

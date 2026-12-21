@@ -4,7 +4,6 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, FileText, Loader2, Plus } from "lucide-react";
 import {
 	type Ref,
-	useCallback,
 	useEffect,
 	useId,
 	useImperativeHandle,
@@ -44,19 +43,8 @@ import {
 	documentQueries,
 	LIST_DISPLAY_LIMIT,
 } from "#hooks/api/query-keys/document-keys";
-import { documentSearchQueries } from "#hooks/api/query-keys/document-search-keys";
-import { ownerDashboardKeys } from "#hooks/api/query-keys/owner-dashboard-keys";
-import { usageQueries } from "#hooks/api/query-keys/usage-keys";
 import { useDocumentCategories } from "#hooks/api/use-document-categories";
-import {
-	handleMutationError,
-	showStorageQuotaUpgradeToast,
-	userFacingErrorMessage,
-} from "#lib/mutation-error-handler";
-import {
-	isStoragePlanLimitError,
-	wouldExceedStorageQuota,
-} from "#lib/storage-plan-limit";
+import { userFacingErrorMessage } from "#lib/mutation-error-handler";
 import {
 	DEFAULT_CATEGORY_LABELS,
 	DEFAULT_CATEGORY_SLUGS,
@@ -70,6 +58,10 @@ import {
 	SIGNED_LEASE_LOCKED_NOTE,
 	validateFiles,
 } from "./documents-section-helpers";
+import {
+	invalidateEntityDocuments,
+	useDocumentUpload,
+} from "./use-document-upload";
 
 interface DocumentsSectionProps {
 	entityType: DocumentEntityType;
@@ -83,14 +75,6 @@ interface DocumentsSectionProps {
 	 * host that is already a surface, such as the expense dialog.
 	 */
 	embedded?: boolean;
-	/**
-	 * Focus the Upload control once mounted: for a host whose own focused
-	 * control is gone (the expense dialog's receipts step replaces its Save
-	 * button). The section owns which control that is, so the host neither
-	 * searches its DOM nor depends on the button's label (66.4-22 review
-	 * cycle 4).
-	 */
-	autoFocusUpload?: boolean;
 	/**
 	 * For a control elsewhere on the page that starts an upload here (the
 	 * lease header's "Signed on paper" offers the signed copy; dashboard audit
@@ -157,18 +141,11 @@ export function DocumentsSection({
 	defaultCategory = "other",
 	title = "Documents",
 	embedded = false,
-	autoFocusUpload = false,
 	ref,
 }: DocumentsSectionProps) {
 	const queryClient = useQueryClient();
 	const headingId = useId();
 	const fileInputRef = useRef<HTMLInputElement>(null);
-	const uploadButtonRef = useRef<HTMLButtonElement>(null);
-	// On mount only: a later change of the prop must not pull focus back.
-	const initialAutoFocus = useRef(autoFocusUpload);
-	useEffect(() => {
-		if (initialAutoFocus.current) uploadButtonRef.current?.focus();
-	}, []);
 	useImperativeHandle(
 		ref,
 		() => ({ openFilePicker: () => fileInputRef.current?.click() }),
@@ -235,39 +212,12 @@ export function DocumentsSection({
 	const documents = listResult?.rows;
 	const totalCount = listResult?.totalCount ?? 0;
 
-	const invalidateListAndDashboard = useCallback(() => {
-		queryClient.invalidateQueries({
-			queryKey: documentQueries.list({ entityType, entityId }).queryKey,
-		});
-		// D-11. The /documents landing's "Recently added" preview and the vault
-		// both read the ["documents","search",…] entry, and the entity-scoped
-		// ["documents","list",…] key above cannot prefix-match it. Without this
-		// line an upload or a delete leaves the preview showing pre-upload rows
-		// for LIST_STALE_TIME_MS — 45 minutes — while a panel labelled
-		// "Recently added" makes a claim that is simply false.
-		//
-		// The NARROW key is deliberate: `documentQueries.all()` (the broad
-		// ["documents"] prefix the categories-settings precedent uses) would both
-		// duplicate the line above and invalidate every OTHER entity's document
-		// list, which an upload to this property does not affect.
-		//
-		// Costs nothing: `refetchType` defaults to 'active', and neither the vault
-		// nor the landing is mounted on the five detail routes where this
-		// component lives, so this marks the entry stale with zero network.
-		queryClient.invalidateQueries({
-			queryKey: documentSearchQueries.all(),
-		});
-		queryClient.invalidateQueries({ queryKey: ownerDashboardKeys.all });
-	}, [queryClient, entityType, entityId]);
-
-	// No onSuccess here — a multi-file upload loop would otherwise fire one
-	// full list + dashboard refetch PER file. Invalidation happens once after
-	// the whole batch in handleFilesSelected.
-	const uploadMutation = useMutation(documentMutations.upload());
+	const { uploadFiles, isUploading } = useDocumentUpload();
 	// Delete is single-document so keep onSuccess here.
 	const deleteMutation = useMutation({
 		...documentMutations.delete(),
-		onSuccess: invalidateListAndDashboard,
+		onSuccess: () =>
+			invalidateEntityDocuments(queryClient, { entityType, entityId }),
 	});
 
 	const handleFilesSelected = async (fileList: FileList | null) => {
@@ -275,64 +225,20 @@ export function DocumentsSection({
 
 		const { valid, rejected } = validateFiles(Array.from(fileList));
 
-		// PROACTIVE pre-check (the PRIMARY UX): surface the Upgrade prompt BEFORE
-		// uploading when this batch would push the owner at/over a finite quota.
-		// NON-destructive — never aborts (D-04: grandfathered / Max / flag-off
-		// owners must still upload; the DB trigger is authoritative). A usage-read
-		// failure must never block the upload either.
-		try {
-			const usage = await queryClient.query({
-				...usageQueries.storage(),
-				staleTime: "static",
-			});
-			const totalIncomingBytes = valid.reduce((sum, f) => sum + f.size, 0);
-			if (wouldExceedStorageQuota(usage, totalIncomingBytes)) {
-				showStorageQuotaUpgradeToast();
-			}
-		} catch {
-			/* pre-check is a non-authoritative UX nicety; ignore read failures */
-		}
-
-		let uploaded = 0;
-		const failures: string[] = [];
-		for (const file of valid) {
-			try {
-				await uploadMutation.mutateAsync({
-					entityType,
-					entityId,
-					file,
-					// Browser-reported MIME. The documents row stores it in
-					// `mime_type`; `document_type` is a categorical column
-					// (defaults to 'other' for owner-uploaded files).
-					mimeType: file.type,
-					category,
-				});
-				uploaded++;
-			} catch (err) {
-				// A storage-quota rejection routes to the shared Upgrade toast
-				// (deduped with the pre-check via STORAGE_QUOTA_TOAST_ID), NOT the
-				// raw 'skipped' failure line. Everything else keeps the summary.
-				if (isStoragePlanLimitError(err)) {
-					handleMutationError(err, "Upload document");
-				} else {
-					failures.push(
-						`${file.name}: ${userFacingErrorMessage(err, "Upload failed")}`,
-					);
-				}
-			}
-		}
-
-		// Single invalidation after the whole batch (not once per file).
-		if (uploaded > 0) {
-			invalidateListAndDashboard();
-			// A successful upload changes the owner's storage SUM — refresh the
-			// Settings usage bar (Plan 05) so it reflects the new bytes.
-			queryClient.invalidateQueries({
-				queryKey: usageQueries.storage().queryKey,
-			});
-		}
-
-		reportUploadSummary({ uploaded, failures, rejected });
+		const { uploaded, failed } = await uploadFiles({
+			entityType,
+			entityId,
+			files: valid,
+			category,
+		});
+		reportUploadSummary({
+			uploaded,
+			// The Upgrade toast covers a file over the storage limit.
+			failures: failed
+				.filter(({ overQuota }) => !overQuota)
+				.map(({ file, reason }) => `${file.name}: ${reason}`),
+			rejected,
+		});
 
 		if (fileInputRef.current) fileInputRef.current.value = "";
 	};
@@ -367,7 +273,6 @@ export function DocumentsSection({
 	};
 
 	const docCount = documents?.length ?? 0;
-	const isUploading = uploadMutation.isPending;
 	const isTruncated = totalCount > (documents?.length ?? 0);
 	const copy = sectionCopy(entityType);
 	const countSuffix =
@@ -402,7 +307,6 @@ export function DocumentsSection({
 				</SelectContent>
 			</Select>
 			<Button
-				ref={uploadButtonRef}
 				size="sm"
 				variant="outline"
 				onClick={() => fileInputRef.current?.click()}

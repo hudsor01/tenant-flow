@@ -21,7 +21,10 @@ import { createClient } from "#lib/supabase/client";
 import { cn } from "#lib/utils";
 import type { Property, PropertyType } from "#types/core";
 import { AcquisitionDetailsSection } from "./property-form-fields";
-import { propertyFormOptions } from "./property-form-options";
+import {
+	propertyEditSchema,
+	propertyFormOptions,
+} from "./property-form-options";
 import { uploadPropertyImages } from "./property-form-upload";
 import { PropertyAddressSection } from "./sections/property-address-section";
 import { PropertyFormActions } from "./sections/property-form-actions";
@@ -105,6 +108,9 @@ export function PropertyForm({
 
 	const form = useAppForm({
 		...propertyFormOptions,
+		...(property
+			? { validators: { onChange: propertyEditSchema(property) } }
+			: {}),
 		defaultValues: {
 			name: property?.name ?? "",
 			// The stored type as the form's own value (any case, the multi_family

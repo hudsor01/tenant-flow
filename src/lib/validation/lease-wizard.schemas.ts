@@ -12,6 +12,7 @@ import {
 	positiveWholeDollarSchema,
 	uuidSchema,
 } from "./common";
+import { dateYearSchema } from "./date-year";
 
 /**
  * US State codes for governing law selection; the wizard's Governing State
@@ -74,8 +75,7 @@ export const usStateSchema = z.enum([
 /**
  * Date string validation (YYYY-MM-DD format)
  */
-const dateStringSchema = z
-	.string()
+const dateStringSchema = dateYearSchema()
 	.regex(/^\d{4}-\d{2}-\d{2}$/, "Date must be in YYYY-MM-DD format")
 	.refine((val) => {
 		const date = new Date(`${val}T00:00:00.000Z`);

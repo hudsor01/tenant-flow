@@ -29,6 +29,7 @@ import { z } from "zod";
 import { stateNames } from "#lib/templates/lease-template";
 import type { USState } from "#types/lease-generator.types";
 import { emailSchema, optionalPhoneSchema, phoneSchema } from "./common";
+import { dateYearSchema } from "./date-year";
 
 /**
  * The state list comes from the existing `stateNames` map, never a new literal
@@ -87,8 +88,7 @@ const rentalApplicationObject = z
 		last_name: requiredText(100, "Enter your last name.", "Last name"),
 		email: emailSchema.max(320, "Enter a shorter email address."),
 		phone: phoneSchema,
-		desired_move_in_date: z
-			.string()
+		desired_move_in_date: dateYearSchema()
 			.regex(
 				/^\d{4}-\d{2}-\d{2}$/,
 				"Choose the date you would like to move in.",

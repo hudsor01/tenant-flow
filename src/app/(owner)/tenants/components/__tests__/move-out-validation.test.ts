@@ -47,4 +47,13 @@ describe("validateMoveOutDate", () => {
 			"Invalid date format",
 		);
 	});
+
+	it.each(["0202-07-11", "2126-07-11", "82026-07-11"])(
+		"rejects %s for its year",
+		(date) => {
+			expect(() => validateMoveOutDate(date)).toThrow(
+				"Enter a year from 1900 to 2100.",
+			);
+		},
+	);
 });

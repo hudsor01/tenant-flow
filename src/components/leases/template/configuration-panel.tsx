@@ -1,6 +1,11 @@
 "use client";
 
-import type { Dispatch, InputHTMLAttributes, SetStateAction } from "react";
+import type {
+	ComponentProps,
+	Dispatch,
+	InputHTMLAttributes,
+	SetStateAction,
+} from "react";
 import { useId } from "react";
 import {
 	Card,
@@ -12,6 +17,7 @@ import {
 import { Checkbox } from "#components/ui/checkbox";
 import { Field, FieldDescription, FieldLabel } from "#components/ui/field";
 import { Input } from "#components/ui/input";
+import { DateInputWithYearMessage } from "#lib/forms/fields/date-input";
 import { cn } from "#lib/utils";
 
 export interface LeaseBuilderInputs {
@@ -127,9 +133,8 @@ export function ConfigurationPanel({
 					/>
 				</div>
 				<div className="grid grid-cols-2 gap-3">
-					<LabeledInput
+					<LabeledDateInput
 						label="Lease start"
-						type="date"
 						value={builderInputs.leasestart_date}
 						onChange={(event) =>
 							onChange((prev) => ({
@@ -138,9 +143,8 @@ export function ConfigurationPanel({
 							}))
 						}
 					/>
-					<LabeledInput
+					<LabeledDateInput
 						label="Lease end"
-						type="date"
 						value={builderInputs.leaseEndDate}
 						onChange={(event) =>
 							onChange((prev) => ({
@@ -209,6 +213,23 @@ function LabeledInput(
 			{helpText ? (
 				<FieldDescription className="text-xs">{helpText}</FieldDescription>
 			) : null}
+		</Field>
+	);
+}
+
+function LabeledDateInput({
+	label,
+	...inputProps
+}: Omit<ComponentProps<typeof DateInputWithYearMessage>, "id"> & {
+	label: string;
+}) {
+	const id = useId();
+	return (
+		<Field className="gap-1">
+			<FieldLabel htmlFor={id} className="text-xs text-muted-foreground">
+				{label}
+			</FieldLabel>
+			<DateInputWithYearMessage id={id} {...inputProps} className="text-sm" />
 		</Field>
 	);
 }
