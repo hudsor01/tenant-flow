@@ -38,7 +38,7 @@
 -- gets no row (follow-up: record it from the first signed-in page load).
 --
 -- ROLLBACK: supabase/migrations/rollbacks/
--- 20261221120000_signup_attribution.rollback.sql.
+-- 20261221075836_signup_attribution.rollback.sql.
 
 -- -----------------------------------------------------------------------------
 -- 1. The table
