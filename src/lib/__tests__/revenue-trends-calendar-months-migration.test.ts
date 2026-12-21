@@ -197,13 +197,13 @@ const HELPER_CALLERS_AFTER =
 /**
  * The helper's comment cited the overlap rule get_occupancy_trends_optimized
  * applied to a month (20261110123126); since
- * 20261220150200_occupancy_trends_calendar_months that function applies the
+ * the occupancy_trends_calendar_months migration that function applies the
  * helper's own rule on each past month's last day.
  */
 const HELPER_RULE_BEFORE =
 	"The rule get_occupancy_trends_optimized applies to a month (20261110123126).";
 const HELPER_RULE_AFTER =
-	"get_occupancy_trends_optimized applies this rule on each past month''s last day (20261220150200).";
+	"get_occupancy_trends_optimized applies this rule on each past month''s last day (migration occupancy_trends_calendar_months, fix list P0-3).";
 
 /* Finders: each returns the defects it sees; the negative controls plant one. */
 

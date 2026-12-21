@@ -3,7 +3,7 @@
 -- get_maintenance_analytics and get_financial_overview returned as literals
 -- before 20261110123118..20261110123124, and the occupancy series
 -- get_occupancy_trends_optimized counts by the helper's rule on each past
--- month's last day (20261220150200).
+-- month's last day (migration occupancy_trends_calendar_months).
 --
 -- Run by .github/workflows/migration-replay.yml after the test cast is seeded,
 -- against the replayed EMPTY database only:

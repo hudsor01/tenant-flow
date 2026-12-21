@@ -56,7 +56,7 @@
 -- function's comment is replaced, and the helper's comment names its new
 -- caller and, where it cited the overlap rule of 20261110123126, says that
 -- get_occupancy_trends_optimized applies the helper's rule on each past
--- month's last day (20261220150200, applied with this file).
+-- month's last day (migration occupancy_trends_calendar_months, applied with this file).
 --
 -- BEFORE APPLYING (production, read-only):
 --   select md5(prosrc) from pg_proc where oid = 'public.get_revenue_trends_optimized(uuid,integer,date)'::regprocedure;
@@ -137,4 +137,4 @@ comment on function public.get_revenue_trends_optimized(uuid, integer, date) is
   'Per-month revenue trend (LEDGER-07; fix list P0-3, 2026-12-20): the last p_months calendar months of the owner''s day, newest first, each labelled YYYY-MM. revenue = SCHEDULED: public.dashboard_lease_position''s scheduled_rent on the month''s last day, on the owner''s day for this month, the rule of get_dashboard_data_v2''s monthly_revenue_6mo, so a lease counts from the month it starts in; collections = COLLECTED (Sum rent_receipts.amount by calendar month of received_date); outstanding = scheduled - collected. Scheduled and collected are never summed. p_today bounded by owner_local_day (66.3.1 DATE-01). SECURITY DEFINER, owner-guarded. Keys stay {month, revenue, collections, outstanding} (RevenueTrendRow contract).';
 
 comment on function public.dashboard_lease_position(uuid, date) is
-  'Private helper of get_dashboard_stats, get_dashboard_data_v2 and get_revenue_trends_optimized: on p_on, over the counted units (the owner''s units not inactive on properties not inactive), the occupancy rate (counted units with a lease in status active/ended/expired/terminated running on p_on, over the counted units, percent, 2 decimals), the scheduled monthly rent (sum of those leases'' rent_amount) and the tenants (distinct primary tenants of those leases). get_occupancy_trends_optimized applies this rule on each past month''s last day (20261220150200). No client role may execute it.';
+  'Private helper of get_dashboard_stats, get_dashboard_data_v2 and get_revenue_trends_optimized: on p_on, over the counted units (the owner''s units not inactive on properties not inactive), the occupancy rate (counted units with a lease in status active/ended/expired/terminated running on p_on, over the counted units, percent, 2 decimals), the scheduled monthly rent (sum of those leases'' rent_amount) and the tenants (distinct primary tenants of those leases). get_occupancy_trends_optimized applies this rule on each past month''s last day (migration occupancy_trends_calendar_months, fix list P0-3). No client role may execute it.';
