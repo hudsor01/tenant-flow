@@ -57,3 +57,13 @@ describe("the full logo in the share metadata", () => {
 		);
 	});
 });
+
+describe("the brand blue behind the icon", () => {
+	it("is the light theme's primary in both themes", () => {
+		const css = read("src/app/globals.css");
+		const brand = [...css.matchAll(/\s--brand: ([^;]+);/g)];
+		expect(brand).toHaveLength(2);
+		const lightPrimary = /--primary: ([^;]+);/.exec(css)?.[1];
+		for (const [, value] of brand) expect(value).toBe(lightPrimary);
+	});
+});

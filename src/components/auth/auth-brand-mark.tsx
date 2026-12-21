@@ -21,7 +21,7 @@ export function AuthBrandMark({ size }: { size: keyof typeof SIZES }) {
 		<span
 			data-slot="auth-brand-mark"
 			className={cn(
-				"flex shrink-0 items-center justify-center bg-primary text-primary-foreground print:text-black",
+				"flex shrink-0 items-center justify-center bg-brand text-white print:text-black",
 				SIZES[size].tile,
 			)}
 		>

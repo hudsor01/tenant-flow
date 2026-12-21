@@ -18,7 +18,8 @@ describe("the account pages draw the brand icon", () => {
 		const { container } = render(<Part />);
 		const tiles = container.querySelectorAll('[data-slot="auth-brand-mark"]');
 		expect(tiles).toHaveLength(1);
-		expect(tiles[0]).toHaveClass("bg-primary");
+		// Print drops the tile's blue, so the icon goes black there.
+		expect(tiles[0]).toHaveClass("bg-brand", "text-white", "print:text-black");
 		const mark = tiles[0]?.querySelector("svg");
 		expect(mark).toHaveAttribute("aria-hidden", "true");
 		expect(mark?.querySelectorAll("path")).toHaveLength(3);
