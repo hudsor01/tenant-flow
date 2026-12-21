@@ -10,6 +10,7 @@ import { CSV_MIME_TYPE } from "#lib/reports/csv";
 import { downloadBlob } from "#lib/reports/download-blob";
 import { cn } from "#lib/utils";
 import type { StatusFilter } from "#stores/leases-store";
+import { BulkMarkSignedButton } from "./bulk-mark-signed-button";
 import type { LeaseDisplay, SortDirection, SortField } from "./lease-utils";
 import { buildLeasesCsv, leasesCsvFilename } from "./leases-csv";
 import {
@@ -94,6 +95,14 @@ export function LeasesTable({
 		}
 	};
 
+	// The selected drafts, a hidden one included: what "Mark signed" acts on.
+	// By the lease's own status (`status` shows an active lease as "expiring").
+	const selectedDraftIds = allLeases
+		.filter(
+			(l) => selectedRows.has(l.id) && l.original.lease_status === "draft",
+		)
+		.map((l) => l.id);
+
 	const handleClearFilters = () => {
 		onSearchChange("");
 		onStatusFilterChange("all");
@@ -132,6 +141,7 @@ export function LeasesTable({
 							{selectedRows.size} selected
 						</span>
 						<div className="flex items-center gap-2">
+							<BulkMarkSignedButton draftLeaseIds={selectedDraftIds} />
 							<button
 								type="button"
 								onClick={handleExportSelected}

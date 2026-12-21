@@ -48,6 +48,7 @@ import {
 import {
 	useCreateLeaseMutation,
 	useDeleteLeaseMutation,
+	useMarkSignedOnPaperBulkMutation,
 	useMarkSignedOnPaperMutation,
 	useUpdateLeaseMutation,
 } from "../use-lease-mutations";
@@ -97,6 +98,13 @@ const CASES: ReadonlyArray<{
 			renderHook(() => useMarkSignedOnPaperMutation(), {
 				wrapper,
 			}).result.current.mutateAsync("lease-1"),
+	},
+	{
+		name: "mark signed, several leases (the leases table's selection bar)",
+		run: (wrapper) =>
+			renderHook(() => useMarkSignedOnPaperBulkMutation(), {
+				wrapper,
+			}).result.current.mutateAsync(["lease-1", "lease-2"]),
 	},
 	{
 		name: "owner signs (the second signature activates the lease)",

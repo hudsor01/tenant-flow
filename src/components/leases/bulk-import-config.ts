@@ -13,6 +13,10 @@
  * Each row then goes through the `bulk_import_create_lease` SECURITY
  * DEFINER RPC, which inserts the lease and its lease_tenants row
  * atomically and enforces ownership, the overlap check and input ranges.
+ *
+ * P1-9 (2026-12-21): two optional columns. `status` says whether the lease
+ * is a draft (blank) or already running (active); `grace_period_days` is the
+ * lease's grace period, 3 when blank, as the lease wizard starts.
  */
 
 import type { PostgrestError } from "@supabase/supabase-js";
@@ -22,11 +26,13 @@ import type { BulkImportConfig } from "#components/bulk-import/types";
 import { leaseQueries } from "#hooks/api/query-keys/lease-keys";
 import { ownerDashboardKeys } from "#hooks/api/query-keys/owner-dashboard-keys";
 import { tenantQueries } from "#hooks/api/query-keys/tenant-keys";
-import { parseLocalYmd } from "#lib/formatters/date";
+import { formatCount } from "#lib/formatters/count";
+import { formatLocalYmd, parseLocalYmd } from "#lib/formatters/date";
 import { handlePostgrestError } from "#lib/postgrest-error-handler";
 import { createClient } from "#lib/supabase/client";
 import { emailSchema } from "#lib/validation/common";
 import { leaseInputSchema } from "#lib/validation/leases";
+import type { Database } from "#types/supabase";
 import {
 	type LeaseImportLookup,
 	resolveLeaseRows,
@@ -42,6 +48,8 @@ const TEMPLATE_HEADERS = [
 	"security_deposit",
 	"payment_day",
 	"rent_currency",
+	"status",
+	"grace_period_days",
 ] as const;
 
 const TEMPLATE_SAMPLE_ROWS = [
@@ -55,7 +63,11 @@ const TEMPLATE_SAMPLE_ROWS = [
 		"1800",
 		"1",
 		"USD",
+		"draft",
+		"3",
 	],
+	// Active with no end date: a sample that stays valid whatever today is
+	// (an active lease whose end date has passed is a row error).
 	[
 		"Oak Avenue House",
 		"",
@@ -66,8 +78,26 @@ const TEMPLATE_SAMPLE_ROWS = [
 		"2400",
 		"5",
 		"USD",
+		"active",
+		"5",
 	],
 ] as const;
+
+const IMPORT_LEASE_STATUSES = ["draft", "active"] as const;
+type ImportLeaseStatus = (typeof IMPORT_LEASE_STATUSES)[number];
+const isImportLeaseStatus = (value: string): value is ImportLeaseStatus =>
+	IMPORT_LEASE_STATUSES.some((status) => status === value);
+
+/**
+ * The grace period a row gets when its `grace_period_days` cell is blank: the
+ * value the lease wizard starts at (`lease-creation-wizard.tsx`), so an
+ * imported lease and one made by hand agree. The column's own default is 0,
+ * which the lease page shows as "None".
+ */
+const IMPORT_GRACE_PERIOD_DAYS = 3;
+
+const GRACE_PERIOD_ERROR =
+	"Grace period must be a whole number of days from 0 to 30";
 
 const ymdDate = (label: string) =>
 	z
@@ -96,6 +126,35 @@ const leaseImportSchema = leaseInputSchema
 				error: "End date must be a real date written YYYY-MM-DD",
 			})
 			.transform((value) => (value === "" ? null : value)),
+		// Blank is a draft. Only draft and active: pending_signature would
+		// lock the lease's terms with no signing request behind it, and the
+		// other statuses are ends a lease reaches, not ones it starts in.
+		// mapRow trims and lower-cases the cell.
+		status: z
+			.string()
+			.refine((value) => value !== "pending_signature", {
+				error:
+					"Status can't be pending_signature: import the lease as draft, then send it for signature from its page",
+			})
+			.refine(
+				(value) =>
+					value === "pending_signature" ||
+					value === "" ||
+					isImportLeaseStatus(value),
+				{ error: "Status must be draft or active (blank means draft)" },
+			)
+			.transform(
+				(value): ImportLeaseStatus =>
+					isImportLeaseStatus(value) ? value : "draft",
+			),
+		// Blank is the lease wizard's starting value, not the column's 0
+		// (which the lease page shows as "None").
+		grace_period_days: z
+			.number({ error: GRACE_PERIOD_ERROR })
+			.int(GRACE_PERIOD_ERROR)
+			.min(0, GRACE_PERIOD_ERROR)
+			.max(30, GRACE_PERIOD_ERROR)
+			.default(IMPORT_GRACE_PERIOD_DAYS),
 		unit_id: z.string().optional(),
 		primary_tenant_id: z.string().optional(),
 	})
@@ -107,6 +166,20 @@ const leaseImportSchema = leaseInputSchema
 			return !start || !end || end > start;
 		},
 		{ error: "End date must be after the start date", path: ["end_date"] },
+	)
+	.refine(
+		(row) => {
+			// The nightly expire_leases() would expire it the same night and
+			// tell the owner a lease they just imported has expired.
+			if (row.status !== "active" || row.end_date === null) return true;
+			// Both are YYYY-MM-DD (the field's own check), which sort as dates.
+			return row.end_date >= formatLocalYmd(new Date());
+		},
+		{
+			error:
+				"An active lease can't have an end_date before today: correct end_date or status",
+			path: ["status"],
+		},
 	);
 
 export type LeaseImportRow = z.infer<typeof leaseImportSchema>;
@@ -172,6 +245,29 @@ function coerceOptionalNumber(value: string | undefined): number | undefined {
 	return Number.isNaN(parsed) ? undefined : parsed;
 }
 
+/**
+ * A grace period cell: blank is left out (the schema's default applies);
+ * anything else is its number, NaN for text, which the schema refuses. Not
+ * `coerceOptionalNumber`, which reads text as blank: "three" must be a row
+ * error, never a silent 3.
+ */
+function coerceGracePeriod(value: string | undefined): number | undefined {
+	const trimmed = (value ?? "").trim();
+	return trimmed === "" ? undefined : Number(trimmed);
+}
+
+/**
+ * bulk_import_create_lease's arguments. `p_grace_period_days` is newer than
+ * the generated `src/types/supabase.ts` (migration
+ * 20261221180000_lease_import_status_and_grace.sql); once `bun run db:types`
+ * has run against the migrated database the generated Args name it and this
+ * intersection can go.
+ */
+type BulkImportCreateLeaseArgs =
+	Database["public"]["Functions"]["bulk_import_create_lease"]["Args"] & {
+		p_grace_period_days: number;
+	};
+
 function coerceOptionalCurrency(value: string | undefined): string | undefined {
 	if (!value) return undefined;
 	const trimmed = value.trim().toUpperCase();
@@ -187,8 +283,7 @@ export function leaseBulkImportConfig(): BulkImportConfig<LeaseImportRow> {
 		templateSampleRows: TEMPLATE_SAMPLE_ROWS,
 		requiredFields:
 			"property (its name), tenant_email, start_date (YYYY-MM-DD), rent_amount, security_deposit, payment_day",
-		optionalFields:
-			"unit (its number; leave blank when the property has one unit), end_date (YYYY-MM-DD; leave blank for a month-to-month lease), rent_currency (3-letter code, defaults to USD)",
+		optionalFields: `unit (its number; leave blank when the property has one unit), end_date (YYYY-MM-DD; leave blank for a month-to-month lease), rent_currency (3-letter code, defaults to USD), status (draft or active; leave blank for a draft), grace_period_days (0 to 30; leave blank for ${formatCount(IMPORT_GRACE_PERIOD_DAYS, "day")})`,
 		parseAndValidate: (csvText) =>
 			parseCsvWithSchema(csvText, {
 				schema: leaseImportSchema,
@@ -197,12 +292,15 @@ export function leaseBulkImportConfig(): BulkImportConfig<LeaseImportRow> {
 					const payment_day = coerceOptionalNumber(raw.payment_day);
 					const security_deposit = coerceOptionalNumber(raw.security_deposit);
 					const rent_currency = coerceOptionalCurrency(raw.rent_currency);
+					const grace_period_days = coerceGracePeriod(raw.grace_period_days);
 					return {
 						property: raw.property ?? "",
 						unit: raw.unit ?? "",
 						tenant_email: (raw.tenant_email ?? "").trim(),
 						start_date: (raw.start_date ?? "").trim(),
 						end_date: (raw.end_date ?? "").trim(),
+						status: (raw.status ?? "").trim().toLowerCase(),
+						...(grace_period_days !== undefined ? { grace_period_days } : {}),
 						...(rent_amount !== undefined ? { rent_amount } : {}),
 						...(security_deposit !== undefined ? { security_deposit } : {}),
 						...(payment_day !== undefined ? { payment_day } : {}),
@@ -221,7 +319,7 @@ export function leaseBulkImportConfig(): BulkImportConfig<LeaseImportRow> {
 				};
 			}
 			const supabase = createClient();
-			const { error } = await supabase.rpc("bulk_import_create_lease", {
+			const args: BulkImportCreateLeaseArgs = {
 				p_unit_id: row.unit_id,
 				p_primary_tenant_id: row.primary_tenant_id,
 				p_start_date: row.start_date,
@@ -233,7 +331,10 @@ export function leaseBulkImportConfig(): BulkImportConfig<LeaseImportRow> {
 				p_security_deposit: row.security_deposit,
 				p_payment_day: row.payment_day,
 				...(row.rent_currency ? { p_rent_currency: row.rent_currency } : {}),
-			});
+				p_lease_status: row.status,
+				p_grace_period_days: row.grace_period_days,
+			};
+			const { error } = await supabase.rpc("bulk_import_create_lease", args);
 			return { error };
 		},
 		invalidateKeys: [
