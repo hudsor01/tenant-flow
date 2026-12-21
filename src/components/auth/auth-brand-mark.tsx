@@ -12,9 +12,9 @@ const SIZES = {
 
 /**
  * The brand icon on the account pages (sign in, confirm email, reset
- * password), on the same tile as the app sidebar's. Decorative: the pages
- * name TenantFlow in text. Print drops the tile's blue, so the icon goes
- * black there.
+ * password), on the same tile as the app sidebar's. Decorative: the page
+ * title names TenantFlow, and so does the text beside the inline size. Print
+ * drops the tile's blue, so the icon goes black there.
  */
 export function AuthBrandMark({ size }: { size: keyof typeof SIZES }) {
 	return (

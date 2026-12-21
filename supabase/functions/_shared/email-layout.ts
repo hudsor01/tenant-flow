@@ -10,7 +10,7 @@ export const TAGLINE = "Property management software for independent landlords";
 /** The support inbox: the footer link, and where replies to owner emails go. */
 export const SUPPORT_EMAIL = "support@tenantflow.app";
 
-/** The cropped logo mark (public/email/tenantflow-mark.png), 120px for a 32px slot. */
+/** The brand icon on its blue tile (public/email/tenantflow-mark.png), 120px for a 32px slot. */
 const LOGO_URL = "https://tenantflow.app/email/tenantflow-mark.png";
 
 /**
