@@ -384,7 +384,8 @@ export const HELP_ARTICLES: HelpArticle[] = [
 			{
 				heading: "How rent charges are added",
 				paragraphs: [
-					"Once a lease is tracked, a Rent charge for its monthly rent posts each month, due on the lease's payment day (the month's last day in a shorter month, and never before the lease starts). Rent due on or after your start date is charged as soon as you start tracking; each later month's charge posts in a nightly run. Rent due before the start date isn't charged: it belongs in the opening balance. Rent isn't prorated, and late fees are never added automatically.",
+					"Once a lease is tracked, a Rent charge for its monthly rent posts each month, due on the lease's payment day (the month's last day in a shorter month). Rent due on or after your start date is charged as soon as you start tracking; each later month's charge posts in a nightly run. Rent due before the start date isn't charged: it belongs in the opening balance. If the start month's rent was already due and is still unpaid, include it in the balance and answer Yes when asked whether the balance includes that month's rent: it is recorded as that month's rent charge, so the Rent Roll shows the month as charged.",
+					"A lease that starts after its payment day isn't charged a full month for its first month. When you start tracking in that month, you can add a prorated amount (the rent times the days left in the month, divided by the days in the month), change it, or leave it out and add a line later. Late fees are never added automatically.",
 				],
 			},
 			{

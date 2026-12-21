@@ -88,6 +88,14 @@ import type {
 import { LedgerTab } from "../ledger-tab";
 
 const LEASE_ID = "3f5c2a91-8d47-4b62-9e13-0a7c4d6b8e25";
+/** A lease long under way: the start-tracking dialog asks nothing extra. */
+const LEASE_TERMS = {
+	start_date: "2026-01-01",
+	end_date: null,
+	rent_amount: 1500,
+	payment_day: 1,
+	lease_status: "active",
+};
 const RENT_JULY_ID = "6b1e7c24-93af-4d58-8c07-2f5a9e3b1d46";
 const REVERSED_FEE_ID = "0d9a4f13-5e27-4c86-b39f-7a1c8e2d5b64";
 
@@ -271,7 +279,9 @@ describe("LedgerTab", () => {
 
 	describe("untracked lease (D-04)", () => {
 		it("shows the empty state with the start-tracking CTA and no ledger", () => {
-			render(<LedgerTab leaseId={LEASE_ID} isTracked={false} />);
+			render(
+				<LedgerTab leaseId={LEASE_ID} isTracked={false} lease={LEASE_TERMS} />,
+			);
 
 			expect(screen.getByText("No rent ledger yet")).toBeInTheDocument();
 			expect(
@@ -282,8 +292,37 @@ describe("LedgerTab", () => {
 			expect(screen.queryByText("Balance")).not.toBeInTheDocument();
 		});
 
+		it("hands the lease's terms to the start-tracking dialog", async () => {
+			const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+			// Starts today (Jul 25) with rent due the 1st: July is never charged,
+			// so the dialog offers a prorated July.
+			render(
+				<LedgerTab
+					leaseId={LEASE_ID}
+					isTracked={false}
+					lease={{ ...LEASE_TERMS, start_date: "2026-07-25" }}
+				/>,
+			);
+
+			await user.click(
+				screen.getByRole("button", { name: "Start tracking rent" }),
+			);
+
+			const dialog = await screen.findByRole("dialog");
+			expect(
+				within(dialog).getByRole("switch", {
+					name: "Add prorated rent for July",
+				}),
+			).toBeChecked();
+			expect(within(dialog).getByLabelText("Prorated July rent")).toHaveValue(
+				338.71,
+			);
+		});
+
 		it("disables Record receipt and Add line until tracking starts", () => {
-			render(<LedgerTab leaseId={LEASE_ID} isTracked={false} />);
+			render(
+				<LedgerTab leaseId={LEASE_ID} isTracked={false} lease={LEASE_TERMS} />,
+			);
 
 			expect(
 				screen.getByRole("button", { name: /Record receipt/ }),
@@ -294,7 +333,9 @@ describe("LedgerTab", () => {
 
 	describe("Send late notice (UI-16, S5)", () => {
 		it("follows Record receipt and Add line on a tracked lease with a late charge", () => {
-			render(<LedgerTab leaseId={LEASE_ID} isTracked={true} />);
+			render(
+				<LedgerTab leaseId={LEASE_ID} isTracked={true} lease={LEASE_TERMS} />,
+			);
 
 			const send = screen.getByRole("button", { name: "Send late notice" });
 			expectAvailable(send);
@@ -309,7 +350,9 @@ describe("LedgerTab", () => {
 
 		it("opens the late notice dialog for this lease and returns focus on close", async () => {
 			const user = userEvent.setup();
-			render(<LedgerTab leaseId={LEASE_ID} isTracked={true} />);
+			render(
+				<LedgerTab leaseId={LEASE_ID} isTracked={true} lease={LEASE_TERMS} />,
+			);
 
 			expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 			const send = screen.getByRole("button", { name: "Send late notice" });
@@ -338,7 +381,9 @@ describe("LedgerTab", () => {
 				isPending: false,
 				isError: false,
 			});
-			render(<LedgerTab leaseId={LEASE_ID} isTracked={true} />);
+			render(
+				<LedgerTab leaseId={LEASE_ID} isTracked={true} lease={LEASE_TERMS} />,
+			);
 
 			expect(
 				screen.getByRole("button", { name: /Add line/ }),
@@ -354,7 +399,9 @@ describe("LedgerTab", () => {
 				isPending: true,
 				isError: false,
 			});
-			render(<LedgerTab leaseId={LEASE_ID} isTracked={true} />);
+			render(
+				<LedgerTab leaseId={LEASE_ID} isTracked={true} lease={LEASE_TERMS} />,
+			);
 
 			expect(
 				screen.queryByRole("button", { name: /Send late notice/ }),
@@ -363,7 +410,9 @@ describe("LedgerTab", () => {
 
 		it("is absent on an untracked lease, which keeps its empty state", () => {
 			// A stale summary still claiming late charges must not surface it.
-			render(<LedgerTab leaseId={LEASE_ID} isTracked={false} />);
+			render(
+				<LedgerTab leaseId={LEASE_ID} isTracked={false} lease={LEASE_TERMS} />,
+			);
 
 			expect(screen.getByText("No rent ledger yet")).toBeInTheDocument();
 			expect(
@@ -378,7 +427,9 @@ describe("LedgerTab", () => {
 	describe("Record receipt", () => {
 		it("returns focus to Record receipt when its dialog closes (66.5-24)", async () => {
 			const user = userEvent.setup();
-			render(<LedgerTab leaseId={LEASE_ID} isTracked={true} />);
+			render(
+				<LedgerTab leaseId={LEASE_ID} isTracked={true} lease={LEASE_TERMS} />,
+			);
 
 			const recordReceipt = screen.getByRole("button", {
 				name: "Record receipt",
@@ -404,7 +455,9 @@ describe("LedgerTab", () => {
 		it("renders the summary figures in dollars with the late count", () => {
 			// Charged is net of credits and reversals, so Charged - Received is
 			// the Balance shown beside it.
-			render(<LedgerTab leaseId={LEASE_ID} isTracked={true} />);
+			render(
+				<LedgerTab leaseId={LEASE_ID} isTracked={true} lease={LEASE_TERMS} />,
+			);
 
 			expect(screen.getByText("Charged")).toBeInTheDocument();
 			expect(screen.getByText("Received")).toBeInTheDocument();
@@ -424,7 +477,9 @@ describe("LedgerTab", () => {
 				isPending: false,
 				isError: false,
 			});
-			render(<LedgerTab leaseId={LEASE_ID} isTracked={true} />);
+			render(
+				<LedgerTab leaseId={LEASE_ID} isTracked={true} lease={LEASE_TERMS} />,
+			);
 
 			expect(screen.queryByText(/late$/)).not.toBeInTheDocument();
 		});
@@ -432,7 +487,9 @@ describe("LedgerTab", () => {
 
 	describe("derived row states (D-03)", () => {
 		it("badges a fully paid charge Paid and a past-grace charge Late", () => {
-			render(<LedgerTab leaseId={LEASE_ID} isTracked={true} />);
+			render(
+				<LedgerTab leaseId={LEASE_ID} isTracked={true} lease={LEASE_TERMS} />,
+			);
 
 			const june = screen.getByRole("row", { name: /Rent June 2026/ });
 			expect(within(june).getByText("Paid")).toBeInTheDocument();
@@ -443,7 +500,9 @@ describe("LedgerTab", () => {
 		});
 
 		it("badges a part-paid charge inside grace Partial and an untouched one Unpaid", () => {
-			render(<LedgerTab leaseId={LEASE_ID} isTracked={true} />);
+			render(
+				<LedgerTab leaseId={LEASE_ID} isTracked={true} lease={LEASE_TERMS} />,
+			);
 
 			const fee = screen.getByRole("row", { name: /Late fee July/ });
 			expect(within(fee).getByText("Partial")).toBeInTheDocument();
@@ -453,7 +512,9 @@ describe("LedgerTab", () => {
 		});
 
 		it("badges opening and credit lines with their own chips", () => {
-			render(<LedgerTab leaseId={LEASE_ID} isTracked={true} />);
+			render(
+				<LedgerTab leaseId={LEASE_ID} isTracked={true} lease={LEASE_TERMS} />,
+			);
 
 			// Both rows read their label twice: once in the Type cell, once in the
 			// status chip. What matters is that neither borrows a charge state: the
@@ -486,14 +547,18 @@ describe("LedgerTab", () => {
 					description: "Rent November 2026",
 				}),
 			]);
-			render(<LedgerTab leaseId={LEASE_ID} isTracked={true} />);
+			render(
+				<LedgerTab leaseId={LEASE_ID} isTracked={true} lease={LEASE_TERMS} />,
+			);
 			const rent = screen.getByRole("row", { name: /Rent November 2026/ });
 			expect(within(rent).getByText("Unpaid")).toBeInTheDocument();
 			expect(within(rent).queryByText("Late")).not.toBeInTheDocument();
 		});
 
 		it("carries a running balance in dollars down the stream", () => {
-			render(<LedgerTab leaseId={LEASE_ID} isTracked={true} />);
+			render(
+				<LedgerTab leaseId={LEASE_ID} isTracked={true} lease={LEASE_TERMS} />,
+			);
 
 			// 250 opening, then +1000 June rent.
 			const june = screen.getByRole("row", { name: /Rent June 2026/ });
@@ -507,7 +572,9 @@ describe("LedgerTab", () => {
 
 	describe("reversal (D-06)", () => {
 		it("keeps a reversed original visible with no second reverse affordance", () => {
-			render(<LedgerTab leaseId={LEASE_ID} isTracked={true} />);
+			render(
+				<LedgerTab leaseId={LEASE_ID} isTracked={true} lease={LEASE_TERMS} />,
+			);
 
 			const original = screen.getByRole("row", { name: /Duplicate fee/ });
 			expect(within(original).getByText("Reversed")).toBeInTheDocument();
@@ -518,7 +585,9 @@ describe("LedgerTab", () => {
 
 		it("discloses the paired receipt reversal and posts no client amount", async () => {
 			const user = userEvent.setup();
-			render(<LedgerTab leaseId={LEASE_ID} isTracked={true} />);
+			render(
+				<LedgerTab leaseId={LEASE_ID} isTracked={true} lease={LEASE_TERMS} />,
+			);
 
 			const july = screen.getByRole("row", { name: /Rent July 2026/ });
 			await user.click(
@@ -555,7 +624,9 @@ describe("LedgerTab", () => {
 		});
 
 		it("offers no edit or delete affordance on any row", () => {
-			render(<LedgerTab leaseId={LEASE_ID} isTracked={true} />);
+			render(
+				<LedgerTab leaseId={LEASE_ID} isTracked={true} lease={LEASE_TERMS} />,
+			);
 
 			expect(
 				screen.queryByRole("button", { name: /edit/i }),
@@ -574,7 +645,9 @@ describe("LedgerTab", () => {
 				isError: false,
 				refetch: vi.fn(),
 			});
-			render(<LedgerTab leaseId={LEASE_ID} isTracked={true} />);
+			render(
+				<LedgerTab leaseId={LEASE_ID} isTracked={true} lease={LEASE_TERMS} />,
+			);
 
 			expect(screen.getByTestId("ledger-loading")).toBeInTheDocument();
 			expect(screen.queryByRole("table")).not.toBeInTheDocument();
@@ -589,7 +662,9 @@ describe("LedgerTab", () => {
 				isError: true,
 				refetch,
 			});
-			render(<LedgerTab leaseId={LEASE_ID} isTracked={true} />);
+			render(
+				<LedgerTab leaseId={LEASE_ID} isTracked={true} lease={LEASE_TERMS} />,
+			);
 
 			expect(screen.getByText("Couldn't load the ledger.")).toBeInTheDocument();
 			await user.click(screen.getByRole("button", { name: "Retry" }));
@@ -598,7 +673,9 @@ describe("LedgerTab", () => {
 
 		it("explains an empty tracked ledger instead of showing bare headers", () => {
 			setEntries([]);
-			render(<LedgerTab leaseId={LEASE_ID} isTracked={true} />);
+			render(
+				<LedgerTab leaseId={LEASE_ID} isTracked={true} lease={LEASE_TERMS} />,
+			);
 
 			expect(screen.getByText(/Nothing recorded yet\./)).toBeInTheDocument();
 		});
@@ -606,7 +683,9 @@ describe("LedgerTab", () => {
 
 	describe("landlord-only positioning", () => {
 		it("offers no payment-rail affordance", () => {
-			render(<LedgerTab leaseId={LEASE_ID} isTracked={true} />);
+			render(
+				<LedgerTab leaseId={LEASE_ID} isTracked={true} lease={LEASE_TERMS} />,
+			);
 
 			const text = document.body.textContent ?? "";
 			for (const banned of ["Pay now", "Collect rent", "Autopay", "Connect"]) {

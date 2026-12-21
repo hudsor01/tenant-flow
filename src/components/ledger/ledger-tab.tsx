@@ -55,6 +55,7 @@ import {
 	computeRunningBalance,
 	deriveChargeState,
 } from "#lib/ledger/ledger-math";
+import type { LedgerLeaseTerms } from "#lib/ledger/tracking-start";
 import { formatCurrency } from "#lib/utils/currency";
 import { AddLineDialog } from "./add-line-dialog";
 import { BalanceStrip } from "./ledger-balance-strip";
@@ -175,9 +176,11 @@ interface LedgerTabProps {
 	leaseId: string;
 	/** `leases.ledger_start_date != null` — the lease is being tracked (D-04). */
 	isTracked: boolean;
+	/** The lease's terms, for the start-tracking dialog's two questions. */
+	lease: LedgerLeaseTerms;
 }
 
-export function LedgerTab({ leaseId, isTracked }: LedgerTabProps) {
+export function LedgerTab({ leaseId, isTracked, lease }: LedgerTabProps) {
 	const [openDialog, setOpenDialog] = useState<OpenDialog>(null);
 	const [pendingReversal, setPendingReversal] = useState<LedgerEntryRow | null>(
 		null,
@@ -273,6 +276,7 @@ export function LedgerTab({ leaseId, isTracked }: LedgerTabProps) {
 			/>
 			<TrackSinceDialog
 				leaseId={leaseId}
+				lease={lease}
 				open={openDialog === "track"}
 				onOpenChange={closeDialog}
 			/>
