@@ -13,6 +13,7 @@
 
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { useRef } from "react";
+import { Checkbox } from "#components/ui/checkbox";
 import { ScrollRegion } from "#components/ui/scroll-region";
 import type {
 	RentRoll,
@@ -28,6 +29,7 @@ import {
 import { rentRollMonthLabel } from "./rent-roll-month";
 import {
 	RENT_ROLL_COLUMN_CLASS,
+	type RentRollSelection,
 	RentRollTableRow,
 } from "./rent-roll-table-row";
 
@@ -52,6 +54,8 @@ interface RentRollTableProps {
 	roll: RentRoll;
 	/** Opens the late notice for a late row; without it no row offers one. */
 	onSendLateNotice?: (row: RentRollRow, property: RentRollProperty) => void;
+	/** The bulk Mark paid's selection; without it there is no checkbox column. */
+	selection?: RentRollSelection;
 }
 
 /** A key that follows the item, not its index, across months. */
@@ -66,7 +70,11 @@ function itemKey(item: RentRollItem): string {
 	}
 }
 
-export function RentRollTable({ roll, onSendLateNotice }: RentRollTableProps) {
+export function RentRollTable({
+	roll,
+	onSendLateNotice,
+	selection,
+}: RentRollTableProps) {
 	const items = flattenRentRoll(roll);
 	const tableScrollRef = useRef<HTMLDivElement>(null);
 	const rowVirtualizer = useVirtualizer({
@@ -103,8 +111,9 @@ export function RentRollTable({ roll, onSendLateNotice }: RentRollTableProps) {
 			    attributes are restored on every structural element (the
 			    expenses table precedent). */}
 			<table
-				className="grid w-full"
+				className="group/rent-roll grid w-full"
 				role="table"
+				data-selectable={selection ? "" : undefined}
 				aria-rowcount={items.length + 1}
 			>
 				<thead
@@ -112,6 +121,18 @@ export function RentRollTable({ roll, onSendLateNotice }: RentRollTableProps) {
 					role="rowgroup"
 				>
 					<tr className="flex w-full" role="row" aria-rowindex={1}>
+						{selection ? (
+							<th
+								role="columnheader"
+								className={cn(RENT_ROLL_COLUMN_CLASS.select, "py-3")}
+							>
+								<Checkbox
+									aria-label="Select all leases with an unpaid balance"
+									checked={selection.allSelected}
+									onCheckedChange={() => selection.onToggleAll()}
+								/>
+							</th>
+						) : null}
 						{HEADER_COLUMNS.map((column) => (
 							<th
 								key={column.label}
@@ -143,6 +164,7 @@ export function RentRollTable({ roll, onSendLateNotice }: RentRollTableProps) {
 								item={item}
 								virtualRow={virtualRow}
 								onSendLateNotice={onSendLateNotice}
+								selection={selection}
 							/>
 						);
 					})}

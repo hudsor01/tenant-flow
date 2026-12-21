@@ -17,6 +17,7 @@
 import { queryOptions } from "@tanstack/react-query";
 import { QUERY_CACHE_TIMES } from "#lib/constants/query-config";
 import { handlePostgrestError } from "#lib/postgrest-error-handler";
+import { requireString } from "#lib/row-shape";
 import { createClient } from "#lib/supabase/client";
 import { mapRentRoll } from "./rent-roll-mapper";
 
@@ -93,6 +94,9 @@ export const rentRollKeys = {
 	 */
 	month: (month: string, today: string) =>
 		[...rentRollKeys.all, "month", month, today] as const,
+	/** The leases whose ledger starts after the owner's day (`YYYY-MM-DD`). */
+	upcomingLedgers: (today: string) =>
+		[...rentRollKeys.all, "upcoming-ledgers", today] as const,
 };
 
 export const rentRollQueries = {
@@ -110,6 +114,31 @@ export const rentRollQueries = {
 				return mapRentRoll(data);
 			},
 			enabled: RENT_ROLL_MONTH_PATTERN.test(month),
+			...QUERY_CACHE_TIMES.DETAIL,
+		}),
+
+	/**
+	 * Ids of the leases whose ledger has a start date still to come. The roll
+	 * reads one that starts after its month as untracked, the same as a lease
+	 * with no ledger at all, but `start_lease_ledger` refuses to start it again.
+	 */
+	upcomingLedgers: (today: string) =>
+		queryOptions({
+			queryKey: rentRollKeys.upcomingLedgers(today),
+			queryFn: async (): Promise<string[]> => {
+				const supabase = createClient();
+				const { data, error } = await supabase
+					.from("leases")
+					.select("id")
+					.neq("lease_status", "inactive")
+					.gt("ledger_start_date", today)
+					.order("id")
+					.limit(1000);
+				if (error) handlePostgrestError(error, "leases");
+				return (data ?? []).map((row) =>
+					requireString("upcomingLedgers", row, "id"),
+				);
+			},
 			...QUERY_CACHE_TIMES.DETAIL,
 		}),
 };

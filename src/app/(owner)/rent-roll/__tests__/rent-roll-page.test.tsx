@@ -39,9 +39,11 @@ import RentRollPage from "#app/(owner)/rent-roll/page";
 import {
 	LATE_LEASE_ID,
 	MAPLE_COURT,
+	OAK_LEASE_ID,
 	OAK_ROW,
 	rentRollFixture,
 	trackedRow,
+	UNTRACKED_LEASE_ID,
 	untrackedOnlyRoll,
 	untrackedRow,
 	vacantRow,
@@ -54,7 +56,8 @@ import {
 	type RentRoll,
 	rentRollKeys,
 } from "#hooks/api/query-keys/rent-roll-keys";
-import { expectUnavailable } from "#test/utils/availability";
+import { formatLocalYmd } from "#lib/formatters/date";
+import { expectAvailable, expectUnavailable } from "#test/utils/availability";
 
 const mocks = vi.hoisted(() => {
 	const url = new Map<string, string>();
@@ -72,12 +75,15 @@ const mocks = vi.hoisted(() => {
 			for (const listener of listeners) listener();
 		},
 		fetchRoll: vi.fn<(month: string, today: string) => Promise<RentRoll>>(),
+		fetchUpcoming: vi.fn<(today: string) => Promise<string[]>>(),
 		/** The returnFocusTo the page last gave the dialog. */
 		returnFocusTo: null as RefObject<HTMLElement | null> | null,
 		downloadBlob: vi.fn(),
 		pdfModuleLoaded: vi.fn(),
 		generatePdfBlob: vi.fn(),
 		toastError: vi.fn(),
+		markPaid: vi.fn(),
+		startTracking: vi.fn(),
 	};
 });
 
@@ -139,9 +145,26 @@ vi.mock("#hooks/api/query-keys/rent-roll-keys", async () => {
 					queryKey: actual.rentRollKeys.month(month, today),
 					queryFn: () => mocks.fetchRoll(month, today),
 				}),
+			upcomingLedgers: (today: string) =>
+				queryOptions({
+					queryKey: actual.rentRollKeys.upcomingLedgers(today),
+					queryFn: () => mocks.fetchUpcoming(today),
+				}),
 		},
 	};
 });
+
+// The runs themselves are pinned with the hooks and the mutation options.
+vi.mock("#hooks/api/use-rent-ledger", () => ({
+	useMarkMonthPaidBulkMutation: () => ({
+		mutateAsync: mocks.markPaid,
+		isPending: false,
+	}),
+	useStartTrackingBulkMutation: () => ({
+		mutateAsync: mocks.startTracking,
+		isPending: false,
+	}),
+}));
 
 vi.mock("#lib/reports/download-blob", () => ({
 	downloadBlob: mocks.downloadBlob,
@@ -289,7 +312,10 @@ beforeEach(() => {
 	mocks.writes.length = 0;
 	mocks.returnFocusTo = null;
 	mocks.fetchRoll.mockImplementation(async (month) => rollFor(month));
+	mocks.fetchUpcoming.mockResolvedValue([]);
 	mocks.generatePdfBlob.mockReturnValue(new Blob(["%PDF"]));
+	mocks.markPaid.mockResolvedValue({ done: 1, failed: 0 });
+	mocks.startTracking.mockResolvedValue({ done: 1, failed: 0 });
 });
 
 describe("/rent-roll with no ?month=", () => {
@@ -712,7 +738,7 @@ describe("the States Matrix", () => {
 		).toBeInTheDocument();
 		expect(
 			screen.getByText(
-				"The rent roll reads your rent ledger. Start tracking a lease from its Ledger tab to see what's charged, received and owed.",
+				"The rent roll reads your rent ledger. Start tracking all your leases below, or a single lease from its Ledger tab, to see what's charged, received and owed.",
 			),
 		).toBeInTheDocument();
 		expect(screen.queryByText(/Charged in/)).toBe(null);
@@ -963,5 +989,243 @@ describe("exports (D-08, D-09, UI-12)", () => {
 		expect(mocks.downloadBlob).not.toHaveBeenCalled();
 		// The button is usable again.
 		expect(exportButton("Export PDF")).toHaveTextContent("Export PDF");
+	});
+});
+
+describe("bulk actions (fix list P3 UX-2, UX-3)", () => {
+	const SECOND_ID = "3c4d5e6f-0000-4000-8000-000000000021";
+	const SELECT_ALL = "Select all leases with an unpaid balance";
+	/** The fixture with a second lease owing $750.50 this month. */
+	const twoOwing = (month: string) =>
+		rollFor(month, {
+			properties: [
+				{
+					...MAPLE_COURT,
+					rows: [
+						...MAPLE_COURT.rows,
+						trackedRow({
+							leaseId: SECOND_ID,
+							unitNumber: "4",
+							tenantName: "Cy Vance",
+							charged: 750.5,
+							monthBalance: 750.5,
+							earlierBalance: 0,
+							totalOwed: 750.5,
+							daysLate: null,
+						}),
+					],
+				},
+				OAK_ROW,
+			],
+		});
+	const box = (name: string) => screen.getByRole("checkbox", { name });
+	const heading = () =>
+		screen.getByRole("heading", { level: 2, name: "December 2026" });
+
+	it("marks the checked leases paid for their month balance, asking once for the date and method", async () => {
+		mocks.fetchRoll.mockImplementation(async (month) => twoOwing(month));
+		const user = userEvent.setup();
+		renderPage();
+
+		const off = await screen.findByRole("button", { name: "Mark paid (0)" });
+		expect(off).toBeDisabled();
+		await user.click(box("Select Unit 1, Ana Diaz"));
+		expect(screen.getByText("1 lease selected, $1,500.00")).toBeInTheDocument();
+		expect(box(SELECT_ALL)).not.toBeChecked();
+		await user.click(box(SELECT_ALL));
+		expect(
+			screen.getByText("2 leases selected, $2,250.50"),
+		).toBeInTheDocument();
+
+		await user.click(screen.getByRole("button", { name: "Mark paid (2)" }));
+		const dialog = await screen.findByRole("dialog", {
+			name: "Mark 2 leases paid",
+		});
+		expect(dialog).toHaveTextContent(
+			"Records what each lease still owes for December 2026, $2,250.50 in total, as money you have already received. Earlier balances aren't included.",
+		);
+		await user.click(within(dialog).getByRole("button", { name: "Mark paid" }));
+		// The method is asked for on submit, not before.
+		expect(
+			await within(dialog).findByText(
+				"Add a label for how this was received (cash, check, Zelle).",
+			),
+		).toBeInTheDocument();
+		expect(mocks.markPaid).not.toHaveBeenCalled();
+
+		await user.click(within(dialog).getByRole("button", { name: "Zelle" }));
+		await user.click(within(dialog).getByRole("button", { name: "Mark paid" }));
+
+		await waitFor(() => expect(mocks.markPaid).toHaveBeenCalledTimes(1));
+		expect(mocks.markPaid).toHaveBeenCalledWith({
+			month: "2026-12",
+			leases: [
+				{ leaseId: LATE_LEASE_ID, balance: 1500 },
+				{ leaseId: SECOND_ID, balance: 750.5 },
+			],
+			receivedDate: formatLocalYmd(new Date()),
+			method: "Zelle",
+		});
+		// The refetch can take the bar, so focus goes to the card's heading.
+		await waitFor(() => expect(heading()).toHaveFocus());
+		expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+	});
+
+	it("select-all checks every payable lease, then none", async () => {
+		mocks.fetchRoll.mockImplementation(async (month) => twoOwing(month));
+		const user = userEvent.setup();
+		renderPage();
+		await screen.findByRole("button", { name: "Mark paid (0)" });
+
+		await user.click(box(SELECT_ALL));
+		expectAvailable(screen.getByRole("button", { name: "Mark paid (2)" }));
+		await user.click(box(SELECT_ALL));
+		expect(
+			screen.getByRole("button", { name: "Mark paid (0)" }),
+		).toBeDisabled();
+	});
+
+	it("never carries a selection to another month", async () => {
+		const user = userEvent.setup();
+		renderPage();
+		await screen.findByRole("button", { name: "Mark paid (0)" });
+		await user.click(box(SELECT_ALL));
+
+		await user.click(screen.getByRole("button", { name: /previous month/i }));
+		await screen.findByRole("heading", { level: 2, name: "November 2026" });
+		expect(
+			await screen.findByRole("button", { name: "Mark paid (0)" }),
+		).toBeDisabled();
+	});
+
+	it("returns focus to its button when the owner cancels", async () => {
+		const user = userEvent.setup();
+		renderPage();
+		await screen.findByRole("button", { name: "Mark paid (0)" });
+		await user.click(box(SELECT_ALL));
+		await user.click(screen.getByRole("button", { name: "Mark paid (1)" }));
+		await user.click(await screen.findByRole("button", { name: "Cancel" }));
+
+		await waitFor(() =>
+			expect(
+				screen.getByRole("button", { name: "Mark paid (1)" }),
+			).toHaveFocus(),
+		);
+		expect(mocks.markPaid).not.toHaveBeenCalled();
+	});
+
+	it("starts every untracked lease from one date, the first of the month", async () => {
+		const user = userEvent.setup();
+		renderPage();
+		await user.click(
+			await screen.findByRole("button", {
+				name: "Start tracking all untracked leases",
+			}),
+		);
+		const dialog = await screen.findByRole("dialog", {
+			name: "Start tracking all untracked leases",
+		});
+		expect(dialog).toHaveTextContent(
+			"Starts a rent ledger for 2 leases from one date, with an opening balance of $0.",
+		);
+		expect(dialog).toHaveTextContent(
+			"Start that lease from its own Ledger tab first, then start the rest here.",
+		);
+		expect(
+			within(dialog).getByLabelText("Start tracking from"),
+		).toHaveTextContent("Dec 1, 2026");
+
+		await user.click(
+			within(dialog).getByRole("button", { name: "Start tracking 2 leases" }),
+		);
+		await waitFor(() => expect(mocks.startTracking).toHaveBeenCalledTimes(1));
+		expect(mocks.startTracking).toHaveBeenCalledWith({
+			leaseIds: [UNTRACKED_LEASE_ID, OAK_LEASE_ID],
+			startDate: "2026-12-01",
+		});
+		await waitFor(() => expect(heading()).toHaveFocus());
+	});
+
+	// The roll reads a lease whose ledger starts next month as untracked, and
+	// start_lease_ledger refuses to start it again.
+	it("leaves out a lease whose ledger already starts later", async () => {
+		mocks.fetchUpcoming.mockResolvedValue([UNTRACKED_LEASE_ID]);
+		const user = userEvent.setup();
+		renderPage();
+		await user.click(
+			await screen.findByRole("button", {
+				name: "Start tracking all untracked leases",
+			}),
+		);
+		await user.click(
+			await screen.findByRole("button", { name: "Start tracking 1 lease" }),
+		);
+		await waitFor(() =>
+			expect(mocks.startTracking).toHaveBeenCalledWith({
+				leaseIds: [OAK_LEASE_ID],
+				startDate: "2026-12-01",
+			}),
+		);
+		expect(mocks.fetchUpcoming).toHaveBeenCalledWith(TODAY);
+	});
+
+	it.each([
+		[
+			"every untracked lease's ledger starts later",
+			async () => [UNTRACKED_LEASE_ID, OAK_LEASE_ID],
+		],
+		[
+			"which ledgers start later can't be read",
+			() => Promise.reject(new Error("boom")),
+		],
+	])("offers no bulk start when %s", async (_, upcoming) => {
+		mocks.fetchUpcoming.mockImplementation(upcoming);
+		renderPage();
+		const heading = await screen.findByRole("heading", {
+			level: 2,
+			name: "December 2026",
+		});
+		await screen.findByRole("button", { name: "Mark paid (0)" });
+		await waitFor(() =>
+			expect(heading.closest("[data-slot='card']")).toHaveAttribute(
+				"aria-busy",
+				"false",
+			),
+		);
+		expect(
+			screen.queryByRole("button", {
+				name: "Start tracking all untracked leases",
+			}),
+		).not.toBeInTheDocument();
+	});
+
+	it("offers the bulk start on the current month only", async () => {
+		renderPage({ month: "2026-11" });
+		// The bar is there for November's unpaid lease, without the start.
+		await screen.findByRole("button", { name: "Mark paid (0)" });
+		expect(
+			screen.queryByRole("button", {
+				name: "Start tracking all untracked leases",
+			}),
+		).not.toBeInTheDocument();
+	});
+
+	it("shows no bar when no lease can be marked paid or started", async () => {
+		mocks.fetchRoll.mockImplementation(async (month) =>
+			rollFor(month, {
+				properties: [
+					{
+						...MAPLE_COURT,
+						rows: [trackedRow({ received: 1500, monthBalance: 0 })],
+					},
+				],
+			}),
+		);
+		renderPage();
+		await screen.findByText("Charged in December 2026");
+		expect(
+			screen.queryByRole("group", { name: "Bulk actions" }),
+		).not.toBeInTheDocument();
+		expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
 	});
 });

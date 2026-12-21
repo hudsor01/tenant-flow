@@ -381,6 +381,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
 				],
 				after: [
 					"History before the start date isn't rebuilt: the ledger begins with an opening balance line on that date.",
+					"To start every untracked lease at once, open Rent Roll and click Start tracking all untracked leases. Each ledger opens at $0 from the date you pick, so start a lease that already owes rent, or needs a prorated first month, from its own Ledger tab first.",
 				],
 			},
 			{
@@ -395,12 +396,13 @@ export const HELP_ARTICLES: HelpArticle[] = [
 				steps: [
 					"On the Ledger tab, click Record receipt.",
 					"Choose the charge the payment applies to.",
-					"Enter the amount received and the date you received it.",
+					"Check the amount and the date. They fill in from the charge, with what is still owed on it and its due date (today, if it isn't due yet); change them to what you received and when.",
 					"Add a method, such as cash, check or Zelle. It's a label for your records only.",
 					"Click Record receipt.",
 				],
 				after: [
 					"A partial payment is fine: record one receipt per payment. An overpayment becomes a credit.",
+					"To record a month's rent for several leases, open Rent Roll, select the leases, click Mark paid, and choose one date and method for all of them. Each is recorded for what it still owes for that month.",
 				],
 			},
 			{

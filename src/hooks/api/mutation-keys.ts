@@ -136,8 +136,18 @@ export const mutationKeys = {
 	// are one user-facing action: post an offsetting entry.
 	rentLedger: {
 		recordReceipt: ["mutations", "rentLedger", "recordReceipt"] as const,
+		markMonthPaidBulk: [
+			"mutations",
+			"rentLedger",
+			"markMonthPaidBulk",
+		] as const,
 		addLine: ["mutations", "rentLedger", "addLine"] as const,
 		startTracking: ["mutations", "rentLedger", "startTracking"] as const,
+		startTrackingBulk: [
+			"mutations",
+			"rentLedger",
+			"startTrackingBulk",
+		] as const,
 		reverseEntry: ["mutations", "rentLedger", "reverseEntry"] as const,
 	},
 

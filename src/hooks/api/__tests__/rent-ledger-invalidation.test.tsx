@@ -35,6 +35,13 @@ vi.mock("../query-keys/rent-ledger-mutation-options", () => ({
 	},
 }));
 
+vi.mock("../query-keys/rent-ledger-bulk-mutation-options", () => ({
+	rentLedgerBulkMutations: {
+		markMonthPaid: () => ({ mutationFn: async () => ({ done: 2, failed: 0 }) }),
+		startTracking: () => ({ mutationFn: async () => ({ done: 2, failed: 0 }) }),
+	},
+}));
+
 import { blogQueries } from "../query-keys/blog-keys";
 import { financialTaxQueries } from "../query-keys/expense-keys";
 import { financialQueries } from "../query-keys/financial-keys";
@@ -47,12 +54,15 @@ import { reportAnalyticsQueries } from "../query-keys/report-analytics-keys";
 import { analyticsQueries } from "../use-analytics";
 import {
 	useAddLineMutation,
+	useMarkMonthPaidBulkMutation,
 	useRecordReceiptMutation,
 	useReverseEntryMutation,
+	useStartTrackingBulkMutation,
 	useStartTrackingMutation,
 } from "../use-rent-ledger";
 
 const LEASE = "11111111-1111-4111-8111-111111111111";
+const OTHER_LEASE = "11111111-1111-4111-8111-111111111112";
 const PERIOD = { start_date: "2026-01-01", end_date: "2026-03-31" };
 
 /** Each ledger-fed query, by the factory that owns its key. */
@@ -103,6 +113,10 @@ const LEDGER_FED: ReadonlyArray<readonly [string, readonly unknown[]]> = [
 		propertyQueries.performance("p1", "2026-12-01").queryKey,
 	],
 	["rent roll", rentRollQueries.month("2026-12", "2026-12-01").queryKey],
+	[
+		"ledgers that start later",
+		rentRollQueries.upcomingLedgers("2026-12-01").queryKey,
+	],
 ];
 
 /** A query no ledger write can change. */
@@ -202,6 +216,54 @@ describe("a rent-ledger write invalidates every ledger-fed query", () => {
 			unrelated: false,
 		});
 		expect(queryClient.getQueryState(leaseKey)?.isInvalidated).toBe(true);
+	});
+
+	it("marking a month paid in bulk, for every lease in the run", async () => {
+		const queryClient = seeded();
+		const other: readonly unknown[] =
+			rentLedgerQueries.entries(OTHER_LEASE).queryKey;
+		queryClient.setQueryData(other, []);
+		const { result } = renderHook(() => useMarkMonthPaidBulkMutation(), {
+			wrapper: wrapperFor(queryClient),
+		});
+		await result.current.mutateAsync({
+			month: "2026-03",
+			leases: [
+				{ leaseId: LEASE, balance: 1250 },
+				{ leaseId: OTHER_LEASE, balance: 900 },
+			],
+			receivedDate: "2026-03-05",
+			method: "check",
+		});
+		expect(invalidatedAfterWrite(queryClient)).toEqual({
+			stale: [],
+			unrelated: false,
+		});
+		expect(queryClient.getQueryState(other)?.isInvalidated).toBe(true);
+	});
+
+	it("starting tracking in bulk, which also refreshes the leases", async () => {
+		const queryClient = seeded();
+		const others: ReadonlyArray<readonly unknown[]> = [
+			rentLedgerQueries.entries(OTHER_LEASE).queryKey,
+			leaseQueries.detail(LEASE).queryKey,
+			leaseQueries.detail(OTHER_LEASE).queryKey,
+		];
+		for (const key of others) queryClient.setQueryData(key, { seeded: 1 });
+		const { result } = renderHook(() => useStartTrackingBulkMutation(), {
+			wrapper: wrapperFor(queryClient),
+		});
+		await result.current.mutateAsync({
+			leaseIds: [LEASE, OTHER_LEASE],
+			startDate: "2026-01-01",
+		});
+		expect(invalidatedAfterWrite(queryClient)).toEqual({
+			stale: [],
+			unrelated: false,
+		});
+		for (const key of others) {
+			expect(queryClient.getQueryState(key)?.isInvalidated).toBe(true);
+		}
 	});
 });
 

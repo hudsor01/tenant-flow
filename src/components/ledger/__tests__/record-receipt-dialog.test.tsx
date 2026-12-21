@@ -161,7 +161,9 @@ describe("RecordReceiptDialog", () => {
 		await user.click(await screen.findByRole("option", { name: /Rent July/ }));
 
 		// $250 is far less than the $1,000 remaining — a partial payment must be
-		// accepted with no complaint (D-02).
+		// accepted with no complaint (D-02). The pick filled in the $1,000, so
+		// the owner replaces it.
+		await user.clear(screen.getByLabelText("Amount received"));
 		await user.type(screen.getByLabelText("Amount received"), "250.50");
 		await user.click(screen.getByRole("button", { name: "Check" }));
 		await user.click(screen.getByRole("button", { name: "Record receipt" }));
@@ -174,9 +176,147 @@ describe("RecordReceiptDialog", () => {
 			chargeId: RENT_CHARGE_ID,
 			amount: 250.5,
 			method: "Check",
-			receivedDate: format(new Date(), "yyyy-MM-dd"),
+			// The charge's due date, which the pick filled in (UX-1).
+			receivedDate: "2026-07-01",
 		});
 		expect(onOpenChange).toHaveBeenCalledWith(false);
+	});
+
+	describe("prefill from the chosen charge (fix list P3 UX-1)", () => {
+		async function pick(
+			user: ReturnType<typeof userEvent.setup>,
+			name: RegExp,
+		) {
+			await user.click(
+				screen.getByRole("combobox", { name: /applies to charge/i }),
+			);
+			await user.click(await screen.findByRole("option", { name }));
+		}
+
+		it("fills the amount with what is still owed and the date with the due date", async () => {
+			const user = userEvent.setup();
+			renderDialog();
+
+			await pick(user, /Rent July/);
+
+			// 1500 charged - 500 received.
+			expect(screen.getByLabelText("Amount received")).toHaveValue(1000);
+			expect(screen.getByLabelText("Date received")).toHaveTextContent(
+				"Jul 1, 2026",
+			);
+
+			await user.click(screen.getByRole("button", { name: "Zelle" }));
+			await user.click(screen.getByRole("button", { name: "Record receipt" }));
+
+			await waitFor(() => {
+				expect(mutateAsyncMock).toHaveBeenCalledTimes(1);
+			});
+			expect(mutateAsyncMock).toHaveBeenCalledWith({
+				leaseId: LEASE_ID,
+				chargeId: RENT_CHARGE_ID,
+				amount: 1000,
+				method: "Zelle",
+				receivedDate: "2026-07-01",
+			});
+		});
+
+		it("never fills in a future date: a charge due later is dated today", async () => {
+			const user = userEvent.setup();
+			const [rent] = charges;
+			if (!rent) throw new Error("fixture");
+			renderDialog([
+				{ ...rent, entryDate: "2099-01-01", dueDate: "2099-01-01" },
+				...charges.slice(1),
+			]);
+
+			await pick(user, /Rent January 2099/);
+
+			expect(screen.getByLabelText("Amount received")).toHaveValue(1000);
+			expect(screen.getByLabelText("Date received")).toHaveTextContent(
+				format(new Date(), "MMM d, yyyy"),
+			);
+		});
+
+		it("shows no amount error before the owner has typed or submitted", async () => {
+			const user = userEvent.setup();
+			renderDialog();
+
+			// Reaching for the charge takes focus from wherever the dialog put it.
+			await user.click(
+				screen.getByRole("combobox", { name: /applies to charge/i }),
+			);
+			expect(
+				screen.queryByText("Enter an amount greater than $0."),
+			).not.toBeInTheDocument();
+
+			await user.click(
+				await screen.findByRole("option", { name: /Rent July/ }),
+			);
+			expect(
+				screen.queryByText("Enter an amount greater than $0."),
+			).not.toBeInTheDocument();
+
+			// After the owner empties the amount, it says so.
+			await user.clear(screen.getByLabelText("Amount received"));
+			expect(
+				await screen.findByText("Enter an amount greater than $0."),
+			).toBeInTheDocument();
+		});
+
+		it("keeps an amount and a date the owner set when the charge changes", async () => {
+			const user = userEvent.setup();
+			renderDialog();
+
+			await pick(user, /Rent July/);
+			await user.clear(screen.getByLabelText("Amount received"));
+			await user.type(screen.getByLabelText("Amount received"), "250");
+			await pick(user, /Late fee/);
+
+			expect(screen.getByLabelText("Amount received")).toHaveValue(250);
+			// The date was the form's own fill, so it follows the new charge.
+			expect(screen.getByLabelText("Date received")).toHaveTextContent(
+				"Jul 8, 2026",
+			);
+		});
+
+		it("refills an amount the form filled in when the charge changes", async () => {
+			const user = userEvent.setup();
+			renderDialog();
+
+			await pick(user, /Rent July/);
+			await pick(user, /Late fee/);
+
+			expect(screen.getByLabelText("Amount received")).toHaveValue(75);
+		});
+
+		it("opens with the only open charge chosen and filled in", () => {
+			renderDialog(charges.slice(0, 1));
+
+			expect(
+				screen.getByRole("combobox", { name: /applies to charge/i }),
+			).toHaveTextContent("Rent July 2026");
+			expect(screen.getByLabelText("Amount received")).toHaveValue(1000);
+			expect(screen.getByLabelText("Date received")).toHaveTextContent(
+				"Jul 1, 2026",
+			);
+		});
+
+		it("keeps what it filled in when the charges are refetched while it is open", () => {
+			const [rent] = charges;
+			if (!rent) throw new Error("fixture");
+			const dialog = (entries: LedgerEntry[]) => (
+				<RecordReceiptDialog
+					leaseId={LEASE_ID}
+					charges={entries}
+					open={true}
+					onOpenChange={vi.fn()}
+				/>
+			);
+			const { rerender } = render(dialog([rent]));
+			rerender(dialog([{ ...rent, receiptsSum: 900 }]));
+
+			expect(screen.getByLabelText("Amount received")).toHaveValue(1000);
+		});
 	});
 
 	it("never fires its own success toast", async () => {
@@ -187,7 +327,6 @@ describe("RecordReceiptDialog", () => {
 			screen.getByRole("combobox", { name: /applies to charge/i }),
 		);
 		await user.click(await screen.findByRole("option", { name: /Rent July/ }));
-		await user.type(screen.getByLabelText("Amount received"), "100");
 		await user.click(screen.getByRole("button", { name: "Cash" }));
 		await user.click(screen.getByRole("button", { name: "Record receipt" }));
 
@@ -237,7 +376,6 @@ describe("RecordReceiptDialog", () => {
 			screen.getByRole("combobox", { name: /applies to charge/i }),
 		);
 		await user.click(await screen.findByRole("option", { name: /Late fee/ }));
-		await user.type(screen.getByLabelText("Amount received"), "75");
 		await user.click(screen.getByRole("button", { name: "Cash" }));
 		await user.click(screen.getByRole("button", { name: "Record receipt" }));
 

@@ -16,16 +16,18 @@
 import { QueryClient } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { DiagnosticError } from "#lib/diagnostic-error";
+import { createQueryChain } from "#test/mocks/supabase-query-mock";
 
-const { mockRpc, mockHandlePostgrestError } = vi.hoisted(() => ({
+const { mockRpc, mockFrom, mockHandlePostgrestError } = vi.hoisted(() => ({
 	mockRpc: vi.fn(),
+	mockFrom: vi.fn(),
 	mockHandlePostgrestError: vi.fn((error: { message: string }) => {
 		throw new Error(`PostgREST error: ${error.message}`);
 	}),
 }));
 
 vi.mock("#lib/supabase/client", () => ({
-	createClient: () => ({ rpc: mockRpc }),
+	createClient: () => ({ rpc: mockRpc, from: mockFrom }),
 }));
 
 vi.mock("#lib/postgrest-error-handler", () => ({
@@ -212,6 +214,33 @@ describe("rentRollQueries.month", () => {
 			message: expect.stringContaining("PostgREST error: boom"),
 		});
 		expect(mockHandlePostgrestError).toHaveBeenCalledWith(error, "rent roll");
+	});
+});
+
+describe("rentRollQueries.upcomingLedgers", () => {
+	const read = () =>
+		new QueryClient({
+			defaultOptions: { queries: { retry: false } },
+		}).query(rentRollQueries.upcomingLedgers(TODAY));
+
+	it("reads the leases whose ledger starts after the owner's day, under the roll's root", async () => {
+		const chain = createQueryChain({ data: [{ id: LEASE_2 }] });
+		mockFrom.mockReturnValue(chain);
+
+		await expect(read()).resolves.toEqual([LEASE_2]);
+		expect(mockFrom).toHaveBeenCalledWith("leases");
+		expect(chain.gt).toHaveBeenCalledWith("ledger_start_date", TODAY);
+		// Every ledger write invalidates this root.
+		expect(rentRollQueries.upcomingLedgers(TODAY).queryKey.slice(0, 1)).toEqual(
+			[...rentRollKeys.all],
+		);
+	});
+
+	it("routes an error through handlePostgrestError", async () => {
+		mockFrom.mockReturnValue(createQueryChain({ error: { message: "boom" } }));
+		await expect(read()).rejects.toMatchObject({
+			message: "PostgREST error: boom",
+		});
 	});
 });
 

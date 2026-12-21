@@ -157,6 +157,24 @@ function isLeaseId(leaseId: string): boolean {
 	return uuidSchema.safeParse(leaseId).success;
 }
 
+/**
+ * One lease's ledger as it is now. The RPC returns the stream ordered by entry
+ * date; the running balance is derived client-side by ledger-math (W3). Also
+ * read by the bulk Mark paid, which settles a lease from its live ledger.
+ */
+export async function fetchLedgerEntries(
+	leaseId: string,
+): Promise<LedgerEntryRow[]> {
+	const supabase = createClient();
+	const { data, error } = await supabase.rpc("get_lease_ledger", {
+		p_lease_id: leaseId,
+	});
+	if (error) handlePostgrestError(error, "rent ledger");
+	return jsonArray<unknown>(data).map((entry) =>
+		mapLedgerEntryRow(jsonObject<Record<string, unknown>>(entry)),
+	);
+}
+
 export const rentLedgerQueries = {
 	/**
 	 * `today` is the owner's local day (useLocalToday): get_lease_ledger_summary
@@ -185,18 +203,7 @@ export const rentLedgerQueries = {
 	entries: (leaseId: string) =>
 		queryOptions({
 			queryKey: rentLedgerKeys.entries(leaseId),
-			queryFn: async (): Promise<LedgerEntryRow[]> => {
-				const supabase = createClient();
-				const { data, error } = await supabase.rpc("get_lease_ledger", {
-					p_lease_id: leaseId,
-				});
-				if (error) handlePostgrestError(error, "rent ledger");
-				// The RPC already returns the stream ordered by entry date; the
-				// running balance is derived client-side by ledger-math (W3).
-				return jsonArray<unknown>(data).map((entry) =>
-					mapLedgerEntryRow(jsonObject<Record<string, unknown>>(entry)),
-				);
-			},
+			queryFn: () => fetchLedgerEntries(leaseId),
 			enabled: isLeaseId(leaseId),
 			...QUERY_CACHE_TIMES.DETAIL,
 		}),
