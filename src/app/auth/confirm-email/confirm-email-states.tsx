@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
+import { AuthBrandMark } from "#components/auth/auth-brand-mark";
 import { Button } from "#components/ui/button";
 import { Field, FieldLabel } from "#components/ui/field";
 import { Input } from "#components/ui/input";
@@ -33,26 +34,7 @@ export function ConfirmEmailImagePanel() {
 				<div className="relative max-w-lg mx-auto px-8">
 					<div className="absolute inset-0 rounded-3xl bg-card/85 backdrop-blur-sm border border-border/20 shadow-2xl" />
 					<div className="relative text-center space-y-6 section-spacing-compact px-8 z-20">
-						<div className="size-16 mx-auto mb-8 relative">
-							<div className="absolute inset-0 bg-linear-to-r from-primary/50 to-primary/60 rounded-2xl blur-xl" />
-							<div className="relative w-full h-full bg-primary rounded-2xl flex-center border border-glass-light shadow-lg">
-								<svg
-									aria-hidden="true"
-									viewBox="0 0 24 24"
-									fill="none"
-									xmlns="http://www.w3.org/2000/svg"
-									className="size-8 text-primary-foreground"
-								>
-									<path
-										d="M3 21L21 21M5 21V7L12 3L19 7V21M9 12H15M9 16H15"
-										stroke="currentColor"
-										strokeWidth="1.5"
-										strokeLinecap="round"
-										strokeLinejoin="round"
-									/>
-								</svg>
-							</div>
-						</div>
+						<AuthBrandMark size="panel" />
 						<h2 className="text-foreground font-bold text-3xl">
 							You&apos;re Almost There!
 						</h2>
@@ -89,23 +71,7 @@ export function ConfirmEmailMobileLogo() {
 	return (
 		<div className="lg:hidden flex justify-center mb-8">
 			<div className="flex items-center space-x-3">
-				<div className="size-10 rounded-xl overflow-hidden bg-primary border border-border flex-center shadow-lg">
-					<svg
-						aria-hidden="true"
-						viewBox="0 0 24 24"
-						fill="none"
-						xmlns="http://www.w3.org/2000/svg"
-						className="size-6 text-primary-foreground"
-					>
-						<path
-							d="M3 21L21 21M5 21V7L12 3L19 7V21M9 12H15M9 16H15"
-							stroke="currentColor"
-							strokeWidth="1.5"
-							strokeLinecap="round"
-							strokeLinejoin="round"
-						/>
-					</svg>
-				</div>
+				<AuthBrandMark size="inline" />
 				<span className="typography-h3 text-foreground tracking-tight">
 					TenantFlow
 				</span>
