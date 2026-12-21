@@ -60,7 +60,13 @@ import {
 	createApplicationLinkMutationOptions,
 	revokeApplicationLinkMutationOptions,
 } from "#hooks/api/query-keys/application-link-keys";
+import {
+	EXPIRING_LEASE_WINDOW_DAYS,
+	leaseQueries,
+} from "#hooks/api/query-keys/lease-keys";
 import { propertyQueries } from "#hooks/api/query-keys/property-keys";
+import { useLocalToday } from "#hooks/use-local-today";
+import { formatCount } from "#lib/formatters/count";
 import { formatDate, formatRelativeDate } from "#lib/formatters/date";
 import { formatUnitLabel } from "#lib/formatters/unit-label";
 
@@ -523,6 +529,24 @@ function PanelEmpty() {
  * user-facing surface and anything read off the driver would put a PostgREST code
  * in front of a landlord.
  */
+/**
+ * The owner has units, and none is listed (P1-5): each is occupied on a lease
+ * that does not end inside the window, and none has a link. Not "No units
+ * yet", which would send an owner with a full building to add a unit.
+ */
+function PanelNothingToList() {
+	return (
+		<Empty className="py-6 md:p-6">
+			<EmptyHeader>
+				<EmptyTitle>No units to list right now</EmptyTitle>
+				<EmptyDescription className="mb-0">
+					{`A unit appears here when it is vacant or its lease ends within ${formatCount(EXPIRING_LEASE_WINDOW_DAYS, "day")}.`}
+				</EmptyDescription>
+			</EmptyHeader>
+		</Empty>
+	);
+}
+
 function PanelError({ onRetry }: { onRetry: () => void }) {
 	return (
 		<div className="flex flex-col items-start gap-2">
@@ -547,6 +571,8 @@ export function ApplicationLinkPanel() {
 
 	const links = useQuery(applicationLinkQueries.byUnit());
 	const properties = useQuery(propertyQueries.listWithDetails());
+	const today = useLocalToday();
+	const endingSoon = useQuery(leaseQueries.endingSoonUnitIds(today));
 
 	const createLink = useMutation({
 		...createApplicationLinkMutationOptions(queryClient),
@@ -581,14 +607,31 @@ export function ApplicationLinkPanel() {
 		for (const link of links.data ?? []) {
 			if (!latestByUnit.has(link.unit_id)) latestByUnit.set(link.unit_id, link);
 		}
+		// The units an owner would take applications for (P1-5): a vacant one,
+		// and one whose active lease ends inside the dashboard's ending-soon
+		// window. A unit that already has a link stays listed whatever its
+		// state, so no link an owner created is ever hidden.
+		const endingSoonUnitIds = new Set(endingSoon.data ?? []);
 		return (properties.data?.data ?? []).flatMap((property) =>
-			property.units.map((unit) => ({
-				unitId: unit.id,
-				label: `${property.name} · ${formatUnitLabel(unit.unit_number) ?? unit.unit_number}`,
-				link: latestByUnit.get(unit.id) ?? null,
-			})),
+			property.units
+				.filter(
+					(unit) =>
+						unit.status === "available" ||
+						endingSoonUnitIds.has(unit.id) ||
+						latestByUnit.has(unit.id),
+				)
+				.map((unit) => ({
+					unitId: unit.id,
+					label: `${property.name} · ${formatUnitLabel(unit.unit_number) ?? unit.unit_number}`,
+					link: latestByUnit.get(unit.id) ?? null,
+				})),
 		);
-	}, [links.data, properties.data]);
+	}, [links.data, properties.data, endingSoon.data]);
+
+	/** Whether the owner has any unit at all, listed above or not. */
+	const hasUnits = (properties.data?.data ?? []).some(
+		(property) => property.units.length > 0,
+	);
 
 	/**
 	 * Links the rows above cannot render, because the unit they point at is not
@@ -612,8 +655,9 @@ export function ApplicationLinkPanel() {
 			applicationLinkState(link, now) === "active",
 	);
 
-	const isPending = links.isPending || properties.isPending;
-	const isError = links.isError || properties.isError;
+	const isPending =
+		links.isPending || properties.isPending || endingSoon.isPending;
+	const isError = links.isError || properties.isError || endingSoon.isError;
 
 	return (
 		<div className="flex flex-col gap-4">
@@ -624,6 +668,7 @@ export function ApplicationLinkPanel() {
 					onRetry={() => {
 						void links.refetch();
 						void properties.refetch();
+						void endingSoon.refetch();
 					}}
 				/>
 			) : /*
@@ -634,7 +679,11 @@ export function ApplicationLinkPanel() {
 			 * disappearance F-1 is about, reintroduced one branch higher.
 			 */
 			rows.length === 0 && orphanedLinks.length === 0 ? (
-				<PanelEmpty />
+				hasUnits ? (
+					<PanelNothingToList />
+				) : (
+					<PanelEmpty />
+				)
 			) : (
 				<>
 					{rows.length > 0 ? (

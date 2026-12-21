@@ -65,3 +65,51 @@ describe("leaseQueries.expiringCount", () => {
 		);
 	});
 });
+
+/**
+ * Fix list P1-5: the application links list offers the units whose active
+ * lease ends inside the same window, beside the vacant ones.
+ */
+describe("leaseQueries.endingSoonUnitIds", () => {
+	beforeEach(() => mockFrom.mockReset());
+
+	it("returns the units of active leases ending in the window, by day", async () => {
+		const chain = createQueryChain({
+			data: [{ unit_id: "unit-a" }, { unit_id: "unit-b" }],
+			error: null,
+		});
+		mockFrom.mockReturnValue(chain);
+
+		const options = leaseQueries.endingSoonUnitIds("2026-12-20");
+		// Under expiring(), so a lease write refreshes it with the dashboard's.
+		expect(options.queryKey.slice(0, 2)).toEqual(leaseQueries.expiring());
+		expect(options.queryKey).toEqual([
+			"leases",
+			"expiring",
+			"unit-ids",
+			EXPIRING_LEASE_WINDOW_DAYS,
+			"2026-12-20",
+		]);
+		const unitIds = await new QueryClient().query(options);
+
+		expect(unitIds).toEqual(["unit-a", "unit-b"]);
+		expect(mockFrom).toHaveBeenCalledWith("leases");
+		expect(chain.select).toHaveBeenCalledWith("unit_id");
+		expect(chain.eq).toHaveBeenCalledWith("lease_status", "active");
+		// Date-only bounds, the owner's day through 60 days on: never an
+		// instant, which the date column would read as its UTC day.
+		expect(chain.gte).toHaveBeenCalledWith("end_date", "2026-12-20");
+		expect(chain.lte).toHaveBeenCalledWith("end_date", "2027-02-18");
+		expect(chain.limit).toHaveBeenCalledWith(1000);
+	});
+
+	it("rejects a day that is not a date", async () => {
+		await expect(
+			new QueryClient({
+				defaultOptions: { queries: { retry: false } },
+			}).query(leaseQueries.endingSoonUnitIds("not-a-day")),
+		).rejects.toMatchObject({
+			message: expect.stringContaining("Invalid owner day"),
+		});
+	});
+});

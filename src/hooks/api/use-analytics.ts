@@ -287,13 +287,19 @@ export const analyticsQueries = {
 						bathrooms: u.bathrooms,
 						rent: u.rent_amount,
 					})),
-					// Each status's count, under the units page's labels.
+					// Each status's count, under the units page's labels. The
+					// maintenance count is named for what it counts (fix list
+					// P1-8): units whose status is maintenance, never open
+					// maintenance requests, which the dashboard counts.
 					unitStats: [
 						{ label: "Units", value: units.length },
 						...(
 							["occupied", "available", "reserved", "maintenance"] as const
 						).map((status) => ({
-							label: unitStatusLabel(status),
+							label:
+								status === "maintenance"
+									? "Units in maintenance"
+									: unitStatusLabel(status),
 							value: statusCount(status),
 						})),
 					],

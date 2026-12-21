@@ -69,3 +69,26 @@ export function transformLease(lease: LeaseListRow): LeaseDisplay {
 		original: lease,
 	};
 }
+
+/**
+ * An active lease, one ending soon included (P1-4): `status` reads "expiring"
+ * for an active lease inside the window, a subset of Active and never a
+ * status of its own. The dashboard counts the same leases as active.
+ */
+export function isActiveLease(lease: LeaseDisplay): boolean {
+	return lease.original.lease_status === "active";
+}
+
+/**
+ * Whether the table's status filter keeps a lease. "active" keeps every
+ * active lease, the ones ending soon too, as the Active card counts them;
+ * every other filter matches the display status.
+ */
+export function matchesLeaseStatusFilter(
+	lease: LeaseDisplay,
+	filter: string,
+): boolean {
+	if (filter === "all") return true;
+	if (filter === "active") return isActiveLease(lease);
+	return lease.status === filter;
+}

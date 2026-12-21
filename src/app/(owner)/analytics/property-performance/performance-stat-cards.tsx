@@ -89,7 +89,7 @@ export function PerformanceStatCards({ metrics }: PerformanceStatCardsProps) {
 				<BlurFade delay={0.4} className="h-full">
 					<Stat className="relative h-full content-start overflow-hidden">
 						<StatLabel className="min-h-10 @4xl/performance-stats:min-h-0">
-							Best performer
+							Highest occupancy
 						</StatLabel>
 						<StatValue className="flex items-baseline text-base font-semibold truncate">
 							{metrics.bestPerformer ?? "—"}
@@ -97,7 +97,10 @@ export function PerformanceStatCards({ metrics }: PerformanceStatCardsProps) {
 						<StatIndicator variant="icon" color="info">
 							<Home />
 						</StatIndicator>
-						<StatDescription>Highest occupancy rate</StatDescription>
+						{/* Named for its ranking (fix list P1-7): bestPerformerName
+						    ranks by occupancy alone, rent received only breaking a
+						    tie, so it never claimed the best return. */}
+						<StatDescription>Rent received breaks a tie</StatDescription>
 					</Stat>
 				</BlurFade>
 

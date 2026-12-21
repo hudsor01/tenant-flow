@@ -1,5 +1,11 @@
 import { AlertTriangle, Check, Clock, FileText } from "lucide-react";
-import { Stat, StatIndicator, StatLabel, StatValue } from "#components/ui/stat";
+import {
+	Stat,
+	StatDescription,
+	StatIndicator,
+	StatLabel,
+	StatValue,
+} from "#components/ui/stat";
 import {
 	EXPIRING_LEASE_LABEL,
 	LEASE_STATUS_LABELS,
@@ -36,6 +42,8 @@ export function LeasesStatCards({
 			value: expiringLeases,
 			icon: AlertTriangle,
 			color: "warning",
+			// A subset of Active, never beside it (P1-4): Active counts these.
+			description: "Included in Active",
 		},
 		{
 			label: LEASE_STATUS_LABELS.pending_signature,
@@ -67,6 +75,9 @@ export function LeasesStatCards({
 								<card.icon />
 							</StatIndicator>
 							<StatValue>{card.value}</StatValue>
+							{"description" in card && (
+								<StatDescription>{card.description}</StatDescription>
+							)}
 						</Stat>
 					</div>
 				))}

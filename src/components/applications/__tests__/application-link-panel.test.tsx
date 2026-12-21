@@ -126,13 +126,22 @@ interface QueryResult {
 interface UnitFixture {
 	id: string;
 	unit_number: string;
+	/** units.status; "available" (Vacant) unless a test says otherwise. */
+	status?: string;
 }
 
 function propertiesState(
 	units: UnitFixture[] = [{ id: UNIT_ID, unit_number: "A" }],
 ): QueryResult {
 	return {
-		data: { data: [{ name: "Pecan Street Duplex", units }] },
+		data: {
+			data: [
+				{
+					name: "Pecan Street Duplex",
+					units: units.map((unit) => ({ status: "available", ...unit })),
+				},
+			],
+		},
 		isPending: false,
 		isLoading: false,
 		isError: false,
@@ -209,11 +218,31 @@ function errorState(refetch: () => void): QueryResult {
  * `propertyQueries.lists()` starts at `"properties"`, so the root segment is a
  * sufficient discriminator.
  */
-function mockQueries(links: QueryResult, properties: QueryResult) {
+function mockQueries(
+	links: QueryResult,
+	properties: QueryResult,
+	endingSoon: QueryResult = endingSoonState([]),
+) {
 	mockUseQuery.mockImplementation(
-		(options: { queryKey: readonly unknown[] }) =>
-			options.queryKey[0] === "application-links" ? links : properties,
+		(options: { queryKey: readonly unknown[] }) => {
+			const root = options.queryKey[0];
+			if (root === "application-links") return links;
+			// leaseQueries.endingSoonUnitIds, rooted at "leases" (P1-5).
+			if (root === "leases") return endingSoon;
+			return properties;
+		},
 	);
+}
+
+/** The ids of the units whose active lease ends inside the window. */
+function endingSoonState(unitIds: string[]): QueryResult {
+	return {
+		data: unitIds,
+		isPending: false,
+		isLoading: false,
+		isError: false,
+		refetch: vi.fn(),
+	};
 }
 
 /**
@@ -231,6 +260,7 @@ function mockPageQueries(
 			const root = options.queryKey[0];
 			if (root === "application-links") return links;
 			if (root === "applications") return applications;
+			if (root === "leases") return endingSoonState([]);
 			return properties;
 		},
 	);
@@ -844,6 +874,131 @@ describe("ApplicationLinkPanel — the link URL is 12px at every viewport", () =
 			probe.remove();
 		}
 	}, 30_000);
+});
+
+/**
+ * Fix list P1-5. The band listed every unit the owner has (17 on the demo
+ * account) under copy that said "one link per vacant unit" (one was vacant).
+ * It lists the units an owner takes applications for: a vacant one, and one
+ * whose active lease ends within 60 days (the dashboard's ending-soon window,
+ * leaseQueries.endingSoonUnitIds). A unit that already has a link stays
+ * listed whatever its state, so no link is ever hidden.
+ */
+describe("ApplicationLinkPanel — which units are listed (fix list P1-5)", () => {
+	const VACANT = "00000000-0000-4000-8000-0000000000d1";
+	const ENDING = "00000000-0000-4000-8000-0000000000d2";
+	const OCCUPIED = "00000000-0000-4000-8000-0000000000d3";
+	const UNITS: UnitFixture[] = [
+		{ id: VACANT, unit_number: "106", status: "available" },
+		{ id: ENDING, unit_number: "A", status: "occupied" },
+		{ id: OCCUPIED, unit_number: "B", status: "occupied" },
+	];
+
+	/** The listed units' labels, in order. */
+	function listed(container: HTMLElement): string[] {
+		return [...container.querySelectorAll("li span.truncate")].map(
+			(node) => node.textContent ?? "",
+		);
+	}
+
+	it("lists the vacant unit and the one whose lease ends soon, no other", () => {
+		mockQueries(
+			linksState([]),
+			propertiesState(UNITS),
+			endingSoonState([ENDING]),
+		);
+		const { container } = render(<ApplicationLinkPanel />);
+
+		expect(listed(container)).toEqual([
+			"Pecan Street Duplex · Unit 106",
+			"Pecan Street Duplex · Unit A",
+		]);
+		expect(panelText(container)).not.toContain("Unit B");
+		expect(screen.getAllByRole("button", { name: "Create link" })).toHaveLength(
+			2,
+		);
+	});
+
+	it("asks for the leases ending in the dashboard's 60-day window", () => {
+		mockQueries(linksState([]), propertiesState(UNITS));
+		render(<ApplicationLinkPanel />);
+
+		const leaseKeys = mockUseQuery.mock.calls
+			.map(([options]) => (options as { queryKey: unknown[] }).queryKey)
+			.filter((key) => key[0] === "leases");
+		expect(leaseKeys.length).toBeGreaterThan(0);
+		for (const key of leaseKeys) {
+			expect(key.slice(0, 4)).toEqual(["leases", "expiring", "unit-ids", 60]);
+			expect(key[4]).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+		}
+	});
+
+	it.each([
+		["active", {}, "Active"],
+		["expired", { expires_at: "2020-01-01T00:00:00.000Z" }, "Expired"],
+		["revoked", { revoked_at: "2026-09-01T12:00:00.000Z" }, "Revoked"],
+	] as const)(
+		"keeps an occupied unit whose link is %s",
+		(_state, overrides, chip) => {
+			mockQueries(
+				linksState([makeLink({ unit_id: OCCUPIED, ...overrides })]),
+				propertiesState(UNITS),
+			);
+			const { container } = render(<ApplicationLinkPanel />);
+
+			expect(listed(container)).toEqual([
+				"Pecan Street Duplex · Unit 106",
+				"Pecan Street Duplex · Unit B",
+			]);
+			expect(screen.getByText(chip)).toBeInTheDocument();
+			// Listed, so never moved under the unlisted-links heading.
+			expect(
+				screen.queryByText("Links not attached to a listed unit"),
+			).not.toBeInTheDocument();
+		},
+	);
+
+	it("says nothing is listable, never No units yet, when every unit is let", () => {
+		mockQueries(
+			linksState([]),
+			propertiesState([{ id: OCCUPIED, unit_number: "B", status: "occupied" }]),
+		);
+		render(<ApplicationLinkPanel />);
+
+		expect(screen.getByText("No units to list right now")).toBeInTheDocument();
+		expect(
+			screen.getByText(
+				"A unit appears here when it is vacant or its lease ends within 60 days.",
+			),
+		).toBeInTheDocument();
+		expect(screen.queryByText("No units yet")).not.toBeInTheDocument();
+		expect(screen.queryByRole("button", { name: "Create link" })).toBeNull();
+	});
+
+	it("holds the skeletons until the ending-soon leases have loaded", () => {
+		mockQueries(linksState([]), propertiesState(UNITS), loadingState());
+		const { container } = render(<ApplicationLinkPanel />);
+
+		expect(container.querySelectorAll('[data-slot="skeleton"]')).toHaveLength(
+			3,
+		);
+		expect(listed(container)).toEqual([]);
+	});
+
+	it("describes the list it shows, not one link per vacant unit", () => {
+		mockPageQueries(
+			linksState([]),
+			propertiesState(UNITS),
+			applicationsEmptyState(),
+		);
+		render(<ApplicationsPage />);
+
+		const band = document.getElementById("application-links");
+		expect(band?.textContent).toContain(
+			"Post one link per unit. Vacant units and units whose lease ends within 60 days are listed, along with any unit that already has a link.",
+		);
+		expect(band?.textContent).not.toContain("one link per vacant unit");
+	});
 });
 
 describe("ApplicationLinkPanel — the owner has no units", () => {

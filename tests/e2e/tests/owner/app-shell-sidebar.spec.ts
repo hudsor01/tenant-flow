@@ -2277,9 +2277,10 @@ test.describe("CP-4 follow-up: dashboard layout at every rail state", () => {
  * and 8c), with long figures.
  *
  * Part 8b: each tile's figure row was bottom-aligned (`flex items-end`), and
- * Occupied Rent's "/unit avg" sub-line sat inside it, so its figure rode 4px
- * above the other three tiles' figures and its icon 12px below theirs (owner A
- * on the served build: figures 385 vs 389, icons 397 vs 385 at 1280).
+ * Occupied Rent's sub-line (then "/unit avg", since fix list P1-3
+ * "/occupied unit avg") sat inside it, so its figure rode 4px above the
+ * other three tiles' figures and its icon 12px below theirs (owner A on the
+ * served build: figures 385 vs 389, icons 397 vs 385 at 1280).
  *
  * Part 8c: the figure did not fit its tile. At 390 owner A's $8,734.00
  * (109.3px) stood in an 89px content box and pushed the icon, which could
@@ -2413,7 +2414,7 @@ test.describe("/properties stat row at every rail state", () => {
 			// one content that can lift a figure (Part 8b), is there.
 			await expect(tiles.nth(3).locator(FIGURE)).toHaveText(LONG_OCCUPIED_RENT);
 			await expect(tiles.nth(0).locator(FIGURE)).toHaveText(String(LONG_COUNT));
-			await expect(tiles.nth(3).getByText("/unit avg")).toBeVisible();
+			await expect(tiles.nth(3).getByText("/occupied unit avg")).toBeVisible();
 			const icon = tiles.locator(ICON_CHIP);
 			const tileBoxes = await boxesOf(tiles, { min: 4 });
 			const figures = await boxesOf(tiles.locator(FIGURE), { min: 4 });

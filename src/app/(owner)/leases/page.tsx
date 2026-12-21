@@ -20,7 +20,9 @@ import { BulkImportDialog } from "#components/bulk-import/bulk-import-dialog";
 import { leaseBulkImportConfig } from "#components/leases/bulk-import-config";
 import { LeasesDialogs } from "#components/leases/dialogs/leases-dialogs";
 import {
+	isActiveLease,
 	type LeaseDisplay,
+	matchesLeaseStatusFilter,
 	transformLease,
 } from "#components/leases/table/lease-utils";
 import { LeasesPageSkeleton } from "#components/leases/table/leases-page-skeleton";
@@ -100,7 +102,9 @@ export default function LeasesPage() {
 	// True total from the PostgREST count (accurate even when the fetch is
 	// windowed to the cap), never the current-page length.
 	const totalLeases = leasesResponse?.total ?? leases.length;
-	const activeLeases = leases.filter((l) => l.status === "active").length;
+	// Every active lease, the ones ending soon included (P1-4): Expiring Soon
+	// is a subset of Active, so Active reads what the dashboard reads.
+	const activeLeases = leases.filter(isActiveLease).length;
 	const expiringLeases = leases.filter((l) => l.status === "expiring").length;
 	const pendingLeases = leases.filter(
 		(l) => l.status === "pending_signature",
@@ -140,7 +144,7 @@ export default function LeasesPage() {
 			)
 				return false;
 		}
-		if (statusFilter !== "all" && l.status !== statusFilter) return false;
+		if (!matchesLeaseStatusFilter(l, statusFilter)) return false;
 		return true;
 	});
 
