@@ -18,7 +18,10 @@
  *   - edit: the row's values; a maintenance-linked row, an entry of a
  *     recurring expense (it stays on its rule's property and unit) or a row
  *     on an inactive property keeps its property and unit. No Repeat (D-09:
- *     an entry never becomes a rule). Receipts sit under the form.
+ *     an entry never becomes a rule). Receipts sit under the form and save as
+ *     they upload.
+ *
+ * Every save closes the dialog.
  *
  * An add takes receipts in the form (fix list P3 UX-11): the files wait in the
  * form, and once the expense is saved they upload to expense/<id>/ and the
@@ -376,27 +379,11 @@ export function ExpenseDialog({
 function ExpenseForm({
 	onClose,
 	onBusyChange,
-	...given
+	...props
 }: ExpenseDialogMode & {
 	onClose: () => void;
 	onBusyChange: (busy: boolean) => void;
 }) {
-	// The row an edit saved, as the server returned it, and the row the page
-	// handed in then. The dialog stays open after a save, and a save that
-	// moves the row out of the page's filtered list leaves the page holding
-	// the row as it was before (its property, its date): the saved row stands
-	// in for that one only. A row the page refetched since is newer than
-	// both, a change made elsewhere included, and is read as given. The page
-	// hands in the latest row it has read, so the row held at a save is the
-	// one it keeps handing in until a refetch replaces it.
-	const [saved, setSaved] = useState<{
-		row: ExpenseRow;
-		over: ExpenseRow;
-	} | null>(null);
-	const props: ExpenseDialogMode =
-		given.mode === "edit" && saved?.over === given.expense
-			? { mode: "edit", expense: saved.row }
-			: given;
 	const today = useLocalToday();
 	const formId = useId();
 	const createExpense = useCreateExpenseMutation();
@@ -483,18 +470,12 @@ function ExpenseForm({
 				if (props.mode === "edit") {
 					// A locked location is the database's to keep: the update
 					// leaves property and unit out (locationLocked).
-					const row = await updateExpense.mutateAsync({
+					await updateExpense.mutateAsync({
 						...expenseValues(value),
 						id: props.expense.id,
 						locationLocked: locksLocation,
 					});
-					// The saved values stay and the form is clean, so Cancel reads
-					// Close and the receipts below stay in reach. The defaults stay
-					// the row's: the next render builds them from the saved row
-					// (saved), which holds these values, so TanStack loads
-					// nothing older over the clean form.
-					formApi.reset(value, { keepDefaultValues: true });
-					if (given.mode === "edit") setSaved({ row, over: given.expense });
+					onClose();
 					return;
 				}
 				if (value.repeat) {
@@ -566,7 +547,6 @@ function ExpenseForm({
 	const firstDate = useSelector(form.store, (s) => s.values.expense_date);
 	const frequency = useSelector(form.store, (s) => s.values.frequency);
 	const lastDate = useSelector(form.store, (s) => s.values.end_date);
-	const isDirty = useSelector(form.store, (s) => s.isDirty);
 
 	const propertiesQuery = useQuery({
 		...propertyQueries.selectOptions(),
@@ -660,6 +640,26 @@ function ExpenseForm({
 								)}
 							</form.AppField>
 						</div>
+						{/* High in the form: last, it was below the fold on a phone and the
+						    owner missed it (2026-12-21). */}
+						{isEdit ? null : repeat ? (
+							receipts.length > 0 ? (
+								<p className="text-sm text-muted-foreground">
+									The receipts you chose won't be saved with a recurring
+									expense. Attach them to one of its entries instead.
+								</p>
+							) : null
+						) : (
+							<form.Subscribe selector={(state) => state.isSubmitting}>
+								{(isSubmitting) => (
+									<ExpenseReceiptsPicker
+										files={receipts}
+										onChange={setReceipts}
+										disabled={isSubmitting}
+									/>
+								)}
+							</form.Subscribe>
+						)}
 						{showPropertySelect ? (
 							<form.AppField
 								name="property_id"
@@ -706,24 +706,6 @@ function ExpenseForm({
 						<form.AppField name="description">
 							{() => <ExpenseDescriptionInput />}
 						</form.AppField>
-						{isEdit ? null : repeat ? (
-							receipts.length > 0 ? (
-								<p className="text-sm text-muted-foreground">
-									The receipts you chose won't be saved with a recurring
-									expense. Attach them to one of its entries instead.
-								</p>
-							) : null
-						) : (
-							<form.Subscribe selector={(state) => state.isSubmitting}>
-								{(isSubmitting) => (
-									<ExpenseReceiptsPicker
-										files={receipts}
-										onChange={setReceipts}
-										disabled={isSubmitting}
-									/>
-								)}
-							</form.Subscribe>
-						)}
 						{allowsRepeat ? (
 							<form.AppField
 								name="repeat"
@@ -786,7 +768,7 @@ function ExpenseForm({
 								onClick={onClose}
 								disabled={isSubmitting}
 							>
-								{isEdit && !isDirty ? "Close" : "Cancel"}
+								Cancel
 							</Button>
 							<Button type="submit" form={formId} disabled={isSubmitting}>
 								{isSubmitting ? (
