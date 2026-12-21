@@ -108,5 +108,11 @@ describe("Navbar logo", () => {
 			screen.getByRole("img", { name: "TenantFlow" }),
 		);
 		expect(home.querySelector("img")).toBeNull();
+		// An SVG fill is not recoloured for a contrast theme or for print.
+		expect(home.querySelector("path:last-of-type")).toHaveClass(
+			"fill-foreground",
+			"forced-colors:fill-[CanvasText]",
+			"print:fill-black",
+		);
 	});
 });

@@ -4,8 +4,8 @@
  * aria-hidden, no role="img" + aria-label and no <title> reads as an unnamed
  * graphic. The F1 gaps sweep found five (66.2-39 fix round 4, Part 5c): the
  * Stripe wordmark in the logo cloud (meaningful, now named), the old TenantFlow
- * marks on the confirm-email and update-password pages (since replaced by the
- * brand image) and the tooltip and
+ * marks on the confirm-email and update-password pages (since replaced by
+ * BrandMark, which is hidden) and the tooltip and
  * tour arrows (decorative, now hidden). Lucide icons are aria-hidden by
  * default, so only hand-written svgs and Radix arrows reach this rule.
  */

@@ -44,9 +44,9 @@ export function AppShellSidebar({
 					>
 						<span
 							data-slot="sidebar-brand-mark"
-							className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-sidebar-primary"
+							className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground"
 						>
-							<BrandMark className="w-5 text-sidebar-primary-foreground" />
+							<BrandMark className="w-5" />
 						</span>
 						<span className="font-semibold text-foreground text-lg tracking-tight">
 							TenantFlow

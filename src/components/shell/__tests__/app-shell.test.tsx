@@ -528,7 +528,11 @@ describe("AppShell", () => {
 			// The link is named by its "TenantFlow" text alone.
 			const logo = screen.getByRole("link", { name: "TenantFlow" });
 			const tile = logo.querySelector('[data-slot="sidebar-brand-mark"]');
-			expect(tile).toHaveClass("bg-sidebar-primary");
+			// The colour is the tile's, so a contrast theme recolours the icon too.
+			expect(tile).toHaveClass(
+				"bg-sidebar-primary",
+				"text-sidebar-primary-foreground",
+			);
 			expect(tile?.querySelector("img")).toBeNull();
 			const mark = tile?.querySelector("svg");
 			expect(mark).toHaveAttribute("aria-hidden", "true");
