@@ -89,8 +89,10 @@ export const HELP_ARTICLES: HelpArticle[] = [
 			{
 				heading: "Leases",
 				paragraphs: [
-					"A lease row names its property, unit and tenant the way you know them: property (its name), unit (its number; leave it blank when the property has one unit) and tenant_email, then start_date and end_date (YYYY-MM-DD), rent_amount, security_deposit and payment_day. Leave end_date blank for a month-to-month lease, which has no end date. rent_currency is optional.",
-					"Before anything is imported, each row is matched to your records, ignoring capital letters and extra spaces. The preview names any row that doesn't match, such as a property name you don't have or two properties with the same name, and nothing imports until every row matches. Imported leases start as drafts.",
+					"A lease row names its property, unit and tenant the way you know them: property (its name), unit (its number; leave it blank when the property has one unit) and tenant_email, then start_date and end_date (YYYY-MM-DD), rent_amount, security_deposit and payment_day. Leave end_date blank for a month-to-month lease, which has no end date. rent_currency, status and grace_period_days are optional.",
+					"status is draft or active: leave it blank for a draft, and use active for a lease that is already signed and running. An active lease can't have an end_date before today. grace_period_days is the lease's grace period, a whole number from 0 to 30: leave it blank for 3 days.",
+					"Before anything is imported, each row is matched to your records, ignoring capital letters and extra spaces. The preview names any row that doesn't match, such as a property name you don't have or two properties with the same name, and nothing imports until every row matches.",
+					"A lease imported as a draft stays a draft until it's signed. To mark several signed at once, tick them on the Leases page and click Mark signed: each selected draft becomes Active, and TenantFlow records no signatures for them.",
 				],
 			},
 		],

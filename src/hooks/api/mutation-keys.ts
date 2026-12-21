@@ -29,6 +29,11 @@ export const mutationKeys = {
 		create: ["mutations", "leases", "create"] as const,
 		update: ["mutations", "leases", "update"] as const,
 		markSignedOnPaper: ["mutations", "leases", "markSignedOnPaper"] as const,
+		markSignedOnPaperBulk: [
+			"mutations",
+			"leases",
+			"markSignedOnPaperBulk",
+		] as const,
 		sign: ["mutations", "leases", "sign"] as const,
 		sendForSignature: ["mutations", "leases", "sendForSignature"] as const,
 		cancelSignature: ["mutations", "leases", "cancelSignature"] as const,

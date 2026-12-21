@@ -48,6 +48,7 @@ function formatOperation(domain: string, operation: string): string {
 		terminate: "Terminating lease",
 		renew: "Renewing lease",
 		markSignedOnPaper: "Marking lease signed",
+		markSignedOnPaperBulk: "Marking leases signed",
 		complete: "Completing request",
 		assign: "Assigning request",
 		uploadImage: "Uploading image",
@@ -124,6 +125,7 @@ const SAVES_RECORDS: {
 		terminate: true,
 		renew: true,
 		markSignedOnPaper: true,
+		markSignedOnPaperBulk: true,
 		delete: true,
 	},
 	maintenance: {

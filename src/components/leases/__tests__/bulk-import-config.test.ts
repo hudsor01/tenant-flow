@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { buildCsvTemplate } from "#components/bulk-import/parse-csv-with-schema";
 
 const { rpcMock } = vi.hoisted(() => ({
@@ -18,7 +18,8 @@ import {
  * Lease rows name the property, unit and tenant (owner 2026-11-26: the old
  * unit_id / primary_tenant_id columns asked for ids the app never shows).
  * A row: property, unit, tenant_email, start_date, end_date, rent_amount,
- * security_deposit, payment_day, rent_currency.
+ * security_deposit, payment_day, rent_currency, status, grace_period_days
+ * (the last two since P1-9, 2026-12-21; both optional).
  */
 const row = (overrides: Partial<Record<string, string>> = {}): string[] => {
 	const base: Record<string, string> = {
@@ -31,6 +32,8 @@ const row = (overrides: Partial<Record<string, string>> = {}): string[] => {
 		security_deposit: "1800",
 		payment_day: "1",
 		rent_currency: "USD",
+		status: "",
+		grace_period_days: "",
 		...overrides,
 	};
 	return [
@@ -43,6 +46,8 @@ const row = (overrides: Partial<Record<string, string>> = {}): string[] => {
 		base.security_deposit,
 		base.payment_day,
 		base.rent_currency,
+		base.status,
+		base.grace_period_days,
 	].map((value) => value ?? "");
 };
 
@@ -156,6 +161,207 @@ describe("leaseBulkImportConfig", () => {
 		const result = parse(row({ rent_currency: "" }));
 		expect(result.rows[0]?.errors).toEqual([]);
 		expect(result.rows[0]?.parsed?.rent_currency).toBe("USD");
+	});
+});
+
+// P1-9 (owner's pre-campaign fix list, 2026-12-21): imported leases landed
+// as drafts with a grace period of "None".
+describe("lease import: status and grace_period_days", () => {
+	const config = leaseBulkImportConfig();
+	const parse = (...rows: string[][]) =>
+		config.parseAndValidate(buildCsvTemplate(config.templateHeaders, rows));
+	const errorsOf = (result: ReturnType<typeof parse>) =>
+		result.rows[0]?.errors ?? [];
+	/** The arguments one parsed row sends to bulk_import_create_lease. */
+	const sent = async (overrides: Partial<Record<string, string>>) => {
+		const result = parse(row(overrides));
+		expect(errorsOf(result)).toEqual([]);
+		const parsed = result.rows[0]?.parsed;
+		if (!parsed) throw new Error("the row did not parse");
+		rpcMock.mockClear();
+		await config.insertRow({
+			...parsed,
+			unit_id: "u-a",
+			primary_tenant_id: "t-jordan",
+		});
+		expect(rpcMock).toHaveBeenCalledTimes(1);
+		const call: unknown[] = rpcMock.mock.calls[0] ?? [];
+		expect(call[0]).toBe("bulk_import_create_lease");
+		return call[1];
+	};
+
+	afterEach(() => {
+		vi.useRealTimers();
+	});
+
+	it("offers both columns in the template, after the ones it had", () => {
+		expect(config.templateHeaders.slice(-2)).toEqual([
+			"status",
+			"grace_period_days",
+		]);
+	});
+
+	it("names both columns in the dialog's optional fields, with what a blank cell means", () => {
+		expect(config.optionalFields).toContain(
+			"status (draft or active; leave blank for a draft)",
+		);
+		expect(config.optionalFields).toContain(
+			"grace_period_days (0 to 30; leave blank for 3 days)",
+		);
+	});
+
+	it("reads a file without the two columns as drafts with 3 days", async () => {
+		const result = config.parseAndValidate(
+			buildCsvTemplate(config.templateHeaders.slice(0, 9), [row().slice(0, 9)]),
+		);
+		expect(result.rows[0]?.errors).toEqual([]);
+		expect(result.rows[0]?.parsed).toMatchObject({
+			status: "draft",
+			grace_period_days: 3,
+		});
+	});
+
+	it("sends a blank status as draft", async () => {
+		expect(await sent({ status: "" })).toMatchObject({
+			p_lease_status: "draft",
+		});
+	});
+
+	it("sends active as active, whatever its capitals or spaces", async () => {
+		expect(await sent({ status: "active", end_date: "" })).toMatchObject({
+			p_lease_status: "active",
+		});
+		expect(await sent({ status: " Active ", end_date: "" })).toMatchObject({
+			p_lease_status: "active",
+		});
+		expect(await sent({ status: "DRAFT" })).toMatchObject({
+			p_lease_status: "draft",
+		});
+	});
+
+	it("refuses pending_signature with its own row error", () => {
+		const result = parse(row({ status: "Pending_Signature" }));
+		expect(result.rows[0]?.parsed).toBeNull();
+		expect(errorsOf(result)).toEqual([
+			{
+				field: "status",
+				message:
+					"Status can't be pending_signature: import the lease as draft, then send it for signature from its page",
+			},
+		]);
+	});
+
+	it.each(["signed", "ended", "terminated", "expired", "inactive"])(
+		"refuses the status %s",
+		(status) => {
+			const result = parse(row({ status }));
+			expect(result.rows[0]?.parsed).toBeNull();
+			expect(errorsOf(result)).toEqual([
+				{
+					field: "status",
+					message: "Status must be draft or active (blank means draft)",
+				},
+			]);
+		},
+	);
+
+	it("refuses an active lease whose end date is before today", () => {
+		vi.useFakeTimers({ toFake: ["Date"] });
+		vi.setSystemTime(new Date(2026, 11, 21, 12));
+		const result = parse(
+			row({
+				status: "active",
+				start_date: "2025-01-01",
+				end_date: "2026-12-20",
+			}),
+		);
+		expect(result.rows[0]?.parsed).toBeNull();
+		expect(errorsOf(result)).toEqual([
+			{
+				field: "status",
+				message:
+					"An active lease can't have an end_date before today: correct end_date or status",
+			},
+		]);
+	});
+
+	it("takes an active lease that ends today, or has no end date", () => {
+		vi.useFakeTimers({ toFake: ["Date"] });
+		vi.setSystemTime(new Date(2026, 11, 21, 12));
+		const endsToday = parse(
+			row({
+				status: "active",
+				start_date: "2025-01-01",
+				end_date: "2026-12-21",
+			}),
+		);
+		expect(errorsOf(endsToday)).toEqual([]);
+		const monthToMonth = parse(
+			row({ status: "active", start_date: "2025-01-01", end_date: "" }),
+		);
+		expect(errorsOf(monthToMonth)).toEqual([]);
+	});
+
+	it("takes a draft whose end date is before today", () => {
+		vi.useFakeTimers({ toFake: ["Date"] });
+		vi.setSystemTime(new Date(2026, 11, 21, 12));
+		const result = parse(
+			row({ status: "", start_date: "2025-01-01", end_date: "2026-12-20" }),
+		);
+		expect(errorsOf(result)).toEqual([]);
+	});
+
+	it("sends a blank grace period as 3 days, the lease wizard's start", async () => {
+		expect(await sent({ grace_period_days: "" })).toMatchObject({
+			p_grace_period_days: 3,
+		});
+	});
+
+	it("sends 0 as 0, never as blank", async () => {
+		expect(await sent({ grace_period_days: "0" })).toMatchObject({
+			p_grace_period_days: 0,
+		});
+	});
+
+	it("sends the bounds 30 and a middle value as written", async () => {
+		expect(await sent({ grace_period_days: "30" })).toMatchObject({
+			p_grace_period_days: 30,
+		});
+		expect(await sent({ grace_period_days: " 5 " })).toMatchObject({
+			p_grace_period_days: 5,
+		});
+	});
+
+	it.each(["31", "-1", "2.5", "three"])(
+		"refuses the grace period %s",
+		(grace_period_days) => {
+			const result = parse(row({ grace_period_days }));
+			expect(result.rows[0]?.parsed).toBeNull();
+			expect(errorsOf(result)).toEqual([
+				{
+					field: "grace_period_days",
+					message: "Grace period must be a whole number of days from 0 to 30",
+				},
+			]);
+		},
+	);
+});
+
+// The wizard seeds its terms step with a literal; the import's blank-cell
+// value is meant to be the same number.
+describe("the import's blank grace period is the lease wizard's", () => {
+	it("both start at 3 days", async () => {
+		const { readFileSync } = await import("node:fs");
+		const wizard = readFileSync(
+			"src/components/leases/wizard/lease-creation-wizard.tsx",
+			"utf8",
+		);
+		const importer = readFileSync(
+			"src/components/leases/bulk-import-config.ts",
+			"utf8",
+		);
+		expect(wizard).toContain("grace_period_days: 3,");
+		expect(importer).toContain("const IMPORT_GRACE_PERIOD_DAYS = 3;");
 	});
 });
 

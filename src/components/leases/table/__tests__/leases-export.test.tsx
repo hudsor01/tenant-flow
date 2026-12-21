@@ -4,9 +4,12 @@
  * (66.2-39 fix round 1, part F). It was a button with no handler.
  */
 
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, screen } from "@testing-library/react";
 import Papa from "papaparse";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+// The selection bar's "Mark signed" holds a mutation, so the table needs a
+// QueryClient once a lease is selected.
+import { render } from "#test/utils/test-render";
 import type { LeaseDisplay } from "../lease-utils";
 import {
 	buildLeasesCsv,

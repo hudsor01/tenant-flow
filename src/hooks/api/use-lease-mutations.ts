@@ -13,11 +13,15 @@
  */
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 import { createMutationCallbacks } from "#hooks/create-mutation-callbacks";
 import type { LeaseUpdateInput } from "#lib/validation/leases";
 import type { Lease } from "#types/core";
 import { leaseQueries } from "./query-keys/lease-keys";
-import { leaseMutations } from "./query-keys/lease-mutation-options";
+import {
+	type BulkMarkSignedResult,
+	leaseMutations,
+} from "./query-keys/lease-mutation-options";
 import { ownerDashboardKeys } from "./query-keys/owner-dashboard-keys";
 import { rentLedgerKeys } from "./query-keys/rent-ledger-keys";
 import { rentRollKeys } from "./query-keys/rent-roll-keys";
@@ -73,6 +77,48 @@ export function useMarkSignedOnPaperMutation() {
 			// signed-copy upload in its place. A lease no longer a draft fails
 			// with its own copy in the one error toast.
 			errorContext: "Mark lease as signed",
+		}),
+	});
+}
+
+/** The bulk "Mark signed" result, as the one toast states it. */
+function bulkMarkSignedMessage(result: BulkMarkSignedResult): string {
+	const marked = `${result.activated} marked signed`;
+	return result.failed > 0
+		? `${marked}, ${result.failed} could not be`
+		: marked;
+}
+
+/**
+ * Marks the selected draft leases signed outside TenantFlow, from the leases
+ * table's selection bar (P1-9, 2026-12-21). The write is
+ * `leaseMutations.markSignedOnPaperBulk`: the single action's guarded update,
+ * one lease at a time. It refreshes what the single action refreshes, with
+ * the detail of every lease asked for (one that failed may have changed in
+ * another tab). The run resolves even when leases fail, so the counts are
+ * the report: a warning when any lease could not be marked.
+ */
+export function useMarkSignedOnPaperBulkMutation() {
+	const queryClient = useQueryClient();
+
+	return useMutation({
+		...leaseMutations.markSignedOnPaperBulk(),
+		...createMutationCallbacks<BulkMarkSignedResult, string[]>(queryClient, {
+			invalidate: (ids) => [
+				leaseQueries.lists(),
+				leaseQueries.expiring(),
+				...ids.map((id) => leaseQueries.detail(id).queryKey),
+				tenantQueries.lists(),
+				unitQueries.all(),
+				ownerDashboardKeys.all,
+				rentRollKeys.all,
+			],
+			onSuccessExtra: (result) => {
+				const message = bulkMarkSignedMessage(result);
+				if (result.failed > 0) toast.warning(message);
+				else toast.success(message);
+			},
+			errorContext: "Mark leases as signed",
 		}),
 	});
 }

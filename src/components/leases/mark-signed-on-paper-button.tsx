@@ -16,8 +16,12 @@ import {
 import { Button } from "#components/ui/button";
 import { useMarkSignedOnPaperMutation } from "#hooks/api/use-lease-mutations";
 import { createLogger } from "#lib/frontend-logger";
+import { markSignedConfirmText } from "./mark-signed-on-paper-text";
 
 const logger = createLogger({ component: "MarkSignedOnPaperButton" });
+
+// One lease's wording; the leases table's bulk "Mark signed" shares it.
+const CONFIRM_TEXT = markSignedConfirmText(1);
 
 interface MarkSignedOnPaperButtonProps {
 	leaseId: string;
@@ -124,16 +128,14 @@ export function MarkSignedOnPaperButton({
 				) : (
 					<>
 						<AlertDialogHeader>
-							<AlertDialogTitle>Mark this lease as signed?</AlertDialogTitle>
+							<AlertDialogTitle>{CONFIRM_TEXT.title}</AlertDialogTitle>
 							<AlertDialogDescription className="mb-0">
-								Use this when you and the tenant signed the lease outside
-								TenantFlow. It becomes Active and counts toward your scheduled
-								rent. TenantFlow records no signatures for it.
+								{CONFIRM_TEXT.description}
 							</AlertDialogDescription>
 						</AlertDialogHeader>
 						<AlertDialogFooter>
 							<AlertDialogCancel disabled={mutation.isPending}>
-								Keep as draft
+								{CONFIRM_TEXT.keep}
 							</AlertDialogCancel>
 							<AlertDialogAction
 								onClick={(event) => {

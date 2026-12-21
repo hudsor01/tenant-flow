@@ -71,6 +71,37 @@ async function callLeaseSignatureEdgeFunction(
 	return response.json();
 }
 
+/** How many of a bulk "Mark signed" run's leases became active, and how many did not. */
+export interface BulkMarkSignedResult {
+	activated: number;
+	failed: number;
+}
+
+/**
+ * Sets one lease active, only while it is a draft: the write behind both
+ * "Signed on paper" and the leases table's bulk "Mark signed". It sets
+ * `lease_status` and nothing else (no `*_signed_at`, no ledger start).
+ */
+async function activateDraftLease(id: string): Promise<Lease> {
+	const supabase = createClient();
+	const { data: updated, error } = await supabase
+		.from("leases")
+		.update({ lease_status: "active" })
+		.eq("id", id)
+		.eq("lease_status", "draft")
+		.select()
+		.maybeSingle();
+
+	if (error) handlePostgrestError(error, "leases");
+	if (!updated) {
+		throw new Error(
+			"This lease is no longer a draft, so it can't be marked as signed. Refresh the page to see its status.",
+		);
+	}
+
+	return updated;
+}
+
 export const leaseMutations = {
 	create: () =>
 		mutationOptions({
@@ -133,24 +164,34 @@ export const leaseMutations = {
 	markSignedOnPaper: () =>
 		mutationOptions({
 			mutationKey: mutationKeys.leases.markSignedOnPaper,
-			mutationFn: async (id: string): Promise<Lease> => {
-				const supabase = createClient();
-				const { data: updated, error } = await supabase
-					.from("leases")
-					.update({ lease_status: "active" })
-					.eq("id", id)
-					.eq("lease_status", "draft")
-					.select()
-					.maybeSingle();
+			mutationFn: (id: string): Promise<Lease> => activateDraftLease(id),
+		}),
 
-				if (error) handlePostgrestError(error, "leases");
-				if (!updated) {
-					throw new Error(
-						"This lease is no longer a draft, so it can't be marked as signed. Refresh the page to see its status.",
-					);
+	/**
+	 * Marks several draft leases signed outside TenantFlow (P1-9, 2026-12-21:
+	 * imported leases arrive as drafts). One guarded update per lease, the
+	 * single action's own write, in turn: a single `.in()` update is one
+	 * statement, so one lease the database refuses (its dates overlap another
+	 * running lease on the unit) would undo every other. A lease that fails,
+	 * or is no longer a draft, is counted and the rest go on; the caller
+	 * reports both counts.
+	 */
+	markSignedOnPaperBulk: () =>
+		mutationOptions({
+			mutationKey: mutationKeys.leases.markSignedOnPaperBulk,
+			mutationFn: async (ids: string[]): Promise<BulkMarkSignedResult> => {
+				const result: BulkMarkSignedResult = { activated: 0, failed: 0 };
+				for (const id of ids) {
+					try {
+						await activateDraftLease(id);
+						result.activated += 1;
+					} catch {
+						// handlePostgrestError has reported a database refusal;
+						// a lease no longer a draft is an expected outcome.
+						result.failed += 1;
+					}
 				}
-
-				return updated;
+				return result;
 			},
 		}),
 
