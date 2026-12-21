@@ -16,24 +16,32 @@ import { formatUnitName } from "../src/lib/formatters/unit-label";
 import {
 	assertBillingInsightsFromLedger,
 	assertBlogBanlistGate,
+	assertCollectionRate,
 	assertEveryMigrationApplied,
 	assertExpenses,
 	assertLocalDayAndTrim,
 	assertNoMigrationReachedTheNetwork,
+	assertOccupancyTrends,
 	assertOwnerFiguresComputed,
 	assertPropertyPerformanceRentReceived,
 	assertRentLateAlerts,
 	assertRentRoll,
+	assertRevenueTrends,
 	assertSeededCast,
 	assertSubscriptionWriteGuard,
+	COLLECTION_RATE_SEED,
 	EXPECTED_BILLING_INSIGHTS,
 	EXPECTED_BLOG_BANLIST,
+	EXPECTED_COLLECTION_RATE,
 	EXPECTED_RENT_LATE_ALERTS,
 	EXPECTED_RENT_ROLL,
 	EXPECTED_RENT_ROLL_L2_SUMMARY,
 	EXPECTED_SEEDED_CAST,
+	expectedOccupancyOn,
+	expectedOccupancyTrends,
 	expectedOwnerFigures,
 	expectedPropertyPerformance,
+	expectedRevenueTrends,
 	occupancySeriesMonth,
 	RENT_ROLL_SEED,
 } from "./migration-replay-assertions";
@@ -1351,9 +1359,17 @@ describe("assertPropertyPerformanceRentReceived", () => {
  * once the four expense migrations apply: every category is a slug (owner B's
  * four calls repairs; owner C's year to date repairs 357.50 and the fixture's
  * supplies 30.00, 387.50 in all, +61.46%), not a vendor name.
+ * _occupancy_trends_calendar_months (2026-12-20) replaced occupancy_series_a
+ * and position_a_months with what its body and the fixture's month-end
+ * helper calls return for 2026-11-02: each past month is the calendar month,
+ * counted on its last day, and the helper is read on that day. Those two
+ * arrays were not printed by a replayed stack: they are the output of the
+ * new body and of dashboard_lease_position run in PGlite (PostgreSQL 17.5) on
+ * owner A's seed of the fixture, in Postgres's key order and scales, and the
+ * first migration-replay run confirms them.
  */
 const REPLAYED_FIGURES_LINE =
-	'{"today": "2026-11-02", "execute": {"public.get_dashboard_stats(uuid,date)": {"anon": false, "service_role": true, "authenticated": true}, "public.get_dashboard_data_v2(uuid,date)": {"anon": false, "service_role": true, "authenticated": true}, "public.get_maintenance_analytics(uuid,date)": {"anon": false, "service_role": true, "authenticated": true}, "public.dashboard_lease_position(uuid,date)": {"anon": false, "service_role": false, "authenticated": false}, "public.get_expense_summary(uuid,date,date,date)": {"anon": false, "service_role": true, "authenticated": true}, "public.get_financial_overview(uuid,date,date,date)": {"anon": false, "service_role": true, "authenticated": true}, "public.get_occupancy_trends_optimized(uuid,integer,date)": {"anon": false, "service_role": true, "authenticated": true}}, "maintenance_a": {"total_cost": 790.50, "average_cost": 197.63, "monthly_cost": [{"cost": 0, "month": "2025-12"}, {"cost": 0, "month": "2026-01"}, {"cost": 0, "month": "2026-02"}, {"cost": 0, "month": "2026-03"}, {"cost": 0, "month": "2026-04"}, {"cost": 0, "month": "2026-05"}, {"cost": 0, "month": "2026-06"}, {"cost": 0, "month": "2026-07"}, {"cost": 0, "month": "2026-08"}, {"cost": 250.50, "month": "2026-09"}, {"cost": 110.00, "month": "2026-10"}, {"cost": 30.00, "month": "2026-11"}], "trendsOverTime": [{"month": "2025-12", "pending": 1, "completed": 0, "avg_resolution_hours": null}, {"month": "2026-01", "pending": 1, "completed": 0, "avg_resolution_hours": null}, {"month": "2026-02", "pending": 1, "completed": 0, "avg_resolution_hours": null}, {"month": "2026-03", "pending": 1, "completed": 0, "avg_resolution_hours": null}, {"month": "2026-04", "pending": 1, "completed": 0, "avg_resolution_hours": null}, {"month": "2026-05", "pending": 1, "completed": 0, "avg_resolution_hours": null}, {"month": "2026-06", "pending": 1, "completed": 0, "avg_resolution_hours": null}, {"month": "2026-07", "pending": 2, "completed": 0, "avg_resolution_hours": null}, {"month": "2026-08", "pending": 4, "completed": 0, "avg_resolution_hours": null}, {"month": "2026-09", "pending": 4, "completed": 1, "avg_resolution_hours": 48.33}, {"month": "2026-10", "pending": 4, "completed": 1, "avg_resolution_hours": 1406.00}, {"month": "2026-11", "pending": 3, "completed": 1, "avg_resolution_hours": 734.00}], "costed_requests": 4, "vendor_performance": [{"jobs": 1, "total_spend": 400.00, "vendor_name": "Roof Co"}, {"jobs": 2, "total_spend": 260.50, "vendor_name": "Plumber"}, {"jobs": 1, "total_spend": 100.00, "vendor_name": "Heat Co"}, {"jobs": 1, "total_spend": 30.00, "vendor_name": null}]}, "dashboard_v2_a": {"units": {"total": 4, "vacant": 2, "occupied": 2, "available": 2, "averageRent": 900.0000000000000000, "maintenance": 0, "occupancyRate": 50.00, "occupancyChange": -25.00, "totalActualRent": 2200, "totalPotentialRent": 3600, "occupancyChangeWindow": "2026-10-03/2026-11-02"}, "revenue": {"growth": -25.26, "yearly": 26400, "monthly": 2200, "growthWindow": "2026-10-03/2026-11-02"}, "time_series": {"occupancy_rate": [{"date": "2026-10-04", "value": 100.00}, {"date": "2026-10-05", "value": 100.00}, {"date": "2026-10-06", "value": 100.00}, {"date": "2026-10-07", "value": 100.00}, {"date": "2026-10-08", "value": 100.00}, {"date": "2026-10-09", "value": 100.00}, {"date": "2026-10-10", "value": 100.00}, {"date": "2026-10-11", "value": 100.00}, {"date": "2026-10-12", "value": 100.00}, {"date": "2026-10-13", "value": 100.00}, {"date": "2026-10-14", "value": 75.00}, {"date": "2026-10-15", "value": 75.00}, {"date": "2026-10-16", "value": 75.00}, {"date": "2026-10-17", "value": 75.00}, {"date": "2026-10-18", "value": 75.00}, {"date": "2026-10-19", "value": 75.00}, {"date": "2026-10-20", "value": 75.00}, {"date": "2026-10-21", "value": 75.00}, {"date": "2026-10-22", "value": 75.00}, {"date": "2026-10-23", "value": 75.00}, {"date": "2026-10-24", "value": 50.00}, {"date": "2026-10-25", "value": 50.00}, {"date": "2026-10-26", "value": 50.00}, {"date": "2026-10-27", "value": 50.00}, {"date": "2026-10-28", "value": 50.00}, {"date": "2026-10-29", "value": 50.00}, {"date": "2026-10-30", "value": 50.00}, {"date": "2026-10-31", "value": 50.00}, {"date": "2026-11-01", "value": 50.00}, {"date": "2026-11-02", "value": 75.00}], "monthly_revenue": [{"date": "2026-10-04", "value": 3255}, {"date": "2026-10-05", "value": 2955}, {"date": "2026-10-06", "value": 2955}, {"date": "2026-10-07", "value": 2955}, {"date": "2026-10-08", "value": 2955}, {"date": "2026-10-09", "value": 2955}, {"date": "2026-10-10", "value": 2955}, {"date": "2026-10-11", "value": 2955}, {"date": "2026-10-12", "value": 2955}, {"date": "2026-10-13", "value": 2955}, {"date": "2026-10-14", "value": 2355}, {"date": "2026-10-15", "value": 2355}, {"date": "2026-10-16", "value": 2355}, {"date": "2026-10-17", "value": 2355}, {"date": "2026-10-18", "value": 2355}, {"date": "2026-10-19", "value": 2355}, {"date": "2026-10-20", "value": 2355}, {"date": "2026-10-21", "value": 2355}, {"date": "2026-10-22", "value": 2355}, {"date": "2026-10-23", "value": 2355}, {"date": "2026-10-24", "value": 1555}, {"date": "2026-10-25", "value": 1555}, {"date": "2026-10-26", "value": 1555}, {"date": "2026-10-27", "value": 1555}, {"date": "2026-10-28", "value": 2755}, {"date": "2026-10-29", "value": 2755}, {"date": "2026-10-30", "value": 2755}, {"date": "2026-10-31", "value": 3005}, {"date": "2026-11-01", "value": 3005}, {"date": "2026-11-02", "value": 2470}], "monthly_revenue_6mo": [{"month": "2026-06", "value": 2450}, {"month": "2026-07", "value": 3005}, {"month": "2026-08", "value": 3005}, {"month": "2026-09", "value": 3005}, {"month": "2026-10", "value": 3005}, {"month": "2026-11", "value": 2470}]}, "trend_revenue": {"trend": "down", "change": -835, "window": "2026-10-03/2026-11-02", "current": 2470, "previous": 3305, "percentChange": -25.26}, "trend_tenants": {"trend": "up", "change": 1, "window": "2026-10-03/2026-11-02", "current": 4, "previous": 3, "percentChange": 33.33}, "trend_occupancy": {"trend": "down", "change": -25.00, "window": "2026-10-03/2026-11-02", "current": 75.00, "previous": 100.00, "percentChange": -25.00}, "maintenance_open": 3, "trend_maintenance": {"trend": "down", "change": -1, "window": "2026-10-03/2026-11-02", "current": 3, "previous": 4, "percentChange": -25.00}, "property_open_maintenance": {"North Court": 3}}, "dashboard_v2_b": {"units": {"total": 1, "vacant": 0, "occupied": 1, "available": 0, "averageRent": 700.0000000000000000, "maintenance": 0, "occupancyRate": 100.00, "occupancyChange": 100.00, "totalActualRent": 700, "totalPotentialRent": 700, "occupancyChangeWindow": "2026-10-03/2026-11-02"}, "revenue": {"growth": null, "yearly": 8400, "monthly": 700, "growthWindow": "2026-10-03/2026-11-02"}, "trend_revenue": {"trend": "up", "change": 700, "window": "2026-10-03/2026-11-02", "current": 700, "previous": 0, "percentChange": null}, "trend_tenants": {"trend": "up", "change": 1, "window": "2026-10-03/2026-11-02", "current": 1, "previous": 0, "percentChange": null}, "trend_occupancy": {"trend": "up", "change": 100.00, "window": "2026-10-03/2026-11-02", "current": 100.00, "previous": 0.00, "percentChange": null}, "maintenance_open": 2, "trend_maintenance": {"trend": "up", "change": 1, "window": "2026-10-03/2026-11-02", "current": 2, "previous": 1, "percentChange": 100.00}, "property_open_maintenance": {"West Place": 2}}, "dashboard_v2_c": {"units": {"total": 3, "vacant": 2, "occupied": 1, "available": 2, "averageRent": 500.0000000000000000, "maintenance": 0, "occupancyRate": 33.33, "occupancyChange": 33.33, "totalActualRent": 500, "totalPotentialRent": 1500, "occupancyChangeWindow": "2026-10-03/2026-11-02"}, "revenue": {"growth": null, "yearly": 6000, "monthly": 500, "growthWindow": "2026-10-03/2026-11-02"}, "trend_revenue": {"trend": "up", "change": 500, "window": "2026-10-03/2026-11-02", "current": 500, "previous": 0, "percentChange": null}, "trend_occupancy": {"trend": "up", "change": 33.33, "window": "2026-10-03/2026-11-02", "current": 33.33, "previous": 0.00, "percentChange": null}}, "overview_b_2025": {"overview": {"net_income": 7251.00, "total_revenue": 8400, "total_expenses": 1149.00}, "lease_profitability": {"leases": [{"net": 600.00, "expenses": 100.00, "lease_id": "d4000000-0000-4000-8000-0000000000b2", "tenant_name": "Flo West", "unit_number": "W1", "property_name": "West Place", "rent_received": 700.00, "property_deleted": false}, {"net": 590.00, "expenses": 50.00, "lease_id": "d4000000-0000-4000-8000-0000000000b3", "tenant_name": "Hal West", "unit_number": "W1", "property_name": "West Place", "rent_received": 640.00, "property_deleted": false}], "window": "2025-01-01/2025-12-31"}}, "position_a_then": {"tenant_count": 3, "occupancy_rate": 100.00, "scheduled_rent": 3305}, "position_nobody": {"tenant_count": 0, "occupancy_rate": 0, "scheduled_rent": 0}, "position_a_today": {"tenant_count": 4, "occupancy_rate": 75.00, "scheduled_rent": 2470}, "dashboard_stats_a": {"units": {"total": 4, "vacant": 2, "occupied": 2, "available": 2, "averageRent": 900.0000000000000000, "maintenance": 0, "occupancyRate": 50.00, "occupancyChange": -25.00, "totalActualRent": 2200, "totalPotentialRent": 3600, "occupancyChangeWindow": "2026-10-03/2026-11-02"}, "revenue": {"growth": -25.26, "yearly": 86400, "monthly": 7200, "growthWindow": "2026-10-03/2026-11-02"}, "maintenance_open": 3}, "dashboard_stats_b": {"units": {"total": 1, "vacant": 0, "occupied": 1, "available": 0, "averageRent": 700.0000000000000000, "maintenance": 0, "occupancyRate": 100.00, "occupancyChange": 100.00, "totalActualRent": 700, "totalPotentialRent": 700, "occupancyChangeWindow": "2026-10-03/2026-11-02"}, "revenue": {"growth": null, "yearly": 8400, "monthly": 700, "growthWindow": "2026-10-03/2026-11-02"}, "maintenance_open": 2}, "dashboard_stats_c": {"units": {"total": 3, "vacant": 2, "occupied": 1, "available": 2, "averageRent": 500.0000000000000000, "maintenance": 0, "occupancyRate": 33.33, "occupancyChange": 33.33, "totalActualRent": 500, "totalPotentialRent": 1500, "occupancyChangeWindow": "2026-10-03/2026-11-02"}, "revenue": {"growth": null, "yearly": 6000, "monthly": 500, "growthWindow": "2026-10-03/2026-11-02"}}, "overview_a_future": {"lease_profitability": {"leases": [], "window": "2027-05-20/2027-05-22"}}, "overview_a_window": {"overview": {"net_income": 86039.50, "total_revenue": 86400, "total_expenses": 360.50}, "lease_profitability": {"leases": [{"net": 5000.00, "expenses": 0, "lease_id": "d4000000-0000-4000-8000-0000000000a8", "tenant_name": "Ed South", "unit_number": "S1", "property_name": "South House", "rent_received": 5000.00, "property_deleted": true}, {"net": 1639.50, "expenses": 360.50, "lease_id": "d4000000-0000-4000-8000-0000000000a1", "tenant_name": "Ann North", "unit_number": "N1", "property_name": "North Court", "rent_received": 2000.00, "property_deleted": false}, {"net": 800.00, "expenses": 0, "lease_id": "d4000000-0000-4000-8000-0000000000a2", "tenant_name": "Bea North", "unit_number": "N2", "property_name": "North Court", "rent_received": 800.00, "property_deleted": false}], "window": "2026-09-01/2026-10-06"}}, "position_a_months": [{"months_ago": 1, "occupancy_rate": 100.00}, {"months_ago": 2, "occupancy_rate": 100.00}, {"months_ago": 3, "occupancy_rate": 100.00}, {"months_ago": 4, "occupancy_rate": 75.00}, {"months_ago": 5, "occupancy_rate": 75.00}, {"months_ago": 6, "occupancy_rate": 75.00}, {"months_ago": 7, "occupancy_rate": 50.00}, {"months_ago": 8, "occupancy_rate": 50.00}, {"months_ago": 9, "occupancy_rate": 75.00}, {"months_ago": 10, "occupancy_rate": 50.00}, {"months_ago": 11, "occupancy_rate": 50.00}], "maintenance_nobody": {"total_cost": 0, "average_cost": null, "monthly_cost": [{"cost": 0, "month": "2025-12"}, {"cost": 0, "month": "2026-01"}, {"cost": 0, "month": "2026-02"}, {"cost": 0, "month": "2026-03"}, {"cost": 0, "month": "2026-04"}, {"cost": 0, "month": "2026-05"}, {"cost": 0, "month": "2026-06"}, {"cost": 0, "month": "2026-07"}, {"cost": 0, "month": "2026-08"}, {"cost": 0, "month": "2026-09"}, {"cost": 0, "month": "2026-10"}, {"cost": 0, "month": "2026-11"}], "trendsOverTime": [{"month": "2025-12", "pending": 0, "completed": 0, "avg_resolution_hours": null}, {"month": "2026-01", "pending": 0, "completed": 0, "avg_resolution_hours": null}, {"month": "2026-02", "pending": 0, "completed": 0, "avg_resolution_hours": null}, {"month": "2026-03", "pending": 0, "completed": 0, "avg_resolution_hours": null}, {"month": "2026-04", "pending": 0, "completed": 0, "avg_resolution_hours": null}, {"month": "2026-05", "pending": 0, "completed": 0, "avg_resolution_hours": null}, {"month": "2026-06", "pending": 0, "completed": 0, "avg_resolution_hours": null}, {"month": "2026-07", "pending": 0, "completed": 0, "avg_resolution_hours": null}, {"month": "2026-08", "pending": 0, "completed": 0, "avg_resolution_hours": null}, {"month": "2026-09", "pending": 0, "completed": 0, "avg_resolution_hours": null}, {"month": "2026-10", "pending": 0, "completed": 0, "avg_resolution_hours": null}, {"month": "2026-11", "pending": 0, "completed": 0, "avg_resolution_hours": null}], "costed_requests": 0, "vendor_performance": []}, "occupancy_series_a": [{"month": "2026-11", "total_units": 4, "occupancy_rate": 50.00, "occupied_units": 2}, {"month": "2026-10", "total_units": 4, "occupancy_rate": 100.00, "occupied_units": 4}, {"month": "2026-09", "total_units": 4, "occupancy_rate": 100.00, "occupied_units": 4}, {"month": "2026-08", "total_units": 4, "occupancy_rate": 100.00, "occupied_units": 4}, {"month": "2026-07", "total_units": 4, "occupancy_rate": 100.00, "occupied_units": 4}, {"month": "2026-06", "total_units": 4, "occupancy_rate": 75.00, "occupied_units": 3}, {"month": "2026-05", "total_units": 4, "occupancy_rate": 75.00, "occupied_units": 3}, {"month": "2026-04", "total_units": 4, "occupancy_rate": 75.00, "occupied_units": 3}, {"month": "2026-03", "total_units": 4, "occupancy_rate": 50.00, "occupied_units": 2}, {"month": "2026-02", "total_units": 4, "occupancy_rate": 75.00, "occupied_units": 3}, {"month": "2026-01", "total_units": 4, "occupancy_rate": 75.00, "occupied_units": 3}, {"month": "2025-12", "total_units": 4, "occupancy_rate": 50.00, "occupied_units": 2}], "expenses_b_leap_day": {"categories": [{"amount": 7.00, "category": "repairs", "percentage": 100.00}], "total_amount": 7.00, "year_over_year_change": null, "year_over_year_prior_period": "2023-02-28/2023-02-28"}, "overview_a_open_end": {"overview": {"net_income": 86370.00, "total_revenue": 86400, "total_expenses": 30.00}, "lease_profitability": {"leases": [{"net": 1000.00, "expenses": 0, "lease_id": "d4000000-0000-4000-8000-0000000000a1", "tenant_name": "Ann North", "unit_number": "N1", "property_name": "North Court", "rent_received": 1000.00, "property_deleted": false}, {"net": -30.00, "expenses": 30.00, "lease_id": "d4000000-0000-4000-8000-00000000a012", "tenant_name": "Bea North", "unit_number": "N1", "property_name": "North Court", "rent_received": 0, "property_deleted": false}], "window": "2026-11-01/2026-11-02"}}, "expenses_b_unbounded": {"categories": [{"amount": 286.00, "category": "repairs", "percentage": 100.00}], "total_amount": 286.00, "year_over_year_change": null, "year_over_year_prior_period": null}, "expenses_b_open_ended": {"categories": [{"amount": 1149.00, "category": "repairs", "percentage": 100.00}], "total_amount": 1149.00, "year_over_year_change": null, "year_over_year_prior_period": null}, "expenses_b_spring_2025": {"categories": [{"amount": 150.00, "category": "repairs", "percentage": 100.00}], "total_amount": 150.00, "year_over_year_change": 25.00, "year_over_year_prior_period": "2024-03-01/2024-06-30"}, "overview_b_spring_2025": {"overview": {"net_income": 8250.00, "total_revenue": 8400, "total_expenses": 150.00}, "lease_profitability": {"leases": [{"net": -50.00, "expenses": 50.00, "lease_id": "d4000000-0000-4000-8000-0000000000b3", "tenant_name": "Hal West", "unit_number": "W1", "property_name": "West Place", "rent_received": 0, "property_deleted": false}, {"net": -100.00, "expenses": 100.00, "lease_id": "d4000000-0000-4000-8000-0000000000b2", "tenant_name": "Flo West", "unit_number": "W1", "property_name": "West Place", "rent_received": 0, "property_deleted": false}], "window": "2025-03-01/2025-06-30"}}, "expenses_c_year_to_date": {"categories": [{"amount": 357.50, "category": "repairs", "percentage": 92.26}, {"amount": 30.00, "category": "supplies", "percentage": 7.74}], "total_amount": 387.50, "year_over_year_change": 61.46, "year_over_year_prior_period": "2025-01-01/2025-11-02"}, "guard_refuses_another_owner": {"get_dashboard_stats": true, "get_expense_summary": true, "get_dashboard_data_v2": true, "get_financial_overview": true, "get_maintenance_analytics": true, "get_occupancy_trends_optimized": true}}';
+	'{"today": "2026-11-02", "execute": {"public.get_dashboard_stats(uuid,date)": {"anon": false, "service_role": true, "authenticated": true}, "public.get_dashboard_data_v2(uuid,date)": {"anon": false, "service_role": true, "authenticated": true}, "public.get_maintenance_analytics(uuid,date)": {"anon": false, "service_role": true, "authenticated": true}, "public.dashboard_lease_position(uuid,date)": {"anon": false, "service_role": false, "authenticated": false}, "public.get_expense_summary(uuid,date,date,date)": {"anon": false, "service_role": true, "authenticated": true}, "public.get_financial_overview(uuid,date,date,date)": {"anon": false, "service_role": true, "authenticated": true}, "public.get_occupancy_trends_optimized(uuid,integer,date)": {"anon": false, "service_role": true, "authenticated": true}}, "maintenance_a": {"total_cost": 790.50, "average_cost": 197.63, "monthly_cost": [{"cost": 0, "month": "2025-12"}, {"cost": 0, "month": "2026-01"}, {"cost": 0, "month": "2026-02"}, {"cost": 0, "month": "2026-03"}, {"cost": 0, "month": "2026-04"}, {"cost": 0, "month": "2026-05"}, {"cost": 0, "month": "2026-06"}, {"cost": 0, "month": "2026-07"}, {"cost": 0, "month": "2026-08"}, {"cost": 250.50, "month": "2026-09"}, {"cost": 110.00, "month": "2026-10"}, {"cost": 30.00, "month": "2026-11"}], "trendsOverTime": [{"month": "2025-12", "pending": 1, "completed": 0, "avg_resolution_hours": null}, {"month": "2026-01", "pending": 1, "completed": 0, "avg_resolution_hours": null}, {"month": "2026-02", "pending": 1, "completed": 0, "avg_resolution_hours": null}, {"month": "2026-03", "pending": 1, "completed": 0, "avg_resolution_hours": null}, {"month": "2026-04", "pending": 1, "completed": 0, "avg_resolution_hours": null}, {"month": "2026-05", "pending": 1, "completed": 0, "avg_resolution_hours": null}, {"month": "2026-06", "pending": 1, "completed": 0, "avg_resolution_hours": null}, {"month": "2026-07", "pending": 2, "completed": 0, "avg_resolution_hours": null}, {"month": "2026-08", "pending": 4, "completed": 0, "avg_resolution_hours": null}, {"month": "2026-09", "pending": 4, "completed": 1, "avg_resolution_hours": 48.33}, {"month": "2026-10", "pending": 4, "completed": 1, "avg_resolution_hours": 1406.00}, {"month": "2026-11", "pending": 3, "completed": 1, "avg_resolution_hours": 734.00}], "costed_requests": 4, "vendor_performance": [{"jobs": 1, "total_spend": 400.00, "vendor_name": "Roof Co"}, {"jobs": 2, "total_spend": 260.50, "vendor_name": "Plumber"}, {"jobs": 1, "total_spend": 100.00, "vendor_name": "Heat Co"}, {"jobs": 1, "total_spend": 30.00, "vendor_name": null}]}, "dashboard_v2_a": {"units": {"total": 4, "vacant": 2, "occupied": 2, "available": 2, "averageRent": 900.0000000000000000, "maintenance": 0, "occupancyRate": 50.00, "occupancyChange": -25.00, "totalActualRent": 2200, "totalPotentialRent": 3600, "occupancyChangeWindow": "2026-10-03/2026-11-02"}, "revenue": {"growth": -25.26, "yearly": 26400, "monthly": 2200, "growthWindow": "2026-10-03/2026-11-02"}, "time_series": {"occupancy_rate": [{"date": "2026-10-04", "value": 100.00}, {"date": "2026-10-05", "value": 100.00}, {"date": "2026-10-06", "value": 100.00}, {"date": "2026-10-07", "value": 100.00}, {"date": "2026-10-08", "value": 100.00}, {"date": "2026-10-09", "value": 100.00}, {"date": "2026-10-10", "value": 100.00}, {"date": "2026-10-11", "value": 100.00}, {"date": "2026-10-12", "value": 100.00}, {"date": "2026-10-13", "value": 100.00}, {"date": "2026-10-14", "value": 75.00}, {"date": "2026-10-15", "value": 75.00}, {"date": "2026-10-16", "value": 75.00}, {"date": "2026-10-17", "value": 75.00}, {"date": "2026-10-18", "value": 75.00}, {"date": "2026-10-19", "value": 75.00}, {"date": "2026-10-20", "value": 75.00}, {"date": "2026-10-21", "value": 75.00}, {"date": "2026-10-22", "value": 75.00}, {"date": "2026-10-23", "value": 75.00}, {"date": "2026-10-24", "value": 50.00}, {"date": "2026-10-25", "value": 50.00}, {"date": "2026-10-26", "value": 50.00}, {"date": "2026-10-27", "value": 50.00}, {"date": "2026-10-28", "value": 50.00}, {"date": "2026-10-29", "value": 50.00}, {"date": "2026-10-30", "value": 50.00}, {"date": "2026-10-31", "value": 50.00}, {"date": "2026-11-01", "value": 50.00}, {"date": "2026-11-02", "value": 75.00}], "monthly_revenue": [{"date": "2026-10-04", "value": 3255}, {"date": "2026-10-05", "value": 2955}, {"date": "2026-10-06", "value": 2955}, {"date": "2026-10-07", "value": 2955}, {"date": "2026-10-08", "value": 2955}, {"date": "2026-10-09", "value": 2955}, {"date": "2026-10-10", "value": 2955}, {"date": "2026-10-11", "value": 2955}, {"date": "2026-10-12", "value": 2955}, {"date": "2026-10-13", "value": 2955}, {"date": "2026-10-14", "value": 2355}, {"date": "2026-10-15", "value": 2355}, {"date": "2026-10-16", "value": 2355}, {"date": "2026-10-17", "value": 2355}, {"date": "2026-10-18", "value": 2355}, {"date": "2026-10-19", "value": 2355}, {"date": "2026-10-20", "value": 2355}, {"date": "2026-10-21", "value": 2355}, {"date": "2026-10-22", "value": 2355}, {"date": "2026-10-23", "value": 2355}, {"date": "2026-10-24", "value": 1555}, {"date": "2026-10-25", "value": 1555}, {"date": "2026-10-26", "value": 1555}, {"date": "2026-10-27", "value": 1555}, {"date": "2026-10-28", "value": 2755}, {"date": "2026-10-29", "value": 2755}, {"date": "2026-10-30", "value": 2755}, {"date": "2026-10-31", "value": 3005}, {"date": "2026-11-01", "value": 3005}, {"date": "2026-11-02", "value": 2470}], "monthly_revenue_6mo": [{"month": "2026-06", "value": 2450}, {"month": "2026-07", "value": 3005}, {"month": "2026-08", "value": 3005}, {"month": "2026-09", "value": 3005}, {"month": "2026-10", "value": 3005}, {"month": "2026-11", "value": 2470}]}, "trend_revenue": {"trend": "down", "change": -835, "window": "2026-10-03/2026-11-02", "current": 2470, "previous": 3305, "percentChange": -25.26}, "trend_tenants": {"trend": "up", "change": 1, "window": "2026-10-03/2026-11-02", "current": 4, "previous": 3, "percentChange": 33.33}, "trend_occupancy": {"trend": "down", "change": -25.00, "window": "2026-10-03/2026-11-02", "current": 75.00, "previous": 100.00, "percentChange": -25.00}, "maintenance_open": 3, "trend_maintenance": {"trend": "down", "change": -1, "window": "2026-10-03/2026-11-02", "current": 3, "previous": 4, "percentChange": -25.00}, "property_open_maintenance": {"North Court": 3}}, "dashboard_v2_b": {"units": {"total": 1, "vacant": 0, "occupied": 1, "available": 0, "averageRent": 700.0000000000000000, "maintenance": 0, "occupancyRate": 100.00, "occupancyChange": 100.00, "totalActualRent": 700, "totalPotentialRent": 700, "occupancyChangeWindow": "2026-10-03/2026-11-02"}, "revenue": {"growth": null, "yearly": 8400, "monthly": 700, "growthWindow": "2026-10-03/2026-11-02"}, "trend_revenue": {"trend": "up", "change": 700, "window": "2026-10-03/2026-11-02", "current": 700, "previous": 0, "percentChange": null}, "trend_tenants": {"trend": "up", "change": 1, "window": "2026-10-03/2026-11-02", "current": 1, "previous": 0, "percentChange": null}, "trend_occupancy": {"trend": "up", "change": 100.00, "window": "2026-10-03/2026-11-02", "current": 100.00, "previous": 0.00, "percentChange": null}, "maintenance_open": 2, "trend_maintenance": {"trend": "up", "change": 1, "window": "2026-10-03/2026-11-02", "current": 2, "previous": 1, "percentChange": 100.00}, "property_open_maintenance": {"West Place": 2}}, "dashboard_v2_c": {"units": {"total": 3, "vacant": 2, "occupied": 1, "available": 2, "averageRent": 500.0000000000000000, "maintenance": 0, "occupancyRate": 33.33, "occupancyChange": 33.33, "totalActualRent": 500, "totalPotentialRent": 1500, "occupancyChangeWindow": "2026-10-03/2026-11-02"}, "revenue": {"growth": null, "yearly": 6000, "monthly": 500, "growthWindow": "2026-10-03/2026-11-02"}, "trend_revenue": {"trend": "up", "change": 500, "window": "2026-10-03/2026-11-02", "current": 500, "previous": 0, "percentChange": null}, "trend_occupancy": {"trend": "up", "change": 33.33, "window": "2026-10-03/2026-11-02", "current": 33.33, "previous": 0.00, "percentChange": null}}, "overview_b_2025": {"overview": {"net_income": 7251.00, "total_revenue": 8400, "total_expenses": 1149.00}, "lease_profitability": {"leases": [{"net": 600.00, "expenses": 100.00, "lease_id": "d4000000-0000-4000-8000-0000000000b2", "tenant_name": "Flo West", "unit_number": "W1", "property_name": "West Place", "rent_received": 700.00, "property_deleted": false}, {"net": 590.00, "expenses": 50.00, "lease_id": "d4000000-0000-4000-8000-0000000000b3", "tenant_name": "Hal West", "unit_number": "W1", "property_name": "West Place", "rent_received": 640.00, "property_deleted": false}], "window": "2025-01-01/2025-12-31"}}, "position_a_then": {"tenant_count": 3, "occupancy_rate": 100.00, "scheduled_rent": 3305}, "position_nobody": {"tenant_count": 0, "occupancy_rate": 0, "scheduled_rent": 0}, "position_a_today": {"tenant_count": 4, "occupancy_rate": 75.00, "scheduled_rent": 2470}, "dashboard_stats_a": {"units": {"total": 4, "vacant": 2, "occupied": 2, "available": 2, "averageRent": 900.0000000000000000, "maintenance": 0, "occupancyRate": 50.00, "occupancyChange": -25.00, "totalActualRent": 2200, "totalPotentialRent": 3600, "occupancyChangeWindow": "2026-10-03/2026-11-02"}, "revenue": {"growth": -25.26, "yearly": 86400, "monthly": 7200, "growthWindow": "2026-10-03/2026-11-02"}, "maintenance_open": 3}, "dashboard_stats_b": {"units": {"total": 1, "vacant": 0, "occupied": 1, "available": 0, "averageRent": 700.0000000000000000, "maintenance": 0, "occupancyRate": 100.00, "occupancyChange": 100.00, "totalActualRent": 700, "totalPotentialRent": 700, "occupancyChangeWindow": "2026-10-03/2026-11-02"}, "revenue": {"growth": null, "yearly": 8400, "monthly": 700, "growthWindow": "2026-10-03/2026-11-02"}, "maintenance_open": 2}, "dashboard_stats_c": {"units": {"total": 3, "vacant": 2, "occupied": 1, "available": 2, "averageRent": 500.0000000000000000, "maintenance": 0, "occupancyRate": 33.33, "occupancyChange": 33.33, "totalActualRent": 500, "totalPotentialRent": 1500, "occupancyChangeWindow": "2026-10-03/2026-11-02"}, "revenue": {"growth": null, "yearly": 6000, "monthly": 500, "growthWindow": "2026-10-03/2026-11-02"}}, "overview_a_future": {"lease_profitability": {"leases": [], "window": "2027-05-20/2027-05-22"}}, "overview_a_window": {"overview": {"net_income": 86039.50, "total_revenue": 86400, "total_expenses": 360.50}, "lease_profitability": {"leases": [{"net": 5000.00, "expenses": 0, "lease_id": "d4000000-0000-4000-8000-0000000000a8", "tenant_name": "Ed South", "unit_number": "S1", "property_name": "South House", "rent_received": 5000.00, "property_deleted": true}, {"net": 1639.50, "expenses": 360.50, "lease_id": "d4000000-0000-4000-8000-0000000000a1", "tenant_name": "Ann North", "unit_number": "N1", "property_name": "North Court", "rent_received": 2000.00, "property_deleted": false}, {"net": 800.00, "expenses": 0, "lease_id": "d4000000-0000-4000-8000-0000000000a2", "tenant_name": "Bea North", "unit_number": "N2", "property_name": "North Court", "rent_received": 800.00, "property_deleted": false}], "window": "2026-09-01/2026-10-06"}}, "position_a_months": [{"months_ago": 1, "occupancy_rate": 50.00}, {"months_ago": 2, "occupancy_rate": 100.00}, {"months_ago": 3, "occupancy_rate": 100.00}, {"months_ago": 4, "occupancy_rate": 100.00}, {"months_ago": 5, "occupancy_rate": 75.00}, {"months_ago": 6, "occupancy_rate": 75.00}, {"months_ago": 7, "occupancy_rate": 75.00}, {"months_ago": 8, "occupancy_rate": 50.00}, {"months_ago": 9, "occupancy_rate": 50.00}, {"months_ago": 10, "occupancy_rate": 75.00}, {"months_ago": 11, "occupancy_rate": 50.00}], "maintenance_nobody": {"total_cost": 0, "average_cost": null, "monthly_cost": [{"cost": 0, "month": "2025-12"}, {"cost": 0, "month": "2026-01"}, {"cost": 0, "month": "2026-02"}, {"cost": 0, "month": "2026-03"}, {"cost": 0, "month": "2026-04"}, {"cost": 0, "month": "2026-05"}, {"cost": 0, "month": "2026-06"}, {"cost": 0, "month": "2026-07"}, {"cost": 0, "month": "2026-08"}, {"cost": 0, "month": "2026-09"}, {"cost": 0, "month": "2026-10"}, {"cost": 0, "month": "2026-11"}], "trendsOverTime": [{"month": "2025-12", "pending": 0, "completed": 0, "avg_resolution_hours": null}, {"month": "2026-01", "pending": 0, "completed": 0, "avg_resolution_hours": null}, {"month": "2026-02", "pending": 0, "completed": 0, "avg_resolution_hours": null}, {"month": "2026-03", "pending": 0, "completed": 0, "avg_resolution_hours": null}, {"month": "2026-04", "pending": 0, "completed": 0, "avg_resolution_hours": null}, {"month": "2026-05", "pending": 0, "completed": 0, "avg_resolution_hours": null}, {"month": "2026-06", "pending": 0, "completed": 0, "avg_resolution_hours": null}, {"month": "2026-07", "pending": 0, "completed": 0, "avg_resolution_hours": null}, {"month": "2026-08", "pending": 0, "completed": 0, "avg_resolution_hours": null}, {"month": "2026-09", "pending": 0, "completed": 0, "avg_resolution_hours": null}, {"month": "2026-10", "pending": 0, "completed": 0, "avg_resolution_hours": null}, {"month": "2026-11", "pending": 0, "completed": 0, "avg_resolution_hours": null}], "costed_requests": 0, "vendor_performance": []}, "occupancy_series_a": [{"month": "2026-11", "total_units": 4, "occupancy_rate": 50.00, "occupied_units": 2}, {"month": "2026-10", "total_units": 4, "occupancy_rate": 50.00, "occupied_units": 2}, {"month": "2026-09", "total_units": 4, "occupancy_rate": 100.00, "occupied_units": 4}, {"month": "2026-08", "total_units": 4, "occupancy_rate": 100.00, "occupied_units": 4}, {"month": "2026-07", "total_units": 4, "occupancy_rate": 100.00, "occupied_units": 4}, {"month": "2026-06", "total_units": 4, "occupancy_rate": 75.00, "occupied_units": 3}, {"month": "2026-05", "total_units": 4, "occupancy_rate": 75.00, "occupied_units": 3}, {"month": "2026-04", "total_units": 4, "occupancy_rate": 75.00, "occupied_units": 3}, {"month": "2026-03", "total_units": 4, "occupancy_rate": 50.00, "occupied_units": 2}, {"month": "2026-02", "total_units": 4, "occupancy_rate": 50.00, "occupied_units": 2}, {"month": "2026-01", "total_units": 4, "occupancy_rate": 75.00, "occupied_units": 3}, {"month": "2025-12", "total_units": 4, "occupancy_rate": 50.00, "occupied_units": 2}], "expenses_b_leap_day": {"categories": [{"amount": 7.00, "category": "repairs", "percentage": 100.00}], "total_amount": 7.00, "year_over_year_change": null, "year_over_year_prior_period": "2023-02-28/2023-02-28"}, "overview_a_open_end": {"overview": {"net_income": 86370.00, "total_revenue": 86400, "total_expenses": 30.00}, "lease_profitability": {"leases": [{"net": 1000.00, "expenses": 0, "lease_id": "d4000000-0000-4000-8000-0000000000a1", "tenant_name": "Ann North", "unit_number": "N1", "property_name": "North Court", "rent_received": 1000.00, "property_deleted": false}, {"net": -30.00, "expenses": 30.00, "lease_id": "d4000000-0000-4000-8000-00000000a012", "tenant_name": "Bea North", "unit_number": "N1", "property_name": "North Court", "rent_received": 0, "property_deleted": false}], "window": "2026-11-01/2026-11-02"}}, "expenses_b_unbounded": {"categories": [{"amount": 286.00, "category": "repairs", "percentage": 100.00}], "total_amount": 286.00, "year_over_year_change": null, "year_over_year_prior_period": null}, "expenses_b_open_ended": {"categories": [{"amount": 1149.00, "category": "repairs", "percentage": 100.00}], "total_amount": 1149.00, "year_over_year_change": null, "year_over_year_prior_period": null}, "expenses_b_spring_2025": {"categories": [{"amount": 150.00, "category": "repairs", "percentage": 100.00}], "total_amount": 150.00, "year_over_year_change": 25.00, "year_over_year_prior_period": "2024-03-01/2024-06-30"}, "overview_b_spring_2025": {"overview": {"net_income": 8250.00, "total_revenue": 8400, "total_expenses": 150.00}, "lease_profitability": {"leases": [{"net": -50.00, "expenses": 50.00, "lease_id": "d4000000-0000-4000-8000-0000000000b3", "tenant_name": "Hal West", "unit_number": "W1", "property_name": "West Place", "rent_received": 0, "property_deleted": false}, {"net": -100.00, "expenses": 100.00, "lease_id": "d4000000-0000-4000-8000-0000000000b2", "tenant_name": "Flo West", "unit_number": "W1", "property_name": "West Place", "rent_received": 0, "property_deleted": false}], "window": "2025-03-01/2025-06-30"}}, "expenses_c_year_to_date": {"categories": [{"amount": 357.50, "category": "repairs", "percentage": 92.26}, {"amount": 30.00, "category": "supplies", "percentage": 7.74}], "total_amount": 387.50, "year_over_year_change": 61.46, "year_over_year_prior_period": "2025-01-01/2025-11-02"}, "guard_refuses_another_owner": {"get_dashboard_stats": true, "get_expense_summary": true, "get_dashboard_data_v2": true, "get_financial_overview": true, "get_maintenance_analytics": true, "get_occupancy_trends_optimized": true}}';
 
 /**
  * The same fixture against PRODUCTION's six bodies as of 2026-11-02 (each
@@ -1960,11 +1976,11 @@ describe("assertOwnerFiguresComputed", () => {
 			"occupancy_series_a[5].occupancy_rate: expected 75, got 100",
 		);
 		expect(result.message).toContain(
-			"occupancy 5 months ago: the helper reads 75 and the series 100",
+			"occupancy 5 months ago: the helper on 2026-06-30 reads 75 and the series 100",
 		);
 	});
 
-	it("fails when the helper and the series disagree on a month whose leases hold", () => {
+	it("fails when the helper and the series disagree on a past month", () => {
 		const parsed = figuresLine();
 		const months = rowsOf(parsed, "position_a_months");
 		const second = months[1];
@@ -1972,7 +1988,7 @@ describe("assertOwnerFiguresComputed", () => {
 		const result = assertOwnerFiguresComputed(JSON.stringify(parsed));
 		expect(result.ok).toBe(false);
 		expect(result.message).toContain(
-			"occupancy 2 months ago: the helper reads 75 and the series 100",
+			"occupancy 2 months ago: the helper on 2026-09-30 reads 75 and the series 100",
 		);
 	});
 
@@ -1983,16 +1999,25 @@ describe("assertOwnerFiguresComputed", () => {
 		const result = assertOwnerFiguresComputed(JSON.stringify(parsed));
 		expect(result.ok).toBe(false);
 		expect(result.message).toContain(
-			"occupancy 1 month ago: the helper reads 75 and the series 100",
+			"occupancy 1 month ago: the helper on 2026-10-31 reads 75 and the series 50",
 		);
 	});
 
-	it("does not compare the helper and the series on a month a lease starts or ends in", () => {
-		// 4 months ago L5 starts inside the month (T-100): the series reads
-		// 100.00, the helper on its first day 75.00.
-		const result = assertOwnerFiguresComputed(REPLAYED_FIGURES_LINE);
-		expect(result.ok).toBe(true);
-		expect(result.message).not.toContain("months ago");
+	it("compares the helper and the series on every past month, one a lease starts or ends in too", () => {
+		// Since _occupancy_trends_calendar_months both count a month on its
+		// last day, so no month is left out: 4 months ago (July 2026) L5
+		// starts inside the month (T-100), and the two still agree there.
+		expect(assertOwnerFiguresComputed(REPLAYED_FIGURES_LINE).ok).toBe(true);
+		for (const at of Array.from({ length: 11 }, (_, index) => index)) {
+			const parsed = figuresLine();
+			const month = rowsOf(parsed, "position_a_months")[at];
+			if (month) month["occupancy_rate"] = -1;
+			const result = assertOwnerFiguresComputed(JSON.stringify(parsed));
+			expect(result.ok, `${at + 1} months ago`).toBe(false);
+			expect(result.message).toContain(
+				`occupancy ${at === 0 ? "1 month" : `${at + 1} months`} ago: the helper on ${occupancySeriesMonth("2026-11-02", at + 1)[1]} reads -1`,
+			);
+		}
 	});
 
 	it("fails when neither the helper's months nor the series were reported", () => {
@@ -2002,7 +2027,7 @@ describe("assertOwnerFiguresComputed", () => {
 		const result = assertOwnerFiguresComputed(JSON.stringify(parsed));
 		expect(result.ok).toBe(false);
 		expect(result.message).toContain(
-			"occupancy 2 months ago: the helper reads undefined and the series undefined",
+			"occupancy 2 months ago: the helper on 2026-09-30 reads undefined and the series undefined",
 		);
 	});
 
@@ -2062,7 +2087,7 @@ describe("assertOwnerFiguresComputed", () => {
 			"position_a_months: expected 11 rows, got undefined",
 		);
 		expect(result.message).toContain(
-			"occupancy 2 months ago: the helper reads undefined and the series 100",
+			"occupancy 2 months ago: the helper on 2026-09-30 reads undefined and the series 100",
 		);
 	});
 
@@ -2246,18 +2271,21 @@ describe("expectedOwnerFigures", () => {
 	});
 
 	it.each([
-		// Postgres: (d - n months)::date, and that + 1 month - 1 day.
-		["2026-12-31", 1, "2026-11-30", "2026-12-29"],
-		["2026-12-31", 11, "2026-01-31", "2026-02-27"],
-		["2027-01-31", 1, "2026-12-31", "2027-01-30"],
-		["2027-01-31", 11, "2026-02-28", "2026-03-27"],
-		["2027-03-31", 1, "2027-02-28", "2027-03-27"],
-		["2027-03-31", 2, "2027-01-31", "2027-02-27"],
-		["2027-05-31", 3, "2027-02-28", "2027-03-27"],
-		["2028-02-29", 1, "2028-01-29", "2028-02-28"],
-		["2028-02-29", 11, "2027-03-29", "2027-04-28"],
+		// date_trunc('month', T) - n months, and that + 1 month - 1 day: the
+		// calendar month, whatever T's day (_occupancy_trends_calendar_months).
+		["2026-12-20", 0, "2026-12-01", "2026-12-31"],
+		["2026-12-31", 1, "2026-11-01", "2026-11-30"],
+		["2026-12-31", 11, "2026-01-01", "2026-01-31"],
+		["2027-01-31", 1, "2026-12-01", "2026-12-31"],
+		["2027-01-31", 11, "2026-02-01", "2026-02-28"],
+		["2027-03-31", 1, "2027-02-01", "2027-02-28"],
+		["2027-03-31", 2, "2027-01-01", "2027-01-31"],
+		["2027-05-31", 3, "2027-02-01", "2027-02-28"],
+		["2028-02-29", 1, "2028-01-01", "2028-01-31"],
+		["2028-03-15", 1, "2028-02-01", "2028-02-29"],
+		["2028-02-29", 11, "2027-03-01", "2027-03-31"],
 	])(
-		"puts the occupancy series' month %s less %i months at %s..%s, as Postgres does",
+		"puts the occupancy series' month %s less %i months at %s..%s, a calendar month",
 		(today, monthsAgo, from, to) => {
 			expect(occupancySeriesMonth(today, monthsAgo)).toEqual([from, to]);
 		},
@@ -3436,7 +3464,14 @@ const REPLAYED_LOCAL_DAY: Readonly<Record<string, unknown>> = {
 	"privileges-get_occupancy_trends_optimized": replayedExecute(true),
 	"privileges-get_maintenance_analytics": replayedExecute(true),
 	"privileges-get_property_performance_analytics": replayedExecute(true),
-	"privileges-get_collection_rate": replayedExecute(true),
+	// _collection_rate_month_lines drops and creates get_collection_rate and
+	// revokes service_role too, so the replayed stack holds production's ACL
+	// (written in by hand: the migration-replay job is the first run that
+	// prints it).
+	"privileges-get_collection_rate": {
+		...replayedExecute(true),
+		service_role: false,
+	},
 	"privileges-get_lease_ledger_summary": replayedExecute(true),
 	"privileges-reverse_charge": replayedExecute(true),
 	"privileges-reverse_receipt": replayedExecute(true),
@@ -4694,10 +4729,15 @@ describe("assertExpenses", () => {
  * l2_summary key; both are written in by hand (L2's Charged, Month balance
  * and Total owed, Alpha Court's subtotal and the totals each 60 higher, L2
  * still not late, the summary 1 late line of 300), not yet printed by a local
- * stack: the migration-replay job is the first run that prints them.
+ * stack: the migration-replay job is the first run that prints them. So is
+ * each totals object's `collected` (_collection_rate_month_lines, fix list
+ * P0-2: each line's payments capped at its amount), written in by hand after
+ * `received` as Postgres orders jsonb keys (by length, then bytes): 1200.00,
+ * 900.00 and 0.00, equal to Received because no line of this seed is
+ * overpaid.
  */
 const REPLAYED_RENT_ROLL_LINE =
-	'{"today": "2026-12-14", "late_on": {"l1": "2026-11-04", "l5": "2026-12-01", "lb": "2026-12-01"}, "a_current": {"month": "2026-12-01", "today": "2026-12-15", "totals": {"units": 5, "charged": 2710.00, "received": 1200.00, "properties": 2, "total_owed": 2810.00, "late_leases": 2, "vacant_units": 1, "month_balance": 1510.00, "tracked_leases": 3, "earlier_balance": 1300.00, "untracked_leases": 2}, "properties": [{"rows": [{"kind": "lease", "charged": 950.00, "tracked": true, "unit_id": "e2000000-0000-4000-8000-000000000101", "lease_id": "e4000000-0000-4000-8000-000000000001", "received": 400.00, "days_late": 41, "total_owed": 1850.00, "rent_amount": 1000, "tenant_name": "Ann Alpha", "unit_number": "101", "lease_status": "active", "month_balance": 550.00, "earlier_balance": 1300.00, "has_month_charge": true}, {"kind": "vacant", "charged": null, "tracked": null, "unit_id": "e2000000-0000-4000-8000-000000000102", "lease_id": null, "received": null, "days_late": null, "total_owed": null, "rent_amount": null, "tenant_name": null, "unit_number": "102", "lease_status": null, "month_balance": null, "earlier_balance": null, "has_month_charge": null}, {"kind": "lease", "charged": 860.00, "tracked": true, "unit_id": "e2000000-0000-4000-8000-000000000103", "lease_id": "e4000000-0000-4000-8000-000000000002", "received": 800.00, "days_late": null, "total_owed": 60.00, "rent_amount": 800, "tenant_name": "Bo Alpha", "unit_number": "103", "lease_status": "ended", "month_balance": 60.00, "earlier_balance": 0.00, "has_month_charge": true}, {"kind": "lease", "charged": null, "tracked": false, "unit_id": "e2000000-0000-4000-8000-000000000103", "lease_id": "e4000000-0000-4000-8000-000000000003", "received": null, "days_late": null, "total_owed": null, "rent_amount": 850, "tenant_name": "Cy Alpha", "unit_number": "103", "lease_status": "active", "month_balance": null, "earlier_balance": null, "has_month_charge": null}, {"kind": "lease", "charged": 900.00, "tracked": true, "unit_id": "e2000000-0000-4000-8000-000000000105", "lease_id": "e4000000-0000-4000-8000-000000000005", "received": 0.00, "days_late": 14, "total_owed": 900.00, "rent_amount": 900, "tenant_name": "Ed Alpha", "unit_number": "105", "lease_status": "active", "month_balance": 900.00, "earlier_balance": 0.00, "has_month_charge": true}], "subtotal": {"charged": 2710.00, "received": 1200.00, "total_owed": 2810.00, "month_balance": 1510.00, "tracked_leases": 3, "earlier_balance": 1300.00, "untracked_leases": 1}, "unit_count": 4, "property_id": "e1000000-0000-4000-8000-0000000000a1", "address_line1": "1 Roll St", "property_name": "Alpha Court"}, {"rows": [{"kind": "lease", "charged": null, "tracked": false, "unit_id": "e2000000-0000-4000-8000-000000000201", "lease_id": "e4000000-0000-4000-8000-000000000004", "received": null, "days_late": null, "total_owed": null, "rent_amount": 1500, "tenant_name": "Di Beta", "unit_number": "201", "lease_status": "active", "month_balance": null, "earlier_balance": null, "has_month_charge": null}], "subtotal": {"charged": null, "received": null, "total_owed": null, "month_balance": null, "tracked_leases": 0, "earlier_balance": null, "untracked_leases": 1}, "unit_count": 1, "property_id": "e1000000-0000-4000-8000-0000000000a2", "address_line1": "2 Roll St", "property_name": "Beta House"}], "earliest_month": "2026-11-01"}, "b_current": {"month": "2026-12-01", "today": "2026-12-15", "totals": {"units": 1, "charged": 700.00, "received": 0.00, "properties": 1, "total_owed": 700.00, "late_leases": 1, "vacant_units": 0, "month_balance": 700.00, "tracked_leases": 1, "earlier_balance": 0.00, "untracked_leases": 0}, "properties": [{"rows": [{"kind": "lease", "charged": 700.00, "tracked": true, "unit_id": "e2000000-0000-4000-8000-0000000000b1", "lease_id": "e4000000-0000-4000-8000-0000000000b1", "received": 0.00, "days_late": 14, "total_owed": 700.00, "rent_amount": 700, "tenant_name": "Jo West", "unit_number": "W1", "lease_status": "active", "month_balance": 700.00, "earlier_balance": 0.00, "has_month_charge": true}], "subtotal": {"charged": 700.00, "received": 0.00, "total_owed": 700.00, "month_balance": 700.00, "tracked_leases": 1, "earlier_balance": 0.00, "untracked_leases": 0}, "unit_count": 1, "property_id": "e1000000-0000-4000-8000-0000000000b1", "address_line1": "4 Roll St", "property_name": "West Place"}], "earliest_month": "2026-11-01"}, "a_previous": {"month": "2026-11-01", "today": "2026-12-15", "totals": {"units": 5, "charged": 1900.00, "received": 900.00, "properties": 2, "total_owed": 1300.00, "late_leases": 1, "vacant_units": 1, "month_balance": 1000.00, "tracked_leases": 2, "earlier_balance": 300.00, "untracked_leases": 2}, "properties": [{"rows": [{"kind": "lease", "charged": 1000.00, "tracked": true, "unit_id": "e2000000-0000-4000-8000-000000000101", "lease_id": "e4000000-0000-4000-8000-000000000001", "received": 0.00, "days_late": 41, "total_owed": 1300.00, "rent_amount": 1000, "tenant_name": "Ann Alpha", "unit_number": "101", "lease_status": "active", "month_balance": 1000.00, "earlier_balance": 300.00, "has_month_charge": true}, {"kind": "vacant", "charged": null, "tracked": null, "unit_id": "e2000000-0000-4000-8000-000000000102", "lease_id": null, "received": null, "days_late": null, "total_owed": null, "rent_amount": null, "tenant_name": null, "unit_number": "102", "lease_status": null, "month_balance": null, "earlier_balance": null, "has_month_charge": null}, {"kind": "lease", "charged": null, "tracked": false, "unit_id": "e2000000-0000-4000-8000-000000000103", "lease_id": "e4000000-0000-4000-8000-000000000002", "received": null, "days_late": null, "total_owed": null, "rent_amount": 800, "tenant_name": "Bo Alpha", "unit_number": "103", "lease_status": "ended", "month_balance": null, "earlier_balance": null, "has_month_charge": null}, {"kind": "lease", "charged": 900.00, "tracked": true, "unit_id": "e2000000-0000-4000-8000-000000000105", "lease_id": "e4000000-0000-4000-8000-000000000005", "received": 900.00, "days_late": null, "total_owed": 0.00, "rent_amount": 900, "tenant_name": "Ed Alpha", "unit_number": "105", "lease_status": "active", "month_balance": 0.00, "earlier_balance": 0.00, "has_month_charge": true}], "subtotal": {"charged": 1900.00, "received": 900.00, "total_owed": 1300.00, "month_balance": 1000.00, "tracked_leases": 2, "earlier_balance": 300.00, "untracked_leases": 1}, "unit_count": 4, "property_id": "e1000000-0000-4000-8000-0000000000a1", "address_line1": "1 Roll St", "property_name": "Alpha Court"}, {"rows": [{"kind": "lease", "charged": null, "tracked": false, "unit_id": "e2000000-0000-4000-8000-000000000201", "lease_id": "e4000000-0000-4000-8000-000000000004", "received": null, "days_late": null, "total_owed": null, "rent_amount": 1500, "tenant_name": "Di Beta", "unit_number": "201", "lease_status": "active", "month_balance": null, "earlier_balance": null, "has_month_charge": null}], "subtotal": {"charged": null, "received": null, "total_owed": null, "month_balance": null, "tracked_leases": 0, "earlier_balance": null, "untracked_leases": 1}, "unit_count": 1, "property_id": "e1000000-0000-4000-8000-0000000000a2", "address_line1": "2 Roll St", "property_name": "Beta House"}], "earliest_month": "2026-11-01"}, "anon_error": "42501", "l2_summary": {"late_count": 1, "late_amount": 300}}';
+	'{"today": "2026-12-14", "late_on": {"l1": "2026-11-04", "l5": "2026-12-01", "lb": "2026-12-01"}, "a_current": {"month": "2026-12-01", "today": "2026-12-15", "totals": {"units": 5, "charged": 2710.00, "received": 1200.00, "collected": 1200.00, "properties": 2, "total_owed": 2810.00, "late_leases": 2, "vacant_units": 1, "month_balance": 1510.00, "tracked_leases": 3, "earlier_balance": 1300.00, "untracked_leases": 2}, "properties": [{"rows": [{"kind": "lease", "charged": 950.00, "tracked": true, "unit_id": "e2000000-0000-4000-8000-000000000101", "lease_id": "e4000000-0000-4000-8000-000000000001", "received": 400.00, "days_late": 41, "total_owed": 1850.00, "rent_amount": 1000, "tenant_name": "Ann Alpha", "unit_number": "101", "lease_status": "active", "month_balance": 550.00, "earlier_balance": 1300.00, "has_month_charge": true}, {"kind": "vacant", "charged": null, "tracked": null, "unit_id": "e2000000-0000-4000-8000-000000000102", "lease_id": null, "received": null, "days_late": null, "total_owed": null, "rent_amount": null, "tenant_name": null, "unit_number": "102", "lease_status": null, "month_balance": null, "earlier_balance": null, "has_month_charge": null}, {"kind": "lease", "charged": 860.00, "tracked": true, "unit_id": "e2000000-0000-4000-8000-000000000103", "lease_id": "e4000000-0000-4000-8000-000000000002", "received": 800.00, "days_late": null, "total_owed": 60.00, "rent_amount": 800, "tenant_name": "Bo Alpha", "unit_number": "103", "lease_status": "ended", "month_balance": 60.00, "earlier_balance": 0.00, "has_month_charge": true}, {"kind": "lease", "charged": null, "tracked": false, "unit_id": "e2000000-0000-4000-8000-000000000103", "lease_id": "e4000000-0000-4000-8000-000000000003", "received": null, "days_late": null, "total_owed": null, "rent_amount": 850, "tenant_name": "Cy Alpha", "unit_number": "103", "lease_status": "active", "month_balance": null, "earlier_balance": null, "has_month_charge": null}, {"kind": "lease", "charged": 900.00, "tracked": true, "unit_id": "e2000000-0000-4000-8000-000000000105", "lease_id": "e4000000-0000-4000-8000-000000000005", "received": 0.00, "days_late": 14, "total_owed": 900.00, "rent_amount": 900, "tenant_name": "Ed Alpha", "unit_number": "105", "lease_status": "active", "month_balance": 900.00, "earlier_balance": 0.00, "has_month_charge": true}], "subtotal": {"charged": 2710.00, "received": 1200.00, "total_owed": 2810.00, "month_balance": 1510.00, "tracked_leases": 3, "earlier_balance": 1300.00, "untracked_leases": 1}, "unit_count": 4, "property_id": "e1000000-0000-4000-8000-0000000000a1", "address_line1": "1 Roll St", "property_name": "Alpha Court"}, {"rows": [{"kind": "lease", "charged": null, "tracked": false, "unit_id": "e2000000-0000-4000-8000-000000000201", "lease_id": "e4000000-0000-4000-8000-000000000004", "received": null, "days_late": null, "total_owed": null, "rent_amount": 1500, "tenant_name": "Di Beta", "unit_number": "201", "lease_status": "active", "month_balance": null, "earlier_balance": null, "has_month_charge": null}], "subtotal": {"charged": null, "received": null, "total_owed": null, "month_balance": null, "tracked_leases": 0, "earlier_balance": null, "untracked_leases": 1}, "unit_count": 1, "property_id": "e1000000-0000-4000-8000-0000000000a2", "address_line1": "2 Roll St", "property_name": "Beta House"}], "earliest_month": "2026-11-01"}, "b_current": {"month": "2026-12-01", "today": "2026-12-15", "totals": {"units": 1, "charged": 700.00, "received": 0.00, "collected": 0.00, "properties": 1, "total_owed": 700.00, "late_leases": 1, "vacant_units": 0, "month_balance": 700.00, "tracked_leases": 1, "earlier_balance": 0.00, "untracked_leases": 0}, "properties": [{"rows": [{"kind": "lease", "charged": 700.00, "tracked": true, "unit_id": "e2000000-0000-4000-8000-0000000000b1", "lease_id": "e4000000-0000-4000-8000-0000000000b1", "received": 0.00, "days_late": 14, "total_owed": 700.00, "rent_amount": 700, "tenant_name": "Jo West", "unit_number": "W1", "lease_status": "active", "month_balance": 700.00, "earlier_balance": 0.00, "has_month_charge": true}], "subtotal": {"charged": 700.00, "received": 0.00, "total_owed": 700.00, "month_balance": 700.00, "tracked_leases": 1, "earlier_balance": 0.00, "untracked_leases": 0}, "unit_count": 1, "property_id": "e1000000-0000-4000-8000-0000000000b1", "address_line1": "4 Roll St", "property_name": "West Place"}], "earliest_month": "2026-11-01"}, "a_previous": {"month": "2026-11-01", "today": "2026-12-15", "totals": {"units": 5, "charged": 1900.00, "received": 900.00, "collected": 900.00, "properties": 2, "total_owed": 1300.00, "late_leases": 1, "vacant_units": 1, "month_balance": 1000.00, "tracked_leases": 2, "earlier_balance": 300.00, "untracked_leases": 2}, "properties": [{"rows": [{"kind": "lease", "charged": 1000.00, "tracked": true, "unit_id": "e2000000-0000-4000-8000-000000000101", "lease_id": "e4000000-0000-4000-8000-000000000001", "received": 0.00, "days_late": 41, "total_owed": 1300.00, "rent_amount": 1000, "tenant_name": "Ann Alpha", "unit_number": "101", "lease_status": "active", "month_balance": 1000.00, "earlier_balance": 300.00, "has_month_charge": true}, {"kind": "vacant", "charged": null, "tracked": null, "unit_id": "e2000000-0000-4000-8000-000000000102", "lease_id": null, "received": null, "days_late": null, "total_owed": null, "rent_amount": null, "tenant_name": null, "unit_number": "102", "lease_status": null, "month_balance": null, "earlier_balance": null, "has_month_charge": null}, {"kind": "lease", "charged": null, "tracked": false, "unit_id": "e2000000-0000-4000-8000-000000000103", "lease_id": "e4000000-0000-4000-8000-000000000002", "received": null, "days_late": null, "total_owed": null, "rent_amount": 800, "tenant_name": "Bo Alpha", "unit_number": "103", "lease_status": "ended", "month_balance": null, "earlier_balance": null, "has_month_charge": null}, {"kind": "lease", "charged": 900.00, "tracked": true, "unit_id": "e2000000-0000-4000-8000-000000000105", "lease_id": "e4000000-0000-4000-8000-000000000005", "received": 900.00, "days_late": null, "total_owed": 0.00, "rent_amount": 900, "tenant_name": "Ed Alpha", "unit_number": "105", "lease_status": "active", "month_balance": 0.00, "earlier_balance": 0.00, "has_month_charge": true}], "subtotal": {"charged": 1900.00, "received": 900.00, "total_owed": 1300.00, "month_balance": 1000.00, "tracked_leases": 2, "earlier_balance": 300.00, "untracked_leases": 1}, "unit_count": 4, "property_id": "e1000000-0000-4000-8000-0000000000a1", "address_line1": "1 Roll St", "property_name": "Alpha Court"}, {"rows": [{"kind": "lease", "charged": null, "tracked": false, "unit_id": "e2000000-0000-4000-8000-000000000201", "lease_id": "e4000000-0000-4000-8000-000000000004", "received": null, "days_late": null, "total_owed": null, "rent_amount": 1500, "tenant_name": "Di Beta", "unit_number": "201", "lease_status": "active", "month_balance": null, "earlier_balance": null, "has_month_charge": null}], "subtotal": {"charged": null, "received": null, "total_owed": null, "month_balance": null, "tracked_leases": 0, "earlier_balance": null, "untracked_leases": 1}, "unit_count": 1, "property_id": "e1000000-0000-4000-8000-0000000000a2", "address_line1": "2 Roll St", "property_name": "Beta House"}], "earliest_month": "2026-11-01"}, "anon_error": "42501", "l2_summary": {"late_count": 1, "late_amount": 300}}';
 
 interface RentRollRowJson {
 	kind: string;
@@ -4873,6 +4913,26 @@ describe("assertRentRoll", () => {
 		expect(current["untracked_leases"]).toBe(2);
 		expect(current["vacant_units"]).toBe(1);
 		expect(current["properties"]).toBe(2);
+		// Collected caps each month line at its amount: no line here is
+		// overpaid, so it is Received (P0-2).
+		expect(current["collected"]).toBe(
+			Math.min(l1.monthReceipt, l1.monthRent) +
+				Math.min(l2.receipt + l2.receiptOnL1, l2.monthRent),
+		);
+		expect(EXPECTED_RENT_ROLL.a_previous.totals["collected"]).toBe(
+			Math.min(l5.lastMonthReceipt, l5.lastMonthRent),
+		);
+		expect(EXPECTED_RENT_ROLL.b_current.totals["collected"]).toBe(0);
+	});
+
+	it("reports a totals Collected the roll does not print", () => {
+		const line = rentRollLine();
+		delete line.a_current.totals["collected"];
+		const result = assertRentRoll(JSON.stringify(line));
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain(
+			"a_current.totals.collected: expected 1200, got undefined",
+		);
 	});
 
 	it("names the fixture as broken on empty output", () => {
@@ -6016,6 +6076,944 @@ describe("assertRentLateAlerts", () => {
 		}
 		for (const key of Object.keys(EXPECTED_RENT_LATE_ALERTS.overflow)) {
 			expect(sql, key).toContain(`'${key}', v_`);
+		}
+	});
+});
+
+/**
+ * What `scripts/migration-replay-collection-rate.sql` prints on a chain that
+ * carries _collection_rate_month_lines, written by hand in Postgres's key
+ * order (jsonb keys by length, then bytes) and its numeric scales: the
+ * migration-replay job is the first run that prints it, and it must then
+ * equal this.
+ */
+const REPLAYED_COLLECTION_RATE_LINE =
+	'{"a_current": {"rate": 78.3, "collected": 1800.00, "scheduled": 2300.00, "tracked_leases": 3, "untracked_leases": 1}, "a_default": {"rate": 78.3, "collected": 1800.00, "scheduled": 2300.00, "tracked_leases": 3, "untracked_leases": 1}, "b_current": {"rate": 100.0, "collected": 500.00, "scheduled": 500.00, "tracked_leases": 1, "untracked_leases": 0}, "a_previous": {"rate": 100.0, "collected": 1000.00, "scheduled": 1000.00, "tracked_leases": 3, "untracked_leases": 1}, "anon_error": "42501", "b_previous": {"rate": 0, "collected": 0, "scheduled": 0, "tracked_leases": 0, "untracked_leases": 1}, "a_for_b_error": "42501", "roll_a_current": {"charged": 2300.00, "received": 1900.00, "collected": 1800.00, "tracked_leases": 3, "untracked_leases": 1}, "roll_b_current": {"charged": 500.00, "received": 700.00, "collected": 700.00, "tracked_leases": 1, "untracked_leases": 0}, "roll_a_previous": {"charged": 1000.00, "received": 1000.00, "collected": 1000.00, "tracked_leases": 3, "untracked_leases": 1}, "roll_b_previous": {"charged": null, "received": null, "collected": null, "tracked_leases": 0, "untracked_leases": 1}}';
+
+/**
+ * What the body before _collection_rate_month_lines prints on the same seed
+ * (production's, md5(prosrc) 780c1c70661f7cc2a7e90aac908d9ca8): three
+ * columns, scheduled the tracked leases' rent_amount (2400), collected the
+ * receipts dated in the month (2550 in M0, 850 in MP), so 106.3 and 35.4; no
+ * roll Collected; and a caller with no user answered, since `!=` against a
+ * null user is null.
+ */
+const PRODUCTION_COLLECTION_RATE_LINE =
+	'{"a_current": {"rate": 106.3, "collected": 2550.00, "scheduled": 2400.00}, "a_default": {"rate": 106.3, "collected": 2550.00, "scheduled": 2400.00}, "b_current": {"rate": 100.0, "collected": 700.00, "scheduled": 700.00}, "a_previous": {"rate": 35.4, "collected": 850.00, "scheduled": 2400.00}, "anon_error": "none", "b_previous": {"rate": 0, "collected": 0.00, "scheduled": 0.00}, "a_for_b_error": "42501", "roll_a_current": {"charged": 2300.00, "received": 1900.00, "collected": null, "tracked_leases": 3, "untracked_leases": 1}, "roll_b_current": {"charged": 500.00, "received": 700.00, "collected": null, "tracked_leases": 1, "untracked_leases": 0}, "roll_a_previous": {"charged": 1000.00, "received": 1000.00, "collected": null, "tracked_leases": 3, "untracked_leases": 1}, "roll_b_previous": {"charged": null, "received": null, "collected": null, "tracked_leases": 0, "untracked_leases": 1}}';
+
+type CollectionRateLine = Record<string, Record<string, unknown> | string>;
+
+function collectionRateLine(): CollectionRateLine {
+	return JSON.parse(REPLAYED_COLLECTION_RATE_LINE);
+}
+
+function rateLineWith(patch: CollectionRateLine): string {
+	return JSON.stringify({ ...collectionRateLine(), ...patch });
+}
+
+describe("assertCollectionRate", () => {
+	it("passes on the line a correct stack prints", () => {
+		const result = assertCollectionRate(`${REPLAYED_COLLECTION_RATE_LINE}\n`);
+		expect(result.message).toContain("get_collection_rate reads get_rent_roll");
+		expect(result.ok).toBe(true);
+	});
+
+	it("derives every expected figure from the seed, through the roll", () => {
+		const { la1, la2, la3, lb1 } = COLLECTION_RATE_SEED;
+		expect(EXPECTED_COLLECTION_RATE.a_current).toEqual({
+			scheduled: la1.monthRent + la2.monthRent + la3.monthRent + la3.credit,
+			collected: la1.monthRent + la2.prepayment,
+			rate: 78.3,
+			tracked_leases: 3,
+			untracked_leases: 1,
+		});
+		expect(EXPECTED_COLLECTION_RATE.a_current.scheduled).toBe(2300);
+		expect(EXPECTED_COLLECTION_RATE.a_current.collected).toBe(1800);
+		expect(EXPECTED_COLLECTION_RATE.a_previous).toEqual({
+			scheduled: 1000,
+			collected: 1000,
+			rate: 100,
+			tracked_leases: 3,
+			untracked_leases: 1,
+		});
+		expect(EXPECTED_COLLECTION_RATE.a_default).toEqual(
+			EXPECTED_COLLECTION_RATE.a_current,
+		);
+		expect(EXPECTED_COLLECTION_RATE.b_current).toEqual({
+			scheduled: lb1.monthRent + lb1.credit,
+			collected: lb1.monthRent + lb1.credit,
+			rate: 100,
+			tracked_leases: 1,
+			untracked_leases: 0,
+		});
+		expect(EXPECTED_COLLECTION_RATE.b_previous).toEqual({
+			scheduled: 0,
+			collected: 0,
+			rate: 0,
+			tracked_leases: 0,
+			untracked_leases: 1,
+		});
+	});
+
+	it("names production's body: above 100 and the receipts dated in the month", () => {
+		const result = assertCollectionRate(PRODUCTION_COLLECTION_RATE_LINE);
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain(
+			"a_current reads a rate of 106.3, outside 0 to 100",
+		);
+		expect(result.message).toContain(
+			"a_current reads 2550 collected of 2400 due",
+		);
+		expect(result.message).toContain(
+			"a_current's collected is 2550, the receipts dated in the month",
+		);
+		expect(result.message).toContain(
+			"a_previous's collected is 850, the receipts dated in the month",
+		);
+		expect(result.message).toContain('anon_error is "none", not 42501');
+		expect(result.message).not.toContain("EXPECTED_COLLECTION_RATE");
+	});
+
+	it("names an overpaid line counted in full (1900 / 82.6)", () => {
+		const uncapped = {
+			rate: 82.6,
+			collected: 1900,
+			scheduled: 2300,
+			tracked_leases: 3,
+			untracked_leases: 1,
+		};
+		const result = assertCollectionRate(
+			rateLineWith({ a_current: uncapped, a_default: uncapped }),
+		);
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain(
+			"a_current's collected is the roll's Received (1900), not its Collected (1800)",
+		);
+	});
+
+	it("names collected left uncapped by what was due (700 / 140.0)", () => {
+		const result = assertCollectionRate(
+			rateLineWith({
+				b_current: {
+					rate: 140,
+					collected: 700,
+					scheduled: 500,
+					tracked_leases: 1,
+					untracked_leases: 0,
+				},
+			}),
+		);
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain(
+			"b_current reads a rate of 140, outside 0 to 100",
+		);
+		expect(result.message).toContain(
+			"b_current reads 700 collected of 500 due",
+		);
+	});
+
+	it("names counts that are not the roll's", () => {
+		const line = collectionRateLine();
+		const current = line["a_current"];
+		if (typeof current !== "object") throw new Error("no a_current");
+		const result = assertCollectionRate(
+			rateLineWith({ a_current: { ...current, tracked_leases: 2 } }),
+		);
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain(
+			"a_current.tracked_leases is 2 where the roll counts 3",
+		);
+	});
+
+	it.each([
+		["anon_error", "none"],
+		["anon_error", "P0001"],
+		["a_for_b_error", "none"],
+		["a_for_b_error", "22023"],
+	])("names %s %j, which is not a 42501 refusal", (key, state) => {
+		const result = assertCollectionRate(rateLineWith({ [key]: state }));
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain(
+			`${key} is ${JSON.stringify(state)}, not 42501`,
+		);
+	});
+
+	it("reports a rate that is not its roll's, though the roll and the seed agree", () => {
+		const line = collectionRateLine();
+		const previous = line["a_previous"];
+		if (typeof previous !== "object") throw new Error("no a_previous");
+		const result = assertCollectionRate(
+			rateLineWith({ a_previous: { ...previous, rate: 99.9 } }),
+		);
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain(
+			"a_previous (from roll_a_previous).rate: expected 100, got 99.9",
+		);
+		expect(result.message).toContain("EXPECTED_COLLECTION_RATE");
+	});
+
+	it("reports a roll and a rate that agree with each other but not with the seed", () => {
+		const line = collectionRateLine();
+		const roll = line["roll_a_current"];
+		const current = line["a_current"];
+		if (typeof roll !== "object" || typeof current !== "object") {
+			throw new Error("no roll_a_current");
+		}
+		const moved = { ...current, collected: 1700, rate: 73.9 };
+		const result = assertCollectionRate(
+			rateLineWith({
+				roll_a_current: { ...roll, collected: 1700 },
+				a_current: moved,
+				a_default: moved,
+			}),
+		);
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain(
+			"roll_a_current.collected: expected 1800, got 1700",
+		);
+		expect(result.message).toContain(
+			"a_current.collected: expected 1800, got 1700",
+		);
+	});
+
+	it("floors a negative due at 0 when it binds the rate to its roll", () => {
+		const line = collectionRateLine();
+		const roll = line["roll_b_current"];
+		if (typeof roll !== "object") throw new Error("no roll_b_current");
+		const result = assertCollectionRate(
+			rateLineWith({
+				roll_b_current: { ...roll, charged: -100, collected: 0 },
+				b_current: {
+					rate: 0,
+					collected: 0,
+					scheduled: 0,
+					tracked_leases: 1,
+					untracked_leases: 0,
+				},
+			}),
+		);
+		expect(result.ok).toBe(false);
+		// The seed's figures differ; the binding to the printed roll holds.
+		expect(result.message).toContain(
+			"roll_b_current.charged: expected 500, got -100",
+		);
+		expect(result.message).not.toContain("b_current (from roll_b_current)");
+	});
+
+	it("reports a missing call", () => {
+		const line: Record<string, unknown> = collectionRateLine();
+		delete line["b_previous"];
+		const result = assertCollectionRate(JSON.stringify(line));
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain("b_previous: absent or not an object");
+	});
+
+	it.each([
+		["", "empty collection-rate output: the fixture did not run"],
+		["  \n", "empty collection-rate output: the fixture did not run"],
+		["not json", "did not print a JSON object"],
+		["[1, 2]", "did not print a JSON object"],
+	])("refuses %j as a broken fixture", (raw, phrase) => {
+		const result = assertCollectionRate(raw);
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain(phrase);
+	});
+
+	it("names every key the fixture prints in its SQL", () => {
+		const sql = readFileSync(
+			join(process.cwd(), "scripts/migration-replay-collection-rate.sql"),
+			"utf8",
+		);
+		for (const label of Object.keys(collectionRateLine())) {
+			expect(sql, label).toContain(`'${label}'`);
+		}
+	});
+});
+
+/**
+ * What `scripts/migration-replay-revenue-trends.sql` prints on 2026-12-20 on
+ * a chain that carries _revenue_trends_calendar_months, written by hand in
+ * Postgres's key order and numeric scales; the migration-replay job is the
+ * first run that prints the fixture, on its own day, and the model below
+ * builds that day's line.
+ */
+const REPLAYED_REVENUE_TRENDS_LINE =
+	'{"today": "2026-12-20", "trends_a": [{"month": "2026-12", "revenue": 1850, "collections": 1000.00, "outstanding": 850.00}, {"month": "2026-11", "revenue": 850, "collections": 850.00, "outstanding": 0.00}, {"month": "2026-10", "revenue": 850, "collections": 0, "outstanding": 850}, {"month": "2026-09", "revenue": 1450, "collections": 0, "outstanding": 1450}, {"month": "2026-08", "revenue": 1400, "collections": 800.00, "outstanding": 600.00}, {"month": "2026-07", "revenue": 1400, "collections": 0, "outstanding": 1400}, {"month": "2026-06", "revenue": 1400, "collections": 0, "outstanding": 1400}, {"month": "2026-05", "revenue": 600, "collections": 0, "outstanding": 600}, {"month": "2026-04", "revenue": 600, "collections": 0, "outstanding": 600}, {"month": "2026-03", "revenue": 0, "collections": 0, "outstanding": 0}, {"month": "2026-02", "revenue": 0, "collections": 0, "outstanding": 0}, {"month": "2026-01", "revenue": 0, "collections": 0, "outstanding": 0}], "dashboard_6mo_a": [{"month": "2026-07", "value": 1400}, {"month": "2026-08", "value": 1400}, {"month": "2026-09", "value": 1450}, {"month": "2026-10", "value": 850}, {"month": "2026-11", "value": 850}, {"month": "2026-12", "value": 1850}], "guard_refuses_another_owner": true}';
+
+/**
+ * What the body before _revenue_trends_calendar_months (production's,
+ * md5(prosrc) 3a5fbaaed0c390a20b5045aa92685ae0) prints on 2026-12-20: each
+ * "month" the window from the 20th to the 19th, labelled by its start, the
+ * leases overlapping it, terminated ones left out and the soft-deleted unit's
+ * counted. LA (from Dec 1) lands in 2026-11, and LB (from Jan 1) and LH
+ * (from Dec 31) in 2026-12; LF's 7 is in every row. The collections and the
+ * Dashboard's series are the same.
+ */
+const PRODUCTION_REVENUE_TRENDS_LINE =
+	'{"today": "2026-12-20", "trends_a": [{"month": "2026-12", "revenue": 2890, "collections": 1000.00, "outstanding": 1890.00}, {"month": "2026-11", "revenue": 1857, "collections": 850.00, "outstanding": 1007.00}, {"month": "2026-10", "revenue": 857, "collections": 0, "outstanding": 857}, {"month": "2026-09", "revenue": 857, "collections": 0, "outstanding": 857}, {"month": "2026-08", "revenue": 1657, "collections": 800.00, "outstanding": 857.00}, {"month": "2026-07", "revenue": 807, "collections": 0, "outstanding": 807}, {"month": "2026-06", "revenue": 807, "collections": 0, "outstanding": 807}, {"month": "2026-05", "revenue": 807, "collections": 0, "outstanding": 807}, {"month": "2026-04", "revenue": 7, "collections": 0, "outstanding": 7}, {"month": "2026-03", "revenue": 7, "collections": 0, "outstanding": 7}, {"month": "2026-02", "revenue": 7, "collections": 0, "outstanding": 7}, {"month": "2026-01", "revenue": 7, "collections": 0, "outstanding": 7}], "dashboard_6mo_a": [{"month": "2026-07", "value": 1400}, {"month": "2026-08", "value": 1400}, {"month": "2026-09", "value": 1450}, {"month": "2026-10", "value": 850}, {"month": "2026-11", "value": 850}, {"month": "2026-12", "value": 1850}], "guard_refuses_another_owner": true}';
+
+interface RevenueTrendsLine {
+	today: string;
+	trends_a: Array<Record<string, unknown>>;
+	dashboard_6mo_a: Array<Record<string, unknown>>;
+	guard_refuses_another_owner: unknown;
+}
+
+function revenueTrendsLine(): RevenueTrendsLine {
+	return JSON.parse(REPLAYED_REVENUE_TRENDS_LINE);
+}
+
+/** The line a correct stack prints on `today`, from the model. */
+function builtRevenueTrendsLine(today: string): RevenueTrendsLine {
+	const rows = expectedRevenueTrends(today);
+	return {
+		today,
+		trends_a: rows.map((row) => ({ ...row })),
+		dashboard_6mo_a: rows
+			.slice(0, 6)
+			.reverse()
+			.map((row) => ({ month: row.month, value: row.revenue })),
+		guard_refuses_another_owner: true,
+	};
+}
+
+describe("assertRevenueTrends", () => {
+	it("passes on the line a correct stack prints", () => {
+		const result = assertRevenueTrends(`${REPLAYED_REVENUE_TRENDS_LINE}\n`);
+		expect(result.message).toContain("get_revenue_trends_optimized returns");
+		expect(result.ok).toBe(true);
+	});
+
+	it("models exactly the line written for 2026-12-20", () => {
+		expect(builtRevenueTrendsLine("2026-12-20")).toEqual(revenueTrendsLine());
+	});
+
+	it.each([
+		"2026-12-20",
+		"2027-01-01",
+		"2027-01-15",
+		"2028-02-29",
+		"2027-03-31",
+	])("passes on the line a correct stack prints on %s", (today) => {
+		const result = assertRevenueTrends(
+			JSON.stringify(builtRevenueTrendsLine(today)),
+		);
+		expect(result.message).toContain("get_revenue_trends_optimized returns");
+		expect(result.ok).toBe(true);
+	});
+
+	it("counts a lease from the month it starts in, never the month before", () => {
+		// 2026-12-20: LA (from Dec 1) is December's, LB (from Jan 1) no month's.
+		const december = expectedRevenueTrends("2026-12-20");
+		expect(december[0]).toEqual({
+			month: "2026-12",
+			revenue: 1850,
+			collections: 1000,
+			outstanding: 850,
+		});
+		expect(december[1]?.month).toBe("2026-11");
+		expect(december[1]?.revenue).toBe(850);
+		// 2027-01-01, the 1st: the months are January back to February 2026.
+		const first = expectedRevenueTrends("2027-01-01");
+		expect(first.map((row) => row.month)).toEqual([
+			"2027-01",
+			"2026-12",
+			"2026-11",
+			"2026-10",
+			"2026-09",
+			"2026-08",
+			"2026-07",
+			"2026-06",
+			"2026-05",
+			"2026-04",
+			"2026-03",
+			"2026-02",
+		]);
+		expect(first[0]?.revenue).toBe(1000 + 850);
+		expect(first[1]?.revenue).toBe(850);
+	});
+
+	it("counts the renewal once and the terminated lease in the months it ran", () => {
+		const rows = expectedRevenueTrends("2027-01-15");
+		// M-3 is October: LC ends on its 15th, LD runs from the 16th, so its
+		// last day counts LD alone; LE ran until the 10th of November.
+		expect(rows[3]).toMatchObject({ month: "2026-10", revenue: 850 + 600 });
+		expect(rows[2]).toMatchObject({ month: "2026-11", revenue: 850 });
+		expect(rows[4]).toMatchObject({ month: "2026-09", revenue: 800 + 600 });
+		// A leap day: February 2028's last day is the 29th, today, so LH,
+		// from that day, counts.
+		const leap = expectedRevenueTrends("2028-02-29");
+		expect(leap[0]).toMatchObject({ month: "2028-02", revenue: 1850 + 333 });
+		expect(leap[4]).toMatchObject({ month: "2027-10", collections: 800 });
+	});
+
+	it("counts this month's leases on today, not on its last day", () => {
+		// LH starts on the last day of T's month: not yet on the 29th or the
+		// 30th of December, counted on the 31st.
+		expect(expectedRevenueTrends("2026-12-29")[0]?.revenue).toBe(1850);
+		expect(expectedRevenueTrends("2026-12-30")[0]?.revenue).toBe(1850);
+		expect(expectedRevenueTrends("2026-12-31")[0]?.revenue).toBe(1850 + 333);
+		// February 2027 has 28 days.
+		expect(expectedRevenueTrends("2027-02-27")[0]?.revenue).toBe(1850);
+		expect(expectedRevenueTrends("2027-02-28")[0]?.revenue).toBe(1850 + 333);
+	});
+
+	it("names production's body: a lease counted in the month before it starts", () => {
+		const result = assertRevenueTrends(PRODUCTION_REVENUE_TRENDS_LINE);
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain(
+			"a lease counted in the month before it starts",
+		);
+		expect(result.message).toContain(
+			"row for 2026-11 reads 1857, which takes in LA's 1000",
+		);
+	});
+
+	it("reports the revenue shifted a month early", () => {
+		const line = revenueTrendsLine();
+		const revenues = line.trends_a.map((row) => row["revenue"]);
+		line.trends_a.forEach((row, index) => {
+			row["revenue"] = index === 0 ? 0 : revenues[index - 1];
+		});
+		const result = assertRevenueTrends(JSON.stringify(line));
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain(
+			"a lease counted in the month before it starts",
+		);
+	});
+
+	it("reports one month off by the soft-deleted unit's 7", () => {
+		const line = revenueTrendsLine();
+		const march = line.trends_a[9];
+		if (march === undefined) throw new Error("no 2026-03");
+		march["revenue"] = 7;
+		const result = assertRevenueTrends(JSON.stringify(line));
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain("trends_a[9].revenue: expected 0, got 7");
+		expect(result.message).toContain("expectedRevenueTrends");
+	});
+
+	it("reports a receipt on the wrong month", () => {
+		const line = revenueTrendsLine();
+		const november = line.trends_a[1];
+		const october = line.trends_a[2];
+		if (november === undefined || october === undefined) {
+			throw new Error("no 2026-11 or 2026-10");
+		}
+		november["collections"] = 0;
+		october["collections"] = 850;
+		const result = assertRevenueTrends(JSON.stringify(line));
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain(
+			"trends_a[1].collections: expected 850, got 0",
+		);
+		expect(result.message).toContain(
+			"trends_a[2].collections: expected 0, got 850",
+		);
+	});
+
+	it("reports a Dashboard series that differs in one month", () => {
+		const line = revenueTrendsLine();
+		const september = line.dashboard_6mo_a[2];
+		if (september === undefined) throw new Error("no 2026-09");
+		september["value"] = 850;
+		const result = assertRevenueTrends(JSON.stringify(line));
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain(
+			'dashboard_6mo_a "2026-09": the Dashboard reads 850, the trends 1450',
+		);
+	});
+
+	it("aligns the Dashboard's series by month, oldest first", () => {
+		const line = revenueTrendsLine();
+		line.dashboard_6mo_a.reverse();
+		const result = assertRevenueTrends(JSON.stringify(line));
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain(
+			'dashboard_6mo_a: expected the months ["2026-07","2026-08","2026-09","2026-10","2026-11","2026-12"]',
+		);
+	});
+
+	it("reports months out of order", () => {
+		const line = revenueTrendsLine();
+		line.trends_a.reverse();
+		const result = assertRevenueTrends(JSON.stringify(line));
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain(
+			'trends_a[0].month: expected "2026-12", got "2026-01"',
+		);
+	});
+
+	it("reports a row too few", () => {
+		const line = revenueTrendsLine();
+		line.trends_a.pop();
+		const result = assertRevenueTrends(JSON.stringify(line));
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain("printed 11 rows, not 12 months");
+	});
+
+	it("names a guard that let owner A read owner B's months", () => {
+		const result = assertRevenueTrends(
+			JSON.stringify({
+				...revenueTrendsLine(),
+				guard_refuses_another_owner: false,
+			}),
+		);
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain(
+			"owner A was not refused owner B's months",
+		);
+	});
+
+	it("reports a missing key", () => {
+		const line: Record<string, unknown> = { ...revenueTrendsLine() };
+		delete line["dashboard_6mo_a"];
+		const result = assertRevenueTrends(JSON.stringify(line));
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain(
+			"dashboard_6mo_a: expected the Dashboard's six months, got undefined",
+		);
+	});
+
+	it.each([
+		["", "empty revenue-trends output: the fixture did not run"],
+		["not json", "did not print a JSON object"],
+		["[]", "did not print a JSON object"],
+		[
+			JSON.stringify({
+				...JSON.parse(REPLAYED_REVENUE_TRENDS_LINE),
+				today: "2026-02-30",
+			}),
+			"printed no calendar day as today",
+		],
+	])("refuses %j as a broken fixture", (raw, phrase) => {
+		const result = assertRevenueTrends(raw);
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain(phrase);
+	});
+
+	it("names every key the fixture prints in its SQL", () => {
+		const sql = readFileSync(
+			join(process.cwd(), "scripts/migration-replay-revenue-trends.sql"),
+			"utf8",
+		);
+		for (const label of Object.keys(revenueTrendsLine())) {
+			expect(sql, label).toContain(`'${label}'`);
+		}
+	});
+});
+
+/**
+ * What `scripts/migration-replay-occupancy-trends.sql` prints on 2026-12-20
+ * on a chain that carries _occupancy_trends_calendar_months. Not printed by a
+ * replayed stack: the migration's body, dashboard_lease_position and the
+ * Dashboard's two figures computed as get_dashboard_data_v2 computes them
+ * (the tile over the counted units, the daily series the helper on each of
+ * the last 30 days), run in PGlite (PostgreSQL 17.5) on the fixture's seed,
+ * in Postgres's key order and scales. The migration-replay job is the first
+ * run that prints the fixture, on its own day, and the model below builds
+ * that day's line.
+ */
+const REPLAYED_OCCUPANCY_TRENDS_LINE =
+	'{"today": "2026-12-20", "trends_a": [{"month": "2026-12", "total_units": 5, "occupancy_rate": 40.00, "occupied_units": 2}, {"month": "2026-11", "total_units": 5, "occupancy_rate": 60.00, "occupied_units": 3}, {"month": "2026-10", "total_units": 5, "occupancy_rate": 40.00, "occupied_units": 2}, {"month": "2026-09", "total_units": 5, "occupancy_rate": 40.00, "occupied_units": 2}, {"month": "2026-08", "total_units": 5, "occupancy_rate": 40.00, "occupied_units": 2}, {"month": "2026-07", "total_units": 5, "occupancy_rate": 40.00, "occupied_units": 2}, {"month": "2026-06", "total_units": 5, "occupancy_rate": 60.00, "occupied_units": 3}, {"month": "2026-05", "total_units": 5, "occupancy_rate": 60.00, "occupied_units": 3}, {"month": "2026-04", "total_units": 5, "occupancy_rate": 60.00, "occupied_units": 3}, {"month": "2026-03", "total_units": 5, "occupancy_rate": 40.00, "occupied_units": 2}, {"month": "2026-02", "total_units": 5, "occupancy_rate": 20.00, "occupied_units": 1}, {"month": "2026-01", "total_units": 5, "occupancy_rate": 20.00, "occupied_units": 1}], "dashboard_tile_a": 40.00, "position_months_a": [{"months_ago": 1, "occupancy_rate": 60.00}, {"months_ago": 2, "occupancy_rate": 40.00}, {"months_ago": 3, "occupancy_rate": 40.00}, {"months_ago": 4, "occupancy_rate": 40.00}, {"months_ago": 5, "occupancy_rate": 40.00}, {"months_ago": 6, "occupancy_rate": 60.00}, {"months_ago": 7, "occupancy_rate": 60.00}, {"months_ago": 8, "occupancy_rate": 60.00}, {"months_ago": 9, "occupancy_rate": 40.00}, {"months_ago": 10, "occupancy_rate": 20.00}, {"months_ago": 11, "occupancy_rate": 20.00}], "dashboard_occupancy_a": [{"date": "2026-11-21", "value": 60.00}, {"date": "2026-11-22", "value": 60.00}, {"date": "2026-11-23", "value": 60.00}, {"date": "2026-11-24", "value": 60.00}, {"date": "2026-11-25", "value": 60.00}, {"date": "2026-11-26", "value": 60.00}, {"date": "2026-11-27", "value": 60.00}, {"date": "2026-11-28", "value": 60.00}, {"date": "2026-11-29", "value": 60.00}, {"date": "2026-11-30", "value": 60.00}, {"date": "2026-12-01", "value": 80.00}, {"date": "2026-12-02", "value": 80.00}, {"date": "2026-12-03", "value": 80.00}, {"date": "2026-12-04", "value": 80.00}, {"date": "2026-12-05", "value": 80.00}, {"date": "2026-12-06", "value": 80.00}, {"date": "2026-12-07", "value": 80.00}, {"date": "2026-12-08", "value": 80.00}, {"date": "2026-12-09", "value": 80.00}, {"date": "2026-12-10", "value": 80.00}, {"date": "2026-12-11", "value": 80.00}, {"date": "2026-12-12", "value": 80.00}, {"date": "2026-12-13", "value": 80.00}, {"date": "2026-12-14", "value": 80.00}, {"date": "2026-12-15", "value": 80.00}, {"date": "2026-12-16", "value": 80.00}, {"date": "2026-12-17", "value": 80.00}, {"date": "2026-12-18", "value": 80.00}, {"date": "2026-12-19", "value": 80.00}, {"date": "2026-12-20", "value": 80.00}], "guard_refuses_another_owner": true}';
+
+/**
+ * The same seed under the body before _occupancy_trends_calendar_months
+ * (production's, md5(prosrc) f7700f1e4c0dc67b3248aa18cd7f085a), run the same
+ * way on 2026-12-20: each "month" the window from the 20th to the 19th,
+ * labelled by its start, a unit occupied if a lease overlapped it. Each
+ * lease that starts on a month's 1st lands in the month before as well: Q1
+ * (OA, from Dec 1) in 2026-11, OB's Q2 (from Jun 1) in 2026-05, OD's Q3
+ * (from Apr 1) in 2026-03 and OE's Q5 (from Mar 1) in 2026-02. The helper's
+ * months, the tile and the Dashboard's days are the same.
+ */
+const PRODUCTION_OCCUPANCY_TRENDS_LINE =
+	'{"today": "2026-12-20", "trends_a": [{"month": "2026-12", "total_units": 5, "occupancy_rate": 40.00, "occupied_units": 2}, {"month": "2026-11", "total_units": 5, "occupancy_rate": 80.00, "occupied_units": 4}, {"month": "2026-10", "total_units": 5, "occupancy_rate": 40.00, "occupied_units": 2}, {"month": "2026-09", "total_units": 5, "occupancy_rate": 40.00, "occupied_units": 2}, {"month": "2026-08", "total_units": 5, "occupancy_rate": 40.00, "occupied_units": 2}, {"month": "2026-07", "total_units": 5, "occupancy_rate": 40.00, "occupied_units": 2}, {"month": "2026-06", "total_units": 5, "occupancy_rate": 60.00, "occupied_units": 3}, {"month": "2026-05", "total_units": 5, "occupancy_rate": 80.00, "occupied_units": 4}, {"month": "2026-04", "total_units": 5, "occupancy_rate": 60.00, "occupied_units": 3}, {"month": "2026-03", "total_units": 5, "occupancy_rate": 60.00, "occupied_units": 3}, {"month": "2026-02", "total_units": 5, "occupancy_rate": 40.00, "occupied_units": 2}, {"month": "2026-01", "total_units": 5, "occupancy_rate": 20.00, "occupied_units": 1}], "dashboard_tile_a": 40.00, "position_months_a": [{"months_ago": 1, "occupancy_rate": 60.00}, {"months_ago": 2, "occupancy_rate": 40.00}, {"months_ago": 3, "occupancy_rate": 40.00}, {"months_ago": 4, "occupancy_rate": 40.00}, {"months_ago": 5, "occupancy_rate": 40.00}, {"months_ago": 6, "occupancy_rate": 60.00}, {"months_ago": 7, "occupancy_rate": 60.00}, {"months_ago": 8, "occupancy_rate": 60.00}, {"months_ago": 9, "occupancy_rate": 40.00}, {"months_ago": 10, "occupancy_rate": 20.00}, {"months_ago": 11, "occupancy_rate": 20.00}], "dashboard_occupancy_a": [{"date": "2026-11-21", "value": 60.00}, {"date": "2026-11-22", "value": 60.00}, {"date": "2026-11-23", "value": 60.00}, {"date": "2026-11-24", "value": 60.00}, {"date": "2026-11-25", "value": 60.00}, {"date": "2026-11-26", "value": 60.00}, {"date": "2026-11-27", "value": 60.00}, {"date": "2026-11-28", "value": 60.00}, {"date": "2026-11-29", "value": 60.00}, {"date": "2026-11-30", "value": 60.00}, {"date": "2026-12-01", "value": 80.00}, {"date": "2026-12-02", "value": 80.00}, {"date": "2026-12-03", "value": 80.00}, {"date": "2026-12-04", "value": 80.00}, {"date": "2026-12-05", "value": 80.00}, {"date": "2026-12-06", "value": 80.00}, {"date": "2026-12-07", "value": 80.00}, {"date": "2026-12-08", "value": 80.00}, {"date": "2026-12-09", "value": 80.00}, {"date": "2026-12-10", "value": 80.00}, {"date": "2026-12-11", "value": 80.00}, {"date": "2026-12-12", "value": 80.00}, {"date": "2026-12-13", "value": 80.00}, {"date": "2026-12-14", "value": 80.00}, {"date": "2026-12-15", "value": 80.00}, {"date": "2026-12-16", "value": 80.00}, {"date": "2026-12-17", "value": 80.00}, {"date": "2026-12-18", "value": 80.00}, {"date": "2026-12-19", "value": 80.00}, {"date": "2026-12-20", "value": 80.00}], "guard_refuses_another_owner": true}';
+
+interface OccupancyTrendsLine {
+	today: string;
+	trends_a: Array<Record<string, unknown>>;
+	dashboard_tile_a: unknown;
+	position_months_a: Array<Record<string, unknown>>;
+	dashboard_occupancy_a: Array<Record<string, unknown>>;
+	guard_refuses_another_owner: unknown;
+}
+
+function occupancyTrendsLine(): OccupancyTrendsLine {
+	return JSON.parse(REPLAYED_OCCUPANCY_TRENDS_LINE);
+}
+
+/** `ymd` moved by `days` days ('YYYY-MM-DD', UTC). */
+function occupancyDay(ymd: string, days: number): string {
+	const at = new Date(`${ymd}T00:00:00Z`);
+	at.setUTCDate(at.getUTCDate() + days);
+	return at.toISOString().slice(0, 10);
+}
+
+/** The last day of the month `monthsAgo` months before `today`'s. */
+function occupancyMonthLastDay(today: string, monthsAgo: number): string {
+	const [year, month] = today.split("-").map(Number);
+	return new Date(Date.UTC(year ?? 0, (month ?? 1) - monthsAgo, 0))
+		.toISOString()
+		.slice(0, 10);
+}
+
+/** The line a correct stack prints on `today`, from the model. */
+function builtOccupancyTrendsLine(today: string): OccupancyTrendsLine {
+	const rows = expectedOccupancyTrends(today);
+	return {
+		today,
+		trends_a: rows.map((row) => ({ ...row })),
+		dashboard_tile_a: rows[0]?.occupancy_rate,
+		position_months_a: Array.from({ length: 11 }, (_, at) => ({
+			months_ago: at + 1,
+			occupancy_rate: expectedOccupancyOn(
+				today,
+				occupancyMonthLastDay(today, at + 1),
+			),
+		})),
+		dashboard_occupancy_a: Array.from({ length: 30 }, (_, at) => {
+			const date = occupancyDay(today, at - 29);
+			return { date, value: expectedOccupancyOn(today, date) };
+		}),
+		guard_refuses_another_owner: true,
+	};
+}
+
+describe("assertOccupancyTrends", () => {
+	it("passes on the line a correct stack prints", () => {
+		const result = assertOccupancyTrends(`${REPLAYED_OCCUPANCY_TRENDS_LINE}\n`);
+		expect(result.message).toContain("get_occupancy_trends_optimized returns");
+		expect(result.message).toContain("on the 1 month-end day it shows");
+		expect(result.ok).toBe(true);
+	});
+
+	it("models exactly the line written for 2026-12-20", () => {
+		expect(builtOccupancyTrendsLine("2026-12-20")).toEqual(
+			occupancyTrendsLine(),
+		);
+	});
+
+	it.each([
+		["2026-12-20", 1],
+		["2026-12-01", 1],
+		["2026-12-31", 0],
+		["2027-01-01", 1],
+		["2027-01-15", 1],
+		["2027-03-01", 2],
+		["2027-03-31", 0],
+		["2028-02-29", 1],
+		// A leap year: T-29 is February 1st, so February 29th alone.
+		["2028-03-01", 1],
+	])(
+		"passes on the line a correct stack prints on %s (%i month ends shown)",
+		(today, shown) => {
+			const result = assertOccupancyTrends(
+				JSON.stringify(builtOccupancyTrendsLine(today)),
+			);
+			expect(result.message).toContain(
+				"get_occupancy_trends_optimized returns",
+			);
+			expect(result.message).toContain(
+				`on the ${shown} month-end ${shown === 1 ? "day" : "days"} it shows`,
+			);
+			expect(result.ok).toBe(true);
+		},
+	);
+
+	it("counts a unit from the month its lease starts in, never the month before", () => {
+		// 2026-12-20: OA (Q1, from Dec 1) is no past month's; OH (Q6, from
+		// Nov 20) is November's; OI (Q3, from Oct 31) is October's.
+		const december = expectedOccupancyTrends("2026-12-20");
+		expect(december[0]).toEqual({
+			month: "2026-12",
+			occupancy_rate: 40,
+			total_units: 5,
+			occupied_units: 2,
+		});
+		expect(december[1]).toMatchObject({ month: "2026-11", occupied_units: 3 });
+		expect(december[2]).toMatchObject({ month: "2026-10", occupied_units: 2 });
+		// 2027-01-01, the 1st: the months are January back to February 2026.
+		const first = expectedOccupancyTrends("2027-01-01");
+		expect(first.map((row) => row.month)).toEqual([
+			"2027-01",
+			"2026-12",
+			"2026-11",
+			"2026-10",
+			"2026-09",
+			"2026-08",
+			"2026-07",
+			"2026-06",
+			"2026-05",
+			"2026-04",
+			"2026-03",
+			"2026-02",
+		]);
+		expect(first[1]?.occupied_units).toBe(3);
+	});
+
+	it("counts each past month on its last day: a lease that ends before it is out", () => {
+		const rows = expectedOccupancyTrends("2026-12-20");
+		// September: OB (Q2) ends on the 15th, OC renews it from the 16th, so
+		// Q2 counts once; OE (Q5, terminated on the 10th of October) counts.
+		expect(rows[3]).toMatchObject({ month: "2026-09", occupied_units: 2 });
+		// July: OD (Q3) ended on the 10th, so Q3 is out of July.
+		expect(rows[5]).toMatchObject({ month: "2026-07", occupied_units: 2 });
+		// May: OJ (Q6) ends on its last day, the 31st, and counts.
+		expect(rows[7]).toMatchObject({ month: "2026-05", occupied_units: 3 });
+		// The leap day: February 2028 ends on the 29th.
+		expect(expectedOccupancyOn("2028-03-15", "2028-02-29")).toBe(
+			expectedOccupancyTrends("2028-03-15")[1]?.occupancy_rate,
+		);
+	});
+
+	it("names production's body: a unit counted in the month before its lease starts", () => {
+		const result = assertOccupancyTrends(PRODUCTION_OCCUPANCY_TRENDS_LINE);
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain(
+			"a unit counted in the month before its lease starts",
+		);
+		expect(result.message).toContain(
+			"row for 2026-11 counts 4 occupied units where 3 counted units have a lease running on its last day, so it takes in Q1",
+		);
+	});
+
+	it("does not call it the month before when a soft-deleted unit's lease raises every month", () => {
+		const line = occupancyTrendsLine();
+		for (const row of line.trends_a.slice(1)) {
+			row["occupied_units"] = Number(row["occupied_units"]) + 1;
+		}
+		const result = assertOccupancyTrends(JSON.stringify(line));
+		expect(result.ok).toBe(false);
+		expect(result.message).not.toContain("the month before its lease starts");
+		expect(result.message).toContain(
+			"trends_a[11].occupied_units: expected 1, got 2",
+		);
+	});
+
+	it("reports the overlap rule on calendar months", () => {
+		// October and July by overlap: Q5 (OE, to Oct 10) and Q3 (OD, to Jul
+		// 10) were let for part of the month, not on its last day.
+		const line = occupancyTrendsLine();
+		const october = line.trends_a[2];
+		const july = line.trends_a[5];
+		if (october === undefined || july === undefined) {
+			throw new Error("no 2026-10 or 2026-07");
+		}
+		october["occupied_units"] = 3;
+		july["occupied_units"] = 3;
+		const result = assertOccupancyTrends(JSON.stringify(line));
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain(
+			"trends_a[2].occupied_units: expected 2, got 3",
+		);
+		expect(result.message).toContain(
+			"trends_a[5].occupied_units: expected 2, got 3",
+		);
+	});
+
+	it("reports this month read from the leases, not the stored occupancy", () => {
+		const line = occupancyTrendsLine();
+		const december = line.trends_a[0];
+		if (december === undefined) throw new Error("no 2026-12");
+		december["occupied_units"] = 4;
+		december["occupancy_rate"] = 80;
+		const result = assertOccupancyTrends(JSON.stringify(line));
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain(
+			"trends_a[0].occupancy_rate: expected 40, got 80",
+		);
+		expect(result.message).toContain(
+			"dashboard_tile_a: the Dashboard's occupancy tile reads 40 and the trends' this month 80",
+		);
+	});
+
+	it("reports a helper month that disagrees with the trends", () => {
+		const line = occupancyTrendsLine();
+		const august = line.position_months_a[3];
+		if (august === undefined) throw new Error("no 4 months ago");
+		august["occupancy_rate"] = 60;
+		const result = assertOccupancyTrends(JSON.stringify(line));
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain(
+			"occupancy 4 months ago: dashboard_lease_position on 2026-08-31 reads 60 (months_ago 4) and the trends 40",
+		);
+	});
+
+	it("reports the helper's months out of order", () => {
+		const line = occupancyTrendsLine();
+		line.position_months_a.reverse();
+		const result = assertOccupancyTrends(JSON.stringify(line));
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain(
+			"occupancy 1 month ago: dashboard_lease_position on 2026-11-30 reads 20 (months_ago 11) and the trends 60",
+		);
+	});
+
+	it("reports the helper's months a month short", () => {
+		const line = occupancyTrendsLine();
+		line.position_months_a.pop();
+		const result = assertOccupancyTrends(JSON.stringify(line));
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain(
+			"position_months_a: expected dashboard_lease_position on the last day of each of the 11 months before 2026-12, got [",
+		);
+	});
+
+	it("reports a helper month labelled with another month", () => {
+		// Two and three months ago both read 40.00: only the label differs.
+		const line = occupancyTrendsLine();
+		const [, second, third] = line.position_months_a;
+		if (second === undefined || third === undefined) {
+			throw new Error("no 2 or 3 months ago");
+		}
+		second["months_ago"] = 3;
+		third["months_ago"] = 2;
+		const result = assertOccupancyTrends(JSON.stringify(line));
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain(
+			"occupancy 2 months ago: dashboard_lease_position on 2026-10-31 reads 40 (months_ago 3) and the trends 40",
+		);
+	});
+
+	it("reports a helper month and a trends month that both lack a rate", () => {
+		const line = occupancyTrendsLine();
+		const helper = line.position_months_a[0];
+		const november = line.trends_a[1];
+		if (helper === undefined || november === undefined) {
+			throw new Error("no 1 month ago");
+		}
+		delete helper["occupancy_rate"];
+		delete november["occupancy_rate"];
+		const result = assertOccupancyTrends(JSON.stringify(line));
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain(
+			"occupancy 1 month ago: dashboard_lease_position on 2026-11-30 reads undefined (months_ago 1) and the trends undefined",
+		);
+	});
+
+	it("reports the Dashboard's days a day short", () => {
+		const line = occupancyTrendsLine();
+		line.dashboard_occupancy_a.shift();
+		const result = assertOccupancyTrends(JSON.stringify(line));
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain(
+			"dashboard_occupancy_a: expected the Dashboard's 30 days, got [",
+		);
+	});
+
+	it("reports the Dashboard's day on a month's last day that differs", () => {
+		const line = occupancyTrendsLine();
+		const november30 = line.dashboard_occupancy_a.find(
+			(day) => day["date"] === "2026-11-30",
+		);
+		if (november30 === undefined) throw new Error("no 2026-11-30");
+		november30["value"] = 80;
+		const result = assertOccupancyTrends(JSON.stringify(line));
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain(
+			"dashboard_occupancy_a 2026-11-30: the Dashboard reads 80, the trends' 2026-11 60",
+		);
+	});
+
+	it("compares only the Dashboard's month-end days", () => {
+		const line = occupancyTrendsLine();
+		const december1 = line.dashboard_occupancy_a.find(
+			(day) => day["date"] === "2026-12-01",
+		);
+		if (december1 === undefined) throw new Error("no 2026-12-01");
+		december1["value"] = 0;
+		expect(assertOccupancyTrends(JSON.stringify(line)).ok).toBe(true);
+	});
+
+	it.each([
+		[
+			"dashboard_occupancy_a",
+			"dashboard_occupancy_a: expected the Dashboard's 30 days, got undefined",
+		],
+		[
+			"position_months_a",
+			"position_months_a: expected dashboard_lease_position on the last day of each of the 11 months before 2026-12, got undefined",
+		],
+		[
+			"dashboard_tile_a",
+			"dashboard_tile_a: the Dashboard's occupancy tile reads undefined and the trends' this month 40",
+		],
+	])("reports a missing %s", (key, phrase) => {
+		const line: Record<string, unknown> = { ...occupancyTrendsLine() };
+		delete line[key];
+		const result = assertOccupancyTrends(JSON.stringify(line));
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain(phrase);
+	});
+
+	it("reports a Dashboard day that is no calendar day", () => {
+		const line = occupancyTrendsLine();
+		const first = line.dashboard_occupancy_a[0];
+		if (first === undefined) throw new Error("no first day");
+		first["date"] = "2026-11-31";
+		const result = assertOccupancyTrends(JSON.stringify(line));
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain(
+			"dashboard_occupancy_a: a day that is no calendar day",
+		);
+	});
+
+	it("reports months out of order", () => {
+		const line = occupancyTrendsLine();
+		line.trends_a.reverse();
+		const result = assertOccupancyTrends(JSON.stringify(line));
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain(
+			'trends_a[0].month: expected "2026-12", got "2026-01"',
+		);
+	});
+
+	it("reports a row too few", () => {
+		const line = occupancyTrendsLine();
+		line.trends_a.pop();
+		const result = assertOccupancyTrends(JSON.stringify(line));
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain("printed 11 rows, not 12 months");
+	});
+
+	it("names a guard that let owner A read owner B's months", () => {
+		const result = assertOccupancyTrends(
+			JSON.stringify({
+				...occupancyTrendsLine(),
+				guard_refuses_another_owner: false,
+			}),
+		);
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain(
+			"owner A was not refused owner B's occupancy months",
+		);
+	});
+
+	it.each([
+		["", "empty occupancy-trends output: the fixture did not run"],
+		["not json", "did not print a JSON object"],
+		["[]", "did not print a JSON object"],
+		[
+			JSON.stringify({
+				...JSON.parse(REPLAYED_OCCUPANCY_TRENDS_LINE),
+				today: "2026-02-30",
+			}),
+			"printed no calendar day as today",
+		],
+	])("refuses %j as a broken fixture", (raw, phrase) => {
+		const result = assertOccupancyTrends(raw);
+		expect(result.ok).toBe(false);
+		expect(result.message).toContain(phrase);
+	});
+
+	it("names every key the fixture prints in its SQL", () => {
+		const sql = readFileSync(
+			join(process.cwd(), "scripts/migration-replay-occupancy-trends.sql"),
+			"utf8",
+		);
+		for (const label of Object.keys(occupancyTrendsLine())) {
+			expect(sql, label).toContain(`'${label}'`);
 		}
 	});
 });

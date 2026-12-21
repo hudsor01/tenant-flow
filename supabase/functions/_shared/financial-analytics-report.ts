@@ -26,7 +26,10 @@
  * ROWS, top to bottom as the page lays them out (`FINANCIAL_ANALYTICS_HEADER`):
  *   - Overview: the four stat cards (Scheduled, Collected, Scheduled Net,
  *     Scheduled Margin): get_financial_overview's revenue is the active
- *     leases' rent times twelve, so both derived figures say scheduled.
+ *     leases' rent times twelve, so the derived figures say scheduled; the
+ *     net and the margin are year to date (fix list P1-1), the scheduled
+ *     rent of get_revenue_trends_optimized's months of this year less
+ *     get_financial_overview's expenses, January 1 through today.
  *   - Payment Summary: the four payment cards.
  *   - Scheduled Rent & Expenses: one row per month of the chart, oldest first,
  *     with its scheduled rent (get_revenue_trends_optimized's revenue, the
@@ -389,6 +392,28 @@ function leaseProfitabilityRows(
 }
 
 /**
+ * Scheduled rent from January 1 to the owner's day, as `mapFinancialOverview`
+ * computes it (fix list P1-1): the revenue of the revenue trend's months in
+ * the year of its newest month, the owner's month. 0 with no months.
+ */
+function scheduledRentYearToDate(
+	rows: readonly Record<string, unknown>[],
+): number {
+	const months = rows.map((row) => String(row["month"] ?? ""));
+	const year = months
+		.reduce((newest, month) => (month > newest ? month : newest), "")
+		.slice(0, 4);
+	if (year === "") return 0;
+	return rows.reduce(
+		(sum, row, index) =>
+			months[index]?.startsWith(`${year}-`)
+				? sum + Number(row["revenue"] ?? 0)
+				: sum,
+		0,
+	);
+}
+
+/**
  * The page's figures as table rows. Each figure is derived as
  * `mapFinancialOverview` and `ownerPaymentSummary` derive it. `propertyName`
  * is the report label map's namer (tax-year-reports' `propertyReportName`),
@@ -402,14 +427,15 @@ export function buildFinancialAnalyticsTable(
 	const overview = asRecord(asRecord(sources.overview)?.["overview"]) ?? {};
 	const totalRevenue = Number(overview["total_revenue"] ?? 0);
 	const totalExpenses = Number(overview["total_expenses"] ?? 0);
-	const netIncome = Number(
-		overview["net_income"] ?? totalRevenue - totalExpenses,
-	);
-	const profitMargin = totalRevenue > 0 ? (netIncome / totalRevenue) * 100 : 0;
 
 	const revenueRows = arrayOrEmpty(sources.revenueTrends, "revenue trends").map(
 		(row) => asRecord(row) ?? {},
 	);
+	// Year to date, as the page's Scheduled Net and Scheduled Margin (P1-1).
+	const scheduledToDate = scheduledRentYearToDate(revenueRows);
+	const netIncome = scheduledToDate - totalExpenses;
+	const profitMargin =
+		scheduledToDate > 0 ? (netIncome / scheduledToDate) * 100 : 0;
 	const totalCollected = revenueRows.reduce(
 		(sum, row) => sum + Number(row["collections"] ?? 0),
 		0,

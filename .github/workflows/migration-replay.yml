@@ -62,6 +62,9 @@ on:
       - scripts/migration-replay-expenses.sql
       - scripts/migration-replay-rent-roll.sql
       - scripts/migration-replay-rent-late-alerts.sql
+      - scripts/migration-replay-collection-rate.sql
+      - scripts/migration-replay-revenue-trends.sql
+      - scripts/migration-replay-occupancy-trends.sql
       # The negative controls, and the shared result module: a change that
       # weakens a control has to run the gate it guards. (The result module's
       # own controls are in scripts/assertion-result.test.ts, because a green
@@ -421,6 +424,66 @@ jobs:
             -v ON_ERROR_STOP=1 < scripts/migration-replay-rent-late-alerts.sql)
           printf '%s\n' "$result"
           bun scripts/assert-migration-replay.ts rent-late-alerts <<<"$result"
+
+      - name: Assert the collection rate reads the rent roll's month lines
+        run: |
+          set -euo pipefail
+          # Fix list P0-2's _collection_rate_month_lines gives get_rent_roll
+          # one total more, Collected (each month line's payments capped at
+          # its amount), and makes get_collection_rate a reader of the roll's
+          # totals: due = Charged floored at 0, collected = Collected capped
+          # at that, the rate from 0 to 100, the roll's lease counts, and
+          # 42501 for another owner or a caller with no user. The body before
+          # it divided the receipts dated in the month by the tracked leases'
+          # rent and read 100.4% on the demo account. The fixture seeds a
+          # ledger for the seeded owners A and B (so it runs after the cast
+          # step), calls the rate and the roll for this month and the last as
+          # each owner and with no caller, prints ONE JSON line and rolls
+          # back. The expected figures live in
+          # scripts/migration-replay-assertions.ts. A herestring, as above.
+          result=$(docker exec -i supabase_db_tenant-flow psql -U postgres -X -q -t -A \
+            -v ON_ERROR_STOP=1 < scripts/migration-replay-collection-rate.sql)
+          printf '%s\n' "$result"
+          bun scripts/assert-migration-replay.ts collection-rate <<<"$result"
+
+      - name: Assert the analytics revenue counts each lease from its own month
+        run: |
+          set -euo pipefail
+          # Fix list P0-3's _revenue_trends_calendar_months makes
+          # get_revenue_trends_optimized's months calendar months, each
+          # month's revenue dashboard_lease_position's scheduled rent on its
+          # last day (today for this month), the rule of the Dashboard's
+          # 6-month chart. Its rolling windows, labelled by the month they
+          # start in, counted a lease the month before it starts. The fixture
+          # seeds owner A's leases and receipts relative to this month (so it
+          # runs after the cast step), calls the trends and get_dashboard_data_v2
+          # as owner A and the trends for owner B, prints ONE JSON line and
+          # rolls back. The expected rows are modelled from the day it ran in
+          # scripts/migration-replay-assertions.ts. A herestring, as above.
+          result=$(docker exec -i supabase_db_tenant-flow psql -U postgres -X -q -t -A \
+            -v ON_ERROR_STOP=1 < scripts/migration-replay-revenue-trends.sql)
+          printf '%s\n' "$result"
+          bun scripts/assert-migration-replay.ts revenue-trends <<<"$result"
+
+      - name: Assert the occupancy trends count each unit from its own month
+        run: |
+          set -euo pipefail
+          # _occupancy_trends_calendar_months makes
+          # get_occupancy_trends_optimized's months calendar months: this
+          # month the stored occupancy, each past month the units with a lease
+          # running on its last day, dashboard_lease_position's rule on that
+          # day. Its rolling windows, labelled by the month they start in,
+          # marked a unit occupied the month before its lease started. The
+          # fixture seeds owner A's units and leases relative to this month (so
+          # it runs after the cast step), reads the helper on each past month's
+          # last day, calls the trends and get_dashboard_data_v2 as owner A and
+          # the trends for owner B, prints ONE JSON line and rolls back. The
+          # expected rows are modelled from the day it ran in
+          # scripts/migration-replay-assertions.ts. A herestring, as above.
+          result=$(docker exec -i supabase_db_tenant-flow psql -U postgres -X -q -t -A \
+            -v ON_ERROR_STOP=1 < scripts/migration-replay-occupancy-trends.sql)
+          printf '%s\n' "$result"
+          bun scripts/assert-migration-replay.ts occupancy-trends <<<"$result"
 
       - name: Stop the stack
         if: always()

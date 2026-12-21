@@ -224,9 +224,12 @@ function ChartLegendContent({
 	}
 
 	return (
+		// A legend wider than its chart wraps onto a second row, each label
+		// whole, rather than squeezing labels onto two lines each and, at a
+		// phone's 320px, running past the card's edge.
 		<div
 			className={cn(
-				"flex-center gap-4",
+				"flex-center flex-wrap gap-x-4 gap-y-1",
 				verticalAlign === "top" ? "pb-3" : "pt-3",
 				className,
 			)}
@@ -241,7 +244,7 @@ function ChartLegendContent({
 						<div
 							key={item.value?.toString()}
 							className={cn(
-								"[&>svg]:text-muted-foreground flex items-center gap-1.5 [&>svg]:h-3 [&>svg]:w-3",
+								"[&>svg]:text-muted-foreground flex items-center gap-1.5 whitespace-nowrap [&>svg]:h-3 [&>svg]:w-3",
 							)}
 						>
 							{itemConfig?.icon && !hideIcon ? (

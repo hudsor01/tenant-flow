@@ -1,7 +1,16 @@
 /**
  * Lease Lifecycle Mutation Hooks
  * Terminate and renew lease operations. Both change a lease's status and
- * dates, so both invalidate the monthly rent roll (`rentRollKeys.all`).
+ * dates, so both invalidate the monthly rent roll (`rentRollKeys.all`), and
+ * each month's scheduled rent (get_revenue_trends_optimized counts a lease on
+ * the days it runs, a terminated one included, since fix list P0-3): the
+ * financial page (`analyticsQueries.financial()`), the analytics overview's
+ * margin (`analyticsQueries.overview()`) and the executive report's months
+ * (`reportKeys.revenues()`), and each month's occupancy
+ * (get_occupancy_trends_optimized counts a unit whose lease runs on the
+ * month's last day): the properties insights' chart
+ * (`analyticsQueries.occupancy()`) and the occupancy report
+ * (`reportKeys.occupancyReports()`).
  *
  * Split from use-lease-mutations.ts for the 300-line file size rule.
  * Core CRUD mutations remain in use-lease-mutations.ts.
@@ -17,8 +26,10 @@ import { leaseQueries } from "./query-keys/lease-keys";
 import { leaseMutations } from "./query-keys/lease-mutation-options";
 import { ownerDashboardKeys } from "./query-keys/owner-dashboard-keys";
 import { rentRollKeys } from "./query-keys/rent-roll-keys";
+import { reportKeys } from "./query-keys/report-keys";
 import { tenantQueries } from "./query-keys/tenant-keys";
 import { unitQueries } from "./query-keys/unit-keys";
+import { analyticsQueries } from "./use-analytics";
 
 /**
  * Terminate lease mutation.
@@ -41,6 +52,11 @@ export function useTerminateLeaseMutation() {
 				unitQueries.all(),
 				ownerDashboardKeys.all,
 				rentRollKeys.all,
+				analyticsQueries.financial(),
+				analyticsQueries.overview(),
+				reportKeys.revenues(),
+				analyticsQueries.occupancy(),
+				reportKeys.occupancyReports(),
 			],
 			successMessage: "Lease terminated successfully",
 			errorContext: "Terminate lease",
@@ -73,6 +89,11 @@ export function useRenewLeaseMutation() {
 				unitQueries.all(),
 				ownerDashboardKeys.all,
 				rentRollKeys.all,
+				analyticsQueries.financial(),
+				analyticsQueries.overview(),
+				reportKeys.revenues(),
+				analyticsQueries.occupancy(),
+				reportKeys.occupancyReports(),
 			],
 			successMessage: "Lease renewed successfully",
 			errorContext: "Renew lease",

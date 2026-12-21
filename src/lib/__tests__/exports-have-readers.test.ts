@@ -46,6 +46,9 @@ const TAX_EXPORT =
 const CORPUS =
 	"the blog factory's grounding corpus, which the test checks for stale claims and the blog digest";
 
+const MONTH_AXIS =
+	"the month axis' tick and year-mark rules, which the test pins case by case (MonthXAxis, beside them, is their production reader)";
+
 const ROTATE_PASSWORD =
 	"the test-account password rotation's allow list, password and .env.local update, pinned by the test (its CLI entry is the only production caller)";
 
@@ -145,6 +148,48 @@ const TEST_SEAMS: readonly Seam[] = [
 		name: "EXPECTED_RENT_LATE_ALERTS",
 		reader: "scripts/migration-replay-assertions.test.ts",
 		why: REPLAY,
+	},
+	{
+		file: "scripts/migration-replay-assertions.ts",
+		name: "COLLECTION_RATE_SEED",
+		reader: "scripts/migration-replay-assertions.test.ts",
+		why: REPLAY,
+	},
+	{
+		file: "scripts/migration-replay-assertions.ts",
+		name: "EXPECTED_COLLECTION_RATE",
+		reader: "scripts/migration-replay-assertions.test.ts",
+		why: REPLAY,
+	},
+	{
+		file: "scripts/migration-replay-assertions.ts",
+		name: "expectedRevenueTrends",
+		reader: "scripts/migration-replay-assertions.test.ts",
+		why: REPLAY,
+	},
+	{
+		file: "scripts/migration-replay-assertions.ts",
+		name: "expectedOccupancyTrends",
+		reader: "scripts/migration-replay-assertions.test.ts",
+		why: REPLAY,
+	},
+	{
+		file: "scripts/migration-replay-assertions.ts",
+		name: "expectedOccupancyOn",
+		reader: "scripts/migration-replay-assertions.test.ts",
+		why: REPLAY,
+	},
+	{
+		file: "src/components/shared/chart-series.tsx",
+		name: "monthAxisTicks",
+		reader: "src/app/(owner)/analytics/__tests__/analytics-month-axes.test.tsx",
+		why: MONTH_AXIS,
+	},
+	{
+		file: "src/components/shared/chart-series.tsx",
+		name: "monthAxisYearMarks",
+		reader: "src/app/(owner)/analytics/__tests__/analytics-month-axes.test.tsx",
+		why: MONTH_AXIS,
 	},
 	{
 		file: "src/app/(owner)/reports/balance-sheet/balance-sheet-csv.ts",

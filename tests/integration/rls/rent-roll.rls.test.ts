@@ -13,6 +13,15 @@ import { REVOKED_CODES } from "./_helpers/revoked-codes";
  *     JSON null for every ledger figure, never 0 (ROLL-04). The tracked row
  *     beside it carries real numbers, so the null assertions are not vacuous.
  *   - anon cannot execute it (EXECUTE granted to authenticated only).
+ *   - get_collection_rate reads the roll's totals
+ *     (`*_collection_rate_month_lines.sql`, fix list P0-2): owner A's rate
+ *     for the seeded month is the roll's Charged floored at 0, its Collected
+ *     (a number, at least the seeded 400) capped at that, the rate that
+ *     collected over due to one decimal, from 0 to 100, with the roll's
+ *     lease counts, and owner A asking for owner B's rate gets 42501. The
+ *     body before it fails the equality: the seeded lease's rent_amount is
+ *     1200, its charge 900. Run it after the migration is applied to
+ *     production.
  *
  * Seeding is service role (setup only, bypasses RLS); every assertion runs as
  * a synthetic owner or as anon, never as the service role. Teardown
@@ -342,6 +351,76 @@ describe("Rent roll RLS - owner isolation and null-not-zero (ROLL-01, ROLL-04)",
 			expect(id).toBeTruthy();
 			expect(serialized).not.toContain(id);
 		}
+	});
+
+	it("owner A's collection rate is the roll's month figures (P0-2)", async () => {
+		const [rateResult, rollResult] = await Promise.all([
+			clientA.rpc("get_collection_rate", {
+				p_user_id: ownerAId,
+				p_month: month,
+				p_today: today,
+			}),
+			clientA.rpc("get_rent_roll", { p_month: month, p_today: today }),
+		]);
+		expect(rateResult.error).toBeNull();
+		expect(rollResult.error).toBeNull();
+
+		const first: unknown = Array.isArray(rateResult.data)
+			? rateResult.data[0]
+			: undefined;
+		const rate = isRecord(first) ? first : null;
+		const roll: unknown = rollResult.data;
+		const totals =
+			isRecord(roll) && isRecord(roll["totals"]) ? roll["totals"] : null;
+		expect(rate).not.toBeNull();
+		expect(totals).not.toBeNull();
+
+		const money = (value: unknown) => (typeof value === "number" ? value : 0);
+		const due = Math.max(money(totals?.["charged"]), 0);
+		// The seeded tracked lease adds its 900 charge and 400 receipt to the
+		// month. Each month line adds least(greatest(paid, 0), amount) >= 0 to
+		// the roll's Collected and the seeded line exactly 400, so Collected is
+		// at least 400 on any correct data. A roll with no Collected (a body
+		// before P0-2 under the new get_collection_rate) or a wrong 0 would
+		// read 0 on both sides of the equality below, so both are pinned.
+		expect(due).toBeGreaterThanOrEqual(CHARGE_AMOUNT);
+		expect(typeof totals?.["collected"]).toBe("number");
+		expect(totals?.["collected"]).toBeGreaterThanOrEqual(RECEIPT_AMOUNT);
+		expect(rate?.["scheduled"]).toBe(due);
+		expect(rate?.["collected"]).toBe(
+			Math.min(money(totals?.["collected"]), due),
+		);
+		expect(rate?.["collected"]).toBeGreaterThanOrEqual(RECEIPT_AMOUNT);
+		expect(rate?.["tracked_leases"]).toBe(totals?.["tracked_leases"]);
+		expect(rate?.["untracked_leases"]).toBe(totals?.["untracked_leases"]);
+		expect(rate?.["rate"]).toBeGreaterThanOrEqual(0);
+		expect(rate?.["rate"]).toBeLessThanOrEqual(100);
+		// The rate is round(collected / due * 100, 1) on SQL numeric: exact, a
+		// half rounded away from zero. A float product misses a half (603 / 1200
+		// * 1000 is 502.49999999999994, so Math.round reads 50.2 where SQL reads
+		// 50.3), so the tenths come from integer cents: both figures are
+		// dollars to the cent, and each product stays an exact integer.
+		const cents = (dollars: number) => Math.round(dollars * 100);
+		const scaled = cents(money(rate?.["collected"])) * 1000;
+		const dueCents = cents(due);
+		const remainder = scaled % dueCents;
+		const tenths =
+			(scaled - remainder) / dueCents + (remainder * 2 >= dueCents ? 1 : 0);
+		expect(rate?.["rate"]).toBe(tenths / 10);
+	});
+
+	it("owner A asking for owner B's collection rate gets 42501 (P0-2)", async () => {
+		const {
+			data: { user: userB },
+		} = await clientB.auth.getUser();
+		expect(userB?.id).toBeTruthy();
+		const { data, error } = await clientA.rpc("get_collection_rate", {
+			p_user_id: userB?.id ?? "",
+			p_month: month,
+			p_today: today,
+		});
+		expect(data).toBeNull();
+		expect(error?.code).toBe("42501");
 	});
 
 	it("anon cannot execute get_rent_roll", async () => {

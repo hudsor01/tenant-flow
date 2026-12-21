@@ -49,7 +49,7 @@ afterEach(() => {
 });
 
 describe("analyticsQueries.overviewPageData", () => {
-	it("reads get_financial_overview alone and returns the slice the page renders", async () => {
+	it("reads the overview and the revenue months, and returns the margin the page renders", async () => {
 		mockRpc.mockImplementation((name: string) =>
 			Promise.resolve(
 				name === "get_financial_overview"
@@ -63,7 +63,16 @@ describe("analyticsQueries.overviewPageData", () => {
 							},
 							error: null,
 						}
-					: { data: null, error: null },
+					: name === "get_revenue_trends_optimized"
+						? {
+								data: [
+									{ month: "2026-12", revenue: 40000 },
+									{ month: "2026-11", revenue: 40000 },
+									{ month: "2025-12", revenue: 99999 },
+								],
+								error: null,
+							}
+						: { data: null, error: null },
 			),
 		);
 		const options = analyticsQueries.overviewPageData(TODAY);
@@ -71,13 +80,21 @@ describe("analyticsQueries.overviewPageData", () => {
 		const data = await new QueryClient().query(options);
 		expect(mockRpc.mock.calls.map(([name]) => name)).toEqual([
 			"get_financial_overview",
+			"get_revenue_trends_optimized",
 		]);
 		expect(mockRpc).toHaveBeenCalledWith("get_financial_overview", {
 			p_user_id: "owner-1",
 			p_today: TODAY,
 		});
+		expect(mockRpc).toHaveBeenCalledWith("get_revenue_trends_optimized", {
+			p_user_id: "owner-1",
+			p_months: 12,
+			p_today: TODAY,
+		});
+		// The financial page's Scheduled Margin (fix list P1-1): this year's
+		// 80000 scheduled less 30000, over 80000; never the year of rent's 75%.
 		expect(data).toEqual({
-			financial: { metrics: { totalRevenue: 120000, netIncome: 90000 } },
+			financial: { metrics: { profitMargin: 62.5 } },
 		});
 	});
 });

@@ -11,16 +11,21 @@
  * to `formatCurrency` with `tabular-nums`. No scaling anywhere in this file —
  * a stray `* 100` caused a real 100x overstatement in v8.0.
  *
- * The first figure is rent due on leases that track rent, from the month
- * their tracking starts (get_collection_rate, 20261213164542), labelled so,
- * not "Scheduled": the dashboard's Scheduled Rent counts every active lease.
+ * The figures are the Rent Roll's for the month (get_collection_rate reads
+ * get_rent_roll's totals, fix list P0-2): the first is what is due this month
+ * on leases that track rent, the roll's Charged (the month's ledger lines,
+ * credits subtracting), labelled so, not "Scheduled": the dashboard's
+ * Scheduled Rent counts every active lease. Collected is what was paid toward
+ * those lines, each line counted up to its amount, so it can read below the
+ * roll's Received when a line is overpaid, and never above what was due.
  *
  * D-18/D-30 (load-bearing): all three figures come from ONE
  * `get_collection_rate` payload, and Outstanding is `scheduled - collected`
- * from that SAME object. It must never be sourced from
+ * from that SAME object: the unpaid remainder of this month's lines after
+ * credits. It must never be sourced from
  * `get_financial_overview.accounts_receivable`, which is a different,
  * lease-derived notion of outstanding — two derivations wearing one label is
- * exactly the failure D-18 forbids. Scheduled and Collected are never summed;
+ * exactly the failure D-18 forbids. Due and Collected are never summed;
  * subtraction within one period is the defined complement of the collection
  * rate and is permitted.
  */
@@ -44,8 +49,8 @@ const CENT_TOLERANCE = 0.005;
  * group, whose own description reads "for a period you choose", and above
  * annual tiles (Tax Documents, Year-End) — so an unqualified "$2,000.00" next
  * to them reads as portfolio- or year-scope. The sibling surface on this exact
- * payload already discloses it (`collection-rate-kpi.tsx`: "Collected ÷
- * scheduled, this month"), and this component's own error copy says
+ * payload already discloses it (`collection-rate-kpi.tsx`: "Collected ÷ due
+ * on tracked leases, this month"), and this component's own error copy says
  * "Couldn't load this month's collection figures". Only the success path was
  * silent.
  */
@@ -141,17 +146,13 @@ export function ReportsSummaryStrip() {
 
 	// Single-source rule: every figure below reads off this one payload.
 	//
-	// Clamped at zero because `scheduled` and `collected` are not drawn over the
-	// same set of obligations. `get_collection_rate` sums `scheduled` from leases
-	// overlapping the month, but sums `collected` from `rent_receipts.received_date`
-	// within it — and a receipt's `charge_id` may point at a PRIOR month's charge.
-	// So the ordinary late-payment flow (tenant skips January, pays both months on
-	// Feb 5) makes February's collected exceed its scheduled, and the raw
-	// difference goes negative. "Outstanding -$2,000.00" is not a smaller debt; it
-	// is a claim that the owner owes the tenant, which is never what this figure
-	// means. Nothing outstanding is the honest reading, and the overpayment is
-	// still visible on the collection-rate KPI that reads the same payload.
-	const outstanding = data ? Math.max(0, data.scheduled - data.collected) : 0;
+	// No clamp: `scheduled` and `collected` are drawn over the same lines, the
+	// month's, and collected counts each line only up to its amount, so it is
+	// never above scheduled; mapCollectionRateRow refuses a row where it is.
+	// (The body before fix list P0-2 counted any receipt dated in the month, a
+	// late payment of January's rent included, and the difference could go
+	// negative.)
+	const outstanding = data ? data.scheduled - data.collected : 0;
 
 	return (
 		<div
@@ -172,8 +173,8 @@ export function ReportsSummaryStrip() {
 				{PERIOD_LABEL}
 			</p>
 			<div className={SUMMARY_GRID}>
-				{/* "Due on tracked leases": get_collection_rate counts only leases
-				    that track rent since the 2026-12-12 audit, so this is not the
+				{/* "Due on tracked leases": the month's ledger lines on leases that
+				    track rent (the Rent Roll's Charged), so this is not the
 				    dashboard's Scheduled Rent, which counts every active lease. */}
 				<MetricCard
 					icon={CalendarClock}

@@ -13,13 +13,16 @@
  *
  * Its figures on seeded data are proven by the migration-replay fixture and by
  * the production RLS test; this file pins the text those rest on. Files are
- * found by suffix, not version: they are renamed to the production version
- * after the apply. The body is read from the NEWEST migration that creates
- * get_rent_roll: `*_rent_late_followups.sql` re-creates it so the late test
- * and the late date read a line's raw due_date (a line with no due date is
- * never late, as in get_lease_ledger_summary, D-05) while the coalesced date
- * still places the line. The grants, comment and rollback checked here are
- * this file's own.
+ * found by version and the exact rest of their name, not by suffix alone:
+ * they are renamed to the production version after the apply, and a later
+ * file whose name merely ends in `_rent_roll` must not match. The body is
+ * read from the NEWEST migration that creates get_rent_roll:
+ * `*_rent_late_followups.sql` re-created it so the late test and the late
+ * date read a line's raw due_date (a line with no due date is never late, as
+ * in get_lease_ledger_summary, D-05) while the coalesced date still places
+ * the line, and `*_collection_rate_month_lines.sql` (fix list P0-2) re-creates
+ * it with one total more, Collected, which get_collection_rate reads. The
+ * grants, comment and rollback checked here are this file's own.
  */
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -46,8 +49,11 @@ function newestWith(needle: string): string {
 	return texts.at(-1) ?? "";
 }
 
+/** The one file in `dir` named a version and then exactly `suffix`. */
 function readBySuffix(dir: string, suffix: string): string {
-	const files = readdirSync(dir).filter((file) => file.endsWith(suffix));
+	const files = readdirSync(dir).filter(
+		(file) => /^\d{14}_/.test(file) && file.slice(14) === suffix,
+	);
 	expect(files, suffix).toHaveLength(1);
 	return readFileSync(join(dir, files[0] ?? ""), "utf8");
 }
@@ -292,6 +298,13 @@ describe("get_rent_roll: rows (D-01) and tracking (D-04)", () => {
 		expect(ROLL).toContain(
 			"count(*) filter (where r.tracked and r.days_late is not null)::int",
 		);
+	});
+
+	it("totals Collected over tracked rows, the figure get_collection_rate reads (P0-2)", () => {
+		expect(ROLL).toContain(
+			"sum(r.collected) filter (where r.tracked) as collected,",
+		);
+		expect(ROLL).toContain("'collected', round(tt.collected, 2),");
 	});
 });
 

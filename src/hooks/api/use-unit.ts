@@ -21,6 +21,7 @@ import { maintenanceQueries } from "./query-keys/maintenance-keys";
 import { ownerDashboardKeys } from "./query-keys/owner-dashboard-keys";
 import { propertyQueries } from "./query-keys/property-keys";
 import { rentRollKeys } from "./query-keys/rent-roll-keys";
+import { reportKeys } from "./query-keys/report-keys";
 import { tenantQueries } from "./query-keys/tenant-keys";
 // Import query keys from separate file to avoid circular dependency
 import {
@@ -28,6 +29,7 @@ import {
 	unitMutations,
 	unitQueries,
 } from "./query-keys/unit-keys";
+import { analyticsQueries } from "./use-analytics";
 import { expenseFanout } from "./use-expense-mutations";
 
 /**
@@ -149,7 +151,16 @@ export function useUpdateUnitMutation() {
  * Delete unit mutation: a soft delete (`status = 'inactive'`), which stops
  * the unit's recurring expenses (`trg_unit_delete_stops_expense_recurrences`,
  * `_expense_lifecycle_safety.sql`) and keeps its expenses as they are, so the
- * recurring list (`expenseKeys.all`) refreshes too.
+ * recurring list (`expenseKeys.all`) refreshes too. Each month's scheduled
+ * rent counts only units that are not soft-deleted
+ * (get_revenue_trends_optimized, by the Dashboard's rule since fix list
+ * P0-3), so its readers refresh with the dashboard: the financial page
+ * (`analyticsQueries.financial()`), the analytics overview's margin
+ * (`analyticsQueries.overview()`) and the executive report's months
+ * (`reportKeys.revenues()`). Each month's occupancy counts the same units
+ * (get_occupancy_trends_optimized), so the properties insights' chart
+ * (`analyticsQueries.occupancy()`) and the occupancy report
+ * (`reportKeys.occupancyReports()`) refresh too.
  */
 export function useDeleteUnitMutation() {
 	const queryClient = useQueryClient();
@@ -165,6 +176,11 @@ export function useDeleteUnitMutation() {
 				ownerDashboardKeys.all,
 				rentRollKeys.all,
 				expenseKeys.all,
+				analyticsQueries.financial(),
+				analyticsQueries.overview(),
+				reportKeys.revenues(),
+				analyticsQueries.occupancy(),
+				reportKeys.occupancyReports(),
 			],
 			removeDetail: (_data, deletedId) => [
 				unitQueries.detail(deletedId).queryKey,

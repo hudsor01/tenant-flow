@@ -22,10 +22,15 @@ import { mutationKeys } from "../mutation-keys";
 
 export const reportKeys = {
 	all: ["reports"] as const,
+	/** Every monthly scheduled-rent series (`revenue`), for invalidation. */
+	revenues: () => [...reportKeys.all, "revenue"] as const,
 	revenue: (months: number, today: string) =>
-		[...reportKeys.all, "revenue", "monthly", months, today] as const,
+		[...reportKeys.revenues(), "monthly", months, today] as const,
+	/** Every occupancy report (`occupancyMetrics`), for invalidation. */
+	occupancyReports: () =>
+		[...reportKeys.all, "analytics", "occupancy"] as const,
 	occupancyMetrics: (today: string) =>
-		[...reportKeys.all, "analytics", "occupancy", today] as const,
+		[...reportKeys.occupancyReports(), today] as const,
 	/** Every financial report (`financial`), for invalidation. */
 	financialReports: () => [...reportKeys.all, "financial"] as const,
 	financial: (

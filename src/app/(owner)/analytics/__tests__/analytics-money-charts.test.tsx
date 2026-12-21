@@ -104,8 +104,10 @@ describe("the analytics money charts", () => {
 		const [axis] = await screen.findAllByTestId("y-axis");
 		if (!axis) throw new Error("no axis");
 		expect(axisTicks(axis)).toEqual(["-$500", "$0", "$1.5K"]);
+		// The bar's month, then its figure (the fix pass's finding 2: the
+		// tooltip names the month the axis may leave unlabelled).
 		expect(screen.getByTestId("tooltip")).toHaveTextContent(
-			/^Scheduled Net\$1,239\.50$/,
+			/^OctScheduled Net\$1,239\.50$/,
 		);
 	});
 
@@ -155,8 +157,10 @@ describe("the analytics money charts", () => {
 		const [axis] = await screen.findAllByTestId("y-axis");
 		if (!axis) throw new Error("no axis");
 		expect(axisTicks(axis)).toEqual(["$0", "$12K"]);
+		// The month reads as the Dashboard's does, "Oct", never the raw
+		// "2026-10" (fix list P2-2).
 		expect(screen.getByTestId("tooltip")).toHaveTextContent(
-			/^2026-10Scheduled Rent\$12,000\.00Expenses\$760\.50Scheduled Net\$11,239\.50$/,
+			/^OctScheduled Rent\$12,000\.00Expenses\$760\.50Scheduled Net\$11,239\.50$/,
 		);
 	});
 

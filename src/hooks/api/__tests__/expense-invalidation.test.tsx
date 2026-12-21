@@ -490,6 +490,8 @@ describe("a unit write invalidates the expense readers it changes", () => {
 		});
 	});
 
+	// The analytics financial and overview pages read each month's scheduled
+	// rent, which counts no soft-deleted unit's lease (fix list P0-3).
 	it("deleting a unit refreshes the recurring list its rules stop in", async () => {
 		const queryClient = seeded();
 		const { result } = renderHook(() => useDeleteUnitMutation(), {
@@ -497,7 +499,12 @@ describe("a unit write invalidates the expense readers it changes", () => {
 		});
 		await result.current.mutateAsync(UNIT_ID);
 		expect(invalidatedNames(queryClient)).toEqual(
-			inFedOrder([...EXPENSE_LISTS, ...DASHBOARD_ROOT]),
+			inFedOrder([
+				...EXPENSE_LISTS,
+				...DASHBOARD_ROOT,
+				"analytics financial",
+				"analytics overview",
+			]),
 		);
 	});
 });

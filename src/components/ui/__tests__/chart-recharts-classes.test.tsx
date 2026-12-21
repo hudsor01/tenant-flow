@@ -10,7 +10,10 @@
  * tick group, so the rule matched nothing: every chart's axis text painted the
  * `fill="#666"` recharts writes (5.58:1 on the light card, 3.37:1 on the dark
  * one). Every other unit test aliases `recharts` to a mock of divs, so no test
- * could see the drift.
+ * could see the drift. Recharts' Text writes that grey as an inline style
+ * too, which beats every rule that is not important, so the rule is
+ * important (`!`); chart-axis-tick-fill.test.tsx resolves the cascade on the
+ * app's own charts.
  *
  * This renders the REAL recharts (required past the Vitest alias) inside the
  * real ChartContainer, compiles each of ChartContainer's `[&_.recharts…]`
@@ -127,12 +130,12 @@ describe(`ChartContainer's recharts rules against recharts ${installed.version}`
 			const chart = container.querySelector('[data-probe="cartesian"]');
 			if (!chart) throw new Error("no cartesian ChartContainer");
 			const axis = compiledRules(chart).filter((r) =>
-				r.candidate.endsWith(":fill-muted-foreground"),
+				r.candidate.endsWith(":fill-muted-foreground!"),
 			);
 			expect(axis).toHaveLength(1);
 			const [rule] = axis;
 			const labels = [
-				...container.querySelectorAll(
+				...container.querySelectorAll<SVGTextElement>(
 					".recharts-cartesian-axis-tick-labels text",
 				),
 			];
@@ -145,10 +148,18 @@ describe(`ChartContainer's recharts rules against recharts ${installed.version}`
 					.map((label) => label.textContent),
 			).toEqual([]);
 			expect(rule?.candidate).toBe(
-				"[&_.recharts-cartesian-axis-tick-value]:fill-muted-foreground",
+				"[&_.recharts-cartesian-axis-tick-value]:fill-muted-foreground!",
 			);
-			// What it overrides: the presentation attribute recharts writes.
+			// What it overrides: the presentation attribute recharts writes, and
+			// the inline style its Text writes, which only an important rule
+			// beats.
 			expect(labels[0]?.getAttribute("fill")).toBe("#666");
+			expect(labels[0]?.style.getPropertyValue("fill")).toBe(
+				"rgb(102, 102, 102)",
+			);
+			expect(designSystem.candidatesToCss([rule?.candidate ?? ""])[0]).toMatch(
+				/fill: var\(--muted-foreground\) !important;/,
+			);
 		},
 		ENGINE_TIMEOUT_MS,
 	);

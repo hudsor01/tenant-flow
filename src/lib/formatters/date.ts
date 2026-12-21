@@ -115,6 +115,51 @@ export function parseLocalYmd(input: string | null): Date | undefined {
 	return d;
 }
 
+/**
+ * A 'YYYY-MM' month as a chart label: "Nov", or "Nov 2026" with `withYear`
+ * (fix list P2-2: the Analytics charts printed the raw "2026-07" beside the
+ * Dashboard's "Jul"). Built from its parts with the local-time constructor,
+ * so the label names the month in every time zone: `new Date("2026-11-01")`
+ * is UTC midnight, which in America/Chicago is the evening of Oct 31, and
+ * would print "Oct". Anything that is not a 'YYYY-MM' month is returned as
+ * it came.
+ */
+function formatYearMonth(
+	yyyymm: string,
+	{ withYear = false }: { withYear?: boolean } = {},
+): string {
+	const match = /^(\d{4})-(\d{2})$/.exec(yyyymm);
+	const year = Number(match?.[1]);
+	const month = Number(match?.[2]);
+	if (!match || month < 1 || month > 12) return yyyymm;
+	return new Date(year, month - 1).toLocaleDateString(
+		"en-US",
+		withYear ? { month: "short", year: "numeric" } : { month: "short" },
+	);
+}
+
+/**
+ * The tooltip label function for a chart's 'YYYY-MM' months, the Dashboard's
+ * and the Analytics charts' one rule: "MMM", and the full "MMM YYYY" on every
+ * month when the months span more than one calendar year, so a tooltip never
+ * reads "Jan" without saying which. The month axes label "MMM" alone, with
+ * the year once on a second line (MonthXAxis, chart-series.tsx).
+ */
+export function monthLabelFormatter(
+	months: readonly string[],
+): (yyyymm: string) => string {
+	const withYear = new Set(months.map((month) => month.slice(0, 4))).size > 1;
+	return (yyyymm) => formatYearMonth(yyyymm, { withYear });
+}
+
+/**
+ * A 'YYYY-MM' month as a month axis' label, "Nov", in every time zone
+ * (formatYearMonth); anything that is not a 'YYYY-MM' month as it came.
+ */
+export function monthAbbreviation(yyyymm: string): string {
+	return formatYearMonth(yyyymm);
+}
+
 // Format a Date as local-zone YYYY-MM-DD. Pairs with parseLocalYmd for
 // round-trip stability across timezones.
 export function formatLocalYmd(d: Date): string {

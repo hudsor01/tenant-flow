@@ -37,11 +37,14 @@
 -- (assertLocalDayAndTrim) holds the expected outcome of every case; keep the
 -- two in step.
 --
--- service_role reads true on every function here, unlike production: the
--- local stack's default privileges grant EXECUTE on each new public function
--- to anon, authenticated and service_role, and the migrations revoke only
--- PUBLIC, anon and (where it is not granted) authenticated. Production has no
--- default privileges for functions, so there only the explicit grants hold.
+-- service_role reads true on every function here but get_collection_rate,
+-- unlike production: the local stack's default privileges grant EXECUTE on
+-- each new public function to anon, authenticated and service_role, and the
+-- migrations revoke only PUBLIC, anon and (where it is not granted)
+-- authenticated. _collection_rate_month_lines (fix list P0-2) drops and
+-- creates get_collection_rate again and revokes service_role too, so its ACL
+-- is production's on any stack. Production has no default privileges for
+-- functions, so there only the explicit grants hold.
 -- The same default makes authenticated's EXECUTE on js_trim hold here even
 -- without the migration's grant line; the grant line itself is pinned by
 -- lease-lifecycle-activity-parity.test.ts. What this fixture proves is that

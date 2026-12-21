@@ -25,10 +25,11 @@ import { ownerDashboardKeys } from "./query-keys/owner-dashboard-keys";
 export interface FinancialChartDatum {
 	date: string;
 	/**
-	 * SCHEDULED rent for the month: lease-derived expected revenue, unchanged
-	 * from what `get_revenue_trends_optimized` has always emitted. Relabeled
-	 * "Scheduled" on every revenue surface per D-07 — the calculation is the
-	 * same, only the label is explicit now.
+	 * SCHEDULED rent for the month (D-07): the rent of the leases running on
+	 * the calendar month's last day (today, for this month), the rule of the
+	 * Dashboard's 6-month chart. `get_revenue_trends_optimized` measured
+	 * rolling windows labelled by the month they start in, so a lease counted
+	 * a month early, until _revenue_trends_calendar_months (fix list P0-3).
 	 */
 	revenue: number;
 	/**
@@ -42,14 +43,26 @@ export interface FinancialChartDatum {
 }
 
 /**
- * Current-month collection figures from ledger actuals (D-08). All money is
- * DOLLARS and `rate` arrives from SQL as a 0-100 percentage already rounded to
- * one decimal — never scale either again.
+ * The owner's current-month collection figures, the Rent Roll's own (D-08,
+ * fix list P0-2): `get_collection_rate` reads `get_rent_roll`'s totals. All
+ * money is DOLLARS and `rate` arrives from SQL as a percentage from 0 to 100,
+ * already rounded to one decimal: never scale either again.
+ *
+ * The wire names stay `scheduled` and `collected` so a client deployed
+ * before the migration keeps reading them; what they hold is:
+ *   scheduled: what is due this month on tracked leases, the roll's Charged
+ *     (the month's lines, credits subtracting), never below 0;
+ *   collected: what was paid toward those lines, each line counted up to
+ *     its amount, never above `scheduled`;
+ *   trackedLeases / untrackedLeases: the month's leases with and without rent
+ *     tracking, the roll's counts (collection-coverage.ts grades on them).
  */
 export interface CollectionRateSummary {
 	scheduled: number;
 	collected: number;
 	rate: number;
+	trackedLeases: number;
+	untrackedLeases: number;
 }
 
 /** No ledger rows yet: honest zeros, never a fabricated rate (D-08). */
@@ -57,6 +70,8 @@ const EMPTY_COLLECTION_RATE: CollectionRateSummary = {
 	scheduled: 0,
 	collected: 0,
 	rate: 0,
+	trackedLeases: 0,
+	untrackedLeases: 0,
 };
 
 function toFiniteNumber(raw: Record<string, unknown>, field: string): number {
@@ -71,15 +86,44 @@ function toFiniteNumber(raw: Record<string, unknown>, field: string): number {
 	return parsed;
 }
 
-/** Typed boundary mapper for one `get_collection_rate` row — no blind casts. */
+function toCount(raw: Record<string, unknown>, field: string): number {
+	const value = raw[field];
+	if (typeof value !== "number" || !Number.isInteger(value) || value < 0) {
+		throw new DiagnosticError(
+			`mapCollectionRateRow: field '${field}' is missing or not a whole number of leases`,
+		);
+	}
+	return value;
+}
+
+/**
+ * Typed boundary mapper for one `get_collection_rate` row: no blind casts,
+ * and a row that breaks the definition fails here, loudly, rather than
+ * reaching the tile as a grade (the body before fix list P0-2 could return
+ * more collected than due and a rate above 100).
+ */
 export function mapCollectionRateRow(
 	raw: Record<string, unknown>,
 ): CollectionRateSummary {
-	return {
+	const summary: CollectionRateSummary = {
 		scheduled: toFiniteNumber(raw, "scheduled"),
 		collected: toFiniteNumber(raw, "collected"),
 		rate: toFiniteNumber(raw, "rate"),
+		trackedLeases: toCount(raw, "tracked_leases"),
+		untrackedLeases: toCount(raw, "untracked_leases"),
 	};
+	const { scheduled, collected, rate } = summary;
+	if (scheduled < 0 || collected < 0 || collected > scheduled) {
+		throw new DiagnosticError(
+			`mapCollectionRateRow: collected ${collected} of ${scheduled} due is outside 0 to what was due`,
+		);
+	}
+	if (rate < 0 || rate > 100 || (scheduled === 0 && rate !== 0)) {
+		throw new DiagnosticError(
+			`mapCollectionRateRow: rate ${rate} is outside 0 to 100, or is not 0 with nothing due`,
+		);
+	}
+	return summary;
 }
 
 export type FinancialTimeRange = "3m" | "6m" | "1y";
@@ -184,10 +228,11 @@ const dashboardFinancialQueries = {
 	},
 
 	/**
-	 * Current-month collection rate straight from ledger actuals (LEDGER-08,
-	 * D-08). `today` is the owner's local day: `p_month` is omitted and the RPC
-	 * derives the owner's month from `p_today`, which is also the cache key, so
-	 * the key and the figure never disagree on the month.
+	 * Current-month collection rate from the rent roll's month lines
+	 * (LEDGER-08, D-08, fix list P0-2). `today` is the owner's local day:
+	 * `p_month` is omitted and the RPC derives the owner's month from
+	 * `p_today`, which is also the cache key, so the key and the figure never
+	 * disagree on the month.
 	 */
 	collectionRate: (today: string) =>
 		queryOptions({
@@ -223,9 +268,10 @@ export function useFinancialChartData(timeRange: FinancialTimeRange = "6m") {
 }
 
 /**
- * Collection rate (collected ÷ scheduled) for the owner's current month, from
- * ledger receipts. An owner with no ledger data gets an honest zero — the RPC returns
- * `rate = 0` when nothing is scheduled rather than inventing a number (D-08).
+ * Collection rate (collected ÷ due) for the owner's current month, from the
+ * rent roll's month lines, with the roll's tracked and untracked lease
+ * counts. An owner with no ledger data gets an honest zero: the RPC returns
+ * `rate = 0` when nothing is due rather than inventing a number (D-08).
  */
 export function useCollectionRate() {
 	const today = useLocalToday();

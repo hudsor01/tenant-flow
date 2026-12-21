@@ -6,12 +6,15 @@
  * D-07 (load-bearing): the lease-derived figure is labeled **Scheduled** and the
  * ledger-derived figure is labeled **Collected**. They are two explicitly
  * labeled, tooltipped numbers with different meanings — they are NEVER summed
- * into a single "Revenue" figure. Scheduled Net and Scheduled Margin derive from
- * Scheduled minus expenses, and say so (get_financial_overview's revenue is
- * the active leases' rent times twelve: neither income nor cash). There is no
- * Cash Flow card: it showed Scheduled Net again under a cash label. No card has
- * a trend chip: the RPC computes no prior-period figure, and the chips read
- * fields nothing ever filled ("0.0% vs last period").
+ * into a single "Revenue" figure. Scheduled is the active leases' rent times
+ * twelve (get_financial_overview), neither income nor cash. Scheduled Net and
+ * Scheduled Margin are year to date (fix list P1-1): this year's scheduled
+ * rent, each month by the leases running at its end (the chart's months),
+ * less this year's expenses, and over that rent; the net was a year of rent
+ * less only this year's expenses while its card said "year to date". There
+ * is no Cash Flow card: it showed Scheduled Net again under a cash label. No
+ * card has a trend chip: the RPC computes no prior-period figure, and the
+ * chips read fields nothing ever filled ("0.0% vs last period").
  */
 
 import {
@@ -126,7 +129,10 @@ export function FinancialOverviewStats({
 
 				<BlurFade delay={0.3} className="h-full">
 					<Stat className="relative h-full content-start overflow-hidden">
-						<StatLabel className="min-h-10 lg:min-h-0">Scheduled Net</StatLabel>
+						<LabelWithTooltip
+							label="Scheduled Net"
+							help="This year's scheduled rent, each month counted by the leases running at its end (this month's today), less this year's expenses."
+						/>
 						<StatValue className="flex items-baseline gap-0.5">
 							<NumberTicker
 								value={metrics.netIncome}
@@ -139,10 +145,11 @@ export function FinancialOverviewStats({
 						<StatIndicator variant="icon" color="primary">
 							<TrendingUp />
 						</StatIndicator>
-						{/* get_financial_overview's expenses run January 1 through today
-					    (its default period); its scheduled figure is a year's rent. */}
+						{/* Both run January 1 through today: the scheduled rent of the
+					    chart's months of this year, and get_financial_overview's
+					    expenses over its default period. */}
 						<StatDescription>
-							Scheduled less expenses, year to date
+							Scheduled rent less expenses, year to date
 						</StatDescription>
 					</Stat>
 				</BlurFade>
@@ -163,7 +170,9 @@ export function FinancialOverviewStats({
 						<StatIndicator variant="icon" color="info">
 							<BarChart3 />
 						</StatIndicator>
-						<StatDescription>Scheduled net over scheduled</StatDescription>
+						<StatDescription>
+							Scheduled net over scheduled rent, year to date
+						</StatDescription>
 					</Stat>
 				</BlurFade>
 			</div>

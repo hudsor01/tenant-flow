@@ -1,11 +1,13 @@
 "use client";
 
 import { TrendingUp } from "lucide-react";
-import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts";
+import { Bar, BarChart, CartesianGrid, YAxis } from "recharts";
 import {
 	isAllZero,
+	MonthXAxis,
 	moneyAxisTick,
 	moneyTooltipFormatter,
+	monthAxisRightMargin,
 } from "#components/shared/chart-series";
 import { type ChartConfig, ChartContainer } from "#components/ui/chart";
 import {
@@ -19,6 +21,7 @@ import {
 	EmptyMedia,
 	EmptyTitle,
 } from "#components/ui/empty";
+import { monthLabelFormatter } from "#lib/formatters/date";
 import type { NetOperatingIncomeByProperty } from "#types/analytics";
 
 const noiConfig = {
@@ -53,21 +56,24 @@ export function NetOperatingIncomeChart({
 		property: item.propertyName,
 		noi: item.noi,
 	}));
+	// The bars are months ('YYYY-MM', the Scheduled Net by month), on the
+	// Dashboard's month axis (MonthXAxis, fix list P2-2), as the other month
+	// charts are: "Jul" level under its bar, the year once where the months
+	// cross one, and every bar the plot has room to label (the labels were
+	// slanted under all twelve). A bar the axis leaves unlabelled is named by
+	// its tooltip, as on the other month charts: "Jan", or "Jan 2027" when
+	// the months cross a year.
+	const months = chartData.map((item) => item.property);
+	const monthLabel = monthLabelFormatter(months);
 
 	return (
 		<ChartContainer className="aspect-auto h-80 w-full" config={noiConfig}>
-			<BarChart data={chartData}>
+			<BarChart
+				data={chartData}
+				margin={{ top: 5, right: monthAxisRightMargin(), bottom: 5, left: 5 }}
+			>
 				<CartesianGrid vertical={false} />
-				<XAxis
-					dataKey="property"
-					tickLine={false}
-					axisLine={false}
-					interval={0}
-					angle={-30}
-					textAnchor="end"
-					height={80}
-					tickMargin={8}
-				/>
+				<MonthXAxis dataKey="property" months={months} band />
 				<YAxis
 					tickLine={false}
 					axisLine={false}
@@ -77,7 +83,7 @@ export function NetOperatingIncomeChart({
 					cursor={false}
 					content={
 						<ChartTooltipContent
-							hideLabel
+							labelFormatter={(value) => monthLabel(String(value))}
 							formatter={moneyTooltipFormatter(noiConfig)}
 						/>
 					}

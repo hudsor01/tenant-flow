@@ -346,10 +346,10 @@ mutate "$REPLAY" '		!hasKey(overview, "lease_profitability")' '		false' \
                  'the lease profitability diagnosis is removed'
 mutate "$REPLAY" '		asJsonObject(overview) !== null &&' '' \
                  'a missing overview call is called the old body'
-mutate "$REPLAY" '		if (seriesRow?.["occupancy_rate"] !== helperRow["occupancy_rate"]) continue;' '		continue;' \
+mutate "$REPLAY" $'for (const at of expected.series["position_a_months"]?.keys() ?? []) {' $'for (const at of [].keys()) {' \
                  'the helper is never compared with the series'
-mutate "$REPLAY" '		if (seriesRow?.["occupancy_rate"] !== helperRow["occupancy_rate"]) continue;' '' \
-                 'the helper is compared with the series on a month whose leases change'
+mutate "$REPLAY" $'\t\tconst monthsAgo = at + 1;\n\t\tconst helperRate = Array.isArray(printedHelper)' $'\t\tconst monthsAgo = at + 1;\n\t\tif (monthsAgo > 1) continue;\n\t\tconst helperRate = Array.isArray(printedHelper)' \
+                 'the helper is compared with the series on one past month only'
 mutate "$REPLAY" '		if (helperRate === undefined || helperRate !== seriesRate) {' '		if (helperRate !== seriesRate) {' \
                  'two missing rates pass as equal'
 mutate "$REPLAY" '		if (helperRate === undefined || helperRate !== seriesRate) {' '		if (helperRate === undefined) {' \
@@ -374,8 +374,14 @@ mutate "$REPLAY" 'const day = lastDay < today ? lastDay : today;' 'const day = l
 mutate "$REPLAY" 'const lastDay = shiftYmd(monthStartYmd(today, at - 4), -1) ?? "";' \
                  'const lastDay = monthStartYmd(today, at - 5);' \
                  'each 6-month point is expected on its month'"'"'s first day'
-mutate "$REPLAY" 'return utcYmd(year, month - 1 + months, Math.min(day, lastDay));' 'return utcYmd(year, month - 1 + months, day);' \
-                 'a month shorter than the day rolls over'
+mutate "$REPLAY" $'\t\tshiftYmd(monthStartYmd(today, 1 - monthsAgo), -1) ?? "",\n\t];' $'\t\tmonthStartYmd(today, 1 - monthsAgo),\n\t];' \
+                 $'the occupancy series\' month is expected to end on the next month\'s 1st'
+mutate "$REPLAY" $'\t\tmonthStartYmd(today, -monthsAgo),\n\t\tshiftYmd' $'\t\tmonthStartYmd(today, 1 - monthsAgo),\n\t\tshiftYmd' \
+                 'the occupancy series labels each month a month late'
+mutate "$REPLAY" $'monthsAgo === 0 ? 50 : ownerAOccupancy(today, lastDay, lastDay);' $'monthsAgo === 0 ? 50 : ownerAOccupancy(today, from, lastDay);' \
+                 'the occupancy model counts a past month by overlap, not on its last day'
+mutate "$REPLAY" $'occupancy_rate: ownerAOccupancy(today, lastDay, lastDay),' $'occupancy_rate: ownerAOccupancy(today, today, today),' \
+                 $'the helper months are expected on today, not on each month\'s last day'
 mutate "$REPLAY" 'const l12RanOnM0 = (shiftYmd(today, -2) ?? "") <= monthStartYmd(today, 0);' 'const l12RanOnM0 = (shiftYmd(today, -2) ?? "") < monthStartYmd(today, 0);' \
                  'R3'"'"'s spend goes to L1 on the day L12 starts'
 mutate "$REPLAY" 'if (!hasKey(parent, key)) {' 'if (false) {' \
@@ -876,6 +882,139 @@ mutate "$REPLAY" 'return Array.isArray(value) ? value : [];' 'return [];' \
 mutate "$REPLAY" 'return String(object === null ? entry : object["ref"]);' 'return String(entry);' \
                  'the late-rent verdict reads no ref from a claimed row'
 
+mutate "$REPLAY" $'if (rateText === "") {' $'if (false) {' \
+                 $'empty collection-rate output is not reported as a broken fixture'
+mutate "$REPLAY" $'if (rateParsed === null) {' $'if (false) {' \
+                 $'unparseable collection-rate output is compared anyway'
+mutate "$REPLAY" $'if (typeof rate === "number" && (rate > 100 || rate < 0)) {' $'if (false) {' \
+                 $'a collection rate outside 0 to 100 is not named'
+mutate "$REPLAY" $'\t\t\tcollected > scheduled\n\t\t) {' $'\t\t\tfalse\n\t\t) {' \
+                 $'a collection rate collecting more than was due is not named'
+mutate "$REPLAY" $'if (asJsonObject(rateParsed[call])?.["collected"] === received) {' $'if (false) {' \
+                 $'the collection rate\'s received-date numerator is not named'
+mutate "$REPLAY" $'row?.["collected"] === Math.max(totals.received, 0)' $'false' \
+                 $'a collection rate counting an overpaid line in full is not named'
+mutate "$REPLAY" $'if (row !== null && totals !== null && row[key] !== totals[key]) {' $'if (false) {' \
+                 $'collection-rate lease counts that are not the roll\'s are not named'
+mutate "$REPLAY" $'if (rateParsed[key] !== "42501") {' $'if (false) {' \
+                 $'a collection rate answered to another owner or no user is not named'
+mutate "$REPLAY" $'if (defects.length > 0) {' $'if (false) {' \
+                 $'the collection rate\'s named defects pass'
+mutate "$REPLAY" $'\t\t\trateOfRoll(totals),\n' $'\t\t\t{},\n' \
+                 $'a collection rate is not compared with the roll it reads'
+mutate "$REPLAY" $'Object.entries(EXPECTED_COLLECTION_ROLLS)' $'Object.entries({})' \
+                 $'no roll total of the collection-rate fixture is compared'
+mutate "$REPLAY" $'Object.entries(EXPECTED_COLLECTION_RATE)' $'Object.entries({})' \
+                 $'no collection-rate call is compared'
+mutate "$REPLAY" $'if (rateMismatches.length > 0) {' $'if (false) {' \
+                 $'a collection-rate mismatch passes'
+mutate "$REPLAY" $'return Math.max(0, Math.min(paid, amount));' $'return paid;' \
+                 $'the expected roll counts an overpaid line in full'
+mutate "$REPLAY" $'const collected = Math.min(totals.collected ?? 0, scheduled);' $'const collected = totals.collected ?? 0;' \
+                 $'the expected collection rate leaves collected uncapped by what was due'
+mutate "$REPLAY" $'const scheduled = Math.max(totals.charged ?? 0, 0);' $'const scheduled = totals.charged ?? 0;' \
+                 $'the expected collection rate keeps a negative due'
+mutate "$REPLAY" $'rate: scheduled > 0 ? Math.round((collected * 1000) / scheduled) / 10 : 0,' $'rate: scheduled > 0 ? Math.round((collected * 100) / scheduled) : 0,' \
+                 $'the expected collection rate rounds to a whole percent'
+mutate "$REPLAY" $'if (trendsText === "") {' $'if (false) {' \
+                 $'empty revenue-trends output is not reported as a broken fixture'
+mutate "$REPLAY" $'if (trendsParsed === null) {' $'if (false) {' \
+                 $'unparseable revenue-trends output is compared anyway'
+mutate "$REPLAY" $'if (typeof today !== "string" || shiftYmd(today, 0) === null) {\n\t\treturn {\n\t\t\tok: false,\n\t\t\tmessage: `the revenue-trends' $'if (false) {\n\t\treturn {\n\t\t\tok: false,\n\t\t\tmessage: `the revenue-trends' \
+                 $'a revenue-trends fixture that printed no day is compared anyway'
+mutate "$REPLAY" $'if (!Array.isArray(trendRows) || trendRows.length !== 12) {' $'if (!Array.isArray(trendRows)) {' \
+                 $'a revenue-trends series of the wrong length is not reported'
+mutate "$REPLAY" $'monthBefore - (expected[1]?.revenue ?? 0) >= earlyLease.rent' $'false' \
+                 $'a lease counted in the month before it starts is not named'
+mutate "$REPLAY" $'if (trendsParsed["guard_refuses_another_owner"] !== true) {' $'if (false) {' \
+                 $'the revenue-trends guard result is ignored'
+mutate "$REPLAY" $'{ ...row },\n\t\t\ttrendMismatches,' $'{},\n\t\t\ttrendMismatches,' \
+                 $'no revenue-trends row is compared'
+mutate "$REPLAY" $'if (JSON.stringify(printedMonths) !== JSON.stringify(sixMonths)) {' $'if (false) {' \
+                 $'the Dashboard\'s months are not checked against the trends\' newest six'
+mutate "$REPLAY" $'if (trend?.["revenue"] !== object?.["value"]) {' $'if (false) {' \
+                 $'the trends are not compared with the Dashboard\'s 6-month series'
+mutate "$REPLAY" $'if (trendMismatches.length > 0) {' $'if (false) {' \
+                 $'a revenue-trends mismatch passes'
+mutate "$REPLAY" $'const asOf = lastDay < today ? lastDay : today;' $'const asOf = lastDay;' \
+                 $'the revenue model counts this month on its last day, not today'
+mutate "$REPLAY" $'REVENUE_TRENDS_SEED.countedUnits.has(lease.unit) &&' $'' \
+                 $'the revenue model counts a soft-deleted unit\'s lease'
+mutate "$REPLAY" $'RUNNING_STATUSES.has(lease.status) &&\n\t\t\t\t\trevenueTrendsDay(today, lease.start) <= asOf &&' $'revenueTrendsDay(today, lease.start) <= asOf &&' \
+                 $'the revenue model counts a draft lease'
+mutate "$REPLAY" $'revenueTrendsDay(today, lease.start) <= asOf &&' $'' \
+                 $'the revenue model counts a lease before it starts'
+mutate "$REPLAY" $'(lease.end === null || revenueTrendsDay(today, lease.end) >= asOf),' $'true,' \
+                 $'the revenue model counts a lease after it ends'
+mutate "$REPLAY" $'(receipt) => revenueTrendsDay(today, receipt.on).slice(0, 7) === month,' $'() => true,' \
+                 $'the revenue model lands every receipt on every month'
+mutate "$REPLAY" $'? utcYmd(year, month + months, 0)' $'? utcYmd(year, month - 1 + months, 28)' \
+                 $'the revenue model reads a seed\'s last day as the 28th'
+mutate "$REPLAY" $'const month = monthStartYmd(today, -monthsAgo).slice(0, 7);' $'const month = monthStartYmd(today, 1 - monthsAgo).slice(0, 7);' \
+                 $'the revenue model labels each month a month late'
+mutate "$REPLAY" $'const lastDay = shiftYmd(monthStartYmd(today, 1 - monthsAgo), -1) ?? "";' $'const lastDay = monthStartYmd(today, -monthsAgo);' \
+                 $'the revenue model measures each month on its first day'
+mutate "$REPLAY" $'if (occupancyText === "") {' $'if (false) {' \
+                 $'empty occupancy-trends output is not reported as a broken fixture'
+mutate "$REPLAY" $'if (occupancyParsed === null) {' $'if (false) {' \
+                 $'unparseable occupancy-trends output is compared anyway'
+mutate "$REPLAY" $'\t\ttypeof occupancyToday !== "string" ||\n\t\tshiftYmd(occupancyToday, 0) === null\n' $'\t\ttypeof occupancyToday !== "string"\n' \
+                 $'an occupancy-trends fixture that printed no calendar day is compared anyway'
+mutate "$REPLAY" $'if (!Array.isArray(occupancyRows) || occupancyRows.length !== 12) {' $'if (!Array.isArray(occupancyRows)) {' \
+                 $'an occupancy-trends series of the wrong length is not reported'
+mutate "$REPLAY" $'\t\tunitsMonthBefore > (expected[1]?.occupied_units ?? 0) &&\n' $'\t\tfalse &&\n' \
+                 $'a unit counted in the month before its lease starts is not named'
+mutate "$REPLAY" $'\t\tunitsOldest === expected[11]?.occupied_units\n' $'\t\ttrue\n' \
+                 $'a soft-deleted unit\'s lease in every month is named the month before'
+mutate "$REPLAY" $'if (occupancyParsed["guard_refuses_another_owner"] !== true) {' $'if (false) {' \
+                 $'the occupancy-trends guard result is ignored'
+mutate "$REPLAY" $'{ ...row },\n\t\t\toccupancyMismatches,' $'{},\n\t\t\toccupancyMismatches,' \
+                 $'no occupancy-trends row is compared'
+mutate "$REPLAY" $'if (!Array.isArray(positions) || positions.length !== 11) {' $'if (!Array.isArray(positions)) {' \
+                 $'a helper series of the wrong length is not reported'
+mutate "$REPLAY" $'\t\t\t\tposition?.["months_ago"] !== monthsAgo ||\n' $'' \
+                 $'a helper month is compared under another month\'s label'
+mutate "$REPLAY" $'\t\t\t\thelperRate === undefined ||\n\t\t\t\thelperRate !== trendRate\n' $'\t\t\t\thelperRate !== trendRate\n' \
+                 $'a helper month and a trends month that both lack a rate pass as equal'
+mutate "$REPLAY" $'\t\t\t\thelperRate !== trendRate\n' $'\t\t\t\tfalse\n' \
+                 $'a helper month that disagrees with the trends passes'
+mutate "$REPLAY" $'if (tile !== thisMonth) {' $'if (false) {' \
+                 $'the Dashboard tile is not compared with this month'
+mutate "$REPLAY" $'if (!Array.isArray(days) || days.length !== 30) {' $'if (!Array.isArray(days)) {' \
+                 $'a Dashboard daily series of the wrong length is not reported'
+mutate "$REPLAY" $'if (typeof date !== "string" || shiftYmd(date, 0) === null) {' $'if (typeof date !== "string") {' \
+                 $'a Dashboard day that is no calendar day is compared anyway'
+mutate "$REPLAY" $'if (!isMonthEnd || date >= monthStartYmd(today, 0)) continue;' $'if (!isMonthEnd) continue;' \
+                 $'this month\'s last day is compared with the stored occupancy'
+mutate "$REPLAY" $'if (!isMonthEnd || date >= monthStartYmd(today, 0)) continue;' $'if (date >= monthStartYmd(today, 0)) continue;' \
+                 $'every Dashboard day is compared, not only a month\'s last day'
+mutate "$REPLAY" $'if (trend?.["occupancy_rate"] !== object?.["value"]) {' $'if (false) {' \
+                 $'the trends are not compared with the Dashboard\'s daily occupancy'
+mutate "$REPLAY" $'\t\t\tmonthEndsShown += 1;\n' $'' \
+                 $'the month-end days compared are not counted'
+mutate "$REPLAY" $'if (occupancyMismatches.length > 0) {' $'if (false) {' \
+                 $'an occupancy-trends mismatch passes'
+mutate "$REPLAY" $'\t\t\t\t\tOCCUPANCY_TRENDS_SEED.countedUnits.has(lease.unit) &&\n' $'' \
+                 $'the occupancy-trends model counts a soft-deleted unit\'s lease'
+mutate "$REPLAY" $'RUNNING_STATUSES.has(lease.status) &&\n\t\t\t\t\trevenueTrendsDay(today, lease.start) <= day &&' $'revenueTrendsDay(today, lease.start) <= day &&' \
+                 $'the occupancy-trends model counts a draft lease'
+mutate "$REPLAY" $'\t\t\t\t\trevenueTrendsDay(today, lease.start) <= day &&\n' $'' \
+                 $'the occupancy-trends model counts a lease before it starts'
+mutate "$REPLAY" $'(lease.end === null || revenueTrendsDay(today, lease.end) >= day),' $'true,' \
+                 $'the occupancy-trends model counts a lease after it ends'
+mutate "$REPLAY" $'? OCCUPANCY_TRENDS_SEED.storedOccupied.size' $'? occupancyTrendsOccupied(today, today)' \
+                 $'the occupancy-trends model reads this month from the leases, not the stored occupancy'
+mutate "$REPLAY" $'month: monthStartYmd(today, -monthsAgo).slice(0, 7),\n\t\t\toccupancy_rate: occupancyTrendsRate(occupied),' $'month: monthStartYmd(today, 1 - monthsAgo).slice(0, 7),\n\t\t\toccupancy_rate: occupancyTrendsRate(occupied),' \
+                 $'the occupancy-trends model labels each month a month late'
+mutate "$REPLAY" $'\treturn shiftYmd(monthStartYmd(today, 1 - monthsAgo), -1) ?? "";\n}' $'\treturn monthStartYmd(today, -monthsAgo);\n}' \
+                 $'the occupancy-trends model counts each month on its first day'
+mutate "$REPLAY" $'collected: rentRollTrackedCollected(rows),' $'' \
+                 $'the rent roll expectation drops the totals\' Collected'
+mutate "$REPLAY" $': tracked.reduce((sum, row) => sum + Number(row.collected), 0);' $': 0;' \
+                 $'the rent roll expectation sums no row\'s Collected'
+mutate "$REPLAY" $'\t\t...localDayExecute(true),\n\t\tservice_role: false,\n' $'\t\t...localDayExecute(true),\n' \
+                 $'the local-day expectation lets service_role execute get_collection_rate'
+
 section "platform-config assertions"
 mutate "$PLATFORM" 'if (missing.length === 0 && unexpected.length === 0) {' 'if (true) {' \
                    'required-check drift always passes'
@@ -1022,6 +1161,12 @@ mutate "$REPLAY_CLI" 'finish(assertRentRoll(readFileSync(0, "utf8")));' \
 mutate "$REPLAY_CLI" 'finish(assertRentLateAlerts(readFileSync(0, "utf8")));' \
                      'finish({ ok: true, message: "rent-late-alerts" });' \
                      'the replay CLI ignores the rent-late-alerts input'
+mutate "$REPLAY_CLI" $'finish(assertCollectionRate(readFileSync(0, "utf8")));' $'finish({ ok: true, message: "collection-rate" });' \
+                     $'the replay CLI ignores the collection-rate input'
+mutate "$REPLAY_CLI" $'finish(assertRevenueTrends(readFileSync(0, "utf8")));' $'finish({ ok: true, message: "revenue-trends" });' \
+                     $'the replay CLI ignores the revenue-trends input'
+mutate "$REPLAY_CLI" $'finish(assertOccupancyTrends(readFileSync(0, "utf8")));' $'finish({ ok: true, message: "occupancy-trends" });' \
+                     $'the replay CLI ignores the occupancy-trends input'
 
 if [ "$LIST" = 1 ]; then
   if [ "$ran" -eq 0 ]; then echo "shard $SHARD/$SHARDS holds none of the $row rows"; exit 1; fi

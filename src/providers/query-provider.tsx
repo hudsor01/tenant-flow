@@ -344,7 +344,15 @@ const QUERY_CACHE_KEY = "tenantflow-query-cache";
 // v20: the owner notification settings gained categories.rentLate (Phase
 // 66.5, the Late Rent switch). A v19 entry has none, so the switch would
 // fall back to its default until the refetch landed.
-const QUERY_CACHE_BUSTER = "tenantflow-cache-v20";
+// v21: the collection rate gained trackedLeases and untrackedLeases and now
+// holds the Rent Roll's figures (fix list P0-2), the analytics overview's
+// headline figures became the year-to-date scheduled margin and the
+// financial page's metrics the year-to-date scheduled rent and net (P1-1),
+// and the analytics revenue months moved to calendar months (P0-3). A v20
+// entry would paint the tile's start-tracking state (no counts), an
+// annualized margin and net, and the month-early series until the refetch
+// landed.
+const QUERY_CACHE_BUSTER = "tenantflow-cache-v21";
 const QUERY_CACHE_MAX_AGE = 1000 * 60 * 60 * 24; // 24 hours
 
 declare global {

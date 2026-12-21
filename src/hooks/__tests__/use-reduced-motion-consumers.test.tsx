@@ -204,7 +204,13 @@ describe("useReducedMotion consumers commit the reduced branch first", () => {
 
 	it("CollectionRateKpi: the first commit prints the rate, not a ticker at 0", () => {
 		useCollectionRateMock.mockReturnValue({
-			data: { scheduled: 2000, collected: 1900, rate: 95 },
+			data: {
+				scheduled: 2000,
+				collected: 1900,
+				rate: 95,
+				trackedLeases: 4,
+				untrackedLeases: 0,
+			},
 			isPending: false,
 			isError: false,
 		});

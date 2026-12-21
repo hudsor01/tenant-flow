@@ -1,11 +1,13 @@
 import { DollarSign } from "lucide-react";
 import { useState } from "react";
-import { Area, AreaChart, CartesianGrid, XAxis, YAxis } from "recharts";
+import { Area, AreaChart, CartesianGrid, YAxis } from "recharts";
 import {
 	chartLineKey,
 	isAllZero,
+	MonthXAxis,
 	moneyAxisTick,
 	moneyTooltipFormatter,
+	monthAxisRightMargin,
 	SECOND_SERIES_DASH,
 	THIRD_SERIES_DASH,
 } from "#components/shared/chart-series";
@@ -30,6 +32,7 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "#components/ui/select";
+import { monthLabelFormatter } from "#lib/formatters/date";
 import type { MonthlyFinancialMetric } from "#types/analytics";
 
 /**
@@ -37,6 +40,13 @@ import type { MonthlyFinancialMetric } from "#types/analytics";
  * scheduled rent, not money received, so its net is scheduled too. The three
  * areas' strokes are solid, dashed and dotted, and the legend and tooltip
  * keys draw each as it is drawn, so they differ by more than hue (WCAG 1.4.1).
+ * The areas are monotone, as the Dashboard's is: the natural spline overshot
+ * the months it joins (fix list P2-1). The month axis is the Dashboard's
+ * (MonthXAxis): "Jul", and where the months cross a year, the year once
+ * under the first label in the later year (P2-2), and as many months as the
+ * plot has room for, every month of a range of six or fewer at 390px and up
+ * (P2-3). The tooltip names the month in full ("Nov 2026") when the range
+ * crosses a year.
  */
 const revenueExpenseConfig = {
 	revenue: {
@@ -77,6 +87,8 @@ export function RevenueExpenseChart({ data }: RevenueExpenseChartProps) {
 			timeRange === "3m" ? 3 : timeRange === "6m" ? 6 : chartData.length;
 		return chartData.slice(-months);
 	})();
+	const shownMonths = filteredData.map((item) => item.month);
+	const monthLabel = monthLabelFormatter(shownMonths);
 
 	// A month with no rent and no expenses comes back as zeros: all zero is
 	// no data, not a flat line on a $0-$4 axis.
@@ -117,7 +129,10 @@ export function RevenueExpenseChart({ data }: RevenueExpenseChartProps) {
 				className="aspect-auto h-80 w-full"
 				config={revenueExpenseConfig}
 			>
-				<AreaChart data={filteredData}>
+				<AreaChart
+					data={filteredData}
+					margin={{ top: 5, right: monthAxisRightMargin(), bottom: 5, left: 5 }}
+				>
 					<defs>
 						<linearGradient id="fillRevenue" x1="0" y1="0" x2="0" y2="1">
 							<stop
@@ -157,13 +172,7 @@ export function RevenueExpenseChart({ data }: RevenueExpenseChartProps) {
 						</linearGradient>
 					</defs>
 					<CartesianGrid vertical={false} />
-					<XAxis
-						dataKey="month"
-						tickLine={false}
-						axisLine={false}
-						tickMargin={8}
-						minTickGap={32}
-					/>
+					<MonthXAxis dataKey="month" months={shownMonths} />
 					<YAxis
 						tickLine={false}
 						axisLine={false}
@@ -173,14 +182,14 @@ export function RevenueExpenseChart({ data }: RevenueExpenseChartProps) {
 						cursor={false}
 						content={
 							<ChartTooltipContent
-								labelFormatter={(value) => value}
+								labelFormatter={(value) => monthLabel(String(value))}
 								formatter={moneyTooltipFormatter(revenueExpenseConfig)}
 								indicator="dot"
 							/>
 						}
 					/>
 					<Area
-						type="natural"
+						type="monotone"
 						dataKey="revenue"
 						fill="url(#fillRevenue)"
 						stroke="var(--color-revenue)"
@@ -188,7 +197,7 @@ export function RevenueExpenseChart({ data }: RevenueExpenseChartProps) {
 						stackId="a"
 					/>
 					<Area
-						type="natural"
+						type="monotone"
 						dataKey="expenses"
 						fill="url(#fillExpenses)"
 						stroke="var(--color-expenses)"
@@ -197,7 +206,7 @@ export function RevenueExpenseChart({ data }: RevenueExpenseChartProps) {
 						stackId="b"
 					/>
 					<Area
-						type="natural"
+						type="monotone"
 						dataKey="netIncome"
 						fill="url(#fillNetIncome)"
 						stroke="var(--color-netIncome)"

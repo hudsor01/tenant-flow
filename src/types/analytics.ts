@@ -173,9 +173,16 @@ export interface FinancialMetricSummary {
 	 * to `totalRevenue` and never re-bases profit or NOI.
 	 */
 	totalCollected: number;
-	/** Scheduled rent less expenses: not income on a received basis. */
+	/**
+	 * Scheduled rent less expenses, year to date (fix list P1-1): the
+	 * scheduled rent of get_revenue_trends_optimized's months of this year
+	 * less this year's expenses. Not income on a received basis.
+	 */
 	netIncome: number;
-	/** netIncome over totalRevenue, in percent: a margin on scheduled rent. */
+	/**
+	 * netIncome over the year-to-date scheduled rent it is taken from, in
+	 * percent: a margin on scheduled rent.
+	 */
 	profitMargin?: number | null;
 }
 

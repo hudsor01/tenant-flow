@@ -119,12 +119,9 @@ export default function AnalyticsPage() {
 	const occupiedUnits = dashboardStats?.stats?.units?.occupied ?? 0;
 	const monthlyRevenue = dashboardStats?.stats?.revenue?.monthly ?? 0;
 	const openMaintenance = dashboardStats?.stats?.maintenance?.open ?? 0;
-	// Scheduled rent less expenses over scheduled rent: get_financial_overview's
-	// revenue is the active leases' rent times twelve, not income.
-	const scheduledMargin =
-		financialMetrics?.netIncome && financialMetrics?.totalRevenue
-			? (financialMetrics.netIncome / financialMetrics.totalRevenue) * 100
-			: 0;
+	// This year's scheduled rent less this year's expenses, over that rent: the
+	// financial page's Scheduled Margin (fix list P1-1), not income.
+	const scheduledMargin = financialMetrics?.profitMargin ?? 0;
 
 	return (
 		<div className="p-6 lg:p-8 bg-background min-h-full">

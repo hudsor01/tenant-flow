@@ -157,35 +157,49 @@ export const analyticsQueries = {
 		}),
 
 	/**
-	 * The analytics overview's headline figures: it reads only
-	 * `financial.metrics`' scheduled rent and net (get_financial_overview). It
-	 * also fetched get_maintenance_analytics and the occupancy series for a
-	 * maintenance and a lease slice read by no screen; both went in 66.2-39,
-	 * and the financial slice's empty charts, lease profitability and unread
-	 * figures in fix round 3.
+	 * The analytics overview's headline figure: it reads only
+	 * `financial.metrics`' scheduled margin, the financial page's Scheduled
+	 * Margin (fix list P1-1): this year's scheduled rent, from the revenue
+	 * trend's months, less this year's expenses (get_financial_overview), over
+	 * that rent. It also fetched get_maintenance_analytics and the occupancy
+	 * series for a maintenance and a lease slice read by no screen; both went
+	 * in 66.2-39, and the financial slice's empty charts, lease profitability
+	 * and unread figures in fix round 3.
 	 */
 	overviewPageData: (today: string) =>
 		queryOptions({
 			queryKey: [...analyticsQueries.overview(), today] as const,
 			queryFn: async (): Promise<{
 				financial: {
-					metrics: Pick<FinancialMetricSummary, "totalRevenue" | "netIncome">;
+					metrics: Pick<FinancialMetricSummary, "profitMargin">;
 				};
 			}> => {
 				const supabase = createClient();
 				const user = await getCachedUser();
 				if (!user) throw new Error("Not authenticated");
-				const { data, error } = await supabase.rpc("get_financial_overview", {
-					p_user_id: user.id,
-					p_today: today,
-				});
-				if (error) handlePostgrestError(error, "analytics");
-				// The never-throw mapper derives `metrics` from
-				// get_financial_overview's `overview` (TYPE-02 sibling); the
-				// overview shows the scheduled rent and net alone (the dedicated
-				// financial page carries the rest).
-				const { totalRevenue, netIncome } = mapFinancialOverview(data).metrics;
-				return { financial: { metrics: { totalRevenue, netIncome } } };
+				const [overviewResult, revenueResult] = await Promise.all([
+					supabase.rpc("get_financial_overview", {
+						p_user_id: user.id,
+						p_today: today,
+					}),
+					supabase.rpc("get_revenue_trends_optimized", {
+						p_user_id: user.id,
+						p_months: 12,
+						p_today: today,
+					}),
+				]);
+				if (overviewResult.error)
+					handlePostgrestError(overviewResult.error, "analytics");
+				if (revenueResult.error)
+					handlePostgrestError(revenueResult.error, "analytics");
+				// The never-throw mapper derives `metrics` as the financial page
+				// does (TYPE-02 sibling), so the two pages state one margin.
+				const { profitMargin } = mapFinancialOverview(overviewResult.data, {
+					revenueRows: jsonArrayOrEmpty<Record<string, unknown>>(
+						revenueResult.data,
+					),
+				}).metrics;
+				return { financial: { metrics: { profitMargin: profitMargin ?? 0 } } };
 			},
 			staleTime: 2 * 60 * 1000,
 			gcTime: 10 * 60 * 1000,
