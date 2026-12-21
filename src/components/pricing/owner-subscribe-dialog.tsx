@@ -12,6 +12,7 @@ import {
 	DialogTitle,
 } from "#components/ui/dialog";
 import { adTrackingAllowed } from "#lib/analytics/ad-consent";
+import { readAttribution } from "#lib/analytics/attribution";
 import {
 	registrationReportKey,
 	trackRegistration,
@@ -65,6 +66,10 @@ export function OwnerSubscribeDialog({
 				// report the sign-up to meta-capi without a session token. None
 				// where ad measurement is off.
 				const reportKey = await registrationReportKey();
+				// The tagged links that brought this browser here, first and last
+				// (P0-4); null when none did. The record_signup_attribution
+				// trigger copies it to public.signup_attribution.
+				const attribution = readAttribution();
 				const { data, error } = await supabase.auth.signUp({
 					email,
 					password,
@@ -78,6 +83,7 @@ export function OwnerSubscribeDialog({
 							// only when it did, whoever asks it to.
 							ad_measurement: adTrackingAllowed(),
 							...(reportKey ? { meta_report_key_hash: reportKey.hash } : {}),
+							...(attribution ? { attribution } : {}),
 						},
 						// AUTH-11: /auth/confirm does not exist — the real callback route
 						// is /auth/callback (handles both the PKCE `code` and token_hash

@@ -40,6 +40,8 @@ vi.mock("sonner", () => ({
 
 import { OwnerSubscribeDialog } from "#components/pricing/owner-subscribe-dialog";
 
+const ATTRIBUTION_STORAGE_KEY = "tf-attribution";
+
 const USER = "3f2504e0-4f89-41d3-9a0c-0305e82c3301";
 const CREATED_AT = "2026-12-20T18:00:00.000Z";
 const HEX_64 = /^[0-9a-f]{64}$/;
@@ -294,4 +296,87 @@ describe("OwnerSubscribeDialog reports a new account to Meta", () => {
 		await waitFor(() => expect(toastError).toHaveBeenCalledTimes(1));
 		expect(trackRegistration).not.toHaveBeenCalled();
 	});
+});
+
+describe("OwnerSubscribeDialog saves the campaign attribution with the account", () => {
+	beforeEach(() => {
+		signUp.mockReset();
+		signInWithPassword.mockReset();
+		trackRegistration.mockReset();
+		toastError.mockReset();
+		window.localStorage.clear();
+	});
+
+	const at = (daysAgo: number) =>
+		new Date(Date.now() - daysAgo * 24 * 60 * 60 * 1000).toISOString();
+
+	it("sends the first and the last touch in the sign-up's metadata", async () => {
+		const first = {
+			utm_source: "facebook",
+			utm_medium: "paid_social",
+			utm_campaign: "Launch",
+			utm_term: "Landlords 25-54",
+			utm_content: "Video A",
+			fbclid: "IwAR0abc",
+			landing_path: "/pricing",
+			referrer_host: "l.facebook.com",
+			at: at(12),
+		};
+		const last = {
+			utm_source: "newsletter",
+			utm_medium: "email",
+			landing_path: "/blog/a-post",
+			at: at(1),
+		};
+		window.localStorage.setItem(
+			ATTRIBUTION_STORAGE_KEY,
+			JSON.stringify({ first, last }),
+		);
+		confirmationOn();
+		const onComplete = await signUpThroughTheDialog();
+		await waitFor(() => expect(onComplete).toHaveBeenCalledTimes(1));
+		const metadata = savedMetadata();
+		expect(metadata.attribution).toEqual({ first, last });
+		// The fields the account already saved are untouched.
+		expect(metadata).toMatchObject({
+			first_name: "Jamie",
+			last_name: "Rivera",
+			planIntent: "Growth",
+			ad_measurement: true,
+			meta_report_key_hash: expect.stringMatching(HEX_64),
+		});
+	});
+
+	it.each([
+		["has no record", () => undefined],
+		[
+			"holds only an expired record",
+			() => {
+				const old = {
+					utm_source: "facebook",
+					landing_path: "/pricing",
+					at: at(91),
+				};
+				window.localStorage.setItem(
+					ATTRIBUTION_STORAGE_KEY,
+					JSON.stringify({ first: old, last: old }),
+				);
+			},
+		],
+		[
+			"holds a record that is not JSON",
+			() => window.localStorage.setItem(ATTRIBUTION_STORAGE_KEY, "{"),
+		],
+	])(
+		"sends no attribution key when this browser %s",
+		async (_name, arrange) => {
+			arrange();
+			confirmationOn();
+			const onComplete = await signUpThroughTheDialog();
+			await waitFor(() => expect(onComplete).toHaveBeenCalledTimes(1));
+			expect(savedMetadata()).not.toHaveProperty("attribution");
+			expect(savedMetadata()).toHaveProperty("planIntent", "Growth");
+			expect(toastError).not.toHaveBeenCalled();
+		},
+	);
 });

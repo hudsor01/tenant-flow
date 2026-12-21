@@ -135,9 +135,9 @@ describe("the account-deletion copy is what the job does", () => {
 			"20260710220901_reconcile_request_account_deletion.sql",
 		);
 		expect(nightly.file).toBe("20260306180000_gdpr_anonymize_cascade.sql");
-		// 66.4 M2 stops the departing owner's recurring expenses; matched by
+		// P0-4 deletes the departing owner's sign-up campaign record; matched by
 		// suffix because the file is renamed to its production version on apply.
-		expect(anonymize.file).toMatch(/^\d{14}_expense_recurrences\.sql$/);
+		expect(anonymize.file).toMatch(/^\d{14}_signup_attribution\.sql$/);
 	});
 
 	it("the request only stamps the date, so it never refuses for a lease or a payment", () => {
@@ -194,6 +194,22 @@ describe("the account-deletion copy is what the job does", () => {
 		);
 		expect(ACCOUNT_DELETION_COPY.confirmBody).toContain(
 			"your properties are marked inactive, and your notifications and rental applications are deleted.",
+		);
+	});
+
+	// P0-4: the campaign record a sign-up saved goes with the account. The
+	// sign-in account's own copy (auth.users metadata) stays, like the
+	// sign-in itself, and the privacy policy says both.
+	it("deletes the sign-up campaign record", () => {
+		expect(anonymize.body).toMatch(
+			/delete from public\.signup_attribution where user_id = p_user_id;/,
+		);
+		const privacy = readFileSync(
+			join(ROOT, "src/app/privacy/page.tsx"),
+			"utf8",
+		).replace(/\s+/g, " ");
+		expect(privacy).toContain(
+			"The campaign record saved with your account at sign-up (Section 8) is kept while your account exists, and account deletion deletes it. Your sign-in account, which is kept, still holds the copy it received at sign-up",
 		);
 	});
 

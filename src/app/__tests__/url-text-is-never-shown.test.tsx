@@ -333,7 +333,7 @@ const REVIEWED: Record<string, { reads: number; reason: string }> = {
 	"src/components/analytics/utm-capture.tsx": {
 		reads: 1,
 		reason:
-			"utm_source/medium/campaign kept in sessionStorage for funnel events; never rendered",
+			"utm_* tags and fbclid kept in localStorage (#lib/analytics/attribution) for funnel events and the sign-up's attribution; never rendered",
 	},
 	"src/components/contact/contact-form.tsx": {
 		reads: 1,

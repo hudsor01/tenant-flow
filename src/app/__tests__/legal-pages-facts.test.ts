@@ -6,7 +6,7 @@
  */
 
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { parseSync } from "rolldown/utils";
 import { describe, expect, it } from "vitest";
 import { PRICING_PLANS } from "#config/pricing";
@@ -241,10 +241,13 @@ describe("Privacy Policy", () => {
 		);
 	});
 
-	it("says what leaves this browser's storage: the choice an account records when it is created (P0-1)", () => {
+	it("says what leaves this browser's storage: the choice an account records when it is created (P0-1), and the campaign record (P0-4)", () => {
 		expect(SIGN_UP_DIALOG).toContain("ad_measurement: adTrackingAllowed(),");
+		expect(SIGN_UP_DIALOG).toContain(
+			"...(attribution ? { attribution } : {}),",
+		);
 		expect(PRIVACY).toContain(
-			"It stays on your device, except that an account created from our pricing page records whether this browser allowed the sharing with Meta at that moment (Section 4.2).",
+			"It stays on your device, except that an account created from our pricing page records whether this browser allowed the sharing with Meta at that moment (Section 4.2), and the campaign record described next.",
 		);
 	});
 
@@ -289,9 +292,70 @@ describe("Privacy Policy", () => {
 			"update public.analytics_events set user_id = null",
 		);
 		expect(PRIVACY).toContain("storage until you close the tab");
-		expect(PRIVACY).toContain("the campaign tags of the link that brought you");
+		// The tags come from the 90-day campaign record, not from this visit's
+		// URL: a direct return visit still sends the last tagged link's three.
+		const tracker = flat(readFileSync("src/lib/analytics/track.ts", "utf8"));
+		expect(tracker).toContain("const last = readAttribution()?.last;");
+		expect(tracker).toContain(
+			'const EVENT_UTM_KEYS = ["utm_source", "utm_medium", "utm_campaign"] as const;',
+		);
+		expect(tracker).toContain("props: { ...event.props, ...campaignTags() },");
+		expect(PRIVACY).toContain(
+			"three campaign tags (utm_source, utm_medium and utm_campaign) of the most recent tagged link that brought you in the last 90 days (see Campaign Record below)",
+		);
+		expect(PRIVACY).toContain(
+			"While the record is kept, the recorded actions described above carry three tags of the most recent link (utm_source, utm_medium and utm_campaign), on later visits too, even ones that did not come from a tagged link.",
+		);
+		// The record is not kept in the browser alone, nor used for sign-ups alone.
+		expect(PRIVACY).not.toContain("The record stays in your browser unless");
+		expect(PRIVACY).not.toContain("We use it only to see which");
 		expect(PRIVACY).toContain("are deleted after 180 days");
 		expect(PRIVACY).toContain("unlinked from your account when it is deleted");
+	});
+
+	it("discloses the campaign record: what, where, how long, and its deletion (P0-4)", () => {
+		const capture = flat(
+			readFileSync("src/lib/analytics/attribution.ts", "utf8"),
+		);
+		// The page's 90 days, five tags, click id and token-page exclusion are
+		// the capture's own.
+		expect(capture).toContain("const ATTRIBUTION_MAX_AGE_DAYS = 90;");
+		for (const tag of [
+			"utm_source",
+			"utm_medium",
+			"utm_campaign",
+			"utm_term",
+			"utm_content",
+		]) {
+			expect(capture).toContain(`"${tag}",`);
+		}
+		expect(capture).toContain('get("fbclid")');
+		expect(capture).toContain("/^\\/(?:sign|apply)(?:\\/|$)/");
+		expect(PRIVACY).toContain(
+			"your browser keeps a record of it in its local storage for 90 days: the link&apos;s campaign tags (utm_source, utm_medium, utm_campaign, utm_term and utm_content), the click ID Meta adds to links from Facebook and Instagram (fbclid), the page you landed on, the site that linked to you, and the date and time.",
+		);
+		expect(PRIVACY).toContain(
+			"It keeps the first such link and the most recent one, and records nothing on lease signing and rental application links.",
+		);
+		expect(PRIVACY).toContain(
+			"The rest of the record stays in your browser unless you create an account from our pricing page: the sign-up then saves the full record with your new account.",
+		);
+		// The row goes with the account; the sign-in account's copy does not.
+		const migration = flat(
+			// Found by suffix: the file takes production's timestamp on apply.
+			readFileSync(
+				`supabase/migrations/${readdirSync("supabase/migrations").find((file) => /^\d{14}_signup_attribution\.sql$/.test(file))}`,
+				"utf8",
+			),
+		);
+		expect(migration).toContain(
+			"delete from public.signup_attribution where user_id = p_user_id;",
+		);
+		expect(PRIVACY).toContain(
+			"Account deletion deletes the record saved with your account (Section 6); the copy your sign-in account received at sign-up stays with the sign-in account, which is kept.",
+		);
+		// The tags no longer live in session storage; only the visit id does.
+		expect(PRIVACY).not.toContain("with those tags, in session storage");
 	});
 
 	it("states the retention windows the sweeps use (PV5)", () => {

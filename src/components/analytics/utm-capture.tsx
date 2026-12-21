@@ -1,29 +1,25 @@
 "use client";
 
 import { useEffect } from "react";
-import { UTM_KEYS, UTM_STORAGE_KEY } from "#lib/analytics/track";
+import { captureAttribution } from "#lib/analytics/attribution";
 
 /**
- * Saves the campaign tags (`utm_source`, `utm_medium`, `utm_campaign`) of the
- * link a visit arrived by, for `track()` to attach to its events (2026-11-24
- * SEO audit T3). First touch wins for the tab: later internal links carry no
- * tags and must not erase them. The values are never shown on the page.
+ * Records the campaign touch of the link a visit arrived by (its `utm_*`
+ * tags and Meta's `fbclid`) in this browser's attribution record, for
+ * `track()` to attach to its events (2026-11-24 SEO audit T3) and for the
+ * sign-up to save with a new account (pre-campaign fix list P0-4). The rules
+ * (first and last touch, 90 days, no token pages) are in
+ * `#lib/analytics/attribution`. Runs once per page load: later internal
+ * links carry no tags. The values are never shown on the page.
  */
 export function UtmCapture() {
 	useEffect(() => {
-		try {
-			if (window.sessionStorage.getItem(UTM_STORAGE_KEY)) return;
-			const query = new URLSearchParams(window.location.search);
-			const tags: Record<string, string> = {};
-			for (const key of UTM_KEYS) {
-				const value = query.get(key);
-				if (value) tags[key] = value;
-			}
-			if (Object.keys(tags).length > 0)
-				window.sessionStorage.setItem(UTM_STORAGE_KEY, JSON.stringify(tags));
-		} catch {
-			// Storage blocked: the visit simply has no campaign tags.
-		}
+		captureAttribution({
+			search: window.location.search,
+			pathname: window.location.pathname,
+			hostname: window.location.hostname,
+			referrer: document.referrer,
+		});
 	}, []);
 	return null;
 }
