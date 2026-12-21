@@ -445,6 +445,12 @@ import_map = "./functions/deno.json"
 # dialog saves in the account's user metadata), and nothing under Global
 # Privacy Control. Rate limited per IP, and to one send per account per clock
 # hour (at most two per account), both fail-closed.
+# A second mode (meta-capi/signed-in.ts) reports an account created with
+# Google sign-in, which never passes the dialog: a body that names no account,
+# with a Bearer session token. That mode takes its account from the token
+# alone, acts only in the account's first hour, never for an account the
+# dialog made a report key for, and only when the reporting browser states
+# that it allows ad measurement; the same two limits apply.
 [functions.meta-capi]
 verify_jwt = false
 import_map = "./functions/deno.json"

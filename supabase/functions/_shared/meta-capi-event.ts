@@ -20,6 +20,13 @@
  * event id, an email address or anything else in it is ignored: the event id
  * is derived here from the account, and the email comes from the account the
  * admin API returns.
+ *
+ * TWO REPORTS. The sign-up dialog's (`readRegistrationReport`,
+ * `decideRegistration`) names the account it has just created. A signed-in
+ * browser's (`readSignedInReport`, `decideSignedInRegistration`) names none:
+ * it is for an account created with Google sign-in, which the dialog never
+ * saw, and its account is the one the session token verifies. Both build the
+ * same event (`buildRegistrationEvent`), under the same event id.
  */
 
 /** The Graph API version the event is posted to. Bump it when Meta retires it. */
@@ -55,10 +62,41 @@ export function isRecentAccount(
 	createdAt: string | null | undefined,
 	nowMs: number,
 ): boolean {
+	return createdWithin(createdAt, nowMs, REGISTRATION_MAX_AGE_MS);
+}
+
+/** Whether `createdAt` (ISO 8601) is a readable time at most `maxAgeMs` from `nowMs`, either side. */
+function createdWithin(
+	createdAt: string | null | undefined,
+	nowMs: number,
+	maxAgeMs: number,
+): boolean {
 	if (typeof createdAt !== "string") return false;
 	const created = Date.parse(createdAt);
 	if (Number.isNaN(created)) return false;
-	return Math.abs(nowMs - created) <= REGISTRATION_MAX_AGE_MS;
+	return Math.abs(nowMs - created) <= maxAgeMs;
+}
+
+/**
+ * How long after its creation an account's own signed-in browser may still
+ * report its sign-up, and claim its campaign record: an account created with
+ * Google sign-in is reported from its first signed-in page load, minutes
+ * after the redirect back from Google. An hour covers a slow first visit; an
+ * account older than that is not a new one. The database holds the same hour
+ * for the record (`claim_signup_attribution`).
+ */
+const FIRST_SIGN_IN_MAX_AGE_MS = 60 * 60 * 1000;
+
+/**
+ * Whether an account created at `createdAt` (ISO 8601) is in its first hour
+ * at `nowMs`. Either side of now counts, as in `isRecentAccount`; a missing
+ * or unreadable time is not.
+ */
+export function isFirstHourAccount(
+	createdAt: string | null | undefined,
+	nowMs: number,
+): boolean {
+	return createdWithin(createdAt, nowMs, FIRST_SIGN_IN_MAX_AGE_MS);
 }
 
 /** `bytes` as lowercase hex. */
@@ -314,6 +352,120 @@ export async function decideRegistration(
 	if (!account.email) return { send: false, reason: "no_email" };
 	if (!facts.userAgent) return { send: false, reason: "no_user_agent" };
 	return { send: true, email: account.email, userAgent: facts.userAgent };
+}
+
+/**
+ * The report a signed-in browser makes for its own new account: the second
+ * mode of `meta-capi`, for an account created with Google sign-in, which the
+ * sign-up dialog never saw. It names no account. The account is the one the
+ * request's session token verifies, and nothing else.
+ */
+export interface SignedInReport {
+	/**
+	 * Whether the reporting browser allows ad measurement now: no Global
+	 * Privacy Control, no "no" under Your Privacy Choices (the pixel's own
+	 * test, `adTrackingAllowed`). An account made through Google kept no such
+	 * choice at sign-up, so the browser states it with the report.
+	 */
+	adMeasurement: boolean;
+	fbp: string | null;
+	fbc: string | null;
+}
+
+/**
+ * A signed-in browser's report, or null when the body is not one: it must
+ * state `ad_measurement` as a Boolean and must NOT name an account. A body
+ * with a `user_id` is the sign-up dialog's report (`readRegistrationReport`),
+ * whatever else it holds, so nothing changes for it. A page address in the
+ * body is ignored: the function sends the sign-in page's (`signInPageAddress`).
+ */
+export function readSignedInReport(body: unknown): SignedInReport | null {
+	if (!isRecord(body) || "user_id" in body) return null;
+	if (typeof body.ad_measurement !== "boolean") return null;
+	return {
+		adMeasurement: body.ad_measurement,
+		fbp: metaCookie(body.fbp),
+		fbc: metaCookie(body.fbc),
+	};
+}
+
+/**
+ * The page a signed-in report is sent for: the sign-in page on the app's own
+ * origin, where an account made with Google sign-in was created. Never the
+ * page the browser is on, which is the owner's dashboard.
+ */
+export function signInPageAddress(appUrl: string): string {
+	return `${new URL(appUrl).origin}/login`;
+}
+
+interface SignedInFacts {
+	/** What the browser stated (`SignedInReport.adMeasurement`). */
+	adMeasurement: boolean;
+	/** The account the session token verifies; null when it verifies none. */
+	account: {
+		id: string;
+		email: string | null;
+		createdAt: string | null;
+		/** `meta_report_key_hash` in the account's user metadata, as it is. */
+		reportKeyHash: unknown;
+		/** `ad_measurement` in the account's user metadata, as it is. */
+		signUpAdMeasurement: unknown;
+	} | null;
+	userAgent: string | null;
+	nowMs: number;
+}
+
+type SignedInDecision =
+	| { send: true; userId: string; email: string; userAgent: string }
+	| {
+			send: false;
+			reason:
+				| "no_session"
+				| "reported_at_sign_up"
+				| "measurement_off"
+				| "too_old"
+				| "no_email"
+				| "no_user_agent";
+	  };
+
+/**
+ * Whether to send Meta the sign-up of the account a session token verifies,
+ * and that account's id and email and the browser's user agent when it does.
+ *
+ * The identity is the token's and nothing else: a token that verifies no
+ * user sends nothing. The account must be in its first hour
+ * (`isFirstHourAccount`). It must not be one the sign-up dialog made a report
+ * key for (`meta_report_key_hash`): that sign-up was the dialog's to report,
+ * under the other mode's rules, and this mode must not add a copy. And ad
+ * measurement must be allowed twice over: by the browser reporting now, and
+ * not refused by the browser that created the account (the `ad_measurement`
+ * flag the sign-up dialog saves; an account made with Google has none). User
+ * metadata is the user's own to edit, so the two metadata checks bind honest
+ * browsers only; what an edit could gain is a copy of the editor's own
+ * sign-up, which the per-account limit in `meta-capi` bounds.
+ */
+export function decideSignedInRegistration(
+	facts: SignedInFacts,
+): SignedInDecision {
+	const { account } = facts;
+	if (account === null) return { send: false, reason: "no_session" };
+	if (account.reportKeyHash !== undefined && account.reportKeyHash !== null) {
+		return { send: false, reason: "reported_at_sign_up" };
+	}
+	if (!facts.adMeasurement || account.signUpAdMeasurement === false) {
+		return { send: false, reason: "measurement_off" };
+	}
+	if (!isFirstHourAccount(account.createdAt, facts.nowMs)) {
+		return { send: false, reason: "too_old" };
+	}
+	if (!account.email) return { send: false, reason: "no_email" };
+	if (!facts.userAgent) return { send: false, reason: "no_user_agent" };
+	return {
+		send: true,
+		userId: account.id,
+		email: account.email,
+		userAgent: facts.userAgent,
+	};
 }
 
 interface MetaServerEvent {

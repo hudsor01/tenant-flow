@@ -14,6 +14,11 @@
  *   The report carries the key the dialog made for the account
  *   (`registrationReportKey`), so the function can tell it came from the
  *   browser that created the account.
+ * - nothing in the app, where the pixel never runs. An account created with
+ *   Google sign-in never passes the sign-up dialog, so its sign-up is
+ *   reported by our server alone (`reportSignedInRegistration`): the owner
+ *   shell asks `meta-capi` for it on the account's first page load, with the
+ *   account's own session token and no browser event.
  * Nothing at all under Global Privacy Control, after the visitor turns it off
  * (`#lib/analytics/ad-consent`), or while NEXT_PUBLIC_META_PIXEL_ID is unset.
  * Turning it off also drops the events still waiting in `fbq.queue`, so a
@@ -98,6 +103,7 @@ import {
 	matchesAnyRoutePrefix,
 } from "#lib/routes/private-routes";
 import {
+	isFirstHourAccount,
 	isRecentAccount,
 	newRegistrationReportKey,
 	REGISTRATION_CUSTOM_DATA,
@@ -369,6 +375,21 @@ function claimRegistrationReport(userId: string): boolean {
 }
 
 /**
+ * Gives `userId`'s claim back after a report that `meta-capi` did not answer,
+ * so the account's next page load asks again. Another account's claim is left
+ * alone.
+ */
+function releaseRegistrationReport(userId: string): void {
+	try {
+		if (window.localStorage.getItem(REGISTRATION_REPORTED_KEY) === userId) {
+			window.localStorage.removeItem(REGISTRATION_REPORTED_KEY);
+		}
+	} catch {
+		// Storage is unreadable: there is no claim to give back.
+	}
+}
+
+/**
  * A report key for the sign-up the dialog is about to make. The dialog saves
  * the key's hash with the new account and hands the key itself to
  * `trackRegistration`. The key is kept nowhere, and neither it nor its hash
@@ -441,4 +462,73 @@ async function reportRegistration(account: NewAccount): Promise<void> {
 export function trackRegistration(account: NewAccount): void {
 	if (typeof window === "undefined") return;
 	reportRegistration(account).catch(() => undefined);
+}
+
+interface SignedInAccount {
+	userId: string;
+	/** The account's `created_at`, as Supabase Auth returned it. */
+	createdAt: string | undefined;
+	/**
+	 * Whether the sign-up dialog saved a report key with the account
+	 * (`meta_report_key_hash` in its user metadata): the dialog reported that
+	 * sign-up, and `meta-capi` would refuse this report.
+	 */
+	reportedAtSignUp: boolean;
+	/** The session's access token, asked for only when a report will be sent. */
+	accessToken: () => Promise<string | null>;
+}
+
+/**
+ * Asks `meta-capi` to report the sign-up of an account created with Google
+ * sign-in, from that account's first signed-in page load (the owner shell's
+ * `SignupAttributionClaim`). SERVER ONLY: the pixel never runs in the app
+ * (`META_PIXEL_EXCLUDED_PREFIXES`), so no browser event is sent and `fbq` is
+ * not touched. The function derives the same event id the dialog's report
+ * carries, and takes the account from the session token, never the body.
+ *
+ * Nothing is asked for while ad measurement is off (Global Privacy Control
+ * or Your Privacy Choices, the pixel's own test), for an account past its
+ * first hour, for one the dialog reported, or twice in this browser (the
+ * dialog's own once-per-account key). The page address is not sent: the
+ * function uses the sign-in page's. Rejects when the request fails; the
+ * caller logs it.
+ *
+ * The once-per-account key is taken only once there is a session token to
+ * send, and given back when the function did not answer (the request failed,
+ * or the reply is not a 2xx: a deployment older than this mode answers 400),
+ * so the account's next page load inside the hour asks again.
+ */
+export async function reportSignedInRegistration(
+	account: SignedInAccount,
+): Promise<void> {
+	const pixelId = metaPixelId();
+	const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+	const publishableKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+	if (!pixelId || !supabaseUrl || !publishableKey) return;
+	if (account.reportedAtSignUp) return;
+	if (!adTrackingAllowed()) return;
+	if (!isFirstHourAccount(account.createdAt, Date.now())) return;
+	const accessToken = await account.accessToken();
+	if (!accessToken) return;
+	if (!claimRegistrationReport(account.userId)) return;
+	let answered = false;
+	try {
+		const response = await fetch(`${supabaseUrl}/functions/v1/meta-capi`, {
+			method: "POST",
+			keepalive: true,
+			headers: {
+				"Content-Type": "application/json",
+				apikey: publishableKey,
+				Authorization: `Bearer ${accessToken}`,
+			},
+			body: JSON.stringify({
+				ad_measurement: true,
+				fbp: cookieValue("_fbp"),
+				fbc: cookieValue("_fbc"),
+			}),
+		});
+		answered = response.ok;
+	} finally {
+		if (!answered) releaseRegistrationReport(account.userId);
+	}
 }

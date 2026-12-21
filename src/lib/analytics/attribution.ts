@@ -5,9 +5,12 @@
  * is one touch. localStorage keeps two of them for 90 days: the FIRST, which
  * a later tagged visit never replaces while it is unexpired, and the LAST,
  * which each tagged visit replaces. `track()` attaches the last touch's
- * campaign tags to its funnel events, and the pricing page's sign-up saves
- * both touches with the new account (`public.signup_attribution`, written by
- * the `record_signup_attribution` trigger on `auth.users`).
+ * campaign tags to its funnel events, and both touches are saved with a new
+ * account (`public.signup_attribution`): by the pricing page's sign-up, which
+ * sends them as sign-up metadata (the `record_signup_attribution` trigger on
+ * `auth.users` writes the row), and, for an account created with Google
+ * sign-in, by the owner shell on that account's first page load
+ * (`SignupAttributionClaim`, through the `claim_signup_attribution` RPC).
  *
  * A touch holds the tags, the click id, the landing page's path (never its
  * query), the host of the site that linked here when it is another site, and
@@ -19,16 +22,13 @@
  * browser: the last touch's `utm_source`, `utm_medium` and `utm_campaign`
  * ride on every `track()` event for as long as the touch is unexpired (a
  * direct return visit weeks later included), and the full record goes with
- * a sign-up. The privacy page says both. Storage that is blocked, full
+ * a sign-up, by either route. The privacy page says both. Storage that is blocked, full
  * or tampered with reads as "no attribution"; nothing here throws. No `#env`,
  * zod or supabase-js: every marketing page loads this file.
  *
  * The ad URL parameters this expects (Meta Ads Manager, "URL parameters"):
  * utm_source=facebook&utm_medium=paid_social&utm_campaign={{campaign.name}}&utm_term={{adset.name}}&utm_content={{ad.name}}
  * Meta appends `fbclid` itself.
- *
- * Not covered: an account created with Google sign-in. OAuth carries no
- * sign-up metadata, so those accounts get no attribution row (follow-up).
  */
 
 /** The localStorage key of the record. */

@@ -45,6 +45,14 @@ const META_CAPI_EVENT = readFileSync(
 	"utf8",
 );
 const META_CAPI = readFileSync("supabase/functions/meta-capi/index.ts", "utf8");
+const META_CAPI_SIGNED_IN = readFileSync(
+	"supabase/functions/meta-capi/signed-in.ts",
+	"utf8",
+);
+const SIGN_UP_CLAIM = readFileSync(
+	"src/components/analytics/signup-attribution-claim.tsx",
+	"utf8",
+);
 const FOOTER = readFileSync("src/components/layout/footer.tsx", "utf8");
 const SIGN_UP_DIALOG = readFileSync(
 	"src/components/pricing/owner-subscribe-dialog.tsx",
@@ -246,8 +254,64 @@ describe("Privacy Policy", () => {
 		expect(SIGN_UP_DIALOG).toContain(
 			"...(attribution ? { attribution } : {}),",
 		);
+		// An account made with Google sign-in saved no choice, so its first
+		// page load in the app states this browser's, and only as a "yes".
+		expect(SIGN_UP_CLAIM).toContain("await reportSignedInRegistration({");
+		expect(flat(META_PIXEL)).toContain(
+			"if (!adTrackingAllowed()) return; if (!isFirstHourAccount(account.createdAt, Date.now())) return; const accessToken = await account.accessToken(); if (!accessToken) return; if (!claimRegistrationReport(account.userId)) return;",
+		);
+		expect(flat(META_PIXEL)).toContain(
+			'body: JSON.stringify({ ad_measurement: true, fbp: cookieValue("_fbp"), fbc: cookieValue("_fbc"), }),',
+		);
+		// The account's id is kept for both: the report's key and the claim's.
+		expect(META_PIXEL).toContain(
+			'const REGISTRATION_REPORTED_KEY = "tf-meta-registration";',
+		);
+		expect(SIGN_UP_CLAIM).toContain(
+			'const RECORD_CLAIMED_KEY = "tf-attribution-claimed";',
+		);
 		expect(PRIVACY).toContain(
-			"It stays on your device, except that an account created from our pricing page records whether this browser allowed the sharing with Meta at that moment (Section 4.2), and the campaign record described next.",
+			"once you create an account, that account&apos;s ID, so its sign-up is reported to Meta, and its campaign record saved, only once.",
+		);
+		expect(PRIVACY).toContain(
+			"It stays on your device, except that an account created from our pricing page records whether this browser allowed the sharing with Meta at that moment, an account created with Google has its sign-up reported only when this browser tells our server that it allows that sharing (Section 4.2), and the campaign record described next.",
+		);
+		// The dialog is the only sign-up "from our pricing page", so nothing
+		// says a record or a report comes from there alone.
+		expect(PRIVACY).not.toContain(
+			"once you create an account from our pricing page, that account",
+		);
+		expect(PRIVACY).not.toContain(
+			"unless you create an account from our pricing page",
+		);
+	});
+
+	it("says a Google sign-up is reported to Meta by the server alone, in its first hour, when the browser allows it (P0-4)", () => {
+		// No browser event: the pixel does not run in the app, and the
+		// signed-in report never touches fbq.
+		expect(META_PIXEL_EXCLUDED_PREFIXES).toContain("/dashboard");
+		const signedIn = META_PIXEL.slice(
+			META_PIXEL.indexOf("export async function reportSignedInRegistration("),
+		);
+		expect(signedIn).toContain("/functions/v1/meta-capi");
+		expect(signedIn).not.toContain("fbq");
+		// The hour is the function's and the browser's, from one constant.
+		expect(flat(META_CAPI_EVENT)).toContain(
+			"const FIRST_SIGN_IN_MAX_AGE_MS = 60 * 60 * 1000;",
+		);
+		expect(flat(META_CAPI_EVENT)).toContain(
+			"if (!facts.adMeasurement || account.signUpAdMeasurement === false) {",
+		);
+		expect(META_CAPI_SIGNED_IN).toContain(
+			"const decision = decideSignedInRegistration({",
+		);
+		// The same hashed email and account id, IP address, browser type and
+		// cookies as the dialog's report: one builder for both.
+		expect(META_CAPI_SIGNED_IN).toContain(
+			"const event = await buildRegistrationEvent({",
+		);
+		expect(PRIVACY).toContain(
+			"When you create an account by signing in with Google, your browser reports nothing: our server alone reports the new account to Meta, the first time you open the app during the first hour after you create it, and only if the browser you open it in allows this sharing then.",
 		);
 	});
 
@@ -337,8 +401,25 @@ describe("Privacy Policy", () => {
 		expect(PRIVACY).toContain(
 			"It keeps the first such link and the most recent one, and records nothing on lease signing and rental application links.",
 		);
+		// Saved by the sign-up's own metadata, or by the claim an account made
+		// with Google makes from its first page load in the app, within the
+		// hour the database allows.
+		expect(SIGN_UP_CLAIM).toContain(
+			"if (record && takeRecordClaim(user.id)) {",
+		);
+		expect(SIGN_UP_CLAIM).toContain("/rest/v1/rpc/claim_signup_attribution");
+		expect(
+			flat(
+				readFileSync(
+					`supabase/migrations/${readdirSync("supabase/migrations").find((file) => /^\d{14}_claim_signup_attribution\.sql$/.test(file))}`,
+					"utf8",
+				),
+			),
+		).toContain(
+			"if v_created_at is null or v_created_at < now() - interval '1 hour' then return false; end if;",
+		);
 		expect(PRIVACY).toContain(
-			"The rest of the record stays in your browser unless you create an account from our pricing page: the sign-up then saves the full record with your new account.",
+			"The rest of the record stays in your browser unless you create an account: the full record is then saved with your new account, by the sign-up itself on our pricing page, or, when you create the account by signing in with Google, the first time you open the app during the first hour after you create it.",
 		);
 		// The row goes with the account; the sign-in account's copy does not.
 		const migration = flat(
@@ -352,7 +433,7 @@ describe("Privacy Policy", () => {
 			"delete from public.signup_attribution where user_id = p_user_id;",
 		);
 		expect(PRIVACY).toContain(
-			"Account deletion deletes the record saved with your account (Section 6); the copy your sign-in account received at sign-up stays with the sign-in account, which is kept.",
+			"Account deletion deletes the record saved with your account (Section 6); the copy your sign-in account received at a sign-up from our pricing page stays with the sign-in account, which is kept.",
 		);
 		// The tags no longer live in session storage; only the visit id does.
 		expect(PRIVACY).not.toContain("with those tags, in session storage");

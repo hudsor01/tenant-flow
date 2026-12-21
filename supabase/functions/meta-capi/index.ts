@@ -47,8 +47,19 @@
 // answers the same 204 as every other outcome without sending. The access
 // token goes in the POST body, never the URL.
 //
+// A SECOND MODE, FOR GOOGLE SIGN-UPS (./signed-in.ts). An account created
+// with Google sign-in never passes the sign-up dialog, so its own signed-in
+// browser reports it from its first page load in the app: a body with an
+// ad_measurement Boolean and no user_id (readSignedInReport). That mode
+// takes its account from the Bearer session token alone, never the body, and
+// is read after the same preflight, method check, per-IP limit, environment
+// check and Global Privacy Control check as this one. A body with a user_id
+// never reaches it, so the dialog's report is handled exactly as before.
+//
 // OPTIONS -> the CORS preflight (_shared/cors.ts); any method but POST -> 405
 // POST { user_id, report_key?, event_source_url, fbp?, fbc? }
+// (or POST { ad_measurement, fbp?, fbc? } with a Bearer session token: the
+// second mode, which answers 204 for every such report; see ./signed-in.ts)
 // -> 204 under GPC, and for every well-formed report past the per-IP limit
 //    and the account lookup: sent, refused (the identity rule, the account's
 //    choice, the account limit) or failed at Meta (logged). The status never
@@ -70,11 +81,13 @@ import {
 	metaReplySummary,
 	readRegistrationReport,
 	readReportKeyHash,
+	readSignedInReport,
 } from "../_shared/meta-capi-event.ts";
 import { getClientIp, rateLimit } from "../_shared/rate-limit.ts";
 import { normalizeForwardedIp } from "../_shared/rate-limit-decision.ts";
 import { createAdminClient } from "../_shared/supabase-client.ts";
 import { timingSafeEqualStr } from "../_shared/timing-safe.ts";
+import { reportSignedInRegistration } from "./signed-in.ts";
 
 /** A report is a few hundred bytes; anything bigger is not one. */
 const MAX_BODY_BYTES = 2048;
@@ -131,6 +144,22 @@ Deno.serve(async (req: Request) => {
 				body = null;
 			}
 		}
+		// The second mode (./signed-in.ts): a signed-in browser reporting its
+		// own new account, made with Google sign-in. Its body names no account,
+		// so a body with a user_id never comes this way and everything below is
+		// as it was for the sign-up dialog's report.
+		const signedIn = readSignedInReport(body);
+		if (signedIn) {
+			return await reportSignedInRegistration(req, signedIn, {
+				supabaseUrl: env.SUPABASE_URL,
+				serviceRoleKey: env.SUPABASE_SERVICE_ROLE_KEY,
+				appUrl: env.NEXT_PUBLIC_APP_URL,
+				pixelId: env.META_PIXEL_ID,
+				accessToken: env.META_CAPI_ACCESS_TOKEN,
+				testEventCode: env.META_TEST_EVENT_CODE ?? null,
+			});
+		}
+
 		const report = readRegistrationReport(body, env.NEXT_PUBLIC_APP_URL);
 		if (!report) {
 			return new Response(JSON.stringify({ error: "Invalid event" }), {

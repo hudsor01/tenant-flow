@@ -254,13 +254,17 @@ export default function PrivacyPage() {
 							browser and our server each report the new account to Meta. Your
 							new account records whether the browser you created it in allowed
 							this sharing at that moment, and our server reports the sign-up
-							only if it did. Our server&apos;s report also carries your email
-							address and account ID, each hashed: turned into a fixed code that
-							does not show them, but that Meta can compare with the codes of
-							the email addresses it already holds, to match the sign-up to a
-							Meta account. It also carries your IP address, your browser type
-							and Meta&apos;s cookies. Meta uses this information under its own
-							terms and privacy policy.
+							only if it did. When you create an account by signing in with
+							Google, your browser reports nothing: our server alone reports the
+							new account to Meta, the first time you open the app during the
+							first hour after you create it, and only if the browser you open
+							it in allows this sharing then. Our server&apos;s report also
+							carries your email address and account ID, each hashed: turned
+							into a fixed code that does not show them, but that Meta can
+							compare with the codes of the email addresses it already holds, to
+							match the sign-up to a Meta account. It also carries your IP
+							address, your browser type and Meta&apos;s cookies. Meta uses this
+							information under its own terms and privacy policy.
 						</p>
 						<p>
 							Global Privacy Control and Your Privacy Choices turn this off
@@ -368,10 +372,10 @@ export default function PrivacyPage() {
 							</li>
 							<li>
 								<strong>Sign-up Campaign Record:</strong> The campaign record
-								saved with your account at sign-up (Section 8) is kept while
-								your account exists, and account deletion deletes it. Your
-								sign-in account, which is kept, still holds the copy it received
-								at sign-up
+								saved with your new account (Section 8) is kept while your
+								account exists, and account deletion deletes it. If you signed
+								up from our pricing page, your sign-in account, which is kept,
+								still holds the copy it received at sign-up
 							</li>
 							<li>
 								<strong>Security Logs:</strong> Moved out of the app after 30
@@ -512,11 +516,13 @@ export default function PrivacyPage() {
 							browser&apos;s own storage: your display preferences, unsent form
 							drafts, which prompts you have dismissed, a copy of your recently
 							viewed data so pages load faster, your choice under Your Privacy
-							Choices, and, once you create an account from our pricing page,
-							that account&apos;s ID, so its sign-up is reported to Meta only
-							once. It stays on your device, except that an account created from
-							our pricing page records whether this browser allowed the sharing
-							with Meta at that moment (Section 4.2), and the campaign record
+							Choices, and, once you create an account, that account&apos;s ID,
+							so its sign-up is reported to Meta, and its campaign record saved,
+							only once. It stays on your device, except that an account created
+							from our pricing page records whether this browser allowed the
+							sharing with Meta at that moment, an account created with Google
+							has its sign-up reported only when this browser tells our server
+							that it allows that sharing (Section 4.2), and the campaign record
 							described next.
 						</p>
 						<p>
@@ -533,15 +539,17 @@ export default function PrivacyPage() {
 							recent link (utm_source, utm_medium and utm_campaign), on later
 							visits too, even ones that did not come from a tagged link. The
 							rest of the record stays in your browser unless you create an
-							account from our pricing page: the sign-up then saves the full
-							record with your new account. We use it to see which campaigns
-							bring visits, recorded actions and sign-ups. Your Privacy Choices
-							and Global Privacy Control turn off the sharing with Meta, and do
-							not change this record. Account deletion deletes the record saved
-							with your account (Section 6); the copy your sign-in account
-							received at sign-up stays with the sign-in account, which is kept.
-							Clearing this site&apos;s data in your browser removes the
-							browser&apos;s copy.
+							account: the full record is then saved with your new account, by
+							the sign-up itself on our pricing page, or, when you create the
+							account by signing in with Google, the first time you open the app
+							during the first hour after you create it. We use it to see which
+							campaigns bring visits, recorded actions and sign-ups. Your
+							Privacy Choices and Global Privacy Control turn off the sharing
+							with Meta, and do not change this record. Account deletion deletes
+							the record saved with your account (Section 6); the copy your
+							sign-in account received at a sign-up from our pricing page stays
+							with the sign-in account, which is kept. Clearing this site&apos;s
+							data in your browser removes the browser&apos;s copy.
 						</p>
 						<p>
 							<strong>Your Privacy Choices:</strong> To opt out of the sharing

@@ -22,6 +22,7 @@ import type { ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
 import OwnerLoading from "#app/(owner)/loading";
 import { AfterCacheRestore } from "#components/after-cache-restore";
+import { SignupAttributionClaim } from "#components/analytics/signup-attribution-claim";
 import { SidebarProvider, useSidebar } from "#components/ui/sidebar";
 import { useSupabaseUser } from "#hooks/api/use-auth";
 import { useSignOutMutation } from "#hooks/api/use-auth-mutations";
@@ -336,6 +337,7 @@ function AppShellFrame({
 			{dockVisible && <QuickActionsDock hasProperties={!noPropertiesYet} />}
 
 			{!onFormRoute && <FeedbackWidget />}
+			<SignupAttributionClaim />
 
 			<AppShellSearch
 				open={commandOpen}
