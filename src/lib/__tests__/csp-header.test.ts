@@ -122,18 +122,22 @@ function readVercelCsp(): string {
 	throw new Error("No Content-Security-Policy header found in vercel.json");
 }
 
-describe("CISEC-02 CSP hardening", () => {
-	beforeEach(() => {
-		vi.clearAllMocks();
-		// Default happy path: authenticated active owner, real NextResponse.
-		mockUpdateSession.mockImplementation(async (_request, requestHeaders) => ({
-			user: makeUser(),
-			supabaseResponse: NextResponse.next(
-				requestHeaders ? { request: { headers: requestHeaders } } : undefined,
-			),
-		}));
-	});
+// File scope, not the first describe's: every test that calls proxy() needs
+// this implementation, and a `-t` run that skips the first describe would
+// otherwise leave updateSession returning undefined. clearAllMocks keeps
+// each test's toHaveBeenCalledOnce counts its own.
+beforeEach(() => {
+	vi.clearAllMocks();
+	// Default happy path: authenticated active owner, real NextResponse.
+	mockUpdateSession.mockImplementation(async (_request, requestHeaders) => ({
+		user: makeUser(),
+		supabaseResponse: NextResponse.next(
+			requestHeaders ? { request: { headers: requestHeaders } } : undefined,
+		),
+	}));
+});
 
+describe("CISEC-02 CSP hardening", () => {
 	it("(a) vercel.json static script-src RETAINS 'unsafe-inline' (public routes are un-nonced)", () => {
 		// Public/static routes are intentionally NOT nonced — a nonce forces
 		// dynamic rendering, and CISEC-02 keeps marketing static. Next emits
@@ -243,21 +247,57 @@ function directive(csp: string, name: string): string {
 	);
 }
 
+/** A serialized CSP as directive name -> the directive as written. */
+function directiveMap(csp: string): Map<string, string> {
+	const directives = new Map<string, string>();
+	for (const part of csp.split(";")) {
+		const text = part.trim();
+		if (text) directives.set(text.split(/\s+/)[0] ?? "", text);
+	}
+	return directives;
+}
+
+/** Every "directive source" pair in a CSP whose source is a Meta host, sorted. */
+function metaHostPairs(csp: string): string[] {
+	return [...directiveMap(csp)]
+		.flatMap(([name, text]) =>
+			text
+				.split(/\s+/)
+				.slice(1)
+				.filter((source) => /facebook|fbcdn|meta/i.test(source))
+				.map((source) => `${name} ${source}`),
+		)
+		.sort();
+}
+
+/** The directives the two CSPs set differently on purpose (proxy.ts above buildNonceCsp). */
+const SPLIT_DIRECTIVES = new Set([
+	"script-src",
+	"img-src",
+	"connect-src",
+	"object-src",
+]);
+
 /**
  * SEC-02 regression guard. Both CSP definitions (the proxy's per-request
  * nonce CSP on private routes AND the static vercel.json CSP) must allow
  * `https://*.supabase.co` on img-src, media-src, and frame-src so
  * private-route storage media (maintenance photos/videos, inspection
  * photos, document image + PDF <iframe> previews, avatars) renders instead
- * of being CSP-blocked. The two definitions must stay in sync, and NO bare
- * `https:` scheme-source may be introduced (that would relax the policy to
- * any origin). frame-ancestors stays 'none' (clickjacking protection).
+ * of being CSP-blocked. NO bare `https:` scheme-source may be introduced
+ * (that would relax the policy to any origin), and frame-ancestors stays
+ * 'none' (clickjacking protection).
+ *
+ * The two definitions are NOT in sync, on purpose: the static CSP's img-src
+ * also allows `https://www.facebook.com`, the Meta pixel's beacon on the
+ * public pages, and the nonce CSP does not (pre-campaign fix list P0-1;
+ * the Meta block below compares the two directive by directive).
  */
 describe("SEC-02 storage-media CSP allowances", () => {
 	const SUPA = "https://*.supabase.co";
 
 	it.each([
-		["img-src", `img-src 'self' data: blob: ${SUPA}`],
+		["img-src", `img-src 'self' data: blob: ${SUPA} https://www.facebook.com`],
 		["media-src", `media-src 'self' data: blob: ${SUPA}`],
 		["frame-src", `frame-src 'self' blob: ${SUPA}`],
 	])(
@@ -281,7 +321,7 @@ describe("SEC-02 storage-media CSP allowances", () => {
 		["media-src", `media-src 'self' data: blob: ${SUPA}`],
 		["frame-src", `frame-src 'self' blob: ${SUPA}`],
 	])(
-		"proxy nonce CSP %s allows the Supabase storage host (in sync with vercel.json)",
+		"proxy nonce CSP %s allows the Supabase storage host",
 		async (name, expected) => {
 			const response = await proxy(buildRequest("/dashboard"));
 			const responseCsp = response.headers.get("content-security-policy") ?? "";
@@ -297,4 +337,86 @@ describe("SEC-02 storage-media CSP allowances", () => {
 		);
 		expect(responseCsp).not.toMatch(/(?:^|[\s;])https:(?![/])/);
 	});
+});
+
+/**
+ * Pre-campaign fix list P0-1: the Meta pixel runs on the public pages, which
+ * get the static vercel.json CSP, so that CSP allows Meta's two hosts and no
+ * other: the script from `https://connect.facebook.net`, its beacon to
+ * `https://www.facebook.com` (img-src for an image request, connect-src for a
+ * fetch or sendBeacon). The proxy's nonce CSP, on the routes the pixel never
+ * runs on (META_PIXEL_EXCLUDED_PREFIXES covers every private route plus
+ * /login and /auth), allows none of them: copying them there to "sync" the
+ * two would only widen what an injected script on an account page could
+ * reach. proxy.ts states the same difference above buildNonceCsp.
+ *
+ * ACCEPTED LIMIT. In Chrome, Meta's library sends a beacon of 2048 characters
+ * or more (a long address, such as one with many campaign tags and an
+ * fbclid) as a form POST to https://www.facebook.com/tr/ in a hidden frame,
+ * which the static CSP's form-action 'self' and frame-src block, so that one
+ * event is lost. The CSP is not widened for it: adding the host to
+ * form-action and frame-src is the owner's call, and would change the pairs
+ * the comparison below allows.
+ */
+describe("P0-1 Meta pixel hosts: the static CSP only", () => {
+	it("vercel.json allows Meta's script host in script-src", () => {
+		expect(directive(readVercelCsp(), "script-src")).toBe(
+			"script-src 'self' 'unsafe-inline' https://connect.facebook.net",
+		);
+	});
+
+	it("vercel.json allows Meta's beacon host in connect-src", () => {
+		expect(directive(readVercelCsp(), "connect-src")).toBe(
+			"connect-src 'self' *.supabase.co *.sentry.io *.stripe.com https://www.facebook.com",
+		);
+	});
+
+	it("vercel.json allows exactly those two Meta hosts, no wildcard", () => {
+		const hosts = new Set(
+			readVercelCsp().match(/[^\s;]*(?:facebook|fbcdn|meta)[^\s;]*/gi) ?? [],
+		);
+		expect([...hosts].sort()).toEqual([
+			"https://connect.facebook.net",
+			"https://www.facebook.com",
+		]);
+	});
+
+	it("vercel.json and the proxy differ only in script-src, img-src, connect-src and object-src", async () => {
+		const response = await proxy(buildRequest("/dashboard"));
+		const nonceCsp = response.headers.get("content-security-policy") ?? "";
+		const staticCsp = readVercelCsp();
+		const nonce = directiveMap(nonceCsp);
+		const fixed = directiveMap(staticCsp);
+		for (const name of new Set([...fixed.keys(), ...nonce.keys()])) {
+			if (SPLIT_DIRECTIVES.has(name)) continue;
+			expect(fixed.get(name), name).toBe(nonce.get(name));
+		}
+		expect(fixed.get("img-src")).toBe(
+			`${nonce.get("img-src")} https://www.facebook.com`,
+		);
+		expect(fixed.get("connect-src")).toBe(
+			`${nonce.get("connect-src")} https://www.facebook.com`,
+		);
+		expect(fixed.get("script-src")).toBe(
+			"script-src 'self' 'unsafe-inline' https://connect.facebook.net",
+		);
+		expect(nonce.get("object-src")).toBe("object-src 'none'");
+		expect(fixed.has("object-src")).toBe(false);
+		expect(metaHostPairs(staticCsp)).toEqual([
+			"connect-src https://www.facebook.com",
+			"img-src https://www.facebook.com",
+			"script-src https://connect.facebook.net",
+		]);
+		expect(metaHostPairs(nonceCsp)).toEqual([]);
+	});
+
+	it.each(["/dashboard", "/login", "/auth/update-password"])(
+		"the proxy's nonce CSP on %s allows no Meta host",
+		async (path) => {
+			const response = await proxy(buildRequest(path));
+			const responseCsp = response.headers.get("content-security-policy") ?? "";
+			expect(responseCsp).toContain("'strict-dynamic'");
+			expect(responseCsp).not.toMatch(/facebook|fbcdn/i);
+		},
+	);
 });

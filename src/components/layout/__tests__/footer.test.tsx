@@ -7,6 +7,9 @@
  * refactor that drops or de-externalizes this link silently regresses
  * the discoverability surface.
  *
+ * Also pins (P0-1) the classes that give the Your Privacy Choices button the
+ * look of the links beside it, and keep it out of the touch floor.
+ *
  * @vitest-environment jsdom
  */
 
@@ -48,5 +51,26 @@ describe("Footer", () => {
 		expect(link.getAttribute("rel")).toContain("noopener");
 		// A same-site link keeps its referrer (SEO audit S7).
 		expect(link.getAttribute("rel")).not.toContain("noreferrer");
+	});
+
+	it("gives Your Privacy Choices the look of the links beside it, and no touch floor to make it taller (P0-1)", () => {
+		// The base link styles (globals.css) reach no button, and below 48rem
+		// the base touch floor would make it 44px tall among 20px links.
+		render(<Footer />);
+		const control = screen.getByRole("button", {
+			name: "Your Privacy Choices",
+		});
+		for (const name of [
+			"text-primary",
+			"underline",
+			"decoration-transparent",
+			"underline-offset-[0.125em]",
+			"hover:decoration-current",
+			"hover:text-foreground",
+			"min-h-0",
+			"min-w-0",
+		]) {
+			expect(control).toHaveClass(name);
+		}
 	});
 });

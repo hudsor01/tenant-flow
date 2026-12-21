@@ -325,6 +325,11 @@ const REVIEWED: Record<string, { reads: number; reason: string }> = {
 		reason:
 			"the slug looks up a fixed article in help-articles.ts (metadata and page); an unknown slug 404s, and the slug is never shown",
 	},
+	"src/components/analytics/meta-pixel.tsx": {
+		reads: 1,
+		reason:
+			"pathname is compared with the last path seen and with META_PIXEL_EXCLUDED_PREFIXES, to send Meta a PageView or to suspend the pixel; never rendered",
+	},
 	"src/components/analytics/utm-capture.tsx": {
 		reads: 1,
 		reason:

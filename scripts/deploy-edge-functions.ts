@@ -41,6 +41,7 @@ const FUNCTIONS: Array<{
 	{ slug: "export-user-data", entrypoint: "index.ts", verify_jwt: false },
 	{ slug: "generate-pdf", entrypoint: "index.ts", verify_jwt: false },
 	{ slug: "lease-signature", entrypoint: "index.ts", verify_jwt: false },
+	{ slug: "meta-capi", entrypoint: "index.ts", verify_jwt: false },
 	{ slug: "n8n-blog-ingest", entrypoint: "index.ts", verify_jwt: false },
 	{ slug: "newsletter-subscribe", entrypoint: "index.ts", verify_jwt: false },
 	{ slug: "resend-webhook", entrypoint: "index.ts", verify_jwt: false },

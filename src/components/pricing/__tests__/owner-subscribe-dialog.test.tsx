@@ -1,0 +1,297 @@
+/**
+ * @vitest-environment jsdom
+ *
+ * The pricing page's sign-up dialog reports a new account to Meta as soon as
+ * Supabase creates it (pre-campaign fix list P0-1): before the sign-in that
+ * follows, which can fail with the account already made, and before
+ * onComplete, which can leave for Stripe Checkout. An address that already
+ * has a confirmed account comes back as a stand-in user with no identities,
+ * and is not reported. Where ad measurement is allowed, the dialog saves the
+ * hash of a new report key with the account and hands the key itself to the
+ * report, so only this browser can make the report the server believes
+ * without a session token. The key is made by the real module; only
+ * trackRegistration is replaced.
+ */
+
+import { createHash } from "node:crypto";
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const { signUp, signInWithPassword, trackRegistration, toastError } =
+	vi.hoisted(() => ({
+		signUp: vi.fn(),
+		signInWithPassword: vi.fn(),
+		trackRegistration: vi.fn(),
+		toastError: vi.fn(),
+	}));
+
+vi.mock("#lib/supabase/client", () => ({
+	createClient: () => ({ auth: { signUp, signInWithPassword } }),
+}));
+vi.mock("#lib/analytics/meta-pixel", async (importOriginal) => ({
+	...(await importOriginal<typeof import("#lib/analytics/meta-pixel")>()),
+	trackRegistration,
+}));
+vi.mock("#lib/analytics/track", () => ({ track: vi.fn() }));
+vi.mock("sonner", () => ({
+	toast: { success: vi.fn(), error: toastError },
+}));
+
+import { OwnerSubscribeDialog } from "#components/pricing/owner-subscribe-dialog";
+
+const USER = "3f2504e0-4f89-41d3-9a0c-0305e82c3301";
+const CREATED_AT = "2026-12-20T18:00:00.000Z";
+const HEX_64 = /^[0-9a-f]{64}$/;
+
+const sha256 = (text: string) =>
+	createHash("sha256").update(text).digest("hex");
+
+function newUser(identities: unknown[]) {
+	return { id: USER, created_at: CREATED_AT, identities };
+}
+
+/** The user metadata the dialog's one signUp call saved. */
+function savedMetadata(): Record<string, unknown> {
+	expect(signUp).toHaveBeenCalledTimes(1);
+	return signUp.mock.calls[0]?.[0]?.options?.data ?? {};
+}
+
+/** The report key the dialog's one trackRegistration call handed over. */
+function reportedKey(): unknown {
+	expect(trackRegistration).toHaveBeenCalledTimes(1);
+	return trackRegistration.mock.calls[0]?.[0]?.reportKey;
+}
+
+async function signUpThroughTheDialog(onComplete = vi.fn()) {
+	render(
+		<OwnerSubscribeDialog
+			open
+			onOpenChange={vi.fn()}
+			onComplete={onComplete}
+			planName="Growth"
+			planCta="Start free trial"
+		/>,
+	);
+	await userEvent.type(screen.getByLabelText("First name"), "Jamie");
+	await userEvent.type(screen.getByLabelText("Last name"), "Rivera");
+	await userEvent.type(
+		screen.getByLabelText("Work email"),
+		"jamie@example.com",
+	);
+	await userEvent.type(screen.getByLabelText("Password"), "Str0ng!Passw0rd#1");
+	await userEvent.click(
+		screen.getByRole("button", { name: "Start free trial" }),
+	);
+	return onComplete;
+}
+
+/** Supabase's answers while email confirmation is on: an account, no session. */
+function confirmationOn() {
+	signUp.mockResolvedValue({
+		data: { user: newUser([{ provider: "email" }]), session: null },
+		error: null,
+	});
+	signInWithPassword.mockResolvedValue({
+		data: { user: null, session: null },
+		error: {
+			status: 400,
+			code: "email_not_confirmed",
+			message: "Email not confirmed",
+		},
+	});
+}
+
+describe("OwnerSubscribeDialog reports a new account to Meta", () => {
+	beforeEach(() => {
+		signUp.mockReset();
+		signInWithPassword.mockReset();
+		trackRegistration.mockReset();
+		toastError.mockReset();
+		window.localStorage.clear();
+	});
+
+	afterEach(() => {
+		Reflect.deleteProperty(navigator, "globalPrivacyControl");
+		vi.restoreAllMocks();
+	});
+
+	it("saves the hash of a new report key with the account, and hands the report the key itself", async () => {
+		confirmationOn();
+		const onComplete = await signUpThroughTheDialog();
+		await waitFor(() => expect(onComplete).toHaveBeenCalledTimes(1));
+		const hash = savedMetadata().meta_report_key_hash;
+		const key = reportedKey();
+		expect(hash).toMatch(HEX_64);
+		expect(key).toMatch(HEX_64);
+		expect(hash).toBe(sha256(String(key)));
+	});
+
+	it.each([
+		[
+			"turned measurement off under Your Privacy Choices",
+			() => window.localStorage.setItem("tf-ad-consent", "denied"),
+		],
+		[
+			"sends Global Privacy Control",
+			() =>
+				Object.defineProperty(navigator, "globalPrivacyControl", {
+					value: true,
+					configurable: true,
+				}),
+		],
+	])("makes no report key when this browser %s", async (_name, arrange) => {
+		arrange();
+		confirmationOn();
+		const onComplete = await signUpThroughTheDialog();
+		await waitFor(() => expect(onComplete).toHaveBeenCalledTimes(1));
+		expect(savedMetadata()).not.toHaveProperty("meta_report_key_hash");
+		expect(reportedKey()).toBeNull();
+	});
+
+	it("still signs up, with no report key, where the browser cannot make one", async () => {
+		// No crypto.subtle outside a secure context: the key's hash fails.
+		vi.spyOn(crypto.subtle, "digest").mockRejectedValue(
+			new TypeError("crypto.subtle is undefined"),
+		);
+		confirmationOn();
+		const onComplete = await signUpThroughTheDialog();
+		await waitFor(() => expect(onComplete).toHaveBeenCalledTimes(1));
+		expect(savedMetadata()).not.toHaveProperty("meta_report_key_hash");
+		expect(savedMetadata()).toHaveProperty("ad_measurement", true);
+		expect(reportedKey()).toBeNull();
+		expect(toastError).not.toHaveBeenCalled();
+	});
+
+	it.each([
+		["allows ad measurement", () => undefined, true],
+		[
+			"turned it off under Your Privacy Choices",
+			() => window.localStorage.setItem("tf-ad-consent", "denied"),
+			false,
+		],
+	])(
+		"saves with the account whether this browser %s",
+		async (_name, arrange, allowed) => {
+			// meta-capi reports a sign-up only for an account whose flag is true,
+			// whoever asks it to.
+			arrange();
+			signUp.mockResolvedValue({
+				data: {
+					user: newUser([{ provider: "email" }]),
+					session: { access_token: "new-owner-jwt" },
+				},
+				error: null,
+			});
+			const onComplete = await signUpThroughTheDialog();
+			await waitFor(() => expect(onComplete).toHaveBeenCalledTimes(1));
+			expect(signUp).toHaveBeenCalledWith(
+				expect.objectContaining({
+					options: expect.objectContaining({
+						data: expect.objectContaining({ ad_measurement: allowed }),
+					}),
+				}),
+			);
+		},
+	);
+
+	it("reports a new account once, before the sign-in and before onComplete", async () => {
+		signUp.mockResolvedValue({
+			data: { user: newUser([{ provider: "email" }]), session: null },
+			error: null,
+		});
+		signInWithPassword.mockResolvedValue({
+			data: { user: null, session: null },
+			error: {
+				status: 400,
+				code: "email_not_confirmed",
+				message: "Email not confirmed",
+			},
+		});
+		const onComplete = await signUpThroughTheDialog();
+		await waitFor(() => expect(onComplete).toHaveBeenCalledTimes(1));
+		expect(trackRegistration).toHaveBeenCalledTimes(1);
+		expect(trackRegistration).toHaveBeenCalledWith({
+			userId: USER,
+			createdAt: CREATED_AT,
+			accessToken: null,
+			reportKey: expect.stringMatching(HEX_64),
+		});
+		const reported = trackRegistration.mock.invocationCallOrder[0] ?? 0;
+		expect(reported).toBeLessThan(
+			signInWithPassword.mock.invocationCallOrder[0] ?? 0,
+		);
+		expect(reported).toBeLessThan(onComplete.mock.invocationCallOrder[0] ?? 0);
+	});
+
+	it("passes the sign-up's own session token when confirmation is off", async () => {
+		signUp.mockResolvedValue({
+			data: {
+				user: newUser([{ provider: "email" }]),
+				session: { access_token: "new-owner-jwt" },
+			},
+			error: null,
+		});
+		const onComplete = await signUpThroughTheDialog();
+		await waitFor(() => expect(onComplete).toHaveBeenCalledTimes(1));
+		expect(trackRegistration).toHaveBeenCalledWith(
+			expect.objectContaining({ accessToken: "new-owner-jwt" }),
+		);
+		expect(signInWithPassword).not.toHaveBeenCalled();
+	});
+
+	it("still reports the account when the sign-in after it fails (a 429)", async () => {
+		signUp.mockResolvedValue({
+			data: { user: newUser([{ provider: "email" }]), session: null },
+			error: null,
+		});
+		signInWithPassword.mockResolvedValue({
+			data: { user: null, session: null },
+			error: {
+				status: 429,
+				code: "over_request_rate_limit",
+				message: "Too many requests",
+			},
+		});
+		const onComplete = await signUpThroughTheDialog();
+		await waitFor(() =>
+			expect(toastError).toHaveBeenCalledWith(
+				"Sign up failed",
+				expect.anything(),
+			),
+		);
+		expect(trackRegistration).toHaveBeenCalledTimes(1);
+		expect(onComplete).not.toHaveBeenCalled();
+	});
+
+	it("does not report an address that already has an account (no identities)", async () => {
+		signUp.mockResolvedValue({
+			data: { user: newUser([]), session: null },
+			error: null,
+		});
+		signInWithPassword.mockResolvedValue({
+			data: { user: null, session: null },
+			error: {
+				status: 400,
+				code: "invalid_credentials",
+				message: "Invalid login credentials",
+			},
+		});
+		const onComplete = await signUpThroughTheDialog();
+		await waitFor(() => expect(onComplete).toHaveBeenCalledTimes(1));
+		expect(trackRegistration).not.toHaveBeenCalled();
+	});
+
+	it("reports nothing when the sign-up itself fails", async () => {
+		signUp.mockResolvedValue({
+			data: { user: null, session: null },
+			error: {
+				status: 422,
+				message: "Password should be at least 6 characters",
+			},
+		});
+		await signUpThroughTheDialog();
+		await waitFor(() => expect(toastError).toHaveBeenCalledTimes(1));
+		expect(trackRegistration).not.toHaveBeenCalled();
+	});
+});

@@ -5,9 +5,16 @@
  * fail together when one changes.
  */
 
+import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
+import { parseSync } from "rolldown/utils";
 import { describe, expect, it } from "vitest";
 import { PRICING_PLANS } from "#config/pricing";
+import {
+	META_PIXEL_EXCLUDED_PREFIXES,
+	PRIVATE_ROUTE_PREFIXES,
+} from "#lib/routes/private-routes";
+import { LLMS_FULL_TAIL } from "#lib/seo/llms-full-facts";
 
 /** Collapse JSX line wrapping, so a sentence matches as one string. */
 const flat = (source: string) => source.replace(/\s+/g, " ");
@@ -31,6 +38,84 @@ const GOOGLE_SIGN_IN = readFileSync(
 	"utf8",
 );
 const SECURITY_TXT = readFileSync("public/.well-known/security.txt", "utf8");
+const META_PIXEL = readFileSync("src/lib/analytics/meta-pixel.ts", "utf8");
+const AD_CONSENT = readFileSync("src/lib/analytics/ad-consent.ts", "utf8");
+const META_CAPI_EVENT = readFileSync(
+	"supabase/functions/_shared/meta-capi-event.ts",
+	"utf8",
+);
+const META_CAPI = readFileSync("supabase/functions/meta-capi/index.ts", "utf8");
+const FOOTER = readFileSync("src/components/layout/footer.tsx", "utf8");
+const SIGN_UP_DIALOG = readFileSync(
+	"src/components/pricing/owner-subscribe-dialog.tsx",
+	"utf8",
+);
+const CHOICES_DIALOG = readFileSync(
+	"src/components/analytics/privacy-choices-dialog.tsx",
+	"utf8",
+);
+
+/** How many times `needle` occurs in `text`. */
+const occurrences = (text: string, needle: string) =>
+	text.split(needle).length - 1;
+
+/**
+ * The line of each identifier `name` in the code of a tracked `src` source
+ * file, tests aside, by file. Only identifiers the parser finds count, so a
+ * comment or a string that mentions the name does not.
+ */
+function codeLinesNaming(name: string): Record<string, string[]> {
+	const files = execFileSync("git", ["ls-files", "src"], { encoding: "utf8" })
+		.split("\n")
+		.filter(
+			(file) =>
+				/\.tsx?$/.test(file) &&
+				!/\.d\.ts$/.test(file) &&
+				!/\.(test|spec)\.tsx?$/.test(file) &&
+				!file.includes("/__tests__/") &&
+				!file.startsWith("src/test/"),
+		);
+	const found: Record<string, string[]> = {};
+	for (const file of files) {
+		const source = readFileSync(file, "utf8");
+		if (!source.includes(name)) continue;
+		const { program, errors } = parseSync(file, source, {
+			lang: file.endsWith(".tsx") ? "tsx" : "ts",
+		});
+		if (errors.length > 0) throw new Error(`${file}: ${errors[0]?.message}`);
+		// An import specifier holds the name twice (imported and local) at one
+		// position, so positions are collected once each.
+		const starts = new Set<number>();
+		const visit = (value: unknown): void => {
+			if (Array.isArray(value)) {
+				for (const item of value) visit(item);
+				return;
+			}
+			if (typeof value !== "object" || value === null) return;
+			if (
+				"type" in value &&
+				value.type === "Identifier" &&
+				"name" in value &&
+				value.name === name &&
+				"start" in value &&
+				typeof value.start === "number"
+			) {
+				starts.add(value.start);
+			}
+			for (const child of Object.values(value)) visit(child);
+		};
+		visit(program);
+		if (starts.size === 0) continue;
+		found[file] = [...starts]
+			.sort((a, b) => a - b)
+			.map((start) => {
+				const from = source.lastIndexOf("\n", start) + 1;
+				const to = source.indexOf("\n", start);
+				return source.slice(from, to === -1 ? undefined : to).trim();
+			});
+	}
+	return found;
+}
 
 describe("Terms of Service", () => {
 	it("states the trial length the product grants (TM1)", () => {
@@ -65,6 +150,8 @@ describe("Privacy Policy", () => {
 	it("names every service the site sends data to (PV1)", () => {
 		expect(ROOT_LAYOUT).toContain("@vercel/analytics/next");
 		expect(GOOGLE_SIGN_IN).toContain('provider: "google"');
+		expect(ROOT_LAYOUT).toContain("<MetaPixel />");
+		expect(META_PIXEL).toContain("https://connect.facebook.net/");
 		for (const name of [
 			"Supabase",
 			"Stripe",
@@ -72,9 +159,117 @@ describe("Privacy Policy", () => {
 			"Resend",
 			"Sentry",
 			"Google",
+			"Meta",
 		])
 			expect(PRIVACY).toContain(`<strong>${name}:</strong>`);
 		expect(PRIVACY).toContain("We also run n8n");
+	});
+
+	it("says what Meta receives, where its pixel does not run, and how to turn it off (P0-1)", () => {
+		// Its cookies, named as the pixel sets them, in Section 2.2 and Section 8.
+		expect(PRIVACY).toContain(
+			"Meta&apos;s advertising cookies (_fbp and _fbc) on our public pages",
+		);
+		expect(PRIVACY).toContain("<strong>_fbp:</strong>");
+		expect(PRIVACY).toContain("<strong>_fbc:</strong>");
+		// The pages it never runs on are the code's exclusion list: every
+		// private route, sign-in and /auth, the two token pages and search.
+		expect(META_PIXEL).toContain("META_PIXEL_EXCLUDED_PREFIXES");
+		for (const prefix of [
+			...PRIVATE_ROUTE_PREFIXES,
+			"/login",
+			"/auth",
+			"/sign",
+			"/apply",
+			"/search",
+		])
+			expect(META_PIXEL_EXCLUDED_PREFIXES).toContain(prefix);
+		expect(PRIVACY).toContain(
+			"It does not run in the app (your dashboard and every page behind sign-in), on the sign-in pages (including password reset and email confirmation), on lease signing and rental application links, or on search results.",
+		);
+		// The server's report: the email and account id hashed, as built.
+		expect(META_CAPI_EVENT).toContain("em: [emailHash]");
+		expect(META_CAPI_EVENT).toContain("external_id: [accountHash]");
+		expect(PRIVACY).toContain(
+			"Our server&apos;s report also carries your email address and account ID, each hashed",
+		);
+		// Global Privacy Control, honoured in the browser and by the function.
+		expect(AD_CONSENT).toContain("navigator.globalPrivacyControl === true");
+		expect(META_CAPI).toContain('isGpcSignal(req.headers.get("sec-gpc"))');
+		expect(PRIVACY).toContain("We do honor Global Privacy Control");
+		// The opt-out the policy points to exists, in the policy and the footer.
+		// In the policy it reads as the prose links do: their weight, color,
+		// underline and offset, which the base link styles and the prose styles
+		// give no button.
+		expect(PRIVACY).toContain(
+			'<PrivacyChoicesButton className="font-medium text-primary-text underline underline-offset-[0.125em]" />',
+		);
+		expect(FOOTER).toContain("<PrivacyChoicesButton");
+		expect(PRIVACY).toContain(
+			"Turning it off there also deletes the _fbp and _fbc cookies",
+		);
+		expect(META_PIXEL).toContain('const META_COOKIES = ["_fbp", "_fbc"]');
+	});
+
+	it("says Global Privacy Control deletes no cookie Meta set before it, as only the switch deletes them (P0-1)", () => {
+		// Meta's cookies are deleted in one place, setAdTrackingAllowed(false)
+		// (a copy for the registrable domain and a host-only one), which only
+		// the dialog's switch calls, and the switch is disabled under Global
+		// Privacy Control. A second deletion site in meta-pixel.ts, or any
+		// mention of the function in src's code outside the tests but its
+		// definition and the dialog's import and one call (a call under the
+		// signal, for example), fails here, with the sentence that says there
+		// is none.
+		const setAllowed = META_PIXEL.slice(
+			META_PIXEL.indexOf("export function setAdTrackingAllowed("),
+			META_PIXEL.indexOf("function cookieValue("),
+		);
+		expect(occurrences(META_PIXEL, "Max-Age=0")).toBe(2);
+		expect(occurrences(setAllowed, "Max-Age=0")).toBe(2);
+		expect(codeLinesNaming("setAdTrackingAllowed")).toEqual({
+			"src/components/analytics/privacy-choices-dialog.tsx": [
+				'import { setAdTrackingAllowed } from "#lib/analytics/meta-pixel";',
+				"const stored = setAdTrackingAllowed(checked);",
+			],
+			"src/lib/analytics/meta-pixel.ts": [
+				"export function setAdTrackingAllowed(allowed: boolean): boolean {",
+			],
+		});
+		expect(CHOICES_DIALOG).toContain("disabled={gpc}");
+		expect(PRIVACY).toContain(
+			"A Global Privacy Control signal turns it off for you (Section 7.5), but does not delete Meta&apos;s cookies set before then; you can delete them in your browser settings.",
+		);
+	});
+
+	it("says what leaves this browser's storage: the choice an account records when it is created (P0-1)", () => {
+		expect(SIGN_UP_DIALOG).toContain("ad_measurement: adTrackingAllowed(),");
+		expect(PRIVACY).toContain(
+			"It stays on your device, except that an account created from our pricing page records whether this browser allowed the sharing with Meta at that moment (Section 4.2).",
+		);
+	});
+
+	it("does not claim it shares nothing for advertising (P0-1)", () => {
+		expect(PRIVACY).not.toContain("We do not sell your personal information.");
+		expect(PRIVACY).not.toContain("(we do not sell data)");
+		expect(PRIVACY).toContain(
+			"California law calls that &quot;sharing&quot; for cross-context behavioral advertising",
+		);
+		expect(PRIVACY).toContain(
+			"Right to opt out of the sale or sharing of personal information",
+		);
+	});
+
+	it("says the server reports a sign-up only if the creating browser allowed the sharing (P0-1)", () => {
+		// The dialog saves the browser's choice with the account; the
+		// function reads it back from the admin lookup and refuses without it.
+		expect(SIGN_UP_DIALOG).toContain("ad_measurement: adTrackingAllowed(),");
+		expect(META_CAPI).toContain(
+			"adMeasurement: user.user_metadata?.ad_measurement === true,",
+		);
+		expect(META_CAPI_EVENT).toContain('reason: "measurement_off"');
+		expect(PRIVACY).toContain(
+			"Your new account records whether the browser you created it in allowed this sharing at that moment, and our server reports the sign-up only if it did.",
+		);
 	});
 
 	it("does not claim analytics cookies (PV2)", () => {
@@ -103,6 +298,27 @@ describe("Privacy Policy", () => {
 		expect(PRIVACY).toContain("90 days after you read them");
 		expect(PRIVACY).toContain("180 days after they arrive if unread");
 		expect(PRIVACY).toContain("anonymized 730 days after");
+	});
+});
+
+describe("/llms-full.txt's legal summary (P0-1)", () => {
+	// Served to AI crawlers and embedded as the blog factory's grounding facts,
+	// so it must say what the Privacy Policy says (Sections 4, 4.2 and 14).
+	const tail = flat(LLMS_FULL_TAIL);
+
+	it("claims neither no selling at all nor analytics limited to product usage", () => {
+		expect(tail).not.toContain("No selling of customer data");
+		expect(tail).not.toContain("analytics limited to product usage");
+		expect(tail).toContain("TenantFlow does not sell customer data for money.");
+		expect(PRIVACY).toContain(
+			"We do not sell your personal information for money.",
+		);
+	});
+
+	it("says what is shared with Meta and how to opt out", () => {
+		expect(tail).toContain(
+			"Page views and sign-ups on its public pages are shared with Meta to measure TenantFlow's ads; visitors can opt out with Your Privacy Choices or Global Privacy Control.",
+		);
 	});
 });
 

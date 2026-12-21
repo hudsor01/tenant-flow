@@ -11,6 +11,11 @@ import {
 	DialogHeader,
 	DialogTitle,
 } from "#components/ui/dialog";
+import { adTrackingAllowed } from "#lib/analytics/ad-consent";
+import {
+	registrationReportKey,
+	trackRegistration,
+} from "#lib/analytics/meta-pixel";
 import { track } from "#lib/analytics/track";
 import { useAppForm } from "#lib/forms/form-hook";
 import { userFacingErrorMessage } from "#lib/mutation-error-handler";
@@ -55,11 +60,25 @@ export function OwnerSubscribeDialog({
 				const { createClient } = await import("#lib/supabase/client");
 				const supabase = createClient();
 				const { first_name, last_name, email, password } = value;
+				// A key only this browser holds (P0-1): the account keeps its hash,
+				// and the report below carries the key, so only this browser can
+				// report the sign-up to meta-capi without a session token. None
+				// where ad measurement is off.
+				const reportKey = await registrationReportKey();
 				const { data, error } = await supabase.auth.signUp({
 					email,
 					password,
 					options: {
-						data: { first_name, last_name, planIntent: planName },
+						data: {
+							first_name,
+							last_name,
+							planIntent: planName,
+							// Whether this browser allows ad measurement now (P0-1). The
+							// meta-capi function reports the account's sign-up to Meta
+							// only when it did, whoever asks it to.
+							ad_measurement: adTrackingAllowed(),
+							...(reportKey ? { meta_report_key_hash: reportKey.hash } : {}),
+						},
 						// AUTH-11: /auth/confirm does not exist — the real callback route
 						// is /auth/callback (handles both the PKCE `code` and token_hash
 						// shapes). Inert while the auth-email-send hook overrides links,
@@ -68,6 +87,21 @@ export function OwnerSubscribeDialog({
 					},
 				});
 				if (error) throw error;
+
+				// The account exists from here, whatever the sign-in below does,
+				// so its sign-up is reported to Meta now. Only a new account: for
+				// an address that already has a confirmed account, Supabase returns
+				// a stand-in user with no identities. trackRegistration also skips
+				// an account more than ten minutes old, and a repeat in this browser.
+				const createdUser = data.user;
+				if (createdUser && (createdUser.identities?.length ?? 0) > 0) {
+					trackRegistration({
+						userId: createdUser.id,
+						createdAt: createdUser.created_at,
+						accessToken: data.session?.access_token ?? null,
+						reportKey: reportKey?.key ?? null,
+					});
+				}
 
 				let requiresEmailConfirmation = !data.session;
 				let supabaseuser_id = data.user?.id;

@@ -121,6 +121,32 @@ describe("scrubSpan", () => {
 		expect(span.attributes["sentry.op"]).toBe("http.client");
 		expect(span.attributes["http.response.status_code"]).toBe(200);
 	});
+
+	it("scrubs the Meta pixel's beacon from a resource.img span, bracketed keys and all (P0-1)", () => {
+		// browserTracingIntegration records the pixel's <img> beacon as a
+		// resource span (20% of page loads) whose description and url.full are
+		// the whole request: the page address (dl), Meta's cookie (fbp) and,
+		// once advanced matching is on, a hashed email under a raw `ud[em]`
+		// key, whose brackets no other fixture here carries.
+		const emailHash = "a".repeat(64);
+		const beacon = `https://www.facebook.com/tr/?id=1221071196013437&ev=CompleteRegistration&dl=${encodeURIComponent(`${SIGN}?utm_source=facebook`)}&rl=&ud[em]=${emailHash}&ud%5Bexternal_id%5D=${emailHash}&fbp=fb.1.1766253600000.1116446470&eid=${emailHash}`;
+		const span = scrubSpan({
+			op: "resource.img",
+			description: beacon,
+			data: {
+				"url.full": beacon,
+				"server.address": "www.facebook.com",
+				"sentry.op": "resource.img",
+			},
+		});
+		expect(span.description).toBe("https://www.facebook.com/tr/");
+		expect(span.data["url.full"]).toBe("https://www.facebook.com/tr/");
+		expect(span.data["server.address"]).toBe("www.facebook.com");
+		const sent = JSON.stringify(span);
+		for (const leak of [emailHash, SIGN_TOKEN, "1116446470", "utm_source"]) {
+			expect(sent).not.toContain(leak);
+		}
+	});
 });
 
 describe("scrubLog", () => {

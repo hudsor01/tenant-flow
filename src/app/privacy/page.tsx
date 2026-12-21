@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { PrivacyChoicesButton } from "#components/analytics/privacy-choices-button";
 import { PageLayout } from "#components/layout/page-layout";
 import { JsonLdScript } from "#components/seo/json-ld-script";
 import { createBreadcrumbJsonLd } from "#lib/seo/breadcrumbs";
@@ -18,7 +19,7 @@ export default function PrivacyPage() {
 			<div className="mx-auto min-h-screen max-w-4xl px-6 lg:px-8 section-spacing">
 				<h1 className="mb-8 typography-h1">Privacy Policy</h1>
 				<p className="mb-6 text-muted-foreground">
-					Last Updated: December 12, 2026
+					Last Updated: December 20, 2026
 				</p>
 
 				<div className="prose prose-gray dark:prose-invert max-w-none">
@@ -104,8 +105,15 @@ export default function PrivacyPage() {
 								performance metrics
 							</li>
 							<li>
+								<strong>Advertising Data:</strong> On our public pages, the
+								pages you view and whether you create an account, reported to
+								Meta to measure our ads (Section 4.2)
+							</li>
+							<li>
 								<strong>Cookies and Browser Storage:</strong> A sign-in cookie,
-								a sidebar cookie and the browser storage described in Section 8
+								a sidebar cookie, Meta&apos;s advertising cookies (_fbp and
+								_fbc) on our public pages, and the browser storage described in
+								Section 8
 							</li>
 						</ul>
 
@@ -160,6 +168,11 @@ export default function PrivacyPage() {
 								user experience and platform performance
 							</li>
 							<li>
+								<strong>Advertising:</strong> Measure whether our ads on
+								Meta&apos;s apps, such as Facebook and Instagram, bring visitors
+								who create an account (Section 4.2)
+							</li>
+							<li>
 								<strong>Security:</strong> Detect, prevent, and address fraud,
 								security issues, and technical problems
 							</li>
@@ -175,8 +188,11 @@ export default function PrivacyPage() {
 							4. How We Share Your Information
 						</h2>
 						<p>
-							We do not sell your personal information. We may share your
-							information in the following circumstances:
+							We do not sell your personal information for money. We do share
+							some of it with Meta to measure our ads (Section 4.2). California
+							law calls that &quot;sharing&quot; for cross-context behavioral
+							advertising, and you can opt out of it (Section 8). We may also
+							share your information in the following circumstances:
 						</p>
 
 						<h3 className="mb-3 typography-h4">4.1 Service Providers</h3>
@@ -218,7 +234,34 @@ export default function PrivacyPage() {
 							them.
 						</p>
 
-						<h3 className="mb-3 typography-h4">4.2 Legal Requirements</h3>
+						<h3 className="mb-3 typography-h4">4.2 Advertising Measurement</h3>
+						<p>
+							<strong>Meta:</strong> Meta Platforms, which runs Facebook and
+							Instagram, measures our ads. On our public pages, Meta&apos;s
+							pixel sends Meta the address of each page you view and of the page
+							that linked you to it, your IP address, your browser type and
+							screen size, and Meta&apos;s cookies (Section 8). It does not run
+							in the app (your dashboard and every page behind sign-in), on the
+							sign-in pages (including password reset and email confirmation),
+							on lease signing and rental application links, or on search
+							results. When you create an account from our pricing page, your
+							browser and our server each report the new account to Meta. Your
+							new account records whether the browser you created it in allowed
+							this sharing at that moment, and our server reports the sign-up
+							only if it did. Our server&apos;s report also carries your email
+							address and account ID, each hashed: turned into a fixed code that
+							does not show them, but that Meta can compare with the codes of
+							the email addresses it already holds, to match the sign-up to a
+							Meta account. It also carries your IP address, your browser type
+							and Meta&apos;s cookies. Meta uses this information under its own
+							terms and privacy policy.
+						</p>
+						<p>
+							Global Privacy Control and Your Privacy Choices turn this off
+							(Sections 7.5 and 8).
+						</p>
+
+						<h3 className="mb-3 typography-h4">4.3 Legal Requirements</h3>
 						<p>We may disclose your information if required by law or to:</p>
 						<ul className="mt-5 mb-4 ml-6 pl-6.5 list-disc [&>li]:my-2">
 							<li>Comply with legal processes or government requests</li>
@@ -229,7 +272,7 @@ export default function PrivacyPage() {
 							</li>
 						</ul>
 
-						<h3 className="mb-3 typography-h4">4.3 Business Transfers</h3>
+						<h3 className="mb-3 typography-h4">4.4 Business Transfers</h3>
 						<p>
 							If TenantFlow is involved in a merger, acquisition, or sale of
 							assets, your information may be transferred. We will notify you of
@@ -393,10 +436,16 @@ export default function PrivacyPage() {
 							communication preferences in account settings.
 						</p>
 
-						<h3 className="mb-3 typography-h4">7.5 Do Not Track</h3>
+						<h3 className="mb-3 typography-h4">
+							7.5 Do Not Track and Global Privacy Control
+						</h3>
 						<p>
 							Some browsers support a &quot;Do Not Track&quot; feature.
-							TenantFlow does not currently respond to Do Not Track signals.
+							TenantFlow does not currently respond to Do Not Track signals. We
+							do honor Global Privacy Control: when your browser sends it, our
+							public pages do not load Meta&apos;s pixel, and we report nothing
+							about your visit or your sign-up to Meta. We treat it as your
+							request to opt out of the sharing described in Section 4.2.
 						</p>
 					</section>
 
@@ -404,7 +453,7 @@ export default function PrivacyPage() {
 						<h2 id="cookies" className="mb-4 typography-h3 scroll-mt-24">
 							8. Cookies and Tracking Technologies
 						</h2>
-						<p>We use two cookies:</p>
+						<p>We use two cookies of our own:</p>
 						<ul className="mt-5 mb-4 ml-6 pl-6.5 list-disc [&>li]:my-2">
 							<li>
 								<strong>Sign-in Cookie:</strong> Keeps you signed in. The
@@ -413,6 +462,22 @@ export default function PrivacyPage() {
 							<li>
 								<strong>Sidebar Cookie:</strong> Remembers whether you left the
 								dashboard sidebar open or closed
+							</li>
+						</ul>
+						<p>
+							On our public pages, Meta&apos;s pixel sets two advertising
+							cookies (Section 4.2):
+						</p>
+						<ul className="mt-5 mb-4 ml-6 pl-6.5 list-disc [&>li]:my-2">
+							<li>
+								<strong>_fbp:</strong> Identifies your browser to Meta with a
+								random number, so Meta can recognize your later visits
+							</li>
+							<li>
+								<strong>_fbc:</strong> Set when you arrive from a link on
+								Facebook or Instagram, such as one of our ads. It holds the ID
+								Meta added to that link, so Meta can tell which ad or post
+								brought you
 							</li>
 						</ul>
 						<p>
@@ -431,8 +496,25 @@ export default function PrivacyPage() {
 							address is used only briefly, to limit abuse) and are deleted
 							after 180 days. We also keep some data in your browser&apos;s own
 							storage: your display preferences, unsent form drafts, which
-							prompts you have dismissed, and a copy of your recently viewed
-							data so pages load faster. It stays on your device.
+							prompts you have dismissed, a copy of your recently viewed data so
+							pages load faster, your choice under Your Privacy Choices, and,
+							once you create an account from our pricing page, that
+							account&apos;s ID, so its sign-up is reported to Meta only once.
+							It stays on your device, except that an account created from our
+							pricing page records whether this browser allowed the sharing with
+							Meta at that moment (Section 4.2).
+						</p>
+						<p>
+							<strong>Your Privacy Choices:</strong> To opt out of the sharing
+							with Meta described in Section 4.2, use{" "}
+							<PrivacyChoicesButton className="font-medium text-primary-text underline underline-offset-[0.125em]" />
+							, also at the foot of our marketing pages. Turning it off there
+							also deletes the _fbp and _fbc cookies. Your choice is kept in
+							this browser, through sign-out, until you clear its site data, so
+							make it again in each browser you use. A Global Privacy Control
+							signal turns it off for you (Section 7.5), but does not delete
+							Meta&apos;s cookies set before then; you can delete them in your
+							browser settings.
 						</p>
 						<p>
 							You can block or delete cookies and browser storage in your
@@ -564,8 +646,10 @@ export default function PrivacyPage() {
 							</li>
 							<li>Right to request deletion of your personal information</li>
 							<li>
-								Right to opt-out of the sale of personal information (we do not
-								sell data)
+								Right to opt out of the sale or sharing of personal information:
+								we do not sell it for money, and you can opt out of the sharing
+								with Meta described in Section 4.2 with Your Privacy Choices or
+								a Global Privacy Control signal (Section 8)
 							</li>
 							<li>
 								Right to non-discrimination for exercising your privacy rights

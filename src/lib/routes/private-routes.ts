@@ -2,7 +2,8 @@
  * Source of truth for route prefixes that require authentication, and for
  * the subscription statuses the proxy admits to them.
  * Imported by proxy.ts (middleware gate) and robots.ts (disallow list); the
- * checkout success page reads the admitted statuses.
+ * checkout success page reads the admitted statuses, and the Meta pixel
+ * (`#lib/analytics/meta-pixel`) the paths it never runs on.
  * Never edit this file without updating its consumers.
  */
 
@@ -60,8 +61,10 @@ export const PRIVATE_ROUTE_PREFIXES = [
 	//    (`matchesRoutePrefix` above), so this entry provably cannot capture
 	//    the public `/apply/<token>` route.
 	//
-	// 3. `/apply` is deliberately absent from BOTH arrays in this file
-	//    (D-13/D-14). It is public by ABSENCE — the proxy is a deny-list. The
+	// 3. `/apply` is deliberately absent from BOTH this array and
+	//    ROBOTS_ONLY_PRIVATE_PATHS (D-13/D-14; META_PIXEL_EXCLUDED_PREFIXES
+	//    lists it, which gates nothing and keeps the Meta pixel off the page).
+	//    It is public by ABSENCE — the proxy is a deny-list. The
 	//    roadmap's APPLY-01 text says to add the route to a public allow-list
 	//    array in the proxy; no such array exists in this codebase and none was
 	//    created. Do not add one, and do not add `/apply` here. Its crawler
@@ -92,6 +95,25 @@ export const PRIVATE_ROUTE_PREFIXES = [
 	"/settings",
 	"/tenants",
 	"/units",
+] as const;
+
+/**
+ * Where the Meta pixel never runs (pre-campaign fix list P0-1): every private
+ * route, so a new one is covered the day it is added above; the sign-in and
+ * `/auth` pages; the lease signing and rental application pages, whose URLs
+ * carry a token that the pixel would send Meta as the page address; and
+ * search, whose query is what the visitor typed. Matched on a path-segment
+ * boundary (`matchesAnyRoutePrefix`), so `/signage` is not `/sign`. The
+ * Privacy Policy's Section 4.2 lists these pages, and legal-pages-facts.test.ts
+ * holds the two together.
+ */
+export const META_PIXEL_EXCLUDED_PREFIXES = [
+	...PRIVATE_ROUTE_PREFIXES,
+	"/login",
+	"/auth",
+	"/sign",
+	"/apply",
+	"/search",
 ] as const;
 
 /**
