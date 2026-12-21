@@ -40,6 +40,15 @@ export function adTrackingAllowed(): boolean {
 	}
 }
 
+/**
+ * Whether a `storage` event, which a browser fires in its other documents,
+ * may have changed the visitor's choice: another tab stored it, or cleared
+ * this site's storage (a null key).
+ */
+export function isAdChoiceChange(event: StorageEvent): boolean {
+	return event.key === null || event.key === AD_CHOICE_KEY;
+}
+
 /** Keeps the visitor's choice; false when the browser refused to store it. */
 export function storeAdChoice(allowed: boolean): boolean {
 	try {

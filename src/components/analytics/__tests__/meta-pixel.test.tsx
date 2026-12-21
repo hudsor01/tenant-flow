@@ -11,6 +11,11 @@
  * suspends in the commit that moves the address, and on Back or Forward as
  * soon as the address is an excluded path, before the router renders it.
  *
+ * A choice made under Your Privacy Choices in another tab (a `storage`
+ * event), or while the page sat in the back-forward cache (a `pageshow` that
+ * restores it), applies to this page's pixel too, before Meta's own
+ * `pageshow` listener asks for a PageView.
+ *
  * jsdom runs no Meta script, so every call stays in the stub's queue unless a
  * test stands in for Meta's library: `loadMetaLibrary` once its configuration
  * is in, `loadMetaLibraryAwaitingConfiguration` before, or a bare `callMethod`
@@ -69,6 +74,28 @@ function historyTraversalTo(path: string) {
 }
 
 /**
+ * Another tab stores `value` under Your Privacy Choices: the browser fires
+ * `storage` in this document, which made no change itself.
+ */
+function choiceMadeInAnotherTab(value: "denied" | "granted") {
+	window.localStorage.setItem("tf-ad-consent", value);
+	window.dispatchEvent(
+		new StorageEvent("storage", { key: "tf-ad-consent", newValue: value }),
+	);
+}
+
+/** The page comes back from the back-forward cache, as on Back after leaving the site. */
+function restoredFromBackForwardCache() {
+	window.dispatchEvent(
+		new PageTransitionEvent("pageshow", { persisted: true }),
+	);
+}
+
+/** The `pageshow` listeners the stand-in library added, removed after each test. */
+const libraryPageShowListeners: Array<(event: PageTransitionEvent) => void> =
+	[];
+
+/**
  * Stands in for Meta's library from the moment it loads, following
  * fbevents.js's lock rules (read 2026-12-20). A consent call is acted on at
  * once, lock or no lock: a revoke takes the consent lock and a grant releases
@@ -76,13 +103,17 @@ function historyTraversalTo(path: string) {
  * Unless the configuration is already in, `init` takes the configuration lock
  * until `configurationLoaded`. The queue is replayed in order when the
  * library loads and when the last lock held is released, each time until a
- * lock is taken again, so a replayed revoke stops the replay.
+ * lock is taken again, so a replayed revoke stops the replay. Once it has
+ * sent its first event, the library adds a `pageshow` listener of its own,
+ * without capture, which asks for an automatic PageView (a `trackCustom`
+ * call) when the page comes back from the back-forward cache.
  */
 function standInForMetaLibrary(configurationIn: boolean) {
 	const fbq = window.fbq;
 	if (!fbq) throw new Error("no pixel was created");
 	const handled: unknown[][] = [];
 	const locks = new Set<string>();
+	let listening = false;
 	const replay = () => {
 		while (locks.size === 0 && fbq.queue.length > 0) {
 			const call = fbq.queue.shift();
@@ -92,12 +123,21 @@ function standInForMetaLibrary(configurationIn: boolean) {
 	const release = (lock: string) => {
 		if (locks.delete(lock) && locks.size === 0) replay();
 	};
+	const listenForRestores = () => {
+		listening = true;
+		const onPageShow = (event: PageTransitionEvent) => {
+			if (event.persisted) fbq("trackCustom", "PageView");
+		};
+		libraryPageShowListeners.push(onPageShow);
+		window.addEventListener("pageshow", onPageShow);
+	};
 	const act = (call: unknown[]) => {
 		if (locks.size > 0 && call[0] !== "consent") {
 			fbq.queue.push(call);
 			return;
 		}
 		handled.push(call);
+		if (!listening && isEvent(call)) listenForRestores();
 		if (call[0] === "init" && !configurationIn) locks.add("configuration");
 		if (call[0] === "consent" && call[1] === "revoke") locks.add("consent");
 		if (call[0] === "consent" && call[1] === "grant") release("consent");
@@ -106,6 +146,12 @@ function standInForMetaLibrary(configurationIn: boolean) {
 	replay();
 	return { handled, configurationLoaded: () => release("configuration") };
 }
+
+/** The automatic PageViews Meta's library sent on a restore. */
+const automaticPageViews = (handled: unknown[][]) =>
+	handled.filter(
+		([method, event]) => method === "trackCustom" && event === "PageView",
+	);
 
 /** Meta's library, its configuration in. Returns the calls it has acted on. */
 function loadMetaLibrary(): unknown[][] {
@@ -156,6 +202,12 @@ describe("MetaPixel", () => {
 	});
 
 	afterEach(() => {
+		for (const listener of libraryPageShowListeners.splice(0)) {
+			window.removeEventListener("pageshow", listener);
+		}
+		Reflect.deleteProperty(navigator, "globalPrivacyControl");
+		document.cookie = "_fbp=; Max-Age=0; Path=/";
+		document.cookie = "_fbc=; Max-Age=0; Path=/";
 		vi.unstubAllEnvs();
 		vi.restoreAllMocks();
 	});
@@ -224,6 +276,24 @@ describe("MetaPixel", () => {
 		startAt("/pricing");
 		render(<MetaPixel />);
 		expect(window.fbq).toBeUndefined();
+	});
+
+	it("under Global Privacy Control, loads nothing and leaves Meta's cookies set before it as they are", () => {
+		// Privacy section 8: the signal turns the sharing off but deletes no
+		// cookie Meta set before it.
+		document.cookie = "_fbp=fb.1.1700000000000.1234567890; Path=/";
+		document.cookie = "_fbc=fb.1.1700000000000.IwAR0test; Path=/";
+		Object.defineProperty(navigator, "globalPrivacyControl", {
+			value: true,
+			configurable: true,
+		});
+		const cookieWrites = vi.spyOn(document, "cookie", "set");
+		startAt("/pricing");
+		render(<MetaPixel />);
+		expect(window.fbq).toBeUndefined();
+		expect(cookieWrites).not.toHaveBeenCalled();
+		expect(document.cookie).toContain("_fbp=fb.1.1700000000000.1234567890");
+		expect(document.cookie).toContain("_fbc=fb.1.1700000000000.IwAR0test");
 	});
 
 	describe("a document opened from another page", () => {
@@ -495,9 +565,173 @@ describe("MetaPixel", () => {
 			const added = vi.spyOn(window, "addEventListener");
 			startAt("/login");
 			render(<MetaPixel />);
-			expect(added.mock.calls.filter(([type]) => type === "popstate")).toEqual(
-				[],
+			expect(
+				added.mock.calls.filter(([type]) =>
+					["popstate", "storage", "pageshow"].includes(type),
+				),
+			).toEqual([]);
+		});
+	});
+
+	describe("a choice made in another tab, or while the page sat in the back-forward cache", () => {
+		it("applies another tab's 'no' at once: drops the events still waiting and revokes consent", () => {
+			startAt("/");
+			render(<MetaPixel />);
+			const library = loadMetaLibraryAwaitingConfiguration();
+			expect(queuedEvents()).toEqual([["track", "PageView"]]);
+			choiceMadeInAnotherTab("denied");
+			expect(queuedEvents()).toEqual([]);
+			expect(library.handled).toContainEqual(["consent", "revoke"]);
+			library.configurationLoaded();
+			expect(library.handled.filter(isEvent)).toEqual([]);
+		});
+
+		it("lets the next public page's PageView go out after another tab's 'no' and then 'yes'", () => {
+			startAt("/");
+			const { rerender } = render(<MetaPixel />);
+			const handled = loadMetaLibrary();
+			choiceMadeInAnotherTab("denied");
+			choiceMadeInAnotherTab("granted");
+			navigate("/pricing", rerender);
+			expect(afterRevoke(handled)).toEqual([
+				["consent", "grant"],
+				["track", "PageView"],
+			]);
+		});
+
+		it("counts storage cleared in another tab as no choice: measurement allowed", () => {
+			startAt("/");
+			const { rerender } = render(<MetaPixel />);
+			const handled = loadMetaLibrary();
+			setAdTrackingAllowed(false);
+			window.localStorage.clear();
+			window.dispatchEvent(new StorageEvent("storage", { key: null }));
+			navigate("/pricing", rerender);
+			expect(afterRevoke(handled)).toEqual([
+				["consent", "grant"],
+				["track", "PageView"],
+			]);
+		});
+
+		it("does nothing for a change to another key", () => {
+			startAt("/");
+			render(<MetaPixel />);
+			const handled = loadMetaLibrary();
+			// Stored without the event that would announce it, so only a
+			// listener that reads every change could act on it.
+			window.localStorage.setItem("tf-ad-consent", "denied");
+			window.dispatchEvent(
+				new StorageEvent("storage", {
+					key: "tenantflow-theme-mode",
+					newValue: "dark",
+				}),
 			);
+			expect(handled.filter(([method]) => method === "consent")).toEqual([]);
+		});
+
+		it("grants nothing on another tab's 'yes' while suspended; the next public page grants", () => {
+			startAt("/");
+			const { rerender } = render(<MetaPixel />);
+			const handled = loadMetaLibrary();
+			navigate("/dashboard", rerender);
+			choiceMadeInAnotherTab("denied");
+			// The address can reach a public page before MetaPixel's effect for
+			// it runs, so the suspension, not the address, decides here.
+			window.history.pushState(null, "", "/pricing");
+			choiceMadeInAnotherTab("granted");
+			expect(handled).not.toContainEqual(["consent", "grant"]);
+			usePathnameMock.mockReturnValue("/pricing");
+			rerender(<MetaPixel />);
+			expect(handled.slice(-2)).toEqual([
+				["consent", "grant"],
+				["track", "PageView"],
+			]);
+		});
+
+		it("holds Meta's own PageView on a return from the back-forward cache after a 'no' made while the page was away", () => {
+			startAt("/");
+			render(<MetaPixel />);
+			const handled = loadMetaLibrary();
+			// Another document of this tab said no while this one was cached,
+			// so no storage event reached it.
+			window.localStorage.setItem("tf-ad-consent", "denied");
+			restoredFromBackForwardCache();
+			expect(afterRevoke(handled)).toEqual([]);
+			expect(automaticPageViews(handled)).toEqual([]);
+		});
+
+		it("grants consent again on a return from the back-forward cache after this page's own 'no' and a 'yes' made while it was away", () => {
+			startAt("/");
+			const { rerender } = render(<MetaPixel />);
+			const handled = loadMetaLibrary();
+			setAdTrackingAllowed(false);
+			window.localStorage.setItem("tf-ad-consent", "granted");
+			restoredFromBackForwardCache();
+			expect(afterRevoke(handled)).toEqual([
+				["consent", "grant"],
+				["trackCustom", "PageView"],
+			]);
+			navigate("/pricing", rerender);
+			expect(handled.at(-1)).toEqual(["track", "PageView"]);
+		});
+
+		it("does nothing on a pageshow that is not a return from the back-forward cache", () => {
+			startAt("/");
+			render(<MetaPixel />);
+			window.localStorage.setItem("tf-ad-consent", "denied");
+			window.dispatchEvent(
+				new PageTransitionEvent("pageshow", { persisted: false }),
+			);
+			expect(queuedEvents()).toEqual([["track", "PageView"]]);
+			expect(queued()).not.toContainEqual(["consent", "revoke"]);
+		});
+
+		it("acts on a return before any pageshow listener added without capture runs, even one added before it", () => {
+			// Meta's library listens without capture; at the target, capture
+			// listeners run first, whoever added a listener first.
+			const seenByEarlierListener: unknown[][][] = [];
+			const earlierListener = () => {
+				seenByEarlierListener.push(queued());
+			};
+			window.addEventListener("pageshow", earlierListener);
+			try {
+				startAt("/");
+				render(<MetaPixel />);
+				window.localStorage.setItem("tf-ad-consent", "denied");
+				restoredFromBackForwardCache();
+				expect(seenByEarlierListener).toHaveLength(1);
+				expect(seenByEarlierListener[0]?.filter(isEvent)).toEqual([]);
+				expect(seenByEarlierListener[0]).toContainEqual(["consent", "revoke"]);
+			} finally {
+				window.removeEventListener("pageshow", earlierListener);
+			}
+		});
+
+		it("stops listening for both once unmounted", () => {
+			startAt("/");
+			const { unmount } = render(<MetaPixel />);
+			unmount();
+			choiceMadeInAnotherTab("denied");
+			restoredFromBackForwardCache();
+			expect(queuedEvents()).toEqual([["track", "PageView"]]);
+			expect(queued()).not.toContainEqual(["consent", "revoke"]);
+		});
+
+		it("still listens for both after Strict Mode has run the effects twice", () => {
+			startAt("/");
+			render(
+				<StrictMode>
+					<MetaPixel />
+				</StrictMode>,
+			);
+			choiceMadeInAnotherTab("denied");
+			expect(queuedEvents()).toEqual([]);
+			expect(queued()).toContainEqual(["consent", "revoke"]);
+			window.localStorage.setItem("tf-ad-consent", "granted");
+			restoredFromBackForwardCache();
+			expect(queued().filter(([method]) => method === "consent")).toEqual([
+				["consent", "grant"],
+			]);
 		});
 	});
 });

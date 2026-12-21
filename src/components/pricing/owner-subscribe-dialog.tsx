@@ -12,7 +12,10 @@ import {
 	DialogTitle,
 } from "#components/ui/dialog";
 import { adTrackingAllowed } from "#lib/analytics/ad-consent";
-import { trackRegistration } from "#lib/analytics/meta-pixel";
+import {
+	registrationReportKey,
+	trackRegistration,
+} from "#lib/analytics/meta-pixel";
 import { track } from "#lib/analytics/track";
 import { useAppForm } from "#lib/forms/form-hook";
 import { userFacingErrorMessage } from "#lib/mutation-error-handler";
@@ -57,6 +60,11 @@ export function OwnerSubscribeDialog({
 				const { createClient } = await import("#lib/supabase/client");
 				const supabase = createClient();
 				const { first_name, last_name, email, password } = value;
+				// A key only this browser holds (P0-1): the account keeps its hash,
+				// and the report below carries the key, so only this browser can
+				// report the sign-up to meta-capi without a session token. None
+				// where ad measurement is off.
+				const reportKey = await registrationReportKey();
 				const { data, error } = await supabase.auth.signUp({
 					email,
 					password,
@@ -69,6 +77,7 @@ export function OwnerSubscribeDialog({
 							// meta-capi function reports the account's sign-up to Meta
 							// only when it did, whoever asks it to.
 							ad_measurement: adTrackingAllowed(),
+							...(reportKey ? { meta_report_key_hash: reportKey.hash } : {}),
 						},
 						// AUTH-11: /auth/confirm does not exist — the real callback route
 						// is /auth/callback (handles both the PKCE `code` and token_hash
@@ -90,6 +99,7 @@ export function OwnerSubscribeDialog({
 						userId: createdUser.id,
 						createdAt: createdUser.created_at,
 						accessToken: data.session?.access_token ?? null,
+						reportKey: reportKey?.key ?? null,
 					});
 				}
 

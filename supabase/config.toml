@@ -437,10 +437,12 @@ import_map = "./functions/deno.json"
 # identity from the body, an exception to CLAUDE.md's "never identity from the
 # body": while email confirmation is on a new account has no session. Without
 # a Bearer token it acts only for an unconfirmed account created at most ten
-# minutes ago (checked through the admin API); a confirmed account needs a
-# Bearer token for that same user. Either way it sends only for an account
-# whose sign-up browser allowed ad measurement then (the ad_measurement flag
-# the dialog saves in the account's user metadata), and nothing under Global
+# minutes ago (checked through the admin API), and only on a report carrying
+# the key whose hash the sign-up saved with the account (meta_report_key_hash,
+# a key only the creating browser holds); a confirmed account needs a Bearer
+# token for that same user. Either way it sends only for an account whose
+# sign-up browser allowed ad measurement then (the ad_measurement flag the
+# dialog saves in the account's user metadata), and nothing under Global
 # Privacy Control. Rate limited per IP, and to one send per account per clock
 # hour (at most two per account), both fail-closed.
 [functions.meta-capi]

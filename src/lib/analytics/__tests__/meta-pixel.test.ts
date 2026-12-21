@@ -9,8 +9,10 @@
 import { createHash } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+	applyAdChoiceFromElsewhere,
 	discardPendingMetaEvents,
 	isMetaPixelPath,
+	registrationReportKey,
 	sendMetaPageView,
 	setAdTrackingAllowed,
 	trackRegistration,
@@ -21,6 +23,8 @@ const PIXEL_ID = "1221071196013437";
 const SCRIPT_SRC = "https://connect.facebook.net/en_US/fbevents.js";
 const USER = "3f2504e0-4f89-41d3-9a0c-0305e82c3301";
 const FBP = "fb.1.1766253600000.1116446470";
+/** A report key as the sign-up dialog makes one. */
+const KEY = "a1".repeat(32);
 
 const fetchMock = vi.fn();
 
@@ -28,7 +32,14 @@ const pixelScripts = () =>
 	document.querySelectorAll(`script[src="${SCRIPT_SRC}"]`);
 const queued = () => window.fbq?.queue ?? [];
 const justNow = () => new Date(Date.now() - 5000).toISOString();
-const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
+const sha256 = (text: string) =>
+	createHash("sha256").update(text).digest("hex");
+/**
+ * One turn of the event loop. Node reports a rejection nothing handled once
+ * the microtasks of the task it happened in have run, so by the next task it
+ * has been reported or never will be.
+ */
+const nextTask = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 function setGpc(on: boolean) {
 	Object.defineProperty(navigator, "globalPrivacyControl", {
@@ -194,11 +205,19 @@ describe("trackRegistration", () => {
 	beforeEach(() => sendMetaPageView());
 
 	it("sends the browser event and the server report under the account's event id", async () => {
+		// Values unlike unit-setup's defaults and unlike every other origin and
+		// key the module reads, so the report's host and key are its own.
+		vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://project-ref.supabase.co");
+		vi.stubEnv(
+			"NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY",
+			"sb_publishable_sentinel",
+		);
 		document.cookie = `_fbp=${FBP}; Path=/`;
 		trackRegistration({
 			userId: USER,
 			createdAt: justNow(),
 			accessToken: null,
+			reportKey: KEY,
 		});
 		const { url, init, headers, body } = await sent();
 		const eventId = createHash("sha256")
@@ -210,18 +229,29 @@ describe("trackRegistration", () => {
 			{ status: true, content_name: "trial_started" },
 			{ eventID: eventId },
 		]);
-		expect(url).toMatch(/\/functions\/v1\/meta-capi$/);
+		expect(url).toBe("https://project-ref.supabase.co/functions/v1/meta-capi");
 		expect(init.method).toBe("POST");
 		expect(init.keepalive).toBe(true);
-		expect(headers.apikey).toBeTruthy();
+		expect(headers.apikey).toBe("sb_publishable_sentinel");
 		expect(headers.Authorization).toBeUndefined();
 		// The server derives the event id itself; the report carries none.
 		expect(body).toEqual({
 			user_id: USER,
+			report_key: KEY,
 			event_source_url: `${window.location.origin}/pricing`,
 			fbp: FBP,
 			fbc: null,
 		});
+	});
+
+	it("sends no report key when the dialog made none", async () => {
+		trackRegistration({
+			userId: USER,
+			createdAt: justNow(),
+			accessToken: "new-owner-jwt",
+			reportKey: null,
+		});
+		expect((await sent()).body).not.toHaveProperty("report_key");
 	});
 
 	it("sends the sign-up's own token when it has one", async () => {
@@ -229,6 +259,7 @@ describe("trackRegistration", () => {
 			userId: USER,
 			createdAt: justNow(),
 			accessToken: "new-owner-jwt",
+			reportKey: KEY,
 		});
 		expect((await sent()).headers.Authorization).toBe("Bearer new-owner-jwt");
 	});
@@ -238,14 +269,20 @@ describe("trackRegistration", () => {
 			userId: USER,
 			createdAt: justNow(),
 			accessToken: null,
+			reportKey: KEY,
 		});
 		await sent();
+		const digest = vi.spyOn(crypto.subtle, "digest");
 		trackRegistration({
 			userId: USER,
 			createdAt: justNow(),
 			accessToken: null,
+			reportKey: KEY,
 		});
-		await settle();
+		// The report's first await is its event id's digest, and the repeat
+		// is refused before it: a report that has not asked for one by now
+		// has already returned.
+		expect(digest).not.toHaveBeenCalled();
 		expect(fetchMock).toHaveBeenCalledTimes(1);
 		expect(
 			queued().filter((call) => call[1] === "CompleteRegistration"),
@@ -274,15 +311,28 @@ describe("trackRegistration", () => {
 			{},
 			() => vi.stubEnv("NEXT_PUBLIC_META_PIXEL_ID", ""),
 		],
+		[
+			"storage cannot be read",
+			{},
+			() =>
+				vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+					throw new Error("blocked");
+				}),
+		],
 	])("sends nothing when %s", async (_name, overrides, arrange) => {
 		arrange();
+		const digest = vi.spyOn(crypto.subtle, "digest");
 		trackRegistration({
 			userId: USER,
 			createdAt: justNow(),
 			accessToken: null,
+			reportKey: KEY,
 			...overrides,
 		});
-		await settle();
+		// The report's first await is its event id's digest, and every refusal
+		// returns before it: a report that has not asked for one by now has
+		// already returned, and can send nothing later.
+		expect(digest).not.toHaveBeenCalled();
 		expect(fetchMock).not.toHaveBeenCalled();
 		expect(queued().some((call) => call[1] === "CompleteRegistration")).toBe(
 			false,
@@ -301,14 +351,47 @@ describe("trackRegistration", () => {
 					userId: USER,
 					createdAt: justNow(),
 					accessToken: null,
+					reportKey: KEY,
 				}),
 			).not.toThrow();
 			await sent();
-			await settle();
+			await nextTask();
 			expect(unhandled).not.toHaveBeenCalled();
 		} finally {
 			process.off("unhandledRejection", unhandled);
 		}
+	});
+});
+
+describe("registrationReportKey", () => {
+	it("makes a key, and the SHA-256 the account keeps of it", async () => {
+		const made = await registrationReportKey();
+		expect(made?.key).toMatch(/^[0-9a-f]{64}$/);
+		expect(made?.hash).toBe(sha256(made?.key ?? ""));
+	});
+
+	it.each([
+		[
+			"the browser sends Global Privacy Control",
+			() => {
+				setGpc(true);
+			},
+		],
+		[
+			"the visitor turned measurement off",
+			() => window.localStorage.setItem("tf-ad-consent", "denied"),
+		],
+		[
+			"the browser cannot hash (no crypto.subtle outside a secure context)",
+			() => {
+				vi.spyOn(crypto.subtle, "digest").mockRejectedValue(
+					new TypeError("crypto.subtle is undefined"),
+				);
+			},
+		],
+	])("makes none when %s", async (_name, arrange) => {
+		arrange();
+		expect(await registrationReportKey()).toBeNull();
 	});
 });
 
@@ -377,5 +460,47 @@ describe("setAdTrackingAllowed", () => {
 		});
 		expect(setAdTrackingAllowed(false)).toBe(false);
 		expect(queued()).toContainEqual(["consent", "revoke"]);
+	});
+});
+
+describe("applyAdChoiceFromElsewhere", () => {
+	it("applies a 'no' another document stored: drops the events still waiting and revokes consent, and stores and deletes nothing", () => {
+		sendMetaPageView();
+		window.localStorage.setItem("tf-ad-consent", "denied");
+		const storageWrites = vi.spyOn(Storage.prototype, "setItem");
+		const cookieWrites = vi.spyOn(document, "cookie", "set");
+		applyAdChoiceFromElsewhere();
+		expect(queued().filter((call) => call[0] === "track")).toEqual([]);
+		expect(queued()).toContainEqual(["consent", "revoke"]);
+		expect(storageWrites).not.toHaveBeenCalled();
+		expect(cookieWrites).not.toHaveBeenCalled();
+	});
+
+	it("applies a 'yes' another document stored: grants consent again, and stores nothing", () => {
+		sendMetaPageView();
+		setAdTrackingAllowed(false);
+		window.localStorage.setItem("tf-ad-consent", "granted");
+		const storageWrites = vi.spyOn(Storage.prototype, "setItem");
+		applyAdChoiceFromElsewhere();
+		expect(queued().filter((call) => call[0] === "consent")).toEqual([
+			["consent", "grant"],
+		]);
+		expect(storageWrites).not.toHaveBeenCalled();
+	});
+
+	it("grants nothing while the address is an excluded path", () => {
+		sendMetaPageView();
+		setAdTrackingAllowed(false);
+		window.localStorage.setItem("tf-ad-consent", "granted");
+		window.history.replaceState(null, "", "/dashboard");
+		applyAdChoiceFromElsewhere();
+		expect(queued()).not.toContainEqual(["consent", "grant"]);
+		expect(queued()).toContainEqual(["consent", "revoke"]);
+	});
+
+	it("does nothing when there is no pixel", () => {
+		window.localStorage.setItem("tf-ad-consent", "denied");
+		expect(() => applyAdChoiceFromElsewhere()).not.toThrow();
+		expect(window.fbq).toBeUndefined();
 	});
 });

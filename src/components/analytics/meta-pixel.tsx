@@ -2,7 +2,9 @@
 
 import { usePathname } from "next/navigation";
 import { useLayoutEffect, useRef } from "react";
+import { isAdChoiceChange } from "#lib/analytics/ad-consent";
 import {
+	applyAdChoiceFromElsewhere,
 	discardPendingMetaEvents,
 	isMetaPixelPath,
 	resumeMetaPixel,
@@ -66,8 +68,14 @@ function suspendOnExcludedAddress(lastSeenPath: { current: string }): void {
  * Both effects are layout effects. The first runs in the commit in which
  * Next writes the new address (HistoryUpdater's insertion effect), before
  * React lets any other task run. The second, on a document that started on a
- * public page, listens for `popstate` in the capture phase, because on Back
- * and Forward the address moves before Next renders anything.
+ * public page, adds three listeners and removes them on unmount:
+ * - `popstate`, in the capture phase, because on Back and Forward the address
+ *   moves before Next renders anything;
+ * - `storage`, so a choice made under Your Privacy Choices in another tab
+ *   applies to this document's pixel too;
+ * - `pageshow`, in the capture phase, so a document back from the
+ *   back-forward cache applies a choice made while it was away before Meta's
+ *   own `pageshow` listener asks for a PageView.
  */
 export function MetaPixel() {
 	const pathname = usePathname();
@@ -104,9 +112,19 @@ export function MetaPixel() {
 	useLayoutEffect(() => {
 		if (!startedOnPublicPage.current) return;
 		const onPopState = () => suspendOnExcludedAddress(lastSeenPath);
+		const onStorage = (event: StorageEvent) => {
+			if (isAdChoiceChange(event)) applyAdChoiceFromElsewhere();
+		};
+		const onPageShow = (event: PageTransitionEvent) => {
+			if (event.persisted) applyAdChoiceFromElsewhere();
+		};
 		window.addEventListener("popstate", onPopState, { capture: true });
+		window.addEventListener("storage", onStorage);
+		window.addEventListener("pageshow", onPageShow, { capture: true });
 		return () => {
 			window.removeEventListener("popstate", onPopState, { capture: true });
+			window.removeEventListener("storage", onStorage);
+			window.removeEventListener("pageshow", onPageShow, { capture: true });
 		};
 	}, []);
 

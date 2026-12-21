@@ -673,6 +673,12 @@ const VIVID_TEXT_REVIEWED: Record<
 		reason:
 			"the Urgent stat's 32px semibold count: AA-large 3:1, and vivid text-destructive reads 4.62:1 light and 3.21:1 dark on the stat's card in Chrome",
 	},
+	"src/components/layout/footer.tsx": {
+		kinds: ["leaf"],
+		tokens: ["text-primary"],
+		reason:
+			"Your Privacy Choices takes the color the base link styles give the footer links beside it (var(--color-primary)), which reach no button: 4.94:1 light and 7.23:1 dark on the footer's bg-background in Chrome",
+	},
 };
 
 function vividTextViolations(rel: string, content: string): string[] {

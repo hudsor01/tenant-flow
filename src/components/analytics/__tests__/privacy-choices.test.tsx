@@ -61,7 +61,25 @@ describe("Your Privacy Choices", () => {
 	});
 
 	it("imports the dialog only when the visitor opens it", async () => {
-		render(<PrivacyChoicesButton />);
+		// The file's mock factory runs once, on the dialog's first import, and
+		// an earlier test may have made it; resetModules keeps a factory's
+		// module cached, so the factory is registered again here. A fresh
+		// button then imports a fresh dialog, whatever ran before.
+		vi.resetModules();
+		vi.doMock(
+			"#components/analytics/privacy-choices-dialog",
+			async (importOriginal) => {
+				dialogModuleLoaded();
+				return importOriginal();
+			},
+		);
+		const { PrivacyChoicesButton: FreshButton } = await import(
+			"#components/analytics/privacy-choices-button"
+		);
+		render(<FreshButton />);
+		// An import started while the page renders or mounts would otherwise
+		// still be pending here, and the click would join it.
+		await vi.dynamicImportSettled();
 		expect(dialogModuleLoaded).not.toHaveBeenCalled();
 		expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 		await openChoices();
@@ -69,6 +87,32 @@ describe("Your Privacy Choices", () => {
 		expect(
 			screen.getByRole("dialog", { name: "Your Privacy Choices" }),
 		).toBeInTheDocument();
+	});
+
+	it("says so, naming the control as its label does, when the dialog cannot load", async () => {
+		vi.resetModules();
+		vi.doMock("#components/analytics/privacy-choices-dialog", () => {
+			throw new Error("the dialog's chunk did not load");
+		});
+		try {
+			const { PrivacyChoicesButton: FreshButton } = await import(
+				"#components/analytics/privacy-choices-button"
+			);
+			render(<FreshButton />);
+			await userEvent.click(
+				screen.getByRole("button", { name: "Your Privacy Choices" }),
+			);
+			await waitFor(() =>
+				expect(toastError).toHaveBeenCalledWith(
+					"Your Privacy Choices could not be opened",
+					{ description: "Check your connection and try again." },
+				),
+			);
+			expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+		} finally {
+			vi.doUnmock("#components/analytics/privacy-choices-dialog");
+			vi.resetModules();
+		}
 	});
 
 	it("turned off: keeps the choice, revokes the pixel's consent; back on grants it", async () => {

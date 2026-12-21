@@ -11,10 +11,15 @@
  *   `meta-capi` Edge Function. The event name, its data, the "new account"
  *   rule and the event id come from `supabase/functions/_shared/meta-capi-event.ts`,
  *   which the function builds its copy from too, so Meta keeps one of the two.
+ *   The report carries the key the dialog made for the account
+ *   (`registrationReportKey`), so the function can tell it came from the
+ *   browser that created the account.
  * Nothing at all under Global Privacy Control, after the visitor turns it off
  * (`#lib/analytics/ad-consent`), or while NEXT_PUBLIC_META_PIXEL_ID is unset.
  * Turning it off also drops the events still waiting in `fbq.queue`, so a
  * PageView called before Meta's library was ready does not go out after it.
+ * A choice made in another tab, or while the page sat in the back-forward
+ * cache, reaches this page too (A CHOICE MADE ELSEWHERE, below).
  *
  * The pixel is set to send only what this module asks for: `autoConfig` off
  * (no button-click or page-metadata collection) and `disablePushState` (no
@@ -65,6 +70,21 @@
  * nothing while the pixel is suspended or the address is an excluded path;
  * the next public page does.
  *
+ * A CHOICE MADE ELSEWHERE. Your Privacy Choices keeps one choice for the
+ * whole browser, but the dialog applies it to its own document's pixel only.
+ * So `MetaPixel` applies the stored choice to this document's pixel again
+ * (`applyAdChoiceFromElsewhere`) when another tab changes it (a `storage`
+ * event for its key, or for every key when storage was cleared) and when the
+ * document comes back from the back-forward cache (`pageshow` with
+ * `persisted`), where it missed any change made meanwhile. On that same
+ * `pageshow`, Meta's library asks for a PageView of its own (fbevents.js,
+ * read 2026-12-20). `MetaPixel` listens in the capture phase, which at the
+ * window runs before Meta's listener whichever was added first, so after a
+ * "no" the library holds that PageView instead of sending it (a later "yes"
+ * in this document releases it, as a PageView of the page then shown). A
+ * "yes" grants consent again as `setAdTrackingAllowed(true)` does. Nothing is
+ * stored: the document that made the change has stored it.
+ *
  * Meta's script loads after the page's own load event, so it never competes
  * with the page's content. There is no inline snippet and no nonce: the stub
  * below stands in for Meta's snippet, and only the static CSP (vercel.json)
@@ -79,8 +99,10 @@ import {
 } from "#lib/routes/private-routes";
 import {
 	isRecentAccount,
+	newRegistrationReportKey,
 	REGISTRATION_CUSTOM_DATA,
 	REGISTRATION_EVENT_NAME,
+	type RegistrationReportKey,
 	registrationEventId,
 } from "../../../supabase/functions/_shared/meta-capi-event";
 
@@ -264,6 +286,28 @@ export function resumeMetaPixel(): void {
 }
 
 /**
+ * Applies to this document's pixel a choice that another document stored:
+ * another tab's, or one made while this document sat in the back-forward
+ * cache. A "no" drops the events still waiting and revokes consent; a "yes"
+ * grants it again, except while the pixel is suspended or the address is an
+ * excluded path, where `MetaPixel` grants it on the next public page. Stores
+ * nothing, and deletes no cookie: the document that made the choice did both.
+ */
+export function applyAdChoiceFromElsewhere(): void {
+	const fbq = window.fbq;
+	if (!fbq) return;
+	if (!adTrackingAllowed()) {
+		discardPendingMetaEvents();
+		sendConsent(fbq, "revoke");
+	} else if (
+		suspendedPixel !== fbq &&
+		isMetaPixelPath(window.location.pathname)
+	) {
+		sendConsent(fbq, "grant");
+	}
+}
+
+/**
  * Records the visitor's choice under Your Privacy Choices and applies it to
  * this page at once: turning measurement off drops the events still waiting,
  * so none of them goes out after the "no", then revokes the pixel's consent
@@ -305,9 +349,11 @@ function cookieValue(name: string): string | null {
 
 /**
  * Claims the report of `userId`'s sign-up for this browser: false when it
- * has already been made. Where storage is blocked nothing can remember the
- * report, so it goes ahead each time; the `meta-capi` function still sends
- * at most two server copies per account, whatever the browser posts.
+ * has already been made. Where storage refuses the write (when it is full,
+ * say), nothing can remember the report, so it goes ahead each time; the
+ * `meta-capi` function still sends at most two server copies per account.
+ * Where storage cannot be read, `adTrackingAllowed()` is false and nothing is
+ * reported, so this is never asked.
  */
 function claimRegistrationReport(userId: string): boolean {
 	try {
@@ -316,9 +362,28 @@ function claimRegistrationReport(userId: string): boolean {
 		}
 		window.localStorage.setItem(REGISTRATION_REPORTED_KEY, userId);
 	} catch {
-		// Storage blocked: nothing can remember the report, so it goes ahead.
+		// The write was refused: nothing can remember the report, so it goes
+		// ahead.
 	}
 	return true;
+}
+
+/**
+ * A report key for the sign-up the dialog is about to make. The dialog saves
+ * the key's hash with the new account and hands the key itself to
+ * `trackRegistration`. The key is kept nowhere, and neither it nor its hash
+ * goes to Meta. Null where ad measurement is off (nothing will be reported)
+ * or where the browser cannot make one (no `crypto.subtle` outside a secure
+ * context): the sign-up goes ahead either way, and `meta-capi` refuses a
+ * report without a key unless the account's own session token comes with it.
+ */
+export async function registrationReportKey(): Promise<RegistrationReportKey | null> {
+	if (!adTrackingAllowed()) return null;
+	try {
+		return await newRegistrationReportKey();
+	} catch {
+		return null;
+	}
 }
 
 interface NewAccount {
@@ -327,6 +392,8 @@ interface NewAccount {
 	createdAt: string | undefined;
 	/** The sign-up's own session token, when confirmation is off and there is one. */
 	accessToken: string | null;
+	/** The key whose hash the dialog saved with the account, or null when it made none. */
+	reportKey: string | null;
 }
 
 async function reportRegistration(account: NewAccount): Promise<void> {
@@ -357,6 +424,7 @@ async function reportRegistration(account: NewAccount): Promise<void> {
 		},
 		body: JSON.stringify({
 			user_id: account.userId,
+			...(account.reportKey ? { report_key: account.reportKey } : {}),
 			event_source_url: `${window.location.origin}${window.location.pathname}`,
 			fbp: cookieValue("_fbp"),
 			fbc: cookieValue("_fbc"),
@@ -367,7 +435,8 @@ async function reportRegistration(account: NewAccount): Promise<void> {
 /**
  * Reports a sign-up the dialog has just made: the browser event through the
  * pixel and the server copy through `meta-capi`, both under the event id the
- * account derives. Fire and forget: it never throws and never waits.
+ * account derives, the server copy with the account's report key. Fire and
+ * forget: it never throws and never waits.
  */
 export function trackRegistration(account: NewAccount): void {
 	if (typeof window === "undefined") return;

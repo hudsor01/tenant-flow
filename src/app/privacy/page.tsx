@@ -500,17 +500,21 @@ export default function PrivacyPage() {
 							pages load faster, your choice under Your Privacy Choices, and,
 							once you create an account from our pricing page, that
 							account&apos;s ID, so its sign-up is reported to Meta only once.
-							It stays on your device.
+							It stays on your device, except that an account created from our
+							pricing page records whether this browser allowed the sharing with
+							Meta at that moment (Section 4.2).
 						</p>
 						<p>
 							<strong>Your Privacy Choices:</strong> To opt out of the sharing
 							with Meta described in Section 4.2, use{" "}
-							<PrivacyChoicesButton className="text-primary-text underline" />,
-							also at the foot of our marketing pages. Turning it off also
-							deletes the _fbp and _fbc cookies. Your choice is kept in this
-							browser, through sign-out, until you clear its site data, so make
-							it again in each browser you use. A Global Privacy Control signal
-							turns it off for you (Section 7.5).
+							<PrivacyChoicesButton className="font-medium text-primary-text underline underline-offset-[0.125em]" />
+							, also at the foot of our marketing pages. Turning it off there
+							also deletes the _fbp and _fbc cookies. Your choice is kept in
+							this browser, through sign-out, until you clear its site data, so
+							make it again in each browser you use. A Global Privacy Control
+							signal turns it off for you (Section 7.5), but does not delete
+							Meta&apos;s cookies set before then; you can delete them in your
+							browser settings.
 						</p>
 						<p>
 							You can block or delete cookies and browser storage in your

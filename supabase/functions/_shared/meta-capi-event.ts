@@ -2,22 +2,24 @@
  * The Meta Conversions API sign-up event (pre-campaign fix list P0-1).
  *
  * ONE DEFINITION FOR BOTH SENDERS. The browser (`src/lib/analytics/meta-pixel.ts`)
- * reads the event name, its custom data, the account-age rule and the event id
- * from this file, and `meta-capi/index.ts` builds the server copy from the
- * same values. Meta keeps one of the two copies because both carry the same
- * event_name and event_id, and neither side can drift from the other.
+ * reads the event name, its custom data, the account-age rule, the event id
+ * and the report key from this file, and `meta-capi/index.ts` builds and
+ * checks the server copy from the same values. Meta keeps one of the two
+ * copies because both carry the same event_name and event_id, and neither
+ * side can drift from the other.
  *
  * A DEPENDENCY-FREE LEAF, like `rate-limit-decision.ts`: no import, and no
  * runtime global but the ones Deno, Node and every browser share
- * (`crypto.subtle`, `TextEncoder`, `URL`). That is what lets Vitest run it
- * (`__tests__/meta-capi-event.test.ts`) and the Next bundle import it. Do not
- * add an import.
+ * (`crypto.subtle`, `crypto.getRandomValues`, `TextEncoder`, `URL`). That is
+ * what lets Vitest run it (`__tests__/meta-capi-event.test.ts`) and the Next
+ * bundle import it. Do not add an import: the one dependency the decision
+ * needs, a constant-time compare, is a parameter (decideRegistration).
  *
- * THE REQUEST BODY IS UNTRUSTED: anyone can post it. Only an account id,
- * Meta's two cookies and the page address are read from it. An event id, an
- * email address or anything else in it is ignored: the event id is derived
- * here from the account, and the email comes from the account the admin API
- * returns.
+ * THE REQUEST BODY IS UNTRUSTED: anyone can post it. Only an account id, the
+ * report key, Meta's two cookies and the page address are read from it. An
+ * event id, an email address or anything else in it is ignored: the event id
+ * is derived here from the account, and the email comes from the account the
+ * admin API returns.
  */
 
 /** The Graph API version the event is posted to. Bump it when Meta retires it. */
@@ -59,15 +61,50 @@ export function isRecentAccount(
 	return Math.abs(nowMs - created) <= REGISTRATION_MAX_AGE_MS;
 }
 
+/** `bytes` as lowercase hex. */
+function hex(bytes: Uint8Array): string {
+	return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join(
+		"",
+	);
+}
+
 /** Lowercase hex SHA-256 of `text`, UTF-8 encoded. */
 async function sha256Hex(text: string): Promise<string> {
 	const digest = await crypto.subtle.digest(
 		"SHA-256",
 		new TextEncoder().encode(text),
 	);
-	return Array.from(new Uint8Array(digest), (byte) =>
-		byte.toString(16).padStart(2, "0"),
-	).join("");
+	return hex(new Uint8Array(digest));
+}
+
+/** 64 lowercase hex digits: a report key, and the SHA-256 the account keeps of it. */
+const HEX_256 = /^[0-9a-f]{64}$/;
+
+/** A report key, and the hash of it that the new account keeps. */
+export interface RegistrationReportKey {
+	/** 32 random bytes as lowercase hex. Only the browser's report carries it. */
+	key: string;
+	/** The key's lowercase hex SHA-256, saved as `meta_report_key_hash`. */
+	hash: string;
+}
+
+/**
+ * A new report key, which the sign-up dialog makes in the browser before it
+ * creates the account (decideRegistration says why the account keeps only
+ * its hash).
+ */
+export async function newRegistrationReportKey(): Promise<RegistrationReportKey> {
+	const key = hex(crypto.getRandomValues(new Uint8Array(32)));
+	return { key, hash: await sha256Hex(key) };
+}
+
+/**
+ * The report key hash an account's user metadata holds
+ * (`meta_report_key_hash`), or null when it holds none, or something that is
+ * not one.
+ */
+export function readReportKeyHash(value: unknown): string | null {
+	return typeof value === "string" && HEX_256.test(value) ? value : null;
 }
 
 /**
@@ -115,9 +152,17 @@ function pageAddress(value: unknown, appUrl: string): string | null {
 	}
 }
 
+/** A body's report key: null when it has none, undefined when it is malformed. */
+function reportKeyOf(value: unknown): string | null | undefined {
+	if (value === undefined || value === null) return null;
+	return typeof value === "string" && HEX_256.test(value) ? value : undefined;
+}
+
 interface RegistrationReport {
 	/** The account the browser says it just created; believed only as decideRegistration allows. */
 	userId: string;
+	/** The report key the sign-up dialog made for that account, or null. */
+	reportKey: string | null;
 	fbp: string | null;
 	fbc: string | null;
 	eventSourceUrl: string;
@@ -125,7 +170,8 @@ interface RegistrationReport {
 
 /**
  * The browser's report, validated, or null when it is not one: the account id
- * must be a UUID and the page must be on the app's origin (`appUrl`).
+ * must be a UUID, a report key, when there is one, 64 lowercase hex digits,
+ * and the page must be on the app's origin (`appUrl`).
  */
 export function readRegistrationReport(
 	body: unknown,
@@ -134,10 +180,13 @@ export function readRegistrationReport(
 	if (!isRecord(body)) return null;
 	const userId = body.user_id;
 	if (typeof userId !== "string" || !UUID.test(userId)) return null;
+	const reportKey = reportKeyOf(body.report_key);
+	if (reportKey === undefined) return null;
 	const eventSourceUrl = pageAddress(body.event_source_url, appUrl);
 	if (eventSourceUrl === null) return null;
 	return {
 		userId,
+		reportKey,
 		fbp: metaCookie(body.fbp),
 		fbc: metaCookie(body.fbc),
 		eventSourceUrl,
@@ -155,11 +204,18 @@ interface RegistrationAccount {
 	 * account's user metadata.
 	 */
 	adMeasurement: boolean;
+	/**
+	 * The hash of the report key the sign-up dialog made for the account
+	 * (`meta_report_key_hash` in its user metadata), or null when it saved none.
+	 */
+	reportKeyHash: string | null;
 }
 
 interface RegistrationFacts {
 	/** The account id the body names. */
 	reportedUserId: string;
+	/** The report key the body carries, or null. */
+	reportKey: string | null;
 	/** That account as the admin API returned it, or null when there is none. */
 	account: RegistrationAccount | null;
 	/** The user a valid Bearer token belongs to; null without one, or when it does not verify. */
@@ -176,11 +232,25 @@ type RegistrationDecision =
 				| "no_account"
 				| "identity_mismatch"
 				| "confirmed_without_bearer"
+				| "report_key_mismatch"
 				| "measurement_off"
 				| "too_old"
 				| "no_email"
 				| "no_user_agent";
 	  };
+
+/**
+ * Whether `key` hashes to `storedHash`. Never true when either is missing:
+ * two empty strings are equal to any compare.
+ */
+async function reportKeyMatches(
+	key: string | null,
+	storedHash: string | null,
+	compare: (a: string, b: string) => boolean,
+): Promise<boolean> {
+	if (key === null || storedHash === null) return false;
+	return compare(await sha256Hex(key), storedHash);
+}
 
 /**
  * Whether to send Meta the server copy of a sign-up, and the account's email
@@ -190,7 +260,8 @@ type RegistrationDecision =
  * takes an identity from one (CLAUDE.md: "never identity from the body"),
  * because a new account has no session while email confirmation is on. So it
  * is believed only for the account the sign-up dialog has just created:
- * - without a Bearer token, the account must still be unconfirmed;
+ * - without a Bearer token, the account must still be unconfirmed, and the
+ *   report must carry the key whose hash the account keeps (`reportKeyHash`);
  * - a Bearer token must belong to that same account;
  * - either way the account must be new (`isRecentAccount`).
  * Whoever reports it, a sign-up is sent only when the browser that created
@@ -199,10 +270,27 @@ type RegistrationDecision =
  * Meta, and a request's own Sec-GPC header cannot speak for the account.
  * Meta requires the user agent for a website event, and the email is what it
  * matches on.
+ *
+ * ONLY THE BROWSER THAT CREATED THE ACCOUNT CAN REPORT IT WITHOUT A TOKEN.
+ * The sign-up dialog makes a random report key (`newRegistrationReportKey`),
+ * saves its hash with the new account and puts the key itself in the report.
+ * The account keeps only the hash because Supabase Auth hands an unconfirmed
+ * account back to whoever signs up again with its address: v2.200.0's signup
+ * handler (internal/api/signup.go) does not update an existing unconfirmed
+ * user ("do not update the user because we can't be sure of their claimed
+ * identity"), and it answers with that user, its id and user metadata
+ * included. Anyone who knows a new owner's address can read the account id
+ * and the hash that way; only the browser that made the key holds the key.
+ *
+ * @param compare a constant-time string equality: `timingSafeEqualStr`
+ * (`./timing-safe.ts`) in production, injected so this leaf keeps no import,
+ * as `decideForwardedClientIp` (`./rate-limit-decision.ts`) does. The
+ * contract test pins the production call site to it.
  */
-export function decideRegistration(
+export async function decideRegistration(
 	facts: RegistrationFacts,
-): RegistrationDecision {
+	compare: (a: string, b: string) => boolean,
+): Promise<RegistrationDecision> {
 	const { account, bearerUserId } = facts;
 	if (account === null || account.id !== facts.reportedUserId) {
 		return { send: false, reason: "no_account" };
@@ -212,6 +300,12 @@ export function decideRegistration(
 	}
 	if (bearerUserId === null && account.emailConfirmedAt) {
 		return { send: false, reason: "confirmed_without_bearer" };
+	}
+	if (
+		bearerUserId === null &&
+		!(await reportKeyMatches(facts.reportKey, account.reportKeyHash, compare))
+	) {
+		return { send: false, reason: "report_key_mismatch" };
 	}
 	if (!account.adMeasurement) return { send: false, reason: "measurement_off" };
 	if (!isRecentAccount(account.createdAt, facts.nowMs)) {

@@ -5,7 +5,9 @@
  * fail together when one changes.
  */
 
+import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
+import { parseSync } from "rolldown/utils";
 import { describe, expect, it } from "vitest";
 import { PRICING_PLANS } from "#config/pricing";
 import {
@@ -48,6 +50,72 @@ const SIGN_UP_DIALOG = readFileSync(
 	"src/components/pricing/owner-subscribe-dialog.tsx",
 	"utf8",
 );
+const CHOICES_DIALOG = readFileSync(
+	"src/components/analytics/privacy-choices-dialog.tsx",
+	"utf8",
+);
+
+/** How many times `needle` occurs in `text`. */
+const occurrences = (text: string, needle: string) =>
+	text.split(needle).length - 1;
+
+/**
+ * The line of each identifier `name` in the code of a tracked `src` source
+ * file, tests aside, by file. Only identifiers the parser finds count, so a
+ * comment or a string that mentions the name does not.
+ */
+function codeLinesNaming(name: string): Record<string, string[]> {
+	const files = execFileSync("git", ["ls-files", "src"], { encoding: "utf8" })
+		.split("\n")
+		.filter(
+			(file) =>
+				/\.tsx?$/.test(file) &&
+				!/\.d\.ts$/.test(file) &&
+				!/\.(test|spec)\.tsx?$/.test(file) &&
+				!file.includes("/__tests__/") &&
+				!file.startsWith("src/test/"),
+		);
+	const found: Record<string, string[]> = {};
+	for (const file of files) {
+		const source = readFileSync(file, "utf8");
+		if (!source.includes(name)) continue;
+		const { program, errors } = parseSync(file, source, {
+			lang: file.endsWith(".tsx") ? "tsx" : "ts",
+		});
+		if (errors.length > 0) throw new Error(`${file}: ${errors[0]?.message}`);
+		// An import specifier holds the name twice (imported and local) at one
+		// position, so positions are collected once each.
+		const starts = new Set<number>();
+		const visit = (value: unknown): void => {
+			if (Array.isArray(value)) {
+				for (const item of value) visit(item);
+				return;
+			}
+			if (typeof value !== "object" || value === null) return;
+			if (
+				"type" in value &&
+				value.type === "Identifier" &&
+				"name" in value &&
+				value.name === name &&
+				"start" in value &&
+				typeof value.start === "number"
+			) {
+				starts.add(value.start);
+			}
+			for (const child of Object.values(value)) visit(child);
+		};
+		visit(program);
+		if (starts.size === 0) continue;
+		found[file] = [...starts]
+			.sort((a, b) => a - b)
+			.map((start) => {
+				const from = source.lastIndexOf("\n", start) + 1;
+				const to = source.indexOf("\n", start);
+				return source.slice(from, to === -1 ? undefined : to).trim();
+			});
+	}
+	return found;
+}
 
 describe("Terms of Service", () => {
 	it("states the trial length the product grants (TM1)", () => {
@@ -130,12 +198,54 @@ describe("Privacy Policy", () => {
 		expect(META_CAPI).toContain('isGpcSignal(req.headers.get("sec-gpc"))');
 		expect(PRIVACY).toContain("We do honor Global Privacy Control");
 		// The opt-out the policy points to exists, in the policy and the footer.
-		expect(PRIVACY).toContain("<PrivacyChoicesButton");
+		// In the policy it reads as the prose links do: their weight, color,
+		// underline and offset, which the base link styles and the prose styles
+		// give no button.
+		expect(PRIVACY).toContain(
+			'<PrivacyChoicesButton className="font-medium text-primary-text underline underline-offset-[0.125em]" />',
+		);
 		expect(FOOTER).toContain("<PrivacyChoicesButton");
 		expect(PRIVACY).toContain(
-			"Turning it off also deletes the _fbp and _fbc cookies",
+			"Turning it off there also deletes the _fbp and _fbc cookies",
 		);
 		expect(META_PIXEL).toContain('const META_COOKIES = ["_fbp", "_fbc"]');
+	});
+
+	it("says Global Privacy Control deletes no cookie Meta set before it, as only the switch deletes them (P0-1)", () => {
+		// Meta's cookies are deleted in one place, setAdTrackingAllowed(false)
+		// (a copy for the registrable domain and a host-only one), which only
+		// the dialog's switch calls, and the switch is disabled under Global
+		// Privacy Control. A second deletion site in meta-pixel.ts, or any
+		// mention of the function in src's code outside the tests but its
+		// definition and the dialog's import and one call (a call under the
+		// signal, for example), fails here, with the sentence that says there
+		// is none.
+		const setAllowed = META_PIXEL.slice(
+			META_PIXEL.indexOf("export function setAdTrackingAllowed("),
+			META_PIXEL.indexOf("function cookieValue("),
+		);
+		expect(occurrences(META_PIXEL, "Max-Age=0")).toBe(2);
+		expect(occurrences(setAllowed, "Max-Age=0")).toBe(2);
+		expect(codeLinesNaming("setAdTrackingAllowed")).toEqual({
+			"src/components/analytics/privacy-choices-dialog.tsx": [
+				'import { setAdTrackingAllowed } from "#lib/analytics/meta-pixel";',
+				"const stored = setAdTrackingAllowed(checked);",
+			],
+			"src/lib/analytics/meta-pixel.ts": [
+				"export function setAdTrackingAllowed(allowed: boolean): boolean {",
+			],
+		});
+		expect(CHOICES_DIALOG).toContain("disabled={gpc}");
+		expect(PRIVACY).toContain(
+			"A Global Privacy Control signal turns it off for you (Section 7.5), but does not delete Meta&apos;s cookies set before then; you can delete them in your browser settings.",
+		);
+	});
+
+	it("says what leaves this browser's storage: the choice an account records when it is created (P0-1)", () => {
+		expect(SIGN_UP_DIALOG).toContain("ad_measurement: adTrackingAllowed(),");
+		expect(PRIVACY).toContain(
+			"It stays on your device, except that an account created from our pricing page records whether this browser allowed the sharing with Meta at that moment (Section 4.2).",
+		);
 	});
 
 	it("does not claim it shares nothing for advertising (P0-1)", () => {

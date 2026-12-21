@@ -88,7 +88,11 @@ export default function Footer() {
 								))}
 								{section.privacyChoices ? (
 									<li>
-										<PrivacyChoicesButton className={FOOTER_LINK_CLASS} />
+										{/* The look the base link styles (globals.css) give the
+										    links above, which reach no button. */}
+										<PrivacyChoicesButton
+											className={`${FOOTER_LINK_CLASS} text-primary underline decoration-transparent underline-offset-[0.125em] hover:decoration-current`}
+										/>
 									</li>
 								) : null}
 							</ul>

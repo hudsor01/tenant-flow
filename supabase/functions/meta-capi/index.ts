@@ -12,18 +12,26 @@
 // admin API (decideRegistration):
 //   - without a Bearer token, the account must be unconfirmed and created at
 //     most ten minutes ago: the account the dialog has just created;
+//   - without a Bearer token, the report must also carry the report key whose
+//     SHA-256 the sign-up saved with the account (meta_report_key_hash), so
+//     only the browser that created the account can report it;
 //   - a confirmed account needs a Bearer token, and a token must belong to the
 //     same account (an invalid or expired token counts as none);
 //   - the email Meta matches on comes from that account, never the body.
+// The account keeps only the key's hash because Supabase Auth hands an
+// unconfirmed account back to whoever repeats its sign-up: v2.200.0's signup
+// handler (internal/api/signup.go) does not update an existing unconfirmed
+// user ("do not update the user because we can't be sure of their claimed
+// identity") and answers with that user, its id and user metadata included.
 //
 // BOUND TO THE CREATING BROWSER'S CHOICE. The sign-up dialog saves in the
 // account's user metadata whether its browser allowed ad measurement at that
 // moment (ad_measurement: no Global Privacy Control, no "no" under Your
 // Privacy Choices), and nothing is sent for an account whose flag is not
 // true, whoever reports it. A caller's own Sec-GPC header cannot speak for
-// the account. A repeat signUp for the address is not expected to change the
-// flag: GoTrue leaves an existing unconfirmed user's metadata alone, which an
-// acceptance step checks on the hosted service.
+// the account. A repeat signUp for the address cannot change the flag or the
+// key's hash, by the same GoTrue code: it leaves the unconfirmed user as it
+// is. An acceptance step checks that on the hosted service.
 //
 // AT MOST TWO SERVER COPIES PER ACCOUNT. A forged report can only resend a new
 // account's own sign-up, and Meta documents no rule that drops a repeat from
@@ -39,13 +47,15 @@
 // answers the same 204 as every other outcome without sending. The access
 // token goes in the POST body, never the URL.
 //
-// POST { user_id, event_source_url, fbp?, fbc? }
-// -> 204 under GPC and for every well-formed report: sent, refused (the
-//    identity rule, the account's choice, the account limit) or failed at
-//    Meta (logged). The status never says which; only the time can, since a
-//    send waits for Meta (up to 5 s)
+// OPTIONS -> the CORS preflight (_shared/cors.ts); any method but POST -> 405
+// POST { user_id, report_key?, event_source_url, fbp?, fbc? }
+// -> 204 under GPC, and for every well-formed report past the per-IP limit
+//    and the account lookup: sent, refused (the identity rule, the account's
+//    choice, the account limit) or failed at Meta (logged). The status never
+//    says which; only the time can, since a send waits for Meta (up to 5 s)
 // -> 400 { error: 'Invalid event' }: no report in the body
-// -> 429 { error: 'Too many requests' }: the per-IP limit
+// -> 429 { error: 'Too many requests' }: the per-IP limit, on a breach and on
+//    a limiter error alike
 // -> 500 { error: 'An error occurred' }: a missing secret, or the auth
 //    service failing on the account lookup, before anything is decided
 
@@ -59,10 +69,12 @@ import {
 	metaEventsRequest,
 	metaReplySummary,
 	readRegistrationReport,
+	readReportKeyHash,
 } from "../_shared/meta-capi-event.ts";
 import { getClientIp, rateLimit } from "../_shared/rate-limit.ts";
 import { normalizeForwardedIp } from "../_shared/rate-limit-decision.ts";
 import { createAdminClient } from "../_shared/supabase-client.ts";
+import { timingSafeEqualStr } from "../_shared/timing-safe.ts";
 
 /** A report is a few hundred bytes; anything bigger is not one. */
 const MAX_BODY_BYTES = 2048;
@@ -151,21 +163,30 @@ Deno.serve(async (req: Request) => {
 			bearerUserId = data.user?.id ?? null;
 		}
 
-		const decision = decideRegistration({
-			reportedUserId: report.userId,
-			account: user
-				? {
-						id: user.id,
-						email: user.email ?? null,
-						createdAt: user.created_at ?? null,
-						emailConfirmedAt: user.email_confirmed_at ?? null,
-						adMeasurement: user.user_metadata?.ad_measurement === true,
-					}
-				: null,
-			bearerUserId,
-			userAgent: req.headers.get("user-agent"),
-			nowMs: Date.now(),
-		});
+		const decision = await decideRegistration(
+			{
+				reportedUserId: report.userId,
+				reportKey: report.reportKey,
+				account: user
+					? {
+							id: user.id,
+							email: user.email ?? null,
+							createdAt: user.created_at ?? null,
+							emailConfirmedAt: user.email_confirmed_at ?? null,
+							adMeasurement: user.user_metadata?.ad_measurement === true,
+							reportKeyHash: readReportKeyHash(
+								user.user_metadata?.meta_report_key_hash,
+							),
+						}
+					: null,
+				bearerUserId,
+				userAgent: req.headers.get("user-agent"),
+				nowMs: Date.now(),
+			},
+			// The constant-time compare, which the leaf takes as a parameter to
+			// keep no import; the contract test pins it here.
+			timingSafeEqualStr,
+		);
 		if (!decision.send) return noContent(req);
 
 		// One send per account per clock hour, so at most two per account
