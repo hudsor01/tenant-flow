@@ -103,8 +103,9 @@ export default function ApplicationsPage() {
 				 * of the 16px gap that already spaces it (§D-3).
 				 */}
 				<p className="text-sm text-muted-foreground mb-0">
-					Post one link per vacant unit. Anyone with the link can apply. You can
-					revoke a link at any time.
+					Post one link per unit. Vacant units and units whose lease ends within
+					60 days are listed, along with any unit that already has a link.
+					Anyone with the link can apply. You can revoke a link at any time.
 				</p>
 				<ApplicationLinkPanel />
 			</section>

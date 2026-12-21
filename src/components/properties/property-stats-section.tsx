@@ -65,12 +65,15 @@ export function PropertyStatsSection({ summary }: PropertyStatsSectionProps) {
 						<DollarSign />
 					</StatIndicator>
 					<StatValue>{formatCurrency(summary.totalMonthlyRevenue)}</StatValue>
-					{summary.totalUnits > 0 && (
+					{/* The average is per OCCUPIED unit, the units whose rent the
+					    figure sums (P1-3): dividing by every unit counted the vacant
+					    ones. No occupied unit, no average. */}
+					{summary.occupiedUnits > 0 && (
 						<StatDescription>
 							{formatCurrency(
-								Math.round(summary.totalMonthlyRevenue / summary.totalUnits),
+								summary.totalMonthlyRevenue / summary.occupiedUnits,
 							)}
-							/unit avg
+							/occupied unit avg
 						</StatDescription>
 					)}
 				</Stat>

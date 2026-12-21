@@ -396,6 +396,41 @@ export const leaseQueries = {
 		}),
 
 	/**
+	 * The units whose active lease ends in the next `days` (the owner's local
+	 * day, as expiringCount), by unit id: the application links list offers
+	 * these beside the vacant units (P1-5). Under expiring(), so every lease
+	 * write that refreshes the dashboard's ending-soon queries refreshes it.
+	 * An owner has far fewer than PostgREST's 1000-row cap ending in one
+	 * window; the limit states the bound.
+	 */
+	endingSoonUnitIds: (
+		today: string,
+		days: number = EXPIRING_LEASE_WINDOW_DAYS,
+	) =>
+		queryOptions({
+			queryKey: [...leaseQueries.expiring(), "unit-ids", days, today],
+			queryFn: async (): Promise<string[]> => {
+				const supabase = createClient();
+				const from = parseLocalYmd(today);
+				if (!from) throw new DiagnosticError(`Invalid owner day: ${today}`);
+				const until = formatLocalYmd(addDays(from, days));
+
+				const { data, error } = await supabase
+					.from("leases")
+					.select("unit_id")
+					.eq("lease_status", "active")
+					.lte("end_date", until)
+					.gte("end_date", today)
+					.limit(1000);
+
+				if (error) handlePostgrestError(error, "leases");
+
+				return (data ?? []).map((row) => row.unit_id);
+			},
+			staleTime: 5 * 60 * 1000,
+		}),
+
+	/**
 	 * Enriched expiring-lease list joined with tenant + unit + property for
 	 * the dashboard widget. Uses PostgREST FK join; limits to the next `days`.
 	 * A lease on a deleted unit or property is not listed: the unit and

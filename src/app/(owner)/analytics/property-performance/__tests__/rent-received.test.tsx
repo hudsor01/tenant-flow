@@ -69,6 +69,29 @@ function withQueryClient(ui: ReactElement) {
 	return render(createElement(QueryClientProvider, { client }, ui));
 }
 
+/**
+ * Fix list P1-7: the tile read "Best performer" over a property ranked by
+ * occupancy alone (bestPerformerName; rent received only breaks a tie), and
+ * once crowned a property with $0 received. It is named for its ranking.
+ */
+describe("the Highest occupancy tile (fix list P1-7)", () => {
+	it("names the ranking it shows, never a best performer", () => {
+		render(
+			createElement(PerformanceStatCards, {
+				metrics: summary({ bestPerformer: "Oak House" }),
+			}),
+		);
+		const tile = screen.getByText("Oak House").closest("[data-slot=stat]");
+		expect(
+			tile?.querySelector("[data-slot=stat-label]")?.textContent?.trim(),
+		).toBe("Highest occupancy");
+		expect(
+			tile?.querySelector("[data-slot=stat-description]")?.textContent,
+		).toBe("Rent received breaks a tie");
+		expect(document.body.textContent).not.toMatch(/best performer/i);
+	});
+});
+
 describe("the Rent received tile", () => {
 	it("shows the total and the days it covers", () => {
 		render(createElement(PerformanceStatCards, { metrics: summary({}) }));

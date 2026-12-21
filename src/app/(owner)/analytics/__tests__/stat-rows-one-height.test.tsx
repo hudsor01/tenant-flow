@@ -160,9 +160,9 @@ describe("stat rows", () => {
 		expectTwoLineLabels();
 	});
 
-	// "Best performer" wraps beside one-line labels (measured: its figure 20
-	// px lower, part Q), with the rail expanded from 1056 to 1200px too (fix
-	// round 4, K1).
+	// "Best performer" (now "Highest occupancy", fix list P1-7) wraps beside
+	// one-line labels (measured: its figure 20 px lower, part Q), with the
+	// rail expanded from 1056 to 1200px too (fix round 4, K1).
 	it("keep the property performance figures on one line when a label wraps", () => {
 		render(
 			<PerformanceStatCards

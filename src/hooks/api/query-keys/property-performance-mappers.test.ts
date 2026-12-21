@@ -283,7 +283,9 @@ describe("the property performance page's query", () => {
 			{ label: "Occupied", value: 2 },
 			{ label: "Vacant", value: 1 },
 			{ label: "Reserved", value: 1 },
-			{ label: "Maintenance", value: 1 },
+			// Named for what it counts (fix list P1-8): units whose status is
+			// maintenance, never the dashboard's open maintenance requests.
+			{ label: "Units in maintenance", value: 1 },
 		]);
 		expect(Object.keys(data).sort()).toEqual([
 			"metrics",
