@@ -170,7 +170,7 @@ describe("write_signup_attribution: internal, and the trigger's own logic", () =
 	});
 
 	it("is the trigger's body with only the blob, the account and the return value changed", () => {
-		// The trigger's body as 20261221120000 wrote it: its handler's content,
+		// The trigger's body as 20261221075836 wrote it: its handler's content,
 		// one tab shallower, with the three changes applied.
 		const moved = between(
 			originalTrigger,
@@ -240,7 +240,7 @@ describe("record_signup_attribution still cannot abort a sign-up", () => {
 	});
 });
 
-describe("the rollback puts 20261221120000's trigger function back, then drops the two functions", () => {
+describe("the rollback puts 20261221075836's trigger function back, then drops the two functions", () => {
 	it("restores the trigger function's body verbatim, before the drops", () => {
 		const restored = functionText(
 			rollback,

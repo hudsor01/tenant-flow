@@ -1,7 +1,7 @@
 -- Campaign attribution for accounts created with Google (pre-campaign fix
 -- list P0-4 follow-up, 2026-12-21).
 --
--- WHY. 20261221120000_signup_attribution.sql saves the campaign record a
+-- WHY. 20261221075836_signup_attribution.sql saves the campaign record a
 -- sign-up carries in its user metadata. Only the pricing page's email
 -- sign-up carries any: an account created through Google sign-in arrives
 -- with whatever Google sent, so it gets no row. 7 of production's 13
@@ -36,7 +36,7 @@
 -- -----------------------------------------------------------------------------
 -- 1. The writer both paths share
 -- -----------------------------------------------------------------------------
--- The body of record_signup_attribution() as 20261221120000 created it, with
+-- The body of record_signup_attribution() as 20261221075836 created it, with
 -- three changes and no other: the blob is the p_attribution argument instead
 -- of new.raw_user_meta_data -> 'attribution'; the account is p_user_id
 -- instead of new.id; and it returns whether a row was written instead of

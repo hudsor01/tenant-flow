@@ -1,5 +1,5 @@
 -- Rollback of 20261221130000_claim_signup_attribution.sql: the database as
--- 20261221120000_signup_attribution.sql left it.
+-- 20261221075836_signup_attribution.sql left it.
 --
 -- Deploy order does not matter for the app: the owner shell's claim is one
 -- request whose failure is logged and never shown, so with the function gone
@@ -7,7 +7,7 @@
 -- claimed stay in public.signup_attribution.
 --
 -- record_signup_attribution() goes back first, so the trigger never calls a
--- dropped function: its body is 20261221120000's, verbatim. The signature is
+-- dropped function: its body is 20261221075836's, verbatim. The signature is
 -- unchanged, so CREATE OR REPLACE keeps the trigger and the ACL; the comment
 -- is restated because the migration changed it.
 
