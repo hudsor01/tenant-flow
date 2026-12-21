@@ -75,6 +75,7 @@ export const OWNER_REFLOW_ROUTES = [
 	"/documents/vault",
 	"/expenses",
 	"/expenses?tab=recurring",
+	"/feedback",
 	"/inspections",
 	"/inspections/new",
 	"/leases",
@@ -132,6 +133,9 @@ export const REFLOW_UNLISTED_PAGES: Readonly<Record<string, UnlistedPage>> = {
 		notMeasured: "owner A is not an admin, so the proxy sends it to /dashboard",
 	},
 	"/admin/blog": {
+		notMeasured: "owner A is not an admin, so the proxy sends it to /dashboard",
+	},
+	"/admin/feedback": {
 		notMeasured: "owner A is not an admin, so the proxy sends it to /dashboard",
 	},
 	"/analytics": { redirectsTo: "/analytics/overview" },

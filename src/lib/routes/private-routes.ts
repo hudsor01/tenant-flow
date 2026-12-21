@@ -81,6 +81,11 @@ export const PRIVATE_ROUTE_PREFIXES = [
 	// as src/app/(owner)/expenses/page.tsx, which the route group does not gate
 	// (see the /applications note above).
 	"/expenses",
+	// Pre-campaign fix list P0-5: the owner feedback form. Added with
+	// src/app/(owner)/feedback/page.tsx, which the route group does not gate
+	// (see the /applications note above). The trial emails link here, so a
+	// signed-out reader is sent to /login?redirect=/feedback.
+	"/feedback",
 	"/inspections",
 	"/leases",
 	"/maintenance",

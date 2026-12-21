@@ -265,6 +265,41 @@ describe("proxy routing", () => {
 			);
 		});
 
+		it("redirects unauthenticated user on /feedback to /login, keeping the destination (P0-5 gate pin)", async () => {
+			// PRIVATE_ROUTE_PREFIXES membership is the feedback page's ONLY auth
+			// barrier ((owner)/layout does no auth check), and the trial emails
+			// link here: a signed-out reader must come back to the form.
+			mockUpdateSession.mockResolvedValue({
+				user: null,
+				supabaseResponse: makeSupabaseResponse(),
+			});
+
+			await proxy(buildRequest("/feedback"));
+
+			expect(NextResponse.redirect).toHaveBeenCalledOnce();
+			const redirectUrl = (NextResponse.redirect as ReturnType<typeof vi.fn>)
+				.mock.calls[0]![0] as URL;
+			expect(redirectUrl.pathname).toBe("/login");
+			expect(redirectUrl.searchParams.get("redirect")).toBe("/feedback");
+			expect(redirectUrl.search).toBe("?redirect=%2Ffeedback");
+		});
+
+		it("lets a trialing owner through to /feedback after the users read (P0-5)", async () => {
+			const supabaseResponse = makeSupabaseResponse();
+			mockUpdateSession.mockResolvedValue({
+				user: makeUser(),
+				supabaseResponse,
+			});
+			mockUserRow = { is_admin: false, subscription_status: "trialing" };
+
+			const result = await proxy(buildRequest("/feedback"));
+
+			expect(NextResponse.redirect).not.toHaveBeenCalled();
+			expect(result).toBe(supabaseResponse);
+			// Gated, not public: the proxy read the owner's subscription.
+			expect(userReads.n).toBe(1);
+		});
+
 		it("lets a subscribed owner through to /rent-roll after the users read (Phase 66.5 D-07)", async () => {
 			const supabaseResponse = makeSupabaseResponse();
 			mockUpdateSession.mockResolvedValue({

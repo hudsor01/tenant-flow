@@ -96,6 +96,9 @@ const REVIEWED: ReadonlyMap<string, Reason> = new Map<string, Reason>([
 		"COPY",
 	],
 	["ERROR_MESSAGES.SESSION_EXPIRED", "COPY"],
+	// The feedback form's two failures (feedback-keys.ts): fixed client copy.
+	["FEEDBACK_SEND_FAILED_COPY", "COPY"],
+	["FEEDBACK_RATE_LIMITED_COPY", "COPY"],
 	[
 		'error.message === "Invalid login credentials" ? "Invalid email or password." : error.message',
 		"AUTH_COPY",

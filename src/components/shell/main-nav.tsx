@@ -11,6 +11,7 @@ import {
 	Home,
 	Inbox,
 	type LucideIcon,
+	MessageSquareText,
 	Receipt,
 	Settings,
 	TableProperties,
@@ -124,10 +125,12 @@ const analyticsItems: NavigationItem[] = [
 	},
 ];
 
-// Footer links (66.2 D-38): Settings and Help & Support, as plain rows.
+// Footer links (66.2 D-38): Settings and Help & Support, as plain rows, and
+// the feedback form (pre-campaign fix list P0-5) beside Help & Support.
 const footerItems: NavigationItem[] = [
 	{ label: "Settings", href: "/settings", icon: Settings },
 	{ label: "Help & Support", href: "/help", icon: HelpCircle },
+	{ label: "Share feedback", href: "/feedback", icon: MessageSquareText },
 ];
 
 export function MainNav({ onNavigate, sections }: MainNavProps) {

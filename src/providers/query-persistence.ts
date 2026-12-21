@@ -15,9 +15,14 @@ type PersistOptions = {
 // hold session/user data — persisting either lets a stale session survive
 // a cookie clear, causing the marketing navbar to render the signed-in
 // branch for a freshly-cleared visitor (battle-test Session 5, P3-1).
+//
+// `adminFeedbackKeys.all` ("admin-feedback") holds other accounts' email
+// addresses and the free text they sent: read fresh by an admin, never
+// written to this browser's IndexedDB.
 const NON_PERSISTED_QUERY_NAMESPACES: ReadonlySet<string> = new Set([
 	"auth",
 	"supabase-auth",
+	"admin-feedback",
 ]);
 
 // Narrow keys under a broader namespace that must not outlive the page,

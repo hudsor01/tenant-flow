@@ -64,6 +64,14 @@ describe("robots()", () => {
 		}
 	});
 
+	it("disallows /feedback for every crawler (pre-campaign fix list P0-5)", () => {
+		const rules = Array.isArray(ROUTE.rules) ? ROUTE.rules : [ROUTE.rules];
+		for (const userAgent of ["*", ...AI_USER_AGENTS]) {
+			const rule = rules.find((r) => r.userAgent === userAgent);
+			expect(asArray(rule?.disallow), userAgent).toContain("/feedback");
+		}
+	});
+
 	it("emits a wildcard rule with public allow + full private disallow", () => {
 		const rules = Array.isArray(ROUTE.rules) ? ROUTE.rules : [ROUTE.rules];
 		const wildcard = rules.find((r) => r.userAgent === "*");

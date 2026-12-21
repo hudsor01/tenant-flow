@@ -135,9 +135,10 @@ describe("the account-deletion copy is what the job does", () => {
 			"20260710220901_reconcile_request_account_deletion.sql",
 		);
 		expect(nightly.file).toBe("20260306180000_gdpr_anonymize_cascade.sql");
-		// P0-4 deletes the departing owner's sign-up campaign record; matched by
-		// suffix because the file is renamed to its production version on apply.
-		expect(anonymize.file).toMatch(/^\d{14}_signup_attribution\.sql$/);
+		// P0-5 deletes the departing owner's feedback (P0-4, before it, their
+		// sign-up campaign record); matched by suffix because the file is
+		// renamed to its production version on apply.
+		expect(anonymize.file).toMatch(/^\d{14}_owner_feedback\.sql$/);
 	});
 
 	it("the request only stamps the date, so it never refuses for a lease or a payment", () => {
@@ -210,6 +211,22 @@ describe("the account-deletion copy is what the job does", () => {
 		).replace(/\s+/g, " ");
 		expect(privacy).toContain(
 			"The campaign record saved with your new account (Section 8) is kept while your account exists, and account deletion deletes it. If you signed up from our pricing page, your sign-in account, which is kept, still holds the copy it received at sign-up",
+		);
+	});
+
+	// P0-5: the answers an owner sent from the feedback form go with the
+	// account. The copy emailed to the support inbox does not, and the
+	// privacy policy says both.
+	it("deletes the feedback form answers", () => {
+		expect(anonymize.body).toMatch(
+			/delete from public\.owner_feedback where owner_user_id = p_user_id;/,
+		);
+		const privacy = readFileSync(
+			join(ROOT, "src/app/privacy/page.tsx"),
+			"utf8",
+		).replace(/\s+/g, " ");
+		expect(privacy).toContain(
+			"The answers and rating you send from the feedback form in the app are kept while your account exists, and account deletion deletes them. The copy emailed to our support inbox when you sent them is not deleted with your account",
 		);
 	});
 

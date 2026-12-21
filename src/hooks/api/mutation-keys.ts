@@ -75,6 +75,12 @@ export const mutationKeys = {
 		send: ["mutations", "tenantNotices", "send"] as const,
 	},
 
+	// Owner feedback (pre-campaign fix list P0-5): `send` posts the /feedback
+	// form through the send-feedback Edge Function.
+	feedback: {
+		send: ["mutations", "feedback", "send"] as const,
+	},
+
 	// Document Categories (v2.6 Phase 66)
 	documentCategories: {
 		create: ["mutations", "documentCategories", "create"] as const,

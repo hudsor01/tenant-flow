@@ -439,6 +439,51 @@ describe("Privacy Policy", () => {
 		expect(PRIVACY).not.toContain("with those tags, in session storage");
 	});
 
+	it("discloses the feedback form: what is saved, where it goes, and its deletion (P0-5)", () => {
+		const form = flat(
+			readFileSync("src/components/feedback/feedback-form.tsx", "utf8"),
+		);
+		const fn = flat(
+			readFileSync("supabase/functions/send-feedback/index.ts", "utf8"),
+		);
+		// Three questions and a rating, as the form asks them.
+		for (const question of [
+			'label="What do you like?"',
+			'label="What don\'t you like?"',
+			'label="What would you change or add?"',
+			"How likely are you to keep using TenantFlow?",
+		]) {
+			expect(form).toContain(question);
+		}
+		// Saved against the account, then emailed to the support inbox with
+		// the name, address, plan and sign-up date the page lists.
+		expect(fn).toContain("owner_user_id: user.id,");
+		expect(fn).toContain("to: [FEEDBACK_INBOX],");
+		expect(fn).toContain(
+			'.select("email, full_name, subscription_plan, subscription_status, created_at")',
+		);
+		expect(PRIVACY).toContain(
+			"<strong>Feedback Form:</strong> When you send the feedback form in the app, your answers to its three questions and the rating you give, if any, saved with your account and emailed to our support inbox with your name, email address, plan and sign-up date",
+		);
+		// The row goes with the account; the emailed copy does not.
+		const migration = flat(
+			// Found by suffix: the file takes production's timestamp on apply.
+			readFileSync(
+				`supabase/migrations/${readdirSync("supabase/migrations").find((file) => /^\d{14}_owner_feedback\.sql$/.test(file))}`,
+				"utf8",
+			),
+		);
+		expect(migration).toContain(
+			"delete from public.owner_feedback where owner_user_id = p_user_id;",
+		);
+		expect(migration).toContain(
+			"owner_user_id uuid not null references public.users (id) on delete cascade,",
+		);
+		expect(PRIVACY).toContain(
+			"<strong>Feedback Form Answers:</strong> The answers and rating you send from the feedback form in the app are kept while your account exists, and account deletion deletes them. The copy emailed to our support inbox when you sent them is not deleted with your account",
+		);
+	});
+
 	it("states the retention windows the sweeps use (PV5)", () => {
 		expect(PRIVACY).toContain("90 days after you read them");
 		expect(PRIVACY).toContain("180 days after they arrive if unread");

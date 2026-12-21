@@ -46,6 +46,7 @@ const FUNCTIONS: Array<{
 	{ slug: "newsletter-subscribe", entrypoint: "index.ts", verify_jwt: false },
 	{ slug: "resend-webhook", entrypoint: "index.ts", verify_jwt: false },
 	{ slug: "send-contact-email", entrypoint: "index.ts", verify_jwt: false },
+	{ slug: "send-feedback", entrypoint: "index.ts", verify_jwt: false },
 	{ slug: "send-lease-reminders", entrypoint: "index.ts", verify_jwt: false },
 	{ slug: "send-rent-late-alerts", entrypoint: "index.ts", verify_jwt: false },
 	{ slug: "send-tenant-notice", entrypoint: "index.ts", verify_jwt: false },
