@@ -43,12 +43,12 @@ describe("planComparisonTable", () => {
 
 	it("matches the e-sign volume the plans' feature lists state", () => {
 		const growth = PRICING_PLANS["GROWTH"];
-		expect(growth?.features).toContain(
+		expect(growth?.features.map((feature) => feature.name)).toContain(
 			`${growth?.limits.leaseESignsPerMonth} lease e-signs per month`,
 		);
-		expect(PRICING_PLANS["TENANTFLOW_MAX"]?.features).toContain(
-			"Unlimited properties, units, and lease e-signs",
-		);
+		expect(
+			PRICING_PLANS["TENANTFLOW_MAX"]?.features.map((feature) => feature.name),
+		).toContain("Unlimited properties, units, and lease e-signs");
 	});
 });
 

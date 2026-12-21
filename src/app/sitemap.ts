@@ -37,7 +37,7 @@ const SECURITY_POLICY_LAST_UPDATED = "2026-11-26";
 // Battle-test Session 5 (P3) flagged that sparse lastmod coverage looked
 // unintentional; this constant + per-page entries below close that gap
 // without resorting to file-mtime ("today" on every commit) noise.
-const STATIC_PAGES_LAST_UPDATED = "2026-12-12";
+const STATIC_PAGES_LAST_UPDATED = "2026-12-20";
 
 // `changeFrequency` is no longer consulted by Google as of 2023, and the
 // `lastmod` field is the only freshness signal that still affects crawl

@@ -33,7 +33,7 @@ export function BentoPricingSection({
 				yearly: Math.round((plan.price.annual / 12) * 100) / 100,
 			},
 			annualTotal: plan.price.annual,
-			features: [...plan.features],
+			features: plan.features.map((feature) => feature.name),
 			...(plan.includesPrevious && {
 				includesPrevious: plan.includesPrevious,
 			}),
