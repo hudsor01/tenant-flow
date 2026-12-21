@@ -247,12 +247,12 @@ describe("ExpenseDialog, standalone", () => {
 		expect(labels).toEqual([
 			"Amount",
 			"Date",
+			"Receipts (optional)",
 			"Property",
 			"Unit",
 			"Category",
 			"Payee (optional)",
 			"Description (optional)",
-			"Receipts (optional)",
 			"Repeat this expense",
 		]);
 		await screen.findByRole("combobox", { name: "Property" });
@@ -1255,15 +1255,15 @@ describe("ExpenseDialog, edit", () => {
 		).toBeInTheDocument();
 	});
 
-	it("saves every field, stays open, and reads Close once clean", async () => {
+	it("saves every field and closes, with no Close button to press", async () => {
 		const user = userEvent.setup();
 		const { onOpenChange } = renderEdit(row());
 
-		expect(footerButtons()).toEqual(["Close", "Save changes"]);
+		expect(footerButtons()).toEqual(["Cancel", "Save changes"]);
 		const amount = screen.getByLabelText("Amount");
 		await user.clear(amount);
 		await user.type(amount, "130");
-		expect(footerButtons()).toEqual(["Cancel", "Save changes"]);
+		expect(onOpenChange).not.toHaveBeenCalled();
 		await user.click(screen.getByRole("button", { name: "Save changes" }));
 
 		await waitFor(() => expect(mocks.updateExpense).toHaveBeenCalledOnce());
@@ -1278,80 +1278,7 @@ describe("ExpenseDialog, edit", () => {
 			description: "Gutter cleaning",
 			locationLocked: false,
 		});
-		await waitFor(() =>
-			expect(footerButtons()).toEqual(["Close", "Save changes"]),
-		);
-		// The saved value stays (the row prop still holds the old one until
-		// the host's list refetches).
-		expect(screen.getByLabelText("Amount")).toHaveValue(130);
-		expect(onOpenChange).not.toHaveBeenCalled();
-	});
-
-	// 66.4-22 review cycle 10: a save that moves the row out of the host's
-	// filtered list leaves the host holding the row as it was; the open
-	// dialog reads the row the save returned instead.
-	it("reads the saved row after a save, not the row it was opened with", async () => {
-		const user = userEvent.setup();
-		mocks.updateExpense.mockResolvedValueOnce(
-			row({
-				amount: 130,
-				property_id: PROPERTY_B,
-				property_name: "Oak Terrace",
-				unit_id: null,
-				unit_number: null,
-			}),
-		);
-		renderEdit(row());
-
-		const amount = screen.getByLabelText("Amount");
-		await user.clear(amount);
-		await user.type(amount, "130");
-		await user.click(screen.getByRole("button", { name: "Save changes" }));
-
-		expect(
-			await screen.findByText("Oak Terrace, Whole property."),
-		).toBeInTheDocument();
-		expect(screen.queryByText("Maple Court, Unit 4B.")).toBeNull();
-		expect(screen.getByLabelText("Amount")).toHaveValue(130);
-		expect(footerButtons()).toEqual(["Close", "Save changes"]);
-	});
-
-	// 66.4-22 review cycle 13: the saved row stands in only for the row the
-	// page held at the save; a row the page refetched since is read as given.
-	it("reads a row the page refetched after the save over the saved one", async () => {
-		const user = userEvent.setup();
-		mocks.updateExpense.mockResolvedValueOnce(row({ amount: 130 }));
-		const view = render(
-			<ExpenseDialog mode="edit" expense={row()} open onOpenChange={vi.fn()} />,
-		);
-		const amount = screen.getByLabelText("Amount");
-		await user.clear(amount);
-		await user.type(amount, "130");
-		await user.click(screen.getByRole("button", { name: "Save changes" }));
-		await waitFor(() =>
-			expect(footerButtons()).toEqual(["Close", "Save changes"]),
-		);
-
-		// The unit moved to another property elsewhere; the list refetched.
-		view.rerender(
-			<ExpenseDialog
-				mode="edit"
-				expense={row({
-					amount: 130,
-					property_id: PROPERTY_B,
-					property_name: "Oak Terrace",
-					unit_id: null,
-					unit_number: null,
-				})}
-				open
-				onOpenChange={vi.fn()}
-			/>,
-		);
-
-		expect(
-			await screen.findByText("Oak Terrace, Whole property."),
-		).toBeInTheDocument();
-		expect(screen.queryByText("Maple Court, Unit 4B.")).toBeNull();
+		await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
 	});
 
 	// 66.4-22 review cycle 15: deleted in another tab, there is nothing to
