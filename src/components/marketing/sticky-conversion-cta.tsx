@@ -4,6 +4,7 @@ import { ArrowRight, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Button } from "#components/ui/button";
+import { useHasAuthCookie } from "#hooks/use-has-auth-cookie";
 import { ctaTrackAttributes } from "#lib/analytics/cta-attributes";
 import { cn } from "#lib/utils";
 
@@ -30,7 +31,7 @@ const DISMISS_TTL_MS = 24 * 60 * 60 * 1000;
  */
 export function StickyConversionCta({
 	primaryHref = "/pricing",
-	primaryLabel = "Start free",
+	primaryLabel,
 	secondaryHref,
 	secondaryLabel,
 	scrollThresholdPx = 600,
@@ -38,6 +39,9 @@ export function StickyConversionCta({
 }: StickyConversionCtaProps) {
 	const [visible, setVisible] = useState(false);
 	const [dismissed, setDismissed] = useState(false);
+	// Signed in, the plan cards open Stripe Checkout, which takes a card;
+	// the no-card trial is the signed-out path.
+	const hasAuthCookie = useHasAuthCookie();
 
 	useEffect(() => {
 		if (dismissed) return;
@@ -84,7 +88,9 @@ export function StickyConversionCta({
 					Ready to simplify your rental admin?
 				</p>
 				<p className="mb-0 text-xs text-muted-foreground">
-					14-day free trial. No credit card required.
+					{hasAuthCookie
+						? "Checkout takes a card."
+						: "14-day free trial. No credit card required."}
 				</p>
 			</div>
 			<div className="flex items-center gap-2">
@@ -95,7 +101,7 @@ export function StickyConversionCta({
 				)}
 				<Button asChild size="sm">
 					<Link href={primaryHref} {...ctaTrackAttributes("sticky-bar")}>
-						{primaryLabel}
+						{primaryLabel ?? (hasAuthCookie ? "Choose a plan" : "Start free")}
 						<ArrowRight className="size-4 ml-1" />
 					</Link>
 				</Button>

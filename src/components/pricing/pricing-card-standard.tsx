@@ -6,6 +6,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "#components/ui/button";
 import { calculateAnnualSavings } from "#config/pricing";
+import { useHasAuthCookie } from "#hooks/use-has-auth-cookie";
 import { ctaTrackAttributes } from "#lib/analytics/cta-attributes";
 import { DiagnosticError } from "#lib/diagnostic-error";
 import { createLogger } from "#lib/frontend-logger";
@@ -52,6 +53,10 @@ export function PricingCardStandard({
 	className,
 }: PricingCardStandardProps) {
 	const [subscribeDialogOpen, setSubscribeDialogOpen] = useState(false);
+	// A signed-in click goes straight to Stripe Checkout, which takes a
+	// card, so "Start free" is for signed-out visitors only: their click opens
+	// the signup dialog and the no-card trial.
+	const hasAuthCookie = useHasAuthCookie();
 
 	const subscriptionMutation = useMutation({
 		mutationFn: async (overrides?: {
@@ -233,7 +238,7 @@ export function PricingCardStandard({
 						</>
 					) : (
 						<>
-							Start free
+							{hasAuthCookie ? `Choose ${plan.name}` : "Start free"}
 							<ArrowRight className="ml-2 size-4 transition-transform group-hover:translate-x-1" />
 						</>
 					)}
@@ -244,7 +249,7 @@ export function PricingCardStandard({
 				open={subscribeDialogOpen}
 				onOpenChange={setSubscribeDialogOpen}
 				planName={plan.name}
-				planCta={`Subscribe to ${plan.name}`}
+				planCta="Start free trial"
 				onComplete={(payload) =>
 					completeSubscribeSignup(payload, {
 						startCheckout: (o) => subscriptionMutation.mutateAsync(o),

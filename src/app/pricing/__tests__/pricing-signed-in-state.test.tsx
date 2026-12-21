@@ -1,0 +1,83 @@
+/**
+ * /pricing's server-rendered sections around the plan cards: the trust row
+ * under the cards and the bottom CTA. Signed in, a plan button opens Stripe
+ * Checkout, which takes a card, so neither may promise a free or card-less
+ * start; signed out they keep the no-card trial copy. The auth cookie decides,
+ * as in the marketing navbar.
+ *
+ * @vitest-environment jsdom
+ */
+import { render, screen } from "@testing-library/react";
+import type { ReactNode } from "react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("#lib/supabase/cookie-name", () => ({
+	SUPABASE_AUTH_COOKIE_NAME: "sb-test-project-auth-token",
+}));
+vi.mock("#components/layout/page-layout", () => ({
+	PageLayout: ({ children }: { children: ReactNode }) => <>{children}</>,
+}));
+vi.mock("#components/seo/json-ld-script", () => ({
+	JsonLdScript: () => null,
+}));
+vi.mock("#components/marketing/sticky-conversion-cta", () => ({
+	StickyConversionCta: () => null,
+}));
+vi.mock("#components/marketing/lead-capture-modal", () => ({
+	LeadCaptureModal: () => null,
+}));
+vi.mock("../_components/pricing-section", () => ({
+	PricingSection: () => null,
+}));
+vi.mock("../pricing-content", async () => {
+	const actual =
+		await vi.importActual<typeof import("../pricing-content")>(
+			"../pricing-content",
+		);
+	return {
+		...actual,
+		PricingFaqSection: () => null,
+		PricingStatsGrid: () => null,
+	};
+});
+
+import PricingPage from "../page";
+
+const NO_CARD_OR_TRIAL = /no credit card|no card|free trial|start free/i;
+
+/** The row of checks under the plan cards, found by its "Cancel anytime". */
+function trustRow(): HTMLElement {
+	const row = screen.getByText("Cancel anytime").parentElement;
+	if (!row) throw new Error("no trust row");
+	return row;
+}
+
+function bottomCta(): HTMLElement {
+	return screen.getByRole("link", { name: /Start free|Choose a plan/ });
+}
+
+afterEach(() => {
+	document.cookie =
+		"sb-test-project-auth-token=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/";
+});
+
+describe("/pricing copy around the plan cards", () => {
+	it("signed out: the trust row and the bottom CTA keep the no-card trial", async () => {
+		render(await PricingPage());
+		expect(trustRow().textContent).toBe(
+			"No credit card required14-day free trialCancel anytime",
+		);
+		expect(bottomCta()).toHaveTextContent("Start free — no card");
+		expect(bottomCta()).toHaveAttribute("href", "#plans");
+	});
+
+	it("signed in: the card line, Choose a plan, and no no-card or trial claim in either", async () => {
+		document.cookie = "sb-test-project-auth-token=stub-token; path=/";
+		render(await PricingPage());
+		expect(trustRow().textContent).toBe("Checkout takes a cardCancel anytime");
+		expect(trustRow().textContent).not.toMatch(NO_CARD_OR_TRIAL);
+		expect(bottomCta()).toHaveTextContent("Choose a plan");
+		expect(bottomCta().textContent).not.toMatch(NO_CARD_OR_TRIAL);
+		expect(bottomCta()).toHaveAttribute("href", "#plans");
+	});
+});

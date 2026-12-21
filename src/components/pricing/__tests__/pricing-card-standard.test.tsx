@@ -76,8 +76,23 @@ vi.mock("sonner", () => ({
 	toast: { loading: vi.fn(), error: toastErrorMock, dismiss: vi.fn() },
 }));
 vi.mock("../owner-subscribe-dialog", () => ({
-	OwnerSubscribeDialog: () => null,
+	OwnerSubscribeDialog: ({ open }: { open: boolean }) =>
+		open ? <div role="dialog" aria-label="Create your account" /> : null,
 }));
+// The copy reads the auth cookie the way the marketing navbar does; its test
+// mocks the name the same way.
+vi.mock("#lib/supabase/cookie-name", () => ({
+	SUPABASE_AUTH_COOKIE_NAME: "sb-test-project-auth-token",
+}));
+
+function setAuthCookie() {
+	document.cookie = "sb-test-project-auth-token=stub-token; path=/";
+}
+
+function clearAuthCookie() {
+	document.cookie =
+		"sb-test-project-auth-token=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/";
+}
 
 import { expectConsole } from "#test/utils/expect-console";
 import { PricingCardStandard } from "../pricing-card-standard";
@@ -85,6 +100,7 @@ import { PricingCardStandard } from "../pricing-card-standard";
 const originalLocation = window.location;
 
 beforeEach(() => {
+	getSessionMock.mockReset();
 	getSessionMock.mockResolvedValue({ data: { session: null } });
 	createCheckoutSessionMock.mockReset();
 	assignMock.mockReset();
@@ -97,6 +113,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+	clearAuthCookie();
 	Object.defineProperty(window, "location", {
 		configurable: true,
 		writable: true,
@@ -174,6 +191,7 @@ describe("PricingCardStandard", () => {
 	});
 
 	it("Max card CTA starts checkout with the configured price ID (MKTUI-04)", async () => {
+		setAuthCookie();
 		getSessionMock.mockResolvedValue({
 			data: { session: { access_token: "token" } },
 		});
@@ -183,7 +201,7 @@ describe("PricingCardStandard", () => {
 		const user = userEvent.setup();
 		render(<PricingCardStandard plan={maxPlan} billingCycle="yearly" />);
 
-		await user.click(screen.getByRole("button", { name: /Start free/ }));
+		await user.click(screen.getByRole("button", { name: /Choose Max/ }));
 
 		await waitFor(() =>
 			expect(createCheckoutSessionMock).toHaveBeenCalledWith(
@@ -208,6 +226,7 @@ describe("PricingCardStandard", () => {
 		"does not navigate to the non-Stripe checkout URL %s, and toasts instead",
 		async (url) => {
 			const consoleError = expectConsole("error");
+			setAuthCookie();
 			getSessionMock.mockResolvedValue({
 				data: { session: { access_token: "token" } },
 			});
@@ -215,7 +234,7 @@ describe("PricingCardStandard", () => {
 			const user = userEvent.setup();
 			render(<PricingCardStandard plan={maxPlan} billingCycle="monthly" />);
 
-			await user.click(screen.getByRole("button", { name: /Start free/ }));
+			await user.click(screen.getByRole("button", { name: /Choose Max/ }));
 
 			await waitFor(() => expect(toastErrorMock).toHaveBeenCalledTimes(1));
 			expect(createCheckoutSessionMock).toHaveBeenCalledTimes(1);
@@ -231,4 +250,82 @@ describe("PricingCardStandard", () => {
 			);
 		},
 	);
+});
+
+// A signed-in click opens Stripe Checkout, which takes a card, so the card
+// offers a free start only to signed-out visitors.
+describe("PricingCardStandard — copy by auth cookie", () => {
+	const NO_CARD_OR_TRIAL = /no credit card|no card|free trial|start free/i;
+
+	it('signed out: "Start free"', () => {
+		render(<PricingCardStandard plan={starterPlan} billingCycle="monthly" />);
+
+		expect(
+			screen.getByRole("button", { name: "Start free" }),
+		).toBeInTheDocument();
+		expect(screen.queryByRole("button", { name: /Choose/ })).toBeNull();
+	});
+
+	it.each([
+		["Starter", starterPlan],
+		["Max", maxPlan],
+	] as const)(
+		'signed in: "Choose %s", and no no-card or trial claim on the card',
+		(planName, plan) => {
+			setAuthCookie();
+			const { container } = render(
+				<PricingCardStandard plan={plan} billingCycle="monthly" />,
+			);
+
+			expect(
+				screen.getByRole("button", { name: `Choose ${planName}` }),
+			).toBeInTheDocument();
+			expect(container.textContent).not.toMatch(NO_CARD_OR_TRIAL);
+		},
+	);
+
+	it("the click runs the same handler in both states: the session, not the cookie, decides", async () => {
+		const user = userEvent.setup();
+
+		// Signed out: no cookie, no session, so the signup dialog opens.
+		const signedOut = render(
+			<PricingCardStandard plan={starterPlan} billingCycle="monthly" />,
+		);
+		await user.click(screen.getByRole("button", { name: "Start free" }));
+		await screen.findByRole("dialog", { name: "Create your account" });
+		expect(getSessionMock).toHaveBeenCalledTimes(1);
+		expect(createCheckoutSessionMock).not.toHaveBeenCalled();
+		signedOut.unmount();
+
+		// A stale cookie with no session: still the dialog, never checkout.
+		setAuthCookie();
+		const stale = render(
+			<PricingCardStandard plan={starterPlan} billingCycle="monthly" />,
+		);
+		await user.click(screen.getByRole("button", { name: "Choose Starter" }));
+		await screen.findByRole("dialog", { name: "Create your account" });
+		expect(getSessionMock).toHaveBeenCalledTimes(2);
+		expect(createCheckoutSessionMock).not.toHaveBeenCalled();
+		stale.unmount();
+
+		// Signed in: cookie and session, so checkout starts.
+		getSessionMock.mockResolvedValue({
+			data: { session: { access_token: "token" } },
+		});
+		createCheckoutSessionMock.mockResolvedValue({
+			url: "https://checkout.stripe.com/c/pay/cs_test_starter",
+		});
+		render(<PricingCardStandard plan={starterPlan} billingCycle="monthly" />);
+		await user.click(screen.getByRole("button", { name: "Choose Starter" }));
+		await waitFor(() =>
+			expect(createCheckoutSessionMock).toHaveBeenCalledWith(
+				expect.objectContaining({
+					priceId: "price_test_starter_m",
+					planName: "Starter",
+				}),
+			),
+		);
+		expect(getSessionMock).toHaveBeenCalledTimes(3);
+		expect(screen.queryByRole("dialog")).toBeNull();
+	});
 });

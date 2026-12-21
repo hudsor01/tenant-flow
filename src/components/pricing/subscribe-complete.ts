@@ -8,9 +8,11 @@
  * Bearer token, so calling `createCheckoutSession` would 401 and surface a
  * spurious "Failed to start checkout" toast for a signup that actually
  * succeeded. Branching on the flag skips checkout entirely and relies on the
- * dialog's own truthful "check your email" toast; the user resumes checkout
- * from /pricing after confirming (their plan intent is preserved in
- * `user_metadata.planIntent`).
+ * dialog's own truthful "check your email" toast. The confirmation link lands
+ * the owner on /dashboard (auth/callback routes `signup` there) on the 14-day
+ * trial with no card; checkout happens only if they later choose a plan. The
+ * dialog writes the chosen plan to `user_metadata.planIntent`, but nothing
+ * reads it.
  *
  * Extracting one handler removes the sibling-drift root cause: both cards
  * previously carried duplicated inline closures written before the flag

@@ -4,6 +4,7 @@ import { useMutation } from "@tanstack/react-query";
 import {
 	ArrowRight,
 	BadgeCheck,
+	CreditCard,
 	Loader2,
 	Shield,
 	Sparkles,
@@ -13,6 +14,7 @@ import { toast } from "sonner";
 import { Badge } from "#components/ui/badge";
 import { Button } from "#components/ui/button";
 import { calculateAnnualSavings } from "#config/pricing";
+import { useHasAuthCookie } from "#hooks/use-has-auth-cookie";
 import { ctaTrackAttributes } from "#lib/analytics/cta-attributes";
 import { DiagnosticError } from "#lib/diagnostic-error";
 import { createLogger } from "#lib/frontend-logger";
@@ -58,6 +60,11 @@ export function PricingCardFeatured({
 	className,
 }: PricingCardFeaturedProps) {
 	const [subscribeDialogOpen, setSubscribeDialogOpen] = useState(false);
+	// A signed-in click goes straight to Stripe Checkout, which takes a
+	// card (a trialing owner's remaining trial carries over, an expired one is
+	// charged at once), so the free-start copy is for signed-out visitors only:
+	// their click opens the signup dialog and the no-card trial.
+	const hasAuthCookie = useHasAuthCookie();
 
 	const subscriptionMutation = useMutation({
 		mutationFn: async (overrides?: {
@@ -248,16 +255,23 @@ export function PricingCardFeatured({
 								</>
 							) : (
 								<>
-									Start free
+									{hasAuthCookie ? `Choose ${plan.name}` : "Start free"}
 									<ArrowRight className="ml-2 size-4 transition-transform group-hover:translate-x-1" />
 								</>
 							)}
 						</Button>
 						<div className="flex items-center justify-center gap-4 text-xs text-muted-foreground">
-							<span className="flex items-center gap-1">
-								<Shield className="size-3" />
-								No credit card required
-							</span>
+							{hasAuthCookie ? (
+								<span className="flex items-center gap-1">
+									<CreditCard className="size-3" />
+									Checkout takes a card
+								</span>
+							) : (
+								<span className="flex items-center gap-1">
+									<Shield className="size-3" />
+									No credit card required
+								</span>
+							)}
 							<span>Cancel anytime</span>
 						</div>
 					</div>
@@ -268,7 +282,7 @@ export function PricingCardFeatured({
 				open={subscribeDialogOpen}
 				onOpenChange={setSubscribeDialogOpen}
 				planName={plan.name}
-				planCta={`Subscribe to ${plan.name}`}
+				planCta="Start free trial"
 				onComplete={(payload) =>
 					completeSubscribeSignup(payload, {
 						startCheckout: (o) => subscriptionMutation.mutateAsync(o),
