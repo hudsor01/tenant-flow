@@ -4,11 +4,12 @@ import { Check, Sparkles } from "lucide-react";
 import { Badge } from "#components/ui/badge";
 import { Button } from "#components/ui/button";
 import { Card, CardContent, CardFooter, CardHeader } from "#components/ui/card";
+import type { PlanFeatureLine } from "#config/pricing";
 import { cn } from "#lib/utils";
 import { formatCurrency } from "#lib/utils/currency";
 
-export interface PlanFeature {
-	name: string;
+/** A config feature line, and whether the plan includes it. */
+export interface PlanFeature extends PlanFeatureLine {
 	included: boolean;
 }
 
@@ -133,7 +134,7 @@ export function PlanCard({
 										: "text-muted-foreground/40",
 								)}
 							/>
-							<span>{feature.name}</span>
+							<span className="text-pretty">{feature.name}</span>
 						</li>
 					))}
 				</ul>

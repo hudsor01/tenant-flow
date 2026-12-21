@@ -67,7 +67,7 @@ const PLANS: Plan[] = getAllPricingPlans()
 		price: c.price.monthly,
 		priceId: c.stripePriceIds.monthly,
 		tier: TIER[c.planId],
-		features: c.features.map((name) => ({ name, included: true })),
+		features: c.features.map((line) => ({ ...line, included: true })),
 		...(c.includesPrevious && { includesPrevious: c.includesPrevious }),
 	}));
 function plan(id: string): Plan {
@@ -145,6 +145,7 @@ describe("the billing, auth and marketing lists cancel the base list rules", () 
 				<UpgradeDialog
 					targetPlan={plan(target)}
 					currentPlan={plan("growth")}
+					plans={PLANS}
 					hasActiveSubscription
 					isOpen
 					onClose={() => {}}
@@ -156,7 +157,7 @@ describe("the billing, auth and marketing lists cancel the base list rules", () 
 			expect(lists.length).toBeGreaterThan(0);
 			for (const list of lists) expectListNeutralized(list);
 			expectParagraphNeutralized(
-				screen.getByText(/prorated difference|remain active/i),
+				screen.getByText(/^Before you confirm, the portal shows /),
 			);
 		},
 	);

@@ -18,6 +18,34 @@ export type PlanId = "trial" | "starter" | "growth" | "max";
  */
 export const MAX_PUBLIC_PRICE_DISPLAY = "$149" as const;
 
+/**
+ * What a feature line's limit or level applies to: properties, units, tenant
+ * records, lease e-signs a month, document storage, the support level, or
+ * the trial's length.
+ */
+export type PlanDimension =
+	| "properties"
+	| "units"
+	| "tenants"
+	| "esign"
+	| "storage"
+	| "support"
+	| "trial";
+
+/** One line of a plan's feature list. */
+export interface PlanFeatureLine {
+	readonly name: string;
+	/**
+	 * Set on a line that states a limit or level: the dimensions it covers.
+	 * Max's "Unlimited properties, units, and lease e-signs" covers properties,
+	 * units and esign. A higher tier's line replaces every lower tier's line
+	 * that shares a dimension with it, so a plan's full feature set (the
+	 * upgrade dialog's `includedFeatures`) states each limit once, at the
+	 * plan's own level.
+	 */
+	readonly dims?: readonly PlanDimension[];
+}
+
 // Trial configuration interface
 export interface TrialConfig {
 	readonly trialPeriodDays?: number;
@@ -54,7 +82,7 @@ export interface PricingConfig {
 		/** Lease e-signature requests a month: 0 is none, -1 is unlimited. */
 		readonly leaseESignsPerMonth: number;
 	};
-	readonly features: readonly string[];
+	readonly features: readonly PlanFeatureLine[];
 	/** Optional "Everything in <lower tier>, plus:" lead-in rendered above the
 	 *  feature list so higher tiers read as an additive progression. */
 	readonly includesPrevious?: string;
@@ -84,14 +112,18 @@ export const PRICING_PLANS: Record<string, PricingConfig> = {
 			storage: 1,
 			leaseESignsPerMonth: 0,
 		},
+		// No e-sign and no renewal or late-rent emails here: a trial with no plan
+		// chosen has no subscription_plan, and all three need Growth or Max.
 		features: [
-			"1 property",
-			"Up to 5 units",
-			"Maintenance tracking",
-			"Tenant records",
-			"1GB document storage",
-			"Email support",
-			"14-day trial period",
+			{ name: "1 property", dims: ["properties"] },
+			{ name: "Up to 5 units", dims: ["units"] },
+			{ name: "Maintenance tracking" },
+			{ name: "Tenant records" },
+			{ name: "Rent tracking with a monthly rent roll" },
+			{ name: "In-app late-rent alerts" },
+			{ name: "1GB document storage", dims: ["storage"] },
+			{ name: "Email support", dims: ["support"] },
+			{ name: "14-day trial period", dims: ["trial"] },
 		],
 		support: "Email",
 		trial: {
@@ -120,15 +152,19 @@ export const PRICING_PLANS: Record<string, PricingConfig> = {
 			storage: 10,
 			leaseESignsPerMonth: 0,
 		},
+		// The rent ledger, the rent roll and the in-app late-rent alert check no
+		// plan, so every plan has them; Growth and Max inherit these lines.
 		features: [
-			"Up to 5 properties",
-			"Up to 25 units",
-			"Unlimited tenant records",
-			"Document vault with global search",
-			"Maintenance tracking",
-			"Lease template builder with PDF download",
-			"10GB document storage",
-			"Email support",
+			{ name: "Up to 5 properties", dims: ["properties"] },
+			{ name: "Up to 25 units", dims: ["units"] },
+			{ name: "Unlimited tenant records", dims: ["tenants"] },
+			{ name: "Rent tracking with a monthly rent roll" },
+			{ name: "In-app late-rent alerts" },
+			{ name: "Document vault with global search" },
+			{ name: "Maintenance tracking" },
+			{ name: "Lease template builder with PDF download" },
+			{ name: "10GB document storage", dims: ["storage"] },
+			{ name: "Email support", dims: ["support"] },
 		],
 		support: "Email",
 		trial: false,
@@ -156,12 +192,15 @@ export const PRICING_PLANS: Record<string, PricingConfig> = {
 		},
 		includesPrevious: "Everything in Starter, plus:",
 		features: [
-			"20 properties and 100 units",
-			"25 lease e-signs per month",
-			"Renewal reminders",
-			"Year-end and tax-document PDF exports",
-			"50GB document storage",
-			"Priority email support",
+			{ name: "20 properties and 100 units", dims: ["properties", "units"] },
+			{ name: "25 lease e-signs per month", dims: ["esign"] },
+			// Both emails go to the owner through one gate (owner-email-gate.ts:
+			// Growth or Max, active or trialing); the in-app renewal reminder and
+			// late-rent alert reach every plan.
+			{ name: "Renewal reminders and late-rent alerts by email" },
+			{ name: "Year-end and tax-document PDF exports" },
+			{ name: "50GB document storage", dims: ["storage"] },
+			{ name: "Priority email support", dims: ["support"] },
 		],
 		support: "Priority email",
 		trial: false,
@@ -188,10 +227,14 @@ export const PRICING_PLANS: Record<string, PricingConfig> = {
 			leaseESignsPerMonth: -1,
 		},
 		includesPrevious: "Everything in Growth, plus:",
+		// No support line: Max's support is Growth's (no code routes support by
+		// plan), so Max carries "Priority email support" through its lead-in.
 		features: [
-			"Unlimited properties, units, and lease e-signs",
-			"Unlimited document storage",
-			"Priority support during US business hours",
+			{
+				name: "Unlimited properties, units, and lease e-signs",
+				dims: ["properties", "units", "esign"],
+			},
+			{ name: "Unlimited document storage", dims: ["storage"] },
 		],
 		support: "Priority email",
 		trial: false,

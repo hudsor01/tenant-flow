@@ -13,7 +13,11 @@ import {
 import { UpgradeDialog } from "#components/billing/upgrade-dialog";
 import { Button } from "#components/ui/button";
 import { Skeleton } from "#components/ui/skeleton";
-import { getAllPricingPlans, type PricingConfig } from "#config/pricing";
+import {
+	getAllPricingPlans,
+	type PlanFeatureLine,
+	type PricingConfig,
+} from "#config/pricing";
 import { useSubscriptionStatus } from "#hooks/api/use-billing";
 import { handleMutationError } from "#lib/mutation-error-handler";
 import { stripeRedirectUrl } from "#lib/safe-url";
@@ -31,8 +35,10 @@ const TIER_BY_PLAN_ID: Record<PricingConfig["planId"], number> = {
 	max: 3,
 };
 
-function toPlanFeatures(features: readonly string[]): PlanFeature[] {
-	return features.map((name) => ({ name, included: true }));
+// Each line keeps its dimensions, which the upgrade dialog's full feature
+// sets read.
+function toPlanFeatures(features: readonly PlanFeatureLine[]): PlanFeature[] {
+	return features.map((line) => ({ ...line, included: true }));
 }
 
 function toBillingPlan(config: PricingConfig): Plan {
@@ -291,6 +297,7 @@ export default function BillingPlansPage() {
 			<UpgradeDialog
 				targetPlan={selectedPlan}
 				currentPlan={currentPlan}
+				plans={PLANS}
 				hasActiveSubscription={hasSubscription}
 				isOpen={dialogOpen}
 				onClose={handleDialogClose}

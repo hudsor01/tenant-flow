@@ -1,15 +1,26 @@
 /**
- * BentoPricingSection tests — Phase 7 CONS-10 regression pin.
+ * BentoPricingSection tests — Phase 7 CONS-10 regression pin, and the rent
+ * lines on the plan cards.
  *
  * CONS-10 deleted the global "Save $X" badge from the billing-toggle bar
  * (it showed only Growth's $98 as if it were an all-plans figure). The
  * per-card savings line replaced it. This test locks the global badge's
  * removal so it cannot be re-added by accident.
  *
+ * The cards render `src/config/pricing.ts` as /pricing does: Starter lists
+ * rent tracking with the monthly rent roll and the in-app late-rent alert,
+ * which every plan has, and Growth lists the renewal and late-rent emails,
+ * which Growth and Max have (Max is "Everything in Growth, plus:"). Each
+ * card's lines that name email or an inbox are pinned as a closed set, which
+ * needs no reminder words, and the email matcher picks out Growth's reminder
+ * line among them. Each feature line sets `text-pretty`, so the browser can
+ * move a word down rather than leave a very short last line: without it the
+ * merged Growth email line ended in "email" alone at 768px.
+ *
  * @vitest-environment jsdom
  */
 
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@tanstack/react-query", () => ({
@@ -36,7 +47,23 @@ vi.mock("../owner-subscribe-dialog", () => ({
 	OwnerSubscribeDialog: () => null,
 }));
 
+import { PRICING_PLANS } from "#config/pricing";
+import {
+	namesEmail,
+	namesReminderEmail,
+} from "#test/utils/reminder-email-matcher";
 import { BentoPricingSection } from "../bento-pricing-section";
+
+/** A plan's card: the nearest box around its heading that holds its button. */
+function planCard(name: string): HTMLElement {
+	let box: HTMLElement | null = screen.getByRole("heading", {
+		level: 3,
+		name,
+	});
+	while (box && !box.querySelector("button")) box = box.parentElement;
+	if (!box) throw new Error(`no ${name} card`);
+	return box;
+}
 
 describe("BentoPricingSection", () => {
 	it("renders exactly 3 per-card savings lines on yearly, none in the toggle bar (CONS-10)", () => {
@@ -72,5 +99,71 @@ describe("BentoPricingSection", () => {
 		render(<BentoPricingSection defaultBillingCycle="monthly" />);
 		expect(screen.getByText("Monthly")).toBeInTheDocument();
 		expect(screen.getByText("Annual")).toBeInTheDocument();
+	});
+
+	it("lists rent tracking with the monthly rent roll and in-app late-rent alerts on Starter, which Growth and Max build on", () => {
+		render(<BentoPricingSection />);
+		const starter = planCard("Starter");
+		expect(
+			within(starter).getByText("Rent tracking with a monthly rent roll"),
+		).toBeInTheDocument();
+		expect(
+			within(starter).getByText("In-app late-rent alerts"),
+		).toBeInTheDocument();
+		expect(
+			within(planCard("Growth")).getByText("Everything in Starter, plus:"),
+		).toBeInTheDocument();
+		expect(
+			within(planCard("Max")).getByText("Everything in Growth, plus:"),
+		).toBeInTheDocument();
+	});
+
+	it("lists the renewal and late-rent emails on Growth, which Max carries, and on no Starter line", () => {
+		render(<BentoPricingSection />);
+		const growth = planCard("Growth");
+		expect(
+			within(growth)
+				.getAllByText(namesEmail)
+				.map((line) => line.textContent),
+		).toEqual([
+			"Renewal reminders and late-rent alerts by email",
+			"Priority email support",
+		]);
+		expect(
+			within(growth)
+				.getAllByText(namesReminderEmail)
+				.map((line) => line.textContent),
+		).toEqual(["Renewal reminders and late-rent alerts by email"]);
+		const max = planCard("Max");
+		expect(
+			within(max).getByText("Everything in Growth, plus:"),
+		).toBeInTheDocument();
+		expect(within(max).queryAllByText(namesEmail)).toEqual([]);
+		const starter = planCard("Starter");
+		expect(
+			within(starter).getByText("In-app late-rent alerts"),
+		).toBeInTheDocument();
+		expect(
+			within(starter)
+				.queryAllByText(namesEmail)
+				.map((line) => line.textContent),
+		).toEqual(["Email support"]);
+	});
+
+	it("sets text-pretty on every feature line of the three cards", () => {
+		render(<BentoPricingSection />);
+		for (const [name, key] of [
+			["Starter", "STARTER"],
+			["Growth", "GROWTH"],
+			["Max", "TENANTFLOW_MAX"],
+		] as const) {
+			const lines = [...planCard(name).querySelectorAll("svg + span")];
+			expect(lines.map((line) => line.textContent)).toEqual(
+				PRICING_PLANS[key]?.features.map((feature) => feature.name),
+			);
+			for (const line of lines) {
+				expect(line, `${name}: ${line.textContent}`).toHaveClass("text-pretty");
+			}
+		}
 	});
 });
