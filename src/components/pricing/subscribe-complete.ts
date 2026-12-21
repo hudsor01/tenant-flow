@@ -7,8 +7,8 @@
  * `signInWithPassword` could not authenticate yet). In that state there is no
  * Bearer token, so calling `createCheckoutSession` would 401 and surface a
  * spurious "Failed to start checkout" toast for a signup that actually
- * succeeded. Branching on the flag skips checkout entirely and relies on the
- * dialog's own truthful "check your email" toast. The confirmation link lands
+ * succeeded. Branching on the flag skips checkout entirely; the dialog then opens
+ * /auth/confirm-email, which says to check the inbox. The confirmation link lands
  * the owner on /dashboard (auth/callback routes `signup` there) on the 14-day
  * trial with no card; checkout happens only if they later choose a plan. The
  * dialog writes the chosen plan to `user_metadata.planIntent`, but nothing

@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "#components/ui/button";
@@ -18,6 +19,7 @@ import {
 	trackRegistration,
 } from "#lib/analytics/meta-pixel";
 import { track } from "#lib/analytics/track";
+import { storePendingConfirmationEmail } from "#lib/auth-pending-confirmation";
 import { useAppForm } from "#lib/forms/form-hook";
 import { userFacingErrorMessage } from "#lib/mutation-error-handler";
 import { subscribeFormOptions } from "./owner-subscribe-form-options";
@@ -42,6 +44,7 @@ export function OwnerSubscribeDialog({
 	planName,
 	planCta,
 }: OwnerSubscribeDialogProps) {
+	const router = useRouter();
 	const [isSubmitting, setIsSubmitting] = useState(false);
 
 	// Funnel step (SEO audit T1): the signup form is in front of a visitor.
@@ -139,13 +142,19 @@ export function OwnerSubscribeDialog({
 					...(supabaseuser_id && { tenant_id: supabaseuser_id }),
 					requiresEmailConfirmation,
 				});
-				toast.success("Account created", {
-					description: requiresEmailConfirmation
-						? "Check your email to confirm your account before first sign in."
-						: "You are signed in and ready to continue.",
-				});
 				form.reset();
 				onOpenChange(false);
+				if (requiresEmailConfirmation) {
+					// The next step is in the visitor's inbox, and that page says so,
+					// names the address and can send the email again. A client
+					// navigation, so the sign-up's reports above are not cut off.
+					storePendingConfirmationEmail(email);
+					router.push("/auth/confirm-email");
+				} else {
+					toast.success("Account created", {
+						description: "You are signed in and ready to continue.",
+					});
+				}
 			} catch (err) {
 				toast.error("Sign up failed", {
 					description: userFacingErrorMessage(

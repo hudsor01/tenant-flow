@@ -18,13 +18,21 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { signUp, signInWithPassword, trackRegistration, toastError } =
-	vi.hoisted(() => ({
-		signUp: vi.fn(),
-		signInWithPassword: vi.fn(),
-		trackRegistration: vi.fn(),
-		toastError: vi.fn(),
-	}));
+const {
+	signUp,
+	signInWithPassword,
+	trackRegistration,
+	toastError,
+	toastSuccess,
+	push,
+} = vi.hoisted(() => ({
+	toastSuccess: vi.fn(),
+	push: vi.fn(),
+	signUp: vi.fn(),
+	signInWithPassword: vi.fn(),
+	trackRegistration: vi.fn(),
+	toastError: vi.fn(),
+}));
 
 vi.mock("#lib/supabase/client", () => ({
 	createClient: () => ({ auth: { signUp, signInWithPassword } }),
@@ -33,12 +41,14 @@ vi.mock("#lib/analytics/meta-pixel", async (importOriginal) => ({
 	...(await importOriginal<typeof import("#lib/analytics/meta-pixel")>()),
 	trackRegistration,
 }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
 vi.mock("#lib/analytics/track", () => ({ track: vi.fn() }));
 vi.mock("sonner", () => ({
-	toast: { success: vi.fn(), error: toastError },
+	toast: { success: toastSuccess, error: toastError },
 }));
 
 import { OwnerSubscribeDialog } from "#components/pricing/owner-subscribe-dialog";
+import { readPendingConfirmationEmail } from "#lib/auth-pending-confirmation";
 
 const ATTRIBUTION_STORAGE_KEY = "tf-attribution";
 
@@ -379,4 +389,57 @@ describe("OwnerSubscribeDialog saves the campaign attribution with the account",
 			expect(toastError).not.toHaveBeenCalled();
 		},
 	);
+});
+
+describe("OwnerSubscribeDialog takes a new account to its next step", () => {
+	beforeEach(() => {
+		for (const mock of [
+			signUp,
+			signInWithPassword,
+			trackRegistration,
+			toastError,
+			toastSuccess,
+			push,
+		]) {
+			mock.mockReset();
+		}
+		window.localStorage.clear();
+		window.sessionStorage.clear();
+	});
+
+	it("opens the confirm-email page, with the address in storage and not in the page address", async () => {
+		confirmationOn();
+		await signUpThroughTheDialog();
+		await waitFor(() => expect(push).toHaveBeenCalledTimes(1));
+		expect(push).toHaveBeenCalledWith("/auth/confirm-email");
+		expect(readPendingConfirmationEmail()).toBe("jamie@example.com");
+		// The sign-up is reported before the page is left.
+		expect(trackRegistration.mock.invocationCallOrder[0]).toBeLessThan(
+			push.mock.invocationCallOrder[0] ?? 0,
+		);
+		expect(toastSuccess).not.toHaveBeenCalled();
+	});
+
+	it("stays out of the way when the sign-up came with a session", async () => {
+		signUp.mockResolvedValue({
+			data: {
+				user: newUser([{ provider: "email" }]),
+				session: { access_token: "stub-token" },
+			},
+			error: null,
+		});
+		await signUpThroughTheDialog();
+		await waitFor(() => expect(toastSuccess).toHaveBeenCalledTimes(1));
+		expect(push).not.toHaveBeenCalled();
+	});
+
+	it("stays on the form when the sign-up fails", async () => {
+		signUp.mockResolvedValue({
+			data: { user: null, session: null },
+			error: { status: 422, message: "Signups not allowed" },
+		});
+		await signUpThroughTheDialog();
+		await waitFor(() => expect(toastError).toHaveBeenCalledTimes(1));
+		expect(push).not.toHaveBeenCalled();
+	});
 });

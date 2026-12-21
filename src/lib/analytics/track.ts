@@ -15,7 +15,7 @@
 
 import { readAttribution } from "#lib/analytics/attribution";
 import type { ClickEvent } from "#lib/analytics/cta-attributes";
-import { SUPABASE_AUTH_COOKIE_NAME } from "#lib/supabase/cookie-name";
+import { hasSupabaseAuthCookie } from "#lib/supabase/has-auth-cookie";
 
 /**
  * The funnel's events, in order. A closed list, copied in the
@@ -90,11 +90,10 @@ function referrerHost(): string | null {
  *
  * The Supabase client is imported only when the browser holds a Supabase
  * auth cookie, so an anonymous visitor's marketing page never downloads
- * supabase-js to send a click (2026-11-24 SEO audit S1). The cookie may be
- * chunked (`<name>.0`), hence the prefix match.
+ * supabase-js to send a click (2026-11-24 SEO audit S1).
  */
 async function sessionToken(): Promise<string | null> {
-	if (!document.cookie.includes(SUPABASE_AUTH_COOKIE_NAME)) return null;
+	if (!hasSupabaseAuthCookie()) return null;
 	const { createClient } = await import("#lib/supabase/client");
 	const { data } = await createClient().auth.getSession();
 	return data.session?.access_token ?? null;

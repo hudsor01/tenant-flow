@@ -356,6 +356,9 @@ describe("Privacy Policy", () => {
 			"update public.analytics_events set user_id = null",
 		);
 		expect(PRIVACY).toContain("storage until you close the tab");
+		expect(PRIVACY).toContain(
+			"the email address you sign up with, until you close the tab, so the next page can send your confirmation email again",
+		);
 		// The tags come from the 90-day campaign record, not from this visit's
 		// URL: a direct return visit still sends the last tagged link's three.
 		const tracker = flat(readFileSync("src/lib/analytics/track.ts", "utf8"));

@@ -529,14 +529,16 @@ export default function PrivacyPage() {
 							deleted after 180 days. We also keep some data in your
 							browser&apos;s own storage: your display preferences, unsent form
 							drafts, which prompts you have dismissed, a copy of your recently
-							viewed data so pages load faster, your choice under Your Privacy
-							Choices, and, once you create an account, that account&apos;s ID,
-							so its sign-up is reported to Meta, and its campaign record saved,
-							only once. It stays on your device, except that an account created
-							from our pricing page records whether this browser allowed the
-							sharing with Meta at that moment, an account created with Google
-							has its sign-up reported only when this browser tells our server
-							that it allows that sharing (Section 4.2), and the campaign record
+							viewed data so pages load faster, the email address you sign up
+							with, until you close the tab, so the next page can send your
+							confirmation email again, your choice under Your Privacy Choices,
+							and, once you create an account, that account&apos;s ID, so its
+							sign-up is reported to Meta, and its campaign record saved, only
+							once. It stays on your device, except that an account created from
+							our pricing page records whether this browser allowed the sharing
+							with Meta at that moment, an account created with Google has its
+							sign-up reported only when this browser tells our server that it
+							allows that sharing (Section 4.2), and the campaign record
 							described next.
 						</p>
 						<p>
