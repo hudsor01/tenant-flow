@@ -111,8 +111,10 @@ describe("bulk_import_create_lease is re-created, never overloaded", () => {
 });
 
 describe("bulk_import_create_lease keeps production's ACL across the drop", () => {
-	it("revokes from public, anon and authenticated, then grants authenticated alone", () => {
-		const revoke = `revoke all on function public.bulk_import_create_lease(${NEW_SIGNATURE}) from public, anon, authenticated;`;
+	it("revokes from public, anon, authenticated and service_role, then grants authenticated alone", () => {
+		// service_role is in the revoke: a newly created function gets it from
+		// the project's default privileges, and production's ACL has none.
+		const revoke = `revoke all on function public.bulk_import_create_lease(${NEW_SIGNATURE}) from public, anon, authenticated, service_role;`;
 		const grant = `grant execute on function public.bulk_import_create_lease(${NEW_SIGNATURE}) to authenticated;`;
 		expect(statements(sql, "revoke")).toEqual([revoke]);
 		// The only grant in the file: nothing reaches anon or public.

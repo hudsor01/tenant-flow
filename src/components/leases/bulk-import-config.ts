@@ -259,7 +259,7 @@ function coerceGracePeriod(value: string | undefined): number | undefined {
 /**
  * bulk_import_create_lease's arguments. `p_grace_period_days` is newer than
  * the generated `src/types/supabase.ts` (migration
- * 20261221180000_lease_import_status_and_grace.sql); once `bun run db:types`
+ * 20261221182208_lease_import_status_and_grace.sql); once `bun run db:types`
  * has run against the migrated database the generated Args name it and this
  * intersection can go.
  */

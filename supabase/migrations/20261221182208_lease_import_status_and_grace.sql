@@ -39,7 +39,7 @@
 -- Apply the migration before deploying the app: the new bundle sends
 -- p_grace_period_days, which the nine-argument function does not take.
 --
--- Rollback: rollbacks/20261221180000_lease_import_status_and_grace.rollback.sql.
+-- Rollback: rollbacks/20261221182208_lease_import_status_and_grace.rollback.sql.
 
 drop function public.bulk_import_create_lease(uuid, uuid, date, date, numeric, numeric, integer, text, text);
 
@@ -160,7 +160,7 @@ end;
 $function$;
 
 revoke all on function public.bulk_import_create_lease(uuid, uuid, date, date, numeric, numeric, integer, text, text, integer)
-  from public, anon, authenticated;
+  from public, anon, authenticated, service_role;
 grant execute on function public.bulk_import_create_lease(uuid, uuid, date, date, numeric, numeric, integer, text, text, integer)
   to authenticated;
 

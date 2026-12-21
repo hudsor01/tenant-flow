@@ -1,4 +1,4 @@
--- Rollback of 20261221180000_lease_import_status_and_grace.sql: the database
+-- Rollback of 20261221182208_lease_import_status_and_grace.sql: the database
 -- as 20261130135515_month_to_month_leases.sql left bulk_import_create_lease().
 --
 -- Roll the app back first: the bundle that ships with the migration sends
