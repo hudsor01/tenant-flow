@@ -118,7 +118,7 @@ Deno.test("sends one escaped, branded email per change", async () => {
 	assertEquals(body.to, ["owner@example.com"]);
 	assertEquals(key, `maintenance-${ID}-open-${Date.parse(CHANGE.changed_at)}`);
 	const html = String(body.html);
-	assertStringIncludes(html, "tenantflow-mark.png?v=2");
+	assertStringIncludes(html, "tenantflow-wordmark.png");
 	assertStringIncludes(html, `https://app.example.com/maintenance/${ID}`);
 	assertStringIncludes(html, "Elm &amp; Oak, Unit B");
 	assert(!html.includes("<script>"));

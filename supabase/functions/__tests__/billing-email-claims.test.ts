@@ -30,6 +30,7 @@
  */
 
 import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { REPORTS_HUB_ENTRIES } from "#app/(owner)/reports/reports-hub-entries";
@@ -225,10 +226,18 @@ describe("both billing emails use the branded layout", () => {
 		expect(render).toContain("/settings?tab=billing`;");
 	});
 
-	it("shows the new icon at an address no mail client kept the old one under", () => {
-		expect(readRepoSource("../_shared/email-layout.ts")).toContain(
-			'"https://tenantflow.app/email/tenantflow-mark.png?v=2"',
+	it("heads every email with the wordmark, its name as the alt text, at the file's shape", () => {
+		const layout = readRepoSource("../_shared/email-layout.ts");
+		expect(layout).toContain(
+			'"https://tenantflow.app/email/tenantflow-wordmark.png"',
 		);
+		expect(layout).toContain(
+			'<img src="${WORDMARK_URL}" width="161" height="28" alt="${BRAND_NAME}"',
+		);
+		const path = join(process.cwd(), "public/email/tenantflow-wordmark.png");
+		const png = readFileSync(path);
+		// Four times the slot, so it is sharp on a phone.
+		expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([644, 112]);
 	});
 });
 

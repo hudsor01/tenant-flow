@@ -10,10 +10,14 @@ export const TAGLINE = "Property management software for independent landlords";
 /** The support inbox: the footer link, and where replies to owner emails go. */
 export const SUPPORT_EMAIL = "support@tenantflow.app";
 
-/** The brand icon on its blue tile (public/email/tenantflow-mark.png), 120px for a 32px slot.
- * The file is served to be kept for a year, so mail clients that showed the
- * old logo keep it: raise `v` whenever the picture changes. */
-const LOGO_URL = "https://tenantflow.app/email/tenantflow-mark.png?v=2";
+/**
+ * The wordmark from src/components/brand/brand-wordmark.tsx, 644x112 for a
+ * 161x28 slot (public/email/tenantflow-wordmark.png). A picture, because mail
+ * clients drop SVG; on the email's own background, so it stays readable where
+ * a client darkens the page. The file is served to be cached for a year: give
+ * a changed picture a new name.
+ */
+const WORDMARK_URL = "https://tenantflow.app/email/tenantflow-wordmark.png";
 
 /**
  * The light-theme tokens from src/app/globals.css, converted from oklch to hex
@@ -126,10 +130,7 @@ ${preheader}<table role="presentation" width="100%" cellpadding="0" cellspacing=
 <tr><td align="center" style="padding:32px 16px;">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;">
 <tr><td style="padding:0 4px 20px;">
-<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
-<td style="vertical-align:middle;padding-right:10px;"><img src="${LOGO_URL}" width="32" height="32" alt="" style="display:block;border:0;border-radius:8px;"></td>
-<td style="vertical-align:middle;font-family:${FONT};font-size:20px;line-height:28px;font-weight:700;color:${COLOR.foreground};">${BRAND_NAME}</td>
-</tr></table>
+<img src="${WORDMARK_URL}" width="161" height="28" alt="${BRAND_NAME}" style="display:block;border:0;font-family:${FONT};font-size:20px;line-height:28px;font-weight:700;color:${COLOR.foreground};">
 </td></tr>
 <tr><td style="padding:32px;background-color:${COLOR.card};border:1px solid ${COLOR.border};border-radius:12px;">
 ${bodyContent}
