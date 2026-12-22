@@ -53,7 +53,8 @@ interface RequestRow {
 	owner_user_id: string;
 	units: {
 		unit_number: string | null;
-		properties: { name: string | null } | null;
+		owner_user_id: string;
+		properties: { name: string | null; owner_user_id: string } | null;
 	} | null;
 }
 
@@ -124,7 +125,7 @@ export async function handleRequest(
 		const { data: request, error: requestError } = await supabase
 			.from("maintenance_requests")
 			.select(
-				"id, title, description, priority, owner_user_id, units(unit_number, properties(name))",
+				"id, title, description, priority, owner_user_id, units(unit_number, owner_user_id, properties(name, owner_user_id))",
 			)
 			.eq("id", change.requestId)
 			.maybeSingle<RequestRow>();
@@ -155,12 +156,19 @@ export async function handleRequest(
 		);
 		if (decision !== "send") return json(req, 200, { ok: true, sent: false });
 
+		// This client reads past RLS, so a request pointing at another owner's
+		// unit would name that owner's property: the place is left out then.
+		const ownerId = request.owner_user_id;
+		const unit = request.units?.owner_user_id === ownerId ? request.units : null;
+		const property =
+			unit?.properties?.owner_user_id === ownerId ? unit.properties : null;
+
 		const copy = maintenanceEmailCopy(change, {
 			title: request.title,
 			description: request.description,
 			priority: request.priority,
-			propertyName: request.units?.properties?.name ?? null,
-			unitNumber: request.units?.unit_number ?? null,
+			propertyName: property?.name ?? null,
+			unitNumber: unit?.unit_number ?? null,
 		});
 		const appUrl = env["NEXT_PUBLIC_APP_URL"].replace(/\/$/, "");
 		const result = await sendEmail({

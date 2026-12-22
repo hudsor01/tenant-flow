@@ -31,7 +31,11 @@ const REQUEST = {
 	description: "<img src=x>",
 	priority: "high",
 	owner_user_id: "owner-1",
-	units: { unit_number: "B", properties: { name: "Elm & Oak" } },
+	units: {
+		unit_number: "B",
+		owner_user_id: "owner-1",
+		properties: { name: "Elm & Oak", owner_user_id: "owner-1" },
+	},
 };
 
 interface Scenario {
@@ -119,6 +123,24 @@ Deno.test("sends one escaped, branded email per change", async () => {
 	assertStringIncludes(html, "Elm &amp; Oak, Unit B");
 	assert(!html.includes("<script>"));
 	assert(!html.includes("<img src=x>"));
+});
+
+Deno.test("never names another owner's unit or property", async () => {
+	const { units } = REQUEST;
+	const foreignUnit = { ...units, owner_user_id: "owner-2" };
+	const foreignProperty = {
+		...units,
+		properties: { ...units.properties, owner_user_id: "owner-2" },
+	};
+	for (const [place, units] of [
+		["was added.", foreignUnit],
+		["was added at Unit B.", foreignProperty],
+	] as const) {
+		const { sends } = await run({ request: { ...REQUEST, units } });
+		const html = String(sends[0].body.html);
+		assertStringIncludes(html, place);
+		assert(!html.includes("Elm"));
+	}
 });
 
 Deno.test("sends nothing for each opt-out and suppression", async () => {
