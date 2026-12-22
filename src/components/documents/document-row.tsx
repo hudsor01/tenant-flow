@@ -10,6 +10,7 @@ import {
 } from "#components/ui/dialog";
 import type { DocumentRow as DocumentRowData } from "#hooks/api/query-keys/document-keys";
 import { formatBytes } from "#lib/format-bytes";
+import { PdfPreview } from "./pdf-preview";
 
 const PDF_MIME = "application/pdf";
 
@@ -119,15 +120,10 @@ export function DocumentRow({
 							decoding="async"
 						/>
 					) : doc.signed_url && mime === PDF_MIME ? (
-						// No `sandbox`: Chrome refuses to start its PDF viewer in a
-						// sandboxed frame and showed a blocked page instead (QA
-						// 2026-12-13). The file is served from the storage origin
-						// (*.supabase.co), so the frame is cross-origin to the app
-						// and cannot reach it, and only a PDF is ever framed.
-						<iframe
+						<PdfPreview
+							key={doc.signed_url}
 							src={doc.signed_url}
 							title={displayName}
-							className="w-full h-[70vh] rounded-md"
 						/>
 					) : (
 						<p className="mb-0 text-sm text-muted-foreground p-4">
