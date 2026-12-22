@@ -214,6 +214,7 @@ const MAINTENANCE_REQUEST_COLUMNS = {
 	inspector_id: null,
 	inspection_date: null,
 	inspection_findings: null,
+	completion_notes: null,
 	vendor_id: null,
 	created_at: "2024-01-01T00:00:00Z",
 	updated_at: "2024-01-01T00:00:00Z",

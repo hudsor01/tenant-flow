@@ -197,6 +197,7 @@ const mockMaintenanceRequest: MaintenanceRequest = {
 	completed_at: null,
 	inspection_date: null,
 	inspection_findings: null,
+	completion_notes: null,
 	inspector_id: null,
 	scheduled_date: null,
 	tenant_id: TENANT_1,

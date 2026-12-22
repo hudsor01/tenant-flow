@@ -17,6 +17,7 @@ import { formatLocalYmd } from "#lib/formatters/date";
 import {
 	nonEmptyStringSchema,
 	nonNegativeNumberSchema,
+	optionalCentsAmountStringSchema,
 	positiveNumberSchema,
 	requiredString,
 	uuidSchema,
@@ -46,6 +47,14 @@ export const maintenanceStatusSchema = z.enum([
 	"cancelled",
 	"on_hold",
 ]);
+
+const completionNotesSchema = z
+	.string()
+	.trim()
+	.max(
+		VALIDATION_LIMITS.DESCRIPTION_MAX_LENGTH,
+		`Keep the note under ${VALIDATION_LIMITS.DESCRIPTION_MAX_LENGTH} characters`,
+	);
 
 // Base maintenance request input schema (matches database exactly)
 export const maintenanceRequestInputSchema = z.object({
@@ -98,6 +107,8 @@ export const maintenanceRequestInputSchema = z.object({
 		.optional(),
 
 	inspector_id: uuidSchema.optional(),
+
+	completion_notes: completionNotesSchema.optional(),
 });
 
 // Full maintenance request schema (includes server-generated fields)
@@ -125,6 +136,7 @@ export const maintenanceRequestUpdateSchema = maintenanceRequestInputSchema
 			.nullable()
 			.optional(),
 		scheduled_date: z.string().nullable().optional(),
+		completion_notes: completionNotesSchema.nullable().optional(),
 	});
 
 // Maintenance request query schema (for search/filtering)
@@ -191,16 +203,16 @@ export const maintenanceAssignmentSchema = z.object({
 	scheduled_date: z.string().optional(),
 });
 
-// Maintenance completion schema
-export const maintenanceCompletionSchema = z.object({
-	completed_at: z.string().min(1, "Completion date is required"),
-	completion_notes: z
-		.string()
-		.max(
-			VALIDATION_LIMITS.DESCRIPTION_MAX_LENGTH,
-			`Completion notes cannot exceed ${VALIDATION_LIMITS.DESCRIPTION_MAX_LENGTH} characters`,
-		)
-		.optional(),
+/**
+ * The Complete request dialog (LEFT-03), both fields "" when empty. The cost
+ * is saved as an expense on the request, which takes only an amount above $0.
+ */
+export const maintenanceCompletionFormSchema = z.object({
+	cost: optionalCentsAmountStringSchema.refine(
+		(v) => v === "" || Number(v) > 0,
+		"Enter an amount greater than $0, or leave it empty",
+	),
+	completion_notes: completionNotesSchema,
 });
 
 // Maintenance inspection schema
@@ -231,7 +243,6 @@ export type MaintenanceRequestCreate = z.infer<
 >;
 export type MaintenanceCostUpdate = z.infer<typeof maintenanceCostUpdateSchema>;
 export type MaintenanceAssignment = z.infer<typeof maintenanceAssignmentSchema>;
-export type MaintenanceCompletion = z.infer<typeof maintenanceCompletionSchema>;
 export type MaintenanceInspection = z.infer<typeof maintenanceInspectionSchema>;
 
 // Frontend-specific form schemas

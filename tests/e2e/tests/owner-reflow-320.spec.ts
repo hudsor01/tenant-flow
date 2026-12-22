@@ -215,6 +215,7 @@ function syntheticRequest(
 		completed_at: null,
 		inspection_date: null,
 		inspection_findings: null,
+		completion_notes: null,
 		inspector_id: null,
 		created_at: "2026-11-01T15:04:05Z",
 		updated_at: "2026-11-02T15:04:05Z",

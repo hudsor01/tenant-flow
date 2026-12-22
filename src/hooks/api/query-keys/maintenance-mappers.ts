@@ -108,6 +108,7 @@ export function mapMaintenanceRow(raw: unknown): MaintenanceRequest {
 		estimated_cost: (row.estimated_cost as number | null) ?? null,
 		scheduled_date: (row.scheduled_date as string | null) ?? null,
 		completed_at: (row.completed_at as string | null) ?? null,
+		completion_notes: nullableString(mapper, row, "completion_notes"),
 		inspection_date: (row.inspection_date as string | null) ?? null,
 		inspection_findings: (row.inspection_findings as string | null) ?? null,
 		inspector_id: (row.inspector_id as string | null) ?? null,

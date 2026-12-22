@@ -68,6 +68,7 @@ function postgrestRow(overrides: {
 		completed_at: null,
 		inspection_date: null,
 		inspection_findings: null,
+		completion_notes: null,
 		inspector_id: null,
 		created_at: new Date().toISOString(),
 		updated_at: new Date().toISOString(),

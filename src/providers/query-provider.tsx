@@ -356,7 +356,9 @@ const QUERY_CACHE_KEY = "tenantflow-query-cache";
 // `tenant_signed_at`, which the dashboard's Renew dialog reads (UX-17). A v21
 // entry has neither, so a signed lease's rent would read as open to change
 // until the refetch landed.
-const QUERY_CACHE_BUSTER = "tenantflow-cache-v22";
+// v23: maintenance requests carry `completion_notes` (LEFT-03). A v22 entry has
+// none, so a completed request would hide its note until the refetch landed.
+const QUERY_CACHE_BUSTER = "tenantflow-cache-v23";
 const QUERY_CACHE_MAX_AGE = 1000 * 60 * 60 * 24; // 24 hours
 
 declare global {

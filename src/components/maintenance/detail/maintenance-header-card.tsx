@@ -36,6 +36,10 @@ type MaintenanceHeaderRequest = Pick<
 	| "estimated_cost"
 	| "propertyName"
 	| "unitNumber"
+	| "unit_id"
+	| "propertyId"
+	| "vendorName"
+	| "completion_notes"
 >;
 
 interface MaintenanceHeaderCardProps {
@@ -105,7 +109,7 @@ export function MaintenanceHeaderCard({
 				<div className="flex flex-wrap items-center gap-2">
 					<StatusSelect
 						currentStatus={request.status as MaintenanceStatus}
-						maintenanceId={request.id}
+						request={request}
 						onSuccess={onRefresh}
 					/>
 					<Button asChild variant="outline" size="sm">
@@ -135,6 +139,17 @@ export function MaintenanceHeaderCard({
 						{request.description || "No description provided."}
 					</p>
 				</section>
+
+				{request.status === "completed" && request.completion_notes ? (
+					<section className="space-y-2">
+						<h2 className="text-xs uppercase tracking-wide text-muted-foreground font-medium">
+							Completion note
+						</h2>
+						<p className="text-sm leading-relaxed whitespace-pre-line wrap-break-word">
+							{request.completion_notes}
+						</p>
+					</section>
+				) : null}
 
 				{/* Location & Schedule. mb-0 on every line in these boxes and the
 				    cost boxes below: the base `p` margin stood 16px between the

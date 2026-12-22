@@ -116,6 +116,10 @@ describe("MaintenanceHeaderCard", () => {
 					estimated_cost: 300,
 					propertyName: "Maple Court",
 					unitNumber: "4B",
+					unit_id: "unit-1",
+					propertyId: "property-1",
+					vendorName: null,
+					completion_notes: null,
 				}}
 				spentToDate={250.5}
 				onRefresh={() => undefined}
@@ -146,6 +150,10 @@ describe("MaintenanceHeaderCard", () => {
 					estimated_cost: 100,
 					propertyName: "Maple Court",
 					unitNumber: "4B",
+					unit_id: "unit-1",
+					propertyId: "property-1",
+					vendorName: null,
+					completion_notes: null,
 				}}
 				spentToDate={null}
 				onRefresh={() => undefined}
@@ -174,6 +182,10 @@ describe("MaintenanceHeaderCard", () => {
 				estimated_cost: 350,
 				propertyName: "Maple Court",
 				unitNumber: "4B",
+				unit_id: "unit-1",
+				propertyId: "property-1",
+				vendorName: null,
+				completion_notes: null,
 			}}
 			spentToDate={spentToDate}
 			onRefresh={() => undefined}

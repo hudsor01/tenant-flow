@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
 	maintenanceAssignmentSchema,
-	maintenanceCompletionSchema,
+	maintenanceCompletionFormSchema,
 	maintenanceCostUpdateSchema,
 	maintenanceInspectionSchema,
 	maintenancePrioritySchema,
@@ -259,29 +259,19 @@ describe("maintenanceAssignmentSchema", () => {
 		expect(maintenanceAssignmentSchema.safeParse({}).success).toBe(false);
 	});
 });
-describe("maintenanceCompletionSchema", () => {
-	it("accepts valid completion", () => {
-		expect(
-			maintenanceCompletionSchema.safeParse({
-				completed_at: "2026-03-10T14:00:00Z",
-			}).success,
-		).toBe(true);
+describe("maintenanceCompletionFormSchema", () => {
+	const parse = (cost: string, completion_notes = "") =>
+		maintenanceCompletionFormSchema.safeParse({ cost, completion_notes });
+
+	it("accepts an empty cost and note, and a cost with cents", () => {
+		expect(parse("").success).toBe(true);
+		expect(parse("235.50", "Replaced the valve").success).toBe(true);
 	});
-	it("rejects missing completed_at", () => {
-		expect(maintenanceCompletionSchema.safeParse({}).success).toBe(false);
-	});
-	it("rejects empty completed_at", () => {
-		expect(
-			maintenanceCompletionSchema.safeParse({ completed_at: "" }).success,
-		).toBe(false);
-	});
-	it("drops actual_cost, which nothing writes", () => {
-		const r = maintenanceCompletionSchema.safeParse({
-			completed_at: "2026-03-10",
-			actual_cost: 250,
-		});
-		expect(r.success).toBe(true);
-		if (r.success) expect(r.data).not.toHaveProperty("actual_cost");
+	it("rejects a zero cost, three decimals and a note over 2000 characters", () => {
+		expect(parse("0").success).toBe(false);
+		expect(parse("12.345").success).toBe(false);
+		expect(parse("", "x".repeat(2000)).success).toBe(true);
+		expect(parse("", "x".repeat(2001)).success).toBe(false);
 	});
 });
 describe("maintenanceInspectionSchema", () => {
