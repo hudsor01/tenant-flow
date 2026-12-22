@@ -827,6 +827,10 @@ const EXPENSE_WRITE_PATHS: ReadonlyArray<readonly [string, string]> = [
 		"none: writes leases, tenants and lease_tenants",
 	],
 	[
+		"src/hooks/api/query-keys/onboarding-mutation-options.ts rpc bulk_import_create_lease",
+		"none: writes leases and lease_tenants",
+	],
+	[
 		"src/components/maintenance/detail/photos-card.tsx maintenanceMutations.deletePhoto",
 		"none: a request photo",
 	],

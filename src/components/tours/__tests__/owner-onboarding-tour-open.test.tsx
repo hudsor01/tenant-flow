@@ -98,4 +98,52 @@ describe("OwnerOnboardingTour waits for the page's load (66.5 review cycle 5)", 
 		});
 		expect(screen.getByTestId("tour")).toHaveAttribute("data-open", "true");
 	});
+
+	it("waits for the setup wizard to close, however long it takes", async () => {
+		page.readyState = "complete";
+		const dialog = document.createElement("div");
+		dialog.setAttribute("data-slot", "dialog-content");
+		document.body.append(dialog);
+		// A new owner's dashboard is empty until setup saves a property.
+		const trends = document.getElementById("trends-ready");
+		trends?.remove();
+		render(<OwnerOnboardingTour />);
+
+		// Longer than the 30 retries the tour allows a slow dashboard.
+		await act(async () => {
+			await vi.advanceTimersByTimeAsync(60_000);
+		});
+		if (trends) document.body.append(trends);
+		await act(async () => {
+			await vi.advanceTimersByTimeAsync(5000);
+		});
+		expect(screen.getByTestId("tour")).toHaveAttribute("data-open", "false");
+
+		dialog.remove();
+		await act(async () => {
+			await vi.advanceTimersByTimeAsync(1500);
+		});
+		expect(screen.getByTestId("tour")).toHaveAttribute("data-open", "true");
+	});
+
+	it("holds back when a dialog opens during its start delay", async () => {
+		page.readyState = "complete";
+		render(<OwnerOnboardingTour />);
+		await act(async () => {
+			await vi.advanceTimersByTimeAsync(500);
+		});
+		const dialog = document.createElement("div");
+		dialog.setAttribute("data-slot", "dialog-content");
+		document.body.append(dialog);
+		await act(async () => {
+			await vi.advanceTimersByTimeAsync(3000);
+		});
+		expect(screen.getByTestId("tour")).toHaveAttribute("data-open", "false");
+
+		dialog.remove();
+		await act(async () => {
+			await vi.advanceTimersByTimeAsync(1500);
+		});
+		expect(screen.getByTestId("tour")).toHaveAttribute("data-open", "true");
+	});
 });

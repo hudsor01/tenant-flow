@@ -156,6 +156,7 @@ const SAVES_RECORDS: {
 		deleteAvatar: true,
 		updatePhone: true,
 	},
+	onboarding: { recordTenancy: true },
 	mfa: { enroll: false, verify: false, unenroll: false },
 	sessions: { revoke: false },
 	rentLedger: {

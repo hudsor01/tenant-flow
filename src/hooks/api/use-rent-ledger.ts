@@ -56,7 +56,7 @@ import { reportKeys } from "./query-keys/report-keys";
 import { analyticsQueries } from "./use-analytics";
 
 /** Every query a write to these leases' ledgers can change (INVALIDATION FANOUT). */
-function ledgerFanout(
+export function ledgerFanout(
 	...leaseIds: readonly string[]
 ): ReadonlyArray<readonly unknown[]> {
 	return [

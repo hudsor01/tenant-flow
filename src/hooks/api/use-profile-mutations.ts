@@ -40,7 +40,7 @@ const profileMutationFactories = {
 					.update({
 						first_name: input.first_name,
 						last_name: input.last_name,
-						full_name: `${input.first_name} ${input.last_name}`,
+						full_name: `${input.first_name} ${input.last_name}`.trim(),
 						phone: input.phone ?? null,
 						updated_at: new Date().toISOString(),
 					})
@@ -75,9 +75,10 @@ const profileMutationFactories = {
 };
 
 /**
- * Update user profile
+ * Update user profile. `quiet` drops the success toast, for a caller whose own
+ * screen moves on (the setup wizard, where it would cover the next step).
  */
-export function useUpdateProfileMutation() {
+export function useUpdateProfileMutation({ quiet = false } = {}) {
 	const queryClient = useQueryClient();
 
 	return useMutation({
@@ -95,7 +96,7 @@ export function useUpdateProfileMutation() {
 					...previousProfile,
 					first_name: newData.first_name,
 					last_name: newData.last_name,
-					full_name: `${newData.first_name} ${newData.last_name}`,
+					full_name: `${newData.first_name} ${newData.last_name}`.trim(),
 					phone: newData.phone ?? null,
 					updated_at: new Date().toISOString(),
 				});
@@ -117,6 +118,7 @@ export function useUpdateProfileMutation() {
 		},
 
 		onSuccess: () => {
+			if (quiet) return;
 			handleMutationSuccess("Update profile", "Your profile has been updated");
 		},
 

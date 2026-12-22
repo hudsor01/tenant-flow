@@ -119,6 +119,11 @@ export const mutationKeys = {
 		updatePhone: ["mutations", "profile", "updatePhone"] as const,
 	},
 
+	// Setup wizard
+	onboarding: {
+		recordTenancy: ["mutations", "onboarding", "recordTenancy"] as const,
+	},
+
 	// MFA
 	mfa: {
 		enroll: ["mutations", "mfa", "enroll"] as const,
