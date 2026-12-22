@@ -201,15 +201,6 @@ describe("lease import: status and grace_period_days", () => {
 		]);
 	});
 
-	it("names both columns in the dialog's optional fields, with what a blank cell means", () => {
-		expect(config.optionalFields).toContain(
-			"status (draft or active; leave blank for a draft)",
-		);
-		expect(config.optionalFields).toContain(
-			"grace_period_days (0 to 30; leave blank for 3 days)",
-		);
-	});
-
 	it("reads a file without the two columns as drafts with 3 days", async () => {
 		const result = config.parseAndValidate(
 			buildCsvTemplate(config.templateHeaders.slice(0, 9), [row().slice(0, 9)]),

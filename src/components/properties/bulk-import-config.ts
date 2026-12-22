@@ -62,9 +62,6 @@ export function propertyBulkImportConfig(): BulkImportConfig<PropertyCreate> {
 		templateFilename: "property-import-template.csv",
 		templateHeaders: TEMPLATE_HEADERS,
 		templateSampleRows: TEMPLATE_SAMPLE_ROWS,
-		requiredFields:
-			"name, address_line1, city, state, postal_code, property_type",
-		optionalFields: "address_line2, country (US only; defaults to US)",
 		parseAndValidate: (csvText) =>
 			parseCsvWithSchema(csvText, {
 				schema: propertyCreateSchema,

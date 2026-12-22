@@ -41,8 +41,6 @@ export interface BulkImportConfig<TInsert> {
 	 * the config factory return type.
 	 */
 	templateSampleRows: readonly (readonly string[])[];
-	requiredFields: string;
-	optionalFields?: string;
 	parseAndValidate: (csvText: string) => BulkImportParseResult<TInsert>;
 	/**
 	 * An optional async step after parsing, before the preview: match rows

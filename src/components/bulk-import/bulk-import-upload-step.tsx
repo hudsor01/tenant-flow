@@ -1,6 +1,6 @@
 "use client";
 
-import { CheckCircle2, Download, FileSpreadsheet, Upload } from "lucide-react";
+import { Download, FileSpreadsheet, Upload } from "lucide-react";
 import { useState } from "react";
 import { Button } from "#components/ui/button";
 import { FileUpload } from "#components/ui/file-upload/file-upload";
@@ -125,43 +125,6 @@ export function BulkImportUploadStep<T>({
 						<Download className="size-3.5" />
 						Download
 					</Button>
-				</div>
-			</div>
-
-			<div className="card-standard p-4 space-y-3">
-				<p className="font-semibold text-sm flex items-center gap-2">
-					<span className="size-1.5 rounded-full bg-primary" />
-					CSV Requirements
-				</p>
-				<div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-					<div className="flex items-start gap-2.5">
-						<div className="icon-container-sm bg-success/10 text-success shrink-0 mt-0.5">
-							<CheckCircle2 className="size-3.5" />
-						</div>
-						<div>
-							<p className="text-xs font-medium text-foreground">
-								Required Fields
-							</p>
-							<p className="mb-0 text-xs text-muted-foreground">
-								{config.requiredFields}
-							</p>
-						</div>
-					</div>
-					{config.optionalFields && (
-						<div className="flex items-start gap-2.5">
-							<div className="icon-container-sm bg-muted text-muted-foreground shrink-0 mt-0.5">
-								<CheckCircle2 className="size-3.5" />
-							</div>
-							<div>
-								<p className="text-xs font-medium text-foreground">
-									Optional Fields
-								</p>
-								<p className="mb-0 text-xs text-muted-foreground">
-									{config.optionalFields}
-								</p>
-							</div>
-						</div>
-					)}
 				</div>
 			</div>
 		</div>

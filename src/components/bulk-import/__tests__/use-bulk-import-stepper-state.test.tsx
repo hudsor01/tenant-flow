@@ -44,7 +44,6 @@ function configWith(
 		templateFilename: "things.csv",
 		templateHeaders: ["name"],
 		templateSampleRows: [["a"]],
-		requiredFields: "name",
 		parseAndValidate: () => parsed,
 		...(resolveRows ? { resolveRows } : {}),
 		insertRow: async () => ({ error: null }),

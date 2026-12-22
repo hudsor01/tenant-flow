@@ -123,9 +123,6 @@ export function unitBulkImportConfig(
 		templateFilename: "unit-import-template.csv",
 		templateHeaders: TEMPLATE_HEADERS,
 		templateSampleRows: TEMPLATE_SAMPLE_ROWS,
-		requiredFields: "unit_number, rent_amount",
-		optionalFields:
-			"bedrooms, bathrooms, square_feet, status (defaults to available)",
 		parseAndValidate: (csvText) => {
 			const result: BulkImportParseResult<UnitInput> = parseCsvWithSchema(
 				csvText,
