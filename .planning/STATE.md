@@ -3,15 +3,15 @@ gsd_state_version: 1.0
 milestone: v10.0
 milestone_name: Claims Integrity + Canonical Feature Expansion
 status: executing
-last_updated: "2026-12-19T06:46:28.000Z"
-last_activity: 2026-12-18 -- Phase 66.5 plan 25 done (functions deployed, drain secret set, late-rent jobs scheduled)
-stopped_at: "Phase 66.5 plans 01-24 done: PR #1171 merged as 44139b230 (2026-12-18). Plan 25: 20261218170056_rent_late_overflow_guard applied, the three Edge Functions deployed from 44139b230, the drain secret set (flag-off invoke 200 skipped), and 20261218182904_schedule_rent_late_alerts applied (queue 06:20 UTC, drain 06:45 UTC; rent_late_delivery_enabled still 'false'); its PR is open. Plan 26 next: verified sends, then the flag flip and QA cleanup."
+last_updated: "2026-12-22T21:00:00.000Z"
+last_activity: 2026-12-22 -- Phase 66.5 closed; open work gathered into Phases 66.5.1, 66.8 and 74
+stopped_at: "Phase 66.5 complete (26 of 26; late-rent emails on since 2026-12-20). Next: Phase 66.5.1, starting with LEFT-01 and LEFT-02. Dated and owner items are listed in ROADMAP.md."
 progress:
-  total_phases: 22
-  completed_phases: 12
+  total_phases: 25
+  completed_phases: 13
   total_plans: 172
-  completed_plans: 171
-  percent: 99
+  completed_plans: 172
+  percent: 52
 ---
 
 <!--
@@ -65,14 +65,14 @@ See: .planning/PROJECT.md
 
 **Core value (v10.0):** Every claim sold on the marketing surface is delivered end-to-end in the product, the built-but-unshipped backend becomes user-facing features, and the canonical landlord feature set ships within Next.js 16 idioms — extending, never violating, the landlord-only / no-rent-facilitation / tenants-are-records positioning. Grounded in the 2026-07-19 full feature audit (4 confirmed claims gaps + orphaned backend + canonical feature roadmap).
 
-**Current focus:** Phase 66.5 — rent-roll-and-late-rent-alerts
+**Current focus:** Phase 66.5.1 — campaign-follow-ups
 
 ## Current Position
 
-Phase: 66.5 (rent-roll-and-late-rent-alerts) — EXECUTING
-Plan: 26 of 26
-Status: Executing Phase 66.5
-Last activity: 2026-12-18 -- Phase 66.5 plan 25 done (functions deployed, drain secret set, late-rent jobs scheduled)
+Phase: 66.5.1 (campaign-follow-ups) — NOT PLANNED
+Plan: TBD
+Status: Ready to plan Phase 66.5.1
+Last activity: 2026-12-22 -- Phase 66.5 closed; open work gathered into Phases 66.5.1, 66.8 and 74
 
 Phase 66.2 (history, merged 2026-11-09 as #1057):
 Status: PR open for the merge gates; the owner merges (2026-11-09). Re-frozen after perfect-PR

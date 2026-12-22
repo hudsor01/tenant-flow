@@ -192,10 +192,10 @@ Source: product audit of the app, 2026-11-30 (owner-approved scope). Out of scop
 - [ ] **EXP-04**: Owner can attach a receipt to an expense (document upload rail, storage-metered)
 - [ ] **EXP-05**: Maintenance-linked expenses keep working and are backfilled with property and category
 - [ ] **EXP-06**: Every expense reader (reports, analytics, property performance, tax/year-end) counts all expenses exactly once
-- [ ] **ROLL-01**: A monthly rent roll lists every unit's rent due, received, balance and days late from the ledger, with export
-- [ ] **ROLL-02**: Rent past its grace period raises an in-app and opt-out-able email alert, exactly once per charge
-- [ ] **ROLL-03**: Owner can generate and email a prefilled late-rent notice from the rent roll, saved to the vault
-- [ ] **ROLL-04**: Leases without a ledger are shown as untracked, never as $0 owed
+- [x] **ROLL-01**: A monthly rent roll lists every unit's rent due, received, balance and days late from the ledger, with export
+- [x] **ROLL-02**: Rent past its grace period raises an in-app and opt-out-able email alert, exactly once per charge
+- [x] **ROLL-03**: Owner can generate and email a prefilled late-rent notice from the rent roll, saved to the vault
+- [x] **ROLL-04**: Leases without a ledger are shown as untracked, never as $0 owed
 - [ ] **DEP-01**: Each lease records the deposit received (amount, date, where held), outside rent income
 - [ ] **DEP-02**: At move-out the owner itemizes deductions (linked to move-out inspection findings) and records the return
 - [ ] **DEP-03**: The app produces an itemized deduction letter PDF with the governing state's return deadline shown
@@ -203,6 +203,26 @@ Source: product audit of the app, 2026-11-30 (owner-approved scope). Out of scop
 - [ ] **BANK-01**: Owner can upload and map a bank statement CSV and preview its rows
 - [ ] **BANK-02**: Imported deposits/debits are suggested as matches to ledger receipts/expenses and recorded only on confirmation
 - [ ] **BANK-03**: Re-importing overlapping statements never duplicates a transaction; each row traces to its file
+
+### Follow-ups, campaign analytics and hardening (Phases 66.5.1, 66.8, 74 — inserted 2026-12-22)
+
+Source: the pre-campaign fix list, the December checks and each phase's deferred items, gathered at the owner's request.
+
+- [ ] **LEFT-01**: Creating and editing a maintenance request follow the same database ownership rules
+- [ ] **LEFT-02**: The import dialogs drop the "CSV Requirements" block and keep the template download
+- [ ] **LEFT-03**: Completing a maintenance request asks for its actual cost and a note, and offers to record an expense (fix list UX-13)
+- [ ] **LEFT-04**: A bulk action raises one grouped notification (fix list UX-18)
+- [ ] **LEFT-05**: Phone numbers are stored in E.164 and formatted the same everywhere (fix list UX-10)
+- [ ] **LEFT-06**: The PDF preview's close button does not overlap the viewer's toolbar
+- [ ] **LEFT-07**: Dates shown from timestamps use the owner's local day
+- [ ] **LEFT-08**: The palette-navigation and "Getting Started" flash glitches deferred in 66.2 are re-checked, and fixed if present
+- [ ] **CAMP-01**: An admin leads view shows each sign-up's campaign, activation, status and revenue (fix list CA-1)
+- [ ] **CAMP-02**: A funnel and weekly cohorts by campaign, ad set and ad (fix list CA-2)
+- [ ] **CAMP-03**: Imported ad spend gives cost per sign-up, activated lead and paying customer (fix list CA-3)
+- [ ] **CAMP-04**: StartTrial and Subscribe reach Meta from the Stripe webhooks (fix list CA-4)
+- [ ] **HARD-01**: Security-definer functions run with an empty `search_path`
+- [ ] **HARD-02**: Owner guards compare with `IS DISTINCT FROM`
+- [ ] **HARD-03**: Trigger functions carry no EXECUTE grant for anon
 
 ## v2 Requirements (Deferred)
 
@@ -355,10 +375,10 @@ Populated by roadmap creation (2026-07-19). Every v10 requirement maps to exactl
 | EXP-04 | Phase 66.4 | Pending |
 | EXP-05 | Phase 66.4 | Pending |
 | EXP-06 | Phase 66.4 | Pending |
-| ROLL-01 | Phase 66.5 | Pending |
-| ROLL-02 | Phase 66.5 | Pending |
-| ROLL-03 | Phase 66.5 | Pending |
-| ROLL-04 | Phase 66.5 | Pending |
+| ROLL-01 | Phase 66.5 | Complete |
+| ROLL-02 | Phase 66.5 | Complete |
+| ROLL-03 | Phase 66.5 | Complete |
+| ROLL-04 | Phase 66.5 | Complete |
 | DEP-01 | Phase 66.6 | Pending |
 | DEP-02 | Phase 66.6 | Pending |
 | DEP-03 | Phase 66.6 | Pending |
@@ -366,3 +386,18 @@ Populated by roadmap creation (2026-07-19). Every v10 requirement maps to exactl
 | BANK-01 | Phase 66.7 | Pending |
 | BANK-02 | Phase 66.7 | Pending |
 | BANK-03 | Phase 66.7 | Pending |
+| LEFT-01 | Phase 66.5.1 | Pending |
+| LEFT-02 | Phase 66.5.1 | Pending |
+| LEFT-03 | Phase 66.5.1 | Pending |
+| LEFT-04 | Phase 66.5.1 | Pending |
+| LEFT-05 | Phase 66.5.1 | Pending |
+| LEFT-06 | Phase 66.5.1 | Pending |
+| LEFT-07 | Phase 66.5.1 | Pending |
+| LEFT-08 | Phase 66.5.1 | Pending |
+| CAMP-01 | Phase 66.8 | Pending |
+| CAMP-02 | Phase 66.8 | Pending |
+| CAMP-03 | Phase 66.8 | Pending |
+| CAMP-04 | Phase 66.8 | Pending |
+| HARD-01 | Phase 74 | Pending |
+| HARD-02 | Phase 74 | Pending |
+| HARD-03 | Phase 74 | Pending |
