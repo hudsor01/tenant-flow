@@ -179,7 +179,7 @@ export function getOrganizationJsonLd() {
 		// Only profiles TenantFlow owns (owner D-04, 2026-11-25): a sameAs
 		// pointing at someone else's account merges two entities. There is no
 		// TenantFlow X/Twitter or LinkedIn account, so no @tenantflow tags either.
-		sameAs: ["https://facebook.com/tenantflow"],
+		sameAs: ["https://www.facebook.com/tenantflowapp"],
 	};
 }
 
