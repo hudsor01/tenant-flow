@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { loginZodSchema, registerZodSchema, signupFormSchema } from "../auth";
+import {
+	loginZodSchema,
+	PASSWORD_HINT,
+	registerZodSchema,
+	signupFormSchema,
+} from "../auth";
 
 describe("loginZodSchema", () => {
 	it("accepts valid email and password", () => {
@@ -121,26 +126,27 @@ describe("registerZodSchema", () => {
 
 describe("signupFormSchema", () => {
 	const validData = {
-		first_name: "John",
-		last_name: "Doe",
 		email: "john@example.com",
 		password: "Password1!aa",
 	};
 	it("accepts valid signup data", () => {
 		expect(signupFormSchema.safeParse(validData).success).toBe(true);
 	});
-	it("rejects missing first_name", () => {
-		const { first_name: _, ...rest } = validData;
-		expect(signupFormSchema.safeParse(rest).success).toBe(false);
+	it("asks for nothing but an email and a password", () => {
+		expect(Object.keys(signupFormSchema.shape)).toEqual(["email", "password"]);
 	});
-	it("rejects empty first_name", () => {
+	it("rejects a password one character short of the hint's length", () => {
+		const length = Number(PASSWORD_HINT.match(/\d+/)?.[0]);
+		const password = "Aa1!".padEnd(length, "x");
+		expect(signupFormSchema.safeParse({ ...validData, password }).success).toBe(
+			true,
+		);
 		expect(
-			signupFormSchema.safeParse({ ...validData, first_name: "" }).success,
+			signupFormSchema.safeParse({
+				...validData,
+				password: password.slice(0, -1),
+			}).success,
 		).toBe(false);
-	});
-	it("rejects missing last_name", () => {
-		const { last_name: _, ...rest } = validData;
-		expect(signupFormSchema.safeParse(rest).success).toBe(false);
 	});
 	it("rejects weak password (no uppercase)", () => {
 		expect(

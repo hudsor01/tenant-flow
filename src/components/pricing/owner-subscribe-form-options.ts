@@ -8,8 +8,6 @@ import { signupFormSchema } from "#lib/validation/auth";
  */
 export const subscribeFormOptions = formOptions({
 	defaultValues: {
-		first_name: "",
-		last_name: "",
 		email: "",
 		password: "",
 	},

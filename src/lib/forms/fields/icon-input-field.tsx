@@ -26,7 +26,7 @@ type IconInputFieldProps = Omit<
 
 /**
  * Text input with a leading icon (InputGroup) bound to the active field —
- * the pattern the owner-subscribe form hand-rolled for first/last/email/password.
+ * the pattern the owner-subscribe form hand-rolled for email and password.
  */
 export function IconInputField({
 	label,
@@ -37,6 +37,7 @@ export function IconInputField({
 }: IconInputFieldProps) {
 	const field = useFieldContext<string>();
 	const fieldId = id ?? field.name;
+	const descriptionId = description ? `${fieldId}-description` : undefined;
 	const isInvalid = field.state.meta.isTouched && !field.state.meta.isValid;
 	return (
 		<Field data-invalid={isInvalid}>
@@ -52,10 +53,13 @@ export function IconInputField({
 					onChange={(event) => field.handleChange(event.target.value)}
 					onBlur={field.handleBlur}
 					aria-invalid={isInvalid}
+					aria-describedby={descriptionId}
 					{...inputProps}
 				/>
 			</InputGroup>
-			{description ? <FieldDescription>{description}</FieldDescription> : null}
+			{description ? (
+				<FieldDescription id={descriptionId}>{description}</FieldDescription>
+			) : null}
 			{isInvalid && <FieldError errors={field.state.meta.errors} />}
 		</Field>
 	);

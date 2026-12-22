@@ -20,6 +20,8 @@ import { VALIDATION_LIMITS } from "#lib/constants/billing";
 // these surfaces; consolidating here prevents drift.
 export const PASSWORD_COMPLEXITY_RE =
 	/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9])/;
+/** The same rule in words, shown under a new-password field before a mistake. */
+export const PASSWORD_HINT = `At least ${VALIDATION_LIMITS.PASSWORD_MIN_LENGTH} characters, with upper and lower case, a number and a symbol.`;
 export const PASSWORD_COMPLEXITY_MESSAGE =
 	"Password must contain uppercase, lowercase, a number, and a special character";
 
@@ -48,12 +50,11 @@ export const registerZodSchema = z
 	});
 
 // Trial signup schema (the pricing / subscribe dialog). Deliberately short to
-// reduce friction on the "start free" path: first name, last name, email,
-// password. No company field (solo landlords don't have one) and no
-// confirm-password (a single field + browser autofill is enough).
+// reduce friction on the "start free" path: email and password only. The
+// owner's name is not needed to open an account (the signup trigger falls back
+// to the email address), and there is no confirm-password (a single field +
+// browser autofill is enough).
 export const signupFormSchema = z.object({
-	first_name: z.string().min(1, "First name is required"),
-	last_name: z.string().min(1, "Last name is required"),
 	email: z.email({ error: "Please enter a valid email address" }),
 	password: z
 		.string()

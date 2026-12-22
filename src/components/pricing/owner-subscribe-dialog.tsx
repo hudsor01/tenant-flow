@@ -63,7 +63,7 @@ export function OwnerSubscribeDialog({
 				// until a visitor signs up (2026-11-24 SEO audit S1).
 				const { createClient } = await import("#lib/supabase/client");
 				const supabase = createClient();
-				const { first_name, last_name, email, password } = value;
+				const { email, password } = value;
 				// A key only this browser holds (P0-1): the account keeps its hash,
 				// and the report below carries the key, so only this browser can
 				// report the sign-up to meta-capi without a session token. None
@@ -78,8 +78,6 @@ export function OwnerSubscribeDialog({
 					password,
 					options: {
 						data: {
-							first_name,
-							last_name,
 							planIntent: planName,
 							// Whether this browser allows ad measurement now (P0-1). The
 							// meta-capi function reports the account's sign-up to Meta
