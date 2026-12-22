@@ -11,7 +11,7 @@
 - ⏸ **v7.0 TanStack Form Migration** — Phases 20-24 (paused: 20-22 merged)
 - ✅ **v8.0 Correctness Restoration** — Phases 25-35 (shipped 2026-07-10)
 - ✅ **v9.0 Full-Surface Remediation** — Phases 36-51 (shipped 2026-07-17)
-- 🚧 **v10.0 Claims Integrity + Canonical Feature Expansion** — Phases 52-65 (active)
+- 🚧 **v10.0 Claims Integrity + Canonical Feature Expansion** — Phases 52-74 (active)
 
 Archived roadmaps/requirements for v1.0–v9.0 live in `.planning/milestones/` (v9.0 at `milestones/v9.0-ROADMAP.md`).
 
@@ -41,9 +41,11 @@ None of the renumbered phases had a directory, plan, summary or PR, so nothing s
 - [x] **Phase 66.3: Lease and analytics fixes** *(INSERTED)* - Lease detail Terms/Timeline/Renew/Terminate, analytics trends and labels, printable application without screening claims (completed 2026-12-01, #1142; follow-ups #1153)
 - [x] **Phase 66.3.1: Owner-local dates and unit whitespace** *(INSERTED)* - Owner date math uses the owner's local day instead of UTC; unit numbers and property names normalized on write (completed 2026-12-03, #1154)
 - [x] **Phase 66.4: Record any expense** *(INSERTED)* - Property-level expenses with categories, recurring entries and receipts
-- [ ] **Phase 66.5: Rent roll and late-rent alerts** *(INSERTED)*
+- [x] **Phase 66.5: Rent roll and late-rent alerts** *(INSERTED)* (completed 2026-12-20; #1171, #1172)
+- [ ] **Phase 66.5.1: Campaign follow-ups** *(INSERTED, NEXT)* - The small fixes left over from the pre-campaign fix list and the late-December checks
 - [ ] **Phase 66.6: Security deposit tracking** *(INSERTED)*
 - [ ] **Phase 66.7: Bank statement CSV import** *(INSERTED)*
+- [ ] **Phase 66.8: Campaign analytics** *(INSERTED)* - Leads view, sign-up funnel, ad spend against results, paid conversions to Meta
 - [ ] **Phase 67: Tenant Communication Log** - Owner-side comms timeline: logged notes/calls + auto-logged suppression-honoring email from the app
 - [ ] **Phase 68: State-Aware Notice Library** - Counsel-reviewed, state-aware notices on the lease-template rails, saved to the vault with a service date (curated launch states)
 - [ ] **Phase 69: Compliance & Key-Date Tracking** - Track per-property key dates (insurance/license/tax/inspection) with reminders through the shared reminder rail
@@ -51,6 +53,7 @@ None of the renumbered phases had a directory, plan, summary or PR, so nothing s
 - [ ] **Phase 71: Scheduled Owner Digest** - Monthly ledger-backed email digest (occupancy, collected vs scheduled, expiring leases, open maintenance), exactly-once, opt-out honored
 - [ ] **Phase 72: Unit Turnover Workflow** - Chain move-out inspection → auto-drafted maintenance → deposit worksheet → unit-ready, orchestrating existing subsystems
 - [ ] **Phase 73: Claims Alignment & Marketing Truth** - Confirm-or-soften support claims (owner decision) and sweep marketing/pricing to truthfully reflect every shipped v10.0 capability
+- [ ] **Phase 74: Database hardening** - Empty search_path on definer functions, null-safe owner guards, trigger-function grants
 
 ## Phase Details
 
@@ -481,8 +484,26 @@ Plans:
 - [x] 66.5-23-PLAN.md — Final gates, Aikido, validation sign-off
 - [x] 66.5-24-PLAN.md — Owner go-ahead for QA writes, Claude in Chrome verification, owner go-ahead PR, CI + perfect-PR loop (PR #1171; gate waived by the owner after review cycle 6, 2026-12-18)
 - [x] 66.5-25-PLAN.md — Post-merge Edge deploys, drain secret, owner-approved migration scheduling the 06:20/06:45 UTC jobs (D-32) (2026-12-18: functions deployed from 44139b230, 20261218182904 schedule applied)
-- [ ] 66.5-26-PLAN.md — Verified late-rent and tenant notice sends, delivery flag flip, QA cleanup
+- [x] 66.5-26-PLAN.md — Verified late-rent and tenant notice sends, delivery flag flip, QA cleanup
 **Note**: the emailed notice should write into Phase 67's communication log once that ships; until then it records a vault document and send date.
+**UI hint**: yes
+
+### Phase 66.5.1: Campaign follow-ups (INSERTED)
+
+**Goal**: Nothing left over from the pre-campaign fix list or the late-December checks is still open.
+**Depends on**: Phase 66.5
+**Requirements**: LEFT-01, LEFT-02, LEFT-03, LEFT-04, LEFT-05, LEFT-06, LEFT-07, LEFT-08
+**Success Criteria** (what must be TRUE):
+  1. Creating and editing a maintenance request follow the same database ownership rules
+  2. The import dialogs offer the template download without the "CSV Requirements" block
+  3. Completing a maintenance request asks for the actual cost and a note, and offers to record the cost as an expense
+  4. A bulk action raises one grouped notification, not one per record
+  5. Phone numbers are stored in E.164 and shown the same way everywhere
+  6. The PDF preview's close button is clear of the viewer's own toolbar
+  7. Dates shown from timestamps use the owner's local day
+  8. Two dashboard glitches from 66.2's deferred items are re-checked, and fixed if they still happen: the command palette losing a navigation, and the "Getting Started" dialog flashing
+**Plans**: TBD
+**Note**: LEFT-01 needs an owner-approved production migration, and LEFT-05 may. LEFT-01, then LEFT-02, go first.
 **UI hint**: yes
 
 ### Phase 66.6: Security deposit tracking (INSERTED)
@@ -509,6 +530,20 @@ Plans:
   2. Deposits are suggested as matches to open ledger charges/receipts and debits as expenses (category guessed from payee history), each confirmed by the owner; nothing is recorded without confirmation
   3. Re-importing an overlapping statement never duplicates a transaction (stable row fingerprint), and every imported row is traceable to its file
 **Plans**: TBD
+**UI hint**: yes
+
+### Phase 66.8: Campaign analytics (INSERTED)
+
+**Goal**: The admin can see what happened to every lead an ad brought, and what each campaign cost against what it earned.
+**Depends on**: Sign-up attribution (#1179, #1180); Meta pixel and Conversions API (#1174)
+**Requirements**: CAMP-01, CAMP-02, CAMP-03, CAMP-04
+**Success Criteria** (what must be TRUE):
+  1. An admin leads view lists each sign-up with its campaign, activation steps, trial end, status, plan and revenue, filterable by campaign, with a per-lead timeline
+  2. Visits, sign-ups, confirmed, activated and paid are shown by campaign, ad set and ad, with weekly cohorts and their trial-to-paid rate
+  3. Meta spend can be imported (weekly CSV first) to show cost per sign-up, per activated lead and per paying customer
+  4. Stripe webhooks report StartTrial and Subscribe to Meta
+**Plans**: TBD
+**Decided**: built on the existing event tracker, no new vendor; "activated" means a property plus a lease, or rent tracking started; first and last touch both stored, first touch leads.
 **UI hint**: yes
 
 ### Phase 67: Tenant Communication Log
@@ -590,10 +625,44 @@ Plans:
 **Gate**: HONEST-03 owner decision — surface phone-support / dedicated-AM staffing reality as a `/gsd-discuss-phase 64` input; the copy direction (confirm vs soften) is an owner call, not a blocker to the rest of the milestone.
 **UI hint**: yes
 
+### Phase 74: Database hardening
+**Goal**: The database's security-definer functions follow the strictest documented pattern, as defense in depth.
+**Depends on**: Nothing; last so that it covers functions the earlier phases add
+**Requirements**: HARD-01, HARD-02, HARD-03
+**Success Criteria** (what must be TRUE):
+  1. Security-definer functions run with an empty `search_path` and schema-qualified names, each body reviewed
+  2. Owner guards that compare with `auth.uid()` use `IS DISTINCT FROM`
+  3. Trigger functions carry no EXECUTE grant for anon
+**Plans**: TBD
+
+## Dated and Owner Items
+
+Not phases, but part of this milestone: it does not close while one is open.
+
+**On a date**
+- [ ] Around 2026-12-26: check the first ad's results; it ends 2027-01-04
+- [ ] First sign-up from the ad: confirm the welcome email arrived
+- [ ] Around 2027-01-18: schedule the 28 approved Facebook posts, then draft posts for newer articles for the owner to review
+- [ ] After 2027-01-04: decide what to change from where the ad's sign-ups stopped, before starting Phase 66.6
+
+**Owner decisions**
+- [ ] Storage plan limits: when to turn enforcement on (Phase 54 built it)
+- [ ] Branch protection: whether admins must pass the required checks too (SECURITY.md documents the current choice)
+- [ ] HONEST-03, listed under Phase 73
+
+**Owner tasks**
+- [ ] Trademark search for the name and logo
+- [ ] One full sign-in with Google
+- [ ] Pin a featured post on the Facebook page and ask beta users for reviews
+- [ ] Upload one photo per property in the demo account
+
+**At milestone close**
+- [ ] Audit every requirement's status in REQUIREMENTS.md: several shipped in 66.3.1 and 66.4 still read Pending
+
 ## Progress
 
 **Execution Order:**
-Phases execute in this order: 52 → 53 → 54 → 55 → 56 → 65 → 66 → 66.1 → 66.2 → 66.3 → 66.3.1 → 66.4 → 66.5 → 66.6 → 66.7 → 67 → 68 → 69 → 70 → 71 → 72 → 73. Each phase branches only after the previous phase's PR is merged to main. This is now plain ascending order — Phase 65 was split out of Phase 56 on 2026-07-26 and briefly sat out of sequence, which the 2026-08-04 renumber of 57-64 → 66-73 resolved. The decimal phases 66.1 and 66.2 were inserted as urgent work; GSD sorts decimals numerically, so ascending order is still execution order.
+Phases execute in this order: 52 → 53 → 54 → 55 → 56 → 65 → 66 → 66.1 → 66.2 → 66.3 → 66.3.1 → 66.4 → 66.5 → 66.5.1 → 66.6 → 66.7 → 66.8 → 67 → 68 → 69 → 70 → 71 → 72 → 73 → 74. Each phase branches only after the previous phase's PR is merged to main. This is now plain ascending order — Phase 65 was split out of Phase 56 on 2026-07-26 and briefly sat out of sequence, which the 2026-08-04 renumber of 57-64 → 66-73 resolved. The decimal phases 66.1 and 66.2 were inserted as urgent work; GSD sorts decimals numerically, so ascending order is still execution order.
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
@@ -609,9 +678,11 @@ Phases execute in this order: 52 → 53 → 54 → 55 → 56 → 65 → 66 → 6
 | 66.3 | 12/12 | Complete | 2026-12-01 |
 | 66.3.1 | 13/13 | Complete | 2026-12-03 |
 | 66.4 | 22/22 | Complete | 2026-12-12 |
-| 66.5 | 25/26 | In progress | - |
+| 66.5 | 26/26 | Complete | 2026-12-20 |
+| 66.5.1 | 0/TBD | Not started | - |
 | 66.6 | 0/TBD | Not started | - |
 | 66.7 | 0/TBD | Not started | - |
+| 66.8 | 0/TBD | Not started | - |
 | 67 | 0/TBD | Not started | - |
 | 68 | 0/TBD | Not started | - |
 | 69 | 0/TBD | Not started | - |
@@ -619,6 +690,7 @@ Phases execute in this order: 52 → 53 → 54 → 55 → 56 → 65 → 66 → 6
 | 71 | 0/TBD | Not started | - |
 | 72 | 0/TBD | Not started | - |
 | 73 | 0/TBD | Not started | - |
+| 74 | 0/TBD | Not started | - |
 
 ## Execution Disciplines (binding, phases 52-65)
 
@@ -637,3 +709,5 @@ Phases execute in this order: 52 → 53 → 54 → 55 → 56 → 65 → 66 → 6
 *Revised 2026-08-04: the eight unstarted phases were renumbered 57-64 → 66-73 so numeric order matches execution order. Numbers only — every goal, requirement mapping and success criterion is unchanged, and no shipped phase was touched.*
 
 *Revised 2026-07-30 (user scope correction — FULL SEPARATION): **no** analytics is absorbed by the hub. `/reports` holds statements + exports with zero charts; `/analytics/financial` stays live; `/reports/analytics` is deleted and 308s into `/analytics/overview`. Supersedes the 2026-07-26 "only `/analytics/financial` moves" position, which the user was shown as the recommended option and rejected. The Phase 56/65 split is unchanged.*
+
+*Revised 2026-12-22 (owner: put all open work in the milestone so nothing is lost): Phase 66.5 closed; Phases 66.5.1, 66.8 and 74 and the "Dated and Owner Items" list added. No existing phase was renumbered.*
