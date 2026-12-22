@@ -49,6 +49,7 @@ vi.mock("sonner", () => ({
 
 import { OwnerSubscribeDialog } from "#components/pricing/owner-subscribe-dialog";
 import { readPendingConfirmationEmail } from "#lib/auth-pending-confirmation";
+import { PASSWORD_HINT } from "#lib/validation/auth";
 
 const ATTRIBUTION_STORAGE_KEY = "tf-attribution";
 
@@ -85,12 +86,7 @@ async function signUpThroughTheDialog(onComplete = vi.fn()) {
 			planCta="Start free trial"
 		/>,
 	);
-	await userEvent.type(screen.getByLabelText("First name"), "Jamie");
-	await userEvent.type(screen.getByLabelText("Last name"), "Rivera");
-	await userEvent.type(
-		screen.getByLabelText("Work email"),
-		"jamie@example.com",
-	);
+	await userEvent.type(screen.getByLabelText("Email"), "jamie@example.com");
 	await userEvent.type(screen.getByLabelText("Password"), "Str0ng!Passw0rd#1");
 	await userEvent.click(
 		screen.getByRole("button", { name: "Start free trial" }),
@@ -349,8 +345,6 @@ describe("OwnerSubscribeDialog saves the campaign attribution with the account",
 		expect(metadata.attribution).toEqual({ first, last });
 		// The fields the account already saved are untouched.
 		expect(metadata).toMatchObject({
-			first_name: "Jamie",
-			last_name: "Rivera",
 			planIntent: "Growth",
 			ad_measurement: true,
 			meta_report_key_hash: expect.stringMatching(HEX_64),
@@ -441,5 +435,17 @@ describe("OwnerSubscribeDialog takes a new account to its next step", () => {
 		await signUpThroughTheDialog();
 		await waitFor(() => expect(toastError).toHaveBeenCalledTimes(1));
 		expect(push).not.toHaveBeenCalled();
+	});
+});
+
+describe("OwnerSubscribeDialog asks for as little as it can", () => {
+	it("shows an email and a password field, with the password rule before any mistake", () => {
+		render(
+			<OwnerSubscribeDialog open onOpenChange={vi.fn()} onComplete={vi.fn()} />,
+		);
+		expect(screen.getByRole("textbox")).toBe(screen.getByLabelText("Email"));
+		expect(screen.getByLabelText("Password")).toHaveAccessibleDescription(
+			PASSWORD_HINT,
+		);
 	});
 });
