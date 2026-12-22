@@ -56,6 +56,8 @@ interface RentRollTableProps {
 	onSendLateNotice?: (row: RentRollRow, property: RentRollProperty) => void;
 	/** The bulk Mark paid's selection; without it there is no checkbox column. */
 	selection?: RentRollSelection;
+	/** The sample roll: its leases do not exist, so no unit opens a ledger. */
+	readOnly?: boolean;
 }
 
 /** A key that follows the item, not its index, across months. */
@@ -74,6 +76,7 @@ export function RentRollTable({
 	roll,
 	onSendLateNotice,
 	selection,
+	readOnly = false,
 }: RentRollTableProps) {
 	const items = flattenRentRoll(roll);
 	const tableScrollRef = useRef<HTMLDivElement>(null);
@@ -165,6 +168,7 @@ export function RentRollTable({
 								virtualRow={virtualRow}
 								onSendLateNotice={onSendLateNotice}
 								selection={selection}
+								readOnly={readOnly}
 							/>
 						);
 					})}

@@ -166,6 +166,13 @@ describe("the setup wizard", () => {
 		expect(mocks.updateProfile).not.toHaveBeenCalled();
 	});
 
+	it("shows the sample rent roll before anything is typed", () => {
+		render(<OnboardingWizard />);
+		expect(
+			screen.getByRole("link", { name: "See a sample first" }),
+		).toHaveAttribute("href", "/rent-roll/sample");
+	});
+
 	it("offers the lease form when the unit is vacant", async () => {
 		render(<OnboardingWizard />);
 		addProperty();
