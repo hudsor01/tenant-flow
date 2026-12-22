@@ -23,6 +23,7 @@
 export const TRIAL_EMAIL_KINDS = [
 	"welcome",
 	"add_first_property",
+	"add_first_lease",
 	"trial_ending",
 	"trial_ended",
 ] as const;
@@ -38,7 +39,7 @@ const TRIAL_DAYS = 14;
 /** A welcome goes only to an owner who signed up this recently. */
 const WELCOME_WINDOW_MS = 2 * DAY_MS;
 
-/** The first-property nudge: from this far into the trial... */
+/** The two setup nudges (first property, first lease): from this far in... */
 const NUDGE_FROM_MS = 2 * DAY_MS;
 /** ...until this far, so it never lands next to the trial-ending email. */
 const NUDGE_UNTIL_MS = 7 * DAY_MS;
@@ -60,6 +61,8 @@ export interface TrialOwnerState {
 	createdAtMs: number;
 	trialEndsAtMs: number | null;
 	hasProperty: boolean;
+	/** A lease not deleted: the owner got as far as the rent roll. */
+	hasLease: boolean;
 	/** The kinds already sent (or claimed) for this owner. */
 	sent: ReadonlySet<TrialEmailKind>;
 	/** The newest send to this owner, if any. */
@@ -73,8 +76,9 @@ export interface TrialOwnerState {
  * who signed up after it, so turning the job on never welcomes an owner who
  * signed up months ago.
  *
- * Order, most urgent first: ended, ending, welcome, first property. At most one
- * email per run, and none within MIN_GAP_MS of the last one.
+ * Order, most urgent first: ended, ending, welcome, then the setup nudge for
+ * where the owner stopped: no property, or a property but no lease. At most
+ * one email per run, and none within MIN_GAP_MS of the last one.
  */
 export function dueTrialEmail(
 	owner: TrialOwnerState,
@@ -112,15 +116,13 @@ export function dueTrialEmail(
 	) {
 		return "welcome";
 	}
-	if (
-		unsent("add_first_property") &&
-		!owner.hasProperty &&
-		intoTrial >= NUDGE_FROM_MS &&
-		intoTrial <= NUDGE_UNTIL_MS
-	) {
-		return "add_first_property";
+	if (intoTrial < NUDGE_FROM_MS || intoTrial > NUDGE_UNTIL_MS) return null;
+	if (!owner.hasProperty) {
+		return unsent("add_first_property") ? "add_first_property" : null;
 	}
-	return null;
+	return !owner.hasLease && unsent("add_first_lease")
+		? "add_first_lease"
+		: null;
 }
 
 /**
@@ -174,6 +176,8 @@ export function campaignPath(path: string, kind: TrialEmailKind): string {
 
 /** The routes the emails link to. */
 const ADD_PROPERTY_PATH = "/properties/new";
+/** The dashboard, whose setup checklist marks the next step still to do. */
+const CONTINUE_SETUP_PATH = "/dashboard";
 /** The plans page, which the proxy keeps open to an owner whose trial ended. */
 const CHOOSE_PLAN_PATH = "/billing/plans";
 /**
@@ -194,8 +198,8 @@ const SETUP_GUIDE = {
  * The feedback form (pre-campaign fix list P0-5), a private page: the proxy
  * sends a signed-out reader to /login?redirect=/feedback, and the password
  * sign-in there goes on to the form.
- * It is asked for in `add_first_property` (sent from day 2 of the trial, the
- * email nearest day 3) and `trial_ending` (sent from day 11, the email
+ * It is asked for in the setup nudges (`add_first_property` or
+ * `add_first_lease`, sent from day 2 of the trial, the email nearest day 3) and `trial_ending` (sent from day 11, the email
  * nearest day 10). Not in `welcome`, sent before the owner has used the app,
  * and not in `trial_ended`, whose reader the proxy sends to /pricing instead
  * of the form. The link carries no campaign tags: it leads to no purchase.
@@ -247,6 +251,22 @@ export function trialEmailCopy(
 				ctaLabel: "Add your first property",
 				ctaPath: ADD_PROPERTY_PATH,
 				note: `During the trial you can add one property with up to five units. Your trial ends on ${endText}.`,
+				guide: SETUP_GUIDE,
+				feedback: FEEDBACK_ASK,
+			};
+		case "add_first_lease":
+			return {
+				subject: "Finish setting up your rent roll",
+				preheader: "Your property is in. A tenant and a lease come next.",
+				heading: "Your property is in. Next, who rents it",
+				paragraphs: [
+					hi,
+					"You added a property, but it has no lease yet. Once a tenant has a lease on a unit and you start tracking its rent, your rent roll shows what is due, what you have received and who is late.",
+					"Your dashboard marks the next step. You will need the unit's rent, the tenant's name and email, and the date the lease started.",
+				],
+				ctaLabel: "Continue setup",
+				ctaPath: CONTINUE_SETUP_PATH,
+				note: `Your trial ends on ${endText}.`,
 				guide: SETUP_GUIDE,
 				feedback: FEEDBACK_ASK,
 			};
