@@ -17,7 +17,7 @@
 -- REMINDERS_INVOKE_SECRET, so no new secret is needed.
 --
 -- ROLLBACK: supabase/migrations/rollbacks/
--- 20261222200000_maintenance_email_from_edge_function.rollback.sql.
+-- 20261222201915_maintenance_email_from_edge_function.rollback.sql.
 
 insert into public.app_config (key, value)
 values (
