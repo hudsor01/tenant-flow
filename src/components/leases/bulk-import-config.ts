@@ -26,7 +26,6 @@ import type { BulkImportConfig } from "#components/bulk-import/types";
 import { leaseQueries } from "#hooks/api/query-keys/lease-keys";
 import { ownerDashboardKeys } from "#hooks/api/query-keys/owner-dashboard-keys";
 import { tenantQueries } from "#hooks/api/query-keys/tenant-keys";
-import { formatCount } from "#lib/formatters/count";
 import { formatLocalYmd, parseLocalYmd } from "#lib/formatters/date";
 import { handlePostgrestError } from "#lib/postgrest-error-handler";
 import { createClient } from "#lib/supabase/client";
@@ -281,9 +280,6 @@ export function leaseBulkImportConfig(): BulkImportConfig<LeaseImportRow> {
 		templateFilename: "lease-import-template.csv",
 		templateHeaders: TEMPLATE_HEADERS,
 		templateSampleRows: TEMPLATE_SAMPLE_ROWS,
-		requiredFields:
-			"property (its name), tenant_email, start_date (YYYY-MM-DD), rent_amount, security_deposit, payment_day",
-		optionalFields: `unit (its number; leave blank when the property has one unit), end_date (YYYY-MM-DD; leave blank for a month-to-month lease), rent_currency (3-letter code, defaults to USD), status (draft or active; leave blank for a draft), grace_period_days (0 to 30; leave blank for ${formatCount(IMPORT_GRACE_PERIOD_DAYS, "day")})`,
 		parseAndValidate: (csvText) =>
 			parseCsvWithSchema(csvText, {
 				schema: leaseImportSchema,

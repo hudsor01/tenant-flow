@@ -12,7 +12,10 @@
 
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
+import { leaseBulkImportConfig } from "#components/leases/bulk-import-config";
+import { propertyBulkImportConfig } from "#components/properties/bulk-import-config";
 import { tenantBulkImportConfig } from "#components/tenants/bulk-import-config";
+import { unitBulkImportConfig } from "#components/units/bulk-import-config";
 import { BulkImportUploadStep } from "../bulk-import-upload-step";
 import { CSV_MAX_FILE_SIZE_BYTES } from "../parse-csv-with-schema";
 
@@ -109,5 +112,55 @@ describe("BulkImportUploadStep — a refused file", () => {
 		chooseFile(good);
 		expect(accepted).toEqual([good]);
 		expect(screen.queryByRole("alert")).toBeNull();
+	});
+});
+
+describe("BulkImportUploadStep: the template is the only column guide", () => {
+	function expectTemplateOnly() {
+		expect(screen.getByText("Need a template?")).toBeInTheDocument();
+		expect(screen.getByRole("button", { name: "Download" })).toBeVisible();
+		expect(
+			screen.queryByText(/csv requirements|required fields|optional fields/i),
+		).toBeNull();
+	}
+
+	it("in the leases import", () => {
+		render(
+			<BulkImportUploadStep
+				config={leaseBulkImportConfig()}
+				onFileSelect={() => undefined}
+			/>,
+		);
+		expectTemplateOnly();
+	});
+
+	it("in the properties import", () => {
+		render(
+			<BulkImportUploadStep
+				config={propertyBulkImportConfig()}
+				onFileSelect={() => undefined}
+			/>,
+		);
+		expectTemplateOnly();
+	});
+
+	it("in the tenants import", () => {
+		render(
+			<BulkImportUploadStep
+				config={tenantBulkImportConfig()}
+				onFileSelect={() => undefined}
+			/>,
+		);
+		expectTemplateOnly();
+	});
+
+	it("in the units import", () => {
+		render(
+			<BulkImportUploadStep
+				config={unitBulkImportConfig("11111111-1111-4111-8111-111111111111")}
+				onFileSelect={() => undefined}
+			/>,
+		);
+		expectTemplateOnly();
 	});
 });

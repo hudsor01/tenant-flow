@@ -72,8 +72,6 @@ export function tenantBulkImportConfig(): BulkImportConfig<TenantImportInput> {
 		templateFilename: "tenant-import-template.csv",
 		templateHeaders: TEMPLATE_HEADERS,
 		templateSampleRows: TEMPLATE_SAMPLE_ROWS,
-		requiredFields: "email, first_name, last_name",
-		optionalFields: "phone, status (defaults to active)",
 		parseAndValidate: (csvText) =>
 			parseCsvWithSchema(csvText, {
 				schema: tenantImportSchema,
