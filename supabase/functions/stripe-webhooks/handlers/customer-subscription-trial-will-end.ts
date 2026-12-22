@@ -1,6 +1,7 @@
 import Stripe from "stripe";
+import { renderBillingEmail } from "../../_shared/billing-email.ts";
+import { trialWillEndCopy } from "../../_shared/billing-email-text.ts";
 import { captureWebhookWarning, logEvent } from "../../_shared/errors.ts";
-import { escapeHtml } from "../../_shared/escape-html.ts";
 import { sendEmail } from "../../_shared/resend.ts";
 import {
 	trialEndCopy,
@@ -66,16 +67,16 @@ export async function handleCustomerSubscriptionTrialWillEnd(
 
 	const frontendUrl =
 		Deno.env.get("NEXT_PUBLIC_APP_URL") ?? "https://tenantflow.app";
-	const copy = trialEndCopy(sub.trial_end ?? null);
+	const copy = trialWillEndCopy(trialEndCopy(sub.trial_end ?? null));
 
 	await sendEmail({
 		to: [owner.email as string],
 		subject: copy.subject,
-		html: `<p>Hi ${escapeHtml((owner.first_name as string) || "there")},</p>
-      <p>${escapeHtml(copy.lead)}</p>
-      <p>When the trial ends, your plan continues and is billed to your payment method on file.</p>
-      <p>If you removed it, add one in Billing Settings before then. Without one, your subscription is canceled when the trial ends, and every page except Settings closes until you choose a plan.</p>
-      <p><a href="${escapeHtml(frontendUrl)}/settings?tab=billing">Open Billing Settings</a></p>`,
+		html: renderBillingEmail(
+			copy,
+			owner.first_name as string | null,
+			frontendUrl,
+		),
 		tags: [{ name: "category", value: "trial_will_end" }],
 	});
 

@@ -1,6 +1,7 @@
 // The owner email gate (66.5-03, D-14): every owner notification email passes
-// it, lease reminders (category "leases") and late-rent alerts (category
-// "rent_late"). Extracted from send-lease-reminders so both drains apply one
+// it: lease reminders (category "leases"), late-rent alerts (category
+// "rent_late") and, without the tier layer, maintenance (category
+// "maintenance"). Extracted from send-lease-reminders so both drains apply one
 // rule rather than two copies that drift. The pure layers live in the
 // import-free leaf owner-email-gate-decision.ts, which Vitest runs;
 // __tests__/owner-email-gate-decision.test.ts pins this file's layer order.
@@ -50,10 +51,6 @@ export async function ownerEmailDecision(
 	owner: EmailGateOwner,
 	category: OwnerEmailCategory,
 ): Promise<OwnerEmailDecision> {
-	// The category is interpolated into the settings select below: refuse any
-	// value outside the known columns (a caller typed loosely at runtime).
-	if (!OWNER_EMAIL_CATEGORIES.includes(category)) return "skip";
-
 	// (1) tier: active/trialing AND Growth/Max (D-02). Reuse GROWTH_AND_MAX_PLANS
 	//     only; never call the per-request tier-gate helper. Pure in-memory check
 	//     on the owner fields the caller already read, so it has no error path.
@@ -66,6 +63,19 @@ export async function ownerEmailDecision(
 	) {
 		return "skip";
 	}
+	return ownerEmailSuppression(supabase, owner, category);
+}
+
+/** Layers 2 to 4 alone, for an owner email every plan gets. Same answers, and
+ *  the same fail-closed rule, as ownerEmailDecision. */
+export async function ownerEmailSuppression(
+	supabase: SupabaseClient,
+	owner: Pick<EmailGateOwner, "id" | "email">,
+	category: OwnerEmailCategory,
+): Promise<OwnerEmailDecision> {
+	// The category is interpolated into the settings select below: refuse any
+	// value outside the known columns (a caller typed loosely at runtime).
+	if (!OWNER_EMAIL_CATEGORIES.includes(category)) return "skip";
 
 	// Every DB/RPC suppression layer below FAILS CLOSED (Pitfall 1): a suppression
 	// check that errors must never let an email through. If we cannot prove the

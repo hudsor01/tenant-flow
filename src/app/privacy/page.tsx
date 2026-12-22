@@ -19,7 +19,7 @@ export default function PrivacyPage() {
 			<div className="mx-auto min-h-screen max-w-4xl px-6 lg:px-8 section-spacing">
 				<h1 className="mb-8 typography-h1">Privacy Policy</h1>
 				<p className="mb-6 text-muted-foreground">
-					Last Updated: December 21, 2026
+					Last Updated: December 22, 2026
 				</p>
 
 				<div className="prose prose-gray dark:prose-invert max-w-none">
@@ -243,8 +243,7 @@ export default function PrivacyPage() {
 							These providers are contractually obligated to protect your data
 							and use it only for the services they provide to us. We also run
 							n8n, workflow automation software, on our own server: it receives
-							maintenance request and error notifications so we can respond to
-							them.
+							error notifications so we can respond to them.
 						</p>
 
 						<h3 className="mb-3 typography-h4">4.2 Advertising Measurement</h3>
