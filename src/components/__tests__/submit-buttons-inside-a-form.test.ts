@@ -186,6 +186,10 @@ const RENDERED_INSIDE_A_FORM: Record<string, { usedAs: string; why: string }> =
 			usedAs: "PropertyFormActions",
 			why: "the property form's action row, rendered inside its <form>",
 		},
+		"src/components/onboarding/step-parts.tsx": {
+			usedAs: "OnboardingStepActions",
+			why: "a setup step's Save and Skip row, rendered inside that step's <form>",
+		},
 		"src/components/units/unit-form-fields.tsx": {
 			usedAs: "UnitFormFields",
 			why: "the unit form's fields and actions (a withForm component), rendered inside its <form>",

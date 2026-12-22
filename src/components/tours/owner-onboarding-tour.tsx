@@ -32,6 +32,9 @@ const TOUR_AUTO_START_DELAY_MS = 1000;
 /** The block whose render means every step has its target (the trends row). */
 const TOUR_READY_SELECTOR = "[data-tour='trends-section']";
 
+/** An open dialog: the setup wizard, whose property step fills the dashboard. */
+const OPEN_DIALOG_SELECTOR = "[data-slot='dialog-content']";
+
 const logger = createLogger({ component: "OwnerOnboardingTour" });
 
 interface OwnerOnboardingTourProps {
@@ -102,10 +105,22 @@ export function OwnerOnboardingTour({
 						// page's scroll at load, and a restore after the tour opened
 						// would move its first step's target (which the tour scrolls
 						// into view as it opens) back off screen (66.5 review cycle 5).
+						// It never opens over a dialog: the setup wizard's first saved
+						// step fills the dashboard behind it, and the tour would cover
+						// the steps still to do. Waiting on one uses up no retry.
+						if (document.querySelector(OPEN_DIALOG_SELECTOR)) {
+							timer = setTimeout(() => waitForTarget(retriesLeft), 500);
+							return;
+						}
 						const firstTarget = document.querySelector(TOUR_READY_SELECTOR);
 						if (firstTarget && document.readyState === "complete") {
 							timer = setTimeout(() => {
-								if (isActive) setOpen(true);
+								if (!isActive) return;
+								if (document.querySelector(OPEN_DIALOG_SELECTOR)) {
+									waitForTarget(retriesLeft);
+								} else {
+									setOpen(true);
+								}
 							}, TOUR_AUTO_START_DELAY_MS);
 						} else if (retriesLeft > 0) {
 							// Retry after 500ms, up to 30 times (15s total) to handle slow dashboard loads

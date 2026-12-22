@@ -12,56 +12,62 @@ import {
 	type TenantPostgrestRow,
 } from "./tenant-mappers";
 
+/** Adds one tenant record: the factory's create, and the setup wizard's. */
+export async function createTenant(data: TenantCreate): Promise<Tenant> {
+	const supabase = createClient();
+
+	// RLS requires owner_user_id = auth.uid() for landlord-managed tenants.
+	// Resolve the current session's user id and stamp it on the insert.
+	let owner_user_id = data.owner_user_id;
+	if (!owner_user_id) {
+		const user = await getCachedUser();
+		if (!user) throw new Error("Not authenticated");
+		owner_user_id = user.id;
+	}
+
+	const { data: created, error } = await supabase
+		.from("tenants")
+		.insert(omitUndefined({ ...data, owner_user_id }))
+		.select()
+		.single();
+
+	if (error) handlePostgrestError(error, "tenants");
+
+	return mapTenantBaseRow(created);
+}
+
+/** Edits one tenant record: the factory's update, and the setup wizard's. */
+export async function updateTenant({
+	id,
+	data,
+}: {
+	id: string;
+	data: TenantUpdateInput;
+}): Promise<Tenant> {
+	const supabase = createClient();
+	const { data: updated, error } = await supabase
+		.from("tenants")
+		.update(omitUndefined(data))
+		.eq("id", id)
+		.select()
+		.single();
+
+	if (error) handlePostgrestError(error, "tenants");
+
+	return mapTenantBaseRow(updated);
+}
+
 export const tenantMutations = {
 	create: () =>
 		mutationOptions({
 			mutationKey: mutationKeys.tenants.create,
-			mutationFn: async (data: TenantCreate): Promise<Tenant> => {
-				const supabase = createClient();
-
-				// RLS requires owner_user_id = auth.uid() for landlord-managed tenants.
-				// Resolve the current session's user id and stamp it on the insert.
-				let owner_user_id = data.owner_user_id;
-				if (!owner_user_id) {
-					const user = await getCachedUser();
-					if (!user) throw new Error("Not authenticated");
-					owner_user_id = user.id;
-				}
-
-				const { data: created, error } = await supabase
-					.from("tenants")
-					.insert(omitUndefined({ ...data, owner_user_id }))
-					.select()
-					.single();
-
-				if (error) handlePostgrestError(error, "tenants");
-
-				return mapTenantBaseRow(created);
-			},
+			mutationFn: createTenant,
 		}),
 
 	update: () =>
 		mutationOptions({
 			mutationKey: mutationKeys.tenants.update,
-			mutationFn: async ({
-				id,
-				data,
-			}: {
-				id: string;
-				data: TenantUpdateInput;
-			}): Promise<Tenant> => {
-				const supabase = createClient();
-				const { data: updated, error } = await supabase
-					.from("tenants")
-					.update(omitUndefined(data))
-					.eq("id", id)
-					.select()
-					.single();
-
-				if (error) handlePostgrestError(error, "tenants");
-
-				return mapTenantBaseRow(updated);
-			},
+			mutationFn: updateTenant,
 		}),
 
 	delete: () =>

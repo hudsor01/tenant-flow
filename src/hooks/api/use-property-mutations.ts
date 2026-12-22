@@ -140,7 +140,7 @@ function propertyUpdateInvalidation({
  * the new property out until the cache went stale, and /expenses dropped a
  * `?property=` of it as no property of the owner's.
  */
-export function useCreatePropertyMutation() {
+export function useCreatePropertyMutation({ quiet = false } = {}) {
 	const queryClient = useQueryClient();
 
 	return useMutation({
@@ -152,7 +152,7 @@ export function useCreatePropertyMutation() {
 				ownerDashboardKeys.all,
 				rentRollKeys.all,
 			],
-			successMessage: "Property created successfully",
+			...(quiet ? {} : { successMessage: "Property created successfully" }),
 			errorContext: "Create property",
 		}),
 	});

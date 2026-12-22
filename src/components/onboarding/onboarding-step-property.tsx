@@ -2,7 +2,6 @@
 
 import { Building2 } from "lucide-react";
 import { useState } from "react";
-import { Button } from "#components/ui/button";
 import { Field, FieldLabel } from "#components/ui/field";
 import { Input } from "#components/ui/input";
 import {
@@ -19,10 +18,17 @@ import {
 	toPropertyType,
 } from "#lib/constants/status-types";
 import type { PropertyCreate } from "#lib/validation/properties";
+import { OnboardingStepActions, OnboardingStepHeader } from "./step-parts";
+
+/** The property the step added. */
+export interface OnboardingProperty {
+	id: string;
+	type: PropertyType;
+}
 
 interface OnboardingStepPropertyProps {
-	/** With the new property's id, for the next step's "Add its units". */
-	onNext: (propertyId?: string) => void;
+	/** With the new property, which the next step adds a unit to. */
+	onNext: (property: OnboardingProperty) => void;
 	onSkip: () => void;
 }
 
@@ -33,7 +39,7 @@ export function OnboardingStepProperty({
 	onNext,
 	onSkip,
 }: OnboardingStepPropertyProps) {
-	const createProperty = useCreatePropertyMutation();
+	const createProperty = useCreatePropertyMutation({ quiet: true });
 
 	const [name, setName] = useState("");
 	const [addressLine1, setAddressLine1] = useState("");
@@ -69,24 +75,18 @@ export function OnboardingStepProperty({
 
 		createProperty.mutate(propertyData, {
 			onSuccess: (created) => {
-				onNext(created?.id);
+				onNext({ id: created.id, type: propertyType });
 			},
 		});
 	};
 
 	return (
 		<div className="flex flex-col gap-4">
-			<div className="flex items-center gap-3">
-				<div className="flex items-center justify-center w-10 h-10 rounded-full bg-primary/10 shrink-0">
-					<Building2 className="w-5 h-5 text-primary" aria-hidden="true" />
-				</div>
-				<div>
-					<h3 className="font-semibold">Add Your First Property</h3>
-					<p className="mb-0 text-sm text-muted-foreground">
-						Enter basic details to get started.
-					</p>
-				</div>
-			</div>
+			<OnboardingStepHeader
+				icon={Building2}
+				title="Add your first property"
+				description="Its name and address."
+			/>
 
 			<form onSubmit={handleSubmit} className="flex flex-col gap-3">
 				<Field>
@@ -179,23 +179,11 @@ export function OnboardingStepProperty({
 					</Field>
 				</div>
 
-				<div className="flex gap-2 pt-2">
-					<Button
-						type="submit"
-						disabled={createProperty.isPending}
-						className="min-h-11 flex-1"
-					>
-						{createProperty.isPending ? "Saving..." : "Add Property"}
-					</Button>
-					<Button
-						type="button"
-						variant="outline"
-						onClick={onSkip}
-						className="min-h-11"
-					>
-						Skip
-					</Button>
-				</div>
+				<OnboardingStepActions
+					label="Save property"
+					isPending={createProperty.isPending}
+					onSkip={onSkip}
+				/>
 			</form>
 		</div>
 	);

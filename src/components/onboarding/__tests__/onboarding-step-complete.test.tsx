@@ -22,6 +22,20 @@ describe("OnboardingStepComplete", () => {
 		expect(onDone).toHaveBeenCalledTimes(1);
 	});
 
+	it("opens the rent roll once there is a lease", () => {
+		render(
+			<OnboardingStepComplete
+				onDone={vi.fn()}
+				propertyId="prop-1"
+				unitId="unit-1"
+				hasLease
+			/>,
+		);
+		expect(
+			screen.getByRole("link", { name: "See your rent roll" }),
+		).toHaveAttribute("href", "/rent-roll");
+	});
+
 	it("starts with a property when its step was skipped", () => {
 		render(<OnboardingStepComplete onDone={vi.fn()} />);
 

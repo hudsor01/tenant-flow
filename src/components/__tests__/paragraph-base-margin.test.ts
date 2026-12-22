@@ -88,10 +88,6 @@ const DEFERRED: Record<string, readonly [hits: number, blob: string]> = {
 		3,
 		"9887cf96726efb1069afafe83a815b765115dbf2",
 	],
-	"src/components/onboarding/onboarding-step-welcome.tsx": [
-		1,
-		"d6aeb42d7128e2466b74ec4de65829b223d1e5dc",
-	],
 };
 
 function collect(dir: string): string[] {
