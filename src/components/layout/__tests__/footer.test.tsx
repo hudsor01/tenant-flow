@@ -73,4 +73,12 @@ describe("Footer", () => {
 			expect(control).toHaveClass(name);
 		}
 	});
+
+	it("draws the wordmark, named TenantFlow, and no logo image", () => {
+		const { container } = render(<Footer />);
+		expect(
+			screen.getByRole("img", { name: "TenantFlow" }).tagName.toLowerCase(),
+		).toBe("svg");
+		expect(container.querySelector("img")).toBeNull();
+	});
 });

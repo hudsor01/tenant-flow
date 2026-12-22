@@ -1,28 +1,31 @@
-import Image from "next/image";
+import { BrandMark } from "#components/brand/brand-mark";
 import { cn } from "#lib/utils";
 
+const SIZES = {
+	/** Over the photo panel. */
+	panel: { tile: "mx-auto mb-8 size-16 rounded-2xl", mark: "w-10" },
+	/** Above the sign-in form. */
+	form: { tile: "mx-auto size-14 rounded-xl", mark: "w-9" },
+	/** Beside the name. */
+	inline: { tile: "size-10 rounded-xl", mark: "w-6" },
+} as const;
+
 /**
- * The site's mark on the account pages (confirm email, reset password), the
- * file the navbar draws. Decorative: the pages name TenantFlow in text. The
- * mark's navy needs a light ground, so dark mode gives it a light tile, as
- * the navbar does.
+ * The brand icon on the account pages (sign in, confirm email, reset
+ * password), on the same tile as the app sidebar's. Decorative: the page
+ * title names TenantFlow, and so does the text beside the inline size. Print
+ * drops the tile's blue, so the icon goes black there.
  */
-export function AuthBrandMark({ size }: { size: "panel" | "inline" }) {
-	const panel = size === "panel";
+export function AuthBrandMark({ size }: { size: keyof typeof SIZES }) {
 	return (
 		<span
+			data-slot="auth-brand-mark"
 			className={cn(
-				"flex items-center justify-center dark:bg-foreground",
-				panel ? "mx-auto mb-8 size-16 rounded-2xl" : "size-10 rounded-xl",
+				"flex shrink-0 items-center justify-center bg-brand text-white print:text-black",
+				SIZES[size].tile,
 			)}
 		>
-			<Image
-				src="/brand/tenantflow-mark.png"
-				alt=""
-				width={panel ? 56 : 32}
-				height={panel ? 49 : 28}
-				className={cn("h-auto", panel ? "w-14" : "w-8")}
-			/>
+			<BrandMark className={SIZES[size].mark} />
 		</span>
 	);
 }

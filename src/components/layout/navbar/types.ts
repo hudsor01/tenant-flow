@@ -8,7 +8,6 @@ export interface NavItem {
 }
 
 export interface NavbarProps extends ComponentProps<"nav"> {
-	logo?: string;
 	navItems?: readonly NavItem[];
 	ctaText?: string;
 	ctaHref?: string;

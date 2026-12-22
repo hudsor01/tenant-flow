@@ -70,8 +70,8 @@ function createDefaultMetadata(): Metadata {
 				},
 				{
 					url: `${SITE_URL}/tenant-flow-logo.png`,
-					width: 800,
-					height: 600,
+					width: 936,
+					height: 873,
 					alt: "TenantFlow Logo",
 					type: "image/png",
 				},
@@ -98,14 +98,21 @@ function createDefaultMetadata(): Metadata {
 			address: false,
 			telephone: false,
 		},
+		// `?v=`: images are served `immutable` for a year (vercel.json), so a
+		// redrawn icon needs a new URL. Bump it here, in manifest.json and in
+		// browserconfig.xml together.
 		icons: {
 			icon: [
-				{ url: "/favicon.ico", sizes: "48x48" },
-				{ url: "/favicon-16x16.png", sizes: "16x16", type: "image/png" },
-				{ url: "/favicon-32x32.png", sizes: "32x32", type: "image/png" },
+				{ url: "/favicon.ico?v=2", sizes: "48x48" },
+				{ url: "/favicon-16x16.png?v=2", sizes: "16x16", type: "image/png" },
+				{ url: "/favicon-32x32.png?v=2", sizes: "32x32", type: "image/png" },
 			],
 			apple: [
-				{ url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" },
+				{
+					url: "/apple-touch-icon.png?v=2",
+					sizes: "180x180",
+					type: "image/png",
+				},
 			],
 		},
 		manifest: "/manifest.json",

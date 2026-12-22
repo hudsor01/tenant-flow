@@ -92,3 +92,27 @@ describe("Navbar — auth CTA branch", () => {
 		expect(screen.queryByRole("link", { name: /^Settings$/ })).toBeNull();
 	});
 });
+
+describe("Navbar logo", () => {
+	it("is a home link named TenantFlow, drawn as the wordmark", async () => {
+		usePathnameMock.mockReturnValue("/pricing");
+		useNavigationMock.mockReturnValue({
+			isMobileMenuOpen: false,
+			toggleMobileMenu: vi.fn(),
+			closeMobileMenu: vi.fn(),
+		});
+		await renderNavbar();
+		const home = screen.getByRole("link", { name: "TenantFlow" });
+		expect(home).toHaveAttribute("href", "/");
+		expect(home.querySelector("svg")).toBe(
+			screen.getByRole("img", { name: "TenantFlow" }),
+		);
+		expect(home.querySelector("img")).toBeNull();
+		// An SVG fill is not recoloured for a contrast theme or for print.
+		expect(home.querySelector("path:last-of-type")).toHaveClass(
+			"fill-foreground",
+			"forced-colors:fill-[CanvasText]",
+			"print:fill-black",
+		);
+	});
+});

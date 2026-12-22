@@ -5,7 +5,7 @@
  * - Basic rendering
  * - Desktop sidebar (D-34, D-35, D-37): one main#main-content, no hand-rolled
  *   offset/overlay/inset, the named header trigger, collapse with an inert
- *   header and a live rail, the cookie-driven default, the brand-mark logo
+ *   header and a live rail, the cookie-driven default, the brand-icon logo
  * - Mobile navigation sheet (D-41, D-46, D-48): the named Radix dialog with
  *   hideOthers, the one visible 44px close button, close on Escape / close
  *   button / nav item / logo / palette selection with focus back on the trigger
@@ -16,7 +16,6 @@
  * - Breadcrumbs
  */
 
-import { readFileSync } from "node:fs";
 import { IsRestoringProvider } from "@tanstack/react-query";
 import {
 	act,
@@ -519,30 +518,23 @@ describe("AppShell", () => {
 			expect(getTrigger(container)).toHaveAttribute("aria-expanded", "false");
 		});
 
-		// Fix list P2-12: the sidebar shows the site's swirl-and-house mark, the
-		// navbar's own asset, where a blue tile with a sparkle icon stood.
-		it("renders one rail handle and the site's brand mark as the logo", () => {
+		it("renders one rail handle and the brand icon on its tile as the logo", () => {
 			const { container } = render(<AppShell>Content</AppShell>);
 
 			const rails = container.querySelectorAll('[data-slot="sidebar-rail"]');
 			expect(rails).toHaveLength(1);
 			expect(rails[0]?.tagName).toBe("BUTTON");
 
+			// The link is named by its "TenantFlow" text alone.
 			const logo = screen.getByRole("link", { name: "TenantFlow" });
 			const tile = logo.querySelector('[data-slot="sidebar-brand-mark"]');
-			expect(tile).not.toBeNull();
-			expect(tile).not.toHaveClass("bg-sidebar-primary");
-			expect(tile?.querySelector("svg")).toBeNull();
-			const mark = tile?.querySelector("img");
-			// Decorative: the link is named by its "TenantFlow" text alone.
-			expect(mark).toHaveAttribute("alt", "");
-			expect(decodeURIComponent(mark?.getAttribute("src") ?? "")).toContain(
-				"/brand/tenantflow-mark.png",
-			);
-			// The same file the marketing navbar draws.
-			expect(
-				readFileSync("src/components/layout/navbar.tsx", "utf8"),
-			).toContain('src="/brand/tenantflow-mark.png"');
+			// The colour is the tile's, so a contrast theme recolours the icon too.
+			expect(tile).toHaveClass("bg-brand", "text-white", "print:text-black");
+			expect(tile?.querySelector("img")).toBeNull();
+			const mark = tile?.querySelector("svg");
+			expect(mark).toHaveAttribute("aria-hidden", "true");
+			// BrandMark's three strokes, not a stock icon.
+			expect(mark?.querySelectorAll("path")).toHaveLength(3);
 		});
 	});
 

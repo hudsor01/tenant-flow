@@ -438,6 +438,9 @@
 	--ring: oklch(0.5 0.2 257);
 	--primary: oklch(0.54 0.23 257);
 	--primary-foreground: oklch(0.98 0.01 255);
+	/* The logo's blue, #0064ef, the same in the dark theme, so the icon matches
+	   the browser tab's in both. */
+	--brand: oklch(0.54 0.23 257);
 	--secondary: oklch(0.9546 0.0351 246.58);
 	--secondary-foreground: oklch(0.2 0 0);
 	/* The hover, highlighted-option and menu-focus fill: a neutral of the
@@ -496,6 +499,7 @@
 	--ring: oklch(0.72 0.22 259);
 	--primary: oklch(0.72 0.22 259);
 	--primary-foreground: oklch(0.18 0.01 250);
+	--brand: oklch(0.54 0.23 257);
 	--secondary: oklch(0.28 0.01 250);
 	--secondary-foreground: oklch(0.9 0.01 250);
 	--accent: oklch(0.28 0.02 250);
@@ -531,6 +535,7 @@
 	--color-ring: var(--ring);
 	--color-primary: var(--primary);
 	--color-primary-foreground: var(--primary-foreground);
+	--color-brand: var(--brand);
 	--color-secondary: var(--secondary);
 	--color-secondary-foreground: var(--secondary-foreground);
 	--color-accent: var(--accent);
