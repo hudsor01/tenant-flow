@@ -128,8 +128,14 @@ describe("settingsAllowEmail", () => {
 		).toBe(true);
 	});
 
-	it("knows the two categories, which are also the settings column names", () => {
-		expect(OWNER_EMAIL_CATEGORIES).toEqual(["leases", "rent_late"]);
+	it("mutes maintenance through its own column only", () => {
+		const on = { email: true, leases: false, rent_late: false };
+		expect(settingsAllowEmail({ ...on, maintenance: true }, "maintenance")).toBe(true);
+		expect(settingsAllowEmail({ ...on, maintenance: false }, "maintenance")).toBe(false);
+	});
+
+	it("knows the categories, which are also the settings column names", () => {
+		expect(OWNER_EMAIL_CATEGORIES).toEqual(["leases", "rent_late", "maintenance"]);
 	});
 });
 

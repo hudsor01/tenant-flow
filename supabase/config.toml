@@ -519,6 +519,15 @@ import_map = "./functions/deno.json"
 verify_jwt = false
 import_map = "./functions/deno.json"
 
+# Send maintenance email: posted by the maintenance_requests trigger
+# notify_maintenance_email() for a new request or a status change.
+# verify_jwt=false; the auth boundary is the function's constant-time Bearer
+# check against REMINDERS_INVOKE_SECRET (shared with send-lease-reminders,
+# mirrored in app_config.reminders.drain_secret).
+[functions.send-maintenance-email]
+verify_jwt = false
+import_map = "./functions/deno.json"
+
 # Send rent late alerts (66.5-10): the cron-invoked late-rent email drain.
 # verify_jwt=false; the auth boundary is the function's constant-time Bearer
 # check against its own RENT_LATE_INVOKE_SECRET, set to the same value as

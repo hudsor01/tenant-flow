@@ -1,5 +1,5 @@
 // The one layout and set of building blocks for every email TenantFlow sends:
-// the auth emails (auth-email-templates.ts) and the lease emails. Inline styles
+// auth, billing, trial, lease, rent, maintenance and feedback. Inline styles
 // and tables only, because email clients drop <style> blocks and most of CSS
 // layout.
 
@@ -10,8 +10,10 @@ export const TAGLINE = "Property management software for independent landlords";
 /** The support inbox: the footer link, and where replies to owner emails go. */
 export const SUPPORT_EMAIL = "support@tenantflow.app";
 
-/** The brand icon on its blue tile (public/email/tenantflow-mark.png), 120px for a 32px slot. */
-const LOGO_URL = "https://tenantflow.app/email/tenantflow-mark.png";
+/** The brand icon on its blue tile (public/email/tenantflow-mark.png), 120px for a 32px slot.
+ * The file is served to be kept for a year, so mail clients that showed the
+ * old logo keep it: raise `v` whenever the picture changes. */
+const LOGO_URL = "https://tenantflow.app/email/tenantflow-mark.png?v=2";
 
 /**
  * The light-theme tokens from src/app/globals.css, converted from oklch to hex

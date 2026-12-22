@@ -22,10 +22,9 @@
  *   worked out in UTC without saying so; with no `trial_end` it read "ends on
  *   in 3 days" (main session, Part 8o: `_shared/trial-end-text.ts`).
  *
- * WHY THE SOURCES ARE READ FROM DISK: the handlers are Deno modules (explicit
- * `.ts` imports, `Deno.env`, `npm:` packages), which Vitest cannot import, so
- * the template literal is read as text, as `premium-report-gate.test.ts` reads
- * the edge functions. The list of what stops is held to the code it names:
+ * The copy is a dependency-free leaf, `_shared/billing-email-text.ts`, so it
+ * runs here. The handlers are Deno modules, which Vitest cannot import, so they
+ * are read from disk. The list of what stops is held to the code it names:
  * the gates' admitted statuses, the e-sign gate's one action, and the premium
  * report types with their page titles.
  */
@@ -35,6 +34,11 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { REPORTS_HUB_ENTRIES } from "#app/(owner)/reports/reports-hub-entries";
 import { PREMIUM_REPORT_SLUGS } from "#lib/reports/premium-report-slugs";
+import {
+	type BillingEmailCopy,
+	paymentFailedCopy,
+	trialWillEndCopy,
+} from "../_shared/billing-email-text";
 import {
 	trialEndCopy,
 	trialIsStillRunning,
@@ -47,11 +51,9 @@ function readRepoSource(relativePath: string): string {
 	);
 }
 
-/** The `html:` template literal's text, its whitespace runs collapsed. */
-function emailHtml(source: string): string {
-	const html = source.match(/html:\s*`([\s\S]*?)`,/);
-	if (!html?.[1]) throw new Error("no html template literal");
-	return html[1].replace(/\s+/g, " ").trim();
+/** Everything the email says but its subject, one line per part. */
+function emailBody(copy: BillingEmailCopy): string {
+	return [copy.preheader, copy.heading, ...copy.paragraphs, copy.ctaLabel].join("\n");
 }
 
 /** The quoted members of `const <name> ... = new Set([ ... ])`. */
@@ -70,20 +72,20 @@ const TRIAL_WILL_END = readRepoSource(
 );
 
 describe("the failed-payment email", () => {
-	const html = emailHtml(PAYMENT_FAILED);
+	const html = emailBody(paymentFailedCopy());
 
 	it("says what Stripe's Revenue recovery settings and the gates do: retried, paused, canceled if every retry fails", () => {
 		expect(html).toContain(
-			"<p>Your TenantFlow subscription payment failed. Update your payment method to keep access.</p>",
+			"Your TenantFlow subscription payment failed. Update your payment method to keep access.",
 		);
 		expect(html).toContain(
-			"<p>We'll retry the payment. Until it goes through, Growth and Max plans can't send new e-signature requests, export the Year-End, Tax Documents or Financial Analytics reports, send renewal reminder or late rent alert emails, or email late rent notices to tenants.</p>",
+			"We'll retry the payment. Until it goes through, Growth and Max plans can't send new e-signature requests, export the Year-End, Tax Documents or Financial Analytics reports, send renewal reminder or late rent alert emails, or email late rent notices to tenants.",
 		);
 		expect(html).toContain(
-			"<p>If every retry fails, your subscription is canceled, and every page except Settings closes until you choose a plan again.</p>",
+			"If every retry fails, your subscription is canceled, and every page except Settings closes until you choose a plan again.",
 		);
 		expect(html).toContain(
-			'/settings?tab=billing">Update Payment Method</a></p>',
+			"Update Payment Method",
 		);
 	});
 
@@ -152,18 +154,20 @@ describe("the failed-payment email", () => {
 });
 
 describe("the trial-ending email", () => {
-	const html = emailHtml(TRIAL_WILL_END);
+	const html = emailBody(
+		trialWillEndCopy({ subject: "SUBJECT", lead: "LEAD" }),
+	);
 
 	it("states both outcomes, since Stripe sends it whether or not a payment method is on file", () => {
-		expect(html).toContain("<p>${escapeHtml(copy.lead)}</p>");
+		expect(html).toContain("LEAD");
 		expect(html).toContain(
-			"<p>When the trial ends, your plan continues and is billed to your payment method on file.</p>",
+			"When the trial ends, your plan continues and is billed to your payment method on file.",
 		);
 		expect(html).toContain(
-			"<p>If you removed it, add one in Billing Settings before then. Without one, your subscription is canceled when the trial ends, and every page except Settings closes until you choose a plan.</p>",
+			"If you removed it, add one in Billing Settings before then. Without one, your subscription is canceled when the trial ends, and every page except Settings closes until you choose a plan.",
 		);
 		expect(html).toContain(
-			'/settings?tab=billing">Open Billing Settings</a></p>',
+			"Open Billing Settings",
 		);
 	});
 
@@ -195,7 +199,7 @@ describe("the trial-ending email", () => {
 		expect(TRIAL_WILL_END).not.toMatch(/toLocale(?:Date)?String/);
 		expect(TRIAL_WILL_END).toMatch(/subject: copy\.subject,/);
 		expect(TRIAL_WILL_END).toMatch(
-			/const copy = trialEndCopy\(sub\.trial_end \?\? null\);/,
+			/const copy = trialWillEndCopy\(trialEndCopy\(sub\.trial_end \?\? null\)\);/,
 		);
 		const guard = TRIAL_WILL_END.indexOf(
 			"if (!trialIsStillRunning(sub.status, sub.trial_end ?? null, Date.now())) {",
@@ -205,6 +209,26 @@ describe("the trial-ending email", () => {
 		expect(
 			TRIAL_WILL_END.slice(guard, TRIAL_WILL_END.indexOf("await sendEmail(")),
 		).toMatch(/\n\t\treturn;\n\t\}/);
+	});
+});
+
+describe("both billing emails use the branded layout", () => {
+	it("renders through renderBillingEmail, which escapes, wraps and links to Billing", () => {
+		for (const handler of [PAYMENT_FAILED, TRIAL_WILL_END]) {
+			expect(handler).toMatch(/html: renderBillingEmail\(\s*copy,/);
+			expect(handler).not.toMatch(/html: `/);
+		}
+		const render = readRepoSource("../_shared/billing-email.ts");
+		expect(render).toContain("return wrapEmailLayout(body, {");
+		expect(render).toContain("copy.paragraphs.map((p) => emailText(escapeHtml(p)))");
+		expect(render).toContain('escapeHtml(firstName?.trim() || "there")');
+		expect(render).toContain("/settings?tab=billing`;");
+	});
+
+	it("shows the new icon at an address no mail client kept the old one under", () => {
+		expect(readRepoSource("../_shared/email-layout.ts")).toContain(
+			'"https://tenantflow.app/email/tenantflow-mark.png?v=2"',
+		);
 	});
 });
 

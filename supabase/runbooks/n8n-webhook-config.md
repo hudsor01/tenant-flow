@@ -1,16 +1,19 @@
 # n8n Webhook URL Configuration
 
-Five DB functions deliver event payloads to per-event n8n webhooks via
+Four DB functions deliver event payloads to per-event n8n webhooks via
 `net.http_post()`. Each reads its URL + bearer secret at fire time from rows
 in `public.app_config` (a service-role-only key/value table).
 
-- `notify_n8n_maintenance` — fires on maintenance_requests INSERT / status-change
 - `notify_n8n_payment_reminder` — fires on payment_reminders INSERT
 - `notify_n8n_lease_reminder` — fires on lease_reminders INSERT
 - `notify_n8n_rent_payment` — fires on rent_payments INSERT
 - `notify_critical_error` — fires on user_errors INSERT when the row is an
   authorization error or a >10-in-5-minutes spike (audit F-7; also keeps the
   `pg_notify('critical_error', …)` path for LISTEN-based debugging)
+
+Maintenance requests do not go to n8n: `notify_maintenance_email` posts them to
+the `send-maintenance-email` Edge Function (`maintenance_email.url`, with
+`reminders.drain_secret` as the Bearer).
 
 When a key's value is the empty string, the function returns without making
 the HTTP call (fail-open). This means triggers fire and queue tables fill,
@@ -32,14 +35,13 @@ per environment (prod, staging if added later).
 
 | Key                                | Purpose                                                                                      | Trigger source                               |
 | ---------------------------------- | -------------------------------------------------------------------------------------------- | -------------------------------------------- |
-| `n8n.webhook.maintenance_url`      | New / status-changed maintenance request                                                     | `trg_maintenance_notify_n8n`                 |
 | `n8n.webhook.payment_reminder_url` | Upcoming rent payment reminder (7/3/1d)                                                      | `trg_payment_reminders_notify_n8n`           |
 | `n8n.webhook.lease_reminder_url`   | Lease expiry reminder (30/7/1d)                                                              | `trg_lease_reminders_notify_n8n`             |
 | `n8n.webhook.rent_payment_url`     | New rent payment recorded                                                                    | `trg_rent_payments_notify_n8n`               |
 | `n8n.webhook.critical_error_url`   | Authorization error or error spike on user_errors (F-7)                                      | `notify_critical_error` AFTER INSERT trigger |
-| `n8n.webhook.secret`               | Bearer token shared with n8n endpoints (used for the `Authorization: Bearer <token>` header) | All five                                     |
+| `n8n.webhook.secret`               | Bearer token shared with n8n endpoints (used for the `Authorization: Bearer <token>` header) | All four                                     |
 
-The schema migration that creates `public.app_config` seeds the six rows as
+The schema migration that creates `public.app_config` seeds these rows as
 empty strings. This runbook is the procedure to fill them in.
 
 ## Setting the values
@@ -48,7 +50,6 @@ Run from the Supabase SQL Editor (or any service-role connection):
 
 ```sql
 INSERT INTO public.app_config (key, value) VALUES
-    ('n8n.webhook.maintenance_url',      'https://<your-n8n-host>/webhook/<path>'),
     ('n8n.webhook.payment_reminder_url', 'https://<your-n8n-host>/webhook/<path>'),
     ('n8n.webhook.lease_reminder_url',   'https://<your-n8n-host>/webhook/<path>'),
     ('n8n.webhook.rent_payment_url',     'https://<your-n8n-host>/webhook/<path>'),
@@ -95,14 +96,14 @@ DECLARE
   v_secret text;
   v_req_id bigint;
 BEGIN
-  SELECT value INTO v_url    FROM public.app_config WHERE key = 'n8n.webhook.maintenance_url';
+  SELECT value INTO v_url    FROM public.app_config WHERE key = 'n8n.webhook.critical_error_url';
   SELECT value INTO v_secret FROM public.app_config WHERE key = 'n8n.webhook.secret';
 
   SELECT net.http_post(
     url     := v_url,
     body    := jsonb_build_object(
       'type',   'INSERT',
-      'table',  'maintenance_requests',
+      'table',  'user_errors',
       'record', jsonb_build_object('id', 'smoke-' || extract(epoch from now())::int)
     ),
     headers := jsonb_build_object(
@@ -162,7 +163,7 @@ To fail-open a single integration, set its URL to the empty string:
 ```sql
 UPDATE public.app_config
 SET value = ''
-WHERE key = 'n8n.webhook.maintenance_url';
+WHERE key = 'n8n.webhook.critical_error_url';
 ```
 
 The function checks `IF v_webhook_url IS NULL OR v_webhook_url = '' THEN RETURN NEW;`
