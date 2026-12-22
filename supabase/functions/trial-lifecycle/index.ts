@@ -1,8 +1,8 @@
 // Supabase Edge Function: trial-lifecycle
 //
 // Emails an owner on the database-managed 14-day trial at the points they
-// otherwise heard nothing: a welcome at signup, a nudge if no property is in
-// by day 2, a warning three days before the end, and a note when it ended.
+// otherwise heard nothing: a welcome at signup, a nudge if no property, or no
+// lease on it, is in by day 2, a warning three days before the end, and a note when it ended.
 // Which email (if any) an owner is due is the pure `dueTrialEmail`
 // (`_shared/trial-lifecycle.ts`); the copy is `trialEmailCopy` there.
 //
@@ -279,8 +279,11 @@ export async function handleRequest(
 		if (rows.length === 0) return json(req, 200, { ok: true, sent: 0 });
 		const ids = rows.map((o) => o.id);
 
-		const [{ data: sentRows, error: sentError }, { data: propRows, error: propError }] =
-			await Promise.all([
+		const [
+			{ data: sentRows, error: sentError },
+			{ data: propRows, error: propError },
+			{ data: leaseRows, error: leaseError },
+		] = await Promise.all([
 				supabase
 					.from("trial_lifecycle_emails")
 					.select("owner_user_id, kind, created_at")
@@ -292,12 +295,22 @@ export async function handleRequest(
 					.in("owner_user_id", ids)
 					.neq("status", "inactive")
 					.limit(ids.length * 50),
+				supabase
+					.from("leases")
+					.select("owner_user_id")
+					.in("owner_user_id", ids)
+					.neq("lease_status", "inactive")
+					.limit(ids.length * 50),
 			]);
 		if (sentError) return errorResponse(req, 500, sentError, { action: "sent_log" });
 		if (propError) return errorResponse(req, 500, propError, { action: "properties" });
+		if (leaseError) return errorResponse(req, 500, leaseError, { action: "leases" });
 
 		const withProperty = new Set(
 			((propRows ?? []) as { owner_user_id: string }[]).map((r) => r.owner_user_id),
+		);
+		const withLease = new Set(
+			((leaseRows ?? []) as { owner_user_id: string }[]).map((r) => r.owner_user_id),
 		);
 		const sentBy = new Map<string, { kinds: Set<TrialEmailKind>; last: number }>();
 		for (const r of (sentRows ?? []) as SentRow[]) {
@@ -321,6 +334,7 @@ export async function handleRequest(
 						createdAtMs: Date.parse(owner.created_at),
 						trialEndsAtMs,
 						hasProperty: withProperty.has(owner.id),
+						hasLease: withLease.has(owner.id),
 						sent: history?.kinds ?? new Set(),
 						lastSentAtMs: history?.last || null,
 					},

@@ -13,7 +13,7 @@
  * "only Settings and the plans page stay open" to the proxy's exemptions.
  */
 
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { PRICING_PLANS } from "#config/pricing";
@@ -56,6 +56,15 @@ function read(relativePath: string): string {
 	return readFileSync(repo(relativePath), "utf8");
 }
 
+/** A migration by its name: production assigns the version when it is applied. */
+function migrationNamed(name: string): string {
+	const file = readdirSync(repo("supabase/migrations")).find((f) =>
+		f.endsWith(`_${name}.sql`),
+	);
+	if (!file) throw new Error(`no migration named ${name}`);
+	return read(`supabase/migrations/${file}`);
+}
+
 /** An owner `daysIn` days into a fresh 14-day trial, signed up at its start. */
 function owner(daysIn: number, over: Partial<TrialOwnerState> = {}): TrialOwnerState {
 	const start = NOW - daysIn * DAY;
@@ -65,6 +74,7 @@ function owner(daysIn: number, over: Partial<TrialOwnerState> = {}): TrialOwnerS
 		createdAtMs: start,
 		trialEndsAtMs: start + TRIAL_DAYS * DAY,
 		hasProperty: false,
+		hasLease: false,
 		sent: new Set<TrialEmailKind>(),
 		lastSentAtMs: null,
 		...over,
@@ -82,7 +92,7 @@ describe("who is due which email", () => {
 	it("never welcomes an owner who signed up before launch, or too long ago", () => {
 		expect(dueTrialEmail(owner(0.01), NOW, NOW)).toBeNull();
 		expect(
-			dueTrialEmail(owner(WELCOME_WINDOW_DAYS + 0.1, { hasProperty: true }), NOW, LAUNCH),
+			dueTrialEmail(owner(WELCOME_WINDOW_DAYS + 0.1, { hasProperty: true, hasLease: true }), NOW, LAUNCH),
 		).toBeNull();
 	});
 
@@ -95,9 +105,36 @@ describe("who is due which email", () => {
 		expect(
 			dueTrialEmail(owner(NUDGE_UNTIL_DAY + 0.5, { sent: welcomed }), NOW, LAUNCH),
 		).toBeNull();
+	});
+
+	it("nudges an owner with a property but no lease over the same days, once", () => {
+		const welcomed = new Set<TrialEmailKind>(["welcome"]);
+		const stopped = { sent: welcomed, hasProperty: true };
+		expect(dueTrialEmail(owner(1, stopped), NOW, LAUNCH)).toBeNull();
+		expect(dueTrialEmail(owner(NUDGE_FROM_DAY, stopped), NOW, LAUNCH)).toBe(
+			"add_first_lease",
+		);
 		expect(
-			dueTrialEmail(owner(3, { sent: welcomed, hasProperty: true }), NOW, LAUNCH),
+			dueTrialEmail(owner(NUDGE_UNTIL_DAY + 0.5, stopped), NOW, LAUNCH),
 		).toBeNull();
+		expect(
+			dueTrialEmail(owner(3, { ...stopped, hasLease: true }), NOW, LAUNCH),
+		).toBeNull();
+		expect(
+			dueTrialEmail(
+				owner(3, { ...stopped, sent: new Set(["welcome", "add_first_lease"]) }),
+				NOW,
+				LAUNCH,
+			),
+		).toBeNull();
+		// One who added the property after the first nudge still gets this one.
+		expect(
+			dueTrialEmail(
+				owner(5, { ...stopped, sent: new Set(["welcome", "add_first_property"]) }),
+				NOW,
+				LAUNCH,
+			),
+		).toBe("add_first_lease");
 	});
 
 	it("nudges an extended trial from its new start, not the original signup", () => {
@@ -206,15 +243,19 @@ describe("what the emails say is true", () => {
 	it("links to a route that exists, and the plans link stays open to a lapsed owner", () => {
 		expect(existsSync(repo(`src/app/(owner)${ADD_PROPERTY_PATH}/page.tsx`))).toBe(true);
 		expect(existsSync(repo(`src/app/(owner)${CHOOSE_PLAN_PATH}/page.tsx`))).toBe(true);
+		const lease = all.find((a) => a.kind === "add_first_lease")?.copy;
+		expect(lease?.ctaPath).toBe("/dashboard");
+		// The checklist it sends them to, and that says what is still to do.
+		expect(read("src/app/(owner)/dashboard/page.tsx")).toContain("<SetupChecklist");
 		const proxy = read("src/proxy.ts");
 		expect(proxy).toMatch(/SUBSCRIPTION_ALLOWLIST_PREFIXES = \[[^\]]*"\/billing\/plans"/);
 	});
 
-	it("points the first two emails at the trial setup post the empty dashboard links to", () => {
+	it("points the welcome and setup emails at the trial setup post the empty dashboard links to", () => {
 		const guidePath = `/blog/${TRIAL_SETUP_POST_SLUG}`;
 		expect(DELETED_BLOG_REDIRECTS.map((r) => r.source)).not.toContain(guidePath);
 		for (const { kind, copy } of all) {
-			if (kind === "welcome" || kind === "add_first_property") {
+			if (["welcome", "add_first_property", "add_first_lease"].includes(kind)) {
 				expect(copy.guide?.path).toBe(guidePath);
 			} else {
 				expect(copy.guide).toBeNull();
@@ -227,11 +268,12 @@ describe("what the emails say is true", () => {
 
 	// Pre-campaign fix list P0-5: the feedback form is asked for in the email
 	// nearest day 3 of the trial and the one nearest day 10, and in no other.
-	it("asks for feedback in the first-property and trial-ending emails only, linking to /feedback", () => {
+	it("asks for feedback in the setup and trial-ending emails only, linking to /feedback", () => {
 		const asks = all.map(({ kind, copy }) => [kind, copy.feedback?.path ?? null]);
 		expect(asks).toEqual([
 			["welcome", null],
 			["add_first_property", "/feedback"],
+			["add_first_lease", "/feedback"],
 			["trial_ending", "/feedback"],
 			["trial_ended", null],
 		]);
@@ -356,6 +398,21 @@ describe("the function and the migration around it", () => {
 		expect(fn).not.toMatch(/authHeader\s*===|===\s*`Bearer/);
 		// The cron caller still sends the database's copy.
 		expect(migration).toContain("encode(extensions.gen_random_bytes(32), 'hex')");
+	});
+
+	it("reads every owner's leases, deleted ones aside, and logs every kind", () => {
+		expect(fn).toMatch(
+			/\.from\("leases"\)\s*\.select\("owner_user_id"\)\s*\.in\("owner_user_id", ids\)\s*\.neq\("lease_status", "inactive"\)/,
+		);
+		expect(fn).toContain("hasLease: withLease.has(owner.id),");
+		// The send log refuses a kind its CHECK does not list, so no email of it
+		// could ever be claimed.
+		const kinds = migrationNamed("trial_lifecycle_add_first_lease").match(
+			/check \(kind in \(([^)]*)\)/,
+		)?.[1];
+		expect(kinds?.match(/'(\w+)'/g)?.map((k) => k.slice(1, -1))).toEqual([
+			...TRIAL_EMAIL_KINDS,
+		]);
 	});
 
 	it("fails closed on every suppression layer", () => {
