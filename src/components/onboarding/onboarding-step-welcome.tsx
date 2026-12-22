@@ -1,6 +1,7 @@
 "use client";
 
 import { Building2 } from "lucide-react";
+import Link from "next/link";
 import { type SubmitEvent, useState } from "react";
 import { Button } from "#components/ui/button";
 import { Field, FieldLabel } from "#components/ui/field";
@@ -97,6 +98,9 @@ export function OnboardingStepWelcome({
 			<div className="flex flex-col gap-2 w-full max-w-xs">
 				<Button type="submit" className="min-h-11 w-full">
 					Get Started
+				</Button>
+				<Button asChild variant="outline" className="min-h-11 w-full">
+					<Link href="/rent-roll/sample">See a sample first</Link>
 				</Button>
 				<Button
 					type="button"

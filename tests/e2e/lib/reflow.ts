@@ -99,6 +99,7 @@ export const OWNER_REFLOW_ROUTES = [
 	"/reports/tax-documents",
 	"/reports/year-end",
 	"/rent-roll",
+	"/rent-roll/sample",
 	"/settings",
 	"/settings?tab=notifications",
 	"/settings?tab=security",

@@ -45,6 +45,12 @@ export function DashboardEmptyState({
 				<EmptyContent className="w-full max-w-md">
 					<SetupChecklist progress={progress} />
 					<Link
+						href="/rent-roll/sample"
+						className="text-sm font-medium text-primary-text underline-offset-4 hover:underline"
+					>
+						See a sample rent roll
+					</Link>
+					<Link
 						href={`/blog/${TRIAL_SETUP_POST_SLUG}`}
 						className="text-sm font-medium text-primary-text underline-offset-4 hover:underline"
 					>

@@ -105,6 +105,8 @@ interface RentRollTableRowProps {
 	onSendLateNotice: SendLateNotice | undefined;
 	/** Present when the table has its checkbox column. */
 	selection: RentRollSelection | undefined;
+	/** Names the unit without opening a ledger (the sample roll). */
+	readOnly: boolean;
 }
 
 /** The checkbox column's cell on a row that has nothing to select. */
@@ -261,12 +263,14 @@ function LeaseRow({
 	virtualRow,
 	onSendLateNotice,
 	selection,
+	readOnly,
 }: {
 	property: RentRollProperty;
 	row: RentRollRow;
 	virtualRow: VirtualItem;
 	onSendLateNotice: SendLateNotice | undefined;
 	selection: RentRollSelection | undefined;
+	readOnly: boolean;
 }) {
 	const status = deriveRentRollRowStatus(row);
 	const unitText = formatUnitName(row.unitNumber);
@@ -295,13 +299,19 @@ function LeaseRow({
 				<div className="min-w-0 flex-1">
 					{/* The visible label leads the name (label in name); the tenant
 					    tells two leases on one unit apart. */}
-					<Link
-						href={href}
-						aria-label={`${unitText}, ${tenantName}, open ledger`}
-						className="block truncate text-sm font-medium text-foreground hover:text-primary-text hover:underline"
-					>
-						{unitText}
-					</Link>
+					{readOnly ? (
+						<div className="truncate text-sm font-medium text-foreground">
+							{unitText}
+						</div>
+					) : (
+						<Link
+							href={href}
+							aria-label={`${unitText}, ${tenantName}, open ledger`}
+							className="block truncate text-sm font-medium text-foreground hover:text-primary-text hover:underline"
+						>
+							{unitText}
+						</Link>
+					)}
 					{/* Line 2 is a flex row, not one truncating box. The status
 					    lead truncates itself (NarrowStatus); the separator sits in
 					    the name's own truncating span, so when the lead takes the
@@ -503,6 +513,7 @@ export function RentRollTableRow({
 	virtualRow,
 	onSendLateNotice,
 	selection,
+	readOnly,
 }: RentRollTableRowProps) {
 	const selectable = selection !== undefined;
 	switch (item.kind) {
@@ -522,6 +533,7 @@ export function RentRollTableRow({
 					virtualRow={virtualRow}
 					onSendLateNotice={onSendLateNotice}
 					selection={selection}
+					readOnly={readOnly}
 				/>
 			);
 		case "vacant":

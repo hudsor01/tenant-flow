@@ -47,22 +47,17 @@
 import { useQuery } from "@tanstack/react-query";
 import {
 	AlertTriangle,
-	DollarSign,
 	FileDown,
 	FileSpreadsheet,
 	LoaderCircle,
 	Plus,
-	ReceiptText,
-	Scale,
 	TableProperties,
-	TriangleAlert,
 } from "lucide-react";
 import Link from "next/link";
 import { useQueryState } from "nuqs";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { ReportExportButton } from "#app/(owner)/reports/report-export-button";
-import { MetricCard } from "#components/ledger/ledger-metric-card";
 import { LateNoticeDialog } from "#components/notices/late-notice-dialog";
 import { MonthPicker } from "#components/rent-roll/month-picker";
 import {
@@ -77,6 +72,10 @@ import {
 } from "#components/rent-roll/rent-roll-export";
 import { rentRollMonthLabel } from "#components/rent-roll/rent-roll-month";
 import { RentRollTable } from "#components/rent-roll/rent-roll-table";
+import {
+	RENT_ROLL_STRIP_GRID,
+	RentRollTotalsStrip,
+} from "#components/rent-roll/rent-roll-totals-strip";
 import { BlurFade } from "#components/ui/blur-fade";
 import { Button } from "#components/ui/button";
 import {
@@ -102,13 +101,11 @@ import {
 } from "#hooks/api/query-keys/rent-roll-keys";
 import { useLocalToday } from "#hooks/use-local-today";
 import { formatCount } from "#lib/formatters/count";
-import { formatDate } from "#lib/formatters/date";
 import { createLogger } from "#lib/frontend-logger";
 import { userFacingErrorMessage } from "#lib/mutation-error-handler";
 import { CSV_MIME_TYPE } from "#lib/reports/csv";
 import { downloadBlob } from "#lib/reports/download-blob";
 import { rentRollMonthParser } from "#lib/routes/page-tab-param";
-import { formatCurrency } from "#lib/utils/currency";
 
 const logger = createLogger({ component: "RentRollPage" });
 
@@ -116,9 +113,6 @@ const DROP_MONTH = { history: "replace" as const };
 
 const PAGE_DESCRIPTION =
 	"What each unit's tenant owes for the month, from your rent ledger.";
-
-const STRIP_GRID =
-	"grid grid-cols-1 gap-4 @min-[22.5rem]/rent-roll-totals:grid-cols-2 @min-[45.5rem]/rent-roll-totals:grid-cols-4";
 
 /** `YYYY-MM` of a roll's `YYYY-MM-01`. */
 function monthOf(day: string): string {
@@ -165,7 +159,7 @@ function RentRollPageSkeleton() {
 			</div>
 			<div className="space-y-6">
 				<div className="@container/rent-roll-totals">
-					<div className={STRIP_GRID}>
+					<div className={RENT_ROLL_STRIP_GRID}>
 						{[0, 1, 2, 3].map((tile) => (
 							<Skeleton key={tile} className="h-22 w-full" />
 						))}
@@ -177,23 +171,6 @@ function RentRollPageSkeleton() {
 			</div>
 		</div>
 	);
-}
-
-/**
- * A strip figure. The strip shows only with a tracked lease, where SQL always
- * sends a figure (the mapper rejects a null there); a null still reads as text,
- * never as $0.00 (ROLL-04).
- */
-function stripFigure(value: number | null): string {
-	return value === null ? "Not tracked" : formatCurrency(value);
-}
-
-/** The strip's note: the as-of day, and the untracked leases it leaves out. */
-function stripNote(roll: RentRoll): string {
-	const base = `Balances as of ${formatDate(roll.today)}. Totals cover tracked leases only.`;
-	const untracked = roll.totals.untrackedLeases;
-	if (untracked === 0) return base;
-	return `${base} ${formatCount(untracked, "lease")} not tracked ${untracked === 1 ? "is" : "are"} left out.`;
 }
 
 export default function RentRollPage() {
@@ -395,36 +372,7 @@ export default function RentRollPage() {
 
 			<div className="space-y-6">
 				{shown && tracked ? (
-					<div className="@container/rent-roll-totals">
-						<div className={STRIP_GRID}>
-							<MetricCard
-								icon={DollarSign}
-								label={`Charged in ${shownMonthLabel}`}
-								value={stripFigure(shown.totals.charged)}
-							/>
-							<MetricCard
-								icon={ReceiptText}
-								label="Received"
-								value={stripFigure(shown.totals.received)}
-							/>
-							<MetricCard
-								icon={Scale}
-								label="Total owed"
-								value={stripFigure(shown.totals.totalOwed)}
-							/>
-							<MetricCard
-								icon={TriangleAlert}
-								label="Late"
-								value={formatCount(shown.totals.lateLeases, "lease")}
-								{...(shown.totals.lateLeases > 0
-									? { valueClassName: "text-destructive-text" }
-									: {})}
-							/>
-						</div>
-						<p className="mb-0 mt-3 text-xs text-muted-foreground">
-							{stripNote(shown)}
-						</p>
-					</div>
+					<RentRollTotalsStrip roll={shown} />
 				) : hasUnits ? (
 					<Card>
 						<CardHeader>
@@ -547,6 +495,9 @@ export default function RentRollPage() {
 											<Plus className="size-4" aria-hidden="true" />
 											Add property
 										</Link>
+									</Button>
+									<Button asChild variant="outline">
+										<Link href="/rent-roll/sample">See a sample</Link>
 									</Button>
 								</EmptyContent>
 							</Empty>
