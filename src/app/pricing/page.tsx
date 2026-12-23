@@ -5,6 +5,10 @@ import { PageLayout } from "#components/layout/page-layout";
 import { LeadCaptureModal } from "#components/marketing/lead-capture-modal";
 import { SignedInSwitch } from "#components/marketing/signed-in-switch";
 import { StickyConversionCta } from "#components/marketing/sticky-conversion-cta";
+import {
+	TrialSignupButton,
+	TrialSignupProvider,
+} from "#components/pricing/trial-signup";
 import { JsonLdScript } from "#components/seo/json-ld-script";
 import { getPricingPlan, type PlanId } from "#config/pricing";
 import { DiagnosticError } from "#lib/diagnostic-error";
@@ -71,57 +75,62 @@ export default async function PricingPage() {
 			<JsonLdScript schema={softwareJsonLd} />
 			<JsonLdScript schema={faqJsonLd} />
 			<JsonLdScript schema={breadcrumbJsonLd} />
-			{/* Minimal Hero with Pricing Above the Fold */}
-			<section className="relative overflow-hidden section-spacing animate-in fade-in duration-700">
-				<div className="relative mx-auto flex max-w-7xl flex-col gap-12 px-6 text-center lg:px-8">
-					<div className="flex flex-col items-center gap-6">
-						{/* The H1 names the query (2026-11-24 SEO audit P9). */}
-						<h1 className="text-balance typography-h1 tracking-tight text-foreground sm:text-5xl lg:text-6xl">
-							Property management software{" "}
-							<span className="hero-highlight">pricing</span>
-						</h1>
-						<p className="mx-auto mb-0 max-w-2xl text-balance text-lg text-muted-foreground">
-							Simple pricing for every portfolio. Choose your plan and start
-							your 14-day free trial. Upgrade anytime as your portfolio grows.
-						</p>
-					</div>
-					<div id="plans">
-						<PricingSection />
-					</div>
-					{/* A signed-in visitor's plan click opens Stripe Checkout, which
+			<TrialSignupProvider>
+				{/* Minimal Hero with Pricing Above the Fold */}
+				<section className="relative overflow-hidden section-spacing animate-in fade-in duration-700">
+					<div className="relative mx-auto flex max-w-7xl flex-col gap-12 px-6 text-center lg:px-8">
+						<div className="flex flex-col items-center gap-6">
+							{/* The H1 names the query (2026-11-24 SEO audit P9). */}
+							<h1 className="text-balance typography-h1 tracking-tight text-foreground sm:text-5xl lg:text-6xl">
+								Property management software{" "}
+								<span className="hero-highlight">pricing</span>
+							</h1>
+							<p className="mx-auto mb-0 max-w-2xl text-balance text-lg text-muted-foreground">
+								See who has paid and who is late. Every plan has a monthly rent
+								roll and late-rent alerts in the app.
+							</p>
+							<TrialSignupButton location="pricing-hero" size="lg" />
+						</div>
+						<div id="plans">
+							<PricingSection />
+						</div>
+						{/* A signed-in visitor's plan click opens Stripe Checkout, which
 					    takes a card; the no-card trial is the signed-out path. */}
-					<div className="flex flex-wrap items-center justify-center gap-6 text-sm text-muted-foreground">
-						<SignedInSwitch
-							signedOut={
-								<>
+						<div className="flex flex-wrap items-center justify-center gap-6 text-sm text-muted-foreground">
+							<SignedInSwitch
+								signedOut={
+									<>
+										<div className="flex items-center gap-2">
+											<CheckCircle2 className="h-4 w-4 text-success" />
+											No credit card required
+										</div>
+										<div className="flex items-center gap-2">
+											<CheckCircle2 className="h-4 w-4 text-success" />
+											14-day free trial
+										</div>
+									</>
+								}
+								signedIn={
 									<div className="flex items-center gap-2">
 										<CheckCircle2 className="h-4 w-4 text-success" />
-										No credit card required
+										Checkout takes a card
 									</div>
-									<div className="flex items-center gap-2">
-										<CheckCircle2 className="h-4 w-4 text-success" />
-										14-day free trial
-									</div>
-								</>
-							}
-							signedIn={
-								<div className="flex items-center gap-2">
-									<CheckCircle2 className="h-4 w-4 text-success" />
-									Checkout takes a card
-								</div>
-							}
-						/>
-						<div className="flex items-center gap-2">
-							<CheckCircle2 className="h-4 w-4 text-success" />
-							Cancel anytime
+								}
+							/>
+							<div className="flex items-center gap-2">
+								<CheckCircle2 className="h-4 w-4 text-success" />
+								Cancel anytime
+							</div>
 						</div>
 					</div>
-				</div>
-			</section>
-			<PricingStatsGrid />
-			<PricingFaqSection />
-			<PricingCtaSection />
-			<StickyConversionCta primaryHref="#plans" />
+				</section>
+				<PricingStatsGrid />
+				<PricingFaqSection />
+				<PricingCtaSection />
+				<StickyConversionCta
+					primaryAction={<TrialSignupButton location="sticky-bar" size="sm" />}
+				/>
+			</TrialSignupProvider>
 			<LeadCaptureModal />
 		</PageLayout>
 	);

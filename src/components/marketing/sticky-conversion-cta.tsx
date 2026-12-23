@@ -2,7 +2,7 @@
 
 import { ArrowRight, X } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { Button } from "#components/ui/button";
 import { useHasAuthCookie } from "#hooks/use-has-auth-cookie";
 import { ctaTrackAttributes } from "#lib/analytics/cta-attributes";
@@ -10,6 +10,8 @@ import { cn } from "#lib/utils";
 
 interface StickyConversionCtaProps {
 	primaryHref?: string;
+	/** Takes the place of the link that `primaryHref` makes. */
+	primaryAction?: ReactNode;
 	primaryLabel?: string;
 	secondaryHref?: string;
 	secondaryLabel?: string;
@@ -31,6 +33,7 @@ const DISMISS_TTL_MS = 24 * 60 * 60 * 1000;
  */
 export function StickyConversionCta({
 	primaryHref = "/pricing",
+	primaryAction,
 	primaryLabel,
 	secondaryHref,
 	secondaryLabel,
@@ -99,12 +102,14 @@ export function StickyConversionCta({
 						<Link href={secondaryHref}>{secondaryLabel}</Link>
 					</Button>
 				)}
-				<Button asChild size="sm">
-					<Link href={primaryHref} {...ctaTrackAttributes("sticky-bar")}>
-						{primaryLabel ?? (hasAuthCookie ? "Choose a plan" : "Start free")}
-						<ArrowRight className="size-4 ml-1" />
-					</Link>
-				</Button>
+				{primaryAction ?? (
+					<Button asChild size="sm">
+						<Link href={primaryHref} {...ctaTrackAttributes("sticky-bar")}>
+							{primaryLabel ?? (hasAuthCookie ? "Choose a plan" : "Start free")}
+							<ArrowRight className="size-4 ml-1" />
+						</Link>
+					</Button>
+				)}
 				<button
 					type="button"
 					onClick={handleDismiss}

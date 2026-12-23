@@ -3,6 +3,7 @@
 import { createFormHook } from "@tanstack/react-form";
 import { DateField } from "./fields/date-field";
 import { IconInputField } from "./fields/icon-input-field";
+import { NewPasswordField } from "./fields/new-password-field";
 import { NumberField } from "./fields/number-field";
 import { SelectField } from "./fields/select-field";
 import { SwitchField } from "./fields/switch-field";
@@ -33,7 +34,8 @@ import { fieldContext, formContext } from "./form-contexts";
  * assertion against the field's real type, so mounting e.g. `<field.NumberField>`
  * on a `string` field compiles clean and silently writes the wrong type.
  * Convention: mount each field component only on a field of its asserted value
- * type — TextField / SelectField / IconInputField / DateField → `string`,
+ * type — TextField / SelectField / IconInputField /
+ * NewPasswordField / DateField → `string`,
  * NumberField → `number | null`, SwitchField → `boolean` — and let each form's
  * own tests pin the binding.
  */
@@ -47,6 +49,7 @@ export const { useAppForm, withForm, withFieldGroup } = createFormHook({
 		SelectField,
 		SwitchField,
 		IconInputField,
+		NewPasswordField,
 		DateField,
 	},
 	formComponents: {
