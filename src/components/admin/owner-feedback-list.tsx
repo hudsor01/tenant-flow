@@ -36,24 +36,7 @@ import {
 	type OwnerFeedbackRow,
 } from "#hooks/api/query-keys/feedback-keys";
 import { formatCount } from "#lib/formatters/count";
-
-/** A timestamp in the admin's own time zone, or the fallback when it does not parse. */
-function formatWhen(
-	value: string | null,
-	options: Intl.DateTimeFormatOptions,
-	fallback: string,
-): string {
-	if (!value) return fallback;
-	const date = new Date(value);
-	if (Number.isNaN(date.getTime())) return fallback;
-	return date.toLocaleString(undefined, options);
-}
-
-const DAY_AND_TIME: Intl.DateTimeFormatOptions = {
-	dateStyle: "medium",
-	timeStyle: "short",
-};
-const DAY: Intl.DateTimeFormatOptions = { dateStyle: "medium" };
+import { DAY, DAY_AND_TIME, formatWhen } from "./format-when";
 
 /** The campaign cell's lines: campaign, ad set, ad and source, each only when saved. */
 function campaignLines(row: OwnerFeedbackRow): Array<[string, string]> {

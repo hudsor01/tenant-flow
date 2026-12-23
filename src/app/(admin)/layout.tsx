@@ -42,12 +42,24 @@ export default async function AdminLayout({
 			<header className="border-b border-border bg-background">
 				<div className="max-w-7xl mx-auto px-6 lg:px-8 py-4 flex flex-wrap items-center justify-between gap-4">
 					<h1 className="text-xl font-semibold text-foreground">Admin</h1>
-					<nav aria-label="Admin" className="flex items-center gap-4">
+					<nav aria-label="Admin" className="flex flex-wrap items-center gap-4">
 						<Link
 							href="/admin/analytics"
 							className="text-sm text-muted-foreground hover:text-foreground"
 						>
 							Analytics
+						</Link>
+						<Link
+							href="/admin/leads"
+							className="text-sm text-muted-foreground hover:text-foreground"
+						>
+							Sign-ups
+						</Link>
+						<Link
+							href="/admin/campaigns"
+							className="text-sm text-muted-foreground hover:text-foreground"
+						>
+							Campaigns
 						</Link>
 						<Link
 							href="/admin/blog"
