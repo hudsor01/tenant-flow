@@ -210,7 +210,7 @@ Source: the pre-campaign fix list, the December checks and each phase's deferred
 
 - [x] **LEFT-01**: Creating and editing a maintenance request follow the same database ownership rules
 - [x] **LEFT-02**: The import dialogs drop the "CSV Requirements" block and keep the template download
-- [ ] **LEFT-03**: Completing a maintenance request asks for its actual cost and a note, and offers to record an expense (fix list UX-13)
+- [x] **LEFT-03**: Completing a maintenance request asks for its actual cost and a note, and offers to record an expense (fix list UX-13)
 - [ ] **LEFT-04**: A bulk action raises one grouped notification (fix list UX-18)
 - [ ] **LEFT-05**: Phone numbers are stored in E.164 and formatted the same everywhere (fix list UX-10)
 - [ ] **LEFT-06**: The PDF preview's close button does not overlap the viewer's toolbar
@@ -388,7 +388,7 @@ Populated by roadmap creation (2026-07-19). Every v10 requirement maps to exactl
 | BANK-03 | Phase 66.7 | Pending |
 | LEFT-01 | Phase 66.5.1 | Complete |
 | LEFT-02 | Phase 66.5.1 | Complete |
-| LEFT-03 | Phase 66.5.1 | Pending |
+| LEFT-03 | Phase 66.5.1 | Complete |
 | LEFT-04 | Phase 66.5.1 | Pending |
 | LEFT-05 | Phase 66.5.1 | Pending |
 | LEFT-06 | Phase 66.5.1 | Pending |

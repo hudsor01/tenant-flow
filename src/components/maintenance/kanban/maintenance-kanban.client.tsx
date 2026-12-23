@@ -39,6 +39,7 @@ import { createClient } from "#lib/supabase/client";
 import type { MaintenanceStatus } from "#types/core";
 import { MaintenanceCard } from "../cards/maintenance-card";
 import { MaintenanceSortableCard } from "../cards/maintenance-sortable-card";
+import { CompleteRequestDialog } from "../detail/complete-request-dialog";
 
 const logger = createLogger({ component: "MaintenanceKanban" });
 
@@ -228,6 +229,8 @@ export function MaintenanceKanban({ initialRequests }: MaintenanceKanbanProps) {
 	const [activeRequest, setActiveRequest] = useState<MaintenanceListRow | null>(
 		null,
 	);
+	// The request dropped on Completed while its dialog asks for the cost.
+	const [completing, setCompleting] = useState<MaintenanceListRow | null>(null);
 	const [, startTransition] = useTransition();
 
 	const requests = (initialRequests || []).map((request) => {
@@ -295,20 +298,20 @@ export function MaintenanceKanban({ initialRequests }: MaintenanceKanbanProps) {
 		// the prop) instead of copying the whole list.
 		setStatusOverrides((prev) => ({ ...prev, [requestId]: newStatus }));
 
+		// Completing asks for the cost and a note first; the card waits in the
+		// Completed column and goes back if the dialog is cancelled.
+		if (newStatus === "completed") {
+			setCompleting(request);
+			return;
+		}
+
 		// API update
 		startTransition(async () => {
 			try {
 				const supabase = createClient();
-				const updatePayload: {
-					status: typeof newStatus;
-					completed_at?: string;
-				} = { status: newStatus };
-				if (newStatus === "completed") {
-					updatePayload.completed_at = new Date().toISOString();
-				}
 				const { error } = await supabase
 					.from("maintenance_requests")
-					.update(updatePayload)
+					.update({ status: newStatus })
 					.eq("id", requestId);
 				if (error) throw error;
 
@@ -347,6 +350,18 @@ export function MaintenanceKanban({ initialRequests }: MaintenanceKanbanProps) {
 				clearStatusOverride(requestId);
 			}
 		});
+	};
+
+	const handleCompleteClose = async (requestId: string, completed: boolean) => {
+		setCompleting(null);
+		// The dialog's mutation refreshes the lists; the card keeps its column
+		// until the refreshed prop carries the new status.
+		if (completed) {
+			await queryClient.invalidateQueries({
+				queryKey: maintenanceQueries.lists(),
+			});
+		}
+		clearStatusOverride(requestId);
 	};
 
 	const handleViewRequest = (id: string) => {
@@ -393,6 +408,16 @@ export function MaintenanceKanban({ initialRequests }: MaintenanceKanbanProps) {
 					<MaintenanceCard request={activeRequest} isDragging />
 				) : null}
 			</DragOverlay>
+
+			{completing ? (
+				<CompleteRequestDialog
+					request={completing}
+					open
+					onClose={(completed) =>
+						void handleCompleteClose(completing.id, completed)
+					}
+				/>
+			) : null}
 		</DndContext>
 	);
 }

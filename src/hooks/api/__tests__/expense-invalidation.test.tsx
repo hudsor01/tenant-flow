@@ -840,7 +840,7 @@ const EXPENSE_WRITE_PATHS: ReadonlyArray<readonly [string, string]> = [
 	],
 	[
 		"src/components/maintenance/kanban/maintenance-kanban.client.tsx maintenance_requests.update",
-		"none: status and completed_at only; the unit trigger needs a unit change",
+		"none: status only; the unit trigger needs a unit change",
 	],
 	[
 		"src/components/properties/bulk-import-config.ts properties.insert",
@@ -992,6 +992,7 @@ const EXPENSE_WRITE_PATHS: ReadonlyArray<readonly [string, string]> = [
 	],
 	["src/hooks/api/use-maintenance.ts maintenanceMutations.create", "the hook"],
 	["src/hooks/api/use-maintenance.ts maintenanceMutations.delete", "the hook"],
+	["src/hooks/api/use-maintenance.ts maintenanceMutations.update", "the hook"],
 	["src/hooks/api/use-maintenance.ts maintenanceMutations.update", "the hook"],
 	["src/hooks/api/use-maintenance.ts maintenanceMutations.update", "the hook"],
 	[

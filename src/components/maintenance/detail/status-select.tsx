@@ -1,5 +1,6 @@
 "use client";
 
+import { useRef, useState } from "react";
 import {
 	Select,
 	SelectContent,
@@ -10,33 +11,43 @@ import {
 import { useMaintenanceRequestUpdateMutation } from "#hooks/api/use-maintenance";
 import { createLogger } from "#lib/frontend-logger";
 import type { MaintenanceStatus } from "#types/core";
+import {
+	type CompletableRequest,
+	CompleteRequestDialog,
+} from "./complete-request-dialog";
 
 const logger = createLogger({ component: "StatusSelect" });
 
 interface StatusSelectProps {
 	currentStatus: MaintenanceStatus;
-	maintenanceId: string;
+	request: CompletableRequest;
 	onSuccess: () => void;
 }
 
 export function StatusSelect({
 	currentStatus,
-	maintenanceId,
+	request,
 	onSuccess,
 }: StatusSelectProps) {
 	const updateMutation = useMaintenanceRequestUpdateMutation();
+	const [completing, setCompleting] = useState(false);
+	const triggerRef = useRef<HTMLButtonElement>(null);
+	// Picking Completed opens the dialog as the menu closes: the menu must not
+	// take focus back to its trigger, behind the open dialog.
+	const openingDialogRef = useRef(false);
 
 	const handleStatusChange = async (newStatus: MaintenanceStatus) => {
 		if (newStatus === currentStatus) return;
+		if (newStatus === "completed") {
+			openingDialogRef.current = true;
+			setCompleting(true);
+			return;
+		}
 
 		try {
 			await updateMutation.mutateAsync({
-				id: maintenanceId,
-				data: {
-					status: newStatus,
-					completed_at:
-						newStatus === "completed" ? new Date().toISOString() : undefined,
-				},
+				id: request.id,
+				data: { status: newStatus },
 			});
 			onSuccess();
 		} catch (error) {
@@ -45,22 +56,42 @@ export function StatusSelect({
 	};
 
 	return (
-		<Select
-			value={currentStatus}
-			onValueChange={(v) => handleStatusChange(v as MaintenanceStatus)}
-		>
-			<SelectTrigger className="w-40" aria-label="Change status">
-				<SelectValue />
-			</SelectTrigger>
-			<SelectContent>
-				<SelectItem value="open">Open</SelectItem>
-				<SelectItem value="assigned">Assigned</SelectItem>
-				<SelectItem value="in_progress">In Progress</SelectItem>
-				<SelectItem value="needs_reassignment">Needs Reassignment</SelectItem>
-				<SelectItem value="on_hold">On Hold</SelectItem>
-				<SelectItem value="completed">Completed</SelectItem>
-				<SelectItem value="cancelled">Cancelled</SelectItem>
-			</SelectContent>
-		</Select>
+		<>
+			<Select
+				value={currentStatus}
+				onValueChange={(v) => handleStatusChange(v as MaintenanceStatus)}
+			>
+				<SelectTrigger
+					ref={triggerRef}
+					className="w-40"
+					aria-label="Change status"
+				>
+					<SelectValue />
+				</SelectTrigger>
+				<SelectContent
+					onCloseAutoFocus={(event) => {
+						if (openingDialogRef.current) event.preventDefault();
+						openingDialogRef.current = false;
+					}}
+				>
+					<SelectItem value="open">Open</SelectItem>
+					<SelectItem value="assigned">Assigned</SelectItem>
+					<SelectItem value="in_progress">In Progress</SelectItem>
+					<SelectItem value="needs_reassignment">Needs Reassignment</SelectItem>
+					<SelectItem value="on_hold">On Hold</SelectItem>
+					<SelectItem value="completed">Completed</SelectItem>
+					<SelectItem value="cancelled">Cancelled</SelectItem>
+				</SelectContent>
+			</Select>
+			<CompleteRequestDialog
+				request={request}
+				open={completing}
+				returnFocusTo={triggerRef}
+				onClose={(completed) => {
+					setCompleting(false);
+					if (completed) onSuccess();
+				}}
+			/>
+		</>
 	);
 }

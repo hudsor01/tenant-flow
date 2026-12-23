@@ -111,6 +111,7 @@ function MaintenanceDetailsContent({ id }: MaintenanceDetailsProps) {
 			created_at: request.created_at,
 			scheduled_date: request.scheduled_date,
 			completed_at: request.completed_at,
+			completion_notes: request.completion_notes,
 			estimated_cost: request.estimated_cost,
 			expenses: expenseLines(expenses),
 		};

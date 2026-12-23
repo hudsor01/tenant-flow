@@ -55,6 +55,7 @@ const REQUEST: MaintenanceListRow = {
 	estimated_cost: null,
 	inspection_date: null,
 	inspection_findings: null,
+	completion_notes: null,
 	inspector_id: null,
 	owner_user_id: "00000000-0000-4000-8000-0000000000a1",
 	priority: "normal",

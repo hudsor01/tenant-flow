@@ -31,6 +31,10 @@ describe("the maintenance header's boxes", () => {
 					estimated_cost: 150,
 					propertyName: "Gamma Flats (deleted)",
 					unitNumber: "2B",
+					unit_id: "unit-1",
+					propertyId: "property-1",
+					vendorName: null,
+					completion_notes: null,
 				}}
 				spentToDate={0}
 				onRefresh={() => undefined}

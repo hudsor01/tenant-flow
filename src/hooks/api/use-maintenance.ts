@@ -164,6 +164,20 @@ export function useMaintenanceRequestUpdateMutation() {
 	});
 }
 
+/** Complete a request: the update mutation with its own toast. */
+export function useCompleteMaintenanceRequestMutation() {
+	const queryClient = useQueryClient();
+
+	return useMutation({
+		...maintenanceMutations.update(),
+		...maintenanceUpdateCallbacks(
+			queryClient,
+			"Request completed",
+			"Complete maintenance request",
+		),
+	});
+}
+
 /**
  * Assign or clear a request's vendor: the update mutation with its own toast.
  * The vendor trigger may change the status with it (an open request becomes

@@ -39,6 +39,7 @@ const MAINTENANCE_ROW = {
 	completed_at: null,
 	inspection_date: null,
 	inspection_findings: null,
+	completion_notes: null,
 	inspector_id: null,
 	created_at: "2026-11-01T00:00:00Z",
 	updated_at: "2026-11-01T00:00:00Z",
