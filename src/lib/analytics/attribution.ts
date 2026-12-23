@@ -19,7 +19,7 @@
  * write and again on read, since anyone can edit their own storage.
  *
  * First-party only, and nothing here is sent to Meta. Two things leave the
- * browser: the last touch's `utm_source`, `utm_medium` and `utm_campaign`
+ * browser: the last touch's five `utm_*` tags, never its click id,
  * ride on every `track()` event for as long as the touch is unexpired (a
  * direct return visit weeks later included), and the full record goes with
  * a sign-up, by either route. The privacy page says both. Storage that is blocked, full
@@ -207,22 +207,25 @@ export function readAttribution(
 
 /**
  * Record a page load's touch, when its link carried a tag. The first touch
- * stays while it is unexpired; the last is replaced. Never throws.
+ * stays while it is unexpired; the last is replaced. Never throws. Returns
+ * whether it recorded one, which is what `campaign_visit` counts.
  */
 export function captureAttribution(
 	visit: LandingVisit,
 	now: Date = new Date(),
-): void {
+): boolean {
 	try {
 		const touch = touchOf(visit, now);
-		if (!touch) return;
+		if (!touch) return false;
 		const first = readAttribution(now)?.first ?? touch;
 		const record: AttributionRecord = { first, last: touch };
 		window.localStorage.setItem(
 			ATTRIBUTION_STORAGE_KEY,
 			JSON.stringify(record),
 		);
+		return true;
 	} catch {
 		// Storage blocked or full: this visit simply has no attribution.
+		return false;
 	}
 }

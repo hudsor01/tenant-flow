@@ -211,7 +211,7 @@ describe("sitemap()", () => {
 		const privacy = entries.find(
 			(e) => e.url === "https://tenantflow.app/privacy",
 		);
-		expect(privacy?.lastModified).toBe("2026-12-22");
+		expect(privacy?.lastModified).toBe("2026-12-23");
 
 		const securityPolicy = entries.find(
 			(e) => e.url === "https://tenantflow.app/security-policy",
