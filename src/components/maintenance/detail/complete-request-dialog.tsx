@@ -17,7 +17,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { DollarSign } from "lucide-react";
-import type { SubmitEvent } from "react";
+import type { RefObject, SubmitEvent } from "react";
 import { useState } from "react";
 import { Button } from "#components/ui/button";
 import {
@@ -51,12 +51,15 @@ interface CompleteRequestDialogProps {
 	open: boolean;
 	/** Closed: `completed` says whether the request was completed first. */
 	onClose: (completed: boolean) => void;
+	/** Focus target on close when the opener is gone (a menu's option). */
+	returnFocusTo?: RefObject<HTMLElement | null>;
 }
 
 export function CompleteRequestDialog({
 	request,
 	open,
 	onClose,
+	returnFocusTo,
 }: CompleteRequestDialogProps) {
 	const [busy, setBusy] = useState(false);
 	const [completed, setCompleted] = useState(false);
@@ -73,7 +76,7 @@ export function CompleteRequestDialog({
 				if (!next && !busy) close(completed);
 			}}
 		>
-			<DialogContent>
+			<DialogContent {...(returnFocusTo ? { returnFocusTo } : {})}>
 				<CompleteRequestForm
 					request={request}
 					completed={completed}
@@ -182,7 +185,7 @@ function CompleteRequestForm({
 					<form.AppField name="cost">
 						{(field) => (
 							<field.IconInputField
-								label="Cost (optional)"
+								label={completed ? "Cost" : "Cost (optional)"}
 								icon={DollarSign}
 								type="number"
 								inputMode="decimal"

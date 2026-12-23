@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
 	Select,
 	SelectContent,
@@ -31,10 +31,15 @@ export function StatusSelect({
 }: StatusSelectProps) {
 	const updateMutation = useMaintenanceRequestUpdateMutation();
 	const [completing, setCompleting] = useState(false);
+	const triggerRef = useRef<HTMLButtonElement>(null);
+	// Picking Completed opens the dialog as the menu closes: the menu must not
+	// take focus back to its trigger, behind the open dialog.
+	const openingDialogRef = useRef(false);
 
 	const handleStatusChange = async (newStatus: MaintenanceStatus) => {
 		if (newStatus === currentStatus) return;
 		if (newStatus === "completed") {
+			openingDialogRef.current = true;
 			setCompleting(true);
 			return;
 		}
@@ -56,10 +61,19 @@ export function StatusSelect({
 				value={currentStatus}
 				onValueChange={(v) => handleStatusChange(v as MaintenanceStatus)}
 			>
-				<SelectTrigger className="w-40" aria-label="Change status">
+				<SelectTrigger
+					ref={triggerRef}
+					className="w-40"
+					aria-label="Change status"
+				>
 					<SelectValue />
 				</SelectTrigger>
-				<SelectContent>
+				<SelectContent
+					onCloseAutoFocus={(event) => {
+						if (openingDialogRef.current) event.preventDefault();
+						openingDialogRef.current = false;
+					}}
+				>
 					<SelectItem value="open">Open</SelectItem>
 					<SelectItem value="assigned">Assigned</SelectItem>
 					<SelectItem value="in_progress">In Progress</SelectItem>
@@ -72,6 +86,7 @@ export function StatusSelect({
 			<CompleteRequestDialog
 				request={request}
 				open={completing}
+				returnFocusTo={triggerRef}
 				onClose={(completed) => {
 					setCompleting(false);
 					if (completed) onSuccess();
