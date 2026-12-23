@@ -240,8 +240,10 @@ export function PhotosCard({ requestId }: PhotosCardProps) {
 											)}
 										</button>
 									</DialogTrigger>
-									<DialogContent size="wide" className="p-2">
-										<DialogTitle className="sr-only">
+									<DialogContent size="wide" className="gap-2 p-2">
+										{/* The title's row is the close button's: over the media,
+										    the X sat on it (LEFT-06). */}
+										<DialogTitle className="truncate p-2 pr-10 text-sm font-medium max-md:py-5 max-md:pr-14">
 											{photo.file_name}
 										</DialogTitle>
 										{isVideo ? (
@@ -258,10 +260,7 @@ export function PhotosCard({ requestId }: PhotosCardProps) {
 												className="w-full rounded-md"
 											/>
 										)}
-										<div className="flex items-center justify-between p-2">
-											<span className="text-sm text-muted-foreground truncate">
-												{photo.file_name}
-											</span>
+										<div className="flex justify-end p-2">
 											<Button
 												size="sm"
 												variant="outline"
