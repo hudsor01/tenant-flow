@@ -152,8 +152,13 @@ export function useClientDataTable<TData>(
 			typeof updaterOrValue === "function"
 				? updaterOrValue(pagination)
 				: updaterOrValue;
-		void setPage(next.pageIndex + 1);
-		void setPerPage(next.pageSize);
+		// Only a real change is written. TanStack resets the page index each time
+		// the rows change, and writing that no-op reset replaced a navigation the
+		// owner had just started (LEFT-08).
+		if (next.pageIndex !== pagination.pageIndex) {
+			void setPage(next.pageIndex + 1);
+		}
+		if (next.pageSize !== pagination.pageSize) void setPerPage(next.pageSize);
 	};
 
 	const columnIds = new Set(

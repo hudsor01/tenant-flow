@@ -7,6 +7,7 @@ import {
 	useQueryClient,
 } from "@tanstack/react-query";
 import { QUERY_CACHE_TIMES } from "#lib/constants/query-config";
+import { handlePostgrestError } from "#lib/postgrest-error-handler";
 import { createClient } from "#lib/supabase/client";
 import { getCachedUser } from "#lib/supabase/get-cached-user";
 
@@ -27,9 +28,7 @@ const onboardingQueries = {
 				const supabase = createClient();
 				const user = await getCachedUser();
 
-				if (!user) {
-					return { onboarding_status: null };
-				}
+				if (!user) throw new Error("Not authenticated");
 
 				const { data, error } = await supabase
 					.from("users")
@@ -37,9 +36,7 @@ const onboardingQueries = {
 					.eq("id", user.id)
 					.single();
 
-				if (error || !data) {
-					return { onboarding_status: null };
-				}
+				if (error) handlePostgrestError(error, "onboarding");
 
 				return { onboarding_status: data.onboarding_status };
 			},
@@ -53,10 +50,13 @@ export function useOnboarding() {
 
 	const { data, isLoading } = useQuery(onboardingQueries.status());
 
-	const onboardingStatus = data?.onboarding_status ?? null;
+	// Only a status that was read opens the wizard. While the saved cache is
+	// restored there is no data and `isLoading` is false, and taking that for a
+	// new owner flashed "Getting Started" on every dashboard load (LEFT-08).
 	const showWizard =
-		!isLoading &&
-		(onboardingStatus === null || onboardingStatus === "not_started");
+		data !== undefined &&
+		(data.onboarding_status === null ||
+			data.onboarding_status === "not_started");
 
 	const updateMutation = useMutation({
 		mutationFn: async (status: "started" | "completed" | "skipped") => {
