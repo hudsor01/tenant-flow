@@ -27,6 +27,7 @@ import {
 } from "#hooks/api/use-vendor";
 import { useCurrentUser } from "#hooks/use-current-user";
 import { VENDOR_TRADE_OPTIONS } from "#lib/constants/status-types";
+import { phoneInputValue } from "#lib/formatters/phone";
 import { useAppForm } from "#lib/forms/form-hook";
 import { cn } from "#lib/utils";
 import { vendorFormFieldSchemas } from "#lib/validation/vendors";
@@ -62,7 +63,7 @@ export function VendorFormDialog({
 		defaultValues: {
 			name: vendor?.name ?? "",
 			email: vendor?.email ?? "",
-			phone: vendor?.phone ?? "",
+			phone: phoneInputValue(vendor?.phone),
 			trade: (vendor?.trade ?? "general") as VendorCreateInput["trade"],
 			hourly_rate: vendor?.hourly_rate ? String(vendor.hourly_rate) : "",
 			notes: vendor?.notes ?? "",

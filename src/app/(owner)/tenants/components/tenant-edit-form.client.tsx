@@ -10,6 +10,7 @@ import { InputGroup, InputGroupInput } from "#components/ui/input-group";
 import { tenantQueries } from "#hooks/api/query-keys/tenant-keys";
 import { useUpdateTenantMutation } from "#hooks/api/use-tenant-mutations";
 import { useIsClient } from "#hooks/use-is-client";
+import { phoneInputValue } from "#lib/formatters/phone";
 import { useAppForm } from "#lib/forms/form-hook";
 import { createLogger } from "#lib/frontend-logger";
 import { tenantEditSchema } from "#lib/validation/tenants";
@@ -45,9 +46,9 @@ function TenantEditFormContent({ id, onSuccess }: TenantEditFormProps) {
 			first_name: tenant?.first_name || "",
 			last_name: tenant?.last_name || "",
 			email: tenant?.email || "",
-			phone: tenant?.phone || "",
+			phone: phoneInputValue(tenant?.phone),
 			emergency_contact_name: tenant?.emergency_contact_name || "",
-			emergency_contact_phone: tenant?.emergency_contact_phone || "",
+			emergency_contact_phone: phoneInputValue(tenant?.emergency_contact_phone),
 			emergency_contact_relationship:
 				tenant?.emergency_contact_relationship || "",
 		},

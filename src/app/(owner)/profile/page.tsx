@@ -32,6 +32,7 @@ import {
 	useUpdatePhoneMutation,
 	useUpdateProfileMutation,
 } from "#hooks/api/use-profile-mutations";
+import { phoneInputValue } from "#lib/formatters/phone";
 
 export default function OwnerProfilePage() {
 	const fileInputRef = useRef<HTMLInputElement>(null);
@@ -63,7 +64,7 @@ export default function OwnerProfilePage() {
 			setFormData({
 				first_name: profile.first_name || "",
 				last_name: profile.last_name || "",
-				phone: profile.phone || "",
+				phone: phoneInputValue(profile.phone),
 			});
 		}
 	});
@@ -73,7 +74,7 @@ export default function OwnerProfilePage() {
 			setFormData({
 				first_name: profile.first_name || "",
 				last_name: profile.last_name || "",
-				phone: profile.phone || "",
+				phone: phoneInputValue(profile.phone),
 			});
 		}
 		setIsEditing(true);
@@ -84,7 +85,7 @@ export default function OwnerProfilePage() {
 			setFormData({
 				first_name: profile.first_name || "",
 				last_name: profile.last_name || "",
-				phone: profile.phone || "",
+				phone: phoneInputValue(profile.phone),
 			});
 		}
 		setIsEditing(false);

@@ -39,7 +39,7 @@ const APPLICANT: ApplicantFixture = {
 	applicant_email: "theo.nakamura@example.com",
 	applicant_first_name: "Theo",
 	applicant_last_name: "Nakamura",
-	applicant_phone: "5125550164",
+	applicant_phone: "+15125550164",
 };
 
 interface Scenario {
@@ -125,7 +125,7 @@ describe("AddTenantPage - application prefill (APPLY-04, Pitfall 6)", () => {
 		expect(emailInput()).toHaveValue("theo.nakamura@example.com");
 		expect(firstNameInput()).toHaveValue("Theo");
 		expect(lastNameInput()).toHaveValue("Nakamura");
-		expect(phoneInput()).toHaveValue("5125550164");
+		expect(phoneInput()).toHaveValue("(512) 555-0164");
 
 		// Each value differs from the form's `""` default, so an unprefilled
 		// render of this call site could not satisfy any of them.

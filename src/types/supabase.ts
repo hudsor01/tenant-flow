@@ -4495,6 +4495,7 @@ export type Database = {
 					success: boolean;
 				}[];
 			};
+			to_e164: { Args: { p_phone: string }; Returns: string };
 			unit_display_label: { Args: { p_unit_number: string }; Returns: string };
 			write_signup_attribution: {
 				Args: { p_attribution: Json; p_user_id: string };
