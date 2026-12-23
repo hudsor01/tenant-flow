@@ -68,7 +68,7 @@ export function PdfPreview({ src, title }: { src: string; title: string }) {
 			<iframe
 				src={state.objectUrl}
 				title={title}
-				className="w-full h-[70vh] rounded-md"
+				className="w-full h-[70vh] rounded-md max-md:h-[65vh]"
 			/>
 		);
 	}

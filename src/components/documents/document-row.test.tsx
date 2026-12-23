@@ -1,6 +1,6 @@
 /**
  * DocumentRow preview footer: a row given `lockedNote` and no `onDelete` shows
- * the note in place of Remove, below the title; `onDelete` takes precedence.
+ * the note in place of Remove; `onDelete` takes precedence.
  *
  * @vitest-environment jsdom
  */
@@ -72,12 +72,10 @@ describe("DocumentRow preview footer", () => {
 		expect(
 			screen.queryByRole("button", { name: /remove/i }),
 		).not.toBeInTheDocument();
-		// Not squeezed into the flex row that holds the title.
-		const titleInFooter = screen
-			.getAllByText(SIGNED_LEASE.title ?? "")
-			.find((el) => el.closest(".p-2") === note.parentElement);
-		expect(titleInFooter).toBeDefined();
-		expect(titleInFooter?.parentElement).not.toBe(note.parentElement);
+		// On its own line, not in the title's row.
+		expect(
+			screen.getByRole("heading", { name: SIGNED_LEASE.title ?? "" }),
+		).not.toContainElement(note);
 	});
 
 	it("shows Remove and no note when onDelete is given", () => {

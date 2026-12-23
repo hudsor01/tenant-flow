@@ -102,7 +102,7 @@ export function DocumentRow({
 				</div>
 				<DialogContent
 					size="wide"
-					className="p-2"
+					className="gap-2 p-2"
 					onInteractOutside={(e) => {
 						if (isDeleting) e.preventDefault();
 					}}
@@ -110,7 +110,11 @@ export function DocumentRow({
 						if (isDeleting) e.preventDefault();
 					}}
 				>
-					<DialogTitle className="sr-only">{displayName}</DialogTitle>
+					{/* The title's row is the close button's: over the media, the X sat
+					    on the PDF viewer's toolbar (LEFT-06). */}
+					<DialogTitle className="truncate p-2 pr-10 text-sm font-medium max-md:py-5 max-md:pr-14">
+						{displayName}
+					</DialogTitle>
 					{doc.signed_url && isImage(mime) ? (
 						<img
 							src={doc.signed_url}
@@ -130,30 +134,24 @@ export function DocumentRow({
 							Preview unavailable.
 						</p>
 					)}
-					<div className="p-2">
-						<div className="flex items-center justify-between gap-3">
-							<span className="min-w-0 truncate text-sm text-muted-foreground">
-								{displayName}
-							</span>
-							{onDelete && (
-								<Button
-									size="sm"
-									variant="outline"
-									onClick={() => onDelete(doc)}
-									disabled={isDeleting}
-									className="text-destructive-text hover:text-destructive-text hover:bg-destructive/10 dark:hover:bg-destructive/20 dark:hover:text-destructive-text"
-								>
-									<Trash2 className="size-4 mr-2" />
-									{isDeleting ? "Removing..." : "Remove"}
-								</Button>
-							)}
+					{onDelete ? (
+						<div className="flex justify-end p-2">
+							<Button
+								size="sm"
+								variant="outline"
+								onClick={() => onDelete(doc)}
+								disabled={isDeleting}
+								className="text-destructive-text hover:text-destructive-text hover:bg-destructive/10 dark:hover:bg-destructive/20 dark:hover:text-destructive-text"
+							>
+								<Trash2 className="size-4 mr-2" />
+								{isDeleting ? "Removing..." : "Remove"}
+							</Button>
 						</div>
-						{lockedNote && !onDelete && (
-							<p className="mb-0 mt-1 text-sm text-muted-foreground">
-								{lockedNote}
-							</p>
-						)}
-					</div>
+					) : lockedNote ? (
+						<p className="mb-0 p-2 text-sm text-muted-foreground">
+							{lockedNote}
+						</p>
+					) : null}
 				</DialogContent>
 			</Dialog>
 		</li>
