@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { OwnerFeedbackList } from "#components/admin/owner-feedback-list";
 
 export const metadata: Metadata = {
-	title: "Feedback | TenantFlow",
+	title: "Feedback",
 };
 
 // (admin) layout already auth-walls is_admin: do NOT re-wall here. The list

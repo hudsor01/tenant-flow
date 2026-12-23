@@ -546,7 +546,7 @@ Plans:
 - [x] 66.8-02: record subscription payments
 - [x] 66.8-03: leads view (CAMP-01)
 - [x] 66.8-04: campaign funnel and weekly cohorts (CAMP-02)
-- [ ] 66.8-05: ad spend import and cost per result (CAMP-03)
+- [x] 66.8-05: ad spend import and cost per result (CAMP-03)
 - [ ] 66.8-06: StartTrial and Subscribe to Meta (CAMP-04)
 **Decided**: built on the existing event tracker, no new vendor; "activated" means a property plus a lease, or rent tracking started; first and last touch both stored, first touch leads.
 **UI hint**: yes

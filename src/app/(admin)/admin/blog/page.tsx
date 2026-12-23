@@ -10,7 +10,7 @@ import { createClient } from "#lib/supabase/server";
 import { BlogReviewClient } from "./blog-review-client";
 
 export const metadata: Metadata = {
-	title: "Blog Review | TenantFlow",
+	title: "Blog Review",
 };
 
 // (admin) layout already auth-walls is_admin — do NOT re-wall here. Admins can

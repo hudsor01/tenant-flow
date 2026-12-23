@@ -14,7 +14,7 @@ import type {
 } from "#types/analytics";
 
 export const metadata: Metadata = {
-	title: "Admin Analytics | TenantFlow",
+	title: "Admin Analytics",
 };
 
 const FUNNEL_WINDOW_DAYS = 90;
@@ -95,7 +95,7 @@ export default async function AdminAnalyticsPage() {
 				<h2 className="text-2xl font-semibold text-foreground">
 					Platform Analytics
 				</h2>
-				<p className="text-sm text-muted-foreground">
+				<p className="mb-0 text-sm text-muted-foreground">
 					Paywall conversions (30 days), email deliverability (30 days), and
 					owner onboarding funnel (90 days).
 				</p>
@@ -138,7 +138,7 @@ export default async function AdminAnalyticsPage() {
 					Onboarding Funnel
 				</h3>
 				{funnelErrored ? (
-					<p className="text-sm text-destructive-text">
+					<p className="mb-0 text-sm text-destructive-text">
 						Failed to load — refresh to retry.
 					</p>
 				) : (

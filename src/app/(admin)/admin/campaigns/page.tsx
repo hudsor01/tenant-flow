@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { CampaignResults } from "#components/admin/campaign-results";
 
 export const metadata: Metadata = {
-	title: "Campaigns | TenantFlow",
+	title: "Campaigns",
 };
 
 // (admin) layout already auth-walls is_admin: do NOT re-wall here. The page

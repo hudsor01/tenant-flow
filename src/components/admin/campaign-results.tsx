@@ -2,7 +2,7 @@
 
 /**
  * How far each campaign, ad set and ad brought people, and how each week's
- * sign-ups did (phase 66.8, CAMP-02).
+ * sign-ups did (phase 66.8, CAMP-02), and what each result cost (CAMP-03).
  */
 
 import { useQuery } from "@tanstack/react-query";
@@ -33,9 +33,8 @@ import {
 	type SignupWeek,
 } from "#hooks/api/query-keys/admin-campaign-keys";
 import { formatCount } from "#lib/formatters/count";
-import { parseLocalYmd } from "#lib/formatters/date";
 import { formatCurrency } from "#lib/utils/currency";
-import { DAY } from "./format-when";
+import { AdSpendImport, formatDay } from "./ad-spend-import";
 
 const PERIODS = [4, 12, 24];
 
@@ -79,6 +78,67 @@ function rowName(row: CampaignResultRow): [string, string, string] {
 	return ["Ad", row.ad || "not named", "pl-8 text-foreground"];
 }
 
+const rowKey = (row: CampaignResultRow) =>
+	JSON.stringify([row.campaign, row.adSet, row.ad]);
+
+function NameCell({ row }: { row: CampaignResultRow }) {
+	const [level, name, className] = rowName(row);
+	return (
+		<TableCell className="min-w-64 whitespace-normal">
+			<div className={className}>
+				{level ? (
+					<span className="font-normal text-muted-foreground">
+						{`${level}: `}
+					</span>
+				) : null}
+				<span className="wrap-anywhere">{name}</span>
+			</div>
+		</TableCell>
+	);
+}
+
+function MoneyCell({ amount }: { amount: number | null }) {
+	return (
+		<TableCell className="text-right whitespace-nowrap tabular-nums">
+			{amount === null ? (
+				<span className="text-muted-foreground">None yet</span>
+			) : (
+				formatCurrency(amount)
+			)}
+		</TableCell>
+	);
+}
+
+/** `spend` for each of `count`, or null when there is nobody to divide by. */
+const costPer = (spend: number, count: number) =>
+	count === 0 ? null : spend / count;
+
+function CostTable({ rows }: { rows: CampaignResultRow[] }) {
+	return (
+		<Table>
+			<TableHeader>
+				<TableRow>
+					<TableHead>Campaign, ad set and ad</TableHead>
+					<NumberHeads
+						labels={["Spent", "Per sign-up", "Per activated", "Per paying"]}
+					/>
+				</TableRow>
+			</TableHeader>
+			<TableBody>
+				{rows.map((row) => (
+					<TableRow key={rowKey(row)}>
+						<NameCell row={row} />
+						<MoneyCell amount={row.spend} />
+						<MoneyCell amount={costPer(row.spend, row.signups)} />
+						<MoneyCell amount={costPer(row.spend, row.activated)} />
+						<MoneyCell amount={costPer(row.spend, row.paid)} />
+					</TableRow>
+				))}
+			</TableBody>
+		</Table>
+	);
+}
+
 function CampaignTable({ rows }: { rows: CampaignResultRow[] }) {
 	return (
 		<Table>
@@ -99,19 +159,9 @@ function CampaignTable({ rows }: { rows: CampaignResultRow[] }) {
 			</TableHeader>
 			<TableBody>
 				{rows.map((row) => {
-					const [level, name, className] = rowName(row);
 					return (
-						<TableRow key={JSON.stringify([row.campaign, row.adSet, row.ad])}>
-							<TableCell className="min-w-64 whitespace-normal">
-								<div className={className}>
-									{level ? (
-										<span className="font-normal text-muted-foreground">
-											{`${level}: `}
-										</span>
-									) : null}
-									<span className="wrap-anywhere">{name}</span>
-								</div>
-							</TableCell>
+						<TableRow key={rowKey(row)}>
+							<NameCell row={row} />
 							<CountCell count={row.visits} />
 							<CountCell count={row.signups} />
 							<CountCell count={row.confirmed} of={row.signups} />
@@ -150,8 +200,7 @@ function WeekTable({ weeks }: { weeks: SignupWeek[] }) {
 				{weeks.map((week) => (
 					<TableRow key={week.week}>
 						<TableCell className="whitespace-nowrap text-foreground">
-							{parseLocalYmd(week.week)?.toLocaleDateString(undefined, DAY) ??
-								week.week}
+							{formatDay(week.week)}
 						</TableCell>
 						<CountCell count={week.signups} />
 						<CountCell count={week.confirmed} of={week.signups} />
@@ -212,6 +261,11 @@ export function CampaignResults() {
 		);
 	}
 
+	// The total's sign-ups include people no ad brought, so it has no cost each.
+	const costed = data.rows.filter(
+		(row) => row.campaign !== null && row.spend > 0,
+	);
+
 	return (
 		<div className="space-y-8" aria-busy={isFetching}>
 			<div className="space-y-2">
@@ -251,6 +305,34 @@ export function CampaignResults() {
 				{data.rowCount > data.rows.length ? (
 					<p className="mb-0 text-sm text-muted-foreground">
 						{`Showing the first ${data.rows.length} of ${formatCount(data.rowCount, "row")}, most sign-ups first.`}
+					</p>
+				) : null}
+			</section>
+
+			<section aria-labelledby="campaign-cost-heading" className="space-y-4">
+				<div className="flex flex-wrap items-end justify-between gap-4">
+					<div>
+						<h3
+							id="campaign-cost-heading"
+							className="text-lg font-semibold text-foreground"
+						>
+							Cost
+						</h3>
+						<p className="mb-0 text-sm text-muted-foreground">
+							{data.spendThrough === null
+								? "Import ad spend to see what each sign-up cost."
+								: `Spend is imported through ${formatDay(data.spendThrough)}. Sign-ups after that day make the costs look lower than they are.`}
+						</p>
+					</div>
+					<AdSpendImport />
+				</div>
+				{costed.length > 0 ? (
+					<div className="rounded-md border border-border bg-background">
+						<CostTable rows={costed} />
+					</div>
+				) : data.spendThrough !== null ? (
+					<p className="mb-0 text-sm text-foreground">
+						No spend in this period.
 					</p>
 				) : null}
 			</section>
