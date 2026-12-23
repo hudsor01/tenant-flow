@@ -142,6 +142,7 @@ describe("Notifications RLS — event trigger insertion (NOTIF-04)", () => {
 	let unitA: { id: string } | null = null;
 	let tenantA: { id: string } | null = null;
 	let maintenanceA: { id: string } | null = null;
+	let secondMaintenanceA: { id: string } | null = null;
 
 	beforeAll(async () => {
 		const { ownerA, ownerB } = getTestCredentials();
@@ -200,6 +201,17 @@ describe("Notifications RLS — event trigger insertion (NOTIF-04)", () => {
 			.single();
 		tenantA = tA ? { id: tA.id } : null;
 
+		// An owner's own changes join their unread notification of the same kind
+		// from the last 10 minutes (LEFT-04). Read ones are never joined, so an
+		// earlier file's requests cannot absorb the ones below.
+		const { error: readError } = await clientA
+			.from("notifications")
+			.update({ is_read: true })
+			.eq("user_id", ownerAId)
+			.in("notification_type", ["maintenance_created", "maintenance_status"])
+			.eq("is_read", false);
+		expect(readError).toBeNull();
+
 		// The INSERT under test — the AFTER INSERT trigger fires create_notification.
 		if (unitA && tenantA) {
 			const { data: mA } = await clientA
@@ -230,6 +242,11 @@ describe("Notifications RLS — event trigger insertion (NOTIF-04)", () => {
 				.from("maintenance_requests")
 				.delete()
 				.eq("id", maintenanceA.id);
+		if (secondMaintenanceA)
+			await clientA
+				.from("maintenance_requests")
+				.delete()
+				.eq("id", secondMaintenanceA.id);
 		if (tenantA) await clientA.from("tenants").delete().eq("id", tenantA.id);
 		if (unitA) await clientA.from("units").delete().eq("id", unitA.id);
 		if (propertyA)
@@ -329,5 +346,42 @@ describe("Notifications RLS — event trigger insertion (NOTIF-04)", () => {
 			.eq("entity_id", propertyA!.id);
 		expect(crossError).toBeNull();
 		expect(crossOwner).toEqual([]);
+	});
+
+	// Last: it turns the first request's notification into a group.
+	it("a second request in a row joins the first one's notification (LEFT-04)", async () => {
+		expect(maintenanceA).not.toBeNull();
+
+		const { data: second, error: insertError } = await clientA
+			.from("maintenance_requests")
+			.insert({
+				unit_id: unitA!.id,
+				tenant_id: tenantA!.id,
+				title: "Trigger test — second request",
+				description: "RLS trigger fixture — pins grouped notifications",
+				priority: "normal",
+				status: "open",
+				owner_user_id: ownerAId,
+			})
+			.select("id")
+			.single();
+		expect(insertError).toBeNull();
+		secondMaintenanceA = second ? { id: second.id } : null;
+
+		const { data, error } = await clientA
+			.from("notifications")
+			.select("title, message, entity_id, action_url, group_entity_ids")
+			.eq("notification_type", "maintenance_created")
+			.contains("group_entity_ids", [secondMaintenanceA!.id]);
+		expect(error).toBeNull();
+		expect(data).toEqual([
+			{
+				title: "2 new maintenance requests",
+				message: "Latest: Trigger test — second request",
+				entity_id: null,
+				action_url: "/maintenance",
+				group_entity_ids: [maintenanceA!.id, secondMaintenanceA!.id],
+			},
+		]);
 	});
 });

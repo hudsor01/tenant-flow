@@ -1445,6 +1445,7 @@ export type Database = {
 					created_at: string | null;
 					entity_id: string | null;
 					entity_type: string | null;
+					group_entity_ids: string[] | null;
 					id: string;
 					is_read: boolean | null;
 					message: string | null;
@@ -1459,6 +1460,7 @@ export type Database = {
 					created_at?: string | null;
 					entity_id?: string | null;
 					entity_type?: string | null;
+					group_entity_ids?: string[] | null;
 					id?: string;
 					is_read?: boolean | null;
 					message?: string | null;
@@ -1472,6 +1474,7 @@ export type Database = {
 					created_at?: string | null;
 					entity_id?: string | null;
 					entity_type?: string | null;
+					group_entity_ids?: string[] | null;
 					id?: string;
 					is_read?: boolean | null;
 					message?: string | null;
@@ -1496,6 +1499,7 @@ export type Database = {
 					created_at: string | null;
 					entity_id: string | null;
 					entity_type: string | null;
+					group_entity_ids: string[] | null;
 					id: string;
 					is_read: boolean | null;
 					message: string | null;
@@ -1510,6 +1514,7 @@ export type Database = {
 					created_at?: string | null;
 					entity_id?: string | null;
 					entity_type?: string | null;
+					group_entity_ids?: string[] | null;
 					id?: string;
 					is_read?: boolean | null;
 					message?: string | null;
@@ -1523,6 +1528,7 @@ export type Database = {
 					created_at?: string | null;
 					entity_id?: string | null;
 					entity_type?: string | null;
+					group_entity_ids?: string[] | null;
 					id?: string;
 					is_read?: boolean | null;
 					message?: string | null;

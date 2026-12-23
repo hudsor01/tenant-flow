@@ -26,9 +26,12 @@ import type { Database } from "#types/supabase";
 // The generated Tables Row already carries the exact nullability for the
 // `notifications` table (title / notification_type / user_id / id are NOT
 // NULL; the rest are `| null`). Aliasing it avoids duplicating the shape
-// (CLAUDE.md rule #3: no duplicate types).
-export type NotificationRow =
-	Database["public"]["Tables"]["notifications"]["Row"];
+// (CLAUDE.md rule #3: no duplicate types). A grouped notification's title and
+// link already say what it covers, so the records it lists are not read.
+export type NotificationRow = Omit<
+	Database["public"]["Tables"]["notifications"]["Row"],
+	"group_entity_ids"
+>;
 
 export interface NotificationListResult {
 	rows: NotificationRow[];
