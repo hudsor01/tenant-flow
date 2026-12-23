@@ -9,7 +9,12 @@ import type {
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { createContext, useContext, useEffect, useRef } from "react";
+import { mutationKeys } from "#hooks/api/mutation-keys";
 import { authKeys } from "#hooks/api/use-auth";
+import {
+	matchesAnyRoutePrefix,
+	PRIVATE_ROUTE_PREFIXES,
+} from "#lib/routes/private-routes";
 import { createClient } from "#lib/supabase/client";
 import {
 	authUserQueryOptions,
@@ -63,7 +68,34 @@ export const AuthStoreProvider = ({ children }: { children: ReactNode }) => {
 				if (event === "SIGNED_OUT") {
 					queryClient.setQueryData(authKeys.session(), null);
 					queryClient.setQueryData(authKeys.user(), null);
-					queryClient.removeQueries({ queryKey: authKeys.all });
+					const signingOutHere =
+						queryClient.isMutating({ mutationKey: mutationKeys.auth.logout }) +
+							queryClient.isMutating({
+								mutationKey: mutationKeys.sessions.revoke,
+							}) >
+						0;
+					const onOwnerPage = matchesAnyRoutePrefix(
+						window.location.pathname,
+						PRIVATE_ROUTE_PREFIXES,
+					);
+					// This client ends with the page being left. Until then a page
+					// that renders again must not ask for its data with no session.
+					if (signingOutHere || onOwnerPage) {
+						const defaults = queryClient.getDefaultOptions();
+						queryClient.setDefaultOptions({
+							...defaults,
+							queries: { ...defaults.queries, enabled: false },
+						});
+					}
+					// Everything the signed-out owner loaded goes, which also empties
+					// the copy saved in this browser: the next account here must not
+					// be shown it while its own loads.
+					queryClient.getQueryCache().clear();
+					// A sign-out in another tab, or on another device, reaches this tab
+					// too. It would keep the owner's page on screen, so load it again:
+					// the proxy sends it to /login. The sign-out this tab sent goes
+					// there by itself.
+					if (onOwnerPage && !signingOutHere) window.location.reload();
 					// STATE-02: reset all Zustand stores to prevent cross-user state leakage
 					import("#stores/reset-all-stores").then(({ resetAllStores }) =>
 						resetAllStores(),
