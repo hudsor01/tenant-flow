@@ -8,7 +8,7 @@ import {
 } from "#lib/constants/status-types";
 import { useAppForm } from "#lib/forms/form-hook";
 import { createLogger } from "#lib/frontend-logger";
-import { unitFormFieldSchemas } from "#lib/validation/units";
+import { optionalNumber, unitFormFieldSchemas } from "#lib/validation/units";
 import { OnboardingStepActions, OnboardingStepHeader } from "./step-parts";
 
 const logger = createLogger({ component: "OnboardingStepUnit" });
@@ -48,8 +48,8 @@ export function OnboardingStepUnit({
 					property_id: property.id,
 					unit_number: value.unit_number.trim(),
 					rent_amount: Number(value.rent_amount),
-					bedrooms: Number(value.bedrooms),
-					bathrooms: Number(value.bathrooms),
+					bedrooms: optionalNumber(value.bedrooms),
+					bathrooms: optionalNumber(value.bathrooms),
 					rent_currency: "USD",
 					rent_period: "monthly",
 					status: "available",
@@ -115,8 +115,7 @@ export function OnboardingStepUnit({
 					>
 						{(field) => (
 							<field.TextField
-								label="Bedrooms"
-								placeholder="2"
+								label="Bedrooms (optional)"
 								inputMode="numeric"
 								className="h-11"
 							/>
@@ -128,8 +127,7 @@ export function OnboardingStepUnit({
 					>
 						{(field) => (
 							<field.TextField
-								label="Bathrooms"
-								placeholder="1.5"
+								label="Bathrooms (optional)"
 								inputMode="decimal"
 								className="h-11"
 							/>

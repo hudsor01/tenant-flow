@@ -123,8 +123,22 @@ describe("TenantEditForm (L-14)", () => {
 		expect(
 			await screen.findByText("First name is required"),
 		).toBeInTheDocument();
-		expect(screen.getByText("Valid email is required")).toBeInTheDocument();
+		expect(screen.getByText("Enter a valid email address")).toBeInTheDocument();
 		expect(mocks.update).not.toHaveBeenCalled();
+	});
+
+	it("clears the email when it is left blank", async () => {
+		const save = await renderForm();
+		const user = userEvent.setup();
+		await user.clear(screen.getByLabelText(/email address/i));
+		await user.click(save);
+		await waitFor(() =>
+			expect(mocks.update).toHaveBeenCalledWith(
+				expect.objectContaining({
+					data: expect.objectContaining({ email: null }),
+				}),
+			),
+		);
 	});
 });
 

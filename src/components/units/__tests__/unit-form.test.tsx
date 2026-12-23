@@ -142,6 +142,25 @@ describe("UnitForm", () => {
 			expect(screen.getByLabelText(/square feet/i)).toHaveValue(850);
 		});
 
+		test("keeps unknown room counts unknown instead of saving 1", async () => {
+			const user = userEvent.setup();
+			renderWithQueryClient(
+				<UnitForm
+					mode="edit"
+					unit={{ ...DEFAULT_UNIT, bedrooms: null, bathrooms: null }}
+				/>,
+			);
+			expect(screen.getByLabelText(/bedrooms/i)).toHaveValue(null);
+			await user.click(screen.getByRole("button", { name: /save|update/i }));
+			await waitFor(() =>
+				expect(mockUpdateUnit).toHaveBeenCalledWith(
+					expect.objectContaining({
+						data: expect.objectContaining({ bedrooms: null, bathrooms: null }),
+					}),
+				),
+			);
+		});
+
 		test("clearing Square feet sends square_feet: null in the update payload", async () => {
 			const user = userEvent.setup();
 			renderWithQueryClient(<UnitForm mode="edit" unit={DEFAULT_UNIT} />);

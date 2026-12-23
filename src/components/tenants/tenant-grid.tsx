@@ -91,13 +91,15 @@ function TenantCard({
 
 				{/* Contact Info */}
 				<div className="space-y-2 mb-4">
-					<button
-						onClick={() => onContact("email")}
-						className="flex items-center gap-2 text-sm text-muted-foreground hover:text-primary-text transition-colors w-full group"
-					>
-						<Mail className="w-3.5 h-3.5 shrink-0 group-hover:scale-110 transition-transform" />
-						<span className="truncate">{tenant.email}</span>
-					</button>
+					{tenant.email && (
+						<button
+							onClick={() => onContact("email")}
+							className="flex items-center gap-2 text-sm text-muted-foreground hover:text-primary-text transition-colors w-full group"
+						>
+							<Mail className="w-3.5 h-3.5 shrink-0 group-hover:scale-110 transition-transform" />
+							<span className="truncate">{tenant.email}</span>
+						</button>
+					)}
 					{tenant.phone && (
 						<button
 							onClick={() => onContact("phone")}

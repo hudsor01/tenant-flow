@@ -72,11 +72,11 @@ export const unitColumns: ColumnDef<UnitListRow>[] = [
 		},
 		enableColumnFilter: true,
 		cell: ({ row }) => {
-			const bedrooms = row.getValue("bedrooms") as number;
+			const bedrooms = row.getValue("bedrooms") as number | null;
 			return (
 				<div className="flex items-center gap-1">
 					<Bed className="size-3 text-muted-foreground" />
-					<span className="font-medium">{bedrooms}</span>
+					<span className="font-medium">{bedrooms ?? "—"}</span>
 				</div>
 			);
 		},
@@ -94,11 +94,11 @@ export const unitColumns: ColumnDef<UnitListRow>[] = [
 		},
 		enableColumnFilter: true,
 		cell: ({ row }) => {
-			const bathrooms = row.getValue("bathrooms") as number;
+			const bathrooms = row.getValue("bathrooms") as number | null;
 			return (
 				<div className="flex items-center gap-1">
 					<Bath className="size-3 text-muted-foreground" />
-					<span className="font-medium">{bathrooms}</span>
+					<span className="font-medium">{bathrooms ?? "—"}</span>
 				</div>
 			);
 		},

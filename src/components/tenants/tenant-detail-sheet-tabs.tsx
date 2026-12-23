@@ -22,20 +22,22 @@ export function ContactSection({
 				Contact Information
 			</h3>
 			<div className="space-y-3">
-				<button
-					onClick={() => onContact(tenant.id, "email")}
-					className="flex items-center gap-3 w-full p-3 rounded-lg hover:bg-muted transition-colors"
-				>
-					<div className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center">
-						<Mail className="w-4 h-4 text-primary" />
-					</div>
-					<div className="text-left">
-						<p className="text-sm font-medium text-foreground">
-							{tenant.email}
-						</p>
-						<p className="mb-0 text-xs text-muted-foreground">Email</p>
-					</div>
-				</button>
+				{tenant.email && (
+					<button
+						onClick={() => onContact(tenant.id, "email")}
+						className="flex items-center gap-3 w-full p-3 rounded-lg hover:bg-muted transition-colors"
+					>
+						<div className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center">
+							<Mail className="w-4 h-4 text-primary" />
+						</div>
+						<div className="text-left">
+							<p className="text-sm font-medium text-foreground">
+								{tenant.email}
+							</p>
+							<p className="mb-0 text-xs text-muted-foreground">Email</p>
+						</div>
+					</button>
+				)}
 				{tenant.phone && (
 					<button
 						onClick={() => onContact(tenant.id, "phone")}

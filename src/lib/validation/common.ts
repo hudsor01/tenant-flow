@@ -263,3 +263,19 @@ export function isValidUUID(uuid: string): boolean {
 		/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 	return uuidRegex.test(uuid);
 }
+
+/**
+ * A text field that may be left blank and otherwise passes `schema`. A union
+ * with `""` would answer "Invalid input" in place of the schema's message.
+ */
+export function blankOr(schema: z.ZodType<unknown, string>) {
+	return z
+		.string()
+		.trim()
+		.superRefine((value, ctx) => {
+			if (value === "") return;
+			for (const { message } of schema.safeParse(value).error?.issues ?? []) {
+				ctx.addIssue({ code: "custom", message });
+			}
+		});
+}

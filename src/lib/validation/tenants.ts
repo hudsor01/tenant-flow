@@ -13,7 +13,12 @@
 
 import { z } from "zod";
 import { VALIDATION_LIMITS } from "#lib/constants/billing";
-import { optionalPhoneSchema, phoneSchema, uuidSchema } from "./common";
+import {
+	blankOr,
+	optionalPhoneSchema,
+	phoneSchema,
+	uuidSchema,
+} from "./common";
 
 // Tenant status enum validation
 export const tenantStatusSchema = z.enum([
@@ -55,7 +60,7 @@ export const tenantInputSchema = z.object({
 
 	name: z.string().max(200, "Name cannot exceed 200 characters").optional(),
 
-	email: z.email({ error: "Valid email is required" }).optional(),
+	email: z.email({ error: "Valid email is required" }).nullable().optional(),
 
 	phone: phoneSchema.optional(),
 
@@ -124,14 +129,18 @@ export const emergencyContactSchema = z.object({
 		.max(50, "Emergency contact relationship cannot exceed 50 characters"),
 });
 
+/** An email field that may be left blank. */
+export const optionalEmailSchema = blankOr(
+	z.email({ error: "Enter a valid email address" }),
+);
+
 // The tenant EDIT form's schema (L-14, D4): the tenant's name, email and
-// phone, which every create path requires (first/last/email) or offers
-// (phone), and the emergency contact. "Edit Profile" opened a form that edited
+// phone, and the emergency contact. "Edit Profile" opened a form that edited
 // the emergency contact only.
 //
 // The form always submits present strings ("" when cleared, never undefined).
-// First name, last name and email are required, as on the add-tenant form;
-// phone accepts "" OR a valid phone (optionalPhoneSchema). The emergency
+// First and last name are required. Email and phone accept "" OR a valid value:
+// setup saves a tenant whose email the owner does not have yet. The emergency
 // fields stay empty-safe (TEN-05): an owner must be able to clear one or save
 // a name-only contact, so name and relationship are only max-bounded and the
 // phone accepts "" OR a valid phone (a bare `.optional()` would NOT work:
@@ -141,7 +150,7 @@ export const emergencyContactSchema = z.object({
 export const tenantEditSchema = z.object({
 	first_name: z.string().trim().min(1, "First name is required").max(100),
 	last_name: z.string().trim().min(1, "Last name is required").max(100),
-	email: z.email({ error: "Valid email is required" }),
+	email: optionalEmailSchema,
 	phone: optionalPhoneSchema,
 	emergency_contact_name: z
 		.string()

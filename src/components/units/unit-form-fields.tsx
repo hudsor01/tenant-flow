@@ -85,7 +85,11 @@ export const UnitFormFields = withForm({
 						validators={{ onChange: unitFormFieldSchemas.bedrooms }}
 					>
 						{(field) => (
-							<field.TextField label="Bedrooms *" type="number" min="0" />
+							<field.TextField
+								label="Bedrooms (Optional)"
+								type="number"
+								min="0"
+							/>
 						)}
 					</form.AppField>
 
@@ -95,7 +99,7 @@ export const UnitFormFields = withForm({
 					>
 						{(field) => (
 							<field.TextField
-								label="Bathrooms *"
+								label="Bathrooms (Optional)"
 								type="number"
 								min="0"
 								step="0.5"

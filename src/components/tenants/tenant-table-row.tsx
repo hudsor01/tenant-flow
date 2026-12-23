@@ -80,7 +80,7 @@ export function TenantTableRow({
 			</td>
 			<td className={cn(TENANT_COLUMN_CLASS.email, "px-4 py-0")} role="cell">
 				<span className="text-sm text-muted-foreground truncate">
-					{tenant.email}
+					{tenant.email || "—"}
 				</span>
 			</td>
 			<td className={cn(TENANT_COLUMN_CLASS.phone, "px-4 py-0")} role="cell">

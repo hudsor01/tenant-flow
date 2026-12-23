@@ -116,14 +116,18 @@ export function SingleUnitCard({ unit, titleId }: SingleUnitCardProps) {
 			</CardHeader>
 			<CardContent>
 				<div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
-					<span className="flex items-center gap-1.5">
-						<Bed className="size-4 text-muted-foreground" />
-						{unit.bedrooms ?? 0} bed
-					</span>
-					<span className="flex items-center gap-1.5">
-						<Bath className="size-4 text-muted-foreground" />
-						{unit.bathrooms ?? 0} bath
-					</span>
+					{unit.bedrooms !== null ? (
+						<span className="flex items-center gap-1.5">
+							<Bed className="size-4 text-muted-foreground" />
+							{unit.bedrooms} bed
+						</span>
+					) : null}
+					{unit.bathrooms !== null ? (
+						<span className="flex items-center gap-1.5">
+							<Bath className="size-4 text-muted-foreground" />
+							{unit.bathrooms} bath
+						</span>
+					) : null}
 					{unit.square_feet ? (
 						<span className="flex items-center gap-1.5">
 							<Ruler className="size-4 text-muted-foreground" />

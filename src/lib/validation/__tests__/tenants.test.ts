@@ -276,7 +276,7 @@ describe("tenantEditSchema (TEN-05, L-14)", () => {
 			}).success,
 		).toBe(false);
 	});
-	it("requires the tenant's first name, last name and email (L-14)", () => {
+	it("requires the tenant's names, and a valid email unless it is blank", () => {
 		const empty = {
 			emergency_contact_name: "",
 			emergency_contact_phone: "",
@@ -298,8 +298,20 @@ describe("tenantEditSchema (TEN-05, L-14)", () => {
 			).toEqual({
 				first_name: "First name is required",
 				last_name: "Last name is required",
-				email: "Valid email is required",
+				email: "Enter a valid email address",
 			});
+	});
+	it("accepts a tenant with no email", () => {
+		const blank = tenantEditSchema.safeParse({
+			first_name: "Ana",
+			last_name: "Diaz",
+			email: " ",
+			phone: "",
+			emergency_contact_name: "",
+			emergency_contact_phone: "",
+			emergency_contact_relationship: "",
+		});
+		expect(blank.success).toBe(true);
 	});
 	it("accepts an empty phone or a valid one, never a short one (L-14)", () => {
 		const empty = {

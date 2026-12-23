@@ -44,11 +44,11 @@ export function UnitTableRow({ unit, onDelete }: UnitTableRowProps) {
 				<div className="flex items-center gap-3">
 					<span className="flex items-center gap-1">
 						<Bed className="size-3 text-muted-foreground" />
-						{unit.bedrooms ?? 0}
+						{unit.bedrooms ?? "—"}
 					</span>
 					<span className="flex items-center gap-1">
 						<Bath className="size-3 text-muted-foreground" />
-						{unit.bathrooms ?? 0}
+						{unit.bathrooms ?? "—"}
 					</span>
 				</div>
 			</TableCell>

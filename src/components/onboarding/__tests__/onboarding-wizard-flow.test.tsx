@@ -88,8 +88,8 @@ function addProperty() {
 
 async function addUnit() {
 	type("Monthly rent ($)", "1500");
-	type("Bedrooms", "3");
-	type("Bathrooms", "1.5");
+	type(/^Bedrooms/, "3");
+	type(/^Bathrooms/, "1.5");
 	click("Save unit");
 	await screen.findByText("Who lives there now?");
 }
@@ -126,7 +126,7 @@ describe("the setup wizard", () => {
 
 		type("First name", "Ana");
 		type("Last name", "Diaz");
-		type("Email", "ana@example.com");
+		type(/^Email/, "ana@example.com");
 		type("Lease start date", "2024-03-01");
 		expect(screen.getByLabelText("Monthly rent ($)")).toHaveValue("1500");
 		// This month's rent is on the ledger, so the wizard asks about it.
@@ -189,13 +189,13 @@ describe("the setup wizard", () => {
 		render(<OnboardingWizard />);
 		addProperty();
 		click("Save unit");
-		expect(await screen.findByText("Bedrooms is required")).toBeVisible();
+		expect(await screen.findByText("Monthly rent is required")).toBeVisible();
 		expect(mocks.createUnit).not.toHaveBeenCalled();
 
 		await addUnit();
 		type("First name", "Ana");
 		type("Last name", "Diaz");
-		type("Email", "ana@example.com");
+		type(/^Email/, "ana@example.com");
 		const tomorrow = new Date();
 		tomorrow.setDate(tomorrow.getDate() + 1);
 		type("Lease start date", formatLocalYmd(tomorrow));
@@ -206,13 +206,43 @@ describe("the setup wizard", () => {
 		expect(mocks.recordTenancy).not.toHaveBeenCalled();
 	});
 
+	it("needs neither the room counts nor the tenant's email", async () => {
+		render(<OnboardingWizard />);
+		addProperty();
+		type("Monthly rent ($)", "1500");
+		click("Save unit");
+		await screen.findByText("Who lives there now?");
+		// Blank is saved as unknown, not as zero rooms.
+		expect(mocks.createUnit).toHaveBeenCalledWith(
+			expect.objectContaining({ bedrooms: null, bathrooms: null }),
+		);
+
+		type("First name", "Ana");
+		type("Last name", "Diaz");
+		type("Lease start date", "2024-03-01");
+		type(/^Email/, "not an email");
+		click("Save tenant and lease");
+		expect(
+			await screen.findByText("Enter a valid email address"),
+		).toBeVisible();
+		expect(mocks.recordTenancy).not.toHaveBeenCalled();
+
+		type(/^Email/, "");
+		click("Save tenant and lease");
+		await screen.findByRole("link", { name: "See your rent roll" });
+		expect(mocks.recordTenancy).toHaveBeenCalledWith(
+			expect.objectContaining({
+				tenant: { firstName: "Ana", lastName: "Diaz", email: null },
+			}),
+		);
+	});
+
 	it("stays on the step when a save fails", async () => {
 		mocks.createUnit.mockRejectedValue(new Error("down"));
 		render(<OnboardingWizard />);
 		addProperty();
 		type("Monthly rent ($)", "1500");
-		type("Bedrooms", "3");
-		type("Bathrooms", "1");
+		type(/^Bedrooms/, "3");
 		click("Save unit");
 		await waitFor(() => expect(mocks.createUnit).toHaveBeenCalled());
 		expect(screen.getByText("Step 2 of 3")).toBeInTheDocument();

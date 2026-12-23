@@ -17,6 +17,7 @@ import { useRecordTenancyMutation } from "#hooks/api/use-onboarding-mutations";
 import { useLocalToday } from "#hooks/use-local-today";
 import { useAppForm } from "#lib/forms/form-hook";
 import { createLogger } from "#lib/frontend-logger";
+import { optionalEmailSchema } from "#lib/validation/tenants";
 import { unitFormFieldSchemas } from "#lib/validation/units";
 import type { OnboardingUnit } from "./onboarding-step-unit";
 import { OnboardingStepActions, OnboardingStepHeader } from "./step-parts";
@@ -43,10 +44,7 @@ function tenancySchema(today: string) {
 		.object({
 			firstName: z.string().trim().min(1, "First name is required").max(100),
 			lastName: z.string().trim().min(1, "Last name is required").max(100),
-			email: z
-				.string()
-				.trim()
-				.pipe(z.email({ error: "Valid email is required" })),
+			email: optionalEmailSchema,
 			startDate: startDateSchema,
 			rent: unitFormFieldSchemas.rent_amount,
 			paymentDay: z.string(),
@@ -136,7 +134,7 @@ export function OnboardingStepTenant({
 					tenant: {
 						firstName: value.firstName.trim(),
 						lastName: value.lastName.trim(),
-						email: value.email.trim(),
+						email: value.email.trim() || null,
 					},
 					startDate: value.startDate,
 					rentAmount: Number(value.rent),
@@ -182,7 +180,11 @@ export function OnboardingStepTenant({
 				</div>
 				<form.AppField name="email">
 					{(field) => (
-						<field.TextField label="Email" type="email" className="h-11" />
+						<field.TextField
+							label="Email (optional)"
+							type="email"
+							className="h-11"
+						/>
 					)}
 				</form.AppField>
 				<form.AppField name="startDate">

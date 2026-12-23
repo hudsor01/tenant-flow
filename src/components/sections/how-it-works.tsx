@@ -16,7 +16,7 @@ const steps = [
 		features: [
 			"Bulk CSV import",
 			"Unit-level management",
-			"Owner-by-owner RLS isolation",
+			"Your records stay private to your account",
 		],
 		color: "primary",
 	},

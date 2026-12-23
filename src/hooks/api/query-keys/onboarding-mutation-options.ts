@@ -37,7 +37,7 @@ const GRACE_PERIOD_DAYS = 3;
 
 export interface OnboardingTenancyInput {
 	unitId: string;
-	tenant: { firstName: string; lastName: string; email: string };
+	tenant: { firstName: string; lastName: string; email: string | null };
 	/** `YYYY-MM-DD`, today or earlier: the tenant has moved in. */
 	startDate: string;
 	rentAmount: number;
