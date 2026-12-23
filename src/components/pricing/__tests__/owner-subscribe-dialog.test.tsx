@@ -14,7 +14,7 @@
  */
 
 import { createHash } from "node:crypto";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -447,5 +447,88 @@ describe("OwnerSubscribeDialog asks for as little as it can", () => {
 		expect(screen.getByLabelText("Password")).toHaveAccessibleDescription(
 			PASSWORD_HINT,
 		);
+	});
+
+	it("shows and hides what was typed, without submitting", async () => {
+		render(
+			<OwnerSubscribeDialog open onOpenChange={vi.fn()} onComplete={vi.fn()} />,
+		);
+		const password = screen.getByLabelText("Password");
+		await userEvent.type(password, "rental12");
+		expect(password).toHaveAttribute("type", "password");
+		await userEvent.click(
+			screen.getByRole("button", { name: "Show password" }),
+		);
+		expect(password).toHaveAttribute("type", "text");
+		expect(password).toHaveValue("rental12");
+		await userEvent.click(
+			screen.getByRole("button", { name: "Hide password" }),
+		);
+		expect(password).toHaveAttribute("type", "password");
+		expect(signUp).not.toHaveBeenCalled();
+	});
+
+	it("ticks off each part of the password rule as it is met", async () => {
+		render(
+			<OwnerSubscribeDialog open onOpenChange={vi.fn()} onComplete={vi.fn()} />,
+		);
+		const done = () =>
+			within(screen.getByRole("list", { name: "Password rules" }))
+				.getAllByRole("listitem")
+				.map((item) => item.textContent)
+				.filter((text) => text?.endsWith(", done"));
+		expect(done()).toEqual([]);
+		const password = screen.getByLabelText("Password");
+		await userEvent.type(password, "rental12");
+		expect(done()).toEqual(["Lowercase, done", "Number, done"]);
+		await userEvent.type(password, "Home!");
+		expect(done()).toHaveLength(5);
+	});
+
+	it("says once that a weak password is unfinished, until it is not", async () => {
+		render(
+			<OwnerSubscribeDialog
+				open
+				onOpenChange={vi.fn()}
+				onComplete={vi.fn()}
+				planCta="Start free trial"
+			/>,
+		);
+		const message = /still needs what is not ticked/;
+		await userEvent.type(screen.getByLabelText("Email"), "jamie@example.com");
+		const password = screen.getByLabelText("Password");
+		await userEvent.type(password, "rental12");
+		expect(screen.queryByText(message)).toBeNull();
+		await userEvent.click(
+			screen.getByRole("button", { name: "Start free trial" }),
+		);
+		expect(await screen.findByText(message)).toBeInTheDocument();
+		expect(signUp).not.toHaveBeenCalled();
+		await userEvent.type(password, "Home!");
+		expect(screen.queryByText(message)).toBeNull();
+	});
+
+	it.each([
+		[undefined, false],
+		["Starter", false],
+		["Growth", true],
+		["Max", true],
+	])("plan %s: the no-card trial, and never a checkout", (planName, extra) => {
+		render(
+			<OwnerSubscribeDialog
+				open
+				onOpenChange={vi.fn()}
+				onComplete={vi.fn()}
+				{...(planName ? { planName } : {})}
+			/>,
+		);
+		const dialog = screen.getByRole("dialog");
+		expect(dialog).toHaveTextContent(
+			"Free for 14 days, no credit card. Includes 1 property and up to 5 units. Pick a plan only if you stay.",
+		);
+		expect(dialog).not.toHaveTextContent(/checkout/i);
+		expect(
+			dialog.textContent?.includes("extra features start when you pick"),
+		).toBe(extra);
 	});
 });

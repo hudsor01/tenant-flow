@@ -1,8 +1,7 @@
 "use client";
 
-import { Lock, Mail } from "lucide-react";
+import { Mail } from "lucide-react";
 import { withForm } from "#lib/forms/form-hook";
-import { PASSWORD_HINT } from "#lib/validation/auth";
 import { subscribeFormOptions } from "./owner-subscribe-form-options";
 
 /**
@@ -30,13 +29,9 @@ export const SubscribeFormFields = withForm({
 				</form.AppField>
 				<form.AppField name="password">
 					{(field) => (
-						<field.IconInputField
+						<field.NewPasswordField
 							label="Password"
-							icon={Lock}
-							type="password"
 							placeholder="Create a password"
-							description={PASSWORD_HINT}
-							autoComplete="new-password"
 							disabled={isSubmitting}
 						/>
 					)}

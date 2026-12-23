@@ -22,6 +22,20 @@ export const PASSWORD_COMPLEXITY_RE =
 	/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9])/;
 /** The same rule in words, shown under a new-password field before a mistake. */
 export const PASSWORD_HINT = `At least ${VALIDATION_LIMITS.PASSWORD_MIN_LENGTH} characters, with upper and lower case, a number and a symbol.`;
+/** The same rule in parts, each ticked off as a new password is typed. */
+export const PASSWORD_RULES: readonly {
+	label: string;
+	test: (value: string) => boolean;
+}[] = [
+	{
+		label: `${VALIDATION_LIMITS.PASSWORD_MIN_LENGTH} characters`,
+		test: (value) => value.length >= VALIDATION_LIMITS.PASSWORD_MIN_LENGTH,
+	},
+	{ label: "Lowercase", test: (value) => /[a-z]/.test(value) },
+	{ label: "Uppercase", test: (value) => /[A-Z]/.test(value) },
+	{ label: "Number", test: (value) => /\d/.test(value) },
+	{ label: "Symbol", test: (value) => /[^A-Za-z0-9]/.test(value) },
+];
 export const PASSWORD_COMPLEXITY_MESSAGE =
 	"Password must contain uppercase, lowercase, a number, and a special character";
 

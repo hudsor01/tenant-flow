@@ -7,7 +7,7 @@
  *
  * @vitest-environment jsdom
  */
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -52,8 +52,21 @@ function trustRow(): HTMLElement {
 	return row;
 }
 
+const CTA = /Start free|Choose a plan/;
+
+/** The bottom CTA, the last of the page's two under these mocks. */
 function bottomCta(): HTMLElement {
-	return screen.getByRole("link", { name: /Start free|Choose a plan/ });
+	const link = screen.getAllByRole("link", { name: CTA }).at(-1);
+	if (!link) throw new Error("no bottom CTA");
+	return link;
+}
+
+/** The CTA under the page's H1, as whichever element it is. */
+function heroCta(): HTMLElement {
+	const heading = screen.getByRole("heading", { level: 1 });
+	const hero = heading.parentElement;
+	if (!hero) throw new Error("no hero");
+	return within(hero).getByText(CTA);
 }
 
 afterEach(() => {
@@ -67,6 +80,8 @@ describe("/pricing copy around the plan cards", () => {
 		expect(trustRow().textContent).toBe(
 			"No credit card required14-day free trialCancel anytime",
 		);
+		expect(heroCta().tagName).toBe("BUTTON");
+		expect(heroCta()).toHaveTextContent("Start free");
 		expect(bottomCta()).toHaveTextContent("Start free — no card");
 		expect(bottomCta()).toHaveAttribute("href", "#plans");
 	});
@@ -76,6 +91,8 @@ describe("/pricing copy around the plan cards", () => {
 		render(await PricingPage());
 		expect(trustRow().textContent).toBe("Checkout takes a cardCancel anytime");
 		expect(trustRow().textContent).not.toMatch(NO_CARD_OR_TRIAL);
+		expect(heroCta()).toHaveAttribute("href", "#plans");
+		expect(heroCta().textContent).not.toMatch(NO_CARD_OR_TRIAL);
 		expect(bottomCta()).toHaveTextContent("Choose a plan");
 		expect(bottomCta().textContent).not.toMatch(NO_CARD_OR_TRIAL);
 		expect(bottomCta()).toHaveAttribute("href", "#plans");
