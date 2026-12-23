@@ -42,7 +42,7 @@ None of the renumbered phases had a directory, plan, summary or PR, so nothing s
 - [x] **Phase 66.3.1: Owner-local dates and unit whitespace** *(INSERTED)* - Owner date math uses the owner's local day instead of UTC; unit numbers and property names normalized on write (completed 2026-12-03, #1154)
 - [x] **Phase 66.4: Record any expense** *(INSERTED)* - Property-level expenses with categories, recurring entries and receipts
 - [x] **Phase 66.5: Rent roll and late-rent alerts** *(INSERTED)* (completed 2026-12-20; #1171, #1172)
-- [ ] **Phase 66.5.1: Campaign follow-ups** *(INSERTED, NEXT)* - The small fixes left over from the pre-campaign fix list and the late-December checks
+- [x] **Phase 66.5.1: Campaign follow-ups** *(INSERTED)* - The small fixes left over from the pre-campaign fix list and the late-December checks (completed 2026-12-22; #1204 to #1213)
 - [ ] **Phase 66.6: Security deposit tracking** *(INSERTED)*
 - [ ] **Phase 66.7: Bank statement CSV import** *(INSERTED)*
 - [ ] **Phase 66.8: Campaign analytics** *(INSERTED)* - Leads view, sign-up funnel, ad spend against results, paid conversions to Meta
@@ -502,8 +502,7 @@ Plans:
   6. The PDF preview's close button is clear of the viewer's own toolbar
   7. Dates shown from timestamps use the owner's local day
   8. Two dashboard glitches from 66.2's deferred items are re-checked, and fixed if they still happen: the command palette losing a navigation, and the "Getting Started" dialog flashing
-**Plans**: TBD
-**Note**: LEFT-01 needs an owner-approved production migration, and LEFT-05 may. LEFT-01, then LEFT-02, go first.
+**Plans**: none; each requirement shipped as its own PR (#1204 to #1207, #1209 to #1213)
 **UI hint**: yes
 
 ### Phase 66.6: Security deposit tracking (INSERTED)
@@ -679,7 +678,7 @@ Phases execute in this order: 52 → 53 → 54 → 55 → 56 → 65 → 66 → 6
 | 66.3.1 | 13/13 | Complete | 2026-12-03 |
 | 66.4 | 22/22 | Complete | 2026-12-12 |
 | 66.5 | 26/26 | Complete | 2026-12-20 |
-| 66.5.1 | 0/TBD | Not started | - |
+| 66.5.1 | no plans | Complete | 2026-12-22 |
 | 66.6 | 0/TBD | Not started | - |
 | 66.7 | 0/TBD | Not started | - |
 | 66.8 | 0/TBD | Not started | - |
