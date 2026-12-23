@@ -360,18 +360,25 @@ describe("Privacy Policy", () => {
 			"the email address you sign up with, until you close the tab, so the next page can send your confirmation email again",
 		);
 		// The tags come from the 90-day campaign record, not from this visit's
-		// URL: a direct return visit still sends the last tagged link's three.
+		// URL: a direct return visit still sends the last tagged link's five.
 		const tracker = flat(readFileSync("src/lib/analytics/track.ts", "utf8"));
 		expect(tracker).toContain("const last = readAttribution()?.last;");
 		expect(tracker).toContain(
-			'const EVENT_UTM_KEYS = ["utm_source", "utm_medium", "utm_campaign"] as const;',
+			'const EVENT_UTM_KEYS = [ "utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content", ] as const;',
 		);
 		expect(tracker).toContain("props: { ...event.props, ...campaignTags() },");
 		expect(PRIVACY).toContain(
-			"three campaign tags (utm_source, utm_medium and utm_campaign) of the most recent tagged link that brought you in the last 90 days (see Campaign Record below)",
+			"the five campaign tags (utm_source, utm_medium, utm_campaign, utm_term and utm_content) of the most recent tagged link that brought you in the last 90 days (see Campaign Record below)",
 		);
 		expect(PRIVACY).toContain(
-			"While the record is kept, the recorded actions described above carry three tags of the most recent link (utm_source, utm_medium and utm_campaign), on later visits too, even ones that did not come from a tagged link.",
+			"While the record is kept, the recorded actions described above carry the five tags of the most recent link, but not its click ID, on later visits too, even ones that did not come from a tagged link.",
+		);
+		// The visit itself is recorded, and only one that a tagged link brought.
+		expect(
+			flat(readFileSync("src/components/analytics/utm-capture.tsx", "utf8")),
+		).toContain('if (recorded) track({ name: "campaign_visit", props: {} });');
+		expect(PRIVACY).toContain(
+			"each visit that arrives by a link with campaign tags or Meta&apos;s click ID",
 		);
 		// The record is not kept in the browser alone, nor used for sign-ups alone.
 		expect(PRIVACY).not.toContain("The record stays in your browser unless");

@@ -4,11 +4,16 @@
  * `UtmCapture` hands each page load to the attribution record
  * (`#lib/analytics/attribution`, pre-campaign fix list P0-4): the link's
  * query, the page's path and host, and the referrer. The record's rules are
- * tested in `src/lib/analytics/__tests__/attribution.test.ts`.
+ * tested in `src/lib/analytics/__tests__/attribution.test.ts`. A page load
+ * that made a record is also counted, once, as a `campaign_visit`.
  */
 
 import { render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const { track } = vi.hoisted(() => ({ track: vi.fn() }));
+vi.mock("#lib/analytics/track", () => ({ track }));
+
 import { UtmCapture } from "#components/analytics/utm-capture";
 import { readAttribution } from "#lib/analytics/attribution";
 
@@ -26,6 +31,7 @@ describe("UtmCapture", () => {
 		window.localStorage.clear();
 		window.sessionStorage.clear();
 		arriveFrom("");
+		track.mockReset();
 	});
 
 	afterEach(() => {
@@ -52,6 +58,10 @@ describe("UtmCapture", () => {
 			at: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/),
 		});
 		expect(record?.first).toEqual(record?.last);
+		expect(track).toHaveBeenCalledExactlyOnceWith({
+			name: "campaign_visit",
+			props: {},
+		});
 	});
 
 	it("keeps the first touch and replaces the last when a later page load carries other tags", () => {
@@ -70,18 +80,34 @@ describe("UtmCapture", () => {
 		});
 	});
 
-	it("saves nothing for a visit without tags", () => {
+	it("counts one visit per page load, however often it renders", () => {
+		window.history.replaceState(null, "", "/pricing?utm_source=facebook");
+		const { rerender } = render(<UtmCapture />);
+		rerender(<UtmCapture />);
+		expect(track).toHaveBeenCalledTimes(1);
+	});
+
+	it("saves and counts nothing for a visit without tags, even with a record kept", () => {
 		window.history.replaceState(null, "", "/pricing");
 		render(<UtmCapture />);
 		expect(window.localStorage.getItem(ATTRIBUTION_STORAGE_KEY)).toBeNull();
+		expect(track).not.toHaveBeenCalled();
+		window.history.replaceState(null, "", "/pricing?utm_source=facebook");
+		render(<UtmCapture />);
+		track.mockReset();
+		window.history.replaceState(null, "", "/pricing");
+		render(<UtmCapture />);
+		expect(readAttribution()).not.toBeNull();
+		expect(track).not.toHaveBeenCalled();
 	});
 
 	it.each(["/sign/tok_abc123", "/apply/tok_abc123"])(
-		"saves nothing on the token page %s",
+		"saves and counts nothing on the token page %s",
 		(path) => {
 			window.history.replaceState(null, "", `${path}?utm_source=facebook`);
 			render(<UtmCapture />);
 			expect(window.localStorage.getItem(ATTRIBUTION_STORAGE_KEY)).toBeNull();
+			expect(track).not.toHaveBeenCalled();
 		},
 	);
 
@@ -100,5 +126,6 @@ describe("UtmCapture", () => {
 		});
 		window.history.replaceState(null, "", "/?utm_source=facebook");
 		expect(() => render(<UtmCapture />)).not.toThrow();
+		expect(track).not.toHaveBeenCalled();
 	});
 });

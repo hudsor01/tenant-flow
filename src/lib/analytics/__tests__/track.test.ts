@@ -98,15 +98,16 @@ describe("track", () => {
 
 	it("attaches the last touch's campaign tags to the event's props", async () => {
 		// Kept by UtmCapture in the 90-day attribution record (P0-4). An event
-		// carries the three tags it always has, of the last touch: the link
+		// carries all five tags of the last touch, and not its click id: the link
 		// that brought this visit, not the one that first found the visitor.
 		saveAttribution({
 			first: touch({ utm_source: "facebook", utm_campaign: "launch" }),
 			last: touch({
 				utm_source: "lifecycle",
 				utm_campaign: "trial_ending",
-				utm_term: "not sent",
-				utm_content: "not sent",
+				utm_medium: "email",
+				utm_term: "day 10",
+				utm_content: "button",
 				fbclid: "not-sent",
 			}),
 		});
@@ -114,7 +115,10 @@ describe("track", () => {
 		expect((await sent()).body.props).toEqual({
 			plan: "Growth",
 			utm_source: "lifecycle",
+			utm_medium: "email",
 			utm_campaign: "trial_ending",
+			utm_term: "day 10",
+			utm_content: "button",
 		});
 	});
 

@@ -6,10 +6,9 @@
  * costs a count, never a click. What it sends: the event and its props, the
  * page path, the referrer's host, and a random id for this visit kept in
  * sessionStorage (gone when the tab closes), plus the campaign tags of the
- * last tagged link that brought this browser here (`utm_source`,
- * `utm_medium`, `utm_campaign`, from the attribution record `UtmCapture`
- * keeps for 90 days), so a signup can be traced to the post or email that
- * brought it (T3). No cookie. A signed-in owner's session token rides along
+ * last tagged link that brought this browser here (the five `utm_*` tags,
+ * from the attribution record `UtmCapture` keeps for 90 days), so a visit or
+ * a signup can be traced to the ad, post or email that brought it (T3). No cookie. A signed-in owner's session token rides along
  * so the server can link the event to them.
  */
 
@@ -38,10 +37,21 @@ export type TrackEvent =
 	  }
 	| { name: "contact_failed"; props: { subject: string } }
 	| { name: "newsletter_subscribed"; props: { location: string } }
-	| { name: "application_link_created"; props: Record<string, never> };
+	| { name: "application_link_created"; props: Record<string, never> }
+	| { name: "campaign_visit"; props: Record<string, never> };
 
-/** The campaign tags an event carries, of the five a touch keeps. */
-const EVENT_UTM_KEYS = ["utm_source", "utm_medium", "utm_campaign"] as const;
+/**
+ * The campaign tags an event carries: all five a touch keeps, and never its
+ * click id. With an event's own props they must stay within the server's
+ * eight (`track-event-payload.ts`).
+ */
+const EVENT_UTM_KEYS = [
+	"utm_source",
+	"utm_medium",
+	"utm_campaign",
+	"utm_term",
+	"utm_content",
+] as const;
 
 /** The server rejects a prop value longer than this. */
 const MAX_PROP_LENGTH = 120;

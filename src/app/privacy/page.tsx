@@ -19,7 +19,7 @@ export default function PrivacyPage() {
 			<div className="mx-auto min-h-screen max-w-4xl px-6 lg:px-8 section-spacing">
 				<h1 className="mb-8 typography-h1">Privacy Policy</h1>
 				<p className="mb-6 text-muted-foreground">
-					Last Updated: December 22, 2026
+					Last Updated: December 23, 2026
 				</p>
 
 				<div className="prose prose-gray dark:prose-invert max-w-none">
@@ -512,30 +512,32 @@ export default function PrivacyPage() {
 						</ul>
 						<p>
 							Our analytics, Vercel Web Analytics and Speed Insights, do not use
-							cookies. We also record a few actions in our own database: the
-							steps toward signing up (clicking &quot;Start free&quot;, opening
-							and completing sign-up, starting and completing checkout), which
-							questions, comparisons and guides you open or print, clicks on our
-							contact links, and whether a contact or newsletter form was sent,
-							with the subject and how you heard about us. Each record holds the
-							page, the site you came from, three campaign tags (utm_source,
-							utm_medium and utm_campaign) of the most recent tagged link that
-							brought you in the last 90 days (see Campaign Record below), and a
-							random ID for your visit that your browser keeps in session
-							storage until you close the tab; when you are signed in, it is
-							linked to your account. These records hold no IP address or cookie
-							(your IP address is used only briefly, to limit abuse) and are
-							deleted after 180 days. We also keep some data in your
-							browser&apos;s own storage: your display preferences, unsent form
-							drafts, which prompts you have dismissed, a copy of your recently
-							viewed data so pages load faster, the email address you sign up
-							with, until you close the tab, so the next page can send your
-							confirmation email again, your choice under Your Privacy Choices,
-							and, once you create an account, that account&apos;s ID, so its
-							sign-up is reported to Meta, and its campaign record saved, only
-							once. It stays on your device, except that an account created from
-							our pricing page records whether this browser allowed the sharing
-							with Meta at that moment, an account created with Google has its
+							cookies. We also record a few actions in our own database: each
+							visit that arrives by a link with campaign tags or Meta&apos;s
+							click ID, the steps toward signing up (clicking &quot;Start
+							free&quot;, opening and completing sign-up, starting and
+							completing checkout), which questions, comparisons and guides you
+							open or print, clicks on our contact links, and whether a contact
+							or newsletter form was sent, with the subject and how you heard
+							about us. Each record holds the page, the site you came from, the
+							five campaign tags (utm_source, utm_medium, utm_campaign, utm_term
+							and utm_content) of the most recent tagged link that brought you
+							in the last 90 days (see Campaign Record below), and a random ID
+							for your visit that your browser keeps in session storage until
+							you close the tab; when you are signed in, it is linked to your
+							account. These records hold no IP address or cookie (your IP
+							address is used only briefly, to limit abuse) and are deleted
+							after 180 days. We also keep some data in your browser&apos;s own
+							storage: your display preferences, unsent form drafts, which
+							prompts you have dismissed, a copy of your recently viewed data so
+							pages load faster, the email address you sign up with, until you
+							close the tab, so the next page can send your confirmation email
+							again, your choice under Your Privacy Choices, and, once you
+							create an account, that account&apos;s ID, so its sign-up is
+							reported to Meta, and its campaign record saved, only once. It
+							stays on your device, except that an account created from our
+							pricing page records whether this browser allowed the sharing with
+							Meta at that moment, an account created with Google has its
 							sign-up reported only when this browser tells our server that it
 							allows that sharing (Section 4.2), and the campaign record
 							described next.
@@ -550,21 +552,21 @@ export default function PrivacyPage() {
 							that linked to you, and the date and time. It keeps the first such
 							link and the most recent one, and records nothing on lease signing
 							and rental application links. While the record is kept, the
-							recorded actions described above carry three tags of the most
-							recent link (utm_source, utm_medium and utm_campaign), on later
-							visits too, even ones that did not come from a tagged link. The
-							rest of the record stays in your browser unless you create an
-							account: the full record is then saved with your new account, by
-							the sign-up itself on our pricing page, or, when you create the
-							account by signing in with Google, the first time you open the app
-							during the first hour after you create it. We use it to see which
-							campaigns bring visits, recorded actions and sign-ups. Your
-							Privacy Choices and Global Privacy Control turn off the sharing
-							with Meta, and do not change this record. Account deletion deletes
-							the record saved with your account (Section 6); the copy your
-							sign-in account received at a sign-up from our pricing page stays
-							with the sign-in account, which is kept. Clearing this site&apos;s
-							data in your browser removes the browser&apos;s copy.
+							recorded actions described above carry the five tags of the most
+							recent link, but not its click ID, on later visits too, even ones
+							that did not come from a tagged link. The rest of the record stays
+							in your browser unless you create an account: the full record is
+							then saved with your new account, by the sign-up itself on our
+							pricing page, or, when you create the account by signing in with
+							Google, the first time you open the app during the first hour
+							after you create it. We use it to see which campaigns bring
+							visits, recorded actions and sign-ups. Your Privacy Choices and
+							Global Privacy Control turn off the sharing with Meta, and do not
+							change this record. Account deletion deletes the record saved with
+							your account (Section 6); the copy your sign-in account received
+							at a sign-up from our pricing page stays with the sign-in account,
+							which is kept. Clearing this site&apos;s data in your browser
+							removes the browser&apos;s copy.
 						</p>
 						<p>
 							<strong>Your Privacy Choices:</strong> To opt out of the sharing
