@@ -18,6 +18,7 @@ import {
 	isConflictError,
 } from "#lib/utils/optimistic-locking";
 import { isValidUUID } from "#lib/validation/common";
+import { optionalNumber } from "#lib/validation/units";
 import type { Unit } from "#types/core";
 import { UnitFormFields } from "./unit-form-fields";
 import { unitFormOptions } from "./unit-form-options";
@@ -122,8 +123,8 @@ export function UnitForm({
 		defaultValues: {
 			property_id: unit?.property_id ?? openedFromProperty ?? "",
 			unit_number: unit?.unit_number ?? "",
-			bedrooms: unit?.bedrooms?.toString() ?? "1",
-			bathrooms: unit?.bathrooms?.toString() ?? "1",
+			bedrooms: unit ? (unit.bedrooms?.toString() ?? "") : "1",
+			bathrooms: unit ? (unit.bathrooms?.toString() ?? "") : "1",
 			square_feet: unit?.square_feet?.toString() ?? "",
 			rent_amount: unit?.rent_amount?.toString() ?? "",
 			status: (unit?.status ?? "available") as
@@ -137,12 +138,10 @@ export function UnitForm({
 				// The field validators (unitFormFieldSchemas, in UnitFormFields) have
 				// already passed, so every number below parses (L-13: rules render
 				// inline under their fields, not as toasts).
-				const bedrooms = Number.parseInt(value.bedrooms, 10);
-				const bathrooms = Number.parseFloat(value.bathrooms);
+				const bedrooms = optionalNumber(value.bedrooms);
+				const bathrooms = optionalNumber(value.bathrooms);
 				const rent_amount = Number.parseInt(value.rent_amount, 10);
-				const square_feet = value.square_feet.trim()
-					? Number.parseInt(value.square_feet, 10)
-					: null;
+				const square_feet = optionalNumber(value.square_feet);
 
 				const unitData = {
 					property_id: value.property_id,
@@ -210,8 +209,8 @@ export function UnitForm({
 			form.reset({
 				property_id: unit.property_id ?? "",
 				unit_number: unit.unit_number ?? "",
-				bedrooms: unit.bedrooms?.toString() ?? "1",
-				bathrooms: unit.bathrooms?.toString() ?? "1",
+				bedrooms: unit.bedrooms?.toString() ?? "",
+				bathrooms: unit.bathrooms?.toString() ?? "",
 				square_feet: unit.square_feet?.toString() ?? "",
 				rent_amount: unit.rent_amount?.toString() ?? "",
 				status: (unit.status ?? "available") as

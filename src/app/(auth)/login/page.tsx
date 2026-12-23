@@ -331,7 +331,7 @@ function LoginPageContent() {
 								</div>
 								<div className="flex items-center gap-1.5 text-muted-foreground">
 									<Zap className="size-3" />
-									<span className="font-medium">RLS isolation</span>
+									<span className="font-medium">Private to your account</span>
 								</div>
 								<div className="flex items-center gap-1.5 text-muted-foreground">
 									<Smartphone className="size-3" />

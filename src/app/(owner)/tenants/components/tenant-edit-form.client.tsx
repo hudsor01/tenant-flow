@@ -61,7 +61,7 @@ function TenantEditFormContent({ id, onSuccess }: TenantEditFormProps) {
 					last_name: lastName,
 					// The display name, kept in step as the add-tenant form writes it.
 					name: `${firstName} ${lastName}`,
-					email: value.email.trim(),
+					email: value.email.trim() || null,
 					// null clears the column; "" would be stored as a phone number.
 					phone: value.phone ? value.phone : null,
 					emergency_contact_name: value.emergency_contact_name,
@@ -120,7 +120,7 @@ function TenantEditFormContent({ id, onSuccess }: TenantEditFormProps) {
 			<form.AppField name="email">
 				{(field) => (
 					<field.IconInputField
-						label="Email Address *"
+						label="Email Address (Optional)"
 						icon={Mail}
 						type="email"
 						autoComplete="off"

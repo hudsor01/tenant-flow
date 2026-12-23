@@ -101,9 +101,11 @@ export function LeaseDetailsTab({ lease, tenant, unit }: LeaseDetailsTabProps) {
 								<p className="mb-0 font-medium">
 									{tenantFullName || "Unknown"}
 								</p>
-								<p className="mb-0 text-sm text-muted-foreground">
-									{tenant.email}
-								</p>
+								{tenant.email ? (
+									<p className="mb-0 text-sm text-muted-foreground">
+										{tenant.email}
+									</p>
+								) : null}
 							</div>
 						</div>
 					) : (

@@ -13,10 +13,14 @@ import { useSubscriptionStatus } from "#hooks/api/use-billing";
 import { useProfile } from "#hooks/api/use-profile";
 import { cn } from "#lib/utils";
 
+/** From this many days before a trial ends, its banner asks for the upgrade. */
+const TRIAL_ENDS_SOON_DAYS = 3;
+
 /**
  * SubscriptionStatusBanner — shows warning/lock banner for subscription issues.
  *
- * - trialing: primary banner with days-remaining counter + upgrade CTA; a
+ * - trialing: primary banner with days-remaining counter, and the upgrade ask
+ *   in the last three days; a
  *   trial of a chosen plan (Stripe's) says what happens at its end instead
  * - active: renders nothing (null)
  * - past_due: warning banner with link to /settings?tab=billing (portal launcher)
@@ -103,19 +107,24 @@ export function SubscriptionStatusBanner() {
 				</StatusBanner>
 			);
 		}
+		// The ask waits for the last days: an owner in their first session has
+		// nothing in the account yet to keep access to.
+		const endsSoon = daysLeft !== null && daysLeft <= TRIAL_ENDS_SOON_DAYS;
 		const message =
 			daysLeft === null
-				? "You're on a free trial — upgrade to keep access."
+				? "You're on a free trial."
 				: daysLeft <= 0
 					? "Your trial ended. Upgrade to keep access."
-					: `${daysLeft} ${dayWord} left in your trial — upgrade to keep access.`;
+					: endsSoon
+						? `${daysLeft} ${dayWord} left in your free trial. Upgrade to keep access.`
+						: `${daysLeft} ${dayWord} left in your free trial.`;
 
 		return (
 			<StatusBanner
 				tone="primary"
 				icon={Clock}
 				href="/billing/plans?source=trial_banner"
-				action="Upgrade"
+				action={endsSoon ? "Upgrade" : "View plans"}
 			>
 				{message}
 			</StatusBanner>

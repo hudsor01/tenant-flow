@@ -38,9 +38,7 @@ describe("unitFormFieldSchemas", () => {
 
 	it("accepts a studio (0 bedrooms) and rejects fractional or negative", () => {
 		expect(messages(unitFormFieldSchemas.bedrooms, "0")).toEqual([]);
-		expect(messages(unitFormFieldSchemas.bedrooms, "")).toEqual([
-			"Bedrooms is required",
-		]);
+		expect(messages(unitFormFieldSchemas.bedrooms, "")).toEqual([]);
 		expect(messages(unitFormFieldSchemas.bedrooms, "1.5")).toEqual([
 			"Bedrooms must be a whole number",
 		]);
@@ -52,6 +50,7 @@ describe("unitFormFieldSchemas", () => {
 	it("accepts half bathrooms and 0, rejects negative", () => {
 		expect(messages(unitFormFieldSchemas.bathrooms, "1.5")).toEqual([]);
 		expect(messages(unitFormFieldSchemas.bathrooms, "0")).toEqual([]);
+		expect(messages(unitFormFieldSchemas.bathrooms, "")).toEqual([]);
 		expect(messages(unitFormFieldSchemas.bathrooms, "-1")).toEqual([
 			"Bathrooms can't be negative",
 		]);

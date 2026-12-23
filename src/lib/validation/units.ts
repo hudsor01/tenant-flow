@@ -13,6 +13,7 @@
 import { z } from "zod";
 import { VALIDATION_LIMITS } from "#lib/constants/billing";
 import {
+	blankOr,
 	nonEmptyStringSchema,
 	nonNegativeNumberSchema,
 	nonNegativeWholeDollarSchema,
@@ -48,6 +49,8 @@ export const unitInputSchema = z.object({
 			VALIDATION_LIMITS.UNIT_MAX_BEDROOMS,
 			`Maximum ${VALIDATION_LIMITS.UNIT_MAX_BEDROOMS} bedrooms allowed`,
 		)
+		// Null is "not said", which the forms send for a blank field.
+		.nullable()
 		.default(1),
 
 	bathrooms: positiveNumberSchema
@@ -55,6 +58,7 @@ export const unitInputSchema = z.object({
 			VALIDATION_LIMITS.UNIT_MAX_BATHROOMS,
 			`Maximum ${VALIDATION_LIMITS.UNIT_MAX_BATHROOMS} bathrooms allowed`,
 		)
+		.nullable()
 		.default(1),
 
 	square_feet: positiveNumberSchema
@@ -139,13 +143,24 @@ function requiredNumberString(requiredMessage: string, schema: z.ZodNumber) {
 		.pipe(schema);
 }
 
+/** `requiredNumberString`, or left blank. */
+function optionalNumberString(schema: z.ZodNumber) {
+	return blankOr(requiredNumberString("Enter a number", schema));
+}
+
+/** A checked optional number field's value: null when it was left blank. */
+export function optionalNumber(value: string): number | null {
+	return value.trim() === "" ? null : Number(value);
+}
+
 /**
  * Per-field validators for the string-backed unit forms (the property page's
  * add/edit unit panels and UnitForm), attached as each field's
  * `validators.onChange` so a rule renders inline under its field (L-13, A-04)
  * instead of as a toast. The rules mirror the columns: rent is whole dollars
  * above $0 (`units.rent_amount` is integer), bedrooms a whole number from 0 (a
- * studio), bathrooms from 0 in any step, square feet optional.
+ * studio), bathrooms from 0 in any step. Bedrooms, bathrooms and square feet
+ * may be left blank.
  */
 export const unitFormFieldSchemas = {
 	// A pick from the loaded property list, so presence is the whole rule.
@@ -158,8 +173,7 @@ export const unitFormFieldSchemas = {
 			VALIDATION_LIMITS.UNIT_NUMBER_MAX_LENGTH,
 			`Unit number cannot exceed ${VALIDATION_LIMITS.UNIT_NUMBER_MAX_LENGTH} characters`,
 		),
-	bedrooms: requiredNumberString(
-		"Bedrooms is required",
+	bedrooms: optionalNumberString(
 		z
 			.number()
 			.int("Bedrooms must be a whole number")
@@ -169,8 +183,7 @@ export const unitFormFieldSchemas = {
 				`Maximum ${VALIDATION_LIMITS.UNIT_MAX_BEDROOMS} bedrooms allowed`,
 			),
 	),
-	bathrooms: requiredNumberString(
-		"Bathrooms is required",
+	bathrooms: optionalNumberString(
 		z
 			.number()
 			.min(0, "Bathrooms can't be negative")
@@ -179,20 +192,16 @@ export const unitFormFieldSchemas = {
 				`Maximum ${VALIDATION_LIMITS.UNIT_MAX_BATHROOMS} bathrooms allowed`,
 			),
 	),
-	square_feet: z.union([
-		z.literal(""),
-		requiredNumberString(
-			"Square feet is required",
-			z
-				.number()
-				.int("Square feet must be a whole number")
-				.min(0, "Square feet can't be negative")
-				.max(
-					VALIDATION_LIMITS.UNIT_MAX_SQUARE_FEET,
-					"Square feet seems unrealistic",
-				),
-		),
-	]),
+	square_feet: optionalNumberString(
+		z
+			.number()
+			.int("Square feet must be a whole number")
+			.min(0, "Square feet can't be negative")
+			.max(
+				VALIDATION_LIMITS.UNIT_MAX_SQUARE_FEET,
+				"Square feet seems unrealistic",
+			),
+	),
 	rent_amount: requiredNumberString(
 		"Monthly rent is required",
 		z

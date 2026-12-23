@@ -68,7 +68,8 @@ const tenantLabel = (t: {
 	first_name: string | null;
 	last_name: string | null;
 	email: string | null;
-}) => `${t.first_name ?? ""} ${t.last_name ?? ""} (${t.email ?? ""})`.trim();
+}) =>
+	`${t.first_name ?? ""} ${t.last_name ?? ""}${t.email ? ` (${t.email})` : ""}`.trim();
 
 export function SelectionStep({
 	data,

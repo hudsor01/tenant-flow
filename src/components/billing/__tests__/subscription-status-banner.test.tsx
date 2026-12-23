@@ -159,9 +159,39 @@ describe("SubscriptionStatusBanner", () => {
 
 		render(<SubscriptionStatusBanner />);
 
-		expect(screen.getByText(/5 days left in your trial/i)).toBeInTheDocument();
-		const link = screen.getByRole("link", { name: /upgrade/i });
+		expect(
+			screen.getByText("5 days left in your free trial."),
+		).toBeInTheDocument();
+		const link = screen.getByRole("link", { name: "View plans" });
 		expect(link).toHaveAttribute("href", "/billing/plans?source=trial_banner");
+	});
+
+	it("asks for the upgrade only in the last three days", () => {
+		const daysLeft = (days: number) =>
+			mockUseSubscriptionStatus.mockReturnValue({
+				data: {
+					subscriptionStatus: "trialing",
+					stripeCustomerId: null,
+					stripePriceId: null,
+					currentPeriodEnd: null,
+					cancelAtPeriodEnd: false,
+					trialEndsAt: new Date(
+						Date.now() + (days - 0.5) * 24 * 60 * 60 * 1000,
+					).toISOString(),
+				},
+				isLoading: false,
+			});
+		daysLeft(4);
+		const { unmount } = render(<SubscriptionStatusBanner />);
+		expect(screen.queryByText(/upgrade/i)).not.toBeInTheDocument();
+		unmount();
+		daysLeft(3);
+		render(<SubscriptionStatusBanner />);
+		expect(
+			screen.getByText(
+				"3 days left in your free trial. Upgrade to keep access.",
+			),
+		).toBeInTheDocument();
 	});
 
 	it('uses singular "day" when one day remains', () => {
@@ -182,7 +212,12 @@ describe("SubscriptionStatusBanner", () => {
 
 		render(<SubscriptionStatusBanner />);
 
-		expect(screen.getByText(/1 day left in your trial/i)).toBeInTheDocument();
+		expect(
+			screen.getByText(
+				"1 day left in your free trial. Upgrade to keep access.",
+			),
+		).toBeInTheDocument();
+		expect(screen.getByRole("link", { name: "Upgrade" })).toBeInTheDocument();
 	});
 
 	it("shows ended message when trial is in the past", () => {
@@ -222,7 +257,7 @@ describe("SubscriptionStatusBanner", () => {
 		render(<SubscriptionStatusBanner />);
 
 		expect(screen.getByText(/on a free trial/i)).toBeInTheDocument();
-		const link = screen.getByRole("link", { name: /upgrade/i });
+		const link = screen.getByRole("link", { name: "View plans" });
 		expect(link).toHaveAttribute("href", "/billing/plans?source=trial_banner");
 	});
 
@@ -349,7 +384,7 @@ describe("SubscriptionStatusBanner", () => {
 					cancelAtPeriodEnd: false,
 					trialEndsAt: null,
 				},
-				/upgrade/i,
+				/view plans/i,
 			],
 			[
 				"trialing a chosen plan",
@@ -442,7 +477,7 @@ describe("SubscriptionStatusBanner", () => {
 					cancelAtPeriodEnd: false,
 					trialEndsAt: null,
 				},
-				/upgrade/i,
+				/view plans/i,
 			],
 			[
 				"trialing a chosen plan",

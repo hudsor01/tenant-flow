@@ -203,7 +203,6 @@ export function ConfirmEmailActions({
 			)}
 			<div className="flex flex-col sm:flex-row gap-3">
 				<Button
-					variant="outline"
 					size="lg"
 					className="flex-1"
 					onClick={onResend}
@@ -218,7 +217,7 @@ export function ConfirmEmailActions({
 						buttonText
 					)}
 				</Button>
-				<Button variant="default" size="lg" className="flex-1" asChild>
+				<Button variant="outline" size="lg" className="flex-1" asChild>
 					<Link href="/login">
 						Back to Sign In
 						<ArrowRight className="ml-2 size-4" />
@@ -250,7 +249,7 @@ export function ConfirmEmailFooter() {
 				</div>
 				<div className="flex items-center gap-2">
 					<CheckCircle2 className="size-4" />
-					<span>Postgres RLS isolation</span>
+					<span>Private to your account</span>
 				</div>
 			</div>
 		</>
