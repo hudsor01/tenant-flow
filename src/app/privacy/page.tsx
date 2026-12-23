@@ -365,6 +365,11 @@ export default function PrivacyPage() {
 								does not remove them
 							</li>
 							<li>
+								<strong>Subscription Payments:</strong> The amount, sales tax
+								and date of each TenantFlow payment you make are kept with your
+								account, and account deletion does not remove them
+							</li>
+							<li>
 								<strong>Notifications:</strong> Moved out of the app 90 days
 								after you read them, or 180 days after they arrive if unread
 							</li>
@@ -560,13 +565,13 @@ export default function PrivacyPage() {
 							pricing page, or, when you create the account by signing in with
 							Google, the first time you open the app during the first hour
 							after you create it. We use it to see which campaigns bring
-							visits, recorded actions and sign-ups. Your Privacy Choices and
-							Global Privacy Control turn off the sharing with Meta, and do not
-							change this record. Account deletion deletes the record saved with
-							your account (Section 6); the copy your sign-in account received
-							at a sign-up from our pricing page stays with the sign-in account,
-							which is kept. Clearing this site&apos;s data in your browser
-							removes the browser&apos;s copy.
+							visits, recorded actions, sign-ups and paid subscriptions. Your
+							Privacy Choices and Global Privacy Control turn off the sharing
+							with Meta, and do not change this record. Account deletion deletes
+							the record saved with your account (Section 6); the copy your
+							sign-in account received at a sign-up from our pricing page stays
+							with the sign-in account, which is kept. Clearing this site&apos;s
+							data in your browser removes the browser&apos;s copy.
 						</p>
 						<p>
 							<strong>Your Privacy Choices:</strong> To opt out of the sharing

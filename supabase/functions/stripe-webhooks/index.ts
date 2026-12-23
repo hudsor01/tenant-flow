@@ -18,6 +18,7 @@ import { handleCheckoutSessionCompleted } from "./handlers/checkout-session-comp
 import { handleCustomerSubscriptionDeleted } from "./handlers/customer-subscription-deleted.ts";
 import { handleCustomerSubscriptionTrialWillEnd } from "./handlers/customer-subscription-trial-will-end.ts";
 import { handleCustomerSubscriptionUpdated } from "./handlers/customer-subscription-updated.ts";
+import { handleInvoicePaid } from "./handlers/invoice-paid.ts";
 import { handleInvoicePaymentFailed } from "./handlers/invoice-payment-failed.ts";
 
 // Edge Function wall-clock runtime is well under 5 minutes, so a
@@ -175,6 +176,9 @@ Deno.serve(async (req: Request) => {
 				break;
 			case "checkout.session.completed":
 				await handleCheckoutSessionCompleted(supabase, stripe, event);
+				break;
+			case "invoice.paid":
+				await handleInvoicePaid(supabase, stripe, event);
 				break;
 			case "invoice.payment_failed":
 				await handleInvoicePaymentFailed(supabase, stripe, event);

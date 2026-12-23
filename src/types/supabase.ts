@@ -2623,6 +2623,42 @@ export type Database = {
 				};
 				Relationships: [];
 			};
+			subscription_payments: {
+				Row: {
+					amount: number;
+					created_at: string;
+					paid_at: string;
+					stripe_invoice_id: string;
+					tax_amount: number;
+					user_id: string;
+				};
+				ComputedFields: never;
+				Insert: {
+					amount: number;
+					created_at?: string;
+					paid_at: string;
+					stripe_invoice_id: string;
+					tax_amount?: number;
+					user_id: string;
+				};
+				Update: {
+					amount?: number;
+					created_at?: string;
+					paid_at?: string;
+					stripe_invoice_id?: string;
+					tax_amount?: number;
+					user_id?: string;
+				};
+				Relationships: [
+					{
+						foreignKeyName: "subscription_payments_user_id_fkey";
+						columns: ["user_id"];
+						isOneToOne: false;
+						referencedRelation: "users";
+						referencedColumns: ["id"];
+					},
+				];
+			};
 			tenant_notices: {
 				Row: {
 					created_at: string;
