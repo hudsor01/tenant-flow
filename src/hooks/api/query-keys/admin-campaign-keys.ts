@@ -1,9 +1,10 @@
 /**
- * The admin's campaign results page (phase 66.8, CAMP-02): counts from
- * `get_admin_campaign_results`, which raises unless the caller is an admin.
+ * The admin's campaign results page (phase 66.8, CAMP-02, CAMP-03): counts
+ * from `get_admin_campaign_results` and the ad spend `import_ad_spend` saves.
+ * Both raise unless the caller is an admin.
  */
 
-import { queryOptions } from "@tanstack/react-query";
+import { mutationOptions, queryOptions } from "@tanstack/react-query";
 import { handlePostgrestError } from "#lib/postgrest-error-handler";
 import {
 	asRow,
@@ -14,6 +15,7 @@ import {
 } from "#lib/row-shape";
 import { jsonArray } from "#lib/rpc-shape";
 import { createClient } from "#lib/supabase/client";
+import { mutationKeys } from "../mutation-keys";
 
 interface SignupCounts {
 	signups: number;
@@ -32,6 +34,8 @@ export interface CampaignResultRow extends SignupCounts {
 	/** Null on an ad set's total. */
 	ad: string | null;
 	visits: number;
+	/** What it cost, in dollars, for the days imported. */
+	spend: number;
 }
 
 export interface SignupWeek extends SignupCounts {
@@ -41,10 +45,22 @@ export interface SignupWeek extends SignupCounts {
 	trialOver: number;
 }
 
+/** What one ad cost on one day, in dollars. */
+export interface AdSpendRow {
+	/** `YYYY-MM-DD`. */
+	day: string;
+	campaign: string;
+	adSet: string;
+	ad: string;
+	amount: number;
+}
+
 interface CampaignResults {
 	rows: CampaignResultRow[];
 	/** All rows there are; `rows` stops at 500. */
 	rowCount: number;
+	/** The last day with imported spend, `YYYY-MM-DD`; null before the first. */
+	spendThrough: string | null;
 	/** Newest first, empty weeks included. */
 	weeks: SignupWeek[];
 }
@@ -73,9 +89,11 @@ function mapCampaignResults(raw: unknown): CampaignResults {
 				adSet: nullableString(MAPPER, row, "ad_set"),
 				ad: nullableString(MAPPER, row, "ad"),
 				visits: requireNumber(MAPPER, row, "visits"),
+				spend: requireNumber(MAPPER, row, "spend"),
 			};
 		}),
 		rowCount: requireNumber(MAPPER, body, "row_count"),
+		spendThrough: nullableString(MAPPER, body, "spend_through"),
 		weeks: jsonArray<unknown>(body.cohorts).map((entry) => {
 			const row = asRow(MAPPER, entry);
 			return {
@@ -87,7 +105,7 @@ function mapCampaignResults(raw: unknown): CampaignResults {
 	};
 }
 
-const adminCampaignKeys = {
+export const adminCampaignKeys = {
 	all: ["admin-campaigns"] as const,
 	results: (weeks: number) =>
 		[...adminCampaignKeys.all, "results", { weeks }] as const,
@@ -107,5 +125,31 @@ export const adminCampaignQueries = {
 				return mapCampaignResults(data);
 			},
 			staleTime: 30 * 1000,
+		}),
+};
+
+export const adminCampaignMutations = {
+	/** Replaces the saved spend of every day from `from` to `to`. */
+	importSpend: () =>
+		mutationOptions({
+			mutationKey: mutationKeys.adminCampaigns.importSpend,
+			mutationFn: async (file: {
+				from: string;
+				to: string;
+				rows: AdSpendRow[];
+			}) => {
+				const { error } = await createClient().rpc("import_ad_spend", {
+					p_from: file.from,
+					p_to: file.to,
+					p_rows: file.rows.map((row) => ({
+						day: row.day,
+						campaign: row.campaign,
+						ad_set: row.adSet,
+						ad: row.ad,
+						amount: row.amount,
+					})),
+				});
+				if (error) handlePostgrestError(error, "ad spend");
+			},
 		}),
 };

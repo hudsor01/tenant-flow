@@ -86,6 +86,11 @@ export const mutationKeys = {
 		send: ["mutations", "feedback", "send"] as const,
 	},
 
+	// Admin campaign results (phase 66.8): saves an ad spend export.
+	adminCampaigns: {
+		importSpend: ["mutations", "adminCampaigns", "importSpend"] as const,
+	},
+
 	// Document Categories (v2.6 Phase 66)
 	documentCategories: {
 		create: ["mutations", "documentCategories", "create"] as const,

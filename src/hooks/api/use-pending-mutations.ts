@@ -142,6 +142,7 @@ const SAVES_RECORDS: {
 	documents: { delete: true, upload: true },
 	tenantNotices: { send: false },
 	feedback: { send: false },
+	adminCampaigns: { importSpend: true },
 	documentCategories: {
 		create: true,
 		update: true,

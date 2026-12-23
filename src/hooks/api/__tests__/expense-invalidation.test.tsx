@@ -867,6 +867,10 @@ const EXPENSE_WRITE_PATHS: ReadonlyArray<readonly [string, string]> = [
 		"none: a new unit has no expenses",
 	],
 	[
+		"src/hooks/api/query-keys/admin-campaign-keys.ts rpc import_ad_spend",
+		"none: what TenantFlow's own ads cost, not an owner's expense",
+	],
+	[
 		"src/hooks/api/query-keys/application-keys.ts rpc record_application_conversion",
 		"none: rental applications",
 	],

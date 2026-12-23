@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { AdminLeads } from "#components/admin/admin-leads";
 
 export const metadata: Metadata = {
-	title: "Sign-ups | TenantFlow",
+	title: "Sign-ups",
 };
 
 // (admin) layout already auth-walls is_admin: do NOT re-wall here. The list

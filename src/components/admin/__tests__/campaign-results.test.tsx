@@ -1,6 +1,6 @@
 /**
  * @vitest-environment jsdom
- * The admin's campaign results (phase 66.8, CAMP-02) over the real query
+ * The admin's campaign results (phase 66.8, CAMP-02, CAMP-03) over the real query
  * factory and mapper: only the RPC is stubbed.
  */
 
@@ -33,6 +33,7 @@ const row = (
 	activated: 0,
 	paid: 0,
 	revenue: 0,
+	spend: 0,
 	...counts,
 });
 
@@ -49,6 +50,7 @@ const week = (start: string, counts: Record<string, unknown> = {}) => ({
 
 const BODY = {
 	row_count: 6,
+	spend_through: null,
 	rows: [
 		row(null, null, null, { visits: 1200, signups: 49 }),
 		row("launch", null, null, {
@@ -118,6 +120,43 @@ describe("the campaign results page", () => {
 		expect((await cells(/^Dec 21, 2026/)).slice(4, 6)).toEqual(["19", "7"]);
 	});
 
+	it("prices each result, and says so when there is none", async () => {
+		rpc.mockResolvedValue({
+			data: {
+				...BODY,
+				spend_through: "2026-12-23",
+				rows: [
+					row(null, null, null, { signups: 9, spend: 100 }),
+					row("launch", null, null, {
+						signups: 8,
+						activated: 3,
+						spend: 100,
+					}),
+					row("free", null, null, { signups: 5 }),
+				],
+			},
+			error: null,
+		});
+		render(<CampaignResults />);
+		const cost = within(await screen.findByRole("region", { name: "Cost" }));
+		expect(cost.getByText(/through Dec 23, 2026/)).toBeInTheDocument();
+		// One header row and one campaign: no total, and none that cost nothing.
+		const rows = cost.getAllByRole("row");
+		expect(rows).toHaveLength(2);
+		expect(
+			within(rows[1] as HTMLElement)
+				.getAllByRole("cell")
+				.map((cell) => cell.textContent),
+		).toEqual(["Campaign: launch", "$100.00", "$12.50", "$33.33", "None yet"]);
+	});
+
+	it("asks for spend until some is imported", async () => {
+		render(<CampaignResults />);
+		const cost = within(await screen.findByRole("region", { name: "Cost" }));
+		expect(cost.getByText(/Import ad spend to see/)).toBeInTheDocument();
+		expect(cost.queryByRole("table")).not.toBeInTheDocument();
+	});
+
 	it("says when rows were left out, and only then", async () => {
 		render(<CampaignResults />);
 		expect(
@@ -164,6 +203,7 @@ describe("the campaign results page", () => {
 			null,
 			{ rows: [], cohorts: [] },
 			{ ...BODY, rows: [row("a", null, null, { visits: null })] },
+			{ ...BODY, rows: [row("a", null, null, { spend: null })] },
 			{ ...BODY, cohorts: [week("2026-12-21", { trial_over: "1" })] },
 		]) {
 			rpc.mockResolvedValue({ data: bad, error: null });

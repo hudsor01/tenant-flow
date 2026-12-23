@@ -48,6 +48,34 @@ export type Database = {
 				};
 				Relationships: [];
 			};
+			ad_spend: {
+				Row: {
+					ad: string;
+					ad_set: string;
+					amount: number;
+					campaign: string;
+					created_at: string;
+					day: string;
+				};
+				ComputedFields: never;
+				Insert: {
+					ad: string;
+					ad_set: string;
+					amount: number;
+					campaign: string;
+					created_at?: string;
+					day: string;
+				};
+				Update: {
+					ad?: string;
+					ad_set?: string;
+					amount?: number;
+					campaign?: string;
+					created_at?: string;
+					day?: string;
+				};
+				Relationships: [];
+			};
 			analytics_events: {
 				Row: {
 					created_at: string;
@@ -4205,6 +4233,10 @@ export type Database = {
 			histogram: {
 				Args: { _bucket: number; _quryid: number };
 				Returns: Record<string, unknown>[];
+			};
+			import_ad_spend: {
+				Args: { p_from: string; p_rows: Json; p_to: string };
+				Returns: number;
 			};
 			invoke_send_lease_reminders: {
 				Args: Record<PropertyKey, never>;

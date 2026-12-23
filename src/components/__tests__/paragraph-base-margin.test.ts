@@ -60,10 +60,6 @@ const UI_DIR = join(ROOT, "src/components/ui");
 
 /** Hits in files this PR does not change: deferred, not fixed here, each with its blob at d9c7329f0. */
 const DEFERRED: Record<string, readonly [hits: number, blob: string]> = {
-	"src/app/(admin)/admin/analytics/page.tsx": [
-		1,
-		"1b436ec887f6dc09f2ac34555988092dfd922189",
-	],
 	"src/app/auth/confirm-email/loading.tsx": [
 		1,
 		"0b2dbc8d536722f4b448b00f7eae79a2e2d7d2a3",

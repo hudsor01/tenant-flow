@@ -217,8 +217,8 @@ Source: the pre-campaign fix list, the December checks and each phase's deferred
 - [x] **LEFT-07**: Dates shown from timestamps use the owner's local day
 - [x] **LEFT-08**: The palette-navigation and "Getting Started" flash glitches deferred in 66.2 are re-checked, and fixed if present
 - [ ] **CAMP-01**: An admin leads view shows each sign-up's campaign, activation, status and revenue (fix list CA-1)
-- [ ] **CAMP-02**: A funnel and weekly cohorts by campaign, ad set and ad (fix list CA-2)
-- [ ] **CAMP-03**: Imported ad spend gives cost per sign-up, activated lead and paying customer (fix list CA-3)
+- [x] **CAMP-02**: A funnel and weekly cohorts by campaign, ad set and ad (fix list CA-2)
+- [x] **CAMP-03**: Imported ad spend gives cost per sign-up, activated lead and paying customer (fix list CA-3)
 - [ ] **CAMP-04**: StartTrial and Subscribe reach Meta from the Stripe webhooks (fix list CA-4)
 - [ ] **HARD-01**: Security-definer functions run with an empty `search_path`
 - [ ] **HARD-02**: Owner guards compare with `IS DISTINCT FROM`
@@ -395,8 +395,8 @@ Populated by roadmap creation (2026-07-19). Every v10 requirement maps to exactl
 | LEFT-07 | Phase 66.5.1 | Complete |
 | LEFT-08 | Phase 66.5.1 | Complete |
 | CAMP-01 | Phase 66.8 | Pending |
-| CAMP-02 | Phase 66.8 | Pending |
-| CAMP-03 | Phase 66.8 | Pending |
+| CAMP-02 | Phase 66.8 | Complete |
+| CAMP-03 | Phase 66.8 | Complete |
 | CAMP-04 | Phase 66.8 | Pending |
 | HARD-01 | Phase 74 | Pending |
 | HARD-02 | Phase 74 | Pending |
