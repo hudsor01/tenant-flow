@@ -380,6 +380,13 @@ describe("Privacy Policy", () => {
 		expect(PRIVACY).toContain(
 			"each visit that arrives by a link with campaign tags or Meta&apos;s click ID",
 		);
+		// Payments are kept through account deletion, and read with campaigns.
+		expect(PRIVACY).toContain(
+			"The amount, sales tax and date of each TenantFlow payment you make are kept with your account, and account deletion does not remove them",
+		);
+		expect(PRIVACY).toContain(
+			"which campaigns bring visits, recorded actions, sign-ups and paid subscriptions.",
+		);
 		// The record is not kept in the browser alone, nor used for sign-ups alone.
 		expect(PRIVACY).not.toContain("The record stays in your browser unless");
 		expect(PRIVACY).not.toContain("We use it only to see which");
