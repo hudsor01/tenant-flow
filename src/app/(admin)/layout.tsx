@@ -56,6 +56,12 @@ export default async function AdminLayout({
 							Sign-ups
 						</Link>
 						<Link
+							href="/admin/campaigns"
+							className="text-sm text-muted-foreground hover:text-foreground"
+						>
+							Campaigns
+						</Link>
+						<Link
 							href="/admin/blog"
 							className="text-sm text-muted-foreground hover:text-foreground"
 						>
