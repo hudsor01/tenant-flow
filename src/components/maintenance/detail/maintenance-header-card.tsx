@@ -199,7 +199,6 @@ export function MaintenanceHeaderCard({
 											year: "numeric",
 											month: "long",
 											day: "numeric",
-											timeZone: "UTC",
 										},
 									})
 								: "Not scheduled"}

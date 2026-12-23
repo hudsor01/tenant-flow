@@ -214,7 +214,7 @@ Source: the pre-campaign fix list, the December checks and each phase's deferred
 - [x] **LEFT-04**: A bulk action raises one grouped notification (fix list UX-18)
 - [x] **LEFT-05**: Phone numbers are stored in E.164 and formatted the same everywhere (fix list UX-10)
 - [x] **LEFT-06**: The PDF preview's close button does not overlap the viewer's toolbar
-- [ ] **LEFT-07**: Dates shown from timestamps use the owner's local day
+- [x] **LEFT-07**: Dates shown from timestamps use the owner's local day
 - [ ] **LEFT-08**: The palette-navigation and "Getting Started" flash glitches deferred in 66.2 are re-checked, and fixed if present
 - [ ] **CAMP-01**: An admin leads view shows each sign-up's campaign, activation, status and revenue (fix list CA-1)
 - [ ] **CAMP-02**: A funnel and weekly cohorts by campaign, ad set and ad (fix list CA-2)
@@ -392,7 +392,7 @@ Populated by roadmap creation (2026-07-19). Every v10 requirement maps to exactl
 | LEFT-04 | Phase 66.5.1 | Complete |
 | LEFT-05 | Phase 66.5.1 | Complete |
 | LEFT-06 | Phase 66.5.1 | Complete |
-| LEFT-07 | Phase 66.5.1 | Pending |
+| LEFT-07 | Phase 66.5.1 | Complete |
 | LEFT-08 | Phase 66.5.1 | Pending |
 | CAMP-01 | Phase 66.8 | Pending |
 | CAMP-02 | Phase 66.8 | Pending |
