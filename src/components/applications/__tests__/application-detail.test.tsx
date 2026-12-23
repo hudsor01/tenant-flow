@@ -387,7 +387,8 @@ describe("ApplicationDetail — the action bar has three states, not one", () =>
 		const view = primaryLink("View tenant");
 		expect(view).toHaveAttribute("href", `/tenants/${TENANT_ID}`);
 		expect(
-			screen.getByText("Converted to tenant Dana Reyes on Aug 4, 2026."),
+			// Midnight UTC on Aug 4 is 7 PM on Aug 3 for this owner (LEFT-07).
+			screen.getByText("Converted to tenant Dana Reyes on Aug 3, 2026."),
 		).toBeInTheDocument();
 		// Converting settles the application; there is nothing left to decline.
 		expect(

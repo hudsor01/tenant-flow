@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 import {
 	formatDate,
 	formatLocalYmd,
+	formatRelativeDate,
+	formatRelativeDateTime,
 	monthAbbreviation,
 	monthLabelFormatter,
 	parseLocalYmd,
@@ -64,9 +66,9 @@ describe("formatLocalYmd", () => {
 });
 
 // COMP-05 (expense table) + COMP-09 (work-order PDF) both render a Postgres
-// `date` column via these exact formatDate option shapes. The formatter renders
-// with timeZone:UTC, so the stored calendar day is preserved in every zone —
-// the property these fixes rely on. `new Date(ymd).toLocaleDateString()` /
+// `date` column via these exact formatDate option shapes. The formatter reads a
+// date-only value at local midnight, so the stored calendar day is preserved
+// in every zone, the property these fixes rely on. `new Date(ymd).toLocaleDateString()` /
 // `format(new Date(ymd), ...)` (the reverted forms) would shift a day west of
 // UTC.
 describe("formatDate date-only rendering (COMP-05 / COMP-09)", () => {
@@ -89,6 +91,45 @@ describe("formatDate date-only rendering (COMP-05 / COMP-09)", () => {
 		expect(formatDate("2026-12-31", { style: "long", fallback: "—" })).toBe(
 			"December 31, 2026",
 		);
+	});
+});
+
+// The suite runs in America/Chicago: 03:00Z on Dec 19 is 9 PM on Dec 18.
+describe("a timestamp shows the owner's local day (LEFT-07)", () => {
+	const EVENING = "2026-12-19T03:00:00+00:00";
+	/** 10 AM on Dec 19 in Chicago, 13 hours after EVENING. */
+	const NEXT_MORNING = new Date("2026-12-19T16:00:00Z");
+
+	it.each([
+		["short", "Dec 18, 2026"],
+		["long", "December 18, 2026"],
+	] as const)("prints the evening before in the %s style", (style, day) => {
+		expect(formatDate(EVENING, { style })).toBe(day);
+		expect(formatDate(new Date(EVENING), { style })).toBe(day);
+		expect(formatDate(Date.parse(EVENING), { style })).toBe(day);
+		// What it printed before, so the case is not true in every zone.
+		expect(new Date(EVENING).getUTCDate()).toBe(19);
+	});
+
+	it("counts relative days on the calendar, not in 24-hour blocks", () => {
+		const at = (value: string, relativeTo: Date) =>
+			formatDate(value, { relative: true, relativeTo });
+		expect(at(EVENING, NEXT_MORNING)).toBe("Yesterday");
+		// 12:30 AM, seen at 11 PM the same day.
+		expect(at("2026-12-18T06:30:00Z", new Date("2026-12-19T05:00:00Z"))).toBe(
+			"Today",
+		);
+		expect(at("2026-12-20", NEXT_MORNING)).toBe("Tomorrow");
+		expect(at("2026-12-16", NEXT_MORNING)).toBe("3 days ago");
+	});
+
+	it("reads a date-only value as its own day in the relative helpers", () => {
+		expect(formatRelativeDate("2026-12-19", { baseDate: NEXT_MORNING })).toBe(
+			"Today",
+		);
+		expect(
+			formatRelativeDateTime("2026-12-18", { baseDate: NEXT_MORNING }),
+		).toBe("1 day ago");
 	});
 });
 

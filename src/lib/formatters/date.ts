@@ -13,6 +13,14 @@ export interface FormatDateOptions {
 	fallback?: string;
 }
 
+const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * Read in the viewer's own zone (LEFT-07): a date-only value is that calendar
+ * day, at local midnight, and a timestamp is its moment, so both print their
+ * local day. Never read a date-only value as UTC: in US zones that is the
+ * evening before.
+ */
 const toDate = (value: DateInput): Date | null => {
 	if (value === null || value === undefined) return null;
 	if (value instanceof Date) {
@@ -25,12 +33,9 @@ const toDate = (value: DateInput): Date | null => {
 		return isNaN(date.getTime()) ? null : date;
 	}
 
-	const normalized =
-		typeof value === "string" && !value.includes("T")
-			? `${value}T00:00:00Z`
-			: value;
+	if (DATE_ONLY.test(value)) return parseLocalYmd(value) ?? null;
 
-	const date = new Date(normalized);
+	const date = new Date(value);
 	return isNaN(date.getTime()) ? null : date;
 };
 
@@ -43,8 +48,8 @@ const formatWithIntl = (
 	const options =
 		formatOptions ??
 		(style === "long"
-			? { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" }
-			: { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+			? { month: "long", day: "numeric", year: "numeric" }
+			: { month: "short", day: "numeric", year: "numeric" });
 
 	return new Intl.DateTimeFormat(locale, options).format(date);
 };
@@ -65,8 +70,8 @@ export const formatDate = (
 	if (!date) return fallback ?? "";
 
 	if (relative) {
-		const diffMs = date.getTime() - relativeTo.getTime();
-		const diffDays = Math.round(diffMs / (1000 * 60 * 60 * 24));
+		// Calendar days: 9 PM yesterday is "Yesterday", though 11 hours ago.
+		const diffDays = differenceInCalendarDays(date, relativeTo);
 		const absDays = Math.abs(diffDays);
 
 		if (absDays === 0) return "Today";
@@ -87,9 +92,7 @@ export function formatDateWindow(days: DateWindow): string {
 	const sameYear = days.start_date.slice(0, 4) === days.end_date.slice(0, 4);
 	const start = formatDate(
 		days.start_date,
-		sameYear
-			? { formatOptions: { month: "short", day: "numeric", timeZone: "UTC" } }
-			: {},
+		sameYear ? { formatOptions: { month: "short", day: "numeric" } } : {},
 	);
 	return `${start} to ${formatDate(days.end_date)}`;
 }

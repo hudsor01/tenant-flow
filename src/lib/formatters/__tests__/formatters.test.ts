@@ -18,12 +18,13 @@ describe("date formatters", () => {
 	});
 
 	it("handles numeric timestamps in seconds and milliseconds", () => {
-		expect(formatDate(1735689600)).toBe("Jan 1, 2025");
-		expect(formatDate(1735689600000)).toBe("Jan 1, 2025");
+		// Midnight UTC is 6 PM the evening before in the suite's zone.
+		expect(formatDate(1735689600)).toBe("Dec 31, 2024");
+		expect(formatDate(1735689600000)).toBe("Dec 31, 2024");
 	});
 
 	it("returns relative labels when requested", () => {
-		const base = new Date("2025-01-10T00:00:00Z");
+		const base = new Date(2025, 0, 10);
 		expect(formatDate("2025-01-10", { relative: true, relativeTo: base })).toBe(
 			"Today",
 		);
@@ -39,7 +40,7 @@ describe("date formatters", () => {
 	});
 
 	it("formats relative distance with suffix", () => {
-		const base = new Date("2025-03-01T00:00:00Z");
+		const base = new Date(2025, 2, 1);
 		// Calendar-day distance verbatim: yesterday is "1 day ago" (the
 		// historical +1 pinned here previously overstated ages by one day).
 		expect(formatRelativeDate("2025-02-28", { baseDate: base })).toBe(

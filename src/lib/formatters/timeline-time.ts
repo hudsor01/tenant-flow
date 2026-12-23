@@ -4,8 +4,7 @@
  * The lease and maintenance timelines share one date contract: a date-only
  * value (YYYY-MM-DD) is its own local calendar day, read through
  * parseLocalYmd, never `new Date("YYYY-MM-DD")` (UTC midnight, the evening
- * before in US zones); a timestamp prints in local time, never through
- * `formatDate(iso)`'s UTC defaults.
+ * before in US zones); a timestamp prints in local time, as formatDate does.
  */
 import { differenceInCalendarDays } from "date-fns";
 import { formatCount } from "#lib/formatters/count";
