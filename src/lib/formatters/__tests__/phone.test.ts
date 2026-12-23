@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatPhone } from "../phone";
+import { formatPhone, phoneInputValue } from "../phone";
 
 describe("formatPhone", () => {
 	it.each([
@@ -9,6 +9,7 @@ describe("formatPhone", () => {
 		["(512) 555-0142", "(512) 555-0142"],
 		[" 15125550142 ", "(512) 555-0142"],
 		["+1 512 555 0142", "(512) 555-0142"],
+		["+15125550142", "(512) 555-0142"],
 	])("reads the US number %s as %s", (raw, expected) => {
 		expect(formatPhone(raw)).toBe(expected);
 	});
@@ -21,5 +22,16 @@ describe("formatPhone", () => {
 		["  ", ""],
 	])("leaves %s as typed", (raw, expected) => {
 		expect(formatPhone(raw)).toBe(expected);
+	});
+});
+
+describe("phoneInputValue", () => {
+	it.each([
+		["+15125550142", "(512) 555-0142"],
+		["+442079460958", "+442079460958"],
+		[null, ""],
+		[undefined, ""],
+	])("fills an edit form from %s with %s", (stored, expected) => {
+		expect(phoneInputValue(stored)).toBe(expected);
 	});
 });

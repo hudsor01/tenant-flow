@@ -15,6 +15,7 @@ import {
 	useOwnerEmergencyContact,
 	useUpdateOwnerEmergencyContactMutation,
 } from "#hooks/api/use-owner-emergency-contact";
+import { phoneInputValue } from "#lib/formatters/phone";
 import { createLogger } from "#lib/frontend-logger";
 
 interface FormState {
@@ -49,7 +50,7 @@ export function OwnerEmergencyContactSection() {
 		if (!contact || isEditing) return;
 		setFormData({
 			name: contact.name ?? "",
-			phone: contact.phone ?? "",
+			phone: phoneInputValue(contact.phone),
 			relationship: contact.relationship ?? "",
 		});
 	}, [contact, isEditing]);
@@ -86,7 +87,7 @@ export function OwnerEmergencyContactSection() {
 		if (contact) {
 			setFormData({
 				name: contact.name ?? "",
-				phone: contact.phone ?? "",
+				phone: phoneInputValue(contact.phone),
 				relationship: contact.relationship ?? "",
 			});
 		} else {

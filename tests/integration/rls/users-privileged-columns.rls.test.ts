@@ -249,7 +249,8 @@ describe("P0 security hardening — public.users + sign_lease + property-images 
 				.select("phone")
 				.eq("id", ownerAId)
 				.single();
-			expect(after?.phone).toBe(probe);
+			// Stored in E.164 (LEFT-05).
+			expect(after?.phone).toBe("+15551234567");
 			// afterAll restores the original snapshot — no per-test restore.
 		});
 

@@ -12,6 +12,7 @@ import { Input } from "#components/ui/input";
 import { NativeSelect } from "#components/ui/native-select";
 import { Skeleton } from "#components/ui/skeleton";
 import { profileKeys, useProfile } from "#hooks/api/use-profile";
+import { phoneInputValue } from "#lib/formatters/phone";
 import { handleMutationError } from "#lib/mutation-error-handler";
 import { createClient } from "#lib/supabase/client";
 import { getCachedUser } from "#lib/supabase/get-cached-user";
@@ -64,7 +65,7 @@ export function GeneralSettings() {
 		if (profile?.email) {
 			setContactEmail(profile.email);
 		}
-		setPhone(profile?.phone ?? "");
+		setPhone(phoneInputValue(profile?.phone));
 	}, [profile]);
 
 	const queryClient = useQueryClient();
@@ -121,7 +122,7 @@ export function GeneralSettings() {
 
 		// Phone → `users`.
 		const profileUpdates: { phone?: string } = {};
-		if (phone !== (profile?.phone ?? "")) {
+		if (phone !== phoneInputValue(profile?.phone)) {
 			profileUpdates.phone = phone;
 		}
 		if (Object.keys(profileUpdates).length > 0) {

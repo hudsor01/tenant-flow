@@ -74,7 +74,7 @@ const APPLICATION_ROW: ApplicationPrefillSource = {
 	applicant_email: "dana.reyes@example.com",
 	applicant_first_name: "Dana",
 	applicant_last_name: "Reyes",
-	applicant_phone: "5125550147",
+	applicant_phone: "+15125550147",
 };
 
 /** Exactly the keys `applicationToTenantInitialValues` is allowed to produce. */
@@ -132,7 +132,7 @@ describe("applicationToTenantInitialValues", () => {
 			email: "dana.reyes@example.com",
 			first_name: "Dana",
 			last_name: "Reyes",
-			phone: "5125550147",
+			phone: "(512) 555-0147",
 		});
 	});
 
@@ -182,7 +182,7 @@ describe("AddTenantForm - prefill (APPLY-04)", () => {
 		expect(emailInput()).toHaveValue("dana.reyes@example.com");
 		expect(firstNameInput()).toHaveValue("Dana");
 		expect(lastNameInput()).toHaveValue("Reyes");
-		expect(phoneInput()).toHaveValue("5125550147");
+		expect(phoneInput()).toHaveValue("(512) 555-0147");
 
 		// Each prefilled value differs from the form's `""` default, so none of
 		// the assertions above could be satisfied by an unprefilled render.

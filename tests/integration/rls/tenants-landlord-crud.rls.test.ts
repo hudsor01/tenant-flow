@@ -51,7 +51,7 @@ describe("Tenants landlord-only CRUD (RLS)", () => {
 				last_name: "Doe",
 				name: "Jane Doe",
 				email: `jane-${Date.now()}@test.tenantflow.invalid`,
-				phone: "555-1234",
+				phone: "(512) 555-0142",
 			})
 			.select("id, first_name, last_name, name, email, phone, status")
 			.single();
@@ -62,7 +62,8 @@ describe("Tenants landlord-only CRUD (RLS)", () => {
 		expect(data!.last_name).toBe("Doe");
 		expect(data!.name).toBe("Jane Doe");
 		expect(data!.email).toMatch(/^jane-/);
-		expect(data!.phone).toBe("555-1234");
+		// Stored in E.164 whatever the format typed (LEFT-05).
+		expect(data!.phone).toBe("+15125550142");
 		expect(data!.status).toBe("active");
 
 		createdTenantIds.push(data!.id as string);

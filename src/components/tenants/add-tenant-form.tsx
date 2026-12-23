@@ -13,6 +13,7 @@ import {
 } from "#hooks/api/query-keys/application-keys";
 import { useCreateTenantMutation } from "#hooks/api/use-tenant-mutations";
 import { useUnsavedChangesWarning } from "#hooks/use-unsaved-changes";
+import { phoneInputValue } from "#lib/formatters/phone";
 import { useAppForm } from "#lib/forms/form-hook";
 import { createLogger } from "#lib/frontend-logger";
 import type { TenantCreate } from "#lib/validation/tenants";
@@ -72,7 +73,7 @@ export function applicationToTenantInitialValues(
 		// literal "null": an undefined would survive the defaults spread below and
 		// hand TanStack Form an uncontrolled input that React warns about
 		// mid-typing.
-		phone: row.applicant_phone ?? "",
+		phone: phoneInputValue(row.applicant_phone),
 	};
 }
 

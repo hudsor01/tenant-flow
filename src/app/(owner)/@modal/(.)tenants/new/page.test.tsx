@@ -51,7 +51,7 @@ const APPLICANT: ApplicantFixture = {
 	applicant_email: "marisol.vega@example.com",
 	applicant_first_name: "Marisol",
 	applicant_last_name: "Vega",
-	applicant_phone: "5125550132",
+	applicant_phone: "+15125550132",
 };
 
 interface Scenario {
@@ -277,7 +277,7 @@ describe("AddTenantModal - application prefill (APPLY-04, Pitfall 6)", () => {
 		expect(emailInput()).toHaveValue("marisol.vega@example.com");
 		expect(firstNameInput()).toHaveValue("Marisol");
 		expect(lastNameInput()).toHaveValue("Vega");
-		expect(phoneInput()).toHaveValue("5125550132");
+		expect(phoneInput()).toHaveValue("(512) 555-0132");
 
 		// Every value above differs from the form's `""` default, so none of them
 		// could be produced by an unprefilled render of this call site.
