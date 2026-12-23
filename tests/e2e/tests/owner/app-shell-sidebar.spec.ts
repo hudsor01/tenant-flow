@@ -1499,12 +1499,10 @@ for (const viewport of SHEET_VIEWPORTS) {
 			await page.goto("/dashboard");
 			await waitForHydration(page, TRIGGER);
 			await expect(page.locator(DESKTOP_SIDEBAR)).toHaveCount(0);
-			// Readiness gate: the dashboard's data tables write their nuqs page
-			// state into the URL once their data lands, and a write that lands
-			// while the palette's router.push is in flight replaces it (measured:
-			// two "/dashboard?page=1&perPage=10" navigations and no /properties in
-			// 2 of 16 production-build runs; deferred-items.md). Let the page
-			// finish loading before the palette navigates.
+			// Readiness gate: let the page finish loading before the palette
+			// navigates. The dashboard's tables used to write an unchanged page
+			// into the URL when their data landed, which replaced the navigation;
+			// they no longer do (LEFT-08, use-client-data-table.test.tsx).
 			await waitForDashboardContent(page);
 			await page.waitForLoadState("networkidle");
 			sheet = await openSheet(page);

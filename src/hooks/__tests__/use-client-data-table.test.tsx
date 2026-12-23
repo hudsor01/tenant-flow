@@ -161,6 +161,42 @@ describe("useClientDataTable", () => {
 		expect(result.current.table.getPageCount()).toBe(1);
 	});
 
+	it("writes nothing to the URL when rows land, and a real page change once (LEFT-08)", async () => {
+		const updates: string[] = [];
+		const onUrlUpdate: OnUrlUpdateFunction = ({ queryString }) => {
+			updates.push(queryString);
+		};
+		let view!: ReturnType<
+			typeof renderHook<
+				ReturnType<typeof useClientDataTable<TestRow>>,
+				{ data: TestRow[] }
+			>
+		>;
+		await act(async () => {
+			view = renderHook(
+				({ data }) => useRenderedClientDataTable({ data, columns }),
+				{
+					initialProps: { data: makeRows(0) },
+					wrapper: makeWrapper({ onUrlUpdate }),
+				},
+			);
+		});
+		// Each new data array makes TanStack reset the page index.
+		for (const count of [25, 26]) {
+			await act(async () => view.rerender({ data: makeRows(count) }));
+			await flushUrlWrites();
+		}
+		expect(updates).toEqual([]);
+
+		// Positive control: the same wiring does write a page the owner picks.
+		await act(async () => view.result.current.table.setPageIndex(1));
+		await flushUrlWrites();
+		expect(updates).toEqual(["?page=2"]);
+		await act(async () => view.result.current.table.setPageSize(20));
+		await flushUrlWrites();
+		expect(updates.at(-1)).toContain("perPage=20");
+	});
+
 	it("mirrors sort to the URL in getSortingStateParser wire format", async () => {
 		const onUrlUpdate = vi.fn();
 		const result = await renderClientHook(
