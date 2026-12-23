@@ -69,6 +69,11 @@ export function StatusSelect({
 					<SelectValue />
 				</SelectTrigger>
 				<SelectContent
+					// Enter on Completed opens the dialog and focuses its cost while
+					// the key is still down: unprevented, the same press submits it.
+					onKeyDown={(event) => {
+						if (event.key === "Enter") event.preventDefault();
+					}}
 					onCloseAutoFocus={(event) => {
 						if (openingDialogRef.current) event.preventDefault();
 						openingDialogRef.current = false;

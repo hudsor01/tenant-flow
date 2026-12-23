@@ -2,16 +2,25 @@
  * LEFT-03: picking Completed opens the Complete request dialog, with focus in
  * it, and writes nothing itself; any other status is written at once.
  */
-import { screen, waitFor } from "@testing-library/react";
+import {
+	act,
+	createEvent,
+	fireEvent,
+	screen,
+	waitFor,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, it, vi } from "vitest";
 import { render } from "#test/utils/test-render";
 import { StatusSelect } from "../status-select";
 
-const { update } = vi.hoisted(() => ({ update: vi.fn() }));
+const { update, complete } = vi.hoisted(() => ({
+	update: vi.fn(),
+	complete: vi.fn(),
+}));
 vi.mock("#hooks/api/use-maintenance", () => ({
 	useMaintenanceRequestUpdateMutation: () => ({ mutateAsync: update }),
-	useCompleteMaintenanceRequestMutation: () => ({ mutateAsync: vi.fn() }),
+	useCompleteMaintenanceRequestMutation: () => ({ mutateAsync: complete }),
 }));
 vi.mock("#hooks/api/use-expense-mutations", () => ({
 	useCreateExpenseMutation: () => ({ mutateAsync: vi.fn() }),
@@ -27,6 +36,7 @@ vi.mock("#hooks/api/query-keys/maintenance-keys", () => ({
 
 beforeEach(() => {
 	update.mockReset().mockResolvedValue({});
+	complete.mockReset().mockResolvedValue({});
 	render(
 		<StatusSelect
 			currentStatus="open"
@@ -69,4 +79,18 @@ it("writes any other status at once", async () => {
 		}),
 	);
 	expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+it("lets no Enter press that picks a status reach the dialog's form", async () => {
+	const user = userEvent.setup();
+	act(() => screen.getByRole("combobox").focus());
+	await user.keyboard("{Enter}");
+	const option = await screen.findByRole("option", { name: "Completed" });
+	act(() => option.focus());
+	// The browser submits the focused form unless the press is prevented.
+	const press = createEvent.keyDown(option, { key: "Enter" });
+	fireEvent(option, press);
+	expect(press.defaultPrevented).toBe(true);
+	expect(await screen.findByRole("dialog")).toBeInTheDocument();
+	expect(complete).not.toHaveBeenCalled();
 });
