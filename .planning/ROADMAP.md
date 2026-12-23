@@ -541,7 +541,13 @@ Plans:
   2. Visits, sign-ups, confirmed, activated and paid are shown by campaign, ad set and ad, with weekly cohorts and their trial-to-paid rate
   3. Meta spend can be imported (weekly CSV first) to show cost per sign-up, per activated lead and per paying customer
   4. Stripe webhooks report StartTrial and Subscribe to Meta
-**Plans**: TBD
+**Plans**: 6 plans, one PR each (see 66.8-CONTEXT.md)
+- [ ] 66.8-01: record ad visits, with ad set and ad on every event
+- [ ] 66.8-02: record subscription payments
+- [ ] 66.8-03: leads view (CAMP-01)
+- [ ] 66.8-04: campaign funnel and weekly cohorts (CAMP-02)
+- [ ] 66.8-05: ad spend import and cost per result (CAMP-03)
+- [ ] 66.8-06: StartTrial and Subscribe to Meta (CAMP-04)
 **Decided**: built on the existing event tracker, no new vendor; "activated" means a property plus a lease, or rent tracking started; first and last touch both stored, first touch leads.
 **UI hint**: yes
 
@@ -661,7 +667,7 @@ Not phases, but part of this milestone: it does not close while one is open.
 ## Progress
 
 **Execution Order:**
-Phases execute in this order: 52 → 53 → 54 → 55 → 56 → 65 → 66 → 66.1 → 66.2 → 66.3 → 66.3.1 → 66.4 → 66.5 → 66.5.1 → 66.6 → 66.7 → 66.8 → 67 → 68 → 69 → 70 → 71 → 72 → 73 → 74. Each phase branches only after the previous phase's PR is merged to main. This is now plain ascending order — Phase 65 was split out of Phase 56 on 2026-07-26 and briefly sat out of sequence, which the 2026-08-04 renumber of 57-64 → 66-73 resolved. The decimal phases 66.1 and 66.2 were inserted as urgent work; GSD sorts decimals numerically, so ascending order is still execution order.
+Phases execute in this order: 52 → 53 → 54 → 55 → 56 → 65 → 66 → 66.1 → 66.2 → 66.3 → 66.3.1 → 66.4 → 66.5 → 66.5.1 → 66.8 → 66.6 → 66.7 → 67 → 68 → 69 → 70 → 71 → 72 → 73 → 74. Each phase branches only after the previous phase's PR is merged to main. Phase 66.8 runs before 66.6 and 66.7 (owner, 2026-12-23); the rest is plain ascending order — Phase 65 was split out of Phase 56 on 2026-07-26 and briefly sat out of sequence, which the 2026-08-04 renumber of 57-64 → 66-73 resolved. The decimal phases 66.1 and 66.2 were inserted as urgent work; GSD sorts decimals numerically, so ascending order is otherwise execution order.
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
@@ -681,7 +687,7 @@ Phases execute in this order: 52 → 53 → 54 → 55 → 56 → 65 → 66 → 6
 | 66.5.1 | no plans | Complete | 2026-12-22 |
 | 66.6 | 0/TBD | Not started | - |
 | 66.7 | 0/TBD | Not started | - |
-| 66.8 | 0/TBD | Not started | - |
+| 66.8 | 0/6 | Planned | - |
 | 67 | 0/TBD | Not started | - |
 | 68 | 0/TBD | Not started | - |
 | 69 | 0/TBD | Not started | - |

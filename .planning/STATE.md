@@ -5,7 +5,7 @@ milestone_name: Claims Integrity + Canonical Feature Expansion
 status: executing
 last_updated: "2026-12-22T21:00:00.000Z"
 last_activity: 2026-12-22 -- Phase 66.5.1 closed (LEFT-01 to LEFT-08, #1204 to #1213)
-stopped_at: "Phase 66.5.1 complete (LEFT-01 to LEFT-08). Phase 66.6 waits for the ad's results after 2027-01-04. Dated and owner items are listed in ROADMAP.md."
+stopped_at: "Phase 66.5.1 complete (LEFT-01 to LEFT-08). Phase 66.8 planned, next is plan 01. Phase 66.6 waits for the ad's results after 2027-01-04. Dated and owner items are listed in ROADMAP.md."
 progress:
   total_phases: 25
   completed_phases: 14
@@ -65,13 +65,13 @@ See: .planning/PROJECT.md
 
 **Core value (v10.0):** Every claim sold on the marketing surface is delivered end-to-end in the product, the built-but-unshipped backend becomes user-facing features, and the canonical landlord feature set ships within Next.js 16 idioms — extending, never violating, the landlord-only / no-rent-facilitation / tenants-are-records positioning. Grounded in the 2026-07-19 full feature audit (4 confirmed claims gaps + orphaned backend + canonical feature roadmap).
 
-**Current focus:** the ad's results, before Phase 66.6 (security deposit tracking)
+**Current focus:** Phase 66.8 (campaign analytics), then Phase 66.6 (security deposit tracking)
 
 ## Current Position
 
 Phase: 66.5.1 (campaign-follow-ups) — COMPLETE
 Plan: none; one PR per requirement
-Status: Phase 66.6 waits for the ad's results after 2027-01-04
+Status: Phase 66.8 planned (6 plans); Phase 66.6 waits for the ad's results after 2027-01-04
 Last activity: 2026-12-22 -- Phase 66.5.1 closed (LEFT-01 to LEFT-08, #1204 to #1213)
 
 Phase 66.2 (history, merged 2026-11-09 as #1057):
