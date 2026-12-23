@@ -124,9 +124,12 @@ describe("one connected entity graph (2026-11-24 SEO audit S5, S6, S8, P3)", () 
 			width: 512,
 			height: 512,
 		});
-		// Owner D-04: the Facebook page is TenantFlow's; there is no X or
-		// LinkedIn account.
-		expect(org.sameAs).toEqual(["https://www.facebook.com/tenantflowapp"]);
+		// Owner D-04: the Facebook page and the YouTube channel are
+		// TenantFlow's; there is no X or LinkedIn account.
+		expect(org.sameAs).toEqual([
+			"https://www.facebook.com/tenantflowapp",
+			"https://www.youtube.com/@tenantflowapp",
+		]);
 		expect(organizationRef()).toEqual({ "@id": ORGANIZATION_ID });
 	});
 
