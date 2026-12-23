@@ -34,7 +34,7 @@ The site is operated by [Hudson Digital Solutions](https://hudsondigitalsolution
 ## Product
 
 - [Features overview](${SITE}/features): the property, unit, lease, tenant, maintenance, and document modules.
-- [Pricing](${SITE}/pricing): plan caps, feature comparison, and a 14-day free trial (1 property and 5 units; Growth and Max features, lease e-sign included, start when that plan is chosen at checkout).
+- [Pricing](${SITE}/pricing): plan caps, feature comparison, and a 14-day free trial (up to 5 properties and 25 units; Growth and Max features, lease e-sign included, start when that plan is chosen at checkout).
 - [About](${SITE}/about): product mission and positioning.
 
 ## Comparisons

@@ -2403,9 +2403,10 @@ const EXPECTED_WRITE_GUARD_VALUES: Readonly<
 		is_admin: false,
 		storage_gb: 1,
 	},
+	// The free trial: Starter's properties and units, its own 1GB of storage.
 	"limits-trialing-no-plan": {
-		properties: 1,
-		units: 5,
+		properties: 5,
+		units: 25,
 		is_admin: false,
 		storage_gb: 1,
 	},

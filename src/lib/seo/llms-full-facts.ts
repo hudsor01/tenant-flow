@@ -44,7 +44,7 @@ The product is operated by Hudson Digital Solutions. It runs on Next.js 16 + Sup
 
 | Plan | Monthly | Annual | Properties | Units | E-sign | Reports |
 |---|---|---|---|---|---|---|
-| Trial | $0 (14d) | — | 1 | 5 | — | basic |
+| Trial | $0 (14d) | — | 5 | 25 | — | basic |
 | Starter | $19 | $190 | 5 | 25 | — | basic |
 | Growth | $49 | $490 | 20 | 100 | 25/mo | premium |
 | Max | $149 | $1,490 | unlimited | unlimited | unlimited | premium |

@@ -83,7 +83,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
 			{
 				heading: "Your plan's limits",
 				paragraphs: [
-					"Properties and units count toward your plan: Starter covers up to 5 properties and 25 units, Growth up to 20 and 100, and Max has no limit. Rows past your plan's limit fail, and the failed rows list says which limit they reached.",
+					"Properties and units count toward your plan: the free trial and Starter cover up to 5 properties and 25 units, Growth up to 20 and 100, and Max has no limit. Rows past your plan's limit fail, and the failed rows list says which limit they reached.",
 				],
 			},
 			{

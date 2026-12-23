@@ -228,14 +228,14 @@ describe("what the emails say is true", () => {
 
 	it("states the trial length and limits PRICING_PLANS.FREETRIAL holds", () => {
 		const trial = PRICING_PLANS["FREETRIAL"];
-		expect(trial?.limits.properties).toBe(1);
-		expect(trial?.limits.units).toBe(5);
+		expect(trial?.limits.properties).toBe(5);
+		expect(trial?.limits.units).toBe(25);
 		expect(trial?.description).toContain(`${TRIAL_DAYS} days`);
 		const welcome = all.find((a) => a.kind === "welcome")?.copy;
 		expect(welcome && text(welcome)).toContain(`${TRIAL_DAYS}-day free trial`);
 		for (const { kind, copy } of all) {
 			if (kind === "welcome" || kind === "add_first_property") {
-				expect(copy.note).toContain("one property with up to five units");
+				expect(copy.note).toContain("up to 5 properties and 25 units");
 			}
 		}
 	});
