@@ -45,7 +45,8 @@ describe("shell links that do not prefetch (API-03)", () => {
 	it("the app-shell footer's Help, Terms and Privacy links", () => {
 		render(<AppShellFooter />);
 		const nav = screen.getByRole("navigation", { name: "App footer" });
-		const links = [...nav.querySelectorAll("a")];
+		// Our social profiles are plain links to other sites: nothing to prefetch.
+		const links = [...nav.querySelectorAll('a[href^="/"]')];
 		expect(links.map((link) => link.getAttribute("href"))).toEqual([
 			"/help",
 			"/terms",

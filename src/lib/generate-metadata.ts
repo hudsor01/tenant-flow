@@ -3,6 +3,7 @@ import { getPricingPlan, type PricingConfig } from "#config/pricing";
 import { env } from "#env";
 import { DiagnosticError } from "#lib/diagnostic-error";
 import { OG_CARDS, ogCardAlt, ogCardPath } from "#lib/seo/og-cards";
+import { SOCIAL_PROFILES } from "#lib/social-profiles";
 
 const PRODUCTION_URL = "https://tenantflow.app";
 
@@ -176,10 +177,8 @@ export function getOrganizationJsonLd() {
 			areaServed: "US",
 			availableLanguage: "English",
 		},
-		// Only profiles TenantFlow owns (owner D-04, 2026-11-25): a sameAs
-		// pointing at someone else's account merges two entities. There is no
-		// TenantFlow X/Twitter or LinkedIn account, so no @tenantflow tags either.
-		sameAs: ["https://www.facebook.com/tenantflowapp"],
+		// Only profiles TenantFlow owns; no @tenantflow tags either.
+		sameAs: SOCIAL_PROFILES.map((profile) => profile.href),
 	};
 }
 

@@ -21,10 +21,12 @@ vi.mock("next/link", () => ({
 	default: ({
 		children,
 		href,
+		prefetch: _prefetch,
 		...props
 	}: {
 		children: ReactNode;
 		href: string;
+		prefetch?: boolean;
 		className?: string;
 		target?: string;
 		rel?: string;
@@ -36,6 +38,23 @@ vi.mock("next/link", () => ({
 }));
 
 import Footer from "#components/layout/footer";
+import { AppShellFooter } from "#components/shell/app-shell-footer";
+
+describe.each([
+	["the website footer", Footer],
+	["the dashboard footer", AppShellFooter],
+])("social profiles in %s", (_name, Component) => {
+	it.each([
+		["Facebook", "https://www.facebook.com/tenantflowapp"],
+		["YouTube", "https://www.youtube.com/@tenantflowapp"],
+	])("links %s in a new tab", (name, href) => {
+		render(<Component />);
+		const link = screen.getByRole("link", { name });
+		expect(link).toHaveAttribute("href", href);
+		expect(link).toHaveAttribute("target", "_blank");
+		expect(link.getAttribute("rel")).toContain("noopener");
+	});
+});
 
 describe("Footer", () => {
 	it("renders the /sitemap.xml link", () => {

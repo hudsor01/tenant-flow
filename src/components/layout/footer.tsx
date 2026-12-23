@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { PrivacyChoicesButton } from "#components/analytics/privacy-choices-button";
 import { BrandWordmark } from "#components/brand/brand-wordmark";
+import { SOCIAL_PROFILES } from "#lib/social-profiles";
 
 const FOOTER_LINK_CLASS = "hover:text-foreground transition-colors";
 
@@ -33,6 +34,7 @@ const FOOTER_SECTIONS: ReadonlyArray<{
 		links: [
 			{ label: "About", href: "/about" },
 			{ label: "Contact", href: "/contact" },
+			...SOCIAL_PROFILES.map((profile) => ({ ...profile, external: true })),
 		],
 	},
 	{
@@ -74,9 +76,9 @@ export default function Footer() {
 											{...(link.external
 												? {
 														target: "_blank",
-														// Same-site files in a new tab: noopener only.
-														// noreferrer would hide that the visit came from
-														// here (2026-11-24 SEO audit S7).
+														// Same-site files and our own profiles, in a new
+														// tab: noopener only. noreferrer would hide that the
+														// visit came from here (2026-11-24 SEO audit S7).
 														rel: "noopener",
 													}
 												: {})}
