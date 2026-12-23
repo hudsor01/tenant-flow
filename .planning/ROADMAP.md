@@ -542,9 +542,9 @@ Plans:
   3. Meta spend can be imported (weekly CSV first) to show cost per sign-up, per activated lead and per paying customer
   4. Stripe webhooks report StartTrial and Subscribe to Meta
 **Plans**: 6 plans, one PR each (see 66.8-CONTEXT.md)
-- [ ] 66.8-01: record ad visits, with ad set and ad on every event
-- [ ] 66.8-02: record subscription payments
-- [ ] 66.8-03: leads view (CAMP-01)
+- [x] 66.8-01: record ad visits, with ad set and ad on every event
+- [x] 66.8-02: record subscription payments
+- [x] 66.8-03: leads view (CAMP-01)
 - [ ] 66.8-04: campaign funnel and weekly cohorts (CAMP-02)
 - [ ] 66.8-05: ad spend import and cost per result (CAMP-03)
 - [ ] 66.8-06: StartTrial and Subscribe to Meta (CAMP-04)

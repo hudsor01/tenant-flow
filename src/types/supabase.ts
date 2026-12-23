@@ -3819,6 +3819,10 @@ export type Database = {
 				Args: Record<PropertyKey, never>;
 				Returns: number;
 			};
+			get_admin_leads: {
+				Args: { p_campaign?: string; p_limit?: number; p_offset?: number };
+				Returns: Json;
+			};
 			get_admin_owner_feedback: {
 				Args: { p_limit?: number; p_offset?: number };
 				Returns: {

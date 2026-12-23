@@ -139,6 +139,9 @@ export const REFLOW_UNLISTED_PAGES: Readonly<Record<string, UnlistedPage>> = {
 	"/admin/feedback": {
 		notMeasured: "owner A is not an admin, so the proxy sends it to /dashboard",
 	},
+	"/admin/leads": {
+		notMeasured: "owner A is not an admin, so the proxy sends it to /dashboard",
+	},
 	"/analytics": { redirectsTo: "/analytics/overview" },
 	"/analytics/leases": { redirectsTo: "/leases?tab=insights" },
 	"/analytics/maintenance": { redirectsTo: "/maintenance?tab=insights" },
