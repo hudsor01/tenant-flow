@@ -205,7 +205,7 @@ export function PricingCtaSection() {
 						{[
 							{
 								title: "14-day free trial",
-								desc: "Add a property and up to five units, upload documents and build leases. Lease e-sign starts when you choose Growth or Max, and you keep everything when you subscribe.",
+								desc: "Add up to 5 properties and 25 units, upload documents and build leases. Lease e-sign starts when you choose Growth or Max, and you keep everything when you subscribe.",
 							},
 							{
 								title: "Billing that flexes with you",

@@ -96,7 +96,8 @@ export const PRICING_PLANS: Record<string, PricingConfig> = {
 		id: "FREETRIAL",
 		planId: "trial",
 		name: "Free Trial",
-		description: "Try TenantFlow free for 14 days — 1 property, up to 5 units",
+		description:
+			"Try TenantFlow free for 14 days, with up to 5 properties and 25 units",
 		audienceTagline: "14-day free trial",
 		price: {
 			monthly: 0,
@@ -107,16 +108,16 @@ export const PRICING_PLANS: Record<string, PricingConfig> = {
 			annual: null,
 		},
 		limits: {
-			properties: 1,
-			units: 5,
+			properties: 5,
+			units: 25,
 			storage: 1,
 			leaseESignsPerMonth: 0,
 		},
 		// No e-sign and no renewal or late-rent emails here: a trial with no plan
 		// chosen has no subscription_plan, and all three need Growth or Max.
 		features: [
-			{ name: "1 property", dims: ["properties"] },
-			{ name: "Up to 5 units", dims: ["units"] },
+			{ name: "Up to 5 properties", dims: ["properties"] },
+			{ name: "Up to 25 units", dims: ["units"] },
 			{ name: "Maintenance tracking" },
 			{ name: "Tenant records" },
 			{ name: "Rent tracking with a monthly rent roll" },

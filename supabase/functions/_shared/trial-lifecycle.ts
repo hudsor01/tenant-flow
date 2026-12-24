@@ -234,7 +234,7 @@ export function trialEmailCopy(
 				],
 				ctaLabel: "Add your first property",
 				ctaPath: ADD_PROPERTY_PATH,
-				note: `During the trial you can add one property with up to five units. Your trial ends on ${endText}.`,
+				note: `During the trial you can add up to 5 properties and 25 units. Your trial ends on ${endText}.`,
 				guide: SETUP_GUIDE,
 				feedback: null,
 			};
@@ -250,7 +250,7 @@ export function trialEmailCopy(
 				],
 				ctaLabel: "Add your first property",
 				ctaPath: ADD_PROPERTY_PATH,
-				note: `During the trial you can add one property with up to five units. Your trial ends on ${endText}.`,
+				note: `During the trial you can add up to 5 properties and 25 units. Your trial ends on ${endText}.`,
 				guide: SETUP_GUIDE,
 				feedback: FEEDBACK_ASK,
 			};

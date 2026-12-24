@@ -3070,9 +3070,9 @@ const REPLAYED_WRITE_GUARD: Record<string, unknown> = {
 		storage_gb: -1,
 	},
 	"limits-trialing-no-plan": {
-		units: 5,
+		units: 25,
 		is_admin: false,
-		properties: 1,
+		properties: 5,
 		storage_gb: 1,
 	},
 	policies: {
