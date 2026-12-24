@@ -31,7 +31,6 @@
  * recorded" toast via `createMutationCallbacks`. This form must not toast again.
  */
 
-import { format, parseISO } from "date-fns";
 import { Loader2, ReceiptText } from "lucide-react";
 import { useRef, useState } from "react";
 import { z } from "zod";
@@ -54,6 +53,7 @@ import {
 	toLedgerScale,
 } from "#lib/ledger/ledger-math";
 import { formatCurrency } from "#lib/utils/currency";
+import { chargePeriodLabel } from "./charge-period-label";
 import {
 	LEDGER_DATE_PATTERN,
 	LedgerDateField,
@@ -63,14 +63,6 @@ import {
 import { ReceiptMethodField } from "./receipt-method-field";
 
 const logger = createLogger({ component: "RecordReceiptDialog" });
-
-const CHARGE_TYPE_LABELS: Record<string, string> = {
-	rent: "Rent",
-	late_fee: "Late fee",
-	manual_charge: "Other charge",
-	opening: "Opening balance",
-	credit: "Credit",
-};
 
 const recordReceiptFormSchema = z.object({
 	chargeId: z.uuid({ error: "Choose which charge this payment applies to." }),
@@ -86,16 +78,6 @@ const recordReceiptFormSchema = z.object({
 		.min(1, "Add a label for how this was received (cash, check, Zelle).")
 		.max(40, "Use a shorter label for how this was received."),
 });
-
-/** "Rent July 2026" / "Late fee Jul 3, 2026" — the period the charge covers. */
-function chargePeriodLabel(charge: LedgerEntry): string {
-	const typeLabel = CHARGE_TYPE_LABELS[charge.type] ?? "Charge";
-	const parsed = parseISO(charge.entryDate);
-	if (Number.isNaN(parsed.getTime())) return typeLabel;
-	return charge.type === "rent"
-		? `${typeLabel} ${format(parsed, "MMMM yyyy")}`
-		: `${typeLabel} ${format(parsed, "MMM d, yyyy")}`;
-}
 
 /** What picking `charge` fills in: what is still owed on it, and its day. */
 function chargePrefill(charge: LedgerEntry, today: string) {

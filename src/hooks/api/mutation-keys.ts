@@ -144,6 +144,9 @@ export const mutationKeys = {
 	// Security deposits (66.6): append-only, apart from the rent ledger.
 	deposits: {
 		record: ["mutations", "deposits", "record"] as const,
+		deduct: ["mutations", "deposits", "deduct"] as const,
+		giveBack: ["mutations", "deposits", "giveBack"] as const,
+		setMovedOut: ["mutations", "deposits", "setMovedOut"] as const,
 		reverse: ["mutations", "deposits", "reverse"] as const,
 	},
 

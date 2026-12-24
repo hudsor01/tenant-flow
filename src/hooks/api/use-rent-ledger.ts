@@ -36,6 +36,7 @@ import { toast } from "sonner";
 import { createMutationCallbacks } from "#hooks/create-mutation-callbacks";
 import { useLocalToday } from "#hooks/use-local-today";
 import { formatCount } from "#lib/formatters/count";
+import { depositKeys } from "./query-keys/deposit-keys";
 import { financialKeys } from "./query-keys/financial-keys";
 import { leaseQueries } from "./query-keys/lease-keys";
 import { ownerDashboardKeys } from "./query-keys/owner-dashboard-keys";
@@ -200,7 +201,8 @@ export function useReverseEntryMutation(leaseId: string) {
 	return useMutation({
 		...rentLedgerMutations.reverseEntry(),
 		...createMutationCallbacks(queryClient, {
-			invalidate: ledgerFanout(leaseId),
+			// Reversing rent paid from the deposit reverses the deduction too.
+			invalidate: [...ledgerFanout(leaseId), depositKeys.forLease(leaseId)],
 			successMessage: "Entry reversed",
 			errorContext: "Reverse entry",
 		}),
