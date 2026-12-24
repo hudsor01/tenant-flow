@@ -339,6 +339,32 @@ describe("Privacy Policy", () => {
 		);
 	});
 
+	it("says when a trial and a first payment are reported to Meta, and what they carry (CAMP-04)", () => {
+		const webhook = (file: string) =>
+			flat(
+				readFileSync(
+					`supabase/functions/stripe-webhooks/handlers/${file}`,
+					"utf8",
+				),
+			);
+		expect(webhook("report-to-meta.ts")).toContain(
+			'if (sub.status !== "trialing") return;',
+		);
+		expect(webhook("invoice-paid.ts")).toContain(
+			"value: Math.round((payment.amount - payment.tax_amount) * 100) / 100,",
+		);
+		expect(flat(META_CAPI_EVENT)).toContain("user_data: { em: [emailHash] },");
+		expect(flat(META_CAPI_EVENT)).toContain(
+			"if (account?.user_metadata?.ad_measurement !== true) return null;",
+		);
+		expect(PRIVACY).toContain(
+			"Our server also tells Meta when you choose a plan that starts with a trial, and when you make your first payment, with the amount before tax. It does this only for an account created from our pricing page in a browser that allowed this sharing, and stops once you open the app in a browser that does not allow it. These two reports carry your hashed email address and the time, and nothing about your card, your properties or your tenants.",
+		);
+		expect(PRIVACY).toContain(
+			"The next time you open the app there, the choice is also saved to your account, so our server stops reporting your trial and payment.",
+		);
+	});
+
 	it("does not claim analytics cookies (PV2)", () => {
 		expect(PRIVACY).not.toContain("Analytics Cookies");
 		expect(PRIVACY).toContain("do not use cookies");
@@ -524,7 +550,7 @@ describe("/llms-full.txt's legal summary (P0-1)", () => {
 
 	it("says what is shared with Meta and how to opt out", () => {
 		expect(tail).toContain(
-			"Page views and sign-ups on its public pages are shared with Meta to measure TenantFlow's ads; visitors can opt out with Your Privacy Choices or Global Privacy Control.",
+			"Page views and sign-ups on its public pages are shared with Meta to measure TenantFlow's ads, as are the start of a plan's trial and the first payment of accounts that allowed it; visitors can opt out with Your Privacy Choices or Global Privacy Control.",
 		);
 	});
 });

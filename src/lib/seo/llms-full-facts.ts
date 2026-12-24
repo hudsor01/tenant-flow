@@ -77,7 +77,7 @@ TenantFlow is operated by Hudson Digital Solutions. Contact: support@tenantflow.
 
 ## Legal
 
-Standard SaaS terms. TenantFlow does not sell customer data for money. Page views and sign-ups on its public pages are shared with Meta to measure TenantFlow's ads; visitors can opt out with Your Privacy Choices or Global Privacy Control. Full text: ${SITE}/privacy and ${SITE}/terms.
+Standard SaaS terms. TenantFlow does not sell customer data for money. Page views and sign-ups on its public pages are shared with Meta to measure TenantFlow's ads, as are the start of a plan's trial and the first payment of accounts that allowed it; visitors can opt out with Your Privacy Choices or Global Privacy Control. Full text: ${SITE}/privacy and ${SITE}/terms.
 
 ## What TenantFlow is NOT
 
