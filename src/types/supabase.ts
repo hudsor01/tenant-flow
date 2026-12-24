@@ -235,6 +235,65 @@ export type Database = {
 				};
 				Relationships: [];
 			};
+			deposit_entries: {
+				Row: {
+					amount: number;
+					created_at: string;
+					entry_date: string;
+					held_where: string | null;
+					id: string;
+					kind: string;
+					lease_id: string;
+					owner_user_id: string;
+					reverses_id: string | null;
+				};
+				ComputedFields: never;
+				Insert: {
+					amount: number;
+					created_at?: string;
+					entry_date: string;
+					held_where?: string | null;
+					id?: string;
+					kind: string;
+					lease_id: string;
+					owner_user_id: string;
+					reverses_id?: string | null;
+				};
+				Update: {
+					amount?: number;
+					created_at?: string;
+					entry_date?: string;
+					held_where?: string | null;
+					id?: string;
+					kind?: string;
+					lease_id?: string;
+					owner_user_id?: string;
+					reverses_id?: string | null;
+				};
+				Relationships: [
+					{
+						foreignKeyName: "deposit_entries_lease_id_fkey";
+						columns: ["lease_id"];
+						isOneToOne: false;
+						referencedRelation: "leases";
+						referencedColumns: ["id"];
+					},
+					{
+						foreignKeyName: "deposit_entries_owner_user_id_fkey";
+						columns: ["owner_user_id"];
+						isOneToOne: false;
+						referencedRelation: "users";
+						referencedColumns: ["id"];
+					},
+					{
+						foreignKeyName: "deposit_entries_reverses_id_fkey";
+						columns: ["reverses_id"];
+						isOneToOne: false;
+						referencedRelation: "deposit_entries";
+						referencedColumns: ["id"];
+					},
+				];
+			};
 			document_categories: {
 				Row: {
 					created_at: string;
@@ -4372,6 +4431,15 @@ export type Database = {
 					success: boolean;
 				}[];
 			};
+			record_deposit_received: {
+				Args: {
+					p_amount: number;
+					p_held_where?: string;
+					p_lease_id: string;
+					p_received_date: string;
+				};
+				Returns: string;
+			};
 			record_lease_signature: {
 				Args: {
 					p_lease_id: string;
@@ -4444,6 +4512,10 @@ export type Database = {
 			};
 			reverse_charge: {
 				Args: { p_charge_id: string; p_today?: string };
+				Returns: undefined;
+			};
+			reverse_deposit_entry: {
+				Args: { p_entry_id: string; p_today?: string };
 				Returns: undefined;
 			};
 			reverse_receipt: {

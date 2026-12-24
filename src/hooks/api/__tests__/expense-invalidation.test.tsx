@@ -827,6 +827,14 @@ const EXPENSE_WRITE_PATHS: ReadonlyArray<readonly [string, string]> = [
 		"none: writes leases, tenants and lease_tenants",
 	],
 	[
+		"src/hooks/api/query-keys/deposit-keys.ts rpc record_deposit_received",
+		"none: a security deposit is not an expense",
+	],
+	[
+		"src/hooks/api/query-keys/deposit-keys.ts rpc reverse_deposit_entry",
+		"none: a security deposit is not an expense",
+	],
+	[
 		"src/hooks/api/query-keys/onboarding-mutation-options.ts rpc bulk_import_create_lease",
 		"none: writes leases and lease_tenants",
 	],

@@ -96,6 +96,9 @@ vi.mock("#hooks/api/use-lease-signature-mutations", () => ({
 	}),
 }));
 // Each panel by a marker, so a test reads which one is mounted.
+vi.mock("#components/deposits/deposit-card", () => ({
+	DepositCard: () => null,
+}));
 vi.mock("#components/ledger/ledger-tab", () => ({
 	LedgerTab: () => <div data-testid="ledger-panel" />,
 }));

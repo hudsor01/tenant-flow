@@ -141,6 +141,12 @@ export const mutationKeys = {
 		revoke: ["mutations", "sessions", "revoke"] as const,
 	},
 
+	// Security deposits (66.6): append-only, apart from the rent ledger.
+	deposits: {
+		record: ["mutations", "deposits", "record"] as const,
+		reverse: ["mutations", "deposits", "reverse"] as const,
+	},
+
 	// Rent ledger (v10.0 Phase 55) — append-only bookkeeping. `reverseEntry`
 	// covers both reversal RPCs (reverse_charge / reverse_receipt) because they
 	// are one user-facing action: post an offsetting entry.

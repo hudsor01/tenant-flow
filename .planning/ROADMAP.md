@@ -515,7 +515,12 @@ Plans:
   2. At move-out the owner itemizes deductions (linked to move-out inspection findings and photos where they exist) and records the amount returned and date
   3. The app produces an itemized deduction letter PDF saved to the vault, with the return deadline for the lease's governing state shown (curated state data, "not legal advice" copy)
   4. Deposits held appear as a liability (balance sheet) and returns/deductions flow correctly into reports
-**Plans**: TBD
+**Plans**: 4 plans, one PR each (see 66.6-CONTEXT.md)
+- [x] 66.6-01: record a deposit received and show the amount held
+- [ ] 66.6-02: itemize deductions and record the return
+- [ ] 66.6-03: deposits in the balance sheet, income statement and cash flow
+- [ ] 66.6-04: state return rule, due date and the deduction letter
+
 **Research flag**: per-state deposit return deadlines and itemization rules (curated launch set, same approach and counsel caveat as Phase 68).
 **UI hint**: yes
 
@@ -648,7 +653,7 @@ Not phases, but part of this milestone: it does not close while one is open.
 - [ ] Around 2026-12-26: check the first ad's results; it ends 2027-01-04
 - [ ] First sign-up from the ad: confirm the welcome email arrived
 - [ ] Around 2027-01-18: schedule the 28 approved Facebook posts, then draft posts for newer articles for the owner to review
-- [ ] After 2027-01-04: decide what to change from where the ad's sign-ups stopped, before starting Phase 66.6
+- [ ] After 2027-01-04: decide what to change from where the ad's sign-ups stopped (Phase 66.6 started early, owner 2026-12-24)
 
 **Owner decisions**
 - [ ] Storage plan limits: when to turn enforcement on (Phase 54 built it)

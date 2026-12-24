@@ -160,6 +160,7 @@ const SAVES_RECORDS: {
 	onboarding: { recordTenancy: true },
 	mfa: { enroll: false, verify: false, unenroll: false },
 	sessions: { revoke: false },
+	deposits: { record: true, reverse: true },
 	rentLedger: {
 		recordReceipt: true,
 		markMonthPaidBulk: true,
