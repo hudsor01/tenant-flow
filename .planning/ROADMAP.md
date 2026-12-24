@@ -515,7 +515,12 @@ Plans:
   2. At move-out the owner itemizes deductions (linked to move-out inspection findings and photos where they exist) and records the amount returned and date
   3. The app produces an itemized deduction letter PDF saved to the vault, with the return deadline for the lease's governing state shown (curated state data, "not legal advice" copy)
   4. Deposits held appear as a liability (balance sheet) and returns/deductions flow correctly into reports
-**Plans**: TBD
+**Plans**: 4 plans, one PR each (see 66.6-CONTEXT.md)
+- [ ] 66.6-01: record a deposit received and show the amount held
+- [ ] 66.6-02: itemize deductions and record the return
+- [ ] 66.6-03: deposits in the balance sheet, income statement and cash flow
+- [ ] 66.6-04: state return rule, due date and the deduction letter
+
 **Research flag**: per-state deposit return deadlines and itemization rules (curated launch set, same approach and counsel caveat as Phase 68).
 **UI hint**: yes
 
