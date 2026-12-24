@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { useQueryState } from "nuqs";
 import { useCallback, useRef, useState } from "react";
+import { DepositCard } from "#components/deposits/deposit-card";
 import {
 	DocumentsSection,
 	type DocumentsSectionHandle,
@@ -319,7 +320,13 @@ export function LeaseDetails({ id }: LeaseDetailsProps) {
 				</div>
 
 				{/* Right column - Sidebar */}
-				<LeaseSidebar lease={lease} unit={unit} />
+				<div className="space-y-4">
+					<LeaseSidebar lease={lease} unit={unit} />
+					<DepositCard
+						leaseId={lease.id}
+						agreedDeposit={lease.security_deposit ?? 0}
+					/>
+				</div>
 			</div>
 
 			{/* Filed as Lease by default: the signed copy is the usual upload. */}

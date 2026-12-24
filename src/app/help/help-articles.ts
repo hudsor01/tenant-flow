@@ -412,6 +412,13 @@ export const HELP_ARTICLES: HelpArticle[] = [
 				],
 			},
 			{
+				heading: "Record a security deposit you received",
+				paragraphs: [
+					"Deposits are kept apart from rent. Open the lease and, in the Security deposit card, click Record deposit. Enter the amount, the date you received it and, if you like, where it's held, such as a bank name. Leave account numbers out.",
+					"The card shows what you hold next to the amount in the lease. A deposit paid in parts is one entry per part. Deposits don't count as rent received and aren't in your reports yet. To correct an entry, use its Reverse entry button and record it again.",
+				],
+			},
+			{
 				heading: "Correct a mistake",
 				paragraphs: [
 					"Entries are never edited or deleted. Use the Reverse entry button on the row instead: it posts an offsetting entry, and the original stays on the ledger marked Reversed. Reversing a charge also reverses the payments recorded against it.",
@@ -512,7 +519,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
 					"Under Data Portability, click Download My Data.",
 				],
 				after: [
-					"You get a JSON file with your profile, properties, units, tenants, leases, maintenance requests, expenses and recurring expenses, and the list of your documents. The document files themselves aren't in it: download those from the vault. The rent ledger, inspections, vendors and rental applications aren't included either.",
+					"You get a JSON file with your profile, properties, units, tenants, leases, maintenance requests, expenses and recurring expenses, and the list of your documents. The document files themselves aren't in it: download those from the vault. The rent ledger, recorded security deposits, inspections, vendors and rental applications aren't included either.",
 				],
 			},
 			{
