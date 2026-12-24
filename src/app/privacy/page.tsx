@@ -19,7 +19,7 @@ export default function PrivacyPage() {
 			<div className="mx-auto min-h-screen max-w-4xl px-6 lg:px-8 section-spacing">
 				<h1 className="mb-8 typography-h1">Privacy Policy</h1>
 				<p className="mb-6 text-muted-foreground">
-					Last Updated: December 23, 2026
+					Last Updated: December 24, 2026
 				</p>
 
 				<div className="prose prose-gray dark:prose-invert max-w-none">
@@ -114,7 +114,8 @@ export default function PrivacyPage() {
 							<li>
 								<strong>Advertising Data:</strong> On our public pages, the
 								pages you view and whether you create an account, reported to
-								Meta to measure our ads (Section 4.2)
+								Meta to measure our ads, and later whether you start a
+								plan&apos;s trial or make a first payment (Section 4.2)
 							</li>
 							<li>
 								<strong>Campaign Data:</strong> When a link with campaign tags
@@ -183,7 +184,7 @@ export default function PrivacyPage() {
 							<li>
 								<strong>Advertising:</strong> Measure whether our ads on
 								Meta&apos;s apps, such as Facebook and Instagram, bring visitors
-								who create an account (Section 4.2)
+								who create an account and go on to pay (Section 4.2)
 							</li>
 							<li>
 								<strong>Security:</strong> Detect, prevent, and address fraud,
@@ -271,6 +272,15 @@ export default function PrivacyPage() {
 							match the sign-up to a Meta account. It also carries your IP
 							address, your browser type and Meta&apos;s cookies. Meta uses this
 							information under its own terms and privacy policy.
+						</p>
+						<p>
+							Our server also tells Meta when you choose a plan that starts with
+							a trial, and when you make your first payment, with the amount
+							before tax. It does this only for an account created from our
+							pricing page in a browser that allowed this sharing, and stops
+							once you open the app in a browser that does not allow it. These
+							two reports carry your hashed email address and the time, and
+							nothing about your card, your properties or your tenants.
 						</p>
 						<p>
 							Global Privacy Control and Your Privacy Choices turn this off
@@ -479,8 +489,11 @@ export default function PrivacyPage() {
 							TenantFlow does not currently respond to Do Not Track signals. We
 							do honor Global Privacy Control: when your browser sends it, our
 							public pages do not load Meta&apos;s pixel, and we report nothing
-							about your visit or your sign-up to Meta. We treat it as your
-							request to opt out of the sharing described in Section 4.2.
+							about your visit or your sign-up to Meta. If your account allowed
+							the sharing before, opening the app in that browser also turns it
+							off for the account&apos;s trial and payment reports. We treat it
+							as your request to opt out of the sharing described in Section
+							4.2.
 						</p>
 					</section>
 
@@ -580,7 +593,9 @@ export default function PrivacyPage() {
 							, also at the foot of our marketing pages. Turning it off there
 							also deletes the _fbp and _fbc cookies. Your choice is kept in
 							this browser, through sign-out, until you clear its site data, so
-							make it again in each browser you use. A Global Privacy Control
+							make it again in each browser you use. The next time you open the
+							app there, the choice is also saved to your account, so our server
+							stops reporting your trial and payment. A Global Privacy Control
 							signal turns it off for you (Section 7.5), but does not delete
 							Meta&apos;s cookies set before then; you can delete them in your
 							browser settings.

@@ -20,6 +20,7 @@ import { handleCustomerSubscriptionTrialWillEnd } from "./handlers/customer-subs
 import { handleCustomerSubscriptionUpdated } from "./handlers/customer-subscription-updated.ts";
 import { handleInvoicePaid } from "./handlers/invoice-paid.ts";
 import { handleInvoicePaymentFailed } from "./handlers/invoice-payment-failed.ts";
+import { reportTrialStart } from "./handlers/report-to-meta.ts";
 
 // Edge Function wall-clock runtime is well under 5 minutes, so a
 // `stripe_webhook_events` row still marked 'processing' after this window is
@@ -47,7 +48,14 @@ Deno.serve(async (req: Request) => {
 				"STRIPE_SECRET_KEY",
 				"STRIPE_WEBHOOK_SECRET",
 			],
-			optional: ["SENTRY_DSN", "NEXT_PUBLIC_APP_URL", "RESEND_API_KEY"],
+			optional: [
+				"SENTRY_DSN",
+				"NEXT_PUBLIC_APP_URL",
+				"RESEND_API_KEY",
+				"META_PIXEL_ID",
+				"META_CAPI_ACCESS_TOKEN",
+				"META_TEST_EVENT_CODE",
+			],
 		});
 	} catch (err) {
 		return errorResponse(req, 500, err, { action: "env_validation" });
@@ -165,6 +173,9 @@ Deno.serve(async (req: Request) => {
 	try {
 		switch (event.type) {
 			case "customer.subscription.created":
+				await handleCustomerSubscriptionUpdated(supabase, stripe, event);
+				await reportTrialStart(supabase, event);
+				break;
 			case "customer.subscription.updated":
 				await handleCustomerSubscriptionUpdated(supabase, stripe, event);
 				break;

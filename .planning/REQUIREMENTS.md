@@ -219,7 +219,7 @@ Source: the pre-campaign fix list, the December checks and each phase's deferred
 - [ ] **CAMP-01**: An admin leads view shows each sign-up's campaign, activation, status and revenue (fix list CA-1)
 - [x] **CAMP-02**: A funnel and weekly cohorts by campaign, ad set and ad (fix list CA-2)
 - [x] **CAMP-03**: Imported ad spend gives cost per sign-up, activated lead and paying customer (fix list CA-3)
-- [ ] **CAMP-04**: StartTrial and Subscribe reach Meta from the Stripe webhooks (fix list CA-4)
+- [x] **CAMP-04**: StartTrial and Subscribe reach Meta from the Stripe webhooks (fix list CA-4)
 - [ ] **HARD-01**: Security-definer functions run with an empty `search_path`
 - [ ] **HARD-02**: Owner guards compare with `IS DISTINCT FROM`
 - [ ] **HARD-03**: Trigger functions carry no EXECUTE grant for anon

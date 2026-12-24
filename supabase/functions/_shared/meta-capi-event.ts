@@ -468,6 +468,74 @@ export function decideSignedInRegistration(
 	};
 }
 
+/**
+ * What a payment event carries (phase 66.8, CAMP-04). It comes from a Stripe
+ * webhook with no browser behind it, so it has no page, IP address, browser
+ * type or cookie: `system_generated` is Meta's action source for that, and the
+ * hashed email is all it is matched on.
+ */
+interface MetaBillingEvent {
+	event_name: "StartTrial" | "Subscribe";
+	event_time: number;
+	event_id: string;
+	action_source: "system_generated";
+	user_data: { em: string[] };
+	custom_data?: { value: number; currency: "USD" };
+}
+
+/** A billing step to report, with what makes it unique. */
+export type BillingStep =
+	| { name: "StartTrial"; subscriptionId: string }
+	| {
+			name: "Subscribe";
+			userId: string;
+			/** Dollars paid, sales tax excluded. */
+			value: number;
+	  };
+
+/**
+ * The email a billing event may be matched on, or null when it must not be
+ * sent: only an account whose saved choice is a yes (`ad_measurement` true in
+ * its user metadata) is reported. An account with no saved choice, such as a
+ * Google sign-up, is not. The app turns a yes into a no when the owner's
+ * browser refuses (`#components/analytics/ad-choice-sync`).
+ */
+export function billingEventEmail(
+	account: {
+		email?: string | null;
+		user_metadata?: Record<string, unknown> | null;
+	} | null,
+): string | null {
+	if (account?.user_metadata?.ad_measurement !== true) return null;
+	return account.email || null;
+}
+
+/** The Meta event for a billing step. A repeat of the same step has the same id. */
+export async function buildBillingEvent(
+	step: BillingStep,
+	email: string,
+	atSeconds: number,
+): Promise<MetaBillingEvent> {
+	const [eventId, emailHash] = await Promise.all([
+		sha256Hex(
+			step.name === "StartTrial"
+				? `start_trial:${step.subscriptionId}`
+				: `subscribe:${step.userId}`,
+		),
+		sha256Hex(email.trim().toLowerCase()),
+	]);
+	return {
+		event_name: step.name,
+		event_time: atSeconds,
+		event_id: eventId,
+		action_source: "system_generated",
+		user_data: { em: [emailHash] },
+		...(step.name === "Subscribe"
+			? { custom_data: { value: step.value, currency: "USD" } }
+			: {}),
+	};
+}
+
 interface MetaServerEvent {
 	event_name: string;
 	event_time: number;
@@ -524,7 +592,7 @@ export async function buildRegistrationEvent(input: {
  * scrubs there.
  */
 export function metaEventsRequest(
-	event: MetaServerEvent,
+	event: MetaServerEvent | MetaBillingEvent,
 	config: { pixelId: string; accessToken: string; testEventCode: string | null },
 ): { url: string; fields: Array<[string, string]> } {
 	if (!/^\d+$/.test(config.pixelId)) {

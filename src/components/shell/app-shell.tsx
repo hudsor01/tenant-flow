@@ -23,6 +23,7 @@ import type { ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
 import OwnerLoading from "#app/(owner)/loading";
 import { AfterCacheRestore } from "#components/after-cache-restore";
+import { AdChoiceSync } from "#components/analytics/ad-choice-sync";
 import { SignupAttributionClaim } from "#components/analytics/signup-attribution-claim";
 import { SidebarProvider, useSidebar } from "#components/ui/sidebar";
 import { useSupabaseUser } from "#hooks/api/use-auth";
@@ -340,6 +341,7 @@ function AppShellFrame({
 
 			{!onFormRoute && <FeedbackWidget />}
 			<SignupAttributionClaim />
+			<AdChoiceSync />
 
 			<AppShellSearch
 				open={commandOpen}

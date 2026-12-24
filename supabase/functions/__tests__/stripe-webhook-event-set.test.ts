@@ -45,6 +45,13 @@ describe("stripe-webhooks routes the endpoint's event set", () => {
 		expect([...cases].sort()).toEqual(ENDPOINT_EVENTS);
 	});
 
+	it("reports a trial start only for a new subscription, after its state is saved", () => {
+		expect(ROUTER.match(/await reportTrialStart\(/g)).toHaveLength(1);
+		expect(ROUTER).toMatch(
+			/case "customer\.subscription\.created":\n\t+await handleCustomerSubscriptionUpdated\(supabase, stripe, event\);\n\t+await reportTrialStart\(supabase, event\);\n\t+break;/,
+		);
+	});
+
 	it("acknowledges an abandoned checkout without the unhandled-type warning", () => {
 		expect(ROUTER).toMatch(/case "checkout\.session\.expired":\n\t+break;/);
 	});
