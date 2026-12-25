@@ -326,6 +326,7 @@ export function LeaseDetails({ id }: LeaseDetailsProps) {
 						leaseId={lease.id}
 						agreedDeposit={lease.security_deposit ?? 0}
 						propertyId={unit?.property_id ?? null}
+						propertyState={unit?.property?.state ?? null}
 					/>
 				</div>
 			</div>
