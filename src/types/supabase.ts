@@ -239,38 +239,67 @@ export type Database = {
 				Row: {
 					amount: number;
 					created_at: string;
+					description: string | null;
 					entry_date: string;
+					expense_id: string | null;
 					held_where: string | null;
 					id: string;
+					inspection_room_id: string | null;
 					kind: string;
 					lease_id: string;
 					owner_user_id: string;
+					reason: string | null;
+					rent_receipt_id: string | null;
 					reverses_id: string | null;
 				};
 				ComputedFields: never;
 				Insert: {
 					amount: number;
 					created_at?: string;
+					description?: string | null;
 					entry_date: string;
+					expense_id?: string | null;
 					held_where?: string | null;
 					id?: string;
+					inspection_room_id?: string | null;
 					kind: string;
 					lease_id: string;
 					owner_user_id: string;
+					reason?: string | null;
+					rent_receipt_id?: string | null;
 					reverses_id?: string | null;
 				};
 				Update: {
 					amount?: number;
 					created_at?: string;
+					description?: string | null;
 					entry_date?: string;
+					expense_id?: string | null;
 					held_where?: string | null;
 					id?: string;
+					inspection_room_id?: string | null;
 					kind?: string;
 					lease_id?: string;
 					owner_user_id?: string;
+					reason?: string | null;
+					rent_receipt_id?: string | null;
 					reverses_id?: string | null;
 				};
 				Relationships: [
+					{
+						foreignKeyName: "deposit_entries_expense_id_fkey";
+						columns: ["expense_id"];
+						isOneToOne: false;
+						referencedRelation: "expenses";
+						referencedColumns: ["id"];
+					},
+					{
+						foreignKeyName: "deposit_entries_inspection_room_id_fkey";
+						columns: ["inspection_room_id"];
+						isOneToOne: false;
+						referencedRelation: "inspection_rooms";
+						referencedColumns: ["id"];
+					},
 					{
 						foreignKeyName: "deposit_entries_lease_id_fkey";
 						columns: ["lease_id"];
@@ -286,10 +315,57 @@ export type Database = {
 						referencedColumns: ["id"];
 					},
 					{
+						foreignKeyName: "deposit_entries_rent_receipt_id_fkey";
+						columns: ["rent_receipt_id"];
+						isOneToOne: false;
+						referencedRelation: "rent_receipts";
+						referencedColumns: ["id"];
+					},
+					{
 						foreignKeyName: "deposit_entries_reverses_id_fkey";
 						columns: ["reverses_id"];
 						isOneToOne: false;
 						referencedRelation: "deposit_entries";
+						referencedColumns: ["id"];
+					},
+				];
+			};
+			deposit_settlements: {
+				Row: {
+					created_at: string;
+					lease_id: string;
+					moved_out_on: string;
+					owner_user_id: string;
+					updated_at: string;
+				};
+				ComputedFields: never;
+				Insert: {
+					created_at?: string;
+					lease_id: string;
+					moved_out_on: string;
+					owner_user_id: string;
+					updated_at?: string;
+				};
+				Update: {
+					created_at?: string;
+					lease_id?: string;
+					moved_out_on?: string;
+					owner_user_id?: string;
+					updated_at?: string;
+				};
+				Relationships: [
+					{
+						foreignKeyName: "deposit_settlements_lease_id_fkey";
+						columns: ["lease_id"];
+						isOneToOne: true;
+						referencedRelation: "leases";
+						referencedColumns: ["id"];
+					},
+					{
+						foreignKeyName: "deposit_settlements_owner_user_id_fkey";
+						columns: ["owner_user_id"];
+						isOneToOne: false;
+						referencedRelation: "users";
 						referencedColumns: ["id"];
 					},
 				];
@@ -3871,6 +3947,11 @@ export type Database = {
 				}[];
 			};
 			decode_error_level: { Args: { elevel: number }; Returns: string };
+			deposit_checked_outflow: {
+				Args: { p_amount: number; p_day: string; p_held: number };
+				Returns: number;
+			};
+			deposit_lock_lease: { Args: { p_lease_id: string }; Returns: number };
 			expense_occurrence_date: {
 				Args: { p_n: number; p_start: string; p_step_months: number };
 				Returns: string;
@@ -4431,12 +4512,35 @@ export type Database = {
 					success: boolean;
 				}[];
 			};
+			record_deposit_deduction: {
+				Args: {
+					p_amount: number;
+					p_charge_id?: string;
+					p_deducted_on: string;
+					p_description: string;
+					p_expense_id?: string;
+					p_inspection_room_id?: string;
+					p_lease_id: string;
+					p_reason: string;
+				};
+				Returns: string;
+			};
 			record_deposit_received: {
 				Args: {
 					p_amount: number;
 					p_held_where?: string;
 					p_lease_id: string;
 					p_received_date: string;
+				};
+				Returns: string;
+			};
+			record_deposit_returned: {
+				Args: {
+					p_amount: number;
+					p_description?: string;
+					p_lease_id: string;
+					p_moved_out_on: string;
+					p_returned_on: string;
 				};
 				Returns: string;
 			};
@@ -4591,6 +4695,10 @@ export type Database = {
 					p_disposition_reason?: string;
 					p_status: string;
 				};
+				Returns: undefined;
+			};
+			set_deposit_moved_out: {
+				Args: { p_lease_id: string; p_moved_out_on: string };
 				Returns: undefined;
 			};
 			settle_storage_object_deletions: {

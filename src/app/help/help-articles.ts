@@ -419,6 +419,14 @@ export const HELP_ARTICLES: HelpArticle[] = [
 				],
 			},
 			{
+				heading: "Deduct from a deposit and record what you returned",
+				paragraphs: [
+					"In the Security deposit card, click Add deduction for each amount you keep. Choose a reason, enter the amount and date, and describe what it was for. For cleaning, damage or other, you can point to a room from the move-out inspection or to an expense on the property.",
+					"A deduction for rent or charges owed asks which ledger charge it pays and records that payment on the ledger. Reversing the deduction reverses the payment, and reversing the payment reverses the deduction.",
+					"When you give money back, click Record return and enter the amount, the date and the day the tenant moved out. You can't deduct or return more than you hold.",
+				],
+			},
+			{
 				heading: "Correct a mistake",
 				paragraphs: [
 					"Entries are never edited or deleted. Use the Reverse entry button on the row instead: it posts an offsetting entry, and the original stays on the ledger marked Reversed. Reversing a charge also reverses the payments recorded against it.",

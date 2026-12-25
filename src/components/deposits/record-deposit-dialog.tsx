@@ -10,7 +10,7 @@
  * mutation owns the one toast.
  */
 
-import { Landmark, Loader2 } from "lucide-react";
+import { Landmark } from "lucide-react";
 import { useState } from "react";
 import { z } from "zod";
 import {
@@ -18,13 +18,11 @@ import {
 	receivedDateSchema,
 	toLedgerDateString,
 } from "#components/ledger/ledger-date-field";
-import { Button } from "#components/ui/button";
 import {
 	Dialog,
 	DialogBody,
 	DialogContent,
 	DialogDescription,
-	DialogFooter,
 	DialogHeader,
 	DialogTitle,
 } from "#components/ui/dialog";
@@ -32,6 +30,7 @@ import { useRecordDepositMutation } from "#hooks/api/use-deposits";
 import { IconInputField } from "#lib/forms/fields/icon-input-field";
 import { useAppForm } from "#lib/forms/form-hook";
 import { createLogger } from "#lib/frontend-logger";
+import { DepositFormFooter } from "./deposit-form-footer";
 
 const logger = createLogger({ component: "RecordDepositDialog" });
 
@@ -150,30 +149,16 @@ function RecordDepositForm({
 					</form.AppField>
 				</div>
 			</DialogBody>
-			<DialogFooter>
-				<form.Subscribe selector={(state) => state.isSubmitting}>
-					{(isSubmitting) => (
-						<>
-							<Button
-								type="button"
-								variant="outline"
-								onClick={onClose}
-								disabled={isSubmitting}
-							>
-								Cancel
-							</Button>
-							<Button type="submit" disabled={isSubmitting}>
-								{isSubmitting ? (
-									<Loader2 aria-hidden="true" className="size-4 animate-spin" />
-								) : (
-									<Landmark aria-hidden="true" className="size-4" />
-								)}
-								{isSubmitting ? "Recording..." : "Record deposit"}
-							</Button>
-						</>
-					)}
-				</form.Subscribe>
-			</DialogFooter>
+			<form.Subscribe selector={(state) => state.isSubmitting}>
+				{(isSubmitting) => (
+					<DepositFormFooter
+						icon={Landmark}
+						label="Record deposit"
+						isSubmitting={isSubmitting}
+						onCancel={onClose}
+					/>
+				)}
+			</form.Subscribe>
 		</form>
 	);
 }

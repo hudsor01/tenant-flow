@@ -194,6 +194,10 @@ const RENDERED_INSIDE_A_FORM: Record<string, { usedAs: string; why: string }> =
 			usedAs: "UnitFormFields",
 			why: "the unit form's fields and actions (a withForm component), rendered inside its <form>",
 		},
+		"src/components/deposits/deposit-form-footer.tsx": {
+			usedAs: "DepositFormFooter",
+			why: "the deposit dialogs' Cancel and submit row, rendered inside each dialog's <form>",
+		},
 	};
 
 interface Site {

@@ -54,6 +54,7 @@ import { createLogger } from "#lib/frontend-logger";
 import {
 	computeRunningBalance,
 	deriveChargeState,
+	openCharges,
 } from "#lib/ledger/ledger-math";
 import type { LedgerLeaseTerms } from "#lib/ledger/tracking-start";
 import { formatCurrency } from "#lib/utils/currency";
@@ -199,14 +200,7 @@ export function LedgerTab({ leaseId, isTracked, lease }: LedgerTabProps) {
 	);
 	// A receipt is always allocated to a specific charge (D-02), so the picker
 	// only offers charges that still have something owed and were not reversed.
-	const openCharges = rows
-		.filter(
-			(row) =>
-				row.entry.kind === "charge" &&
-				!row.isVoided &&
-				row.entry.amount - row.entry.receiptsSum > CENT_TOLERANCE,
-		)
-		.map((row) => row.entry);
+	const payableCharges = openCharges(entriesQuery.data ?? []);
 
 	const hasLateCharge = isTracked && (summaryQuery.data?.lateCount ?? 0) > 0;
 
@@ -265,7 +259,7 @@ export function LedgerTab({ leaseId, isTracked, lease }: LedgerTabProps) {
 
 			<RecordReceiptDialog
 				leaseId={leaseId}
-				charges={openCharges}
+				charges={payableCharges}
 				open={openDialog === "receipt"}
 				onOpenChange={closeDialog}
 			/>

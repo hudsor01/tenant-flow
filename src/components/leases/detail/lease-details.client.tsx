@@ -325,6 +325,7 @@ export function LeaseDetails({ id }: LeaseDetailsProps) {
 					<DepositCard
 						leaseId={lease.id}
 						agreedDeposit={lease.security_deposit ?? 0}
+						propertyId={unit?.property_id ?? null}
 					/>
 				</div>
 			</div>

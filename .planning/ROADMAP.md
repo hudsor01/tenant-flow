@@ -517,7 +517,7 @@ Plans:
   4. Deposits held appear as a liability (balance sheet) and returns/deductions flow correctly into reports
 **Plans**: 4 plans, one PR each (see 66.6-CONTEXT.md)
 - [x] 66.6-01: record a deposit received and show the amount held
-- [ ] 66.6-02: itemize deductions and record the return
+- [x] 66.6-02: itemize deductions and record the return
 - [ ] 66.6-03: deposits in the balance sheet, income statement and cash flow
 - [ ] 66.6-04: state return rule, due date and the deduction letter
 

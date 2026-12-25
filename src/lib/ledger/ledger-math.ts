@@ -82,6 +82,17 @@ export function voidedEntryIds(entries: readonly LedgerEntry[]): Set<string> {
 	return voided;
 }
 
+/** The charges money can still be applied to: not voided, something owed. */
+export function openCharges<T extends LedgerEntry>(entries: readonly T[]): T[] {
+	const voided = voidedEntryIds(entries);
+	return entries.filter(
+		(entry) =>
+			entry.kind === "charge" &&
+			!voided.has(entry.id) &&
+			entry.amount - entry.receiptsSum > CENT_TOLERANCE,
+	);
+}
+
 /**
  * Round a dollar figure to the numeric(10,2) scale the database stores, so
  * accumulated float error never surfaces in the running balance.
