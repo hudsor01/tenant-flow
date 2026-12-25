@@ -33,6 +33,9 @@ const data: CashFlowData = {
 	},
 	operatingActivities: {
 		rentalPaymentsReceived: 4500,
+		depositsReceived: 0,
+		depositsReturned: 0,
+		depositsAppliedToRent: 0,
 		expensesPaid: 1500,
 		netOperatingCash: 3000,
 	},
@@ -118,6 +121,9 @@ describe("cash flow Export", () => {
 			...data,
 			operatingActivities: {
 				rentalPaymentsReceived: 1475,
+				depositsReceived: 0,
+				depositsReturned: 0,
+				depositsAppliedToRent: 0,
 				expensesPaid: 260.5,
 				netOperatingCash: 1214.5,
 			},
@@ -155,6 +161,9 @@ describe("cash flow Export", () => {
 			...data,
 			operatingActivities: {
 				rentalPaymentsReceived: 0,
+				depositsReceived: 0,
+				depositsReturned: 0,
+				depositsAppliedToRent: 0,
 				expensesPaid: 0,
 				netOperatingCash: 0,
 			},
@@ -177,6 +186,9 @@ describe("cash flow Export", () => {
 			...data,
 			operatingActivities: {
 				rentalPaymentsReceived: -1000,
+				depositsReceived: 0,
+				depositsReturned: 0,
+				depositsAppliedToRent: 0,
 				expensesPaid: 0,
 				netOperatingCash: -1000,
 			},

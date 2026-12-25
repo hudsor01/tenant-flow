@@ -415,7 +415,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
 				heading: "Record a security deposit you received",
 				paragraphs: [
 					"Deposits are kept apart from rent. Open the lease and, in the Security deposit card, click Record deposit. Enter the amount, the date you received it and, if you like, where it's held, such as a bank name. Leave account numbers out.",
-					"The card shows what you hold next to the amount in the lease. A deposit paid in parts is one entry per part. Deposits don't count as rent received and aren't in your reports yet. To correct an entry, use its Reverse entry button and record it again.",
+					"The card shows what you hold next to the amount in the lease. A deposit paid in parts is one entry per part. Deposits don't count as rent received. To correct an entry, use its Reverse entry button and record it again.",
 				],
 			},
 			{
@@ -424,6 +424,14 @@ export const HELP_ARTICLES: HelpArticle[] = [
 					"In the Security deposit card, click Add deduction for each amount you keep. Choose a reason, enter the amount and date, and describe what it was for. For cleaning, damage or other, you can point to a room from the move-out inspection or to an expense on the property.",
 					"A deduction for rent or charges owed asks which ledger charge it pays and records that payment on the ledger. Reversing the deduction reverses the payment, and reversing the payment reverses the deduction.",
 					"When you give money back, click Record return and enter the amount, the date and the day the tenant moved out. You can't deduct or return more than you hold.",
+				],
+			},
+			{
+				heading: "See deposits in your reports",
+				paragraphs: [
+					"The balance sheet lists the deposits you hold apart from cash, and the same amount as money you owe tenants. The cash flow lists deposits received and returned.",
+					"What you keep for cleaning, damage or other reasons is income on the income statement, on the day you keep it. Rent owed that you take from a deposit isn't counted again, because the charge already was.",
+					"The year-end report and tax documents show rent received and expenses only. They don't include deposit money you keep for other reasons.",
 				],
 			},
 			{

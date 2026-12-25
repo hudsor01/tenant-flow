@@ -143,14 +143,15 @@ export interface TaxReportGenerationResponse {
 export interface BalanceSheetData {
 	period: { start_date: string; end_date: string; label: string };
 	/**
-	 * Only the lines the data model records. Nothing records a deposit held
-	 * (leases.security_deposit is the amount agreed, not money received), a
-	 * property's value or depreciation, a bill owed, an accrual or a loan, so
-	 * the sheet has no such lines rather than lines that always read $0.
+	 * Only the lines the data model records. Nothing records a property's value
+	 * or depreciation, a bill owed, an accrual or a loan, so the sheet has no
+	 * such lines rather than lines that always read $0.
 	 */
 	assets: {
 		currentAssets: {
 			cash: number;
+			/** Deposit money not yet kept or returned (deposit_entries). */
+			securityDepositsHeld: number;
 			accountsReceivable: number;
 			total: number;
 		};
@@ -160,6 +161,8 @@ export interface BalanceSheetData {
 		currentLiabilities: {
 			/** Money received that no charge has used yet, held for tenants. */
 			tenantCreditBalances: number;
+			/** `securityDepositsHeld`: the tenants' money. */
+			securityDepositsOwed: number;
 			total: number;
 		};
 		totalLiabilities: number;
@@ -187,15 +190,20 @@ export type BalanceSheetResult =
  * The cash flow on a rent-ledger basis (financialQueries.cashFlow): rent
  * received in the period in, the period's expenses out, and the expenses paid
  * as owner funds in, as the balance sheet carries them, so `beginningCash` and
- * `endingCash` are the balance sheet's Cash the day before the period and on
- * its last day. Only the flows the data model records: no purchase,
+ * `endingCash` are the balance sheet's Cash and Security Deposits Held the day
+ * before the period and on its last day. Only the flows the data model records: no purchase,
  * improvement, loan, mortgage payment or distribution is recorded, so there is
  * no investing section and no such line (each read $0).
  */
 export interface CashFlowData {
 	period: { start_date: string; end_date: string; label: string };
 	operatingActivities: {
+		/** Rent paid from a deposit included (see depositsAppliedToRent). */
 		rentalPaymentsReceived: number;
+		depositsReceived: number;
+		depositsReturned: number;
+		/** Rent received that was already counted when the deposit came in. */
+		depositsAppliedToRent: number;
 		/** The period's expenses (every one is on a maintenance request). */
 		expensesPaid: number;
 		netOperatingCash: number;
@@ -239,6 +247,8 @@ export interface IncomeStatementData {
 		otherIncome: number;
 		/** Credits issued: zero or negative. */
 		creditsIssued: number;
+		/** Deposit money kept, except for rent owed (that rent is charged). */
+		depositDeductions: number;
 		totalRevenue: number;
 	};
 	/**

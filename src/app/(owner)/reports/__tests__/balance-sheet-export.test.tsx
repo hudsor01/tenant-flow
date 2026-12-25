@@ -46,6 +46,7 @@ function sheet(asOf: string): BalanceSheetData {
 		assets: {
 			currentAssets: {
 				cash: 54000,
+				securityDepositsHeld: 0,
 				accountsReceivable: 1250.5,
 				total: 55250.5,
 			},
@@ -54,6 +55,7 @@ function sheet(asOf: string): BalanceSheetData {
 		liabilities: {
 			currentLiabilities: {
 				tenantCreditBalances: 750,
+				securityDepositsOwed: 0,
 				total: 750,
 			},
 			totalLiabilities: 750,
@@ -246,18 +248,16 @@ describe("the balance sheet file holds the figures on screen", () => {
 		}
 
 		const rows = await exportedRows();
-		// The 3 totals and the balance check; 2 asset lines, a subtotal and the
-		// total; 1 liability line, a subtotal and the total; 3 equity lines and
-		// the total; the basis note's 3 entries. No line the data model has no
+		// The 3 totals and the balance check; 3 asset lines, a subtotal and the
+		// total; 2 liability lines, a subtotal and the total; 3 equity lines and
+		// the total; the basis note's 5 entries. No line the data model has no
 		// source for (each read $0).
-		expect(rows).toHaveLength(18);
+		expect(rows).toHaveLength(22);
 		for (const gone of [
-			"Security Deposits",
 			"Property Values",
 			"Accumulated Depreciation",
 			"Net Property Value",
 			"Accounts Payable",
-			"Security Deposit Liability",
 			"Accrued Expenses",
 			"Mortgages Payable",
 		]) {

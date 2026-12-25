@@ -52,6 +52,10 @@ export function buildBalanceSheetView(
 				items: [
 					{ name: "Cash", amount: currentAssets.cash },
 					{
+						name: "Security Deposits Held",
+						amount: currentAssets.securityDepositsHeld,
+					},
+					{
 						name: "Accounts Receivable",
 						amount: currentAssets.accountsReceivable,
 					},
@@ -66,6 +70,10 @@ export function buildBalanceSheetView(
 					{
 						name: "Tenant Credit Balances",
 						amount: currentLiabilities.tenantCreditBalances,
+					},
+					{
+						name: "Security Deposits Owed",
+						amount: currentLiabilities.securityDepositsOwed,
 					},
 				],
 				subtotal: currentLiabilities.total,

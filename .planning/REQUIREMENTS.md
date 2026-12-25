@@ -199,7 +199,7 @@ Source: product audit of the app, 2026-11-30 (owner-approved scope). Out of scop
 - [x] **DEP-01**: Each lease records the deposit received (amount, date, where held), outside rent income
 - [x] **DEP-02**: At move-out the owner itemizes deductions (linked to move-out inspection findings) and records the return
 - [ ] **DEP-03**: The app produces an itemized deduction letter PDF with the governing state's return deadline shown
-- [ ] **DEP-04**: Deposits held show as a liability and deductions/returns flow into reports correctly
+- [x] **DEP-04**: Deposits held show as a liability and deductions/returns flow into reports correctly
 - [ ] **BANK-01**: Owner can upload and map a bank statement CSV and preview its rows
 - [ ] **BANK-02**: Imported deposits/debits are suggested as matches to ledger receipts/expenses and recorded only on confirmation
 - [ ] **BANK-03**: Re-importing overlapping statements never duplicates a transaction; each row traces to its file
@@ -382,7 +382,7 @@ Populated by roadmap creation (2026-07-19). Every v10 requirement maps to exactl
 | DEP-01 | Phase 66.6 | Complete |
 | DEP-02 | Phase 66.6 | Complete |
 | DEP-03 | Phase 66.6 | Pending |
-| DEP-04 | Phase 66.6 | Pending |
+| DEP-04 | Phase 66.6 | Complete |
 | BANK-01 | Phase 66.7 | Pending |
 | BANK-02 | Phase 66.7 | Pending |
 | BANK-03 | Phase 66.7 | Pending |

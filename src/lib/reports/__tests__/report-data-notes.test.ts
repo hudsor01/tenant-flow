@@ -61,6 +61,7 @@ const ANSWERS: Record<string, unknown> = {
 		manualChargedTotal: 35.5,
 		creditTotal: -100,
 	},
+	get_deposit_totals: { received: 0, kept: 0, appliedToRent: 0, returned: 0 },
 	get_expense_summary: {
 		total_amount: 260.5,
 		categories: [{ category: "Plumber", amount: 260.5, percentage: 100 }],

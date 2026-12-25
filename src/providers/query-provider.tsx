@@ -358,7 +358,10 @@ const QUERY_CACHE_KEY = "tenantflow-query-cache";
 // until the refetch landed.
 // v23: maintenance requests carry `completion_notes` (LEFT-03). A v22 entry has
 // none, so a completed request would hide its note until the refetch landed.
-const QUERY_CACHE_BUSTER = "tenantflow-cache-v23";
+// v24: the balance sheet, income statement and cash flow carry security
+// deposits (66.6 DEP-04). A v23 entry has none of those figures, so a line
+// would format undefined until the refetch landed.
+const QUERY_CACHE_BUSTER = "tenantflow-cache-v24";
 const QUERY_CACHE_MAX_AGE = 1000 * 60 * 60 * 24; // 24 hours
 
 declare global {

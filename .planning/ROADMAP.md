@@ -518,8 +518,9 @@ Plans:
 **Plans**: 4 plans, one PR each (see 66.6-CONTEXT.md)
 - [x] 66.6-01: record a deposit received and show the amount held
 - [x] 66.6-02: itemize deductions and record the return
-- [ ] 66.6-03: deposits in the balance sheet, income statement and cash flow
+- [x] 66.6-03: deposits in the balance sheet, income statement and cash flow
 - [ ] 66.6-04: state return rule, due date and the deduction letter
+- [ ] Left over from 66.6-03: the year-end report and tax documents show rent received and expenses only, so deposit money kept for cleaning, damage or other reasons is not in them (the help article says so). Decide whether to add it as its own line.
 
 **Research flag**: per-state deposit return deadlines and itemization rules (curated launch set, same approach and counsel caveat as Phase 68).
 **UI hint**: yes
@@ -690,7 +691,7 @@ Phases execute in this order: 52 → 53 → 54 → 55 → 56 → 65 → 66 → 6
 | 66.4 | 22/22 | Complete | 2026-12-12 |
 | 66.5 | 26/26 | Complete | 2026-12-20 |
 | 66.5.1 | no plans | Complete | 2026-12-22 |
-| 66.6 | 0/TBD | Not started | - |
+| 66.6 | 3/4 | In progress | - |
 | 66.7 | 0/TBD | Not started | - |
 | 66.8 | 0/6 | Planned | - |
 | 67 | 0/TBD | Not started | - |

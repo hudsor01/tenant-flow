@@ -49,7 +49,7 @@ export function IncomeStatementPageStats({
 						<StatIndicator variant="icon" color="success">
 							<TrendingUp />
 						</StatIndicator>
-						<StatDescription>charged on your rent ledger</StatDescription>
+						<StatDescription>charges and deposit money kept</StatDescription>
 					</Stat>
 				</BlurFade>
 

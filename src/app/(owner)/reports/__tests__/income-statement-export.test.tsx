@@ -36,6 +36,7 @@ const data: IncomeStatementData = {
 		lateFeesIncome: 0,
 		otherIncome: 0,
 		creditsIssued: 0,
+		depositDeductions: 0,
 		totalRevenue: 54000,
 	},
 	expenses: { totalExpenses: 1500 },
@@ -118,7 +119,8 @@ describe("income statement Export", () => {
 				lateFeesIncome: 110,
 				otherIncome: 250.5,
 				creditsIssued: -100,
-				totalRevenue: 1260.5,
+				depositDeductions: 75.25,
+				totalRevenue: 1335.75,
 			},
 			netIncome: -239.5,
 		};
@@ -137,7 +139,8 @@ describe("income statement Export", () => {
 			["Late Fees Charged", "110.00"],
 			["Other Charges", "250.50"],
 			["Credits Issued", "-100.00"],
-			["Total Revenue", "1260.50"],
+			["Deposit Deductions", "75.25"],
+			["Total Revenue", "1335.75"],
 		]);
 		// Each line, and its amount, is on the page.
 		for (const [label, amount] of [
@@ -145,6 +148,7 @@ describe("income statement Export", () => {
 			["Late Fees Charged", "$110.00"],
 			["Other Charges", "$250.50"],
 			["Credits Issued", "-$100.00"],
+			["Deposit Deductions", "$75.25"],
 		]) {
 			const row = screen
 				.getByText(label ?? "")
@@ -183,6 +187,7 @@ describe("income statement Export", () => {
 				lateFeesIncome: 0,
 				otherIncome: 0,
 				creditsIssued: 0,
+				depositDeductions: 0,
 				totalRevenue: 0,
 			},
 			expenses: { totalExpenses: 0 },
@@ -233,6 +238,7 @@ describe("income statement Export", () => {
 					lateFeesIncome: 0,
 					otherIncome: 0,
 					creditsIssued: figures.credits,
+					depositDeductions: 0,
 					totalRevenue,
 				},
 				expenses: { totalExpenses: figures.expenses },
