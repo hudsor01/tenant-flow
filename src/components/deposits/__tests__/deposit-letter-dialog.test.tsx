@@ -223,7 +223,10 @@ describe("the letter's words", () => {
 				note: "<script>1</script>\nline",
 			}),
 		);
-		expect(html).not.toMatch(/<img|<i>|<script/);
+		const page = new DOMParser().parseFromString(html, "text/html");
+		expect(page.querySelectorAll("img, i, script")).toHaveLength(0);
+		expect(page.body.textContent).toContain("To: <img src=x>");
+		expect(page.body.textContent).toContain("Property: <i>1</i>");
 		expect(html).toContain("&lt;script&gt;1&lt;/script&gt;<br>line");
 	});
 
