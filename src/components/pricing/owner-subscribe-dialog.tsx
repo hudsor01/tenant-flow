@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "#components/ui/button";
 import {
@@ -18,12 +18,12 @@ import {
 	registrationReportKey,
 	trackRegistration,
 } from "#lib/analytics/meta-pixel";
-import { track } from "#lib/analytics/track";
 import { storePendingConfirmationEmail } from "#lib/auth-pending-confirmation";
 import { useAppForm } from "#lib/forms/form-hook";
 import { userFacingErrorMessage } from "#lib/mutation-error-handler";
 import { subscribeFormOptions } from "./owner-subscribe-form-options";
 import { SubscribeFormFields } from "./owner-subscribe-plan-selector";
+import { useSignupSteps } from "./use-signup-steps";
 
 interface OwnerSubscribeDialogProps {
 	open: boolean;
@@ -47,17 +47,19 @@ export function OwnerSubscribeDialog({
 	const router = useRouter();
 	const [isSubmitting, setIsSubmitting] = useState(false);
 
-	// Funnel step (SEO audit T1): the signup form is in front of a visitor.
-	useEffect(() => {
-		if (open) {
-			track({ name: "signup_started", props: { plan: planName ?? "none" } });
-		}
-	}, [open, planName]);
+	// Funnel steps (SEO audit T1, CAMP-05): the form is in front of a visitor,
+	// how far they get, and where they stop.
+	const steps = useSignupSteps(open, planName);
 
 	const form = useAppForm({
 		...subscribeFormOptions,
+		listeners: {
+			onChange: ({ formApi, fieldApi }) =>
+				steps.typed(fieldApi.name, formApi.state.values),
+		},
 		onSubmit: async ({ value }) => {
 			setIsSubmitting(true);
+			steps.submitted();
 			try {
 				// Loaded on submit, so the pricing page ships no supabase-js
 				// until a visitor signs up (2026-11-24 SEO audit S1).
@@ -128,13 +130,7 @@ export function OwnerSubscribeDialog({
 						if (!isConfirmationError) throw signInError;
 					}
 				}
-				track({
-					name: "signup_completed",
-					props: {
-						plan: planName ?? "none",
-						confirmed: !requiresEmailConfirmation,
-					},
-				});
+				steps.completed(!requiresEmailConfirmation);
 				await onComplete({
 					email,
 					...(supabaseuser_id && { tenant_id: supabaseuser_id }),
@@ -154,6 +150,7 @@ export function OwnerSubscribeDialog({
 					});
 				}
 			} catch (err) {
+				steps.failed(err);
 				toast.error("Sign up failed", {
 					description: userFacingErrorMessage(
 						err,
@@ -191,8 +188,11 @@ export function OwnerSubscribeDialog({
 					</DialogDescription>
 				</DialogHeader>
 				<form
+					// The browser refuses a malformed email itself, before onSubmit.
+					onInvalidCapture={() => steps.pressed(form.state.values)}
 					onSubmit={(event) => {
 						event.preventDefault();
+						steps.pressed(form.state.values);
 						form.handleSubmit();
 					}}
 					className="space-y-4"

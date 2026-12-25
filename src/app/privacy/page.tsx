@@ -19,7 +19,7 @@ export default function PrivacyPage() {
 			<div className="mx-auto min-h-screen max-w-4xl px-6 lg:px-8 section-spacing">
 				<h1 className="mb-8 typography-h1">Privacy Policy</h1>
 				<p className="mb-6 text-muted-foreground">
-					Last Updated: December 24, 2026
+					Last Updated: December 25, 2026
 				</p>
 
 				<div className="prose prose-gray dark:prose-invert max-w-none">
@@ -534,28 +534,31 @@ export default function PrivacyPage() {
 							visit that arrives by a link with campaign tags or Meta&apos;s
 							click ID, the steps toward signing up (clicking &quot;Start
 							free&quot;, opening and completing sign-up, starting and
-							completing checkout), which questions, comparisons and guides you
-							open or print, clicks on our contact links, and whether a contact
-							or newsletter form was sent, with the subject and how you heard
-							about us. Each record holds the page, the site you came from, the
-							five campaign tags (utm_source, utm_medium, utm_campaign, utm_term
-							and utm_content) of the most recent tagged link that brought you
-							in the last 90 days (see Campaign Record below), and a random ID
-							for your visit that your browser keeps in session storage until
-							you close the tab; when you are signed in, it is linked to your
-							account. These records hold no IP address or cookie (your IP
-							address is used only briefly, to limit abuse) and are deleted
-							after 180 days. We also keep some data in your browser&apos;s own
-							storage: your display preferences, unsent form drafts, which
-							prompts you have dismissed, a copy of your recently viewed data so
-							pages load faster, the email address you sign up with, until you
-							close the tab, so the next page can send your confirmation email
-							again, your choice under Your Privacy Choices, and, once you
-							create an account, that account&apos;s ID, so its sign-up is
-							reported to Meta, and its campaign record saved, only once. It
-							stays on your device, except that an account created from our
-							pricing page records whether this browser allowed the sharing with
-							Meta at that moment, an account created with Google has its
+							completing checkout), how far you get in the sign-up form (that
+							you started your email or password, sent the form or left it,
+							which part or password rule was still missing, and the code of any
+							error, but never what you type), which questions, comparisons and
+							guides you open or print, clicks on our contact links, and whether
+							a contact or newsletter form was sent, with the subject and how
+							you heard about us. Each record holds the page, the site you came
+							from, the five campaign tags (utm_source, utm_medium,
+							utm_campaign, utm_term and utm_content) of the most recent tagged
+							link that brought you in the last 90 days (see Campaign Record
+							below), and a random ID for your visit that your browser keeps in
+							session storage until you close the tab; when you are signed in,
+							it is linked to your account. These records hold no IP address or
+							cookie (your IP address is used only briefly, to limit abuse) and
+							are deleted after 180 days. We also keep some data in your
+							browser&apos;s own storage: your display preferences, unsent form
+							drafts, which prompts you have dismissed, a copy of your recently
+							viewed data so pages load faster, the email address you sign up
+							with, until you close the tab, so the next page can send your
+							confirmation email again, your choice under Your Privacy Choices,
+							and, once you create an account, that account&apos;s ID, so its
+							sign-up is reported to Meta, and its campaign record saved, only
+							once. It stays on your device, except that an account created from
+							our pricing page records whether this browser allowed the sharing
+							with Meta at that moment, an account created with Google has its
 							sign-up reported only when this browser tells our server that it
 							allows that sharing (Section 4.2), and the campaign record
 							described next.

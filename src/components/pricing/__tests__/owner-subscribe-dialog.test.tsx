@@ -25,7 +25,9 @@ const {
 	toastError,
 	toastSuccess,
 	push,
+	track,
 } = vi.hoisted(() => ({
+	track: vi.fn(),
 	toastSuccess: vi.fn(),
 	push: vi.fn(),
 	signUp: vi.fn(),
@@ -42,7 +44,7 @@ vi.mock("#lib/analytics/meta-pixel", async (importOriginal) => ({
 	trackRegistration,
 }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
-vi.mock("#lib/analytics/track", () => ({ track: vi.fn() }));
+vi.mock("#lib/analytics/track", () => ({ track }));
 vi.mock("sonner", () => ({
 	toast: { success: toastSuccess, error: toastError },
 }));
@@ -531,4 +533,113 @@ describe("OwnerSubscribeDialog asks for as little as it can", () => {
 			dialog.textContent?.includes("extra features start when you pick"),
 		).toBe(extra);
 	});
+});
+
+describe("OwnerSubscribeDialog records where a visitor stops (CAMP-05)", () => {
+	beforeEach(() => {
+		for (const mock of [signUp, signInWithPassword, toastError, push, track])
+			mock.mockReset();
+		window.localStorage.clear();
+		window.sessionStorage.clear();
+	});
+
+	const dialog = (open: boolean) => (
+		<OwnerSubscribeDialog
+			open={open}
+			onOpenChange={vi.fn()}
+			onComplete={vi.fn()}
+			planName="Growth"
+			planCta="Start free trial"
+		/>
+	);
+	const press = () =>
+		userEvent.click(screen.getByRole("button", { name: "Start free trial" }));
+	/** Each event as its name and its props, without the plan all carry. */
+	const recorded = () =>
+		track.mock.calls.map(([event]) => {
+			const { plan, ...rest } = event.props;
+			expect(plan).toBe("Growth");
+			return [event.name, rest];
+		});
+
+	it("records a sign-up's steps once each, and no leaving after it", async () => {
+		confirmationOn();
+		await signUpThroughTheDialog();
+		await waitFor(() => expect(push).toHaveBeenCalledTimes(1));
+		window.dispatchEvent(new Event("pagehide"));
+		expect(recorded()).toEqual([
+			["signup_started", {}],
+			["signup_email_typed", {}],
+			["signup_password_typed", {}],
+			["signup_submitted", {}],
+			["signup_completed", { confirmed: false }],
+		]);
+	});
+
+	it("names the password rules an attempt still needs, and what was last done on leaving", async () => {
+		const { rerender } = render(dialog(true));
+		await userEvent.type(screen.getByLabelText("Email"), "jamie@example.com");
+		await userEvent.type(screen.getByLabelText("Password"), "rental12");
+		await press();
+		rerender(dialog(false));
+		const missing = "12 characters,Uppercase,Symbol";
+		expect(recorded().slice(3)).toEqual([
+			["signup_refused", { missing }],
+			["signup_closed", { step: "refused", missing }],
+		]);
+		expect(signUp).not.toHaveBeenCalled();
+		const sent = JSON.stringify(track.mock.calls);
+		expect(sent).not.toContain("jamie");
+		expect(sent).not.toContain("rental12");
+	});
+
+	it("records an attempt the browser itself refuses for a malformed email", async () => {
+		render(dialog(true));
+		await userEvent.type(screen.getByLabelText("Email"), "jamie");
+		await userEvent.type(
+			screen.getByLabelText("Password"),
+			"Str0ng!Passw0rd#1",
+		);
+		await press();
+		expect(recorded().slice(3)).toEqual([
+			["signup_refused", { missing: "Email" }],
+		]);
+	});
+
+	it("records leaving the page once, with nothing done in the form", () => {
+		const { rerender } = render(dialog(true));
+		window.dispatchEvent(new Event("pagehide"));
+		expect(track).toHaveBeenCalledTimes(2);
+		rerender(dialog(false));
+		expect(recorded()).toEqual([
+			["signup_started", {}],
+			["signup_closed", { step: "opened", missing: "" }],
+		]);
+	});
+
+	it("starts again for a second opening", async () => {
+		const { rerender } = render(dialog(true));
+		await userEvent.type(screen.getByLabelText("Email"), "j");
+		rerender(dialog(false));
+		rerender(dialog(true));
+		rerender(dialog(false));
+		expect(recorded().at(-1)).toEqual([
+			"signup_closed",
+			{ step: "opened", missing: "" },
+		]);
+	});
+
+	it.each([
+		[{ code: "weak_password", message: "secret detail" }, "weak_password"],
+		[{ message: "secret detail" }, "unknown"],
+	])(
+		"records a failed sign-up by its code, not its message",
+		async (error, reason) => {
+			signUp.mockResolvedValue({ data: { user: null, session: null }, error });
+			await signUpThroughTheDialog();
+			await waitFor(() => expect(toastError).toHaveBeenCalledTimes(1));
+			expect(recorded().at(-1)).toEqual(["signup_failed", { reason }]);
+			expect(JSON.stringify(track.mock.calls)).not.toContain("secret detail");
+		},
+	);
 });
