@@ -80,6 +80,41 @@ export function buildWorkOrderHtml(input: WorkOrderInput): string {
 		)
 		.join("");
 
+	// Tables, not grid or flex: the PDF service drops `display`.
+	const field = (label: string, value: string) =>
+		`<td class="field"><div class="field-label">${label}</div><div class="field-value">${escapeHtml(value)}</div></td>`;
+	const fields = [
+		field("Title", request.title ?? request.description ?? "—"),
+		field("Status", request.status ?? "—"),
+		field("Priority", request.priority ?? "—"),
+		field("Property", propertyName ?? "—"),
+		field("Unit", unitNumber ?? "—"),
+		field(
+			"Reported",
+			formatDate(request.created_at, { style: "long", fallback: "—" }),
+		),
+		field(
+			"Scheduled",
+			formatDate(request.scheduled_date, { style: "long", fallback: "—" }),
+		),
+		field(
+			"Completed",
+			formatDate(request.completed_at, { style: "long", fallback: "—" }),
+		),
+		field("Vendor", vendor?.name ?? "—"),
+		field(
+			"Vendor contact",
+			[vendor?.phone && formatPhone(vendor.phone), vendor?.email]
+				.filter(Boolean)
+				.join(" · ") || "—",
+		),
+	];
+	const fieldRows = fields
+		.flatMap((left, index) =>
+			index % 2 === 0 ? [`<tr>${left}${fields[index + 1] ?? ""}</tr>`] : [],
+		)
+		.join("");
+
 	return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -89,17 +124,19 @@ export function buildWorkOrderHtml(input: WorkOrderInput): string {
     body { font-family: 'Helvetica Neue', Arial, sans-serif; margin: 48px; color: #222; line-height: 1.5; }
     h1 { font-size: 22px; margin-bottom: 4px; border-bottom: 2px solid #222; padding-bottom: 8px; }
     .meta { color: #666; font-size: 12px; margin-bottom: 24px; }
-    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 32px; margin-bottom: 24px; }
+    .fields { width: 100%; border-collapse: collapse; margin-bottom: 24px; }
+    .field { width: 50%; padding: 0 32px 16px 0; vertical-align: top; }
     .field-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: #666; margin-bottom: 2px; }
     .field-value { font-size: 14px; color: #222; }
     .section-title { font-size: 14px; font-weight: 600; margin: 24px 0 8px; text-transform: uppercase; letter-spacing: 0.05em; color: #444; }
     .description { background: #f4f4f4; padding: 12px 16px; border-radius: 4px; font-size: 14px; white-space: pre-wrap; }
-    table { border-collapse: collapse; width: 100%; font-size: 13px; }
-    th { border-bottom: 2px solid #222; padding: 8px; text-align: left; background: #f4f4f4; }
-    td { border-bottom: 1px solid #ddd; padding: 8px; }
-    tfoot td { font-weight: 600; border-top: 2px solid #222; border-bottom: none; }
-    .signature { margin-top: 48px; display: grid; grid-template-columns: 1fr 1fr; gap: 32px; }
-    .signature-line { border-top: 1px solid #444; padding-top: 4px; font-size: 12px; color: #444; }
+    .expenses { border-collapse: collapse; width: 100%; font-size: 13px; }
+    .expenses th { border-bottom: 2px solid #222; padding: 8px; text-align: left; background: #f4f4f4; }
+    .expenses td { border-bottom: 1px solid #ddd; padding: 8px; }
+    .expenses tfoot td { font-weight: 600; border-top: 2px solid #222; border-bottom: none; }
+    .signature { width: 100%; border-collapse: collapse; margin-top: 48px; }
+    .signature-gap { width: 32px; }
+    .signature-line { width: 48%; border-top: 1px solid #444; padding-top: 4px; font-size: 12px; color: #444; }
   </style>
 </head>
 <body>
@@ -108,52 +145,7 @@ export function buildWorkOrderHtml(input: WorkOrderInput): string {
     Request ID: ${escapeHtml(request.id)} · Printed ${escapeHtml(new Date().toLocaleDateString())}
   </p>
 
-  <div class="grid">
-    <div>
-      <div class="field-label">Title</div>
-      <div class="field-value">${escapeHtml(request.title ?? request.description ?? "—")}</div>
-    </div>
-    <div>
-      <div class="field-label">Status</div>
-      <div class="field-value">${escapeHtml(request.status ?? "—")}</div>
-    </div>
-    <div>
-      <div class="field-label">Priority</div>
-      <div class="field-value">${escapeHtml(request.priority ?? "—")}</div>
-    </div>
-    <div>
-      <div class="field-label">Property</div>
-      <div class="field-value">${escapeHtml(propertyName ?? "—")}</div>
-    </div>
-    <div>
-      <div class="field-label">Unit</div>
-      <div class="field-value">${escapeHtml(unitNumber ?? "—")}</div>
-    </div>
-    <div>
-      <div class="field-label">Reported</div>
-      <div class="field-value">${escapeHtml(formatDate(request.created_at, { style: "long", fallback: "—" }))}</div>
-    </div>
-    <div>
-      <div class="field-label">Scheduled</div>
-      <div class="field-value">${escapeHtml(formatDate(request.scheduled_date, { style: "long", fallback: "—" }))}</div>
-    </div>
-    <div>
-      <div class="field-label">Completed</div>
-      <div class="field-value">${escapeHtml(formatDate(request.completed_at, { style: "long", fallback: "—" }))}</div>
-    </div>
-    <div>
-      <div class="field-label">Vendor</div>
-      <div class="field-value">${escapeHtml(vendor?.name ?? "—")}</div>
-    </div>
-    <div>
-      <div class="field-label">Vendor contact</div>
-      <div class="field-value">${escapeHtml(
-				[vendor?.phone && formatPhone(vendor.phone), vendor?.email]
-					.filter(Boolean)
-					.join(" · ") || "—",
-			)}</div>
-    </div>
-  </div>
+  <table class="fields">${fieldRows}</table>
 
   <div class="section-title">Description</div>
   <div class="description">${escapeHtml(request.description ?? "—")}</div>
@@ -161,7 +153,7 @@ export function buildWorkOrderHtml(input: WorkOrderInput): string {
   ${
 		hasExpenses
 			? `<div class="section-title">Expenses</div>
-  <table>
+  <table class="expenses">
     <thead>
       <tr><th>Date</th><th>Category</th><th>Payee</th><th>Description</th><th style="text-align:right;">Amount</th></tr>
     </thead>
@@ -176,10 +168,11 @@ export function buildWorkOrderHtml(input: WorkOrderInput): string {
 			: ""
 	}
 
-  <div class="signature">
-    <div class="signature-line">Vendor signature / date</div>
-    <div class="signature-line">Property owner signature / date</div>
-  </div>
+  <table class="signature"><tr>
+    <td class="signature-line">Vendor signature / date</td>
+    <td class="signature-gap"></td>
+    <td class="signature-line">Property owner signature / date</td>
+  </tr></table>
 </body>
 </html>`;
 }

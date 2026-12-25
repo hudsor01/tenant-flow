@@ -54,6 +54,12 @@ const ROTATE_PASSWORD =
 
 const TEST_SEAMS: readonly Seam[] = [
 	{
+		file: "supabase/functions/_shared/inline-styles.ts",
+		name: "unsupportedSelectors",
+		reader: "supabase/functions/__tests__/inline-styles.test.ts",
+		why: "the selectors the PDF inliner cannot write, which the test holds every document to none of",
+	},
+	{
 		file: "src/lib/validation/expense-refusals.ts",
 		name: "EXPENSE_REFUSAL_HINTS",
 		reader: "src/lib/__tests__/expense-refusal-hints-migration.test.ts",

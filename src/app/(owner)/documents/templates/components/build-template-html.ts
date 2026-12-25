@@ -25,7 +25,7 @@ function toTitleCase(key: string): string {
 }
 
 function renderFieldRow(label: string, value: string): string {
-	return `<div class="field-row"><span class="field-label">${escapeHtml(label)}</span><span class="field-value">${escapeHtml(value)}</span></div>`;
+	return `<table class="field-row"><tr><td class="field-label">${escapeHtml(label)}</td><td class="field-value">${escapeHtml(value)}</td></tr></table>`;
 }
 
 function renderDataSection(data: Record<string, unknown>): string {
@@ -57,7 +57,8 @@ function renderDataSection(data: Record<string, unknown>): string {
  * suitable for the generate-pdf Edge Function's { html } mode.
  *
  * All user-provided text is HTML-escaped to prevent XSS.
- * Styles are fully inline (no external stylesheets -- StirlingPDF renders in isolation).
+ * generate-pdf writes the <style> rules onto the elements. Tables, not flex:
+ * the PDF service drops `display`.
  */
 export function buildTemplateHtml(options: TemplatePreviewOptions): string {
 	const { templateTitle, state, branding, customFields, clauses, data } =
@@ -91,9 +92,9 @@ body { font-family: Arial, sans-serif; margin: 32px; color: #222; }
 h1 { font-size: 22px; color: ${escapeHtml(branding.primaryColor)}; margin-bottom: 4px; }
 .company { font-size: 14px; color: #666; margin-bottom: 16px; }
 .section-title { font-size: 16px; font-weight: 600; margin-top: 20px; margin-bottom: 8px; border-bottom: 1px solid #ddd; padding-bottom: 4px; }
-.field-row { display: flex; padding: 4px 0; font-size: 13px; }
-.field-label { font-weight: 500; min-width: 180px; color: #444; }
-.field-value { flex: 1; }
+.field-row { width: 100%; border-collapse: collapse; font-size: 13px; }
+.field-label { width: 180px; padding: 4px 8px 4px 0; vertical-align: top; color: #444; }
+.field-value { padding: 4px 0; vertical-align: top; }
 .clause-list { list-style-type: decimal; padding-left: 20px; }
 .clause-item { margin-bottom: 6px; font-size: 13px; }
 .footer { margin-top: 32px; border-top: 1px solid #ddd; padding-top: 12px; font-size: 11px; color: #888; }
