@@ -41,7 +41,8 @@ export function triggerCsvDownload(content: string, filename: string): void {
 
 export function getFileValidationError(file: File): string | null {
 	const hasValidType =
-		CSV_ACCEPTED_MIME_TYPES.includes(file.type) || file.name.endsWith(".csv");
+		CSV_ACCEPTED_MIME_TYPES.includes(file.type) ||
+		file.name.toLowerCase().endsWith(".csv");
 	if (!hasValidType) return "Please select a CSV file (.csv)";
 	if (file.size > CSV_MAX_FILE_SIZE_BYTES)
 		return "File size must be less than 5MB";

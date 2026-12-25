@@ -63,6 +63,7 @@ export const OWNER_REFLOW_ROUTES = [
 	// button only when its name opens something). It was left out as "an
 	// action that ends the session" (66.2-39 fix round 4, Part 8m).
 	"/auth/signout",
+	"/bank-import",
 	"/billing/checkout/cancel",
 	"/billing/checkout/success",
 	"/billing/plans",

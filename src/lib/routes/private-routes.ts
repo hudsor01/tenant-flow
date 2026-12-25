@@ -74,6 +74,10 @@ export const PRIVATE_ROUTE_PREFIXES = [
 	//    MORE likely, not less. Both properties are pinned by predicate-level
 	//    assertions in robots.test.ts.
 	"/applications",
+	// Phase 66.7 (BANK-01): the bank statement import. Added with
+	// src/app/(owner)/bank-import/page.tsx, which the route group does not gate
+	// (see the /applications note above). No menu entry until it can record.
+	"/bank-import",
 	"/billing",
 	"/dashboard",
 	"/documents",
