@@ -139,48 +139,47 @@ function styleFor(rules: Rule[], path: OpenElement[], own: string): string {
 
 /**
  * The document with its <style> rules on its elements. The body's rules go on
- * a <div> inside it, less its margin: the printed page has its own.
+ * a <div> inside it, less its margin: the printed page has its own. The <style>
+ * blocks stay: the service deletes them, and this is not a sanitizer.
  */
 export function inlineStyles(html: string): string {
 	const { rules } = parseStyles(html);
 	const path: OpenElement[] = [];
-	return html
-		.replace(STYLE_BLOCK, "")
-		.replace(
-			TAG,
-			(
-				source: string,
-				closing: string,
-				name: string,
-				attributes: string,
-			): string => {
-				const tag = name.toLowerCase();
-				if (closing) {
-					const open = path.map((element) => element.tag).lastIndexOf(tag);
-					if (open >= 0) path.length = open;
-					return tag === "body" ? `</div>${source}` : source;
-				}
-				const element = {
-					tag,
-					classes: attribute(attributes, "class").split(/\s+/).filter(Boolean),
-				};
-				path.push(element);
-				const style = styleFor(rules, path, attribute(attributes, "style"));
-				if (VOID_TAGS.has(tag) || attributes.trimEnd().endsWith("/"))
-					path.pop();
-				if (tag === "body") {
-					const kept = parseDeclarations(style)
-						.filter(([property]) => property !== "margin")
-						.map(([property, value]) => `${property}: ${value}`)
-						.join("; ");
-					return `${source}<div style="${kept.replaceAll('"', "'")}">`;
-				}
-				if (!style) return source;
-				const rest = attributes.replace(
-					/\s*(?<![\w-])style\s*=\s*(?:"[^"]*"|'[^']*')/i,
-					"",
-				);
-				return `<${name} style="${style.replaceAll('"', "'")}"${rest}>`;
-			},
-		);
+	return html.replace(
+		TAG,
+		(
+			source: string,
+			closing: string,
+			name: string,
+			attributes: string,
+		): string => {
+			const tag = name.toLowerCase();
+			if (closing) {
+				const open = path.map((element) => element.tag).lastIndexOf(tag);
+				if (open >= 0) path.length = open;
+				return tag === "body" ? `</div>${source}` : source;
+			}
+			const element = {
+				tag,
+				classes: attribute(attributes, "class").split(/\s+/).filter(Boolean),
+			};
+			path.push(element);
+			const style = styleFor(rules, path, attribute(attributes, "style"));
+			if (VOID_TAGS.has(tag) || attributes.trimEnd().endsWith("/"))
+				path.pop();
+			if (tag === "body") {
+				const kept = parseDeclarations(style)
+					.filter(([property]) => property !== "margin")
+					.map(([property, value]) => `${property}: ${value}`)
+					.join("; ");
+				return `${source}<div style="${kept.replaceAll('"', "'")}">`;
+			}
+			if (!style) return source;
+			const rest = attributes.replace(
+				/\s*(?<![\w-])style\s*=\s*(?:"[^"]*"|'[^']*')/i,
+				"",
+			);
+			return `<${name} style="${style.replaceAll('"', "'")}"${rest}>`;
+		},
+	);
 }

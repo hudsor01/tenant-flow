@@ -93,9 +93,14 @@ describe("every document sent to the PDF service", () => {
 });
 
 describe("inlineStyles", () => {
-	it("leaves no style block, and keeps the text and its escaping", () => {
+	it("changes nothing but the styles, and keeps the text's escaping", () => {
 		const html = inlineStyles(deposit);
-		expect(html).not.toContain("<style");
+		expect(
+			html
+				.replace(/(<body[^>]*>)<div style="[^"]*">/, "$1")
+				.replace("</div></body>", "</body>")
+				.replaceAll(/ style="[^"]*"/g, ""),
+		).toBe(deposit);
 		expect(page(html).body.textContent).toContain(
 			'To: Jordan "JJ" <b>Example</b>',
 		);
