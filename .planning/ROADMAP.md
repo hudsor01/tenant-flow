@@ -43,7 +43,7 @@ None of the renumbered phases had a directory, plan, summary or PR, so nothing s
 - [x] **Phase 66.4: Record any expense** *(INSERTED)* - Property-level expenses with categories, recurring entries and receipts
 - [x] **Phase 66.5: Rent roll and late-rent alerts** *(INSERTED)* (completed 2026-12-20; #1171, #1172)
 - [x] **Phase 66.5.1: Campaign follow-ups** *(INSERTED)* - The small fixes left over from the pre-campaign fix list and the late-December checks (completed 2026-12-22; #1204 to #1213)
-- [ ] **Phase 66.6: Security deposit tracking** *(INSERTED)*
+- [x] **Phase 66.6: Security deposit tracking** *(INSERTED)*
 - [ ] **Phase 66.7: Bank statement CSV import** *(INSERTED)*
 - [ ] **Phase 66.8: Campaign analytics** *(INSERTED)* - Leads view, sign-up funnel, ad spend against results, paid conversions to Meta
 - [ ] **Phase 67: Tenant Communication Log** - Owner-side comms timeline: logged notes/calls + auto-logged suppression-honoring email from the app
@@ -519,7 +519,7 @@ Plans:
 - [x] 66.6-01: record a deposit received and show the amount held
 - [x] 66.6-02: itemize deductions and record the return
 - [x] 66.6-03: deposits in the balance sheet, income statement and cash flow
-- [ ] 66.6-04: state return rule, due date and the deduction letter
+- [x] 66.6-04: state return rule, due date and the deduction letter
 - [ ] Left over from 66.6-03: the year-end report and tax documents show rent received and expenses only, so deposit money kept for cleaning, damage or other reasons is not in them (the help article says so). Decide whether to add it as its own line.
 
 **Research flag**: per-state deposit return deadlines and itemization rules (curated launch set, same approach and counsel caveat as Phase 68).
@@ -691,7 +691,7 @@ Phases execute in this order: 52 → 53 → 54 → 55 → 56 → 65 → 66 → 6
 | 66.4 | 22/22 | Complete | 2026-12-12 |
 | 66.5 | 26/26 | Complete | 2026-12-20 |
 | 66.5.1 | no plans | Complete | 2026-12-22 |
-| 66.6 | 3/4 | In progress | - |
+| 66.6 | 4/4 | Complete | 2026-12-25 |
 | 66.7 | 0/TBD | Not started | - |
 | 66.8 | 0/6 | Planned | - |
 | 67 | 0/TBD | Not started | - |
