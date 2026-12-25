@@ -18,6 +18,11 @@ const { fromMock, rpcMock, toastMock } = vi.hoisted(() => ({
 vi.mock("#lib/supabase/client", () => ({
 	createClient: () => ({ from: fromMock, rpc: rpcMock }),
 }));
+// The letter window has its own test.
+vi.mock("../deposit-letter-dialog", () => ({
+	DepositLetterDialog: ({ open }: { open: boolean }) =>
+		open ? <p>Letter window</p> : null,
+}));
 vi.mock("sonner", () => ({ toast: toastMock }));
 
 import { DepositCard } from "../deposit-card";
@@ -66,6 +71,7 @@ interface Tables {
 	leases?: unknown;
 	inspection_rooms?: unknown[];
 	expenses?: unknown[];
+	state?: string;
 }
 
 function show(rows: unknown[], tables: Tables = {}) {
@@ -87,6 +93,7 @@ function show(rows: unknown[], tables: Tables = {}) {
 			leaseId={LEASE_ID}
 			agreedDeposit={1500}
 			propertyId={PROPERTY_ID}
+			propertyState={tables.state ?? "TX"}
 		/>,
 	);
 	return chain;
@@ -236,7 +243,12 @@ describe("DepositCard", () => {
 			createQueryChain({ error: { code: "42501", message: "denied" } }),
 		);
 		render(
-			<DepositCard leaseId={LEASE_ID} agreedDeposit={1500} propertyId={null} />,
+			<DepositCard
+				leaseId={LEASE_ID}
+				agreedDeposit={1500}
+				propertyId={null}
+				propertyState={null}
+			/>,
 		);
 		expect(
 			await screen.findByText("We couldn't load this lease's deposits."),
@@ -488,5 +500,80 @@ describe("DepositCard", () => {
 				/\$200\.00 goes back to the amount held\. The payment it recorded on the rent ledger is reversed too\./,
 			),
 		).toBeInTheDocument();
+	});
+
+	const movedOut = (day: string) => ({
+		leases: { deposit_settlements: { moved_out_on: day }, tenants: null },
+	});
+
+	it("counts the due date from move-out and warns once it has passed", async () => {
+		show([row(FIRST, 1500)], movedOut("2020-01-31"));
+		expect(
+			await screen.findByText("Texas return deadline"),
+		).toBeInTheDocument();
+		expect(
+			screen.getByText("Was due by Mar 1, 2020, counted from move-out"),
+		).toHaveClass("text-warning-text");
+		expect(
+			screen.getByRole("link", { name: /Tex\. Prop\. Code/ }),
+		).toHaveAttribute(
+			"href",
+			"https://statutes.capitol.texas.gov/Docs/PR/htm/PR.92.htm",
+		);
+	});
+
+	it("does not warn once nothing is held", async () => {
+		show(
+			[row(FIRST, 1500), row(SECOND, -1500, { kind: "returned" })],
+			movedOut("2020-01-31"),
+		);
+		expect(
+			await screen.findByText("Due by Mar 1, 2020, counted from move-out"),
+		).not.toHaveClass("text-warning-text");
+	});
+
+	it("asks for the move-out day before it shows a date", async () => {
+		show([row(FIRST, 1500)]);
+		expect(
+			await screen.findByText("Set the move-out day to see the date."),
+		).toBeInTheDocument();
+	});
+
+	it("shows Pennsylvania's rule with no date, and says interest is not worked out", async () => {
+		show([row(FIRST, 1500)], { ...movedOut("2026-12-01"), state: "PA" });
+		expect(
+			await screen.findByText("Pennsylvania return deadline"),
+		).toBeInTheDocument();
+		expect(
+			screen.getByText(/No date shown: the count here can depend/),
+		).toBeInTheDocument();
+		expect(screen.queryByText(/ue by/)).toBeNull();
+		expect(screen.getByText(/Interest can be owed here/)).toBeInTheDocument();
+	});
+
+	it("shows no rule for a state it does not hold", async () => {
+		show([row(FIRST, 1500)], { state: "SY" });
+		expect(await screen.findByText("Not recorded")).toBeInTheDocument();
+		expect(screen.queryByText(/return deadline/)).toBeNull();
+	});
+
+	it("offers the letter once something was kept or returned", async () => {
+		const user = userEvent.setup();
+		show([
+			row(FIRST, 1500),
+			row(SECOND, -200, { kind: "deduction", reason: "cleaning" }),
+		]);
+		await user.click(
+			await screen.findByRole("button", { name: "Deposit letter" }),
+		);
+		expect(screen.getByText("Letter window")).toBeInTheDocument();
+	});
+
+	it("offers no letter while only a deposit is recorded", async () => {
+		show([row(FIRST, 1500)]);
+		expect(
+			await screen.findByRole("button", { name: "Add deduction" }),
+		).toBeInTheDocument();
+		expect(screen.queryByRole("button", { name: "Deposit letter" })).toBeNull();
 	});
 });

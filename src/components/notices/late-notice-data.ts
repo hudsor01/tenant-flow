@@ -41,7 +41,9 @@ export type LateNoticeLease = Pick<
 >;
 
 /** The tenant as the lease header names them; one fallback when unnamed. */
-function lateNoticeTenantName(tenant: LateNoticeLease["tenant"]): string {
+export function lateNoticeTenantName(
+	tenant: LateNoticeLease["tenant"],
+): string {
 	const parts = [tenant?.first_name, tenant?.last_name]
 		.map((part) => part?.trim() ?? "")
 		.filter((part) => part !== "");

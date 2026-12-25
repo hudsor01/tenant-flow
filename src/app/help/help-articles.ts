@@ -427,6 +427,14 @@ export const HELP_ARTICLES: HelpArticle[] = [
 				],
 			},
 			{
+				heading: "Check your state's return deadline and write the letter",
+				paragraphs: [
+					"Once a deposit is recorded, the Security deposit card shows the return deadline for the property's state, with its statute. Where the law counts a plain number of days from move-out, set the move-out day and the card shows the date. In other states the count can start on a different day, so the card shows the rule without a date.",
+					"After you record a deduction or a return, click Deposit letter. The PDF lists the deposit, each deduction and what you returned. Download it, or save it to the lease's documents. TenantFlow doesn't send it for you.",
+					"The deadline and the letter are for your records, not legal advice. Some states ask for specific wording, receipts or a way of sending it, so check the statute first.",
+				],
+			},
+			{
 				heading: "See deposits in your reports",
 				paragraphs: [
 					"The balance sheet lists the deposits you hold apart from cash, and the same amount as money you owe tenants. The cash flow lists deposits received and returned.",

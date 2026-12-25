@@ -8,7 +8,7 @@
  */
 
 import { useQuery } from "@tanstack/react-query";
-import { Minus, Plus, Undo, Undo2 } from "lucide-react";
+import { FileText, Minus, Plus, Undo, Undo2 } from "lucide-react";
 import { useState } from "react";
 import { Button } from "#components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "#components/ui/card";
@@ -21,6 +21,7 @@ import {
 } from "#hooks/api/query-keys/deposit-keys";
 import { useReverseDepositMutation } from "#hooks/api/use-deposits";
 import { useLocalToday } from "#hooks/use-local-today";
+import { stateDepositRule } from "#lib/deposits/state-deposit-rule";
 import { formatDate } from "#lib/formatters/date";
 import { createLogger } from "#lib/frontend-logger";
 import { toLedgerScale } from "#lib/ledger/ledger-math";
@@ -28,19 +29,29 @@ import { cn } from "#lib/utils";
 import { formatCurrency } from "#lib/utils/currency";
 import { DeductionDialog } from "./deduction-dialog";
 import { DEDUCTION_REASON_LABELS } from "./deduction-reasons";
+import { DepositLetterDialog } from "./deposit-letter-dialog";
+import { DepositRule } from "./deposit-rule";
 import { MovedOutDialog } from "./moved-out-dialog";
 import { RecordDepositDialog } from "./record-deposit-dialog";
 import { ReturnDialog } from "./return-dialog";
 
 const logger = createLogger({ component: "DepositCard" });
 
-type OpenDialog = "record" | "deduct" | "return" | "moved-out" | null;
+type OpenDialog =
+	| "record"
+	| "deduct"
+	| "return"
+	| "moved-out"
+	| "letter"
+	| null;
 
 interface DepositCardProps {
 	leaseId: string;
 	/** `leases.security_deposit`: the amount agreed, in dollars. */
 	agreedDeposit: number;
 	propertyId: string | null;
+	/** The property's two-letter state: deposit law follows the property. */
+	propertyState: string | null;
 }
 
 /** The dollars of these kinds, reversals netted out. */
@@ -87,6 +98,7 @@ export function DepositCard({
 	leaseId,
 	agreedDeposit,
 	propertyId,
+	propertyState,
 }: DepositCardProps) {
 	const { data, isError, refetch } = useQuery(depositQueries.entries(leaseId));
 	const { data: moveOut } = useQuery(depositQueries.moveOut(leaseId));
@@ -119,6 +131,9 @@ export function DepositCard({
 	const reversedIds = new Set(entries.map((entry) => entry.reversesId));
 	const listed = entries.filter((entry) => entry.reversesId === null);
 	const note = differenceNote(received, agreedDeposit);
+	const rule = stateDepositRule(propertyState);
+	// Something was kept or returned, so there is something to itemize.
+	const canWriteLetter = paidOut.length > 0;
 
 	const movedOutOn = moveOut?.movedOutOn ?? null;
 	const tenantDay = moveOut?.tenantMoveOutDate ?? "";
@@ -188,7 +203,25 @@ export function DepositCard({
 								</Button>
 							</div>
 						) : null}
+						{listed.length > 0 && moveOut && rule ? (
+							<DepositRule
+								rule={rule}
+								movedOutOn={movedOutOn}
+								isHeld={held > 0}
+								today={today}
+							/>
+						) : null}
 						<div className="flex flex-col gap-2">
+							{canWriteLetter ? (
+								<Button
+									variant="outline"
+									className="w-full"
+									onClick={() => setDialog("letter")}
+								>
+									<FileText aria-hidden="true" className="size-4" />
+									Deposit letter
+								</Button>
+							) : null}
 							{held > 0 ? (
 								<>
 									<Button
@@ -252,6 +285,7 @@ export function DepositCard({
 				held={held}
 				movedOutOn={suggestedDay}
 			/>
+			<DepositLetterDialog {...dialogProps("letter")} />
 			<MovedOutDialog {...dialogProps("moved-out")} movedOutOn={suggestedDay} />
 			<ConfirmDialog
 				open={reversing !== null}

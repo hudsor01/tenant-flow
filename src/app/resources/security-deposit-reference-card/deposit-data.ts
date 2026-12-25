@@ -6,6 +6,15 @@ export interface StateDeposit {
 	itemizedRequired: boolean;
 	/** True when the statute requires interest in any case; notes give the conditions. */
 	interestRequired: boolean;
+	/**
+	 * The statute's days, only where they start at move-out or later: the day
+	 * the tenant left or gave the unit back, or the later of that and another
+	 * event. Counted from move-out, the date then never falls after the legal
+	 * one. Left out where the count can start sooner (the end of the lease,
+	 * when a tenant stays past it), or uses business days, a shorter period in
+	 * some cases or no fixed number. Read from each statute on 2026-12-25.
+	 */
+	daysFromMoveOut?: number;
 	notes: string;
 	/** The statute the row was checked against. */
 	citation: string;
@@ -40,6 +49,7 @@ export const stateData: StateDeposit[] = [
 		returnDeadline: "60 days",
 		itemizedRequired: true,
 		interestRequired: false,
+		daysFromMoveOut: 60,
 		notes:
 			"Extra deposit allowed for pets, alterations or added liability risk. Unclaimed deposit forfeited after 90 days",
 		citation: "Ala. Code § 35-9A-201",
@@ -91,6 +101,7 @@ export const stateData: StateDeposit[] = [
 		returnDeadline: "21 days",
 		itemizedRequired: true,
 		interestRequired: false,
+		daysFromMoveOut: 21,
 		notes:
 			"AB 12, since 7/1/2024. Small landlord: natural person/LLC, max 2 properties, 4 units; not for servicemembers",
 		citation: "Cal. Civ. Code § 1950.5",
@@ -164,6 +175,7 @@ export const stateData: StateDeposit[] = [
 		returnDeadline: "30 days",
 		itemizedRequired: true,
 		interestRequired: false,
+		daysFromMoveOut: 30,
 		notes:
 			"2-month cap applies to leases signed or renewed on or after 7/1/2024 (Safe at Home Act, HB 404)",
 		citation: "O.C.G.A. §§ 44-7-30.1, 44-7-34",
@@ -316,7 +328,9 @@ export const stateData: StateDeposit[] = [
 		returnDeadline: "30 days",
 		itemizedRequired: true,
 		interestRequired: false,
-		notes: "Detailed move-in checklist required",
+		daysFromMoveOut: 30,
+		notes:
+			"Detailed move-in checklist required. The damage notice must carry the statute's 7-day reply statement in bold",
 		citation: "MCL 554.602, 554.608, 554.609, 554.613",
 		citationUrl:
 			"https://www.legislature.mi.gov/Laws/MCL?objectName=mcl-554-602",
@@ -437,6 +451,7 @@ export const stateData: StateDeposit[] = [
 		returnDeadline: "14 days",
 		itemizedRequired: true,
 		interestRequired: true,
+		daysFromMoveOut: 14,
 		notes:
 			"HSTPA 2019; held in trust, no commingling; interest-bearing account and interest only for 6+ unit buildings",
 		citation: "N.Y. Gen. Oblig. Law §§ 7-103, 7-108",
@@ -461,6 +476,7 @@ export const stateData: StateDeposit[] = [
 		returnDeadline: "30 days",
 		itemizedRequired: true,
 		interestRequired: true,
+		daysFromMoveOut: 30,
 		notes:
 			"Pet deposit up to $2,500 or 2 months' rent, whichever is greater. No interest if occupancy under 9 months",
 		citation: "N.D.C.C. § 47-16-07.1",
@@ -473,6 +489,7 @@ export const stateData: StateDeposit[] = [
 		returnDeadline: "30 days",
 		itemizedRequired: true,
 		interestRequired: true,
+		daysFromMoveOut: 30,
 		notes:
 			"5%/yr interest on the amount above $50 or 1 month's rent (whichever is greater) if tenant stays 6+ months",
 		citation: "Ohio Rev. Code § 5321.16",
@@ -497,6 +514,7 @@ export const stateData: StateDeposit[] = [
 		returnDeadline: "31 days",
 		itemizedRequired: true,
 		interestRequired: false,
+		daysFromMoveOut: 31,
 		notes:
 			"No new or increased deposit in the first year (pet exception). No pet deposit for assistance animals",
 		citation: "ORS 90.300",
@@ -522,6 +540,7 @@ export const stateData: StateDeposit[] = [
 		returnDeadline: "20 days",
 		itemizedRequired: true,
 		interestRequired: false,
+		daysFromMoveOut: 20,
 		notes:
 			"Extra furniture deposit up to 1 month if furnishings worth $5,000+. Clock can start at forwarding address",
 		citation: "R.I. Gen. Laws § 34-18-19",
@@ -572,6 +591,7 @@ export const stateData: StateDeposit[] = [
 		returnDeadline: "30 days",
 		itemizedRequired: true,
 		interestRequired: false,
+		daysFromMoveOut: 30,
 		notes:
 			"No refund duty until tenant gives a written forwarding address. No list needed if undisputed rent is owed",
 		citation: "Tex. Prop. Code §§ 92.103, 92.104, 92.107",
@@ -584,6 +604,7 @@ export const stateData: StateDeposit[] = [
 		returnDeadline: "30 days",
 		itemizedRequired: true,
 		interestRequired: false,
+		daysFromMoveOut: 30,
 		notes:
 			"Tenant may serve a 5-business-day demand notice; noncompliance forfeits the deposit plus a $100 penalty",
 		citation: "Utah Code § 57-17-3",
@@ -596,6 +617,7 @@ export const stateData: StateDeposit[] = [
 		returnDeadline: "14 days",
 		itemizedRequired: true,
 		interestRequired: false,
+		daysFromMoveOut: 14,
 		notes:
 			"60 days for seasonal rentals. Willful withholding means double damages. 2026 bill H.772 failed",
 		citation: "9 V.S.A. § 4461",
@@ -609,6 +631,7 @@ export const stateData: StateDeposit[] = [
 		returnDeadline: "45 days",
 		itemizedRequired: true,
 		interestRequired: false,
+		daysFromMoveOut: 45,
 		notes: "Deductions itemized in a written notice given with any refund",
 		citation: "Va. Code § 55.1-1226",
 		citationUrl:
@@ -621,6 +644,7 @@ export const stateData: StateDeposit[] = [
 		returnDeadline: "30 days",
 		itemizedRequired: true,
 		interestRequired: false,
+		daysFromMoveOut: 30,
 		notes:
 			"Deposit needs a written lease and move-in checklist. Damage charges need estimates or invoices",
 		citation: "RCW 59.18.280, 59.18.260",
@@ -645,6 +669,7 @@ export const stateData: StateDeposit[] = [
 		returnDeadline: "21 days",
 		itemizedRequired: true,
 		interestRequired: false,
+		daysFromMoveOut: 21,
 		notes:
 			"Landlord must give written notice that tenant may list pre-existing damage within 7 days of move-in",
 		citation: "Wis. Stat. § 704.28; Wis. Admin. Code ATCP 134.06",
