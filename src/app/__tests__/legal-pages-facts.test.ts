@@ -406,6 +406,10 @@ describe("Privacy Policy", () => {
 		expect(PRIVACY).toContain(
 			"each visit that arrives by a link with campaign tags or Meta&apos;s click ID",
 		);
+		// The sign-up form's steps (CAMP-05) name what is missing, not what is typed.
+		expect(PRIVACY).toContain(
+			"which part or password rule was still missing, and the code of any error, but never what you type",
+		);
 		// Payments are kept through account deletion, and read with campaigns.
 		expect(PRIVACY).toContain(
 			"The amount, sales tax and date of each TenantFlow payment you make are kept with your account, and account deletion does not remove them",

@@ -549,13 +549,14 @@ Plans:
   2. Visits, sign-ups, confirmed, activated and paid are shown by campaign, ad set and ad, with weekly cohorts and their trial-to-paid rate
   3. Meta spend can be imported (weekly CSV first) to show cost per sign-up, per activated lead and per paying customer
   4. Stripe webhooks report StartTrial and Subscribe to Meta
-**Plans**: 6 plans, one PR each (see 66.8-CONTEXT.md)
+**Plans**: 7 plans, one PR each (see 66.8-CONTEXT.md)
 - [x] 66.8-01: record ad visits, with ad set and ad on every event
 - [x] 66.8-02: record subscription payments
 - [x] 66.8-03: leads view (CAMP-01)
 - [x] 66.8-04: campaign funnel and weekly cohorts (CAMP-02)
 - [x] 66.8-05: ad spend import and cost per result (CAMP-03)
 - [x] 66.8-06: StartTrial and Subscribe to Meta (CAMP-04)
+- [x] 66.8-07: where visitors stop in the sign-up form (CAMP-05, added 2026-12-25)
 **Decided**: built on the existing event tracker, no new vendor; "activated" means a property plus a lease, or rent tracking started; first and last touch both stored, first touch leads.
 **UI hint**: yes
 
@@ -665,9 +666,12 @@ Not phases, but part of this milestone: it does not close while one is open.
 
 **Owner tasks**
 - [ ] Trademark search for the name and logo
-- [ ] One full sign-in with Google
+- [x] One full sign-in with Google (2026-12-25)
 - [ ] Pin a featured post on the Facebook page and ask beta users for reviews
 - [ ] Upload one photo per property in the demo account
+
+**Small fixes**
+- [ ] A plan-limit refusal (PaywallError, such as a premium report on Starter) opens a Sentry issue and emails an alert; log it as an expected refusal instead (found 2026-12-25)
 
 **At milestone close**
 - [ ] Audit every requirement's status in REQUIREMENTS.md: several shipped in 66.3.1 and 66.4 still read Pending

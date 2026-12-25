@@ -27,6 +27,15 @@ export type TrackEvent =
 	| ClickEvent
 	| { name: "signup_started"; props: { plan: string } }
 	| { name: "signup_completed"; props: { plan: string; confirmed: boolean } }
+	| { name: "signup_email_typed"; props: { plan: string } }
+	| { name: "signup_password_typed"; props: { plan: string } }
+	| { name: "signup_refused"; props: { plan: string; missing: string } }
+	| { name: "signup_submitted"; props: { plan: string } }
+	| { name: "signup_failed"; props: { plan: string; reason: string } }
+	| {
+			name: "signup_closed";
+			props: { plan: string; step: string; missing: string };
+	  }
 	| { name: "checkout_started"; props: { plan: string } }
 	| { name: "checkout_completed"; props: Record<string, never> }
 	| { name: "faq_open"; props: { question: string; location: string } }

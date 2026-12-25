@@ -16,7 +16,7 @@ const FUNNEL_MIGRATION = readFileSync(
 );
 /** The newest definition of analytics_events_name_check. */
 const NAMES_MIGRATION = readFileSync(
-	"supabase/migrations/20261223171410_campaign_visit_event.sql",
+	"supabase/migrations/20261225224213_signup_form_steps.sql",
 	"utf8",
 );
 const CLIENT_TRACK = readFileSync("src/lib/analytics/track.ts", "utf8");
@@ -88,15 +88,16 @@ describe("readTrackEvent", () => {
 
 	it("takes the event with the most props of its own, with all five tags", () => {
 		const props = {
-			subject: "x",
-			referral_source: "x",
+			plan: "x",
+			step: "x",
+			missing: "x",
 			utm_source: "x",
 			utm_medium: "x",
 			utm_campaign: "x",
 			utm_term: "x",
 			utm_content: "x",
 		};
-		expect(readTrackEvent({ ...valid, name: "contact_submitted", props }))
+		expect(readTrackEvent({ ...valid, name: "signup_closed", props }))
 			.not.toBeNull();
 	});
 
