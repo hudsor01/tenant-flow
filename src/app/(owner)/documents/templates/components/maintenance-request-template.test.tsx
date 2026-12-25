@@ -51,7 +51,7 @@ describe("the maintenance request template's priority", () => {
 		expect(payload?.data.request).toMatchObject({ priority: "Medium" });
 		const html = buildTemplateHtml(payload as TemplatePreviewOptions);
 		expect(html).toContain(
-			'<span class="field-label">Priority</span><span class="field-value">Medium</span>',
+			'<td class="field-label">Priority</td><td class="field-value">Medium</td>',
 		);
 		expect(html).not.toContain(">medium<");
 	});

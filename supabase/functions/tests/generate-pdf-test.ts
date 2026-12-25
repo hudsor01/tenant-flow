@@ -24,10 +24,12 @@
 //   supabase/functions/tests/generate-pdf-test.ts
 
 import { assert, assertEquals } from "jsr:@std/assert@1";
+import { PDFDocument } from "pdf-lib";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { fakeSupabaseClient } from "./fake-supabase-client.ts";
 import { expenseCategoryLabel } from "../_shared/expense-categories.ts";
 import { buildFinancialAnalyticsTable } from "../_shared/financial-analytics-report.ts";
+import { inlineStyles } from "../_shared/inline-styles.ts";
 import { sectionedReportHtml } from "../_shared/report-html.ts";
 import type { RpcCall } from "../_shared/financial-analytics-report.ts";
 import {
@@ -213,6 +215,16 @@ function modeOne(): Request {
 	});
 }
 
+/** The service's page: A4, which generate-pdf turns into US Letter. */
+async function a4Pdf(): Promise<Uint8Array<ArrayBuffer>> {
+	const document = await PDFDocument.create();
+	document.addPage([595.276, 841.89]);
+	return new Uint8Array(await document.save());
+}
+
+/** The posted page without the styles generate-pdf writes on its elements. */
+const unstyled = (html: string) => html.replace(/ style="[^"]*"/g, "");
+
 async function withStirling(
 	fn: (htmlPosts: string[]) => Promise<void>,
 ): Promise<void> {
@@ -233,7 +245,7 @@ async function withStirling(
 			assertEquals(file.name, "report.html");
 			htmlPosts.push(await file.text());
 		}
-		return new Response(new Uint8Array([37, 80, 68, 70]), { status: 200 });
+		return new Response(await a4Pdf(), { status: 200 });
 	}) as typeof fetch;
 	try {
 		await fn(htmlPosts);
@@ -251,6 +263,10 @@ Deno.test("Mode 1 financial-analytics prints export-report's document", async ()
 		});
 		assertEquals(res.status, 200);
 		assertEquals(res.headers.get("Content-Type"), "application/pdf");
+		const [page] = (await PDFDocument.load(await res.arrayBuffer())).getPages();
+		const box = page?.getMediaBox();
+		assertEquals([box?.width, box?.height], [612, 792]);
+		assertEquals(Math.round(box?.y ?? 0), 25);
 		assertEquals(rpcs.sort(), [
 			"get_billing_insights",
 			"get_expense_summary",
@@ -263,7 +279,7 @@ Deno.test("Mode 1 financial-analytics prints export-report's document", async ()
 			expenseSummary: ANSWERS.get_expense_summary?.data,
 			billingInsights: ANSWERS.get_billing_insights?.data,
 		}, propertyReportName, expenseCategoryLabel);
-		const html = htmlPosts[0] ?? "";
+		const html = unstyled(htmlPosts[0] ?? "");
 		assert(
 			html.includes(
 				'<h2>Expenses by Category</h2><table class="table"><thead><tr><th class="th">Item</th><th class="th num">Value</th></tr></thead><tbody><tr><td class="td">Repairs</td><td class="td num">$200.00</td></tr></tbody>',
@@ -289,7 +305,7 @@ Deno.test("Mode 1 financial-analytics prints export-report's document", async ()
 			"the lease's rent received columns",
 		);
 		assertEquals(htmlPosts, [
-			sectionedReportHtml("Financial Analytics", "2026-11-01", table),
+			inlineStyles(sectionedReportHtml("Financial Analytics", "2026-11-01", table)),
 		]);
 	});
 });
@@ -429,7 +445,7 @@ Deno.test("Mode 1 year-end and tax documents print their page for the year asked
 				expenseCategoryLabel,
 				"2026-11-01",
 			);
-			const html = htmlPosts[0] ?? "";
+			const html = unstyled(htmlPosts[0] ?? "");
 			assert(html.includes("<h2>Expenses by Category</h2>"), reportType);
 			assert(html.includes('<td class="td">Mortgage interest</td>'), reportType);
 			assert(html.includes('<td class="td">Repairs</td>'), reportType);
@@ -442,7 +458,7 @@ Deno.test("Mode 1 year-end and tax documents print their page for the year asked
 			assert(!html.includes(">61200<"), `${reportType}: no bare amount`);
 			assert(!html.includes(">9000.5<"), `${reportType}: no bare amount`);
 			assertEquals(htmlPosts, [
-				sectionedReportHtml(report.title, "2026-11-01", report.table),
+				inlineStyles(sectionedReportHtml(report.title, "2026-11-01", report.table)),
 			]);
 			assert(html.includes("2024"), reportType);
 			assert(!html.includes("<b>Maple</b>"), reportType);
@@ -544,7 +560,7 @@ Deno.test("Mode 1 financial-analytics reads the owner's day from the body", asyn
 				billingInsights: ANSWERS.get_billing_insights?.data,
 			}, propertyReportName, expenseCategoryLabel);
 			assertEquals(htmlPosts, [
-				sectionedReportHtml("Financial Analytics", day, table),
+				inlineStyles(sectionedReportHtml("Financial Analytics", day, table)),
 			]);
 		});
 	}

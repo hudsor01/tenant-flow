@@ -32,6 +32,8 @@ import {
 	FINANCIAL_ANALYTICS_REPORT_TYPE,
 	loadFinancialAnalyticsSources,
 } from "../_shared/financial-analytics-report.ts";
+import { inlineStyles } from "../_shared/inline-styles.ts";
+import { toLetterPages } from "../_shared/letter-pages.ts";
 import { loadOwnerTaxYearSources } from "../_shared/owner-tax-year-sources.ts";
 import { resolveOwnerToday } from "../_shared/owner-today.ts";
 import { sectionedReportHtml } from "../_shared/report-html.ts";
@@ -226,11 +228,12 @@ export async function handleRequest(
 
 		// Stirling-PDF 3.x (its OpenAPI spec, /v1/api-docs): POST
 		// /api/v1/convert/html/pdf takes the page as an .html file in
-		// `fileInput`, and every API call carries the instance's X-API-KEY.
+		// `fileInput`, and every API call carries the instance's X-API-KEY. It
+		// deletes <style> blocks, so the rules go onto the elements first.
 		const formData = new FormData();
 		formData.append(
 			"fileInput",
-			new Blob([html], { type: "text/html" }),
+			new Blob([inlineStyles(html)], { type: "text/html" }),
 			"report.html",
 		);
 
@@ -259,8 +262,8 @@ export async function handleRequest(
 			});
 		}
 
-		const pdfBlob = await pdfResponse.arrayBuffer();
-		return new Response(pdfBlob, {
+		const pdf = await toLetterPages(await pdfResponse.arrayBuffer());
+		return new Response(new Blob([new Uint8Array(pdf)]), {
 			status: 200,
 			headers: {
 				...getCorsHeaders(req),
