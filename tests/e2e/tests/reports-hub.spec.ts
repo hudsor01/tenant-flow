@@ -284,12 +284,13 @@ test.describe("Cash flow export (66.2-39 VD-54)", () => {
 			"Total Outflows": await statAmount(page, "Total Outflows"),
 			"Net Cash Flow": await statAmount(page, "Net Cash Flow"),
 		};
-		// Rent received 4515 - 3040, plus the expenses as owner funds; out, the
-		// expenses; net, the rent received.
+		// In: rent received 4515 - 3040, 800 of deposits and the expenses as owner
+		// funds. Out: the expenses, 300 of deposits returned and 200 applied to
+		// rent (in the rent received too).
 		expect(onScreen).toEqual({
-			"Total Inflows": "1735.50",
-			"Total Outflows": "260.50",
-			"Net Cash Flow": "1475.00",
+			"Total Inflows": "2535.50",
+			"Total Outflows": "760.50",
+			"Net Cash Flow": "1775.00",
 		});
 
 		const { name, header, body } = await downloadCsv(page, exportButton);
@@ -312,9 +313,12 @@ test.describe("Cash flow export (66.2-39 VD-54)", () => {
 		}
 		const line = (section: string, item: string) =>
 			body.find((row) => row[4] === section && row[5] === item)?.[7];
-		expect(line("Balance Summary", "Opening Balance")).toBe("3040.00");
-		expect(line("Balance Summary", "Closing Balance")).toBe("4515.00");
+		expect(line("Balance Summary", "Opening Balance")).toBe("4040.00");
+		expect(line("Balance Summary", "Closing Balance")).toBe("5815.00");
 		expect(line("Cash Inflows", "Rent Received")).toBe("1475.00");
+		expect(line("Cash Inflows", "Deposits Received")).toBe("800.00");
+		expect(line("Cash Outflows", "Deposits Returned")).toBe("300.00");
+		expect(line("Cash Outflows", "Deposits Applied to Rent")).toBe("200.00");
 	});
 
 	test("says the ledger totals are unavailable when the server returns none", async ({
@@ -353,11 +357,12 @@ test.describe("Statement exports (66.2-39 VD-58)", () => {
 			"Total Expenses": await statAmount(page, "Total Expenses"),
 			"Net Income": await statAmount(page, "Net Income"),
 		};
-		// 1000 rent + 110 late fees + 250.50 other - 100 credits charged.
+		// 1000 rent + 110 late fees + 250.50 other - 100 credits charged, and
+		// 75.25 of a deposit kept.
 		expect(onScreen).toEqual({
-			"Total Revenue": "1260.50",
+			"Total Revenue": "1335.75",
 			"Total Expenses": "260.50",
-			"Net Income": "1000.00",
+			"Net Income": "1075.25",
 		});
 
 		const { name, header, body } = await downloadCsv(page, exportButton);
@@ -386,7 +391,8 @@ test.describe("Statement exports (66.2-39 VD-58)", () => {
 			["Late Fees Charged", "110.00"],
 			["Other Charges", "250.50"],
 			["Credits Issued", "-100.00"],
-			["Total Revenue", "1260.50"],
+			["Deposit Deductions", "75.25"],
+			["Total Revenue", "1335.75"],
 		]);
 	});
 
@@ -406,7 +412,7 @@ test.describe("Statement exports (66.2-39 VD-58)", () => {
 		expect({
 			"Total Revenue": await statAmount(page, "Total Revenue"),
 			"Net Income": await statAmount(page, "Net Income"),
-		}).toEqual({ "Total Revenue": "1260.50", "Net Income": "1000.00" });
+		}).toEqual({ "Total Revenue": "1335.75", "Net Income": "1075.25" });
 		const { name } = await downloadCsv(page, exportButton);
 		expect(INCOME_STATEMENT_FILENAME.exec(name)?.slice(1)).toEqual([
 			"2026-10-01",
@@ -441,11 +447,12 @@ test.describe("Statement exports (66.2-39 VD-58)", () => {
 			"Total Liabilities": await statAmount(page, "Total Liabilities"),
 			"Total Equity": await statAmount(page, "Total Equity"),
 		};
-		// Cash + A/R, the credit balances, and the ledger's charged total.
+		// Cash, deposits held and A/R; the credit balances and the deposits owed;
+		// the ledger's charged total and the deposit money kept.
 		expect(onScreen).toEqual({
-			"Total Assets": "4660.50",
-			"Total Liabilities": "420.00",
-			"Total Equity": "4240.50",
+			"Total Assets": "5960.50",
+			"Total Liabilities": "1644.75",
+			"Total Equity": "4315.75",
 		});
 		// The default selection is the current month, which is still running,
 		// so the sheet is as of today (never its future last day, QA 2026-11-28
@@ -475,7 +482,11 @@ test.describe("Statement exports (66.2-39 VD-58)", () => {
 		}
 		const line = (group: string, item: string) =>
 			body.find((row) => row[3] === group && row[4] === item)?.[5];
-		expect(line("Current Assets", "Cash")).toBe("4515.00");
+		expect(line("Current Assets", "Cash")).toBe("4590.25");
+		expect(line("Current Assets", "Security Deposits Held")).toBe("1224.75");
+		expect(line("Current Liabilities", "Security Deposits Owed")).toBe(
+			"1224.75",
+		);
 		expect(line("Current Assets", "Accounts Receivable")).toBe("145.50");
 	});
 
@@ -552,6 +563,27 @@ const STATEMENT_LEDGER = {
 	},
 } as const;
 
+/** get_deposit_totals at the same two dates; 1224.75 is held at the end. */
+const STATEMENT_DEPOSITS = {
+	end: { received: 1800, kept: 75.25, appliedToRent: 200, returned: 300 },
+	before: { received: 1000, kept: 0, appliedToRent: 0, returned: 0 },
+} as const;
+
+/** Answer get_deposit_totals: `end` as of `from` or later, else `before`. */
+async function answerDepositTotals(page: Page, from: string): Promise<void> {
+	await page.route("**/rest/v1/rpc/get_deposit_totals", (route) => {
+		const asOf = String(route.request().postDataJSON()?.p_as_of ?? "");
+		return route.fulfill({
+			status: 200,
+			contentType: "application/json",
+			headers: { "access-control-allow-origin": "*" },
+			body: JSON.stringify(
+				asOf >= from ? STATEMENT_DEPOSITS.end : STATEMENT_DEPOSITS.before,
+			),
+		});
+	});
+}
+
 /**
  * Answer a statement's RPCs in the browser: the two get_billing_insights
  * calls, and get_expense_summary with 260.50 of expenses. Both statements open
@@ -580,6 +612,7 @@ async function answerStatementRpcs(
 		const now = new Date();
 		return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-01`;
 	});
+	await answerDepositTotals(page, monthStart);
 	await page.route("**/rest/v1/rpc/get_billing_insights", (route) => {
 		if (!("end" in ledger)) return route.fulfill(json(ledger));
 		const asOf = String(route.request().postDataJSON()?.end_date_param ?? "");
@@ -632,7 +665,8 @@ const LEDGER_FIGURES = {
 /**
  * Answer the balance sheet's RPCs in the browser: both get_billing_insights
  * calls (the as-of date and the prior year's end) with `ledger`, and both
- * get_expense_summary calls with no expenses. The header is the one
+ * get_expense_summary calls with no expenses; get_deposit_totals with `end` as
+ * of a date this year and `before` as of last year's end. The header is the one
  * `app-shell-sidebar.spec.ts` sends for the same cross-origin fulfil.
  */
 async function answerBalanceSheetRpcs(
@@ -645,6 +679,8 @@ async function answerBalanceSheetRpcs(
 		headers: { "access-control-allow-origin": "*" },
 		body: JSON.stringify(body),
 	});
+	const year = await page.evaluate(() => new Date().getFullYear());
+	await answerDepositTotals(page, `${year}-01-01`);
 	await page.route("**/rest/v1/rpc/get_billing_insights", (route) =>
 		route.fulfill(json(ledger)),
 	);
