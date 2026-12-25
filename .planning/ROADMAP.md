@@ -536,7 +536,11 @@ Plans:
   1. Owner can upload a CSV from a bank (column mapping for date, description, amount/debit/credit; common bank formats preset) and preview the parsed rows
   2. Deposits are suggested as matches to open ledger charges/receipts and debits as expenses (category guessed from payee history), each confirmed by the owner; nothing is recorded without confirmation
   3. Re-importing an overlapping statement never duplicates a transaction (stable row fingerprint), and every imported row is traceable to its file
-**Plans**: TBD
+**Plans**: 4 plans, one PR each (see 66.7-CONTEXT.md)
+- [x] 66.7-01: read bank files, choose columns, preview (BANK-01)
+- [ ] 66.7-02: save rows, skip repeats (BANK-03)
+- [ ] 66.7-03: match deposits to rent (BANK-02)
+- [ ] 66.7-04: match withdrawals to expenses, menu entry, help article (BANK-02)
 **UI hint**: yes
 
 ### Phase 66.8: Campaign analytics (INSERTED)

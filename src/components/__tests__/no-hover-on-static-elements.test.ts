@@ -79,6 +79,11 @@ const REVIEWED: readonly Reviewed[] = [
 		reason: "the header row's hover:bg-transparent cancels the row tint",
 	},
 	{
+		file: "src/components/bank-import/bank-import.tsx",
+		tag: "FileUploadDropzone",
+		reason: "a dropzone: clicking it opens the file picker",
+	},
+	{
 		file: "src/components/bulk-import/bulk-import-upload-step.tsx",
 		tag: "FileUploadDropzone",
 		reason: "a dropzone: clicking it opens the file picker",
