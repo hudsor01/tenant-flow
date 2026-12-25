@@ -15,6 +15,7 @@ import { createLogger } from "#lib/frontend-logger";
 import { userFacingErrorMessage } from "#lib/mutation-error-handler";
 import { createClient } from "#lib/supabase/client";
 import { requiresMfaStepUp } from "#lib/supabase/mfa-assurance";
+import { loginDestination } from "./login-destination";
 import { LoginForm } from "./login-form";
 import { LoginOAuth } from "./login-oauth";
 
@@ -25,17 +26,6 @@ const HERO_STATS = [
 	{ value: "E-Sign", lines: ["Built-in", "Signing"] },
 	{ value: "Reports", lines: ["Tax-ready", "Exports"] },
 ];
-
-/** AUTH-12: Prevent open redirect attacks including protocol-relative URLs. */
-function isValidRedirect(redirect: string): boolean {
-	if (!redirect.startsWith("/") || redirect.startsWith("//")) return false;
-	try {
-		const url = new URL(redirect, window.location.origin);
-		return url.hostname === window.location.hostname;
-	} catch {
-		return false;
-	}
-}
 
 function LoginPageContent() {
 	const [authError, setAuthError] = useState<string | null>(null);
@@ -109,12 +99,7 @@ function LoginPageContent() {
 			);
 			if (!totpFactor) return;
 
-			const redirectTo = new URLSearchParams(window.location.search).get(
-				"redirect",
-			);
-			const destination =
-				redirectTo && isValidRedirect(redirectTo) ? redirectTo : "/dashboard";
-			setPendingRedirect(destination);
+			setPendingRedirect(loginDestination());
 			setMfaFactorId(totpFactor.id);
 			setShowMfaDialog(true);
 		})();
@@ -171,14 +156,7 @@ function LoginPageContent() {
 				queryClient.setQueryData(authKeys.session(), data.session);
 				queryClient.setQueryData(authKeys.user(), data.session.user);
 
-				const redirectTo = new URLSearchParams(window.location.search).get(
-					"redirect",
-				);
-				let destination = "/dashboard";
-
-				if (redirectTo && isValidRedirect(redirectTo)) {
-					destination = redirectTo;
-				}
+				const destination = loginDestination();
 
 				// Check if MFA verification is required
 				const { data: aalData } =

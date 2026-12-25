@@ -521,7 +521,7 @@ Plans:
 - [x] 66.6-03: deposits in the balance sheet, income statement and cash flow
 - [x] 66.6-04: state return rule, due date and the deduction letter
 - [x] PDFs print without their styling (found 2026-12-25 on the live deposit letter): the PDF service (Stirling-PDF) removes `<style>` blocks and keeps only `style` attributes, so table borders, bold totals and right-aligned amounts are lost, and pages come out A4 instead of US Letter. Every document built with a `<style>` block and sent to `generate-pdf` is affected. Fix it once in `generate-pdf` by writing the rules onto the elements, and check each document's PDF live. Do not turn off the service's sanitizer.
-- [ ] Signing in with Google drops the page the owner was heading to (`login-oauth.tsx` sends a bare `/auth/callback`), so they land on the dashboard. Signing in with a password keeps it.
+- [x] Signing in with Google drops the page the owner was heading to (`login-oauth.tsx` sends a bare `/auth/callback`), so they land on the dashboard. Signing in with a password keeps it.
 - [ ] Left over from 66.6-03: the year-end report and tax documents show rent received and expenses only, so deposit money kept for cleaning, damage or other reasons is not in them (the help article says so). Decide whether to add it as its own line.
 
 **Research flag**: per-state deposit return deadlines and itemization rules (curated launch set, same approach and counsel caveat as Phase 68).
