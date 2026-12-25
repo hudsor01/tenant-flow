@@ -135,10 +135,14 @@ describe("a URL value never reaches the page as text", () => {
 
 /** What each file's URL reads become. A read here is never shown as text. */
 const REVIEWED: Record<string, { reads: number; reason: string }> = {
+	"src/app/(auth)/login/login-destination.ts": {
+		reads: 1,
+		reason: "?redirect= is a navigation target (isValidRedirect)",
+	},
 	"src/app/(auth)/login/page.tsx": {
-		reads: 3,
+		reads: 1,
 		reason:
-			"?error= picks one of three fixed messages (unknown codes show nothing); ?redirect= is a navigation target (isValidRedirect)",
+			"?error= picks one of three fixed messages (unknown codes show nothing)",
 	},
 	"src/app/(owner)/@modal/(.)leases/[id]/edit/page.tsx": {
 		reads: 1,

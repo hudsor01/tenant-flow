@@ -4,6 +4,7 @@ import { useState } from "react";
 import { GoogleButton } from "#components/auth/google-button";
 import { createLogger } from "#lib/frontend-logger";
 import { createClient } from "#lib/supabase/client";
+import { loginDestination } from "./login-destination";
 
 const logger = createLogger({ component: "LoginOAuth" });
 
@@ -14,7 +15,7 @@ export function LoginOAuth() {
 		setIsGoogleLoading(true);
 		try {
 			const supabase = createClient();
-			const redirectUrl = `${process.env.NEXT_PUBLIC_APP_URL || window.location.origin}/auth/callback`;
+			const redirectUrl = `${process.env.NEXT_PUBLIC_APP_URL || window.location.origin}/auth/callback?next=${encodeURIComponent(loginDestination())}`;
 
 			const { error } = await supabase.auth.signInWithOAuth({
 				provider: "google",
