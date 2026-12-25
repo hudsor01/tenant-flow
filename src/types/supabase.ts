@@ -4100,6 +4100,7 @@ export type Database = {
 					template_tag: string;
 				}[];
 			};
+			get_deposit_totals: { Args: { p_as_of: string }; Returns: Json };
 			get_error_prone_users: {
 				Args: { hours_back?: number; min_errors?: number };
 				Returns: {

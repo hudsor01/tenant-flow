@@ -163,6 +163,9 @@ function ledgerAsOf(figures: Record<string, number>) {
 	return { totalRevenue: 999999, mrr: 83333.25, tenantCount: 3, ...figures };
 }
 
+/** get_deposit_totals for an owner who has recorded none. */
+const NO_DEPOSITS = { received: 0, kept: 0, appliedToRent: 0, returned: 0 };
+
 /** Answer each RPC by name and arguments: the ledger as of each date, and expenses. */
 function answerPeriod(answers: {
 	ledger: Record<string, unknown>;
@@ -176,6 +179,9 @@ function answerPeriod(answers: {
 			}
 			if (fn === "get_expense_summary") {
 				return { data: answers.expenses, error: null };
+			}
+			if (fn === "get_deposit_totals") {
+				return { data: NO_DEPOSITS, error: null };
 			}
 			return {
 				data: { revenue: { yearly: 999999, monthly: 83333 } },
@@ -242,6 +248,7 @@ describe("useIncomeStatement", () => {
 			lateFeesIncome: 110,
 			otherIncome: 250.5,
 			creditsIssued: -100,
+			depositDeductions: 0,
 			totalRevenue: 1260.5,
 		});
 		// One expense figure: there is no category to split it by.
@@ -404,6 +411,9 @@ describe("useCashFlow", () => {
 		const { report } = data;
 		expect(report.operatingActivities).toEqual({
 			rentalPaymentsReceived: 1475,
+			depositsReceived: 0,
+			depositsReturned: 0,
+			depositsAppliedToRent: 0,
 			expensesPaid: 260.5,
 			netOperatingCash: 1214.5,
 		});
@@ -489,6 +499,9 @@ describe("useBalanceSheet", () => {
 						error: null,
 					};
 				}
+				if (fn === "get_deposit_totals") {
+					return { data: NO_DEPOSITS, error: null };
+				}
 				return { data: { revenue: { yearly: 999999 } }, error: null };
 			},
 		);
@@ -547,14 +560,23 @@ describe("useBalanceSheet", () => {
 		expect(assets.totalAssets).toBe(4660.5);
 		expect(liabilities.currentLiabilities.tenantCreditBalances).toBe(500);
 		expect(liabilities.totalLiabilities).toBe(500);
-		// Only the lines the ledger records: no deposit, property value,
+		// Only the lines the ledger records: no property value,
 		// depreciation, payable, accrual or mortgage line reading $0.
 		expect(assets).toEqual({
-			currentAssets: { cash: 4515, accountsReceivable: 145.5, total: 4660.5 },
+			currentAssets: {
+				cash: 4515,
+				securityDepositsHeld: 0,
+				accountsReceivable: 145.5,
+				total: 4660.5,
+			},
 			totalAssets: 4660.5,
 		});
 		expect(liabilities).toEqual({
-			currentLiabilities: { tenantCreditBalances: 500, total: 500 },
+			currentLiabilities: {
+				tenantCreditBalances: 500,
+				securityDepositsOwed: 0,
+				total: 500,
+			},
 			totalLiabilities: 500,
 		});
 		// Owner capital: opening balances plus every expense through the date.
@@ -623,7 +645,11 @@ describe("useBalanceSheet", () => {
 				],
 			]),
 		);
-		expect(mockRpc).toHaveBeenCalledTimes(4);
+		for (const day of ["2026-03-31", "2025-12-31"])
+			expect(mockRpc).toHaveBeenCalledWith("get_deposit_totals", {
+				p_as_of: day,
+			});
+		expect(mockRpc).toHaveBeenCalledTimes(6);
 		// Scheduled rent is not read at all.
 		expect(mockRpc).not.toHaveBeenCalledWith(
 			"get_dashboard_stats",

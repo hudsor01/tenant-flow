@@ -11,8 +11,8 @@
  *   - its net income from before the ledger began to December 31 is the
  *     balance sheet's Retained Earnings the next year;
  *   - the cash flow's opening and closing balances are the balance sheet's
- *     Cash the day before its period and on its last day, and its net cash
- *     flow their difference.
+ *     Cash and deposits held the day before its period and on its last day,
+ *     and its net cash flow their difference.
  *
  * A fake ledger answers each call as production's 20261110123114 body would,
  * from one list of dated rows: every row dated on or before end_date_param
@@ -30,6 +30,7 @@ vi.mock("#lib/supabase/get-cached-user", () => ({
 	getCachedUser: async () => ({ id: "owner-1" }),
 }));
 
+import { buildCashFlowView } from "#app/(owner)/reports/cash-flow/cash-flow-view";
 import { financialQueries } from "./financial-keys";
 
 type ChargeType = "rent" | "late_fee" | "manual_charge" | "credit" | "opening";
@@ -80,6 +81,33 @@ const EXPENSES: ReadonlyArray<{ date: string; amount: number }> = [
 	{ date: "2026-04-01", amount: 999 },
 ];
 
+type DepositFigure = "received" | "kept" | "appliedToRent" | "returned";
+
+/**
+ * Dated deposit entries, as get_deposit_totals adds them: each at its signed
+ * amount within its figure. Empty unless a test sets them.
+ */
+let deposits: ReadonlyArray<{
+	date: string;
+	figure: DepositFigure;
+	amount: number;
+}> = [];
+
+function depositTotals(asOf: string) {
+	const of = (figure: DepositFigure) =>
+		sum(
+			deposits
+				.filter((d) => d.figure === figure && d.date <= asOf)
+				.map((d) => d.amount),
+		);
+	return {
+		received: of("received"),
+		kept: of("kept"),
+		appliedToRent: of("appliedToRent"),
+		returned: of("returned"),
+	};
+}
+
 /** The owner's local day every statement is read on (66.3.1). */
 const TODAY = "2026-12-01";
 
@@ -126,6 +154,7 @@ function expenseSummary(start: string, end: string) {
 }
 
 beforeEach(() => {
+	deposits = [];
 	mockRpc.mockReset();
 	mockRpc.mockImplementation(
 		async (name: string, args: Record<string, unknown>) => {
@@ -146,6 +175,9 @@ beforeEach(() => {
 					),
 					error: null,
 				};
+			}
+			if (name === "get_deposit_totals") {
+				return { data: depositTotals(String(args.p_as_of)), error: null };
 			}
 			throw new Error(`the statements read no ${name}`);
 		},
@@ -243,5 +275,119 @@ describe("the statements tie", () => {
 		const sheet = await balanceSheet("2025-06-30");
 		expect(sheet.equity.currentPeriodIncome).toBe(june.netIncome);
 		expect(sheet.equity.ownerCapital).toBe(810.25);
+	});
+});
+
+describe("security deposits (66.6 DEP-04)", () => {
+	// Received, partly kept, the 1250 March receipt's 250 paid from it, partly
+	// returned; and a February deduction whose reversal was posted in March.
+	const EVERY_KIND: typeof deposits = [
+		{ date: "2025-06-01", figure: "received", amount: 1500 },
+		{ date: "2025-12-31", figure: "kept", amount: 100.1 },
+		{ date: "2026-02-10", figure: "kept", amount: 80 },
+		{ date: "2026-03-05", figure: "kept", amount: -80 },
+		{ date: "2026-03-31", figure: "appliedToRent", amount: 250 },
+		{ date: "2026-03-31", figure: "kept", amount: 200.2 },
+		{ date: "2026-03-31", figure: "returned", amount: 400 },
+	];
+
+	it("lists what is held on both sides, apart from cash, and moves what is kept to cash", async () => {
+		const without = await balanceSheet("2026-03-31");
+		deposits = EVERY_KIND;
+		const sheet = await balanceSheet("2026-03-31");
+		// 1500 - 100.10 - 200.20 - 250 - 400
+		expect(sheet.assets.currentAssets.securityDepositsHeld).toBe(549.7);
+		expect(sheet.liabilities.currentLiabilities.securityDepositsOwed).toBe(
+			549.7,
+		);
+		expect(sheet.assets.currentAssets.cash).toBe(
+			sum([without.assets.currentAssets.cash, 300.3]),
+		);
+		expect(sheet.assets.totalAssets).toBe(
+			sum([without.assets.totalAssets, 300.3, 549.7]),
+		);
+		expect(sheet.equity.totalEquity).toBe(
+			sum([without.equity.totalEquity, 300.3]),
+		);
+	});
+
+	it("balances on every day an entry falls on, and the day before", async () => {
+		deposits = EVERY_KIND;
+		for (const day of [
+			"2025-05-31",
+			"2025-06-01",
+			"2025-12-30",
+			"2025-12-31",
+			"2026-02-10",
+			"2026-03-04",
+			"2026-03-05",
+			"2026-03-31",
+		])
+			expect(await balanceSheet(day)).toMatchObject({ balanceCheck: true });
+	});
+
+	it("counts what is kept as income in its period, and rent paid from a deposit not again", async () => {
+		const without = await incomeStatement("2026-01-01", "2026-03-31");
+		deposits = EVERY_KIND;
+		const statement = await incomeStatement("2026-01-01", "2026-03-31");
+		expect(statement.revenue.depositDeductions).toBe(200.2);
+		expect(statement.netIncome).toBe(sum([without.netIncome, 200.2]));
+		const march = await incomeStatement("2026-03-01", "2026-03-31");
+		expect(march.revenue.depositDeductions).toBe(120.2);
+		const sheet = await balanceSheet("2026-03-31");
+		expect(sheet.equity.currentPeriodIncome).toBe(statement.netIncome);
+		expect(sheet.equity.retainedEarnings).toBe(
+			(await incomeStatement("2000-01-01", "2025-12-31")).netIncome,
+		);
+	});
+
+	it("runs the cash flow between the sheet's cash and deposits held, line by line", async () => {
+		deposits = EVERY_KIND;
+		const report = await cashFlow("2026-02-01", "2026-03-31");
+		for (const [day, balance] of [
+			["2026-01-31", report.beginningCash],
+			["2026-03-31", report.endingCash],
+		] as const) {
+			const { cash, securityDepositsHeld } = (await balanceSheet(day)).assets
+				.currentAssets;
+			expect(balance).toBe(sum([cash, securityDepositsHeld]));
+		}
+		const { operatingActivities: operating, financingActivities } = report;
+		expect(operating).toMatchObject({
+			rentalPaymentsReceived: 2300.01,
+			depositsReceived: 0,
+			depositsReturned: 400,
+			depositsAppliedToRent: 250,
+		});
+		// 2300.01 received, 250 of it money that came in with the deposit.
+		expect(report.netCashFlow).toBe(1650.01);
+		expect(
+			sum([operating.netOperatingCash, financingActivities.netFinancingCash]),
+		).toBe(report.netCashFlow);
+		const june = await cashFlow("2025-06-01", "2025-06-30");
+		expect(june.operatingActivities.depositsReceived).toBe(1500);
+		expect(june.netCashFlow).toBe(3200);
+		// The page's own totals differ by the same amount.
+		const view = buildCashFlowView(report);
+		expect(sum([view.totalInflows, -view.totalOutflows])).toBe(
+			report.netCashFlow,
+		);
+		expect(view.outflowItems.map((i) => [i.category, i.amount])).toEqual([
+			["Expenses", 45.45],
+			["Deposits Returned", 400],
+			["Deposits Applied to Rent", 250],
+		]);
+	});
+
+	it("fails rather than show $0 when the totals are missing", async () => {
+		const answer = mockRpc.getMockImplementation();
+		mockRpc.mockImplementation(async (name: string, args: object) =>
+			name === "get_deposit_totals"
+				? { data: { received: 1500 }, error: null }
+				: answer?.(name, args),
+		);
+		await expect(balanceSheet("2026-03-31")).rejects.toMatchObject({
+			message: expect.stringContaining("get_deposit_totals"),
+		});
 	});
 });

@@ -404,7 +404,9 @@ describe("the executive monthly report", () => {
 						? [{ month: "2025-12", revenue: 2500 }]
 						: name === "get_occupancy_trends_optimized"
 							? []
-							: { total_amount: 0, categories: [], monthly_totals: [] },
+							: name === "get_deposit_totals"
+								? { received: 0, kept: 0, appliedToRent: 0, returned: 0 }
+								: { total_amount: 0, categories: [], monthly_totals: [] },
 				error: null,
 			}),
 		);

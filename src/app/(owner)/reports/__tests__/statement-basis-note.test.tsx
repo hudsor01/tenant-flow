@@ -33,9 +33,11 @@ describe("the statements' basis of presentation", () => {
 	it("says what Cash, the owner's funds and the income statement's revenue are", () => {
 		expect(STATEMENT_BASIS_HEADING).toBe("Basis of Presentation");
 		expect(STATEMENT_BASIS_NOTE).toEqual([
-			"Cash is what your rent ledger records as received.",
+			"Cash is what your rent ledger records as received, plus deposit money you kept for reasons other than rent owed.",
+			"Security deposits you hold are listed apart from cash and as money you owe tenants. The cash flow's balances include them.",
 			"TenantFlow doesn't record which account paid an expense, so expenses are shown as paid from your own funds: the cash flow's Owner Funds for Expenses line and the balance sheet's Owner Capital.",
 			"The income statement counts each charge in the period it was entered, net of reversals and credits. Opening balances are carried in Owner Capital.",
+			"Deposit money you keep is income on the day you keep it. Rent paid from a deposit counts once, as rent charged.",
 		]);
 	});
 
@@ -52,9 +54,7 @@ describe("the statements' basis of presentation", () => {
 		const text = STATEMENT_BASIS_NOTE.join(" ");
 		expect(text).toContain("Owner Funds for Expenses");
 		expect(text).toContain("Owner Capital");
-		expect(text).not.toMatch(
-			/investing|depreciation|security deposit|mortgage|bank balance/i,
-		);
+		expect(text).not.toMatch(/investing|depreciation|mortgage|bank balance/i);
 	});
 
 	it("renders as a named region with its heading and each entry", () => {

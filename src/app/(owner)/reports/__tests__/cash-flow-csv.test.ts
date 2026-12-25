@@ -21,6 +21,9 @@ function cashFlowData(overrides: Partial<CashFlowData> = {}): CashFlowData {
 		},
 		operatingActivities: {
 			rentalPaymentsReceived: 4500,
+			depositsReceived: 0,
+			depositsReturned: 0,
+			depositsAppliedToRent: 0,
 			expensesPaid: 1500,
 			netOperatingCash: 3000,
 		},
@@ -125,6 +128,9 @@ describe("buildCashFlowCsv", () => {
 				netCashFlow: -1234.5,
 				operatingActivities: {
 					rentalPaymentsReceived: 0,
+					depositsReceived: 0,
+					depositsReturned: 0,
+					depositsAppliedToRent: 0,
 					expensesPaid: -1234.5,
 					netOperatingCash: -1234.5,
 				},
@@ -156,6 +162,9 @@ describe("buildCashFlowCsv", () => {
 			cashFlowData({
 				operatingActivities: {
 					rentalPaymentsReceived: -1000,
+					depositsReceived: 0,
+					depositsReturned: 0,
+					depositsAppliedToRent: 0,
 					expensesPaid: 200,
 					netOperatingCash: -1200,
 				},
@@ -225,6 +234,9 @@ describe("buildCashFlowCsv", () => {
 					cashFlowData({
 						operatingActivities: {
 							rentalPaymentsReceived: 0,
+							depositsReceived: 0,
+							depositsReturned: 0,
+							depositsAppliedToRent: 0,
 							expensesPaid: 0,
 							netOperatingCash: 0,
 						},

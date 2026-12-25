@@ -219,8 +219,8 @@ export function DepositCard({
 							</Button>
 						</div>
 						<p className="mb-0 text-xs text-muted-foreground">
-							Kept apart from rent. Not in your reports yet, except rent paid
-							from it.
+							Kept apart from rent. Counted in your balance sheet, income
+							statement and cash flow.
 						</p>
 					</>
 				) : isError ? (

@@ -21,17 +21,19 @@ function balanceData(
 		assets: {
 			currentAssets: {
 				cash: 54000,
+				securityDepositsHeld: 1500,
 				accountsReceivable: 1250.5,
-				total: 55250.5,
+				total: 56750.5,
 			},
-			totalAssets: 55250.5,
+			totalAssets: 56750.5,
 		},
 		liabilities: {
 			currentLiabilities: {
 				tenantCreditBalances: 750,
-				total: 750,
+				securityDepositsOwed: 1500,
+				total: 2250,
 			},
-			totalLiabilities: 750,
+			totalLiabilities: 2250,
 		},
 		equity: {
 			ownerCapital: 3300,
@@ -60,16 +62,20 @@ describe("buildBalanceSheetView", () => {
 				label: "Current Assets",
 				items: [
 					{ name: "Cash", amount: 54000 },
+					{ name: "Security Deposits Held", amount: 1500 },
 					{ name: "Accounts Receivable", amount: 1250.5 },
 				],
-				subtotal: 55250.5,
+				subtotal: 56750.5,
 			},
 		]);
 		expect(view.liabilityGroups).toEqual([
 			{
 				label: "Current Liabilities",
-				items: [{ name: "Tenant Credit Balances", amount: 750 }],
-				subtotal: 750,
+				items: [
+					{ name: "Tenant Credit Balances", amount: 750 },
+					{ name: "Security Deposits Owed", amount: 1500 },
+				],
+				subtotal: 2250,
 			},
 		]);
 		expect(view.equityItems.map((i) => i.name)).toEqual([
@@ -80,20 +86,18 @@ describe("buildBalanceSheetView", () => {
 	});
 
 	it("lists no line the data model has no source for", () => {
-		// Each read $0 for every owner: nothing records a deposit held, a
+		// Each read $0 for every owner: nothing records a
 		// property's value or depreciation, a bill owed, an accrual or a loan.
 		const view = buildBalanceSheetView(balanceData());
 		const names = [...view.assetGroups, ...view.liabilityGroups].flatMap(
 			(g) => [g.label, ...g.items.map((i) => i.name)],
 		);
 		for (const gone of [
-			"Security Deposits",
 			"Fixed Assets",
 			"Property Values",
 			"Accumulated Depreciation",
 			"Net Property Value",
 			"Accounts Payable",
-			"Security Deposit Liability",
 			"Accrued Expenses",
 			"Long-Term Liabilities",
 			"Mortgages Payable",
@@ -125,8 +129,8 @@ describe("buildBalanceSheetCsv", () => {
 		);
 		expect(rows[0]).toEqual([...BALANCE_SHEET_CSV_HEADER]);
 		expect(rows.slice(1)).toEqual([
-			[...CONTEXT, "Totals", "", "Total Assets", "55250.50"],
-			[...CONTEXT, "Totals", "", "Total Liabilities", "750.00"],
+			[...CONTEXT, "Totals", "", "Total Assets", "56750.50"],
+			[...CONTEXT, "Totals", "", "Total Liabilities", "2250.00"],
 			[...CONTEXT, "Totals", "", "Total Equity", "54500.50"],
 			[...CONTEXT, "Balance Check", "", "Balanced", ""],
 			[...CONTEXT, "Assets", "Current Assets", "Cash", "54000.00"],
@@ -134,11 +138,18 @@ describe("buildBalanceSheetCsv", () => {
 				...CONTEXT,
 				"Assets",
 				"Current Assets",
+				"Security Deposits Held",
+				"1500.00",
+			],
+			[
+				...CONTEXT,
+				"Assets",
+				"Current Assets",
 				"Accounts Receivable",
 				"1250.50",
 			],
-			[...CONTEXT, "Assets", "Current Assets", "Subtotal", "55250.50"],
-			[...CONTEXT, "Assets", "", "Total Assets", "55250.50"],
+			[...CONTEXT, "Assets", "Current Assets", "Subtotal", "56750.50"],
+			[...CONTEXT, "Assets", "", "Total Assets", "56750.50"],
 			[
 				...CONTEXT,
 				"Liabilities",
@@ -146,8 +157,15 @@ describe("buildBalanceSheetCsv", () => {
 				"Tenant Credit Balances",
 				"750.00",
 			],
-			[...CONTEXT, "Liabilities", "Current Liabilities", "Subtotal", "750.00"],
-			[...CONTEXT, "Liabilities", "", "Total Liabilities", "750.00"],
+			[
+				...CONTEXT,
+				"Liabilities",
+				"Current Liabilities",
+				"Security Deposits Owed",
+				"1500.00",
+			],
+			[...CONTEXT, "Liabilities", "Current Liabilities", "Subtotal", "2250.00"],
+			[...CONTEXT, "Liabilities", "", "Total Liabilities", "2250.00"],
 			[...CONTEXT, "Equity", "", "Owner Capital", "3300.00"],
 			[...CONTEXT, "Equity", "", "Retained Earnings", "40000.00"],
 			[...CONTEXT, "Equity", "", "Year-to-Date Income", "11200.50"],

@@ -305,9 +305,9 @@ const UNAVAILABLE = "Unavailable";
 /**
  * The period's figures from the rent ledger, as the income statement and the
  * cash flow pages show them for the same period (built by the same view
- * builders): Total Revenue (charged, net of credits), Total Expenses and Net
- * Income from the income statement, Net Cash Flow (rent received) from the
- * cash flow. "Unavailable" for each the ledger cannot report yet
+ * builders): Total Revenue (charges net of credits, and deposit money kept),
+ * Total Expenses and Net Income from the income statement, Net Cash Flow
+ * (rent and deposits received, less deposits returned) from the cash flow. "Unavailable" for each the ledger cannot report yet
  * (get_billing_insights before 20261110123114), never $0. Before part N the
  * executive and financial-performance exports printed the active leases'
  * scheduled rent times twelve as "Total Income", and scheduled rent less a
@@ -567,7 +567,8 @@ function financialExpenseRows(
 
 /**
  * The income statement's revenue lines for the period, as the page lists
- * them (Rent Charged, Late Fees Charged, Other Charges, Credits Issued).
+ * them (Rent Charged, Late Fees Charged, Other Charges, Credits Issued,
+ * Deposit Deductions).
  */
 function revenueLineRows(
 	income: IncomeStatementResult,

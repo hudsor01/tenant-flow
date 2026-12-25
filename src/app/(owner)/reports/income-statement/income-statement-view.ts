@@ -43,13 +43,18 @@ export function buildIncomeStatementView(
 	const netIncome = data?.netIncome || 0;
 
 	// What the rent ledger charged in the period, by type (financialQueries.
-	// incomeStatement); credits issued lower it and are shown negative.
+	// incomeStatement); credits issued lower it and are shown negative. Then what
+	// was kept from deposits, which the ledger does not hold.
 	const revenueItems = withShares(
 		[
 			{ label: "Rent Charged", amount: data?.revenue.rentalIncome || 0 },
 			{ label: "Late Fees Charged", amount: data?.revenue.lateFeesIncome || 0 },
 			{ label: "Other Charges", amount: data?.revenue.otherIncome || 0 },
 			{ label: "Credits Issued", amount: data?.revenue.creditsIssued || 0 },
+			{
+				label: "Deposit Deductions",
+				amount: data?.revenue.depositDeductions || 0,
+			},
 		],
 		totalRevenue,
 	);

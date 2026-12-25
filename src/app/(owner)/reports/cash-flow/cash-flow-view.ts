@@ -51,16 +51,23 @@ export function buildCashFlowView(
 	// balance sheet carries as the owner's own funds (financialQueries.cashFlow).
 	const totalInflows = data
 		? data.operatingActivities.rentalPaymentsReceived +
+			data.operatingActivities.depositsReceived +
 			data.financingActivities.ownerContributions
 		: 0;
 	const totalOutflows = data
-		? Math.abs(data.operatingActivities.expensesPaid)
+		? Math.abs(data.operatingActivities.expensesPaid) +
+			data.operatingActivities.depositsReturned +
+			data.operatingActivities.depositsAppliedToRent
 		: 0;
 	const inflowItems = data
 		? withShares([
 				{
 					category: "Rent Received",
 					amount: data.operatingActivities.rentalPaymentsReceived,
+				},
+				{
+					category: "Deposits Received",
+					amount: data.operatingActivities.depositsReceived,
 				},
 				{
 					category: "Owner Funds for Expenses",
@@ -74,6 +81,14 @@ export function buildCashFlowView(
 				{
 					category: EXPENSES_LABEL,
 					amount: Math.abs(data.operatingActivities.expensesPaid),
+				},
+				{
+					category: "Deposits Returned",
+					amount: data.operatingActivities.depositsReturned,
+				},
+				{
+					category: "Deposits Applied to Rent",
+					amount: data.operatingActivities.depositsAppliedToRent,
 				},
 			])
 		: [];

@@ -58,7 +58,7 @@ export function CashFlowStats({
 						<StatIndicator variant="icon" color="destructive">
 							<ArrowDownCircle />
 						</StatIndicator>
-						<StatDescription>money spent</StatDescription>
+						<StatDescription>money out</StatDescription>
 					</Stat>
 				</BlurFade>
 

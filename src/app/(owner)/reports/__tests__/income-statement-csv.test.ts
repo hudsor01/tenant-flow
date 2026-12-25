@@ -23,6 +23,7 @@ function incomeData(
 			lateFeesIncome: 0,
 			otherIncome: 0,
 			creditsIssued: 0,
+			depositDeductions: 0,
 			totalRevenue: 54000,
 		},
 		expenses: { totalExpenses: 1500 },
@@ -58,6 +59,7 @@ describe("buildIncomeStatementView", () => {
 			["Late Fees Charged", 0, 0],
 			["Other Charges", 0, 0],
 			["Credits Issued", 0, 0],
+			["Deposit Deductions", 0, 0],
 		]);
 		// One line, the expenses page's own name: no category exists to split
 		// by, and the type lines (Maintenance, Utilities, Mortgage ...) read $0.
@@ -109,6 +111,7 @@ describe("buildIncomeStatementCsv", () => {
 			[...CONTEXT, "Revenue Breakdown", "Late Fees Charged", "0.0", "0.00"],
 			[...CONTEXT, "Revenue Breakdown", "Other Charges", "0.0", "0.00"],
 			[...CONTEXT, "Revenue Breakdown", "Credits Issued", "0.0", "0.00"],
+			[...CONTEXT, "Revenue Breakdown", "Deposit Deductions", "0.0", "0.00"],
 			[...CONTEXT, "Revenue Breakdown", "Total Revenue", "", "54000.00"],
 			[...CONTEXT, "Expense Breakdown", "Expenses", "100.0", "1500.00"],
 			[...CONTEXT, "Expense Breakdown", "Total Expenses", "", "1500.00"],
@@ -139,6 +142,7 @@ describe("buildIncomeStatementCsv", () => {
 					lateFeesIncome: 0,
 					otherIncome: 0,
 					creditsIssued: 0,
+					depositDeductions: 0,
 					totalRevenue: 1000,
 				},
 				netIncome: -500,
@@ -169,7 +173,8 @@ describe("buildIncomeStatementCsv", () => {
 					lateFeesIncome: 110,
 					otherIncome: 250.5,
 					creditsIssued: -100,
-					totalRevenue: 1260.5,
+					depositDeductions: 75.25,
+					totalRevenue: 1335.75,
 				},
 			}),
 		);
@@ -181,7 +186,8 @@ describe("buildIncomeStatementCsv", () => {
 			["Late Fees Charged", "110.00"],
 			["Other Charges", "250.50"],
 			["Credits Issued", "-100.00"],
-			["Total Revenue", "1260.50"],
+			["Deposit Deductions", "75.25"],
+			["Total Revenue", "1335.75"],
 		]);
 	});
 

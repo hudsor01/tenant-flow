@@ -73,6 +73,13 @@ function answer(ledger: "ready" | "old") {
 				error: null,
 			});
 		}
+		if (name === "get_deposit_totals") {
+			const kept = args.p_as_of === END ? 75.25 : 0;
+			return Promise.resolve({
+				data: { received: 1500, kept, appliedToRent: 0, returned: 0 },
+				error: null,
+			});
+		}
 		if (name === "get_expense_summary") {
 			return Promise.resolve({
 				data: {
