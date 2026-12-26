@@ -6,7 +6,7 @@ export default function BankImportPage() {
 			<div>
 				<h1 className="typography-h1">Bank Import</h1>
 				<p className="mb-0 text-muted-foreground">
-					Read the transactions in a file from your bank.
+					Save the transactions in a file from your bank.
 				</p>
 			</div>
 			<BankImport />

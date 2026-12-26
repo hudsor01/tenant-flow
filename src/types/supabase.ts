@@ -137,6 +137,150 @@ export type Database = {
 				};
 				Relationships: [];
 			};
+			bank_accounts: {
+				Row: {
+					columns: Json;
+					created_at: string;
+					id: string;
+					last_import_at: string;
+					name: string;
+					owner_user_id: string;
+				};
+				ComputedFields: never;
+				Insert: {
+					columns: Json;
+					created_at?: string;
+					id?: string;
+					last_import_at?: string;
+					name: string;
+					owner_user_id: string;
+				};
+				Update: {
+					columns?: Json;
+					created_at?: string;
+					id?: string;
+					last_import_at?: string;
+					name?: string;
+					owner_user_id?: string;
+				};
+				Relationships: [
+					{
+						foreignKeyName: "bank_accounts_owner_user_id_fkey";
+						columns: ["owner_user_id"];
+						isOneToOne: false;
+						referencedRelation: "users";
+						referencedColumns: ["id"];
+					},
+				];
+			};
+			bank_imports: {
+				Row: {
+					account_id: string;
+					added: number;
+					created_at: string;
+					file_name: string;
+					id: string;
+					owner_user_id: string;
+					repeated: number;
+				};
+				ComputedFields: never;
+				Insert: {
+					account_id: string;
+					added: number;
+					created_at?: string;
+					file_name: string;
+					id?: string;
+					owner_user_id: string;
+					repeated: number;
+				};
+				Update: {
+					account_id?: string;
+					added?: number;
+					created_at?: string;
+					file_name?: string;
+					id?: string;
+					owner_user_id?: string;
+					repeated?: number;
+				};
+				Relationships: [
+					{
+						foreignKeyName: "bank_imports_account_id_fkey";
+						columns: ["account_id"];
+						isOneToOne: false;
+						referencedRelation: "bank_accounts";
+						referencedColumns: ["id"];
+					},
+					{
+						foreignKeyName: "bank_imports_owner_user_id_fkey";
+						columns: ["owner_user_id"];
+						isOneToOne: false;
+						referencedRelation: "users";
+						referencedColumns: ["id"];
+					},
+				];
+			};
+			bank_transactions: {
+				Row: {
+					account_id: string;
+					amount: number;
+					created_at: string;
+					description: string;
+					id: string;
+					import_id: string;
+					line: number;
+					occurrence: number;
+					owner_user_id: string;
+					posted_on: string;
+				};
+				ComputedFields: never;
+				Insert: {
+					account_id: string;
+					amount: number;
+					created_at?: string;
+					description: string;
+					id?: string;
+					import_id: string;
+					line: number;
+					occurrence: number;
+					owner_user_id: string;
+					posted_on: string;
+				};
+				Update: {
+					account_id?: string;
+					amount?: number;
+					created_at?: string;
+					description?: string;
+					id?: string;
+					import_id?: string;
+					line?: number;
+					occurrence?: number;
+					owner_user_id?: string;
+					posted_on?: string;
+				};
+				Relationships: [
+					{
+						foreignKeyName: "bank_transactions_account_id_fkey";
+						columns: ["account_id"];
+						isOneToOne: false;
+						referencedRelation: "bank_accounts";
+						referencedColumns: ["id"];
+					},
+					{
+						foreignKeyName: "bank_transactions_import_id_fkey";
+						columns: ["import_id"];
+						isOneToOne: false;
+						referencedRelation: "bank_imports";
+						referencedColumns: ["id"];
+					},
+					{
+						foreignKeyName: "bank_transactions_owner_user_id_fkey";
+						columns: ["owner_user_id"];
+						isOneToOne: false;
+						referencedRelation: "users";
+						referencedColumns: ["id"];
+					},
+				];
+			};
 			blog_rag_chunks: {
 				Row: {
 					content: string;
@@ -4284,6 +4428,10 @@ export type Database = {
 				Args: { p_month: string; p_today?: string };
 				Returns: Json;
 			};
+			get_repeated_bank_lines: {
+				Args: { p_account_id: string; p_rows: Json };
+				Returns: number[];
+			};
 			get_revenue_trends_optimized: {
 				Args: { p_months?: number; p_today?: string; p_user_id: string };
 				Returns: Json;
@@ -4378,6 +4526,15 @@ export type Database = {
 			import_ad_spend: {
 				Args: { p_from: string; p_rows: Json; p_to: string };
 				Returns: number;
+			};
+			import_bank_transactions: {
+				Args: {
+					p_account_name: string;
+					p_columns: Json;
+					p_file_name: string;
+					p_rows: Json;
+				};
+				Returns: Json;
 			};
 			invoke_send_lease_reminders: {
 				Args: Record<PropertyKey, never>;

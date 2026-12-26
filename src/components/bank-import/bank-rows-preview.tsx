@@ -33,7 +33,14 @@ function Figure({ label, value }: { label: string; value: string }) {
 }
 
 /** What the file says: its totals, any row it can't read, and the rows. */
-export function BankRowsPreview({ rows }: { rows: BankTransactions }) {
+export function BankRowsPreview({
+	rows,
+	repeated,
+}: {
+	rows: BankTransactions;
+	/** The lines saved before, which saving skips. */
+	repeated: ReadonlySet<number>;
+}) {
 	const [shown, setShown] = useState(PAGE);
 	const { transactions, unreadable, noAmount, from, to } = rows;
 	const hidden = transactions.length - shown;
@@ -98,6 +105,11 @@ export function BankRowsPreview({ rows }: { rows: BankTransactions }) {
 									</TableCell>
 									<TableCell className="whitespace-normal wrap-anywhere">
 										{row.description || "No description"}
+										{repeated.has(row.line) ? (
+											<span className="block text-muted-foreground">
+												Already saved
+											</span>
+										) : null}
 										{/* A phone has no room for a column of dates. */}
 										<span className="block text-muted-foreground sm:hidden">
 											{formatDate(row.date)}

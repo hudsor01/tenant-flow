@@ -141,6 +141,12 @@ export const mutationKeys = {
 		revoke: ["mutations", "sessions", "revoke"] as const,
 	},
 
+	// Bank statement imports (66.7).
+	bankImports: {
+		save: ["mutations", "bankImports", "save"] as const,
+		remove: ["mutations", "bankImports", "remove"] as const,
+	},
+
 	// Security deposits (66.6): append-only, apart from the rent ledger.
 	deposits: {
 		record: ["mutations", "deposits", "record"] as const,

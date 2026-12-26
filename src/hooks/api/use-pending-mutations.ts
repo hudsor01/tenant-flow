@@ -39,6 +39,8 @@ function describeMutation(key: readonly unknown[]): MutationInfo {
 function formatOperation(domain: string, operation: string): string {
 	const domainSingular = domain.replace(/s$/, "");
 	const operationMap: Record<string, string> = {
+		save: "Saving transactions",
+		remove: "Removing import",
 		create: `Creating ${domainSingular}`,
 		update: `Updating ${domainSingular}`,
 		delete: `Deleting ${domainSingular}`,
@@ -115,6 +117,7 @@ const SAVES_RECORDS: {
 	};
 } = {
 	properties: { create: true, update: true, delete: true, deleteImage: true },
+	bankImports: { save: true, remove: true },
 	tenants: { create: true, update: true, delete: true, markMovedOut: true },
 	leases: {
 		create: true,
