@@ -469,6 +469,81 @@ export const HELP_ARTICLES: HelpArticle[] = [
 		reviewedAt: "2026-11-27",
 	},
 	{
+		slug: "import-a-bank-statement",
+		title: "Import a bank statement and match it to rent and expenses",
+		metaTitle: "Import a Bank Statement (CSV)",
+		description:
+			"Import your bank's CSV file into TenantFlow, match deposits to rent and withdrawals to expenses, and undo a match. No bank connection is needed.",
+		summary:
+			"Save your bank's CSV file, then match deposits to rent and withdrawals to expenses.",
+		intro:
+			"You download a CSV file from your bank and choose it on the Bank Import page. TenantFlow never connects to your bank or moves money, and nothing is recorded until you confirm it.",
+		sections: [
+			{
+				heading: "Save your bank's file",
+				steps: [
+					"On your bank's website, open the account and download its activity as CSV, sometimes called Excel or spreadsheet. Use one file per account.",
+					"In TenantFlow, open Bank Import from the menu and click Choose file, or drag the file onto the page. It can be up to 5MB and 1,000 rows.",
+					"Check the columns. Many banks' files are recognized; otherwise choose the date, description and amount columns yourself. Your choice is remembered for the next file.",
+					"Look over the preview, name the account, such as Checking, and click Save.",
+				],
+				after: [
+					"Rows you saved from an earlier file are skipped, so files with overlapping dates are fine. Two identical charges on one day are both kept.",
+					"The file itself isn't kept, and long account and card numbers are cut to their last four digits.",
+				],
+			},
+			{
+				heading: "Match deposits to rent",
+				paragraphs: [
+					"Each deposit shows what it most likely paid, from the tenant's name and what each lease still owes. Only leases with a rent ledger can be matched.",
+				],
+				steps: [
+					"If the suggestion is right, click Record payment. It adds the payment to the lease's ledger, dated the day of the deposit.",
+					"If you had already recorded that payment, the button says Match instead. It links the two and adds nothing.",
+					"Otherwise, click Choose and tick what the deposit paid. One deposit can cover several charges or leases.",
+					"For anything else, such as a transfer or a refund, click Not rent.",
+				],
+				after: [
+					"A security deposit isn't rent. Record it in the lease's Security deposit card instead.",
+				],
+			},
+			{
+				heading: "Match withdrawals to expenses",
+				steps: [
+					"If you've paid someone before, the withdrawal shows the category and property you used last time. Click Record expense to use them again, for this withdrawal's amount and date.",
+					"If you had already recorded that expense, the button says Match instead. It links the two and adds nothing.",
+					"Otherwise, click Choose. Pick an expense you already recorded, or add a new one with its property, unit, category and payee.",
+					"For anything else, such as a transfer or personal spending, click Not an expense.",
+				],
+				after: [
+					"To attach a receipt, edit the expense on the Expenses page after you save it.",
+					"A new expense is for the whole withdrawal. To record only part of it, or to split it between properties, add the expenses on the Expenses page and click Not an expense here.",
+				],
+			},
+			{
+				heading: "Undo a match or remove a file",
+				paragraphs: [
+					"Click Undo on a reviewed row to send it back to review. A payment the match recorded is reversed on the ledger, and an expense it recorded is deleted. Payments and expenses you had recorded yourself stay.",
+					"Reversing the payment on the lease, or deleting the expense on the Expenses page, sends the row back to review too.",
+					"To take back a whole file, click Remove next to it under Imported files. Undo what you matched from it first.",
+				],
+			},
+		],
+		related: [
+			{
+				label: "Track rent in a lease's ledger",
+				href: "/help/track-rent-in-the-ledger",
+			},
+			{
+				label: "Download your documents for tax season",
+				href: "/help/download-documents-for-tax-season",
+			},
+			{ label: "Privacy policy", href: "/privacy" },
+		],
+		publishedAt: "2026-12-26",
+		reviewedAt: "2026-12-26",
+	},
+	{
 		slug: "change-plan-or-cancel",
 		title: "Change your plan or cancel",
 		metaTitle: "Change Your TenantFlow Plan or Cancel",

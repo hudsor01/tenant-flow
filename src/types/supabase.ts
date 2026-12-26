@@ -173,6 +173,53 @@ export type Database = {
 					},
 				];
 			};
+			bank_expense_matches: {
+				Row: {
+					created_at: string;
+					expense_id: string;
+					owner_user_id: string;
+					recorded: boolean;
+					transaction_id: string;
+				};
+				ComputedFields: never;
+				Insert: {
+					created_at?: string;
+					expense_id: string;
+					owner_user_id: string;
+					recorded: boolean;
+					transaction_id: string;
+				};
+				Update: {
+					created_at?: string;
+					expense_id?: string;
+					owner_user_id?: string;
+					recorded?: boolean;
+					transaction_id?: string;
+				};
+				Relationships: [
+					{
+						foreignKeyName: "bank_expense_matches_expense_id_fkey";
+						columns: ["expense_id"];
+						isOneToOne: true;
+						referencedRelation: "expenses";
+						referencedColumns: ["id"];
+					},
+					{
+						foreignKeyName: "bank_expense_matches_owner_user_id_fkey";
+						columns: ["owner_user_id"];
+						isOneToOne: false;
+						referencedRelation: "users";
+						referencedColumns: ["id"];
+					},
+					{
+						foreignKeyName: "bank_expense_matches_transaction_id_fkey";
+						columns: ["transaction_id"];
+						isOneToOne: true;
+						referencedRelation: "bank_transactions";
+						referencedColumns: ["id"];
+					},
+				];
+			};
 			bank_imports: {
 				Row: {
 					account_id: string;
@@ -4235,6 +4282,7 @@ export type Database = {
 				}[];
 			};
 			get_bank_deposits: { Args: Record<PropertyKey, never>; Returns: Json };
+			get_bank_withdrawals: { Args: Record<PropertyKey, never>; Returns: Json };
 			get_billing_insights: {
 				Args: {
 					end_date_param?: string;
@@ -4649,6 +4697,17 @@ export type Database = {
 					p_charges: Json;
 					p_receipt_ids: string[];
 					p_transaction_id: string;
+				};
+				Returns: undefined;
+			};
+			match_bank_withdrawal: {
+				Args: {
+					p_category?: string;
+					p_expense_id?: string;
+					p_property_id?: string;
+					p_transaction_id: string;
+					p_unit_id?: string;
+					p_vendor_name?: string;
 				};
 				Returns: undefined;
 			};

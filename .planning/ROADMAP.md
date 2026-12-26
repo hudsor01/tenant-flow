@@ -44,7 +44,7 @@ None of the renumbered phases had a directory, plan, summary or PR, so nothing s
 - [x] **Phase 66.5: Rent roll and late-rent alerts** *(INSERTED)* (completed 2026-12-20; #1171, #1172)
 - [x] **Phase 66.5.1: Campaign follow-ups** *(INSERTED)* - The small fixes left over from the pre-campaign fix list and the late-December checks (completed 2026-12-22; #1204 to #1213)
 - [x] **Phase 66.6: Security deposit tracking** *(INSERTED)*
-- [ ] **Phase 66.7: Bank statement CSV import** *(INSERTED)*
+- [x] **Phase 66.7: Bank statement CSV import** *(INSERTED)*
 - [ ] **Phase 66.8: Campaign analytics** *(INSERTED)* - Leads view, sign-up funnel, ad spend against results, paid conversions to Meta
 - [ ] **Phase 67: Tenant Communication Log** - Owner-side comms timeline: logged notes/calls + auto-logged suppression-honoring email from the app
 - [ ] **Phase 68: State-Aware Notice Library** - Counsel-reviewed, state-aware notices on the lease-template rails, saved to the vault with a service date (curated launch states)
@@ -540,7 +540,7 @@ Plans:
 - [x] 66.7-01: read bank files, choose columns, preview (BANK-01)
 - [x] 66.7-02: save rows, skip repeats, remove an import (BANK-03)
 - [x] 66.7-03: match deposits to rent (BANK-02)
-- [ ] 66.7-04: match withdrawals to expenses, menu entry, help article (BANK-02)
+- [x] 66.7-04: match withdrawals to expenses, menu entry, help article (BANK-02)
 **UI hint**: yes
 
 ### Phase 66.8: Campaign analytics (INSERTED)

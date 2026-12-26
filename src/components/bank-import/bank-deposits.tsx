@@ -27,8 +27,8 @@ import {
 	useMatchDepositMutation,
 	useUndoDepositMutation,
 } from "#hooks/api/use-bank-deposits";
+import type { BankReviewRow } from "#lib/bank-import/review-row";
 import {
-	type BankDeposit,
 	type DepositMatch,
 	type MatchChoices,
 	suggestDeposit,
@@ -36,35 +36,12 @@ import {
 import { formatDate } from "#lib/formatters/date";
 import { formatCurrency } from "#lib/utils/currency";
 import { BankMatchDialog } from "./bank-match-dialog";
+import { BANK_ROW, BankRowLine, bankRowName } from "./bank-row-line";
 import { chargeLabel, leaseLabel } from "./match-labels";
-
-const ROW =
-	"flex flex-col items-start gap-3 py-4 lg:flex-row lg:items-center lg:justify-between";
-
-function DepositLine({
-	deposit,
-	note,
-}: {
-	deposit: BankDeposit;
-	note: string;
-}) {
-	return (
-		<div className="min-w-0">
-			<p className="mb-0 font-medium wrap-anywhere">
-				<span className="tabular-nums">{formatCurrency(deposit.amount)}</span>
-				{` · ${deposit.description || "No description"}`}
-			</p>
-			<p className="mb-0 text-sm text-muted-foreground wrap-anywhere">
-				{`${formatDate(deposit.postedOn)} · ${deposit.account}`}
-			</p>
-			<p className="mb-0 mt-1 text-sm wrap-anywhere">{note}</p>
-		</div>
-	);
-}
 
 /** What the match says, with any part of the deposit it leaves out. */
 function describe(
-	deposit: BankDeposit,
+	deposit: BankReviewRow,
 	match: DepositMatch,
 	{ leases, charges, payments }: MatchChoices,
 ): string {
@@ -93,7 +70,7 @@ export function BankDeposits() {
 	const match = useMatchDepositMutation();
 	const ignore = useIgnoreDepositMutation();
 	const undo = useUndoDepositMutation();
-	const [choosing, setChoosing] = useState<BankDeposit | null>(null);
+	const [choosing, setChoosing] = useState<BankReviewRow | null>(null);
 	const [undoing, setUndoing] = useState<ReviewedDeposit | null>(null);
 	const [undoOpen, setUndoOpen] = useState(false);
 	const busy = match.isPending || ignore.isPending || undo.isPending;
@@ -120,12 +97,12 @@ export function BankDeposits() {
 
 	const sendBack = (deposit: ReviewedDeposit) =>
 		undo.mutate({
-			depositId: deposit.id,
+			transactionId: deposit.id,
 			leaseIds: [...new Set(deposit.payments.map(({ leaseId }) => leaseId))],
 		});
 
 	return (
-		<>
+		<div className="space-y-6">
 			{review.length > 0 ? (
 				<Card>
 					<CardHeader>
@@ -140,11 +117,11 @@ export function BankDeposits() {
 						<ul className="m-0 list-none divide-y pl-0 [&>li]:mb-0">
 							{review.map((deposit) => {
 								const found = suggestDeposit(deposit, choices);
-								const name = `${formatCurrency(deposit.amount)}, ${deposit.description || formatDate(deposit.postedOn)}`;
+								const name = bankRowName(deposit);
 								return (
-									<li key={deposit.id} className={ROW}>
-										<DepositLine
-											deposit={deposit}
+									<li key={deposit.id} className={BANK_ROW}>
+										<BankRowLine
+											row={deposit}
 											note={
 												found === "several"
 													? "More than one lease fits. Choose which."
@@ -186,7 +163,9 @@ export function BankDeposits() {
 												variant="ghost"
 												disabled={busy}
 												aria-label={`Not rent: ${name}`}
-												onClick={() => ignore.mutate({ depositId: deposit.id })}
+												onClick={() =>
+													ignore.mutate({ transactionId: deposit.id })
+												}
 											>
 												Not rent
 											</Button>
@@ -209,9 +188,9 @@ export function BankDeposits() {
 					<CardContent>
 						<ul className="m-0 list-none divide-y pl-0 [&>li]:mb-0">
 							{reviewed.map((deposit) => (
-								<li key={deposit.id} className={ROW}>
-									<DepositLine
-										deposit={deposit}
+								<li key={deposit.id} className={BANK_ROW}>
+									<BankRowLine
+										row={deposit}
 										note={
 											deposit.payments.length === 0
 												? "Not rent"
@@ -228,7 +207,7 @@ export function BankDeposits() {
 										variant="outline"
 										className="shrink-0"
 										disabled={busy}
-										aria-label={`Undo: ${formatCurrency(deposit.amount)}, ${deposit.description || formatDate(deposit.postedOn)}`}
+										aria-label={`Undo: ${bankRowName(deposit)}`}
 										onClick={() => {
 											if (deposit.payments.some(({ recorded }) => recorded)) {
 												setUndoing(deposit);
@@ -263,6 +242,6 @@ export function BankDeposits() {
 					if (undoing) sendBack(undoing);
 				}}
 			/>
-		</>
+		</div>
 	);
 }

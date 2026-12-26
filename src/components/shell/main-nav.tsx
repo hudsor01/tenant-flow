@@ -10,6 +10,7 @@ import {
 	HelpCircle,
 	Home,
 	Inbox,
+	Landmark,
 	type LucideIcon,
 	MessageSquareText,
 	Receipt,
@@ -80,6 +81,7 @@ const coreItems: NavigationItem[] = [
 	// beside Maintenance, where repair costs come from. `Receipt` is unused
 	// elsewhere in the shell.
 	{ label: "Expenses", href: "/expenses", icon: Receipt },
+	{ label: "Bank Import", href: "/bank-import", icon: Landmark },
 	// Phase 65 (DOCS-01): deliberately FLAT — no `children`. A parent with
 	// children renders as a CollapsibleTrigger toggle button with NO <Link> at
 	// all, so giving Documents children would make /documents unreachable from

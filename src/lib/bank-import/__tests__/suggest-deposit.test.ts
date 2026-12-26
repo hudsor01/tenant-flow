@@ -5,15 +5,15 @@
  */
 
 import { describe, expect, it } from "vitest";
+import type { BankReviewRow } from "../review-row";
 import {
-	type BankDeposit,
 	type MatchChoices,
 	type OpenCharge,
 	suggestDeposit,
 	type UnmatchedPayment,
 } from "../suggest-deposit";
 
-const deposit = (over: Partial<BankDeposit> = {}): BankDeposit => ({
+const deposit = (over: Partial<BankReviewRow> = {}): BankReviewRow => ({
 	id: "d",
 	postedOn: "2026-12-03",
 	amount: 1450,

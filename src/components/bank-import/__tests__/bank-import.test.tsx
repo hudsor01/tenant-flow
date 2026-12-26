@@ -32,17 +32,21 @@ const FILE_ID = "00000000-0000-4000-8000-00000000000b";
 let accounts: unknown[] = [];
 let files: unknown[] = [];
 let repeated: number[] = [];
-const NO_DEPOSITS = {
+const NOTHING_TO_REVIEW = {
 	review_total: 0,
 	review: [],
 	reviewed: [],
 	charges: [],
 	receipts: [],
 	leases: [],
+	expenses: [],
+	history: [],
 };
-/** Every call but the deposit list's, which has its own tests. */
+/** Every call but the review lists', which have their own tests. */
 const saves = () =>
-	rpc.mock.calls.filter(([name]) => name !== "get_bank_deposits");
+	rpc.mock.calls.filter(
+		([name]) => name !== "get_bank_deposits" && name !== "get_bank_withdrawals",
+	);
 const importsChain = () => createQueryChain({ data: files });
 
 beforeEach(() => {
@@ -57,8 +61,8 @@ beforeEach(() => {
 	);
 	rpc.mockImplementation(async (name: string) => ({
 		data:
-			name === "get_bank_deposits"
-				? NO_DEPOSITS
+			name === "get_bank_deposits" || name === "get_bank_withdrawals"
+				? NOTHING_TO_REVIEW
 				: name === "get_repeated_bank_lines"
 					? repeated
 					: { added: 2, repeated: 0 },
@@ -313,7 +317,7 @@ describe("BankImport", () => {
 		const logged = expectConsole("error");
 		rpc.mockImplementation(async (name: string) =>
 			name === "get_bank_deposits"
-				? { data: NO_DEPOSITS, error: null }
+				? { data: NOTHING_TO_REVIEW, error: null }
 				: {
 						data: null,
 						error: { code: "42501", message: "refused", details: "", hint: "" },

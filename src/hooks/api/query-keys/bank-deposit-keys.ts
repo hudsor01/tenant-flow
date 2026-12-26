@@ -6,8 +6,8 @@
 
 import { mutationOptions, queryOptions } from "@tanstack/react-query";
 import { z } from "zod";
+import type { BankReviewRow } from "#lib/bank-import/review-row";
 import type {
-	BankDeposit,
 	DepositMatch,
 	MatchChoices,
 } from "#lib/bank-import/suggest-deposit";
@@ -29,7 +29,7 @@ import { parseInput } from "#lib/validation/parse-input";
 import { mutationKeys } from "../mutation-keys";
 import { bankImportKeys } from "./bank-import-keys";
 
-export interface ReviewedDeposit extends BankDeposit {
+export interface ReviewedDeposit extends BankReviewRow {
 	/** What it was matched to; empty when the owner said it isn't rent. */
 	payments: Array<{
 		leaseId: string;
@@ -41,7 +41,7 @@ export interface ReviewedDeposit extends BankDeposit {
 
 export interface BankDeposits {
 	/** The newest to review, of `reviewTotal`. */
-	review: BankDeposit[];
+	review: BankReviewRow[];
 	reviewTotal: number;
 	reviewed: ReviewedDeposit[];
 	choices: MatchChoices;
@@ -51,8 +51,9 @@ export interface MatchDepositInput extends DepositMatch {
 	depositId: string;
 }
 
-export interface UndoDepositInput {
-	depositId: string;
+export interface UndoBankMatchInput {
+	transactionId: string;
+	/** The leases whose payments it reverses; none for a withdrawal. */
 	leaseIds: readonly string[];
 }
 
@@ -70,21 +71,25 @@ const text = (row: PostgrestRow, field: string) =>
 const dollars = (row: PostgrestRow, field: string) =>
 	requireNumeric(MAPPER, row, field);
 
-const toDeposit = (row: PostgrestRow): BankDeposit => ({
-	id: text(row, "id"),
-	postedOn: text(row, "posted_on"),
-	amount: dollars(row, "amount"),
-	description: text(row, "description"),
-	account: text(row, "account"),
+/** A deposit or withdrawal as both review lists return it. */
+export const toReviewRow = (
+	mapper: string,
+	row: PostgrestRow,
+): BankReviewRow => ({
+	id: requireString(mapper, row, "id"),
+	postedOn: requireString(mapper, row, "posted_on"),
+	amount: requireNumeric(mapper, row, "amount"),
+	description: requireString(mapper, row, "description"),
+	account: requireString(mapper, row, "account"),
 });
 
 function mapBankDeposits(data: unknown): BankDeposits {
 	const row = asRow(MAPPER, data);
 	return {
 		reviewTotal: dollars(row, "review_total"),
-		review: rowsOf(row, "review").map(toDeposit),
+		review: rowsOf(row, "review").map((item) => toReviewRow(MAPPER, item)),
 		reviewed: rowsOf(row, "reviewed").map((deposit) => ({
-			...toDeposit(deposit),
+			...toReviewRow(MAPPER, deposit),
 			payments: rowsOf(deposit, "payments").map((payment) => ({
 				leaseId: text(payment, "lease_id"),
 				amount: dollars(payment, "amount"),
@@ -154,28 +159,31 @@ export const bankDepositMutations = {
 			},
 		}),
 
-	/** Sends a deposit back to review, reversing the payments it recorded. */
+	/**
+	 * Sends a deposit or withdrawal back to review, reversing the payments or
+	 * deleting the expense its match recorded.
+	 */
 	undo: () =>
-		mutationOptions<void, Error, UndoDepositInput>({
+		mutationOptions<void, Error, UndoBankMatchInput>({
 			mutationKey: mutationKeys.bankImports.undo,
-			mutationFn: async ({ depositId }) => {
+			mutationFn: async ({ transactionId }) => {
 				const { error } = await createClient().rpc("undo_bank_match", {
-					p_transaction_id: parseInput(uuidSchema, depositId),
+					p_transaction_id: parseInput(uuidSchema, transactionId),
 					p_today: formatLocalYmd(new Date()),
 				});
 				if (error) handlePostgrestError(error, "bank deposits");
 			},
 		}),
 
-	/** Marks a deposit as not rent. */
+	/** Sets a deposit or withdrawal aside: not rent, or not an expense. */
 	ignore: () =>
-		mutationOptions<void, Error, { depositId: string }>({
+		mutationOptions<void, Error, { transactionId: string }>({
 			mutationKey: mutationKeys.bankImports.ignore,
-			mutationFn: async ({ depositId }) => {
+			mutationFn: async ({ transactionId }) => {
 				const { error } = await createClient()
 					.from("bank_transactions")
 					.update({ ignored: true })
-					.eq("id", parseInput(uuidSchema, depositId));
+					.eq("id", parseInput(uuidSchema, transactionId));
 				if (error) handlePostgrestError(error, "bank deposits");
 			},
 		}),
