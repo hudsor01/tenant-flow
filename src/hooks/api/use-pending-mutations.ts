@@ -117,7 +117,13 @@ const SAVES_RECORDS: {
 	};
 } = {
 	properties: { create: true, update: true, delete: true, deleteImage: true },
-	bankImports: { save: true, remove: true },
+	bankImports: {
+		save: true,
+		remove: true,
+		match: true,
+		undo: true,
+		ignore: true,
+	},
 	tenants: { create: true, update: true, delete: true, markMovedOut: true },
 	leases: {
 		create: true,

@@ -827,6 +827,14 @@ const EXPENSE_WRITE_PATHS: ReadonlyArray<readonly [string, string]> = [
 		"none: writes leases, tenants and lease_tenants",
 	],
 	[
+		"src/hooks/api/query-keys/bank-deposit-keys.ts rpc match_bank_deposit",
+		"none: a deposit is matched to rent payments",
+	],
+	[
+		"src/hooks/api/query-keys/bank-deposit-keys.ts rpc undo_bank_match",
+		"none: reverses rent payments",
+	],
+	[
 		"src/hooks/api/query-keys/bank-import-keys.ts rpc import_bank_transactions",
 		"none: a bank row is not an expense until it is matched (66.7 plan 04)",
 	],

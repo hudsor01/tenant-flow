@@ -219,6 +219,53 @@ export type Database = {
 					},
 				];
 			};
+			bank_matches: {
+				Row: {
+					created_at: string;
+					owner_user_id: string;
+					receipt_id: string;
+					recorded: boolean;
+					transaction_id: string;
+				};
+				ComputedFields: never;
+				Insert: {
+					created_at?: string;
+					owner_user_id: string;
+					receipt_id: string;
+					recorded: boolean;
+					transaction_id: string;
+				};
+				Update: {
+					created_at?: string;
+					owner_user_id?: string;
+					receipt_id?: string;
+					recorded?: boolean;
+					transaction_id?: string;
+				};
+				Relationships: [
+					{
+						foreignKeyName: "bank_matches_owner_user_id_fkey";
+						columns: ["owner_user_id"];
+						isOneToOne: false;
+						referencedRelation: "users";
+						referencedColumns: ["id"];
+					},
+					{
+						foreignKeyName: "bank_matches_receipt_id_fkey";
+						columns: ["receipt_id"];
+						isOneToOne: true;
+						referencedRelation: "rent_receipts";
+						referencedColumns: ["id"];
+					},
+					{
+						foreignKeyName: "bank_matches_transaction_id_fkey";
+						columns: ["transaction_id"];
+						isOneToOne: false;
+						referencedRelation: "bank_transactions";
+						referencedColumns: ["id"];
+					},
+				];
+			};
 			bank_transactions: {
 				Row: {
 					account_id: string;
@@ -226,6 +273,7 @@ export type Database = {
 					created_at: string;
 					description: string;
 					id: string;
+					ignored: boolean;
 					import_id: string;
 					line: number;
 					occurrence: number;
@@ -239,6 +287,7 @@ export type Database = {
 					created_at?: string;
 					description: string;
 					id?: string;
+					ignored?: boolean;
 					import_id: string;
 					line: number;
 					occurrence: number;
@@ -251,6 +300,7 @@ export type Database = {
 					created_at?: string;
 					description?: string;
 					id?: string;
+					ignored?: boolean;
 					import_id?: string;
 					line?: number;
 					occurrence?: number;
@@ -3871,6 +3921,10 @@ export type Database = {
 					posted_on: string;
 				}[];
 			};
+			bank_transaction_is_matched: {
+				Args: { p_transaction_id: string };
+				Returns: boolean;
+			};
 			bulk_import_create_lease: {
 				Args: {
 					p_end_date: string;
@@ -4180,6 +4234,7 @@ export type Database = {
 					valid: boolean;
 				}[];
 			};
+			get_bank_deposits: { Args: Record<PropertyKey, never>; Returns: Json };
 			get_billing_insights: {
 				Args: {
 					end_date_param?: string;
@@ -4589,6 +4644,14 @@ export type Database = {
 				Returns: string;
 			};
 			maintenance_status_label: { Args: { p_status: string }; Returns: string };
+			match_bank_deposit: {
+				Args: {
+					p_charges: Json;
+					p_receipt_ids: string[];
+					p_transaction_id: string;
+				};
+				Returns: undefined;
+			};
 			match_blog_rag_chunks: {
 				Args: { match_count?: number; query_embedding: string };
 				Returns: {
@@ -4917,6 +4980,10 @@ export type Database = {
 				}[];
 			};
 			to_e164: { Args: { p_phone: string }; Returns: string };
+			undo_bank_match: {
+				Args: { p_today: string; p_transaction_id: string };
+				Returns: undefined;
+			};
 			unit_display_label: { Args: { p_unit_number: string }; Returns: string };
 			write_signup_attribution: {
 				Args: { p_attribution: Json; p_user_id: string };

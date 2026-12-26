@@ -10,7 +10,9 @@ const CHARGE_TYPE_LABELS: Record<string, string> = {
 };
 
 /** "Rent July 2026" / "Late fee Jul 3, 2026" — the period the charge covers. */
-export function chargePeriodLabel(charge: LedgerEntry): string {
+export function chargePeriodLabel(
+	charge: Pick<LedgerEntry, "type" | "entryDate">,
+): string {
 	const typeLabel = CHARGE_TYPE_LABELS[charge.type] ?? "Charge";
 	const parsed = parseISO(charge.entryDate);
 	if (Number.isNaN(parsed.getTime())) return typeLabel;

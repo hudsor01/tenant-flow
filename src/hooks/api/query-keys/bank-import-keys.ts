@@ -8,6 +8,7 @@ import { mutationOptions, queryOptions } from "@tanstack/react-query";
 import { z } from "zod";
 import type { BankColumns } from "#lib/bank-import/read-bank-file";
 import type { BankTransactions } from "#lib/bank-import/read-transactions";
+import { ExpectedRefusalError } from "#lib/expected-refusal-error";
 import { handlePostgrestError } from "#lib/postgrest-error-handler";
 import { asRow, requireNumber } from "#lib/row-shape";
 import { createClient } from "#lib/supabase/client";
@@ -211,6 +212,9 @@ export const bankImportMutations = {
 					.from("bank_imports")
 					.delete()
 					.eq("id", parseInput(uuidSchema, id));
+				// Refused while a deposit of the file is matched to rent.
+				if (error?.code === "22023")
+					throw new ExpectedRefusalError(error.message);
 				if (error) handlePostgrestError(error, "bank imports");
 			},
 		}),
