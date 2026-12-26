@@ -107,6 +107,9 @@ export const buildPersistOptions = ({
 		buster,
 		dehydrateOptions: {
 			shouldDehydrateQuery,
+			// A save made offline waits in memory. The default also stores it,
+			// with everything being saved, and nothing here resumes a stored one.
+			shouldDehydrateMutation: () => false,
 		},
 	};
 };

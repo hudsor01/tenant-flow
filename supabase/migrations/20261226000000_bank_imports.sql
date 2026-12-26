@@ -14,8 +14,8 @@
 -- - Owners read their own rows. import_bank_transactions is the only way in;
 --   the only direct write is removing an import.
 -- - PRIVACY: the file is not kept. Long numbers are cut to four digits in the
---   browser, and a description that still holds eight digits in a row is
---   refused. anonymize_deleted_user erases all three tables' rows.
+--   browser, and a description, account name or column name that still holds
+--   eight digits in a row is refused. anonymize_deleted_user erases all three tables' rows.
 -- - amount is numeric(10,2) DOLLARS: above zero for money in, below it for out.
 --
 -- ROLLBACK: rollbacks/<version>_bank_imports.rollback.sql.
@@ -29,7 +29,8 @@ create table public.bank_accounts (
 	               check (name = btrim(name) and char_length(name) between 1 and 60 and name !~ '[0-9]{8}'),
 	columns        jsonb not null
 	               constraint bank_accounts_columns_check
-	               check (jsonb_typeof(columns) = 'object' and octet_length(columns::text) <= 8000),
+	               check (jsonb_typeof(columns) = 'object' and octet_length(columns::text) <= 8000
+	                      and columns::text !~ '[0-9]{8}'),
 	last_import_at timestamptz not null default now(),
 	created_at     timestamptz not null default now()
 );
