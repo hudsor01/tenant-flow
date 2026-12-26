@@ -628,6 +628,7 @@ const CORE_LABELS = [
 	"Applications",
 	"Maintenance",
 	"Expenses",
+	"Bank Import",
 	"Documents",
 ];
 
@@ -655,8 +656,8 @@ test.describe("desktop rail at 1280px", () => {
 		const coreRows = coreMenu.locator(
 			':scope > [data-slot="sidebar-menu-item"] > [data-slot="sidebar-menu-button"]',
 		);
-		const rows = await boxesOf(coreRows, { min: 9 });
-		expect(rows).toHaveLength(9);
+		const rows = await boxesOf(coreRows, { min: CORE_LABELS.length });
+		expect(rows).toHaveLength(CORE_LABELS.length);
 		record("core rows", rows);
 		rows.forEach((row, index) => {
 			expectNear(row.width, widths.coreW, `core row ${index} width`);
@@ -726,7 +727,7 @@ test.describe("desktop rail at 1280px", () => {
 			.evaluateAll((nodes) =>
 				nodes.map((node) => getComputedStyle(node).marginBottom),
 			);
-		expect(items.length).toBeGreaterThanOrEqual(9);
+		expect(items.length).toBeGreaterThanOrEqual(CORE_LABELS.length);
 		expect(items.every((value) => value === "0px")).toBe(true);
 		// Every list item of every menu, the section items included: Collapsible
 		// asChild hands them its own data-slot.
@@ -735,7 +736,7 @@ test.describe("desktop rail at 1280px", () => {
 			.evaluateAll((nodes) =>
 				nodes.map((node) => getComputedStyle(node).marginBottom),
 			);
-		expect(listItems).toHaveLength(14);
+		expect(listItems).toHaveLength(15);
 		expect(listItems.every((value) => value === "0px")).toBe(true);
 
 		// The S-2 survivors twMerge keeps and the cascade decides (66.2-34): the
@@ -1581,9 +1582,9 @@ for (const viewport of SHEET_VIEWPORTS) {
 					page.locator(
 						`${MOBILE_SHEET} [data-slot="sidebar-menu-button"], ${MOBILE_SHEET} [data-slot="collapsible-trigger"], ${MOBILE_SHEET} [data-slot="sidebar-menu-sub-button"]`,
 					),
-					{ min: 24 },
+					{ min: 25 },
 				);
-				expect(rows).toHaveLength(24);
+				expect(rows).toHaveLength(25);
 				record("sheet row heights at 375", {
 					min: Math.min(...rows.map((row) => row.height)),
 					heights: rows.map((row) => row.height),
