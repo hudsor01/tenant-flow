@@ -38,10 +38,13 @@ describe("FeaturesSectionDemo", () => {
 		expect(card?.querySelector("svg.lucide-arrow-left")).toBeNull();
 	});
 
-	it("renders all six feature cards (coverage + headline pin)", () => {
+	it("renders all nine feature cards (coverage + headline pin)", () => {
 		render(<FeaturesSectionDemo />);
 		for (const title of [
 			"Property Management",
+			"Rent Ledger and Rent Roll",
+			"Bank Statement Import",
+			"Security Deposits",
 			"Fast Setup",
 			"Transparent Pricing",
 			"Multi-Property Dashboard",

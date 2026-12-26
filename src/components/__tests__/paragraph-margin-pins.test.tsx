@@ -162,6 +162,6 @@ describe("the cycle-3 base-margin findings hold their declared spacing", () => {
 		const descriptions = [
 			...document.querySelectorAll("p.leading-relaxed.text-sm"),
 		];
-		expectNoBaseMargin(descriptions, 6);
+		expectNoBaseMargin(descriptions, 9);
 	});
 });

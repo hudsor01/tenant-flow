@@ -345,6 +345,10 @@ describe("BillingPlansPage — the upgrade dialog lists each plan's full feature
 		"Unlimited tenant records",
 		"Rent tracking with a monthly rent roll",
 		"In-app late-rent alerts",
+		"Bank statement import",
+		"Security deposit records",
+		"Expenses and financial reports",
+		"Rental applications by link",
 		"Document vault with global search",
 		"Maintenance tracking",
 		"Lease template builder with PDF download",
@@ -356,6 +360,10 @@ describe("BillingPlansPage — the upgrade dialog lists each plan's full feature
 		"Unlimited tenant records",
 		"Rent tracking with a monthly rent roll",
 		"In-app late-rent alerts",
+		"Bank statement import",
+		"Security deposit records",
+		"Expenses and financial reports",
+		"Rental applications by link",
 		"Document vault with global search",
 		"Maintenance tracking",
 		"Lease template builder with PDF download",
@@ -364,6 +372,7 @@ describe("BillingPlansPage — the upgrade dialog lists each plan's full feature
 		"20 properties and 100 units",
 		"25 lease e-signs per month",
 		"Renewal reminders and late-rent alerts by email",
+		"Late rent notices emailed to your tenants",
 		"Year-end and tax-document PDF exports",
 		"50GB document storage",
 		"Priority email support",
@@ -374,6 +383,7 @@ describe("BillingPlansPage — the upgrade dialog lists each plan's full feature
 	 */
 	const KEPT_FROM_GROWTH = [
 		"Renewal reminders and late-rent alerts by email",
+		"Late rent notices emailed to your tenants",
 		"Year-end and tax-document PDF exports",
 		"Priority email support",
 	];

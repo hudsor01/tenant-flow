@@ -9,7 +9,8 @@
  *
  * The cards render `src/config/pricing.ts` as /pricing does: Starter lists
  * rent tracking with the monthly rent roll and the in-app late-rent alert,
- * which every plan has, and Growth lists the renewal and late-rent emails,
+ * which every plan has, and Growth lists the renewal and late-rent emails
+ * and the emailed late notice,
  * which Growth and Max have (Max is "Everything in Growth, plus:"). Each
  * card's lines that name email or an inbox are pinned as a closed set, which
  * needs no reminder words, and the email matcher picks out Growth's reminder
@@ -130,13 +131,17 @@ describe("BentoPricingSection", () => {
 				.map((line) => line.textContent),
 		).toEqual([
 			"Renewal reminders and late-rent alerts by email",
+			"Late rent notices emailed to your tenants",
 			"Priority email support",
 		]);
 		expect(
 			within(growth)
 				.getAllByText(namesReminderEmail)
 				.map((line) => line.textContent),
-		).toEqual(["Renewal reminders and late-rent alerts by email"]);
+		).toEqual([
+			"Renewal reminders and late-rent alerts by email",
+			"Late rent notices emailed to your tenants",
+		]);
 		const max = planCard("Max");
 		expect(
 			within(max).getByText("Everything in Growth, plus:"),
