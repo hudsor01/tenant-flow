@@ -6,8 +6,8 @@
 import { isPersonCausedAuthRefusal } from "#lib/supabase/auth-refusal";
 
 /**
- * A refusal the app raises for the person to fix (a wrong current password),
- * with the message to show them.
+ * A refusal the app raises for the person to act on (a wrong current password,
+ * a plan limit), with the message to show them.
  */
 export class ExpectedRefusalError extends Error {
 	constructor(message: string) {

@@ -14,6 +14,7 @@ import { PersistQueryClientProvider } from "@tanstack/react-query-persist-client
 import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
 import { trackSaveOutcomes } from "#hooks/api/use-pending-mutations";
+import { isExpectedRefusal } from "#lib/expected-refusal-error";
 import { createLogger } from "#lib/frontend-logger";
 import { isPostgrestNotFound } from "#lib/postgrest-error-handler";
 import { createQueryErrorHandlers } from "./query-error-handler";
@@ -196,8 +197,10 @@ export function QueryProvider({
 					event.mutation.state.status === "error"
 				) {
 					const error = event.mutation.state.error;
-					// 4xx errors are expected (validation, conflicts) - not bugs
-					if (isClientError(error)) return;
+					// 4xx errors are expected (validation, conflicts) - not bugs, and
+					// neither is a refusal the app explains (a plan limit, a wrong
+					// password, a bank row already reviewed).
+					if (isClientError(error) || isExpectedRefusal(error)) return;
 					Sentry.captureException(error, {
 						tags: { source: "react-query-mutation" },
 						contexts: {
