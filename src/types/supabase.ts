@@ -139,7 +139,7 @@ export type Database = {
 			};
 			bank_accounts: {
 				Row: {
-					columns: Json;
+					columns: NonNullable<Json>;
 					created_at: string;
 					id: string;
 					last_import_at: string;
@@ -148,7 +148,7 @@ export type Database = {
 				};
 				ComputedFields: never;
 				Insert: {
-					columns: Json;
+					columns: NonNullable<Json>;
 					created_at?: string;
 					id?: string;
 					last_import_at?: string;
@@ -156,7 +156,7 @@ export type Database = {
 					owner_user_id: string;
 				};
 				Update: {
-					columns?: Json;
+					columns?: NonNullable<Json>;
 					created_at?: string;
 					id?: string;
 					last_import_at?: string;
@@ -3859,6 +3859,16 @@ export type Database = {
 					first_name: string;
 					full_name: string;
 					last_name: string;
+				}[];
+			};
+			bank_file_rows: {
+				Args: { p_rows: Json };
+				Returns: {
+					amount: number;
+					description: string;
+					line: number;
+					occurrence: number;
+					posted_on: string;
 				}[];
 			};
 			bulk_import_create_lease: {
