@@ -32,6 +32,17 @@ const FILE_ID = "00000000-0000-4000-8000-00000000000b";
 let accounts: unknown[] = [];
 let files: unknown[] = [];
 let repeated: number[] = [];
+const NO_DEPOSITS = {
+	review_total: 0,
+	review: [],
+	reviewed: [],
+	charges: [],
+	receipts: [],
+	leases: [],
+};
+/** Every call but the deposit list's, which has its own tests. */
+const saves = () =>
+	rpc.mock.calls.filter(([name]) => name !== "get_bank_deposits");
 const importsChain = () => createQueryChain({ data: files });
 
 beforeEach(() => {
@@ -46,7 +57,11 @@ beforeEach(() => {
 	);
 	rpc.mockImplementation(async (name: string) => ({
 		data:
-			name === "get_repeated_bank_lines" ? repeated : { added: 2, repeated: 0 },
+			name === "get_bank_deposits"
+				? NO_DEPOSITS
+				: name === "get_repeated_bank_lines"
+					? repeated
+					: { added: 2, repeated: 0 },
 		error: null,
 	}));
 });
@@ -188,46 +203,51 @@ describe("BankImport", () => {
 		expect(
 			screen.getByText("Use a name, not the account number."),
 		).toBeInTheDocument();
-		expect(rpc).not.toHaveBeenCalled();
+		expect(saves()).toEqual([]);
 		await userEvent.clear(screen.getByLabelText("Account name"));
 		await userEvent.type(screen.getByLabelText("Account name"), " Checking ");
 		await userEvent.click(save);
 		expect(
 			await screen.findByText("Choose your bank's file"),
 		).toBeInTheDocument();
-		expect(rpc).toHaveBeenCalledExactlyOnceWith("import_bank_transactions", {
-			p_account_name: "Checking",
-			p_file_name: "activity.csv",
-			p_columns: {
-				names: [
-					"Account Number",
-					"Transaction Description",
-					"Transaction Date",
-					"Transaction Type",
-					"Transaction Amount",
-					"Balance",
-				],
-				chosen: {
-					date: 2,
-					description: 1,
-					amounts: { kind: "typed", amount: 4, type: 3 },
-				},
-			},
-			p_rows: [
+		expect(saves()).toEqual([
+			[
+				"import_bank_transactions",
 				{
-					line: 2,
-					date: "2026-12-03",
-					amount: 1450,
-					description: "Deposit from JAMIE EXAMPLE",
-				},
-				{
-					line: 3,
-					date: "2026-12-02",
-					amount: -235.5,
-					description: "Withdrawal from EXAMPLE PLUMBING",
+					p_account_name: "Checking",
+					p_file_name: "activity.csv",
+					p_columns: {
+						names: [
+							"Account Number",
+							"Transaction Description",
+							"Transaction Date",
+							"Transaction Type",
+							"Transaction Amount",
+							"Balance",
+						],
+						chosen: {
+							date: 2,
+							description: 1,
+							amounts: { kind: "typed", amount: 4, type: 3 },
+						},
+					},
+					p_rows: [
+						{
+							line: 2,
+							date: "2026-12-03",
+							amount: 1450,
+							description: "Deposit from JAMIE EXAMPLE",
+						},
+						{
+							line: 3,
+							date: "2026-12-02",
+							amount: -235.5,
+							description: "Withdrawal from EXAMPLE PLUMBING",
+						},
+					],
 				},
 			],
-		});
+		]);
 		expect(toast.success).toHaveBeenCalledWith("2 transactions saved");
 	});
 
@@ -291,10 +311,14 @@ describe("BankImport", () => {
 
 	it("keeps the file open when saving fails", async () => {
 		const logged = expectConsole("error");
-		rpc.mockResolvedValue({
-			data: null,
-			error: { code: "42501", message: "refused", details: "", hint: "" },
-		});
+		rpc.mockImplementation(async (name: string) =>
+			name === "get_bank_deposits"
+				? { data: NO_DEPOSITS, error: null }
+				: {
+						data: null,
+						error: { code: "42501", message: "refused", details: "", hint: "" },
+					},
+		);
 		await choose(CAPITAL_ONE);
 		await userEvent.type(await screen.findByLabelText("Account name"), "Main");
 		await userEvent.click(screen.getByRole("button", { name: /^Save 2/ }));
@@ -338,5 +362,33 @@ describe("BankImport", () => {
 			expect(toast.success).toHaveBeenCalledWith("Import removed"),
 		);
 		expect(chain.eq).toHaveBeenCalledWith("id", FILE_ID);
+	});
+
+	it("keeps a file whose deposits are matched, and says why", async () => {
+		files = [
+			{
+				id: FILE_ID,
+				file_name: "dec.csv",
+				added: 2,
+				repeated: 0,
+				created_at: "2026-12-25T18:00:00Z",
+				bank_accounts: { name: "Checking" },
+			},
+		];
+		render(
+			<QueryClientProvider client={createTestQueryClient()}>
+				<BankImport />
+			</QueryClientProvider>,
+		);
+		await userEvent.click(
+			await screen.findByRole("button", { name: "Remove dec.csv" }),
+		);
+		const message = "Undo the deposits you matched from this file first.";
+		from.mockReturnValue(
+			createQueryChain({ data: null, error: { code: "22023", message } }),
+		);
+		await userEvent.click(screen.getByRole("button", { name: "Remove" }));
+		await waitFor(() => expect(toast.error).toHaveBeenCalledWith(message));
+		expect(toast.success).not.toHaveBeenCalled();
 	});
 });

@@ -33,6 +33,7 @@ import {
 	NO_COLUMNS,
 	UNCHOSEN,
 } from "./bank-column-picker";
+import { BankDeposits } from "./bank-deposits";
 import { BankImportFiles } from "./bank-import-files";
 import { BankSaveForm } from "./bank-save-form";
 
@@ -141,6 +142,7 @@ export function BankImport() {
 						) : null}
 					</CardContent>
 				</Card>
+				<BankDeposits />
 				<BankImportFiles />
 			</div>
 		);
