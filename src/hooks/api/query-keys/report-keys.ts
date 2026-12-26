@@ -1,4 +1,5 @@
 import { mutationOptions, queryOptions } from "@tanstack/react-query";
+import { ExpectedRefusalError } from "#lib/expected-refusal-error";
 import { formatLocalYmd } from "#lib/formatters/date";
 import { handlePostgrestError } from "#lib/postgrest-error-handler";
 import { downloadBlob } from "#lib/reports/download-blob";
@@ -93,7 +94,8 @@ export const reportQueries = {
 };
 
 /**
- * Thrown when a tier gate returns 402. Caller mutations detect this via
+ * Thrown when a tier gate returns 402: an expected refusal, so it opens no
+ * Sentry issue. Caller mutations detect this via
  * `instanceof PaywallError` to surface an upgrade CTA instead of a generic
  * error toast. `reason` is the gate's (`_shared/tier-gate-decision.ts`):
  * `subscription_inactive` is an owner whose plan includes the feature while
@@ -105,7 +107,7 @@ export const reportQueries = {
  * kept only as a path on this site (the gate sends "/billing/plans?source=…"
  * or "/settings?tab=billing"); anything else becomes the plans page.
  */
-export class PaywallError extends Error {
+export class PaywallError extends ExpectedRefusalError {
 	readonly upgradeUrl: string;
 	readonly feature: string;
 	readonly reason: TierGateRefusalReason | null;
