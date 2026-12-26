@@ -676,7 +676,7 @@ Not phases, but part of this milestone: it does not close while one is open.
 
 **Small fixes**
 - [ ] A plan-limit refusal (PaywallError, such as a premium report on Starter) opens a Sentry issue and emails an alert; log it as an expected refusal instead (found 2026-12-25)
-- [ ] The two-account tests in `tests/integration/rls` do not cover the security deposit and bank import tables and functions yet; add them (tested on a local database so far, found 2026-12-26)
+- [x] The two-account tests in `tests/integration/rls` cover the security deposit and bank import tables and functions (2026-12-26)
 
 **At milestone close**
 - [ ] Audit every requirement's status in REQUIREMENTS.md: several shipped in 66.3.1 and 66.4 still read Pending
