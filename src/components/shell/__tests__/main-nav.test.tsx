@@ -95,6 +95,7 @@ const CORE = [
 	["Applications", "/applications"],
 	["Maintenance", "/maintenance"],
 	["Expenses", "/expenses"],
+	["Bank Import", "/bank-import"],
 	["Documents", "/documents"],
 ] as const;
 
@@ -372,7 +373,7 @@ describe("MainNav", () => {
 			expect(hrefs).toHaveLength(
 				CORE.length + ANALYTICS_CHILDREN.length + REPORTS_CHILDREN.length + 3,
 			);
-			expect(hrefs).toHaveLength(22);
+			expect(hrefs).toHaveLength(23);
 			expect(
 				hrefs.filter(
 					(href) => href === "/documents" || href.startsWith("/documents/"),

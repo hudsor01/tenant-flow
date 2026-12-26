@@ -832,11 +832,15 @@ const EXPENSE_WRITE_PATHS: ReadonlyArray<readonly [string, string]> = [
 	],
 	[
 		"src/hooks/api/query-keys/bank-deposit-keys.ts rpc undo_bank_match",
-		"none: reverses rent payments",
+		"soft-deletes the expense a withdrawal's match recorded: useUndoWithdrawalMutation, expenseFanout (bank-withdrawals.test.tsx); a deposit's reverses rent payments",
 	],
 	[
 		"src/hooks/api/query-keys/bank-import-keys.ts rpc import_bank_transactions",
 		"none: a bank row is not an expense until it is matched (66.7 plan 04)",
+	],
+	[
+		"src/hooks/api/query-keys/bank-withdrawal-keys.ts rpc match_bank_withdrawal",
+		"adds an expense or links one: useMatchWithdrawalMutation, expenseFanout (bank-withdrawals.test.tsx)",
 	],
 	[
 		"src/hooks/api/query-keys/deposit-keys.ts rpc record_deposit_deduction",

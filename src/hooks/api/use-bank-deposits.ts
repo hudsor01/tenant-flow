@@ -7,7 +7,7 @@ import { createMutationCallbacks } from "#hooks/create-mutation-callbacks";
 import {
 	bankDepositMutations,
 	type MatchDepositInput,
-	type UndoDepositInput,
+	type UndoBankMatchInput,
 } from "./query-keys/bank-deposit-keys";
 import { bankImportKeys } from "./query-keys/bank-import-keys";
 import { ledgerFanout } from "./use-rent-ledger";
@@ -31,7 +31,7 @@ export function useUndoDepositMutation() {
 	const queryClient = useQueryClient();
 	return useMutation({
 		...bankDepositMutations.undo(),
-		...createMutationCallbacks<void, UndoDepositInput>(queryClient, {
+		...createMutationCallbacks<void, UndoBankMatchInput>(queryClient, {
 			invalidate: ({ leaseIds }) => [
 				bankImportKeys.all,
 				...ledgerFanout(...leaseIds),

@@ -33,8 +33,8 @@ import {
 	NO_COLUMNS,
 	UNCHOSEN,
 } from "./bank-column-picker";
-import { BankDeposits } from "./bank-deposits";
 import { BankImportFiles } from "./bank-import-files";
+import { BankReview } from "./bank-review";
 import { BankSaveForm } from "./bank-save-form";
 
 interface OpenFile {
@@ -142,7 +142,7 @@ export function BankImport() {
 						) : null}
 					</CardContent>
 				</Card>
-				<BankDeposits />
+				<BankReview />
 				<BankImportFiles />
 			</div>
 		);

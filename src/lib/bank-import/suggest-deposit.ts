@@ -10,16 +10,12 @@
  */
 
 import { toLedgerScale } from "#lib/ledger/ledger-math";
-
-export interface BankDeposit {
-	id: string;
-	/** YYYY-MM-DD. */
-	postedOn: string;
-	/** Dollars. */
-	amount: number;
-	description: string;
-	account: string;
-}
+import {
+	type BankReviewRow,
+	daysApart,
+	RECORDED_WITHIN_DAYS,
+	wordsOf,
+} from "./review-row";
 
 export interface MatchLease {
 	id: string;
@@ -62,22 +58,11 @@ export interface DepositMatch {
 /** The match to offer, or why there is none. */
 export type Suggestion = DepositMatch | "several" | "none";
 
-/** A payment is recorded on about the day the bank received it. */
-const RECORDED_WITHIN_DAYS = 7;
 /** A last name shorter than this is too often part of something else. */
 const SHORTEST_LAST_NAME = 3;
 
-const daysApart = (a: string, b: string) =>
-	Math.abs(Date.parse(a) - Date.parse(b)) / 86_400_000;
 const sum = (amounts: readonly number[]) =>
 	toLedgerScale(amounts.reduce((total, amount) => total + amount, 0));
-const wordsOf = (text: string) =>
-	text
-		.normalize("NFD")
-		.replace(/\p{M}/gu, "")
-		.toLowerCase()
-		.split(/[^\p{L}]+/u)
-		.filter((word) => word.length > 1);
 
 /** 2: a tenant's first and last name are both there. 1: a last name is. */
 function nameScore(words: ReadonlySet<string>, lease: MatchLease): number {
@@ -101,7 +86,7 @@ const nearest = <T>(
 
 /** The lease's recorded payment, or one day's payments, of this amount. */
 function recordedPayments(
-	deposit: BankDeposit,
+	deposit: BankReviewRow,
 	payments: readonly UnmatchedPayment[],
 ): string[] | null {
 	const close = nearest(
@@ -124,7 +109,7 @@ function recordedPayments(
 
 /** The lease's charge, month of charges or whole balance of this amount. */
 function chargesOwed(
-	deposit: BankDeposit,
+	deposit: BankReviewRow,
 	charges: readonly OpenCharge[],
 ): readonly OpenCharge[] | null {
 	const close = nearest(charges, deposit.postedOn, ({ dueDate }) => dueDate);
@@ -146,7 +131,7 @@ function chargesOwed(
 
 /** Pays the oldest charges first, for as long as the deposit lasts. */
 function oldestFirst(
-	deposit: BankDeposit,
+	deposit: BankReviewRow,
 	charges: readonly OpenCharge[],
 ): DepositMatch["charges"] {
 	let left = deposit.amount;
@@ -163,7 +148,7 @@ function oldestFirst(
 }
 
 export function suggestDeposit(
-	deposit: BankDeposit,
+	deposit: BankReviewRow,
 	{ leases, charges, payments }: MatchChoices,
 ): Suggestion {
 	const words = new Set(wordsOf(deposit.description));

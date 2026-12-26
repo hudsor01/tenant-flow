@@ -17,10 +17,8 @@ import { Field, FieldError, FieldLabel } from "#components/ui/field";
 import { Input } from "#components/ui/input";
 import { NativeSelect } from "#components/ui/native-select";
 import { useMatchDepositMutation } from "#hooks/api/use-bank-deposits";
-import type {
-	BankDeposit,
-	MatchChoices,
-} from "#lib/bank-import/suggest-deposit";
+import type { BankReviewRow } from "#lib/bank-import/review-row";
+import type { MatchChoices } from "#lib/bank-import/suggest-deposit";
 import { formatDate } from "#lib/formatters/date";
 import { toLedgerScale } from "#lib/ledger/ledger-math";
 import { formatCurrency } from "#lib/utils/currency";
@@ -33,7 +31,7 @@ function dollarsTyped(text: string): number | null {
 }
 
 interface BankMatchDialogProps {
-	deposit: BankDeposit;
+	deposit: BankReviewRow;
 	choices: MatchChoices;
 	/** The match was refused: the choices may be out of date. */
 	onRefused: () => void;

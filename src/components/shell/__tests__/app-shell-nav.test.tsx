@@ -132,6 +132,7 @@ describe("AppShell command palette route table", () => {
 			"/applications",
 			"/maintenance",
 			"/expenses",
+			"/bank-import",
 			"/documents",
 			"/analytics",
 			"/reports",
@@ -222,6 +223,7 @@ describe("AppShell command palette route table", () => {
 			["Applications", "/applications"],
 			["Maintenance", "/maintenance"],
 			["Expenses", "/expenses"],
+			["Bank Import", "/bank-import"],
 			["Documents", "/documents"],
 		]);
 	});
