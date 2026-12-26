@@ -78,6 +78,13 @@ export default function PrivacyPage() {
 								Stripe)
 							</li>
 							<li>
+								<strong>Bank Transactions:</strong> When you import a file from
+								your bank, the date, amount and description of each transaction,
+								the file&apos;s name and the name you give the account. We do
+								not keep the file or connect to your bank, and long account and
+								card numbers are cut to their last four digits
+							</li>
+							<li>
 								<strong>Communications:</strong> Messages, support requests, and
 								feedback you send to us
 							</li>
@@ -363,7 +370,8 @@ export default function PrivacyPage() {
 								your profile, marks your properties inactive, stops your
 								recurring expenses, replaces the descriptions in your activity
 								history, and deletes your notifications, notification
-								preferences and settings, and rental applications. Your leases,
+								preferences and settings, rental applications, and imported bank
+								transactions with their file and account names. Your leases,
 								tenants, units, maintenance requests, documents and their files,
 								expenses and rent records are kept, and so are your profile
 								photo file, your emergency contact and your sign-in account,
@@ -373,6 +381,10 @@ export default function PrivacyPage() {
 								<strong>Financial Records:</strong> Your expenses and rent
 								records are kept while your account exists, and account deletion
 								does not remove them
+							</li>
+							<li>
+								<strong>Bank Transactions:</strong> Kept until you remove the
+								file they came from, or until account deletion deletes them
 							</li>
 							<li>
 								<strong>Subscription Payments:</strong> The amount, sales tax

@@ -276,19 +276,6 @@ describe("owner feedback migration: account deletion", () => {
 		expect(order).toEqual([...order].sort((a, b) => a - b));
 	});
 
-	it("is the ledger's newest anonymize_deleted_user", () => {
-		const newest = readdirSync(MIGRATIONS)
-			.filter((file) => file.endsWith(".sql"))
-			.sort()
-			.reverse()
-			.find((file) =>
-				/create\s+or\s+replace\s+function\s+public\.anonymize_deleted_user\s*\(/i.test(
-					readFileSync(join(MIGRATIONS, file), "utf8"),
-				),
-			);
-		expect(newest).toMatch(/^\d{14}_owner_feedback\.sql$/);
-	});
-
 	it("stays pure ASCII, as the MCP apply decodes escapes into glyphs", () => {
 		// Printable ASCII, tabs and line feeds only.
 		expect(sql).toMatch(/^[\t\n\x20-\x7e]*$/);

@@ -20,13 +20,15 @@ type PersistOptions = {
 // addresses and the free text they sent, and `adminLeadQueries`
 // ("admin-leads") their emails and payments; `adminCampaignQueries`
 // ("admin-campaigns") holds revenue: read fresh by an admin, never
-// written to this browser's IndexedDB.
+// written to this browser's IndexedDB. `bankImportKeys.all`
+// ("bank-imports") reads what an owner's bank files hold.
 const NON_PERSISTED_QUERY_NAMESPACES: ReadonlySet<string> = new Set([
 	"auth",
 	"supabase-auth",
 	"admin-feedback",
 	"admin-leads",
 	"admin-campaigns",
+	"bank-imports",
 ]);
 
 // Narrow keys under a broader namespace that must not outlive the page,
@@ -105,6 +107,9 @@ export const buildPersistOptions = ({
 		buster,
 		dehydrateOptions: {
 			shouldDehydrateQuery,
+			// A save made offline waits in memory. The default also stores it,
+			// with everything being saved, and nothing here resumes a stored one.
+			shouldDehydrateMutation: () => false,
 		},
 	};
 };

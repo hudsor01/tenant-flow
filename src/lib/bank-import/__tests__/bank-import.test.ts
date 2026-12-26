@@ -116,6 +116,13 @@ describe("a file from another bank", () => {
 		expect(table.columns).toEqual(["When", "What", "How much"]);
 	});
 
+	it("masks an account number in a column's name", () => {
+		const { table } = read(
+			"Date,Description,Amount 000123456789\n12/01/2026,SHOP,-5.00\n",
+		);
+		expect(table.columns[2]).toBe("Amount x6789");
+	});
+
 	it("numbers the columns when the file has no names", () => {
 		const { table, columns } = read("12/01/2026,SHOP,-5.00\n");
 		expect(columns).toBeNull();

@@ -827,6 +827,10 @@ const EXPENSE_WRITE_PATHS: ReadonlyArray<readonly [string, string]> = [
 		"none: writes leases, tenants and lease_tenants",
 	],
 	[
+		"src/hooks/api/query-keys/bank-import-keys.ts rpc import_bank_transactions",
+		"none: a bank row is not an expense until it is matched (66.7 plan 04)",
+	],
+	[
 		"src/hooks/api/query-keys/deposit-keys.ts rpc record_deposit_deduction",
 		"none: a security deposit is not an expense",
 	],

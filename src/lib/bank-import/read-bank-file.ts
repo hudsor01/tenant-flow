@@ -10,7 +10,7 @@
  */
 
 import Papa from "papaparse";
-import { readAmount, readBankDate } from "./bank-cells";
+import { cleanDescription, readAmount, readBankDate } from "./bank-cells";
 
 const BANK_FILE_MAX_ROWS = 1000;
 
@@ -263,7 +263,9 @@ export function readBankFile(
 	const table: BankTable = {
 		columns: Array.from(
 			{ length: width },
-			(_, index) => header?.[index]?.trim() || `Column ${index + 1}`,
+			// Masked too: the names are saved with the owner's column choice.
+			(_, index) =>
+				cleanDescription(header?.[index] ?? "") || `Column ${index + 1}`,
 		),
 		lines,
 	};

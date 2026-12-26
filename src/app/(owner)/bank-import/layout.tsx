@@ -3,7 +3,7 @@ import { ownerPageMetadata } from "#lib/seo/owner-page-metadata";
 
 export const metadata = ownerPageMetadata(
 	"Bank Import",
-	"Read a statement file from your bank.",
+	"Save the transactions in a file from your bank.",
 );
 
 export default function Layout({ children }: { children: ReactNode }) {

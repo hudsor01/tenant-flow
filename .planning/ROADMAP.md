@@ -538,7 +538,7 @@ Plans:
   3. Re-importing an overlapping statement never duplicates a transaction (stable row fingerprint), and every imported row is traceable to its file
 **Plans**: 4 plans, one PR each (see 66.7-CONTEXT.md)
 - [x] 66.7-01: read bank files, choose columns, preview (BANK-01)
-- [ ] 66.7-02: save rows, skip repeats (BANK-03)
+- [x] 66.7-02: save rows, skip repeats, remove an import (BANK-03)
 - [ ] 66.7-03: match deposits to rent (BANK-02)
 - [ ] 66.7-04: match withdrawals to expenses, menu entry, help article (BANK-02)
 **UI hint**: yes
