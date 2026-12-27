@@ -30,13 +30,14 @@ const SWITCH_NAMES = [
 	"Maintenance Requests",
 	"Lease Updates",
 	"Late Rent",
+	"Key Dates",
 	"General Notifications",
 ] as const;
 
 // The OwnerNotificationSettings type still carries sms/push/inApp (the DB
 // columns stay — orchestrator scope decision #3), so the fixture keeps setting
 // them. No assertion below reads or writes them: the honest preference surface
-// is email + the four categories only.
+// is email + the five categories only.
 function makeSettings(
 	overrides: Partial<Omit<OwnerNotificationSettings, "categories">> & {
 		categories?: Partial<OwnerNotificationSettings["categories"]>;
@@ -52,6 +53,7 @@ function makeSettings(
 			maintenance: true,
 			leases: true,
 			rentLate: true,
+			keyDates: true,
 			general: true,
 			...overrides.categories,
 		},
@@ -89,6 +91,7 @@ describe("NotificationSettings — Enable All (FORMFIX-07)", () => {
 				maintenance: true,
 				leases: true,
 				rentLate: true,
+				keyDates: true,
 				general: true,
 			},
 		});
@@ -142,6 +145,7 @@ describe("NotificationSettings — Enable All (FORMFIX-07)", () => {
 				maintenance: true,
 				leases: true,
 				rentLate: true,
+				keyDates: true,
 				general: true,
 			},
 		});
@@ -183,6 +187,7 @@ describe("NotificationSettings — Enable All (FORMFIX-07)", () => {
 				maintenance: false,
 				leases: false,
 				rentLate: false,
+				keyDates: false,
 				general: false,
 			},
 		});
@@ -383,5 +388,36 @@ describe("NotificationSettings — a save in progress (66.5 review cycle 5)", ()
 			expectAvailable(screen.getByRole("switch", { name }), mockMutate);
 		}
 		expect(mockMutate).toHaveBeenCalledTimes(SWITCH_NAMES.length);
+	});
+});
+
+describe("NotificationSettings: Key Dates (phase 69)", () => {
+	beforeEach(() => {
+		vi.clearAllMocks();
+	});
+
+	it("turns off key date emails alone", async () => {
+		mockUseSettings.mockReturnValue({
+			data: makeSettings({}),
+			isLoading: false,
+		});
+		render(<NotificationSettings />);
+		await userEvent.click(screen.getByRole("switch", { name: "Key Dates" }));
+		expect(mockMutate).toHaveBeenCalledExactlyOnceWith({
+			categories: { keyDates: false },
+		});
+	});
+
+	it("reads its own setting, and Enable All needs it on", () => {
+		mockUseSettings.mockReturnValue({
+			data: makeSettings({ categories: { keyDates: false } }),
+			isLoading: false,
+		});
+		render(<NotificationSettings />);
+		expect(screen.getByRole("switch", { name: "Key Dates" })).not.toBeChecked();
+		expect(screen.getByRole("switch", { name: "Late Rent" })).toBeChecked();
+		expect(
+			screen.getByRole("switch", { name: /enable all notifications/i }),
+		).not.toBeChecked();
 	});
 });

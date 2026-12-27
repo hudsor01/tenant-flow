@@ -204,9 +204,9 @@ export const PRICING_PLANS: Record<string, PricingConfig> = {
 			{ name: "20 properties and 100 units", dims: ["properties", "units"] },
 			{ name: "25 lease e-signs per month", dims: ["esign"] },
 			// Both emails go to the owner through one gate (owner-email-gate.ts:
-			// Growth or Max, active or trialing); the in-app renewal reminder and
-			// late-rent alert reach every plan.
-			{ name: "Renewal reminders and late-rent alerts by email" },
+			// Growth or Max, active or trialing); the in-app renewal and
+			// key date reminders and late-rent alert reach every plan.
+			{ name: "Renewal, key date and late-rent reminders by email" },
 			{ name: "Late rent notices emailed to your tenants" },
 			{ name: "Year-end and tax-document PDF exports" },
 			{ name: "50GB document storage", dims: ["storage"] },

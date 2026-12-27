@@ -619,7 +619,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
 					"Under Data Portability, click Download My Data.",
 				],
 				after: [
-					"You get a JSON file with your profile, properties, units, tenants, leases, maintenance requests, expenses and recurring expenses, your communication history with tenants, and the list of your documents. The document files themselves aren't in it: download those from the vault. The rent ledger, recorded security deposits, inspections, vendors, rental applications, property key dates and imported bank transactions aren't included either.",
+					"You get a JSON file with your profile, properties, units, tenants, leases, maintenance requests, expenses and recurring expenses, your property key dates, your communication history with tenants, and the list of your documents. The document files themselves aren't in it: download those from the vault. The rent ledger, recorded security deposits, inspections, vendors, rental applications and imported bank transactions aren't included either.",
 				],
 			},
 			{

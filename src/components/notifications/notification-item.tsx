@@ -42,6 +42,7 @@ const TYPE_VISUALS: Record<string, TypeVisual> = {
 	// added application_received to notifications_notification_type_check (a
 	// type missing from that CHECK makes create_notification raise 23514 and
 	// abort the write that fired it).
+	key_date_due: { Icon: CalendarClock, chip: "icon-bg-primary" },
 	application_received: { Icon: Inbox, chip: "icon-bg-primary" },
 	// Phase 66.5 (UI-23). Late rent is a tenant state, so CalendarX on the
 	// destructive chip (the ledger's late badge colours), not AlertTriangle,

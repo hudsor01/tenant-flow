@@ -1793,6 +1793,7 @@ export type Database = {
 					general: boolean;
 					id: string;
 					in_app: boolean;
+					key_dates: boolean;
 					leases: boolean;
 					maintenance: boolean;
 					push: boolean;
@@ -1809,6 +1810,7 @@ export type Database = {
 					general?: boolean;
 					id?: string;
 					in_app?: boolean;
+					key_dates?: boolean;
 					leases?: boolean;
 					maintenance?: boolean;
 					push?: boolean;
@@ -1824,6 +1826,7 @@ export type Database = {
 					general?: boolean;
 					id?: string;
 					in_app?: boolean;
+					key_dates?: boolean;
 					leases?: boolean;
 					maintenance?: boolean;
 					push?: boolean;
@@ -2150,6 +2153,54 @@ export type Database = {
 						columns: ["property_id"];
 						isOneToOne: false;
 						referencedRelation: "properties";
+						referencedColumns: ["id"];
+					},
+				];
+			};
+			property_key_date_reminders: {
+				Row: {
+					attempt_count: number;
+					claimed_at: string | null;
+					created_at: string;
+					days_before: number;
+					delivered_at: string | null;
+					delivery_status: string;
+					due_date: string;
+					id: string;
+					key_date_id: string;
+					resend_message_id: string | null;
+				};
+				ComputedFields: never;
+				Insert: {
+					attempt_count?: number;
+					claimed_at?: string | null;
+					created_at?: string;
+					days_before: number;
+					delivered_at?: string | null;
+					delivery_status?: string;
+					due_date: string;
+					id?: string;
+					key_date_id: string;
+					resend_message_id?: string | null;
+				};
+				Update: {
+					attempt_count?: number;
+					claimed_at?: string | null;
+					created_at?: string;
+					days_before?: number;
+					delivered_at?: string | null;
+					delivery_status?: string;
+					due_date?: string;
+					id?: string;
+					key_date_id?: string;
+					resend_message_id?: string | null;
+				};
+				Relationships: [
+					{
+						foreignKeyName: "property_key_date_reminders_key_date_id_fkey";
+						columns: ["key_date_id"];
+						isOneToOne: false;
+						referencedRelation: "property_key_dates";
 						referencedColumns: ["id"];
 					},
 				];
@@ -4195,6 +4246,22 @@ export type Database = {
 				Args: { p_feature: string; p_user_id: string };
 				Returns: boolean;
 			};
+			claim_key_date_reminders: {
+				Args: { p_key_date_id?: string; p_limit?: number };
+				Returns: {
+					days_left: number;
+					due_date: string;
+					id: string;
+					key_date_name: string;
+					owner_email: string;
+					owner_name: string;
+					owner_user_id: string;
+					property_id: string;
+					property_name: string;
+					subscription_plan: string;
+					subscription_status: string;
+				}[];
+			};
 			claim_lease_reminders: {
 				Args: { p_limit?: number };
 				Returns: {
@@ -4933,6 +5000,14 @@ export type Database = {
 					p_subscription_id: string;
 				};
 				Returns: undefined;
+			};
+			property_key_date_name: {
+				Args: { p_kind: string; p_label: string };
+				Returns: string;
+			};
+			queue_key_date_reminders: {
+				Args: { p_key_date_id?: string };
+				Returns: number;
 			};
 			queue_lease_reminders: {
 				Args: Record<PropertyKey, never>;

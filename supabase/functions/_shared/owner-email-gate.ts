@@ -1,6 +1,6 @@
 // The owner email gate (66.5-03, D-14): every owner notification email passes
 // it: lease reminders (category "leases"), late-rent alerts (category
-// "rent_late") and, without the tier layer, maintenance (category
+// "rent_late"), key dates (category "key_dates") and, without the tier layer, maintenance (category
 // "maintenance"). Extracted from send-lease-reminders so both drains apply one
 // rule rather than two copies that drift. The pure layers live in the
 // import-free leaf owner-email-gate-decision.ts, which Vitest runs;

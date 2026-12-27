@@ -44,6 +44,8 @@ const OWNER_EXPORT_TABLES = {
 	// The communication log (phase 67): the owner's own notes and sent emails.
 	tenant_communications:
 		"id, tenant_id, channel, occurred_at, subject, body, sent_to, email_status, created_at",
+	property_key_dates:
+		"id, property_id, kind, label, due_date, repeat_months, notes, document_id, completed_on, last_completed_on, created_at",
 } as const;
 
 type OwnerExportTable = keyof typeof OWNER_EXPORT_TABLES;
@@ -120,6 +122,7 @@ export async function readOwnerExportTables(
 		expenses,
 		expense_recurrences,
 		tenant_communications,
+		property_key_dates,
 	] = await Promise.all([
 		read("properties"),
 		read("units"),
@@ -130,6 +133,7 @@ export async function readOwnerExportTables(
 		read("expenses"),
 		read("expense_recurrences"),
 		read("tenant_communications"),
+		read("property_key_dates"),
 	]);
 	return {
 		properties,
@@ -141,5 +145,6 @@ export async function readOwnerExportTables(
 		expenses,
 		expense_recurrences,
 		tenant_communications,
+		property_key_dates,
 	};
 }

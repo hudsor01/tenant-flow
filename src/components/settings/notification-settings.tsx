@@ -23,6 +23,9 @@ import {
 const LATE_RENT_DESCRIPTION =
 	"Email when rent passes its grace period unpaid (Growth and Max plans). The in-app alert always appears.";
 
+const KEY_DATES_DESCRIPTION =
+	"Email before a property's key date is due (Growth and Max plans). The in-app reminder always appears.";
+
 export function NotificationSettings() {
 	const { data: settings, isLoading } = useOwnerNotificationSettings();
 	const updateSettings = useUpdateOwnerNotificationSettingsMutation();
@@ -38,17 +41,17 @@ export function NotificationSettings() {
 	};
 
 	// FORMFIX-07 / HONEST-01/02: "Enable All" reflects/controls the honest
-	// preference surface only — the Email channel plus the four categories
-	// (Late Rent joined in 66.5, UI-24). Text-message and browser delivery
+	// preference surface only — the Email channel plus the five categories. Text-message and browser delivery
 	// channels have no infrastructure, and in-app records are always created
 	// (D-05), so none of those are togglable here. Read ON only when email and
-	// all four categories are ON, and write only email + categories in a
+	// all five categories are ON, and write only email + categories in a
 	// single mutate on toggle.
 	const allChannelsEnabled =
 		(settings?.email ?? true) &&
 		(settings?.categories?.maintenance ?? true) &&
 		(settings?.categories?.leases ?? true) &&
 		(settings?.categories?.rentLate ?? true) &&
+		(settings?.categories?.keyDates ?? true) &&
 		(settings?.categories?.general ?? true);
 
 	const handleEnableAllToggle = (value: boolean) => {
@@ -59,13 +62,14 @@ export function NotificationSettings() {
 				maintenance: value,
 				leases: value,
 				rentLate: value,
+				keyDates: value,
 				general: value,
 			},
 		});
 	};
 
 	const handleCategoryToggle = (
-		category: "maintenance" | "leases" | "rentLate" | "general",
+		category: "maintenance" | "leases" | "rentLate" | "keyDates" | "general",
 		value: boolean,
 	) => {
 		if (saving) return;
@@ -209,6 +213,23 @@ export function NotificationSettings() {
 									checked={settings?.categories?.rentLate ?? true}
 									onCheckedChange={(value) =>
 										handleCategoryToggle("rentLate", value)
+									}
+									aria-disabled={saving || undefined}
+								/>
+							</Field>
+
+							<Field orientation="horizontal" className="py-2">
+								<FieldContent>
+									<FieldLabel htmlFor="notify-key-dates">Key Dates</FieldLabel>
+									<FieldDescription className="text-xs">
+										{KEY_DATES_DESCRIPTION}
+									</FieldDescription>
+								</FieldContent>
+								<Switch
+									id="notify-key-dates"
+									checked={settings?.categories?.keyDates ?? true}
+									onCheckedChange={(value) =>
+										handleCategoryToggle("keyDates", value)
 									}
 									aria-disabled={saving || undefined}
 								/>

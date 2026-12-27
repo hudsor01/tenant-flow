@@ -27,6 +27,7 @@ const TABLES = [
 	"expenses",
 	"expense_recurrences",
 	"tenant_communications",
+	"property_key_dates",
 ] as const;
 
 /** A reader over in-memory tables: ids after the cursor, by id, `limit` at most. */

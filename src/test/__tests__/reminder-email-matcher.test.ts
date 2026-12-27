@@ -41,7 +41,7 @@ describe("namesReminderEmail", () => {
 	});
 
 	it.each([
-		"Renewal reminders and late-rent alerts by email",
+		"Renewal, key date and late-rent reminders by email",
 		"Late-rent alerts by email",
 		"Renewal reminders by email",
 		"Overdue-rent alerts to your inbox",

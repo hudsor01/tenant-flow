@@ -68,6 +68,17 @@ export const PLAN_FEATURES: PlanFeatureCategory[] = [
 				...EVERY_PLAN,
 			},
 			{
+				name: "Key dates",
+				detail:
+					"Insurance, licenses, property tax and inspections, with a notification before each is due.",
+				...EVERY_PLAN,
+			},
+			{
+				name: "Key date reminders by email",
+				detail: "The same reminder in your inbox.",
+				...GROWTH_AND_MAX,
+			},
+			{
 				name: "CSV import",
 				detail: "Bring in properties, units, tenants and leases from a file.",
 				...EVERY_PLAN,

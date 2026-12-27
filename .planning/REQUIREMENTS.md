@@ -151,7 +151,7 @@ Found by the 2026-10-25 measured audit of the Tailwind v4 + shadcn/ui implementa
 #### Compliance & Key Dates (COMPLY)
 
 - [x] **COMPLY-01**: Owner can track key dates per property (insurance expiry, license/registration renewal, property tax, inspection cadence)
-- [ ] **COMPLY-02**: Upcoming key dates trigger reminders through the shared reminder rail (email + in-app, exactly-once, suppression-honoring)
+- [x] **COMPLY-02**: Upcoming key dates trigger reminders through the shared reminder rail (email + in-app, exactly-once, suppression-honoring)
 
 #### Schedule E Expense Intelligence (TAX)
 
@@ -315,7 +315,7 @@ Populated by roadmap creation (2026-07-19). Every v10 requirement maps to exactl
 | NOTICE-02 | Phase 68 | Pending |
 | NOTICE-03 | Phase 68 | Pending |
 | COMPLY-01 | Phase 69 | Complete |
-| COMPLY-02 | Phase 69 | Pending |
+| COMPLY-02 | Phase 69 | Complete |
 | TAX-01 | Phase 70 | Complete |
 | TAX-02 | Phase 66.4 (EXP-04) | Complete |
 | TAX-03 | Phase 70 | Complete |

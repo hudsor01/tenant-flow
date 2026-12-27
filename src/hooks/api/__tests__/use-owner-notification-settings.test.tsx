@@ -55,6 +55,7 @@ function makeRow(
 		maintenance: true,
 		push: true,
 		rent_late: true,
+		key_dates: true,
 		sms: false,
 		updated_at: "2026-12-01T00:00:00Z",
 		user_id: OWNER_ID,
@@ -240,5 +241,16 @@ describe("useUpdateOwnerNotificationSettingsMutation: rent_late", () => {
 			await pending;
 		});
 		await waitFor(() => expect(result.current.isSuccess).toBe(true));
+	});
+});
+
+describe("key_dates", () => {
+	it("is its own column, apart from leases and rent_late", () => {
+		const { categories } = mapDbRowToPreferences(makeRow({ key_dates: false }));
+		expect(categories).toMatchObject({
+			keyDates: false,
+			leases: true,
+			rentLate: true,
+		});
 	});
 });

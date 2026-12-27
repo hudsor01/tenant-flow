@@ -33,6 +33,7 @@ import {
 	emailText,
 	wrapEmailLayout,
 } from "../_shared/email-layout.ts";
+import { drainKeyDateReminders } from "../_shared/key-date-reminders.ts";
 import { shouldEmailOwner } from "../_shared/owner-email-gate.ts";
 import { sendEmail } from "../_shared/resend.ts";
 import { createAdminClient } from "../_shared/supabase-client.ts";
@@ -392,12 +393,17 @@ export async function handleRequest(
 			}
 		}
 
+		// 5. The key date emails share this run, its flag and its secret.
+		const keyDates = await drainKeyDateReminders(supabase, appUrl);
+
 		logEvent("send-lease-reminders drain complete", {
 			processed: rows.length,
 			sent,
+			key_dates_processed: keyDates.processed,
+			key_dates_sent: keyDates.sent,
 		});
 		return new Response(
-			JSON.stringify({ ok: true, processed: rows.length, sent }),
+			JSON.stringify({ ok: true, processed: rows.length, sent, keyDates }),
 			{ status: 200, headers: getJsonHeaders(req) },
 		);
 	} catch (err) {

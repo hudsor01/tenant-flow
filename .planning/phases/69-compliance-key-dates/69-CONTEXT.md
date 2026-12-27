@@ -11,4 +11,4 @@ Started 2026-12-27, ahead of phase 68, whose wording needs a lawyer's review bef
 
 ## Plans, one PR each
 - [x] 69-01: the table, the Key dates card on a property, and upcoming dates across all properties (COMPLY-01)
-- [ ] 69-02: reminders 30, 7 and 1 days ahead, in the app and by email, once each, honoring opt-outs (COMPLY-02); the same deploy adds key dates to the account data download, which the help article says leaves them out until then
+- [x] 69-02: reminders 30, 7 and 1 days ahead, in the app and by email, once each, honoring opt-outs (COMPLY-02); the same deploy adds key dates to the account data download, which the help article says leaves them out until then
