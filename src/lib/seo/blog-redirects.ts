@@ -1943,4 +1943,195 @@ export const DELETED_BLOG_REDIRECTS: readonly BlogRedirect[] = [
 			"/blog/zillow-rental-manager-vs-tenantcloud-complete-comparison-for-2026",
 		destination: null,
 	},
+	// 2026-12-26: Search Console still listed these, and they answered a plain 404.
+	{
+		source: "/blog/ai-in-property-management-2026-trends-for-remote-landlords",
+		destination: null,
+	},
+	{
+		source: "/blog/appfolio-vs-rent-manager-complete-comparison-for-2026",
+		destination: "/compare/appfolio",
+	},
+	{
+		source:
+			"/blog/avail-alternatives-under-100-month-affordable-landlord-software-for-rent-collection-tenant-management",
+		destination: null,
+	},
+	{
+		source: "/blog/avail-vs-rentec-direct-complete-comparison-for-2025",
+		destination: null,
+	},
+	{
+		source:
+			"/blog/best-property-management-software-for-budget-conscious-commercial-landlords",
+		destination: null,
+	},
+	{
+		source: "/blog/brrrr-method-explained-for-single-property-owners",
+		destination: null,
+	},
+	{
+		source: "/blog/cozy-review-is-it-worth-the-price-for-property-investors",
+		destination: null,
+	},
+	{
+		source: "/blog/cozy-vs-landlord-studio-complete-comparison-for-2025",
+		destination: null,
+	},
+	{
+		source: "/blog/cozy-vs-rent-manager-complete-comparison-for-2026",
+		destination: null,
+	},
+	{
+		source: "/blog/essential-property-management-tips-for-commercial-landlords",
+		destination: null,
+	},
+	{
+		source: "/blog/essential-property-management-tips-for-tech-savvy-landlords",
+		destination: null,
+	},
+	{
+		source:
+			"/blog/hemlane-alternatives-under-30-month-the-best-property-management-software-for-self-managing-landlords",
+		destination: null,
+	},
+	{
+		source:
+			"/blog/hemlane-alternatives-under-40-month-top-rental-management-software-for-budget-conscious-landlords",
+		destination: null,
+	},
+	{
+		source:
+			"/blog/how-to-reduce-late-payments-by-20-practical-landlord-tips-for-better-rent-collection",
+		destination: null,
+	},
+	{
+		source:
+			"/blog/how-to-scale-from-20-to-60-rental-properties-a-landlord-s-guide",
+		destination: null,
+	},
+	{
+		source: "/blog/innago-alternatives-under-25-month-for-first-time-landlords",
+		destination: null,
+	},
+	{
+		source: "/blog/innago-vs-rentredi-complete-comparison-for-2026",
+		destination: "/compare/rentredi",
+	},
+	{
+		source: "/blog/land-vs-building-value-depreciation-allocation",
+		destination: null,
+	},
+	{
+		source: "/blog/mississippi-security-deposit-law-45-day-return-deadline",
+		destination: "/resources/security-deposit-reference-card",
+	},
+	{
+		source: "/blog/partnership-structures-for-property-investors",
+		destination: null,
+	},
+	{
+		source: "/blog/propertyware-alternatives-under-40-month",
+		destination: null,
+	},
+	{
+		source: "/blog/rent-manager-alternatives-under-50-month",
+		destination: null,
+	},
+	{
+		source: "/blog/rental-electrical-panel-warning-signs-upgrade",
+		destination: null,
+	},
+	{
+		source: "/blog/rentec-direct-vs-cozy-complete-comparison-for-2026",
+		destination: null,
+	},
+	{
+		source: "/blog/rentec-direct-vs-hemlane-complete-comparison-for-2025",
+		destination: null,
+	},
+	{
+		source:
+			"/blog/rentredi-alternatives-under-100-month-for-rental-property-tenant-management",
+		destination: "/compare/rentredi",
+	},
+	{
+		source: "/blog/rentredi-vs-stessa-complete-comparison-for-2026",
+		destination: "/compare/rentredi",
+	},
+	{
+		source:
+			"/blog/resman-pricing-breakdown-and-hidden-fees-what-every-landlord-needs-to-know",
+		destination: null,
+	},
+	{
+		source:
+			"/blog/streamline-your-success-why-first-time-landlords-need-automated-tenant-screening-workflows",
+		destination: null,
+	},
+	{
+		source: "/blog/tenant-retention-strategies-that-actually-work",
+		destination: null,
+	},
+	{
+		source: "/blog/tenant-screening-checklist-for-budget-conscious-landlords",
+		destination: null,
+	},
+	{
+		source: "/blog/tenant-screening-checklist-for-busy-landlords",
+		destination: null,
+	},
+	{
+		source: "/blog/tenant-screening-checklist-for-property-investors",
+		destination: null,
+	},
+	{
+		source:
+			"/blog/tenantflow-vs-apartments-com-complete-comparison-for-remote-landlords-in-2026",
+		destination: null,
+	},
+	{
+		source:
+			"/blog/tenantflow-vs-propertyware-complete-comparison-for-busy-landlords",
+		destination: null,
+	},
+	{
+		source:
+			"/blog/tenantflow-vs-stessa-complete-comparison-for-busy-landlords-in-2025",
+		destination: null,
+	},
+	{
+		source:
+			"/blog/the-future-of-property-management-technology-what-you-need-to-know-as-a-single-property-owner",
+		destination: null,
+	},
+	{
+		source:
+			"/blog/top-20-property-management-apps-for-commercial-landlords-your-first-time-landlord-s-guide",
+		destination: null,
+	},
+	{
+		source: "/blog/top-20-property-management-apps-for-tech-savvy-landlords",
+		destination: null,
+	},
+	{
+		source:
+			"/blog/top-3-property-management-apps-for-first-time-vacation-rental-owners",
+		destination: null,
+	},
+	{
+		source: "/blog/virtual-property-tours-for-remote-landlords",
+		destination: null,
+	},
+	{ source: "/blog/yardi-breeze-vs-rent-manager-2026", destination: null },
+	{
+		source:
+			"/blog/zillow-rental-manager-pricing-breakdown-and-hidden-fees-for-small-landlords",
+		destination: null,
+	},
+	{
+		source:
+			"/blog/zillow-rental-manager-vs-rent-manager-complete-comparison-for-2026",
+		destination: null,
+	},
 ];
