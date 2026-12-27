@@ -678,6 +678,7 @@ Not phases, but part of this milestone: it does not close while one is open.
 **Small fixes**
 - [x] A plan-limit refusal (PaywallError, such as a premium report on Starter) opens a Sentry issue and emails an alert; log it as an expected refusal instead (found 2026-12-25, fixed 2026-12-26 in #1237)
 - [ ] Re-index the blog writer's product facts from `src/lib/seo/llms-full-facts.ts`, which now names bank import, deposits, notices and expenses, and check the n8n writer's own fact list for the same gaps (writes production, ask first; found 2026-12-26)
+- [ ] Revoke EXECUTE on the trigger function `enforce_storage_quota()` from anon and authenticated (security advisor, 2026-12-26; every other trigger function is already revoked)
 - [ ] When a phase ships a feature, add its row to `src/config/plan-features.ts` and its sentence to `llms-full-facts.ts` in the same PR (Phase 67's communication log changes the "keeps no communication log" lines)
 - [x] The two-account tests in `tests/integration/rls` cover the security deposit and bank import tables and functions (2026-12-26)
 
