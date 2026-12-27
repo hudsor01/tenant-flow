@@ -46,7 +46,7 @@ None of the renumbered phases had a directory, plan, summary or PR, so nothing s
 - [x] **Phase 66.6: Security deposit tracking** *(INSERTED)*
 - [x] **Phase 66.7: Bank statement CSV import** *(INSERTED)*
 - [ ] **Phase 66.8: Campaign analytics** *(INSERTED)* - Leads view, sign-up funnel, ad spend against results, paid conversions to Meta
-- [ ] **Phase 67: Tenant Communication Log** - Owner-side comms timeline: logged notes/calls + auto-logged suppression-honoring email from the app
+- [x] **Phase 67: Tenant Communication Log** - Owner-side comms timeline: logged notes/calls + auto-logged suppression-honoring email from the app
 - [ ] **Phase 68: State-Aware Notice Library** - Counsel-reviewed, state-aware notices on the lease-template rails, saved to the vault with a service date (curated launch states)
 - [ ] **Phase 69: Compliance & Key-Date Tracking** - Track per-property key dates (insurance/license/tax/inspection) with reminders through the shared reminder rail
 - [ ] **Phase 70: Schedule E Expense Intelligence** - Map expenses to Schedule E lines, attach receipt photos, export a Schedule E annual report; reconcile the expenses money-type mismatch
@@ -572,7 +572,7 @@ Plans:
   1. Owner can log a communication (note / call summary) on a tenant record with timestamp and type
   2. Owner can send an email to a tenant from the app via the Resend rail, auto-logged to the communication history and honoring suppression
   3. Tenant detail shows the full communication history chronologically
-**Decisions** (2026-12-26): one `tenant_communications` table, never edited, only a hand-logged entry deletable; the emailed late notices stay in `tenant_notices` and show through the `tenant_communication_history` view; emails go out through `send-tenant-email` (Growth and Max, 50 a day, 10 on trial, replies to the owner, never styled as TenantFlow's own). Built on `feat/tenant-communication-log`; the live database change waits for the owner.
+**Decisions** (2026-12-26): one `tenant_communications` table, never edited, only a hand-logged entry deletable; the emailed late notices stay in `tenant_notices` and show through the `tenant_communication_history` view; emails go out through `send-tenant-email` (Growth and Max, 50 a day, 10 on trial, replies to the owner, never styled as TenantFlow's own). Applied as migration `20261227002515`; `send-tenant-email` and `export-user-data` deployed 2026-12-26.
 **Plans**: TBD
 **UI hint**: yes
 

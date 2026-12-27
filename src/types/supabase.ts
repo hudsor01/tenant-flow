@@ -3976,6 +3976,7 @@ export type Database = {
 					subject: string | null;
 					tenant_id: string | null;
 				};
+				ComputedFields: never;
 				Relationships: [];
 			};
 		};
