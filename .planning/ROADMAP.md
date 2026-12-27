@@ -572,6 +572,7 @@ Plans:
   1. Owner can log a communication (note / call summary) on a tenant record with timestamp and type
   2. Owner can send an email to a tenant from the app via the Resend rail, auto-logged to the communication history and honoring suppression
   3. Tenant detail shows the full communication history chronologically
+**Decisions** (2026-12-26): one `tenant_communications` table, never edited, only a hand-logged entry deletable; the emailed late notices stay in `tenant_notices` and show through the `tenant_communication_history` view; emails go out through `send-tenant-email` (Growth and Max, 50 a day, replies to the owner). Built on `feat/tenant-communication-log`; the live database change waits for the owner.
 **Plans**: TBD
 **UI hint**: yes
 

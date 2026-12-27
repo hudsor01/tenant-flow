@@ -8,6 +8,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { DocumentsSection } from "#components/documents/documents-section";
 import { DeletedRecord } from "#components/shared/deleted-record";
+import { CommunicationsSection } from "#components/tenants/communications-section";
 import { Badge } from "#components/ui/badge";
 import { Button } from "#components/ui/button";
 import { CardLayout } from "#components/ui/card-layout";
@@ -266,6 +267,12 @@ function LiveTenantDetails({
 						</div>
 					</CardLayout>
 				)}
+
+				<CommunicationsSection
+					tenantId={id}
+					tenantName={tenant.name || "this tenant"}
+					tenantEmail={tenant.email || null}
+				/>
 
 				{/* Move the Mark-as-Moved-Out button + documents card INSIDE
 				    the outer space-y-6 wrapper so they share the same

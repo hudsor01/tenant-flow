@@ -3063,6 +3063,64 @@ export type Database = {
 					},
 				];
 			};
+			tenant_communications: {
+				Row: {
+					body: string;
+					channel: string;
+					created_at: string;
+					email_status: string | null;
+					id: string;
+					occurred_at: string;
+					owner_user_id: string;
+					resend_message_id: string | null;
+					sent_to: string | null;
+					subject: string | null;
+					tenant_id: string;
+				};
+				ComputedFields: never;
+				Insert: {
+					body: string;
+					channel: string;
+					created_at?: string;
+					email_status?: string | null;
+					id?: string;
+					occurred_at?: string;
+					owner_user_id: string;
+					resend_message_id?: string | null;
+					sent_to?: string | null;
+					subject?: string | null;
+					tenant_id: string;
+				};
+				Update: {
+					body?: string;
+					channel?: string;
+					created_at?: string;
+					email_status?: string | null;
+					id?: string;
+					occurred_at?: string;
+					owner_user_id?: string;
+					resend_message_id?: string | null;
+					sent_to?: string | null;
+					subject?: string | null;
+					tenant_id?: string;
+				};
+				Relationships: [
+					{
+						foreignKeyName: "tenant_communications_owner_user_id_fkey";
+						columns: ["owner_user_id"];
+						isOneToOne: false;
+						referencedRelation: "users";
+						referencedColumns: ["id"];
+					},
+					{
+						foreignKeyName: "tenant_communications_tenant_id_fkey";
+						columns: ["tenant_id"];
+						isOneToOne: false;
+						referencedRelation: "tenants";
+						referencedColumns: ["id"];
+					},
+				];
+			};
 			tenant_notices: {
 				Row: {
 					created_at: string;
@@ -3903,6 +3961,21 @@ export type Database = {
 					wal_records: number | null;
 				};
 				ComputedFields: never;
+				Relationships: [];
+			};
+			tenant_communication_history: {
+				Row: {
+					body: string | null;
+					channel: string | null;
+					email_status: string | null;
+					id: string | null;
+					occurred_at: string | null;
+					period_month: string | null;
+					sent_to: string | null;
+					source: string | null;
+					subject: string | null;
+					tenant_id: string | null;
+				};
 				Relationships: [];
 			};
 		};
