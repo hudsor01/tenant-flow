@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { escapeOrValue, normalizeSearchInput } from "#lib/sanitize-search";
+import {
+	escapeOrValue,
+	everyWordFilter,
+	normalizeSearchInput,
+} from "#lib/sanitize-search";
 
 describe("normalizeSearchInput", () => {
 	it("returns simple text unchanged", () => {
@@ -95,5 +99,31 @@ describe("escapeOrValue", () => {
 	it("returns empty string for empty / whitespace-only input", () => {
 		expect(escapeOrValue("")).toBe("");
 		expect(escapeOrValue("   ")).toBe("");
+	});
+});
+
+describe("everyWordFilter", () => {
+	const NAMES = ["first_name", "last_name"];
+
+	it("asks for each word of a full name in any column", () => {
+		expect(everyWordFilter("Daniel  Brooks", NAMES)).toBe(
+			'and(or(first_name.ilike."%Daniel%",last_name.ilike."%Daniel%"),or(first_name.ilike."%Brooks%",last_name.ilike."%Brooks%"))',
+		);
+	});
+
+	it("keeps one word a plain match on each column", () => {
+		expect(everyWordFilter(" Daniel ", NAMES)).toBe(
+			'first_name.ilike."%Daniel%",last_name.ilike."%Daniel%"',
+		);
+	});
+
+	it("keeps quotes and structural characters literal", () => {
+		expect(everyWordFilter('a"b c,d)', ["name"])).toBe(
+			'and(or(name.ilike."%a\\"b%"),or(name.ilike."%c,d)%"))',
+		);
+	});
+
+	it("returns null for blank input", () => {
+		expect(everyWordFilter("   ", NAMES)).toBeNull();
 	});
 });

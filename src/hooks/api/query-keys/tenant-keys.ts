@@ -15,7 +15,7 @@
 import { queryOptions } from "@tanstack/react-query";
 import { QUERY_CACHE_TIMES } from "#lib/constants/query-config";
 import { handlePostgrestError } from "#lib/postgrest-error-handler";
-import { escapeOrValue } from "#lib/sanitize-search";
+import { everyWordFilter } from "#lib/sanitize-search";
 import { createClient } from "#lib/supabase/client";
 import type { PaginatedResponse, TenantFilters } from "#types/api-contracts";
 import type { Tenant, TenantWithLeaseInfo } from "#types/core";
@@ -86,12 +86,13 @@ export const tenantQueries = {
 					.order("created_at", { ascending: false });
 
 				if (filters?.search) {
-					const safe = escapeOrValue(filters.search);
-					if (safe) {
-						q = q.or(
-							`name.ilike."%${safe}%",email.ilike."%${safe}%",first_name.ilike."%${safe}%",last_name.ilike."%${safe}%"`,
-						);
-					}
+					const matches = everyWordFilter(filters.search, [
+						"name",
+						"email",
+						"first_name",
+						"last_name",
+					]);
+					if (matches) q = q.or(matches);
 				}
 
 				q = q.range(offset, offset + limit - 1);

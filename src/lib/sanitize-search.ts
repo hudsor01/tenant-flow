@@ -32,3 +32,30 @@ export function escapeOrValue(input: string): string {
 		.replace(/\\/g, "\\\\")
 		.replace(/"/g, '\\"');
 }
+
+/** Words past this many are ignored, which keeps the request URL short. */
+const MAX_SEARCH_WORDS = 8;
+
+/**
+ * A raw PostgREST `.or()` string for rows where every word of `input` appears
+ * in at least one of `columns`; null for blank input.
+ *
+ * Matching the whole input against each column cannot find a full name, since
+ * first and last names are stored in separate columns.
+ */
+export function everyWordFilter(
+	input: string,
+	columns: readonly string[],
+): string | null {
+	const words = normalizeSearchInput(input)
+		.split(/\s+/)
+		.filter(Boolean)
+		.slice(0, MAX_SEARCH_WORDS)
+		.map((word) =>
+			columns
+				.map((column) => `${column}.ilike."%${escapeOrValue(word)}%"`)
+				.join(","),
+		);
+	if (words.length < 2) return words[0] ?? null;
+	return `and(${words.map((word) => `or(${word})`).join(",")})`;
+}
