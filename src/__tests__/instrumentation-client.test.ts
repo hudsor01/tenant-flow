@@ -142,3 +142,26 @@ describe("Sentry client instrumentation (src/instrumentation-client.ts)", () => 
 		);
 	});
 });
+
+describe("zod's eval probe", () => {
+	it("is off before zod loads, so the CSP has nothing to block", async () => {
+		vi.resetModules();
+		vi.stubGlobal("__zod_globalConfig", undefined);
+		vi.doMock("#lib/sentry-lazy", () => ({
+			loadSentry: vi.fn(async () => sentry),
+		}));
+		const compiled = vi.fn();
+		vi.stubGlobal("Function", compiled);
+		try {
+			await import("../instrumentation-client");
+			const { z } = await import("zod");
+			expect(z.object({ a: z.string() }).safeParse({ a: "b" }).success).toBe(
+				true,
+			);
+			expect(compiled).not.toHaveBeenCalled();
+		} finally {
+			vi.unstubAllGlobals();
+			vi.doUnmock("#lib/sentry-lazy");
+		}
+	});
+});

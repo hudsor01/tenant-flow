@@ -20,6 +20,17 @@ import {
 } from "./lib/routes/private-routes";
 import { loadSentry } from "./lib/sentry-lazy";
 
+declare global {
+	var __zod_globalConfig: { jitless?: boolean } | undefined;
+}
+
+// zod tests whether it may compile validators with `new Function`. The site's
+// CSP blocks that everywhere, so the test only logged a CSP violation on each
+// page with a form. This is zod's own config object, set by its global name so
+// that zod is not pulled into every page; it must be set before zod loads.
+globalThis.__zod_globalConfig ??= {};
+globalThis.__zod_globalConfig.jitless = true;
+
 /** The pages people work in, where Sentry starts at once. */
 const ACCOUNT_PREFIXES = [...PRIVATE_ROUTE_PREFIXES, "/login", "/auth"];
 
