@@ -31,6 +31,7 @@
 - [x] **HONEST-02**: Browser-push notification toggle removed (Web Push cut — requires a service worker; in-app notification center + email cover the need)
 - [ ] **HONEST-03**: Growth/Max support claims (phone support, dedicated account manager) confirmed by owner as operationally real, or pricing/marketing copy softened to match reality
 - [ ] **HONEST-04**: Marketing/pricing surfaces updated to truthfully reflect v10.0 capabilities as they ship (renewal reminders now real, e-sign metering real, storage quotas real, notification center, rent ledger, applications)
+- [ ] **HONEST-05**: No customer quote, count or result appears on the site unless a real customer gave it in writing
 
 ### Track B — Ship the Orphaned Backend
 
@@ -204,6 +205,14 @@ Source: product audit of the app, 2026-11-30 (owner-approved scope). Out of scop
 - [x] **BANK-02**: Imported deposits/debits are suggested as matches to ledger receipts/expenses and recorded only on confirmation
 - [x] **BANK-03**: Re-importing overlapping statements never duplicates a transaction; each row traces to its file
 
+#### Legal and consent (LEGAL)
+
+- [ ] **LEGAL-01**: Sign-up, by email and by Google, asks for agreement to the Terms and Privacy Policy and saves the accepted version and date
+- [ ] **LEGAL-02**: Pages with Meta's pixel show a notice with the opt-out; EU and UK visitors are asked before it loads
+- [ ] **LEGAL-03**: The privacy policy covers every cookie, applicant data and signing records, and the application and signing pages link to it
+- [ ] **LEGAL-04**: Account deletion removes the sign-in email, emergency contact and photo file, and kept records have an end date
+- [ ] **LEGAL-05**: The Terms name the legal entity and mailing address, and a refund policy page exists
+
 ### Follow-ups, campaign analytics and hardening (Phases 66.5.1, 66.8, 74 — inserted 2026-12-22)
 
 Source: the pre-campaign fix list, the December checks and each phase's deferred items, gathered at the owner's request.
@@ -327,6 +336,7 @@ Populated by roadmap creation (2026-07-19). Every v10 requirement maps to exactl
 | TURN-03 | Phase 72 | Pending |
 | HONEST-03 | Phase 73 | Pending |
 | HONEST-04 | Phase 73 | Pending |
+| HONEST-05 | Phase 73 | Pending |
 
 **Coverage:**
 - v10 requirements: 58 total (enumerated REQ-IDs across all 16 categories: REMIND 5, METER 4, HONEST 4, NOTIF 5, ACT 2, CLEAN 2, RPTHUB 4, DOCS 1, LEDGER 8, APPLY 6, COMMS 3, NOTICE 3, COMPLY 2, TAX 4, DIGEST 2, TURN 3)
@@ -400,6 +410,11 @@ Populated by roadmap creation (2026-07-19). Every v10 requirement maps to exactl
 | CAMP-03 | Phase 66.8 | Complete |
 | CAMP-04 | Phase 66.8 | Complete |
 | CAMP-05 | Phase 66.8 | Complete |
+| LEGAL-01 | Phase 69.1 | Pending |
+| LEGAL-02 | Phase 69.1 | Pending |
+| LEGAL-03 | Phase 69.1 | Pending |
+| LEGAL-04 | Phase 69.1 | Pending |
+| LEGAL-05 | Phase 69.1 | Pending |
 | HARD-01 | Phase 74 | Pending |
 | HARD-02 | Phase 74 | Pending |
 | HARD-03 | Phase 74 | Pending |
