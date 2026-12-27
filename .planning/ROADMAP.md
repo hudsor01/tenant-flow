@@ -47,9 +47,9 @@ None of the renumbered phases had a directory, plan, summary or PR, so nothing s
 - [x] **Phase 66.7: Bank statement CSV import** *(INSERTED)*
 - [ ] **Phase 66.8: Campaign analytics** *(INSERTED)* - Leads view, sign-up funnel, ad spend against results, paid conversions to Meta
 - [x] **Phase 67: Tenant Communication Log** - Owner-side comms timeline: logged notes/calls + auto-logged suppression-honoring email from the app
+- [x] **Phase 70: Schedule E Expense Intelligence** *(moved ahead of 68 by the owner, 2026-12-26)* - Each expense on its Schedule E line, receipts attached, an annual report as CSV or PDF (completed 2026-12-26)
 - [ ] **Phase 68: State-Aware Notice Library** - Counsel-reviewed, state-aware notices on the lease-template rails, saved to the vault with a service date (curated launch states)
 - [ ] **Phase 69: Compliance & Key-Date Tracking** - Track per-property key dates (insurance/license/tax/inspection) with reminders through the shared reminder rail
-- [ ] **Phase 70: Schedule E Expense Intelligence** - Map expenses to Schedule E lines, attach receipt photos, export a Schedule E annual report; reconcile the expenses money-type mismatch
 - [ ] **Phase 71: Scheduled Owner Digest** - Monthly ledger-backed email digest (occupancy, collected vs scheduled, expiring leases, open maintenance), exactly-once, opt-out honored
 - [ ] **Phase 72: Unit Turnover Workflow** - Chain move-out inspection → auto-drafted maintenance → deposit worksheet → unit-ready, orchestrating existing subsystems
 - [ ] **Phase 73: Claims Alignment & Marketing Truth** - Confirm-or-soften support claims (owner decision) and sweep marketing/pricing to truthfully reflect every shipped v10.0 capability
@@ -576,6 +576,19 @@ Plans:
 **Plans**: TBD
 **UI hint**: yes
 
+### Phase 70: Schedule E Expense Intelligence
+**Goal**: Expense categories map to the canonical Schedule E line set, owners can attach receipt photos (metered against storage), a Schedule E annual report exports through the hub, and the expenses money-type mismatch is reconciled without a 100× regression.
+**Depends on**: Phase 66.4 (categorised property-level expenses and receipts now exist) + Phase 56 (export rides the reporting-hub export rails)
+**Requirements**: TAX-01, TAX-02, TAX-03, TAX-04
+**Success Criteria** (what must be TRUE):
+  1. Expense categories map to the canonical Schedule E line set (lines 5–19, Stessa/Landlord Studio-aligned)
+  2. Owner can attach a receipt photo to an expense via the existing upload rail, counting toward the storage quota
+  3. Owner can export a Schedule E-grouped annual report through the reporting hub export rails
+  4. The prod `expenses.amount integer` vs `numeric(10,2)` convention is resolved at schema time with exact conversion (no 100× class regressions)
+**Decisions** (2026-12-26): built before Phase 68 at the owner's request, with no database change. TAX-02 was met by EXP-04, and TAX-04 by `expenses.amount` already being `numeric(10,2)`. The report is `/reports/schedule-e` (`src/lib/reports/schedule-e.ts`), on every plan, its CSV and PDF made in the browser as the rent roll's are. Lines were read from the printed 2025 and 2026 forms: 2026 split line 13, so other interest is 13 through 2025 and 13b from 2026. Depreciation and kept deposits are left out and the page says so. Re-check the form each December.
+**Plans**: none; built directly
+**UI hint**: yes
+
 ### Phase 68: State-Aware Notice Library
 **Goal**: Owner can generate state-aware notices on the lease-template rails for a curated launch set of states, every notice carrying counsel-reviewed disclaimer copy, saved to the vault with a recordable service date.
 **Depends on**: Phase 67 (notice delivery events write into the comms log); lease-template/PDF rails proven stable
@@ -597,19 +610,6 @@ Plans:
   1. Owner can track key dates per property (insurance expiry, license/registration renewal, property tax, inspection cadence) surfaced on a calendar/dashboard view
   2. Upcoming key dates trigger reminders through the shared reminder rail (email + in-app, exactly-once, suppression-honoring)
 **Plans**: TBD
-**UI hint**: yes
-
-### Phase 70: Schedule E Expense Intelligence
-**Goal**: Expense categories map to the canonical Schedule E line set, owners can attach receipt photos (metered against storage), a Schedule E annual report exports through the hub, and the expenses money-type mismatch is reconciled without a 100× regression.
-**Depends on**: Phase 66.4 (categorised property-level expenses and receipts now exist) + Phase 56 (export rides the reporting-hub export rails)
-**Requirements**: TAX-01, TAX-02, TAX-03, TAX-04
-**Success Criteria** (what must be TRUE):
-  1. Expense categories map to the canonical Schedule E line set (lines 5–19, Stessa/Landlord Studio-aligned)
-  2. Owner can attach a receipt photo to an expense via the existing upload rail, counting toward the storage quota
-  3. Owner can export a Schedule E-grouped annual report through the reporting hub export rails
-  4. The prod `expenses.amount integer` vs `numeric(10,2)` convention is resolved at schema time with exact conversion (no 100× class regressions)
-**Plans**: TBD
-**Research flag**: `/gsd-plan-phase 61 --research-phase` — the `expenses.amount` integer-vs-numeric reconciliation (migrate the column vs handle at a typed-mapper boundary) is a planning-time decision.
 **UI hint**: yes
 
 ### Phase 71: Scheduled Owner Digest

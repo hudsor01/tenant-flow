@@ -107,6 +107,7 @@ import { ownerDashboardKeys } from "../query-keys/owner-dashboard-keys";
 import { propertyQueries } from "../query-keys/property-keys";
 import { reportAnalyticsQueries } from "../query-keys/report-analytics-keys";
 import { reportKeys } from "../query-keys/report-keys";
+import { scheduleEQueries } from "../query-keys/schedule-e-keys";
 import { unitQueries } from "../query-keys/unit-keys";
 import { analyticsQueries } from "../use-analytics";
 import {
@@ -177,6 +178,7 @@ const EXPENSE_FED: ReadonlyArray<readonly [string, readonly unknown[]]> = [
 		).queryKey,
 	],
 	["year-end summary", reportAnalyticsQueries.yearEnd(2025, TODAY).queryKey],
+	["schedule e", scheduleEQueries.summary(2025, TODAY).queryKey],
 	["analytics financial", analyticsQueries.financialPageData(TODAY).queryKey],
 	[
 		"analytics maintenance",
@@ -730,7 +732,7 @@ const EXPENSE_READ =
  * maintenance-keys' Expenses card under `maintenanceQueries.expenseCards()`;
  * property-keys' Performance card under `propertyQueries.performances()`;
  * property-performance-mappers (read by the report and analytics queries)
- * and report-analytics-keys under the financial, property, maintenance and
+ * and report-analytics-keys (with schedule-e-keys) under the financial, property, maintenance and
  * year-end report prefixes (`reportKeys.financialReports()` …) and the
  * analytics page prefixes; use-analytics under `analyticsQueries.financial()`,
  * `lease()`, `maintenance()`, `overview()` and `propertyPerformance()`;
@@ -747,6 +749,7 @@ const EXPENSE_READERS = [
 	"src/hooks/api/query-keys/property-keys.ts",
 	"src/hooks/api/query-keys/property-performance-mappers.ts",
 	"src/hooks/api/query-keys/report-analytics-keys.ts",
+	"src/hooks/api/query-keys/schedule-e-keys.ts",
 	"src/hooks/api/use-analytics.ts",
 	"src/hooks/api/use-owner-dashboard-financial.ts",
 ];

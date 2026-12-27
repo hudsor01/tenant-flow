@@ -63,6 +63,9 @@ export const reportKeys = {
 	yearEndReports: () => [...reportKeys.all, "year-end"] as const,
 	yearEnd: (year: number, today: string) =>
 		[...reportKeys.yearEndReports(), year, today] as const,
+	/** Under `yearEndReports()`: whatever changes one changes the other. */
+	scheduleE: (year: number, today: string) =>
+		[...reportKeys.yearEndReports(), "schedule-e", year, today] as const,
 };
 
 export const reportQueries = {

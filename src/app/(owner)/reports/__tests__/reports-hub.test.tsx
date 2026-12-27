@@ -34,8 +34,8 @@ const ENTRIES_OUTSIDE_REPORTS: ReadonlyArray<readonly [string, string]> = [
 ];
 
 describe("reports hub directory", () => {
-	it("holds exactly 8 entries", () => {
-		expect(REPORTS_HUB_ENTRIES).toHaveLength(8);
+	it("holds exactly 9 entries", () => {
+		expect(REPORTS_HUB_ENTRIES).toHaveLength(9);
 	});
 
 	it("holds exactly 2 groups, ordered statements then exports", () => {
@@ -45,14 +45,14 @@ describe("reports hub directory", () => {
 		]);
 	});
 
-	it("puts exactly 6 entries in statements and 2 in exports", () => {
+	it("puts exactly 7 entries in statements and 2 in exports", () => {
 		const statements = REPORTS_HUB_ENTRIES.filter(
 			(entry) => entry.group === "statements",
 		);
 		const exports = REPORTS_HUB_ENTRIES.filter(
 			(entry) => entry.group === "exports",
 		);
-		expect(statements).toHaveLength(6);
+		expect(statements).toHaveLength(7);
 		expect(exports).toHaveLength(2);
 	});
 

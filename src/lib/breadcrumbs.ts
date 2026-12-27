@@ -51,6 +51,7 @@ const LABEL_MAP: Record<string, string> = {
 	"balance-sheet": "Balance Sheet",
 	expenses: "Expenses",
 	"tax-documents": "Tax Documents",
+	"schedule-e": "Schedule E",
 	"year-end": "Year-End",
 
 	// Documents routes

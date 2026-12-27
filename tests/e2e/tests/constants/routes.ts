@@ -69,6 +69,7 @@ export const ROUTES = {
 	REPORTS_CASH_FLOW: "/reports/cash-flow",
 	REPORTS_EXPENSES: "/reports/expenses",
 	REPORTS_INCOME_STATEMENT: "/reports/income-statement",
+	REPORTS_SCHEDULE_E: "/reports/schedule-e",
 	REPORTS_TAX_DOCUMENTS: "/reports/tax-documents",
 	REPORTS_GENERATE: "/reports/generate",
 	REPORTS_YEAR_END: "/reports/year-end",

@@ -201,6 +201,7 @@ function AppShellFrame({
 					href: "/reports/tax-documents",
 					icon: FileText,
 				},
+				{ label: "Schedule E", href: "/reports/schedule-e", icon: FileText },
 				{ label: "Generate Report", href: "/reports/generate", icon: FileText },
 				{ label: "Year-End", href: "/reports/year-end", icon: FileText },
 			],

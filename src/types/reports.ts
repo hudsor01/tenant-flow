@@ -1,3 +1,4 @@
+import type { ExpenseCategory } from "../../supabase/functions/_shared/expense-categories";
 import type { MaintenanceCostSummary } from "./analytics";
 
 /**
@@ -135,3 +136,21 @@ export interface YearEndSummary {
 export type YearEndResult =
 	| { readonly status: "ready"; readonly summary: YearEndSummary }
 	| { readonly status: "ledger-unavailable" };
+
+/** A property's tax year, for its column of the Schedule E report. */
+export interface ScheduleEProperty {
+	id: string;
+	/** As the report prints it: a property deleted since says so. */
+	name: string;
+	address: string;
+	/** Rent received in the year, from the rent ledger. */
+	rentReceived: number;
+	/** The year's expenses by category; one with none is absent. */
+	expenses: Partial<Record<ExpenseCategory, number>>;
+}
+
+/** Every property with rent received or an expense in the tax year. */
+export interface ScheduleESummary {
+	year: number;
+	properties: ScheduleEProperty[];
+}

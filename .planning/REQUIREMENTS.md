@@ -155,10 +155,10 @@ Found by the 2026-10-25 measured audit of the Tailwind v4 + shadcn/ui implementa
 
 #### Schedule E Expense Intelligence (TAX)
 
-- [ ] **TAX-01**: Expense categories map to the canonical Schedule E line set (lines 5–19, Stessa/Landlord Studio-aligned)
-- [ ] **TAX-02**: Owner can attach a receipt photo to an expense (existing upload rail; counts toward storage quota) — delivered by EXP-04 (Phase 66.4)
-- [ ] **TAX-03**: Owner can export a Schedule E-grouped annual report through the reporting hub export rails
-- [ ] **TAX-04**: Expense money semantics reconciled — prod `expenses.amount` integer vs `numeric(10,2)` convention resolved at schema time with exact conversion (no 100× class regressions)
+- [x] **TAX-01**: Expense categories map to the canonical Schedule E line set (lines 5–19, Stessa/Landlord Studio-aligned)
+- [x] **TAX-02**: Owner can attach a receipt photo to an expense (existing upload rail; counts toward storage quota) — delivered by EXP-04 (Phase 66.4)
+- [x] **TAX-03**: Owner can export a Schedule E-grouped annual report through the reporting hub export rails
+- [x] **TAX-04**: Expense money semantics reconciled — prod `expenses.amount` integer vs `numeric(10,2)` convention resolved at schema time with exact conversion (no 100× class regressions)
 
 #### Owner Digest (DIGEST)
 
@@ -316,10 +316,10 @@ Populated by roadmap creation (2026-07-19). Every v10 requirement maps to exactl
 | NOTICE-03 | Phase 68 | Pending |
 | COMPLY-01 | Phase 69 | Pending |
 | COMPLY-02 | Phase 69 | Pending |
-| TAX-01 | Phase 70 | Pending |
-| TAX-02 | Phase 66.4 (EXP-04) | Pending |
-| TAX-03 | Phase 70 | Pending |
-| TAX-04 | Phase 70 | Pending |
+| TAX-01 | Phase 70 | Complete |
+| TAX-02 | Phase 66.4 (EXP-04) | Complete |
+| TAX-03 | Phase 70 | Complete |
+| TAX-04 | Phase 70 | Complete |
 | DIGEST-01 | Phase 71 | Pending |
 | DIGEST-02 | Phase 71 | Pending |
 | TURN-01 | Phase 72 | Pending |

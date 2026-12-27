@@ -121,6 +121,7 @@ const analyticsItems: NavigationItem[] = [
 			{ label: "Balance Sheet", href: "/reports/balance-sheet" },
 			{ label: "Expense Report", href: "/reports/expenses" },
 			{ label: "Tax Documents", href: "/reports/tax-documents" },
+			{ label: "Schedule E", href: "/reports/schedule-e" },
 			{ label: "Generate Reports", href: "/reports/generate" },
 			{ label: "Year-End", href: "/reports/year-end" },
 		],
