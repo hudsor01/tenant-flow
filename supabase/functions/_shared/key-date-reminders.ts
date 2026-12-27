@@ -25,6 +25,11 @@ import { sendEmail } from "./resend.ts";
 const STAMP_ATTEMPTS = 3;
 /** The longest one send waits for an answer; past it the row is retried. */
 const SEND_TIMEOUT_MS = 15_000;
+/** Resend allows 2 sends a second; the other drains share that limit. */
+const SEND_SPACING_MS = 500;
+const CLAIM_BATCH = 50;
+/** Past this many in one run, an owner's reminders stay in the app only. */
+const MAX_EMAILS_PER_OWNER = 20;
 
 interface KeyDateReminder {
 	id: string;
@@ -148,69 +153,94 @@ async function stamp(
 	});
 }
 
-/** Claim one batch and email it. Never throws: a failure is captured, so the
- *  lease reminders sent before it still report their result. */
+/** Claim batch after batch until none is left or `deadline` passes, so no
+ *  owner's reminders wait behind another's. Rows not reached stay 'claimed'
+ *  for the next daily run. Never throws: a failure is captured, so the lease
+ *  reminders sent before it still report their result. */
 export async function drainKeyDateReminders(
 	supabase: SupabaseClient,
 	appUrl: string,
+	{
+		deadline,
+		spacingMs = SEND_SPACING_MS,
+	}: { deadline: number; spacingMs?: number },
 ): Promise<{ processed: number; sent: number }> {
 	let processed = 0;
 	let sent = 0;
+	let lastSendAt = 0;
+	const emailsTo = new Map<string, number>();
 	try {
-		const { data, error } = await supabase.rpc("claim_key_date_reminders", {
-			p_limit: 50,
-		});
-		if (error) throw error;
-		const rows: unknown[] = Array.isArray(data) ? data : [];
-		processed = rows.length;
-		for (const raw of rows) {
-			const reminder = toReminder(raw);
-			if (!reminder) {
-				captureWebhookError(new Error("malformed key date claim row"), {
-					action: "key_date_claim_row",
-				});
-				continue;
-			}
-			try {
-				const decision = await ownerEmailDecision(
-					supabase,
-					{
-						id: reminder.owner_user_id,
-						email: reminder.owner_email,
-						subscription_status: reminder.subscription_status,
-						subscription_plan: reminder.subscription_plan,
-					},
-					"key_dates",
-				);
-				if (decision === "error") continue;
-				if (decision === "skip") {
-					await stamp(supabase, reminder.id, { delivery_status: "suppressed" });
+		while (Date.now() < deadline) {
+			const { data, error } = await supabase.rpc("claim_key_date_reminders", {
+				p_limit: CLAIM_BATCH,
+			});
+			if (error) throw error;
+			const rows: unknown[] = Array.isArray(data) ? data : [];
+			for (const raw of rows) {
+				if (Date.now() >= deadline) break;
+				processed += 1;
+				const reminder = toReminder(raw);
+				if (!reminder) {
+					captureWebhookError(new Error("malformed key date claim row"), {
+						action: "key_date_claim_row",
+					});
 					continue;
 				}
-				const result = await sendEmail({
-					to: [reminder.owner_email],
-					subject: `${reminder.key_date_name} due ${whenLabel(reminder.days_left)}: ${reminder.property_name}`,
-					html: buildEmail(reminder, appUrl),
-					idempotencyKey: `key-date-${reminder.id}`,
-					tags: [{ name: "type", value: "key_date_due" }],
-					timeoutMs: SEND_TIMEOUT_MS,
-				});
-				if (result.success) {
-					await stamp(supabase, reminder.id, {
-						delivery_status: "sent",
-						delivered_at: new Date().toISOString(),
-						resend_message_id: result.id,
+				try {
+					const owner = reminder.owner_user_id;
+					const already = emailsTo.get(owner) ?? 0;
+					const decision =
+						already >= MAX_EMAILS_PER_OWNER
+							? "skip"
+							: await ownerEmailDecision(
+									supabase,
+									{
+										id: owner,
+										email: reminder.owner_email,
+										subscription_status: reminder.subscription_status,
+										subscription_plan: reminder.subscription_plan,
+									},
+									"key_dates",
+								);
+					if (decision === "error") continue;
+					if (decision === "skip") {
+						await stamp(supabase, reminder.id, {
+							delivery_status: "suppressed",
+						});
+						continue;
+					}
+					const wait = lastSendAt + spacingMs - Date.now();
+					if (wait > 0) {
+						await new Promise((resolve) => setTimeout(resolve, wait));
+					}
+					lastSendAt = Date.now();
+					emailsTo.set(owner, already + 1);
+					const result = await sendEmail({
+						to: [reminder.owner_email],
+						subject: `${reminder.key_date_name} due ${whenLabel(reminder.days_left)}: ${reminder.property_name}`,
+						html: buildEmail(reminder, appUrl),
+						idempotencyKey: `key-date-${reminder.id}`,
+						tags: [{ name: "type", value: "key_date_due" }],
+						timeoutMs: SEND_TIMEOUT_MS,
 					});
-					sent += 1;
-				} else if (!result.retryable) {
-					await stamp(supabase, reminder.id, { delivery_status: "failed" });
+					if (result.success) {
+						await stamp(supabase, reminder.id, {
+							delivery_status: "sent",
+							delivered_at: new Date().toISOString(),
+							resend_message_id: result.id,
+						});
+						sent += 1;
+					} else if (!result.retryable) {
+						await stamp(supabase, reminder.id, { delivery_status: "failed" });
+					}
+				} catch (rowError) {
+					captureWebhookError(rowError, {
+						action: "key_date_row",
+						reminder_id: reminder.id,
+					});
 				}
-			} catch (rowError) {
-				captureWebhookError(rowError, {
-					action: "key_date_row",
-					reminder_id: reminder.id,
-				});
 			}
+			if (rows.length < CLAIM_BATCH) break;
 		}
 	} catch (error) {
 		captureWebhookError(error, { action: "key_date_drain" });

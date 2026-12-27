@@ -29,6 +29,8 @@ const ROW = {
 
 interface Setup {
 	rows?: unknown[];
+	/** Milliseconds from now to the deadline. */
+	budget?: number;
 	settings?: Record<string, boolean> | null;
 	settingsError?: { message: string };
 	claimError?: { message: string };
@@ -38,6 +40,7 @@ interface Setup {
 async function drain(setup: Setup) {
 	const stamps: Array<Record<string, unknown>> = [];
 	const sends: Array<{ key: string | null; body: Record<string, unknown> }> = [];
+	const queue = [...(setup.rows ?? [ROW])];
 	const builder = (table: string) => {
 		let payload: Record<string, unknown> | null = null;
 		const b: Record<string, unknown> = {
@@ -63,10 +66,10 @@ async function drain(setup: Setup) {
 	};
 	const client = fakeSupabaseClient({
 		from: builder,
-		rpc: async (name: string) =>
+		rpc: async (name: string, args: { p_limit: number }) =>
 			name === "claim_key_date_reminders"
 				? {
-						data: setup.claimError ? null : (setup.rows ?? [ROW]),
+						data: setup.claimError ? null : queue.splice(0, args.p_limit),
 						error: setup.claimError ?? null,
 					}
 				: { data: false, error: null },
@@ -82,7 +85,10 @@ async function drain(setup: Setup) {
 		});
 	}) as typeof fetch;
 	try {
-		const result = await drainKeyDateReminders(client, "https://app.test");
+		const result = await drainKeyDateReminders(client, "https://app.test", {
+			deadline: Date.now() + (setup.budget ?? 60_000),
+			spacingMs: 0,
+		});
 		return { result, sends, stamps };
 	} finally {
 		globalThis.fetch = realFetch;
@@ -139,4 +145,27 @@ Deno.test("a bad row and a failed claim never throw", async () => {
 		processed: 0,
 		sent: 0,
 	});
+});
+
+const many = (count: number, owner: string) =>
+	Array.from({ length: count }, (_, i) => ({
+		...ROW,
+		id: `${owner}-${i}`,
+		owner_user_id: owner,
+	}));
+
+Deno.test("an owner with many dates never holds back another's", async () => {
+	const { result, stamps } = await drain({
+		rows: [...many(120, "busy"), ...many(1, "other")],
+	});
+	assertEquals(result, { processed: 121, sent: 21 });
+	assertEquals(
+		stamps.filter((s) => s.delivery_status === "suppressed").length,
+		100,
+	);
+});
+
+Deno.test("past the deadline nothing is claimed", async () => {
+	const { result, sends } = await drain({ budget: -1 });
+	assertEquals([result.processed, sends.length], [0, 0]);
 });
