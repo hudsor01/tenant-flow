@@ -2,7 +2,7 @@ import type { User } from "@supabase/supabase-js";
 import { defaultFilter } from "cmdk";
 import type { LucideIcon } from "lucide-react";
 import { Building2, LogOut, Users } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
 	CommandDialog,
 	CommandEmpty,
@@ -77,6 +77,17 @@ export function AppShellSearch({
 	const [search, setSearch] = useState("");
 	// The query the server search runs: the input, trimmed, once typing pauses.
 	const [term, setTerm] = useState("");
+	const [highlighted, setHighlighted] = useState("");
+	const listRef = useRef<HTMLDivElement>(null);
+	// When the results replace the recent records, cmdk moves its highlight on
+	// only if the highlighted record was the last one removed; otherwise nothing
+	// was highlighted and Enter did nothing. A highlight that is still on screen
+	// stays where it is.
+	const highlightIfNone = useCallback((value: string) => {
+		if (!listRef.current?.querySelector('[cmdk-item][data-selected="true"]')) {
+			setHighlighted(value);
+		}
+	}, []);
 	useEffect(() => {
 		const next = search.trim();
 		const timer = window.setTimeout(
@@ -97,6 +108,7 @@ export function AppShellSearch({
 		if (!open) {
 			setSearch("");
 			setTerm("");
+			setHighlighted("");
 		}
 	}, [open]);
 
@@ -107,15 +119,21 @@ export function AppShellSearch({
 			className="max-w-xl"
 			label="Search pages and actions"
 			filter={paletteFilter}
+			value={highlighted}
+			onValueChange={setHighlighted}
 		>
 			<CommandInput
 				placeholder="Search pages and actions..."
 				value={search}
 				onValueChange={setSearch}
 			/>
-			<CommandList>
+			<CommandList ref={listRef}>
 				{serverSearch ? (
-					<AppShellSearchResults term={term} onSelect={onSelect} />
+					<AppShellSearchResults
+						term={term}
+						onSelect={onSelect}
+						onArrive={highlightIfNone}
+					/>
 				) : (
 					<CommandEmpty>No results found.</CommandEmpty>
 				)}

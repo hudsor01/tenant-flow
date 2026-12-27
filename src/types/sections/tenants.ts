@@ -34,7 +34,6 @@ export interface TenantItem {
 	currentUnit?: string;
 	leaseStatus?: LeaseStatus;
 	leaseId?: string;
-	totalPaid: number;
 	lastPaymentDate?: string;
 }
 
@@ -45,7 +44,6 @@ export interface TenantSectionDetail extends TenantItem {
 	emergencyContactName?: string;
 	emergencyContactPhone?: string;
 	emergencyContactRelationship?: string;
-	identityVerified?: boolean;
 	stripeCustomerId?: string;
 	currentLease?: CurrentLeaseInfo;
 	leaseHistory?: LeaseHistoryItem[];

@@ -1,4 +1,4 @@
-import { Check, ChevronRight, Mail, MapPin, Phone } from "lucide-react";
+import { ChevronRight, Mail, MapPin, Phone } from "lucide-react";
 import {
 	LEASE_STATUS_LABELS,
 	MONTH_TO_MONTH_LABEL,
@@ -164,24 +164,6 @@ export function AccountInfoSection({
 					<p className="text-muted-foreground">Last updated</p>
 					<p className="mb-0 font-medium text-foreground">
 						{tenant.updatedAt ? formatDate(tenant.updatedAt) : "N/A"}
-					</p>
-				</div>
-				<div>
-					<p className="text-muted-foreground">Identity</p>
-					<p className="mb-0 font-medium text-foreground">
-						{tenant.identityVerified ? (
-							<span className="text-success-text flex items-center gap-1">
-								<Check className="w-3 h-3" /> Verified
-							</span>
-						) : (
-							<span className="text-warning-text">Not verified</span>
-						)}
-					</p>
-				</div>
-				<div>
-					<p className="text-muted-foreground">Total paid</p>
-					<p className="mb-0 font-medium text-foreground">
-						{formatCurrency(tenant.totalPaid)}
 					</p>
 				</div>
 			</div>

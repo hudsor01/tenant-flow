@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { Button } from "#components/ui/button";
 import {
 	Sheet,
@@ -83,8 +84,12 @@ export function TenantDetailSheet({
 					<Button variant="outline" onClick={() => onOpenChange(false)}>
 						Close
 					</Button>
-					<Button variant="default" onClick={() => onEdit(tenant.id)}>
+					<Button variant="outline" onClick={() => onEdit(tenant.id)}>
 						Edit tenant
+					</Button>
+					{/* The communication history and documents are only there. */}
+					<Button asChild>
+						<Link href={`/tenants/${tenant.id}`}>Full profile</Link>
 					</Button>
 				</SheetFooter>
 			</SheetContent>

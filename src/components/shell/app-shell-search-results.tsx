@@ -7,6 +7,7 @@ import {
 	Users,
 	Wrench,
 } from "lucide-react";
+import { useEffect } from "react";
 import {
 	CommandEmpty,
 	CommandGroup,
@@ -37,7 +38,12 @@ interface AppShellSearchResultsProps {
 	/** The debounced, trimmed query; at least COMMAND_SEARCH_MIN_LENGTH long. */
 	term: string;
 	onSelect: (href: string) => void;
+	/** Called with the first record's cmdk value when the results change. */
+	onArrive: (value: string) => void;
 }
+
+const recordValue = (entity: CommandSearchEntity, id: string) =>
+	`${RECORD_VALUE_PREFIX}${entity}:${id}`;
 
 /**
  * The palette's record groups for a typed query (L-25, E-02). Mounted only
@@ -50,8 +56,18 @@ interface AppShellSearchResultsProps {
 export function AppShellSearchResults({
 	term,
 	onSelect,
+	onArrive,
 }: AppShellSearchResultsProps) {
 	const { groups, isFetching } = useCommandSearch(term);
+	const [firstGroup] = groups;
+	const firstItem = firstGroup?.items[0];
+	const first =
+		firstGroup && firstItem
+			? recordValue(firstGroup.entity, firstItem.id)
+			: null;
+	useEffect(() => {
+		if (first !== null) onArrive(first);
+	}, [first, onArrive]);
 
 	return (
 		<>
@@ -74,7 +90,7 @@ export function AppShellSearchResults({
 						{group.items.map((item) => (
 							<CommandItem
 								key={item.id}
-								value={`${RECORD_VALUE_PREFIX}${group.entity}:${item.id}`}
+								value={recordValue(group.entity, item.id)}
 								onSelect={() => onSelect(item.href)}
 							>
 								<Icon className="w-4 h-4 text-muted-foreground" />

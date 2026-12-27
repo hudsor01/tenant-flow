@@ -10,6 +10,7 @@
 
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useEffect, useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { CommandSearchGroup } from "#hooks/api/use-command-search";
 import { render } from "#test/utils/test-render";
@@ -64,7 +65,14 @@ function renderPalette(onSelect = vi.fn()) {
 					href: "/properties/prop-1",
 				},
 			]}
-			tenantItems={[]}
+			tenantItems={[
+				{
+					id: "tenant-1",
+					label: "Ada Lovelace",
+					subtitle: "ada@example.com",
+					href: "/tenants/tenant-1",
+				},
+			]}
 			commandGroups={[]}
 			commandActions={[]}
 			user={null}
@@ -138,6 +146,32 @@ describe("AppShellSearch server search", () => {
 		expect(
 			await screen.findByRole("option", { name: /Leaky faucet/ }),
 		).toBeInTheDocument();
+	});
+
+	it("opens the first result on Enter after it replaces a recent record", async () => {
+		// The records arrive after the search starts, as the server's do.
+		mockUseCommandSearch.mockImplementation(() => {
+			const [arrived, setArrived] = useState(false);
+			useEffect(() => {
+				const timer = setTimeout(() => setArrived(true), 50);
+				return () => clearTimeout(timer);
+			}, []);
+			return { groups: arrived ? FAUCET_GROUPS : [], isFetching: !arrived };
+		});
+		const user = userEvent.setup();
+		const { input, onSelect } = renderPalette();
+
+		// "sunset" highlights the recent property, which the results replace.
+		// cmdk recovers its highlight only from the last row removed, and the
+		// recent tenant is removed after it.
+		await user.type(input, "sunset");
+		await waitFor(() =>
+			expect(
+				screen.getByRole("option", { name: /Leaky faucet/ }),
+			).toHaveAttribute("data-selected", "true"),
+		);
+		await user.keyboard("{Enter}");
+		expect(onSelect).toHaveBeenCalledWith("/maintenance/req-1");
 	});
 
 	it("goes to the record's page when a result is chosen", async () => {
