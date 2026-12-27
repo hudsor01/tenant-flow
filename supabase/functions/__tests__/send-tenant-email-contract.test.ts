@@ -49,10 +49,9 @@ describe("send-tenant-email", () => {
 	});
 
 	it("never reads as TenantFlow's own message", () => {
-		expect(CODE).toContain("fromPerson: ownerName");
+		expect(CODE).toContain("fromLandlord: true");
 		expect(CODE).toContain("fromPerson: true");
-		expect(CODE).toMatch(/const ownerName = senderName\(/);
-		expect(CODE.indexOf("Message from ${params.ownerName}")).toBeLessThan(
+		expect(CODE.indexOf("written by a landlord who uses TenantFlow, not by TenantFlow")).toBeLessThan(
 			CODE.indexOf("...paragraphs"),
 		);
 	});

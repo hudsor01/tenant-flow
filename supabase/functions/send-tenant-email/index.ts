@@ -26,8 +26,8 @@
 // so the tenant's answer reaches the owner's own inbox: TenantFlow holds no
 // conversation. The message is plain text and is escaped. It must never read
 // as TenantFlow's own: a fixed first line names the landlord and their account
-// email, the From name is "<name> via TenantFlow", the logo and support address
-// are left out, and a name posing as TenantFlow or its staff is not shown. Logs and Sentry
+// email, the From name is always "Your landlord via TenantFlow" (a typed name
+// could pose as us), and the logo and support address are left out. Logs and Sentry
 // carry ids only, never the address or the message.
 
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -64,9 +64,6 @@ const UNIQUE_VIOLATION = "23505";
 const STAMP_ATTEMPTS = 3;
 const DAILY_LIMIT = 50;
 const TRIAL_DAILY_LIMIT = 10;
-/** Words, compared as bare letters, that would pass a landlord off as us. */
-const IMPERSONATING_RE =
-	/tenantflow|support|security|billing|helpdesk|customerservice|noreply|administrator/;
 
 const UUID_RE =
 	/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -134,20 +131,6 @@ function parseRequest(body: unknown): TenantEmailRequest | null {
 	};
 }
 
-/** The owner's name, unless it poses as TenantFlow or its staff. */
-export function senderName(fullName: string | null): string {
-	const name = oneLine(fullName ?? "");
-	const letters = name
-		.normalize("NFKD")
-		.toLowerCase()
-		.replace(/0/g, "o")
-		.replace(/[1|]/g, "l")
-		.replace(/[^\p{L}]/gu, "");
-	return letters === "" || IMPERSONATING_RE.test(letters)
-		? "Your landlord"
-		: name;
-}
-
 /** The email: who sent it, then the owner's words, a blank line starting a new paragraph. */
 export function buildTenantEmail(params: {
 	subject: string;
@@ -166,13 +149,13 @@ export function buildTenantEmail(params: {
 		[
 			emailNote(
 				escapeHtml(
-					`Message from ${params.ownerName} (${params.ownerEmail}), a landlord who uses TenantFlow.`,
+					`This message was written by a landlord who uses TenantFlow, not by TenantFlow. Their account: ${params.ownerEmail} (${params.ownerName}).`,
 				),
 			),
 			...paragraphs,
 			emailNote(
 				escapeHtml(
-					"Reply to this email to reach the sender directly. TenantFlow delivered this message and did not write it. If you don't know the sender, don't open links in it, and report it to support@tenantflow.app.",
+					"Reply to this email to reach the sender directly. If you don't know the sender, don't open links in it, and report it to support@tenantflow.app.",
 				),
 			),
 		].join("\n"),
@@ -289,7 +272,7 @@ export async function handleRequest(
 				action: "send-tenant-email-owner-email",
 			});
 		}
-		const ownerName = senderName(isRecord(owner) ? text(owner.full_name) : null);
+		const ownerName = oneLine((isRecord(owner) ? text(owner.full_name) : null) ?? "") || "Name not given";
 		const trialing = isRecord(owner) && owner.subscription_status === "trialing";
 
 		// 6. Both suppression layers (addresses stored lower-case by
@@ -379,7 +362,7 @@ export async function handleRequest(
 				ownerName,
 				ownerEmail,
 			}),
-			fromPerson: ownerName,
+			fromLandlord: true,
 			idempotencyKey: `tenant-email-${input.messageId}`,
 			tags: [{ name: "type", value: "tenant_email" }],
 		});

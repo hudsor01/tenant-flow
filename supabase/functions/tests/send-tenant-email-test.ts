@@ -167,9 +167,9 @@ Deno.test("sends once, replies to the owner, and records it", async () => {
 	assertEquals(body.subject, "Water shut off");
 	assertEquals(key, `tenant-email-${MESSAGE}`);
 	assertStringIncludes(String(body.html), "The water is off Friday.<br>Sorry!");
-	assertEquals(body.from, '"Olivia Owner via TenantFlow" <noreply@tenantflow.app>');
+	assertEquals(body.from, "Your landlord via TenantFlow <noreply@tenantflow.app>");
 	const html = String(body.html);
-	const from = html.indexOf("Message from Olivia Owner (olivia@example.com)");
+	const from = html.indexOf("not by TenantFlow. Their account: olivia@example.com (Olivia Owner).");
 	assert(from > 0 && from < html.indexOf("The water is off"));
 	assert(!html.includes("<img") && !html.includes("mailto:support@"));
 	assertEquals(r.log, [
@@ -243,26 +243,16 @@ Deno.test("a failed send is logged as failed", async () => {
 	assert(!r.logged.join().includes("The water is off"));
 });
 
-for (const full_name of [
-	"TenantFlow Support",
-	"Tenant\u200bFlow",
-	"T e n a n t F l 0 w",
-	"Ｔｅｎａｎｔｆｌｏｗ",
-	"Billing Department",
-	"",
-]) {
-	Deno.test(`a name posing as TenantFlow is not shown: ${JSON.stringify(full_name)}`, async () => {
+for (const full_name of ["TenantFlow Support", "Tenantf1ow", 'Eve" <eve@evil.com>, "X', "<b>Us</b>", null]) {
+	Deno.test(`the sender never carries a typed name: ${full_name}`, async () => {
 		const r = await run({ owner: { full_name } });
 		assertEquals(r.status, 200);
-		assertEquals(r.emails[0].body.from, '"Your landlord via TenantFlow" <noreply@tenantflow.app>');
-		assertStringIncludes(String(r.emails[0].body.html), "Message from Your landlord (olivia@example.com)");
+		assertEquals(r.emails[0].body.from, "Your landlord via TenantFlow <noreply@tenantflow.app>");
+		const html = String(r.emails[0].body.html);
+		assertStringIncludes(html, "not by TenantFlow. Their account: olivia@example.com (");
+		assert(!html.includes("<b>Us"));
 	});
 }
-
-Deno.test("a name cannot add an address to the sender", async () => {
-	const r = await run({ owner: { full_name: 'Eve" <eve@evil.com>, "X' } });
-	assertEquals(r.emails[0].body.from, '"Eve eveevil.com X via TenantFlow" <noreply@tenantflow.app>');
-});
 
 Deno.test("a trial may send 10 a day", async () => {
 	const r = await run({ owner: { subscription_status: "trialing" } });
