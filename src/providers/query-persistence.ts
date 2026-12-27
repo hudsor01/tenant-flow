@@ -29,6 +29,7 @@ const NON_PERSISTED_QUERY_NAMESPACES: ReadonlySet<string> = new Set([
 	"admin-leads",
 	"admin-campaigns",
 	"bank-imports",
+	"tenant-communications",
 ]);
 
 // Narrow keys under a broader namespace that must not outlive the page,

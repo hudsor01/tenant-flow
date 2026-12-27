@@ -56,7 +56,8 @@ describe("buildCorpusChunks (the blog factory's grounding facts)", () => {
 		expect(corpus).toContain("tenants cannot submit requests");
 		expect(corpus).toContain("Lease e-signing (Growth and Max)");
 		expect(corpus).toContain("It does not include the payment day");
-		expect(corpus).toContain("no notes, communication log, or payment history");
+		expect(corpus).toContain("there is no inbox or chat");
+		expect(corpus).not.toContain("no communication log");
 		expect(corpus).toContain(
 			"There are no folders, tags, version history, or sharing links.",
 		);

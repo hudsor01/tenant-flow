@@ -19,7 +19,7 @@ export default function PrivacyPage() {
 			<div className="mx-auto min-h-screen max-w-4xl px-6 lg:px-8 section-spacing">
 				<h1 className="mb-8 typography-h1">Privacy Policy</h1>
 				<p className="mb-6 text-muted-foreground">
-					Last Updated: December 25, 2026
+					Last Updated: December 26, 2026
 				</p>
 
 				<div className="prose prose-gray dark:prose-invert max-w-none">
@@ -370,12 +370,13 @@ export default function PrivacyPage() {
 								your profile, marks your properties inactive, stops your
 								recurring expenses, replaces the descriptions in your activity
 								history, and deletes your notifications, notification
-								preferences and settings, rental applications, and imported bank
-								transactions with their file and account names. Your leases,
-								tenants, units, maintenance requests, documents and their files,
-								expenses and rent records are kept, and so are your profile
-								photo file, your emergency contact and your sign-in account,
-								which holds your email address
+								preferences and settings, rental applications, imported bank
+								transactions with their file and account names, and your
+								communication history with tenants. Your leases, tenants, units,
+								maintenance requests, documents and their files, expenses and
+								rent records are kept, and so are your profile photo file, your
+								emergency contact and your sign-in account, which holds your
+								email address
 							</li>
 							<li>
 								<strong>Financial Records:</strong> Your expenses and rent
@@ -448,10 +449,10 @@ export default function PrivacyPage() {
 						<h3 className="mb-3 typography-h4">7.1 Access and Portability</h3>
 						<p>
 							You can download your profile, properties, units, tenants, leases,
-							maintenance requests, expenses, recurring expenses and document
-							list as a JSON file from your account settings at any time,
-							including after your subscription or trial ends. You can also
-							request your data by contacting us at{" "}
+							maintenance requests, expenses, recurring expenses, communication
+							history with tenants and document list as a JSON file from your
+							account settings at any time, including after your subscription or
+							trial ends. You can also request your data by contacting us at{" "}
 							<a
 								href="mailto:privacy@tenantflow.app"
 								className="text-primary-text underline"

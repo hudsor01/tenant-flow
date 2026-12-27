@@ -16,6 +16,11 @@ export interface SendEmailParams {
 	idempotencyKey?: string;
 	/** Where replies go. Without it a reply goes to the noreply From address. */
 	replyTo?: string;
+	/**
+	 * A message a landlord wrote: sent as "Your landlord via TenantFlow". Fixed
+	 * on purpose, since a name the landlord typed could pose as TenantFlow.
+	 */
+	fromLandlord?: boolean;
 	/** Base64-encoded file attachments (e.g. a signed lease PDF). */
 	attachments?: Array<{ filename: string; content: string }>;
 	/**
@@ -47,6 +52,8 @@ const RESEND_API_URL = "https://api.resend.com/emails";
 /** Statuses whose same send may succeed later (see SendEmailResult). */
 const RETRYABLE_STATUSES: ReadonlySet<number> = new Set([401, 403, 409, 429]);
 const FROM_ADDRESS = "TenantFlow <noreply@tenantflow.app>";
+const LANDLORD_FROM_ADDRESS =
+	"Your landlord via TenantFlow <noreply@tenantflow.app>";
 
 /**
  * Base64-encode bytes in fixed-size chunks. `btoa(String.fromCharCode(...bytes))`
@@ -129,7 +136,7 @@ export async function sendEmail(
 		}
 
 		const body: Record<string, unknown> = {
-			from: FROM_ADDRESS,
+			from: params.fromLandlord ? LANDLORD_FROM_ADDRESS : FROM_ADDRESS,
 			to: params.to,
 			subject: params.subject,
 			html: params.html,

@@ -138,9 +138,9 @@ Found by the 2026-10-25 measured audit of the Tailwind v4 + shadcn/ui implementa
 
 #### Tenant Communication Log (COMMS)
 
-- [ ] **COMMS-01**: Owner can log a communication (note / call summary) on a tenant record with timestamp and type
-- [ ] **COMMS-02**: Owner can send an email to a tenant from the app via the Resend rail, auto-logged to the communication history (suppression-honoring)
-- [ ] **COMMS-03**: Tenant detail shows the full communication history chronologically
+- [x] **COMMS-01**: Owner can log a communication (note / call summary) on a tenant record with timestamp and type
+- [x] **COMMS-02**: Owner can send an email to a tenant from the app via the Resend rail, auto-logged to the communication history (suppression-honoring)
+- [x] **COMMS-03**: Tenant detail shows the full communication history chronologically
 
 #### Notice Library (NOTICE)
 
@@ -308,9 +308,9 @@ Populated by roadmap creation (2026-07-19). Every v10 requirement maps to exactl
 | UIC-06 | Phase 66.2 | Complete |
 | UIC-07 | Phase 66.2 | Complete |
 | UIC-08 | Phase 66.2 | Complete |
-| COMMS-01 | Phase 67 | Pending |
-| COMMS-02 | Phase 67 | Pending |
-| COMMS-03 | Phase 67 | Pending |
+| COMMS-01 | Phase 67 | Complete |
+| COMMS-02 | Phase 67 | Complete |
+| COMMS-03 | Phase 67 | Complete |
 | NOTICE-01 | Phase 68 | Pending |
 | NOTICE-02 | Phase 68 | Pending |
 | NOTICE-03 | Phase 68 | Pending |

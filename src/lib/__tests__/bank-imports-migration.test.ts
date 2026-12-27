@@ -75,7 +75,7 @@ describe("bank_imports migration", () => {
 			);
 	});
 
-	it("adds one delete to account deletion, and holds its newest body", () => {
+	it("adds one delete to account deletion", () => {
 		const body = (text: string) =>
 			/function public\.anonymize_deleted_user\(.*?\$function\$;/i.exec(
 				text,
@@ -90,16 +90,6 @@ describe("bank_imports migration", () => {
 		expect(sql).toContain(
 			"grant execute on function public.anonymize_deleted_user(uuid) to service_role;",
 		);
-		const newest = readdirSync(DIR)
-			.filter((file) => file.endsWith(".sql"))
-			.sort()
-			.reverse()
-			.find((file) =>
-				/create\s+or\s+replace\s+function\s+public\.anonymize_deleted_user\s*\(/i.test(
-					readFileSync(join(DIR, file), "utf8"),
-				),
-			);
-		expect(newest).toMatch(/^\d{14}_bank_imports\.sql$/);
 	});
 
 	it("stays pure ASCII, as the MCP apply decodes escapes into glyphs", () => {

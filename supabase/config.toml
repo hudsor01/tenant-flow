@@ -551,6 +551,12 @@ import_map = "./functions/deno.json"
 verify_jwt = false
 import_map = "./functions/deno.json"
 
+# A message the owner writes to a tenant (phase 67). Owner-authenticated:
+# verify_jwt=false with validateBearerAuth in the function.
+[functions.send-tenant-email]
+verify_jwt = false
+import_map = "./functions/deno.json"
+
 # Owner feedback from the app's /feedback page (pre-campaign fix list P0-5).
 # Owner-authenticated: verify_jwt=false with validateBearerAuth in the function,
 # which takes the owner from the token and never from the body. Saves one row

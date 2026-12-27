@@ -138,7 +138,7 @@ describe("the account-deletion copy is what the job does", () => {
 		// P0-5 deletes the departing owner's feedback (P0-4, before it, their
 		// sign-up campaign record); matched by suffix because the file is
 		// renamed to its production version on apply.
-		expect(anonymize.file).toMatch(/^\d{14}_bank_imports\.sql$/);
+		expect(anonymize.file).toMatch(/^\d{14}_tenant_communications\.sql$/);
 	});
 
 	it("the request only stamps the date, so it never refuses for a lease or a payment", () => {
@@ -194,7 +194,7 @@ describe("the account-deletion copy is what the job does", () => {
 			/update public\.analytics_events set user_id = null where user_id = p_user_id/,
 		);
 		expect(ACCOUNT_DELETION_COPY.confirmBody).toContain(
-			"your properties are marked inactive, and your notifications, rental applications and imported bank transactions are deleted.",
+			"your properties are marked inactive, and your notifications, rental applications, imported bank transactions and communication history with tenants are deleted.",
 		);
 	});
 
@@ -238,6 +238,15 @@ describe("the account-deletion copy is what the job does", () => {
 
 	// 66.4-22 review cycle 26: M2 stops the departing owner's recurring
 	// expenses, and every text that lists what deletion does says so.
+	it("deletes the communication history with tenants", () => {
+		expect(anonymize.body).toMatch(
+			/delete from public\.tenant_communications where owner_user_id = p_user_id;/,
+		);
+		expect(ACCOUNT_DELETION_COPY.confirmBody).toContain(
+			"communication history with tenants are deleted",
+		);
+	});
+
 	it("stops the recurring expenses", () => {
 		expect(anonymize.body).toMatch(
 			/update public\.expense_recurrences set active = false where owner_user_id = p_user_id/,
@@ -327,6 +336,7 @@ describe("the export copy names what export-user-data returns", () => {
 			"leases",
 			"maintenance_requests",
 			"properties",
+			"tenant_communications",
 			"tenants",
 			"units",
 			"users",
@@ -337,7 +347,7 @@ describe("the export copy names what export-user-data returns", () => {
 		renderWith(createElement(AccountDataSection), null);
 		expect(
 			screen.getByText(
-				"Download your profile, properties, units, tenants, leases, maintenance requests, expenses, recurring expenses and document list as a JSON file.",
+				"Download your profile, properties, units, tenants, leases, maintenance requests, expenses, recurring expenses, communication history with tenants and document list as a JSON file.",
 			),
 		).toBeInTheDocument();
 	});
@@ -374,7 +384,7 @@ describe("the export copy names what export-user-data returns", () => {
 			"utf8",
 		);
 		expect(help).toContain(
-			"You get a JSON file with your profile, properties, units, tenants, leases, maintenance requests, expenses and recurring expenses, and the list of your documents.",
+			"You get a JSON file with your profile, properties, units, tenants, leases, maintenance requests, expenses and recurring expenses, your communication history with tenants, and the list of your documents.",
 		);
 	});
 });
@@ -398,7 +408,7 @@ describe("the legal pages say what the deletion job and the export do", () => {
 			/delete from public\.notification_settings /,
 		);
 		expect(privacy).toContain(
-			"Account deletion runs 30 days after you request it, and waits while any of your leases is active. It removes your name, email, phone and photo link from your profile, marks your properties inactive, stops your recurring expenses, replaces the descriptions in your activity history, and deletes your notifications, notification preferences and settings, rental applications, and imported bank transactions with their file and account names. Your leases, tenants, units, maintenance requests, documents and their files, expenses and rent records are kept, and so are your profile photo file, your emergency contact and your sign-in account, which holds your email address",
+			"Account deletion runs 30 days after you request it, and waits while any of your leases is active. It removes your name, email, phone and photo link from your profile, marks your properties inactive, stops your recurring expenses, replaces the descriptions in your activity history, and deletes your notifications, notification preferences and settings, rental applications, imported bank transactions with their file and account names, and your communication history with tenants. Your leases, tenants, units, maintenance requests, documents and their files, expenses and rent records are kept, and so are your profile photo file, your emergency contact and your sign-in account, which holds your email address",
 		);
 		expect(privacy).toContain(
 			"Your expenses and rent records are kept while your account exists, and account deletion does not remove them",
@@ -407,7 +417,7 @@ describe("the legal pages say what the deletion job and the export do", () => {
 
 	it("the privacy policy's export is the function's tables", () => {
 		expect(privacy).toContain(
-			"You can download your profile, properties, units, tenants, leases, maintenance requests, expenses, recurring expenses and document list as a JSON file from your account settings",
+			"You can download your profile, properties, units, tenants, leases, maintenance requests, expenses, recurring expenses, communication history with tenants and document list as a JSON file from your account settings",
 		);
 	});
 

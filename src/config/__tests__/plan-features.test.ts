@@ -66,6 +66,7 @@ describe("PLAN_FEATURES", () => {
 			"E-sign leases",
 			"Renewal reminders by email",
 			"Late rent notices emailed to your tenant",
+			"Email a tenant",
 			"Year-end and tax-document PDFs",
 			"Financial analytics export",
 			"Priority email support",

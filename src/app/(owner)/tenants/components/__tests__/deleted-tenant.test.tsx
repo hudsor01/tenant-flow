@@ -36,6 +36,10 @@ vi.mock("#components/documents/documents-section", () => ({
 	DocumentsSection: () => null,
 }));
 
+vi.mock("#components/tenants/communications-section", () => ({
+	CommunicationsSection: () => null,
+}));
+
 import { TenantDetails } from "../tenant-details.client";
 
 describe("a tenant's page", () => {

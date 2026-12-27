@@ -87,6 +87,7 @@ import { ownerDashboardKeys } from "#hooks/api/query-keys/owner-dashboard-keys";
 import { rentLedgerQueries } from "#hooks/api/query-keys/rent-ledger-keys";
 import { rentRollKeys } from "#hooks/api/query-keys/rent-roll-keys";
 import { PaywallError } from "#hooks/api/query-keys/report-keys";
+import { tenantCommunicationKeys } from "#hooks/api/query-keys/tenant-communication-keys";
 import {
 	TenantNoticeError,
 	tenantNoticeKeys,
@@ -506,6 +507,10 @@ function LateNoticeDialogContent({
 		} finally {
 			void queryClient.invalidateQueries({
 				queryKey: tenantNoticeKeys.forLease(leaseId),
+			});
+			// The tenant's communication history lists the notice too.
+			void queryClient.invalidateQueries({
+				queryKey: tenantCommunicationKeys.all,
 			});
 		}
 		toast.success(`Notice emailed to ${notice.tenantName}`, {

@@ -80,6 +80,14 @@ export const mutationKeys = {
 		send: ["mutations", "tenantNotices", "send"] as const,
 	},
 
+	// Tenant communication log (phase 67): `log` and `delete` write the owner's
+	// own entries; `sendEmail` goes through the send-tenant-email Edge Function.
+	tenantCommunications: {
+		log: ["mutations", "tenantCommunications", "log"] as const,
+		delete: ["mutations", "tenantCommunications", "delete"] as const,
+		sendEmail: ["mutations", "tenantCommunications", "sendEmail"] as const,
+	},
+
 	// Owner feedback (pre-campaign fix list P0-5): `send` posts the /feedback
 	// form through the send-feedback Edge Function.
 	feedback: {

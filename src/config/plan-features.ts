@@ -253,6 +253,23 @@ export const PLAN_FEATURES: PlanFeatureCategory[] = [
 		],
 	},
 	{
+		category: "Tenant Communication",
+		features: [
+			{
+				name: "Communication history",
+				detail:
+					"Log calls, texts, visits, letters and notes on a tenant, with the date and time.",
+				...EVERY_PLAN,
+			},
+			{
+				name: "Email a tenant",
+				detail:
+					"Send it from the tenant's page. A copy is saved in the history and replies go to you.",
+				...GROWTH_AND_MAX,
+			},
+		],
+	},
+	{
 		category: "Maintenance",
 		features: [
 			{

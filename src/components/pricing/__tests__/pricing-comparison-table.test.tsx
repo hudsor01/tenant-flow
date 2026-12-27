@@ -87,6 +87,7 @@ describe("PricingComparisonTable: Rent Tracking", () => {
 			"Late-rent alerts by email",
 			"Renewal reminders by email",
 			"Late rent notices emailed to your tenant",
+			"Email a tenant",
 			"Repair updates by email",
 			"Email support",
 			"Priority email support",

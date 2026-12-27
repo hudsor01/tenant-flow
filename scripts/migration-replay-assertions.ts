@@ -2455,6 +2455,7 @@ const GUARDED_PUBLIC_TABLES: readonly string[] = [
 	"rent_receipts",
 	"reports",
 	"document_template_definitions",
+	"tenant_communications",
 ];
 
 const TABLE_POLICY_CHECK =
