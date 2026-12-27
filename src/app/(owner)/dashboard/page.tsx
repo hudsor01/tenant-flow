@@ -230,7 +230,7 @@ function DashboardContent() {
 			    to the activity card's height, one expiring lease stood above a
 			    screen of empty card (dashboard audit 2026-12-12). */}
 			<div className="grid grid-cols-1 items-start gap-6 px-6 pb-6 lg:grid-cols-2">
-				<div className="grid min-w-0 gap-6">
+				<div className="grid min-w-0 grid-cols-1 gap-6">
 					<ExpiringLeasesWidget />
 					<UpcomingKeyDatesCard />
 				</div>
