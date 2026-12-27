@@ -102,6 +102,11 @@ interface EmailLayoutOptions {
 	preheader?: string;
 	/** The document title. Plain text; escaped here. */
 	title?: string;
+	/**
+	 * A message a user wrote to someone else: no logo, tagline or support
+	 * address, so it never reads as TenantFlow's own.
+	 */
+	fromPerson?: boolean;
 }
 
 /**
@@ -116,6 +121,19 @@ export function wrapEmailLayout(
 	const preheader = options.preheader
 		? `<div style="display:none;max-height:0;max-width:0;overflow:hidden;opacity:0;mso-hide:all;">${escapeHtml(options.preheader)}</div>\n`
 		: "";
+	const header = options.fromPerson
+		? ""
+		: `<tr><td style="padding:0 4px 20px;">
+<img src="${WORDMARK_URL}" width="161" height="28" alt="${BRAND_NAME}" style="display:block;border:0;font-family:${FONT};font-size:20px;line-height:28px;font-weight:700;color:${COLOR.foreground};">
+</td></tr>
+`;
+	const footer = options.fromPerson
+		? ""
+		: `<tr><td style="padding:24px 4px 0;font-family:${FONT};font-size:12px;line-height:18px;color:${COLOR.mutedForeground};">
+<p style="margin:0 0 4px;">${BRAND_NAME} &middot; ${TAGLINE}</p>
+<p style="margin:0;">Questions? Email <a href="mailto:${SUPPORT_EMAIL}" style="color:${COLOR.mutedForeground};text-decoration:underline;">${SUPPORT_EMAIL}</a></p>
+</td></tr>
+`;
 	return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -129,17 +147,10 @@ export function wrapEmailLayout(
 ${preheader}<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:${COLOR.background};">
 <tr><td align="center" style="padding:32px 16px;">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;">
-<tr><td style="padding:0 4px 20px;">
-<img src="${WORDMARK_URL}" width="161" height="28" alt="${BRAND_NAME}" style="display:block;border:0;font-family:${FONT};font-size:20px;line-height:28px;font-weight:700;color:${COLOR.foreground};">
-</td></tr>
-<tr><td style="padding:32px;background-color:${COLOR.card};border:1px solid ${COLOR.border};border-radius:12px;">
+${header}<tr><td style="padding:32px;background-color:${COLOR.card};border:1px solid ${COLOR.border};border-radius:12px;">
 ${bodyContent}
 </td></tr>
-<tr><td style="padding:24px 4px 0;font-family:${FONT};font-size:12px;line-height:18px;color:${COLOR.mutedForeground};">
-<p style="margin:0 0 4px;">${BRAND_NAME} &middot; ${TAGLINE}</p>
-<p style="margin:0;">Questions? Email <a href="mailto:${SUPPORT_EMAIL}" style="color:${COLOR.mutedForeground};text-decoration:underline;">${SUPPORT_EMAIL}</a></p>
-</td></tr>
-</table>
+${footer}</table>
 </td></tr>
 </table>
 </body>

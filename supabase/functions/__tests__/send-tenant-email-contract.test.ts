@@ -48,6 +48,15 @@ describe("send-tenant-email", () => {
 		expect(CODE).toContain("idempotencyKey: `tenant-email-${input.messageId}`");
 	});
 
+	it("never reads as TenantFlow's own message", () => {
+		expect(CODE).toContain("fromPerson: ownerName");
+		expect(CODE).toContain("fromPerson: true");
+		expect(CODE).toMatch(/const ownerName = senderName\(/);
+		expect(CODE.indexOf("Message from ${params.ownerName}")).toBeLessThan(
+			CODE.indexOf("...paragraphs"),
+		);
+	});
+
 	it("is registered with verify_jwt off in both places", () => {
 		expect(readFileSync("supabase/config.toml", "utf8")).toContain(
 			'[functions.send-tenant-email]\nverify_jwt = false\nimport_map = "./functions/deno.json"',

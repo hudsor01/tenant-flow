@@ -167,7 +167,11 @@ Deno.test("sends once, replies to the owner, and records it", async () => {
 	assertEquals(body.subject, "Water shut off");
 	assertEquals(key, `tenant-email-${MESSAGE}`);
 	assertStringIncludes(String(body.html), "The water is off Friday.<br>Sorry!");
-	assertStringIncludes(String(body.html), "on behalf of Olivia Owner");
+	assertEquals(body.from, '"Olivia Owner via TenantFlow" <noreply@tenantflow.app>');
+	const html = String(body.html);
+	const from = html.indexOf("Message from Olivia Owner (olivia@example.com)");
+	assert(from > 0 && from < html.indexOf("The water is off"));
+	assert(!html.includes("<img") && !html.includes("mailto:support@"));
 	assertEquals(r.log, [
 		{
 			id: MESSAGE,
@@ -237,4 +241,30 @@ Deno.test("a failed send is logged as failed", async () => {
 	assertEquals([r.status, r.json.code], [502, "email_failed"]);
 	assertEquals(r.log[0].email_status, "failed");
 	assert(!r.logged.join().includes("The water is off"));
+});
+
+for (const full_name of [
+	"TenantFlow Support",
+	"Tenant\u200bFlow",
+	"T e n a n t F l 0 w",
+	"Ｔｅｎａｎｔｆｌｏｗ",
+	"Billing Department",
+	"",
+]) {
+	Deno.test(`a name posing as TenantFlow is not shown: ${JSON.stringify(full_name)}`, async () => {
+		const r = await run({ owner: { full_name } });
+		assertEquals(r.status, 200);
+		assertEquals(r.emails[0].body.from, '"Your landlord via TenantFlow" <noreply@tenantflow.app>');
+		assertStringIncludes(String(r.emails[0].body.html), "Message from Your landlord (olivia@example.com)");
+	});
+}
+
+Deno.test("a name cannot add an address to the sender", async () => {
+	const r = await run({ owner: { full_name: 'Eve" <eve@evil.com>, "X' } });
+	assertEquals(r.emails[0].body.from, '"Eve eveevil.com X via TenantFlow" <noreply@tenantflow.app>');
+});
+
+Deno.test("a trial may send 10 a day", async () => {
+	const r = await run({ owner: { subscription_status: "trialing" } });
+	assertEquals(r.limiter[0].p_max_requests, 10);
 });

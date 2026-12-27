@@ -14,7 +14,8 @@
 // without tenant emails (checkTierEntitlement, feature tenant_notice: the one
 // gate for every email to a tenant); 422 no_tenant_email; 422 email_suppressed
 // (both suppression layers; a failed lookup refuses with the generic 500); 429
-// past 50 attempts per owner per day (the shared limiter fails closed); 409
+// past 50 attempts per owner per day, 10 while trialing (the shared limiter
+// fails closed); 409
 // already_sent when this messageId was recorded before.
 //
 // messageId is made by the browser once per message and becomes the row's id,
@@ -23,7 +24,10 @@
 // The row is written pending before anything leaves, then sent or failed. The
 // email goes from TenantFlow's noreply address with Reply-To set to the owner,
 // so the tenant's answer reaches the owner's own inbox: TenantFlow holds no
-// conversation. The message is plain text and is escaped. Logs and Sentry
+// conversation. The message is plain text and is escaped. It must never read
+// as TenantFlow's own: a fixed first line names the landlord and their account
+// email, the From name is "<name> via TenantFlow", the logo and support address
+// are left out, and a name posing as TenantFlow or its staff is not shown. Logs and Sentry
 // carry ids only, never the address or the message.
 
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -58,6 +62,11 @@ const MAX_SUBJECT = 150;
 const MAX_MESSAGE = 5000;
 const UNIQUE_VIOLATION = "23505";
 const STAMP_ATTEMPTS = 3;
+const DAILY_LIMIT = 50;
+const TRIAL_DAILY_LIMIT = 10;
+/** Words, compared as bare letters, that would pass a landlord off as us. */
+const IMPERSONATING_RE =
+	/tenantflow|support|security|billing|helpdesk|customerservice|noreply|administrator/;
 
 const UUID_RE =
 	/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -125,11 +134,26 @@ function parseRequest(body: unknown): TenantEmailRequest | null {
 	};
 }
 
-/** The email: the owner's words, a blank line starting a new paragraph. */
+/** The owner's name, unless it poses as TenantFlow or its staff. */
+export function senderName(fullName: string | null): string {
+	const name = oneLine(fullName ?? "");
+	const letters = name
+		.normalize("NFKD")
+		.toLowerCase()
+		.replace(/0/g, "o")
+		.replace(/[1|]/g, "l")
+		.replace(/[^\p{L}]/gu, "");
+	return letters === "" || IMPERSONATING_RE.test(letters)
+		? "Your landlord"
+		: name;
+}
+
+/** The email: who sent it, then the owner's words, a blank line starting a new paragraph. */
 export function buildTenantEmail(params: {
 	subject: string;
 	message: string;
 	ownerName: string;
+	ownerEmail: string;
 }): string {
 	const paragraphs = params.message
 		.split(/\n{2,}/)
@@ -140,16 +164,22 @@ export function buildTenantEmail(params: {
 		);
 	return wrapEmailLayout(
 		[
+			emailNote(
+				escapeHtml(
+					`Message from ${params.ownerName} (${params.ownerEmail}), a landlord who uses TenantFlow.`,
+				),
+			),
 			...paragraphs,
 			emailNote(
 				escapeHtml(
-					`Sent by TenantFlow on behalf of ${params.ownerName}. Reply to this email to reach ${params.ownerName} directly.`,
+					"Reply to this email to reach the sender directly. TenantFlow delivered this message and did not write it. If you don't know the sender, don't open links in it, and report it to support@tenantflow.app.",
 				),
 			),
 		].join("\n"),
 		{
 			preheader: `A message from ${params.ownerName}`,
 			title: params.subject,
+			fromPerson: true,
 		},
 	);
 }
@@ -249,7 +279,7 @@ export async function handleRequest(
 		}
 		const { data: owner, error: ownerError } = await supabase
 			.from("users")
-			.select("full_name, email")
+			.select("full_name, email, subscription_status")
 			.eq("id", user.id)
 			.maybeSingle();
 		if (ownerError) throw ownerError;
@@ -259,9 +289,8 @@ export async function handleRequest(
 				action: "send-tenant-email-owner-email",
 			});
 		}
-		const ownerName =
-			oneLine((isRecord(owner) ? text(owner.full_name) : null) ?? "") ||
-			ownerEmail;
+		const ownerName = senderName(isRecord(owner) ? text(owner.full_name) : null);
+		const trialing = isRecord(owner) && owner.subscription_status === "trialing";
 
 		// 6. Both suppression layers (addresses stored lower-case by
 		//    resend-webhook). A lookup that fails refuses: nothing is sent.
@@ -299,10 +328,10 @@ export async function handleRequest(
 		}
 		if (bounced) return codeResponse(req, 422, "email_suppressed");
 
-		// 7. 50 attempts per owner per day, counted only for a request that
+		// 7. The attempts per owner per day, counted only for a request that
 		//    passed every refusal above; the limiter denies on any error.
 		const limited = await rateLimit(req, {
-			maxRequests: 50,
+			maxRequests: trialing ? TRIAL_DAILY_LIMIT : DAILY_LIMIT,
 			windowMs: 86_400_000,
 			prefix: "tenant-email",
 			identifier: user.id,
@@ -348,7 +377,9 @@ export async function handleRequest(
 				subject: input.subject,
 				message: input.message,
 				ownerName,
+				ownerEmail,
 			}),
+			fromPerson: ownerName,
 			idempotencyKey: `tenant-email-${input.messageId}`,
 			tags: [{ name: "type", value: "tenant_email" }],
 		});

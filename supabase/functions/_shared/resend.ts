@@ -16,6 +16,12 @@ export interface SendEmailParams {
 	idempotencyKey?: string;
 	/** Where replies go. Without it a reply goes to the noreply From address. */
 	replyTo?: string;
+	/**
+	 * The sender name on a message a user wrote, shown as "<name> via
+	 * TenantFlow". The address stays noreply. Everything but letters, digits,
+	 * spaces and . ' - & is dropped, so it cannot add an address or a header.
+	 */
+	fromPerson?: string;
 	/** Base64-encoded file attachments (e.g. a signed lease PDF). */
 	attachments?: Array<{ filename: string; content: string }>;
 	/**
@@ -47,6 +53,17 @@ const RESEND_API_URL = "https://api.resend.com/emails";
 /** Statuses whose same send may succeed later (see SendEmailResult). */
 const RETRYABLE_STATUSES: ReadonlySet<number> = new Set([401, 403, 409, 429]);
 const FROM_ADDRESS = "TenantFlow <noreply@tenantflow.app>";
+
+function personAddress(name: string): string {
+	const safe = name
+		.replace(/[^\p{L}\p{M}\p{N} .'&-]/gu, "")
+		.replace(/\s+/g, " ")
+		.trim()
+		.slice(0, 60);
+	return safe === ""
+		? FROM_ADDRESS
+		: `"${safe} via TenantFlow" <noreply@tenantflow.app>`;
+}
 
 /**
  * Base64-encode bytes in fixed-size chunks. `btoa(String.fromCharCode(...bytes))`
@@ -129,7 +146,9 @@ export async function sendEmail(
 		}
 
 		const body: Record<string, unknown> = {
-			from: FROM_ADDRESS,
+			from: params.fromPerson
+				? personAddress(params.fromPerson)
+				: FROM_ADDRESS,
 			to: params.to,
 			subject: params.subject,
 			html: params.html,

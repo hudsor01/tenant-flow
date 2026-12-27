@@ -70,7 +70,7 @@ function showSendError(error: unknown): void {
 			return;
 		case "rate_limited":
 			toast.error("Daily email limit reached", {
-				description: "You can send up to 50 emails a day. Try again tomorrow.",
+				description: "You can send more emails to tenants tomorrow.",
 			});
 			return;
 		case "not_found":
