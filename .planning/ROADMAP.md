@@ -609,7 +609,10 @@ Plans:
 **Success Criteria** (what must be TRUE):
   1. Owner can track key dates per property (insurance expiry, license/registration renewal, property tax, inspection cadence) surfaced on a calendar/dashboard view
   2. Upcoming key dates trigger reminders through the shared reminder rail (email + in-app, exactly-once, suppression-honoring)
-**Plans**: TBD
+**Plans**: 2 plans, one PR each (see 69-CONTEXT.md)
+- [x] 69-01: key dates on a property and the dashboard (COMPLY-01)
+- [ ] 69-02: reminders in the app and by email, and key dates in the data download (COMPLY-02)
+**Order**: started before phase 68, whose wording waits on a lawyer's review.
 **UI hint**: yes
 
 ### Phase 71: Scheduled Owner Digest

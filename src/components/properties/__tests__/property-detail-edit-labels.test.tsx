@@ -21,6 +21,9 @@ vi.mock("#components/documents/documents-section", () => ({
 vi.mock("#components/expenses/property-expenses-card", () => ({
 	PropertyExpensesCard: () => null,
 }));
+vi.mock("#components/key-dates/property-key-dates-card", () => ({
+	PropertyKeyDatesCard: () => null,
+}));
 vi.mock("#components/properties/property-image-gallery", () => ({
 	PropertyImageGallery: () => null,
 }));

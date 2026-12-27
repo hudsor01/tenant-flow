@@ -48,6 +48,10 @@ vi.mock("#components/dashboard/expiring-leases-widget", () => ({
 	ExpiringLeasesWidget: () => null,
 }));
 
+vi.mock("#components/key-dates/upcoming-key-dates-card", () => ({
+	UpcomingKeyDatesCard: () => null,
+}));
+
 vi.mock("#components/dashboard/dashboard-activity-card", () => ({
 	DashboardActivityCard: () => null,
 }));

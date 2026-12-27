@@ -17,6 +17,7 @@ import { inspectionQueries } from "./query-keys/inspection-keys";
 import { leaseQueries } from "./query-keys/lease-keys";
 import { maintenanceQueries } from "./query-keys/maintenance-keys";
 import { ownerDashboardKeys } from "./query-keys/owner-dashboard-keys";
+import { propertyKeyDateKeys } from "./query-keys/property-key-date-keys";
 import {
 	type PropertyUpdateMutationVariables,
 	propertyMutations,
@@ -52,7 +53,8 @@ const PROPERTY_LABEL_COLUMNS = [
  * performance, year-end) and the analytics pages
  * (get_property_performance_analytics, get_financial_overview); the
  * dashboard's portfolio (get_dashboard_data_v2); the rent roll's property
- * headings (get_rent_roll).
+ * headings (get_rent_roll); the dashboard's key dates (`properties(name,
+ * status)`).
  */
 function propertyLabelReaders(): ReadonlyArray<readonly unknown[]> {
 	return [
@@ -63,6 +65,7 @@ function propertyLabelReaders(): ReadonlyArray<readonly unknown[]> {
 		inspectionQueries.all(),
 		tenantQueries.all(),
 		expenseKeys.all,
+		propertyKeyDateKeys.all,
 		reportKeys.all,
 		analyticsQueries.all(),
 		ownerDashboardKeys.all,
@@ -91,6 +94,7 @@ function propertyLifecycleReaders(): ReadonlyArray<readonly unknown[]> {
 		unitQueries.all(),
 		maintenanceQueries.all(),
 		expenseKeys.all,
+		propertyKeyDateKeys.all,
 		reportKeys.all,
 		analyticsQueries.all(),
 		ownerDashboardKeys.all,

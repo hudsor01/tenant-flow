@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { DocumentsSection } from "#components/documents/documents-section";
 import { PropertyExpensesCard } from "#components/expenses/property-expenses-card";
+import { PropertyKeyDatesCard } from "#components/key-dates/property-key-dates-card";
 import { PropertyImageGallery } from "#components/properties/property-image-gallery";
 import { PropertyPerformanceSection } from "#components/properties/property-performance-section";
 import { PropertyUnitsTable } from "#components/properties/property-units-table";
@@ -161,6 +162,12 @@ export function PropertyDetails({ property }: PropertyDetailsProps) {
 			<PropertyExpensesCard
 				propertyId={property.id}
 				propertyName={property.name}
+				propertyStatus={property.status}
+			/>
+
+			{/* Key dates (phase 69) */}
+			<PropertyKeyDatesCard
+				propertyId={property.id}
 				propertyStatus={property.status}
 			/>
 

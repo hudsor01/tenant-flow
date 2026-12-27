@@ -150,6 +150,12 @@ const SAVES_RECORDS: {
 	units: { create: true, update: true, delete: true },
 	documents: { delete: true, upload: true },
 	tenantNotices: { send: false },
+	propertyKeyDates: {
+		create: true,
+		update: true,
+		complete: true,
+		delete: true,
+	},
 	tenantCommunications: { log: true, delete: true, sendEmail: false },
 	feedback: { send: false },
 	adminCampaigns: { importSpend: true },

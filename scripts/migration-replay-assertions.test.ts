@@ -3203,6 +3203,12 @@ const REPLAYED_WRITE_GUARD: Record<string, unknown> = {
 			command: "a",
 			permissive: false,
 		},
+		"public.property_key_dates": {
+			check: "( SELECT assert_owner_can_write() AS assert_owner_can_write)",
+			roles: ["authenticated"],
+			command: "a",
+			permissive: false,
+		},
 	},
 	"privileges-assert_owner_can_write": {
 		acl: "{postgres=X/postgres,service_role=X/postgres,authenticated=X/postgres}",
