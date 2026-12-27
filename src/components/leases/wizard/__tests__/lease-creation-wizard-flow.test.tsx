@@ -5,6 +5,7 @@
  * - B-06 / D5: picking a unit prefills the rent but leaves the deposit at $0;
  * - B-06: an unset occupancy limit is sent as null, so the column default (2)
  *   never fills in a limit the owner did not choose;
+ * - the governing state follows the property until the owner picks another;
  * - QA 2026-11-29 F36: a month-to-month lease is sent with a null end date.
  */
 import { screen, waitFor } from "@testing-library/react";
@@ -17,15 +18,23 @@ import type {
 } from "#lib/validation/lease-wizard.schemas";
 import { render } from "#test/utils/test-render";
 
-const { inserts, termsSeen, unsavedWarning, PROPERTY_ID, UNIT_ID, TENANT_ID } =
-	vi.hoisted(() => ({
-		inserts: [] as unknown[],
-		termsSeen: [] as Partial<TermsStepData>[],
-		unsavedWarning: vi.fn<(isDirty: boolean) => void>(),
-		PROPERTY_ID: "11111111-1111-4111-8111-111111111111",
-		UNIT_ID: "22222222-2222-4222-8222-222222222222",
-		TENANT_ID: "33333333-3333-4333-8333-333333333333",
-	}));
+const {
+	inserts,
+	termsSeen,
+	unsavedWarning,
+	PROPERTY_ID,
+	OTHER_PROPERTY_ID,
+	UNIT_ID,
+	TENANT_ID,
+} = vi.hoisted(() => ({
+	inserts: [] as unknown[],
+	termsSeen: [] as Partial<TermsStepData>[],
+	unsavedWarning: vi.fn<(isDirty: boolean) => void>(),
+	PROPERTY_ID: "11111111-1111-4111-8111-111111111111",
+	OTHER_PROPERTY_ID: "44444444-4444-4444-8444-444444444444",
+	UNIT_ID: "22222222-2222-4222-8222-222222222222",
+	TENANT_ID: "33333333-3333-4333-8333-333333333333",
+}));
 
 vi.mock("#hooks/use-unsaved-changes", () => ({
 	useUnsavedChangesWarning: unsavedWarning,
@@ -39,8 +48,20 @@ vi.mock("#lib/supabase/client", async () => {
 	const { createQueryChain } = await import("#test/mocks/supabase-query-mock");
 	return {
 		createClient: () => ({
-			from: () => {
-				const chain = createQueryChain({ data: { id: "lease-1" } });
+			from: (table: string) => {
+				const property = (id: string, state: string) => ({
+					id,
+					name: `${state} house`,
+					address_line1: "1 Example St",
+					city: "Springfield",
+					state,
+				});
+				const chain = createQueryChain({
+					data:
+						table === "properties"
+							? [property(PROPERTY_ID, "IL"), property(OTHER_PROPERTY_ID, "OH")]
+							: { id: "lease-1" },
+				});
 				chain["insert"]?.mockImplementation((row: unknown) => {
 					inserts.push(row);
 					return chain;
@@ -69,6 +90,12 @@ vi.mock("../selection-step", () => ({
 				onClick={() => onChange({ ...data, property_id: PROPERTY_ID })}
 			>
 				pick property
+			</button>
+			<button
+				type="button"
+				onClick={() => onChange({ ...data, property_id: OTHER_PROPERTY_ID })}
+			>
+				pick other property
 			</button>
 			<button
 				type="button"
@@ -131,8 +158,23 @@ vi.mock("../terms-step", () => ({
 }));
 
 vi.mock("../details-step", () => ({
-	DetailsStep: ({ data }: { data: Partial<LeaseDetailsStepData> }) => (
-		<p>max occupants: {String(data.max_occupants)}</p>
+	DetailsStep: ({
+		data,
+		onChange,
+	}: {
+		data: Partial<LeaseDetailsStepData>;
+		onChange: (data: Partial<LeaseDetailsStepData>) => void;
+	}) => (
+		<>
+			<p>max occupants: {String(data.max_occupants)}</p>
+			<p>governing state: {String(data.governing_state)}</p>
+			<button
+				type="button"
+				onClick={() => onChange({ ...data, governing_state: "WA" })}
+			>
+				choose Washington
+			</button>
+		</>
 	),
 }));
 
@@ -277,5 +319,36 @@ describe("LeaseCreationWizard", () => {
 			start_date: "2027-01-01",
 			end_date: null,
 		});
+	});
+
+	it("starts the governing state from the property and keeps the owner's choice", async () => {
+		const user = userEvent.setup();
+		const onSuccess = vi.fn();
+		render(<LeaseCreationWizard onSuccess={onSuccess} />);
+		const press = (name: string) =>
+			user.click(screen.getByRole("button", { name }));
+
+		await press("pick property");
+		await press("pick unit");
+		await press("pick tenant");
+		await press("Next");
+		await press("set dates");
+		await press("Next");
+		expect(await screen.findByText("governing state: IL")).toBeInTheDocument();
+		await press("choose Washington");
+		expect(screen.getByText("governing state: WA")).toBeInTheDocument();
+
+		// Another property: its own state again.
+		await press("Previous");
+		await press("Previous");
+		await press("pick other property");
+		await press("Next");
+		await press("Next");
+		expect(screen.getByText("governing state: OH")).toBeInTheDocument();
+
+		await press("Next");
+		await press("Create Draft Lease");
+		await waitFor(() => expect(onSuccess).toHaveBeenCalledWith("lease-1"));
+		expect(inserts[0]).toMatchObject({ governing_state: "OH" });
 	});
 });
