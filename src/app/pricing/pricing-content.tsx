@@ -56,7 +56,7 @@ const FAQS = [
 	{
 		question: "Is there a long-term contract?",
 		answer:
-			"No contracts required. All plans are month-to-month. Cancel anytime with no penalties or fees.",
+			"No. Pay monthly or annually, and cancel any time with no cancellation fee. Partial billing periods aren't refunded.",
 	},
 	{
 		question: "What happens if I exceed my plan limits?",
@@ -66,7 +66,7 @@ const FAQS = [
 	{
 		question: "Can I cancel any time?",
 		answer:
-			"Yes. Every plan is month-to-month with no contract. Cancel from the billing settings whenever you want; you'll keep access through the end of the current billing period.",
+			"Yes. Cancel from the billing settings whenever you want. You'll keep access through the end of the month or year you've paid for.",
 	},
 ];
 

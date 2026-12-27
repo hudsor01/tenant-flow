@@ -2,8 +2,7 @@
  * A `group` marker emits no CSS: it only names the element whose state the
  * `group-*` utilities inside it read. These files lost every such consumer
  * (66.2-39 part I removed the hover effects, fix round 3 F56 the logo glow)
- * or never had one (the FAQ item, the logo cloud item and the testimonial
- * card, pre-existing), so a marker left behind is dead (66.2-39 fix round 3,
+ * or never had one (the FAQ item and the logo cloud item, pre-existing), so a marker left behind is dead (66.2-39 fix round 3,
  * F66 and the B3 sweep). Each marker here, bare or named (`group/<name>`),
  * must have a consumer among the element's descendants. The B3 sweep's one
  * other hit, the portfolio table's row, keeps its marker: its consumer is the
@@ -21,7 +20,6 @@ const FILES = [
 	"src/components/sections/how-it-works.tsx",
 	"src/components/faq-accordion.tsx",
 	"src/components/sections/logo-cloud.tsx",
-	"src/components/sections/testimonials-section.tsx",
 ];
 
 type Node = {

@@ -11,8 +11,7 @@
  * one that is only read is a placeholder where data was intended.
  *
  * Scope: every non-test `src/**\/*.{ts,tsx}`. A declaration counts when it is
- * indented (inside a function: a module-level constant is a data table, such
- * as the deliberately empty `testimonials` the landing page gates on) and its
+ * indented (inside a function: a module-level constant is a data table) and its
  * initializer is `[]`, optionally `as T[]`. The 66.2-39 part I AST sweep
  * (never-mutated empty arrays and all-literal objects, and `useState` of one
  * whose setter is never called) found these two and nothing else.

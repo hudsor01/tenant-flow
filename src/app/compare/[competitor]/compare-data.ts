@@ -324,11 +324,11 @@ export const COMPETITORS: Record<string, CompetitorData> = {
 		slug: "rentredi",
 		tagline: "Landlord-only records vs an all-in-one tenant app",
 		description: `RentRedi is a low-cost all-in-one with a tenant app and built-in rent payments. TenantFlow is landlord-only, with no tenant accounts, from ${formatPrice(STARTER.price.monthly)}/month.`,
-		metaDescription: `RentRedi is $12/mo (annual) with a tenant app and built-in rent payments. TenantFlow is landlord-only from ${formatPrice(STARTER.price.monthly, { interval: "month" })}, with a per-entity document vault.`,
-		heroSubtitle: `RentRedi is an all-in-one from $12/month (billed annually) that includes a tenant app and rent payments. TenantFlow is landlord-only: your records, leases and documents in one vault, with no tenant accounts to manage. From ${formatPrice(STARTER.price.monthly)}/month.`,
+		metaDescription: `RentRedi is $16.58/mo (annual) with a tenant app and built-in rent payments. TenantFlow is landlord-only from ${formatPrice(STARTER.price.monthly, { interval: "month" })}, with a per-entity document vault.`,
+		heroSubtitle: `RentRedi is an all-in-one from $16.58/month (billed annually) that includes a tenant app and rent payments. TenantFlow is landlord-only: your records, leases and documents in one vault, with no tenant accounts to manage. From ${formatPrice(STARTER.price.monthly)}/month.`,
 		capterra: "4.5/5 (180 reviews)",
 		g2: "4.4/5 (251 reviews)",
-		checkedAt: "2026-11-24",
+		checkedAt: "2026-12-27",
 		pricingSource: "rentredi.com/pricing",
 		founded: "2016",
 		bestFor: "Budget-conscious DIY owners who want mobile-first management",
@@ -336,17 +336,12 @@ export const COMPETITORS: Record<string, CompetitorData> = {
 		competitorPricing: [
 			{
 				name: "Monthly",
-				price: "$29.95/mo",
-				note: "All features, unlimited units",
-			},
-			{
-				name: "6-month",
-				price: "$20/mo",
+				price: "$49.58/mo",
 				note: "All features, unlimited units",
 			},
 			{
 				name: "Annual",
-				price: "$12/mo",
+				price: "$16.58/mo",
 				note: "All features, unlimited units",
 			},
 		],
@@ -422,7 +417,7 @@ export const COMPETITORS: Record<string, CompetitorData> = {
 			},
 		],
 		summary: {
-			startingPrice: "$12/mo billed annually",
+			startingPrice: "$16.58/mo billed annually",
 			minimum: "None: unlimited units",
 			tenantAccess: "Tenant app (iOS and Android)",
 			rentPayments: "ACH, card and cash",
@@ -436,7 +431,7 @@ export const COMPETITORS: Record<string, CompetitorData> = {
 			`Document storage up to ${GROWTH.limits.storage}GB on the Growth plan`,
 		],
 		competitorStrengths: [
-			"Flat $12/month (annual) for unlimited units",
+			"Flat $16.58/month (annual) for unlimited units",
 			"Unlimited units on all plans regardless of price",
 			"Native mobile app for iOS and Android",
 			"Unlimited team members included",

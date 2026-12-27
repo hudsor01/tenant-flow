@@ -123,6 +123,14 @@ const BANNED_FABRICATED_IDENTITY_CLAIMS = [
 	"our team of engineers",
 	"our diverse team",
 	"tenantflow support team",
+	// TenantFlow has no customers to quote yet (owner, 2026-12-27).
+	"what our customers say",
+	"real results from",
+	"landlords who chose tenantflow",
+	"landlords who use tenantflow",
+	"landlords choose",
+	"our customers",
+	"<blockquote",
 ] as const;
 
 // Dead plan names that don't exist in PRICING_PLANS. The real plans are
@@ -296,7 +304,6 @@ const MARKETING_FILES = [
 	"src/app/compare/[competitor]/page.tsx",
 	"src/app/compare/[competitor]/compare-data.ts",
 	"src/data/faqs.ts",
-	"src/data/testimonials.ts",
 	"src/config/pricing.ts",
 	"src/lib/generate-metadata.ts",
 	"public/manifest.json",

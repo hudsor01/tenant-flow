@@ -171,11 +171,6 @@ const NOT_STAT_ROWS: { file: string; classString: string; reason: string }[] = [
 		reason: "step cards: a step number, a title and a description",
 	},
 	{
-		file: "src/components/sections/testimonials-section.tsx",
-		classString: "grid grid-cols-1 md:grid-cols-2 gap-8",
-		reason: "testimonial cards: a quote and its author",
-	},
-	{
 		file: "src/app/marketing-home.tsx",
 		classString:
 			"grid grid-cols-1 lg:grid-cols-2 gap-16 items-center lg:min-h-150",

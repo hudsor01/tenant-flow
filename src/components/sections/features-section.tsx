@@ -55,7 +55,7 @@ export default function FeaturesSectionDemo({
 		{
 			title: "Transparent Pricing",
 			description:
-				"Three plans that scale with your portfolio. No hidden fees, no contracts, no charge for tenant accounts that don't exist.",
+				"Three plans that scale with your portfolio. Pay monthly or annually, with no hidden fees and no charge for tenant accounts that don't exist.",
 			icon: <DollarSign />,
 		},
 		{
