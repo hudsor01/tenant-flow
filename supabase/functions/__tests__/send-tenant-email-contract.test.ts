@@ -51,6 +51,7 @@ describe("send-tenant-email", () => {
 	it("never reads as TenantFlow's own message", () => {
 		expect(CODE).toContain("fromLandlord: true");
 		expect(CODE).toContain("fromPerson: true");
+		expect(CODE).not.toContain("full_name");
 		expect(CODE.indexOf("written by a landlord who uses TenantFlow, not by TenantFlow")).toBeLessThan(
 			CODE.indexOf("...paragraphs"),
 		);

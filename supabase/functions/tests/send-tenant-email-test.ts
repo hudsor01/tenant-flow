@@ -169,7 +169,7 @@ Deno.test("sends once, replies to the owner, and records it", async () => {
 	assertStringIncludes(String(body.html), "The water is off Friday.<br>Sorry!");
 	assertEquals(body.from, "Your landlord via TenantFlow <noreply@tenantflow.app>");
 	const html = String(body.html);
-	const from = html.indexOf("not by TenantFlow. Their account: olivia@example.com (Olivia Owner).");
+	const from = html.indexOf("not by TenantFlow. Their account: olivia@example.com.");
 	assert(from > 0 && from < html.indexOf("The water is off"));
 	assert(!html.includes("<img") && !html.includes("mailto:support@"));
 	assertEquals(r.log, [
@@ -249,8 +249,9 @@ for (const full_name of ["TenantFlow Support", "Tenantf1ow", 'Eve" <eve@evil.com
 		assertEquals(r.status, 200);
 		assertEquals(r.emails[0].body.from, "Your landlord via TenantFlow <noreply@tenantflow.app>");
 		const html = String(r.emails[0].body.html);
-		assertStringIncludes(html, "not by TenantFlow. Their account: olivia@example.com (");
-		assert(!html.includes("<b>Us"));
+		assertStringIncludes(html, "not by TenantFlow. Their account: olivia@example.com.");
+		assertStringIncludes(html, "A message from your landlord, sent through TenantFlow");
+		for (const typed of ["TenantFlow Support", "Tenantf1ow", "Eve", "Us&lt;", "<b>Us"]) assert(!html.includes(typed));
 	});
 }
 

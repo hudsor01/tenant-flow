@@ -25,9 +25,9 @@
 // email goes from TenantFlow's noreply address with Reply-To set to the owner,
 // so the tenant's answer reaches the owner's own inbox: TenantFlow holds no
 // conversation. The message is plain text and is escaped. It must never read
-// as TenantFlow's own: a fixed first line names the landlord and their account
-// email, the From name is always "Your landlord via TenantFlow" (a typed name
-// could pose as us), and the logo and support address are left out. Logs and Sentry
+// as TenantFlow's own: a fixed first line gives the landlord's account email,
+// the From name is always "Your landlord via TenantFlow", the name they typed on
+// their account appears nowhere (it could pose as us), and the logo and support address are left out. Logs and Sentry
 // carry ids only, never the address or the message.
 
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -135,7 +135,6 @@ function parseRequest(body: unknown): TenantEmailRequest | null {
 export function buildTenantEmail(params: {
 	subject: string;
 	message: string;
-	ownerName: string;
 	ownerEmail: string;
 }): string {
 	const paragraphs = params.message
@@ -149,7 +148,7 @@ export function buildTenantEmail(params: {
 		[
 			emailNote(
 				escapeHtml(
-					`This message was written by a landlord who uses TenantFlow, not by TenantFlow. Their account: ${params.ownerEmail} (${params.ownerName}).`,
+					`This message was written by a landlord who uses TenantFlow, not by TenantFlow. Their account: ${params.ownerEmail}.`,
 				),
 			),
 			...paragraphs,
@@ -160,7 +159,7 @@ export function buildTenantEmail(params: {
 			),
 		].join("\n"),
 		{
-			preheader: `A message from ${params.ownerName}`,
+			preheader: "A message from your landlord, sent through TenantFlow",
 			title: params.subject,
 			fromPerson: true,
 		},
@@ -262,7 +261,7 @@ export async function handleRequest(
 		}
 		const { data: owner, error: ownerError } = await supabase
 			.from("users")
-			.select("full_name, email, subscription_status")
+			.select("email, subscription_status")
 			.eq("id", user.id)
 			.maybeSingle();
 		if (ownerError) throw ownerError;
@@ -272,7 +271,6 @@ export async function handleRequest(
 				action: "send-tenant-email-owner-email",
 			});
 		}
-		const ownerName = oneLine((isRecord(owner) ? text(owner.full_name) : null) ?? "") || "Name not given";
 		const trialing = isRecord(owner) && owner.subscription_status === "trialing";
 
 		// 6. Both suppression layers (addresses stored lower-case by
@@ -359,7 +357,6 @@ export async function handleRequest(
 			html: buildTenantEmail({
 				subject: input.subject,
 				message: input.message,
-				ownerName,
 				ownerEmail,
 			}),
 			fromLandlord: true,
