@@ -74,8 +74,8 @@ describe("blog-topics.json bank", () => {
 	// so the factory cannot regenerate them. The remaining evergreen topics are
 	// general landlord guides that predate that rule; rebuild the bank as
 	// TenantFlow-first topics before the factory is unpaused.
-	it("holds exactly 857 topics", () => {
-		expect(bank.length).toBe(857);
+	it("holds exactly 853 topics", () => {
+		expect(bank.length).toBe(853);
 	});
 
 	it("every entry uses a valid generator category", () => {

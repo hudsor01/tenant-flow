@@ -5,19 +5,49 @@ import {
 } from "../blog-redirects";
 
 // The live published slugs (prod public.blogs WHERE status='published', read
-// 2026-11-23 after the two comparison posts were unpublished). A redirect whose
+// 2026-12-26 from the live sitemap). A redirect whose
 // source matches one of these would SHADOW the live post in next.config
 // redirects() — this list is the collision guard.
 const LIVE_PUBLISHED_SLUGS = new Set([
+	"a-first-month-checklist-for-new-tenantflow-landlords",
 	"choosing-the-right-tenantflow-plan-starter-growth-or-max",
+	"choosing-the-right-tenantflow-plan-starter-growth-or-max-10-8",
+	"collecting-rental-applications-with-a-tenantflow-shareable-link",
+	"creating-a-lease-in-tenantflow-and-when-to-download-a-lease-pdf-from-the-template-builder",
+	"exporting-tenantflow-financial-reports-to-csv-for-your-accountant",
+	"getting-ready-for-tax-season-with-tenantflow-financial-reports",
+	"giving-vendors-exactly-what-they-need-with-tenantflow-work-order-pdfs",
+	"handling-tenant-turnover-in-tenantflow-from-move-out-inspection-to-the-next-signed-lease",
+	"how-tenantflow-helps-first-time-landlords-run-their-first-rental-like-a-pro",
+	"how-tenantflow-keeps-every-lease-signature-and-document-for-your-rentals-in-one-place",
 	"how-tenantflow-organizes-your-leases-receipts-and-inspection-photos-in-one-place",
 	"how-tenantflow-organizes-your-properties-and-units-in-one-afternoon",
 	"how-tenantflow-s-rent-ledger-brings-order-to-your-rental-income",
 	"how-tenantflow-simplifies-tax-season-for-independent-landlords",
 	"how-tenantflow-streamlines-application-collection-for-independent-landlords",
+	"managing-up-to-20-properties-on-the-tenantflow-growth-plan",
+	"never-miss-an-expiring-lease-tenantflow-renewal-reminders-for-landlords",
+	"organizing-five-rental-units-efficiently-with-tenantflow",
+	"organizing-leases-receipts-and-inspection-photos-in-the-tenantflow-document-vault",
+	"organizing-schedule-e-records-for-rent-and-repairs-with-tenantflow",
+	"organizing-tenantflow-tenant-records-for-better-management",
+	"preparing-january-financial-documents-for-your-cpa-with-tenantflow",
+	"prioritizing-and-scheduling-repairs-across-your-rentals-in-tenantflow",
+	"running-move-in-and-move-out-inspections-in-tenantflow",
+	"scaling-past-20-properties-with-the-tenantflow-max-plan",
+	"seasonal-maintenance-in-tenantflow-from-a-checklist-to-a-logged-repair-request",
+	"self-managing-rentals-from-another-state-with-tenantflow",
+	"sending-a-lease-for-e-signature-in-tenantflow-on-the-growth-and-max-plans",
+	"setting-up-properties-and-units-in-tenantflow-in-an-afternoon",
 	"tenantflow-how-lease-renewal-reminders-keep-independent-landlords-organized",
 	"tenantflow-the-simple-way-to-run-move-in-and-move-out-inspections",
+	"tenantflow-versus-a-maintenance-spreadsheet-why-landlords-switch",
+	"tracking-maintenance-requests-vendors-and-repair-costs-in-tenantflow",
+	"tracking-rent-charges-and-payments-in-your-ledger-with-tenantflow",
 	"what-to-set-up-first-during-your-tenantflow-14-day-free-trial",
+	"what-to-set-up-first-during-your-tenantflow-14-day-free-trial-11-8",
+	"where-signed-lease-pdfs-go-in-tenantflow-and-who-gets-a-copy",
+	"why-independent-landlords-move-from-spreadsheets-to-tenantflow",
 ]);
 
 // Same-topic static destinations. A `/blog/<slug>` destination is ALSO valid,

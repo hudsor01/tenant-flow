@@ -77,11 +77,28 @@ export async function loadComparisonPosts(): Promise<BlogListItem[]> {
 	return (data ?? []) as BlogListItem[];
 }
 
+type RelatedCandidate = Pick<BlogListItem, "slug" | "category">;
+
+/** The `count` posts after `slug` in the list, wrapping to its start. */
+function nextInRing(
+	posts: RelatedCandidate[],
+	slug: string,
+	count: number,
+): string[] {
+	const at = posts.findIndex((post) => post.slug === slug);
+	return Array.from(
+		{ length: Math.min(count, posts.length) },
+		(_, step) => posts[(at + 1 + step) % posts.length]?.slug ?? slug,
+	);
+}
+
 /**
- * Up to `limit` posts to link from a post: its category's newest first, then
- * the newest from any category when the category has too few, so a post in a
- * one-post category still links onward (PT-2). Never the post itself. A read
- * error leaves the section out rather than failing the post.
+ * Up to `limit` posts to link from a post: the next older ones in its category,
+ * wrapping to the newest, then the same over every category when its own has
+ * too few (PT-2). The ring means every post is linked from others: linking the
+ * newest three left older posts with no links, and Google had not visited them
+ * (Search Console, 2026-12-26). Never the post itself. A read error leaves the
+ * section out rather than failing the post.
  */
 export async function loadRelatedPosts(
 	slug: string,
@@ -91,33 +108,32 @@ export async function loadRelatedPosts(
 	if (blogReadsUnavailable()) return [];
 	const supabase = blogAnonClient();
 
-	const related: BlogListItem[] = [];
-	if (category) {
-		const { data, error } = await supabase
-			.from("blogs")
-			.select(BLOG_LIST_COLUMNS)
-			.eq("status", "published")
-			.eq("category", category)
-			.neq("slug", slug)
-			.order("published_at", { ascending: false })
-			.limit(limit);
-		if (error) return [];
-		related.push(...((data ?? []) as BlogListItem[]));
-	}
-	if (related.length >= limit) return related;
+	const all = await supabase
+		.from("blogs")
+		.select("slug, category")
+		.eq("status", "published")
+		.order("published_at", { ascending: false })
+		.order("slug")
+		.limit(1000);
+	if (all.error) return [];
+	const posts = all.data ?? [];
+	const inCategory = posts.filter((post) => post.category === category);
+	const slugs = [
+		...new Set([
+			...nextInRing(inCategory, slug, limit),
+			...nextInRing(posts, slug, 2 * limit + 1),
+		]),
+	]
+		.filter((candidate) => candidate !== slug)
+		.slice(0, limit);
+	if (slugs.length === 0) return [];
 
 	const { data, error } = await supabase
 		.from("blogs")
 		.select(BLOG_LIST_COLUMNS)
 		.eq("status", "published")
-		.neq("slug", slug)
-		.order("published_at", { ascending: false })
-		.limit(limit + related.length);
-	if (error) return related;
-	const seen = new Set(related.map((post) => post.slug));
-	for (const post of (data ?? []) as BlogListItem[]) {
-		if (related.length >= limit) break;
-		if (!seen.has(post.slug)) related.push(post);
-	}
-	return related;
+		.in("slug", slugs);
+	if (error) return [];
+	const related = (data ?? []) as BlogListItem[];
+	return related.sort((a, b) => slugs.indexOf(a.slug) - slugs.indexOf(b.slug));
 }

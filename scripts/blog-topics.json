@@ -186,15 +186,15 @@
 		"tier": "reclaim"
 	},
 	{
-		"topic": "Electrical panel checks for rental properties: warning signs, recalled brands, and upgrade timing",
-		"category": "maintenance",
-		"slug": "rental-electrical-panel-warning-signs-upgrade",
+		"topic": "Depreciation recapture when selling a rental property: what landlords owe",
+		"category": "tax-prep",
+		"slug": "depreciation-recapture-selling-rental-property",
 		"tier": "evergreen"
 	},
 	{
-		"topic": "Yardi Breeze vs Rent Manager for 2026: two heavyweights small landlords should question",
-		"category": "software-vault",
-		"slug": "yardi-breeze-vs-rent-manager-2026",
+		"topic": "Security deposit vs last month's rent: why landlords should never mix them",
+		"category": "lease-law",
+		"slug": "security-deposit-vs-last-months-rent-difference",
 		"tier": "evergreen"
 	},
 	{
@@ -204,15 +204,15 @@
 		"tier": "reclaim"
 	},
 	{
-		"topic": "Mississippi security deposit law: the 45-day return deadline and wrongful-withholding penalties",
+		"topic": "Familial status rules: occupancy limits, adults-only mistakes, and HUD's two-per-bedroom guidance",
 		"category": "lease-law",
-		"slug": "mississippi-security-deposit-law-45-day-return-deadline",
+		"slug": "familial-status-occupancy-limits-hud-guidance",
 		"tier": "evergreen"
 	},
 	{
-		"topic": "How to split land vs building value for depreciation (and defend it in an audit)",
-		"category": "tax-prep",
-		"slug": "land-vs-building-value-depreciation-allocation",
+		"topic": "The remote landlord's document system: managing records from another state",
+		"category": "software-vault",
+		"slug": "remote-landlord-document-system",
 		"tier": "evergreen"
 	},
 	{
@@ -5115,30 +5115,6 @@
 		"topic": "Couldn't sell, so you're renting it out: making the house rent-ready without over-improving",
 		"category": "maintenance",
 		"slug": "couldnt-sell-renting-it-out-rent-ready-without-over-improving",
-		"tier": "evergreen"
-	},
-	{
-		"topic": "The remote landlord's document system: managing records from another state",
-		"category": "software-vault",
-		"slug": "remote-landlord-document-system",
-		"tier": "evergreen"
-	},
-	{
-		"topic": "Familial status rules: occupancy limits, adults-only mistakes, and HUD's two-per-bedroom guidance",
-		"category": "lease-law",
-		"slug": "familial-status-occupancy-limits-hud-guidance",
-		"tier": "evergreen"
-	},
-	{
-		"topic": "Security deposit vs last month's rent: why landlords should never mix them",
-		"category": "lease-law",
-		"slug": "security-deposit-vs-last-months-rent-difference",
-		"tier": "evergreen"
-	},
-	{
-		"topic": "Depreciation recapture when selling a rental property: what landlords owe",
-		"category": "tax-prep",
-		"slug": "depreciation-recapture-selling-rental-property",
 		"tier": "evergreen"
 	}
 ]
