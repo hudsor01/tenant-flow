@@ -371,12 +371,12 @@ export default function PrivacyPage() {
 								recurring expenses, replaces the descriptions in your activity
 								history, and deletes your notifications, notification
 								preferences and settings, rental applications, imported bank
-								transactions with their file and account names, and your
-								communication history with tenants. Your leases, tenants, units,
-								maintenance requests, documents and their files, expenses and
-								rent records are kept, and so are your profile photo file, your
-								emergency contact and your sign-in account, which holds your
-								email address
+								transactions with their file and account names, property key
+								dates, and your communication history with tenants. Your leases,
+								tenants, units, maintenance requests, documents and their files,
+								expenses and rent records are kept, and so are your profile
+								photo file, your emergency contact and your sign-in account,
+								which holds your email address
 							</li>
 							<li>
 								<strong>Financial Records:</strong> Your expenses and rent

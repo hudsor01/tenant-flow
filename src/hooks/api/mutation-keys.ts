@@ -82,6 +82,12 @@ export const mutationKeys = {
 
 	// Tenant communication log (phase 67): `log` and `delete` write the owner's
 	// own entries; `sendEmail` goes through the send-tenant-email Edge Function.
+	propertyKeyDates: {
+		create: ["mutations", "propertyKeyDates", "create"] as const,
+		update: ["mutations", "propertyKeyDates", "update"] as const,
+		complete: ["mutations", "propertyKeyDates", "complete"] as const,
+		delete: ["mutations", "propertyKeyDates", "delete"] as const,
+	},
 	tenantCommunications: {
 		log: ["mutations", "tenantCommunications", "log"] as const,
 		delete: ["mutations", "tenantCommunications", "delete"] as const,

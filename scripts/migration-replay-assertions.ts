@@ -2456,6 +2456,7 @@ const GUARDED_PUBLIC_TABLES: readonly string[] = [
 	"reports",
 	"document_template_definitions",
 	"tenant_communications",
+	"property_key_dates",
 ];
 
 const TABLE_POLICY_CHECK =

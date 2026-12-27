@@ -80,7 +80,7 @@ describe("tenant_communications migration", () => {
 					readFileSync(join(DIR, file), "utf8"),
 				),
 			);
-		expect(newest).toMatch(/^\d{14}_tenant_communications\.sql$/);
+		expect(newest).toMatch(/^\d{14}_property_key_dates\.sql$/);
 	});
 
 	it("stays pure ASCII, as the MCP apply decodes escapes into glyphs", () => {

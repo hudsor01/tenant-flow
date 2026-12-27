@@ -2154,6 +2154,80 @@ export type Database = {
 					},
 				];
 			};
+			property_key_dates: {
+				Row: {
+					anchor_day: number;
+					completed_on: string | null;
+					created_at: string;
+					document_id: string | null;
+					due_date: string;
+					id: string;
+					kind: string;
+					label: string | null;
+					last_completed_on: string | null;
+					notes: string | null;
+					owner_user_id: string;
+					property_id: string;
+					repeat_months: number | null;
+					updated_at: string;
+				};
+				ComputedFields: never;
+				Insert: {
+					anchor_day: number;
+					completed_on?: string | null;
+					created_at?: string;
+					document_id?: string | null;
+					due_date: string;
+					id?: string;
+					kind: string;
+					label?: string | null;
+					last_completed_on?: string | null;
+					notes?: string | null;
+					owner_user_id: string;
+					property_id: string;
+					repeat_months?: number | null;
+					updated_at?: string;
+				};
+				Update: {
+					anchor_day?: number;
+					completed_on?: string | null;
+					created_at?: string;
+					document_id?: string | null;
+					due_date?: string;
+					id?: string;
+					kind?: string;
+					label?: string | null;
+					last_completed_on?: string | null;
+					notes?: string | null;
+					owner_user_id?: string;
+					property_id?: string;
+					repeat_months?: number | null;
+					updated_at?: string;
+				};
+				Relationships: [
+					{
+						foreignKeyName: "property_key_dates_document_id_fkey";
+						columns: ["document_id"];
+						isOneToOne: false;
+						referencedRelation: "documents";
+						referencedColumns: ["id"];
+					},
+					{
+						foreignKeyName: "property_key_dates_owner_user_id_fkey";
+						columns: ["owner_user_id"];
+						isOneToOne: false;
+						referencedRelation: "users";
+						referencedColumns: ["id"];
+					},
+					{
+						foreignKeyName: "property_key_dates_property_id_fkey";
+						columns: ["property_id"];
+						isOneToOne: false;
+						referencedRelation: "properties";
+						referencedColumns: ["id"];
+					},
+				];
+			};
 			rate_limit_counters: {
 				Row: {
 					bucket_key: string;
@@ -4219,6 +4293,10 @@ export type Database = {
 			cleanup_stripe_sync_history: {
 				Args: Record<PropertyKey, never>;
 				Returns: undefined;
+			};
+			complete_property_key_date: {
+				Args: { p_due_date: string; p_id: string; p_today: string };
+				Returns: string;
 			};
 			confirm_lease_subscription: {
 				Args: { p_lease_id: string; p_subscription_id: string };

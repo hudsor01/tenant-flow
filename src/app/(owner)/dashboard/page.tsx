@@ -15,6 +15,7 @@ import {
 	type SetupProgress,
 } from "#components/dashboard/setup-checklist";
 import { ErrorBoundary } from "#components/error-boundary/error-boundary";
+import { UpcomingKeyDatesCard } from "#components/key-dates/upcoming-key-dates-card";
 import { OnboardingWizard } from "#components/onboarding/onboarding-wizard";
 import { OwnerOnboardingTour } from "#components/tours/owner-onboarding-tour";
 import { Alert, AlertDescription, AlertTitle } from "#components/ui/alert";
@@ -229,7 +230,10 @@ function DashboardContent() {
 			    to the activity card's height, one expiring lease stood above a
 			    screen of empty card (dashboard audit 2026-12-12). */}
 			<div className="grid grid-cols-1 items-start gap-6 px-6 pb-6 lg:grid-cols-2">
-				<ExpiringLeasesWidget />
+				<div className="grid min-w-0 gap-6">
+					<ExpiringLeasesWidget />
+					<UpcomingKeyDatesCard />
+				</div>
 				<DashboardActivityCard />
 			</div>
 		</div>
