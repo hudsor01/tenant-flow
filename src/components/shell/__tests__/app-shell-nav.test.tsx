@@ -187,7 +187,7 @@ describe("AppShell command palette route table", () => {
 		);
 	});
 
-	it("reaches every one of the seven hub entries", () => {
+	it("reaches every one of the hub's report entries", () => {
 		const hrefs = paletteHrefs();
 
 		for (const href of [
@@ -196,6 +196,7 @@ describe("AppShell command palette route table", () => {
 			"/reports/balance-sheet",
 			"/reports/expenses",
 			"/reports/tax-documents",
+			"/reports/schedule-e",
 			"/reports/generate",
 			"/reports/year-end",
 		]) {

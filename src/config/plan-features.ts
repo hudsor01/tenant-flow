@@ -377,6 +377,12 @@ export const PLAN_FEATURES: PlanFeatureCategory[] = [
 				...EVERY_PLAN,
 			},
 			{
+				name: "Schedule E report",
+				detail:
+					"Rent and expenses for each property on the lines of the IRS form, as CSV or PDF.",
+				...EVERY_PLAN,
+			},
+			{
 				name: "PDF and Excel report builder",
 				detail: "Financial, property, lease and maintenance reports.",
 				...EVERY_PLAN,

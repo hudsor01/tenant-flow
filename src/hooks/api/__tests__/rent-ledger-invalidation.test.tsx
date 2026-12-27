@@ -51,6 +51,7 @@ import { propertyQueries } from "../query-keys/property-keys";
 import { rentLedgerQueries } from "../query-keys/rent-ledger-keys";
 import { rentRollQueries } from "../query-keys/rent-roll-keys";
 import { reportAnalyticsQueries } from "../query-keys/report-analytics-keys";
+import { scheduleEQueries } from "../query-keys/schedule-e-keys";
 import { analyticsQueries } from "../use-analytics";
 import {
 	useAddLineMutation,
@@ -90,6 +91,7 @@ const LEDGER_FED: ReadonlyArray<readonly [string, readonly unknown[]]> = [
 		"year-end summary",
 		reportAnalyticsQueries.yearEnd(2025, "2026-12-01").queryKey,
 	],
+	["schedule e", scheduleEQueries.summary(2025, "2026-12-01").queryKey],
 	[
 		"property report",
 		reportAnalyticsQueries.properties(
@@ -276,7 +278,7 @@ const LEDGER_READ =
  * report-keys' monthly revenue under `reportKeys.all`; expense-keys and
  * financial-keys under `financialKeys.all`; property-keys under
  * `propertyQueries.performances()`; property-performance-mappers (read by the
- * report and analytics queries) and report-analytics-keys under
+ * report and analytics queries), report-analytics-keys and schedule-e-keys under
  * `reportKeys.all` and `analyticsQueries.all()`; rent-ledger-keys under
  * `rentLedgerKeys.forLease`; rent-roll-keys under `rentRollKeys.all`;
  * use-analytics under `analyticsQueries.all()`;
@@ -291,6 +293,7 @@ const LEDGER_READERS = [
 	"src/hooks/api/query-keys/rent-roll-keys.ts",
 	"src/hooks/api/query-keys/report-analytics-keys.ts",
 	"src/hooks/api/query-keys/report-keys.ts",
+	"src/hooks/api/query-keys/schedule-e-keys.ts",
 	"src/hooks/api/use-analytics.ts",
 	"src/hooks/api/use-owner-dashboard-financial.ts",
 ];

@@ -111,6 +111,7 @@ const REPORTS_CHILDREN = [
 	["Balance Sheet", "/reports/balance-sheet"],
 	["Expense Report", "/reports/expenses"],
 	["Tax Documents", "/reports/tax-documents"],
+	["Schedule E", "/reports/schedule-e"],
 	["Generate Reports", "/reports/generate"],
 	["Year-End", "/reports/year-end"],
 ] as const;
@@ -373,7 +374,7 @@ describe("MainNav", () => {
 			expect(hrefs).toHaveLength(
 				CORE.length + ANALYTICS_CHILDREN.length + REPORTS_CHILDREN.length + 3,
 			);
-			expect(hrefs).toHaveLength(23);
+			expect(hrefs).toHaveLength(24);
 			expect(
 				hrefs.filter(
 					(href) => href === "/documents" || href.startsWith("/documents/"),

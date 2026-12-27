@@ -1,5 +1,5 @@
 /**
- * The `/reports` hub directory — 8 entries in 2 groups (D-31).
+ * The `/reports` hub directory — 9 entries in 2 groups (D-31).
  *
  * Route-colocated typed data module, mirroring the shape of
  * `generate/components/report-types.ts`. This is NOT a barrel file (ZT-2): it
@@ -17,6 +17,7 @@ import type { LucideIcon } from "lucide-react";
 import {
 	Building2,
 	CalendarRange,
+	ClipboardList,
 	Download,
 	FileSpreadsheet,
 	FileText,
@@ -129,6 +130,17 @@ export const REPORTS_HUB_ENTRIES: readonly ReportsHubEntry[] = [
 		icon: FileSpreadsheet,
 		description: "Rent received and expenses by category for a tax year.",
 		gatedReportType: "financial",
+	},
+	{
+		// Its exports are built in the browser, so it reaches no gated edge call.
+		id: "schedule-e",
+		group: "statements",
+		title: "Schedule E",
+		href: "/reports/schedule-e",
+		icon: ClipboardList,
+		description:
+			"Rent and expenses for each property, on the lines of the IRS form.",
+		gatedReportType: null,
 	},
 	{
 		id: "generate",

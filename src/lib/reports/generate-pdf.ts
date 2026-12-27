@@ -215,7 +215,7 @@ function renderSection(
 	const pageHeight = doc.internal.pageSize.getHeight();
 	const bottom = pageHeight - margin - 24;
 
-	if (y > bottom - 60) {
+	if (section.newPage || y > bottom - 60) {
 		doc.addPage();
 		y = margin + 10;
 	}

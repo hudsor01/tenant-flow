@@ -33,6 +33,7 @@ const MENU_PAGES: Record<string, string> = {
 	"/reports/balance-sheet": "Income statement, cash flow and balance sheet",
 	"/reports/expenses": "Expense and year-end reports",
 	"/reports/tax-documents": "Year-end and tax-document PDFs",
+	"/reports/schedule-e": "Schedule E report",
 	"/reports/generate": "PDF and Excel report builder",
 	"/reports/year-end": "Expense and year-end reports",
 	"/settings": "Notification settings",

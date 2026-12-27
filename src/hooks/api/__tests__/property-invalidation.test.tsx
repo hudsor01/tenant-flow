@@ -56,6 +56,7 @@ import { maintenanceQueries } from "../query-keys/maintenance-keys";
 import { ownerDashboardKeys } from "../query-keys/owner-dashboard-keys";
 import { propertyQueries } from "../query-keys/property-keys";
 import { reportAnalyticsQueries } from "../query-keys/report-analytics-keys";
+import { scheduleEQueries } from "../query-keys/schedule-e-keys";
 import { tenantQueries } from "../query-keys/tenant-keys";
 import { unitQueries } from "../query-keys/unit-keys";
 import { analyticsQueries } from "../use-analytics";
@@ -95,6 +96,7 @@ const READERS = {
 		TODAY,
 	).queryKey,
 	reportYearEnd: reportAnalyticsQueries.yearEnd(2026, TODAY).queryKey,
+	reportScheduleE: scheduleEQueries.summary(2026, TODAY).queryKey,
 	reportOccupancy: reportAnalyticsQueries.occupancyMetrics(TODAY).queryKey,
 	propertyPerformancePage:
 		analyticsQueries.propertyPerformancePageData(TODAY).queryKey,
@@ -130,6 +132,7 @@ const LABEL_READERS: readonly Reader[] = [
 	"recurringExpenses",
 	"reportProperties",
 	"reportYearEnd",
+	"reportScheduleE",
 	"reportOccupancy",
 	"propertyPerformancePage",
 	"leaseProfitability",
@@ -156,6 +159,7 @@ const LIFECYCLE_READERS: readonly Reader[] = [
 	"recurringExpenses",
 	"reportProperties",
 	"reportYearEnd",
+	"reportScheduleE",
 	"reportOccupancy",
 	"propertyPerformancePage",
 	"leaseProfitability",
@@ -436,7 +440,7 @@ const PROPERTY_READ =
  * The modules in src/hooks/api that read a property, with the key the
  * property hooks invalidate for each (READERS above seeds one per module):
  * analytics-keys and use-analytics under `analyticsQueries.all()`;
- * report-keys, report-analytics-keys and property-performance-mappers under
+ * report-keys, report-analytics-keys, schedule-e-keys and property-performance-mappers under
  * `reportKeys.all` (and `analyticsQueries.all()`, `propertyQueries`);
  * expense-keys and expense-recurrence-keys under `expenseKeys.all`;
  * inspection-keys, lease-keys, maintenance-keys, tenant-keys, unit-keys and
@@ -457,6 +461,7 @@ const PROPERTY_READERS = [
 	"src/hooks/api/query-keys/property-performance-mappers.ts",
 	"src/hooks/api/query-keys/report-analytics-keys.ts",
 	"src/hooks/api/query-keys/report-keys.ts",
+	"src/hooks/api/query-keys/schedule-e-keys.ts",
 	"src/hooks/api/query-keys/tenant-keys.ts",
 	"src/hooks/api/query-keys/tenant-mutation-options.ts",
 	"src/hooks/api/query-keys/unit-keys.ts",

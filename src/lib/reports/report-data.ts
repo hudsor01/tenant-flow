@@ -75,6 +75,8 @@ export interface ReportSection {
 	/** Prose under the heading, one paragraph each (the basis of presentation). */
 	paragraphs?: readonly string[];
 	note?: string;
+	/** The PDF starts it on a page of its own. */
+	newPage?: boolean;
 }
 
 export interface ReportData {

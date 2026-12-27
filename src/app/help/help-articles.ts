@@ -344,6 +344,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
 				heading: "Your financial reports",
 				paragraphs: [
 					"The vault holds your files; your reports come from Reports. Every plan exports the income statement, cash flow statement, balance sheet and year-end report as CSV, and Growth and Max add PDF year-end and tax-document exports.",
+					"The Schedule E report puts each property's rent and expenses for a tax year on the lines of the IRS form, as a CSV or PDF for your tax preparer, on every plan. It leaves out depreciation, and it doesn't decide which expenses are deductible.",
 				],
 			},
 		],
@@ -439,7 +440,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
 				paragraphs: [
 					"The balance sheet lists the deposits you hold apart from cash, and the same amount as money you owe tenants. The cash flow lists deposits received and returned.",
 					"What you keep for cleaning, damage or other reasons is income on the income statement, on the day you keep it. Rent owed that you take from a deposit isn't counted again, because the charge already was.",
-					"The year-end report and tax documents show rent received and expenses only. They don't include deposit money you keep for other reasons.",
+					"The year-end report, tax documents and Schedule E report show rent received and expenses only. They don't include deposit money you keep for other reasons.",
 				],
 			},
 			{
