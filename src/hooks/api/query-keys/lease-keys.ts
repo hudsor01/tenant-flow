@@ -9,7 +9,7 @@ import { QUERY_CACHE_TIMES } from "#lib/constants/query-config";
 import { DiagnosticError } from "#lib/diagnostic-error";
 import { formatLocalYmd, parseLocalYmd } from "#lib/formatters/date";
 import { handlePostgrestError } from "#lib/postgrest-error-handler";
-import { escapeOrValue, normalizeSearchInput } from "#lib/sanitize-search";
+import { everyWordFilter, normalizeSearchInput } from "#lib/sanitize-search";
 import { requireSafeStorageObjectPath } from "#lib/storage-path";
 import { createClient } from "#lib/supabase/client";
 import { uuidSchema } from "#lib/validation/common";
@@ -252,18 +252,20 @@ export const leaseQueries = {
 		queryOptions({
 			queryKey: [...leaseQueries.all(), "search", term],
 			queryFn: async (): Promise<LeaseSearchRow[]> => {
-				const safe = escapeOrValue(term);
+				const nameFilter = everyWordFilter(term, [
+					"name",
+					"first_name",
+					"last_name",
+				]);
 				const unitTerm = normalizeSearchInput(term);
-				if (!safe || !unitTerm) return [];
+				if (!nameFilter || !unitTerm) return [];
 				const supabase = createClient();
 				const [tenants, units] = await Promise.all([
 					supabase
 						.from("tenants")
 						.select("id")
 						.neq("status", "inactive")
-						.or(
-							`name.ilike."%${safe}%",first_name.ilike."%${safe}%",last_name.ilike."%${safe}%"`,
-						)
+						.or(nameFilter)
 						.limit(LEASE_SEARCH_MATCH_LIMIT),
 					supabase
 						.from("units")
