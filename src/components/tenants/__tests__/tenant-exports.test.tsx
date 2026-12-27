@@ -53,13 +53,11 @@ const TENANTS: TenantItem[] = [
 		currentProperty: "Maple Court",
 		currentUnit: "2B",
 		leaseStatus: "active",
-		totalPaid: 0,
 	},
 	{
 		id: "t2",
 		fullName: "=Grace Hopper",
 		email: "grace@example.com",
-		totalPaid: 0,
 	},
 ];
 
@@ -192,7 +190,6 @@ const ALAN: TenantItem = {
 	fullName: "Alan Turing",
 	email: "alan@example.com",
 	leaseStatus: "pending_signature",
-	totalPaid: 0,
 };
 
 describe("tenants page Export controls", () => {

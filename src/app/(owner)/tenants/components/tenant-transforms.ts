@@ -4,10 +4,7 @@ import type { TenantItem, TenantSectionDetail } from "#types/sections/tenants";
 /**
  * Transform API tenant data to design-os TenantItem format
  */
-export function transformToTenantItem(
-	tenant: TenantWithLeaseInfo,
-	totalPaidByTenant?: Map<string, number>,
-): TenantItem {
+export function transformToTenantItem(tenant: TenantWithLeaseInfo): TenantItem {
 	const displayName =
 		tenant.name ||
 		(tenant.first_name && tenant.last_name
@@ -38,7 +35,6 @@ export function transformToTenantItem(
 			: {}),
 		...(leaseStatus ? { leaseStatus } : {}),
 		...(tenant.currentLease?.id ? { leaseId: tenant.currentLease.id } : {}),
-		totalPaid: totalPaidByTenant?.get(tenant.id) ?? 0,
 	};
 }
 
@@ -47,9 +43,8 @@ export function transformToTenantItem(
  */
 export function transformToTenantSectionDetail(
 	tenant: TenantWithLeaseInfo,
-	totalPaidByTenant?: Map<string, number>,
 ): TenantSectionDetail {
-	const base = transformToTenantItem(tenant, totalPaidByTenant);
+	const base = transformToTenantItem(tenant);
 
 	return {
 		...base,
@@ -62,7 +57,6 @@ export function transformToTenantSectionDetail(
 		...(tenant.emergency_contact_relationship
 			? { emergencyContactRelationship: tenant.emergency_contact_relationship }
 			: {}),
-		identityVerified: tenant.identity_verified ?? false,
 		createdAt: tenant.created_at ?? new Date().toISOString(),
 		updatedAt: tenant.updated_at ?? new Date().toISOString(),
 		...(tenant.currentLease

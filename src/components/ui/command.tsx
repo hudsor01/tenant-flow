@@ -31,7 +31,9 @@
  * - CommandDialog takes a `filter`, which it hands to its Command: the
  *   palette scores the rows its server search returned as matches (they
  *   matched on columns the row does not show), and every other row with
- *   cmdk's defaultFilter (QA 2026-11-28 E-02).
+ *   cmdk's defaultFilter (QA 2026-11-28 E-02);
+ * - CommandDialog takes `value` and `onValueChange`, the highlighted item: the
+ *   palette highlights a server result that arrives with nothing highlighted.
  */
 import { Command as CommandPrimitive } from "cmdk";
 import { SearchIcon } from "lucide-react";
@@ -67,6 +69,8 @@ function CommandDialog({
 	description = "Search for a command to run...",
 	label,
 	filter,
+	value,
+	onValueChange,
 	children,
 	className,
 	showCloseButton = true,
@@ -78,6 +82,9 @@ function CommandDialog({
 	label?: string;
 	/** The Command's item scoring (cmdk's defaultFilter when absent). */
 	filter?: ComponentProps<typeof CommandPrimitive>["filter"];
+	/** The highlighted item (cmdk's own state when absent). */
+	value?: string;
+	onValueChange?: (value: string) => void;
 	className?: string;
 	showCloseButton?: boolean;
 }) {
@@ -94,6 +101,8 @@ function CommandDialog({
 				<Command
 					{...(label === undefined ? {} : { label })}
 					{...(filter === undefined ? {} : { filter })}
+					{...(value === undefined ? {} : { value })}
+					{...(onValueChange === undefined ? {} : { onValueChange })}
 					className="**:data-[slot=command-input-wrapper]:h-12 [&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-muted-foreground [&_[cmdk-group]]:px-2 [&_[cmdk-group]:not([hidden])_~[cmdk-group]]:pt-0 [&_[cmdk-input-wrapper]_svg]:h-5 [&_[cmdk-input-wrapper]_svg]:w-5 [&_[cmdk-input]]:h-12 [&_[cmdk-item]]:px-2 [&_[cmdk-item]]:py-3 [&_[cmdk-item]_svg]:h-5 [&_[cmdk-item]_svg]:w-5"
 				>
 					{children}

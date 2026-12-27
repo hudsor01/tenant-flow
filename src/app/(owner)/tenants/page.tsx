@@ -48,10 +48,7 @@ export default function TenantsPage() {
 	} = useQuery(tenantQueries.list());
 	const rawTenants = tenantsResponse?.data ?? [];
 
-	const totalPaidByTenant = new Map<string, number>();
-	const tenants = rawTenants.map((tenant) =>
-		transformToTenantItem(tenant, totalPaidByTenant),
-	);
+	const tenants = rawTenants.map((tenant) => transformToTenantItem(tenant));
 
 	// The single delete's confirmation names its tenant.
 	const tenantToDeleteName =
@@ -61,9 +58,7 @@ export default function TenantsPage() {
 	const selectedTenant = (() => {
 		if (!selectedTenantId) return undefined;
 		const raw = rawTenants.find((t) => t.id === selectedTenantId);
-		return raw
-			? transformToTenantSectionDetail(raw, totalPaidByTenant)
-			: undefined;
+		return raw ? transformToTenantSectionDetail(raw) : undefined;
 	})();
 
 	// Delete mutation — consolidated hook with active-lease guard

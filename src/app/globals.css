@@ -1017,6 +1017,11 @@
 		--toast-bottom-offset: calc(var(--dock-clearance) + --spacing(4));
 		--toast-mobile-bottom-offset: calc(var(--dock-clearance) + --spacing(4));
 	}
+	/* An open dialog or panel covers the "Report a Bug" button, which sat on
+	   top of the tenant panel's last button. */
+	body[data-scroll-locked] #sentry-feedback {
+		--z-index: 40;
+	}
 }
 
 @layer base {

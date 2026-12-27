@@ -16,7 +16,6 @@ const stubTenant: TenantItem = {
 	id: "tenant-1",
 	fullName: "Jane Doe",
 	email: "jane@example.com",
-	totalPaid: 0,
 };
 
 describe("TenantGrid accessibility (A11Y-02)", () => {

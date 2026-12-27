@@ -47,7 +47,6 @@ const TENANT: TenantItem = {
 	id: "t1",
 	fullName: "Jane Doe",
 	email: "jane@example.com",
-	totalPaid: 0,
 };
 
 function TenantsHarness({

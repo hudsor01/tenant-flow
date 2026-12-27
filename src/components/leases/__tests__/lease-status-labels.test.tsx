@@ -55,7 +55,6 @@ describe("one label per lease status", () => {
 				fullName: "Ada Tenant",
 				email: "ada@example.com",
 				leaseStatus: "pending_signature",
-				totalPaid: 0,
 			},
 		]);
 		expect(csv.split("\r\n")[1]).toBe(

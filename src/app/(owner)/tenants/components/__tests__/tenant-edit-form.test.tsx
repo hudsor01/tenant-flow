@@ -205,7 +205,6 @@ describe("the tenant drawer's edit button (L-14, D-06)", () => {
 					id: "t1",
 					fullName: "Jane Doe",
 					email: "jane@example.com",
-					totalPaid: 0,
 				}}
 				isOpen
 				onOpenChange={vi.fn()}
