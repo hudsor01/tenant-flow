@@ -1,3 +1,4 @@
+import { AllFeaturesSection } from "#components/landing/all-features-section";
 import { BentoFeaturesSection } from "#components/landing/bento-features-section";
 import { FeatureCallouts } from "#components/landing/feature-callouts";
 import { FeatureDetailsSection } from "#components/landing/feature-details-section";
@@ -18,6 +19,7 @@ export default function FeaturesClient() {
 			<TestimonialsSection />
 			<BentoFeaturesSection />
 			<FeatureDetailsSection />
+			<AllFeaturesSection />
 
 			<LogoCloud />
 

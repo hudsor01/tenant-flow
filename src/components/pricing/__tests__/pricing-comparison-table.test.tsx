@@ -7,8 +7,8 @@
  * open on load, so its rows show without a click. The renewal reminder
  * follows the same rule (send-lease-reminders): in the app on every plan, by
  * email on Growth and Max. Every row with "email", "e-mail" or "inbox" in
- * it, closed categories too, is pinned by name: those two and the two
- * support rows. The closed set needs no reminder words, so an email row added
+ * it, closed categories too, is pinned by name: those two, the emailed late
+ * notice (Growth and Max), the repair updates and the two support rows. The closed set needs no reminder words, so an email row added
  * in words of its own fails it.
  *
  * Also the right-edge fade on narrow screens: it is the scroll box's sibling,
@@ -78,7 +78,7 @@ describe("PricingComparisonTable: Rent Tracking", () => {
 		expect(rowCells(category("Rent Tracking"), name)).toEqual(EVERY_PLAN);
 	});
 
-	it("includes the late-rent alert email on Growth and Max, not Starter, and names email or an inbox in no row of any category but it, the renewal email and the two support rows", () => {
+	it("includes the late-rent alert email on Growth and Max, not Starter, and names email or an inbox only in the pinned rows", () => {
 		const { container } = render(<PricingComparisonTable />);
 		expect(
 			rowCells(category("Rent Tracking"), "Late-rent alerts by email"),
@@ -86,6 +86,8 @@ describe("PricingComparisonTable: Rent Tracking", () => {
 		expect(rowNames(container).filter(namesEmail)).toEqual([
 			"Late-rent alerts by email",
 			"Renewal reminders by email",
+			"Late rent notices emailed to your tenant",
+			"Repair updates by email",
 			"Email support",
 			"Priority email support",
 		]);

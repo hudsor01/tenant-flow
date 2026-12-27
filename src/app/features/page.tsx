@@ -14,7 +14,7 @@ export const revalidate = 3600;
 export const metadata: Metadata = createPageMetadata({
 	title: "Property Management Features for Landlords",
 	description:
-		"Document vault, lease e-signing, maintenance tracking, rent ledger, and financial reports. Everything a landlord needs to run rentals, in one place.",
+		"Rent ledger, bank statement import, security deposits, lease e-signing, maintenance and reports. See every feature and which plan includes it.",
 	path: "/features",
 	ogCard: "features",
 });

@@ -8,6 +8,11 @@ import {
 	CollapsibleContent,
 	CollapsibleTrigger,
 } from "#components/ui/collapsible";
+import {
+	PLAN_FEATURES,
+	type PlanFeatureCategory,
+	type PlanFeatureValue,
+} from "#config/plan-features";
 import { MAX_PUBLIC_PRICE_DISPLAY } from "#config/pricing";
 import { cn } from "#lib/utils";
 
@@ -15,180 +20,11 @@ interface PricingComparisonTableProps {
 	className?: string;
 }
 
-type FeatureValue = boolean | string | number;
-
-interface ComparisonFeature {
-	name: string;
-	starter: FeatureValue;
-	growth: FeatureValue;
-	max: FeatureValue;
-	tooltip?: string;
-}
-
-interface FeatureCategory {
-	category: string;
-	features: ComparisonFeature[];
-	/** Open on load; every other category starts closed. */
-	defaultOpen?: boolean;
-}
-
-const comparisonData: FeatureCategory[] = [
-	{
-		category: "Property Management",
-		defaultOpen: true,
-		features: [
-			{ name: "Properties", starter: "5", growth: "20", max: "Unlimited" },
-			{ name: "Units", starter: "25", growth: "100", max: "Unlimited" },
-			{
-				name: "Tenant records",
-				starter: "Unlimited",
-				growth: "Unlimited",
-				max: "Unlimited",
-			},
-			{ name: "Lease management", starter: true, growth: true, max: true },
-		],
-	},
-	{
-		// The rent ledger, the Rent Roll page with its exports, and the in-app
-		// alert check no plan; the alert email is Growth and Max only (the
-		// owner email gate). Open on load, so its rows show without a click.
-		category: "Rent Tracking",
-		defaultOpen: true,
-		features: [
-			{
-				name: "Rent ledger for each lease",
-				starter: true,
-				growth: true,
-				max: true,
-			},
-			{
-				name: "Monthly rent roll (charged, received, owed per unit)",
-				starter: true,
-				growth: true,
-				max: true,
-			},
-			{ name: "Paid and late tags", starter: true, growth: true, max: true },
-			{
-				name: "Rent roll CSV and PDF export",
-				starter: true,
-				growth: true,
-				max: true,
-			},
-			{
-				name: "In-app late-rent alerts",
-				starter: true,
-				growth: true,
-				max: true,
-			},
-			{
-				name: "Late-rent alerts by email",
-				starter: false,
-				growth: true,
-				max: true,
-			},
-		],
-	},
-	{
-		category: "Document Vault",
-		features: [
-			{
-				name: "Per-entity storage (property, lease, tenant, maintenance, inspection)",
-				starter: true,
-				growth: true,
-				max: true,
-			},
-			{ name: "Global text search", starter: true, growth: true, max: true },
-			{
-				name: "Multi-select category + date-range filters",
-				starter: true,
-				growth: true,
-				max: true,
-			},
-			{
-				name: "Bulk-download as zip (cap 500 docs/request)",
-				starter: true,
-				growth: true,
-				max: true,
-			},
-			{
-				name: "Custom user-defined categories",
-				starter: true,
-				growth: true,
-				max: true,
-			},
-			{
-				name: "Storage quota",
-				starter: "10GB",
-				growth: "50GB",
-				max: "Unlimited",
-			},
-		],
-	},
-	{
-		category: "Leases",
-		// The renewal reminder shows in the app on every plan and goes by email
-		// on Growth and Max (send-lease-reminders: the owner email gate).
-		features: [
-			{
-				name: "E-sign leases",
-				starter: false,
-				growth: "25 / mo",
-				max: "Unlimited",
-			},
-			{
-				name: "In-app renewal reminders",
-				starter: true,
-				growth: true,
-				max: true,
-			},
-			{
-				name: "Renewal reminders by email",
-				starter: false,
-				growth: true,
-				max: true,
-			},
-		],
-	},
-	{
-		category: "Maintenance",
-		features: [
-			{ name: "Work order tracking", starter: true, growth: true, max: true },
-			{ name: "Photo attachments", starter: true, growth: true, max: true },
-			{ name: "Kanban workflow board", starter: true, growth: true, max: true },
-		],
-	},
-	{
-		category: "Reporting & Analytics",
-		features: [
-			{
-				name: "Financial reports",
-				starter: "Basic",
-				growth: "Advanced",
-				max: "Advanced",
-			},
-			{ name: "Occupancy analytics", starter: true, growth: true, max: true },
-			{ name: "Expense tracking", starter: true, growth: true, max: true },
-		],
-	},
-	{
-		category: "Support",
-		features: [
-			{ name: "Email support", starter: true, growth: true, max: true },
-			{
-				name: "Priority email support",
-				starter: false,
-				growth: true,
-				max: true,
-			},
-		],
-	},
-];
-
 function FeatureCell({
 	value,
 	highlight = false,
 }: {
-	value: FeatureValue;
+	value: PlanFeatureValue;
 	highlight?: boolean;
 }) {
 	// The icon is the cell's only visible content, so the value it draws is
@@ -231,7 +67,7 @@ function CategorySection({
 	category,
 	features,
 	defaultOpen = false,
-}: FeatureCategory) {
+}: PlanFeatureCategory) {
 	const [isOpen, setIsOpen] = useState(defaultOpen);
 
 	return (
@@ -331,7 +167,7 @@ export function PricingComparisonTable({
 						</div>
 
 						{/* Category sections */}
-						{comparisonData.map((category) => (
+						{PLAN_FEATURES.map((category) => (
 							<CategorySection key={category.category} {...category} />
 						))}
 					</div>

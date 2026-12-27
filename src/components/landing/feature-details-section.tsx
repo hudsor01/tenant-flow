@@ -69,6 +69,7 @@ const FEATURES: FeatureDetail[] = [
 		title: "Maintenance and inspections",
 		paragraphs: [
 			"Log each repair request, set its priority and a scheduled date, assign a vendor, and attach photos and documents. Record what the repair cost, download a work-order PDF for the vendor, and mark the request complete. Every expense you record appears in your financial reports, by category and by property.",
+			"Every plan emails you when a request is added or its status changes. Your vendors' contact details stay in one list, ready to assign.",
 			"Move-in and move-out inspections record the property room by room, with photos, so a deposit decision rests on a dated record.",
 		],
 	},
@@ -86,15 +87,48 @@ const FEATURES: FeatureDetail[] = [
 	},
 	{
 		id: "financial-reporting",
-		title: "Rent ledger and financial reports",
+		title: "Rent ledger, rent roll and financial reports",
 		paragraphs: [
 			"Each lease has its own ledger. Once you start tracking a lease, a rent charge posts every month; you add other charges and log each payment you receive. Entries are corrected by reversal, never edited, so the history stays intact.",
+			"The rent roll shows every unit's month on one page: charged, received and still owed. Mark several leases paid at once, and export the month as CSV or PDF. When rent passes its grace period you get an alert in the app, and by email on Growth and Max.",
 			"TenantFlow builds an income statement, cash flow statement, balance sheet and year-end report from the ledger and every expense you record, by category and by property. Every plan exports them as CSV; Growth and Max add PDF year-end and tax-document exports.",
 		],
 		guide: {
 			label: "Track rent in a lease's ledger",
 			slug: "track-rent-in-the-ledger",
 		},
+	},
+	{
+		id: "bank-import",
+		title: "Bank statement import and expenses",
+		paragraphs: [
+			"Download a CSV file from your bank and choose it in TenantFlow. Each deposit shows the rent it most likely paid, and each withdrawal can become an expense or link to one you already entered. Nothing is recorded until you confirm it, and you can undo a match. TenantFlow never connects to your bank.",
+			"Add any other cost by property, unit, category and payee, and attach its receipt. Costs that repeat, such as a mortgage or insurance, can add themselves monthly, quarterly or yearly.",
+		],
+		guide: {
+			label: "Import a bank statement and match it to rent and expenses",
+			slug: "import-a-bank-statement",
+		},
+	},
+	{
+		id: "security-deposits",
+		title: "Security deposits",
+		paragraphs: [
+			"Record the deposit you hold on each lease, apart from rent. Take out a deduction and link it to an expense or a room in the move-out inspection, then record what you returned.",
+			"The lease shows the return deadline for the property's state, with its statute. A PDF letter lists the deposit, each deduction and the amount returned, for you to send. The deadline and the letter are for your records, not legal advice.",
+		],
+		guide: {
+			label: "Record a deposit, deductions and a return",
+			slug: "track-rent-in-the-ledger",
+		},
+	},
+	{
+		id: "notices-and-forms",
+		title: "Notices and printable forms",
+		paragraphs: [
+			"Create a late rent notice from the lease's ledger and download it as a PDF. On Growth and Max you can also email it to your tenant from TenantFlow, and replies go to you. Rent increase notices come from the lease as a PDF you deliver.",
+			"Fill in and print lease violation and move-out notices, a rental application, an inspection checklist or a work order, with your own logo.",
+		],
 	},
 ];
 
@@ -115,7 +149,7 @@ export function FeatureDetailsSection() {
 							<h3 className="mb-3 text-xl font-semibold text-foreground">
 								{feature.title}
 							</h3>
-							<div className="space-y-3">
+							<div className="flex flex-col gap-3">
 								{feature.paragraphs.map((paragraph) => (
 									<p
 										key={paragraph}

@@ -50,7 +50,7 @@ export const faqData: FAQCategory[] = [
 			{
 				question: "What does TenantFlow actually help me do?",
 				answer:
-					"Track properties and units, keep tenant and lease records, log maintenance requests and vendor costs, e-sign leases (Growth and Max plans), and store every lease, receipt, and inspection report in a per-entity document vault with global search and bulk-download. The core tools a landlord needs to replace the spreadsheet.",
+					"Track properties and units, keep tenant and lease records, follow rent in a ledger and a monthly rent roll, match your bank statement to rent and expenses, record security deposits, take rental applications online, log maintenance and vendor costs, e-sign leases (Growth and Max plans), and keep every document in one searchable vault. The features page lists everything and which plan includes it.",
 			},
 			{
 				question: "What specific results can I expect?",
@@ -63,6 +63,16 @@ export const faqData: FAQCategory[] = [
 				question: "Do tenants pay you through TenantFlow?",
 				answer:
 					"No, by design. TenantFlow doesn't process payments: tenants pay you the way they do today, and you log each payment you receive in the lease's rent ledger, where every charge and receipt stays on record.",
+			},
+			{
+				question: "Does TenantFlow connect to my bank?",
+				answer:
+					"No. You download a CSV file from your bank and choose it on the Bank Import page, on any plan. TenantFlow suggests which deposits were rent and lets you record withdrawals as expenses. Nothing is recorded until you confirm it, and the file itself isn't kept.",
+			},
+			{
+				question: "Can I track security deposits?",
+				answer:
+					"Yes, on every plan. Record the deposit on its lease, add deductions, and record what you returned. The lease shows your state's return deadline with its statute, and you can create an itemized PDF letter to send. Neither is legal advice.",
 			},
 			{
 				question: "Does TenantFlow run credit or background checks?",

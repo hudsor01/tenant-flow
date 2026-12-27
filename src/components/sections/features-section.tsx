@@ -3,9 +3,13 @@ import {
 	DollarSign,
 	FolderArchive,
 	HelpCircle,
+	Landmark,
 	LayoutDashboard,
+	ShieldCheck,
+	TableProperties,
 	Zap,
 } from "lucide-react";
+import Link from "next/link";
 import type { ReactNode } from "react";
 import { BlurFade } from "#components/ui/blur-fade";
 import { cn } from "#lib/utils";
@@ -23,6 +27,24 @@ export default function FeaturesSectionDemo({
 			description:
 				"Track leases, renewals, and maintenance in one place — Starter handles up to 5 properties, Growth up to 20, Max unlimited.",
 			icon: <Building2 />,
+		},
+		{
+			title: "Rent Ledger and Rent Roll",
+			description:
+				"See what each unit was charged, what you received and what is still owed, with an alert when rent runs late.",
+			icon: <TableProperties />,
+		},
+		{
+			title: "Bank Statement Import",
+			description:
+				"Choose your bank's CSV file, then match deposits to rent and withdrawals to expenses. No bank connection.",
+			icon: <Landmark />,
+		},
+		{
+			title: "Security Deposits",
+			description:
+				"Record what you hold, deduct and return on each lease, see your state's return deadline and create an itemized letter.",
+			icon: <ShieldCheck />,
 		},
 		{
 			title: "Fast Setup",
@@ -88,6 +110,14 @@ export default function FeaturesSectionDemo({
 						</BlurFade>
 					))}
 				</div>
+				<p className="mb-0 mt-12 text-center text-lg text-muted-foreground">
+					<Link
+						href="/features#all-features"
+						className="text-primary-text underline underline-offset-4 hover:no-underline"
+					>
+						See every feature and which plan includes it
+					</Link>
+				</p>
 			</div>
 		</section>
 	);
