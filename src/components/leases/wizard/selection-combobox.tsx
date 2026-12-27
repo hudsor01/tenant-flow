@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
 	Combobox,
 	ComboboxAnchor,
@@ -81,12 +81,24 @@ export function SelectionCombobox<T extends { id: string }>({
 	const [inputText, setInputText] = useState(() =>
 		seeded ? label(seeded) : "",
 	);
+	const chosenText = seeded ? label(seeded) : "";
+	// The primitive learns a choice's text only when it is picked from the
+	// list. Leaving the field, Escape and Enter on a choice the picker started
+	// with therefore wrote "" over its label, and the field looked unchosen
+	// while the id was still set. Only typing may empty the field.
+	const typing = useRef(false);
 
 	return (
 		<Combobox
 			{...(seeded ? { defaultValue: toValue(seeded.id) } : {})}
 			inputValue={inputText}
-			onInputValueChange={(text) => setInputText(labelOf(text) ?? text)}
+			onInputValueChange={(text) => {
+				const typed = typing.current;
+				typing.current = false;
+				setInputText(
+					text === "" && !typed ? chosenText : (labelOf(text) ?? text),
+				);
+			}}
 			onFilter={(values, typed) => {
 				const search = fold(typed.trim());
 				return values.filter((value) =>
@@ -108,6 +120,10 @@ export function SelectionCombobox<T extends { id: string }>({
 					aria-invalid={invalid}
 					placeholder={placeholder}
 					autoFocus={autoFocus}
+					onChange={() => {
+						typing.current = true;
+					}}
+					onBlur={() => setInputText(chosenText)}
 				/>
 				<ComboboxTrigger aria-label={triggerLabel} />
 			</ComboboxAnchor>

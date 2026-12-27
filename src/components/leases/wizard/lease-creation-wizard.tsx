@@ -38,6 +38,7 @@ import {
 	leaseDetailsStepSchema,
 	selectionStepSchema,
 	termsStepSchema,
+	usStateSchema,
 } from "#lib/validation/lease-wizard.schemas";
 import { DetailsStep } from "./details-step";
 import {
@@ -104,9 +105,25 @@ export function LeaseCreationWizard({ onSuccess }: LeaseCreationWizardProps) {
 			utilities_included: [],
 			tenant_responsible_utilities: [],
 			property_built_before_1978: false,
-			governing_state: "TX",
 		},
 	);
+
+	// The lease is governed by the property's state until the owner picks
+	// another; it used to open on Texas for every property.
+	const { data: propertyState } = useQuery({
+		...propertyQueries.selectOptions(),
+		select: (options) =>
+			options.find((option) => option.id === selectionData.property_id)?.state,
+	});
+	const parsedState = usStateSchema.safeParse(
+		propertyState?.trim().toUpperCase(),
+	);
+	const details: Partial<LeaseDetailsStepData> = {
+		...detailsData,
+		governing_state:
+			detailsData.governing_state ??
+			(parsedState.success ? parsedState.data : "TX"),
+	};
 
 	// Fetch entity names for review step
 	const { data: propertyData } = useQuery(
@@ -154,7 +171,7 @@ export function LeaseCreationWizard({ onSuccess }: LeaseCreationWizardProps) {
 			const insertPayload = omitUndefined({
 				...selection,
 				...termsData,
-				...detailsData,
+				...details,
 				// B-06: an unset occupancy limit is saved as null. Omitting it let the
 				// column default (2) fill in, so the lease showed a limit the owner
 				// never chose while the review step said "Not specified".
@@ -222,7 +239,7 @@ export function LeaseCreationWizard({ onSuccess }: LeaseCreationWizardProps) {
 			case "terms":
 				return termsStepSchema.safeParse(termsData);
 			case "details":
-				return leaseDetailsStepSchema.safeParse(detailsData);
+				return leaseDetailsStepSchema.safeParse(details);
 			case "review":
 				return null;
 			default:
@@ -246,6 +263,10 @@ export function LeaseCreationWizard({ onSuccess }: LeaseCreationWizardProps) {
 	};
 	const handleSelectionChange = (data: Partial<SelectionStepData>) => {
 		setSelectionData(data);
+		// Another property may be in another state.
+		if (data.property_id !== selectionData.property_id) {
+			setDetailsData(({ governing_state: _previous, ...rest }) => rest);
+		}
 		refreshStepErrors(selectionStepSchema, data);
 	};
 	const handleTermsChange = (data: Partial<TermsStepData>) => {
@@ -305,7 +326,7 @@ export function LeaseCreationWizard({ onSuccess }: LeaseCreationWizardProps) {
 	const combinedData = {
 		...selectionData,
 		...termsData,
-		...detailsData,
+		...details,
 	};
 
 	return (
@@ -341,7 +362,7 @@ export function LeaseCreationWizard({ onSuccess }: LeaseCreationWizardProps) {
 						)}
 						{currentStep === "details" && (
 							<DetailsStep
-								data={detailsData}
+								data={details}
 								onChange={handleDetailsChange}
 								errors={stepErrors}
 							/>
