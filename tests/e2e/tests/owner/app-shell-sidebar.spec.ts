@@ -826,9 +826,9 @@ test.describe("desktop rail at 1280px", () => {
 		await expect(subList).toHaveCount(1);
 		const subRows = await boxesOf(
 			subList.locator('[data-slot="sidebar-menu-sub-button"]'),
-			{ min: 7 },
+			{ min: 8 },
 		);
-		expect(subRows).toHaveLength(7);
+		expect(subRows).toHaveLength(8);
 		record("sub rows", { dashboardRowX: dashboardRow.x, widths, subRows });
 		subRows.forEach((row, index) => {
 			expectNear(row.width, widths.subW, `sub row ${index} width`);
@@ -867,7 +867,7 @@ test.describe("desktop rail at 1280px", () => {
 			.evaluateAll((nodes) =>
 				nodes.map((node) => getComputedStyle(node).marginBottom),
 			);
-		expect(subItems).toHaveLength(7);
+		expect(subItems).toHaveLength(8);
 		expect(subItems.every((value) => value === "0px")).toBe(true);
 
 		await sidebar
@@ -1576,15 +1576,15 @@ for (const viewport of SHEET_VIEWPORTS) {
 				}
 				await expect(
 					sheet.locator('[data-slot="sidebar-menu-sub-button"]'),
-				).toHaveCount(10);
+				).toHaveCount(11);
 
 				const rows = await boxesOf(
 					page.locator(
 						`${MOBILE_SHEET} [data-slot="sidebar-menu-button"], ${MOBILE_SHEET} [data-slot="collapsible-trigger"], ${MOBILE_SHEET} [data-slot="sidebar-menu-sub-button"]`,
 					),
-					{ min: 25 },
+					{ min: 26 },
 				);
-				expect(rows).toHaveLength(25);
+				expect(rows).toHaveLength(26);
 				record("sheet row heights at 375", {
 					min: Math.min(...rows.map((row) => row.height)),
 					heights: rows.map((row) => row.height),
