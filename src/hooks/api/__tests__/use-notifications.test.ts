@@ -39,6 +39,7 @@ vi.mock("#lib/postgrest-error-handler", () => ({
 import {
 	useMarkAllNotificationsRead,
 	useMarkNotificationRead,
+	useMarkNotificationUnread,
 } from "../use-notifications";
 
 function makeHarness() {
@@ -102,6 +103,27 @@ describe("useMarkNotificationRead", () => {
 		await waitFor(() => expect(result.current.isSuccess).toBe(true));
 
 		expect(mockUpdate.mock.calls[0]?.[0]).not.toHaveProperty("read");
+	});
+});
+
+describe("useMarkNotificationUnread", () => {
+	it("clears is_read and read_at for one id and refreshes the badge", async () => {
+		const { invalidateSpy, wrapper } = makeHarness();
+		const { result } = renderHook(() => useMarkNotificationUnread(), {
+			wrapper,
+		});
+
+		result.current.mutate("notif-1");
+		await waitFor(() => expect(result.current.isSuccess).toBe(true));
+
+		expect(mockUpdate).toHaveBeenCalledExactlyOnceWith({
+			is_read: false,
+			read_at: null,
+		});
+		expect(mockEq).toHaveBeenCalledExactlyOnceWith("id", "notif-1");
+		expect(
+			invalidateSpy.mock.calls.map((call) => call[0]?.queryKey),
+		).toContainEqual(["notifications"]);
 	});
 });
 

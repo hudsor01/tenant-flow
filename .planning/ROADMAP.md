@@ -716,13 +716,13 @@ Not phases, but part of this milestone: it does not close while one is open.
 - [x] (in 74-01) Revoke EXECUTE on the trigger function `enforce_storage_quota()` from anon and authenticated (security advisor, 2026-12-26; every other trigger function is already revoked)
 - [ ] When a phase ships a feature, add its row to `src/config/plan-features.ts` and its sentence to `llms-full-facts.ts` in the same PR (Phase 67's communication log changes the "keeps no communication log" lines)
 - [x] The two-account tests in `tests/integration/rls` cover the security deposit and bank import tables and functions (2026-12-26)
-- [ ] Mark a notification unread again, from the inbox and the bell (NOTIF-03, found 2026-12-28)
-- [ ] Raise an in-app notification when the monthly summary is sent, with its own notification type (NOTIF-04, found 2026-12-28)
-- [ ] Keep an e-sign send in the monthly count when its lease is deleted: `esign_events.lease_id` cascades today. The app never deletes a lease outright (METER-01, found 2026-12-28)
+- [x] Mark a notification unread again, from the inbox and the bell (NOTIF-03, found 2026-12-28)
+- [x] Raise an in-app notification when the monthly summary is sent, with its own notification type (NOTIF-04, found 2026-12-28)
+- [x] Keep an e-sign send in the monthly count when its lease is deleted: the lease reference is cleared and the row stays. The app never deletes a lease outright (METER-01, found 2026-12-28)
 - [ ] Retire the unused `bulk-imports` storage bucket, or count it toward the storage limit: imports read the file in the browser now. It holds two old files, so look at them and ask first (METER-03, found 2026-12-28)
 
 **At milestone close**
-- [x] Audit every requirement's status in REQUIREMENTS.md (2026-12-28: 114 of 120 complete; the six open ones are listed there)
+- [x] Audit every requirement's status in REQUIREMENTS.md (2026-12-28: 116 of 120 complete after the small fixes above; the four open ones are listed there)
 
 ## Progress
 

@@ -68,8 +68,8 @@ describe.skipIf(skipReason)(
 		let ownerAId: string;
 
 		// ownerA fixture chain (property -> unit -> tenant -> lease). esign_events.
-		// lease_id is a NOT NULL FK to leases(id), so seeded/metered events need a
-		// real owned lease id.
+		// lease_id references leases(id), so seeded and metered events use a real
+		// owned lease id.
 		let propertyAId: string | null = null;
 		let unitAId: string | null = null;
 		let tenantAId: string | null = null;
@@ -228,9 +228,8 @@ describe.skipIf(skipReason)(
 				await sweepOwnerAEvents();
 				await setPlanA(originalPlanA ?? MAX_PLAN);
 			}
-			// Tear down the fixture chain (lease -> tenant -> unit -> property). The
-			// lease delete also cascades any remaining esign_events (FK on delete
-			// cascade), but the sweep above already cleared them.
+			// Tear down the fixture chain (lease -> tenant -> unit -> property).
+			// Deleting the lease leaves its sends, so the sweep above removes them.
 			if (leaseAId) await service.from("leases").delete().eq("id", leaseAId);
 			if (tenantAId) await service.from("tenants").delete().eq("id", tenantAId);
 			if (unitAId) await service.from("units").delete().eq("id", unitAId);
@@ -241,6 +240,43 @@ describe.skipIf(skipReason)(
 		// -------------------------------------------------------------------------
 		// Growth hard cap (D-01a): 25th allowed, 26th refused with NO insert.
 		// -------------------------------------------------------------------------
+
+		it("a send stays in the count when its lease is deleted", async () => {
+			await setPlanA(GROWTH_PLAN);
+			await sweepOwnerAEvents();
+			const { data: lease, error: leaseError } = await service
+				.from("leases")
+				.insert({
+					owner_user_id: ownerAId,
+					unit_id: unitAId,
+					primary_tenant_id: tenantAId,
+					start_date: "2098-01-01",
+					end_date: "2098-12-31",
+					rent_amount: 1500,
+					security_deposit: 1500,
+				})
+				.select("id")
+				.single();
+			expect(leaseError).toBeNull();
+			const { error: sendError } = await service.rpc("meter_esign_send", {
+				p_owner: ownerAId,
+				p_lease: lease!.id,
+			});
+			expect(sendError).toBeNull();
+
+			const { error } = await service
+				.from("leases")
+				.delete()
+				.eq("id", lease!.id);
+			expect(error).toBeNull();
+
+			const { data: kept } = await service
+				.from("esign_events")
+				.select("lease_id")
+				.eq("owner_user_id", ownerAId);
+			expect(kept).toEqual([{ lease_id: null }]);
+			await sweepOwnerAEvents();
+		});
 
 		it("Growth owner: the 25th send is allowed, the 26th is blocked with no row inserted", async () => {
 			await setPlanA(GROWTH_PLAN);

@@ -76,7 +76,7 @@ export function NotificationPopoverList({
 					// query must not masquerade as "all caught up". Compact,
 					// popover-sized version of the inbox error copy + Retry.
 					<div className="flex flex-col items-center gap-3 p-6 text-center">
-						<p className="text-sm text-muted-foreground">
+						<p className="mb-0 text-sm text-muted-foreground">
 							Couldn&apos;t load notifications.
 						</p>
 						<Button variant="outline" size="sm" onClick={() => refetch()}>
@@ -93,7 +93,7 @@ export function NotificationPopoverList({
 						</EmptyHeader>
 					</Empty>
 				) : (
-					<ul className="divide-y divide-border">
+					<ul className="divide-y divide-border m-0 pl-0 [&>li]:mb-0">
 						{rows.map((row) => (
 							<NotificationItem
 								key={row.id}

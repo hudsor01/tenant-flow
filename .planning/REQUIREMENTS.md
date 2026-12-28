@@ -39,8 +39,8 @@
 
 - [x] **NOTIF-01**: `create_notification` write-path RPC + owner-scoped RLS exist on the `notifications` table (mirrors `sign_lease_with_token` atomic-insert pattern) — the shared write path all v10.0 features use
 - [x] **NOTIF-02**: Owner sees a notification bell with unread count in the app-shell header (client island, TanStack Query `refetchInterval` 60s — no Supabase Realtime)
-- [ ] **NOTIF-03**: Owner can open a notification inbox and mark items read/unread including mark-all-read *(Open: one item or all can be marked read; nothing marks an item unread again.)*
-- [ ] **NOTIF-04**: Product events generate notifications (lease signed, renewal reminder sent, application received, maintenance created, digest sent) *(Open: every event listed raises a notification except the monthly summary, which is email only.)*
+- [x] **NOTIF-03**: Owner can open a notification inbox and mark items read/unread including mark-all-read
+- [x] **NOTIF-04**: Product events generate notifications (lease signed, renewal reminder sent, application received, maintenance created, digest sent)
 - [x] **NOTIF-05**: Notifications have bounded retention via an archive-then-delete cleanup cron (3 AM window, consistent with existing retention jobs)
 
 #### Activity Feed (ACT)
@@ -268,8 +268,8 @@ Populated by roadmap creation (2026-07-19). Every v10 requirement maps to exactl
 |-------------|-------|--------|
 | NOTIF-01 | Phase 52 | Complete |
 | NOTIF-02 | Phase 52 | Complete |
-| NOTIF-03 | Phase 52 | Partial |
-| NOTIF-04 | Phase 52 | Partial |
+| NOTIF-03 | Phase 52 | Complete |
+| NOTIF-04 | Phase 52 | Complete |
 | NOTIF-05 | Phase 52 | Complete |
 | ACT-01 | Phase 52 | Complete |
 | ACT-02 | Phase 52 | Complete |
@@ -338,10 +338,9 @@ Populated by roadmap creation (2026-07-19). Every v10 requirement maps to exactl
 | HONEST-04 | Phase 73 | Complete |
 | HONEST-05 | Phase 73 | Complete |
 
-**Status audit (2026-12-28):** all 120 requirements were checked against the live database, scheduled jobs, deployed functions, public pages and the code on `main`. 114 are complete. Six are open:
+**Status audit (2026-12-28):** all 120 requirements were checked against the live database, scheduled jobs, deployed functions, public pages and the code on `main`. 116 are complete. Four are open:
 - NOTICE-01 to NOTICE-03 wait on a lawyer's review
 - METER-04 waits on the owner's decision to turn storage limits on
-- NOTIF-03 and NOTIF-04 each miss one small part
 
 What each check cannot show: no signed-in walk of every screen was made, and some paths have no real use yet (no renewal reminder has been emailed to a real owner, no saved sign-up acceptance, no key date or turnover on a live account). The counts below are the original July scope.
 

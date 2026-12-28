@@ -86,7 +86,7 @@ export function NotificationsInboxClient() {
 				</div>
 			) : isError ? (
 				<div className="flex flex-col items-center gap-3 rounded-lg border border-dashed p-8 text-center">
-					<p className="text-sm text-muted-foreground">
+					<p className="mb-0 text-sm text-muted-foreground">
 						Couldn&apos;t load notifications.
 					</p>
 					<Button variant="outline" size="sm" onClick={() => refetch()}>
@@ -100,7 +100,7 @@ export function NotificationsInboxClient() {
 							<Bell aria-hidden="true" />
 						</EmptyMedia>
 						<EmptyTitle>No notifications yet</EmptyTitle>
-						<EmptyDescription>
+						<EmptyDescription className="mb-0">
 							When a lease is signed or a maintenance request comes in,
 							you&apos;ll see it here.
 						</EmptyDescription>
@@ -108,7 +108,7 @@ export function NotificationsInboxClient() {
 				</Empty>
 			) : (
 				<>
-					<ul className="divide-y divide-border overflow-hidden rounded-lg border bg-card">
+					<ul className="divide-y divide-border m-0 pl-0 [&>li]:mb-0 overflow-hidden rounded-lg border bg-card">
 						{rows.map((row) => (
 							<NotificationItem key={row.id} notification={row} />
 						))}
@@ -116,7 +116,7 @@ export function NotificationsInboxClient() {
 
 					{totalPages > 1 && (
 						<div className="flex items-center justify-between gap-4 border-t border-border pt-4">
-							<p className="text-sm text-muted-foreground">
+							<p className="mb-0 text-sm text-muted-foreground">
 								Page {currentPage} of {totalPages}
 							</p>
 							<div className="flex items-center gap-2">

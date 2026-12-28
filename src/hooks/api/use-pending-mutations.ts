@@ -167,7 +167,7 @@ const SAVES_RECORDS: {
 		reorder: true,
 	},
 	auth: { logout: false, resetPassword: false, updatePassword: false },
-	notifications: { markRead: false, markAllRead: false },
+	notifications: { markRead: false, markUnread: false, markAllRead: false },
 	profile: {
 		update: true,
 		uploadAvatar: true,
