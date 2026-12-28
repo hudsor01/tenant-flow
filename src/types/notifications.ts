@@ -104,6 +104,7 @@ export interface NotificationChannelPreferences {
 		leases: boolean;
 		rentLate: boolean;
 		keyDates: boolean;
+		monthlySummary: boolean;
 		general: boolean;
 	};
 }

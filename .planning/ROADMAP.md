@@ -640,7 +640,9 @@ Plans:
 **Success Criteria** (what must be TRUE):
   1. Owner receives a monthly email digest covering occupancy, collected vs scheduled rent from the ledger, expiring leases, and open maintenance, with opt-out via notification settings
   2. Digest generation is per-owner batched on the pg_cron → Edge Function → Resend rail with exactly-once delivery and suppression honoring
-**Plans**: TBD
+**Plans**: 1
+- [x] 71-01: the monthly summary email, its log, its settings switch and the hourly job over days 1 to 3 (live with sending off)
+- [ ] Turn sending on (`owner_digest.enabled`) once the owner has seen one real email
 
 ### Phase 72: Unit Turnover Workflow
 **Goal**: Owner can run a unit turnover that chains inspection → maintenance → deposit worksheet → unit-ready as an advisory (non-gating) orchestration over five existing subsystems, built last so every subsystem it chains already exists.

@@ -578,6 +578,14 @@ import_map = "./functions/deno.json"
 verify_jwt = false
 import_map = "./functions/deno.json"
 
+# Monthly summary email: cron-invoked over the first days of a month.
+# verify_jwt=false; the auth boundary is the constant-time Bearer check against
+# OWNER_DIGEST_INVOKE_SECRET, the same value as app_config.owner_digest.secret:
+# change both together. A no-op while app_config.owner_digest.enabled != 'true'.
+[functions.send-owner-digest]
+verify_jwt = false
+import_map = "./functions/deno.json"
+
 # Trial lifecycle emails — cron-invoked, hourly. verify_jwt=false; the auth
 # boundary is the function's constant-time Bearer check against its own
 # TRIAL_LIFECYCLE_INVOKE_SECRET, set to the same value as

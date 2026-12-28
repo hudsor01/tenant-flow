@@ -135,7 +135,7 @@ describe("settingsAllowEmail", () => {
 	});
 
 	it("knows the categories, which are also the settings column names", () => {
-		expect(OWNER_EMAIL_CATEGORIES).toEqual(["leases", "rent_late", "maintenance", "key_dates"]);
+		expect(OWNER_EMAIL_CATEGORIES).toEqual(["leases", "rent_late", "maintenance", "key_dates", "monthly_summary"]);
 	});
 });
 

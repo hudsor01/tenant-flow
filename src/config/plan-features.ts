@@ -68,6 +68,12 @@ export const PLAN_FEATURES: PlanFeatureCategory[] = [
 				...EVERY_PLAN,
 			},
 			{
+				name: "Monthly summary by email",
+				detail:
+					"Last month's rent, occupancy, leases ending soon and open maintenance.",
+				...EVERY_PLAN,
+			},
+			{
 				name: "Key dates",
 				detail:
 					"Insurance, licenses, property tax and inspections, with a notification before each is due.",

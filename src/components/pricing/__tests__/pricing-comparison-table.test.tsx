@@ -84,6 +84,7 @@ describe("PricingComparisonTable: Rent Tracking", () => {
 			rowCells(category("Rent Tracking"), "Late-rent alerts by email"),
 		).toEqual(GROWTH_AND_MAX);
 		expect(rowNames(container).filter(namesEmail)).toEqual([
+			"Monthly summary by email",
 			"Key date reminders by email",
 			"Late-rent alerts by email",
 			"Renewal reminders by email",
