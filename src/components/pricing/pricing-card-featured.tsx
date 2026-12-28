@@ -157,14 +157,15 @@ export function PricingCardFeatured({
 					className,
 				)}
 			>
-				{/* Most Popular Badge — CONS-05: top-0 + -translate-y-1/2 keeps the
+				{/* Our recommendation, not a sales count: TenantFlow has no
+				    customers to count (HONEST-05). CONS-05: top-0 + -translate-y-1/2 keeps the
 				    badge cleanly centered on the card's top edge across all
 				    breakpoints (was `-top-4` which created ~12px overhang on
 				    narrow viewports). */}
 				<div className="absolute top-0 left-1/2 -translate-x-1/2 -translate-y-1/2 z-10">
 					<Badge className="bg-primary text-primary-foreground shadow-lg px-4 py-1.5 text-sm font-semibold">
 						<Sparkles className="size-3.5 mr-1.5" />
-						Most Popular
+						Recommended
 					</Badge>
 				</div>
 

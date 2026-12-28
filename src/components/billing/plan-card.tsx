@@ -74,7 +74,7 @@ export function PlanCard({
 				{isMostPopular && !isCurrentPlan && (
 					<Badge variant="default" className="shadow-md">
 						<Sparkles className="mr-1 size-3" />
-						Most Popular
+						Recommended
 					</Badge>
 				)}
 				{isCurrentPlan && (

@@ -59,7 +59,7 @@ export default function HelpPage() {
 					<div className="text-center mb-16">
 						<h2 className="typography-h1 mb-4">How-to guides</h2>
 						<p className="text-xl text-muted-foreground">
-							Step-by-step help for the things landlords do most in TenantFlow
+							Step-by-step help for the main jobs in TenantFlow
 						</p>
 					</div>
 

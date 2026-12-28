@@ -666,7 +666,10 @@ Plans:
   3. Nothing on the site implies customers TenantFlow does not have (quotes removed 2026-12-27; add one only from a real customer, in their words, with written approval)
   4. The FAQ no longer says "risk-free", and the seven unused files in `public/images/` are deleted
   5. The review ratings on the three compare pages are re-read (RentRedi's prices were on 2026-12-27, its ratings were not)
-**Plans**: TBD
+**Plans**: 1 plan
+
+Plans:
+- [ ] 73-01: Wording that implied customers or results removed (FAQ, help, compare, the "Most Popular" badge now "Recommended"), response-time promise removed from the security policy, December features added to the features page and product facts, ratings dated apart from prices, seven unused pictures deleted, banned phrases added to the copy test
 **Gate**: HONEST-03 owner decision — surface phone-support / dedicated-AM staffing reality as a `/gsd-discuss-phase 64` input; the copy direction (confirm vs soften) is an owner call, not a blocker to the rest of the milestone.
 **UI hint**: yes
 
@@ -693,7 +696,8 @@ Not phases, but part of this milestone: it does not close while one is open.
 **Owner decisions**
 - [ ] Storage plan limits: when to turn enforcement on (Phase 54 built it)
 - [ ] Branch protection: whether admins must pass the required checks too (SECURITY.md documents the current choice)
-- [ ] HONEST-03, listed under Phase 73
+- [x] HONEST-03 (owner, 2026-11-24: no phone line, no account manager; email support only, and the site says so)
+- [ ] Read the Capterra and G2 ratings for Buildium, AppFolio and RentRedi by hand and update `ratingsCheckedAt` (both sites refuse automated readers; the pages say November 2026 until then, and a test fails in late May 2027)
 
 **Owner tasks**
 - [x] Legal entity name and mailing address for the Terms (Phase 69.1; supplied 2026-12-28)

@@ -61,7 +61,7 @@ export default function FeaturesSectionDemo({
 		{
 			title: "Multi-Property Dashboard",
 			description:
-				"Manage your entire portfolio from one unified dashboard with revenue, occupancy, and maintenance metrics.",
+				"Manage your entire portfolio from one unified dashboard with scheduled rent, occupancy, open repairs and leases ending soon.",
 			icon: <LayoutDashboard />,
 		},
 		{

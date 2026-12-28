@@ -72,7 +72,7 @@ export const OG_CARDS = {
 	faq: {
 		eyebrow: "FAQ",
 		headline: "Answers about leases, documents, billing and security",
-		subline: "For independent landlords using TenantFlow.",
+		subline: "For independent landlords.",
 	},
 	help: {
 		eyebrow: "Help center",

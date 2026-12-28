@@ -14,9 +14,10 @@ import type {
 
 // Competitor prices, ratings and figures are read by hand from each vendor's
 // own pricing page and from their Capterra and G2 listings, then dated in
-// `checkedAt`; the pages print "as of <Month YYYY>" from it. Last read
-// 2026-11-24. `compare-data-freshness.test.ts` fails once a `checkedAt` is
-// more than 180 days old, so a stale price can't sit on the site unnoticed.
+// `checkedAt` (prices) and `ratingsCheckedAt` (ratings, which are read apart
+// from the prices); the pages print "as of <Month YYYY>" from each.
+// `compare-data-freshness.test.tsx` fails once either is more than 180 days
+// old, so a stale figure can't sit on the site unnoticed.
 // TenantFlow's own prices and limits come from `src/config/pricing.ts`.
 
 function plan(id: PlanId): PricingConfig {
@@ -77,6 +78,7 @@ export const COMPETITORS: Record<string, CompetitorData> = {
 		capterra: "4.5/5 (2,236 reviews)",
 		g2: "4.4/5 (287 reviews)",
 		checkedAt: "2026-11-24",
+		ratingsCheckedAt: "2026-11-24",
 		pricingSource: "buildium.com/pricing",
 		founded: "2004",
 		bestFor: "Small to mid-sized property managers and HOA management",
@@ -199,6 +201,7 @@ export const COMPETITORS: Record<string, CompetitorData> = {
 		capterra: "4.5/5 (1,892 reviews)",
 		g2: "4.6/5 (1,198 reviews)",
 		checkedAt: "2026-11-24",
+		ratingsCheckedAt: "2026-11-24",
 		pricingSource: "appfolio.com/pricing",
 		founded: "2006",
 		bestFor: "Property management companies with 50+ units",
@@ -329,6 +332,7 @@ export const COMPETITORS: Record<string, CompetitorData> = {
 		capterra: "4.5/5 (180 reviews)",
 		g2: "4.4/5 (251 reviews)",
 		checkedAt: "2026-12-27",
+		ratingsCheckedAt: "2026-11-24",
 		pricingSource: "rentredi.com/pricing",
 		founded: "2016",
 		bestFor: "Budget-conscious DIY owners who want mobile-first management",

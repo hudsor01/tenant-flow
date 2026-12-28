@@ -33,6 +33,7 @@ const FEATURES: FeatureDetail[] = [
 		paragraphs: [
 			"Add each building and its units, with the rent amount and occupancy for every unit. A unit's status follows its leases, and the dashboard shows occupancy across the whole portfolio.",
 			`Starter covers up to ${planLimits("starter")}, Growth up to ${planLimits("growth")}, and Max has no limit. An account at its plan's cap sees an upgrade prompt when it adds one more.`,
+			"Keep dates that matter for a property, such as insurance, licenses, property tax and inspections. A notification comes before each one is due, and on Growth and Max an email too. Once a month, a summary of last month's rent, occupancy, leases ending soon and open maintenance goes to your inbox, on every plan.",
 		],
 		guide: {
 			label:
@@ -58,6 +59,7 @@ const FEATURES: FeatureDetail[] = [
 		paragraphs: [
 			"Keep each tenant's contact details, an emergency contact, their linked leases and uploaded documents, and a move-out date and reason. Tenants are records you own, not users: they never get a login.",
 			"Applicants apply through a shareable link for a unit, without an account. Set each application's status, keep private notes on it, and convert an approved applicant into a tenant record. TenantFlow runs no credit, background or eviction checks.",
+			"Each tenant's page keeps a history of calls, texts, visits, letters and notes you log, with the date and time. On Growth and Max you can also email a tenant from that page; a copy stays in the history and replies go to you.",
 		],
 		guide: {
 			label: "Add a tenant and create a lease",
@@ -71,6 +73,7 @@ const FEATURES: FeatureDetail[] = [
 			"Log each repair request, set its priority and a scheduled date, assign a vendor, and attach photos and documents. Record what the repair cost, download a work-order PDF for the vendor, and mark the request complete. Every expense you record appears in your financial reports, by category and by property.",
 			"Every plan emails you when a request is added or its status changes. Your vendors' contact details stay in one list, ready to assign.",
 			"Move-in and move-out inspections record the property room by room, with photos, so a deposit decision rests on a dated record.",
+			"When a tenant moves out, the turnover checklist follows the unit on one page: move-out day, inspection, repairs, deposit and ready to rent.",
 		],
 	},
 	{
@@ -92,6 +95,7 @@ const FEATURES: FeatureDetail[] = [
 			"Each lease has its own ledger. Once you start tracking a lease, a rent charge posts every month; you add other charges and log each payment you receive. Entries are corrected by reversal, never edited, so the history stays intact.",
 			"The rent roll shows every unit's month on one page: charged, received and still owed. Mark several leases paid at once, and export the month as CSV or PDF. When rent passes its grace period you get an alert in the app, and by email on Growth and Max.",
 			"TenantFlow builds an income statement, cash flow statement, balance sheet and year-end report from the ledger and every expense you record, by category and by property. Every plan exports them as CSV; Growth and Max add PDF year-end and tax-document exports.",
+			"The Schedule E report puts each property's rent and expenses on the lines of the IRS form, as CSV or PDF, on every plan. It leaves out depreciation and doesn't decide what is deductible.",
 		],
 		guide: {
 			label: "Track rent in a lease's ledger",

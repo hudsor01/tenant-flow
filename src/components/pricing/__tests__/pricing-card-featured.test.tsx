@@ -132,7 +132,7 @@ const growthPlan: ComponentProps<typeof PricingCardFeatured>["plan"] = {
 };
 
 describe("PricingCardFeatured", () => {
-	it("Most Popular badge wrapper uses top-0 + -translate-y-1/2, not -top-4 (CONS-05)", () => {
+	it("Recommended badge wrapper uses top-0 + -translate-y-1/2, not -top-4 (CONS-05)", () => {
 		const { container } = render(
 			<PricingCardFeatured plan={growthPlan} billingCycle="monthly" />,
 		);
@@ -142,9 +142,10 @@ describe("PricingCardFeatured", () => {
 		expect(badgeWrapper).not.toHaveClass("-top-4");
 	});
 
-	it("renders the Most Popular badge text (CONS-05 sanity)", () => {
+	it("renders the Recommended badge, never a popularity claim (HONEST-05)", () => {
 		render(<PricingCardFeatured plan={growthPlan} billingCycle="monthly" />);
-		expect(screen.getByText("Most Popular")).toBeInTheDocument();
+		expect(screen.getByText("Recommended")).toBeInTheDocument();
+		expect(screen.queryByText(/popular/i)).not.toBeInTheDocument();
 	});
 
 	it("Featured price-row container carries whitespace-nowrap (CONS-09)", () => {

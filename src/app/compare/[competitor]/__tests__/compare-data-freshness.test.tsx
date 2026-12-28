@@ -9,6 +9,7 @@
  * more than 180 days old, so a refresh can't be forgotten.
  */
 
+import { readFileSync } from "node:fs";
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import {
@@ -50,10 +51,37 @@ describe("competitor figures are dated and fresh", () => {
 			);
 			expect(
 				ageDays,
-				`${slug}: prices and ratings were read ${Math.floor(ageDays)} days ago. Re-read ${data?.pricingSource} and the Capterra and G2 listings, update compare-data.ts, and bump checkedAt.`,
+				`${slug}: prices were read ${Math.floor(ageDays)} days ago. Re-read ${data?.pricingSource}, update compare-data.ts, and bump checkedAt.`,
 			).toBeLessThanOrEqual(MAX_AGE_DAYS);
 		},
 	);
+
+	it.each(VALID_COMPETITORS)(
+		"%s's ratings were read within the last 180 days",
+		(slug) => {
+			const read = parseLocalYmd(COMPETITORS[slug]?.ratingsCheckedAt ?? null);
+			expect(
+				read,
+				`${slug}: ratingsCheckedAt must be YYYY-MM-DD`,
+			).toBeDefined();
+			const ageDays = (Date.now() - (read?.getTime() ?? 0)) / DAY_MS;
+			expect(ageDays).toBeGreaterThan(-1);
+			expect(
+				ageDays,
+				`${slug}: re-read the Capterra and G2 listings and bump ratingsCheckedAt.`,
+			).toBeLessThanOrEqual(MAX_AGE_DAYS);
+		},
+	);
+
+	it("dates RentRedi's ratings by their own reading, not its later price check", () => {
+		const { rentredi } = COMPETITORS;
+		expect(rentredi?.checkedAt).toBe("2026-12-27");
+		expect(rentredi?.ratingsCheckedAt).toBe("2026-11-24");
+		const page = readFileSync("src/app/compare/[competitor]/page.tsx", "utf8");
+		expect(page).toContain(
+			"Ratings as of {formatCheckedMonth(data.ratingsCheckedAt)}",
+		);
+	});
 
 	it.each(VALID_COMPETITORS)("%s names where its prices came from", (slug) => {
 		expect(COMPETITORS[slug]?.pricingSource).toMatch(
