@@ -51,6 +51,7 @@ const FOOTER_SECTIONS: ReadonlyArray<{
 		links: [
 			{ label: "Terms of Service", href: "/terms" },
 			{ label: "Privacy Policy", href: "/privacy" },
+			{ label: "Refund Policy", href: "/refund-policy" },
 			{ label: "Security Policy", href: "/security-policy" },
 			{ label: "Sitemap", href: "/sitemap.xml", external: true },
 		],
@@ -101,6 +102,18 @@ export default function Footer() {
 						</nav>
 					))}
 				</div>
+
+				{/* Meta's terms ask for this notice on every page its pixel runs on
+				    (LEGAL-02). It stays after the visitor closes AdNotice. */}
+				<p className="mb-6 text-sm text-muted-foreground">
+					We measure our ads with Meta&apos;s pixel, which uses cookies.{" "}
+					<Link
+						href="/privacy#cookies"
+						className="text-primary-text underline decoration-current"
+					>
+						How it works and how to turn it off
+					</Link>
+				</p>
 
 				<div className="flex flex-wrap items-center justify-between gap-4 border-t border-border pt-6 text-sm text-muted-foreground">
 					<div className="flex items-center gap-2">

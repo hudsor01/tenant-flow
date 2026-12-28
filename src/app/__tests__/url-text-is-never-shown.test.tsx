@@ -399,6 +399,10 @@ const REVIEWED: Record<string, { reads: number; reason: string }> = {
 		reads: 1,
 		reason: "pathname marks the active link",
 	},
+	"src/hooks/use-ad-notice.ts": {
+		reads: 1,
+		reason: "pathname decides whether the ad notice shows",
+	},
 	"src/hooks/use-client-data-table.ts": {
 		reads: 4,
 		reason:

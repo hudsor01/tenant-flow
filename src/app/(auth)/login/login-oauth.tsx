@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { GoogleButton } from "#components/auth/google-button";
+import { SignUpAgreement } from "#components/legal/sign-up-agreement";
 import { createLogger } from "#lib/frontend-logger";
 import { createClient } from "#lib/supabase/client";
 import { loginDestination } from "./login-destination";
@@ -55,6 +56,8 @@ export function LoginOAuth() {
 				mode="login"
 				className="w-full"
 			/>
+			{/* A first Google sign-in creates the account. */}
+			<SignUpAgreement className="mb-8 text-center" />
 		</>
 	);
 }

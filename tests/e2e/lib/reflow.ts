@@ -40,6 +40,7 @@ export const PUBLIC_REFLOW_ROUTES = [
 	"/login",
 	"/pricing",
 	"/privacy",
+	"/refund-policy",
 	"/resources",
 	"/resources/landlord-tax-deduction-tracker",
 	"/resources/seasonal-maintenance-checklist",

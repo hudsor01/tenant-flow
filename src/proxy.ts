@@ -3,6 +3,11 @@ import { createServerClient } from "@supabase/ssr";
 import { type NextRequest, NextResponse } from "next/server";
 import { env } from "#env";
 import {
+	AD_REGION_COOKIE,
+	AD_REGION_OPT_IN,
+	isOptInCountry,
+} from "#lib/analytics/ad-region";
+import {
 	matchesAnyRoutePrefix,
 	matchesRoutePrefix,
 	PRIVATE_ROUTE_PREFIXES,
@@ -47,7 +52,7 @@ const SUBSCRIPTION_ALLOWLIST_PREFIXES = [
 ] as const;
 
 /**
- * The gate, in the order `proxy()` runs it:
+ * The gate, in the order `gate()` runs it:
  *   1. `/blog` and `/blog/*` pass with no session refresh.
  *   2. `updateSession()` refreshes the session and reads the MFA assurance
  *      level.
@@ -201,8 +206,28 @@ function buildLoginRedirect(request: NextRequest): URL {
 	return url;
 }
 
-// Next.js 16: proxy.ts replaces deprecated middleware.ts
+/**
+ * Next.js 16: proxy.ts replaces deprecated middleware.ts. Runs the gate, then
+ * tells the pages when the visitor must be asked before ad measurement
+ * (LEGAL-02): a session cookie, for visitors from the EEA, the UK and
+ * Switzerland alone, by the country Vercel reads off the IP address.
+ */
 export async function proxy(request: NextRequest): Promise<NextResponse> {
+	const response = await gate(request);
+	if (
+		isOptInCountry(request.headers.get("x-vercel-ip-country")) &&
+		!request.cookies.has(AD_REGION_COOKIE)
+	) {
+		response.cookies.set(AD_REGION_COOKIE, AD_REGION_OPT_IN, {
+			path: "/",
+			sameSite: "lax",
+			secure: request.nextUrl.protocol === "https:",
+		});
+	}
+	return response;
+}
+
+async function gate(request: NextRequest): Promise<NextResponse> {
 	const { pathname } = request.nextUrl;
 	const privateRoute = isPrivateRoute(pathname);
 

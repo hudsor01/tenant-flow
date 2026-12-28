@@ -58,6 +58,7 @@ const STATIC_PAGES: [string, () => Promise<{ metadata: Metadata }>][] = [
 	["/help", () => import("../help/page")],
 	["/terms", () => import("../terms/page")],
 	["/privacy", () => import("../privacy/page")],
+	["/refund-policy", () => import("../refund-policy/page")],
 	["/security-policy", () => import("../security-policy/page")],
 ];
 

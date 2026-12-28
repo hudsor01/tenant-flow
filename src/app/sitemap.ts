@@ -19,10 +19,11 @@ const logger = createLogger({ component: "Sitemap" });
 // uses to decide a sitemap is unreliable. Update both this constant and
 // the page when the document actually changes.
 //
-// Source: src/app/{terms,privacy,security-policy}/page.tsx visible
+// Source: src/app/{terms,privacy,refund-policy,security-policy}/page.tsx visible
 // "Last Updated" line.
-const TERMS_LAST_UPDATED = "2026-12-15";
-const PRIVACY_LAST_UPDATED = "2026-12-26";
+const TERMS_LAST_UPDATED = "2026-12-28";
+const PRIVACY_LAST_UPDATED = "2026-12-28";
+const REFUND_POLICY_LAST_UPDATED = "2026-12-28";
 const SECURITY_POLICY_LAST_UPDATED = "2026-11-26";
 
 // "Last meaningful copy refresh" for the static marketing, company and
@@ -155,6 +156,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 		{
 			url: `${baseUrl}/privacy`,
 			lastModified: PRIVACY_LAST_UPDATED,
+			priority: 0.3,
+		},
+		{
+			url: `${baseUrl}/refund-policy`,
+			lastModified: REFUND_POLICY_LAST_UPDATED,
 			priority: 0.3,
 		},
 		{

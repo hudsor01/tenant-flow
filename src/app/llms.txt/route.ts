@@ -63,6 +63,7 @@ const STATIC_TAIL = `## Help
 
 - [Terms of Service](${SITE}/terms)
 - [Privacy Policy](${SITE}/privacy)
+- [Refund Policy](${SITE}/refund-policy)
 - [Security Policy](${SITE}/security-policy)`;
 
 interface CategoryRow {

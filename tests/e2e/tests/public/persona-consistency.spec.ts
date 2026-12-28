@@ -27,6 +27,7 @@ const PUBLIC_PATHS = [
 	"/features",
 	"/privacy",
 	"/terms",
+	"/refund-policy",
 	"/security-policy",
 ] as const;
 

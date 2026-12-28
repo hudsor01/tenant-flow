@@ -20,7 +20,8 @@
  *   shell asks `meta-capi` for it on the account's first page load, with the
  *   account's own session token and no browser event.
  * Nothing at all under Global Privacy Control, after the visitor turns it off
- * (`#lib/analytics/ad-consent`), or while NEXT_PUBLIC_META_PIXEL_ID is unset.
+ * or before a visitor in Europe accepts it (`#lib/analytics/ad-consent`), or
+ * while NEXT_PUBLIC_META_PIXEL_ID is unset.
  * Turning it off also drops the events still waiting in `fbq.queue`, so a
  * PageView called before Meta's library was ready does not go out after it.
  * A choice made in another tab, or while the page sat in the back-forward
@@ -158,6 +159,11 @@ declare global {
 function metaPixelId(): string | null {
 	const id = process.env.NEXT_PUBLIC_META_PIXEL_ID?.trim();
 	return id && /^\d+$/.test(id) ? id : null;
+}
+
+/** Whether a pixel id is configured, without which nothing is ever sent. */
+export function isMetaPixelConfigured(): boolean {
+	return metaPixelId() !== null;
 }
 
 /** Whether the pixel may run on `pathname`. */

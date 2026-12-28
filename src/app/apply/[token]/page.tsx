@@ -105,7 +105,15 @@ export default async function ApplyPage({
 				    collapsing away below the card (D-3). */}
 				<p className="mb-0 text-center text-xs text-muted-foreground">
 					Delivered directly to the property owner. TenantFlow does not screen
-					applicants.
+					applicants.{" "}
+					<a
+						href="/privacy#applicants-and-signers"
+						target="_blank"
+						rel="noopener"
+						className="text-primary-text underline decoration-current"
+					>
+						How we handle your information
+					</a>
 				</p>
 			</div>
 		</main>

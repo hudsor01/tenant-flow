@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import { PrivacyChoicesButton } from "#components/analytics/privacy-choices-button";
 import { PageLayout } from "#components/layout/page-layout";
+import { CompanyAddress } from "#components/legal/company-address";
 import { JsonLdScript } from "#components/seo/json-ld-script";
+import { LEGAL_ENTITY_NAME } from "#lib/legal/company";
 import { createBreadcrumbJsonLd } from "#lib/seo/breadcrumbs";
 import { createPageMetadata } from "#lib/seo/page-metadata";
 
@@ -19,7 +21,7 @@ export default function PrivacyPage() {
 			<div className="mx-auto min-h-screen max-w-4xl px-6 lg:px-8 section-spacing">
 				<h1 className="mb-8 typography-h1">Privacy Policy</h1>
 				<p className="mb-6 text-muted-foreground">
-					Last Updated: December 26, 2026
+					Last Updated: December 28, 2026
 				</p>
 
 				<div className="prose prose-gray dark:prose-invert max-w-none">
@@ -28,12 +30,12 @@ export default function PrivacyPage() {
 							1. Introduction
 						</h2>
 						<p>
-							Welcome to TenantFlow (&quot;we,&quot; &quot;our,&quot; or
-							&quot;us&quot;). We are committed to protecting your privacy and
-							ensuring the security of your personal information. This Privacy
-							Policy explains how we collect, use, disclose, and safeguard your
-							information when you use our property management software
-							platform.
+							Welcome to TenantFlow, which {LEGAL_ENTITY_NAME} operates
+							(&quot;we,&quot; &quot;our,&quot; or &quot;us&quot;). We are
+							committed to protecting your privacy and ensuring the security of
+							your personal information. This Privacy Policy explains how we
+							collect, use, disclose, and safeguard your information when you
+							use our property management software platform.
 						</p>
 						<p>
 							By using TenantFlow, you consent to the data practices described
@@ -132,9 +134,9 @@ export default function PrivacyPage() {
 							</li>
 							<li>
 								<strong>Cookies and Browser Storage:</strong> A sign-in cookie,
-								a sidebar cookie, Meta&apos;s advertising cookies (_fbp and
-								_fbc) on our public pages, and the browser storage described in
-								Section 8
+								a sidebar cookie, a theme cookie, a region cookie in some
+								countries, Meta&apos;s advertising cookies (_fbp and _fbc) on
+								our public pages, and the browser storage described in Section 8
 							</li>
 						</ul>
 
@@ -156,6 +158,53 @@ export default function PrivacyPage() {
 							We do not access your Google account data beyond what is necessary
 							for authentication and will never read your emails, contacts, or
 							other Google services without explicit permission.
+						</p>
+
+						<h3
+							id="applicants-and-signers"
+							className="mb-3 typography-h4 scroll-mt-24"
+						>
+							2.4 Rental Applicants and Lease Signers
+						</h3>
+						<p>
+							Landlords use TenantFlow to take rental applications and have
+							leases signed. If you applied for a rental or signed a lease
+							through a link from a landlord, you have no account with us, and
+							the landlord decides how your information is used. We store it for
+							the landlord.
+						</p>
+						<ul className="mt-5 mb-4 ml-6 pl-6.5 list-disc [&>li]:my-2">
+							<li>
+								<strong>Rental Applications:</strong> What you enter in the
+								form: your name, email address, phone number and move-in date,
+								your current address and landlord, your income, employer and
+								other income, pets, vehicles, how many people will live there,
+								and the names and phone numbers of your references. We also
+								record the IP address and browser type you sent it from, to
+								limit abuse. We do not ask for a Social Security number or run a
+								credit or background check
+							</li>
+							<li>
+								<strong>Lease Signatures:</strong> The name you type, your
+								agreement to sign electronically, the date and time, and your IP
+								address and browser type. They are kept with the lease as the
+								record of who signed it, and the signed PDF shows them
+							</li>
+						</ul>
+						<p>
+							The landlord who sent the link can read what you entered. Section
+							6 says how long we keep it. To see, correct or delete it, ask that
+							landlord, or email us at{" "}
+							<a
+								href="mailto:privacy@tenantflow.app"
+								className="text-primary-text underline"
+							>
+								privacy@tenantflow.app
+							</a>{" "}
+							and we will help.
+						</p>
+						<p>
+							Meta&apos;s pixel does not run on application or signing links.
 						</p>
 					</section>
 
@@ -293,6 +342,14 @@ export default function PrivacyPage() {
 							Global Privacy Control and Your Privacy Choices turn this off
 							(Sections 7.5 and 8).
 						</p>
+						<p>
+							If you visit from the European Economic Area, the United Kingdom
+							or Switzerland, we ask first: Meta&apos;s pixel does not load, and
+							nothing in this section is sent to Meta, unless you accept. We go
+							by the country of your IP address and your device&apos;s time
+							zone. You can change your answer at any time with Your Privacy
+							Choices.
+						</p>
 
 						<h3 className="mb-3 typography-h4">4.3 Legal Requirements</h3>
 						<p>We may disclose your information if required by law or to:</p>
@@ -425,7 +482,12 @@ export default function PrivacyPage() {
 							<li>
 								<strong>Rental Applications:</strong> Applications that never
 								became a tenant record are anonymized 730 days after they are
-								submitted
+								submitted, or after the landlord decides on them
+							</li>
+							<li>
+								<strong>Lease Signatures:</strong> The name, time, IP address
+								and browser type of each signature are kept with the lease, and
+								account deletion does not remove them
 							</li>
 							<li>
 								<strong>Backup Data:</strong> Backups are retained for disaster
@@ -515,7 +577,7 @@ export default function PrivacyPage() {
 						<h2 id="cookies" className="mb-4 typography-h3 scroll-mt-24">
 							8. Cookies and Tracking Technologies
 						</h2>
-						<p>We use two cookies of our own:</p>
+						<p>We use these cookies of our own:</p>
 						<ul className="mt-5 mb-4 ml-6 pl-6.5 list-disc [&>li]:my-2">
 							<li>
 								<strong>Sign-in Cookie:</strong> Keeps you signed in. The
@@ -525,10 +587,20 @@ export default function PrivacyPage() {
 								<strong>Sidebar Cookie:</strong> Remembers whether you left the
 								dashboard sidebar open or closed
 							</li>
+							<li>
+								<strong>Theme Cookie (tenantflow_theme_mode):</strong> Remembers
+								whether you chose the light, dark or system look, for one year
+							</li>
+							<li>
+								<strong>Region Cookie (tf-ad-region):</strong> Set only when you
+								visit from the European Economic Area, the United Kingdom or
+								Switzerland, so we ask before Meta&apos;s pixel loads. It is
+								deleted when you close your browser
+							</li>
 						</ul>
 						<p>
 							On our public pages, Meta&apos;s pixel sets two advertising
-							cookies (Section 4.2):
+							cookies (Section 4.2), in Europe only if you accept:
 						</p>
 						<ul className="mt-5 mb-4 ml-6 pl-6.5 list-disc [&>li]:my-2">
 							<li>
@@ -725,6 +797,7 @@ export default function PrivacyPage() {
 									support@tenantflow.app
 								</a>
 							</p>
+							<CompanyAddress />
 							<p className="mt-0 mb-0">
 								<strong>Response Time:</strong> We aim to respond to all privacy
 								requests within 30 days

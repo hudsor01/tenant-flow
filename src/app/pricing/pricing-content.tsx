@@ -56,7 +56,7 @@ const FAQS = [
 	{
 		question: "Is there a long-term contract?",
 		answer:
-			"No. Pay monthly or annually, and cancel any time with no cancellation fee. Partial billing periods aren't refunded.",
+			"No. Pay monthly or annually, and cancel any time with no cancellation fee. Partial billing periods aren't refunded, but your first payment is if you ask within 14 days.",
 	},
 	{
 		question: "What happens if I exceed my plan limits?",

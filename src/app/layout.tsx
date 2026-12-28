@@ -3,6 +3,7 @@ import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
+import { AdNotice } from "#components/analytics/ad-notice";
 import { MetaPixel } from "#components/analytics/meta-pixel";
 import { UtmCapture } from "#components/analytics/utm-capture";
 
@@ -115,6 +116,7 @@ export default async function RootLayout({
 						<UtmCapture />
 						{/* Meta's pixel, on the public pages only (P0-1). */}
 						<MetaPixel />
+						<AdNotice />
 						{/* Toasts sit at the bottom right, clear of every page header's
 						    buttons and of the quick-actions dock: the placement is the
 						    Toaster's own (fix list 2026-12 UX-15). At the top right one

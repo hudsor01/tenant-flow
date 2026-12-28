@@ -122,7 +122,15 @@ export default async function SignLeasePage({
 				)}
 
 				<p className="mt-6 mb-0 text-center text-xs text-muted-foreground">
-					Secured by TenantFlow. This link is unique to you.
+					Secured by TenantFlow. This link is unique to you.{" "}
+					<a
+						href="/privacy#applicants-and-signers"
+						target="_blank"
+						rel="noopener"
+						className="text-primary-text underline decoration-current"
+					>
+						How we handle your information
+					</a>
 				</p>
 			</div>
 		</main>

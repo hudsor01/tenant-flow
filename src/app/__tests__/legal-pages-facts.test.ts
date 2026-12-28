@@ -10,6 +10,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { parseSync } from "rolldown/utils";
 import { describe, expect, it } from "vitest";
 import { PRICING_PLANS } from "#config/pricing";
+import { AD_REGION_COOKIE } from "#lib/analytics/ad-region";
 import {
 	META_PIXEL_EXCLUDED_PREFIXES,
 	PRIVATE_ROUTE_PREFIXES,
@@ -21,6 +22,7 @@ const flat = (source: string) => source.replace(/\s+/g, " ");
 
 const TERMS = flat(readFileSync("src/app/terms/page.tsx", "utf8"));
 const PRIVACY = flat(readFileSync("src/app/privacy/page.tsx", "utf8"));
+const REFUNDS = flat(readFileSync("src/app/refund-policy/page.tsx", "utf8"));
 const SECURITY_POLICY = flat(
 	readFileSync("src/app/security-policy/page.tsx", "utf8"),
 );
@@ -219,10 +221,39 @@ describe("Privacy Policy", () => {
 		expect(META_PIXEL).toContain('const META_COOKIES = ["_fbp", "_fbc"]');
 	});
 
+	it("names our own cookies, and asks visitors in Europe first (LEGAL-02, LEGAL-03)", () => {
+		expect(readFileSync("src/lib/theme-utils.ts", "utf8")).toContain(
+			'"tenantflow_theme_mode"',
+		);
+		expect(PRIVACY).toContain("<strong>Theme Cookie (tenantflow_theme_mode)");
+		expect(PRIVACY).toContain(`<strong>Region Cookie (${AD_REGION_COOKIE})`);
+		expect(PRIVACY).toContain(
+			"If you visit from the European Economic Area, the United Kingdom or Switzerland, we ask first",
+		);
+	});
+
+	it("tells applicants and signers what is kept, and their pages link to it (LEGAL-03)", () => {
+		expect(PRIVACY).toContain('id="applicants-and-signers"');
+		for (const page of ["apply", "sign"]) {
+			expect(
+				readFileSync(`src/app/${page}/[token]/page.tsx`, "utf8"),
+			).toContain('href="/privacy#applicants-and-signers"');
+		}
+	});
+
+	it("names the company and its address on each legal page (LEGAL-05)", () => {
+		expect(TERMS).toContain("{LEGAL_ENTITY_NAME}, which operates TenantFlow");
+		for (const page of [TERMS, PRIVACY, REFUNDS]) {
+			expect(page).toContain("<CompanyAddress />");
+		}
+		expect(TERMS).toContain('href="/refund-policy"');
+	});
+
 	it("says Global Privacy Control deletes no cookie Meta set before it, as only the switch deletes them (P0-1)", () => {
 		// Meta's cookies are deleted in one place, setAdTrackingAllowed(false)
 		// (a copy for the registrable domain and a host-only one), which only
-		// the dialog's switch calls, and the switch is disabled under Global
+		// the ad notice's answer and the dialog's switch call. The notice is not
+		// shown, and the switch is disabled, under Global
 		// Privacy Control. A second deletion site in meta-pixel.ts, or any
 		// mention of the function in src's code outside the tests but its
 		// definition and the dialog's import and one call (a call under the
@@ -235,6 +266,10 @@ describe("Privacy Policy", () => {
 		expect(occurrences(META_PIXEL, "Max-Age=0")).toBe(2);
 		expect(occurrences(setAllowed, "Max-Age=0")).toBe(2);
 		expect(codeLinesNaming("setAdTrackingAllowed")).toEqual({
+			"src/components/analytics/ad-notice.tsx": [
+				'import { setAdTrackingAllowed } from "#lib/analytics/meta-pixel";',
+				"setAdTrackingAllowed(allowed);",
+			],
 			"src/components/analytics/privacy-choices-dialog.tsx": [
 				'import { setAdTrackingAllowed } from "#lib/analytics/meta-pixel";',
 				"const stored = setAdTrackingAllowed(checked);",
