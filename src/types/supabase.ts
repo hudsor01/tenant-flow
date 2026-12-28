@@ -844,7 +844,7 @@ export type Database = {
 					created_at: string;
 					event_type: string;
 					id: string;
-					lease_id: string;
+					lease_id: string | null;
 					owner_user_id: string;
 				};
 				ComputedFields: never;
@@ -852,14 +852,14 @@ export type Database = {
 					created_at?: string;
 					event_type?: string;
 					id?: string;
-					lease_id: string;
+					lease_id?: string | null;
 					owner_user_id: string;
 				};
 				Update: {
 					created_at?: string;
 					event_type?: string;
 					id?: string;
-					lease_id?: string;
+					lease_id?: string | null;
 					owner_user_id?: string;
 				};
 				Relationships: [

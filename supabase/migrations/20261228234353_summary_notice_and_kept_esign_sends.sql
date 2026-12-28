@@ -6,7 +6,7 @@
 --   * METER-01: an e-sign send stays in the month's count when its lease is
 --     deleted. The row keeps its owner and date and loses the lease.
 --
--- ROLLBACK: rollbacks/20261228235000_summary_notice_and_kept_esign_sends.rollback.sql
+-- ROLLBACK: rollbacks/20261228234353_summary_notice_and_kept_esign_sends.rollback.sql
 
 alter table public.notifications drop constraint notifications_notification_type_check;
 alter table public.notifications add constraint notifications_notification_type_check
