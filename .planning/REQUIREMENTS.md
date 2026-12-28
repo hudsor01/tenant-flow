@@ -29,9 +29,9 @@
 
 - [x] **HONEST-01**: SMS notification toggle removed from Settings (no SMS delivery infrastructure exists)
 - [x] **HONEST-02**: Browser-push notification toggle removed (Web Push cut — requires a service worker; in-app notification center + email cover the need)
-- [ ] **HONEST-03**: Growth/Max support claims (phone support, dedicated account manager) confirmed by owner as operationally real, or pricing/marketing copy softened to match reality
-- [ ] **HONEST-04**: Marketing/pricing surfaces updated to truthfully reflect v10.0 capabilities as they ship (renewal reminders now real, e-sign metering real, storage quotas real, notification center, rent ledger, applications)
-- [ ] **HONEST-05**: No customer quote, count or result appears on the site unless a real customer gave it in writing
+- [x] **HONEST-03**: Growth/Max support claims (phone support, dedicated account manager) confirmed by owner as operationally real, or pricing/marketing copy softened to match reality
+- [x] **HONEST-04**: Marketing/pricing surfaces updated to truthfully reflect v10.0 capabilities as they ship (renewal reminders now real, e-sign metering real, storage quotas real, notification center, rent ledger, applications)
+- [x] **HONEST-05**: No customer quote, count or result appears on the site unless a real customer gave it in writing
 
 ### Track B — Ship the Orphaned Backend
 
@@ -334,9 +334,9 @@ Populated by roadmap creation (2026-07-19). Every v10 requirement maps to exactl
 | TURN-01 | Phase 72 | Complete |
 | TURN-02 | Phase 72 | Complete |
 | TURN-03 | Phase 72 | Complete |
-| HONEST-03 | Phase 73 | Pending |
-| HONEST-04 | Phase 73 | Pending |
-| HONEST-05 | Phase 73 | Pending |
+| HONEST-03 | Phase 73 | Complete |
+| HONEST-04 | Phase 73 | Complete |
+| HONEST-05 | Phase 73 | Complete |
 
 **Coverage:**
 - v10 requirements: 58 total (enumerated REQ-IDs across all 16 categories: REMIND 5, METER 4, HONEST 4, NOTIF 5, ACT 2, CLEAN 2, RPTHUB 4, DOCS 1, LEDGER 8, APPLY 6, COMMS 3, NOTICE 3, COMPLY 2, TAX 4, DIGEST 2, TURN 3)

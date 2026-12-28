@@ -30,7 +30,7 @@ export const faqData: FAQCategory[] = [
 			{
 				question: "What does TenantFlow help me do that a spreadsheet doesn't?",
 				answer:
-					"A spreadsheet can't store and search your lease PDFs, send leases for e-signature (Growth and Max), export financial statements and year-end reports, or keep maintenance history and vendor costs attached to each unit. TenantFlow ships all of that in one place. Specific time savings vary by portfolio.",
+					"A spreadsheet can't store and search your lease PDFs, send leases for e-signature (Growth and Max), export financial statements and year-end reports, or keep maintenance history and vendor costs attached to each unit. TenantFlow does all of that in one place.",
 			},
 			{
 				question: "What changes once I switch?",
@@ -50,12 +50,12 @@ export const faqData: FAQCategory[] = [
 			{
 				question: "What does TenantFlow actually help me do?",
 				answer:
-					"Track properties and units, keep tenant and lease records, follow rent in a ledger and a monthly rent roll, match your bank statement to rent and expenses, record security deposits, take rental applications online, log maintenance and vendor costs, e-sign leases (Growth and Max plans), and keep every document in one searchable vault. The features page lists everything and which plan includes it.",
+					"Track properties and units, keep tenant and lease records, follow rent in a ledger and a monthly rent roll, match your bank statement to rent and expenses, record security deposits, take rental applications online, log maintenance and vendor costs, work through a unit turnover, keep track of dates such as insurance and license renewals, put a year's rent and expenses on the lines of Schedule E, e-sign leases (Growth and Max plans), and keep every document in one searchable vault. The features page lists everything and which plan includes it.",
 			},
 			{
-				question: "What specific results can I expect?",
+				question: "What replaces my spreadsheets and email threads?",
 				answer:
-					"Centralized records replace spreadsheets and email threads, maintenance requests keep their vendor and cost history, and on Growth and Max, leases go out for e-signature instead of print-and-scan. Results vary by portfolio.",
+					"One record for each property, unit, tenant and lease, with its documents attached. Maintenance requests keep their vendor and cost history, a tenant's page keeps your log of calls, texts and visits, and on Growth and Max, leases go out for e-signature instead of print-and-scan.",
 			},
 			{
 				// Q9 (2026-11-24 SEO audit): the objections the compare pages
@@ -92,7 +92,7 @@ export const faqData: FAQCategory[] = [
 			{
 				question: "How long does setup take?",
 				answer:
-					"Most landlords have their portfolio imported and their first leases tracked within a day. CSV imports cover the heavy lifting; the document vault accepts existing PDFs and images directly.",
+					"It depends on how many rentals you have and what your records look like. CSV import brings in properties, units, tenants and leases from a file, and the document vault takes your existing PDFs and images. You can start with one property and add the rest later.",
 			},
 			{
 				question: "What kind of support do you provide?",
@@ -107,7 +107,7 @@ export const faqData: FAQCategory[] = [
 			{
 				question: "Do you integrate with my existing systems?",
 				answer:
-					"Not directly yet: TenantFlow has no built-in integrations with accounting or listing tools. Every plan exports the income statement, cash flow, balance sheet and year-end report as CSV, which you can open in a spreadsheet or hand to your accountant; Growth and Max add the year-end and tax-document PDFs.",
+					"Not directly yet: TenantFlow has no built-in integrations with accounting or listing tools. Every plan exports the income statement, cash flow, balance sheet, year-end report and Schedule E report as CSV, which you can open in a spreadsheet or hand to your accountant; Growth and Max add the year-end and tax-document PDFs.",
 			},
 		],
 	},
@@ -140,7 +140,7 @@ export const faqData: FAQCategory[] = [
 					"No. You pay the plan price on the pricing page, plus sales tax where it applies, which checkout shows before you pay. Lease e-sign volume scales with the plan you choose (Growth: 25/month, Max: unlimited; Starter does not include e-sign). Storage scales the same way (10GB / 50GB / unlimited).",
 			},
 			{
-				question: "Can I try TenantFlow risk-free?",
+				question: "Can I try TenantFlow before I pay?",
 				answer:
 					"Yes — start the 14-day trial with no credit card required. It covers up to 5 properties and 25 units; lease e-sign and the other Growth and Max features start when you choose that plan at checkout. Cancel any time.",
 			},

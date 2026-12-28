@@ -33,13 +33,13 @@ The site is operated by [Hudson Digital Solutions](https://hudsondigitalsolution
 
 ## Product
 
-- [Features overview](${SITE}/features): the property, unit, lease, tenant, maintenance, and document modules.
+- [Features overview](${SITE}/features): rentals, leases, the rent ledger, bank import, security deposits, maintenance, turnovers, documents, and reports, with the plan each one is on.
 - [Pricing](${SITE}/pricing): plan caps, feature comparison, and a 14-day free trial (up to 5 properties and 25 units; Growth and Max features, lease e-sign included, start when that plan is chosen at checkout).
 - [About](${SITE}/about): product mission and positioning.
 
 ## Comparisons
 
-Side-by-side feature and pricing comparisons against the most-considered alternatives:
+Side-by-side feature and pricing comparisons against three other products:
 
 - [TenantFlow vs Buildium](${SITE}/compare/buildium)
 - [TenantFlow vs AppFolio](${SITE}/compare/appfolio)

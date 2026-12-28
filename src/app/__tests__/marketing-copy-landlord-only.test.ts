@@ -131,6 +131,16 @@ const BANNED_FABRICATED_IDENTITY_CLAIMS = [
 	"landlords choose",
 	"our customers",
 	"<blockquote",
+	// Counts, habits and results nobody has yet (HONEST-05, 2026-12-28).
+	"most popular",
+	"most landlords have",
+	"results vary",
+	"risk-free",
+	"risk free",
+	"most-considered",
+	"most often consider",
+	"landlords do most",
+	"trusted by landlords",
 ] as const;
 
 // Dead plan names that don't exist in PRICING_PLANS. The real plans are

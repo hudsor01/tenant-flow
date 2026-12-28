@@ -35,15 +35,16 @@ describe("TRUST-03/04: monitored-inbox documentation", () => {
 		).toMatch(/Contact &amp; Monitored Inboxes/);
 	});
 
-	it("documents the security@ 24-hour acknowledgement SLA", () => {
-		expect(src, "the security@ 24-hour acknowledgement SLA is missing").toMatch(
-			/Acknowledged within 24 hours/,
+	it("documents the security@ 24-hour acknowledgement aim", () => {
+		expect(src, "the security@ 24-hour acknowledgement aim is missing").toMatch(
+			/aim to acknowledge reports within 24 hours/,
 		);
 	});
 
-	it("documents the support@ 1-business-day response SLA", () => {
-		expect(src, "the support@ 1-business-day response SLA is missing").toMatch(
-			/within 1 business day/,
+	it("documents the support@ hours without a response-time promise", () => {
+		expect(src, "the support@ hours are missing").toMatch(
+			/We respond during US business hours, Monday through Friday/,
 		);
+		expect(src).not.toMatch(/within \d+ business day/);
 	});
 });

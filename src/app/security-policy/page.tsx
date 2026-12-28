@@ -234,7 +234,7 @@ export default function SecurityPolicyPage() {
 							>
 								security@tenantflow.app
 							</a>
-							. Acknowledged within 24 hours per § 3.
+							. We aim to acknowledge reports within 24 hours (§ 3).
 						</p>
 						<p className="mt-3">
 							For support and product questions, visit the{" "}
@@ -248,8 +248,7 @@ export default function SecurityPolicyPage() {
 							>
 								support@tenantflow.app
 							</a>
-							. Responded to within 1 business day (US business hours, Monday
-							through Friday).
+							. We respond during US business hours, Monday through Friday.
 						</p>
 					</section>
 				</div>

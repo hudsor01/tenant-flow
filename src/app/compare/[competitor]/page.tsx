@@ -192,7 +192,7 @@ export default async function ComparePage({ params }: PageProps) {
 					</div>
 					{ratings.length > 0 ? (
 						<p className="mt-4 mb-0 text-center text-sm text-muted-foreground">
-							Ratings as of {formatCheckedMonth(data.checkedAt)}, from{" "}
+							Ratings as of {formatCheckedMonth(data.ratingsCheckedAt)}, from{" "}
 							{ratings.map((rating) => rating.site).join(" and ")}
 						</p>
 					) : null}
@@ -211,7 +211,7 @@ export default async function ComparePage({ params }: PageProps) {
 						</h2>
 						<p className="text-muted-foreground mb-6">
 							Evaluating more than one option? See how TenantFlow stacks up
-							against the alternatives landlords most often consider.
+							against these products too.
 						</p>
 						<ul className="grid grid-cols-1 gap-3 pl-0 mt-0 mb-0 [&>li]:mb-0 sm:grid-cols-2">
 							{otherCompetitors.map(({ slug: otherSlug, name }) => (

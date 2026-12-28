@@ -44,12 +44,18 @@ describe("buildCorpusChunks (the blog factory's grounding facts)", () => {
 
 	it("carries none of the 2026-06-08 corpus's stale claims", () => {
 		expect(corpus).not.toMatch(/docuseal/i);
-		expect(corpus).not.toMatch(/turnover/i);
 		expect(corpus).not.toMatch(/category tagging/i);
 		expect(corpus).not.toMatch(/tax-ready/i);
 		expect(corpus).not.toMatch(/\b1[-–]20 units\b/);
 		// No 1099 claim either way (src/app/(owner)/reports/__tests__/no-1099-section.test.tsx).
 		expect(corpus).not.toContain("1099");
+	});
+
+	it("names what shipped in December 2026, with its limits", () => {
+		expect(corpus).toContain("**Unit turnover checklist.**");
+		expect(corpus).toContain("nothing is sent to the tenant");
+		expect(corpus).toContain("**Key dates.**");
+		expect(corpus).toContain("**Monthly summary email.**");
 	});
 
 	it("states the facts the factory's posts got wrong", () => {

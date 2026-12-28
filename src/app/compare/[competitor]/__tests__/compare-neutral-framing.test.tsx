@@ -35,6 +35,7 @@ function makeData(features: CompetitorData["features"]): CompetitorData {
 		metaDescription: "",
 		heroSubtitle: "",
 		checkedAt: "2026-11-24",
+		ratingsCheckedAt: "2026-11-24",
 		pricingSource: "example.com/pricing",
 		founded: "",
 		bestFor: "",
