@@ -51,8 +51,8 @@ None of the renumbered phases had a directory, plan, summary or PR, so nothing s
 - [ ] **Phase 68: State-Aware Notice Library** - Counsel-reviewed, state-aware notices on the lease-template rails, saved to the vault with a service date (curated launch states)
 - [ ] **Phase 69: Compliance & Key-Date Tracking** - Track per-property key dates (insurance/license/tax/inspection) with reminders through the shared reminder rail
 - [x] **Phase 69.1: Legal and consent** *(INSERTED, done 2026-12-28; one follow-up open)* - Terms accepted at sign-up, an ad tracking notice and EU/UK consent, a complete privacy policy, a real end date for deleted accounts, refund terms and the legal entity
-- [ ] **Phase 71: Scheduled Owner Digest** - Monthly ledger-backed email digest (occupancy, collected vs scheduled, expiring leases, open maintenance), exactly-once, opt-out honored
-- [ ] **Phase 72: Unit Turnover Workflow** - Chain move-out inspection → auto-drafted maintenance → deposit worksheet → unit-ready, orchestrating existing subsystems
+- [x] **Phase 71: Scheduled Owner Digest** - Monthly ledger-backed email digest (occupancy, collected vs scheduled, expiring leases, open maintenance), exactly-once, opt-out honored
+- [x] **Phase 72: Unit Turnover Workflow** - Chain move-out inspection → auto-drafted maintenance → deposit worksheet → unit-ready, orchestrating existing subsystems
 - [ ] **Phase 73: Claims Alignment & Marketing Truth** - Confirm-or-soften support claims (owner decision) and sweep marketing/pricing to truthfully reflect every shipped v10.0 capability
 - [ ] **Phase 74: Database hardening** - Empty search_path on definer functions, null-safe owner guards, trigger-function grants
 
@@ -642,7 +642,7 @@ Plans:
   2. Digest generation is per-owner batched on the pg_cron → Edge Function → Resend rail with exactly-once delivery and suppression honoring
 **Plans**: 1
 - [x] 71-01: the monthly summary email, its log, its settings switch and the hourly job over days 1 to 3 (live with sending off)
-- [ ] Turn sending on (`owner_digest.enabled`) once the owner has seen one real email
+- [x] Turn sending on (`owner_digest.enabled`): on since 2026-12-28, first automatic send January 1 2027
 
 ### Phase 72: Unit Turnover Workflow
 **Goal**: Owner can run a unit turnover that chains inspection → maintenance → deposit worksheet → unit-ready as an advisory (non-gating) orchestration over five existing subsystems, built last so every subsystem it chains already exists.
@@ -652,8 +652,8 @@ Plans:
   1. Owner can start a turnover for a unit that chains a move-out inspection into maintenance requests auto-drafted from flagged rooms
   2. Turnover produces a deposit-deduction worksheet from inspection findings, saved to the document vault
   3. Turnover completes into unit-ready status with an optional next step (new lease or application link)
-**Plans**: TBD
-**Research flag**: `/gsd-plan-phase 63 --research-phase` — highest orchestration surface; the advisory non-gating state-machine design must be worked out concretely against the live inspection/maintenance/lease schemas.
+**Plans**: 1
+- [x] 72-01: a turnover checklist per lease at `/leases/[id]/turnover` (move-out day, inspection, repairs, deposit, unit ready). Steps are read from the records themselves and never gate. The deposit worksheet is the deposit letter, with a deduction started from each flagged room
 **UI hint**: yes
 
 ### Phase 73: Claims Alignment & Marketing Truth

@@ -163,14 +163,14 @@ Found by the 2026-10-25 measured audit of the Tailwind v4 + shadcn/ui implementa
 
 #### Owner Digest (DIGEST)
 
-- [ ] **DIGEST-01**: Owner receives a monthly email digest (occupancy, collected vs scheduled rent from the ledger, expiring leases, open maintenance), opt-out via notification settings
-- [ ] **DIGEST-02**: Digest generation is per-owner batched on the pg_cron → Edge Function → Resend rail with exactly-once delivery and suppression honoring
+- [x] **DIGEST-01**: Owner receives a monthly email digest (occupancy, collected vs scheduled rent from the ledger, expiring leases, open maintenance), opt-out via notification settings
+- [x] **DIGEST-02**: Digest generation is per-owner batched on the pg_cron → Edge Function → Resend rail with exactly-once delivery and suppression honoring
 
 #### Unit Turnover (TURN)
 
-- [ ] **TURN-01**: Owner can start a turnover for a unit that chains move-out inspection → maintenance requests auto-drafted from flagged rooms
-- [ ] **TURN-02**: Turnover produces a deposit-deduction worksheet from inspection findings, saved to the document vault
-- [ ] **TURN-03**: Turnover completes into unit-ready status with an optional next step (new lease or application link)
+- [x] **TURN-01**: Owner can start a turnover for a unit that chains move-out inspection → maintenance requests auto-drafted from flagged rooms
+- [x] **TURN-02**: Turnover produces a deposit-deduction worksheet from inspection findings, saved to the document vault
+- [x] **TURN-03**: Turnover completes into unit-ready status with an optional next step (new lease or application link)
 
 ### Landlord money and lease fixes (Phases 66.3–66.7 — inserted 2026-11-30)
 
@@ -329,11 +329,11 @@ Populated by roadmap creation (2026-07-19). Every v10 requirement maps to exactl
 | TAX-02 | Phase 66.4 (EXP-04) | Complete |
 | TAX-03 | Phase 70 | Complete |
 | TAX-04 | Phase 70 | Complete |
-| DIGEST-01 | Phase 71 | Pending |
-| DIGEST-02 | Phase 71 | Pending |
-| TURN-01 | Phase 72 | Pending |
-| TURN-02 | Phase 72 | Pending |
-| TURN-03 | Phase 72 | Pending |
+| DIGEST-01 | Phase 71 | Complete |
+| DIGEST-02 | Phase 71 | Complete |
+| TURN-01 | Phase 72 | Complete |
+| TURN-02 | Phase 72 | Complete |
+| TURN-03 | Phase 72 | Complete |
 | HONEST-03 | Phase 73 | Pending |
 | HONEST-04 | Phase 73 | Pending |
 | HONEST-05 | Phase 73 | Pending |

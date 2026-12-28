@@ -204,6 +204,10 @@ const REVIEWED: Record<string, { reads: number; reason: string }> = {
 		reads: 1,
 		reason: "record id for the query",
 	},
+	"src/app/(owner)/leases/[id]/turnover/page.tsx": {
+		reads: 1,
+		reason: "record id for the query",
+	},
 	"src/app/(owner)/leases/page.tsx": {
 		reads: 1,
 		reason: "?tab= (nuqs, a fixed literal set) selects a tab; labels are fixed",

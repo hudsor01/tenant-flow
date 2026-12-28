@@ -18,37 +18,20 @@ import {
 	useDeleteInspectionRoom,
 	useUpdateInspectionRoom,
 } from "#hooks/api/use-inspection-room-mutations";
-import { assertNever } from "#lib/assert-never";
 import {
-	type ConditionRating,
 	type InspectionRoom,
 	isConditionRating,
 } from "#types/sections/inspections";
-import { CONDITION_RATING_LABELS, ROOM_TYPE_LABELS } from "./inspection-labels";
+import {
+	CONDITION_RATING_LABELS,
+	conditionVariant,
+	ROOM_TYPE_LABELS,
+} from "./inspection-labels";
 import { InspectionPhotoUpload } from "./inspection-photo-upload";
 
 interface InspectionRoomCardProps {
 	room: InspectionRoom;
 	inspectionId: string;
-}
-
-function conditionVariant(
-	rating: ConditionRating,
-): "success" | "info" | "warning" | "destructive" {
-	switch (rating) {
-		case "excellent":
-			return "success";
-		case "good":
-			return "info";
-		case "fair":
-			return "warning";
-		case "poor":
-			return "destructive";
-		case "damaged":
-			return "destructive";
-		default:
-			return assertNever(rating, "conditionVariant");
-	}
 }
 
 export function InspectionRoomCard({

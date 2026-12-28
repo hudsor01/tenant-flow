@@ -44,4 +44,22 @@ describe("LeaseSidebar", () => {
 		const link = screen.getByRole("link", { name: /view unit/i });
 		expect(link).toHaveAttribute("href", "/units/unit-9/edit");
 	});
+
+	it("links a lease a tenant can move out of to its turnover checklist", () => {
+		const { rerender } = render(
+			<LeaseSidebar lease={activeLease} unit={null} />,
+		);
+		expect(
+			screen.getByRole("link", { name: "Turnover Checklist" }),
+		).toHaveAttribute("href", "/leases/lease-1/turnover");
+		rerender(
+			<LeaseSidebar
+				lease={{ ...activeLease, lease_status: "draft" }}
+				unit={null}
+			/>,
+		);
+		expect(
+			screen.queryByRole("link", { name: "Turnover Checklist" }),
+		).toBeNull();
+	});
 });

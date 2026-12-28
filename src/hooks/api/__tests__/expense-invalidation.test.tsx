@@ -866,6 +866,18 @@ const EXPENSE_WRITE_PATHS: ReadonlyArray<readonly [string, string]> = [
 		"none: a security deposit is not an expense",
 	],
 	[
+		"src/hooks/api/query-keys/unit-turnover-keys.ts maintenance_requests.insert",
+		"none: a new request has no expenses",
+	],
+	[
+		"src/hooks/api/query-keys/unit-turnover-keys.ts rpc finish_unit_turnover",
+		"none: a unit's status",
+	],
+	[
+		"src/hooks/api/query-keys/unit-turnover-keys.ts rpc start_unit_turnover",
+		"none: a unit's status",
+	],
+	[
 		"src/hooks/api/query-keys/property-key-date-keys.ts rpc complete_property_key_date",
 		"none: a property's key date",
 	],

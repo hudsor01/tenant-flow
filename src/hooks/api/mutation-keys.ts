@@ -24,6 +24,13 @@ export const mutationKeys = {
 		markMovedOut: ["mutations", "tenants", "markMovedOut"] as const,
 	},
 
+	// Unit turnovers
+	turnovers: {
+		start: ["mutations", "turnovers", "start"] as const,
+		finish: ["mutations", "turnovers", "finish"] as const,
+		addRepairs: ["mutations", "turnovers", "addRepairs"] as const,
+	},
+
 	// Leases
 	leases: {
 		create: ["mutations", "leases", "create"] as const,

@@ -22,6 +22,7 @@ const LABEL_MAP: Record<string, string> = {
 	reports: "Reports",
 	settings: "Settings",
 	edit: "Edit",
+	turnover: "Turnover",
 	inspections: "Inspections",
 	notifications: "Notifications",
 	profile: "Profile",
