@@ -466,13 +466,14 @@ describe("RPC auth isolation — cross-user access denied", () => {
 		});
 
 		it.each([
-			["get_dashboard_stats", "p_user_id"],
-			["get_lease_stats", "p_user_id"],
-			["get_maintenance_analytics", "user_id"],
-			["get_user_sessions", "p_user_id"],
-		])("%s refuses it", async (name, param) => {
+			["get_dashboard_stats", "p_user_id", /access denied/i],
+			["get_lease_stats", "p_user_id", /^unauthorized$/i],
+			["get_maintenance_analytics", "user_id", /access denied/i],
+			["get_user_sessions", "p_user_id", /access denied/i],
+		])("%s refuses it", async (name, param, refusal) => {
 			const result = await service.rpc(name, { [param]: ownerAId });
-			expectAccessDenied(result);
+			expect(result.data).toBeNull();
+			expect(result.error?.message).toMatch(refusal);
 		});
 	});
 });
