@@ -20,10 +20,10 @@
 
 #### Metering & Quotas (METER)
 
-- [ ] **METER-01**: Growth e-sign sends are metered at 25/month enforced race-safely (append-only `esign_events` + atomic count-and-insert RPC) at the `lease-signature` send path after `checkTierEntitlement`; Max is unlimited
-- [ ] **METER-02**: Owner sees current-month e-sign usage and receives an upgrade prompt when at/near the cap
-- [ ] **METER-03**: Owner sees storage usage vs plan quota in Settings, computed by RPC as `SUM((storage.objects.metadata->>'size')::bigint)` over the owner's objects across all buckets
-- [ ] **METER-04**: Uploads are soft-enforced against the plan quota with an upgrade prompt; existing over-quota owners are grandfathered (pre-launch over-quota population report gates enforcement; no retroactive lockout)
+- [x] **METER-01**: Growth e-sign sends are metered at 25/month enforced race-safely (append-only `esign_events` + atomic count-and-insert RPC) at the `lease-signature` send path after `checkTierEntitlement`; Max is unlimited
+- [x] **METER-02**: Owner sees current-month e-sign usage and receives an upgrade prompt when at/near the cap
+- [x] **METER-03**: Owner sees storage usage vs plan quota in Settings, computed by RPC as `SUM((storage.objects.metadata->>'size')::bigint)` over the owner's objects across all buckets
+- [ ] **METER-04**: Uploads are soft-enforced against the plan quota with an upgrade prompt; existing over-quota owners are grandfathered (pre-launch over-quota population report gates enforcement; no retroactive lockout) *(Built and switched off: `storage_enforcement_enabled` is `false`, so no upload is refused yet. Turning it on is the owner's decision; no owner is over quota or grandfathered.)*
 
 #### Honesty (HONEST)
 
@@ -39,8 +39,8 @@
 
 - [x] **NOTIF-01**: `create_notification` write-path RPC + owner-scoped RLS exist on the `notifications` table (mirrors `sign_lease_with_token` atomic-insert pattern) — the shared write path all v10.0 features use
 - [x] **NOTIF-02**: Owner sees a notification bell with unread count in the app-shell header (client island, TanStack Query `refetchInterval` 60s — no Supabase Realtime)
-- [x] **NOTIF-03**: Owner can open a notification inbox and mark items read/unread including mark-all-read
-- [x] **NOTIF-04**: Product events generate notifications (lease signed, renewal reminder sent, application received, maintenance created, digest sent)
+- [ ] **NOTIF-03**: Owner can open a notification inbox and mark items read/unread including mark-all-read *(Open: one item or all can be marked read; nothing marks an item unread again.)*
+- [ ] **NOTIF-04**: Product events generate notifications (lease signed, renewal reminder sent, application received, maintenance created, digest sent) *(Open: every event listed raises a notification except the monthly summary, which is email only.)*
 - [x] **NOTIF-05**: Notifications have bounded retention via an archive-then-delete cleanup cron (3 AM window, consistent with existing retention jobs)
 
 #### Activity Feed (ACT)
@@ -81,21 +81,21 @@
 
 #### Rental Application Intake (APPLY)
 
-- [ ] **APPLY-01**: Owner can generate a shareable application link for a vacant unit — 256-bit token stored SHA-256-hashed, public `/apply/[token]` page (mirrors `/sign/[token]`; route added to proxy `PUBLIC_ROUTES`)
-- [ ] **APPLY-02**: Applicant submits a standard application without an account via a `verify_jwt=false` Edge-Function-mediated insert (never anonymous RLS INSERT) with per-IP rate limit + honeypot; SSN is NOT collected
-- [ ] **APPLY-03**: Owner reviews applications per unit with status workflow (new / reviewing / approved / rejected)
-- [ ] **APPLY-04**: Approving an application converts the applicant into a tenant record with prefilled fields
-- [ ] **APPLY-05**: Applicant PII has a retention policy — auto-purge of non-converted applications after a defined window (cron) + cascade on owner GDPR deletion
-- [ ] **APPLY-06**: Screening responsibility is explicitly disclaimed on the application surface (FCRA duties sit with the landlord; TenantFlow performs no screening)
+- [x] **APPLY-01**: Owner can generate a shareable application link for a vacant unit — 256-bit token stored SHA-256-hashed, public `/apply/[token]` page (mirrors `/sign/[token]`; route added to proxy `PUBLIC_ROUTES`) *(As shipped: routes are gated by a deny-list, so there is no `PUBLIC_ROUTES` entry, and the owner can copy the link again, 66-CONTEXT D-03a.)*
+- [x] **APPLY-02**: Applicant submits a standard application without an account via a `verify_jwt=false` Edge-Function-mediated insert (never anonymous RLS INSERT) with per-IP rate limit + honeypot; SSN is NOT collected
+- [x] **APPLY-03**: Owner reviews applications per unit with status workflow (new / reviewing / approved / rejected)
+- [x] **APPLY-04**: Approving an application converts the applicant into a tenant record with prefilled fields
+- [x] **APPLY-05**: Applicant PII has a retention policy — auto-purge of non-converted applications after a defined window (cron) + cascade on owner GDPR deletion *(As shipped: anonymized in place after 730 days, not deleted.)*
+- [x] **APPLY-06**: Screening responsibility is explicitly disclaimed on the application surface (FCRA duties sit with the landlord; TenantFlow performs no screening)
 
 ### Rate limiting (Phase 66.1 — inserted)
 
 Discovered during Phase 66's review: every rate limit in the product had been a no-op for months. The Upstash free-tier database was reaped for inactivity, the tier allows only one database per account, and the failure was silent because the limiter sits in a different failure domain from the writes it guards — which is also why it was written to fail open.
 
-- [ ] **RATE-01**: Rate limiting is backed by the project's own Postgres via a SECURITY DEFINER `check_rate_limit` RPC, not a separate service. `_shared/rate-limit.ts` keeps its exported signature so all five deployed edge functions inherit the change with no call-site edits.
-- [ ] **RATE-02**: The limiter fails CLOSED. Because it now shares a failure domain with the write it guards, an unreachable database fails the write anyway — there is no fail-open branch left in which an outage can hide.
-- [ ] **RATE-03**: `/apply/[token]` has a genuine per-client rate-limit key. The RSC forwards the real client address authenticated by a constant-time shared-secret Bearer, and `getClientIp` trusts a forwarded address only when that secret validates; absent or invalid, it falls back to the connection address, so the path is non-regressive by construction. Closes deferred item D5.
-- [ ] **RATE-04**: A limiter outage is observable — the existing structured `rate_limit_error` event reaches Sentry, so the next failure is noticed rather than found by a code review months later.
+- [x] **RATE-01**: Rate limiting is backed by the project's own Postgres via a SECURITY DEFINER `check_rate_limit` RPC, not a separate service. `_shared/rate-limit.ts` keeps its exported signature so all five deployed edge functions inherit the change with no call-site edits.
+- [x] **RATE-02**: The limiter fails CLOSED. Because it now shares a failure domain with the write it guards, an unreachable database fails the write anyway — there is no fail-open branch left in which an outage can hide.
+- [x] **RATE-03**: `/apply/[token]` has a genuine per-client rate-limit key. The RSC forwards the real client address authenticated by a constant-time shared-secret Bearer, and `getClientIp` trusts a forwarded address only when that secret validates; absent or invalid, it falls back to the connection address, so the path is non-regressive by construction. Closes deferred item D5.
+- [x] **RATE-04**: A limiter outage is observable — the existing structured `rate_limit_error` event reaches Sentry, so the next failure is noticed rather than found by a code review months later.
 
 ### Styling layer canonical remediation (Phase 66.2 — inserted)
 
@@ -182,17 +182,17 @@ Source: product audit of the app, 2026-11-30 (owner-approved scope). Out of scop
 - [x] **FIX-04**: Analytics overview labels use the app's terms (charges, balance, tenants)
 - [x] **FIX-05**: An active lease's detail page offers Renew and Terminate
 - [x] **FIX-06**: The printable Rental Application form claims no screening feature the product does not offer
-- [ ] **DATE-01**: Owner-facing figures bounded by "today" use the owner's local calendar day (sent by the browser), never the server's UTC day
-- [ ] **DATE-02**: A charge or receipt reversal is dated on the owner's local day
-- [ ] **DATE-03**: Server-side jobs keep a documented UTC day, and no owner RPC reads `current_date` for the owner's day
-- [ ] **UNIT-01**: Unit numbers and property names are stored trimmed by one shared SQL trim that matches `String.prototype.trim`; existing rows normalized
-- [ ] **UNIT-02**: The units uniqueness index and the lease lifecycle trigger use that shared trim
-- [ ] **EXP-01**: Owner can record an expense against a property (optionally a unit) without a maintenance request
-- [ ] **EXP-02**: Expenses carry a category from a landlord-cost set ready to map to Schedule E lines
-- [ ] **EXP-03**: Owner can make an expense recur (monthly/quarterly/yearly)
-- [ ] **EXP-04**: Owner can attach a receipt to an expense (document upload rail, storage-metered)
-- [ ] **EXP-05**: Maintenance-linked expenses keep working and are backfilled with property and category
-- [ ] **EXP-06**: Every expense reader (reports, analytics, property performance, tax/year-end) counts all expenses exactly once
+- [x] **DATE-01**: Owner-facing figures bounded by "today" use the owner's local calendar day (sent by the browser), never the server's UTC day
+- [x] **DATE-02**: A charge or receipt reversal is dated on the owner's local day
+- [x] **DATE-03**: Server-side jobs keep a documented UTC day, and no owner RPC reads `current_date` for the owner's day *(Deposit and bank import functions read `current_date` only to refuse a date more than a day ahead, or a year ahead for an imported line; the owner supplies the date.)*
+- [x] **UNIT-01**: Unit numbers and property names are stored trimmed by one shared SQL trim that matches `String.prototype.trim`; existing rows normalized
+- [x] **UNIT-02**: The units uniqueness index and the lease lifecycle trigger use that shared trim
+- [x] **EXP-01**: Owner can record an expense against a property (optionally a unit) without a maintenance request
+- [x] **EXP-02**: Expenses carry a category from a landlord-cost set ready to map to Schedule E lines
+- [x] **EXP-03**: Owner can make an expense recur (monthly/quarterly/yearly)
+- [x] **EXP-04**: Owner can attach a receipt to an expense (document upload rail, storage-metered)
+- [x] **EXP-05**: Maintenance-linked expenses keep working and are backfilled with property and category
+- [x] **EXP-06**: Every expense reader (reports, analytics, property performance, tax/year-end) counts all expenses exactly once
 - [x] **ROLL-01**: A monthly rent roll lists every unit's rent due, received, balance and days late from the ledger, with export
 - [x] **ROLL-02**: Rent past its grace period raises an in-app and opt-out-able email alert, exactly once per charge
 - [x] **ROLL-03**: Owner can generate and email a prefilled late-rent notice from the rent roll, saved to the vault
@@ -225,7 +225,7 @@ Source: the pre-campaign fix list, the December checks and each phase's deferred
 - [x] **LEFT-06**: The PDF preview's close button does not overlap the viewer's toolbar
 - [x] **LEFT-07**: Dates shown from timestamps use the owner's local day
 - [x] **LEFT-08**: The palette-navigation and "Getting Started" flash glitches deferred in 66.2 are re-checked, and fixed if present
-- [ ] **CAMP-01**: An admin leads view shows each sign-up's campaign, activation, status and revenue (fix list CA-1)
+- [x] **CAMP-01**: An admin leads view shows each sign-up's campaign, activation, status and revenue (fix list CA-1)
 - [x] **CAMP-02**: A funnel and weekly cohorts by campaign, ad set and ad (fix list CA-2)
 - [x] **CAMP-03**: Imported ad spend gives cost per sign-up, activated lead and paying customer (fix list CA-3)
 - [x] **CAMP-04**: StartTrial and Subscribe reach Meta from the Stripe webhooks (fix list CA-4)
@@ -268,8 +268,8 @@ Populated by roadmap creation (2026-07-19). Every v10 requirement maps to exactl
 |-------------|-------|--------|
 | NOTIF-01 | Phase 52 | Complete |
 | NOTIF-02 | Phase 52 | Complete |
-| NOTIF-03 | Phase 52 | Complete |
-| NOTIF-04 | Phase 52 | Complete |
+| NOTIF-03 | Phase 52 | Partial |
+| NOTIF-04 | Phase 52 | Partial |
 | NOTIF-05 | Phase 52 | Complete |
 | ACT-01 | Phase 52 | Complete |
 | ACT-02 | Phase 52 | Complete |
@@ -282,10 +282,10 @@ Populated by roadmap creation (2026-07-19). Every v10 requirement maps to exactl
 | REMIND-03 | Phase 53 | Complete |
 | REMIND-04 | Phase 53 | Complete |
 | REMIND-05 | Phase 53 | Complete |
-| METER-01 | Phase 54 | Pending |
-| METER-02 | Phase 54 | Pending |
-| METER-03 | Phase 54 | Pending |
-| METER-04 | Phase 54 | Pending |
+| METER-01 | Phase 54 | Complete |
+| METER-02 | Phase 54 | Complete |
+| METER-03 | Phase 54 | Complete |
+| METER-04 | Phase 54 | Partial |
 | LEDGER-01 | Phase 55 | Complete |
 | LEDGER-02 | Phase 55 | Complete |
 | LEDGER-03 | Phase 55 | Complete |
@@ -299,16 +299,16 @@ Populated by roadmap creation (2026-07-19). Every v10 requirement maps to exactl
 | RPTHUB-03 | Phase 56 | Complete |
 | RPTHUB-04 | Phase 56 | Complete |
 | DOCS-01 | Phase 65 | Complete |
-| APPLY-01 | Phase 66 | Pending |
-| APPLY-02 | Phase 66 | Pending |
-| APPLY-03 | Phase 66 | Pending |
-| APPLY-04 | Phase 66 | Pending |
-| APPLY-05 | Phase 66 | Pending |
-| APPLY-06 | Phase 66 | Pending |
-| RATE-01 | Phase 66.1 | Pending |
-| RATE-02 | Phase 66.1 | Pending |
-| RATE-03 | Phase 66.1 | Pending |
-| RATE-04 | Phase 66.1 | Pending |
+| APPLY-01 | Phase 66 | Complete |
+| APPLY-02 | Phase 66 | Complete |
+| APPLY-03 | Phase 66 | Complete |
+| APPLY-04 | Phase 66 | Complete |
+| APPLY-05 | Phase 66 | Complete |
+| APPLY-06 | Phase 66 | Complete |
+| RATE-01 | Phase 66.1 | Complete |
+| RATE-02 | Phase 66.1 | Complete |
+| RATE-03 | Phase 66.1 | Complete |
+| RATE-04 | Phase 66.1 | Complete |
 | UIC-01 | Phase 66.2 | Complete |
 | UIC-02 | Phase 66.2 | Complete |
 | UIC-03 | Phase 66.2 | Complete |
@@ -337,6 +337,13 @@ Populated by roadmap creation (2026-07-19). Every v10 requirement maps to exactl
 | HONEST-03 | Phase 73 | Complete |
 | HONEST-04 | Phase 73 | Complete |
 | HONEST-05 | Phase 73 | Complete |
+
+**Status audit (2026-12-28):** all 120 requirements were checked against the live database, scheduled jobs, deployed functions, public pages and the code on `main`. 114 are complete. Six are open:
+- NOTICE-01 to NOTICE-03 wait on a lawyer's review
+- METER-04 waits on the owner's decision to turn storage limits on
+- NOTIF-03 and NOTIF-04 each miss one small part
+
+What each check cannot show: no signed-in walk of every screen was made, and some paths have no real use yet (no renewal reminder has been emailed to a real owner, no saved sign-up acceptance, no key date or turnover on a live account). The counts below are the original July scope.
 
 **Coverage:**
 - v10 requirements: 58 total (enumerated REQ-IDs across all 16 categories: REMIND 5, METER 4, HONEST 4, NOTIF 5, ACT 2, CLEAN 2, RPTHUB 4, DOCS 1, LEDGER 8, APPLY 6, COMMS 3, NOTICE 3, COMPLY 2, TAX 4, DIGEST 2, TURN 3)
@@ -375,17 +382,17 @@ Populated by roadmap creation (2026-07-19). Every v10 requirement maps to exactl
 | FIX-04 | Phase 66.3 | Complete |
 | FIX-05 | Phase 66.3 | Complete |
 | FIX-06 | Phase 66.3 | Complete |
-| DATE-01 | Phase 66.3.1 | Pending |
-| DATE-02 | Phase 66.3.1 | Pending |
-| DATE-03 | Phase 66.3.1 | Pending |
-| UNIT-01 | Phase 66.3.1 | Pending |
-| UNIT-02 | Phase 66.3.1 | Pending |
-| EXP-01 | Phase 66.4 | Pending |
-| EXP-02 | Phase 66.4 | Pending |
-| EXP-03 | Phase 66.4 | Pending |
-| EXP-04 | Phase 66.4 | Pending |
-| EXP-05 | Phase 66.4 | Pending |
-| EXP-06 | Phase 66.4 | Pending |
+| DATE-01 | Phase 66.3.1 | Complete |
+| DATE-02 | Phase 66.3.1 | Complete |
+| DATE-03 | Phase 66.3.1 | Complete |
+| UNIT-01 | Phase 66.3.1 | Complete |
+| UNIT-02 | Phase 66.3.1 | Complete |
+| EXP-01 | Phase 66.4 | Complete |
+| EXP-02 | Phase 66.4 | Complete |
+| EXP-03 | Phase 66.4 | Complete |
+| EXP-04 | Phase 66.4 | Complete |
+| EXP-05 | Phase 66.4 | Complete |
+| EXP-06 | Phase 66.4 | Complete |
 | ROLL-01 | Phase 66.5 | Complete |
 | ROLL-02 | Phase 66.5 | Complete |
 | ROLL-03 | Phase 66.5 | Complete |
@@ -405,7 +412,7 @@ Populated by roadmap creation (2026-07-19). Every v10 requirement maps to exactl
 | LEFT-06 | Phase 66.5.1 | Complete |
 | LEFT-07 | Phase 66.5.1 | Complete |
 | LEFT-08 | Phase 66.5.1 | Complete |
-| CAMP-01 | Phase 66.8 | Pending |
+| CAMP-01 | Phase 66.8 | Complete |
 | CAMP-02 | Phase 66.8 | Complete |
 | CAMP-03 | Phase 66.8 | Complete |
 | CAMP-04 | Phase 66.8 | Complete |

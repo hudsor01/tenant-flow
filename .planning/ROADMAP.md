@@ -45,11 +45,11 @@ None of the renumbered phases had a directory, plan, summary or PR, so nothing s
 - [x] **Phase 66.5.1: Campaign follow-ups** *(INSERTED)* - The small fixes left over from the pre-campaign fix list and the late-December checks (completed 2026-12-22; #1204 to #1213)
 - [x] **Phase 66.6: Security deposit tracking** *(INSERTED)*
 - [x] **Phase 66.7: Bank statement CSV import** *(INSERTED)*
-- [ ] **Phase 66.8: Campaign analytics** *(INSERTED)* - Leads view, sign-up funnel, ad spend against results, paid conversions to Meta
+- [x] **Phase 66.8: Campaign analytics** *(INSERTED)* - Leads view, sign-up funnel, ad spend against results, paid conversions to Meta
 - [x] **Phase 67: Tenant Communication Log** - Owner-side comms timeline: logged notes/calls + auto-logged suppression-honoring email from the app
 - [x] **Phase 70: Schedule E Expense Intelligence** *(moved ahead of 68 by the owner, 2026-12-26)* - Each expense on its Schedule E line, receipts attached, an annual report as CSV or PDF (completed 2026-12-26)
 - [ ] **Phase 68: State-Aware Notice Library** - Counsel-reviewed, state-aware notices on the lease-template rails, saved to the vault with a service date (curated launch states)
-- [ ] **Phase 69: Compliance & Key-Date Tracking** - Track per-property key dates (insurance/license/tax/inspection) with reminders through the shared reminder rail
+- [x] **Phase 69: Compliance & Key-Date Tracking** - Track per-property key dates (insurance/license/tax/inspection) with reminders through the shared reminder rail
 - [x] **Phase 69.1: Legal and consent** *(INSERTED, done 2026-12-28; one follow-up open)* - Terms accepted at sign-up, an ad tracking notice and EU/UK consent, a complete privacy policy, a real end date for deleted accounts, refund terms and the legal entity
 - [x] **Phase 71: Scheduled Owner Digest** - Monthly ledger-backed email digest (occupancy, collected vs scheduled, expiring leases, open maintenance), exactly-once, opt-out honored
 - [x] **Phase 72: Unit Turnover Workflow** - Chain move-out inspection → auto-drafted maintenance → deposit worksheet → unit-ready, orchestrating existing subsystems
@@ -548,7 +548,7 @@ Plans:
 
 **Goal**: The admin can see what happened to every lead an ad brought, and what each campaign cost against what it earned.
 **Depends on**: Sign-up attribution (#1179, #1180); Meta pixel and Conversions API (#1174)
-**Requirements**: CAMP-01, CAMP-02, CAMP-03, CAMP-04
+**Requirements**: CAMP-01, CAMP-02, CAMP-03, CAMP-04, CAMP-05
 **Success Criteria** (what must be TRUE):
   1. An admin leads view lists each sign-up with its campaign, activation steps, trial end, status, plan and revenue, filterable by campaign, with a per-lead timeline
   2. Visits, sign-ups, confirmed, activated and paid are shown by campaign, ad set and ad, with weekly cohorts and their trial-to-paid rate
@@ -574,7 +574,7 @@ Plans:
   2. Owner can send an email to a tenant from the app via the Resend rail, auto-logged to the communication history and honoring suppression
   3. Tenant detail shows the full communication history chronologically
 **Decisions** (2026-12-26): one `tenant_communications` table, never edited, only a hand-logged entry deletable; the emailed late notices stay in `tenant_notices` and show through the `tenant_communication_history` view; emails go out through `send-tenant-email` (Growth and Max, 50 a day, 10 on trial, replies to the owner, never styled as TenantFlow's own). Applied as migration `20261227002515`; `send-tenant-email` and `export-user-data` deployed 2026-12-26.
-**Plans**: TBD
+**Plans**: none; built directly (#1239)
 **UI hint**: yes
 
 ### Phase 70: Schedule E Expense Intelligence
@@ -716,9 +716,13 @@ Not phases, but part of this milestone: it does not close while one is open.
 - [x] (in 74-01) Revoke EXECUTE on the trigger function `enforce_storage_quota()` from anon and authenticated (security advisor, 2026-12-26; every other trigger function is already revoked)
 - [ ] When a phase ships a feature, add its row to `src/config/plan-features.ts` and its sentence to `llms-full-facts.ts` in the same PR (Phase 67's communication log changes the "keeps no communication log" lines)
 - [x] The two-account tests in `tests/integration/rls` cover the security deposit and bank import tables and functions (2026-12-26)
+- [ ] Mark a notification unread again, from the inbox and the bell (NOTIF-03, found 2026-12-28)
+- [ ] Raise an in-app notification when the monthly summary is sent, with its own notification type (NOTIF-04, found 2026-12-28)
+- [ ] Keep an e-sign send in the monthly count when its lease is deleted: `esign_events.lease_id` cascades today. The app never deletes a lease outright (METER-01, found 2026-12-28)
+- [ ] Retire the unused `bulk-imports` storage bucket, or count it toward the storage limit: imports read the file in the browser now. It holds two old files, so look at them and ask first (METER-03, found 2026-12-28)
 
 **At milestone close**
-- [ ] Audit every requirement's status in REQUIREMENTS.md: several shipped in 66.3.1 and 66.4 still read Pending
+- [x] Audit every requirement's status in REQUIREMENTS.md (2026-12-28: 114 of 120 complete; the six open ones are listed there)
 
 ## Progress
 
@@ -744,15 +748,15 @@ Phases execute in this order: 52 → 53 → 54 → 55 → 56 → 65 → 66 → 6
 | 66.6 | 4/4 | Complete | 2026-12-25 |
 | 66.7 | 4/4 | Complete | 2026-12-26 |
 | 66.8 | 7/7 | Complete | 2026-12-25 |
-| 67 | 0/TBD | Not started | - |
-| 68 | 0/TBD | Not started | - |
-| 69 | 0/TBD | Not started | - |
-| 69.1 | 0/TBD | Not started | - |
-| 70 | 0/TBD | Not started | - |
-| 71 | 0/TBD | Not started | - |
-| 72 | 0/TBD | Not started | - |
-| 73 | 0/TBD | Not started | - |
-| 74 | 0/TBD | Not started | - |
+| 67 | built directly | Complete | 2026-12-26 |
+| 68 | 0/TBD | Waiting on a lawyer's review | - |
+| 69 | 2/2 | Complete | 2026-12-27 |
+| 69.1 | 2/2 | Complete, one follow-up open | 2026-12-28 |
+| 70 | built directly | Complete | 2026-12-26 |
+| 71 | 1/1 | Complete | 2026-12-28 |
+| 72 | 1/1 | Complete | 2026-12-28 |
+| 73 | 1/1 | Complete | 2026-12-28 |
+| 74 | 1/1 | Complete | 2026-12-28 |
 
 ## Execution Disciplines (binding, phases 52-65)
 
