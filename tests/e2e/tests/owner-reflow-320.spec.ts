@@ -149,6 +149,7 @@ const DETAIL_ROUTES: DetailRoute[] = [
 			`/leases/${id}?tab=timeline`,
 			`/leases/${id}?tab=terms`,
 			`/leases/${id}/edit`,
+			`/leases/${id}/turnover`,
 		],
 	},
 	{

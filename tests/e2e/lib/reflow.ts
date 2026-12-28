@@ -210,6 +210,10 @@ export const REFLOW_UNLISTED_PAGES: Readonly<Record<string, UnlistedPage>> = {
 		measuredBy: "owner-reflow-320.spec.ts",
 		marker: "`/leases/${id}/edit`",
 	},
+	"/leases/[id]/turnover": {
+		measuredBy: "owner-reflow-320.spec.ts",
+		marker: "`/leases/${id}/turnover`",
+	},
 	"/maintenance/[id]": {
 		measuredBy: "owner-reflow-320.spec.ts",
 		marker: "`/maintenance/${id}`",

@@ -111,10 +111,11 @@ export type Lease = Tables<"leases">;
  * which no form, mutation or function writes (spend is the request's expenses,
  * 66.2-39 part N), so no query selects it and no schema accepts it (part P).
  * The column stays in the database and in the generated types.
+ * inspection_room_id is read from the room's side, by the turnover checklist.
  */
 export type MaintenanceRequest = Omit<
 	Tables<"maintenance_requests">,
-	"actual_cost"
+	"actual_cost" | "inspection_room_id"
 >;
 export type ExpenseRecord = Tables<"expenses">;
 

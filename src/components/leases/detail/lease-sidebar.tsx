@@ -1,8 +1,9 @@
-import { Building, Home, User } from "lucide-react";
+import { Building, ClipboardCheck, Home, User } from "lucide-react";
 import Link from "next/link";
 import { LeaseSignatureStatus } from "#components/leases/lease-signature-status";
 import { Button } from "#components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "#components/ui/card";
+import { canTurnOver } from "#lib/turnover/turnover-steps";
 import type { Lease } from "#types/core";
 
 interface UnitInfo {
@@ -48,6 +49,14 @@ export function LeaseSidebar({ lease, unit }: LeaseSidebarProps) {
 							View Tenant Profile
 						</Link>
 					</Button>
+					{canTurnOver(lease.lease_status) && (
+						<Button variant="outline" className="w-full justify-start" asChild>
+							<Link href={`/leases/${lease.id}/turnover`}>
+								<ClipboardCheck className="w-4 h-4 mr-2" aria-hidden="true" />
+								Turnover Checklist
+							</Link>
+						</Button>
+					)}
 					{unit && (
 						<Button variant="outline" className="w-full justify-start" asChild>
 							<Link href={`/units/${unit.id}/edit`}>

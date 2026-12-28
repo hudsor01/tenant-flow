@@ -320,6 +320,12 @@ export const PLAN_FEATURES: PlanFeatureCategory[] = [
 				detail: "Condition and photos, room by room.",
 				...EVERY_PLAN,
 			},
+			{
+				name: "Unit turnover checklist",
+				detail:
+					"Move-out day, inspection, repairs, deposit and ready to rent, on one page.",
+				...EVERY_PLAN,
+			},
 		],
 	},
 	{

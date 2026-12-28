@@ -85,8 +85,16 @@ function deductionFormSchema(held: number) {
 		});
 }
 
+/** A move-out room to start the deduction from. */
+interface DeductionRoom {
+	id: string;
+	description: string;
+}
+
 interface DeductionDialogProps {
 	leaseId: string;
+	/** Fills the reason, room and description, all still editable. */
+	room?: DeductionRoom | undefined;
 	/** The lease's property, whose expenses can be linked; null offers none. */
 	propertyId: string | null;
 	/** Dollars held now: the most that can be kept. */
@@ -111,10 +119,11 @@ export function DeductionDialog({
 
 function DeductionForm({
 	leaseId,
+	room,
 	propertyId,
 	held,
 	onClose,
-}: Pick<DeductionDialogProps, "leaseId" | "propertyId" | "held"> & {
+}: Pick<DeductionDialogProps, "leaseId" | "room" | "propertyId" | "held"> & {
 	onClose: () => void;
 }) {
 	const deduct = useDeductDepositMutation(leaseId);
@@ -131,12 +140,12 @@ function DeductionForm({
 	// The most this form can keep, fixed for this open.
 	const [schema] = useState(() => deductionFormSchema(held));
 	const [initialValues] = useState(() => ({
-		reason: "",
+		reason: room ? "damage" : "",
 		chargeId: "",
 		amount: null as number | null,
 		date: toLedgerDateString(new Date()),
-		description: "",
-		roomId: NONE,
+		description: room?.description ?? "",
+		roomId: room?.id ?? NONE,
 		expenseId: NONE,
 	}));
 	// What a pick last filled in: a later pick replaces only that.

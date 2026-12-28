@@ -177,9 +177,24 @@ describe("a unit is occupied from its lease's start date", () => {
 	const after = migration(OCCUPY);
 	const before = rollback(OCCUPY);
 
-	it("is the newest definition of sync_unit_status_from_lease", () => {
+	it("keeps its rules in the newest definition, which only adds turnovers", () => {
 		expect(newestDefinition("sync_unit_status_from_lease")).toMatch(
-			new RegExp(`${OCCUPY}\\.sql$`),
+			/_unit_turnovers\.sql$/,
+		);
+		expect(
+			body(migration("unit_turnovers"), "sync_unit_status_from_lease"),
+		).toEqual(
+			swapped(body(after, "sync_unit_status_from_lease"), [
+				[
+					"update public.units set status = 'available'",
+					[
+						"update public.units set status = case when exists (",
+						"select 1 from public.unit_turnovers",
+						"where lease_id = new.id and ready_at is null",
+						") then 'maintenance' else 'available' end",
+					],
+				],
+			]),
 		);
 	});
 

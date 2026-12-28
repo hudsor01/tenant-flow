@@ -133,6 +133,11 @@ const NOT_STAT_ROWS: { file: string; classString: string; reason: string }[] = [
 		reason: "the page's columns: the profile card beside the settings forms",
 	},
 	{
+		file: "src/components/turnover/unit-turnover.client.tsx",
+		classString: "grid grid-cols-1 items-start gap-6 lg:grid-cols-3",
+		reason: "the page's columns: the checklist beside the deposit card",
+	},
+	{
 		file: "src/components/maintenance/detail/maintenance-details.client.tsx",
 		classString: "grid grid-cols-1 gap-6 lg:grid-cols-3",
 		reason:

@@ -133,6 +133,17 @@ function InspectionDetailClientContent({ id }: { id: string }) {
 						<span>
 							Created {formatDate(inspection.created_at, { relative: true })}
 						</span>
+						{inspection.inspection_type === "move_out" && (
+							<>
+								<span aria-hidden="true">·</span>
+								<Link
+									href={`/leases/${inspection.lease_id}/turnover`}
+									className="text-primary-text underline decoration-current"
+								>
+									Turnover checklist
+								</Link>
+							</>
+						)}
 					</div>
 				</div>
 				<div className="flex items-center gap-2 shrink-0">

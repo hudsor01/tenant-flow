@@ -7,6 +7,7 @@
  * rating to the union in #types/sections/inspections is a build error here
  * until its label is supplied.
  */
+import { assertNever } from "#lib/assert-never";
 import type {
 	ConditionRating,
 	InspectionStatus,
@@ -39,3 +40,23 @@ export const CONDITION_RATING_LABELS: Record<ConditionRating, string> = {
 	poor: "Poor",
 	damaged: "Damaged",
 };
+
+/** The badge color of a room's condition. */
+export function conditionVariant(
+	rating: ConditionRating,
+): "success" | "info" | "warning" | "destructive" {
+	switch (rating) {
+		case "excellent":
+			return "success";
+		case "good":
+			return "info";
+		case "fair":
+			return "warning";
+		case "poor":
+			return "destructive";
+		case "damaged":
+			return "destructive";
+		default:
+			return assertNever(rating, "conditionVariant");
+	}
+}

@@ -1681,6 +1681,7 @@ export type Database = {
 					id: string;
 					inspection_date: string | null;
 					inspection_findings: string | null;
+					inspection_room_id: string | null;
 					inspector_id: string | null;
 					owner_user_id: string;
 					priority: string;
@@ -1705,6 +1706,7 @@ export type Database = {
 					id?: string;
 					inspection_date?: string | null;
 					inspection_findings?: string | null;
+					inspection_room_id?: string | null;
 					inspector_id?: string | null;
 					owner_user_id: string;
 					priority?: string;
@@ -1728,6 +1730,7 @@ export type Database = {
 					id?: string;
 					inspection_date?: string | null;
 					inspection_findings?: string | null;
+					inspection_room_id?: string | null;
 					inspector_id?: string | null;
 					owner_user_id?: string;
 					priority?: string;
@@ -1746,6 +1749,13 @@ export type Database = {
 						columns: ["assigned_to"];
 						isOneToOne: false;
 						referencedRelation: "users";
+						referencedColumns: ["id"];
+					},
+					{
+						foreignKeyName: "maintenance_requests_inspection_room_id_fkey";
+						columns: ["inspection_room_id"];
+						isOneToOne: false;
+						referencedRelation: "inspection_rooms";
 						referencedColumns: ["id"];
 					},
 					{
@@ -3518,6 +3528,43 @@ export type Database = {
 					},
 				];
 			};
+			unit_turnovers: {
+				Row: {
+					lease_id: string;
+					owner_user_id: string;
+					ready_at: string | null;
+					started_at: string;
+				};
+				ComputedFields: never;
+				Insert: {
+					lease_id: string;
+					owner_user_id: string;
+					ready_at?: string | null;
+					started_at?: string;
+				};
+				Update: {
+					lease_id?: string;
+					owner_user_id?: string;
+					ready_at?: string | null;
+					started_at?: string;
+				};
+				Relationships: [
+					{
+						foreignKeyName: "unit_turnovers_lease_id_fkey";
+						columns: ["lease_id"];
+						isOneToOne: true;
+						referencedRelation: "leases";
+						referencedColumns: ["id"];
+					},
+					{
+						foreignKeyName: "unit_turnovers_owner_user_id_fkey";
+						columns: ["owner_user_id"];
+						isOneToOne: false;
+						referencedRelation: "users";
+						referencedColumns: ["id"];
+					},
+				];
+			};
 			units: {
 				Row: {
 					bathrooms: number | null;
@@ -4563,6 +4610,10 @@ export type Database = {
 			};
 			expire_leases: { Args: Record<PropertyKey, never>; Returns: undefined };
 			expire_trials: { Args: Record<PropertyKey, never>; Returns: number };
+			finish_unit_turnover: {
+				Args: { p_lease_id: string };
+				Returns: undefined;
+			};
 			generate_lease_rent_charges: {
 				Args: { p_lease_id: string };
 				Returns: number;
@@ -5373,6 +5424,7 @@ export type Database = {
 				};
 				Returns: undefined;
 			};
+			start_unit_turnover: { Args: { p_lease_id: string }; Returns: undefined };
 			storage_object_owner: {
 				Args: { p_bucket: string; p_name: string };
 				Returns: string;
