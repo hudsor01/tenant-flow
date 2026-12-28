@@ -230,9 +230,9 @@ Source: the pre-campaign fix list, the December checks and each phase's deferred
 - [x] **CAMP-03**: Imported ad spend gives cost per sign-up, activated lead and paying customer (fix list CA-3)
 - [x] **CAMP-04**: StartTrial and Subscribe reach Meta from the Stripe webhooks (fix list CA-4)
 - [x] **CAMP-05**: The sign-up form records where a visitor stops: the step reached, the rule still missing and any error code, never what was typed (added 2026-12-25)
-- [ ] **HARD-01**: Security-definer functions run with an empty `search_path`
-- [ ] **HARD-02**: Owner guards compare with `IS DISTINCT FROM`
-- [ ] **HARD-03**: Trigger functions carry no EXECUTE grant for anon
+- [x] **HARD-01**: Security-definer functions run with an empty `search_path`, or one that names `pg_temp` last
+- [x] **HARD-02**: Owner guards compare with `IS DISTINCT FROM`
+- [x] **HARD-03**: Trigger functions carry no EXECUTE grant for anon
 
 ## v2 Requirements (Deferred)
 
@@ -415,6 +415,6 @@ Populated by roadmap creation (2026-07-19). Every v10 requirement maps to exactl
 | LEGAL-03 | Phase 69.1 | Complete |
 | LEGAL-04 | Phase 69.1 | Complete |
 | LEGAL-05 | Phase 69.1 | Complete |
-| HARD-01 | Phase 74 | Pending |
-| HARD-02 | Phase 74 | Pending |
-| HARD-03 | Phase 74 | Pending |
+| HARD-01 | Phase 74 | Complete |
+| HARD-02 | Phase 74 | Complete |
+| HARD-03 | Phase 74 | Complete |
