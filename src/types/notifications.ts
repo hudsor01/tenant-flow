@@ -103,6 +103,7 @@ export interface NotificationChannelPreferences {
 		maintenance: boolean;
 		leases: boolean;
 		rentLate: boolean;
+		keyDates: boolean;
 		general: boolean;
 	};
 }

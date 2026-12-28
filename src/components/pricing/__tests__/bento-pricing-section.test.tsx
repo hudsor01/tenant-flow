@@ -130,7 +130,7 @@ describe("BentoPricingSection", () => {
 				.getAllByText(namesEmail)
 				.map((line) => line.textContent),
 		).toEqual([
-			"Renewal reminders and late-rent alerts by email",
+			"Renewal, key date and late-rent reminders by email",
 			"Late rent notices emailed to your tenants",
 			"Priority email support",
 		]);
@@ -139,7 +139,7 @@ describe("BentoPricingSection", () => {
 				.getAllByText(namesReminderEmail)
 				.map((line) => line.textContent),
 		).toEqual([
-			"Renewal reminders and late-rent alerts by email",
+			"Renewal, key date and late-rent reminders by email",
 			"Late rent notices emailed to your tenants",
 		]);
 		const max = planCard("Max");

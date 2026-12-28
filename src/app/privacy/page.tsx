@@ -449,10 +449,11 @@ export default function PrivacyPage() {
 						<h3 className="mb-3 typography-h4">7.1 Access and Portability</h3>
 						<p>
 							You can download your profile, properties, units, tenants, leases,
-							maintenance requests, expenses, recurring expenses, communication
-							history with tenants and document list as a JSON file from your
-							account settings at any time, including after your subscription or
-							trial ends. You can also request your data by contacting us at{" "}
+							maintenance requests, expenses, recurring expenses, property key
+							dates, communication history with tenants and document list as a
+							JSON file from your account settings at any time, including after
+							your subscription or trial ends. You can also request your data by
+							contacting us at{" "}
 							<a
 								href="mailto:privacy@tenantflow.app"
 								className="text-primary-text underline"

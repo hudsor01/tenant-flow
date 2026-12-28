@@ -66,12 +66,12 @@ describe("the trial's feature list", () => {
 describe("the renewal and late-rent emails", () => {
 	it("are one Growth line, which Max carries through its lead-in and does not repeat", () => {
 		expect(lineNames("GROWTH").filter(namesEmail)).toEqual([
-			"Renewal reminders and late-rent alerts by email",
+			"Renewal, key date and late-rent reminders by email",
 			"Late rent notices emailed to your tenants",
 			"Priority email support",
 		]);
 		expect(lineNames("GROWTH").filter(namesReminderEmail)).toEqual([
-			"Renewal reminders and late-rent alerts by email",
+			"Renewal, key date and late-rent reminders by email",
 			"Late rent notices emailed to your tenants",
 		]);
 		expect(PRICING_PLANS["TENANTFLOW_MAX"]?.includesPrevious).toBe(

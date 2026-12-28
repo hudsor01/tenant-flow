@@ -50,6 +50,7 @@ None of the renumbered phases had a directory, plan, summary or PR, so nothing s
 - [x] **Phase 70: Schedule E Expense Intelligence** *(moved ahead of 68 by the owner, 2026-12-26)* - Each expense on its Schedule E line, receipts attached, an annual report as CSV or PDF (completed 2026-12-26)
 - [ ] **Phase 68: State-Aware Notice Library** - Counsel-reviewed, state-aware notices on the lease-template rails, saved to the vault with a service date (curated launch states)
 - [ ] **Phase 69: Compliance & Key-Date Tracking** - Track per-property key dates (insurance/license/tax/inspection) with reminders through the shared reminder rail
+- [ ] **Phase 69.1: Legal and consent** *(INSERTED, next)* - Terms accepted at sign-up, an ad tracking notice and EU/UK consent, a complete privacy policy, a real end date for deleted accounts, refund terms and the legal entity
 - [ ] **Phase 71: Scheduled Owner Digest** - Monthly ledger-backed email digest (occupancy, collected vs scheduled, expiring leases, open maintenance), exactly-once, opt-out honored
 - [ ] **Phase 72: Unit Turnover Workflow** - Chain move-out inspection → auto-drafted maintenance → deposit worksheet → unit-ready, orchestrating existing subsystems
 - [ ] **Phase 73: Claims Alignment & Marketing Truth** - Confirm-or-soften support claims (owner decision) and sweep marketing/pricing to truthfully reflect every shipped v10.0 capability
@@ -611,8 +612,22 @@ Plans:
   2. Upcoming key dates trigger reminders through the shared reminder rail (email + in-app, exactly-once, suppression-honoring)
 **Plans**: 2 plans, one PR each (see 69-CONTEXT.md)
 - [x] 69-01: key dates on a property and the dashboard (COMPLY-01)
-- [ ] 69-02: reminders in the app and by email, and key dates in the data download (COMPLY-02)
+- [x] 69-02: reminders in the app and by email, and key dates in the data download (COMPLY-02)
 **Order**: started before phase 68, whose wording waits on a lawyer's review.
+**UI hint**: yes
+
+### Phase 69.1: Legal and consent (INSERTED)
+**Goal**: What the site asks people to agree to, tells them and keeps about them matches what the product does.
+**Depends on**: Nothing. Runs next, because an ad is already sending visitors to the site (owner, 2026-12-27; from an outside audit of the live site, each finding checked against the code)
+**Requirements**: LEGAL-01, LEGAL-02, LEGAL-03, LEGAL-04, LEGAL-05
+**Success Criteria** (what must be TRUE):
+  1. Sign-up by email and by Google shows "By creating an account you agree to" with links to the Terms and Privacy Policy, and the accepted version and date are saved
+  2. Every page that runs Meta's pixel shows a clear notice that links to the opt-out; visitors in the EU and UK are asked first, and the pixel stays off until they accept
+  3. The privacy policy lists the `tenantflow_theme_mode` cookie, what applicants submit (income, employer, references) and what signing records (IP address), and `/apply` and `/sign` link to it
+  4. Deleting an account removes the sign-in email, emergency contact and photo file, and the records it keeps have a stated end date
+  5. The Terms name the legal entity and a mailing address, and `/refund-policy` covers monthly, annual, trial and accidental charges
+**Gate**: the owner supplies the entity name and mailing address; the deletion change and the acceptance record need the owner's yes before they go live.
+**Plans**: TBD
 **UI hint**: yes
 
 ### Phase 71: Scheduled Owner Digest
@@ -639,10 +654,13 @@ Plans:
 ### Phase 73: Claims Alignment & Marketing Truth
 **Goal**: The milestone's core promise is verified — every claim sold on the marketing surface now maps to shipped code — by confirming-or-softening the support claims (owner decision) and sweeping marketing/pricing to truthfully reflect the shipped v10.0 capabilities.
 **Depends on**: All prior v10.0 phases (marketing reflects everything shipped)
-**Requirements**: HONEST-03, HONEST-04
+**Requirements**: HONEST-03, HONEST-04, HONEST-05
 **Success Criteria** (what must be TRUE):
   1. Growth/Max support claims (phone support, dedicated account manager) are either confirmed operationally real by the owner or the pricing/marketing copy is softened to match reality
   2. Marketing/pricing surfaces truthfully reflect the shipped v10.0 capabilities (renewal reminders now real, e-sign metering real, storage quotas real, notification center, rent ledger, rental applications)
+  3. Nothing on the site implies customers TenantFlow does not have (quotes removed 2026-12-27; add one only from a real customer, in their words, with written approval)
+  4. The FAQ no longer says "risk-free", and the seven unused files in `public/images/` are deleted
+  5. The review ratings on the three compare pages are re-read (RentRedi's prices were on 2026-12-27, its ratings were not)
 **Plans**: TBD
 **Gate**: HONEST-03 owner decision — surface phone-support / dedicated-AM staffing reality as a `/gsd-discuss-phase 64` input; the copy direction (confirm vs soften) is an owner call, not a blocker to the rest of the milestone.
 **UI hint**: yes
@@ -673,6 +691,8 @@ Not phases, but part of this milestone: it does not close while one is open.
 - [ ] HONEST-03, listed under Phase 73
 
 **Owner tasks**
+- [ ] Legal entity name and mailing address for the Terms (Phase 69.1)
+- [ ] Whether existing users were emailed about the Meta tracking added around 2026-12-20; the privacy policy promises an email for material changes
 - [ ] Trademark search for the name and logo
 - [x] One full sign-in with Google (2026-12-25)
 - [ ] Pin a featured post on the Facebook page and ask beta users for reviews
@@ -691,7 +711,7 @@ Not phases, but part of this milestone: it does not close while one is open.
 ## Progress
 
 **Execution Order:**
-Phases execute in this order: 52 → 53 → 54 → 55 → 56 → 65 → 66 → 66.1 → 66.2 → 66.3 → 66.3.1 → 66.4 → 66.5 → 66.5.1 → 66.8 → 66.6 → 66.7 → 67 → 68 → 69 → 70 → 71 → 72 → 73 → 74. Each phase branches only after the previous phase's PR is merged to main. Phase 66.8 runs before 66.6 and 66.7 (owner, 2026-12-23); the rest is plain ascending order — Phase 65 was split out of Phase 56 on 2026-07-26 and briefly sat out of sequence, which the 2026-08-04 renumber of 57-64 → 66-73 resolved. The decimal phases 66.1 and 66.2 were inserted as urgent work; GSD sorts decimals numerically, so ascending order is otherwise execution order.
+Phases execute in this order: 52 → 53 → 54 → 55 → 56 → 65 → 66 → 66.1 → 66.2 → 66.3 → 66.3.1 → 66.4 → 66.5 → 66.5.1 → 66.8 → 66.6 → 66.7 → 67 → 68 → 69 → 69.1 → 70 → 71 → 72 → 73 → 74. Each phase branches only after the previous phase's PR is merged to main. Phase 66.8 runs before 66.6 and 66.7 (owner, 2026-12-23); the rest is plain ascending order — Phase 65 was split out of Phase 56 on 2026-07-26 and briefly sat out of sequence, which the 2026-08-04 renumber of 57-64 → 66-73 resolved. The decimal phases 66.1 and 66.2 were inserted as urgent work; GSD sorts decimals numerically, so ascending order is otherwise execution order.
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
@@ -715,6 +735,7 @@ Phases execute in this order: 52 → 53 → 54 → 55 → 56 → 65 → 66 → 6
 | 67 | 0/TBD | Not started | - |
 | 68 | 0/TBD | Not started | - |
 | 69 | 0/TBD | Not started | - |
+| 69.1 | 0/TBD | Not started | - |
 | 70 | 0/TBD | Not started | - |
 | 71 | 0/TBD | Not started | - |
 | 72 | 0/TBD | Not started | - |

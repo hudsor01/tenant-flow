@@ -63,6 +63,7 @@ describe("PLAN_FEATURES", () => {
 		expect(
 			rows.filter((row) => row.starter === false).map((row) => row.name),
 		).toEqual([
+			"Key date reminders by email",
 			"Late-rent alerts by email",
 			"E-sign leases",
 			"Renewal reminders by email",

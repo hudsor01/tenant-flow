@@ -343,6 +343,7 @@ describe("the export copy names what export-user-data returns", () => {
 			"leases",
 			"maintenance_requests",
 			"properties",
+			"property_key_dates",
 			"tenant_communications",
 			"tenants",
 			"units",
@@ -354,7 +355,7 @@ describe("the export copy names what export-user-data returns", () => {
 		renderWith(createElement(AccountDataSection), null);
 		expect(
 			screen.getByText(
-				"Download your profile, properties, units, tenants, leases, maintenance requests, expenses, recurring expenses, communication history with tenants and document list as a JSON file.",
+				"Download your profile, properties, units, tenants, leases, maintenance requests, expenses, recurring expenses, property key dates, communication history with tenants and document list as a JSON file.",
 			),
 		).toBeInTheDocument();
 	});
@@ -391,7 +392,7 @@ describe("the export copy names what export-user-data returns", () => {
 			"utf8",
 		);
 		expect(help).toContain(
-			"You get a JSON file with your profile, properties, units, tenants, leases, maintenance requests, expenses and recurring expenses, your communication history with tenants, and the list of your documents.",
+			"You get a JSON file with your profile, properties, units, tenants, leases, maintenance requests, expenses and recurring expenses, your property key dates, your communication history with tenants, and the list of your documents.",
 		);
 	});
 });
@@ -424,7 +425,7 @@ describe("the legal pages say what the deletion job and the export do", () => {
 
 	it("the privacy policy's export is the function's tables", () => {
 		expect(privacy).toContain(
-			"You can download your profile, properties, units, tenants, leases, maintenance requests, expenses, recurring expenses, communication history with tenants and document list as a JSON file from your account settings",
+			"You can download your profile, properties, units, tenants, leases, maintenance requests, expenses, recurring expenses, property key dates, communication history with tenants and document list as a JSON file from your account settings",
 		);
 	});
 

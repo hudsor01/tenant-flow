@@ -8,7 +8,7 @@
  * from Node. Do not add an import here.
  *
  * Every owner notification email (lease reminders, late-rent alerts,
- * maintenance) passes one gate; maintenance skips the tier, since every plan
+ * key dates, maintenance) passes one gate; maintenance skips the tier, since every plan
  * gets it. Its two in-memory layers live here: the tier (an admitted status
  * AND an entitled plan) and the per-owner settings row (the global email
  * switch AND the category's own column). The category is the settings column
@@ -20,6 +20,7 @@ export const OWNER_EMAIL_CATEGORIES = [
 	"leases",
 	"rent_late",
 	"maintenance",
+	"key_dates",
 ] as const;
 
 export type OwnerEmailCategory = (typeof OWNER_EMAIL_CATEGORIES)[number];
@@ -53,6 +54,7 @@ export interface OwnerEmailSettingsRow {
 	leases: boolean;
 	rent_late: boolean;
 	maintenance: boolean;
+	key_dates: boolean;
 }
 
 /**

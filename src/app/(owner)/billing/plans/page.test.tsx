@@ -371,7 +371,7 @@ describe("BillingPlansPage — the upgrade dialog lists each plan's full feature
 	const GROWTH_OWN = [
 		"20 properties and 100 units",
 		"25 lease e-signs per month",
-		"Renewal reminders and late-rent alerts by email",
+		"Renewal, key date and late-rent reminders by email",
 		"Late rent notices emailed to your tenants",
 		"Year-end and tax-document PDF exports",
 		"50GB document storage",
@@ -382,7 +382,7 @@ describe("BillingPlansPage — the upgrade dialog lists each plan's full feature
 	 * is Growth's, so "Priority email support" is among them.
 	 */
 	const KEPT_FROM_GROWTH = [
-		"Renewal reminders and late-rent alerts by email",
+		"Renewal, key date and late-rent reminders by email",
 		"Late rent notices emailed to your tenants",
 		"Year-end and tax-document PDF exports",
 		"Priority email support",
