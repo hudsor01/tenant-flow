@@ -432,9 +432,9 @@ from (select public.get_dashboard_data_v2(current_setting('replay.owner_c')::uui
 
 reset role;
 
--- As the service role reads it (no JWT subject, so auth.uid() is NULL and the
--- guard passes): an owner with no requests and no expenses.
-select set_config('request.jwt.claims', '', true) as ignored \gset
+-- An owner with no requests and no expenses, signed in as that owner: since
+-- 20261228212107 the guard refuses a caller with no user.
+select set_config('request.jwt.claims', json_build_object('sub', 'd0000000-0000-4000-8000-000000000999', 'role', 'authenticated')::text, true) as ignored \gset
 insert into replay_figures values
   ('maintenance_nobody', public.get_maintenance_analytics('d0000000-0000-4000-8000-000000000999')
      - array['by_status', 'by_priority', 'priorityBreakdown', 'avgResolutionTime', 'completionRate',

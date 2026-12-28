@@ -2448,7 +2448,7 @@ const REPLAYED_BLOG_BANLIST = {
 	},
 	privileges: {
 		acl: "{postgres=X/postgres}",
-		config: ["search_path=public"],
+		config: ["search_path=public, pg_temp"],
 		volatility: "v",
 		security_definer: true,
 	},
@@ -2575,7 +2575,7 @@ const PRODUCTION_BODY_BLOG_BANLIST = {
 	},
 	privileges: {
 		acl: "{postgres=X/postgres}",
-		config: ["search_path=public"],
+		config: ["search_path=public, pg_temp"],
 		volatility: "v",
 		security_definer: true,
 	},
@@ -3212,13 +3212,13 @@ const REPLAYED_WRITE_GUARD: Record<string, unknown> = {
 	},
 	"privileges-assert_owner_can_write": {
 		acl: "{postgres=X/postgres,service_role=X/postgres,authenticated=X/postgres}",
-		config: ["search_path=public"],
+		config: ["search_path=public, pg_temp"],
 		volatility: "s",
 		security_definer: true,
 	},
 	"privileges-owner_can_write": {
 		acl: "{postgres=X/postgres,service_role=X/postgres,authenticated=X/postgres}",
-		config: ["search_path=public"],
+		config: ["search_path=public, pg_temp"],
 		volatility: "s",
 		security_definer: true,
 	},
@@ -3399,7 +3399,7 @@ describe("assertSubscriptionWriteGuard", () => {
 			guardLine({
 				"privileges-owner_can_write": {
 					acl: "{postgres=X/postgres,anon=X/postgres,service_role=X/postgres,authenticated=X/postgres}",
-					config: ["search_path=public"],
+					config: ["search_path=public, pg_temp"],
 					volatility: "s",
 					security_definer: true,
 				},

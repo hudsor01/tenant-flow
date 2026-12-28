@@ -53,8 +53,8 @@ None of the renumbered phases had a directory, plan, summary or PR, so nothing s
 - [x] **Phase 69.1: Legal and consent** *(INSERTED, done 2026-12-28; one follow-up open)* - Terms accepted at sign-up, an ad tracking notice and EU/UK consent, a complete privacy policy, a real end date for deleted accounts, refund terms and the legal entity
 - [x] **Phase 71: Scheduled Owner Digest** - Monthly ledger-backed email digest (occupancy, collected vs scheduled, expiring leases, open maintenance), exactly-once, opt-out honored
 - [x] **Phase 72: Unit Turnover Workflow** - Chain move-out inspection → auto-drafted maintenance → deposit worksheet → unit-ready, orchestrating existing subsystems
-- [ ] **Phase 73: Claims Alignment & Marketing Truth** - Confirm-or-soften support claims (owner decision) and sweep marketing/pricing to truthfully reflect every shipped v10.0 capability
-- [ ] **Phase 74: Database hardening** - Empty search_path on definer functions, null-safe owner guards, trigger-function grants
+- [x] **Phase 73: Claims Alignment & Marketing Truth** - Confirm-or-soften support claims (owner decision) and sweep marketing/pricing to truthfully reflect every shipped v10.0 capability
+- [x] **Phase 74: Database hardening** - Empty search_path on definer functions, null-safe owner guards, trigger-function grants
 
 ## Phase Details
 
@@ -669,7 +669,7 @@ Plans:
 **Plans**: 1 plan
 
 Plans:
-- [ ] 73-01: Wording that implied customers or results removed (FAQ, help, compare, the "Most Popular" badge now "Recommended"), response-time promise removed from the security policy, December features added to the features page and product facts, ratings dated apart from prices, seven unused pictures deleted, banned phrases added to the copy test
+- [x] 73-01: Wording that implied customers or results removed (FAQ, help, compare, the "Most Popular" badge now "Recommended"), response-time promise removed from the security policy, December features added to the features page and product facts, ratings dated apart from prices, seven unused pictures deleted, banned phrases added to the copy test
 **Gate**: HONEST-03 owner decision — surface phone-support / dedicated-AM staffing reality as a `/gsd-discuss-phase 64` input; the copy direction (confirm vs soften) is an owner call, not a blocker to the rest of the milestone.
 **UI hint**: yes
 
@@ -678,10 +678,13 @@ Plans:
 **Depends on**: Nothing; last so that it covers functions the earlier phases add
 **Requirements**: HARD-01, HARD-02, HARD-03
 **Success Criteria** (what must be TRUE):
-  1. Security-definer functions run with an empty `search_path` and schema-qualified names, each body reviewed
+  1. No security-definer function can be pointed at another object: each runs on an empty `search_path`, or names `pg_temp` last on a path only `postgres` may create in (decided 2026-12-28: an empty path on the rest would rewrite about 160 live bodies for the same protection)
   2. Owner guards that compare with `auth.uid()` use `IS DISTINCT FROM`
   3. Trigger functions carry no EXECUTE grant for anon
-**Plans**: TBD
+**Plans**: 1 plan
+
+Plans:
+- [x] 74-01: One migration names `pg_temp` last for every security-definer function on an open path, makes 28 owner guards refuse a caller with no user (five let the report functions' service key through by name), and revokes EXECUTE on seven trigger functions; a test holds later migrations to the same rules
 
 ## Dated and Owner Items
 
@@ -710,7 +713,7 @@ Not phases, but part of this milestone: it does not close while one is open.
 **Small fixes**
 - [x] A plan-limit refusal (PaywallError, such as a premium report on Starter) opens a Sentry issue and emails an alert; log it as an expected refusal instead (found 2026-12-25, fixed 2026-12-26 in #1237)
 - [ ] Re-index the blog writer's product facts from `src/lib/seo/llms-full-facts.ts`, which now names bank import, deposits, notices and expenses, and check the n8n writer's own fact list for the same gaps (writes production, ask first; found 2026-12-26)
-- [ ] Revoke EXECUTE on the trigger function `enforce_storage_quota()` from anon and authenticated (security advisor, 2026-12-26; every other trigger function is already revoked)
+- [x] (in 74-01) Revoke EXECUTE on the trigger function `enforce_storage_quota()` from anon and authenticated (security advisor, 2026-12-26; every other trigger function is already revoked)
 - [ ] When a phase ships a feature, add its row to `src/config/plan-features.ts` and its sentence to `llms-full-facts.ts` in the same PR (Phase 67's communication log changes the "keeps no communication log" lines)
 - [x] The two-account tests in `tests/integration/rls` cover the security deposit and bank import tables and functions (2026-12-26)
 

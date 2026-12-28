@@ -431,4 +431,49 @@ describe("RPC auth isolation — cross-user access denied", () => {
 			);
 		}
 	});
+
+	// ---------------------------------------------------------------------------
+	// No signed-in user (Phase 74): generate-pdf and export-report verify the
+	// owner, then call five of these with the service key. Those five answer it;
+	// every other guard refuses a caller with no user.
+	// ---------------------------------------------------------------------------
+
+	describe("with the service key and no signed-in user", () => {
+		const url = process.env["NEXT_PUBLIC_SUPABASE_URL"];
+		const key =
+			process.env["SUPABASE_SERVICE_ROLE_KEY"] ??
+			process.env["SUPABASE_SECRET_KEY"];
+		// No skip: rls-security has both, and a skip fails it.
+		if (!url || !key) {
+			throw new Error(
+				"Missing required env vars: NEXT_PUBLIC_SUPABASE_URL, SUPABASE_SECRET_KEY",
+			);
+		}
+		const service = createClient(url, key, {
+			auth: { persistSession: false, autoRefreshToken: false },
+		});
+
+		it.each([
+			["get_billing_insights", "owner_id_param"],
+			["get_expense_summary", "p_user_id"],
+			["get_financial_overview", "p_user_id"],
+			["get_property_performance_analytics", "p_user_id"],
+			["get_revenue_trends_optimized", "p_user_id"],
+		])("%s answers the report functions", async (name, param) => {
+			const result = await service.rpc(name, { [param]: ownerAId });
+			expect(result.error).toBeNull();
+			expect(result.data).not.toBeNull();
+		});
+
+		it.each([
+			["get_dashboard_stats", "p_user_id", /access denied/i],
+			["get_lease_stats", "p_user_id", /^unauthorized$/i],
+			["get_maintenance_analytics", "user_id", /access denied/i],
+			["get_user_sessions", "p_user_id", /access denied/i],
+		])("%s refuses it", async (name, param, refusal) => {
+			const result = await service.rpc(name, { [param]: ownerAId });
+			expect(result.data).toBeNull();
+			expect(result.error?.message).toMatch(refusal);
+		});
+	});
 });

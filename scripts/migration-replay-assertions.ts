@@ -2159,7 +2159,7 @@ const EXPECTED_BLOG_BANLIST_PRIVILEGES: Readonly<
 	acl: "{postgres=X/postgres}",
 	volatility: "v",
 	security_definer: true,
-	config: '["search_path=public"]',
+	config: '["search_path=public, pg_temp"]',
 };
 
 /** The trigger: BEFORE INSERT OR UPDATE, FOR EACH ROW (1 + 2 + 4 + 16), enabled. */
@@ -2420,13 +2420,13 @@ const EXPECTED_WRITE_GUARD_VALUES: Readonly<
 		acl: "{postgres=X/postgres,service_role=X/postgres,authenticated=X/postgres}",
 		volatility: "s",
 		security_definer: true,
-		config: '["search_path=public"]',
+		config: '["search_path=public, pg_temp"]',
 	},
 	"privileges-assert_owner_can_write": {
 		acl: "{postgres=X/postgres,service_role=X/postgres,authenticated=X/postgres}",
 		volatility: "s",
 		security_definer: true,
-		config: '["search_path=public"]',
+		config: '["search_path=public, pg_temp"]',
 	},
 };
 
