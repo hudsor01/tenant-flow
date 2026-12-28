@@ -56,6 +56,7 @@ function makeRow(
 		push: true,
 		rent_late: true,
 		key_dates: true,
+		monthly_summary: true,
 		sms: false,
 		updated_at: "2026-12-01T00:00:00Z",
 		user_id: OWNER_ID,
@@ -252,5 +253,14 @@ describe("key_dates", () => {
 			leases: true,
 			rentLate: true,
 		});
+	});
+});
+
+describe("monthly_summary", () => {
+	it("is its own column, apart from general", () => {
+		const { categories } = mapDbRowToPreferences(
+			makeRow({ monthly_summary: false }),
+		);
+		expect(categories).toMatchObject({ monthlySummary: false, general: true });
 	});
 });

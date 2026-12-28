@@ -28,6 +28,7 @@ export function mapDbRowToPreferences(
 			leases: row.leases,
 			rentLate: row.rent_late,
 			keyDates: row.key_dates,
+			monthlySummary: row.monthly_summary,
 			general: row.general,
 		},
 	};
@@ -43,6 +44,7 @@ const defaultPreferences: OwnerNotificationSettings = {
 		leases: true,
 		rentLate: true,
 		keyDates: true,
+		monthlySummary: true,
 		general: true,
 	},
 };

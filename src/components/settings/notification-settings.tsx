@@ -26,6 +26,9 @@ const LATE_RENT_DESCRIPTION =
 const KEY_DATES_DESCRIPTION =
 	"Email before a property's key date is due (Growth and Max plans). The in-app reminder always appears.";
 
+const MONTHLY_SUMMARY_DESCRIPTION =
+	"An email at the start of each month with last month's rent, occupancy, leases ending soon and open maintenance.";
+
 export function NotificationSettings() {
 	const { data: settings, isLoading } = useOwnerNotificationSettings();
 	const updateSettings = useUpdateOwnerNotificationSettingsMutation();
@@ -41,10 +44,10 @@ export function NotificationSettings() {
 	};
 
 	// FORMFIX-07 / HONEST-01/02: "Enable All" reflects/controls the honest
-	// preference surface only — the Email channel plus the five categories. Text-message and browser delivery
+	// preference surface only — the Email channel plus the six categories. Text-message and browser delivery
 	// channels have no infrastructure, and in-app records are always created
 	// (D-05), so none of those are togglable here. Read ON only when email and
-	// all five categories are ON, and write only email + categories in a
+	// all six categories are ON, and write only email + categories in a
 	// single mutate on toggle.
 	const allChannelsEnabled =
 		(settings?.email ?? true) &&
@@ -52,6 +55,7 @@ export function NotificationSettings() {
 		(settings?.categories?.leases ?? true) &&
 		(settings?.categories?.rentLate ?? true) &&
 		(settings?.categories?.keyDates ?? true) &&
+		(settings?.categories?.monthlySummary ?? true) &&
 		(settings?.categories?.general ?? true);
 
 	const handleEnableAllToggle = (value: boolean) => {
@@ -63,13 +67,20 @@ export function NotificationSettings() {
 				leases: value,
 				rentLate: value,
 				keyDates: value,
+				monthlySummary: value,
 				general: value,
 			},
 		});
 	};
 
 	const handleCategoryToggle = (
-		category: "maintenance" | "leases" | "rentLate" | "keyDates" | "general",
+		category:
+			| "maintenance"
+			| "leases"
+			| "rentLate"
+			| "keyDates"
+			| "monthlySummary"
+			| "general",
 		value: boolean,
 	) => {
 		if (saving) return;
@@ -230,6 +241,25 @@ export function NotificationSettings() {
 									checked={settings?.categories?.keyDates ?? true}
 									onCheckedChange={(value) =>
 										handleCategoryToggle("keyDates", value)
+									}
+									aria-disabled={saving || undefined}
+								/>
+							</Field>
+
+							<Field orientation="horizontal" className="py-2">
+								<FieldContent>
+									<FieldLabel htmlFor="notify-monthly-summary">
+										Monthly Summary
+									</FieldLabel>
+									<FieldDescription className="text-xs">
+										{MONTHLY_SUMMARY_DESCRIPTION}
+									</FieldDescription>
+								</FieldContent>
+								<Switch
+									id="notify-monthly-summary"
+									checked={settings?.categories?.monthlySummary ?? true}
+									onCheckedChange={(value) =>
+										handleCategoryToggle("monthlySummary", value)
 									}
 									aria-disabled={saving || undefined}
 								/>

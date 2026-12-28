@@ -1840,6 +1840,7 @@ export type Database = {
 					key_dates: boolean;
 					leases: boolean;
 					maintenance: boolean;
+					monthly_summary: boolean;
 					push: boolean;
 					rent_late: boolean;
 					sms: boolean;
@@ -1857,6 +1858,7 @@ export type Database = {
 					key_dates?: boolean;
 					leases?: boolean;
 					maintenance?: boolean;
+					monthly_summary?: boolean;
 					push?: boolean;
 					rent_late?: boolean;
 					sms?: boolean;
@@ -1873,6 +1875,7 @@ export type Database = {
 					key_dates?: boolean;
 					leases?: boolean;
 					maintenance?: boolean;
+					monthly_summary?: boolean;
 					push?: boolean;
 					rent_late?: boolean;
 					sms?: boolean;
@@ -2019,6 +2022,48 @@ export type Database = {
 				Relationships: [
 					{
 						foreignKeyName: "onboarding_funnel_events_owner_user_id_fkey";
+						columns: ["owner_user_id"];
+						isOneToOne: false;
+						referencedRelation: "users";
+						referencedColumns: ["id"];
+					},
+				];
+			};
+			owner_digests: {
+				Row: {
+					claimed_at: string;
+					created_at: string;
+					finished_at: string | null;
+					id: string;
+					month: string;
+					owner_user_id: string;
+					resend_message_id: string | null;
+					status: string;
+				};
+				ComputedFields: never;
+				Insert: {
+					claimed_at?: string;
+					created_at?: string;
+					finished_at?: string | null;
+					id?: string;
+					month: string;
+					owner_user_id: string;
+					resend_message_id?: string | null;
+					status?: string;
+				};
+				Update: {
+					claimed_at?: string;
+					created_at?: string;
+					finished_at?: string | null;
+					id?: string;
+					month?: string;
+					owner_user_id?: string;
+					resend_message_id?: string | null;
+					status?: string;
+				};
+				Relationships: [
+					{
+						foreignKeyName: "owner_digests_owner_user_id_fkey";
 						columns: ["owner_user_id"];
 						isOneToOne: false;
 						referencedRelation: "users";
@@ -4343,6 +4388,16 @@ export type Database = {
 				Args: { p_privacy: string; p_terms: string };
 				Returns: boolean;
 			};
+			claim_owner_digests: {
+				Args: { p_limit?: number; p_owner_id?: string };
+				Returns: {
+					email: string;
+					first_name: string;
+					id: string;
+					month: string;
+					owner_user_id: string;
+				}[];
+			};
 			claim_rent_late_alerts: {
 				Args: { p_charge_id?: string; p_limit?: number };
 				Returns: {
@@ -4931,6 +4986,10 @@ export type Database = {
 				Args: Record<PropertyKey, never>;
 				Returns: undefined;
 			};
+			invoke_send_owner_digest: {
+				Args: Record<PropertyKey, never>;
+				Returns: undefined;
+			};
 			invoke_send_rent_late_alerts: {
 				Args: Record<PropertyKey, never>;
 				Returns: undefined;
@@ -5013,6 +5072,10 @@ export type Database = {
 				Returns: undefined;
 			};
 			owner_can_write: { Args: Record<PropertyKey, never>; Returns: boolean };
+			owner_digest: {
+				Args: { p_month: string; p_owner_id: string };
+				Returns: Json;
+			};
 			owner_local_day: { Args: { p_today: string }; Returns: string };
 			owner_plan_admits: { Args: { p_user_id: string }; Returns: boolean };
 			pg_stat_monitor_internal: {

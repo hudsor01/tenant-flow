@@ -59,6 +59,29 @@ export function emailNote(html: string): string {
 	return `<p style="margin:0 0 12px;font-family:${FONT};font-size:13px;line-height:20px;color:${COLOR.mutedForeground};">${html}</p>`;
 }
 
+/** A section title inside an email. `text` is escaped here. */
+export function emailSubheading(text: string): string {
+	return `<h2 style="margin:24px 0 8px;font-family:${FONT};font-size:16px;line-height:24px;font-weight:700;color:${COLOR.foreground};">${escapeHtml(text)}</h2>`;
+}
+
+/** Labels with their figures, one row each. Everything is escaped here. */
+export function emailFigures(rows: { label: string; value: string }[]): string {
+	const cell = `padding:8px 0;border-top:1px solid ${COLOR.border};font-family:${FONT};font-size:15px;line-height:22px;color:${COLOR.foreground};`;
+	return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 8px;">
+${rows
+	.map(
+		({ label, value }) =>
+			`<tr><td style="${cell}">${escapeHtml(label)}</td><td align="right" style="${cell}padding-left:16px;font-weight:700;white-space:nowrap;">${escapeHtml(value)}</td></tr>`,
+	)
+	.join("\n")}
+</table>`;
+}
+
+/** A text link, for use inside escaped html. Both arguments are escaped here. */
+export function emailLink(url: string, label: string): string {
+	return `<a href="${escapeHtml(url)}" style="color:${COLOR.primary};text-decoration:underline;">${escapeHtml(label)}</a>`;
+}
+
 /** Emphasis inside a paragraph; `text` is escaped here. */
 export function emailStrong(text: string): string {
 	return `<strong style="font-weight:700;color:${COLOR.foreground};">${escapeHtml(text)}</strong>`;

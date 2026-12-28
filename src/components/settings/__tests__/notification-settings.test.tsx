@@ -54,6 +54,7 @@ function makeSettings(
 			leases: true,
 			rentLate: true,
 			keyDates: true,
+			monthlySummary: true,
 			general: true,
 			...overrides.categories,
 		},
@@ -92,6 +93,7 @@ describe("NotificationSettings — Enable All (FORMFIX-07)", () => {
 				leases: true,
 				rentLate: true,
 				keyDates: true,
+				monthlySummary: true,
 				general: true,
 			},
 		});
@@ -146,6 +148,7 @@ describe("NotificationSettings — Enable All (FORMFIX-07)", () => {
 				leases: true,
 				rentLate: true,
 				keyDates: true,
+				monthlySummary: true,
 				general: true,
 			},
 		});
@@ -188,6 +191,7 @@ describe("NotificationSettings — Enable All (FORMFIX-07)", () => {
 				leases: false,
 				rentLate: false,
 				keyDates: false,
+				monthlySummary: false,
 				general: false,
 			},
 		});
@@ -415,6 +419,41 @@ describe("NotificationSettings: Key Dates (phase 69)", () => {
 		});
 		render(<NotificationSettings />);
 		expect(screen.getByRole("switch", { name: "Key Dates" })).not.toBeChecked();
+		expect(screen.getByRole("switch", { name: "Late Rent" })).toBeChecked();
+		expect(
+			screen.getByRole("switch", { name: /enable all notifications/i }),
+		).not.toBeChecked();
+	});
+});
+
+describe("NotificationSettings: monthly summary", () => {
+	beforeEach(() => {
+		vi.clearAllMocks();
+	});
+
+	it("turns off the monthly summary alone", async () => {
+		mockUseSettings.mockReturnValue({
+			data: makeSettings({}),
+			isLoading: false,
+		});
+		render(<NotificationSettings />);
+		await userEvent.click(
+			screen.getByRole("switch", { name: "Monthly Summary" }),
+		);
+		expect(mockMutate).toHaveBeenCalledExactlyOnceWith({
+			categories: { monthlySummary: false },
+		});
+	});
+
+	it("reads its own setting, and Enable All needs it on", () => {
+		mockUseSettings.mockReturnValue({
+			data: makeSettings({ categories: { monthlySummary: false } }),
+			isLoading: false,
+		});
+		render(<NotificationSettings />);
+		expect(
+			screen.getByRole("switch", { name: "Monthly Summary" }),
+		).not.toBeChecked();
 		expect(screen.getByRole("switch", { name: "Late Rent" })).toBeChecked();
 		expect(
 			screen.getByRole("switch", { name: /enable all notifications/i }),
