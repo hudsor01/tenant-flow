@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { PageLayout } from "#components/layout/page-layout";
+import { CompanyAddress } from "#components/legal/company-address";
 import { JsonLdScript } from "#components/seo/json-ld-script";
+import { LEGAL_ENTITY_NAME } from "#lib/legal/company";
 import { createBreadcrumbJsonLd } from "#lib/seo/breadcrumbs";
 import { createPageMetadata } from "#lib/seo/page-metadata";
 
@@ -18,7 +20,7 @@ export default function TermsPage() {
 			<div className="mx-auto min-h-screen max-w-4xl px-6 lg:px-8 section-spacing">
 				<h1 className="mb-8 typography-h1">Terms of Service</h1>
 				<p className="mb-6 text-muted-foreground">
-					Last Updated: December 15, 2026
+					Last Updated: December 28, 2026
 				</p>
 
 				<div className="prose prose-gray dark:prose-invert max-w-none">
@@ -29,7 +31,8 @@ export default function TermsPage() {
 						<p>
 							These Terms of Service (&quot;Terms&quot;) constitute a legally
 							binding agreement between you (&quot;User,&quot; &quot;you,&quot;
-							or &quot;your&quot;) and TenantFlow (&quot;Company,&quot;
+							or &quot;your&quot;) and {LEGAL_ENTITY_NAME}, which operates
+							TenantFlow (&quot;TenantFlow,&quot; &quot;Company,&quot;
 							&quot;we,&quot; &quot;us,&quot; or &quot;our&quot;) concerning
 							your access to and use of the TenantFlow property management
 							platform (&quot;Service&quot; or &quot;Platform&quot;).
@@ -214,8 +217,15 @@ export default function TermsPage() {
 								period
 							</li>
 							<li>
-								No refunds are provided for partial subscription periods unless
-								required by law
+								No refunds are provided for partial subscription periods, except
+								as our{" "}
+								<a
+									href="/refund-policy"
+									className="text-primary-text underline"
+								>
+									Refund Policy
+								</a>{" "}
+								describes or as the law requires
 							</li>
 							<li>
 								You will retain access to paid features until the end of your
@@ -586,9 +596,9 @@ export default function TermsPage() {
 							16. Entire Agreement
 						</h2>
 						<p>
-							These Terms, together with our Privacy Policy, constitute the
-							entire agreement between you and TenantFlow regarding the Service
-							and supersede all prior agreements.
+							These Terms, together with our Privacy Policy and Refund Policy,
+							constitute the entire agreement between you and TenantFlow
+							regarding the Service and supersede all prior agreements.
 						</p>
 					</section>
 
@@ -616,6 +626,7 @@ export default function TermsPage() {
 									support@tenantflow.app
 								</a>
 							</p>
+							<CompanyAddress />
 							<p className="mt-0 mb-0">
 								<strong>Response Time:</strong> We respond to legal inquiries
 								within 7 business days
@@ -629,7 +640,7 @@ export default function TermsPage() {
 							understood, and agree to be bound by these Terms of Service.
 						</p>
 						<p className="mt-4 mb-0">
-							<strong>Last Updated:</strong> December 15, 2026
+							<strong>Last Updated:</strong> December 28, 2026
 						</p>
 						<p className="mt-2 mb-0">
 							<strong>Effective Date:</strong> October 5, 2025

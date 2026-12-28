@@ -206,12 +206,12 @@ describe("sitemap()", () => {
 		const entries = await sitemap();
 
 		const terms = entries.find((e) => e.url === "https://tenantflow.app/terms");
-		expect(terms?.lastModified).toBe("2026-12-15");
+		expect(terms?.lastModified).toBe("2026-12-28");
 
 		const privacy = entries.find(
 			(e) => e.url === "https://tenantflow.app/privacy",
 		);
-		expect(privacy?.lastModified).toBe("2026-12-26");
+		expect(privacy?.lastModified).toBe("2026-12-28");
 
 		const securityPolicy = entries.find(
 			(e) => e.url === "https://tenantflow.app/security-policy",
@@ -372,6 +372,16 @@ describe("sitemap legal-page lastmod drift guard", () => {
 		);
 		const visible = readVisibleDate("src/app/privacy/page.tsx");
 		expect(privacy?.lastModified).toBe(visible);
+	});
+
+	it("REFUND_POLICY_LAST_UPDATED matches src/app/refund-policy/page.tsx visible date", async () => {
+		const { default: sitemap } = await import("./sitemap");
+		const entries = await sitemap();
+		const refunds = entries.find(
+			(e) => e.url === "https://tenantflow.app/refund-policy",
+		);
+		const visible = readVisibleDate("src/app/refund-policy/page.tsx");
+		expect(refunds?.lastModified).toBe(visible);
 	});
 
 	it("SECURITY_POLICY_LAST_UPDATED matches src/app/security-policy/page.tsx visible date", async () => {

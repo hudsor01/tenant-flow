@@ -420,3 +420,28 @@ describe("P0-1 Meta pixel hosts: the static CSP only", () => {
 		},
 	);
 });
+
+describe("the ad region cookie (LEGAL-02)", () => {
+	const from = (path: string, country: string, cookie?: string) =>
+		new NextRequest(new URL(path, "http://localhost:3050"), {
+			headers: {
+				"x-vercel-ip-country": country,
+				...(cookie ? { cookie } : {}),
+			},
+		});
+
+	it("is set for a visitor from Europe, on the blog too, and for nobody else", async () => {
+		for (const path of ["/", "/blog/a-post"]) {
+			const response = await proxy(from(path, "DE"));
+			expect(response.cookies.get("tf-ad-region")?.value, path).toBe("opt-in");
+			expect(response.cookies.get("tf-ad-region")?.maxAge).toBeUndefined();
+		}
+		const us = await proxy(from("/", "US"));
+		expect(us.cookies.get("tf-ad-region")).toBeUndefined();
+	});
+
+	it("is not set again once the browser has it", async () => {
+		const response = await proxy(from("/", "DE", "tf-ad-region=opt-in"));
+		expect(response.cookies.get("tf-ad-region")).toBeUndefined();
+	});
+});

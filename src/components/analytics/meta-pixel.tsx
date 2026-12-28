@@ -2,7 +2,7 @@
 
 import { usePathname } from "next/navigation";
 import { useLayoutEffect, useRef } from "react";
-import { isAdChoiceChange } from "#lib/analytics/ad-consent";
+import { AD_CHOICE_EVENT, isAdChoiceChange } from "#lib/analytics/ad-consent";
 import {
 	applyAdChoiceFromElsewhere,
 	discardPendingMetaEvents,
@@ -118,10 +118,20 @@ export function MetaPixel() {
 		const onPageShow = (event: PageTransitionEvent) => {
 			if (event.persisted) applyAdChoiceFromElsewhere();
 		};
+		// A "yes" given on this page (LEGAL-02): the pixel was never created, so
+		// the page's own PageView goes out now. Once it exists,
+		// setAdTrackingAllowed grants or revokes it and this sends nothing.
+		const onChoice = () => {
+			if (!window.fbq && isMetaPixelPath(window.location.pathname)) {
+				sendMetaPageView();
+			}
+		};
+		window.addEventListener(AD_CHOICE_EVENT, onChoice);
 		window.addEventListener("popstate", onPopState, { capture: true });
 		window.addEventListener("storage", onStorage);
 		window.addEventListener("pageshow", onPageShow, { capture: true });
 		return () => {
+			window.removeEventListener(AD_CHOICE_EVENT, onChoice);
 			window.removeEventListener("popstate", onPopState, { capture: true });
 			window.removeEventListener("storage", onStorage);
 			window.removeEventListener("pageshow", onPageShow, { capture: true });

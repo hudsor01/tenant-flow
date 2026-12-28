@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
+import { SignUpAgreement } from "#components/legal/sign-up-agreement";
 import { Button } from "#components/ui/button";
 import {
 	Dialog,
@@ -198,6 +199,7 @@ export function OwnerSubscribeDialog({
 					className="space-y-4"
 				>
 					<SubscribeFormFields form={form} isSubmitting={isSubmitting} />
+					<SignUpAgreement />
 					<DialogFooter>
 						<Button
 							type="button"

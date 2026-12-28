@@ -21,7 +21,10 @@ const { push, onCompleteRef } = vi.hoisted(() => ({
 	},
 }));
 
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
+vi.mock("next/navigation", () => ({
+	useRouter: () => ({ push }),
+	usePathname: () => "/pricing",
+}));
 vi.mock("#lib/supabase/cookie-name", () => ({
 	SUPABASE_AUTH_COOKIE_NAME: "sb-test-project-auth-token",
 }));

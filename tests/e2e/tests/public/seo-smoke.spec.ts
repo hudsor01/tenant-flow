@@ -195,6 +195,10 @@ test.describe("SEO Smoke Tests", () => {
 		await assertPageSeo(page, "/privacy", ["BreadcrumbList"]);
 	});
 
+	test("/refund-policy has full SEO metadata", async ({ page }) => {
+		await assertPageSeo(page, "/refund-policy", ["BreadcrumbList"]);
+	});
+
 	test("/security-policy has full SEO metadata", async ({ page }) => {
 		await assertPageSeo(page, "/security-policy", ["BreadcrumbList"]);
 	});
@@ -339,6 +343,7 @@ test.describe("SEO Smoke Tests", () => {
 		const phase40Paths = [
 			"/terms",
 			"/privacy",
+			"/refund-policy",
 			"/security-policy",
 			"/resources/seasonal-maintenance-checklist",
 			"/resources/security-deposit-reference-card",

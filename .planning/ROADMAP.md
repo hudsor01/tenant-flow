@@ -627,7 +627,9 @@ Plans:
   4. Deleting an account removes the sign-in email, emergency contact and photo file, and the records it keeps have a stated end date
   5. The Terms name the legal entity and a mailing address, and `/refund-policy` covers monthly, annual, trial and accidental charges
 **Gate**: the owner supplies the entity name and mailing address; the deletion change and the acceptance record need the owner's yes before they go live.
-**Plans**: TBD
+**Plans**: 2 plans
+- [ ] 69.1-01: the pages and the notice: agreement text at sign-up, the Meta notice and the question for EEA, UK and Swiss visitors, privacy policy additions, `/refund-policy`, entity and address in the Terms (LEGAL-02, LEGAL-03, LEGAL-05)
+- [ ] 69.1-02: the database: the accepted version and date saved, account deletion that removes the sign-in account, emergency contact and photo file, an end date for kept records, and what happens to a running subscription (LEGAL-01, LEGAL-04). Also the mailing address in trial and newsletter emails, and whether the campaign record should wait for a yes in Europe
 **UI hint**: yes
 
 ### Phase 71: Scheduled Owner Digest
@@ -691,8 +693,8 @@ Not phases, but part of this milestone: it does not close while one is open.
 - [ ] HONEST-03, listed under Phase 73
 
 **Owner tasks**
-- [ ] Legal entity name and mailing address for the Terms (Phase 69.1)
-- [ ] Whether existing users were emailed about the Meta tracking added around 2026-12-20; the privacy policy promises an email for material changes
+- [x] Legal entity name and mailing address for the Terms (Phase 69.1; supplied 2026-12-28)
+- [x] Whether existing users were emailed about the Meta tracking: there are no existing users to email (owner, 2026-12-28)
 - [ ] Trademark search for the name and logo
 - [x] One full sign-in with Google (2026-12-25)
 - [ ] Pin a featured post on the Facebook page and ask beta users for reviews

@@ -4,6 +4,7 @@ import { ArrowRight, X } from "lucide-react";
 import Link from "next/link";
 import { type ReactNode, useEffect, useState } from "react";
 import { Button } from "#components/ui/button";
+import { useAdNotice } from "#hooks/use-ad-notice";
 import { useHasAuthCookie } from "#hooks/use-has-auth-cookie";
 import { ctaTrackAttributes } from "#lib/analytics/cta-attributes";
 import { cn } from "#lib/utils";
@@ -45,6 +46,8 @@ export function StickyConversionCta({
 	// Signed in, the plan cards open Stripe Checkout, which takes a card;
 	// the no-card trial is the signed-out path.
 	const hasAuthCookie = useHasAuthCookie();
+	// Both sit at the foot of the window: this one waits for the ad notice.
+	const adNotice = useAdNotice();
 
 	useEffect(() => {
 		if (dismissed) return;
@@ -71,7 +74,7 @@ export function StickyConversionCta({
 		setDismissed(true);
 	}
 
-	if (dismissed || !visible) return null;
+	if (adNotice || dismissed || !visible) return null;
 
 	return (
 		<div
