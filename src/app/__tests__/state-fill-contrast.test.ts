@@ -154,11 +154,6 @@ const NO_LABEL: Reviewed[] = [
 		token: "data-[state=checked]:bg-primary",
 		reason: "the billing-period Switch track override",
 	},
-	{
-		file: "src/components/sections/testimonials-section.tsx",
-		token: "hover:bg-muted-foreground/50",
-		reason: "a carousel dot button, no text",
-	},
 ];
 
 interface Finding {
@@ -619,11 +614,6 @@ const FADED_MARKS: Reviewed[] = [
 		file: "src/components/sections/how-it-works.tsx",
 		token: "text-muted-foreground/40",
 		reason: "the decorative chevron between two step cards",
-	},
-	{
-		file: "src/components/sections/testimonials-section.tsx",
-		token: "text-primary/20",
-		reason: "the decorative quote mark above a testimonial",
 	},
 ];
 

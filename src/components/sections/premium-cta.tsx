@@ -125,7 +125,7 @@ export function PremiumCta({ className }: PremiumCtaProps) {
 										Cancel Anytime
 									</div>
 									<div className="text-muted-foreground">
-										Month-to-month billing.{" "}
+										Monthly or annual billing.{" "}
 										<span className="underline underline-offset-2">
 											See cancellation terms
 										</span>

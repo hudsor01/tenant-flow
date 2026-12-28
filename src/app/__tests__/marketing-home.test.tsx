@@ -2,7 +2,7 @@
  * Marketing-home de-duplication test — Phase 9 CONS-14 regression pin.
  *
  * CONS-14's de-dup shipped in source already (PR #693, 2026-05-11): the
- * "Why Landlords Choose TenantFlow" ComparisonTable was removed from the
+ * "Why Choose TenantFlow" ComparisonTable was removed from the
  * homepage and kept only on /features. This source-text scan locks that
  * state so a future edit can't silently re-add the duplicate table to the
  * homepage.

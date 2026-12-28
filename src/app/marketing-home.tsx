@@ -8,10 +8,8 @@ import { HowItWorks } from "#components/sections/how-it-works";
 import { LogoCloud } from "#components/sections/logo-cloud";
 import { PremiumCta } from "#components/sections/premium-cta";
 import { StatsShowcase } from "#components/sections/stats-showcase";
-import { TestimonialsSection } from "#components/sections/testimonials-section";
 import { Button } from "#components/ui/button";
 import { ctaTrackAttributes } from "#lib/analytics/cta-attributes";
-import { realTestimonials } from "../data/testimonials";
 
 export default function MarketingHomePage() {
 	return (
@@ -92,16 +90,9 @@ export default function MarketingHomePage() {
 
 			<StatsShowcase />
 
-			{/* CONS-14: "Why Landlords Choose TenantFlow" ComparisonTable
+			{/* CONS-14: "Why Choose TenantFlow" ComparisonTable
 			    removed from homepage to de-duplicate with /features (which is
 			    its natural home). Kept on /features only. */}
-
-			{/* Testimonials (TRUST-01) — real-customer quotes; data source
-			    in src/data/testimonials.ts gates honest provenance. */}
-			{/* grid variant: 2-up on md+ (fills the width with the real quotes)
-			    instead of a lone carousel card with empty flanks; also drops the
-			    carousel auto-rotate (WCAG 2.2.2). */}
-			<TestimonialsSection testimonials={realTestimonials} variant="grid" />
 
 			<HomeFaq />
 

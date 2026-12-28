@@ -85,8 +85,7 @@ export function ComparisonTable({ className }: ComparisonTableProps) {
 				<BlurFade delay={0.1}>
 					<div className="text-center mb-12">
 						<h2 className="text-3xl lg:text-4xl xl:text-5xl font-bold tracking-tight text-foreground mb-4">
-							Why Landlords Choose{" "}
-							<span className="hero-highlight">TenantFlow</span>
+							Why Choose <span className="hero-highlight">TenantFlow</span>
 						</h2>
 						<p className="text-muted-foreground text-lg max-w-2xl mx-auto">
 							Between DIY spreadsheets and enterprise property-manager suites
