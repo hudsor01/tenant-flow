@@ -874,6 +874,10 @@ const EXPENSE_WRITE_PATHS: ReadonlyArray<readonly [string, string]> = [
 		"none: writes leases and lease_tenants",
 	],
 	[
+		"src/components/legal/legal-acceptance-claim.tsx rpc claim_legal_acceptance",
+		"none: saves the accepted Terms and Privacy Policy versions",
+	],
+	[
 		"src/components/maintenance/detail/photos-card.tsx maintenanceMutations.deletePhoto",
 		"none: a request photo",
 	],
@@ -894,16 +898,12 @@ const EXPENSE_WRITE_PATHS: ReadonlyArray<readonly [string, string]> = [
 		"none: clears deletion_requested_at",
 	],
 	[
-		"src/components/settings/account-data-section.tsx rpc request_account_deletion",
+		"src/components/settings/account-deletion.ts rpc request_account_deletion",
 		"none: stamps deletion_requested_at; anonymization runs nightly and keeps expenses",
 	],
 	[
 		"src/components/settings/gdpr-data-actions.tsx rpc cancel_account_deletion",
 		"none: clears deletion_requested_at",
-	],
-	[
-		"src/components/settings/gdpr-data-actions.tsx rpc request_account_deletion",
-		"none: stamps deletion_requested_at; anonymization runs nightly and keeps expenses",
 	],
 	[
 		"src/components/units/bulk-import-config.ts units.insert",

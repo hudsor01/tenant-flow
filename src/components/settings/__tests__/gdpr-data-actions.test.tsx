@@ -32,6 +32,7 @@ vi.mock("sonner", () => ({
 	toast: { success: vi.fn(), error: vi.fn() },
 }));
 
+import { toast } from "sonner";
 import { authKeys } from "#hooks/api/use-auth";
 import { expectNavigation } from "#test/utils/expect-navigation";
 import { expectLabelInName } from "#test/utils/label-in-name";
@@ -126,8 +127,83 @@ describe("GdprDataActions", () => {
 		await waitFor(() => expect(navigations).toEqual(["blob:test"]));
 	});
 
+	/** Answers the request's read of the plan with `plan`. */
+	function planIs(plan: Record<string, unknown>) {
+		const chain = {
+			select: () => chain,
+			eq: () => chain,
+			single: () => Promise.resolve({ data: plan, error: null }),
+		};
+		hooks.from.mockReturnValue(chain);
+	}
+
+	async function requestDeletion() {
+		renderWithClient(<GdprDataActions />);
+		await userEvent.click(
+			screen.getByRole("button", { name: /^delete account$/i }),
+		);
+		await userEvent.type(screen.getByLabelText(/to confirm/i), "DELETE");
+		await userEvent.click(
+			screen.getByRole("button", { name: /^request account deletion$/i }),
+		);
+	}
+
+	const RENEWING = {
+		subscription_id: "sub_1",
+		subscription_status: "active",
+		subscription_cancel_at_period_end: false,
+	};
+
+	it("stops a renewing plan before it asks for deletion", async () => {
+		cleanup();
+		planIs(RENEWING);
+		hooks.rpc.mockResolvedValue({ data: null, error: null });
+		const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) => {
+			expect(hooks.rpc).not.toHaveBeenCalled();
+			return new Response("{}", { status: 200 });
+		});
+		vi.stubGlobal("fetch", fetchMock);
+		await requestDeletion();
+		await waitFor(() =>
+			expect(hooks.rpc).toHaveBeenCalledWith("request_account_deletion"),
+		);
+		expect(fetchMock.mock.calls[0]?.[0]).toMatch(/stripe-cancel-subscription$/);
+		expect(fetchMock.mock.calls[0]?.[1]?.body).toBe('{"action":"cancel"}');
+	});
+
+	it("asks for nothing when the plan cannot be stopped", async () => {
+		cleanup();
+		planIs(RENEWING);
+		vi.stubGlobal(
+			"fetch",
+			vi.fn(async () => new Response("{}", { status: 500 })),
+		);
+		await requestDeletion();
+		await waitFor(() => expect(toast.error).toHaveBeenCalled());
+		expect(hooks.rpc).not.toHaveBeenCalled();
+	});
+
+	it.each([
+		["a plan already set to end", { subscription_cancel_at_period_end: true }],
+		["an ended plan", { subscription_status: "canceled" }],
+	])("leaves %s alone", async (_name, change) => {
+		cleanup();
+		planIs({ ...RENEWING, ...change });
+		hooks.rpc.mockResolvedValue({ data: null, error: null });
+		const fetchMock = vi.fn();
+		vi.stubGlobal("fetch", fetchMock);
+		await requestDeletion();
+		await waitFor(() => expect(hooks.rpc).toHaveBeenCalled());
+		expect(fetchMock).not.toHaveBeenCalled();
+	});
+
 	it("Request Deletion fires request_account_deletion RPC after type-to-confirm", async () => {
 		cleanup();
+		planIs({
+			subscription_id: null,
+			subscription_status: "trialing",
+			subscription_cancel_at_period_end: false,
+		});
 		hooks.rpc.mockResolvedValue({
 			data: { deletion_requested_at: new Date().toISOString() },
 			error: null,
@@ -152,7 +228,7 @@ describe("GdprDataActions", () => {
 		});
 		await userEvent.click(confirm);
 
-		expect(hooks.rpc).toHaveBeenCalled();
+		await waitFor(() => expect(hooks.rpc).toHaveBeenCalled());
 		expect(hooks.rpc.mock.calls[0]?.[0]).toBe("request_account_deletion");
 	});
 

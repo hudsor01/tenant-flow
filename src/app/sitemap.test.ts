@@ -356,7 +356,7 @@ describe("sitemap legal-page lastmod drift guard", () => {
 		return d.toISOString().slice(0, 10);
 	}
 
-	it("TERMS_LAST_UPDATED matches src/app/terms/page.tsx visible date", async () => {
+	it("TERMS_VERSION matches src/app/terms/page.tsx visible date", async () => {
 		const { default: sitemap } = await import("./sitemap");
 		const entries = await sitemap();
 		const terms = entries.find((e) => e.url === "https://tenantflow.app/terms");
@@ -364,7 +364,7 @@ describe("sitemap legal-page lastmod drift guard", () => {
 		expect(terms?.lastModified).toBe(visible);
 	});
 
-	it("PRIVACY_LAST_UPDATED matches src/app/privacy/page.tsx visible date", async () => {
+	it("PRIVACY_VERSION matches src/app/privacy/page.tsx visible date", async () => {
 		const { default: sitemap } = await import("./sitemap");
 		const entries = await sitemap();
 		const privacy = entries.find(

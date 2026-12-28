@@ -11,6 +11,13 @@ export const TAGLINE = "Property management software for independent landlords";
 export const SUPPORT_EMAIL = "support@tenantflow.app";
 
 /**
+ * Where mail reaches us, which commercial email must say. A copy of
+ * src/lib/legal/company.ts, compared by email-postal-address.test.ts.
+ */
+const POSTAL_ADDRESS =
+	"Hudson Digital Solutions, 1301 Cherry Hill Ln, Lewisville, TX 75067";
+
+/**
  * The wordmark from src/components/brand/brand-wordmark.tsx, 644x112 for a
  * 161x28 slot (public/email/tenantflow-wordmark.png). A picture, because mail
  * clients drop SVG; on the email's own background, so it stays readable where
@@ -107,6 +114,8 @@ interface EmailLayoutOptions {
 	 * address, so it never reads as TenantFlow's own.
 	 */
 	fromPerson?: boolean;
+	/** Adds our mailing address to the footer, for commercial email. */
+	postalAddress?: boolean;
 }
 
 /**
@@ -132,7 +141,7 @@ export function wrapEmailLayout(
 		: `<tr><td style="padding:24px 4px 0;font-family:${FONT};font-size:12px;line-height:18px;color:${COLOR.mutedForeground};">
 <p style="margin:0 0 4px;">${BRAND_NAME} &middot; ${TAGLINE}</p>
 <p style="margin:0;">Questions? Email <a href="mailto:${SUPPORT_EMAIL}" style="color:${COLOR.mutedForeground};text-decoration:underline;">${SUPPORT_EMAIL}</a></p>
-</td></tr>
+${options.postalAddress ? `<p style="margin:4px 0 0;">${POSTAL_ADDRESS}</p>\n` : ""}</td></tr>
 `;
 	return `<!DOCTYPE html>
 <html lang="en">

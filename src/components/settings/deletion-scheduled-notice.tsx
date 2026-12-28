@@ -14,19 +14,21 @@ function deletionDate(deletionRequestedAt: string): Date {
  * stamps `users.deletion_requested_at`. The nightly
  * `process_account_deletions()` runs `anonymize_deleted_user()` once the
  * request is 30 days old, and that raises, so the job retries the next night,
- * while any lease is active. It clears the profile's name, email, phone and
- * avatar link, marks the owner's properties inactive, and deletes the
+ * while any lease is active or a paid plan is set to renew
+ * (`requestAccountDeletion` stops the renewal). It clears the profile and the
+ * emergency contact, queues the photo files for removal, deletes the sign-in
+ * (`auth.users`), marks the owner's properties inactive, and deletes the
  * notifications (and their archive), notification preferences and settings,
- * and rental applications (and their links). Leases, tenants, expenses, the
- * rent ledger, the owner's emergency contact and the sign-in (`auth.users`)
- * are kept. `account-deletion-claims.test.tsx` holds each sentence to the SQL.
+ * and rental applications (and their links). Leases, tenants, expenses and the
+ * rent ledger are kept until `purge_deleted_accounts()` deletes them 7 years
+ * later. `account-deletion-claims.test.tsx` holds each sentence to the SQL.
  */
 export const ACCOUNT_DELETION_COPY = {
 	intro:
 		"Request deletion of your account. It runs after 30 days, and you can cancel until then.",
 	confirmTitle: "This schedules your account for deletion in 30 days.",
 	confirmBody:
-		"Then your name, email, phone and photo are removed from your profile, your properties are marked inactive, and your notifications, rental applications, imported bank transactions, property key dates and communication history with tenants are deleted. Your recurring expenses stop, so no new entries are added. Your leases, tenants, expenses and rent records are kept, and so are your sign-in and emergency contact. If a lease is still active then, deletion waits until none is. You can cancel until it runs.",
+		"A paid plan stops renewing now. Then your sign-in, name, email, phone, photo and emergency contact are deleted, your properties are marked inactive, and your notifications, rental applications, imported bank transactions, property key dates and communication history with tenants are deleted. Your recurring expenses stop, so no new entries are added. Your leases, tenants, expenses and rent records are kept for 7 years, then deleted. If a lease is still active then, deletion waits until none is. You can cancel until it runs.",
 } as const;
 
 /**

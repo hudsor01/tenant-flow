@@ -214,6 +214,32 @@ describe("GDPR Anonymization — account deletion cascade", () => {
 					password,
 				});
 				expect(signInError).toBeNull();
+
+				// Phase 69.1: a new account saves the versions it accepted once,
+				// and another owner sees none of them.
+				const versions = { p_terms: "2026-12-28", p_privacy: "2026-12-28" };
+				const first = await owner.rpc("claim_legal_acceptance", versions);
+				expect(first).toMatchObject({ data: true, error: null });
+				const again = await owner.rpc("claim_legal_acceptance", versions);
+				expect(again).toMatchObject({ data: false, error: null });
+				const mine = await owner
+					.from("legal_acceptances")
+					.select("method, terms_version")
+					.limit(10);
+				expect(mine.data).toEqual([
+					{ method: "email", terms_version: "2026-12-28" },
+				]);
+				const theirs = await clientA
+					.from("legal_acceptances")
+					.select("id")
+					.eq("owner_user_id", userId)
+					.limit(10);
+				expect(theirs).toMatchObject({ data: [], error: null });
+				const forged = await owner
+					.from("legal_acceptances")
+					.delete()
+					.eq("owner_user_id", userId);
+				expect(forged.error?.code).toBe("42501");
 				const now = new Date();
 				const { data: ruleId, error: ruleError } = await owner.rpc(
 					"create_expense_recurrence",
@@ -265,6 +291,12 @@ describe("GDPR Anonymization — account deletion cascade", () => {
 					.single();
 				expect(redacted?.email).toBe(`[deleted-${userId}]`);
 				expect(redacted?.status).toBe("inactive");
+
+				// Phase 69.1: the sign-in is gone, and its session with it.
+				const { data: gone } = await service.auth.admin.getUserById(userId);
+				expect(gone.user).toBeNull();
+				const { data: session } = await owner.auth.getUser();
+				expect(session.user).toBeNull();
 			}, 60_000);
 		},
 	);

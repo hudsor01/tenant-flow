@@ -447,7 +447,7 @@ describe("Privacy Policy", () => {
 		);
 		// Payments are kept through account deletion, and read with campaigns.
 		expect(PRIVACY).toContain(
-			"The amount, sales tax and date of each TenantFlow payment you make are kept with your account, and account deletion does not remove them",
+			"The amount, sales tax and date of each TenantFlow payment you make are kept with your account, and for 7 years after account deletion",
 		);
 		expect(PRIVACY).toContain(
 			"which campaigns bring visits, recorded actions, sign-ups and paid subscriptions.",
@@ -515,7 +515,7 @@ describe("Privacy Policy", () => {
 			"delete from public.signup_attribution where user_id = p_user_id;",
 		);
 		expect(PRIVACY).toContain(
-			"Account deletion deletes the record saved with your account (Section 6); the copy your sign-in account received at a sign-up from our pricing page stays with the sign-in account, which is kept.",
+			"Account deletion deletes the record saved with your account (Section 6). Clearing this site&apos;s data",
 		);
 		// The tags no longer live in session storage; only the visit id does.
 		expect(PRIVACY).not.toContain("with those tags, in session storage");

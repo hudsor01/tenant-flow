@@ -1,10 +1,11 @@
 "use client";
 
 import * as Sentry from "@sentry/nextjs";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, Download, Loader2, Trash2, Undo2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
+import { requestAccountDeletion } from "#components/settings/account-deletion";
 import {
 	ACCOUNT_DELETION_COPY,
 	DeletionScheduledNotice,
@@ -13,6 +14,7 @@ import { downloadAccountData } from "#components/settings/download-account-data"
 import { BlurFade } from "#components/ui/blur-fade";
 import { Field, FieldLabel } from "#components/ui/field";
 import { Input } from "#components/ui/input";
+import { subscriptionStatusKey } from "#hooks/api/query-keys/subscription-keys";
 import { authKeys } from "#hooks/api/use-auth";
 import {
 	handleMutationError,
@@ -31,6 +33,7 @@ export function GdprDataActions({
 	const [showDeleteDialog, setShowDeleteDialog] = useState(false);
 	const [deleteConfirmText, setDeleteConfirmText] = useState("");
 
+	const queryClient = useQueryClient();
 	const deletionStatus = useQuery({
 		queryKey: authKeys.deletionStatus(),
 		queryFn: async () => {
@@ -59,16 +62,13 @@ export function GdprDataActions({
 	});
 
 	const requestDeletion = useMutation({
-		mutationFn: async () => {
-			const supabase = createClient();
-			const { error } = await supabase.rpc("request_account_deletion");
-			if (error) throw error;
-		},
+		mutationFn: requestAccountDeletion,
 		onSuccess: () => {
 			toast.success("Account deletion requested. You have 30 days to cancel.");
 			setShowDeleteDialog(false);
 			setDeleteConfirmText("");
 			deletionStatus.refetch();
+			void queryClient.invalidateQueries({ queryKey: subscriptionStatusKey });
 		},
 		onError: (err: Error) => {
 			Sentry.captureException(err, {

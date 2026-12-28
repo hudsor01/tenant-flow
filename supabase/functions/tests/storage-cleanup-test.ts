@@ -305,6 +305,23 @@ Deno.test("removes each bucket's paths, settles them done, and stops on a short 
 	]);
 });
 
+Deno.test("removes a deleted account's photo", async () => {
+	const { client, rec } = makeClient({
+		claims: [
+			{
+				data: [{ id: 1, bucket_id: "avatars", object_path: "u/avatar.jpg" }],
+				error: null,
+			},
+		],
+	});
+	const res = await handleRequest(post(`Bearer ${SECRET}`), {
+		createClient: client,
+	});
+	assertEquals(res.status, 200);
+	assertEquals(rec.removes, [{ bucket: "avatars", paths: ["u/avatar.jpg"] }]);
+	assertEquals(rec.settles, [{ p_done: [1], p_failed: [], p_error: null }]);
+});
+
 Deno.test("a failed remove keeps its batch queued with a sanitized error, not parked", async () => {
 	const { client, rec } = makeClient({
 		claims: [
@@ -612,7 +629,7 @@ Deno.test("a claim error or a malformed claim is a generic 500", async () => {
 	for (const claim of [
 		{ data: null, error: { message: "permission denied for function claim" } },
 		{ data: { not: "an array" }, error: null },
-		{ data: [{ id: 1, bucket_id: "avatars", object_path: "a/b.png" }], error: null },
+		{ data: [{ id: 1, bucket_id: "blog-covers", object_path: "a/b.png" }], error: null },
 		{ data: [{ id: "1", bucket_id: "tenant-documents", object_path: "a" }], error: null },
 		{ data: [{ id: 1.5, bucket_id: "tenant-documents", object_path: "a" }], error: null },
 		{ data: [{ id: 1, bucket_id: "tenant-documents", object_path: 7 }], error: null },

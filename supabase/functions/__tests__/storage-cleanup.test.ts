@@ -214,13 +214,23 @@ describe("the function and the migration agree", () => {
 		expect(CODE).toContain("{ p_done: ids, p_failed: [], p_error: null }");
 	});
 
-	it("removes only the two buckets the queue may name", () => {
-		expect(MIGRATION).toContain(
-			"check (bucket_id in ('tenant-documents', 'maintenance-photos'))",
+	it("removes only the buckets the queue may name", () => {
+		const names = (text: string | undefined, quote: string) =>
+			[...(text ?? "").matchAll(new RegExp(`${quote}([a-z-]+)${quote}`, "g"))]
+				.map((m) => m[1])
+				.sort();
+		// The newest CHECK: account deletion added the owner's other files.
+		const file = readdirSync("supabase/migrations").find((f) =>
+			f.endsWith("_full_account_deletion.sql"),
 		);
-		expect(CODE).toMatch(
-			/const BUCKETS: ReadonlySet<string> = new Set\(\[\s*"tenant-documents",\s*"maintenance-photos",\s*\]\);/,
-		);
+		const check = readFileSync(`supabase/migrations/${file}`, "utf8").match(
+			/check \(bucket_id in \(([^)]*)\)/,
+		)?.[1];
+		const code = CODE.match(
+			/const BUCKETS: ReadonlySet<string> = new Set\(\[([^\]]*)\]\);/,
+		)?.[1];
+		expect(names(check, "'")).toHaveLength(6);
+		expect(names(code, '"')).toEqual(names(check, "'"));
 	});
 
 	it("reads the secret the migration generates, which the invoker sends", () => {

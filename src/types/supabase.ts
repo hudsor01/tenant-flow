@@ -739,7 +739,15 @@ export type Database = {
 					tags?: string[] | null;
 					title?: string | null;
 				};
-				Relationships: [];
+				Relationships: [
+					{
+						foreignKeyName: "documents_owner_user_id_fkey";
+						columns: ["owner_user_id"];
+						isOneToOne: false;
+						referencedRelation: "users";
+						referencedColumns: ["id"];
+					},
+				];
 			};
 			email_deliverability: {
 				Row: {
@@ -1572,6 +1580,42 @@ export type Database = {
 						columns: ["unit_id"];
 						isOneToOne: false;
 						referencedRelation: "units";
+						referencedColumns: ["id"];
+					},
+				];
+			};
+			legal_acceptances: {
+				Row: {
+					accepted_at: string;
+					id: string;
+					method: string;
+					owner_user_id: string;
+					privacy_version: string;
+					terms_version: string;
+				};
+				ComputedFields: never;
+				Insert: {
+					accepted_at?: string;
+					id?: string;
+					method: string;
+					owner_user_id: string;
+					privacy_version: string;
+					terms_version: string;
+				};
+				Update: {
+					accepted_at?: string;
+					id?: string;
+					method?: string;
+					owner_user_id?: string;
+					privacy_version?: string;
+					terms_version?: string;
+				};
+				Relationships: [
+					{
+						foreignKeyName: "legal_acceptances_owner_user_id_fkey";
+						columns: ["owner_user_id"];
+						isOneToOne: false;
+						referencedRelation: "users";
 						referencedColumns: ["id"];
 					},
 				];
@@ -3755,6 +3799,7 @@ export type Database = {
 			};
 			users: {
 				Row: {
+					anonymized_at: string | null;
 					avatar_url: string | null;
 					created_at: string | null;
 					deletion_requested_at: string | null;
@@ -3790,6 +3835,7 @@ export type Database = {
 				};
 				ComputedFields: never;
 				Insert: {
+					anonymized_at?: string | null;
 					avatar_url?: string | null;
 					created_at?: string | null;
 					deletion_requested_at?: string | null;
@@ -3824,6 +3870,7 @@ export type Database = {
 					updated_at?: string | null;
 				};
 				Update: {
+					anonymized_at?: string | null;
 					avatar_url?: string | null;
 					created_at?: string | null;
 					deletion_requested_at?: string | null;
@@ -3900,7 +3947,15 @@ export type Database = {
 					trade?: string;
 					updated_at?: string;
 				};
-				Relationships: [];
+				Relationships: [
+					{
+						foreignKeyName: "vendors_owner_user_id_fkey";
+						columns: ["owner_user_id"];
+						isOneToOne: false;
+						referencedRelation: "users";
+						referencedColumns: ["id"];
+					},
+				];
 			};
 			webhook_attempts: {
 				Row: {
@@ -4283,6 +4338,10 @@ export type Database = {
 					isOneToOne: false;
 					isSetofReturn: true;
 				};
+			};
+			claim_legal_acceptance: {
+				Args: { p_privacy: string; p_terms: string };
+				Returns: boolean;
 			};
 			claim_rent_late_alerts: {
 				Args: { p_charge_id?: string; p_limit?: number };
@@ -5005,6 +5064,10 @@ export type Database = {
 				Args: { p_kind: string; p_label: string };
 				Returns: string;
 			};
+			purge_deleted_accounts: {
+				Args: Record<PropertyKey, never>;
+				Returns: number;
+			};
 			queue_key_date_reminders: {
 				Args: { p_key_date_id?: string };
 				Returns: number;
@@ -5271,6 +5334,15 @@ export type Database = {
 				Returns: undefined;
 			};
 			unit_display_label: { Args: { p_unit_number: string }; Returns: string };
+			write_legal_acceptance: {
+				Args: {
+					p_privacy: string;
+					p_provider: string;
+					p_terms: string;
+					p_user_id: string;
+				};
+				Returns: boolean;
+			};
 			write_signup_attribution: {
 				Args: { p_attribution: Json; p_user_id: string };
 				Returns: boolean;
