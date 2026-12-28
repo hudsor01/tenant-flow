@@ -134,11 +134,11 @@ describe("the account-deletion copy is what the job does", () => {
 		expect(request.file).toBe(
 			"20260710220901_reconcile_request_account_deletion.sql",
 		);
-		expect(nightly.file).toBe("20260306180000_gdpr_anonymize_cascade.sql");
+		expect(nightly.file).toMatch(/^\d{14}_full_account_deletion\.sql$/);
 		// P0-5 deletes the departing owner's feedback (P0-4, before it, their
 		// sign-up campaign record); matched by suffix because the file is
 		// renamed to its production version on apply.
-		expect(anonymize.file).toMatch(/^\d{14}_property_key_dates\.sql$/);
+		expect(anonymize.file).toMatch(/^\d{14}_full_account_deletion\.sql$/);
 	});
 
 	it("the request only stamps the date, so it never refuses for a lease or a payment", () => {
@@ -169,8 +169,17 @@ describe("the account-deletion copy is what the job does", () => {
 		);
 	});
 
-	it("removes the profile's name, email, phone and photo", () => {
+	it("deletes the sign-in, profile, photo files and emergency contact", () => {
+		expect(anonymize.body).toMatch(
+			/delete from auth\.users where id = p_user_id;\s*end;/,
+		);
+		expect(anonymize.body).toMatch(
+			/insert into public\.storage_object_deletions[\s\S]*bucket_id = 'avatars'/,
+		);
 		for (const set of [
+			/emergency_contact_name = null/,
+			/emergency_contact_phone = null/,
+			/emergency_contact_relationship = null/,
 			/full_name = '\[deleted user\]'/,
 			/email = '\[deleted-'/,
 			/phone = null/,
@@ -179,7 +188,7 @@ describe("the account-deletion copy is what the job does", () => {
 			expect(anonymize.body).toMatch(set);
 		}
 		expect(ACCOUNT_DELETION_COPY.confirmBody).toContain(
-			"your name, email, phone and photo are removed from your profile",
+			"your sign-in, name, email, phone, photo and emergency contact are deleted",
 		);
 	});
 
@@ -198,9 +207,8 @@ describe("the account-deletion copy is what the job does", () => {
 		);
 	});
 
-	// P0-4: the campaign record a sign-up saved goes with the account. The
-	// sign-in account's own copy (auth.users metadata) stays, like the
-	// sign-in itself, and the privacy policy says both.
+	// P0-4: the campaign record a sign-up saved goes with the account, and
+	// the sign-in's own copy (auth.users metadata) with the sign-in.
 	it("deletes the sign-up campaign record", () => {
 		expect(anonymize.body).toMatch(
 			/delete from public\.signup_attribution where user_id = p_user_id;/,
@@ -210,7 +218,7 @@ describe("the account-deletion copy is what the job does", () => {
 			"utf8",
 		).replace(/\s+/g, " ");
 		expect(privacy).toContain(
-			"The campaign record saved with your new account (Section 8) is kept while your account exists, and account deletion deletes it. If you signed up from our pricing page, your sign-in account, which is kept, still holds the copy it received at sign-up",
+			"The campaign record saved with your new account (Section 8) is kept while your account exists, and account deletion deletes it </li>",
 		);
 	});
 
@@ -265,14 +273,24 @@ describe("the account-deletion copy is what the job does", () => {
 		).toContain(stops);
 	});
 
-	it("keeps the leases, tenants, expenses, rent records, sign-in and emergency contact", () => {
+	it("refuses while a paid plan is set to renew, and the request stops the renewal", () => {
+		expect(anonymize.body).toMatch(
+			/not coalesce\(subscription_cancel_at_period_end, false\)[\s\S]*set to renew/,
+		);
+		expect(ACCOUNT_DELETION_COPY.confirmBody).toContain(
+			"A paid plan stops renewing now.",
+		);
+	});
+
+	it("keeps the leases, tenants, expenses and rent records for 7 years", () => {
 		expect(anonymize.body).not.toMatch(
 			/(delete from|update) public\.(leases|tenants|expenses|rent_charges|rent_receipts)\b/,
 		);
-		expect(anonymize.body).not.toMatch(/emergency_contact/);
-		expect(anonymize.body).not.toMatch(/auth\.users/);
+		const purge = latestFunctionBody("purge_deleted_accounts");
+		expect(purge.body).toMatch(/anonymized_at < now\(\) - interval '7 years'/);
+		expect(purge.body).toMatch(/delete from public\.users where id/);
 		expect(ACCOUNT_DELETION_COPY.confirmBody).toContain(
-			"Your leases, tenants, expenses and rent records are kept, and so are your sign-in and emergency contact.",
+			"Your leases, tenants, expenses and rent records are kept for 7 years, then deleted.",
 		);
 	});
 });
@@ -409,17 +427,16 @@ describe("the legal pages say what the deletion job and the export do", () => {
 		expect(anonymize.body).not.toMatch(
 			/(delete from|update) public\.(units|maintenance_requests|documents|leases|tenants|expenses|rent_charges|rent_receipts)\b/,
 		);
-		expect(anonymize.body).not.toMatch(/storage\./);
-		expect(anonymize.body).toMatch(/update public\.activity set description/);
+		expect(anonymize.body).toMatch(/delete from public\.activity /);
 		expect(anonymize.body).toMatch(/delete from public\.user_preferences /);
 		expect(anonymize.body).toMatch(
 			/delete from public\.notification_settings /,
 		);
 		expect(privacy).toContain(
-			"Account deletion runs 30 days after you request it, and waits while any of your leases is active. It removes your name, email, phone and photo link from your profile, marks your properties inactive, stops your recurring expenses, replaces the descriptions in your activity history, and deletes your notifications, notification preferences and settings, rental applications, imported bank transactions with their file and account names, property key dates, and your communication history with tenants. Your leases, tenants, units, maintenance requests, documents and their files, expenses and rent records are kept, and so are your profile photo file, your emergency contact and your sign-in account, which holds your email address",
+			"Account deletion runs 30 days after you request it, and waits while any of your leases is active. It deletes your sign-in account, name, email, phone, profile photo and emergency contact, marks your properties inactive, stops your recurring expenses, and deletes your activity history, notifications, notification preferences and settings, rental applications, imported bank transactions with their file and account names, property key dates, and your communication history with tenants. Your leases, tenants, units, maintenance requests, documents and their files, expenses and rent records are kept for 7 years after that, for tax and legal claims, and then deleted",
 		);
 		expect(privacy).toContain(
-			"Your expenses and rent records are kept while your account exists, and account deletion does not remove them",
+			"Your expenses and rent records are kept while your account exists, and for 7 years after account deletion",
 		);
 	});
 

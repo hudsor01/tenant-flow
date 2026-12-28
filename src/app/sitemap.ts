@@ -6,6 +6,7 @@ import { DEPOSIT_RULES_CHECKED_AT } from "#app/resources/security-deposit-refere
 import { env } from "#env";
 import { blogAnonClient } from "#lib/blog/blog-queries";
 import { createLogger } from "#lib/frontend-logger";
+import { PRIVACY_VERSION, TERMS_VERSION } from "#lib/legal/versions";
 import { MIN_INDEXED_CATEGORY_POSTS } from "#lib/seo/blog-categories";
 
 // Cache sitemap for 24h via ISR — crawlers never hit a live DB call.
@@ -21,8 +22,6 @@ const logger = createLogger({ component: "Sitemap" });
 //
 // Source: src/app/{terms,privacy,refund-policy,security-policy}/page.tsx visible
 // "Last Updated" line.
-const TERMS_LAST_UPDATED = "2026-12-28";
-const PRIVACY_LAST_UPDATED = "2026-12-28";
 const REFUND_POLICY_LAST_UPDATED = "2026-12-28";
 const SECURITY_POLICY_LAST_UPDATED = "2026-11-26";
 
@@ -150,12 +149,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 	const legalPages: MetadataRoute.Sitemap = [
 		{
 			url: `${baseUrl}/terms`,
-			lastModified: TERMS_LAST_UPDATED,
+			lastModified: TERMS_VERSION,
 			priority: 0.3,
 		},
 		{
 			url: `${baseUrl}/privacy`,
-			lastModified: PRIVACY_LAST_UPDATED,
+			lastModified: PRIVACY_VERSION,
 			priority: 0.3,
 		},
 		{

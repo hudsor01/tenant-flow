@@ -26,6 +26,7 @@ import OwnerLoading from "#app/(owner)/loading";
 import { AfterCacheRestore } from "#components/after-cache-restore";
 import { AdChoiceSync } from "#components/analytics/ad-choice-sync";
 import { SignupAttributionClaim } from "#components/analytics/signup-attribution-claim";
+import { LegalAcceptanceClaim } from "#components/legal/legal-acceptance-claim";
 import { SidebarProvider, useSidebar } from "#components/ui/sidebar";
 import { useSupabaseUser } from "#hooks/api/use-auth";
 import { useSignOutMutation } from "#hooks/api/use-auth-mutations";
@@ -344,6 +345,7 @@ function AppShellFrame({
 
 			{!onFormRoute && <FeedbackWidget />}
 			<SignupAttributionClaim />
+			<LegalAcceptanceClaim />
 			<AdChoiceSync />
 
 			<AppShellSearch

@@ -51,6 +51,7 @@ vi.mock("sonner", () => ({
 
 import { OwnerSubscribeDialog } from "#components/pricing/owner-subscribe-dialog";
 import { readPendingConfirmationEmail } from "#lib/auth-pending-confirmation";
+import { PRIVACY_VERSION, TERMS_VERSION } from "#lib/legal/versions";
 import { PASSWORD_HINT } from "#lib/validation/auth";
 
 const ATTRIBUTION_STORAGE_KEY = "tf-attribution";
@@ -169,6 +170,11 @@ describe("OwnerSubscribeDialog reports a new account to Meta", () => {
 		await waitFor(() => expect(onComplete).toHaveBeenCalledTimes(1));
 		expect(savedMetadata()).not.toHaveProperty("meta_report_key_hash");
 		expect(savedMetadata()).toHaveProperty("ad_measurement", true);
+		// The versions the form links to, for legal_acceptances (LEGAL-01).
+		expect(savedMetadata()).toHaveProperty("legal", {
+			terms: TERMS_VERSION,
+			privacy: PRIVACY_VERSION,
+		});
 		expect(reportedKey()).toBeNull();
 		expect(toastError).not.toHaveBeenCalled();
 	});

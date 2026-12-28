@@ -21,6 +21,7 @@ import {
 } from "#lib/analytics/meta-pixel";
 import { storePendingConfirmationEmail } from "#lib/auth-pending-confirmation";
 import { useAppForm } from "#lib/forms/form-hook";
+import { PRIVACY_VERSION, TERMS_VERSION } from "#lib/legal/versions";
 import { userFacingErrorMessage } from "#lib/mutation-error-handler";
 import { subscribeFormOptions } from "./owner-subscribe-form-options";
 import { SubscribeFormFields } from "./owner-subscribe-plan-selector";
@@ -86,6 +87,9 @@ export function OwnerSubscribeDialog({
 							// meta-capi function reports the account's sign-up to Meta
 							// only when it did, whoever asks it to.
 							ad_measurement: adTrackingAllowed(),
+							// The versions this form links to (LEGAL-01). The
+							// record_legal_acceptance trigger saves them.
+							legal: { terms: TERMS_VERSION, privacy: PRIVACY_VERSION },
 							...(reportKey ? { meta_report_key_hash: reportKey.hash } : {}),
 							...(attribution ? { attribution } : {}),
 						},

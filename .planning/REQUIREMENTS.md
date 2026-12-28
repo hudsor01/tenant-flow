@@ -207,11 +207,11 @@ Source: product audit of the app, 2026-11-30 (owner-approved scope). Out of scop
 
 #### Legal and consent (LEGAL)
 
-- [ ] **LEGAL-01**: Sign-up, by email and by Google, asks for agreement to the Terms and Privacy Policy and saves the accepted version and date
-- [ ] **LEGAL-02**: Pages with Meta's pixel show a notice with the opt-out; EU and UK visitors are asked before it loads
-- [ ] **LEGAL-03**: The privacy policy covers every cookie, applicant data and signing records, and the application and signing pages link to it
-- [ ] **LEGAL-04**: Account deletion removes the sign-in email, emergency contact and photo file, and kept records have an end date
-- [ ] **LEGAL-05**: The Terms name the legal entity and mailing address, and a refund policy page exists
+- [x] **LEGAL-01**: Sign-up, by email and by Google, asks for agreement to the Terms and Privacy Policy and saves the accepted version and date
+- [x] **LEGAL-02**: Pages with Meta's pixel show a notice with the opt-out; EU and UK visitors are asked before it loads
+- [x] **LEGAL-03**: The privacy policy covers every cookie, applicant data and signing records, and the application and signing pages link to it
+- [x] **LEGAL-04**: Account deletion removes the sign-in email, emergency contact and photo file, and kept records have an end date
+- [x] **LEGAL-05**: The Terms name the legal entity and mailing address, and a refund policy page exists
 
 ### Follow-ups, campaign analytics and hardening (Phases 66.5.1, 66.8, 74 — inserted 2026-12-22)
 
@@ -410,11 +410,11 @@ Populated by roadmap creation (2026-07-19). Every v10 requirement maps to exactl
 | CAMP-03 | Phase 66.8 | Complete |
 | CAMP-04 | Phase 66.8 | Complete |
 | CAMP-05 | Phase 66.8 | Complete |
-| LEGAL-01 | Phase 69.1 | Pending |
-| LEGAL-02 | Phase 69.1 | Pending |
-| LEGAL-03 | Phase 69.1 | Pending |
-| LEGAL-04 | Phase 69.1 | Pending |
-| LEGAL-05 | Phase 69.1 | Pending |
+| LEGAL-01 | Phase 69.1 | Complete |
+| LEGAL-02 | Phase 69.1 | Complete |
+| LEGAL-03 | Phase 69.1 | Complete |
+| LEGAL-04 | Phase 69.1 | Complete |
+| LEGAL-05 | Phase 69.1 | Complete |
 | HARD-01 | Phase 74 | Pending |
 | HARD-02 | Phase 74 | Pending |
 | HARD-03 | Phase 74 | Pending |

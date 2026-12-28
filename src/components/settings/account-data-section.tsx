@@ -1,9 +1,10 @@
 "use client";
 
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, Download, Loader2, Trash2, Undo2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
+import { requestAccountDeletion } from "#components/settings/account-deletion";
 import {
 	ACCOUNT_DELETION_COPY,
 	DeletionScheduledNotice,
@@ -12,6 +13,7 @@ import { downloadAccountData } from "#components/settings/download-account-data"
 import { BlurFade } from "#components/ui/blur-fade";
 import { Field, FieldLabel } from "#components/ui/field";
 import { Input } from "#components/ui/input";
+import { subscriptionStatusKey } from "#hooks/api/query-keys/subscription-keys";
 import { authKeys } from "#hooks/api/use-auth";
 import { userFacingErrorMessage } from "#lib/mutation-error-handler";
 import { createClient } from "#lib/supabase/client";
@@ -21,6 +23,7 @@ export function AccountDataSection() {
 	const [confirmText, setConfirmText] = useState("");
 	const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
 
+	const queryClient = useQueryClient();
 	const deletionStatus = useQuery({
 		queryKey: authKeys.deletionStatus(),
 		queryFn: async () => {
@@ -44,16 +47,13 @@ export function AccountDataSection() {
 	});
 
 	const requestDeletion = useMutation({
-		mutationFn: async () => {
-			const supabase = createClient();
-			const { error } = await supabase.rpc("request_account_deletion");
-			if (error) throw error;
-		},
+		mutationFn: requestAccountDeletion,
 		onSuccess: () => {
 			toast.success("Account deletion requested. You have 30 days to cancel.");
 			setShowDeleteConfirm(false);
 			setConfirmText("");
 			deletionStatus.refetch();
+			void queryClient.invalidateQueries({ queryKey: subscriptionStatusKey });
 		},
 		// request_account_deletion() only stamps the request, so it never refuses
 		// for a lease or a payment; an active lease delays the nightly job

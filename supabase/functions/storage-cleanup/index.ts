@@ -80,6 +80,10 @@ const REMOVE_DEADLINE_MS = 20_000;
 const BUCKETS: ReadonlySet<string> = new Set([
 	"tenant-documents",
 	"maintenance-photos",
+	"avatars",
+	"property-images",
+	"inspection-photos",
+	"bulk-imports",
 ]);
 /** The longest error recorded on a failed row. */
 const ERROR_MAX_LENGTH = 200;

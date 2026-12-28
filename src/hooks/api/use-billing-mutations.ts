@@ -29,7 +29,7 @@ export interface CancelSubscriptionResponse {
 	current_period_end: number;
 }
 
-async function callStripeCancelSubscription(
+export async function callStripeCancelSubscription(
 	action: "cancel" | "reactivate",
 ): Promise<CancelSubscriptionResponse> {
 	const user = await getCachedUser();

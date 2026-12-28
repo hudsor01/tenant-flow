@@ -630,12 +630,13 @@ export const HELP_ARTICLES: HelpArticle[] = [
 				],
 				after: [
 					"Deletion runs 30 days after your request. If a lease is still active then, it waits until none is.",
+					"A paid plan stops renewing when you make the request. If you cancel the deletion, you can resume the plan under Settings, Billing.",
 				],
 			},
 			{
 				heading: "What deletion removes and keeps",
 				paragraphs: [
-					"Your name, email, phone and photo are removed from your profile, your properties are marked inactive, and your notifications, rental applications, imported bank transactions, property key dates and communication history with tenants are deleted. Your recurring expenses stop, so no new entries are added. Your leases, tenants, expenses and rent records are kept, and so are your sign-in and emergency contact.",
+					"Your sign-in, name, email, phone, photo and emergency contact are deleted, your properties are marked inactive, and your notifications, rental applications, imported bank transactions, property key dates and communication history with tenants are deleted. Your recurring expenses stop, so no new entries are added. Your leases, tenants, expenses and rent records are kept for 7 years, then deleted.",
 				],
 			},
 			{

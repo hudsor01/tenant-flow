@@ -423,22 +423,21 @@ export default function PrivacyPage() {
 							<li>
 								<strong>Deleted Accounts:</strong> Account deletion runs 30 days
 								after you request it, and waits while any of your leases is
-								active. It removes your name, email, phone and photo link from
-								your profile, marks your properties inactive, stops your
-								recurring expenses, replaces the descriptions in your activity
-								history, and deletes your notifications, notification
-								preferences and settings, rental applications, imported bank
-								transactions with their file and account names, property key
-								dates, and your communication history with tenants. Your leases,
-								tenants, units, maintenance requests, documents and their files,
-								expenses and rent records are kept, and so are your profile
-								photo file, your emergency contact and your sign-in account,
-								which holds your email address
+								active. It deletes your sign-in account, name, email, phone,
+								profile photo and emergency contact, marks your properties
+								inactive, stops your recurring expenses, and deletes your
+								activity history, notifications, notification preferences and
+								settings, rental applications, imported bank transactions with
+								their file and account names, property key dates, and your
+								communication history with tenants. Your leases, tenants, units,
+								maintenance requests, documents and their files, expenses and
+								rent records are kept for 7 years after that, for tax and legal
+								claims, and then deleted
 							</li>
 							<li>
 								<strong>Financial Records:</strong> Your expenses and rent
-								records are kept while your account exists, and account deletion
-								does not remove them
+								records are kept while your account exists, and for 7 years
+								after account deletion
 							</li>
 							<li>
 								<strong>Bank Transactions:</strong> Kept until you remove the
@@ -447,7 +446,7 @@ export default function PrivacyPage() {
 							<li>
 								<strong>Subscription Payments:</strong> The amount, sales tax
 								and date of each TenantFlow payment you make are kept with your
-								account, and account deletion does not remove them
+								account, and for 7 years after account deletion
 							</li>
 							<li>
 								<strong>Notifications:</strong> Moved out of the app 90 days
@@ -464,9 +463,13 @@ export default function PrivacyPage() {
 							<li>
 								<strong>Sign-up Campaign Record:</strong> The campaign record
 								saved with your new account (Section 8) is kept while your
-								account exists, and account deletion deletes it. If you signed
-								up from our pricing page, your sign-in account, which is kept,
-								still holds the copy it received at sign-up
+								account exists, and account deletion deletes it
+							</li>
+							<li>
+								<strong>Accepted Terms:</strong> The versions of our Terms and
+								this policy you accepted at sign-up, and the date, are kept
+								while your account exists, and for 7 years after account
+								deletion
 							</li>
 							<li>
 								<strong>Feedback Form Answers:</strong> The answers and rating
@@ -487,7 +490,7 @@ export default function PrivacyPage() {
 							<li>
 								<strong>Lease Signatures:</strong> The name, time, IP address
 								and browser type of each signature are kept with the lease, and
-								account deletion does not remove them
+								for 7 years after account deletion
 							</li>
 							<li>
 								<strong>Backup Data:</strong> Backups are retained for disaster
@@ -670,10 +673,8 @@ export default function PrivacyPage() {
 							visits, recorded actions, sign-ups and paid subscriptions. Your
 							Privacy Choices and Global Privacy Control turn off the sharing
 							with Meta, and do not change this record. Account deletion deletes
-							the record saved with your account (Section 6); the copy your
-							sign-in account received at a sign-up from our pricing page stays
-							with the sign-in account, which is kept. Clearing this site&apos;s
-							data in your browser removes the browser&apos;s copy.
+							the record saved with your account (Section 6). Clearing this
+							site&apos;s data in your browser removes the browser&apos;s copy.
 						</p>
 						<p>
 							<strong>Your Privacy Choices:</strong> To opt out of the sharing

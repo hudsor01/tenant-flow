@@ -190,6 +190,7 @@ export function renderEmail(
 	return {
 		subject: copy.subject,
 		html: wrapEmailLayout(body, {
+			postalAddress: true,
 			preheader: copy.preheader,
 			title: copy.subject,
 		}),

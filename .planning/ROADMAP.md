@@ -50,7 +50,7 @@ None of the renumbered phases had a directory, plan, summary or PR, so nothing s
 - [x] **Phase 70: Schedule E Expense Intelligence** *(moved ahead of 68 by the owner, 2026-12-26)* - Each expense on its Schedule E line, receipts attached, an annual report as CSV or PDF (completed 2026-12-26)
 - [ ] **Phase 68: State-Aware Notice Library** - Counsel-reviewed, state-aware notices on the lease-template rails, saved to the vault with a service date (curated launch states)
 - [ ] **Phase 69: Compliance & Key-Date Tracking** - Track per-property key dates (insurance/license/tax/inspection) with reminders through the shared reminder rail
-- [ ] **Phase 69.1: Legal and consent** *(INSERTED, next)* - Terms accepted at sign-up, an ad tracking notice and EU/UK consent, a complete privacy policy, a real end date for deleted accounts, refund terms and the legal entity
+- [x] **Phase 69.1: Legal and consent** *(INSERTED, done 2026-12-28; one follow-up open)* - Terms accepted at sign-up, an ad tracking notice and EU/UK consent, a complete privacy policy, a real end date for deleted accounts, refund terms and the legal entity
 - [ ] **Phase 71: Scheduled Owner Digest** - Monthly ledger-backed email digest (occupancy, collected vs scheduled, expiring leases, open maintenance), exactly-once, opt-out honored
 - [ ] **Phase 72: Unit Turnover Workflow** - Chain move-out inspection → auto-drafted maintenance → deposit worksheet → unit-ready, orchestrating existing subsystems
 - [ ] **Phase 73: Claims Alignment & Marketing Truth** - Confirm-or-soften support claims (owner decision) and sweep marketing/pricing to truthfully reflect every shipped v10.0 capability
@@ -628,8 +628,9 @@ Plans:
   5. The Terms name the legal entity and a mailing address, and `/refund-policy` covers monthly, annual, trial and accidental charges
 **Gate**: the owner supplies the entity name and mailing address; the deletion change and the acceptance record need the owner's yes before they go live.
 **Plans**: 2 plans
-- [ ] 69.1-01: the pages and the notice: agreement text at sign-up, the Meta notice and the question for EEA, UK and Swiss visitors, privacy policy additions, `/refund-policy`, entity and address in the Terms (LEGAL-02, LEGAL-03, LEGAL-05)
-- [ ] 69.1-02: the database: the accepted version and date saved, account deletion that removes the sign-in account, emergency contact and photo file, an end date for kept records, and what happens to a running subscription (LEGAL-01, LEGAL-04). Also the mailing address in trial and newsletter emails, and whether the campaign record should wait for a yes in Europe
+- [x] 69.1-01 (#1249): the pages and the notice: agreement text at sign-up, the Meta notice and the question for EEA, UK and Swiss visitors, privacy policy additions, `/refund-policy`, entity and address in the Terms (LEGAL-02, LEGAL-03, LEGAL-05)
+- [x] 69.1-02: the database: the accepted version and date saved, account deletion that removes the sign-in account, emergency contact and photo file, an end date for kept records, and what happens to a running subscription (LEGAL-01, LEGAL-04). Also the mailing address in trial emails
+- [ ] Follow-up: the campaign record and visit id are stored in the browser of European visitors without asking; decide whether they wait for the same yes as the pixel
 **UI hint**: yes
 
 ### Phase 71: Scheduled Owner Digest
