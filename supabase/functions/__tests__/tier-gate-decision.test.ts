@@ -20,6 +20,8 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import {
+	ESIGN_PLAN_REQUIRED_MESSAGE,
+	esignCapMessage,
 	TIER_GATE_REFUSAL_REASONS,
 	tierGateRefusal,
 } from "../_shared/tier-gate-decision";
@@ -148,5 +150,55 @@ describe("tier-gate.ts answers with the leaf's refusal", () => {
 			'"active"',
 			'"trialing"',
 		]);
+	});
+});
+
+describe("lease e-sign, on every chosen plan", () => {
+	const read = (path: string) =>
+		readFileSync(fileURLToPath(new URL(path, import.meta.url)), "utf8");
+	const gate = read("../_shared/tier-gate.ts");
+	const setBody = (name: string) =>
+		gate.match(new RegExp(`${name}[^=]*= (?:new Set\\()?\\[([^\\]]*)\\]`))?.[1] ??
+		"";
+
+	it("admits Starter to e-sign and to nothing else paid", () => {
+		expect(setBody("const STARTER_PLANS")).toContain('"starter"');
+		expect(setBody("const ESIGN_PLANS")).toContain("...STARTER_PLANS");
+		expect(setBody("const ESIGN_PLANS")).toContain("...GROWTH_AND_MAX_PLANS");
+		expect(setBody("const GROWTH_AND_MAX_PLANS")).toContain('"growth"');
+		expect(setBody("const GROWTH_AND_MAX_PLANS")).not.toMatch(/starter/i);
+		expect(read("../lease-signature/index.ts")).toContain(
+			"entitled_plans: ESIGN_PLANS",
+		);
+	});
+
+	it("knows every Starter price id checkout sells", () => {
+		const ids =
+			read("../_shared/plan-tier.ts")
+				.match(/STARTER_PRICE_IDS[^[]*\[([^\]]*)\]/)?.[1]
+				?.match(/price_\w+/g) ?? [];
+		expect(ids.length).toBeGreaterThan(0);
+		for (const id of ids) expect(setBody("const STARTER_PLANS")).toContain(id);
+	});
+
+	it("tells an owner with no plan to choose one, not to buy Growth", () => {
+		const refusal = tierGateRefusal({
+			onEntitledPlan: false,
+			hasActiveSub: true,
+			status: "trialing",
+			upgradeSource: "esign_gate",
+			planRequiredMessage: ESIGN_PLAN_REQUIRED_MESSAGE,
+		});
+		expect(refusal?.error).toBe(ESIGN_PLAN_REQUIRED_MESSAGE);
+		expect(refusal?.error).not.toContain("Growth");
+	});
+
+	it("names the count used up and the next plan with more", () => {
+		expect(esignCapMessage(5)).toBe(
+			"You've used all 5 lease e-signs included in your plan this month. Upgrade to Growth for 25 a month, or to Max for unlimited e-signs.",
+		);
+		expect(esignCapMessage(25)).toBe(
+			"You've used all 25 lease e-signs included in your plan this month. Upgrade to Max for unlimited e-signs.",
+		);
 	});
 });

@@ -173,32 +173,31 @@ export function PricingCardStandard({
 						</span>
 						<span className="text-sm text-muted-foreground">/mo</span>
 					</div>
-					{/* AUDIT-2 P2 (2026-05-18): show the explicit annual total
-					    ($X/year) alongside the per-month-equivalent. The yearly
-					    per-month rate is stored as `annual/12` (e.g. $15.83 for
-					    Starter) and rendered via `formatCurrency({ maximumFractionDigits:
-					    0 })` which rounds to `$16/mo`. Without `($190/year)` next
-					    to it, "$16/mo" + "Save $38/year" reads as $16 × 12 = $192,
-					    which doesn't match the canonical $190 — the savings + the
-					    displayed monthly rate become arithmetically inconsistent.
-					    The featured card has shipped this format since PR #725;
-					    standard now matches. */}
+					{/* The yearly per-month rate is `annual/12` rounded to a whole
+					    dollar, so the exact annual total sits beside it: without
+					    it a rounded rate would not add up to the savings line. */}
 					<p className="text-xs text-muted-foreground mt-1 mb-0">
 						{billingCycle === "yearly"
 							? `Billed annually (${formatCurrency(plan.annualTotal, { maximumFractionDigits: 0, minimumFractionDigits: 0 })}/year)`
 							: `Billed monthly, or ${formatCurrency(plan.annualTotal, { maximumFractionDigits: 0, minimumFractionDigits: 0 })}/year billed annually`}
 					</p>
 					{/* CONS-10: per-card savings — via calculateAnnualSavings
-					    (2 months free on annual). Phase 5 math: Starter $38 /
+					    (monthly x 12 less the annual price): Starter $36 /
 					    Max $298. formatCurrency so 4-digit savings render with
 					    thousands separator (AUDIT-2 cycle-2 P3). */}
 					{billingCycle === "yearly" && plan.price.monthly > 0 && (
 						<p className="text-xs font-semibold text-success-text mt-1">
 							Save{" "}
-							{formatCurrency(calculateAnnualSavings(plan.price.monthly), {
-								maximumFractionDigits: 0,
-								minimumFractionDigits: 0,
-							})}
+							{formatCurrency(
+								calculateAnnualSavings({
+									monthly: plan.price.monthly,
+									annual: plan.annualTotal,
+								}),
+								{
+									maximumFractionDigits: 0,
+									minimumFractionDigits: 0,
+								},
+							)}
 							/year
 						</p>
 					)}

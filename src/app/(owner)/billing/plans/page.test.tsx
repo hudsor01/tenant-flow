@@ -340,8 +340,9 @@ describe("BillingPlansPage — the upgrade dialog lists each plan's full feature
 	// the same thing), then the plan's own. So a higher limit is a gain and
 	// not a loss of the lower one, and a lower limit is a loss and not a gain.
 	const STARTER_OWN = [
-		"Up to 5 properties",
+		"Up to 10 properties",
 		"Up to 25 units",
+		"5 lease e-signs per month",
 		"Unlimited tenant records",
 		"Rent tracking with a monthly rent roll",
 		"In-app late-rent alerts",
@@ -569,7 +570,7 @@ describe("BillingPlansPage — the upgrade and downgrade dialogs leave the billi
 			status: subscriberOn("starter"),
 			card: "Growth",
 			price: "$49/mo",
-			difference: "+$30/mo",
+			difference: "+$34/mo",
 		},
 		{
 			who: "an active",
@@ -577,7 +578,7 @@ describe("BillingPlansPage — the upgrade and downgrade dialogs leave the billi
 			status: subscriberOn("starter"),
 			card: "Max",
 			price: "$149/mo",
-			difference: "+$130/mo",
+			difference: "+$134/mo",
 		},
 		{
 			who: "an active",
@@ -593,7 +594,7 @@ describe("BillingPlansPage — the upgrade and downgrade dialogs leave the billi
 			status: stripeTrialOn("starter"),
 			card: "Growth",
 			price: "$49/mo",
-			difference: "+$30/mo",
+			difference: "+$34/mo",
 		},
 		{
 			who: "a Stripe-trial",
@@ -638,24 +639,24 @@ describe("BillingPlansPage — the upgrade and downgrade dialogs leave the billi
 			from: "Max",
 			status: subscriberOn("max"),
 			card: "Starter",
-			price: "$19/mo",
-			difference: "-$130/mo",
+			price: "$15/mo",
+			difference: "-$134/mo",
 		},
 		{
 			who: "an active",
 			from: "Growth",
 			status: subscriberOn("growth"),
 			card: "Starter",
-			price: "$19/mo",
-			difference: "-$30/mo",
+			price: "$15/mo",
+			difference: "-$34/mo",
 		},
 		{
 			who: "a Stripe-trial",
 			from: "Growth",
 			status: stripeTrialOn("growth"),
 			card: "Starter",
-			price: "$19/mo",
-			difference: "-$30/mo",
+			price: "$15/mo",
+			difference: "-$34/mo",
 		},
 		{
 			who: "a Stripe-trial",

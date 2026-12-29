@@ -14,9 +14,22 @@
 // frontend pricing surface) — keep them in lockstep.
 
 const STARTER_PRICE_IDS: ReadonlySet<string> = new Set([
-	"price_1TVTaAP3WCR53SdoYMUZN7Vf", // Starter monthly $19
-	"price_1TVTaEP3WCR53Sdo7pbg6BCW", // Starter annual  $190
+	"price_1UrpahP3WCR53SdoLF4KEzF2", // Starter monthly $15
+	"price_1UrpaiP3WCR53SdoHN8pF03O", // Starter annual  $144
 ]);
+
+// Starter's prices until 2026-12-28 ($19 and $190), each with the one that
+// took its place. Still read as Starter; checkout charges the new price, so a
+// page left open from before the change never pays the old one.
+const RETIRED_PRICE_IDS: ReadonlyMap<string, string> = new Map([
+	["price_1TVTaAP3WCR53SdoYMUZN7Vf", "price_1UrpahP3WCR53SdoLF4KEzF2"],
+	["price_1TVTaEP3WCR53Sdo7pbg6BCW", "price_1UrpaiP3WCR53SdoHN8pF03O"],
+]);
+
+/** The price checkout charges for a requested id: itself, unless retired. */
+export function currentPriceId(priceId: string): string {
+	return RETIRED_PRICE_IDS.get(priceId) ?? priceId;
+}
 
 const GROWTH_PRICE_IDS: ReadonlySet<string> = new Set([
 	"price_1TVTaIP3WCR53SdoqnUe1Inv", // Growth monthly $49
@@ -67,7 +80,7 @@ export function priceIdToTier(
 	if (!value) return null;
 
 	if (TRIAL_PRICE_IDS.has(value)) return "trial";
-	if (STARTER_PRICE_IDS.has(value)) return "starter";
+	if (STARTER_PRICE_IDS.has(currentPriceId(value))) return "starter";
 	if (GROWTH_PRICE_IDS.has(value)) return "growth";
 	if (MAX_PRICE_IDS.has(value)) return "max";
 

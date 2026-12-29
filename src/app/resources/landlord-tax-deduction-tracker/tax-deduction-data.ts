@@ -288,7 +288,7 @@ export const deductionCategories: DeductionCategory[] = [
 				deduction: "Software & Tools",
 				line: "19",
 				description: "Property management software subscriptions",
-				example: "TenantFlow subscription: $19-$149/month",
+				example: "TenantFlow subscription: $15-$149/month",
 			},
 			{
 				deduction: "Association Dues & Education",

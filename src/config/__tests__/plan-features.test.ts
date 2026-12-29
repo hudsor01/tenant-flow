@@ -65,7 +65,6 @@ describe("PLAN_FEATURES", () => {
 		).toEqual([
 			"Key date reminders by email",
 			"Late-rent alerts by email",
-			"E-sign leases",
 			"Renewal reminders by email",
 			"Late rent notices emailed to your tenant",
 			"Email a tenant",
@@ -90,7 +89,9 @@ describe("planNote", () => {
 
 	it("names the plans, or each plan's own limit", () => {
 		expect(row("Late-rent alerts by email")).toBe("Growth and Max");
-		expect(row("E-sign leases")).toBe("Growth 25 / mo, Max Unlimited");
-		expect(row("Properties")).toBe("Starter 5, Growth 20, Max Unlimited");
+		expect(row("E-sign leases")).toBe(
+			"Starter 5 / mo, Growth 25 / mo, Max Unlimited",
+		);
+		expect(row("Properties")).toBe("Starter 10, Growth 20, Max Unlimited");
 	});
 });

@@ -38,6 +38,23 @@ export const GROWTH_AND_MAX_PLANS: ReadonlySet<string> = new Set([
 	"max_annual",
 ]);
 
+const STARTER_PLANS = [
+	"price_1UrpahP3WCR53SdoLF4KEzF2",
+	"price_1UrpaiP3WCR53SdoHN8pF03O", // Starter
+	"price_1TVTaAP3WCR53SdoYMUZN7Vf",
+	"price_1TVTaEP3WCR53Sdo7pbg6BCW", // Starter until 2026-12-28 ($19)
+	"starter",
+	"starter_monthly",
+	"starter_annual",
+] as const;
+
+// Lease e-sign comes with every paid plan; meter_esign_send holds each plan's
+// monthly count. A signup trial names no plan, so it is refused here.
+export const ESIGN_PLANS: ReadonlySet<string> = new Set([
+	...STARTER_PLANS,
+	...GROWTH_AND_MAX_PLANS,
+]);
+
 export interface TierGateConfig {
 	/** Feature key (e.g. 'esign', 'premium_reports'). Stored in gate_events. */
 	feature: string;
@@ -50,6 +67,8 @@ export interface TierGateConfig {
 	upgrade_source: string;
 	/** Set of Stripe price IDs or lookup_keys that count as entitled. */
 	entitled_plans: ReadonlySet<string>;
+	/** What an owner without an entitled plan reads; Growth-or-Max wording if left out. */
+	plan_required_message?: string;
 }
 
 export async function checkTierEntitlement(
@@ -90,6 +109,7 @@ export async function checkTierEntitlement(
 		hasActiveSub,
 		status: ownerStatus,
 		upgradeSource: config.upgrade_source,
+		planRequiredMessage: config.plan_required_message,
 	});
 	if (refusal === null) return null;
 

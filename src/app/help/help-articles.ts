@@ -83,7 +83,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
 			{
 				heading: "Your plan's limits",
 				paragraphs: [
-					"Properties and units count toward your plan: the free trial and Starter cover up to 5 properties and 25 units, Growth up to 20 and 100, and Max has no limit. Rows past your plan's limit fail, and the failed rows list says which limit they reached.",
+					"Properties and units count toward your plan: the free trial and Starter cover up to 10 properties and 25 units, Growth up to 20 and 100, and Max has no limit. Rows past your plan's limit fail, and the failed rows list says which limit they reached.",
 				],
 			},
 			{
@@ -147,7 +147,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
 			{
 				heading: "After you create it",
 				paragraphs: [
-					"The lease opens as a draft, and the unit's status doesn't change until the lease becomes active. On Growth and Max, send it for e-signature from the lease's page: it becomes active when both of you have signed.",
+					"The lease opens as a draft, and the unit's status doesn't change until the lease becomes active. Send it for e-signature from the lease's page: it becomes active when both of you have signed.",
 					"A unit can't have two active or pending leases with overlapping dates.",
 				],
 			},
@@ -176,7 +176,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
 		intro:
 			"Send a draft lease to its tenant from the lease's page. The tenant signs from an emailed link, with no account; you sign in the app. When both have signed, the lease becomes active and the executed PDF is filed on it.",
 		plans:
-			"Lease e-sign is on the Growth plan (25 signature requests a month) and the Max plan (unlimited). On Starter, or during the free trial before you choose Growth or Max at checkout, sending asks you to upgrade.",
+			"Every plan includes lease e-sign: 5 signature requests a month on Starter, 25 on Growth, and no limit on Max. During the free trial, sending asks you to choose a plan first.",
 		sections: [
 			{
 				heading: "Before you send",

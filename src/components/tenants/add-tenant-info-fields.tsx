@@ -54,7 +54,7 @@ export const AddTenantInfoFields = withForm({
 							label="Email Address *"
 							icon={Mail}
 							type="email"
-							description="Used to email the tenant leases you send for e-signature (Growth and Max)"
+							description="Used to email the tenant leases you send for e-signature"
 							placeholder="john.smith@example.com"
 						/>
 					)}

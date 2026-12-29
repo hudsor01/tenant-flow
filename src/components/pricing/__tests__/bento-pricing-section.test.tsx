@@ -77,7 +77,7 @@ describe("BentoPricingSection", () => {
 		// CONS-10 removed the misleading global "Save $X" badge from the
 		// billing-toggle row in favor of one per-card savings paragraph.
 		// Positive structural target: exactly 3 savings paragraphs render
-		// (Starter $38, Growth $98, Max $298). This fails if any per-card
+		// (Starter $36, Growth $98, Max $298). This fails if any per-card
 		// line goes missing (count drops below 3).
 		const savingsLines = Array.from(
 			container.querySelectorAll("p.text-success-text.font-semibold"),
@@ -85,7 +85,7 @@ describe("BentoPricingSection", () => {
 		expect(savingsLines).toHaveLength(3);
 		expect(savingsLines.map((el) => el.textContent)).toEqual(
 			expect.arrayContaining([
-				expect.stringMatching(/Save\s+\$38\/year/),
+				expect.stringMatching(/Save\s+\$36\/year/),
 				expect.stringMatching(/Save\s+\$98\/year/),
 				expect.stringMatching(/Save\s+\$298\/year/),
 			]),

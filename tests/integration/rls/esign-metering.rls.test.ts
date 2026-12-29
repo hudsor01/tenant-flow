@@ -58,6 +58,9 @@ const GROWTH_PLAN = "growth";
 const MAX_PLAN = "max";
 // The per-calendar-month Growth cap the RPC enforces (D-01a).
 const CAP = 25;
+/** Starter's monthly count (20261229015407). */
+const STARTER_CAP = 5;
+const STARTER_PLAN = "starter";
 
 describe.skipIf(skipReason)(
 	"E-sign metering RLS - METER-01 cap / race / calendar-month / isolation / privilege",
@@ -310,6 +313,34 @@ describe.skipIf(skipReason)(
 				unlimited: false,
 			});
 			expect(await countOwnerAEvents()).toBe(CAP);
+		});
+
+		it("Starter owner: the 5th send is allowed, the 6th is blocked with no row inserted", async () => {
+			await setPlanA(STARTER_PLAN);
+			await sweepOwnerAEvents();
+			await seedEvents(STARTER_CAP - 1);
+			const send = () =>
+				service.rpc("meter_esign_send", {
+					p_owner: ownerAId,
+					p_lease: leaseAId,
+				});
+
+			const fifth = await send();
+			expect(fifth.error).toBeNull();
+			expect(fifth.data?.[0]).toMatchObject({
+				allowed: true,
+				used: STARTER_CAP,
+				cap: STARTER_CAP,
+				unlimited: false,
+			});
+			const sixth = await send();
+			expect(sixth.error).toBeNull();
+			expect(sixth.data?.[0]).toMatchObject({
+				allowed: false,
+				used: STARTER_CAP,
+				cap: STARTER_CAP,
+			});
+			expect(await countOwnerAEvents()).toBe(STARTER_CAP);
 		});
 
 		// -------------------------------------------------------------------------

@@ -2964,7 +2964,7 @@ const REPLAYED_WRITE_GUARD: Record<string, unknown> = {
 		unlimited: true,
 	},
 	"esign-active-starter": {
-		cap: 0,
+		cap: 5,
 		used: 0,
 		unlimited: false,
 	},
@@ -3018,7 +3018,7 @@ const REPLAYED_WRITE_GUARD: Record<string, unknown> = {
 	"limits-active-starter": {
 		units: 25,
 		is_admin: false,
-		properties: 5,
+		properties: 10,
 		storage_gb: 10,
 	},
 	"limits-admin": {
@@ -3072,7 +3072,7 @@ const REPLAYED_WRITE_GUARD: Record<string, unknown> = {
 	"limits-trialing-no-plan": {
 		units: 25,
 		is_admin: false,
-		properties: 5,
+		properties: 10,
 		storage_gb: 1,
 	},
 	policies: {

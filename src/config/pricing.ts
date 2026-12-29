@@ -97,7 +97,7 @@ export const PRICING_PLANS: Record<string, PricingConfig> = {
 		planId: "trial",
 		name: "Free Trial",
 		description:
-			"Try TenantFlow free for 14 days, with up to 5 properties and 25 units",
+			"Try TenantFlow free for 14 days, with up to 10 properties and 25 units",
 		audienceTagline: "14-day free trial",
 		price: {
 			monthly: 0,
@@ -108,15 +108,16 @@ export const PRICING_PLANS: Record<string, PricingConfig> = {
 			annual: null,
 		},
 		limits: {
-			properties: 5,
+			properties: 10,
 			units: 25,
 			storage: 1,
 			leaseESignsPerMonth: 0,
 		},
 		// No e-sign and no renewal or late-rent emails here: a trial with no plan
-		// chosen has no subscription_plan, and all three need Growth or Max.
+		// chosen has no subscription_plan; e-sign needs a chosen plan, the
+		// emails need Growth or Max.
 		features: [
-			{ name: "Up to 5 properties", dims: ["properties"] },
+			{ name: "Up to 10 properties", dims: ["properties"] },
 			{ name: "Up to 25 units", dims: ["units"] },
 			{ name: "Maintenance tracking" },
 			{ name: "Tenant records" },
@@ -141,27 +142,28 @@ export const PRICING_PLANS: Record<string, PricingConfig> = {
 		id: "STARTER",
 		planId: "starter",
 		name: "Starter",
-		description: "Ideal for landlords with 1–5 rentals",
-		audienceTagline: "Built for portfolios of 1–5 rentals",
+		description: "Ideal for landlords with 1–10 rentals",
+		audienceTagline: "Built for portfolios of 1–10 rentals",
 		price: {
-			monthly: 19,
-			annual: 190,
+			monthly: 15,
+			annual: 144,
 		},
 		stripePriceIds: {
-			monthly: "price_1TVTaAP3WCR53SdoYMUZN7Vf" as StripePriceId,
-			annual: "price_1TVTaEP3WCR53Sdo7pbg6BCW" as StripePriceId,
+			monthly: "price_1UrpahP3WCR53SdoLF4KEzF2" as StripePriceId,
+			annual: "price_1UrpaiP3WCR53SdoHN8pF03O" as StripePriceId,
 		},
 		limits: {
-			properties: 5,
+			properties: 10,
 			units: 25,
 			storage: 10,
-			leaseESignsPerMonth: 0,
+			leaseESignsPerMonth: 5,
 		},
 		// The rent ledger, the rent roll and the in-app late-rent alert check no
 		// plan, so every plan has them; Growth and Max inherit these lines.
 		features: [
-			{ name: "Up to 5 properties", dims: ["properties"] },
+			{ name: "Up to 10 properties", dims: ["properties"] },
 			{ name: "Up to 25 units", dims: ["units"] },
+			{ name: "5 lease e-signs per month", dims: ["esign"] },
 			{ name: "Unlimited tenant records", dims: ["tenants"] },
 			{ name: "Rent tracking with a monthly rent roll" },
 			{ name: "In-app late-rent alerts" },
@@ -183,8 +185,8 @@ export const PRICING_PLANS: Record<string, PricingConfig> = {
 		planId: "growth",
 		name: "Growth",
 		description:
-			"For growing portfolios that need lease e-sign and more capacity",
-		audienceTagline: "Built for portfolios of 6–20 rentals",
+			"For growing portfolios that need more room and year-end tax exports",
+		audienceTagline: "Built for portfolios of 11–20 rentals",
 		price: {
 			monthly: 49,
 			annual: 490,
@@ -316,10 +318,8 @@ export function getRecommendedUpgrade(
 	return "max";
 }
 
-export function calculateAnnualSavings(monthlyPrice: number): number {
-	const yearlyPrice = monthlyPrice * 10; // annual plans get 2 months free
-	const monthlyCost = monthlyPrice * 12;
-	return monthlyCost - yearlyPrice;
+export function calculateAnnualSavings(price: PricingConfig["price"]): number {
+	return price.monthly * 12 - price.annual;
 }
 
 export function getTrialConfig(config: PricingConfig): TrialConfig | null {

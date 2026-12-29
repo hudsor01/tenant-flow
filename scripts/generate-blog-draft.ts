@@ -645,7 +645,7 @@ export function runGates(
 		out.push({
 			gate: "docuseal_mention",
 			message: docusealHits.map((h) => `${h.field} ${h.n}x`).join(", "),
-			fix: `Remove every mention of DocuSeal from the ${docusealHits.map((h) => h.field).join(", ")}: TenantFlow's lease e-signing is built in (Growth and Max plans).`,
+			fix: `Remove every mention of DocuSeal from the ${docusealHits.map((h) => h.field).join(", ")}: TenantFlow's lease e-signing is built in (every plan).`,
 		});
 
 	// --- SEO gates (generator-side only; the EF does not re-check these) ---
@@ -1942,7 +1942,7 @@ E-E-A-T CONVENTIONS:
 - Every TenantFlow-specific capability, price, or positioning claim MUST be grounded in the provided facts block. If a fact is not in that block, do not assert it about TenantFlow.
 HARD RULES (a single violation rejects the article):
 - TenantFlow does NOT facilitate rent payments and is NOT a tenant portal. NEVER use these literal phrases: ${BANLIST.join(", ")}. If general advice needs the idea, rephrase it with the same meaning: "pay rent on time" -> "pay the rent on time"; "rent collection" -> "rent payment collection".
-- Never mention DocuSeal or any other e-signature vendor: TenantFlow's lease e-signing is its own, on the Growth and Max plans only.
+- Never mention DocuSeal or any other e-signature vendor: TenantFlow's lease e-signing is its own, on every plan.
 - Output ONLY one valid JSON object.`;
 	const comparisonBrands = extractComparisonBrands(slugOverride ?? "");
 	const internalLinkBlock =

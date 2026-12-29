@@ -25,7 +25,7 @@ describe("planComparisonTable", () => {
 
 	it("states each plan's price and limits as PRICING_PLANS holds them", () => {
 		expect(rows[2]).toBe(
-			"| Starter | $19 a month or $190 a year | 5 | 25 | Not included | 10 GB |",
+			"| Starter | $15 a month or $144 a year | 10 | 25 | 5 a month | 10 GB |",
 		);
 		expect(rows[3]).toBe(
 			"| Growth | $49 a month or $490 a year | 20 | 100 | 25 a month | 50 GB |",

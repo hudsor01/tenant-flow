@@ -7,7 +7,10 @@ import { validateBearerAuth } from "../_shared/auth.ts";
 import { getJsonHeaders, handleCorsOptions } from "../_shared/cors.ts";
 import { validateEnv } from "../_shared/env.ts";
 import { errorResponse } from "../_shared/errors.ts";
-import { ALLOWED_CHECKOUT_PRICE_IDS } from "../_shared/plan-tier.ts";
+import {
+	ALLOWED_CHECKOUT_PRICE_IDS,
+	currentPriceId,
+} from "../_shared/plan-tier.ts";
 import { getStripeClient } from "../_shared/stripe-client.ts";
 import { createAdminClient } from "../_shared/supabase-client.ts";
 
@@ -82,7 +85,7 @@ Deno.serve(async (req: Request) => {
 	try {
 		const body = await req.json();
 		// Accept both snake_case (preferred) and camelCase (legacy frontend) forms
-		const priceId: string = body.price_id ?? body.priceId ?? "";
+		const priceId = currentPriceId(body.price_id ?? body.priceId ?? "");
 
 		if (!priceId) {
 			return new Response(JSON.stringify({ error: "price_id is required" }), {

@@ -129,7 +129,7 @@ const FEATURES: FeatureDetail[] = [
 		title: "Leases and e-signing",
 		paragraphs: [
 			"Create a lease in a guided form with the property, unit, tenant, rent, deposit, dates and payment terms, then renew, end or terminate it. Reminders before a lease ends show in the app on every plan, and by email on Growth and Max.",
-			"On Growth and Max, send a lease for signature: the tenant signs from an emailed link with no account, you sign in the app, and the executed PDF with its signature audit certificate is filed on the lease and emailed to the tenant. Growth includes 25 signature requests a month; Max has no limit. A separate template builder assembles built-in clauses into a downloadable lease PDF.",
+			"Send a lease for signature: the tenant signs from an emailed link with no account, you sign in the app, and the executed PDF with its signature audit certificate is filed on the lease and emailed to the tenant. Starter includes 5 signature requests a month and Growth 25; Max has no limit. A separate template builder assembles built-in clauses into a downloadable lease PDF.",
 		],
 		guide: {
 			label: "Send a lease for e-signature",
