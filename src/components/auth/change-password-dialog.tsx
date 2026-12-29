@@ -20,10 +20,13 @@ import {
 	InputGroupInput,
 } from "#components/ui/input-group";
 import { useChangePasswordMutation } from "#hooks/api/use-auth-mutations";
-import { VALIDATION_LIMITS } from "#lib/constants/billing";
 import { isExpectedRefusal } from "#lib/expected-refusal-error";
 import { logger } from "#lib/frontend-logger";
-import { PASSWORD_COMPLEXITY_RE } from "#lib/validation/auth";
+import {
+	isLongEnoughPassword,
+	PASSWORD_HINT,
+	PASSWORD_TOO_SHORT_MESSAGE,
+} from "#lib/validation/auth";
 
 interface ChangePasswordDialogProps {
 	open: boolean;
@@ -60,48 +63,6 @@ export function ChangePasswordDialog({
 		setValidationErrors([]);
 	};
 
-	const validatePassword = (password: string): string[] => {
-		// Single source of truth: PASSWORD_COMPLEXITY_RE in
-		// #lib/validation/auth (used by signup + settings password-section
-		// + reset-password flow). Cycle-2 review caught three different
-		// rules across these surfaces; this dialog now uses the shared one.
-		const errors: string[] = [];
-
-		if (password.length < VALIDATION_LIMITS.PASSWORD_MIN_LENGTH) {
-			errors.push(
-				`Password must be at least ${VALIDATION_LIMITS.PASSWORD_MIN_LENGTH} characters long`,
-			);
-		}
-
-		if (!/[A-Z]/.test(password)) {
-			errors.push("Password must contain at least one uppercase letter");
-		}
-
-		if (!/[a-z]/.test(password)) {
-			errors.push("Password must contain at least one lowercase letter");
-		}
-
-		if (!/[0-9]/.test(password)) {
-			errors.push("Password must contain at least one number");
-		}
-
-		if (!/[^A-Za-z0-9]/.test(password)) {
-			errors.push("Password must contain at least one special character");
-		}
-
-		// Defense in depth: the four individual checks above are kept so the
-		// user gets specific per-rule messages. The shared regex also fires
-		// here so any future tightening (e.g. min length bump) propagates.
-		if (
-			password.length >= VALIDATION_LIMITS.PASSWORD_MIN_LENGTH &&
-			!PASSWORD_COMPLEXITY_RE.test(password)
-		) {
-			errors.push("Password does not meet complexity requirements");
-		}
-
-		return errors;
-	};
-
 	const handleSubmit = async (e: SubmitEvent) => {
 		e.preventDefault();
 
@@ -114,8 +75,8 @@ export function ChangePasswordDialog({
 
 		if (!formData.newPassword) {
 			errors.push("New password is required");
-		} else {
-			errors.push(...validatePassword(formData.newPassword));
+		} else if (!isLongEnoughPassword(formData.newPassword)) {
+			errors.push(PASSWORD_TOO_SHORT_MESSAGE);
 		}
 
 		if (formData.newPassword !== formData.confirmPassword) {
@@ -260,9 +221,7 @@ export function ChangePasswordDialog({
 								</InputGroupAddon>
 							</InputGroup>
 							<FieldDescription className="text-caption">
-								Must be at least {VALIDATION_LIMITS.PASSWORD_MIN_LENGTH}{" "}
-								characters with uppercase, lowercase, number, and special
-								character
+								{PASSWORD_HINT}
 							</FieldDescription>
 						</Field>
 

@@ -14,7 +14,7 @@
  */
 
 import { createHash } from "node:crypto";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -476,24 +476,20 @@ describe("OwnerSubscribeDialog asks for as little as it can", () => {
 		expect(signUp).not.toHaveBeenCalled();
 	});
 
-	it("ticks off each part of the password rule as it is met", async () => {
+	it("ticks the password rule off once the password is long enough", async () => {
 		render(
 			<OwnerSubscribeDialog open onOpenChange={vi.fn()} onComplete={vi.fn()} />,
 		);
-		const done = () =>
-			within(screen.getByRole("list", { name: "Password rules" }))
-				.getAllByRole("listitem")
-				.map((item) => item.textContent)
-				.filter((text) => text?.endsWith(", done"));
-		expect(done()).toEqual([]);
 		const password = screen.getByLabelText("Password");
-		await userEvent.type(password, "rental12");
-		expect(done()).toEqual(["Lowercase, done", "Number, done"]);
-		await userEvent.type(password, "Home!");
-		expect(done()).toHaveLength(5);
+		await userEvent.type(password, "maple river");
+		expect(password).toHaveAccessibleDescription("At least 12 characters");
+		await userEvent.type(password, "s");
+		expect(password).toHaveAccessibleDescription(
+			"At least 12 characters, done",
+		);
 	});
 
-	it("says once that a weak password is unfinished, until it is not", async () => {
+	it("says that a short password is too short, until it is not", async () => {
 		render(
 			<OwnerSubscribeDialog
 				open
@@ -502,7 +498,7 @@ describe("OwnerSubscribeDialog asks for as little as it can", () => {
 				planCta="Start free trial"
 			/>,
 		);
-		const message = /still needs what is not ticked/;
+		const message = "Password must be at least 12 characters";
 		await userEvent.type(screen.getByLabelText("Email"), "jamie@example.com");
 		const password = screen.getByLabelText("Password");
 		await userEvent.type(password, "rental12");
@@ -588,7 +584,7 @@ describe("OwnerSubscribeDialog records where a visitor stops (CAMP-05)", () => {
 		await userEvent.type(screen.getByLabelText("Password"), "rental12");
 		await press();
 		rerender(dialog(false));
-		const missing = "12 characters,Uppercase,Symbol";
+		const missing = "Password length";
 		expect(recorded().slice(3)).toEqual([
 			["signup_refused", { missing }],
 			["signup_closed", { step: "refused", missing }],

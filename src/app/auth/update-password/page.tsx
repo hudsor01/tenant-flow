@@ -213,9 +213,8 @@ export default function UpdatePasswordPage() {
 												Use at least {VALIDATION_LIMITS.PASSWORD_MIN_LENGTH}{" "}
 												characters
 											</li>
-											<li>Mix uppercase and lowercase letters</li>
-											<li>Include numbers and special characters</li>
-											<li>Avoid common words or patterns</li>
+											<li>Try a few unrelated words together</li>
+											<li>Avoid one you use on another site</li>
 										</ul>
 									</div>
 								</>

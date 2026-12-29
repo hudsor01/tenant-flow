@@ -105,11 +105,6 @@ const REVIEWED: readonly { file: string; expr: RegExp; reason: string }[] = [
 		reason: "a server error message; the constant is 3 there",
 	},
 	{
-		file: "src/components/auth/password-strength.tsx",
-		expr: /^minLength$/,
-		reason: "the prop defaults to 8 and no caller passes another",
-	},
-	{
 		file: "src/lib/validation/rental-applications.ts",
 		expr: /^max$/,
 		reason: "a field's maximum length; every caller passes a limit above one",

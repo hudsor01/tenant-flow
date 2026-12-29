@@ -78,42 +78,6 @@ describe("registerZodSchema", () => {
 			}).success,
 		).toBe(false);
 	});
-	it("rejects password without special character", () => {
-		expect(
-			registerZodSchema.safeParse({
-				...validData,
-				password: "Password1aaa",
-				confirmPassword: "Password1aaa",
-			}).success,
-		).toBe(false);
-	});
-	it("rejects password without uppercase", () => {
-		expect(
-			registerZodSchema.safeParse({
-				...validData,
-				password: "password1",
-				confirmPassword: "password1",
-			}).success,
-		).toBe(false);
-	});
-	it("rejects password without lowercase", () => {
-		expect(
-			registerZodSchema.safeParse({
-				...validData,
-				password: "PASSWORD1",
-				confirmPassword: "PASSWORD1",
-			}).success,
-		).toBe(false);
-	});
-	it("rejects password without number", () => {
-		expect(
-			registerZodSchema.safeParse({
-				...validData,
-				password: "Passwords",
-				confirmPassword: "Passwords",
-			}).success,
-		).toBe(false);
-	});
 	it("rejects missing email", () => {
 		expect(
 			registerZodSchema.safeParse({
@@ -145,14 +109,6 @@ describe("signupFormSchema", () => {
 			signupFormSchema.safeParse({
 				...validData,
 				password: password.slice(0, -1),
-			}).success,
-		).toBe(false);
-	});
-	it("rejects weak password (no uppercase)", () => {
-		expect(
-			signupFormSchema.safeParse({
-				...validData,
-				password: "password1",
 			}).success,
 		).toBe(false);
 	});

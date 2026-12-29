@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { track } from "#lib/analytics/track";
-import { PASSWORD_RULES, signupFormSchema } from "#lib/validation/auth";
+import { isLongEnoughPassword, signupFormSchema } from "#lib/validation/auth";
 import type { LoginCredentials } from "#types/auth";
 
 /**
@@ -17,11 +17,10 @@ type SignupField = keyof LoginCredentials;
 
 /** The parts an attempt still needs, by name; empty when it can be sent. */
 function missingParts({ email, password }: LoginCredentials): string {
-	const parts = PASSWORD_RULES.filter((rule) => !rule.test(password)).map(
-		(rule) => rule.label,
-	);
+	const parts: string[] = [];
 	if (!signupFormSchema.shape.email.safeParse(email).success)
-		parts.unshift("Email");
+		parts.push("Email");
+	if (!isLongEnoughPassword(password)) parts.push("Password length");
 	return parts.join(",");
 }
 

@@ -11,11 +11,10 @@
  * values, not classes (`#test/utils/base-rule-cascade`); the source-wide
  * check of every list is `list-base-rule-neutralized.test.ts`.
  */
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import LeaseTemplatePage from "#app/(owner)/documents/lease-template/page";
 import { ConfirmEmailInstructions } from "#app/auth/confirm-email/confirm-email-states";
-import { PasswordStrength } from "#components/auth/password-strength";
 import { type Plan, PlanCard } from "#components/billing/plan-card";
 import { UpgradeDialog } from "#components/billing/upgrade-dialog";
 import { ExpiringLeasesWidget } from "#components/dashboard/expiring-leases-widget";
@@ -106,16 +105,6 @@ function expectParagraphNeutralized(paragraph: Element | null) {
 }
 
 describe("the billing, auth and marketing lists cancel the base list rules", () => {
-	it("the password checklist", () => {
-		const { container } = render(
-			<PasswordStrength id="pw" showStrengthIndicator />,
-		);
-		const input = container.querySelector("#pw");
-		if (!input) throw new Error("no password input rendered");
-		fireEvent.focus(input);
-		expectListNeutralized(document.body.querySelector("ul"));
-	});
-
 	it("each how-it-works step's features", () => {
 		const { container } = render(<HowItWorks />);
 		const lists = container.querySelectorAll("ul");

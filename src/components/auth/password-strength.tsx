@@ -6,25 +6,17 @@ import type { ChangeEvent, InputHTMLAttributes, Ref } from "react";
 import { useState } from "react";
 import { Input } from "#components/ui/input";
 import { cn } from "#lib/utils";
+import { isLongEnoughPassword, PASSWORD_HINT } from "#lib/validation/auth";
 
 export interface PasswordStrengthProps
 	extends InputHTMLAttributes<HTMLInputElement> {
-	showStrengthIndicator?: boolean;
-	minLength?: number;
 	ref?: Ref<HTMLInputElement>;
 }
 
-interface StrengthRule {
-	id: string;
-	label: string;
-	test: (value: string) => boolean;
-}
-
+/** A new password's input, with the password rule beside it while focused. */
 function PasswordStrength({
 	className,
 	id,
-	showStrengthIndicator = true,
-	minLength = 8,
 	ref,
 	...props
 }: PasswordStrengthProps) {
@@ -32,45 +24,7 @@ function PasswordStrength({
 	const [isFocused, setIsFocused] = useState(false);
 	const inputId = id || "password-strength";
 
-	const rules: StrengthRule[] = [
-		{
-			id: "min-length",
-			label: `Minimum ${minLength} characters`,
-			test: (val) => val.length >= minLength,
-		},
-		{
-			id: "lowercase",
-			label: "Contains lowercase letter",
-			test: (val) => /[a-z]/.test(val),
-		},
-		{
-			id: "uppercase",
-			label: "Contains uppercase letter",
-			test: (val) => /[A-Z]/.test(val),
-		},
-		{
-			id: "numbers",
-			label: "Contains number",
-			test: (val) => /\d/.test(val),
-		},
-		{
-			id: "special",
-			label: "Contains special character",
-			test: (val) => /[^A-Za-z0-9]/.test(val),
-		},
-	];
-
-	const passedRules = rules.filter((rule) => rule.test(password));
-	const strength = (passedRules.length / rules.length) * 100;
-
-	const getStrengthColor = () => {
-		if (strength === 0) return "bg-muted";
-		if (strength <= 20) return "bg-destructive";
-		if (strength <= 40) return "bg-warning-text";
-		if (strength <= 60) return "bg-warning-text";
-		if (strength <= 80) return "bg-accent-main";
-		return "bg-accent-main";
-	};
+	const met = isLongEnoughPassword(password);
 
 	const handleChange = (e: ChangeEvent<HTMLInputElement>) => {
 		setPassword(e.target.value);
@@ -79,7 +33,7 @@ function PasswordStrength({
 
 	return (
 		<div className="w-full">
-			<Popover.Root open={isFocused && showStrengthIndicator}>
+			<Popover.Root open={isFocused}>
 				<Popover.Anchor asChild>
 					<Input
 						id={inputId}
@@ -102,48 +56,20 @@ function PasswordStrength({
 						sideOffset={5}
 						onOpenAutoFocus={(e) => e.preventDefault()}
 					>
-						{/* Strength indicator bars */}
-						<div className="flex gap-1 h-2">
-							{[...Array(5)].map((_, i) => (
-								<div
-									key={i}
-									data-tokens="applied"
-									className={cn(
-										"flex-1 rounded-full transition-all duration-(--duration-standard)",
-										i < Math.ceil(passedRules.length)
-											? getStrengthColor()
-											: "bg-muted opacity-50",
-									)}
-								/>
-							))}
-						</div>
-
-						<h4 className="mt-4 mb-3 text-sm font-semibold text-foreground">
-							Your password must contain:
-						</h4>
-
-						<ul className="flex flex-col gap-2 pl-0 mt-0 mb-0 [&>li]:mb-0 text-sm">
-							{rules.map((rule) => {
-								const passed = rule.test(password);
-								return (
-									<li
-										key={rule.id}
-										data-tokens="applied"
-										className={cn(
-											"flex items-center gap-x-2 transition-colors",
-											passed ? "text-success-text" : "text-muted-foreground",
-										)}
-									>
-										{passed ? (
-											<Check className="shrink-0 size-4" />
-										) : (
-											<X className="shrink-0 size-4" />
-										)}
-										<span>{rule.label}</span>
-									</li>
-								);
-							})}
-						</ul>
+						<p
+							data-tokens="applied"
+							className={cn(
+								"mb-0 flex items-center gap-x-2 text-sm transition-colors",
+								met ? "text-success-text" : "text-muted-foreground",
+							)}
+						>
+							{met ? (
+								<Check className="shrink-0 size-4" aria-hidden="true" />
+							) : (
+								<X className="shrink-0 size-4" aria-hidden="true" />
+							)}
+							{PASSWORD_HINT}
+						</p>
 					</Popover.Content>
 				</Popover.Portal>
 			</Popover.Root>
