@@ -212,7 +212,7 @@ export function LeaseCreationWizard({ onSuccess }: LeaseCreationWizardProps) {
 			handleMutationError(error, "Create lease");
 		},
 		onSettled: () => {
-			queryClient.invalidateQueries({ queryKey: tenantQueries.lists() });
+			queryClient.invalidateQueries({ queryKey: tenantQueries.all() });
 			queryClient.invalidateQueries({ queryKey: leaseQueries.lists() });
 			queryClient.invalidateQueries({ queryKey: leaseQueries.expiring() });
 			queryClient.invalidateQueries({ queryKey: unitQueries.all() });

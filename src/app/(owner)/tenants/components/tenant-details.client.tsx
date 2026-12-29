@@ -225,8 +225,8 @@ function LiveTenantDetails({
 				{/* Lease Information */}
 				{tenant.leases && tenant.leases.length > 0 && (
 					<CardLayout
-						title="Active Leases"
-						description="Current lease agreements for this tenant"
+						title="Leases"
+						description="This tenant's current, upcoming and past leases"
 					>
 						<div className="space-y-3">
 							{tenant.leases.map((lease) => (

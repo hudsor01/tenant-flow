@@ -50,12 +50,15 @@ vi.mock("../query-keys/unit-keys", async (importOriginal) => {
 
 import { leaseQueries } from "../query-keys/lease-keys";
 import { maintenanceQueries } from "../query-keys/maintenance-keys";
+import { tenantQueries } from "../query-keys/tenant-keys";
 import {
 	useRenewLeaseMutation,
 	useTerminateLeaseMutation,
 } from "../use-lease-lifecycle-mutations";
 import {
 	useCreateLeaseMutation,
+	useDeleteLeaseMutation,
+	useMarkSignedOnPaperBulkMutation,
 	useMarkSignedOnPaperMutation,
 	useUpdateLeaseMutation,
 } from "../use-lease-mutations";
@@ -74,6 +77,7 @@ import { useDeleteUnitMutation, useUpdateUnitMutation } from "../use-unit";
 const TODAY = "2026-12-12";
 const COUNT_KEY = leaseQueries.expiringCount(TODAY).queryKey;
 const LIST_KEY = leaseQueries.expiringEnriched(TODAY).queryKey;
+const TENANT_PAGE_KEY = tenantQueries.withLease("tenant-1").queryKey;
 const CONTROL_KEY = maintenanceQueries.stats().queryKey;
 
 function setup() {
@@ -82,6 +86,7 @@ function setup() {
 	});
 	queryClient.setQueryData(COUNT_KEY, 2);
 	queryClient.setQueryData(LIST_KEY, []);
+	queryClient.setQueryData<unknown>(TENANT_PAGE_KEY, { id: "tenant-1" });
 	queryClient.setQueryData(CONTROL_KEY, {
 		open: 0,
 		assigned: 0,
@@ -225,5 +230,41 @@ describe("ending-soon invalidation (dashboard audit F1)", () => {
 		const prefix = leaseQueries.expiring();
 		expect(COUNT_KEY.slice(0, prefix.length)).toEqual([...prefix]);
 		expect(LIST_KEY.slice(0, prefix.length)).toEqual([...prefix]);
+	});
+});
+
+/**
+ * The tenant page reads `withLease(id)`, which sits beside `lists()`, not under
+ * it: a lease write that refreshed only the lists left the page showing the old
+ * lease until staleTime (v10.0 audit).
+ */
+const LEASE_WRITES = [
+	// Resending the request changes nothing the tenant page shows.
+	...CASES.filter(({ name }) => !/tenant|unit|resend/.test(name)),
+	{
+		name: "delete lease",
+		run: (wrapper: (p: { children: ReactNode }) => ReactNode) =>
+			renderHook(() => useDeleteLeaseMutation(), {
+				wrapper,
+			}).result.current.mutateAsync("lease-1"),
+	},
+	{
+		name: "signed on paper, in bulk",
+		run: (wrapper: (p: { children: ReactNode }) => ReactNode) =>
+			renderHook(() => useMarkSignedOnPaperBulkMutation(), {
+				wrapper,
+			}).result.current.mutateAsync(["lease-1"]),
+	},
+];
+
+describe("a lease write refreshes the tenant page", () => {
+	it("covers every write that changes a lease", () => {
+		expect(LEASE_WRITES).toHaveLength(10);
+	});
+
+	it.each(LEASE_WRITES)("$name", async ({ run }) => {
+		const { queryClient, wrapper } = setup();
+		await run(wrapper);
+		expect(isStale(queryClient, TENANT_PAGE_KEY)).toBe(true);
 	});
 });

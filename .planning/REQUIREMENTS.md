@@ -30,7 +30,7 @@
 - [x] **HONEST-01**: SMS notification toggle removed from Settings (no SMS delivery infrastructure exists)
 - [x] **HONEST-02**: Browser-push notification toggle removed (Web Push cut — requires a service worker; in-app notification center + email cover the need)
 - [x] **HONEST-03**: Growth/Max support claims (phone support, dedicated account manager) confirmed by owner as operationally real, or pricing/marketing copy softened to match reality
-- [ ] **HONEST-04**: Marketing/pricing surfaces updated to truthfully reflect v10.0 capabilities as they ship (renewal reminders now real, e-sign metering real, storage quotas real, notification center, rent ledger, applications)
+- [x] **HONEST-04**: Marketing/pricing surfaces updated to truthfully reflect v10.0 capabilities as they ship (renewal reminders now real, e-sign metering real, storage quotas real, notification center, rent ledger, applications)
 - [x] **HONEST-05**: No customer quote, count or result appears on the site unless a real customer gave it in writing
 
 ### Track B — Ship the Orphaned Backend
@@ -335,10 +335,10 @@ Populated by roadmap creation (2026-07-19). Every v10 requirement maps to exactl
 | TURN-02 | Phase 72 | Complete |
 | TURN-03 | Phase 72 | Complete |
 | HONEST-03 | Phase 73 | Complete |
-| HONEST-04 | Phase 73 | Partial |
+| HONEST-04 | Phase 73 | Complete |
 | HONEST-05 | Phase 73 | Complete |
 
-**Status audit (2026-12-28, updated 2026-12-29):** every requirement was checked against the live database, scheduled jobs, deployed functions, public pages and the code on `main`. v10.0 has 118 requirements: 116 complete and two open. METER-04 waits on the owner's decision to turn storage limits on. HONEST-04 was reopened by the milestone audit: inspections are advertised, but nothing in the app links to them. NOTICE-01 to NOTICE-03 left the milestone on 2026-12-29 with Phase 68 and are listed under v2. CAMP-06 was added and completed on 2026-12-29.
+**Status audit (2026-12-28, updated 2026-12-29):** every requirement was checked against the live database, scheduled jobs, deployed functions, public pages and the code on `main`. v10.0 has 118 requirements: 117 complete and one open. METER-04 waits on the owner's decision to turn storage limits on. HONEST-04 was reopened by the milestone audit and closed the same day: inspections are now in the sidebar, the command search and on the lease page. NOTICE-01 to NOTICE-03 left the milestone on 2026-12-29 with Phase 68 and are listed under v2. CAMP-06 was added and completed on 2026-12-29.
 
 What each check cannot show: no signed-in walk of every screen was made, and some paths have no real use yet (no renewal reminder has been emailed to a real owner, no saved sign-up acceptance, no key date or turnover on a live account). The counts below are the original July scope.
 

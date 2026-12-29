@@ -4,6 +4,7 @@ import {
 	BarChart3,
 	Bell,
 	Building2,
+	ClipboardCheck,
 	ClipboardList,
 	FileCheck,
 	FileText,
@@ -139,6 +140,7 @@ function AppShellFrame({
 				// route that is reachable from the sidebar but not from Cmd+K.
 				{ label: "Applications", href: "/applications", icon: Inbox },
 				{ label: "Maintenance", href: "/maintenance", icon: Wrench },
+				{ label: "Inspections", href: "/inspections", icon: ClipboardCheck },
 				{ label: "Expenses", href: "/expenses", icon: Receipt },
 				{ label: "Bank Import", href: "/bank-import", icon: Landmark },
 				{ label: "Documents", href: "/documents", icon: FolderArchive },

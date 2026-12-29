@@ -708,7 +708,7 @@ describe("Mutation Hooks", () => {
 
 			const keys = invalidatedKeys(invalidateSpy);
 			expect(keys).toContain(JSON.stringify(leaseQueries.lists()));
-			expect(keys).toContain(JSON.stringify(tenantQueries.lists()));
+			expect(keys).toContain(JSON.stringify(tenantQueries.all()));
 			expect(keys).toContain(JSON.stringify(unitQueries.all()));
 			expect(keys).toContain(JSON.stringify(ownerDashboardKeys.all));
 		});
@@ -762,7 +762,7 @@ describe("Mutation Hooks", () => {
 			expect(keys).toContain(
 				JSON.stringify(leaseQueries.detail("lease-123").queryKey),
 			);
-			expect(keys).toContain(JSON.stringify(tenantQueries.lists()));
+			expect(keys).toContain(JSON.stringify(tenantQueries.all()));
 			expect(keys).toContain(JSON.stringify(unitQueries.all()));
 		});
 	});

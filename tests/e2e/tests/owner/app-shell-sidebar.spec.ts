@@ -627,6 +627,7 @@ const CORE_LABELS = [
 	"Rent Roll",
 	"Applications",
 	"Maintenance",
+	"Inspections",
 	"Expenses",
 	"Bank Import",
 	"Documents",
@@ -736,7 +737,7 @@ test.describe("desktop rail at 1280px", () => {
 			.evaluateAll((nodes) =>
 				nodes.map((node) => getComputedStyle(node).marginBottom),
 			);
-		expect(listItems).toHaveLength(15);
+		expect(listItems).toHaveLength(16);
 		expect(listItems.every((value) => value === "0px")).toBe(true);
 
 		// The S-2 survivors twMerge keeps and the cascade decides (66.2-34): the
@@ -1582,9 +1583,9 @@ for (const viewport of SHEET_VIEWPORTS) {
 					page.locator(
 						`${MOBILE_SHEET} [data-slot="sidebar-menu-button"], ${MOBILE_SHEET} [data-slot="collapsible-trigger"], ${MOBILE_SHEET} [data-slot="sidebar-menu-sub-button"]`,
 					),
-					{ min: 26 },
+					{ min: 27 },
 				);
-				expect(rows).toHaveLength(26);
+				expect(rows).toHaveLength(27);
 				record("sheet row heights at 375", {
 					min: Math.min(...rows.map((row) => row.height)),
 					heights: rows.map((row) => row.height),

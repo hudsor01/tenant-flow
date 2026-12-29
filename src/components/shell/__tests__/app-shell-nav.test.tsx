@@ -131,6 +131,7 @@ describe("AppShell command palette route table", () => {
 			// placeholder page. Delete this entry only if the queue is cut.
 			"/applications",
 			"/maintenance",
+			"/inspections",
 			"/expenses",
 			"/bank-import",
 			"/documents",
@@ -223,6 +224,7 @@ describe("AppShell command palette route table", () => {
 			["Rent Roll", "/rent-roll"],
 			["Applications", "/applications"],
 			["Maintenance", "/maintenance"],
+			["Inspections", "/inspections"],
 			["Expenses", "/expenses"],
 			["Bank Import", "/bank-import"],
 			["Documents", "/documents"],

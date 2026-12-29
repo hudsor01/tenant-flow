@@ -94,6 +94,7 @@ const CORE = [
 	["Rent Roll", "/rent-roll"],
 	["Applications", "/applications"],
 	["Maintenance", "/maintenance"],
+	["Inspections", "/inspections"],
 	["Expenses", "/expenses"],
 	["Bank Import", "/bank-import"],
 	["Documents", "/documents"],
@@ -130,7 +131,7 @@ describe("MainNav", () => {
 	});
 
 	describe("core navigation items", () => {
-		it("renders the nine core links in order with their hrefs", () => {
+		it("renders the core links in order with their hrefs", () => {
 			render(<NavHarness />);
 
 			const coreList = getList('ul[data-slot="sidebar-menu"]', 0);
@@ -374,7 +375,7 @@ describe("MainNav", () => {
 			expect(hrefs).toHaveLength(
 				CORE.length + ANALYTICS_CHILDREN.length + REPORTS_CHILDREN.length + 3,
 			);
-			expect(hrefs).toHaveLength(24);
+			expect(hrefs).toHaveLength(25);
 			expect(
 				hrefs.filter(
 					(href) => href === "/documents" || href.startsWith("/documents/"),

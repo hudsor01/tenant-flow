@@ -20,6 +20,7 @@ const MENU_PAGES: Record<string, string> = {
 	"/rent-roll": "Monthly rent roll (charged, received, owed per unit)",
 	"/applications": "Rental applications by link",
 	"/maintenance": "Work order tracking",
+	"/inspections": "Move-in and move-out inspections",
 	"/expenses": "Expense tracking",
 	"/bank-import": "Bank statement import (CSV)",
 	"/documents": "Global text search",

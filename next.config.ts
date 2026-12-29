@@ -343,8 +343,10 @@ export default withSentryConfig(nextConfig, {
 		// Only upload on production deploys, skip previews
 		disable: !isProduction,
 		deleteSourcemapsAfterUpload: true,
-		// Include all app chunks: app routes, shared chunks (main, framework, webpack)
-		assets: [".next/static/chunks/app/**", ".next/static/chunks/*.js"],
+		// Browser chunks only. A folder, never a glob: the Turbopack upload hands
+		// each entry to the Sentry CLI as a folder path, so a glob matches
+		// nothing, and `silent` hides the warning.
+		assets: [".next/static/chunks"],
 	},
 	tunnelRoute: "/monitoring",
 	bundleSizeOptimizations: {

@@ -205,7 +205,11 @@ export function mapTenantRow(row: TenantPostgrestRow): TenantWithLeaseInfo {
 			? "active"
 			: requireTenantStatus(row.status, "mapTenantRow");
 
-	const leaseRows = row.lease_tenants ?? [];
+	// A deleted lease ("inactive") keeps its lease_tenants row, so it is left
+	// out here: every tenant read embeds leases through this mapper.
+	const leaseRows = (row.lease_tenants ?? []).filter(
+		(lt) => lt.leases?.lease_status !== "inactive",
+	);
 
 	// Select the "current" lease: prefer an active lease, then the is_primary
 	// row, then the latest start_date (TEN-04). A primary row on a terminated
