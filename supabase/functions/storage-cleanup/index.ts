@@ -83,7 +83,6 @@ const BUCKETS: ReadonlySet<string> = new Set([
 	"avatars",
 	"property-images",
 	"inspection-photos",
-	"bulk-imports",
 ]);
 /** The longest error recorded on a failed row. */
 const ERROR_MAX_LENGTH = 200;

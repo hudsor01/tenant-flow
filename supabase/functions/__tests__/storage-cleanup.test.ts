@@ -219,9 +219,9 @@ describe("the function and the migration agree", () => {
 			[...(text ?? "").matchAll(new RegExp(`${quote}([a-z-]+)${quote}`, "g"))]
 				.map((m) => m[1])
 				.sort();
-		// The newest CHECK: account deletion added the owner's other files.
+		// The newest CHECK: bulk-imports was retired.
 		const file = readdirSync("supabase/migrations").find((f) =>
-			f.endsWith("_full_account_deletion.sql"),
+			f.endsWith("_retire_bulk_imports.sql"),
 		);
 		const check = readFileSync(`supabase/migrations/${file}`, "utf8").match(
 			/check \(bucket_id in \(([^)]*)\)/,
@@ -229,7 +229,7 @@ describe("the function and the migration agree", () => {
 		const code = CODE.match(
 			/const BUCKETS: ReadonlySet<string> = new Set\(\[([^\]]*)\]\);/,
 		)?.[1];
-		expect(names(check, "'")).toHaveLength(6);
+		expect(names(check, "'")).toHaveLength(5);
 		expect(names(code, '"')).toEqual(names(check, "'"));
 	});
 

@@ -5,8 +5,8 @@
  *   - get_storage_usage_summary() sums (metadata->>'size')::bigint across the
  *     owner-attributable buckets (here: avatars via path[1]=uid, and
  *     tenant-documents via the property branch join) — SUM correctness.
- *   - System / ephemeral buckets (bulk-imports, blog-covers, lease-documents) are
- *     never counted (the SUM's bucket allowlist excludes them).
+ *   - System buckets (blog-covers, lease-documents) are never counted: they
+ *     have no owner (the METER-04 system bucket case).
  *   - Cross-owner attribution isolation: owner B's objects never count toward A.
  *   - Privilege boundary (T-54-09): the raw get_owner_storage_usage /
  *     get_owner_storage_limit_gb functions are service_role-only — an
@@ -63,10 +63,9 @@ function pdfBlob(): Blob {
 interface UploadedPaths {
 	avatars: string[];
 	tenantDocuments: string[];
-	bulkImports: string[];
 }
 function emptyUploaded(): UploadedPaths {
-	return { avatars: [], tenantDocuments: [], bulkImports: [] };
+	return { avatars: [], tenantDocuments: [] };
 }
 
 async function createProperty(
@@ -169,11 +168,6 @@ describe("Storage metering (METER-03) — usage SUM + attribution", () => {
 				.from("tenant-documents")
 				.remove(uploadedA.tenantDocuments)
 				.catch(() => {});
-		if (uploadedA.bulkImports.length)
-			await clientA.storage
-				.from("bulk-imports")
-				.remove(uploadedA.bulkImports)
-				.catch(() => {});
 		if (uploadedB.tenantDocuments.length)
 			await clientB.storage
 				.from("tenant-documents")
@@ -212,25 +206,6 @@ describe("Storage metering (METER-03) — usage SUM + attribution", () => {
 			expectedDelta,
 		);
 		expect(observed).toBe(expectedDelta);
-	});
-
-	it("excludes system/ephemeral buckets from usage (bulk-imports; blog-covers + lease-documents excluded by the same allowlist)", async () => {
-		const before = await readUsage(clientA);
-
-		// bulk-imports is a system bucket kept OUT of the usage allowlist. The
-		// write may or may not be permitted for this synthetic owner; either way
-		// the SUM must not move (the exclusion is enforced by the bucket IN(...)
-		// allowlist in get_owner_storage_usage, not by write-permission).
-		const csvPath = `${ownerAId}/${Date.now()}-usage.csv`;
-		const { error: csvErr } = await clientA.storage
-			.from("bulk-imports")
-			.upload(csvPath, new Blob(["a,b\n1,2\n"], { type: "text/csv" }), {
-				contentType: "text/csv",
-			});
-		if (!csvErr) uploadedA.bulkImports.push(csvPath);
-
-		const after = await readUsage(clientA);
-		expect(after.usedBytes - before.usedBytes).toBe(0);
 	});
 
 	it("isolates attribution across owners — owner B's upload never counts toward owner A", async () => {
@@ -377,7 +352,6 @@ describe.skipIf(m4SkipReason)(
 		const seededObjectNames: string[] = [];
 		// Real objects the allowed cases uploaded — tracked for teardown.
 		const uploadedAvatars: string[] = [];
-		const uploadedBulkImports: string[] = [];
 
 		// -- service-role helpers (bypass RLS; guard_user_self_update bypasses
 		//    service_role, and app_config is service_role-only) -------------------
@@ -477,12 +451,6 @@ describe.skipIf(m4SkipReason)(
 				await service.storage
 					.from("avatars")
 					.remove(uploadedAvatars.splice(0))
-					.catch(() => {});
-			}
-			if (uploadedBulkImports.length) {
-				await service.storage
-					.from("bulk-imports")
-					.remove(uploadedBulkImports.splice(0))
 					.catch(() => {});
 			}
 			// Remove the fabricated over-quota rows.
@@ -593,18 +561,23 @@ describe.skipIf(m4SkipReason)(
 			await seedOversize(OVER_STARTER_BYTES);
 			await setFlag("true");
 
-			// bulk-imports is NOT one of the five owner-attributable buckets → the
-			// guard short-circuits at step 3. The synthetic owner's write may or may
-			// not be permitted by bucket RLS; either way it must NOT be a quota block,
-			// so assert the trigger did not raise plan_limit_exceeded.
-			const path = `${ownerAId}/meter04-system-${Date.now()}.csv`;
+			// blog-covers is NOT one of the five owner-attributable buckets → the
+			// guard short-circuits at step 3. Its RLS admits no owner, so the
+			// refusal must be that one and never the quota's.
+			const path = `${ownerAId}/meter04-system-${Date.now()}.png`;
 			const { error } = await clientA.storage
-				.from("bulk-imports")
-				.upload(path, new Blob(["a,b\n1,2\n"], { type: "text/csv" }), {
-					contentType: "text/csv",
-				});
-			expect(error?.message ?? "").not.toMatch(/PLIM1|plan_limit_exceeded/);
-			if (!error) uploadedBulkImports.push(path);
+				.from("blog-covers")
+				.upload(path, pngBlob(), { contentType: "image/png" });
+			expect(error?.message).toMatch(/row-level security/);
+
+			const ownerOf = async (bucket: string) =>
+				(
+					await service
+						.rpc("storage_object_owner", { p_bucket: bucket, p_name: path })
+						.throwOnError()
+				).data;
+			expect(await ownerOf("blog-covers")).toBeNull();
+			expect(await ownerOf("avatars")).toBe(ownerAId);
 		});
 
 		// -- flag OFF (pre-flip no-op) ------------------------------------------
