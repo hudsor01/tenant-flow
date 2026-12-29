@@ -562,7 +562,7 @@ Plans:
 - [x] 66.8-05: ad spend import and cost per result (CAMP-03)
 - [x] 66.8-06: StartTrial and Subscribe to Meta (CAMP-04)
 - [x] 66.8-07: where visitors stop in the sign-up form (CAMP-05, added 2026-12-25)
-- [ ] 66.8-08: how a campaign visit left its landing page (CAMP-06, added 2026-12-29), before the ad that follows January 4
+- [x] 66.8-08: how a campaign visit left its landing page (CAMP-06, added 2026-12-29), before the ad that follows January 4
 **Decided**: built on the existing event tracker, no new vendor; "activated" means a property plus a lease, or rent tracking started; first and last touch both stored, first touch leads.
 **UI hint**: yes
 

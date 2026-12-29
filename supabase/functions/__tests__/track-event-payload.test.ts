@@ -16,7 +16,7 @@ const FUNNEL_MIGRATION = readFileSync(
 );
 /** The newest definition of analytics_events_name_check. */
 const NAMES_MIGRATION = readFileSync(
-	"supabase/migrations/20261229220000_landing_left_event.sql",
+	"supabase/migrations/20261229205237_landing_left_event.sql",
 	"utf8",
 );
 const CLIENT_TRACK = readFileSync("src/lib/analytics/track.ts", "utf8");
