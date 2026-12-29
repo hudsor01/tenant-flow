@@ -69,7 +69,10 @@ describe("dropping a card on the board", () => {
 	it("on In Progress writes the status at once", async () => {
 		drop("in_progress");
 		await waitFor(() =>
-			expect(chain.update).toHaveBeenCalledWith({ status: "in_progress" }),
+			expect(chain.update).toHaveBeenCalledWith({
+				status: "in_progress",
+				completed_at: null,
+			}),
 		);
 		expect(screen.queryByRole("dialog")).toBeNull();
 	});
