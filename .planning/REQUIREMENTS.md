@@ -30,7 +30,7 @@
 - [x] **HONEST-01**: SMS notification toggle removed from Settings (no SMS delivery infrastructure exists)
 - [x] **HONEST-02**: Browser-push notification toggle removed (Web Push cut — requires a service worker; in-app notification center + email cover the need)
 - [x] **HONEST-03**: Growth/Max support claims (phone support, dedicated account manager) confirmed by owner as operationally real, or pricing/marketing copy softened to match reality
-- [x] **HONEST-04**: Marketing/pricing surfaces updated to truthfully reflect v10.0 capabilities as they ship (renewal reminders now real, e-sign metering real, storage quotas real, notification center, rent ledger, applications)
+- [ ] **HONEST-04**: Marketing/pricing surfaces updated to truthfully reflect v10.0 capabilities as they ship (renewal reminders now real, e-sign metering real, storage quotas real, notification center, rent ledger, applications)
 - [x] **HONEST-05**: No customer quote, count or result appears on the site unless a real customer gave it in writing
 
 ### Track B — Ship the Orphaned Backend
@@ -143,12 +143,6 @@ Found by the 2026-10-25 measured audit of the Tailwind v4 + shadcn/ui implementa
 - [x] **COMMS-02**: Owner can send an email to a tenant from the app via the Resend rail, auto-logged to the communication history (suppression-honoring)
 - [x] **COMMS-03**: Tenant detail shows the full communication history chronologically
 
-#### Notice Library (NOTICE)
-
-- [ ] **NOTICE-01**: Owner can generate state-aware notices (pay-or-quit, cure-or-quit, notice-of-entry, non-renewal) for a curated launch set of states on the lease-template rails
-- [ ] **NOTICE-02**: Every generated notice carries counsel-reviewed "not legal advice — consult an attorney" disclaimer copy (ship-time legal review gate)
-- [ ] **NOTICE-03**: Generated notices save to the document vault against the lease/tenant with a recordable service/delivery date
-
 #### Compliance & Key Dates (COMPLY)
 
 - [x] **COMPLY-01**: Owner can track key dates per property (insurance expiry, license/registration renewal, property tax, inspection cadence)
@@ -242,8 +236,13 @@ Source: the pre-campaign fix list, the December checks and each phase's deferred
 - **AIDOC-01**: Vault uploads auto-categorized — conflicts with the documented PROJECT.md Out of Scope entry ("Auto-categorization of documents — v2.6 deferred indefinitely"); revisiting requires explicit owner decision
 - **AIDOC-02**: Key-term extraction from uploaded lease PDFs into lease records — same infrastructure family (local LLM/RAG exists for blog); defer until AIDOC-01 decision
 
-### Notice Library Expansion (NOTICE)
+### State notice library (NOTICE)
 
+Moved out of v10.0 with Phase 68 (owner, 2026-12-29): the wording needs a lawyer's review, which waits for paying customers.
+
+- **NOTICE-01**: Owner can generate state-aware notices (pay-or-quit, cure-or-quit, notice-of-entry, non-renewal) for a curated launch set of states on the lease-template rails
+- **NOTICE-02**: Every generated notice carries counsel-reviewed "not legal advice — consult an attorney" disclaimer copy (ship-time legal review gate)
+- **NOTICE-03**: Generated notices save to the document vault against the lease/tenant with a recordable service/delivery date
 - **NOTICE-04**: Full 50-state notice coverage — launch is a curated subset; expansion is content/legal sourcing, not engineering
 
 ## Out of Scope
@@ -321,9 +320,9 @@ Populated by roadmap creation (2026-07-19). Every v10 requirement maps to exactl
 | COMMS-01 | Phase 67 | Complete |
 | COMMS-02 | Phase 67 | Complete |
 | COMMS-03 | Phase 67 | Complete |
-| NOTICE-01 | Phase 68 | Pending |
-| NOTICE-02 | Phase 68 | Pending |
-| NOTICE-03 | Phase 68 | Pending |
+| NOTICE-01 | Phase 68 | Deferred to v2 |
+| NOTICE-02 | Phase 68 | Deferred to v2 |
+| NOTICE-03 | Phase 68 | Deferred to v2 |
 | COMPLY-01 | Phase 69 | Complete |
 | COMPLY-02 | Phase 69 | Complete |
 | TAX-01 | Phase 70 | Complete |
@@ -336,12 +335,10 @@ Populated by roadmap creation (2026-07-19). Every v10 requirement maps to exactl
 | TURN-02 | Phase 72 | Complete |
 | TURN-03 | Phase 72 | Complete |
 | HONEST-03 | Phase 73 | Complete |
-| HONEST-04 | Phase 73 | Complete |
+| HONEST-04 | Phase 73 | Partial |
 | HONEST-05 | Phase 73 | Complete |
 
-**Status audit (2026-12-28):** all 120 requirements were checked against the live database, scheduled jobs, deployed functions, public pages and the code on `main`. 116 are complete. Four are open:
-- NOTICE-01 to NOTICE-03 wait on a lawyer's review
-- METER-04 waits on the owner's decision to turn storage limits on
+**Status audit (2026-12-28, updated 2026-12-29):** every requirement was checked against the live database, scheduled jobs, deployed functions, public pages and the code on `main`. v10.0 has 118 requirements: 116 complete and two open. METER-04 waits on the owner's decision to turn storage limits on. HONEST-04 was reopened by the milestone audit: inspections are advertised, but nothing in the app links to them. NOTICE-01 to NOTICE-03 left the milestone on 2026-12-29 with Phase 68 and are listed under v2. CAMP-06 was added and completed on 2026-12-29.
 
 What each check cannot show: no signed-in walk of every screen was made, and some paths have no real use yet (no renewal reminder has been emailed to a real owner, no saved sign-up acceptance, no key date or turnover on a live account). The counts below are the original July scope.
 
