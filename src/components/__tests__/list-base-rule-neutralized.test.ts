@@ -26,33 +26,14 @@
  * over-count a conditional class. A list the parent spaces on purpose is in
  * INTENDED with its reason.
  *
- * RATCHET. The other hits sit in files this PR does not change and are
- * deferred (66.2 deferred-items); they are listed by file and count, so a new
- * hit fails and so does a fixed one until its entry goes. Each entry also holds
- * the file's git blob id at the PR's base, d9c7329f0 (`#test/utils/git-blob`):
- * a deferred file that changes fails the ratchet, so its hits are fixed in the
- * change that touches it rather than kept behind their entry (66.2-39 fix
- * round 4, Part 8b).
+ * No list is deferred any more: a new hit fails.
  */
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
 import { computeListCascade } from "#test/utils/base-rule-cascade";
-import { gitBlobId } from "#test/utils/git-blob";
 
 const ROOT = process.cwd();
-
-/** Hits in files this PR does not change: deferred, not fixed here, each with its blob at d9c7329f0. */
-const DEFERRED: Record<string, readonly [hits: number, blob: string]> = {
-	"src/components/notifications/notification-popover-list.tsx": [
-		1,
-		"a93cbe45ea6dd284897823e6c7bfcf7632d002a1",
-	],
-	"src/components/notifications/notifications-inbox.client.tsx": [
-		1,
-		"9887cf96726efb1069afafe83a815b765115dbf2",
-	],
-};
 
 /**
  * Lists whose open values are the design, by file and count. The recent
@@ -194,21 +175,11 @@ describe("every list cancels the base ul, ol and li rules", () => {
 		});
 	});
 
-	it("leaves no open list outside the deferred and intended files", () => {
+	it("leaves no open list outside the intended files", () => {
 		const counts = Object.fromEntries(
 			Object.entries(offenders()).map(([file, hits]) => [file, hits.length]),
 		);
-		const deferred = Object.fromEntries(
-			Object.entries(DEFERRED).map(([file, [hits]]) => [file, hits]),
-		);
-		expect(counts).toEqual({ ...deferred, ...INTENDED });
-	});
-
-	it("defers only files left as they were at the PR's base", () => {
-		const changed = Object.entries(DEFERRED)
-			.filter(([file, [, blob]]) => gitBlobId(join(ROOT, file)) !== blob)
-			.map(([file]) => `${file} changed since d9c7329f0: fix its lists`);
-		expect(changed).toEqual([]);
+		expect(counts).toEqual(INTENDED);
 	});
 
 	it("reads both className forms and flags each open value", () => {

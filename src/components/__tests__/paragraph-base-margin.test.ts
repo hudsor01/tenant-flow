@@ -76,14 +76,6 @@ const DEFERRED: Record<string, readonly [hits: number, blob: string]> = {
 		1,
 		"12c1bd46cf7c736c9a3043fc5437e5c265a054dd",
 	],
-	"src/components/notifications/notification-popover-list.tsx": [
-		1,
-		"a93cbe45ea6dd284897823e6c7bfcf7632d002a1",
-	],
-	"src/components/notifications/notifications-inbox.client.tsx": [
-		3,
-		"9887cf96726efb1069afafe83a815b765115dbf2",
-	],
 };
 
 function collect(dir: string): string[] {

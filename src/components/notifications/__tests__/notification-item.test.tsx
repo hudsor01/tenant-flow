@@ -11,6 +11,7 @@ import { NotificationItem } from "../notification-item";
 // inside the hoisted vi.mock factory (CLAUDE.md testing rule).
 const h = vi.hoisted(() => ({
 	markRead: vi.fn(),
+	markUnread: vi.fn(),
 	count: { current: 0 as number | undefined },
 	listData: {
 		current: {
@@ -25,6 +26,7 @@ const h = vi.hoisted(() => ({
 // by the NotificationBell popover open/close case (D-10).
 vi.mock("#hooks/api/use-notifications", () => ({
 	useMarkNotificationRead: () => ({ mutate: h.markRead }),
+	useMarkNotificationUnread: () => ({ mutate: h.markUnread }),
 	useUnreadCount: () => ({ data: h.count.current }),
 	useNotificationList: () => ({
 		data: h.listData.current,
@@ -105,6 +107,35 @@ describe("NotificationItem click-through (D-03/D-10)", () => {
 		expect(h.markRead).not.toHaveBeenCalled();
 		expect(onNavigate).toHaveBeenCalledTimes(1);
 		expect(navigations).toEqual(["/leases/l1"]);
+	});
+});
+
+describe("NotificationItem read and unread button (NOTIF-03)", () => {
+	beforeEach(() => {
+		h.markRead.mockClear();
+		h.markUnread.mockClear();
+	});
+
+	it.each([
+		["read", "Mark as unread: Lease signed", h.markUnread, h.markRead],
+		["unread", "Mark as read: Lease signed", h.markRead, h.markUnread],
+	])("changes a %s row in place", async (state, name, called, other) => {
+		const user = userEvent.setup();
+		const onNavigate = vi.fn();
+		render(
+			<ul>
+				<NotificationItem
+					notification={makeRow({ is_read: state === "read" })}
+					onNavigate={onNavigate}
+				/>
+			</ul>,
+		);
+		await user.click(screen.getByRole("button", { name }));
+
+		expect(called).toHaveBeenCalledExactlyOnceWith("n1");
+		expect(other).not.toHaveBeenCalled();
+		// It follows no link (the suite fails on one) and leaves the bell open.
+		expect(onNavigate).not.toHaveBeenCalled();
 	});
 });
 

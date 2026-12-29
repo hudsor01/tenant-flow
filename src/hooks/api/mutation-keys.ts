@@ -134,6 +134,7 @@ export const mutationKeys = {
 	// Notifications
 	notifications: {
 		markRead: ["mutations", "notifications", "markRead"] as const,
+		markUnread: ["mutations", "notifications", "markUnread"] as const,
 		markAllRead: ["mutations", "notifications", "markAllRead"] as const,
 	},
 

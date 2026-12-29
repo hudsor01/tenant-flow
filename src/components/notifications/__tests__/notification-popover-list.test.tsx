@@ -26,6 +26,7 @@ vi.mock("#hooks/api/use-notifications", () => ({
 	useUnreadCount: () => ({ data: h.unreadCount.current }),
 	useMarkAllNotificationsRead: () => ({ mutate: h.markAll, isPending: false }),
 	useMarkNotificationRead: () => ({ mutate: vi.fn() }),
+	useMarkNotificationUnread: () => ({ mutate: vi.fn() }),
 }));
 
 // A fully-populated read row (is_read: true) so a rendered NotificationItem

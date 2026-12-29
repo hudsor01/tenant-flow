@@ -6,16 +6,22 @@ import {
 	Bell,
 	CalendarClock,
 	CalendarX,
-	ChevronRight,
 	FileCheck,
 	FileSignature,
+	FileText,
 	Inbox,
 	type LucideIcon,
+	Mail,
+	MailOpen,
 	Wrench,
 } from "lucide-react";
 import Link from "next/link";
+import { Button } from "#components/ui/button";
 import type { NotificationRow } from "#hooks/api/query-keys/notification-keys";
-import { useMarkNotificationRead } from "#hooks/api/use-notifications";
+import {
+	useMarkNotificationRead,
+	useMarkNotificationUnread,
+} from "#hooks/api/use-notifications";
 import { cn } from "#lib/utils";
 
 interface TypeVisual {
@@ -43,6 +49,7 @@ const TYPE_VISUALS: Record<string, TypeVisual> = {
 	// type missing from that CHECK makes create_notification raise 23514 and
 	// abort the write that fired it).
 	key_date_due: { Icon: CalendarClock, chip: "icon-bg-primary" },
+	monthly_summary: { Icon: FileText, chip: "icon-bg-primary" },
 	application_received: { Icon: Inbox, chip: "icon-bg-primary" },
 	// Phase 66.5 (UI-23). Late rent is a tenant state, so CalendarX on the
 	// destructive chip (the ledger's late badge colours), not AlertTriangle,
@@ -107,6 +114,7 @@ export function NotificationItem({
 	onNavigate,
 }: NotificationItemProps) {
 	const markRead = useMarkNotificationRead();
+	const markUnread = useMarkNotificationUnread();
 
 	// Read only when is_read is explicitly true; false or null both mean unread.
 	const unread = !notification.is_read;
@@ -126,7 +134,7 @@ export function NotificationItem({
 		: relativeTime;
 
 	return (
-		<li className={cn(unread && "bg-primary/5")}>
+		<li className={cn("flex items-center", unread && "bg-primary/5")}>
 			<Link
 				href={href}
 				onClick={() => {
@@ -137,7 +145,7 @@ export function NotificationItem({
 					// full-page inbox where onNavigate is undefined.
 					onNavigate?.();
 				}}
-				className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-muted"
+				className="flex min-w-0 flex-1 items-center gap-3 py-3 pr-2 pl-4 transition-colors hover:bg-muted"
 			>
 				{unread && (
 					<span
@@ -168,11 +176,22 @@ export function NotificationItem({
 						</p>
 					)}
 				</div>
-				<ChevronRight
-					className="size-4 shrink-0 text-muted-foreground"
-					aria-hidden="true"
-				/>
 			</Link>
+			{/* Beside the link, not in it: this changes the mark and goes nowhere. */}
+			<Button
+				type="button"
+				variant="ghost"
+				size="icon"
+				className="mx-2 shrink-0 text-muted-foreground"
+				aria-label={`Mark as ${unread ? "read" : "unread"}: ${notification.title}`}
+				onClick={() => (unread ? markRead : markUnread).mutate(notification.id)}
+			>
+				{unread ? (
+					<MailOpen className="size-4" aria-hidden="true" />
+				) : (
+					<Mail className="size-4" aria-hidden="true" />
+				)}
+			</Button>
 		</li>
 	);
 }

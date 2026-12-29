@@ -33,6 +33,7 @@ vi.mock("#hooks/api/use-notifications", () => ({
 	}),
 	useMarkAllNotificationsRead: () => ({ mutate: vi.fn(), isPending: false }),
 	useMarkNotificationRead: () => ({ mutate: vi.fn() }),
+	useMarkNotificationUnread: () => ({ mutate: vi.fn() }),
 }));
 
 const sampleRow = {
