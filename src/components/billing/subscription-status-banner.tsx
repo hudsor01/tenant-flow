@@ -64,7 +64,7 @@ export function SubscriptionStatusBanner() {
 	// the query SUCCEEDED with no subscription on file (genuine new-user
 	// state), not when the lookup couldn't resolve a status. Settings is open
 	// to it, and every other owner page needs a plan (the proxy); the plans
-	// differ (Starter has no e-signature), so the copy promises the rest of the
+	// differ (Starter has no email reminders), so the copy promises the rest of the
 	// app, not every feature (main session, 66.2-39 fix round 4, Part 8o).
 	if (!subscription || subscription.subscriptionStatus === null) {
 		return (

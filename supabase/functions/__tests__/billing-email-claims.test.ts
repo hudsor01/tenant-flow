@@ -80,7 +80,7 @@ describe("the failed-payment email", () => {
 			"Your TenantFlow subscription payment failed. Update your payment method to keep access.",
 		);
 		expect(html).toContain(
-			"We'll retry the payment. Until it goes through, Growth and Max plans can't send new e-signature requests, export the Year-End, Tax Documents or Financial Analytics reports, send renewal reminder or late rent alert emails, or email late rent notices to tenants.",
+			"We'll retry the payment. Until it goes through, you can't send new e-signature requests, and Growth and Max plans can't export the Year-End, Tax Documents or Financial Analytics reports, send renewal reminder or late rent alert emails, or email late rent notices to tenants.",
 		);
 		expect(html).toContain(
 			"If every retry fails, your subscription is canceled, and every page except Settings closes until you choose a plan again.",
@@ -294,7 +294,7 @@ describe("the terms' Failed Payments passage", () => {
 
 	it("says what the email says: retried, the paid features paused at once, canceled if every attempt fails", () => {
 		expect(terms).toContain(
-			"<strong>Failed Payments:</strong> If a payment fails, we will attempt to collect payment again. Until it is collected, the Growth and Max plans' e-signature requests, Year-End, Tax Documents and Financial Analytics report exports, lease renewal reminder and late rent alert emails, and emailing late rent notices to tenants are paused. If every attempt fails, your subscription is canceled, and the Service, other than your account settings, is unavailable until you subscribe again",
+			"<strong>Failed Payments:</strong> If a payment fails, we will attempt to collect payment again. Until it is collected, sending leases for e-signature and the Growth and Max plans' Year-End, Tax Documents and Financial Analytics report exports, lease renewal reminder and late rent alert emails, and emailing late rent notices to tenants are paused. If every attempt fails, your subscription is canceled, and the Service, other than your account settings, is unavailable until you subscribe again",
 		);
 		expect(terms).not.toMatch(/continued payment failure/i);
 	});

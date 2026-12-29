@@ -45,8 +45,12 @@ import { sendEmail } from "../_shared/resend.ts";
 import { createAdminClient } from "../_shared/supabase-client.ts";
 import {
 	checkTierEntitlement,
-	GROWTH_AND_MAX_PLANS,
+	ESIGN_PLANS,
 } from "../_shared/tier-gate.ts";
+import {
+	ESIGN_PLAN_REQUIRED_MESSAGE,
+	esignCapMessage,
+} from "../_shared/tier-gate-decision.ts";
 
 const TOKEN_TTL_MS = 14 * 24 * 60 * 60 * 1000;
 
@@ -161,7 +165,8 @@ export async function handleRequest(
 				{
 					feature: "esign",
 					upgrade_source: "esign_gate",
-					entitled_plans: GROWTH_AND_MAX_PLANS,
+					entitled_plans: ESIGN_PLANS,
+					plan_required_message: ESIGN_PLAN_REQUIRED_MESSAGE,
 				},
 			);
 			if (entitlementBlock) return entitlementBlock;
@@ -255,7 +260,8 @@ export async function handleRequest(
 			// `resend` never meters (D-02). user.id is the confirmed owner
 			// (loadOwnedLease validated owner_user_id === user.id). Placed up-front,
 			// immediately BEFORE the draft -> pending_signature state change, so the
-			// 26th Growth send this calendar month is refused before any lease work.
+			// 6th Starter or 26th Growth send this calendar month is refused before any
+			// lease work.
 			// Max owners return unlimited=true and pass straight through. A rare later
 			// email failure reverts the lease to draft (below) but leaves the reserved
 			// event counted — an accepted conservative over-count, never a data trap.
@@ -276,13 +282,17 @@ export async function handleRequest(
 					  }>
 					| null
 			)?.[0];
-			if (!meter?.allowed) {
+			if (!meter) {
+				return errorResponse(req, 500, new Error("meter_esign_send returned no row"), {
+					action: "meter_esign",
+				});
+			}
+			if (!meter.allowed) {
 				// Over-cap block: a 402 carrying upgrade_url so the client wrapper can
 				// surface an actionable Upgrade CTA (not a bare error toast).
 				return new Response(
 					JSON.stringify({
-						error:
-							"You've used all 25 lease e-signs included in your plan this month. Upgrade to Max for unlimited e-signs.",
+						error: esignCapMessage(meter.cap),
 						upgrade_required: true,
 						upgrade_url: "/billing/plans?source=esign_quota",
 					}),

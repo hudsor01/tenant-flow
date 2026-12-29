@@ -65,7 +65,7 @@ export function PlanCard({
 			// y whatever its description's lines (66.2-39 fix round 4, Part 8c:
 			// a description one line longer put its card's price 20px lower).
 			className={cn(
-				"relative row-span-3 grid grid-rows-subgrid",
+				"relative overflow-visible row-span-3 grid grid-rows-subgrid",
 				isCurrentPlan && "border-primary/50 bg-primary/5",
 			)}
 		>
@@ -140,7 +140,7 @@ export function PlanCard({
 				</ul>
 			</CardContent>
 
-			<CardFooter className="pt-4">
+			<CardFooter className="pt-4 pb-6">
 				<Button
 					variant={
 						isCurrentPlan ? "outline" : isMostPopular ? "default" : "outline"

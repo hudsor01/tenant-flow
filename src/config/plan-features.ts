@@ -7,7 +7,7 @@
  * fails when a page in the app's menu has no row here.
  *
  * Only what the app does today: a plan value is what the server enforces
- * (`GROWTH_AND_MAX_PLANS`, the owner email gate, the plan caps), and every
+ * (`GROWTH_AND_MAX_PLANS`, `ESIGN_PLANS`, the owner email gate, the plan caps), and every
  * other row checks no plan.
  */
 
@@ -42,7 +42,7 @@ export const PLAN_FEATURES: PlanFeatureCategory[] = [
 			{
 				name: "Properties",
 				detail: "Addresses, photos, purchase details and documents for each.",
-				starter: "5",
+				starter: "10",
 				growth: "20",
 				max: "Unlimited",
 			},
@@ -211,7 +211,7 @@ export const PLAN_FEATURES: PlanFeatureCategory[] = [
 				name: "E-sign leases",
 				detail:
 					"Your tenant signs from an emailed link with no account. The signed PDF is filed on the lease.",
-				starter: false,
+				starter: "5 / mo",
 				growth: "25 / mo",
 				max: "Unlimited",
 			},
@@ -476,8 +476,8 @@ export const PLAN_FEATURES: PlanFeatureCategory[] = [
 
 /**
  * Which plans have a feature, in words, or null when every plan has it alike:
- * "Growth and Max", "Growth 25 / mo, Max Unlimited" or
- * "Starter 5, Growth 20, Max Unlimited".
+ * "Growth and Max" or
+ * "Starter 10, Growth 20, Max Unlimited".
  */
 export function planNote(feature: PlanFeatureRow): string | null {
 	const { starter, growth, max } = feature;

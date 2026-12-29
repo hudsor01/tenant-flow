@@ -86,9 +86,9 @@ function includedFeatures(plan: Plan, plans: readonly Plan[]): IncludedLine[] {
 /**
  * True when the other plan's set has a higher tier's line on one of this
  * line's dimensions: that line, not this one, is the change. From Starter to
- * Growth, "20 properties and 100 units" is gained and "Up to 5 properties" is
+ * Growth, "20 properties and 100 units" is gained and "Up to 10 properties" is
  * not lost; from Growth back to Starter, "20 properties and 100 units" is
- * lost and "Up to 5 properties" is not gained.
+ * lost and "Up to 10 properties" is not gained.
  */
 function outranked(
 	line: IncludedLine,

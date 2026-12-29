@@ -87,7 +87,7 @@ describe("pricing/page.tsx PRICE-06 reversal (Phase 5)", () => {
 		expect(desc).toContain("Max $149/mo (unlimited)");
 		expect(desc).not.toContain("Custom pricing, contact sales");
 		// Sanity: Starter + Growth also reflect new Option A prices
-		expect(desc).toContain("Starter $19/mo (5 properties)");
+		expect(desc).toContain("Starter $15/mo (10 properties)");
 		expect(desc).toContain("Growth $49/mo (20 properties)");
 		// COPY-02: it names who TenantFlow is for (persona-consistency.spec.ts).
 		expect(desc).toMatch(/landlords/i);
@@ -125,9 +125,7 @@ describe("pricing/page.tsx PRICE-06 reversal (Phase 5)", () => {
 		// the home page, 2026-11-26) made it 7.
 		expect(entries).toHaveLength(7);
 		expect(entries[0]?.question).toBe("What's included in the free trial?");
-		expect(entries[0]?.answer).toContain(
-			"including lease e-sign on Growth and Max",
-		);
+		expect(entries[0]?.answer).toContain("including lease e-sign");
 		// The trial-overlap entry was dropped in Plan 04-02 Task 3.
 		expect(
 			entries.find((e) =>

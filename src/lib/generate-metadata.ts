@@ -56,7 +56,7 @@ function createDefaultMetadata(): Metadata {
 			title:
 				"TenantFlow | Property Management Software for Independent Landlords",
 			description:
-				"Landlord-only property management software. Track leases, maintenance, and tenants. Plans from $19/mo.",
+				"Landlord-only property management software. Track leases, maintenance, and tenants. Plans from $15/mo.",
 			url: SITE_URL,
 			siteName: "TenantFlow",
 			type: "website",
@@ -83,7 +83,7 @@ function createDefaultMetadata(): Metadata {
 			title:
 				"TenantFlow | Property Management Software for Independent Landlords",
 			description:
-				"Landlord-only property management software. Track leases, maintenance, and tenants. Plans from $19/mo.",
+				"Landlord-only property management software. Track leases, maintenance, and tenants. Plans from $15/mo.",
 			images: [
 				{
 					url: `${SITE_URL}${ogCardPath("site")}`,

@@ -31,7 +31,7 @@ export function paymentFailedCopy(): BillingEmailCopy {
 		heading: "Your payment failed",
 		paragraphs: [
 			"Your TenantFlow subscription payment failed. Update your payment method to keep access.",
-			"We'll retry the payment. Until it goes through, Growth and Max plans can't send new e-signature requests, export the Year-End, Tax Documents or Financial Analytics reports, send renewal reminder or late rent alert emails, or email late rent notices to tenants.",
+			"We'll retry the payment. Until it goes through, you can't send new e-signature requests, and Growth and Max plans can't export the Year-End, Tax Documents or Financial Analytics reports, send renewal reminder or late rent alert emails, or email late rent notices to tenants.",
 			"If every retry fails, your subscription is canceled, and every page except Settings closes until you choose a plan again.",
 		],
 		ctaLabel: "Update Payment Method",

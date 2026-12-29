@@ -51,7 +51,7 @@ export const TENANTFLOW_SUMMARY: CompareSummary = {
 	minimum: "None",
 	tenantAccess: "None: tenants are records, not users",
 	rentPayments: "Not processed: log payments in the rent ledger",
-	leaseESign: "Included: 25 a month on Growth, unlimited on Max",
+	leaseESign: "Included: 5 a month on Starter, 25 on Growth, unlimited on Max",
 	documents: "Per-entity vault with search, every plan",
 };
 
@@ -117,7 +117,7 @@ export const COMPETITORS: Record<string, CompetitorData> = {
 			{
 				name: "Lease Management",
 				tenantflow: "yes",
-				tenantflowNote: "Lease e-sign (Growth+)",
+				tenantflowNote: "Lease e-sign, every plan",
 				competitor: "yes",
 			},
 			{
@@ -125,7 +125,8 @@ export const COMPETITORS: Record<string, CompetitorData> = {
 				// buildium.com/pricing with the plan prices.
 				name: "Lease E-Signature",
 				tenantflow: "yes",
-				tenantflowNote: "Included: 25 a month on Growth, unlimited on Max",
+				tenantflowNote:
+					"Included: 5 a month on Starter, 25 on Growth, unlimited on Max",
 				competitor: "addon",
 				competitorNote:
 					"$5 per document on Essential, $1 on Growth, included on Premium",
@@ -241,7 +242,7 @@ export const COMPETITORS: Record<string, CompetitorData> = {
 			{
 				name: "Lease Management",
 				tenantflow: "yes",
-				tenantflowNote: "Lease e-sign (Growth+)",
+				tenantflowNote: "Lease e-sign, every plan",
 				competitor: "yes",
 				competitorNote: "AI leasing assistant",
 			},
@@ -312,7 +313,7 @@ export const COMPETITORS: Record<string, CompetitorData> = {
 			`AppFolio isn't available below 50 units. TenantFlow Growth covers up to ${formatCount(GROWTH.limits.properties, "property", "properties")} and ${formatCount(GROWTH.limits.units, "unit")} for ${formatPrice(GROWTH.price.monthly)}/month`,
 			"Published flat prices: no quote or sales call needed",
 			"14-day free trial, no credit card required, to try TenantFlow before committing",
-			"Per-entity document vault and lease e-sign (Growth+) without paying for commercial/HOA tools",
+			"Per-entity document vault and lease e-sign without paying for commercial/HOA tools",
 		],
 		competitorStrengths: [
 			"AI-powered maintenance routing and leasing assistant",
@@ -367,7 +368,7 @@ export const COMPETITORS: Record<string, CompetitorData> = {
 			{
 				name: "Lease Management",
 				tenantflow: "yes",
-				tenantflowNote: "Lease e-sign (Growth+)",
+				tenantflowNote: "Lease e-sign, every plan",
 				competitor: "yes",
 				competitorNote: "Unlimited e-signatures, all plans",
 			},

@@ -2332,8 +2332,8 @@ const EXPECTED_WRITE_GUARD_VALUES: Readonly<
 	// Correcting and removing existing records stays open.
 	"b-update-property": { state: "00000", rows: 1 },
 	"b-delete-vendor": { state: "00000", rows: 1 },
-	// get_esign_usage_current_month (20261129032710): 25 for Growth and Max
-	// while active or trialing (Max also unlimited), 0 for everything else.
+	// get_esign_usage_current_month (20261229040000): 5 for Starter and 25 for
+	// Growth and Max while active or trialing (Max also unlimited), else 0.
 	"b-esign-usage": { used: 0, cap: 0, unlimited: false },
 	"b-past-due-esign-usage": { used: 0, cap: 0, unlimited: false },
 	"esign-active-max": { used: 0, cap: 25, unlimited: true },
@@ -2342,7 +2342,7 @@ const EXPECTED_WRITE_GUARD_VALUES: Readonly<
 	"esign-active-growth": { used: 0, cap: 25, unlimited: false },
 	"esign-trialing-growth-price": { used: 0, cap: 25, unlimited: false },
 	"esign-canceled-growth": { used: 0, cap: 0, unlimited: false },
-	"esign-active-starter": { used: 0, cap: 0, unlimited: false },
+	"esign-active-starter": { used: 0, cap: 5, unlimited: false },
 	"esign-expired-no-plan": { used: 0, cap: 0, unlimited: false },
 	"esign-trialing-no-plan": { used: 0, cap: 0, unlimited: false },
 	"esign-no-status-growth": { used: 0, cap: 0, unlimited: false },
@@ -2392,7 +2392,7 @@ const EXPECTED_WRITE_GUARD_VALUES: Readonly<
 		storage_gb: 1,
 	},
 	"limits-active-starter": {
-		properties: 5,
+		properties: 10,
 		units: 25,
 		is_admin: false,
 		storage_gb: 10,
@@ -2405,7 +2405,7 @@ const EXPECTED_WRITE_GUARD_VALUES: Readonly<
 	},
 	// The free trial: Starter's properties and units, its own 1GB of storage.
 	"limits-trialing-no-plan": {
-		properties: 5,
+		properties: 10,
 		units: 25,
 		is_admin: false,
 		storage_gb: 1,

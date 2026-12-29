@@ -125,7 +125,7 @@ describe("server HTML keeps sample data out of the page text (2b)", () => {
 		])
 			expect(html).toContain(`/features/${name}-desktop.jpg`);
 		expect(textOf(html)).toContain("moves from Open to In Progress");
-		expect(textOf(html)).toContain("up to 5 properties and 25 units");
+		expect(textOf(html)).toContain("up to 10 properties and 25 units");
 	});
 
 	it("names every vendor in the logo strip's text (H4)", () => {

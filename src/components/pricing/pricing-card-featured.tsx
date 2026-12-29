@@ -211,10 +211,16 @@ export function PricingCardFeatured({
 						{billingCycle === "yearly" && plan.price.monthly > 0 && (
 							<p className="text-sm font-semibold text-success-text mt-1">
 								Save{" "}
-								{formatCurrency(calculateAnnualSavings(plan.price.monthly), {
-									maximumFractionDigits: 0,
-									minimumFractionDigits: 0,
-								})}
+								{formatCurrency(
+									calculateAnnualSavings({
+										monthly: plan.price.monthly,
+										annual: plan.annualTotal,
+									}),
+									{
+										maximumFractionDigits: 0,
+										minimumFractionDigits: 0,
+									},
+								)}
 								/year
 							</p>
 						)}

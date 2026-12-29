@@ -27,14 +27,14 @@ const STATIC_HEAD = `# TenantFlow
 
 > Property management software for independent landlords. Track leases, maintenance requests, tenant records, and financial reporting in one place. Landlord-only — tenants don't log in, the product does not facilitate rent payments. 14-day free trial.
 
-TenantFlow is a SaaS for independent landlords who want a single source of truth for their rental properties. The product centralizes lease documents (with built-in e-signing on Growth and Max tiers), maintenance request tracking, tenant records, and financial reporting with year-end summaries. Pricing tiers are Starter ($19/mo), Growth ($49/mo), and Max ($149/mo).
+TenantFlow is a SaaS for independent landlords who want a single source of truth for their rental properties. The product centralizes lease documents (with built-in e-signing on every plan), maintenance request tracking, tenant records, and financial reporting with year-end summaries. Pricing tiers are Starter ($15/mo), Growth ($49/mo), and Max ($149/mo).
 
 The site is operated by [Hudson Digital Solutions](https://hudsondigitalsolutions.com). The blog publishes guides to running rentals with TenantFlow: leases, maintenance and inspections, the rent ledger and tax season.
 
 ## Product
 
 - [Features overview](${SITE}/features): rentals, leases, the rent ledger, bank import, security deposits, maintenance, turnovers, documents, and reports, with the plan each one is on.
-- [Pricing](${SITE}/pricing): plan caps, feature comparison, and a 14-day free trial (up to 5 properties and 25 units; Growth and Max features, lease e-sign included, start when that plan is chosen at checkout).
+- [Pricing](${SITE}/pricing): plan caps, feature comparison, and a 14-day free trial (up to 10 properties and 25 units; lease e-sign and the Growth and Max features start when a plan is chosen at checkout).
 - [About](${SITE}/about): product mission and positioning.
 
 ## Comparisons

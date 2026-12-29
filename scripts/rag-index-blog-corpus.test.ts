@@ -60,7 +60,7 @@ describe("buildCorpusChunks (the blog factory's grounding facts)", () => {
 
 	it("states the facts the factory's posts got wrong", () => {
 		expect(corpus).toContain("tenants cannot submit requests");
-		expect(corpus).toContain("Lease e-signing (Growth and Max)");
+		expect(corpus).toContain("Starter includes 5 signature requests a month");
 		expect(corpus).toContain("It does not include the payment day");
 		expect(corpus).toContain("there is no inbox or chat");
 		expect(corpus).not.toContain("no communication log");

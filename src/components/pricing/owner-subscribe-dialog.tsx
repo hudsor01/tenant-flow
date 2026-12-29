@@ -183,8 +183,8 @@ export function OwnerSubscribeDialog({
 						Join TenantFlow {planName ? `· ${planName}` : ""}
 					</DialogTitle>
 					<DialogDescription className="mb-0">
-						Free for 14 days, no credit card. Includes up to 5 properties and 25
-						units. Pick a plan only if you stay.
+						Free for 14 days, no credit card. Includes up to 10 properties and
+						25 units. Pick a plan only if you stay.
 						{/* The trial has no e-sign or email reminders (config/pricing.ts),
 						    so a visitor who picked a bigger plan is told. */}
 						{planName && planName !== "Starter"

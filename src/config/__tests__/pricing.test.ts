@@ -34,14 +34,25 @@ function lineNames(key: string): string[] {
 }
 
 describe("calculateAnnualSavings (Phase 7 CONS-10 math)", () => {
-	it("Starter $19/mo -> $38/year", () => {
-		expect(calculateAnnualSavings(19)).toBe(38);
+	const price = (key: string) => {
+		const plan = PRICING_PLANS[key];
+		if (!plan) throw new Error(`no ${key} plan`);
+		return plan.price;
+	};
+	it("saves at least the two months the yearly toggle promises", () => {
+		for (const key of ["STARTER", "GROWTH", "TENANTFLOW_MAX"])
+			expect(calculateAnnualSavings(price(key))).toBeGreaterThanOrEqual(
+				price(key).monthly * 2,
+			);
+	});
+	it("Starter $15/mo or $144/year -> $36/year", () => {
+		expect(calculateAnnualSavings(price("STARTER"))).toBe(36);
 	});
 	it("Growth $49/mo -> $98/year", () => {
-		expect(calculateAnnualSavings(49)).toBe(98);
+		expect(calculateAnnualSavings(price("GROWTH"))).toBe(98);
 	});
 	it("Max $149/mo -> $298/year", () => {
-		expect(calculateAnnualSavings(149)).toBe(298);
+		expect(calculateAnnualSavings(price("TENANTFLOW_MAX"))).toBe(298);
 	});
 });
 

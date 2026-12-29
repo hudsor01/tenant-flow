@@ -24,13 +24,13 @@ export const LLMS_FULL_HEAD = `## What is TenantFlow
 
 TenantFlow is property management software for independent landlords. It is intentionally landlord-only — tenants don't log in, there is no tenant authentication, and the product does not facilitate rent payments. Tenants exist as records owned by the landlord, not as users.
 
-The product is operated by Hudson Digital Solutions. It runs on Next.js 16 + Supabase. Lease e-signing is built in on the Growth and Max tiers.
+The product is operated by Hudson Digital Solutions. It runs on Next.js 16 + Supabase. Lease e-signing is built in on every plan.
 
 ## Core capabilities
 
 - **Property and unit management.** Track buildings, individual units, occupancy, and rent amounts.
 - **Leases.** Create a lease in a guided form (property, unit, tenant, rent, deposit, dates, and payment terms), then renew, end, or terminate it. A separate lease template builder assembles built-in clauses into a downloadable PDF; that PDF cannot be sent for e-signature.
-- **Lease e-signing (Growth and Max).** The landlord sends a lease for signature; the tenant signs from an emailed link, with no account, and the landlord signs in the app. Both sign a TenantFlow-generated lease agreement listing the property and unit, the start and end dates, the monthly rent, the security deposit, the governing state, the landlord's notice address and immediate family members (when entered), and the two parties. It does not include the payment day, late-fee, grace-period, pet, utility, or property-rule terms, the template builder's clauses, or an uploaded file. When both have signed, the executed PDF, with a signature audit certificate, is filed automatically on the lease, listed in the document vault, and emailed to the tenant. Growth includes 25 signature requests a month; Max is unlimited.
+- **Lease e-signing.** The landlord sends a lease for signature; the tenant signs from an emailed link, with no account, and the landlord signs in the app. Both sign a TenantFlow-generated lease agreement listing the property and unit, the start and end dates, the monthly rent, the security deposit, the governing state, the landlord's notice address and immediate family members (when entered), and the two parties. It does not include the payment day, late-fee, grace-period, pet, utility, or property-rule terms, the template builder's clauses, or an uploaded file. When both have signed, the executed PDF, with a signature audit certificate, is filed automatically on the lease, listed in the document vault, and emailed to the tenant. Starter includes 5 signature requests a month and Growth 25; Max is unlimited. A free trial can send once a plan is chosen.
 - **Tenant records.** Contact details, an emergency contact, the leases linked to the tenant, a move-out date and reason, and uploaded documents. Tenants are records, not users. Each tenant has a communication history: calls, texts, visits, letters and notes the landlord logs with a date and time, on every plan, plus emails sent to the tenant from TenantFlow (Growth and Max). Only the landlord sees it. Payment history is on the lease's rent ledger, not the tenant record.
 - **Rental applications.** A shareable application link for each unit; applicants apply without an account. The landlord sets each application's status, keeps private notes on it, and can convert it into a tenant record. TenantFlow runs no credit, background, or eviction checks.
 - **Maintenance tracking.** The landlord logs each request (tenants cannot submit requests), sets its priority and a scheduled date, assigns a vendor, attaches photos and documents, logs repair costs, downloads a work-order PDF, and marks it complete. The landlord gets an email when a request is added or its status changes, on every plan. Vendors are kept in a list.
@@ -51,8 +51,8 @@ The product is operated by Hudson Digital Solutions. It runs on Next.js 16 + Sup
 
 | Plan | Monthly | Annual | Properties | Units | E-sign | Reports |
 |---|---|---|---|---|---|---|
-| Trial | $0 (14d) | — | 5 | 25 | — | basic |
-| Starter | $19 | $190 | 5 | 25 | — | basic |
+| Trial | $0 (14d) | — | 10 | 25 | — | basic |
+| Starter | $15 | $144 | 10 | 25 | 5/mo | basic |
 | Growth | $49 | $490 | 20 | 100 | 25/mo | premium |
 | Max | $149 | $1,490 | unlimited | unlimited | unlimited | premium |
 
@@ -62,7 +62,7 @@ The Trial row is a new account's 14-day free trial before it picks a plan. Picki
 
 ### TenantFlow vs Buildium
 
-Buildium is targeted at multi-family property managers managing dozens to hundreds of units, often as third-party managers for owners. TenantFlow is positioned at the long tail: independent landlords who manage their own rentals and don't need owner-management features or tenant payment processing. Plans run from Starter (up to 5 properties and 25 units) to Max (unlimited).
+Buildium is targeted at multi-family property managers managing dozens to hundreds of units, often as third-party managers for owners. TenantFlow is positioned at the long tail: independent landlords who manage their own rentals and don't need owner-management features or tenant payment processing. Plans run from Starter (up to 10 properties and 25 units) to Max (unlimited).
 
 ### TenantFlow vs AppFolio
 

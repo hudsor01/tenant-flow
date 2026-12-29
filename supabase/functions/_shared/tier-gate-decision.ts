@@ -7,7 +7,8 @@
  * which reads the owner's row and writes `gate_events`, cannot be imported
  * from Node. Do not add an import here.
  *
- * A paid feature needs an entitled plan (Growth or Max) and a subscription
+ * A paid feature needs an entitled plan (Growth or Max; any chosen plan for
+ * lease e-sign) and a subscription
  * the gate admits (`active` or `trialing`). An owner on Growth or Max whose
  * subscription is past due, or not active for another reason, already has
  * the plan: the gate used to tell them the feature "requires a Growth or Max
@@ -36,6 +37,21 @@ interface TierGateRefusal {
 const PLAN_REQUIRED_MESSAGE =
 	"This feature requires a Growth or Max subscription.";
 
+/** Lease e-sign is on every paid plan, so only an owner who has not chosen one reads this. */
+export const ESIGN_PLAN_REQUIRED_MESSAGE =
+	"Lease e-sign comes with every plan. Choose a plan to send this lease.";
+
+/**
+ * What an owner reads after the month's last e-sign. `cap` is the count
+ * meter_esign_send enforces: 5 on Starter, 25 on Growth, none on Max.
+ */
+export function esignCapMessage(cap: number): string {
+	const used = `You've used all ${cap} lease e-signs included in your plan this month.`;
+	return cap < 25
+		? `${used} Upgrade to Growth for 25 a month, or to Max for unlimited e-signs.`
+		: `${used} Upgrade to Max for unlimited e-signs.`;
+}
+
 const PAST_DUE_MESSAGE =
 	"Your plan includes this, but it is paused while your subscription payment is past due. Update your payment method in Billing Settings.";
 
@@ -54,6 +70,7 @@ export function tierGateRefusal(input: {
 	hasActiveSub: boolean;
 	status: string | null;
 	upgradeSource: string;
+	planRequiredMessage?: string | undefined;
 }): TierGateRefusal | null {
 	if (input.onEntitledPlan && input.hasActiveSub) return null;
 	if (input.onEntitledPlan) {
@@ -68,7 +85,7 @@ export function tierGateRefusal(input: {
 		};
 	}
 	return {
-		error: PLAN_REQUIRED_MESSAGE,
+		error: input.planRequiredMessage ?? PLAN_REQUIRED_MESSAGE,
 		reason: "plan",
 		upgrade_required: true,
 		upgrade_url: `/billing/plans?source=${input.upgradeSource}`,

@@ -187,8 +187,7 @@ export default function AboutPage() {
 								What ships in the box
 							</h2>
 							<p className="text-xl text-muted-foreground leading-relaxed">
-								Every plan includes the document vault. Growth and Max add lease
-								e-sign.
+								Every plan includes the document vault and lease e-sign.
 							</p>
 						</div>
 
@@ -230,7 +229,7 @@ export default function AboutPage() {
 							</h2>
 							<p className="text-xl text-muted-foreground leading-relaxed max-w-2xl mx-auto">
 								Centralize your portfolio with the document vault, lease e-sign
-								on Growth and Max, and tax-ready reports.
+								and tax-ready reports.
 							</p>
 							<div className="flex flex-col sm:flex-row gap-4 justify-center">
 								<Button asChild size="lg" className="group">

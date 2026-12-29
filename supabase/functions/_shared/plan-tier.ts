@@ -14,8 +14,8 @@
 // frontend pricing surface) — keep them in lockstep.
 
 const STARTER_PRICE_IDS: ReadonlySet<string> = new Set([
-	"price_1TVTaAP3WCR53SdoYMUZN7Vf", // Starter monthly $19
-	"price_1TVTaEP3WCR53Sdo7pbg6BCW", // Starter annual  $190
+	"price_1TVTaAP3WCR53SdoYMUZN7Vf", // Starter monthly
+	"price_1TVTaEP3WCR53Sdo7pbg6BCW", // Starter annual
 ]);
 
 const GROWTH_PRICE_IDS: ReadonlySet<string> = new Set([
