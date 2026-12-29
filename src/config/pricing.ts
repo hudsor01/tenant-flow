@@ -149,8 +149,8 @@ export const PRICING_PLANS: Record<string, PricingConfig> = {
 			annual: 144,
 		},
 		stripePriceIds: {
-			monthly: "price_1TVTaAP3WCR53SdoYMUZN7Vf" as StripePriceId,
-			annual: "price_1TVTaEP3WCR53Sdo7pbg6BCW" as StripePriceId,
+			monthly: "price_1UrpahP3WCR53SdoLF4KEzF2" as StripePriceId,
+			annual: "price_1UrpaiP3WCR53SdoHN8pF03O" as StripePriceId,
 		},
 		limits: {
 			properties: 10,

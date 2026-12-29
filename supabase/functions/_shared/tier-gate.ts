@@ -39,8 +39,10 @@ export const GROWTH_AND_MAX_PLANS: ReadonlySet<string> = new Set([
 ]);
 
 const STARTER_PLANS = [
+	"price_1UrpahP3WCR53SdoLF4KEzF2",
+	"price_1UrpaiP3WCR53SdoHN8pF03O", // Starter
 	"price_1TVTaAP3WCR53SdoYMUZN7Vf",
-	"price_1TVTaEP3WCR53Sdo7pbg6BCW", // Starter
+	"price_1TVTaEP3WCR53Sdo7pbg6BCW", // Starter until 2026-12-28 ($19)
 	"starter",
 	"starter_monthly",
 	"starter_annual",

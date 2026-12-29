@@ -2332,7 +2332,7 @@ const EXPECTED_WRITE_GUARD_VALUES: Readonly<
 	// Correcting and removing existing records stays open.
 	"b-update-property": { state: "00000", rows: 1 },
 	"b-delete-vendor": { state: "00000", rows: 1 },
-	// get_esign_usage_current_month (20261229040000): 5 for Starter and 25 for
+	// get_esign_usage_current_month (20261229015407): 5 for Starter and 25 for
 	// Growth and Max while active or trialing (Max also unlimited), else 0.
 	"b-esign-usage": { used: 0, cap: 0, unlimited: false },
 	"b-past-due-esign-usage": { used: 0, cap: 0, unlimited: false },

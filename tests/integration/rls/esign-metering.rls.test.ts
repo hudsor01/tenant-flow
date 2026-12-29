@@ -58,7 +58,7 @@ const GROWTH_PLAN = "growth";
 const MAX_PLAN = "max";
 // The per-calendar-month Growth cap the RPC enforces (D-01a).
 const CAP = 25;
-/** Starter's monthly count (20261229040000). */
+/** Starter's monthly count (20261229015407). */
 const STARTER_CAP = 5;
 const STARTER_PLAN = "starter";
 
