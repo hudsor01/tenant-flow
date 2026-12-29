@@ -90,10 +90,6 @@ export default function MarketingHomePage() {
 
 			<StatsShowcase />
 
-			{/* CONS-14: "Why Choose TenantFlow" ComparisonTable
-			    removed from homepage to de-duplicate with /features (which is
-			    its natural home). Kept on /features only. */}
-
 			<HomeFaq />
 
 			<PremiumCta />

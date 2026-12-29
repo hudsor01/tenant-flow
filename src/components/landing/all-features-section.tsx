@@ -15,18 +15,18 @@ export function AllFeaturesSection() {
 	return (
 		<section id="all-features" className="scroll-mt-24 section-spacing">
 			<div className="mx-auto max-w-7xl px-6 lg:px-8">
-				<h2 className="mb-4 text-center text-3xl font-bold tracking-tight text-foreground lg:text-4xl">
+				<h2 className="mb-4 text-3xl font-bold tracking-tight text-foreground lg:text-4xl">
 					Everything you get
 				</h2>
-				<p className="mx-auto mb-12 max-w-2xl text-center text-lg text-muted-foreground">
+				<p className="mb-10 max-w-2xl text-lg text-muted-foreground">
 					All {planFeatureCount()}, by area. Every plan includes them unless a
 					label says otherwise.
 				</p>
-				<div className="columns-1 gap-6 md:columns-2 lg:columns-3">
+				<div className="columns-1 gap-12 md:columns-2 lg:columns-3">
 					{PLAN_FEATURES.map((group) => (
 						<div
 							key={group.category}
-							className="card-standard mb-6 break-inside-avoid p-6"
+							className="mb-10 break-inside-avoid border-t border-border pt-5"
 						>
 							<h3 className="mb-4 text-lg font-semibold text-foreground">
 								{group.category}
@@ -63,7 +63,7 @@ export function AllFeaturesSection() {
 						</div>
 					))}
 				</div>
-				<p className="mb-0 mt-6 text-center text-muted-foreground">
+				<p className="mb-0 mt-8 text-muted-foreground">
 					<Link
 						href="/pricing"
 						className="text-primary-text underline underline-offset-4 hover:no-underline"

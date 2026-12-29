@@ -24,7 +24,6 @@ import { describe, expect, it } from "vitest";
 import { COMPETITORS } from "#app/compare/[competitor]/compare-data";
 import { FeatureTable } from "#app/compare/[competitor]/compare-sections";
 import { PricingComparisonTable } from "#components/pricing/pricing-comparison-table";
-import { ComparisonTable } from "#components/sections/comparison-table";
 
 const CONTROL =
 	'a[href], button, [role="button"], [role="tab"], [role="menuitem"], [role="option"], [role="checkbox"], [role="switch"], [role="radio"], [role="combobox"], [role="link"], summary, label, input, select, textarea';
@@ -121,7 +120,6 @@ const SURFACES: [string, () => ReactElement, ((root: HTMLElement) => void)?][] =
 			() => <PricingComparisonTable />,
 			expandAll,
 		],
-		["features comparison table (/features)", () => <ComparisonTable />],
 		...Object.values(COMPETITORS).map((data): [string, () => ReactElement] => [
 			`compare feature table (/compare/${data.slug})`,
 			() => <FeatureTable data={data} />,

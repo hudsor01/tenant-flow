@@ -437,6 +437,6 @@ async function gate(request: NextRequest): Promise<NextResponse> {
 // `favicon.ico` is literal (66.2-39 fix round 4, Part 8l).
 export const config = {
 	matcher: [
-		"/((?!_next/static(?:/|$)|_next/image(?:/|$)|favicon\\.ico$|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$|monitoring(?:/|$)|api(?:/|$)).*)",
+		"/((?!_next/static(?:/|$)|_next/image(?:/|$)|favicon\\.ico$|.*\\.(?:svg|png|jpg|jpeg|gif|webp|mp4)$|monitoring(?:/|$)|api(?:/|$)).*)",
 	],
 };

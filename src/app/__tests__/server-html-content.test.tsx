@@ -15,7 +15,7 @@ import { describe, expect, it } from "vitest";
 import AboutPage from "#app/about/page";
 import FAQPage from "#app/faq/page";
 import SecurityDepositReferenceCardPage from "#app/resources/security-deposit-reference-card/page";
-import { BentoFeaturesSection } from "#components/landing/bento-features-section";
+import { FeatureDetailsSection } from "#components/landing/feature-details-section";
 import { PricingComparisonTable } from "#components/pricing/pricing-comparison-table";
 import FeaturesSection from "#components/sections/features-section";
 import { HeroDashboardMockup } from "#components/sections/hero-dashboard-mockup";
@@ -114,10 +114,18 @@ describe("server HTML keeps sample data out of the page text (2b)", () => {
 			expect(textOf(pageHtml(page))).not.toContain("Welcome back");
 	});
 
-	it("keeps the feature mocks out of snippets, with no 2024 dates (F1)", () => {
-		const html = renderToString(<BentoFeaturesSection />);
-		expect(html).toContain("data-nosnippet");
-		expect(textOf(html)).not.toMatch(/20\d\d/);
+	it("puts each feature's text and its recording's still and caption in the HTML (F1)", () => {
+		const html = renderToString(<FeatureDetailsSection />);
+		for (const name of [
+			"bank-import",
+			"deposit",
+			"maintenance",
+			"documents",
+			"schedule-e",
+		])
+			expect(html).toContain(`/features/${name}-desktop.jpg`);
+		expect(textOf(html)).toContain("moves from Open to In Progress");
+		expect(textOf(html)).toContain("up to 5 properties and 25 units");
 	});
 
 	it("names every vendor in the logo strip's text (H4)", () => {

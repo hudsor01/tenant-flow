@@ -100,11 +100,6 @@ const REVIEWED: readonly Reviewed[] = [
 			"a compare card: its heading link's ::after covers the card, so the whole card is the link",
 	},
 	{
-		file: "src/components/ui/bento-grid.tsx",
-		tag: "div",
-		reason: "the card's hover reveals its link (as focus-within does)",
-	},
-	{
 		file: "src/components/ui/breadcrumb.tsx",
 		tag: "Comp",
 		reason: "BreadcrumbLink: an <a>, or its child under asChild",
