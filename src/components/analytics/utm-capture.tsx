@@ -1,8 +1,25 @@
 "use client";
 
-import { useEffect } from "react";
+import { usePathname } from "next/navigation";
+import { useEffect, useRef } from "react";
 import { captureAttribution } from "#lib/analytics/attribution";
 import { track } from "#lib/analytics/track";
+
+/** The page a campaign link opened, until the visitor first leaves it. */
+interface Landing {
+	path: string;
+	since: number;
+	/** The furthest point seen, as a share of the page's height. */
+	scrolled: number;
+}
+
+/** How much of the page has been on screen, in percent. */
+function shareSeen(): number {
+	const { scrollHeight } = document.documentElement;
+	if (scrollHeight === 0) return 0;
+	const seen = (window.scrollY + window.innerHeight) / scrollHeight;
+	return Math.min(100, Math.round(seen * 100));
+}
 
 /**
  * Records the campaign touch of the link a visit arrived by (its `utm_*`
@@ -14,8 +31,16 @@ import { track } from "#lib/analytics/track";
  * (first and last touch, 90 days, no token pages) are in
  * `#lib/analytics/attribution`. Runs once per page load: later internal
  * links carry no tags. The values are never shown on the page.
+ *
+ * Such a visit also says, once, how the landing page went (CAMP-06): the
+ * seconds until the visitor first left it, how much of it they saw, and the
+ * page they opened next, or none. Switching to another app or tab counts as
+ * leaving, because a phone may never report anything later.
  */
 export function UtmCapture() {
+	const pathname = usePathname();
+	const landing = useRef<Landing | null>(null);
+
 	useEffect(() => {
 		const recorded = captureAttribution({
 			search: window.location.search,
@@ -24,6 +49,52 @@ export function UtmCapture() {
 			referrer: document.referrer,
 		});
 		if (recorded) track({ name: "campaign_visit", props: {} });
+		if (!recorded) return;
+
+		landing.current = {
+			path: window.location.pathname,
+			since: Date.now(),
+			scrolled: shareSeen(),
+		};
+		const scrolled = () => {
+			const page = landing.current;
+			if (page) page.scrolled = Math.max(page.scrolled, shareSeen());
+		};
+		const hidden = () => {
+			if (document.visibilityState === "hidden") leaveLanding(landing, "none");
+		};
+		const gone = () => leaveLanding(landing, "none");
+		window.addEventListener("scroll", scrolled, { passive: true });
+		document.addEventListener("visibilitychange", hidden);
+		window.addEventListener("pagehide", gone);
+		return () => {
+			window.removeEventListener("scroll", scrolled);
+			document.removeEventListener("visibilitychange", hidden);
+			window.removeEventListener("pagehide", gone);
+		};
 	}, []);
+
+	useEffect(() => {
+		if (landing.current && pathname !== landing.current.path)
+			leaveLanding(landing, pathname);
+	}, [pathname]);
+
 	return null;
+}
+
+function leaveLanding(landing: { current: Landing | null }, next: string) {
+	const page = landing.current;
+	if (!page) return;
+	landing.current = null;
+	track(
+		{
+			name: "landing_left",
+			props: {
+				seconds: Math.round((Date.now() - page.since) / 1000),
+				scrolled: page.scrolled,
+				next: next.slice(0, 120),
+			},
+		},
+		page.path,
+	);
 }

@@ -47,7 +47,11 @@ export type TrackEvent =
 	| { name: "contact_failed"; props: { subject: string } }
 	| { name: "newsletter_subscribed"; props: { location: string } }
 	| { name: "application_link_created"; props: Record<string, never> }
-	| { name: "campaign_visit"; props: Record<string, never> };
+	| { name: "campaign_visit"; props: Record<string, never> }
+	| {
+			name: "landing_left";
+			props: { seconds: number; scrolled: number; next: string };
+	  };
 
 /**
  * The campaign tags an event carries: all five a touch keeps, and never its
@@ -118,7 +122,7 @@ async function sessionToken(): Promise<string | null> {
 	return data.session?.access_token ?? null;
 }
 
-async function send(event: TrackEvent): Promise<void> {
+async function send(event: TrackEvent, path: string): Promise<void> {
 	// Inlined at build time; read directly rather than through `#env`, whose
 	// validator (zod) would otherwise ship to every marketing page.
 	const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -137,15 +141,18 @@ async function send(event: TrackEvent): Promise<void> {
 		body: JSON.stringify({
 			name: event.name,
 			props: { ...event.props, ...campaignTags() },
-			path: window.location.pathname,
+			path,
 			referrer_host: referrerHost(),
 			visit_id: visitId(),
 		}),
 	});
 }
 
-/** Record a funnel event. Fire and forget: it never throws. */
-export function track(event: TrackEvent): void {
+/**
+ * Record a funnel event. Fire and forget: it never throws. `path` is the page
+ * it happened on, where that is no longer the page in the address.
+ */
+export function track(event: TrackEvent, path?: string): void {
 	if (typeof window === "undefined") return;
-	send(event).catch(() => undefined);
+	send(event, path ?? window.location.pathname).catch(() => undefined);
 }

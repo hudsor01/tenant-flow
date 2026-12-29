@@ -13,6 +13,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const { track } = vi.hoisted(() => ({ track: vi.fn() }));
 vi.mock("#lib/analytics/track", () => ({ track }));
+const { pathname } = vi.hoisted(() => ({ pathname: { now: "" } }));
+vi.mock("next/navigation", () => ({
+	usePathname: () => pathname.now || window.location.pathname,
+}));
 
 import { UtmCapture } from "#components/analytics/utm-capture";
 import { readAttribution } from "#lib/analytics/attribution";
@@ -32,6 +36,7 @@ describe("UtmCapture", () => {
 		window.sessionStorage.clear();
 		arriveFrom("");
 		track.mockReset();
+		pathname.now = "";
 	});
 
 	afterEach(() => {
@@ -127,5 +132,78 @@ describe("UtmCapture", () => {
 		window.history.replaceState(null, "", "/?utm_source=facebook");
 		expect(() => render(<UtmCapture />)).not.toThrow();
 		expect(track).not.toHaveBeenCalled();
+	});
+
+	describe("how the visit left the page the link opened (CAMP-06)", () => {
+		const left = () =>
+			track.mock.calls.filter(([event]) => event.name === "landing_left");
+		const seen = (scrollY: number) => {
+			vi.spyOn(document.documentElement, "scrollHeight", "get").mockReturnValue(
+				4000,
+			);
+			vi.stubGlobal("innerHeight", 1000);
+			vi.stubGlobal("scrollY", scrollY);
+			window.dispatchEvent(new Event("scroll"));
+		};
+		const hide = (state: DocumentVisibilityState) => {
+			vi.spyOn(document, "visibilityState", "get").mockReturnValue(state);
+			document.dispatchEvent(new Event("visibilitychange"));
+		};
+		beforeEach(() => {
+			vi.useFakeTimers();
+			pathname.now = "/pricing";
+			window.history.replaceState(null, "", "/pricing?utm_source=facebook");
+		});
+		afterEach(() => {
+			vi.useRealTimers();
+			vi.unstubAllGlobals();
+		});
+
+		it("says once how long it took and the furthest point seen", () => {
+			render(<UtmCapture />);
+			seen(2000);
+			seen(0);
+			vi.advanceTimersByTime(12_400);
+			hide("visible");
+			expect(left()).toEqual([]);
+			hide("hidden");
+			window.dispatchEvent(new Event("pagehide"));
+			expect(left()).toEqual([
+				[
+					{
+						name: "landing_left",
+						props: { seconds: 12, scrolled: 75, next: "none" },
+					},
+					"/pricing",
+				],
+			]);
+		});
+
+		it("names the page opened next, against the page it left", () => {
+			const { rerender } = render(<UtmCapture />);
+			vi.advanceTimersByTime(3000);
+			pathname.now = "/features";
+			rerender(<UtmCapture />);
+			pathname.now = "/";
+			rerender(<UtmCapture />);
+			expect(left()).toEqual([
+				[
+					{
+						name: "landing_left",
+						props: expect.objectContaining({ seconds: 3, next: "/features" }),
+					},
+					"/pricing",
+				],
+			]);
+		});
+
+		it("says nothing for a visit no campaign link brought", () => {
+			window.history.replaceState(null, "", "/pricing");
+			const { rerender } = render(<UtmCapture />);
+			pathname.now = "/features";
+			rerender(<UtmCapture />);
+			window.dispatchEvent(new Event("pagehide"));
+			expect(track).not.toHaveBeenCalled();
+		});
 	});
 });

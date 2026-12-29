@@ -230,6 +230,7 @@ Source: the pre-campaign fix list, the December checks and each phase's deferred
 - [x] **CAMP-03**: Imported ad spend gives cost per sign-up, activated lead and paying customer (fix list CA-3)
 - [x] **CAMP-04**: StartTrial and Subscribe reach Meta from the Stripe webhooks (fix list CA-4)
 - [x] **CAMP-05**: The sign-up form records where a visitor stops: the step reached, the rule still missing and any error code, never what was typed (added 2026-12-25)
+- [x] **CAMP-06**: A visit by a campaign link records how it left the page it opened: seconds spent, share of the page seen and the page opened next (added 2026-12-29)
 - [x] **HARD-01**: Security-definer functions run with an empty `search_path`, or one that names `pg_temp` last
 - [x] **HARD-02**: Owner guards compare with `IS DISTINCT FROM`
 - [x] **HARD-03**: Trigger functions carry no EXECUTE grant for anon
@@ -416,6 +417,7 @@ What each check cannot show: no signed-in walk of every screen was made, and som
 | CAMP-03 | Phase 66.8 | Complete |
 | CAMP-04 | Phase 66.8 | Complete |
 | CAMP-05 | Phase 66.8 | Complete |
+| CAMP-06 | Phase 66.8 | Complete |
 | LEGAL-01 | Phase 69.1 | Complete |
 | LEGAL-02 | Phase 69.1 | Complete |
 | LEGAL-03 | Phase 69.1 | Complete |

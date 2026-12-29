@@ -340,9 +340,9 @@ const REVIEWED: Record<string, { reads: number; reason: string }> = {
 			"pathname is compared with the last path seen and with META_PIXEL_EXCLUDED_PREFIXES, to send Meta a PageView or to suspend the pixel; never rendered",
 	},
 	"src/components/analytics/utm-capture.tsx": {
-		reads: 1,
+		reads: 2,
 		reason:
-			"utm_* tags and fbclid kept in localStorage (#lib/analytics/attribution) for funnel events and the sign-up's attribution; never rendered",
+			"utm_* tags and fbclid kept in localStorage (#lib/analytics/attribution) for funnel events and the sign-up's attribution; pathname is compared with the landing page's and sent as the page opened next; never rendered",
 	},
 	"src/components/contact/contact-form.tsx": {
 		reads: 1,
