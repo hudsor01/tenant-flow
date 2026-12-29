@@ -8,10 +8,8 @@ import {
 	BreadcrumbSeparator,
 } from "#components/ui/breadcrumb";
 import { Button } from "#components/ui/button";
-import {
-	contactTrackAttributes,
-	ctaTrackAttributes,
-} from "#lib/analytics/cta-attributes";
+import { planFeatureCount } from "#config/plan-features";
+import { ctaTrackAttributes } from "#lib/analytics/cta-attributes";
 import { planLimits } from "./feature-details-section";
 import { FeatureRecording } from "./feature-recording";
 
@@ -48,12 +46,7 @@ export function HeroSection() {
 						</Link>
 					</Button>
 					<Button size="lg" variant="outline" asChild>
-						<Link
-							href="/contact?topic=demo"
-							{...contactTrackAttributes("features-hero-demo")}
-						>
-							Request a demo
-						</Link>
+						<a href="#all-features">See all {planFeatureCount()}</a>
 					</Button>
 				</div>
 				<p className="mb-12 text-sm text-muted-foreground">

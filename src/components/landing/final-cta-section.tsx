@@ -1,9 +1,6 @@
 import Link from "next/link";
 import { Button } from "#components/ui/button";
-import {
-	contactTrackAttributes,
-	ctaTrackAttributes,
-} from "#lib/analytics/cta-attributes";
+import { ctaTrackAttributes } from "#lib/analytics/cta-attributes";
 
 export function FinalCtaSection() {
 	return (
@@ -18,21 +15,11 @@ export function FinalCtaSection() {
 						file or add one property to start.
 					</p>
 				</div>
-				<div className="flex shrink-0 flex-col gap-3 sm:flex-row">
-					<Button size="lg" asChild>
-						<Link href="/pricing" {...ctaTrackAttributes("features-final")}>
-							Start free — no card
-						</Link>
-					</Button>
-					<Button size="lg" variant="outline" asChild>
-						<Link
-							href="/contact?topic=demo"
-							{...contactTrackAttributes("features-final-demo")}
-						>
-							Request a demo
-						</Link>
-					</Button>
-				</div>
+				<Button size="lg" className="shrink-0" asChild>
+					<Link href="/pricing" {...ctaTrackAttributes("features-final")}>
+						Start free — no card
+					</Link>
+				</Button>
 			</div>
 		</section>
 	);
