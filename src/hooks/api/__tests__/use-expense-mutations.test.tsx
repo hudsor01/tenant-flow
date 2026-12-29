@@ -164,6 +164,8 @@ describe("useExpenses", () => {
 describe("useTaxDocuments default year", () => {
 	beforeEach(() => {
 		vi.useFakeTimers({ toFake: ["Date"] });
+		// The deposit entries kept in the year: none.
+		mockFrom.mockReturnValue(createQueryChain({ data: [], error: null }));
 	});
 
 	afterEach(() => {

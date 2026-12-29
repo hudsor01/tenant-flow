@@ -50,6 +50,8 @@ import {
 	comparePropertyNames,
 	comparePropertyPerformanceRows,
 	isFutureTaxYear,
+	keptDepositFilters,
+	keptDepositTotal,
 	loadTaxYearSources,
 	TAX_DOCUMENTS_FORMATS,
 	TAX_DOCUMENTS_HEADER,
@@ -62,10 +64,12 @@ import {
 	YEAR_END_REPORT_TYPE,
 } from "../_shared/tax-year-reports";
 
-const { mockRpc, mockDeletedProperties, USER_ID } = vi.hoisted(() => ({
+const { mockRpc, mockDeletedProperties, mockKeptDeposits, USER_ID } = vi.hoisted(() => ({
 	mockRpc: vi.fn(),
 	/** The page's read of the owner's deleted property ids: (filters) => rows. */
 	mockDeletedProperties: vi.fn(),
+	/** The page's read of the deposit entries kept in the year: (filters) => rows. */
+	mockKeptDeposits: vi.fn(),
 	USER_ID: "owner-1",
 }));
 
@@ -75,6 +79,10 @@ vi.mock("#lib/supabase/client", async () => {
 	const from = (table: string) => {
 		const filters: Record<string, unknown> = { table };
 		const chain = {
+			filter: (column: string, operator: string, value: unknown) => {
+				filters[`${column}.${operator}`] = value;
+				return chain;
+			},
 			select: (columns: string) => {
 				filters["select"] = columns;
 				return chain;
@@ -85,7 +93,12 @@ vi.mock("#lib/supabase/client", async () => {
 			},
 			gt: () => chain,
 			order: () => chain,
-			limit: () => Promise.resolve(mockDeletedProperties(filters)),
+			limit: () =>
+				Promise.resolve(
+					table === "deposit_entries"
+						? mockKeptDeposits(filters)
+						: mockDeletedProperties(filters),
+				),
 		};
 		return chain;
 	};
@@ -111,10 +124,22 @@ type RpcAnswers = Record<string, RpcResult>;
  * export's load result (the module keeps its own copy private).
  */
 const DELETED_READ = "properties";
+/** The same for the deposit entries the owner kept in the year. */
+const KEPT_READ = "deposit_entries";
+const noneKept = () => Promise.resolve({ data: [], error: null });
 
 function richAnswers(): RpcAnswers {
 	return {
 		[DELETED_READ]: { data: [], error: null },
+		// Kept 450.25 for cleaning, and 80 for damage that was then reversed.
+		[KEPT_READ]: {
+			data: [
+				{ id: "k1", amount: -450.25 },
+				{ id: "k2", amount: -80 },
+				{ id: "k3", amount: 80 },
+			],
+			error: null,
+		},
 		// The rent ledger as of December 31 of the year and of the year before
 		// (keyed name@end_date_param): 61,200.25 received in 2024.
 		"get_billing_insights@2024-12-31": {
@@ -208,6 +233,14 @@ async function screen(answers: RpcAnswers): Promise<Screen> {
 		});
 		return answers[DELETED_READ];
 	});
+	mockKeptDeposits.mockImplementation((filters: Record<string, unknown>) => {
+		const { table: _table, select: _select, ...args } = filters;
+		sink.push({
+			name: KEPT_READ,
+			args: args as Readonly<Record<string, string | number>>,
+		});
+		return answers[KEPT_READ];
+	});
 	sink = calls.yearEnd;
 	const yearEndResult = await queryClient().query(
 		reportAnalyticsQueries.yearEnd(YEAR, TODAY),
@@ -258,6 +291,20 @@ async function exported(
 			if (!result) throw new Error("no deleted-property answer");
 			return Promise.resolve(result);
 		},
+		(page) => {
+			calls.push({
+				name: KEPT_READ,
+				args: Object.fromEntries(
+					keptDepositFilters(USER_ID, page).map(([column, operator, value]) => [
+						`${column}.${operator}`,
+						value,
+					]),
+				),
+			});
+			const result = answers[KEPT_READ];
+			if (!result) throw new Error("no kept-deposit answer");
+			return Promise.resolve(result);
+		},
 		readAllPagesOrEnd,
 	);
 	if (!load.ok) throw new Error(`load failed on ${load.rpc}`);
@@ -291,6 +338,7 @@ function expectedYearEndRows(page: Screen): ReportCell[][] {
 	const s = page.yearEnd;
 	return [
 		["Summary", "Rent Received", cents(s.rentReceived), null, null, null],
+		["Summary", "Deposit Money Kept", cents(s.depositsKept), null, null, null],
 		[
 			"Summary",
 			"Operating Expenses",
@@ -316,6 +364,18 @@ function expectedYearEndRows(page: Screen): ReportCell[][] {
 			null,
 			null,
 		]),
+		...(s.depositsKept !== 0
+			? [
+					[
+						"Note",
+						"Deposit money kept counts toward net income above. It isn't split by property.",
+						null,
+						null,
+						null,
+						null,
+					],
+				]
+			: []),
 	];
 }
 
@@ -323,6 +383,7 @@ function expectedYearEndRows(page: Screen): ReportCell[][] {
 function expectedTaxRows(data: TaxDocumentsData): ReportCell[][] {
 	return [
 		["Summary", "Rent Received", cents(data.totals.totalIncome), null],
+		["Summary", "Deposit Money Kept", cents(data.totals.depositsKept), null],
 		["Summary", "Operating Expenses", cents(data.totals.totalExpenses), null],
 		["Summary", "Net Income", cents(data.totals.netIncome), null],
 		...data.expenseCategories.map((c): ReportCell[] => [
@@ -615,9 +676,61 @@ describe("tax-year reports hold their pages' figures", () => {
 				YEAR,
 				TODAY,
 				() => Promise.resolve({ data: [], error: null }),
+				noneKept,
 				readAllPagesOrEnd,
 			);
 			expect(load).toMatchObject({ ok: false, rpc });
+		}
+	});
+
+	it("counts deposit money kept once, on its own line, net of reversals", async () => {
+		const page = await screen(richAnswers());
+		// 61,200.25 rent + 450.25 kept - 11,120.50 expenses.
+		expect(page.yearEnd).toMatchObject({
+			rentReceived: 61200.25,
+			depositsKept: 450.25,
+			netIncome: 50530,
+		});
+		expect(page.taxDocuments.totals).toEqual({
+			totalIncome: 61200.25,
+			depositsKept: 450.25,
+			totalExpenses: 11120.5,
+			netIncome: 50530,
+		});
+		// The year's deductions only, never those for rent owed (a receipt
+		// already counts them) or on a deleted lease.
+		expect(page.calls.taxDocuments).toContainEqual({
+			name: KEPT_READ,
+			args: {
+				"owner_user_id.eq": USER_ID,
+				"kind.eq": "deduction",
+				"reason.neq": "unpaid_rent",
+				"leases.lease_status.neq": "inactive",
+				"entry_date.gte": "2024-01-01",
+				"entry_date.lte": "2024-12-31",
+			},
+		});
+	});
+
+	it("reads the next page after the last id", () => {
+		const page = { limit: 1000, from: "2024-01-01", to: "2024-12-31" };
+		expect(keptDepositFilters(USER_ID, { ...page, afterId: "k9" }).at(-1)).toEqual(
+			["id", "gt", "k9"],
+		);
+		expect(
+			keptDepositFilters(USER_ID, { ...page, afterId: null }).map(([c]) => c),
+		).not.toContain("id");
+	});
+
+	it("never turns an unreadable deposit entry into $0", async () => {
+		expect(keptDepositTotal([])).toBe(0);
+		expect(() => keptDepositTotal([{ id: "k1" }])).toThrowError(/no amount/);
+		for (const type of TAX_YEAR_REPORT_TYPES) {
+			const answers = richAnswers();
+			answers[KEPT_READ] = { data: null, error: { message: "denied" } };
+			await expect(exported(type, answers), type).rejects.toMatchObject({
+				message: expect.stringContaining("load failed on deposit_entries"),
+			});
 		}
 	});
 
@@ -629,6 +742,7 @@ describe("tax-year reports hold their pages' figures", () => {
 			YEAR,
 			TODAY,
 			() => Promise.resolve({ data: null, error: { message: "denied" } }),
+			noneKept,
 			readAllPagesOrEnd,
 		);
 		expect(load).toMatchObject({ ok: false, rpc: DELETED_READ });
@@ -643,6 +757,7 @@ describe("tax-year reports hold their pages' figures", () => {
 			YEAR,
 			TODAY,
 			read,
+			noneKept,
 			readAllPagesOrEnd,
 		);
 		expect(load.ok).toBe(true);
@@ -798,6 +913,7 @@ describe("the year-end export's By Property table", () => {
 					limit: page.limit,
 				});
 			},
+			noneKept,
 			readAllPagesOrEnd,
 		);
 		if (!load.ok) throw new Error(`load failed on ${load.rpc}`);
@@ -882,6 +998,7 @@ describe("the year-end export's By Property table", () => {
 			YEAR,
 			TODAY,
 			async () => ({ data: [], error: null }),
+			noneKept,
 			readAllPagesOrEnd,
 		);
 		expect(load).toMatchObject({
@@ -903,6 +1020,7 @@ describe("the year-end export's By Property table", () => {
 			YEAR,
 			TODAY,
 			async () => ({ data: [], error: null }),
+			noneKept,
 			readAllPagesOrEnd,
 		);
 		expect(load).toMatchObject({

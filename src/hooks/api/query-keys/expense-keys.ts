@@ -15,6 +15,7 @@ import {
 import { taxYearEnd } from "../../../../supabase/functions/_shared/tax-year-reports";
 import { mapExpenseRow, mapExpenseSummaryTotals } from "./expense-mappers";
 import { fetchRentReceivedInYear, financialKeys } from "./financial-keys";
+import { fetchDepositsKeptInYear } from "./kept-deposits";
 
 export const financialTaxQueries = {
 	taxDocuments: (year: number, today: string) =>
@@ -30,8 +31,9 @@ export const financialTaxQueries = {
 				// the year's expenses, both through the year's end (`taxYearEnd`:
 				// today while the year runs). Before part L the income was today's
 				// scheduled rent times twelve (get_dashboard_stats), for any year.
-				const [rentReceived, expenseResult] = await Promise.all([
+				const [rentReceived, depositsKept, expenseResult] = await Promise.all([
 					fetchRentReceivedInYear(userId, year, today, "tax documents"),
+					fetchDepositsKeptInYear(userId, year, today, "tax documents"),
 					supabase.rpc("get_expense_summary", {
 						p_user_id: userId,
 						p_start_date: `${year}-01-01`,
@@ -49,7 +51,8 @@ export const financialTaxQueries = {
 				const totalIncome = rentReceived;
 				const { total_amount: totalExpenses, categories } =
 					mapExpenseSummaryTotals(expenseResult.data);
-				const netIncome = Math.round((totalIncome - totalExpenses) * 100) / 100;
+				const netIncome =
+					Math.round((totalIncome + depositsKept - totalExpenses) * 100) / 100;
 
 				return {
 					status: "ready",
@@ -60,7 +63,7 @@ export const financialTaxQueries = {
 							label: `Tax Year ${year}`,
 						},
 						taxYear: year,
-						totals: { totalIncome, totalExpenses, netIncome },
+						totals: { totalIncome, depositsKept, totalExpenses, netIncome },
 						// Each category's expenses for the year, labelled from the shared
 						// list: TenantFlow does not decide which are deductible
 						// (DEDUCTIBILITY_NOTE).

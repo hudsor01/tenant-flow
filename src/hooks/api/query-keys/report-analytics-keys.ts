@@ -23,6 +23,7 @@ import { fetchOccupancyTrends } from "./analytics-keys";
 import { mapMaintenanceCosts } from "./analytics-mappers";
 import { mapExpenseSummaryTotals } from "./expense-mappers";
 import { fetchRentReceivedInYear } from "./financial-keys";
+import { fetchDepositsKeptInYear } from "./kept-deposits";
 import {
 	fetchDeletedPropertyIds,
 	fetchEveryPropertyPerformanceRow,
@@ -280,9 +281,10 @@ export const reportAnalyticsQueries = {
 					start_date: `${year}-01-01`,
 					end_date: taxYearEnd(year, today),
 				};
-				const [rentReceived, expenseResult, propResult, deleted] =
+				const [rentReceived, depositsKept, expenseResult, propResult, deleted] =
 					await Promise.all([
 						fetchRentReceivedInYear(user.id, year, today, "year-end summary"),
+						fetchDepositsKeptInYear(user.id, year, today, "year-end summary"),
 						// BILL-02: scope the year-end expenses to the selected year.
 						supabase.rpc("get_expense_summary", {
 							p_user_id: user.id,
@@ -322,9 +324,12 @@ export const reportAnalyticsQueries = {
 					summary: {
 						year,
 						rentReceived,
+						depositsKept,
 						operatingExpenses,
 						netIncome:
-							Math.round((rentReceived - operatingExpenses) * 100) / 100,
+							Math.round(
+								(rentReceived + depositsKept - operatingExpenses) * 100,
+							) / 100,
 						byProperty: properties.properties.map((p) => ({
 							propertyId: p.propertyId,
 							propertyName: p.propertyName,

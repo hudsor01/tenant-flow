@@ -46,10 +46,11 @@ export function yearEndUnavailableReason({
 	}
 	const hasData =
 		yearEndData.rentReceived !== 0 ||
+		yearEndData.depositsKept !== 0 ||
 		yearEndData.operatingExpenses > 0 ||
 		yearEndData.byProperty.length > 0;
 	if (!hasData) {
-		return `No rent received or expenses recorded for ${year}.`;
+		return `No income or expenses recorded for ${year}.`;
 	}
 	return null;
 }

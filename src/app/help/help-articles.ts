@@ -440,7 +440,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
 				paragraphs: [
 					"The balance sheet lists the deposits you hold apart from cash, and the same amount as money you owe tenants. The cash flow lists deposits received and returned.",
 					"What you keep for cleaning, damage or other reasons is income on the income statement, on the day you keep it. Rent owed that you take from a deposit isn't counted again, because the charge already was.",
-					"The year-end report, tax documents and Schedule E report show rent received and expenses only. They don't include deposit money you keep for other reasons.",
+					"The year-end report and tax documents show that money on its own line, Deposit Money Kept, and count it in net income. The Schedule E report doesn't include it, so tell your tax preparer about it.",
 				],
 			},
 			{

@@ -41,6 +41,13 @@
  *     Rows: the three summary cards, the Expenses by Category, and the note that
  *     TenantFlow does not decide which expenses are deductible
  *     (DEDUCTIBILITY_NOTE).
+ * Both also read the deposit money the owner kept in the year
+ * (`keptDepositFilters`, `keptDepositTotal`): the security deposit deductions
+ * other than rent owed, net of their reversals, by the rule
+ * get_deposit_totals' `kept` applies for the income statement. That function
+ * reads auth.uid(), which the exports' service-role client has none of, so it
+ * would answer 0 there: page and file read the entries instead. A deduction
+ * for rent owed already posted a rent receipt, so it is rent received.
  * Income is rent received, from the rent ledger: collectedTotal as of the
  * year's end (`taxYearEnd`: December 31, or today while the year runs) less
  * as of December 31 of the year before (cash basis), and each property's
@@ -137,6 +144,76 @@ export type DeletedPropertyReader = (page: {
 	readonly afterId: string | null;
 	readonly limit: number;
 }) => PromiseLike<{ data: unknown; error: unknown }>;
+
+/**
+ * A row's own line in every tax-year report: money kept from security deposits
+ * for cleaning, damage or another reason. It is part of net income, as on the
+ * income statement.
+ */
+export const DEPOSITS_KEPT_LABEL = "Deposit Money Kept";
+
+/** Why the By Property rows add up to less than net income. */
+export const DEPOSITS_KEPT_NOTE =
+	"Deposit money kept counts toward net income above. It isn't split by property.";
+
+/** The columns `keptDepositTotal` sums, and the lease its rows filter on. */
+export const KEPT_DEPOSIT_SELECT = "id, amount, leases!inner(lease_status)";
+
+/** One keyset page of the owner's kept deposit entries for a tax year. */
+export interface KeptDepositPage {
+	readonly afterId: string | null;
+	readonly limit: number;
+	readonly from: string;
+	readonly to: string;
+}
+
+/** Reads one page, filtered by `keptDepositFilters`. */
+export type KeptDepositReader = (
+	page: KeptDepositPage,
+) => PromiseLike<{ data: unknown; error: unknown }>;
+
+/**
+ * The filters of one page, `[column, operator, value]`, which each caller
+ * applies in order to `from("deposit_entries").select(KEPT_DEPOSIT_SELECT)`:
+ * the owner's deductions dated in the year, except those for rent owed and
+ * those on a deleted lease. A reversal keeps its entry's kind and reason with
+ * the opposite sign, so it is read too. The caller orders by id and limits.
+ */
+export function keptDepositFilters(
+	ownerId: string,
+	page: KeptDepositPage,
+): (readonly [column: string, operator: string, value: string])[] {
+	return [
+		["owner_user_id", "eq", ownerId],
+		["kind", "eq", "deduction"],
+		["reason", "neq", "unpaid_rent"],
+		["leases.lease_status", "neq", "inactive"],
+		["entry_date", "gte", page.from],
+		["entry_date", "lte", page.to],
+		...(page.afterId === null
+			? []
+			: [["id", "gt", page.afterId] as const]),
+	];
+}
+
+/**
+ * Dollars kept over the rows, to the cent: a deduction is stored negative and
+ * its reversal positive. Throws on a row without an amount, so a failed read
+ * is never $0.
+ */
+export function keptDepositTotal(rows: unknown): number {
+	const cents = arrayOrEmpty(rows, "kept deposits").reduce<number>(
+		(total, entry) => {
+			const amount = asRecord(entry)?.["amount"];
+			if (typeof amount !== "number") {
+				throw new Error("A kept deposit has no amount");
+			}
+			return total - Math.round(amount * 100);
+		},
+		0,
+	);
+	return cents === 0 ? 0 : cents / 100;
+}
 
 /**
  * The shared pager (`readAllPagesOrEnd`, `read-all-pages.ts`), which the
@@ -336,9 +413,14 @@ export interface TaxYearSources {
 	readonly propertyPerformance: unknown;
 	/** The owner's deleted property ids, `[{ id }]`, beside the year's rows. */
 	readonly deletedProperties: unknown;
+	/** The deposit entries the owner kept in the year, `[{ id, amount }]`. */
+	readonly keptDeposits: unknown;
 }
 
-type SourceKey = Exclude<keyof TaxYearSources, "deletedProperties">;
+type SourceKey = Exclude<
+	keyof TaxYearSources,
+	"deletedProperties" | "keptDeposits"
+>;
 
 const SOURCES_BY_REPORT: Readonly<Record<string, readonly SourceKey[]>> = {
 	[YEAR_END_REPORT_TYPE]: [
@@ -443,10 +525,13 @@ export type TaxYearLoad =
 
 /** The read a failed deleted-property load names, beside the RPCs'. */
 const DELETED_PROPERTIES_READ = "properties";
+/** The read a failed kept-deposit load names. */
+const KEPT_DEPOSITS_READ = "deposit_entries";
 
 /**
  * Call the report's RPCs, and for the year-end report read the owner's
- * deleted property ids with `readDeletedProperties`, each set paged by
+ * deleted property ids with `readDeletedProperties`; for both, read the
+ * deposit entries kept in the year with `readKeptDeposits`. Each set is paged by
  * `pager` (the shared `readAllPagesOrEnd`, passed in: this module imports no
  * value, so tsc and Vitest load it beside Deno). Any `error` fails the
  * whole load, naming the read, so a failed read can never be written out as
@@ -459,6 +544,7 @@ export async function loadTaxYearSources(
 	year: number,
 	today: string,
 	readDeletedProperties: DeletedPropertyReader,
+	readKeptDeposits: KeptDepositReader,
 	pager: Pager,
 ): Promise<TaxYearLoad> {
 	const keys = SOURCES_BY_REPORT[reportType];
@@ -470,19 +556,33 @@ export async function loadTaxYearSources(
 		};
 	}
 	const calls = taxYearRpcCalls(userId, year, today);
-	const results = await Promise.all(
-		keys.map((key) =>
-			key === "propertyPerformance"
-				? loadEveryPropertyRow(pager, rpc, calls[key])
-				: rpc(calls[key].name, calls[key].args),
+	const [results, keptDeposits] = await Promise.all([
+		Promise.all(
+			keys.map((key) =>
+				key === "propertyPerformance"
+					? loadEveryPropertyRow(pager, rpc, calls[key])
+					: rpc(calls[key].name, calls[key].args),
+			),
 		),
-	);
+		readEveryRow(
+			pager,
+			(afterId) =>
+				readKeptDeposits({
+					afterId,
+					limit: PROPERTY_PAGE_SIZE,
+					from: `${year}-01-01`,
+					to: taxYearEnd(year, today),
+				}),
+			"id",
+		),
+	]);
 	const data: Record<keyof TaxYearSources, unknown> = {
 		ledgerAtYearEnd: null,
 		ledgerAtPriorYearEnd: null,
 		expenseSummary: null,
 		propertyPerformance: null,
 		deletedProperties: null,
+		keptDeposits: null,
 	};
 	for (const [index, key] of keys.entries()) {
 		const result = results[index];
@@ -491,6 +591,10 @@ export async function loadTaxYearSources(
 		}
 		data[key] = result.data;
 	}
+	if (keptDeposits.error) {
+		return { ok: false, rpc: KEPT_DEPOSITS_READ, error: keptDeposits.error };
+	}
+	data.keptDeposits = keptDeposits.data;
 	if (keys.includes("propertyPerformance")) {
 		const deleted = await loadDeletedPropertyIds(
 			pager,
@@ -598,6 +702,7 @@ function yearEndRows(
 	categoryName: CategoryNamer,
 ): Row[] {
 	const received = rentReceivedInYear(sources);
+	const kept = keptDepositTotal(sources.keptDeposits);
 	const operating = expenseTotal(sources.expenseSummary);
 	// Each row must state the calendar year (20261110123116); the body before
 	// it echoes p_timeframe and returns 0 as every property's revenue.
@@ -630,9 +735,10 @@ function yearEndRows(
 		.sort((a, b) => b.amount - a.amount);
 	return [
 		yearEndRow("Summary", "Rent Received", { Amount: money(received) }),
+		yearEndRow("Summary", DEPOSITS_KEPT_LABEL, { Amount: money(kept) }),
 		yearEndRow("Summary", "Operating Expenses", { Amount: money(operating) }),
 		yearEndRow("Summary", "Net Income", {
-			Amount: money(Math.round((received - operating) * 100) / 100),
+			Amount: money(Math.round((received + kept - operating) * 100) / 100),
 		}),
 		...byProperty.map((p) =>
 			yearEndRow("By Property", p.name, {
@@ -646,6 +752,9 @@ function yearEndRows(
 				Amount: money(c.amount),
 			}),
 		),
+		...(kept !== 0 && byProperty.length > 0
+			? [yearEndRow("Note", DEPOSITS_KEPT_NOTE, {})]
+			: []),
 	];
 }
 
@@ -654,14 +763,16 @@ function taxDocumentRows(
 	categoryName: CategoryNamer,
 ): Row[] {
 	const income = rentReceivedInYear(sources);
+	const kept = keptDepositTotal(sources.keptDeposits);
 	const expenses = expenseTotal(sources.expenseSummary);
 	return [
 		["Summary", "Rent Received", money(income), null],
+		["Summary", DEPOSITS_KEPT_LABEL, money(kept), null],
 		["Summary", "Operating Expenses", money(expenses), null],
 		[
 			"Summary",
 			"Net Income",
-			money(Math.round((income - expenses) * 100) / 100),
+			money(Math.round((income + kept - expenses) * 100) / 100),
 			null,
 		],
 		...expenseCategories(sources.expenseSummary, categoryName).map(

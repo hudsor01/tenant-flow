@@ -9,6 +9,7 @@ import {
 	RefreshCw,
 	TrendingDown,
 	TrendingUp,
+	Wallet,
 } from "lucide-react";
 import { useId, useState } from "react";
 import { UNAVAILABLE_OUTLINE_BUTTON_CLASSES } from "#components/shared/unavailable-outline-button";
@@ -29,6 +30,7 @@ import { cn } from "#lib/utils";
 import { formatCurrency } from "#lib/utils/currency";
 import {
 	DEDUCTIBILITY_NOTE,
+	DEPOSITS_KEPT_LABEL,
 	EXPENSES_BY_CATEGORY_SECTION,
 } from "../../../../../supabase/functions/_shared/tax-year-reports";
 import { LedgerTotalsUnavailable } from "../ledger-totals-unavailable";
@@ -62,12 +64,9 @@ export default function TaxDocumentsPage() {
 					<Skeleton className="h-10 w-32" />
 				</div>
 				<div className="@container/tax-totals mb-6">
-					<div className="grid grid-cols-1 @min-[29.5rem]/tax-totals:grid-cols-2 @min-[44.5rem]/tax-totals:grid-cols-3 gap-4">
-						{[1, 2, 3].map((i) => (
-							<Skeleton
-								key={i}
-								className={`h-24 rounded-lg ${i === 3 ? "@min-[29.5rem]/tax-totals:col-span-2 @min-[44.5rem]/tax-totals:col-span-1" : ""}`}
-							/>
+					<div className="grid grid-cols-1 @min-[29.5rem]/tax-totals:grid-cols-2 @min-[60rem]/tax-totals:grid-cols-4 gap-4">
+						{[1, 2, 3, 4].map((i) => (
+							<Skeleton key={i} className="h-24 rounded-lg" />
 						))}
 					</div>
 				</div>
@@ -111,6 +110,7 @@ export default function TaxDocumentsPage() {
 	const hasData =
 		data &&
 		(data.totals.totalIncome !== 0 ||
+			data.totals.depositsKept !== 0 ||
 			data.totals.totalExpenses > 0 ||
 			data.expenseCategories.length > 0);
 
@@ -121,7 +121,7 @@ export default function TaxDocumentsPage() {
 	const pdfUnavailableReason = ledgerUnavailable
 		? "The rent ledger totals the tax documents are built on aren't available yet."
 		: !hasData
-			? `No rent received or expenses recorded for tax year ${taxYear}.`
+			? `No income or expenses recorded for tax year ${taxYear}.`
 			: null;
 	const pdfBlocked =
 		pdfUnavailableReason !== null || downloadPdfMutation.isPending;
@@ -134,7 +134,8 @@ export default function TaxDocumentsPage() {
 					<div>
 						<h1 className="typography-h1">Tax Documents</h1>
 						<p className="mb-0 text-muted-foreground">
-							Rent received and expenses for a tax year, for your tax preparer.
+							Rent received, deposit money kept and expenses for a tax year, for
+							your tax preparer.
 						</p>
 					</div>
 					<div className="flex items-center gap-2">
@@ -208,7 +209,7 @@ export default function TaxDocumentsPage() {
 						</div>
 						<h3 className="text-lg font-medium mb-1">No data for {taxYear}</h3>
 						<p className="mb-0 text-sm text-muted-foreground">
-							No rental income or expenses recorded for tax year {taxYear}.
+							No income or expenses recorded for tax year {taxYear}.
 						</p>
 					</div>
 				</BlurFade>
@@ -221,11 +222,10 @@ export default function TaxDocumentsPage() {
 						    between the two and 16px under the label. The columns step
 						    on the row's own width (66.2-39 fix round 4, Part 8c): one
 						    until two tiles hold the icon and -$1,234,567.00 side by
-						    side, the third under the first two, all three in a row
-						    from where three do; the icon never shrinks and no figure
+						    side, then two by two, all four in a row from where four do; the icon never shrinks and no figure
 						    wraps. */}
 						<div className="@container/tax-totals mb-6">
-							<div className="grid grid-cols-1 @min-[29.5rem]/tax-totals:grid-cols-2 @min-[44.5rem]/tax-totals:grid-cols-3 gap-4">
+							<div className="grid grid-cols-1 @min-[29.5rem]/tax-totals:grid-cols-2 @min-[60rem]/tax-totals:grid-cols-4 gap-4">
 								<div className="p-4 rounded-lg border border-border bg-card">
 									<div className="flex items-center gap-3">
 										<div className="w-10 h-10 shrink-0 rounded-lg bg-success/10 flex items-center justify-center">
@@ -237,6 +237,22 @@ export default function TaxDocumentsPage() {
 											</p>
 											<p className="mb-0 text-sm text-muted-foreground">
 												Rent Received
+											</p>
+										</div>
+									</div>
+								</div>
+
+								<div className="p-4 rounded-lg border border-border bg-card">
+									<div className="flex items-center gap-3">
+										<div className="w-10 h-10 shrink-0 rounded-lg bg-success/10 flex items-center justify-center">
+											<Wallet className="w-5 h-5 text-success-text" />
+										</div>
+										<div>
+											<p className="mb-0 whitespace-nowrap text-xl font-semibold tabular-nums">
+												{formatCurrency(data.totals.depositsKept)}
+											</p>
+											<p className="mb-0 text-sm text-muted-foreground">
+												{DEPOSITS_KEPT_LABEL}
 											</p>
 										</div>
 									</div>
@@ -258,7 +274,7 @@ export default function TaxDocumentsPage() {
 									</div>
 								</div>
 
-								<div className="p-4 rounded-lg border border-border bg-card @min-[29.5rem]/tax-totals:col-span-2 @min-[44.5rem]/tax-totals:col-span-1">
+								<div className="p-4 rounded-lg border border-border bg-card">
 									<div className="flex items-center gap-3">
 										<div className="w-10 h-10 shrink-0 rounded-lg bg-info/10 flex items-center justify-center">
 											<Calendar className="w-5 h-5 text-info-text" />

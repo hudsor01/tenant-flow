@@ -54,7 +54,12 @@ const TAX: TaxDocumentsResult = {
 			label: "Tax Year 2025",
 		},
 		taxYear: 2025,
-		totals: { totalIncome: 12000, totalExpenses: 760.5, netIncome: 11239.5 },
+		totals: {
+			totalIncome: 12000,
+			depositsKept: 0,
+			totalExpenses: 760.5,
+			netIncome: 11239.5,
+		},
 		expenseCategories: [
 			{ category: "Repairs", amount: 500, percentage: 65.7 },
 			{ category: "Utilities", amount: 260.5, percentage: 34.3 },
@@ -122,6 +127,7 @@ describe("report tiles hold their declared spacing", () => {
 				yearEndData={{
 					year: 2025,
 					rentReceived: 12000,
+					depositsKept: 0,
 					operatingExpenses: 760.5,
 					netIncome: 11239.5,
 					byProperty: [],

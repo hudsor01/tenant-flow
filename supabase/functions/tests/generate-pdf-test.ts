@@ -131,6 +131,9 @@ function keysetAnswer(
 	return { ...answer, data: rows };
 }
 
+/** The owner kept 250.50 of a deposit in the year. */
+const KEPT_DEPOSITS = [{ id: "k1", amount: -250.5 }];
+
 function makeClient(
 	plan: string,
 	rpc: Record<string, { data: unknown; error: unknown }>,
@@ -150,10 +153,18 @@ function makeClient(
 				return b;
 			},
 			gt: () => b,
+			filter: (column: string, operator: string, value: unknown) => {
+				filters.push([`${column}.${operator}`, value]);
+				return b;
+			},
 			order: () => b,
 			// The year-end report's read of the owner's deleted property ids:
 			// none deleted, and recorded like an RPC with its filters.
 			limit: async () => {
+				if (table === "deposit_entries") {
+					calls.push({ name: table, args: filters });
+					return { data: KEPT_DEPOSITS, error: null };
+				}
 				if (table !== "properties") return { data: null, error: null };
 				calls.push({ name: "properties", args: filters });
 				return { data: [], error: null };
@@ -415,6 +426,18 @@ Deno.test("Mode 1 year-end and tax documents print their page for the year asked
 				...pagedCalls(
 					taxYearReportCalls(reportType, "owner-1", 2024, "2026-11-01"),
 				),
+				// Both read the deposit entries the owner kept in the year.
+				{
+					name: "deposit_entries",
+					args: [
+						["owner_user_id.eq", "owner-1"],
+						["kind.eq", "deduction"],
+						["reason.neq", "unpaid_rent"],
+						["leases.lease_status.neq", "inactive"],
+						["entry_date.gte", "2024-01-01"],
+						["entry_date.lte", "2024-12-31"],
+					],
+				},
 				// The year-end report also reads the owner's deleted property ids,
 				// scoped by the validated owner id (the admin client bypasses RLS).
 				...(reportType === YEAR_END_REPORT_TYPE
@@ -440,6 +463,7 @@ Deno.test("Mode 1 year-end and tax documents print their page for the year asked
 					propertyPerformance:
 						TAX_YEAR_ANSWERS.get_property_performance_analytics?.data ?? null,
 					deletedProperties: [],
+					keptDeposits: KEPT_DEPOSITS,
 				},
 				2024,
 				expenseCategoryLabel,
@@ -453,6 +477,11 @@ Deno.test("Mode 1 year-end and tax documents print their page for the year asked
 			assert(
 				html.includes('<td class="td num">$61,200.00</td>'),
 				`${reportType}: rent received in dollars`,
+			);
+			assert(
+				html.includes('<td class="td">Deposit Money Kept</td>') &&
+					html.includes('<td class="td num">$250.50</td>'),
+				`${reportType}: the deposit money kept`,
 			);
 			assert(!/1099|threshold/i.test(html), `${reportType}: no 1099 section`);
 			assert(!html.includes(">61200<"), `${reportType}: no bare amount`);
@@ -576,7 +605,9 @@ Deno.test("Mode 1 tax-year reports send the body's day as p_today", async () => 
 			);
 			assertEquals(res.status, 200, reportType);
 			assertEquals(
-				calls.filter((c) => c.name !== "properties"),
+				calls.filter(
+					(c) => c.name !== "properties" && c.name !== "deposit_entries",
+				),
 				pagedCalls(
 					taxYearReportCalls(reportType, "owner-1", 2024, "2026-10-31"),
 				),

@@ -105,12 +105,18 @@ export interface YearEndSummary {
 	year: number;
 	/** Rent received in the year (fetchRentReceivedInYear). */
 	rentReceived: number;
+	/**
+	 * Kept from security deposits in the year, other than for rent owed, which
+	 * rentReceived already holds (fetchDepositsKeptInYear).
+	 */
+	depositsKept: number;
 	operatingExpenses: number;
-	/** rentReceived - operatingExpenses. */
+	/** rentReceived + depositsKept - operatingExpenses. */
 	netIncome: number;
 	/**
 	 * Each property's rent received and expenses in the year, a property the
 	 * owner has deleted since included, so they sum to the summary's figures.
+	 * depositsKept isn't split by property, so it is in no row's net income.
 	 */
 	byProperty: Array<{
 		propertyId: string;

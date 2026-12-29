@@ -1,5 +1,9 @@
 import { type CsvCell, csvNumber, toCsv } from "#lib/reports/csv";
 import type { YearEndSummary } from "#types/reports";
+import {
+	DEPOSITS_KEPT_LABEL,
+	DEPOSITS_KEPT_NOTE,
+} from "../../../../../supabase/functions/_shared/tax-year-reports";
 
 /**
  * The year-end CSV, written through `#lib/reports/csv` so a property name or
@@ -25,6 +29,7 @@ export function buildYearEndCsv(summary: YearEndSummary): string {
 	const rows: CsvCell[][] = [
 		["Overview", "Tax Year", whole(summary.year), "", "", ""],
 		["Overview", "Rent Received", money(summary.rentReceived), "", "", ""],
+		["Overview", DEPOSITS_KEPT_LABEL, money(summary.depositsKept), "", "", ""],
 		[
 			"Overview",
 			"Operating Expenses",
@@ -50,6 +55,9 @@ export function buildYearEndCsv(summary: YearEndSummary): string {
 			"",
 			"",
 		]),
+		...(summary.depositsKept !== 0 && summary.byProperty.length > 0
+			? [["Note", DEPOSITS_KEPT_NOTE, "", "", "", ""]]
+			: []),
 	];
 	return toCsv(YEAR_END_CSV_HEADER, rows);
 }

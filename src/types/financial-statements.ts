@@ -97,8 +97,12 @@ export interface TaxDocumentsData {
 	period: { start_date: string; end_date: string; label: string };
 	taxYear: number;
 	totals: {
+		/** Rent received in the year. */
 		totalIncome: number;
+		/** Kept from security deposits in the year, other than for rent owed. */
+		depositsKept: number;
 		totalExpenses: number;
+		/** totalIncome + depositsKept - totalExpenses. */
 		netIncome: number;
 	};
 	/** Each category's expenses for the tax year. */

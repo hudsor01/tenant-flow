@@ -364,7 +364,9 @@ const QUERY_CACHE_KEY = "tenantflow-query-cache";
 // v24: the balance sheet, income statement and cash flow carry security
 // deposits (66.6 DEP-04). A v23 entry has none of those figures, so a line
 // would format undefined until the refetch landed.
-const QUERY_CACHE_BUSTER = "tenantflow-cache-v24";
+// v25: the year-end summary and the tax documents carry the deposit money kept
+// in the year. A v24 entry has none, so that line would format undefined.
+const QUERY_CACHE_BUSTER = "tenantflow-cache-v25";
 const QUERY_CACHE_MAX_AGE = 1000 * 60 * 60 * 24; // 24 hours
 
 declare global {

@@ -68,13 +68,14 @@ describe("the year-end downloads", () => {
 			summary: {
 				year: YEAR,
 				rentReceived: 0,
+				depositsKept: 0,
 				operatingExpenses: 0,
 				netIncome: 0,
 				byProperty: [],
 				expenseByCategory: [],
 			},
 		});
-		const reason = `No rent received or expenses recorded for ${YEAR}.`;
+		const reason = `No income or expenses recorded for ${YEAR}.`;
 		const createObjectURL = vi.spyOn(URL, "createObjectURL");
 		expectUnavailable(csv, { reason });
 		expectUnavailable(pdf, { reason, handler: downloadPdfMock });
@@ -90,6 +91,7 @@ describe("the year-end downloads", () => {
 			summary: {
 				year: YEAR,
 				rentReceived: 12000,
+				depositsKept: 0,
 				operatingExpenses: 760.5,
 				netIncome: 11239.5,
 				byProperty: [],

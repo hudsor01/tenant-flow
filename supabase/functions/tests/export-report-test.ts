@@ -233,6 +233,9 @@ interface Calls {
 	propertyReads: Array<Array<[string, unknown]>>;
 }
 
+/** The owner kept 250.50 of a deposit in the year. */
+const KEPT_DEPOSITS = [{ id: "k1", amount: -250.5 }];
+
 function makeClient(s: Scenario): { client: SupabaseClient; calls: Calls } {
 	const calls: Calls = { rpcs: [], gateEvents: 0, propertyReads: [] };
 	const builder = (table: string) => {
@@ -244,9 +247,13 @@ function makeClient(s: Scenario): { client: SupabaseClient; calls: Calls } {
 				return b;
 			},
 			gt: () => b,
+			filter: () => b,
 			order: () => b,
 			// The year-end report's read of the owner's deleted property ids.
 			limit: async () => {
+				if (table === "deposit_entries") {
+					return { data: KEPT_DEPOSITS, error: null };
+				}
 				if (table !== "properties") return { data: null, error: null };
 				calls.propertyReads.push(filters);
 				return { data: s.deleted, error: null };
@@ -854,6 +861,7 @@ function expectedTaxYearReport(s: Scenario, reportType: string, year: number) {
 			propertyPerformance:
 				s.rpc.get_property_performance_analytics?.data ?? null,
 			deletedProperties: s.deleted,
+			keptDeposits: KEPT_DEPOSITS,
 		},
 		year,
 		expenseCategoryLabel,
@@ -914,6 +922,7 @@ Deno.test("year-end and tax documents csv are their page's figures for the year"
 	const lines = (await res.text()).split("\n");
 	assertEquals(lines[0], "Section,Item,Amount,Rent Received,Expenses,Net Income");
 	assert(lines.includes("Summary,Rent Received,61200,,,"));
+	assert(lines.includes("Summary,Deposit Money Kept,250.5,,,"));
 	assert(lines.includes("By Property,Maple Court,,61200,2120.5,59079.5"));
 	assert(lines.includes("Expenses by Category,Mortgage interest,120,,,"));
 	assert(lines.includes("Expenses by Category,Repairs,2000.5,,,"));
