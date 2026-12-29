@@ -368,6 +368,10 @@ const REVIEWED: Record<string, { reads: number; reason: string }> = {
 		reads: 1,
 		reason: "?page= parsed as an integer",
 	},
+	"src/components/inspections/new-inspection-form.client.tsx": {
+		reads: 1,
+		reason: "?lease= is matched against the offered leases' ids, never shown",
+	},
 	"src/components/layout/navbar.tsx": {
 		reads: 1,
 		reason: "pathname marks the active link",

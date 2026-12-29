@@ -45,6 +45,24 @@ describe("LeaseSidebar", () => {
 		expect(link).toHaveAttribute("href", "/units/unit-9/edit");
 	});
 
+	it("links a lease a tenant can move in on to a new inspection for it", () => {
+		const { rerender } = render(
+			<LeaseSidebar lease={activeLease} unit={null} />,
+		);
+		expect(
+			screen.getByRole("link", { name: "Move-In Inspection" }),
+		).toHaveAttribute("href", "/inspections/new?lease=lease-1");
+		rerender(
+			<LeaseSidebar
+				lease={{ ...activeLease, lease_status: "terminated" }}
+				unit={null}
+			/>,
+		);
+		expect(
+			screen.queryByRole("link", { name: "Move-In Inspection" }),
+		).toBeNull();
+	});
+
 	it("links a lease a tenant can move out of to its turnover checklist", () => {
 		const { rerender } = render(
 			<LeaseSidebar lease={activeLease} unit={null} />,

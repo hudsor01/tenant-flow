@@ -1,6 +1,6 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { Button } from "#components/ui/button";
 import { Field, FieldDescription, FieldLabel } from "#components/ui/field";
@@ -19,40 +19,25 @@ import { leaseStatusLabel } from "#lib/constants/status-types";
 import { formatUnitLabel } from "#lib/formatters/unit-label";
 import { DateInputWithYearMessage } from "#lib/forms/fields/date-input";
 import { createLogger } from "#lib/frontend-logger";
+import { INSPECTABLE_LEASE_STATUSES } from "#lib/inspections/inspectable-leases";
 import { cn } from "#lib/utils";
 import { hasAllowedYear } from "#lib/validation/date-year";
 import type { CreateInspectionInput } from "#lib/validation/inspections";
-import type { LeaseStatus } from "#types/core";
+import type { InspectionType } from "#types/sections/inspections";
 
 const logger = createLogger({ component: "NewInspectionForm" });
-
-type InspectionType = "move_in" | "move_out";
-
-/**
- * The lease statuses an inspection of each type can be prepared for (QA
- * 2026-11-29 F49: only active leases were offered, so a move-in inspection
- * could not be prepared for an upcoming lease). A move-in is prepared before
- * the tenant moves in: a draft, a lease out for signature, or an active one
- * (a future start date included). A move-out is done as the lease ends or
- * after: active, ended, terminated or expired. `inactive` (deleted) is never
- * offered. The inspections insert checks only the owner and the plan
- * (20260220110000, 20261129032703), not the lease's status.
- */
-const INSPECTABLE_LEASE_STATUSES: Readonly<
-	Record<InspectionType, readonly LeaseStatus[]>
-> = {
-	move_in: ["draft", "pending_signature", "active"],
-	move_out: ["active", "ended", "terminated", "expired"],
-};
 
 const LEASE_HINT_ID = "lease-hint";
 
 export function NewInspectionForm() {
 	const router = useRouter();
+	const searchParams = useSearchParams();
 	const { isLoading: isAuthLoading } = useCurrentUser();
 	const createInspection = useCreateInspection();
 
-	const [leaseId, setLeaseId] = useState("");
+	// The lease page links here with its lease (`?lease=`). It selects only a
+	// lease the list offers, so any other value leaves the select empty.
+	const [leaseId, setLeaseId] = useState(() => searchParams.get("lease") ?? "");
 	const [inspectionType, setInspectionType] =
 		useState<InspectionType>("move_in");
 	const [scheduledDate, setScheduledDate] = useState("");
@@ -150,7 +135,7 @@ export function NewInspectionForm() {
 				    trigger is disabled only while loading or with no lease to
 				    offer, and the hint below says why. */}
 				<Select
-					value={leaseId}
+					value={selectedLease ? leaseId : ""}
 					onValueChange={setLeaseId}
 					disabled={loadingLeases || noLeases}
 				>
@@ -212,7 +197,9 @@ export function NewInspectionForm() {
 			<div className="flex items-center gap-3 pt-2">
 				<Button
 					type="submit"
-					disabled={!leaseId || createInspection.isPending || isAuthLoading}
+					disabled={
+						!selectedLease || createInspection.isPending || isAuthLoading
+					}
 					className={cn("min-h-11", isAuthLoading && "animate-pulse")}
 				>
 					{createInspection.isPending ? "Creating..." : "Create Inspection"}

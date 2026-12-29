@@ -13,7 +13,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "#test/utils/test-render";
 import { NewInspectionForm } from "../new-inspection-form.client";
 
-const { createInspection, leaseListCalls, leaseRows } = vi.hoisted(() => ({
+const { createInspection, leaseListCalls, leaseRows, url } = vi.hoisted(() => ({
+	url: { search: "" },
 	createInspection: vi.fn(),
 	leaseListCalls: [] as { statuses?: readonly string[] }[],
 	leaseRows: {
@@ -27,6 +28,11 @@ const { createInspection, leaseListCalls, leaseRows } = vi.hoisted(() => ({
 			};
 		}[],
 	},
+}));
+
+vi.mock("next/navigation", () => ({
+	useRouter: () => ({ push: vi.fn(), back: vi.fn() }),
+	useSearchParams: () => new URLSearchParams(url.search),
 }));
 
 vi.mock("#hooks/api/use-lease", () => ({
@@ -64,6 +70,7 @@ const unit = (n: string) => ({
 
 beforeEach(() => {
 	leaseListCalls.length = 0;
+	url.search = "";
 	createInspection.mockReset().mockResolvedValue({});
 	leaseRows.current = [
 		{ id: "l-draft", lease_status: "draft", unit: unit("101") },
@@ -145,4 +152,38 @@ describe("the new-inspection form's scheduled date (fix list P3 UX-12)", () => {
 			expect.objectContaining({ scheduled_date: "2026-07-01" }),
 		);
 	});
+});
+
+describe("the new-inspection form opened from a lease (?lease=)", () => {
+	it("selects that lease and creates the inspection for it", async () => {
+		url.search = "lease=l-active";
+		const user = userEvent.setup();
+		render(<NewInspectionForm />);
+		expect(screen.getByRole("combobox", { name: "Lease" })).toHaveTextContent(
+			"Elm Court — Unit 102 (Active)",
+		);
+		await user.click(screen.getByRole("button", { name: "Create Inspection" }));
+		expect(createInspection).toHaveBeenCalledWith(
+			expect.objectContaining({
+				lease_id: "l-active",
+				inspection_type: "move_in",
+			}),
+		);
+	});
+
+	// An unknown id, and a real lease a move-in inspection does not offer.
+	it.each(["nobody", "l-expired"])(
+		"selects nothing for %s and never shows the value",
+		(value) => {
+			url.search = `lease=${value}`;
+			const { container } = render(<NewInspectionForm />);
+			expect(screen.getByRole("combobox", { name: "Lease" })).toHaveTextContent(
+				"Select a lease",
+			);
+			expect(
+				screen.getByRole("button", { name: "Create Inspection" }),
+			).toBeDisabled();
+			expect(container).not.toHaveTextContent(value);
+		},
+	);
 });

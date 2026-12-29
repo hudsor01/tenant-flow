@@ -15,15 +15,21 @@ import { DEFAULT_LEASE } from "#test/utils/test-data";
 import { render } from "#test/utils/test-render";
 
 const { detail } = vi.hoisted(() => ({
-	detail: { fail: false },
+	detail: { fail: false, missing: false },
 }));
 
 vi.mock("#hooks/api/query-keys/lease-keys", () => ({
 	leaseQueries: {
 		detail: () => ({
-			queryKey: ["lease-card-padding", detail.fail],
+			queryKey: ["lease-card-padding", detail.fail, detail.missing],
 			queryFn: async () => {
 				if (detail.fail) throw new Error("network");
+				if (detail.missing) {
+					throw Object.assign(new Error("no row"), {
+						code: "PGRST116",
+						details: "The result contains 0 rows",
+					});
+				}
 				return { ...DEFAULT_LEASE, id: "lease-1", tenant: null, unit: null };
 			},
 			retry: false,
@@ -123,5 +129,19 @@ describe("the lease page's cards", () => {
 			"padding-inline: calc(var(--spacing) * 6)",
 		]);
 		expectNoBaseMargin(content.querySelector("p"));
+	}, 30_000);
+
+	// v10.0 audit: a lease that does not exist read "Something went wrong" and
+	// was logged as an error. The console guard fails this test if it logs.
+	it("says a lease that does not exist was not found, and logs nothing", async () => {
+		detail.fail = false;
+		detail.missing = true;
+		const { LeaseDetails } = await import("../lease-details.client");
+		render(<LeaseDetails id="lease-1" />);
+		expect(await screen.findByText("Page not found")).toBeInTheDocument();
+		expect(
+			screen.getByRole("link", { name: "Back to leases" }),
+		).toHaveAttribute("href", "/leases");
+		expect(screen.queryByText("Unable to load lease")).toBeNull();
 	}, 30_000);
 });

@@ -4,6 +4,7 @@ import {
 	BarChart3,
 	Building2,
 	ChevronDown,
+	ClipboardCheck,
 	ClipboardList,
 	FileText,
 	FolderArchive,
@@ -72,11 +73,12 @@ const coreItems: NavigationItem[] = [
 	// Phase 66 (APPLY-03, UI-11): FLAT for the same reason Documents is — see the
 	// note below. No unread badge this phase: a per-status count needs its own
 	// query nothing else on this page issues. `Inbox` is unused elsewhere in src/;
-	// ClipboardList is Leases, ClipboardCheck is the property-inspection tile, and
+	// ClipboardList is Leases, ClipboardCheck is Inspections, and
 	// UserSearch was rejected because it reads as screening, which this product
 	// does not do (APPLY-06 disclaims it).
 	{ label: "Applications", href: "/applications", icon: Inbox },
 	{ label: "Maintenance", href: "/maintenance", icon: Wrench },
+	{ label: "Inspections", href: "/inspections", icon: ClipboardCheck },
 	// Phase 66.4 (EXP-01, UI-18): FLAT for the same reason Documents is (below);
 	// beside Maintenance, where repair costs come from. `Receipt` is unused
 	// elsewhere in the shell.

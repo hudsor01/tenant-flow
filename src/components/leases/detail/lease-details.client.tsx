@@ -17,6 +17,7 @@ import {
 } from "#components/documents/documents-section";
 import { LedgerTab } from "#components/ledger/ledger-tab";
 import { DeletedRecord } from "#components/shared/deleted-record";
+import { NotFoundPage } from "#components/shared/not-found-page";
 import { Card, CardContent } from "#components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "#components/ui/tabs";
 import {
@@ -28,6 +29,7 @@ import { useCancelSignatureRequestMutation } from "#hooks/api/use-lease-signatur
 import { formatCount } from "#lib/formatters/count";
 import { getOrdinalSuffix } from "#lib/formatters/date";
 import { createLogger } from "#lib/frontend-logger";
+import { isPostgrestNotFound } from "#lib/postgrest-error-handler";
 import {
 	leaseDetailTabParser,
 	toLeaseDetailTab,
@@ -123,17 +125,17 @@ export function LeaseDetails({ id }: LeaseDetailsProps) {
 		return <LeaseDetailsSkeleton />;
 	}
 
+	if (isPostgrestNotFound(error)) {
+		return (
+			<NotFoundPage dashboardHref="/leases" dashboardLabel="Back to leases" />
+		);
+	}
+
 	if (isError || !lease) {
 		logger.error("Failed to load lease details", {
 			action: "loadLeaseDetails",
 			error,
 		});
-
-		// Determine error message based on error type
-		const is404 = error && "status" in error && error.status === 404;
-		const errorMessage = is404
-			? "This lease does not exist or you do not have permission to view it."
-			: "Something went wrong while loading this lease. Please refresh and try again.";
 
 		return (
 			// The Card pads itself (py-6, CardContent px-6): a v3 p-6 here doubled
@@ -144,7 +146,10 @@ export function LeaseDetails({ id }: LeaseDetailsProps) {
 					<h3 className="text-lg font-semibold text-destructive-text mb-2">
 						Unable to load lease
 					</h3>
-					<p className="mb-0 text-muted-foreground">{errorMessage}</p>
+					<p className="mb-0 text-muted-foreground">
+						Something went wrong while loading this lease. Please refresh and
+						try again.
+					</p>
 				</CardContent>
 			</Card>
 		);

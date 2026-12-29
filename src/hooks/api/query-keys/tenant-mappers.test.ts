@@ -260,3 +260,42 @@ describe("mapTenantRow current-lease selection (TEN-04)", () => {
 		expect(mapped.lease_status).toBeUndefined();
 	});
 });
+
+// v10.0 audit: deleting a lease sets it "inactive" and keeps its lease_tenants
+// row, so the tenant's page and list still showed it.
+describe("mapTenantRow leaves deleted leases out", () => {
+	const deleted = makeLeaseTenant({
+		leaseId: "deleted",
+		leaseStatus: "inactive",
+		startDate: "2026-06-01",
+		isPrimary: true,
+	});
+
+	it("has no lease, unit or property when the only lease is deleted", () => {
+		const mapped = mapTenantRow({
+			...minimalNestedRow,
+			lease_tenants: [deleted],
+		});
+		expect(mapped.leases).toEqual([]);
+		expect(mapped.currentLease).toBeNull();
+		expect(mapped.property).toBeNull();
+		expect(mapped.lease_status).toBeUndefined();
+	});
+
+	it("keeps an ended lease and picks it over a newer deleted one", () => {
+		const mapped = mapTenantRow({
+			...minimalNestedRow,
+			lease_tenants: [
+				deleted,
+				makeLeaseTenant({
+					leaseId: "ended",
+					leaseStatus: "ended",
+					startDate: "2025-01-01",
+					isPrimary: false,
+				}),
+			],
+		});
+		expect(mapped.leases?.map((lease) => lease.id)).toEqual(["ended"]);
+		expect(mapped.currentLease?.id).toBe("ended");
+	});
+});
