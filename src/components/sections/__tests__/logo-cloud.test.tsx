@@ -20,9 +20,23 @@ import { LogoCloud } from "#components/sections/logo-cloud";
 describe("LogoCloud — CONS-13 consistent logo weight", () => {
 	it("renders all 4 integration logos (coverage + headline pin)", () => {
 		render(<LogoCloud />);
-		for (const description of ["Payments", "Database", "Hosting", "Email"]) {
-			expect(screen.getByText(description)).toBeInTheDocument();
+		for (const vendor of ["Stripe", "Supabase", "Vercel", "Resend"]) {
+			expect(screen.getByRole("img", { name: vendor })).toBeInTheDocument();
 		}
+	});
+
+	it("shows the logos alone, with no caption under them (owner, 2026-12-28)", () => {
+		render(<LogoCloud />);
+		for (const caption of ["Payments", "Database", "Hosting", "Email"]) {
+			expect(screen.queryByText(caption)).not.toBeInTheDocument();
+		}
+	});
+
+	it("draws Resend's wordmark from its own artwork, not from typed text", () => {
+		render(<LogoCloud />);
+		const logo = screen.getByRole("img", { name: "Resend" });
+		expect(logo.querySelector("text")).toBeNull();
+		expect(logo.querySelector("path")).not.toBeNull();
 	});
 
 	it("applies no grayscale filter to any logo wrapper (CONS-13)", () => {

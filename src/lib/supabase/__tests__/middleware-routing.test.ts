@@ -927,6 +927,8 @@ describe("proxy routing", () => {
 			["/api/og/blog/x", false],
 			["/apix", true],
 			["/logo.png", false],
+			["/features/rent-roll-desktop.mp4", false],
+			["/features", true],
 			["/dashboard", true],
 			["/settings", true],
 		] as const)("the proxy runs on %s: %s", (url, runs) => {

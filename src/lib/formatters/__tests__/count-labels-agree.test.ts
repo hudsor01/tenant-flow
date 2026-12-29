@@ -120,11 +120,6 @@ const REVIEWED: readonly { file: string; expr: RegExp; reason: string }[] = [
 		reason: "a plan's unit limit (5, 25, 100; -1 is written as Unlimited)",
 	},
 	{
-		file: "src/components/landing/feature-backgrounds.tsx",
-		expr: /^property\.units$/,
-		reason: "the landing art's fixed sample properties (4, 8, 12 and 6 units)",
-	},
-	{
 		file: "src/components/inspections/inspection-list.client.tsx",
 		expr: /^total$/,
 		reason: "shown only when total > 50",

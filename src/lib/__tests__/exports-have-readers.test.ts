@@ -483,7 +483,6 @@ src/components/leases/lease-form-options.ts validationSchema
 src/components/notifications/notification-item.tsx resolveHref
 src/components/pricing/owner-subscribe-dialog.tsx default
 src/components/properties/property-card-skeleton.tsx PropertyCardSkeleton PropertyGridSkeleton
-src/components/sections/comparison-table.tsx default
 src/components/sections/home-faq.tsx default homeFaqs
 src/components/sections/how-it-works.tsx default
 src/components/sections/logo-cloud.tsx default

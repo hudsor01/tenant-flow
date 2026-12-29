@@ -98,7 +98,9 @@ function expectEveryControlLabelInName(ui: ReactElement, minimum: number) {
 
 describe("WCAG 2.5.3 label in name (66.2-39 sweep 2)", () => {
 	it("hero CTAs", () => {
-		expectEveryControlLabelInName(<HeroSection />, 2);
+		// jsdom has no media playback; the hero's recording starts on screen.
+		vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue();
+		expectEveryControlLabelInName(<HeroSection />, 3);
 	});
 
 	it("properties header and no-results actions", () => {
