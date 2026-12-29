@@ -719,7 +719,7 @@ Not phases, but part of this milestone: it does not close while one is open.
 - [x] Mark a notification unread again, from the inbox and the bell (NOTIF-03, found 2026-12-28)
 - [x] Raise an in-app notification when the monthly summary is sent, with its own notification type (NOTIF-04, found 2026-12-28)
 - [x] Keep an e-sign send in the monthly count when its lease is deleted: the lease reference is cleared and the row stays. The app never deletes a lease outright (METER-01, found 2026-12-28)
-- [ ] Retire the unused `bulk-imports` storage bucket, or count it toward the storage limit: imports read the file in the browser now. It holds two old files, so look at them and ask first (METER-03, found 2026-12-28)
+- [x] Retire the unused `bulk-imports` storage bucket: imports read the file in the browser now. Its two old files were deleted with the owner's approval (METER-03, found 2026-12-28)
 
 **At milestone close**
 - [x] Audit every requirement's status in REQUIREMENTS.md (2026-12-28: 116 of 120 complete after the small fixes above; the four open ones are listed there)
