@@ -305,8 +305,11 @@ describe("Storage metering (METER-03) — usage SUM + attribution", () => {
 // rejected case is asserted via error.message, not `.rejects`. The product UX half
 // (client-side detector + upload pre-check) is Plan 07.
 //
-// afterAll RESTORES ownerA's real plan, clears the grandfather stamp, and LEAVES
-// the prod flag 'false' — this plan must NOT enable enforcement.
+// Enforcement is ON in production. Every hook puts the flag back to 'true', and
+// only the flag-off case turns it off, for that one upload. Until 2026-12-29 the
+// hooks reset it to 'false', so each run of this file switched the storage limits
+// off for every owner (src/lib/__tests__/storage-limits-stay-on.test.ts pins it).
+// afterAll also restores ownerA's real plan and clears the grandfather stamp.
 //
 // RUN is DEFERRED to the orchestrator: requires the 20260723140000_storage_
 // enforcement_guard migration applied to prod (Task 2), then
@@ -440,9 +443,20 @@ describe.skipIf(m4SkipReason)(
 				.single();
 			originalPlanA = (planRow?.subscription_plan as string | null) ?? MAX_PLAN;
 
-			// Clean slate: not grandfathered, flag off.
+			// Clean slate: not grandfathered, no fabricated row from a run that was
+			// cut short, and enforcement on.
 			await setGrandfatherA(null);
-			await setFlag("false");
+			const { data: leftovers, error: listErr } = await service.storage
+				.from("avatars")
+				.list(ownerAId, { search: "meter04-oversize", limit: 100 });
+			expect(listErr).toBeNull();
+			if (leftovers?.length) {
+				const { error: sweepErr } = await service.storage
+					.from("avatars")
+					.remove(leftovers.map((object) => `${ownerAId}/${object.name}`));
+				expect(sweepErr).toBeNull();
+			}
+			await setFlag("true");
 		});
 
 		afterEach(async () => {
@@ -462,15 +476,15 @@ describe.skipIf(m4SkipReason)(
 			// Reset the mutable owner/flag state between cases (order-independence).
 			await setGrandfatherA(null);
 			await setPlanA(STARTER_PLAN);
-			await setFlag("false");
+			await setFlag("true");
 		});
 
 		afterAll(async () => {
 			// Restore the synthetic owner's real plan, clear the grandfather stamp,
-			// and LEAVE the prod flag 'false' (this plan must not enable enforcement).
+			// and leave enforcement on, as production runs.
 			await setGrandfatherA(null);
 			await setPlanA(originalPlanA ?? MAX_PLAN);
-			await setFlag("false");
+			await setFlag("true");
 		});
 
 		// -- enforce ------------------------------------------------------------
@@ -580,9 +594,9 @@ describe.skipIf(m4SkipReason)(
 			expect(await ownerOf("avatars")).toBe(ownerAId);
 		});
 
-		// -- flag OFF (pre-flip no-op) ------------------------------------------
+		// -- flag OFF (the kill switch) ------------------------------------------
 
-		it("flag OFF + over quota: authenticated upload SUCCEEDS (pre-flip no-op)", async () => {
+		it("flag OFF + over quota: authenticated upload SUCCEEDS (the kill switch)", async () => {
 			await setPlanA(STARTER_PLAN);
 			await setGrandfatherA(null);
 			await seedOversize(OVER_STARTER_BYTES);
@@ -647,9 +661,9 @@ describe.skipIf(m4SkipReason)(
 			await setPlanA(STARTER_PLAN);
 			await setGrandfatherA(null);
 
-			// Upload a real object while enforcement is OFF (so the INSERT is allowed),
-			// then flip enforcement ON + push the owner over quota. list()/remove() go
-			// through SELECT/DELETE, which never fire the BEFORE INSERT trigger.
+			// Upload a real object while the owner is under quota (so the INSERT is
+			// allowed), then push the owner over it. list()/remove() go through
+			// SELECT/DELETE, which never fire the BEFORE INSERT trigger.
 			const path = `${ownerAId}/meter04-rw-${Date.now()}.png`;
 			const { error: upErr } = await clientA.storage
 				.from("avatars")
