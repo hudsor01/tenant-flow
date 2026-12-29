@@ -748,6 +748,7 @@ describe("control boundaries and focus indicators hold 3:1 (WCAG 1.4.11; 66.2-39
 	const FOCUS_REVIEWED: Reviewed[] = [
 		"src/app/faq/page.tsx",
 		"src/app/help/page.tsx",
+		"src/app/rent-tracking/page.tsx",
 	].map((file) => ({
 		file,
 		token: "primary-foreground",
