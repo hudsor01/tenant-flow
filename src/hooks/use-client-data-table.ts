@@ -177,6 +177,7 @@ export function useClientDataTable<TData>(
 			typeof updaterOrValue === "function"
 				? updaterOrValue(sorting)
 				: updaterOrValue;
+		if (page !== 1) void setPage(1);
 		setSorting(next as ExtendedColumnSort<TData>[]);
 	};
 
@@ -229,6 +230,7 @@ export function useClientDataTable<TData>(
 				? updaterOrValue(columnFilters)
 				: updaterOrValue;
 		setColumnFilters(next);
+		if (page !== 1) void setPage(1);
 		debouncedSetFilterValues(
 			toFilterUpdates(next, columnFilters, filterableColumns),
 		);
@@ -277,6 +279,10 @@ export function useClientDataTable<TData>(
 		getFacetedRowModel: getFacetedRowModel(),
 		getFacetedUniqueValues: getFacetedUniqueValues(),
 		getFacetedMinMaxValues: getFacetedMinMaxValues(),
+		// A refetch hands the table a new array. TanStack's own reset would send
+		// the owner back to page 1 each time; a sort or filter change does that
+		// above, and the effect below handles a page that no longer exists.
+		autoResetPageIndex: false,
 		manualPagination: false,
 		manualSorting: false,
 		manualFiltering: false,
@@ -292,6 +298,15 @@ export function useClientDataTable<TData>(
 			},
 		},
 	});
+
+	// Rows can go (a delete, a narrower filter) until the page is past the end.
+	// Not while there are no rows at all: a linked page would be lost before its
+	// data loads.
+	const lastPage = Math.max(1, table.getPageCount());
+	const hasRows = tableProps.data.length > 0;
+	useEffect(() => {
+		if (hasRows && page > lastPage) void setPage(lastPage);
+	}, [hasRows, page, lastPage, setPage]);
 
 	return { table, shallow, debounceMs, throttleMs };
 }

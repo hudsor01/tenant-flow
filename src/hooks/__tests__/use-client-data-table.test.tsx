@@ -197,6 +197,58 @@ describe("useClientDataTable", () => {
 		expect(updates.at(-1)).toContain("perPage=20");
 	});
 
+	it("stays on the page through a refetch, and leaves one that no longer exists", async () => {
+		let view!: ReturnType<
+			typeof renderHook<
+				ReturnType<typeof useClientDataTable<TestRow>>,
+				{ data: TestRow[] }
+			>
+		>;
+		await act(async () => {
+			view = renderHook(
+				({ data }) => useRenderedClientDataTable({ data, columns }),
+				{
+					// A linked page, before its rows load.
+					initialProps: { data: makeRows(0) },
+					wrapper: makeWrapper({ searchParams: "?page=3" }),
+				},
+			);
+		});
+		const pageIndex = () =>
+			view.result.current.table.getState().pagination.pageIndex;
+		for (const count of [25, 26, 25]) {
+			await act(async () => view.rerender({ data: makeRows(count) }));
+			await flushUrlWrites();
+			expect(pageIndex()).toBe(2);
+		}
+		// Page 3's rows were deleted: the last page left.
+		await act(async () => view.rerender({ data: makeRows(20) }));
+		await flushUrlWrites();
+		expect(pageIndex()).toBe(1);
+	});
+
+	it.each([
+		[
+			"sort",
+			(table: ReturnType<typeof useClientDataTable<TestRow>>["table"]) =>
+				table.setSorting([{ id: "n", desc: true }]),
+		],
+		[
+			"filter",
+			(table: ReturnType<typeof useClientDataTable<TestRow>>["table"]) =>
+				table.getColumn("address")?.setFilterValue("Main"),
+		],
+	])("goes back to page 1 on a new %s", async (_name, change) => {
+		const result = await renderClientHook(
+			{ data: makeRows(30), columns },
+			{ searchParams: "?page=2" },
+		);
+		expect(result.current.table.getState().pagination.pageIndex).toBe(1);
+		await act(async () => change(result.current.table));
+		await flushUrlWrites(100);
+		expect(result.current.table.getState().pagination.pageIndex).toBe(0);
+	});
+
 	it("mirrors sort to the URL in getSortingStateParser wire format", async () => {
 		const onUrlUpdate = vi.fn();
 		const result = await renderClientHook(

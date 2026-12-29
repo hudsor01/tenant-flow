@@ -27,7 +27,7 @@ import type {
 	MaintenanceRequestUpdateInput,
 } from "#lib/validation/maintenance";
 import type { PaginatedResponse } from "#types/api-contracts";
-import type { MaintenanceRequest } from "#types/core";
+import type { MaintenanceRequest, MaintenanceStatus } from "#types/core";
 import type {
 	Vendor,
 	VendorCreateInput,
@@ -368,6 +368,17 @@ export interface MaintenanceUpdateMutationVariables {
 	version?: number;
 }
 
+/**
+ * A status change as columns. Only a completed request has a completion date,
+ * so moving one to any other status clears the date it had.
+ */
+export function maintenanceStatusColumns(status: MaintenanceStatus): {
+	status: MaintenanceStatus;
+	completed_at?: null;
+} {
+	return status === "completed" ? { status } : { status, completed_at: null };
+}
+
 export const maintenanceMutations = {
 	create: () =>
 		mutationOptions({
@@ -408,7 +419,12 @@ export const maintenanceMutations = {
 				// (updateDetail) keeps where the request is.
 				const { data: updated, error } = await supabase
 					.from("maintenance_requests")
-					.update(omitUndefined(data))
+					.update(
+						omitUndefined({
+							...data,
+							...(data.status ? maintenanceStatusColumns(data.status) : {}),
+						}),
+					)
 					.eq("id", id)
 					.select(MAINTENANCE_DETAIL_SELECT)
 					.single();

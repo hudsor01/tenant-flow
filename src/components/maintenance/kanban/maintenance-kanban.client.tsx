@@ -31,7 +31,10 @@ import type { ReactNode } from "react";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import { BlurFade } from "#components/ui/blur-fade";
-import { maintenanceQueries } from "#hooks/api/query-keys/maintenance-keys";
+import {
+	maintenanceQueries,
+	maintenanceStatusColumns,
+} from "#hooks/api/query-keys/maintenance-keys";
 import type { MaintenanceListRow } from "#hooks/api/query-keys/maintenance-mappers";
 import { ownerDashboardKeys } from "#hooks/api/query-keys/owner-dashboard-keys";
 import { createLogger } from "#lib/frontend-logger";
@@ -311,7 +314,7 @@ export function MaintenanceKanban({ initialRequests }: MaintenanceKanbanProps) {
 				const supabase = createClient();
 				const { error } = await supabase
 					.from("maintenance_requests")
-					.update({ status: newStatus })
+					.update(maintenanceStatusColumns(newStatus))
 					.eq("id", requestId);
 				if (error) throw error;
 
