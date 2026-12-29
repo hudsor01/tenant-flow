@@ -13,6 +13,7 @@ export interface TimelineEntry {
 /** What each recorded action (`src/lib/analytics/track.ts`) is called here. */
 const EVENT_LABELS: Record<string, string> = {
 	campaign_visit: "Visited from a campaign link",
+	landing_left: "Left the page the link opened",
 	cta_start_free: "Clicked Start free",
 	signup_started: "Opened the sign-up form",
 	signup_completed: "Completed the sign-up form",

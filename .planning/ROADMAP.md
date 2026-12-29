@@ -548,7 +548,7 @@ Plans:
 
 **Goal**: The admin can see what happened to every lead an ad brought, and what each campaign cost against what it earned.
 **Depends on**: Sign-up attribution (#1179, #1180); Meta pixel and Conversions API (#1174)
-**Requirements**: CAMP-01, CAMP-02, CAMP-03, CAMP-04, CAMP-05
+**Requirements**: CAMP-01, CAMP-02, CAMP-03, CAMP-04, CAMP-05, CAMP-06
 **Success Criteria** (what must be TRUE):
   1. An admin leads view lists each sign-up with its campaign, activation steps, trial end, status, plan and revenue, filterable by campaign, with a per-lead timeline
   2. Visits, sign-ups, confirmed, activated and paid are shown by campaign, ad set and ad, with weekly cohorts and their trial-to-paid rate
@@ -562,6 +562,7 @@ Plans:
 - [x] 66.8-05: ad spend import and cost per result (CAMP-03)
 - [x] 66.8-06: StartTrial and Subscribe to Meta (CAMP-04)
 - [x] 66.8-07: where visitors stop in the sign-up form (CAMP-05, added 2026-12-25)
+- [ ] 66.8-08: how a campaign visit left its landing page (CAMP-06, added 2026-12-29), before the ad that follows January 4
 **Decided**: built on the existing event tracker, no new vendor; "activated" means a property plus a lease, or rent tracking started; first and last touch both stored, first touch leads.
 **UI hint**: yes
 

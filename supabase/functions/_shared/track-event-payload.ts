@@ -13,7 +13,7 @@
 /**
  * The events the table accepts: the funnel's five steps, in order, then the
  * engagement events between them, then a visit by a tagged link, then the steps
- * inside the sign-up form. A closed list, copied in the
+ * inside the sign-up form, then how that visit left its landing page. A closed list, copied in the
  * `analytics_events_name_check` constraint and in `src/lib/analytics/track.ts`
  * (click events in `cta-attributes.ts`); the parity test holds them together.
  */
@@ -40,6 +40,7 @@ const TRACK_EVENT_NAMES = [
 	"signup_submitted",
 	"signup_failed",
 	"signup_closed",
+	"landing_left",
 ] as const;
 
 export type TrackEventName = (typeof TRACK_EVENT_NAMES)[number];

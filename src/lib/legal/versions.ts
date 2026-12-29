@@ -4,4 +4,4 @@
  * one with its page's visible date (`sitemap.test.ts` compares them).
  */
 export const TERMS_VERSION = "2026-12-28";
-export const PRIVACY_VERSION = "2026-12-28";
+export const PRIVACY_VERSION = "2026-12-29";

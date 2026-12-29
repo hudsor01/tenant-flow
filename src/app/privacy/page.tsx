@@ -21,7 +21,7 @@ export default function PrivacyPage() {
 			<div className="mx-auto min-h-screen max-w-4xl px-6 lg:px-8 section-spacing">
 				<h1 className="mb-8 typography-h1">Privacy Policy</h1>
 				<p className="mb-6 text-muted-foreground">
-					Last Updated: December 28, 2026
+					Last Updated: December 29, 2026
 				</p>
 
 				<div className="prose prose-gray dark:prose-invert max-w-none">
@@ -621,16 +621,18 @@ export default function PrivacyPage() {
 							Our analytics, Vercel Web Analytics and Speed Insights, do not use
 							cookies. We also record a few actions in our own database: each
 							visit that arrives by a link with campaign tags or Meta&apos;s
-							click ID, the steps toward signing up (clicking &quot;Start
-							free&quot;, opening and completing sign-up, starting and
-							completing checkout), how far you get in the sign-up form (that
-							you started your email or password, sent the form or left it,
-							which part or password rule was still missing, and the code of any
-							error, but never what you type), which questions, comparisons and
-							guides you open or print, clicks on our contact links, and whether
-							a contact or newsletter form was sent, with the subject and how
-							you heard about us. Each record holds the page, the site you came
-							from, the five campaign tags (utm_source, utm_medium,
+							click ID, how that visit went on the page the link opened (how
+							many seconds you stayed, how far down you scrolled and which page
+							you opened next), the steps toward signing up (clicking
+							&quot;Start free&quot;, opening and completing sign-up, starting
+							and completing checkout), how far you get in the sign-up form
+							(that you started your email or password, sent the form or left
+							it, which part or password rule was still missing, and the code of
+							any error, but never what you type), which questions, comparisons
+							and guides you open or print, clicks on our contact links, and
+							whether a contact or newsletter form was sent, with the subject
+							and how you heard about us. Each record holds the page, the site
+							you came from, the five campaign tags (utm_source, utm_medium,
 							utm_campaign, utm_term and utm_content) of the most recent tagged
 							link that brought you in the last 90 days (see Campaign Record
 							below), and a random ID for your visit that your browser keeps in

@@ -441,6 +441,10 @@ describe("Privacy Policy", () => {
 		expect(PRIVACY).toContain(
 			"each visit that arrives by a link with campaign tags or Meta&apos;s click ID",
 		);
+		// What `landing_left` records (CAMP-06): seconds, scrolled, next.
+		expect(PRIVACY).toContain(
+			"how many seconds you stayed, how far down you scrolled and which page you opened next",
+		);
 		// The sign-up form's steps (CAMP-05) name what is missing, not what is typed.
 		expect(PRIVACY).toContain(
 			"which part or password rule was still missing, and the code of any error, but never what you type",
