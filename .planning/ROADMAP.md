@@ -48,7 +48,7 @@ None of the renumbered phases had a directory, plan, summary or PR, so nothing s
 - [x] **Phase 66.8: Campaign analytics** *(INSERTED)* - Leads view, sign-up funnel, ad spend against results, paid conversions to Meta
 - [x] **Phase 67: Tenant Communication Log** - Owner-side comms timeline: logged notes/calls + auto-logged suppression-honoring email from the app
 - [x] **Phase 70: Schedule E Expense Intelligence** *(moved ahead of 68 by the owner, 2026-12-26)* - Each expense on its Schedule E line, receipts attached, an annual report as CSV or PDF (completed 2026-12-26)
-- [ ] **Phase 68: State-Aware Notice Library** - Counsel-reviewed, state-aware notices on the lease-template rails, saved to the vault with a service date (curated launch states)
+- **Phase 68: State-Aware Notice Library** *(SHELVED by the owner, 2026-12-29)* - Out of v10.0: the wording needs a lawyer's review, which waits for paying customers. NOTICE-01 to NOTICE-04 are in REQUIREMENTS.md under v2
 - [x] **Phase 69: Compliance & Key-Date Tracking** - Track per-property key dates (insurance/license/tax/inspection) with reminders through the shared reminder rail
 - [x] **Phase 69.1: Legal and consent** *(INSERTED, done 2026-12-28; one follow-up open)* - Terms accepted at sign-up, an ad tracking notice and EU/UK consent, a complete privacy policy, a real end date for deleted accounts, refund terms and the legal entity
 - [x] **Phase 71: Scheduled Owner Digest** - Monthly ledger-backed email digest (occupancy, collected vs scheduled, expiring leases, open maintenance), exactly-once, opt-out honored
@@ -591,7 +591,8 @@ Plans:
 **Plans**: none; built directly
 **UI hint**: yes
 
-### Phase 68: State-Aware Notice Library
+### Phase 68: State-Aware Notice Library (SHELVED)
+**Status**: shelved by the owner on 2026-12-29 and not part of v10.0. Kept as the starting point for a later milestone.
 **Goal**: Owner can generate state-aware notices on the lease-template rails for a curated launch set of states, every notice carrying counsel-reviewed disclaimer copy, saved to the vault with a recordable service date.
 **Depends on**: Phase 67 (notice delivery events write into the comms log); lease-template/PDF rails proven stable
 **Requirements**: NOTICE-01, NOTICE-02, NOTICE-03
@@ -721,14 +722,23 @@ Not phases, but part of this milestone: it does not close while one is open.
 - [x] Raise an in-app notification when the monthly summary is sent, with its own notification type (NOTIF-04, found 2026-12-28)
 - [x] Keep an e-sign send in the monthly count when its lease is deleted: the lease reference is cleared and the row stays. The app never deletes a lease outright (METER-01, found 2026-12-28)
 - [x] Retire the unused `bulk-imports` storage bucket: imports read the file in the browser now. Its two old files were deleted with the owner's approval (METER-03, found 2026-12-28)
+- [ ] Add a way in to inspections: sidebar, command search, and the lease page (HONEST-04, milestone audit 2026-12-29)
+- [ ] Leave deleted leases out of the tenant page and tenants list, and refresh the tenant page after every lease change (milestone audit 2026-12-29)
+- [ ] Upload browser source maps to Sentry again: `sourcemaps.assets` in `next.config.ts` matches nothing (milestone audit 2026-12-29)
+- [ ] Show "not found" for a lease that does not exist, without reporting an error (milestone audit 2026-12-29)
+- [ ] Smaller audit items: doubled unit label in the application notification, privacy and help lists of kept and exported records, chart refresh after lease edits, "State-specific clauses" wording (milestone audit 2026-12-29)
+- [ ] Show sign-up steps and landing page exits on the admin campaign page, before the ad after January 4 (milestone audit 2026-12-29)
+- [ ] Stop CI leaving photos and activity rows in production, and clear what is there (deletes production data, ask first; milestone audit 2026-12-29)
+- [ ] Bring the deployed functions up to date with shared code; no change in behavior found (production, ask first; milestone audit 2026-12-29)
 
 **At milestone close**
+- [x] Milestone audit (2026-12-29, `.planning/v10.0-MILESTONE-AUDIT.md`): gaps found, listed above
 - [x] Audit every requirement's status in REQUIREMENTS.md (2026-12-28: 116 of 120 complete after the small fixes above; the four open ones are listed there)
 
 ## Progress
 
 **Execution Order:**
-Phases execute in this order: 52 → 53 → 54 → 55 → 56 → 65 → 66 → 66.1 → 66.2 → 66.3 → 66.3.1 → 66.4 → 66.5 → 66.5.1 → 66.8 → 66.6 → 66.7 → 67 → 68 → 69 → 69.1 → 70 → 71 → 72 → 73 → 74. Each phase branches only after the previous phase's PR is merged to main. Phase 66.8 runs before 66.6 and 66.7 (owner, 2026-12-23); the rest is plain ascending order — Phase 65 was split out of Phase 56 on 2026-07-26 and briefly sat out of sequence, which the 2026-08-04 renumber of 57-64 → 66-73 resolved. The decimal phases 66.1 and 66.2 were inserted as urgent work; GSD sorts decimals numerically, so ascending order is otherwise execution order.
+Phases execute in this order: 52 → 53 → 54 → 55 → 56 → 65 → 66 → 66.1 → 66.2 → 66.3 → 66.3.1 → 66.4 → 66.5 → 66.5.1 → 66.8 → 66.6 → 66.7 → 67 → 69 → 69.1 → 70 → 71 → 72 → 73 → 74. Each phase branches only after the previous phase's PR is merged to main. Phase 66.8 runs before 66.6 and 66.7 (owner, 2026-12-23); the rest is plain ascending order — Phase 65 was split out of Phase 56 on 2026-07-26 and briefly sat out of sequence, which the 2026-08-04 renumber of 57-64 → 66-73 resolved. The decimal phases 66.1 and 66.2 were inserted as urgent work; GSD sorts decimals numerically, so ascending order is otherwise execution order.
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
@@ -750,7 +760,7 @@ Phases execute in this order: 52 → 53 → 54 → 55 → 56 → 65 → 66 → 6
 | 66.7 | 4/4 | Complete | 2026-12-26 |
 | 66.8 | 7/7 | Complete | 2026-12-25 |
 | 67 | built directly | Complete | 2026-12-26 |
-| 68 | 0/TBD | Waiting on a lawyer's review | - |
+| 68 | none | Shelved, moved out of v10.0 | 2026-12-29 |
 | 69 | 2/2 | Complete | 2026-12-27 |
 | 69.1 | 2/2 | Complete, one follow-up open | 2026-12-28 |
 | 70 | built directly | Complete | 2026-12-26 |
@@ -765,7 +775,7 @@ Phases execute in this order: 52 → 53 → 54 → 55 → 56 → 65 → 66 → 6
 2. **Perfect-PR gate per phase** — merge only after two consecutive zero-finding deep review cycles on the frozen final state (a mid-streak edit resets the streak). Deep review = architectural + design-token + a11y.
 3. **Positioning invariants are load-bearing** — every phase must respect: tenants/applicants NEVER get accounts, NO rent-payment facilitation (ledger is record-keeping only), NO screening, no service worker with a fetch handler, no fabricated data, zero new npm runtime dependencies. A PR that violates any invariant fails review regardless of feature completeness.
 4. **Money boundary discipline** — Phases 55 and 61 touch integer money columns (`leases.rent_amount`, `expenses.amount`) against the `numeric(10,2)`-dollars convention. Convert exactly once at a typed mapper boundary with cent-exact allocation property tests — the v8.0 100× bug class must not recur.
-5. **Pre-flip gates before enabling delivery/enforcement** — REMIND-04 (backlog dry-run before reminder sends), METER-04 (over-quota grandfather report before upload enforcement), NOTICE-02 (counsel review before notices ship), HONEST-03 (owner decision before support-copy direction).
+5. **Pre-flip gates before enabling delivery/enforcement** — REMIND-04 (backlog dry-run before reminder sends), METER-04 (over-quota grandfather report before upload enforcement), HONEST-03 (owner decision before support-copy direction).
 6. **Owner-run deployment residuals** — every phase introducing an edge function deploys via `bun scripts/deploy-edge-functions.ts` (CLI-401 workaround); every phase applying a migration via MCP reconciles the repo filename to the prod-assigned timestamp via `list_migrations`, then regenerates `src/types/supabase.ts`.
 
 ---

@@ -3,15 +3,15 @@ gsd_state_version: 1.0
 milestone: v10.0
 milestone_name: Claims Integrity + Canonical Feature Expansion
 status: executing
-last_updated: "2026-12-22T21:00:00.000Z"
-last_activity: 2026-12-22 -- Phase 66.5.1 closed (LEFT-01 to LEFT-08, #1204 to #1213)
-stopped_at: "Phase 66.5.1 complete (LEFT-01 to LEFT-08). Phase 66.8 planned, next is plan 01. Phase 66.6 complete 2026-12-25. Dated and owner items are listed in ROADMAP.md."
+last_updated: "2026-12-29T23:00:00.000Z"
+last_activity: 2026-12-29 -- Phase 68 shelved by the owner; v10.0 milestone audit
+stopped_at: "All 25 v10.0 phases are built and live; Phase 68 is shelved. Milestone audit: .planning/v10.0-MILESTONE-AUDIT.md. Open items are in ROADMAP.md."
 progress:
   total_phases: 25
-  completed_phases: 14
+  completed_phases: 25
   total_plans: 172
   completed_plans: 172
-  percent: 56
+  percent: 100
 ---
 
 <!--
@@ -65,14 +65,14 @@ See: .planning/PROJECT.md
 
 **Core value (v10.0):** Every claim sold on the marketing surface is delivered end-to-end in the product, the built-but-unshipped backend becomes user-facing features, and the canonical landlord feature set ships within Next.js 16 idioms — extending, never violating, the landlord-only / no-rent-facilitation / tenants-are-records positioning. Grounded in the 2026-07-19 full feature audit (4 confirmed claims gaps + orphaned backend + canonical feature roadmap).
 
-**Current focus:** Phase 66.6 (security deposit tracking) complete; Phase 66.7 (bank statement CSV import) next
+**Current focus:** closing the v10.0 milestone audit findings
 
 ## Current Position
 
-Phase: 66.5.1 (campaign-follow-ups) — COMPLETE
-Plan: none; one PR per requirement
-Status: Phase 66.8 planned (6 plans); Phase 66.6 complete 2026-12-25
-Last activity: 2026-12-22 -- Phase 66.5.1 closed (LEFT-01 to LEFT-08, #1204 to #1213)
+Phase: none in progress. Phases 52 to 74 are built and live, except Phase 68, which the owner shelved on 2026-12-29.
+Plan: none
+Status: milestone audit (.planning/v10.0-MILESTONE-AUDIT.md)
+Last activity: 2026-12-29 -- Phase 68 shelved; milestone audit
 
 Phase 66.2 (history, merged 2026-11-09 as #1057):
 Status: PR open for the merge gates; the owner merges (2026-11-09). Re-frozen after perfect-PR
@@ -284,6 +284,8 @@ Progress: [██████████] 99%
 
 ## Roadmap Summary (v10.0 — phases 52-64)
 
+History: the July 2026 numbering and scope. ROADMAP.md has the current phases.
+
 | Phase | Goal | Requirements | Criteria |
 |-------|------|--------------|----------|
 | 52. Notification Center, Activity Feed & Channel Honesty | Surface orphaned notifications/activity backend (bell+inbox+timeline), establish `create_notification` write-path, remove SMS/push toggles, drop orphan schema | NOTIF-01..05, ACT-01/02, HONEST-01/02, CLEAN-01/02 | 5 |
@@ -313,15 +315,12 @@ Progress: [██████████] 99%
 
 ## Research Flags (deeper research at plan time)
 
-- **Phase 68 (Notice Library):** per-state notice-period data + UPL-safe disclaimer language are jurisdiction-specific (MEDIUM confidence). Run `/gsd-plan-phase 59 --research-phase`; align with resolved ToS governing-law (Texas, MKTUI-02).
+- **Phase 68 (Notice Library, shelved 2026-12-29):** per-state notice-period data + UPL-safe disclaimer language are jurisdiction-specific (MEDIUM confidence). Run `/gsd-plan-phase 59 --research-phase`; align with resolved ToS governing-law (Texas, MKTUI-02).
 - **Phase 72 (Unit Turnover):** highest orchestration surface; advisory non-gating state-machine design must be worked out against the live inspection/maintenance/lease schemas. Run `/gsd-plan-phase 63 --research-phase`.
 
 ## Blockers
 
-- Phase 53 go-live is owner-run: apply C1 (orchestrator) then run 53-GO-LIVE-RUNBOOK.md (deploy send-lease-reminders, set REMINDERS_INVOKE_SECRET + drain_secret + drain_url, apply C2). REMIND-01/04 prod-complete only after.
-- SUPABASE_ACCESS_TOKEN is still dead (401 on every Management API endpoint, incl. read-only GET /v1/projects). It no longer blocks 66.1 — 66.1-02 applied the migration via MCP from the orchestrator instead — but it blocks `bun run db:types` and any Management-API path. Owner-run rotation at supabase.com/dashboard/account/tokens.
-- Integration-test Supabase credentials do not resolve through `tests/integration/setup/env-loader.ts`, so the 64-client `rate-limit-concurrency.rls.test.ts` proof — the phase's headline evidence — has never run. Owner action: populate `.env.local`. **Never edit `.env.local` from a test run** (`tests/e2e/playwright.config.ts:323` deletes it).
-- No Deno runtime on this machine, so `supabase/functions/tests/*` is unexecutable locally, and no CI job runs `deno test` either (verified). Two files from 66.1-03 are shipped unrun.
+None. Open decisions and dated items are in ROADMAP.md under "Dated and Owner Items". The July and August blockers are closed: renewal reminders are live, the Supabase token works, Deno is installed.
 
 ## Roadmap Evolution
 
