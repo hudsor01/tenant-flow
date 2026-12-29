@@ -2,8 +2,7 @@
  * PasswordSection unit tests
  *
  * Pins the cycle-2 review P3-3 contract: the password-change settings
- * surface uses the shared PASSWORD_COMPLEXITY_RE + VALIDATION_LIMITS
- * constants — same rule as signup, /auth/update-password, and the
+ * surface uses the shared isLongEnoughPassword — same rule as signup, /auth/update-password, and the
  * change-password dialog.
  */
 
@@ -67,18 +66,11 @@ describe("PasswordSection (cycle-2 P3-3)", () => {
 		await user.type(confirmPassword, "Short1!aabc");
 		expect(submit).toBeDisabled();
 
-		// 12 chars but missing special character — still disabled
+		// 12 characters of any kind: enabled
 		await user.clear(newPassword);
 		await user.clear(confirmPassword);
-		await user.type(newPassword, "NoSpecial1aaa");
-		await user.type(confirmPassword, "NoSpecial1aaa");
-		expect(submit).toBeDisabled();
-
-		// 12 chars + upper/lower/digit/special — enabled
-		await user.clear(newPassword);
-		await user.clear(confirmPassword);
-		await user.type(newPassword, "Strong1!aaaaa");
-		await user.type(confirmPassword, "Strong1!aaaaa");
+		await user.type(newPassword, "maple rivers");
+		await user.type(confirmPassword, "maple rivers");
 		expect(submit).not.toBeDisabled();
 	});
 
@@ -126,8 +118,6 @@ describe("PasswordSection (cycle-2 P3-3)", () => {
 
 	it("helper text references the configured PASSWORD_MIN_LENGTH (12 chars)", () => {
 		renderWithProviders();
-		expect(
-			screen.getByText(/Must be at least 12 characters/),
-		).toBeInTheDocument();
+		expect(screen.getByText(/At least 12 characters/)).toBeInTheDocument();
 	});
 });

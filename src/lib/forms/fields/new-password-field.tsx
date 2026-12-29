@@ -9,7 +9,11 @@ import {
 	InputGroupInput,
 } from "#components/ui/input-group";
 import { cn } from "#lib/utils";
-import { PASSWORD_HINT, PASSWORD_RULES } from "#lib/validation/auth";
+import {
+	isLongEnoughPassword,
+	PASSWORD_HINT,
+	PASSWORD_TOO_SHORT_MESSAGE,
+} from "#lib/validation/auth";
 import { useFieldContext } from "../form-contexts";
 
 interface NewPasswordFieldProps {
@@ -20,8 +24,8 @@ interface NewPasswordFieldProps {
 
 /**
  * A new account's password, bound to the active field: a button that shows
- * what was typed, and the password rule as a list that ticks off while the
- * visitor types, so a mistake is visible before they submit.
+ * what was typed, and the password rule, which ticks off once it is met, so a
+ * short password is visible before they submit.
  */
 export function NewPasswordField({
 	label,
@@ -32,7 +36,7 @@ export function NewPasswordField({
 	const [shown, setShown] = useState(false);
 	const hintId = `${field.name}-hint`;
 	const isInvalid = field.state.meta.isTouched && !field.state.meta.isValid;
-	const allMet = PASSWORD_RULES.every((rule) => rule.test(field.state.value));
+	const met = isLongEnoughPassword(field.state.value);
 	return (
 		<Field data-invalid={isInvalid}>
 			<FieldLabel htmlFor={field.name}>{label}</FieldLabel>
@@ -71,39 +75,24 @@ export function NewPasswordField({
 			{/* Wrapped: Field stretches its own sr-only children to their full
 			    width, which would let the dialog scroll sideways. */}
 			<div>
-				<p id={hintId} className="sr-only">
-					{PASSWORD_HINT}
-				</p>
-				<ul
-					aria-label="Password rules"
-					className="mt-0 mb-0 grid grid-cols-2 gap-x-4 gap-y-1 pl-0 text-sm [&>li]:mb-0"
+				<p
+					id={hintId}
+					className={cn(
+						"mb-0 flex items-center gap-2 text-sm",
+						met ? "text-success-text" : "text-muted-foreground",
+					)}
 				>
-					{PASSWORD_RULES.map((rule) => {
-						const met = rule.test(field.state.value);
-						return (
-							<li
-								key={rule.label}
-								className={cn(
-									"flex items-center gap-2",
-									met ? "text-success-text" : "text-muted-foreground",
-								)}
-							>
-								{met ? (
-									<Check className="size-4 shrink-0" aria-hidden="true" />
-								) : (
-									<Circle className="size-4 shrink-0" aria-hidden="true" />
-								)}
-								{rule.label}
-								{met ? <span className="sr-only">, done</span> : null}
-							</li>
-						);
-					})}
-				</ul>
+					{met ? (
+						<Check className="size-4 shrink-0" aria-hidden="true" />
+					) : (
+						<Circle className="size-4 shrink-0" aria-hidden="true" />
+					)}
+					{PASSWORD_HINT}
+					{met ? <span className="sr-only">, done</span> : null}
+				</p>
 			</div>
-			{isInvalid && !allMet && (
-				<FieldError>
-					Your password still needs what is not ticked above.
-				</FieldError>
+			{isInvalid && !met && (
+				<FieldError>{PASSWORD_TOO_SHORT_MESSAGE}</FieldError>
 			)}
 		</Field>
 	);

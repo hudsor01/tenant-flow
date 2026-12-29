@@ -15,15 +15,15 @@ import {
 } from "#components/ui/field";
 import { IconButton } from "#components/ui/icon-button";
 import { Input } from "#components/ui/input";
-import { VALIDATION_LIMITS } from "#lib/constants/billing";
 import { ExpectedRefusalError } from "#lib/expected-refusal-error";
 import { handleMutationError } from "#lib/mutation-error-handler";
 import { isWrongPassword } from "#lib/supabase/auth-refusal";
 import { createClient } from "#lib/supabase/client";
 import { getCachedUser } from "#lib/supabase/get-cached-user";
 import {
-	PASSWORD_COMPLEXITY_MESSAGE,
-	PASSWORD_COMPLEXITY_RE,
+	isLongEnoughPassword,
+	PASSWORD_HINT,
+	PASSWORD_TOO_SHORT_MESSAGE,
 } from "#lib/validation/auth";
 
 export function PasswordSection() {
@@ -38,13 +38,8 @@ export function PasswordSection() {
 			if (newPassword !== confirmPassword) {
 				throw new Error("Passwords do not match");
 			}
-			if (newPassword.length < VALIDATION_LIMITS.PASSWORD_MIN_LENGTH) {
-				throw new Error(
-					`Password must be at least ${VALIDATION_LIMITS.PASSWORD_MIN_LENGTH} characters`,
-				);
-			}
-			if (!PASSWORD_COMPLEXITY_RE.test(newPassword)) {
-				throw new Error(PASSWORD_COMPLEXITY_MESSAGE);
+			if (!isLongEnoughPassword(newPassword)) {
+				throw new Error(PASSWORD_TOO_SHORT_MESSAGE);
 			}
 
 			const user = await getCachedUser();
@@ -136,9 +131,7 @@ export function PasswordSection() {
 							autoComplete="new-password"
 						/>
 						<FieldDescription className="text-xs">
-							Must be at least {VALIDATION_LIMITS.PASSWORD_MIN_LENGTH}{" "}
-							characters and include uppercase, lowercase, a number, and a
-							special character. Avoid reusing recent passwords.
+							{PASSWORD_HINT}. Avoid reusing recent passwords.
 						</FieldDescription>
 					</Field>
 
@@ -163,8 +156,7 @@ export function PasswordSection() {
 						)}
 						{confirmPassword &&
 							newPassword === confirmPassword &&
-							newPassword.length >= VALIDATION_LIMITS.PASSWORD_MIN_LENGTH &&
-							PASSWORD_COMPLEXITY_RE.test(newPassword) && (
+							isLongEnoughPassword(newPassword) && (
 								<p className="mb-0 text-xs text-primary-text flex items-center gap-1">
 									<CheckCircle className="h-3 w-3" />
 									Passwords match
@@ -181,8 +173,7 @@ export function PasswordSection() {
 								!newPassword ||
 								!confirmPassword ||
 								newPassword !== confirmPassword ||
-								newPassword.length < VALIDATION_LIMITS.PASSWORD_MIN_LENGTH ||
-								!PASSWORD_COMPLEXITY_RE.test(newPassword)
+								!isLongEnoughPassword(newPassword)
 							}
 						>
 							{updatePassword.isPending ? (

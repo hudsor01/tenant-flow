@@ -52,11 +52,7 @@ const REVIEWED: ReadonlyMap<string, Reason> = new Map<string, Reason>([
 	['"Move out date cannot be in the past"', "COPY"],
 	["DATE_YEAR_MESSAGE", "COPY"],
 	['"Passwords do not match"', "COPY"],
-	[
-		"`Password must be at least ${VALIDATION_LIMITS.PASSWORD_MIN_LENGTH} characters`",
-		"COPY",
-	],
-	["PASSWORD_COMPLEXITY_MESSAGE", "COPY"],
+	["PASSWORD_TOO_SHORT_MESSAGE", "COPY"],
 	['"Please check your input"', "COPY"],
 	[
 		'"We couldn\'t send your message. Please try again, or email us directly at support@tenantflow.app."',

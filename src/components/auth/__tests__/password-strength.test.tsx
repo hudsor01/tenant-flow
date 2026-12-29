@@ -1,6 +1,6 @@
 /**
  * @vitest-environment jsdom
- * PasswordStrength met-requirement text (66.2-39).
+ * PasswordStrength rule text (66.2-39).
  *
  * A met rule read `text-accent`, the vivid fill token: 3.51:1 on the popover
  * in light mode, under AA for its 14px text. It uses the AA companion
@@ -13,23 +13,18 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { PasswordStrength } from "../password-strength";
 
-describe("PasswordStrength requirement list", () => {
-	it("colors a met rule with the AA success text token", () => {
+describe("PasswordStrength rule", () => {
+	it("turns the AA success text token once the password is long enough", () => {
 		render(<PasswordStrength placeholder="New password" />);
 		const input = screen.getByPlaceholderText("New password");
 		fireEvent.focus(input);
-		fireEvent.change(input, { target: { value: "abcdefgh" } });
-		const items = screen.getAllByRole("listitem");
-		const met = items.filter((li) =>
-			li.classList.contains("text-success-text"),
+		fireEvent.change(input, { target: { value: "elevenchars" } });
+		expect(screen.getByText("At least 12 characters")).toHaveClass(
+			"text-muted-foreground",
 		);
-		const unmet = items.filter((li) =>
-			li.classList.contains("text-muted-foreground"),
-		);
-		expect(met.length).toBeGreaterThan(0);
-		expect(unmet.length).toBeGreaterThan(0);
-		expect(items.filter((li) => li.classList.contains("text-accent"))).toEqual(
-			[],
+		fireEvent.change(input, { target: { value: "twelve chars" } });
+		expect(screen.getByText("At least 12 characters")).toHaveClass(
+			"text-success-text",
 		);
 	});
 });
