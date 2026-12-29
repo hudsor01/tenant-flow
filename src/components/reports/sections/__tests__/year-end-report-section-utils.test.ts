@@ -41,6 +41,7 @@ describe("yearEndUnavailableReason", () => {
 	const EMPTY: YearEndSummary = {
 		year: 2025,
 		rentReceived: 0,
+		depositsKept: 0,
 		operatingExpenses: 0,
 		netIncome: 0,
 		byProperty: [],
@@ -66,13 +67,14 @@ describe("yearEndUnavailableReason", () => {
 	// (QA 2026-11-28 L-09).
 	it("names a year with nothing recorded", () => {
 		expect(yearEndUnavailableReason({ ...base, yearEndData: EMPTY })).toBe(
-			"No rent received or expenses recorded for 2025.",
+			"No income or expenses recorded for 2025.",
 		);
 	});
 
-	it("is null for a year with rent, expenses or a property row", () => {
+	it("is null for a year with rent, deposit money kept, expenses or a property row", () => {
 		for (const yearEndData of [
 			{ ...EMPTY, rentReceived: 12.34 },
+			{ ...EMPTY, depositsKept: 12.34 },
 			{ ...EMPTY, operatingExpenses: 12.34 },
 			{
 				...EMPTY,

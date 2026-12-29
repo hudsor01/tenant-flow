@@ -12,10 +12,12 @@
 import { QueryClient } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { mockRpc, mockDeleted } = vi.hoisted(() => ({
+const { mockRpc, mockDeleted, mockKept } = vi.hoisted(() => ({
 	mockRpc: vi.fn(),
 	/** The owner's deleted property ids the code reads: none by default. */
 	mockDeleted: vi.fn((): { id: string }[] => []),
+	/** The deposit entries kept in the year: none by default. */
+	mockKept: vi.fn((): { id: string; amount: number }[] => []),
 }));
 vi.mock("#lib/supabase/client", async () => {
 	const { pagedRpc } = await import("#test/mocks/paged-rpc");
@@ -25,7 +27,7 @@ vi.mock("#lib/supabase/client", async () => {
 	return {
 		createClient: () => ({
 			rpc: pagedRpc(mockRpc),
-			from: deletedPropertiesFrom(mockDeleted()),
+			from: deletedPropertiesFrom(mockDeleted(), mockKept()),
 		}),
 	};
 });
@@ -233,6 +235,7 @@ describe("the tax preparation report", () => {
 		expect(section(report.sections, "Annual Summary").rows).toEqual([
 			{ label: "Tax Year", value: "2025" },
 			{ label: "Rent Received", value: "$2,750.50" },
+			{ label: "Deposit Money Kept", value: "$0.00" },
 			{ label: "Operating Expenses", value: "$200.25" },
 			{ label: "Net Income", value: "$2,550.25" },
 		]);
@@ -299,6 +302,31 @@ describe("the tax preparation report", () => {
 		]);
 	});
 
+	it("writes deposit money kept on its own line, in net income", async () => {
+		answerTaxYear(3750.5, "2025-01-01/2025-12-31");
+		mockKept.mockReturnValue([{ id: "k1", amount: -300.1 }]);
+		try {
+			const report = await buildReportData(
+				"tax-preparation",
+				new QueryClient(),
+				"2025-01-01",
+				"2025-12-31",
+			);
+			expect(section(report.sections, "Annual Summary").rows).toEqual([
+				{ label: "Tax Year", value: "2025" },
+				{ label: "Rent Received", value: "$2,750.50" },
+				{ label: "Deposit Money Kept", value: "$300.10" },
+				{ label: "Operating Expenses", value: "$200.25" },
+				{ label: "Net Income", value: "$2,850.35" },
+			]);
+			expect(section(report.sections, "Income by Property").note).toContain(
+				"It isn't split by property.",
+			);
+		} finally {
+			mockKept.mockReturnValue([]);
+		}
+	});
+
 	it("lists a property deleted after the year, named so, and ties to the cent", async () => {
 		// Gamma Flats received 333.00 in 2025 and was deleted since: the
 		// summary (3083.50 received) counts it, so the table must list it.
@@ -347,6 +375,7 @@ describe("the tax preparation report", () => {
 			expect(section(report.sections, "Annual Summary").rows).toEqual([
 				{ label: "Tax Year", value: "2025" },
 				{ label: "Rent Received", value: "$3,083.50" },
+				{ label: "Deposit Money Kept", value: "$0.00" },
 				{ label: "Operating Expenses", value: "$212.25" },
 				{ label: "Net Income", value: "$2,871.25" },
 			]);

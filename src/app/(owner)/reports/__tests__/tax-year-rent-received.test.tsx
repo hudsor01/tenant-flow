@@ -38,6 +38,7 @@ import { YearEndReportSection } from "#components/reports/sections/year-end-repo
 const SUMMARY: YearEndSummary = {
 	year: 2025,
 	rentReceived: 61200.25,
+	depositsKept: 0,
 	operatingExpenses: 11120.5,
 	netIncome: 50079.75,
 	byProperty: [
@@ -135,8 +136,52 @@ describe("the year-end summary", () => {
 
 	it("writes Unavailable, not $0.00, on a card it has no summary for", () => {
 		render(section({ yearEndData: undefined, ledgerUnavailable: false }));
-		expect(screen.getAllByText("Unavailable")).toHaveLength(3);
+		expect(screen.getAllByText("Unavailable")).toHaveLength(4);
 		expect(screen.queryByText("$0.00")).not.toBeInTheDocument();
+	});
+});
+
+describe("deposit money kept", () => {
+	const NOTE = /It isn't split by property/;
+	const withKept = { ...SUMMARY, depositsKept: 420.5, netIncome: 50500.25 };
+
+	it("is its own card on the year-end report, apart from rent received", () => {
+		render(section({ yearEndData: withKept, ledgerUnavailable: false }));
+		const label = screen.getByText("Deposit Money Kept");
+		expect(label.parentElement).toHaveTextContent("$420.50");
+		expect(screen.getByText("$61,200.25")).toBeInTheDocument();
+		expect(screen.getByText("$50,500.25")).toBeInTheDocument();
+		// The table's rows leave it out, and it says so.
+		expect(screen.getByText(NOTE)).toBeInTheDocument();
+	});
+
+	it("adds no note to the table when none was kept", () => {
+		render(section({ yearEndData: SUMMARY, ledgerUnavailable: false }));
+		expect(screen.queryByText(NOTE)).not.toBeInTheDocument();
+	});
+
+	it("is its own tile on the tax documents, and alone makes a year with figures", () => {
+		taxDocuments({
+			status: "ready",
+			documents: {
+				period: {
+					start_date: "2025-01-01",
+					end_date: "2025-12-31",
+					label: "Tax Year 2025",
+				},
+				taxYear: 2025,
+				totals: {
+					totalIncome: 0,
+					depositsKept: 420.5,
+					totalExpenses: 0,
+					netIncome: 420.5,
+				},
+				expenseCategories: [],
+			},
+		});
+		const label = screen.getByText("Deposit Money Kept");
+		expect(label.parentElement).toHaveTextContent("$420.50");
+		expect(screen.queryByText(/^No data for/)).not.toBeInTheDocument();
 	});
 });
 
@@ -163,6 +208,7 @@ describe("the tax documents", () => {
 				taxYear: 2025,
 				totals: {
 					totalIncome: 61200.25,
+					depositsKept: 0,
 					totalExpenses: 11120.5,
 					netIncome: 50079.75,
 				},
@@ -190,6 +236,7 @@ describe("the tax documents", () => {
 				taxYear: 2025,
 				totals: {
 					totalIncome: 61200.25,
+					depositsKept: 0,
 					totalExpenses: 11120.5,
 					netIncome: 50079.75,
 				},
@@ -240,7 +287,12 @@ describe("the tax documents", () => {
 					label: "Tax Year 2025",
 				},
 				taxYear: 2025,
-				totals: { totalIncome: -1500, totalExpenses: 0, netIncome: -1500 },
+				totals: {
+					totalIncome: -1500,
+					depositsKept: 0,
+					totalExpenses: 0,
+					netIncome: -1500,
+				},
 				expenseCategories: [],
 			},
 		});
@@ -283,14 +335,19 @@ describe("the tax documents", () => {
 					label: "Tax Year 2026",
 				},
 				taxYear: 2026,
-				totals: { totalIncome: 0, totalExpenses: 0, netIncome: 0 },
+				totals: {
+					totalIncome: 0,
+					depositsKept: 0,
+					totalExpenses: 0,
+					netIncome: 0,
+				},
 				expenseCategories: [],
 			},
 		});
 		expectUnavailable(
 			screen.getByRole("button", { name: "Download PDF of the tax documents" }),
 			{
-				reason: `No rent received or expenses recorded for tax year ${new Date().getFullYear()}.`,
+				reason: `No income or expenses recorded for tax year ${new Date().getFullYear()}.`,
 				handler: downloadPdfMock,
 			},
 		);
@@ -308,7 +365,12 @@ describe("the tax documents", () => {
 					label: "Tax Year 2026",
 				},
 				taxYear: 2026,
-				totals: { totalIncome: 1000, totalExpenses: 0, netIncome: 1000 },
+				totals: {
+					totalIncome: 1000,
+					depositsKept: 0,
+					totalExpenses: 0,
+					netIncome: 1000,
+				},
 				expenseCategories: [],
 			},
 		});

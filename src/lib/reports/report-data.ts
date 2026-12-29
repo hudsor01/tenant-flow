@@ -41,6 +41,8 @@ import type {
 } from "#types/reports";
 import {
 	DEDUCTIBILITY_NOTE,
+	DEPOSITS_KEPT_LABEL,
+	DEPOSITS_KEPT_NOTE,
 	EXPENSES_BY_CATEGORY_SECTION,
 	taxYearEnd,
 } from "../../../supabase/functions/_shared/tax-year-reports";
@@ -466,7 +468,7 @@ function maintenanceCostRows(
 
 /**
  * To the cent, as the year-end page and its CSV print them, so the summary
- * equals the sum of the By Property table (whole dollars rounded each row
+ * ties to the By Property table (whole dollars rounded each row
  * apart and could not).
  */
 function taxSummaryRows(yearEnd: YearEndSummary): ReportRow[] {
@@ -476,6 +478,7 @@ function taxSummaryRows(yearEnd: YearEndSummary): ReportRow[] {
 			label: "Rent Received",
 			value: fmtCents(yearEnd.rentReceived),
 		},
+		{ label: DEPOSITS_KEPT_LABEL, value: fmtCents(yearEnd.depositsKept) },
 		{
 			label: "Operating Expenses",
 			value: fmtCents(yearEnd.operatingExpenses),
@@ -913,7 +916,7 @@ function taxPreparationSections(yearEnd: YearEndSummary): ReportSection[] {
 				rows: byPropertyRows,
 				emptyText: `No property received rent or had expenses in ${yearEnd.year}.`,
 			},
-			note: "TenantFlow doesn't map these figures to tax-form lines. Review them with your tax preparer before filing.",
+			note: `${yearEnd.depositsKept !== 0 ? `${DEPOSITS_KEPT_NOTE} ` : ""}TenantFlow doesn't map these figures to tax-form lines. Review them with your tax preparer before filing.`,
 		},
 		{
 			heading: EXPENSES_BY_CATEGORY_SECTION,

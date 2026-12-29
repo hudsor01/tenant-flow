@@ -23,6 +23,10 @@ import {
 import { cn } from "#lib/utils";
 import { formatCurrency } from "#lib/utils/currency";
 import type { YearEndSummary } from "#types/reports";
+import {
+	DEPOSITS_KEPT_LABEL,
+	DEPOSITS_KEPT_NOTE,
+} from "../../../../supabase/functions/_shared/tax-year-reports";
 import { sortExpenseCategoriesDesc } from "./year-end-report-section-utils";
 
 interface YearEndReportSectionProps {
@@ -68,19 +72,16 @@ function SummaryCard({
 	label,
 	value,
 	isLoading,
-	className,
 }: {
 	label: string;
 	value: string;
 	isLoading: boolean;
-	/** The card's own classes: its span in the summary's grid. */
-	className?: string;
 }) {
 	// The Card's own py-6 pads it: a pt-6 here doubled the top to 48px. mb-0:
 	// CardContent is a flex item, so the base `p` margin would stay inside it,
 	// under the label and between the figure and its label.
 	return (
-		<Card className={className}>
+		<Card>
 			<CardContent>
 				{isLoading ? (
 					<Skeleton className="h-8 w-32 mb-1" />
@@ -153,15 +154,24 @@ export function YearEndReportSection({
 				) : (
 					// The columns step on the summary's own width, never the
 					// viewport's (66.2-39 fix round 4, Part 8c): one until two cards
-					// hold -$1,234,567.00 (165.97px), Net Income under the first
-					// two, all three in a row from where three do.
+					// hold -$1,234,567.00 (165.97px), then two by two, all four in a
+					// row from where four do.
 					<div className="@container/year-end-summary">
-						<div className="grid grid-cols-1 @min-[28.5rem]/year-end-summary:grid-cols-2 @min-[43rem]/year-end-summary:grid-cols-3 gap-4">
+						<div className="grid grid-cols-1 @min-[28.5rem]/year-end-summary:grid-cols-2 @min-[58rem]/year-end-summary:grid-cols-4 gap-4">
 							<SummaryCard
 								label="Rent Received"
 								value={
 									yearEndData
 										? formatCurrency(yearEndData.rentReceived)
+										: UNAVAILABLE
+								}
+								isLoading={isLoadingYearEnd}
+							/>
+							<SummaryCard
+								label={DEPOSITS_KEPT_LABEL}
+								value={
+									yearEndData
+										? formatCurrency(yearEndData.depositsKept)
 										: UNAVAILABLE
 								}
 								isLoading={isLoadingYearEnd}
@@ -183,7 +193,6 @@ export function YearEndReportSection({
 										: UNAVAILABLE
 								}
 								isLoading={isLoadingYearEnd}
-								className="@min-[28.5rem]/year-end-summary:col-span-2 @min-[43rem]/year-end-summary:col-span-1"
 							/>
 						</div>
 					</div>
@@ -196,6 +205,9 @@ export function YearEndReportSection({
 							<CardTitle className="text-base">By Property</CardTitle>
 							<CardDescription>
 								Rent received and expenses for each property in {year}
+								{yearEndData && yearEndData.depositsKept !== 0
+									? `. ${DEPOSITS_KEPT_NOTE}`
+									: null}
 							</CardDescription>
 						</CardHeader>
 						<CardContent>

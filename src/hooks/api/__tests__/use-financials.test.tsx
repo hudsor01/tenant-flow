@@ -29,14 +29,20 @@ const { mockRpc, mockGetCachedUser } = vi.hoisted(() => ({
 	mockGetCachedUser: vi.fn(),
 }));
 
-vi.mock("#lib/supabase/client", () => ({
-	createClient: () => ({
-		rpc: mockRpc,
-		auth: {
-			getUser: vi.fn().mockResolvedValue({ data: { user: null } }),
-		},
-	}),
-}));
+vi.mock("#lib/supabase/client", async () => {
+	const { deletedPropertiesFrom } = await import(
+		"#test/mocks/deleted-properties"
+	);
+	return {
+		createClient: () => ({
+			rpc: mockRpc,
+			from: deletedPropertiesFrom(),
+			auth: {
+				getUser: vi.fn().mockResolvedValue({ data: { user: null } }),
+			},
+		}),
+	};
+});
 
 vi.mock("#lib/supabase/get-cached-user", () => ({
 	getCachedUser: mockGetCachedUser,

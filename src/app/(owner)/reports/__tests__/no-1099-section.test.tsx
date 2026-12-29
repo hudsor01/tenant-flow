@@ -29,6 +29,7 @@ const ROOT = process.cwd();
 const SUMMARY: YearEndSummary = {
 	year: 2025,
 	rentReceived: 61200.25,
+	depositsKept: 0,
 	operatingExpenses: 11120.5,
 	netIncome: 50079.75,
 	byProperty: [
