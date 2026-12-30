@@ -731,6 +731,10 @@ Not phases, but part of this milestone: it does not close while one is open.
 - [x] Show sign-up steps and landing page exits on the admin campaign page, before the ad after January 4 (milestone audit 2026-12-29)
 - [x] Stop CI leaving photos and activity rows in production (2026-12-30: a deleted property photo's file is now queued for storage-cleanup, which also fixes the app; the database tests delete their own activity)
 - [x] Clear the test photos, profile pictures and activity rows already in production (2026-12-30: 1,765 photos, 148 pictures, 81,475 rows)
+- [ ] Refuse to delete a property or unit while its lease is active or out for signature, as deleting a tenant does: its charges, late alerts and reminders go on while the rent roll hides it (audit 2026-12-30)
+- [ ] Refresh the rent roll, units, analytics and reports after a lease import (audit 2026-12-30)
+- [ ] Leave the units of a deleted property out of the plan's unit limit (audit 2026-12-30)
+- [ ] The RLS test for logged errors should delete the 10 rows it writes on each run (audit 2026-12-30)
 - [x] Delete a deleted property's photos after 30 days, and stop bulk edit offering "Inactive", which is a delete with no undo (2026-12-30)
 - [x] Bring the 12 deployed functions up to date with shared code (deployed 2026-12-30)
 
