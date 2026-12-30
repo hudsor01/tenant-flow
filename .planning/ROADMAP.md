@@ -730,7 +730,7 @@ Not phases, but part of this milestone: it does not close while one is open.
 - [x] Doubled unit label in the application notification; needs a migration (milestone audit 2026-12-29)
 - [x] Show sign-up steps and landing page exits on the admin campaign page, before the ad after January 4 (milestone audit 2026-12-29)
 - [x] Stop CI leaving photos and activity rows in production (2026-12-30: a deleted property photo's file is now queued for storage-cleanup, which also fixes the app; the database tests delete their own activity)
-- [ ] Clear the test photos and activity rows already in production (approved by the owner 2026-12-30, after the line above is live)
+- [x] Clear the test photos, profile pictures and activity rows already in production (2026-12-30: 1,765 photos, 148 pictures, 81,475 rows)
 - [ ] Deleting a property only hides it, so its photo files stay in the public bucket: decide whether to remove them
 - [ ] Bring the deployed functions up to date with shared code; no change in behavior found (production, ask first; milestone audit 2026-12-29)
 
