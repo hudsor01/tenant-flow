@@ -268,7 +268,7 @@ mutate "$REPLAY" 'if (problems.length > 0) {' 'if (false) {' \
 mutate "$REPLAY" 'for (const helper of LEDGER_HELPERS) {' 'for (const helper of [] as string[]) {' \
                  'the ledger helpers'"'"' grants are not compared'
 mutate "$REPLAY" 'asJsonObject(helpers?.[helper]),
-			NO_CLIENT_ROLE,' 'asJsonObject(helpers?.[helper]),
+			HELPER_EXECUTE,' 'asJsonObject(helpers?.[helper]),
 			{},' \
                  'a ledger helper'"'"'s grants are compared with nothing'
 mutate "$REPLAY" '		collectYearEndTie(label, printed[label], problems);' '' \
