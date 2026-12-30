@@ -384,3 +384,19 @@ describe("record_application_conversion leaves no decline reason behind", () => 
 		}
 	});
 });
+
+describe("the new application notification", () => {
+	it("names the unit by the shared label, never with its own 'unit'", () => {
+		const code = stripComments(
+			effectiveDefinition("submit_rental_application"),
+		);
+		const message = code.slice(
+			code.indexOf("v_message :="),
+			code.indexOf("perform public.create_notification("),
+		);
+		expect(message).toContain("public.unit_display_label(v_ctx.unit_number)");
+		expect(message).not.toMatch(/' unit '/);
+		// The applicant is never named: notifications outlive their record.
+		expect(message).not.toMatch(/p_payload|applicant/);
+	});
+});
