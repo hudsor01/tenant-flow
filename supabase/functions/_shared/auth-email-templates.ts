@@ -46,14 +46,23 @@ function notTheOwnerNote(): string {
 export function signupConfirmationEmail(params: {
 	confirmUrl: string;
 	email: string;
+	/** Sent again to someone who signed up a while ago and never confirmed. */
+	reminder?: boolean;
 }): AuthEmail {
+	const { reminder = false } = params;
 	return authEmail({
-		subject: `Confirm your email for ${BRAND_NAME}`,
-		preheader: `Confirm your email address to finish creating your ${BRAND_NAME} account.`,
+		subject: reminder
+			? `Reminder: confirm your email for ${BRAND_NAME}`
+			: `Confirm your email for ${BRAND_NAME}`,
+		preheader: reminder
+			? "One click opens your account. This is a new link."
+			: `Confirm your email address to finish creating your ${BRAND_NAME} account.`,
 		body: [
-			emailHeading("Confirm your email"),
+			emailHeading(reminder ? "Your account is one click away" : "Confirm your email"),
 			emailText(
-				`Thanks for signing up. Confirm ${emailStrong(params.email)} to finish creating your ${BRAND_NAME} account.`,
+				reminder
+					? `You signed up for ${BRAND_NAME} but haven't confirmed your email yet. Confirm ${emailStrong(params.email)} to open your account and add your first property.`
+					: `Thanks for signing up. Confirm ${emailStrong(params.email)} to finish creating your ${BRAND_NAME} account.`,
 			),
 			emailButton(params.confirmUrl, "Confirm email"),
 			emailLinkFallback(params.confirmUrl),

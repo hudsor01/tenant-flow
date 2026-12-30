@@ -5132,6 +5132,14 @@ export type Database = {
 				Args: { p_month: string; p_owner_id: string };
 				Returns: Json;
 			};
+			owner_email_confirmations: {
+				Args: { p_owner_ids: string[] };
+				Returns: {
+					bounced: boolean;
+					confirmed_at: string;
+					owner_user_id: string;
+				}[];
+			};
 			owner_local_day: { Args: { p_today: string }; Returns: string };
 			owner_plan_admits: { Args: { p_user_id: string }; Returns: boolean };
 			pg_stat_monitor_internal: {
@@ -5419,6 +5427,7 @@ export type Database = {
 					success: boolean;
 				}[];
 			};
+			signup_email_bounced: { Args: { p_user_id: string }; Returns: boolean };
 			start_lease_ledger: {
 				Args: {
 					p_balance_includes_month_rent?: boolean;

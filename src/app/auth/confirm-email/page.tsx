@@ -1,6 +1,7 @@
 "use client";
 
-import { useSearchParams } from "next/navigation";
+import { useQuery } from "@tanstack/react-query";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
 	Suspense,
 	useEffect,
@@ -9,13 +10,20 @@ import {
 	useSyncExternalStore,
 } from "react";
 import { toast } from "sonner";
+import { OwnerSubscribeDialog } from "#components/pricing/owner-subscribe-dialog";
 import { GridPattern } from "#components/ui/grid-pattern";
-import { readPendingConfirmationEmail } from "#lib/auth-pending-confirmation";
+import { signupEmailQueries } from "#hooks/api/query-keys/signup-email-keys";
+import {
+	readPendingConfirmationEmail,
+	readPendingConfirmationUserId,
+	subscribeToPendingConfirmation,
+} from "#lib/auth-pending-confirmation";
 import { logger } from "#lib/frontend-logger";
 import { userFacingErrorMessage } from "#lib/mutation-error-handler";
 import { createClient } from "#lib/supabase/client";
 import {
 	ConfirmEmailActions,
+	ConfirmEmailBounced,
 	ConfirmEmailErrorBanner,
 	ConfirmEmailFooter,
 	ConfirmEmailHeader,
@@ -31,17 +39,14 @@ function isEmailShape(value: string): boolean {
 	return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
 }
 
-// Written before this page opens and never while it is open.
-function subscribeToNothing(): () => void {
-	return () => {};
-}
-
 function ConfirmEmailContent() {
 	const [isResending, setIsResending] = useState(false);
 	const [cooldownSeconds, setCooldownSeconds] = useState(0);
 	const [fetchedEmail, setFetchedEmail] = useState<string | null>(null);
 	const [manualEmail, setManualEmail] = useState("");
 	const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+	const [changingEmail, setChangingEmail] = useState(false);
+	const router = useRouter();
 	const searchParams = useSearchParams();
 	const errorParam = searchParams.get("error");
 
@@ -53,13 +58,27 @@ function ConfirmEmailContent() {
 	const emailParam = searchParams.get("email");
 	const paramEmail = emailParam && isEmailShape(emailParam) ? emailParam : null;
 	const storedEmail = useSyncExternalStore(
-		subscribeToNothing,
+		subscribeToPendingConfirmation,
 		readPendingConfirmationEmail,
+		() => null,
+	);
+	const storedUserId = useSyncExternalStore(
+		subscribeToPendingConfirmation,
+		readPendingConfirmationUserId,
 		() => null,
 	);
 	const signUpEmail =
 		storedEmail && isEmailShape(storedEmail) ? storedEmail : null;
 	const knownEmail = paramEmail ?? signUpEmail;
+
+	// Whether this tab's own sign-up email came back. An address from the
+	// address bar has no account id here, so nothing is asked about it.
+	const askAbout = paramEmail ? null : storedUserId;
+	const { data: emailBounced } = useQuery({
+		...signupEmailQueries.bounced(askAbout ?? ""),
+		enabled: askAbout !== null,
+	});
+	const bouncedEmail = askAbout && emailBounced ? signUpEmail : null;
 
 	useEffect(() => {
 		return () => {
@@ -171,16 +190,37 @@ function ConfirmEmailContent() {
 					{errorParam === "invalid_token" && <ConfirmEmailErrorBanner />}
 					{/* Only this tab's own sign-up is named: text from the address bar
 					    is never shown. */}
-					<ConfirmEmailHeader sentTo={paramEmail ? null : signUpEmail} />
-					<ConfirmEmailInstructions />
-					<ConfirmEmailActions
-						isResending={isResending}
-						isDisabled={isDisabled}
-						buttonText={getResendButtonText()}
-						onResend={handleResendEmail}
-						showEmailInput={showEmailInput}
-						email={manualEmail}
-						onEmailChange={setManualEmail}
+					{bouncedEmail ? (
+						<ConfirmEmailBounced
+							sentTo={bouncedEmail}
+							onChangeEmail={() => setChangingEmail(true)}
+						/>
+					) : (
+						<>
+							<ConfirmEmailHeader sentTo={paramEmail ? null : signUpEmail} />
+							<ConfirmEmailInstructions />
+							<ConfirmEmailActions
+								isResending={isResending}
+								isDisabled={isDisabled}
+								buttonText={getResendButtonText()}
+								onResend={handleResendEmail}
+								showEmailInput={showEmailInput}
+								email={manualEmail}
+								onEmailChange={setManualEmail}
+								onChangeEmail={() => setChangingEmail(true)}
+							/>
+						</>
+					)}
+					<OwnerSubscribeDialog
+						open={changingEmail}
+						onOpenChange={setChangingEmail}
+						planCta="Start free trial"
+						initialEmail={paramEmail ? "" : (signUpEmail ?? "")}
+						onComplete={({ requiresEmailConfirmation }) => {
+							// Otherwise the form stores the new address, which this page
+							// then names and asks about.
+							if (!requiresEmailConfirmation) router.push("/dashboard");
+						}}
 					/>
 					<ConfirmEmailFooter />
 				</div>

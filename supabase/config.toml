@@ -431,6 +431,13 @@ import_map = "./functions/deno.json"
 verify_jwt = false
 import_map = "./functions/deno.json"
 
+# Whether the confirmation email a sign-up just got came back, for the "check
+# your email" page. Unauthenticated by design: the visitor has no session yet,
+# and the random account id is the capability. Rate limited, fail-closed.
+[functions.signup-email-status]
+verify_jwt = false
+import_map = "./functions/deno.json"
+
 # Meta Conversions API (pre-campaign fix list P0-1): the server copy of the
 # CompleteRegistration event the pricing page's sign-up dialog sends through
 # the pixel. Unauthenticated by design, and the one function that takes an

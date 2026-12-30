@@ -1,8 +1,11 @@
 // Supabase Edge Function: trial-lifecycle
 //
 // Emails an owner on the database-managed 14-day trial at the points they
-// otherwise heard nothing: a welcome at signup, a nudge if no property, or no
-// lease on it, is in by day 2, a warning three days before the end, and a note when it ended.
+// otherwise heard nothing: a welcome once they confirm their email, a nudge if no
+// property, or no lease on it, is in by day 2, a warning three days before the
+// end, and a note when it ended. An owner who has not confirmed gets one reminder
+// instead: the sign-up's confirmation email again, with a fresh link, which
+// Supabase Auth makes and auth-email-send delivers.
 // Which email (if any) an owner is due is the pure `dueTrialEmail`
 // (`_shared/trial-lifecycle.ts`); the copy is `trialEmailCopy` there.
 //
@@ -47,6 +50,7 @@ import {
 	ENDED_WINDOW_MS,
 	isUndeliverableTestAddress,
 	TRIAL_EMAIL_KINDS,
+	type TrialCopyKind,
 	type TrialEmailKind,
 	trialEmailCopy,
 } from "../_shared/trial-lifecycle.ts";
@@ -68,6 +72,12 @@ interface SentRow {
 	owner_user_id: string;
 	kind: string;
 	created_at: string;
+}
+
+interface ConfirmationRow {
+	owner_user_id: string;
+	confirmed_at: string | null;
+	bounced: boolean;
 }
 
 export interface TrialLifecycleDeps {
@@ -151,7 +161,7 @@ async function mayEmail(
 
 /** The email's HTML in the shared branded layout. */
 export function renderEmail(
-	kind: TrialEmailKind,
+	kind: TrialCopyKind,
 	owner: OwnerRow,
 	trialEndsAtMs: number,
 	appUrl: string,
@@ -284,6 +294,7 @@ export async function handleRequest(
 			{ data: sentRows, error: sentError },
 			{ data: propRows, error: propError },
 			{ data: leaseRows, error: leaseError },
+			{ data: confirmRows, error: confirmError },
 		] = await Promise.all([
 				supabase
 					.from("trial_lifecycle_emails")
@@ -302,10 +313,14 @@ export async function handleRequest(
 					.in("owner_user_id", ids)
 					.neq("lease_status", "inactive")
 					.limit(ids.length * 50),
+				supabase.rpc("owner_email_confirmations", { p_owner_ids: ids }),
 			]);
 		if (sentError) return errorResponse(req, 500, sentError, { action: "sent_log" });
 		if (propError) return errorResponse(req, 500, propError, { action: "properties" });
 		if (leaseError) return errorResponse(req, 500, leaseError, { action: "leases" });
+		if (confirmError) {
+			return errorResponse(req, 500, confirmError, { action: "confirmations" });
+		}
 
 		const withProperty = new Set(
 			((propRows ?? []) as { owner_user_id: string }[]).map((r) => r.owner_user_id),
@@ -317,9 +332,16 @@ export async function handleRequest(
 		for (const r of (sentRows ?? []) as SentRow[]) {
 			const entry = sentBy.get(r.owner_user_id) ?? { kinds: new Set(), last: 0 };
 			entry.kinds.add(r.kind as TrialEmailKind);
-			entry.last = Math.max(entry.last, Date.parse(r.created_at));
+			// The reminder does not hold back the welcome that follows it.
+			if (r.kind !== "confirm_email") {
+				entry.last = Math.max(entry.last, Date.parse(r.created_at));
+			}
 			sentBy.set(r.owner_user_id, entry);
 		}
+
+		const confirmations = new Map(
+			((confirmRows ?? []) as ConfirmationRow[]).map((r) => [r.owner_user_id, r]),
+		);
 
 		const send = deps.send ?? sendEmail;
 		let sent = 0;
@@ -328,11 +350,17 @@ export async function handleRequest(
 				if (!owner.email || !owner.trial_ends_at) continue;
 				const trialEndsAtMs = Date.parse(owner.trial_ends_at);
 				const history = sentBy.get(owner.id);
+				const confirmation = confirmations.get(owner.id);
 				const kind = dueTrialEmail(
 					{
 						status: owner.subscription_status,
 						subscriptionId: owner.subscription_id,
 						createdAtMs: Date.parse(owner.created_at),
+						confirmedAtMs: confirmation?.confirmed_at
+							? Date.parse(confirmation.confirmed_at)
+							: null,
+						// No auth row to read: say nothing rather than guess.
+						emailBounced: confirmation?.bounced ?? true,
 						trialEndsAtMs,
 						hasProperty: withProperty.has(owner.id),
 						hasLease: withLease.has(owner.id),
@@ -363,19 +391,30 @@ export async function handleRequest(
 				}
 				const claimId = (claim as { id: string }).id;
 
-				const { subject, html } = renderEmail(kind, owner, trialEndsAtMs, appUrl);
-				const result = await send({
-					to: [owner.email],
-					subject,
-					html,
-					tags: [
-						{ name: "category", value: "trial_lifecycle" },
-						{ name: "kind", value: kind },
-					],
-					idempotencyKey: `trial-lifecycle-${claimId}`,
-					// A reply reaches a person, not the noreply sender.
-					replyTo: SUPPORT_EMAIL,
-				});
+				let result: { success: true; id: string | null } | { success: false; error: string };
+				if (kind === "confirm_email") {
+					const { error } = await supabase.auth.resend({
+						type: "signup",
+						email: owner.email,
+					});
+					result = error
+						? { success: false, error: error.message }
+						: { success: true, id: null };
+				} else {
+					const { subject, html } = renderEmail(kind, owner, trialEndsAtMs, appUrl);
+					result = await send({
+						to: [owner.email],
+						subject,
+						html,
+						tags: [
+							{ name: "category", value: "trial_lifecycle" },
+							{ name: "kind", value: kind },
+						],
+						idempotencyKey: `trial-lifecycle-${claimId}`,
+						// A reply reaches a person, not the noreply sender.
+						replyTo: SUPPORT_EMAIL,
+					});
+				}
 				if (result.success) {
 					await supabase
 						.from("trial_lifecycle_emails")

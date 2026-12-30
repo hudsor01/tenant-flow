@@ -55,6 +55,7 @@ function render(message: AuthEmailMessage): { subject: string; html: string } {
 			return signupConfirmationEmail({
 				confirmUrl: message.url,
 				email: message.to,
+				reminder: message.reminder === true,
 			});
 		case "invite":
 			return invitationEmail({
