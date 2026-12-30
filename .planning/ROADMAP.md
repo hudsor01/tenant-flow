@@ -728,7 +728,7 @@ Not phases, but part of this milestone: it does not close while one is open.
 - [x] Show "not found" for a lease that does not exist, without reporting an error (milestone audit and fixed 2026-12-29)
 - [x] Smaller audit items: privacy and help lists of kept and exported records, chart refresh after lease edits, "State-specific clauses" wording (milestone audit 2026-12-29)
 - [ ] Doubled unit label in the application notification; needs a migration (milestone audit 2026-12-29)
-- [ ] Show sign-up steps and landing page exits on the admin campaign page, before the ad after January 4 (milestone audit 2026-12-29)
+- [x] Show sign-up steps and landing page exits on the admin campaign page, before the ad after January 4 (milestone audit 2026-12-29)
 - [ ] Stop CI leaving photos and activity rows in production, and clear what is there (deletes production data, ask first; milestone audit 2026-12-29)
 - [ ] Bring the deployed functions up to date with shared code; no change in behavior found (production, ask first; milestone audit 2026-12-29)
 

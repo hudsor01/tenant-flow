@@ -2,7 +2,8 @@
 
 /**
  * How far each campaign, ad set and ad brought people, and how each week's
- * sign-ups did (phase 66.8, CAMP-02), and what each result cost (CAMP-03).
+ * sign-ups did (phase 66.8, CAMP-02), and what each result cost (CAMP-03). Where the
+ * visits stopped is `CampaignSteps`.
  */
 
 import { useQuery } from "@tanstack/react-query";
@@ -35,32 +36,10 @@ import {
 import { formatCount } from "#lib/formatters/count";
 import { formatCurrency } from "#lib/utils/currency";
 import { AdSpendImport, formatDay } from "./ad-spend-import";
+import { CampaignSteps } from "./campaign-steps";
+import { CountCell, NumberHeads, RATE_MIN_BASE } from "./campaign-table-cells";
 
 const PERIODS = [4, 12, 24];
-
-/** Below this many people a percentage says more than the count knows. */
-const RATE_MIN_BASE = 20;
-
-function CountCell({ count, of }: { count: number; of?: number }) {
-	return (
-		<TableCell className="text-right whitespace-nowrap tabular-nums">
-			{count.toLocaleString()}
-			{of !== undefined && of >= RATE_MIN_BASE ? (
-				<span className="text-muted-foreground">
-					{` (${Math.round((count / of) * 100)}%)`}
-				</span>
-			) : null}
-		</TableCell>
-	);
-}
-
-function NumberHeads({ labels }: { labels: string[] }) {
-	return labels.map((label) => (
-		<TableHead key={label} className="text-right">
-			{label}
-		</TableHead>
-	));
-}
 
 /** A row's level, its own name and the class that sets it in. */
 function rowName(row: CampaignResultRow): [string, string, string] {
@@ -308,6 +287,8 @@ export function CampaignResults() {
 					</p>
 				) : null}
 			</section>
+
+			<CampaignSteps weeks={period} />
 
 			<section aria-labelledby="campaign-cost-heading" className="space-y-4">
 				<div className="flex flex-wrap items-end justify-between gap-4">

@@ -91,6 +91,8 @@ beforeEach(() => {
 	rpc.mockResolvedValue({ data: BODY, error: null });
 });
 afterEach(cleanup);
+// Where visits stop has its own query and its own test.
+vi.mock("../campaign-steps", () => ({ CampaignSteps: () => null }));
 
 describe("the campaign results page", () => {
 	it("shows each level, with a rate only from 20 people up", async () => {
