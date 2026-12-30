@@ -127,7 +127,7 @@ afterEach(() => {
 
 /** A write to a record the deletion copy says is kept for 7 years. */
 const KEPT_RECORDS =
-	/(delete from|update) public\.(leases|tenants|units|property_images|maintenance_requests|inspections|unit_turnovers|vendors|documents|expenses|deposit_entries|deposit_settlements|tenant_notices|rent_charges|rent_receipts)\b/;
+	/(delete from|update) public\.(leases|tenants|units|maintenance_requests|inspections|unit_turnovers|vendors|documents|expenses|deposit_entries|deposit_settlements|tenant_notices|rent_charges|rent_receipts)\b/;
 
 describe("the account-deletion copy is what the job does", () => {
 	const request = latestFunctionBody("request_account_deletion");
@@ -437,7 +437,7 @@ describe("the legal pages say what the deletion job and the export do", () => {
 			/delete from public\.notification_settings /,
 		);
 		expect(privacy).toContain(
-			"Account deletion runs 30 days after you request it, and waits while any of your leases is active. It deletes your sign-in account, name, email, phone, profile photo and emergency contact, marks your properties inactive, stops your recurring expenses, and deletes your activity history, notifications, notification preferences and settings, rental applications, imported bank transactions with their file and account names, property key dates, and your communication history with tenants. Your leases, tenants, units and property photos, maintenance requests, inspections, turnovers, vendors, documents and their files, expenses, security deposit records, late notices and rent records are kept for 7 years after that, for tax and legal claims, and then deleted",
+			"Account deletion runs 30 days after you request it, and waits while any of your leases is active. It deletes your sign-in account, name, email, phone, profile photo and emergency contact, marks your properties inactive, stops your recurring expenses, and deletes your activity history, notifications, notification preferences and settings, rental applications, imported bank transactions with their file and account names, property key dates, and your communication history with tenants. Your property photos are deleted 30 days after your properties are marked inactive. Your leases, tenants, units, maintenance requests, inspections, turnovers, vendors, documents and their files, expenses, security deposit records, late notices and rent records are kept for 7 years after that, for tax and legal claims, and then deleted",
 		);
 		expect(privacy).toContain(
 			"Your expenses, security deposit records and rent records are kept while your account exists, and for 7 years after account deletion",

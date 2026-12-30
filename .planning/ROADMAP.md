@@ -699,7 +699,7 @@ Not phases, but part of this milestone: it does not close while one is open.
 - [ ] After 2027-01-04: decide what to change from where the ad's sign-ups stopped (Phase 66.6 started early, owner 2026-12-24)
 
 **Owner decisions**
-- [ ] Storage plan limits: when to turn enforcement on (Phase 54 built it)
+- [x] Storage plan limits: on since 2026-12-29 (#1267)
 - [ ] Branch protection: whether admins must pass the required checks too (SECURITY.md documents the current choice)
 - [x] HONEST-03 (owner, 2026-11-24: no phone line, no account manager; email support only, and the site says so)
 - [ ] Read the Capterra and G2 ratings for Buildium, AppFolio and RentRedi by hand and update `ratingsCheckedAt` (both sites refuse automated readers; the pages say November 2026 until then, and a test fails in late May 2027)
@@ -730,9 +730,9 @@ Not phases, but part of this milestone: it does not close while one is open.
 - [x] Doubled unit label in the application notification; needs a migration (milestone audit 2026-12-29)
 - [x] Show sign-up steps and landing page exits on the admin campaign page, before the ad after January 4 (milestone audit 2026-12-29)
 - [x] Stop CI leaving photos and activity rows in production (2026-12-30: a deleted property photo's file is now queued for storage-cleanup, which also fixes the app; the database tests delete their own activity)
-- [ ] Clear the test photos and activity rows already in production (approved by the owner 2026-12-30, after the line above is live)
-- [ ] Deleting a property only hides it, so its photo files stay in the public bucket: decide whether to remove them
-- [ ] Bring the deployed functions up to date with shared code; no change in behavior found (production, ask first; milestone audit 2026-12-29)
+- [x] Clear the test photos, profile pictures and activity rows already in production (2026-12-30: 1,765 photos, 148 pictures, 81,475 rows)
+- [x] Delete a deleted property's photos after 30 days, and stop bulk edit offering "Inactive", which is a delete with no undo (2026-12-30)
+- [x] Bring the 12 deployed functions up to date with shared code (deployed 2026-12-30)
 
 **At milestone close**
 - [x] Milestone audit (2026-12-29, `.planning/v10.0-MILESTONE-AUDIT.md`): gaps found, listed above

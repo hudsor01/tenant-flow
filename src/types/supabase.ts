@@ -4485,6 +4485,10 @@ export type Database = {
 				Args: Record<PropertyKey, never>;
 				Returns: number;
 			};
+			cleanup_deleted_property_photos: {
+				Args: Record<PropertyKey, never>;
+				Returns: number;
+			};
 			cleanup_old_email_deliverability: {
 				Args: Record<PropertyKey, never>;
 				Returns: number;

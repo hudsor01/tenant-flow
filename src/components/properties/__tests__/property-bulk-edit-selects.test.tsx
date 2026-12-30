@@ -7,7 +7,7 @@
  * @vitest-environment jsdom
  */
 
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { PropertyBulkEditDialog } from "../property-bulk-edit-dialog";
 
@@ -39,5 +39,11 @@ describe("PropertyBulkEditDialog selects", () => {
 			expect(select.parentElement).toHaveClass("w-full");
 		}
 		expect(screen.getByLabelText("Property type")).toBeDisabled();
+		// "Inactive" is a delete the app cannot undo: only Delete sets it.
+		expect(
+			within(screen.getByLabelText("Status"))
+				.getAllByRole("option")
+				.map((option) => option.textContent),
+		).toEqual(["Active", "Sold"]);
 	});
 });

@@ -77,7 +77,7 @@ vi.mock("@tanstack/react-query", async (importOriginal) => {
 // A-05: the copy names the effect ("removed from your property list"), not the
 // stored status the owner never sees ("marks the property as inactive").
 const SAYS =
-	"It's removed from your property list. Its units and leases are kept.";
+	"It's removed from your property list. Its units and leases are kept, and its photos are deleted after 30 days.";
 
 describe("a property's delete confirmation", () => {
 	it("on the property's page names it and claims no cascade or permanence", async () => {

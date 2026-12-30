@@ -267,8 +267,8 @@ export function Properties({
 						: `the ${formatCount(bulkDeleteCount, "selected property", "selected properties")}`
 				} as inactive, so ${
 					bulkDeleteCount === 1
-						? "it leaves your property list. Its units and leases are kept."
-						: "they leave your property list. Their units and leases are kept."
+						? "it leaves your property list. Its units and leases are kept, and its photos are deleted after 30 days."
+						: "they leave your property list. Their units and leases are kept, and their photos are deleted after 30 days."
 				}`}
 				confirmText="Delete"
 				loading={deletePropertyMutation.isPending}
