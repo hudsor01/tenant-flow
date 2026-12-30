@@ -85,6 +85,41 @@ Drove the prod Supabase Security Advisor to a documented, test-pinned steady sta
 
 ---
 
+## Milestone: v10.0 — Claims Integrity + Canonical Feature Expansion
+
+**Shipped:** 2026-12-30
+**Phases:** 25 | **Plans:** 195 | **Requirements:** 118/118
+
+### What Was Built
+
+Every limit and email sold on the marketing pages now works, the notification and activity tables have screens, and the landlord record-keeping set is complete: ledger, rent roll, deposits, expenses, Schedule E, bank import, applications, communication log, key dates, turnover and a monthly summary. Campaign reporting and legal consent were added for the first ad.
+
+### What Worked
+
+- **Asking the live system, not the plan.** Checking each requirement against the live database, jobs and functions on 2026-12-28 found four that were incomplete.
+- **Auditing twice.** The second audit found two defects the first had missed, both in how finished features meet: deleting a property and its lease, and importing leases.
+- **Tests that must fail first.** Each new test was run against a planted defect.
+
+### What Was Inefficient
+
+- **Review cycles on large phases.** Phase 66.4 took 35 cycles and 66.5 took 10 before the owner waived the gate. Later phases were smaller and merged on green checks.
+- **Rules that only CI can run.** The database replay needs Docker, which this Mac does not have, so a new trigger's effect on its fixtures showed up only after a push (#1273).
+- **Status files drifted.** ROADMAP and STATE lagged behind what was live and needed several correction pull requests.
+
+### Patterns Established
+
+- Refusals live in the database with a hint the app recognizes, so every write path gets the same answer.
+- A deferred item goes into the roadmap in the same turn, or it is lost.
+- One small pull request per change, with its migration live before CI runs.
+
+### Key Lessons
+
+- A soft delete is an update: check everything that keeps running for the record it hides.
+- A new trigger reaches every fixture and test that writes to that table. Read them all before pushing.
+- A test account's leftovers count as production data. Tests must remove what they write.
+
+---
+
 ## Cross-Milestone Trends
 
 | Milestone | Phases | Plans | Shipped | Verdict |
@@ -92,6 +127,9 @@ Drove the prod Supabase Security Advisor to a documented, test-pinned steady sta
 | v1.0 Marketing Surface Honesty | 15 | 33 | 2026-05-22 | Audit Round 3: PERFECT BY ALL MEASURES |
 | v2.0 Dashboard Command Center | 7 | 24 | 2026-06-02 | 34/34 requirements; Phase-7 E2E green in CI |
 | v3.0 Security Hardening | 3 | 5 | 2026-06-02 | 12/12 requirements; advisor steady state 44/0/1; zero RLS regressions |
+| v10.0 Claims Integrity + Canonical Feature Expansion | 25 | 195 | 2026-12-30 | 118/118 requirements; two audits, all defects fixed |
+
+v4.0 to v9.0 have no entry here; see MILESTONES.md.
 
 **Recurring strengths:**
 - Perfect-PR merge gate (two consecutive zero-finding cycles) enforced every phase, all three milestones.

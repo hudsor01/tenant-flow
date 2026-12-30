@@ -1,7 +1,7 @@
 /**
  * The expense-readers migration (phase 66.4, EXP-06, D-25..D-28, C-1), read
  * as text against the production baselines captured in
- * `.planning/phases/66.4-record-any-expense/prod-baseline/`.
+ * `.planning/milestones/v10.0-phases/66.4-record-any-expense/prod-baseline/`.
  *
  * The five SQL readers stop reaching expenses through maintenance_requests
  * and read `expenses.owner_user_id` / `property_id` directly, so a property
@@ -29,7 +29,7 @@ import { describe, expect, it } from "vitest";
 const MIGRATIONS = join(process.cwd(), "supabase/migrations");
 const BASELINE = join(
 	process.cwd(),
-	".planning/phases/66.4-record-any-expense/prod-baseline",
+	".planning/milestones/v10.0-phases/66.4-record-any-expense/prod-baseline",
 );
 const SUFFIX = "_expense_readers.sql";
 

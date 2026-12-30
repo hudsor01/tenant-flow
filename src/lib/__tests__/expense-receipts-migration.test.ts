@@ -1,7 +1,7 @@
 /**
  * The expense-receipts migration (phase 66.4, EXP-04, D-18, C-6), read as
  * text against the production baselines captured in
- * `.planning/phases/66.4-record-any-expense/prod-baseline/`.
+ * `.planning/milestones/v10.0-phases/66.4-record-any-expense/prod-baseline/`.
  *
  * The four tenant-documents storage policies are rewritten in full (DROP +
  * CREATE), so a rewrite could silently drop an entity branch (Pitfall 8).
@@ -21,7 +21,7 @@ import { describe, expect, it } from "vitest";
 const MIGRATIONS = join(process.cwd(), "supabase/migrations");
 const BASELINE = join(
 	process.cwd(),
-	".planning/phases/66.4-record-any-expense/prod-baseline",
+	".planning/milestones/v10.0-phases/66.4-record-any-expense/prod-baseline",
 );
 const SUFFIX = "_expense_receipts.sql";
 

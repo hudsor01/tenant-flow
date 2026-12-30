@@ -2,12 +2,13 @@
 
 ## Current State
 
-**Latest shipped milestone:** v9.0 Full-Surface Remediation (shipped 2026-07-17, 16 phases 36-51, 296/296 findings accounted — PASS 291 · MOOT 4 · DEFERRED 1 · FAIL 0). Every phase merged as its own perfect-PR PR (#896-#911) + remediation #912-#913 + marketing polish #914-#917/#920. Archive: [milestones/v9.0-ROADMAP.md](milestones/v9.0-ROADMAP.md).
+**Latest shipped milestone:** v10.0 Claims Integrity + Canonical Feature Expansion (shipped 2026-12-30, 118/118 requirements). Archive: [milestones/v10.0-ROADMAP.md](milestones/v10.0-ROADMAP.md).
 
-**Active milestone:** v10.0 Claims Integrity + Canonical Feature Expansion (started 2026-07-19) — close the 4 verified claims-vs-code gaps from the 2026-07-19 feature audit, surface the built-but-unshipped backend (notification center, activity feed), consolidate the triplicated financial-reporting surfaces, and ship the canonical landlord feature set (rent ledger, rental applications, tenant comms log, notice library, compliance tracking) within Next.js 16 idioms. **Phase 52 complete** (merged 2026-07-21, PR #922 via 14-cycle perfect-PR gate, 38 findings resolved): notification center + activity feed live, channel honesty shipped, orphan schema reconciled; 11 migrations prod-applied. Residual: 3 PAT-blocked owner items in `52-HUMAN-UAT.md`. **Phase 53 complete** (merged 2026-07-23, PR #923 via 7-cycle perfect-PR gate, ~14 findings incl. a CI-invisible feature-killer): renewal-reminder delivery built + staged flag-off; drainer edge fn with fail-closed 4-layer suppression + exactly-once claim; 6/7 migrations live in prod; n8n hop removed. Go-live is the owner-run REMIND-04 gate (`53-GO-LIVE-RUNBOOK.md`) — blocked on the stale Supabase PAT (deploy + apply C2 flag flip).
+**Active milestone:** none. Open items carried from v10.0 are in [ROADMAP.md](ROADMAP.md).
 
 ### Recently shipped
 
+- **v10.0 Claims Integrity + Canonical Feature Expansion** (2026-12-30, 118/118) — 25 phases (52-74), PRs #922-#1273. See [milestones/v10.0-ROADMAP.md](milestones/v10.0-ROADMAP.md).
 - **v9.0 Full-Surface Remediation** (2026-07-17, 296/296 accounted) — 16 phases (36-51), PRs #896-#911 + #912/#913 remediation; billing lifecycle, auth flows, forms/validation, data layer, type boundaries, dashboard UX, e-sign, marketing truthfulness, a11y (41 findings), SEO/perf, client state, admin, hygiene. See [milestones/v9.0-ROADMAP.md](milestones/v9.0-ROADMAP.md).
 - **v8.0 Correctness Restoration** (2026-07-10, 71/72 + remediation) — 11 phases (25-35), PRs #882-#893; lease-wizard 100× money corruption, broken deletes, billing period-end, MFA enforcement, timezone sweep, and 60+ more verified bug fixes. See [milestones/v8.0-ROADMAP.md](milestones/v8.0-ROADMAP.md).
 - **v6.0 Final Canonical Cleanup** (2026-06-15) — removed orphaned tenant-portal / rent-facilitation / Connect / screening remnants (#842). v7.0 TanStack Form migration paused mid-flight (20-22 merged; archived in milestones/v7.0-*).
@@ -18,47 +19,13 @@
 - **v2.0 Dashboard Command Center** (2026-06-02, 34/34) — `/dashboard` redesign.
 - **v1.0 Marketing Surface Honesty** (2026-05-22, 56/56 audit findings).
 
-## Current Milestone: v10.0 Claims Integrity + Canonical Feature Expansion
+## Next Milestone Goals
 
-**Goal:** Every claim sold on the marketing surface is delivered end-to-end in the product, the built-but-unshipped backend is surfaced as user-facing features, and the canonical landlord feature set (rent ledger, applications, comms log, notices, compliance) ships within Next.js 16 idioms — extending, never violating, the landlord-only / no-rent-facilitation / tenants-are-records positioning.
-
-**Source audit:** 2026-07-19 full feature audit (3 parallel sweeps: app routes/UI, backend/data layer, marketing claims), cross-verified. 4 claims gaps confirmed: (1) renewal reminders sold on Growth+ but delivery dead (n8n workflow `wf-lease-reminder.json` disabled — queue + cron live, email never sends); (2) "25 e-signs/month" (Growth) has a tier gate but zero metering; (3) storage quotas (1/10/50GB/Unlimited) advertised with zero enforcement or usage metering; (4) SMS + browser-push toggles render in Settings with no delivery infrastructure behind them.
-
-**Target features (4 tracks):**
-
-*Track A — Claims integrity (fulfill what's sold):*
-- Renewal reminder delivery in-house (edge function + Resend draining `lease_reminders`; drop the dead n8n hop)
-- E-sign monthly metering (enforced at the `lease-signature` tier-gate call site; upgrade prompt at cap; makes Max "unlimited" real)
-- Storage usage metering + quota enforcement (usage meter in Settings, soft-enforce at upload with upgrade prompt)
-- Notification channel honesty (remove SMS toggle; ship or remove browser push)
-- Support-claims copy alignment (phone/dedicated-AM claims vs. actual support operations — owner decision)
-
-*Track B — Ship the orphaned backend:*
-- In-app notification center (bell + inbox over existing `notifications`/`notification_logs`; "inApp" channel already typed)
-- Dashboard activity feed (existing `activity` table + `get_user_dashboard_activities` RPC)
-- Orphan cleanup (`payout_events` table, `docuseal_document_url` column)
-
-*Track C — Consolidation:*
-- Unify the three financial-reporting surfaces (`/financials/*`, `/analytics/financial`, `/reports/*`) into one reporting hub
-- Real `/documents` landing page (currently a redirect)
-
-*Track D — Canonical landlord features (positioning-safe):*
-- Rent ledger — record-keeping only: expected charges from lease terms, mark-received, late flags, per-tenant balance; feeds revenue analytics with actuals; NO payment facilitation
-- Digital rental application intake — public token URL per vacant unit (reuses `/sign/[token]` pattern), applicant records → convert-to-tenant; NO applicant accounts
-- Tenant communication log — notes/calls logged + email-from-app via Resend with auto-logging
-- State-aware notice library — pay-or-quit, cure-or-quit, entry, non-renewal notices on the lease-template rails, with delivery tracking
-- Compliance & key-date tracking — insurance/license/tax/inspection dates + reminders via the existing reminder queue
-- Schedule E expense intelligence — category mapping to Schedule E lines, receipt photo upload on expenses
-- Scheduled owner digest — monthly email report via existing deliverability + PDF infra
-- Unit turnover workflow — chain move-out inspection → maintenance → deposit worksheet → new lease
-
-**Framework discipline:** All new surfaces follow Next.js 16 canon — Server Components by default, `proxy.ts` for route protection, PostgREST + RPCs only (no custom backend), `queryOptions()` factories, typed boundary mappers, RLS on every new table. Per-milestone research validates current Next.js 16 patterns before phase planning.
-
-Requirements in [REQUIREMENTS.md](REQUIREMENTS.md); phases 52+ in [ROADMAP.md](ROADMAP.md). Roadmaps + requirements for v1.0–v9.0 are archived in `.planning/milestones/`.
+Not chosen yet. The first ad runs until 2027-01-04; where its visitors stop should inform the choice.
 
 ## What This Is
 
-TenantFlow is a landlord-only property management SaaS at tenantflow.app. Landlords use it to organize properties, leases, tenants (as records, not users), maintenance requests, inspections, and a per-entity document vault. Tenants never log in — they are contact records, not authenticated users. The product is mature: v2.6 shipped April 2026 with the document vault as the headline differentiator, custom categories, bulk-zip download, and global search.
+TenantFlow is a landlord-only property management SaaS at tenantflow.app. Landlords use it to organize properties, leases, tenants (as records, not users), maintenance requests, inspections, and a per-entity document vault. Tenants never log in — they are contact records, not authenticated users. It also keeps the money records: a rent ledger and rent roll, security deposits, expenses with receipts and a Schedule E report, and bank statement import. It never moves rent.
 
 ## Core Value
 
@@ -77,7 +44,7 @@ Every public claim on tenantflow.app must map to working code, and every visual 
 - ✓ **Per-owner custom category taxonomy with 7 seeded defaults** — v2.6 (Phases 65–66)
 - ✓ **Auth via Supabase SSR (`getAll`/`setAll` cookies)** — pre-v1
 - ✓ **Stripe subscriptions billing with `subscription_status` gate (active/trialing)** — pre-v1
-- ✓ **DocuSeal e-sign integration (Starter 3/mo, Growth 25/mo, Max unlimited)** — earlier milestone
+- ✓ **Built-in e-sign by link (Starter 5/mo, Growth 25/mo, Max unlimited)** — replaced DocuSeal 2026-06-19 (#852); limits enforced in v10.0
 - ✓ **Marketing pages (homepage, pricing, features, compare/[competitor], about, blog, resources, contact, support, FAQ, security, terms, privacy)** — pre-v1
 - ✓ **SEO + organic traffic baseline (sitemap with real lastmod, robots.ts per-bot allowlist for 12 AI crawlers, llms.txt + llms-full.txt + humans.txt, RSS feed at /feed.xml, Article + BreadcrumbList JSON-LD)** — recently shipped (PR #674)
 - ✓ **Design token system in `src/app/globals.css`** (oklch colors, --color-/--spacing-/--text-/--radius-/--shadow-/--duration-/--ease- scales, `--color-{success,warning,info,destructive}` status palette, `--color-chart-{1..5}`)
@@ -89,9 +56,17 @@ Every public claim on tenantflow.app must map to working code, and every visual 
 
 - ✓ **Security Hardening — Supabase Security Advisor steady state (12/12 requirements: SDEF-01..03, TIGHTEN-01..03, RLSNP-01..03, SECTEST-01..03)** — v3.0 (shipped 2026-06-02, 3 phases). Classified all 46 `authenticated_security_definer_function_executable` functions against the live schema (43 KEEP / 2 TIGHTEN / 1 REVIEW, `CYCLE-2.md`) and tightened 3 → **46→44** (the 44 remaining are documented intentional KEEP; `get_lead_paint_compliance_report` + `assert_can_create_lease` revoked from authenticated, `audit_for_all_policies` `is_admin()`-body-gated). Resolved all 10 `rls_enabled_no_policy` tables with explicit `service_role_only` FOR ALL policies + revoked 5 vestigial Tier-A `authenticated` grants (pg_graphql lint 0027 leak closed) → **10→0** — without re-introducing the `20260527151342`-removed deny-all. New `rls-no-policy-lockdown.rls.test.ts` deny pins + extended `anon-rpc-grants`; the `rls-security` suite is the in-CI gate, the advisor the out-of-band oracle. Documented steady state (44/0/1) in `anon-exec-audit/STEADY-STATE.md`. `auth_leaked_password_protection` intentionally out of scope (paid feature).
 
+- ✓ **Claims integrity** (reminder emails, e-sign and storage limits, honest channels and support claims) — v10.0
+- ✓ **Notification center and activity timeline** — v10.0
+- ✓ **Reporting hub and documents landing page** — v10.0
+- ✓ **Rent ledger, rent roll, late rent alerts, security deposits and bank statement import** (record keeping only) — v10.0
+- ✓ **Expenses on any property, recurring entries, receipts and a Schedule E report** — v10.0
+- ✓ **Rental applications by link, tenant communication log, key dates, unit turnover and monthly summary email** — v10.0
+- ✓ **Legal consent, campaign reporting, rate limiting in Postgres and database hardening** — v10.0
+
 ### Active
 
-- **v10.0 Claims Integrity + Canonical Feature Expansion** — 4 tracks (claims integrity, orphaned-backend surfacing, reporting consolidation, canonical landlord features). Requirements with REQ-IDs in [REQUIREMENTS.md](REQUIREMENTS.md); phases 52+ in [ROADMAP.md](ROADMAP.md). Grounded in the 2026-07-19 feature audit (claims-vs-code cross-verification).
+None. The next milestone defines them in a new `REQUIREMENTS.md`.
 
 ### Out of Scope
 
@@ -104,6 +79,8 @@ Every public claim on tenantflow.app must map to working code, and every visual 
 - **Native mobile app** — responsive web only. Mobile fixes target `375px` Safari/Chrome breakpoint.
 - **Auto-categorization of documents** — v2.6 deferred indefinitely.
 - **Unsubstantiated ROI/NOI/automation percentages in copy** (e.g. "+40% NOI", "Reduce vacancy 65%", "Automate 80%") — substantiate or delete; never re-add (v1.0 honesty constraint).
+- **State notice library** — shelved 2026-12-29; the wording needs a lawyer's review, which waits for paying customers.
+- **SMS, web push and any service worker with a fetch handler** — no provider, and a cached worker once broke production; the in-app center and email cover it.
 - **`auth_leaked_password_protection`** (Supabase advisor WARN) — paid feature (HaveIBeenPwned compromised-password check); intentionally disabled. Excluded from v3.0 Security Hardening per explicit user instruction.
 
 ## Context
@@ -112,7 +89,7 @@ Every public claim on tenantflow.app must map to working code, and every visual 
 - Next.js 16 + React 19 + TailwindCSS 4 + TanStack Query/Form + Zustand
 - Supabase (PostgREST + RPCs + Edge Functions + RLS) + Stripe subscriptions
 - React Compiler enabled. Server Components by default.
-- bun 1.3 / Node 24. Hosted on Vercel (deploys from main only).
+- bun 1.4 / Node 24. Hosted on Vercel (deploys from main only).
 - Sentry for monitoring; tunnel `/monitoring`.
 
 **Design token authority:** `src/app/globals.css` is the canonical source. The `@theme` block defines color (oklch), spacing, typography, radius, shadow, duration, easing scales. Status colors (`--color-{success,warning,info,destructive}`) handle all semantic states. Chart colors (`--color-chart-{1..5}`) handle data viz. CLAUDE.md zero-tolerance rules forbid: `any` types, barrel files, inline styles, hex/rgb colors, `bg-white`, `bg-text-muted` (use `text-muted-foreground`), `@radix-ui/react-icons` (lucide-react only), emojis in UI code.
@@ -147,7 +124,7 @@ Every public claim on tenantflow.app must map to working code, and every visual 
 | Branching: per-phase branches (`gsd/phase-{N}-{slug}`); one PR per phase; perfect-PR merge gate (2 consecutive zero-finding review cycles) | Matches v2.4–v2.6 history. Branch protection on `main` requires this. | ✓ Good — v1.0 |
 | Code review depth: **deep** (architectural review + design-token compliance + a11y in every phase) | User upgrade from saved default. Reduces post-merge findings; raises token cost. | ✓ Good — v1.0 |
 | Skip project-level research; rely on per-phase research during `/gsd-plan-phase` | Brownfield audit-fix; no greenfield stack decisions. Per-phase research keeps research targeted. | ✓ Good — v1.0 |
-| Major-version-only milestone naming (`v1.0`, `v2.0`, `v3.0` — no decimals like `v1.1` or `Phase 5.5`) | User explicit instruction. Use integer phase numbers; insert NEW phases as integers, not decimals. | ✓ Good — v1.0 |
+| Major-version-only milestone naming (`v1.0`, `v2.0`, `v3.0` — no decimals like `v1.1` or `Phase 5.5`) | User explicit instruction. Use integer phase numbers; insert NEW phases as integers, not decimals. | ⚠️ Revisit — v10.0 inserted urgent work as decimal phases (66.1 to 66.8, 69.1), because the planning tool runs phases in number order |
 | **Persona** TBD; user leans owner-operator. Final word selected during `/gsd-plan-phase 4` (Persona + Copy) via per-phase researcher who surveys comparable successful B2B SaaS terminology | User rejected "landlord" as too narrow but accepted "landlords with 1–15 rentals" as a segment phrase. Locking single noun via research, not assumption. | ✓ Good — v1.0 |
 | Sales-contact CTA canonical label: **"Contact Sales"** | User explicit. Replaces "Talk to Sales" / "Schedule a walkthrough" / "Connect with sales" everywhere. | ✓ Good — v1.0 |
 | Mobile hamburger menu: **slide-in drawer from right** (shadcn `Sheet` component) at <md breakpoint | User explicit. Standard mobile pattern. | ✓ Good — v1.0 |
@@ -165,6 +142,11 @@ Every public claim on tenantflow.app must map to working code, and every visual 
 | No `*100` / `/100` revenue arithmetic anywhere — cross-cutting hard rule, perfect-PR-gate enforced | The latent round-trip made in-memory values 100× wrong while display accidentally cancelled; `get_dashboard_data_v2` returns dollars. | ✓ Good — v2.0 |
 | Authed dashboard E2E runs under the CI **`owner-axe`** project (in-test `loginAsOwner` cookie injection), NOT the storageState `owner` project | The `owner` storageState project does not run in CI; `owner-axe` is the CI-runnable authed path. | ✓ Good — v2.0 |
 | Dark-mode text uses theme-aware `--color-{success,warning,destructive}-text` companions (≥4.5:1); vivid brand tokens stay on icons only (3:1) | Vivid tokens fail AA as foreground text in one theme each; carried into the post-milestone app-wide token sweep (PRs #769/#770). | ✓ Good — v2.0 |
+| Every limit and refusal sits in the database, not only in the app | Several writes skip the app's own checks; a rule in Postgres holds for all of them. | ✓ Good — v10.0 |
+| The rent ledger is append-only; mistakes are reversed, never edited | Records an owner may need in a dispute must not change silently. | ✓ Good — v10.0 |
+| Scheduled rent and collected rent are never added together | They answer different questions: what is due, and what arrived. | ✓ Good — v10.0 |
+| Pre-campaign fixes merge on green checks, without the two review cycles (owner, 2026-12-20) | The review cycles cost too much for small fixes. | ✓ Good — v10.0 |
+| Starter is $15 a month or $144 a year with 10 properties, 25 units and 5 e-signs (owner, 2026-12-28) | A market price check for a 10-unit landlord. | — Pending |
 
 ## Evolution
 
@@ -184,4 +166,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-07-23 (Phase 53 merged) — started v10.0 "Claims Integrity + Canonical Feature Expansion", scoped from the 2026-07-19 full feature audit (routes/backend/marketing cross-verification; 4 confirmed claims gaps + orphaned backend + canonical feature roadmap). v9.0 "Full-Surface Remediation" shipped 2026-07-17 (296/296 accounted, phases 36-51, PRs #896-#913) and is archived along with v1.0–v8.0 in `.planning/milestones/`.*
+*Last updated: 2026-12-30 after the v10.0 milestone*
