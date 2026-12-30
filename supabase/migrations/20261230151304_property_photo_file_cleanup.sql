@@ -9,9 +9,9 @@
 --
 -- So the row's delete queues the file for storage-cleanup, as a deleted
 -- document or maintenance photo does. It also covers rows deleted with their
--- property. A file another of the
--- owner's photo rows still names is kept. Photos of a property
--- the owner deletes in the app stay, because that delete only hides it.
+-- property. A file another of the owner's photo rows still names is kept.
+-- Photos of a property the owner deletes in the app stay, because that delete
+-- only hides it.
 --
 -- Files left behind before this are not queued here.
 
