@@ -222,7 +222,7 @@ export function useDeletePropertyImageMutation() {
 		...propertyMutations.deleteImage(),
 		...createMutationCallbacks<
 			{ success: boolean },
-			{ imageId: string; property_id: string; imagePath?: string }
+			{ imageId: string; property_id: string }
 		>(queryClient, {
 			invalidate: (vars) => [
 				[...propertyQueries.detail(vars.property_id).queryKey, "images"],

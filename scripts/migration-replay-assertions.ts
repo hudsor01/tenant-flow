@@ -3490,7 +3490,7 @@ const EXPECTED_EXPENSES: Readonly<
 	},
 	"storage-queue-triggers": {
 		statement_level_with_old_table:
-			"trg_documents_enqueue_deleted_files documents enqueue_deleted_document_files, trg_expenses_delete_documents expenses delete_documents_of_deleted_parents, trg_maintenance_request_photos_enqueue_deleted_files maintenance_request_photos enqueue_deleted_maintenance_photo_files, trg_maintenance_requests_delete_documents maintenance_requests delete_documents_of_deleted_parents",
+			"trg_documents_enqueue_deleted_files documents enqueue_deleted_document_files, trg_expenses_delete_documents expenses delete_documents_of_deleted_parents, trg_maintenance_request_photos_enqueue_deleted_files maintenance_request_photos enqueue_deleted_maintenance_photo_files, trg_maintenance_requests_delete_documents maintenance_requests delete_documents_of_deleted_parents, trg_property_images_enqueue_deleted_files property_images enqueue_deleted_property_image_files",
 	},
 	"storage-cleanup-job": {
 		schedule: "2-59/10 * * * *",

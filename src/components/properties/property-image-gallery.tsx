@@ -37,10 +37,7 @@ export function PropertyImageGallery({
 	const deleteMutation = useDeletePropertyImageMutation();
 
 	// State for delete confirmation dialog
-	const [deleteTarget, setDeleteTarget] = useState<{
-		imageId: string;
-		imageUrl: string;
-	} | null>(null);
+	const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
 
 	// Use nuqs hook for URL state management
 	const {
@@ -51,24 +48,11 @@ export function PropertyImageGallery({
 		goToImage,
 	} = useLightboxState(0);
 
-	const executeDelete = async (imageId: string, imageUrl: string) => {
-		// Extract storage path from URL (e.g., "property_id/filename.webp")
-		let imagePath: string | undefined;
-		try {
-			const urlPath = new URL(imageUrl).pathname;
-			const pathParts = urlPath.split("/property-images/");
-			if (pathParts.length >= 2 && pathParts[1]) {
-				imagePath = pathParts[1];
-			}
-		} catch {
-			// URL parsing failed, skip storage deletion
-		}
-
+	const executeDelete = async (imageId: string) => {
 		try {
 			await deleteMutation.mutateAsync({
 				imageId,
 				property_id: propertyId,
-				...(imagePath ? { imagePath } : {}),
 			});
 		} catch (error) {
 			logger.error("Delete image failed", {
@@ -81,13 +65,9 @@ export function PropertyImageGallery({
 		}
 	};
 
-	const handleDeleteClick = (imageId: string, imageUrl: string) => {
-		setDeleteTarget({ imageId, imageUrl });
-	};
-
 	const handleDeleteConfirm = async () => {
 		if (deleteTarget) {
-			await executeDelete(deleteTarget.imageId, deleteTarget.imageUrl);
+			await executeDelete(deleteTarget);
 			setDeleteTarget(null);
 		}
 	};
@@ -164,7 +144,7 @@ export function PropertyImageGallery({
 									className="absolute top-2 right-2 z-20 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity h-8 w-8"
 									onClick={(e) => {
 										e.stopPropagation();
-										handleDeleteClick(image.id, image.image_url);
+										setDeleteTarget(image.id);
 									}}
 									disabled={deleteMutation.isPending}
 									label="Delete image"
