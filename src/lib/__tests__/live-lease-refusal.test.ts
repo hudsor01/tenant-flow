@@ -98,6 +98,24 @@ describe("the migration", () => {
 		);
 	});
 
+	it("lets no signed-in owner bring a deleted record back past the plan limits", () => {
+		expect(sql).toContain(
+			"before update of status on public.properties for each row execute function public.refuse_restore_of_deleted();",
+		);
+		expect(sql).toContain(
+			"before update of status, property_id on public.units for each row execute function public.refuse_restore_of_deleted();",
+		);
+		expect(sql).toContain(
+			"if old.status = 'inactive' and new.status is distinct from 'inactive' then raise exception",
+		);
+		expect(sql).toContain(
+			"where p.id = old.property_id and p.status = 'inactive' ) then raise exception",
+		);
+		expect(sql).toContain(
+			"revoke all on function public.refuse_restore_of_deleted() from public, anon, authenticated;",
+		);
+	});
+
 	it("leaves the units of a deleted property out of the plan's unit limit", () => {
 		expect(sql).toContain(
 			"FROM public.units WHERE owner_user_id = NEW.owner_user_id AND status <> 'inactive' AND EXISTS ( SELECT 1 FROM public.properties p WHERE p.id = units.property_id AND p.status <> 'inactive' );",

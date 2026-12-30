@@ -71,4 +71,17 @@ describe("deleting a property or unit with a live lease", () => {
 			expect((await remove(table)).error, table).toBeNull();
 		}
 	});
+
+	it("refuses to bring a deleted property or unit back", async () => {
+		const property = await t.a.client
+			.from("properties")
+			.update({ status: "active" })
+			.eq("id", t.a.propertyId);
+		const unit = await t.a.client
+			.from("units")
+			.update({ status: "available" })
+			.eq("id", t.a.unitId);
+		expect(property.error?.hint).toBe("deleted_record");
+		expect(unit.error?.hint).toBe("deleted_record");
+	});
 });
