@@ -7,7 +7,7 @@
 
 /** Every email the hook can be asked to send, with what its template needs. */
 export type AuthEmailMessage =
-	| { kind: "signup"; to: string; url: string }
+	| { kind: "signup"; to: string; url: string; reminder?: true }
 	| { kind: "invite"; to: string; url: string; inviterName?: string }
 	| { kind: "magiclink"; to: string; url: string }
 	| { kind: "recovery"; to: string; url: string }
@@ -63,15 +63,19 @@ function callbackUrl(appUrl: string, tokenHash: string, type: string): string {
 	return `${appUrl}/auth/callback?token_hash=${encodeURIComponent(tokenHash)}&type=${type}`;
 }
 
+/** A confirmation sent this long after the sign-up is a reminder. */
+const REMINDER_AFTER_MS = 12 * 60 * 60 * 1000;
+
 /**
  * Plans the emails for one hook call. `appUrl` is the app's origin
  * (NEXT_PUBLIC_APP_URL). Returns `ok: false` when the payload lacks what the
  * action needs, so the hook answers with an error instead of sending a
- * broken email.
+ * broken email. `nowMs` tells a sign-up's first confirmation from a later one.
  */
 export function planAuthEmails(
 	payload: unknown,
 	appUrl: string,
+	nowMs: number = Date.now(),
 ): AuthEmailPlan {
 	if (!isRecord(payload)) return { ok: false, reason: "payload_not_object" };
 	const user = payload.user;
@@ -101,15 +105,19 @@ export function planAuthEmails(
 	if (actionType !== "email_change" && !email) return missing("user.email");
 
 	switch (actionType) {
-		case "signup":
+		case "signup": {
 			if (!tokenHash) return missing("token_hash");
+			// NaN when the account's age is missing: never a reminder.
+			const age = nowMs - Date.parse(text(user, "created_at"));
 			return plan([
 				{
 					kind: "signup",
 					to: email,
 					url: callbackUrl(base, tokenHash, "email"),
+					...(age >= REMINDER_AFTER_MS ? { reminder: true } : {}),
 				},
 			]);
+		}
 		case "invite": {
 			if (!tokenHash) return missing("token_hash");
 			const metadata = isRecord(user.user_metadata) ? user.user_metadata : {};

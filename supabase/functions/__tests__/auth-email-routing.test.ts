@@ -33,6 +33,22 @@ describe("planAuthEmails: link emails", () => {
 		});
 	});
 
+	it("calls a confirmation sent 12 hours or more after the sign-up a reminder", () => {
+		const now = Date.UTC(2026, 11, 31, 18);
+		const sent = (createdAt?: string) => {
+			const plan = planAuthEmails(
+				payload("signup", { token_hash: "h" }, createdAt ? { created_at: createdAt } : {}),
+				APP,
+				now,
+			);
+			return plan.ok && plan.messages[0]?.kind === "signup" && plan.messages[0].reminder;
+		};
+		expect(sent("2026-12-31T06:00:00Z")).toBe(true);
+		expect(sent("2026-12-31T06:00:01Z")).toBeUndefined();
+		expect(sent()).toBeUndefined();
+		expect(sent("not a date")).toBeUndefined();
+	});
+
 	it("URL-encodes the token hash and ignores a trailing slash on the app URL", () => {
 		const plan = planAuthEmails(payload("recovery", { token_hash: "a b&c" }), `${APP}/`);
 		expect(plan.ok && plan.messages[0]).toMatchObject({

@@ -26,6 +26,7 @@ import {
 	ENDED_WINDOW_MS,
 	isUndeliverableTestAddress,
 	TRIAL_EMAIL_KINDS,
+	type TrialCopyKind,
 	type TrialEmailKind,
 	type TrialOwnerState,
 	trialEmailCopy,
@@ -72,6 +73,8 @@ function owner(daysIn: number, over: Partial<TrialOwnerState> = {}): TrialOwnerS
 		status: "trialing",
 		subscriptionId: null,
 		createdAtMs: start,
+		confirmedAtMs: over.createdAtMs ?? start,
+		emailBounced: false,
 		trialEndsAtMs: start + TRIAL_DAYS * DAY,
 		hasProperty: false,
 		hasLease: false,
@@ -94,6 +97,47 @@ describe("who is due which email", () => {
 		expect(
 			dueTrialEmail(owner(WELCOME_WINDOW_DAYS + 0.1, { hasProperty: true, hasLease: true }), NOW, LAUNCH),
 		).toBeNull();
+	});
+
+	it("reminds an owner who has not confirmed their email once, from 20 hours to 3 days in", () => {
+		const waiting = (hoursIn: number, over: Partial<TrialOwnerState> = {}) =>
+			dueTrialEmail(owner(hoursIn / 24, { confirmedAtMs: null, ...over }), NOW, LAUNCH);
+		expect(waiting(19.9)).toBeNull();
+		expect(waiting(20)).toBe("confirm_email");
+		expect(waiting(72)).toBe("confirm_email");
+		expect(waiting(72.1)).toBeNull();
+		expect(waiting(24, { sent: new Set(["confirm_email"]) })).toBeNull();
+		// Nothing arrives at an address that bounced.
+		expect(waiting(24, { emailBounced: true })).toBeNull();
+		// Not anyone who signed up before these emails started.
+		expect(dueTrialEmail(owner(1, { confirmedAtMs: null }), NOW, NOW)).toBeNull();
+	});
+
+	it("sends an owner who cannot sign in yet no email that links into the app", () => {
+		for (let day = 0; day <= TRIAL_DAYS + 7; day += 0.25) {
+			for (const status of ["trialing", "expired"]) {
+				const kind = dueTrialEmail(
+					owner(day, { status, confirmedAtMs: null }),
+					NOW,
+					LAUNCH,
+				);
+				expect(["confirm_email", null]).toContain(kind);
+			}
+		}
+	});
+
+	it("welcomes an owner when they confirm, however long that took within two days", () => {
+		const late = (confirmedHoursAgo: number) =>
+			dueTrialEmail(
+				owner(3, {
+					confirmedAtMs: NOW - confirmedHoursAgo * HOUR,
+					sent: new Set(["confirm_email"]),
+				}),
+				NOW,
+				LAUNCH,
+			);
+		expect(late(1)).toBe("welcome");
+		expect(late(WELCOME_WINDOW_DAYS * 24 + 1)).toBe("add_first_property");
 	});
 
 	it("nudges an owner with no property from day 2 to day 7 of the trial, not after", () => {
@@ -211,7 +255,10 @@ describe("addresses that are never emailed", () => {
 });
 
 describe("what the emails say is true", () => {
-	const all = TRIAL_EMAIL_KINDS.map((kind) => ({
+	// `confirm_email` is Supabase Auth's own email, worded in auth-email-templates.
+	const all = TRIAL_EMAIL_KINDS.filter(
+		(kind): kind is TrialCopyKind => kind !== "confirm_email",
+	).map((kind) => ({
 		kind,
 		copy: trialEmailCopy(kind, "Sam", "December 8, 2026, at 7:52 PM UTC"),
 	}));
@@ -407,12 +454,20 @@ describe("the function and the migration around it", () => {
 		expect(fn).toContain("hasLease: withLease.has(owner.id),");
 		// The send log refuses a kind its CHECK does not list, so no email of it
 		// could ever be claimed.
-		const kinds = migrationNamed("trial_lifecycle_add_first_lease").match(
+		const kinds = migrationNamed("confirm_email_recovery").match(
 			/check \(kind in \(([^)]*)\)/,
 		)?.[1];
 		expect(kinds?.match(/'(\w+)'/g)?.map((k) => k.slice(1, -1))).toEqual([
 			...TRIAL_EMAIL_KINDS,
 		]);
+	});
+
+	it("reads who has confirmed, and sends the reminder as the sign-up's own confirmation email", () => {
+		expect(fn).toContain('supabase.rpc("owner_email_confirmations", { p_owner_ids: ids })');
+		expect(fn).toContain("if (confirmError) {");
+		// The template knows a reminder by the account's age (auth-email-routing).
+		expect(fn).toMatch(/supabase\.auth\.resend\(\{\s*type: "signup",\s*email: owner\.email,/);
+		expect(fn).toContain('if (r.kind !== "confirm_email") {');
 	});
 
 	it("fails closed on every suppression layer", () => {

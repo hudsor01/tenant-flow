@@ -122,6 +122,42 @@ export function ConfirmEmailHeader({ sentTo }: { sentTo: string | null }) {
 	);
 }
 
+/** Said in place of "check your email" once the email came back. */
+export function ConfirmEmailBounced({
+	sentTo,
+	onChangeEmail,
+}: {
+	sentTo: string;
+	onChangeEmail: () => void;
+}) {
+	return (
+		<div className="space-y-6">
+			<div className="mx-auto flex-center size-20 rounded-full bg-destructive/10 border border-destructive/20">
+				<AlertTriangle
+					className="size-10 text-destructive"
+					aria-hidden="true"
+				/>
+			</div>
+			<div role="alert" className="text-center space-y-2">
+				<h1 className="typography-h1 text-foreground tracking-tight">
+					That Email Didn&apos;t Arrive
+				</h1>
+				<p className="mb-0 text-lg text-muted-foreground leading-relaxed">
+					Our email to{" "}
+					<strong className="wrap-anywhere font-medium text-foreground">
+						{sentTo}
+					</strong>{" "}
+					came back. Check the address for a typo, then sign up again with the
+					right one.
+				</p>
+			</div>
+			<Button size="lg" className="w-full" onClick={onChangeEmail}>
+				Fix my email
+			</Button>
+		</div>
+	);
+}
+
 export function ConfirmEmailInstructions() {
 	return (
 		<div className="bg-muted/30 border border-border rounded-2xl p-6 space-y-4">
@@ -172,6 +208,8 @@ interface ConfirmEmailActionsProps {
 	showEmailInput?: boolean;
 	email?: string;
 	onEmailChange?: (value: string) => void;
+	/** Opens the sign-up form for another address. */
+	onChangeEmail: () => void;
 }
 
 export function ConfirmEmailActions({
@@ -182,6 +220,7 @@ export function ConfirmEmailActions({
 	showEmailInput = false,
 	email = "",
 	onEmailChange,
+	onChangeEmail,
 }: ConfirmEmailActionsProps) {
 	return (
 		<div className="space-y-4">
@@ -224,6 +263,17 @@ export function ConfirmEmailActions({
 					</Link>
 				</Button>
 			</div>
+			<p className="mb-0 text-center text-muted-foreground">
+				Wrong address?{" "}
+				<Button
+					type="button"
+					variant="link"
+					className="h-auto min-h-11 p-0 text-base text-primary-text underline decoration-current"
+					onClick={onChangeEmail}
+				>
+					Use a different email
+				</Button>
+			</p>
 		</div>
 	);
 }

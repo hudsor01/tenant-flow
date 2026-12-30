@@ -37,6 +37,8 @@ interface OwnerSubscribeDialogProps {
 	}) => Promise<void> | void;
 	planName?: string;
 	planCta?: string;
+	/** What the email field starts with: an address to correct. */
+	initialEmail?: string;
 }
 
 export function OwnerSubscribeDialog({
@@ -45,6 +47,7 @@ export function OwnerSubscribeDialog({
 	onComplete,
 	planName,
 	planCta,
+	initialEmail = "",
 }: OwnerSubscribeDialogProps) {
 	const router = useRouter();
 	const [isSubmitting, setIsSubmitting] = useState(false);
@@ -55,6 +58,10 @@ export function OwnerSubscribeDialog({
 
 	const form = useAppForm({
 		...subscribeFormOptions,
+		defaultValues: {
+			...subscribeFormOptions.defaultValues,
+			email: initialEmail,
+		},
 		listeners: {
 			onChange: ({ formApi, fieldApi }) =>
 				steps.typed(fieldApi.name, formApi.state.values),
@@ -147,7 +154,7 @@ export function OwnerSubscribeDialog({
 					// The next step is in the visitor's inbox, and that page says so,
 					// names the address and can send the email again. A client
 					// navigation, so the sign-up's reports above are not cut off.
-					storePendingConfirmationEmail(email);
+					storePendingConfirmationEmail(email, supabaseuser_id);
 					router.push("/auth/confirm-email");
 				} else {
 					toast.success("Account created", {

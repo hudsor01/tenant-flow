@@ -21,6 +21,7 @@
 
 /** The emails, one per owner each, ever (the send log's unique key). */
 export const TRIAL_EMAIL_KINDS = [
+	"confirm_email",
 	"welcome",
 	"add_first_property",
 	"add_first_lease",
@@ -30,13 +31,25 @@ export const TRIAL_EMAIL_KINDS = [
 
 export type TrialEmailKind = (typeof TRIAL_EMAIL_KINDS)[number];
 
+/**
+ * The kinds this file words. `confirm_email` is not one: it is the sign-up's
+ * own confirmation email sent again by Supabase Auth, which alone can make a
+ * fresh link (`signupConfirmationEmail`, _shared/auth-email-templates.ts).
+ */
+export type TrialCopyKind = Exclude<TrialEmailKind, "confirm_email">;
+
 const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;
 
 /** The trial's length (`set_trial_on_signup`: `trial_ends_at := now() + 14 days`). */
 const TRIAL_DAYS = 14;
 
-/** A welcome goes only to an owner who signed up this recently. */
+/** The one reminder to confirm: from this long after the sign-up... */
+const CONFIRM_FROM_MS = 20 * HOUR_MS;
+/** ...until this long. After three days the visitor has moved on. */
+const CONFIRM_UNTIL_MS = 3 * DAY_MS;
+
+/** A welcome goes only to an owner who confirmed their email this recently. */
 const WELCOME_WINDOW_MS = 2 * DAY_MS;
 
 /** The two setup nudges (first property, first lease): from this far in... */
@@ -59,13 +72,17 @@ export interface TrialOwnerState {
 	/** A Stripe subscription id means a Stripe-managed trial or a paid plan. */
 	subscriptionId: string | null;
 	createdAtMs: number;
+	/** When they confirmed their email; null until they do. */
+	confirmedAtMs: number | null;
+	/** The email asking them to confirm came back: nothing sent there arrives. */
+	emailBounced: boolean;
 	trialEndsAtMs: number | null;
 	hasProperty: boolean;
 	/** A lease not deleted: the owner got as far as the rent roll. */
 	hasLease: boolean;
 	/** The kinds already sent (or claimed) for this owner. */
 	sent: ReadonlySet<TrialEmailKind>;
-	/** The newest send to this owner, if any. */
+	/** The newest send to this owner, if any, the reminder to confirm aside. */
 	lastSentAtMs: number | null;
 }
 
@@ -76,9 +93,13 @@ export interface TrialOwnerState {
  * who signed up after it, so turning the job on never welcomes an owner who
  * signed up months ago.
  *
- * Order, most urgent first: ended, ending, welcome, then the setup nudge for
- * where the owner stopped: no property, or a property but no lease. At most
- * one email per run, and none within MIN_GAP_MS of the last one.
+ * An owner who has not confirmed their email cannot sign in, so every other
+ * email would link to a page they cannot open: they are due one reminder to
+ * confirm, and nothing else until they do.
+ *
+ * Order after that, most urgent first: ended, ending, welcome, then the setup
+ * nudge for where the owner stopped: no property, or a property but no lease.
+ * At most one email per run, and none within MIN_GAP_MS of the last one.
  */
 export function dueTrialEmail(
 	owner: TrialOwnerState,
@@ -90,6 +111,17 @@ export function dueTrialEmail(
 	if (owner.subscriptionId !== null) return null;
 	if (owner.status !== "trialing" && owner.status !== "expired") return null;
 	if (owner.trialEndsAtMs === null) return null;
+	if (owner.confirmedAtMs === null) {
+		const sinceSignup = nowMs - owner.createdAtMs;
+		return owner.status === "trialing" &&
+			!owner.emailBounced &&
+			owner.createdAtMs >= launchAtMs &&
+			sinceSignup >= CONFIRM_FROM_MS &&
+			sinceSignup <= CONFIRM_UNTIL_MS &&
+			!owner.sent.has("confirm_email")
+			? "confirm_email"
+			: null;
+	}
 	if (owner.lastSentAtMs !== null && nowMs - owner.lastSentAtMs < MIN_GAP_MS) {
 		return null;
 	}
@@ -112,7 +144,7 @@ export function dueTrialEmail(
 	if (
 		unsent("welcome") &&
 		owner.createdAtMs >= launchAtMs &&
-		nowMs - owner.createdAtMs <= WELCOME_WINDOW_MS
+		nowMs - owner.confirmedAtMs <= WELCOME_WINDOW_MS
 	) {
 		return "welcome";
 	}
@@ -165,7 +197,7 @@ export interface TrialEmailCopy {
  * a plan bought from a trial email traces back to that email: the site saves
  * `utm_*` on arrival and attaches them to its funnel events.
  */
-export function campaignPath(path: string, kind: TrialEmailKind): string {
+export function campaignPath(path: string, kind: TrialCopyKind): string {
 	const tags = new URLSearchParams({
 		utm_source: "lifecycle",
 		utm_medium: "email",
@@ -216,7 +248,7 @@ const FEEDBACK_ASK = {
  * `formatTrialEnd` writes it ("December 8, 2026, at 7:52 PM UTC").
  */
 export function trialEmailCopy(
-	kind: TrialEmailKind,
+	kind: TrialCopyKind,
 	firstName: string | null,
 	endText: string,
 ): TrialEmailCopy {
