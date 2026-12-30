@@ -4158,83 +4158,6 @@ export type Database = {
 			};
 		};
 		Views: {
-			pg_stat_monitor: {
-				Row: {
-					application_name: string | null;
-					bucket: number | null;
-					bucket_done: boolean | null;
-					bucket_start_time: string | null;
-					calls: number | null;
-					client_ip: unknown;
-					cmd_type: number | null;
-					cmd_type_text: string | null;
-					comments: string | null;
-					cpu_sys_time: number | null;
-					cpu_user_time: number | null;
-					datname: string | null;
-					dbid: unknown;
-					elevel: number | null;
-					jit_deform_count: number | null;
-					jit_deform_time: number | null;
-					jit_emission_count: number | null;
-					jit_emission_time: number | null;
-					jit_functions: number | null;
-					jit_generation_time: number | null;
-					jit_inlining_count: number | null;
-					jit_inlining_time: number | null;
-					jit_optimization_count: number | null;
-					jit_optimization_time: number | null;
-					local_blk_read_time: number | null;
-					local_blk_write_time: number | null;
-					local_blks_dirtied: number | null;
-					local_blks_hit: number | null;
-					local_blks_read: number | null;
-					local_blks_written: number | null;
-					max_exec_time: number | null;
-					max_plan_time: number | null;
-					mean_exec_time: number | null;
-					mean_plan_time: number | null;
-					message: string | null;
-					min_exec_time: number | null;
-					min_plan_time: number | null;
-					minmax_stats_since: string | null;
-					pgsm_query_id: number | null;
-					planid: number | null;
-					plans: number | null;
-					query: string | null;
-					query_plan: string | null;
-					queryid: number | null;
-					relations: string[] | null;
-					resp_calls: string[] | null;
-					rows: number | null;
-					shared_blk_read_time: number | null;
-					shared_blk_write_time: number | null;
-					shared_blks_dirtied: number | null;
-					shared_blks_hit: number | null;
-					shared_blks_read: number | null;
-					shared_blks_written: number | null;
-					sqlcode: string | null;
-					stats_since: string | null;
-					stddev_exec_time: number | null;
-					stddev_plan_time: number | null;
-					temp_blk_read_time: number | null;
-					temp_blk_write_time: number | null;
-					temp_blks_read: number | null;
-					temp_blks_written: number | null;
-					top_query: string | null;
-					top_queryid: number | null;
-					toplevel: boolean | null;
-					total_exec_time: number | null;
-					total_plan_time: number | null;
-					userid: unknown;
-					username: string | null;
-					wal_bytes: number | null;
-					wal_fpi: number | null;
-					wal_records: number | null;
-				};
-				ComputedFields: never;
-				Relationships: [];
-			};
 			tenant_communication_history: {
 				Row: {
 					body: string | null;
@@ -4585,7 +4508,6 @@ export type Database = {
 					tenant_count: number;
 				}[];
 			};
-			decode_error_level: { Args: { elevel: number }; Returns: string };
 			deposit_checked_outflow: {
 				Args: { p_amount: number; p_day: string; p_held: number };
 				Returns: number;
@@ -4688,7 +4610,6 @@ export type Database = {
 					slug: string;
 				}[];
 			};
-			get_cmd_type: { Args: { cmd_type: number }; Returns: string };
 			get_collection_rate: {
 				Args: { p_month?: string; p_today?: string; p_user_id: string };
 				Returns: {
@@ -4807,10 +4728,6 @@ export type Database = {
 					gate_hits: number;
 					upgrades_from_gate: number;
 				}[];
-			};
-			get_histogram_timings: {
-				Args: Record<PropertyKey, never>;
-				Returns: string;
 			};
 			get_invoice_statistics: { Args: { p_user_id: string }; Returns: Json };
 			get_lead_paint_compliance_report: {
@@ -5021,10 +4938,6 @@ export type Database = {
 				}[];
 			};
 			health_check: { Args: Record<PropertyKey, never>; Returns: Json };
-			histogram: {
-				Args: { _bucket: number; _quryid: number };
-				Returns: Record<string, unknown>[];
-			};
 			import_ad_spend: {
 				Args: { p_from: string; p_rows: Json; p_to: string };
 				Returns: number;
@@ -5142,39 +5055,6 @@ export type Database = {
 			};
 			owner_local_day: { Args: { p_today: string }; Returns: string };
 			owner_plan_admits: { Args: { p_user_id: string }; Returns: boolean };
-			pg_stat_monitor_internal: {
-				Args: { showtext: boolean };
-				Returns: Record<string, unknown>[];
-			};
-			pg_stat_monitor_reset: {
-				Args: Record<PropertyKey, never>;
-				Returns: undefined;
-			};
-			pg_stat_monitor_version: {
-				Args: Record<PropertyKey, never>;
-				Returns: string;
-			};
-			pgsm_create_11_view: {
-				Args: Record<PropertyKey, never>;
-				Returns: number;
-			};
-			pgsm_create_13_view: {
-				Args: Record<PropertyKey, never>;
-				Returns: number;
-			};
-			pgsm_create_14_view: {
-				Args: Record<PropertyKey, never>;
-				Returns: number;
-			};
-			pgsm_create_15_view: {
-				Args: Record<PropertyKey, never>;
-				Returns: number;
-			};
-			pgsm_create_17_view: {
-				Args: Record<PropertyKey, never>;
-				Returns: number;
-			};
-			pgsm_create_view: { Args: Record<PropertyKey, never>; Returns: number };
 			process_account_deletions: {
 				Args: Record<PropertyKey, never>;
 				Returns: undefined;
@@ -5207,7 +5087,6 @@ export type Database = {
 				Args: { p_lease_id?: string };
 				Returns: number;
 			};
-			range: { Args: Record<PropertyKey, never>; Returns: string[] };
 			reassign_document_category: {
 				Args: { p_from_id: string; p_to_id: string };
 				Returns: undefined;
