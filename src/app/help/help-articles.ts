@@ -636,7 +636,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
 			{
 				heading: "What deletion removes and keeps",
 				paragraphs: [
-					"Your sign-in, name, email, phone, photo and emergency contact are deleted, your properties are marked inactive, and your notifications, rental applications, imported bank transactions, property key dates and communication history with tenants are deleted. Your recurring expenses stop, so no new entries are added. Your leases, tenants, maintenance requests, inspections, turnovers, vendors, documents, expenses, security deposits, late notices and rent records are kept for 7 years, then deleted.",
+					"Your sign-in, name, email, phone, photo and emergency contact are deleted, your properties are marked inactive, and your notifications, rental applications, imported bank transactions, property key dates and communication history with tenants are deleted. Your recurring expenses stop, so no new entries are added. Your property photos are deleted 30 days later. Your leases, tenants, maintenance requests, inspections, turnovers, vendors, documents, expenses, security deposits, late notices and rent records are kept for 7 years, then deleted.",
 				],
 			},
 			{

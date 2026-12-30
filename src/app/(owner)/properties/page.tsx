@@ -178,7 +178,7 @@ export default function PropertiesPage() {
 						    names the effect, not the stored status (A-05). */}
 						<AlertDialogDescription className="mb-0">
 							It&apos;s removed from your property list. Its units and leases
-							are kept.
+							are kept, and its photos are deleted after 30 days.
 						</AlertDialogDescription>
 					</AlertDialogHeader>
 					<AlertDialogFooter>

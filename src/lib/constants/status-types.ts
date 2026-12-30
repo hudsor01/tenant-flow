@@ -137,7 +137,7 @@ export function leaseStatusLabel(value: string): string {
 /**
  * The name the owner sees for each property status (properties.status). The
  * property page printed it as stored ("active"); the bulk edit dialog offers
- * the same three under these names.
+ * Active and Sold under these names.
  */
 export const PROPERTY_STATUS_LABELS: Readonly<Record<PropertyStatus, string>> =
 	{

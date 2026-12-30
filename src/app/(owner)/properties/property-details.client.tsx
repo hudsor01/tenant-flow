@@ -195,7 +195,7 @@ export function PropertyDetails({ property }: PropertyDetailsProps) {
 						    units, and the app has no way to restore it. */}
 						<AlertDialogDescription className="mb-0">
 							It&apos;s removed from your property list. Its units and leases
-							are kept.
+							are kept, and its photos are deleted after 30 days.
 						</AlertDialogDescription>
 					</AlertDialogHeader>
 					<AlertDialogFooter>

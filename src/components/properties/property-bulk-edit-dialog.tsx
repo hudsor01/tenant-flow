@@ -84,13 +84,13 @@ export function PropertyBulkEditDialog({
 									}
 									wrapperClassName="w-full"
 								>
-									{Object.entries(PROPERTY_STATUS_LABELS).map(
-										([value, label]) => (
-											<option key={value} value={value}>
-												{label}
-											</option>
-										),
-									)}
+									{/* No "Inactive": it is what a delete sets, and the app
+									    has no way to undo it. */}
+									{(["active", "sold"] as const).map((value) => (
+										<option key={value} value={value}>
+											{PROPERTY_STATUS_LABELS[value]}
+										</option>
+									))}
 								</NativeSelect>
 							</Field>
 						</div>

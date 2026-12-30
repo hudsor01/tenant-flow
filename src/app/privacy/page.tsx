@@ -21,7 +21,7 @@ export default function PrivacyPage() {
 			<div className="mx-auto min-h-screen max-w-4xl px-6 lg:px-8 section-spacing">
 				<h1 className="mb-8 typography-h1">Privacy Policy</h1>
 				<p className="mb-6 text-muted-foreground">
-					Last Updated: December 29, 2026
+					Last Updated: December 30, 2026
 				</p>
 
 				<div className="prose prose-gray dark:prose-invert max-w-none">
@@ -429,12 +429,18 @@ export default function PrivacyPage() {
 								activity history, notifications, notification preferences and
 								settings, rental applications, imported bank transactions with
 								their file and account names, property key dates, and your
-								communication history with tenants. Your leases, tenants, units
-								and property photos, maintenance requests, inspections,
+								communication history with tenants. Your property photos are
+								deleted 30 days after your properties are marked inactive. Your
+								leases, tenants, units, maintenance requests, inspections,
 								turnovers, vendors, documents and their files, expenses,
 								security deposit records, late notices and rent records are kept
 								for 7 years after that, for tax and legal claims, and then
 								deleted
+							</li>
+							<li>
+								<strong>Deleted Properties:</strong> The photos of a property
+								you delete are deleted 30 days later. Its other records are kept
+								while your account exists
 							</li>
 							<li>
 								<strong>Financial Records:</strong> Your expenses, security
