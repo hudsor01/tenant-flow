@@ -18,6 +18,9 @@
  * tenants' and applicants' tokens. Every value is trimmed and capped, on
  * write and again on read, since anyone can edit their own storage.
  *
+ * A visitor in the EEA, the UK or Switzerland has no record until they accept
+ * (`campaignStorageAllowed`); reading it after a "no" deletes it.
+ *
  * First-party only, and nothing here is sent to Meta. Two things leave the
  * browser: the last touch's five `utm_*` tags, never its click id,
  * ride on every `track()` event for as long as the touch is unexpired (a
@@ -31,8 +34,10 @@
  * Meta appends `fbclid` itself.
  */
 
+import { campaignStorageAllowed } from "#lib/analytics/ad-consent";
+
 /** The localStorage key of the record. */
-const ATTRIBUTION_STORAGE_KEY = "tf-attribution";
+export const ATTRIBUTION_STORAGE_KEY = "tf-attribution";
 
 /** A touch older than this is dropped when the record is read. */
 const ATTRIBUTION_MAX_AGE_DAYS = 90;
@@ -188,6 +193,10 @@ export function readAttribution(
 	now: Date = new Date(),
 ): AttributionRecord | null {
 	try {
+		if (!campaignStorageAllowed()) {
+			window.localStorage.removeItem(ATTRIBUTION_STORAGE_KEY);
+			return null;
+		}
 		const raw = window.localStorage.getItem(ATTRIBUTION_STORAGE_KEY);
 		if (!raw) return null;
 		const parsed: unknown = JSON.parse(raw);
@@ -215,6 +224,7 @@ export function captureAttribution(
 	now: Date = new Date(),
 ): boolean {
 	try {
+		if (!campaignStorageAllowed()) return false;
 		const touch = touchOf(visit, now);
 		if (!touch) return false;
 		const first = readAttribution(now)?.first ?? touch;

@@ -263,4 +263,28 @@ describe("campaign attribution record", () => {
 		expect(setItem).toHaveBeenCalledTimes(1);
 		expect(readAttribution(NOW)).toBeNull();
 	});
+
+	it("keeps nothing for a visitor in Europe until a yes, and nothing after a no", () => {
+		document.cookie = "tf-ad-region=opt-in; Path=/";
+		try {
+			expect(captureAttribution(visit(AD_URL), NOW)).toBe(false);
+			expect(stored()).toBeNull();
+
+			window.localStorage.setItem("tf-ad-consent", "granted");
+			expect(captureAttribution(visit(AD_URL), NOW)).toBe(true);
+			expect(readAttribution(NOW)?.last.utm_campaign).toBe("Launch");
+
+			window.localStorage.setItem("tf-ad-consent", "denied");
+			expect(readAttribution(NOW)).toBeNull();
+			expect(stored()).toBeNull();
+		} finally {
+			document.cookie = "tf-ad-region=; Max-Age=0; Path=/";
+		}
+	});
+
+	it("keeps the record elsewhere, whatever the visitor chose about Meta", () => {
+		window.localStorage.setItem("tf-ad-consent", "denied");
+		expect(captureAttribution(visit(AD_URL), NOW)).toBe(true);
+		expect(readAttribution(NOW)).not.toBeNull();
+	});
 });

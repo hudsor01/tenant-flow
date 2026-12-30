@@ -13,7 +13,7 @@ const LINK_CLASS = "font-medium text-primary-text underline decoration-current";
 /**
  * The notice about Meta's pixel, at the foot of each page it runs on until
  * the visitor answers (LEGAL-02). In the EEA, the UK and Switzerland it asks,
- * and nothing loads before a yes; elsewhere it says the pixel is on and how to
+ * and before a yes nothing loads and no campaign record or visit ID is kept; elsewhere it says the pixel is on and how to
  * turn it off. Mounted once, in the root layout, as the page's last block.
  *
  * It is `sticky`, not `fixed`: it takes its own space at the end of the page,
@@ -45,9 +45,10 @@ export function AdNotice() {
 				{notice === "ask" ? (
 					<>
 						<p className="mb-0 text-sm text-muted-foreground">
-							May we measure our ads with Meta? If you accept, Meta&apos;s pixel
-							sets cookies and tells Meta which pages you view here. You can
-							change your answer in the footer.{" "}
+							May we measure our ads? If you accept, Meta&apos;s pixel sets
+							cookies and tells Meta which pages you view here, and your browser
+							keeps the ad or link that brought you and an ID for your visit.
+							You can change your answer in the footer.{" "}
 							<a href="/privacy#cookies" className={LINK_CLASS}>
 								How it works
 							</a>

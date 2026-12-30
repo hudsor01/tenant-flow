@@ -8,11 +8,16 @@
  * sessionStorage (gone when the tab closes), plus the campaign tags of the
  * last tagged link that brought this browser here (the five `utm_*` tags,
  * from the attribution record `UtmCapture` keeps for 90 days), so a visit or
- * a signup can be traced to the ad, post or email that brought it (T3). No cookie. A signed-in owner's session token rides along
+ * a signup can be traced to the ad, post or email that brought it (T3). In
+ * Europe the id and the tags wait for the visitor's yes. No cookie. A signed-in owner's session token rides along
  * so the server can link the event to them.
  */
 
-import { readAttribution } from "#lib/analytics/attribution";
+import { campaignStorageAllowed } from "#lib/analytics/ad-consent";
+import {
+	ATTRIBUTION_STORAGE_KEY,
+	readAttribution,
+} from "#lib/analytics/attribution";
 import type { ClickEvent } from "#lib/analytics/cta-attributes";
 import { hasSupabaseAuthCookie } from "#lib/supabase/has-auth-cookie";
 
@@ -86,9 +91,16 @@ function campaignTags(): Record<string, string> {
 
 const VISIT_KEY = "tf-visit-id";
 
-/** This tab's visit id, made on first use; null where storage is blocked. */
+/**
+ * This tab's visit id, made on first use; null where storage is blocked, and
+ * deleted where the visitor has to accept it first and has not.
+ */
 function visitId(): string | null {
 	try {
+		if (!campaignStorageAllowed()) {
+			window.sessionStorage.removeItem(VISIT_KEY);
+			return null;
+		}
 		const existing = window.sessionStorage.getItem(VISIT_KEY);
 		if (existing) return existing;
 		const created = window.crypto.randomUUID();
@@ -96,6 +108,16 @@ function visitId(): string | null {
 		return created;
 	} catch {
 		return null;
+	}
+}
+
+/** Deletes the campaign record and this tab's visit id. */
+export function forgetCampaign(): void {
+	try {
+		window.localStorage.removeItem(ATTRIBUTION_STORAGE_KEY);
+		window.sessionStorage.removeItem(VISIT_KEY);
+	} catch {
+		// Storage is blocked: nothing is kept.
 	}
 }
 
