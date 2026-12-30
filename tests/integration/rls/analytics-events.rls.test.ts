@@ -6,11 +6,10 @@
  * role). Pinned here, against production:
  *   1. an owner can neither read nor write it (admin-only SELECT, no INSERT
  *      grant), and anon cannot reach it at all;
- *   2. get_marketing_funnel rejects a non-admin owner in its body and anon at
- *      the role-level revoke;
+ *   2. get_marketing_funnel, which no page calls, is closed to every signed-in
+ *      user and to anon by its grant (_narrow_function_rights);
  *   3. positive controls, so the denials above cannot pass against a missing
- *      table: a service-role seeded row exists, an admin reads it, and the
- *      funnel returns its five steps in order.
+ *      table: a service-role seeded row exists and an admin reads it.
  */
 
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
@@ -20,7 +19,6 @@ import {
 	getAdminTestCredentials,
 	getTestCredentials,
 } from "../setup/supabase-client";
-import { REVOKED_CODES } from "./_helpers/revoked-codes";
 
 const SUPABASE_URL = process.env["NEXT_PUBLIC_SUPABASE_URL"];
 const SUPABASE_PUBLISHABLE_KEY =
@@ -30,13 +28,6 @@ const SERVICE_ROLE_KEY =
 	process.env["SUPABASE_SECRET_KEY"];
 const adminCreds = getAdminTestCredentials();
 
-const STEPS = [
-	"cta_start_free",
-	"signup_started",
-	"signup_completed",
-	"checkout_started",
-	"checkout_completed",
-];
 /** Marks this run's seeded row, so cleanup touches only it. */
 const SEED_PATH = `/rls-test/${Date.now()}`;
 
@@ -117,29 +108,14 @@ describe("analytics_events and get_marketing_funnel", () => {
 		expect(write.error?.code).toBe("42501");
 	});
 
-	it("returns the five funnel steps, in order, to an admin", async () => {
-		const { data, error } = await adminClient.rpc("get_marketing_funnel", {
-			p_days: 1,
-		});
-		expect(error).toBeNull();
-		const rows = (data ?? []) as Array<{ step: string; events: number }>;
-		expect(rows.map((row) => row.step)).toEqual(STEPS);
-		expect(rows[0]?.events).toBeGreaterThanOrEqual(1);
-	});
-
-	it("rejects a non-admin owner's funnel call in its body", async () => {
-		const { data, error } = await ownerClient.rpc("get_marketing_funnel", {
-			p_days: 30,
-		});
-		expect(data).toBeNull();
-		expect(error?.message).toMatch(/unauthorized/i);
-	});
-
-	it("rejects anon's funnel call at the role-level revoke", async () => {
-		const { data, error } = await anonClient.rpc("get_marketing_funnel", {
-			p_days: 30,
-		});
-		expect(data).toBeNull();
-		expect(REVOKED_CODES).toContain(error?.code);
+	it("closes the funnel to everyone who signs in, and to anon", async () => {
+		for (const client of [adminClient, ownerClient, anonClient]) {
+			const { data, error } = await client.rpc("get_marketing_funnel", {
+				p_days: 30,
+			});
+			expect(data).toBeNull();
+			// 42501, never PGRST202: the function exists and the grant refuses.
+			expect(error?.code).toBe("42501");
+		}
 	});
 });
