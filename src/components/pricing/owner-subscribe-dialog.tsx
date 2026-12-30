@@ -154,7 +154,7 @@ export function OwnerSubscribeDialog({
 					// The next step is in the visitor's inbox, and that page says so,
 					// names the address and can send the email again. A client
 					// navigation, so the sign-up's reports above are not cut off.
-					storePendingConfirmationEmail(email, supabaseuser_id);
+					storePendingConfirmationEmail(email, createdUser?.id);
 					router.push("/auth/confirm-email");
 				} else {
 					toast.success("Account created", {
