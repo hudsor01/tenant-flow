@@ -1,10 +1,11 @@
 /**
  * _narrow_function_rights (Supabase Security Advisor, 2026-12-30) makes 22
  * reading functions run as their caller and closes 23 unused ones to signed-in
- * users. `create or replace` puts SECURITY back to what the new statement
+ * users; _five_more_functions_as_caller does the first for five more and the
+ * plan check they share. `create or replace` puts SECURITY back to what the new statement
  * says, and a dropped and created function gets EXECUTE for everyone, so a
  * later migration copied from an older body would undo it without a word: this
- * reads every migration after it.
+ * reads every migration after them.
  */
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
@@ -15,6 +16,9 @@ const files = readdirSync(DIR)
 	.sort();
 // Found by suffix: the file takes production's timestamp on apply.
 const FILE = files.find((name) => name.endsWith("_narrow_function_rights.sql"));
+const FIVE = files.find((name) =>
+	name.endsWith("_five_more_functions_as_caller.sql"),
+);
 
 const code = (sql: string) => sql.replace(/--[^\n]*/g, "");
 const names = (sql: string) =>
@@ -26,9 +30,13 @@ const closed = names(
 		sql,
 	)?.[1] ?? "",
 );
-const asCaller = [
-	...sql.matchAll(/alter function public\.(\w+)\([^;]*security invoker;/g),
-].map((match) => match[1] ?? "");
+const madeCaller = (text: string) =>
+	[
+		...text.matchAll(/alter function public\.(\w+)\([^;]*security invoker;/g),
+	].map((match) => match[1] ?? "");
+const first = madeCaller(sql);
+const five = madeCaller(code(readFileSync(`${DIR}/${FIVE}`, "utf8")));
+const asCaller = [...first, ...five];
 const helpers = names(
 	/grant execute on function([\s\S]*?)to authenticated, service_role;/.exec(
 		sql,
@@ -79,12 +87,20 @@ function undoes(later: string): string[] {
 }
 
 describe("function rights stay narrow", () => {
-	it("reads the migration's three lists", () => {
+	it("reads each migration's lists", () => {
 		expect(FILE).toBeDefined();
 		expect(closed).toHaveLength(23);
-		expect(asCaller).toHaveLength(22);
+		expect(first).toHaveLength(22);
 		expect(helpers).toHaveLength(9);
-		expect(new Set([...closed, ...asCaller, ...helpers]).size).toBe(54);
+		expect(five.sort()).toEqual([
+			"bulk_import_create_lease",
+			"is_admin",
+			"owner_can_write",
+			"owner_plan_admits",
+			"reassign_document_category",
+			"reorder_document_categories",
+		]);
+		expect(new Set([...closed, ...asCaller, ...helpers]).size).toBe(60);
 	});
 
 	it("no later migration undoes it", () => {
@@ -98,16 +114,22 @@ describe("function rights stay narrow", () => {
 		expect(broken).toEqual([]);
 	});
 
-	it("the rollback puts back every function it changed", () => {
-		const rollback = readFileSync(
-			`${DIR}/rollbacks/${FILE?.replace(/\.sql$/, ".rollback.sql")}`,
-			"utf8",
-		);
-		expect(undoes(rollback).sort()).toEqual(
+	it("each rollback puts back every function it changed", () => {
+		const rollback = (name: string | undefined) =>
+			undoes(
+				readFileSync(
+					`${DIR}/rollbacks/${name?.replace(/\.sql$/, ".rollback.sql")}`,
+					"utf8",
+				),
+			).sort();
+		expect(rollback(FILE)).toEqual(
 			[
-				...asCaller.map((name) => `${name} runs as its owner again`),
+				...first.map((name) => `${name} runs as its owner again`),
 				...closed.map((name) => `${name} is open to signed-in users again`),
 			].sort(),
+		);
+		expect(rollback(FIVE)).toEqual(
+			five.map((name) => `${name} runs as its owner again`).sort(),
 		);
 	});
 
@@ -119,7 +141,8 @@ describe("function rights stay narrow", () => {
 		]);
 		expect(undoes(fn("owner_local_day", "security definer"))).toHaveLength(1);
 		expect(undoes(fn("get_rent_roll", "stable"))).toEqual([]);
-		expect(undoes(fn("is_admin", "security definer"))).toEqual([]);
+		expect(undoes(fn("is_admin", "security definer"))).toHaveLength(1);
+		expect(undoes(fn("undo_bank_match", "security definer"))).toEqual([]);
 		expect(
 			undoes(
 				"grant execute on function public.get_user_profile(uuid) to authenticated;",

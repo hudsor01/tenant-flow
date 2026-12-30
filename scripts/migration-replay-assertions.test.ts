@@ -3221,7 +3221,7 @@ const REPLAYED_WRITE_GUARD: Record<string, unknown> = {
 		acl: "{postgres=X/postgres,service_role=X/postgres,authenticated=X/postgres}",
 		config: ["search_path=public, pg_temp"],
 		volatility: "s",
-		security_definer: true,
+		security_definer: false,
 	},
 };
 
@@ -3402,7 +3402,7 @@ describe("assertSubscriptionWriteGuard", () => {
 					acl: "{postgres=X/postgres,anon=X/postgres,service_role=X/postgres,authenticated=X/postgres}",
 					config: ["search_path=public, pg_temp"],
 					volatility: "s",
-					security_definer: true,
+					security_definer: false,
 				},
 			}),
 		);
