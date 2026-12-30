@@ -273,6 +273,25 @@ describe("Phase 66 category mutation RPCs", () => {
 		expect(error).not.toBeNull();
 		expect(error!.message).toMatch(/not found or not owned by caller/i);
 
+		// Owners hold UPDATE on sort_order, because the function runs as its
+		// caller. Straight at the table it reaches their own rows only, and no
+		// other column than the label.
+		const direct = async (id: string, patch: Record<string, unknown>) =>
+			clientA
+				.from("document_categories")
+				.update(patch)
+				.eq("id", id)
+				.select("sort_order");
+		expect((await direct(own.id, { sort_order: 101 })).data).toEqual([
+			{ sort_order: 101 },
+		]);
+		const others = await direct(foreign!.id, { sort_order: 201 });
+		expect(others.error).toBeNull();
+		expect(others.data).toEqual([]);
+		expect((await direct(own.id, { is_default: true })).error?.code).toBe(
+			"42501",
+		);
+
 		// Cleanup the foreign row under ownerB.
 		await clientB.from("document_categories").delete().eq("id", foreign!.id);
 	});

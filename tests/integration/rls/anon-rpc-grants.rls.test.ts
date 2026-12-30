@@ -505,13 +505,14 @@ describe("anon-EXEC SECURITY DEFINER lockdown", () => {
 	let anonClient: SupabaseClient;
 	let authnClient: SupabaseClient;
 	let ownerBId: string;
+	let ownerBClient: SupabaseClient;
 
 	beforeAll(async () => {
 		anonClient = createClient(SUPABASE_URL!, SUPABASE_PUBLISHABLE_KEY!);
 		const { ownerA, ownerB } = getTestCredentials();
 		authnClient = await createTestClient(ownerA.email, ownerA.password);
-		const clientB = await createTestClient(ownerB.email, ownerB.password);
-		const { data } = await clientB.auth.getUser();
+		ownerBClient = await createTestClient(ownerB.email, ownerB.password);
+		const { data } = await ownerBClient.auth.getUser();
 		ownerBId = data.user!.id;
 	});
 
@@ -629,6 +630,22 @@ describe("anon-EXEC SECURITY DEFINER lockdown", () => {
 				expect(REVOKED_CODES).toContain(error?.code);
 			});
 		}
+	});
+
+	it("owner_plan_admits answers for the caller only", async () => {
+		// It runs as the caller, so another owner's users row is not there to
+		// read. Owner B's own answer is the control: true, not false, is what a
+		// leak would return.
+		const { data: ownerB, error: ownerBError } =
+			await ownerBClient.rpc("owner_can_write");
+		expect(ownerBError).toBeNull();
+		expect(ownerB).toBe(true);
+
+		const { data, error } = await authnClient.rpc("owner_plan_admits", {
+			p_user_id: ownerBId,
+		});
+		expect(error).toBeNull();
+		expect(data).toBe(false);
 	});
 
 	describe("v3.0 phase 1: KEEP RLS helper remains reachable by authenticated", () => {

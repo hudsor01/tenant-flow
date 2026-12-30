@@ -2419,7 +2419,7 @@ const EXPECTED_WRITE_GUARD_VALUES: Readonly<
 	"privileges-owner_can_write": {
 		acl: "{postgres=X/postgres,service_role=X/postgres,authenticated=X/postgres}",
 		volatility: "s",
-		security_definer: true,
+		security_definer: false,
 		config: '["search_path=public, pg_temp"]',
 	},
 	"privileges-assert_owner_can_write": {
