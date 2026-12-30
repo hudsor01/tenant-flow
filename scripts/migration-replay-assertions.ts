@@ -733,10 +733,14 @@ const LEDGER_HELPERS = [
 	"public.rent_ledger_receipts(uuid)",
 ] as const;
 
-/** A private helper's EXECUTE: no client role may call it. */
-const NO_CLIENT_ROLE: Readonly<
+/**
+ * A helper's EXECUTE. The functions that call it run as their caller since
+ * _narrow_function_rights, so the caller needs it; the helper runs as the
+ * caller too and shows only the caller's rows.
+ */
+const HELPER_EXECUTE: Readonly<
 	Record<"anon" | "authenticated" | "service_role", boolean>
-> = { anon: false, authenticated: false, service_role: false };
+> = { anon: false, authenticated: true, service_role: true };
 
 /**
  * Owner C's 101 properties, all listed with p_limit NULL ("Lot 101" sorts
@@ -952,7 +956,7 @@ export function assertPropertyPerformanceRentReceived(
 		collectMismatches(
 			`execute_ledger_helpers.${helper}`,
 			asJsonObject(helpers?.[helper]),
-			NO_CLIENT_ROLE,
+			HELPER_EXECUTE,
 			problems,
 		);
 	}
@@ -996,7 +1000,7 @@ export function assertPropertyPerformanceRentReceived(
 	}
 	return {
 		ok: true,
-		message: `get_property_performance_analytics reports rent received (owner A in 2025: Alpha Court 2750.50 received, 200.25 spent, 2550.25 net; Beta House 750.00, 100.00, 650.00; Gamma Flats, deleted, 333.00; Echo Barn, deleted, 12.00 spent; tying to the year-end summary's 3833.50 and 312.25; over ${trailingStart}/${today}: Alpha Court -79.75, Beta House 200.00, no deleted property; owner B 700.00 and 650.00, tying to the year-end summary's 1350.00 and 10.00), lists all 101 of owner C's properties, pages them by id with p_keyset (each once, one or fifty a page) with owner A's figures unchanged, states each window, refuses a backwards range, a cursor without p_keyset and another owner, and is executable by authenticated and service_role only; the ledger helpers by no client role`,
+		message: `get_property_performance_analytics reports rent received (owner A in 2025: Alpha Court 2750.50 received, 200.25 spent, 2550.25 net; Beta House 750.00, 100.00, 650.00; Gamma Flats, deleted, 333.00; Echo Barn, deleted, 12.00 spent; tying to the year-end summary's 3833.50 and 312.25; over ${trailingStart}/${today}: Alpha Court -79.75, Beta House 200.00, no deleted property; owner B 700.00 and 650.00, tying to the year-end summary's 1350.00 and 10.00), lists all 101 of owner C's properties, pages them by id with p_keyset (each once, one or fifty a page) with owner A's figures unchanged, states each window, refuses a backwards range, a cursor without p_keyset and another owner, and is executable by authenticated and service_role only; so are the ledger helpers`,
 	};
 }
 
@@ -1622,18 +1626,14 @@ export function expectedOwnerFigures(today: string): OwnerFiguresExpectation {
 	};
 }
 
-/** The seven functions' EXECUTE grants: the helper is no client role's. */
+/** The seven functions' EXECUTE grants: the owner's session and the service role. */
 const EXPECTED_OWNER_FIGURES_EXECUTE: Readonly<
 	Record<
 		string,
 		Readonly<Record<"anon" | "authenticated" | "service_role", boolean>>
 	>
 > = {
-	"public.dashboard_lease_position(uuid,date)": {
-		anon: false,
-		authenticated: false,
-		service_role: false,
-	},
+	"public.dashboard_lease_position(uuid,date)": HELPER_EXECUTE,
 	"public.get_dashboard_stats(uuid,date)": {
 		anon: false,
 		authenticated: true,
@@ -2010,7 +2010,7 @@ export function assertOwnerFiguresComputed(raw: string): AssertionResult {
 	}
 	return {
 		ok: true,
-		message: `the owner figures are computed (owner A: occupancy -25.00 points and scheduled rent -25.26% over ${expected.figures["dashboard_stats_a.units.occupancyChangeWindow"]}, the same in both dashboard functions and their helper; tenants 4 against 3, +33.33%; the occupancy series by the helper's rule on each past month's last day (migration occupancy_trends_calendar_months), a soft-deleted unit's lease never counted, equal to the helper on every past month; the dashboard's 30-day occupancy and scheduled rent series and its 6-month scheduled rent by the same rule, day by day and month by month; owner B's occupancy, revenue and tenant trends with no earlier figure, percentChange null; open maintenance one count in the tile, the trend, each property and get_dashboard_stats (3; 2 against 1, +100%); owners B and C's growth null; expenses +25.00% against 2024-03-01/2024-06-30 and the year to date +61.46%, grouped by category slug largest first (repairs 357.50, supplies 30.00), never by vendor; maintenance 790.50 on 4 requests, 197.63 average, 4 vendors, 12 months; the financial overview's three figures, and each lease's rent received less its expenses, a deleted property's lease listed and an expense on a day two leases ran counted once), every guard refuses another owner, and the helper is no client role's`,
+		message: `the owner figures are computed (owner A: occupancy -25.00 points and scheduled rent -25.26% over ${expected.figures["dashboard_stats_a.units.occupancyChangeWindow"]}, the same in both dashboard functions and their helper; tenants 4 against 3, +33.33%; the occupancy series by the helper's rule on each past month's last day (migration occupancy_trends_calendar_months), a soft-deleted unit's lease never counted, equal to the helper on every past month; the dashboard's 30-day occupancy and scheduled rent series and its 6-month scheduled rent by the same rule, day by day and month by month; owner B's occupancy, revenue and tenant trends with no earlier figure, percentChange null; open maintenance one count in the tile, the trend, each property and get_dashboard_stats (3; 2 against 1, +100%); owners B and C's growth null; expenses +25.00% against 2024-03-01/2024-06-30 and the year to date +61.46%, grouped by category slug largest first (repairs 357.50, supplies 30.00), never by vendor; maintenance 790.50 on 4 requests, 197.63 average, 4 vendors, 12 months; the financial overview's three figures, and each lease's rent received less its expenses, a deleted property's lease listed and an expense on a day two leases ran counted once), every guard refuses another owner, and anon can call none of them`,
 	};
 }
 
@@ -2425,7 +2425,7 @@ const EXPECTED_WRITE_GUARD_VALUES: Readonly<
 	"privileges-assert_owner_can_write": {
 		acl: "{postgres=X/postgres,service_role=X/postgres,authenticated=X/postgres}",
 		volatility: "s",
-		security_definer: true,
+		security_definer: false,
 		config: '["search_path=public, pg_temp"]',
 	},
 };
@@ -2631,12 +2631,12 @@ function localDayExecute(
  * which drops and creates get_collection_rate again, revokes it, so that the
  * function's ACL is production's, {postgres=X/postgres,
  * authenticated=X/postgres}, on any stack. Production has no function default
- * privileges, so there the four ledger RPCs, owner_local_day and the trim
- * trigger functions carry no service_role grant. PUBLIC and anon must be
- * false everywhere;
- * authenticated must be false on the three internal functions (the helper is
- * called only inside SECURITY DEFINER bodies, and a trigger function needs no
- * EXECUTE to fire).
+ * privileges, so there the four ledger RPCs and the trim trigger functions
+ * carry no service_role grant. PUBLIC and anon must be false everywhere;
+ * authenticated must be false on the two trigger functions (a trigger function
+ * needs no EXECUTE to fire) and on the three RPCs no page calls, closed to
+ * owners by _narrow_function_rights. That migration also opens owner_local_day
+ * to authenticated: the RPCs that call it now run as their caller.
  */
 const EXPECTED_LOCAL_DAY_AND_TRIM: Readonly<
 	Record<string, Readonly<Record<string, number | boolean | string | null>>>
@@ -2657,9 +2657,9 @@ const EXPECTED_LOCAL_DAY_AND_TRIM: Readonly<
 	"property-name-trim": { state: "00000", stored: "Trim Guard" },
 	"privileges-get_dashboard_data_v2": localDayExecute(true),
 	"privileges-get_dashboard_stats": localDayExecute(true),
-	"privileges-get_dashboard_time_series": localDayExecute(true),
-	"privileges-get_lease_stats": localDayExecute(true),
-	"privileges-calculate_monthly_metrics": localDayExecute(true),
+	"privileges-get_dashboard_time_series": localDayExecute(false),
+	"privileges-get_lease_stats": localDayExecute(false),
+	"privileges-calculate_monthly_metrics": localDayExecute(false),
 	"privileges-get_expense_summary": localDayExecute(true),
 	"privileges-get_financial_overview": localDayExecute(true),
 	"privileges-get_revenue_trends_optimized": localDayExecute(true),
@@ -2674,7 +2674,7 @@ const EXPECTED_LOCAL_DAY_AND_TRIM: Readonly<
 	"privileges-reverse_charge": localDayExecute(true),
 	"privileges-reverse_receipt": localDayExecute(true),
 	"privileges-js_trim": localDayExecute(true),
-	"privileges-owner_local_day": localDayExecute(false),
+	"privileges-owner_local_day": localDayExecute(true),
 	"privileges-normalize_unit_number": localDayExecute(false),
 	"privileges-normalize_property_name": localDayExecute(false),
 	"old-signatures-present": { count: 0, present: null },
@@ -2921,9 +2921,9 @@ function refusedExpenseWrite(
  * storage-invoke: the seeded URL is blank and the secret 64 hex characters;
  * with a queue but no URL nothing is requested, with a URL one POST carrying
  * Bearer <the secret> and a 5 s timeout, with an empty queue nothing.
- * storage-queue-access: RLS on, no policy, no anon or authenticated
- * privilege on the table or its sequence. storage-queue-triggers names the
- * four AFTER DELETE FOR EACH STATEMENT triggers with an OLD TABLE, and
+ * storage-queue-access: RLS on, one policy, for service_role (added by
+ * _narrow_function_rights), and no anon or authenticated privilege on the
+ * table or its sequence. storage-queue-triggers names the four AFTER DELETE FOR EACH STATEMENT triggers with an OLD TABLE, and
  * storage-cleanup-job the job every 10 minutes.
  *
  * M13 (_storage_cleanup_attempt_cap) parked a row at claim time; M14
@@ -3341,14 +3341,14 @@ const EXPECTED_EXPENSES: Readonly<
 	"privileges-propagate_maintenance_unit_to_expenses": localDayExecute(false),
 	"privileges-expense_recurrences_check": localDayExecute(false),
 	"privileges-expenses_check_recurrence_owner": localDayExecute(false),
-	"privileges-expense_occurrence_date": localDayExecute(false),
+	"privileges-expense_occurrence_date": localDayExecute(true),
 	"privileges-propagate_unit_property_to_expenses": localDayExecute(false),
 	"privileges-stop_expense_recurrences_on_property_delete":
 		localDayExecute(false),
 	"privileges-stop_expense_recurrences_on_unit_delete": localDayExecute(false),
 	"privileges-expenses_check_recurrence_writer": localDayExecute(false),
-	"privileges-expense_recurrence_running": localDayExecute(false),
-	"privileges-expense_recurrence_latest_entry_date": localDayExecute(false),
+	"privileges-expense_recurrence_running": localDayExecute(true),
+	"privileges-expense_recurrence_latest_entry_date": localDayExecute(true),
 	"privileges-get_expense_recurrence_bounds": localDayExecute(true),
 	"privileges-enqueue_deleted_document_files": localDayExecute(false),
 	"privileges-enqueue_deleted_maintenance_photo_files": localDayExecute(false),
@@ -3487,7 +3487,7 @@ const EXPECTED_EXPENSES: Readonly<
 	},
 	"storage-queue-access": {
 		rls: true,
-		policies: 0,
+		policies: "service_role_only ALL {service_role}",
 		client_table_privileges: 0,
 		client_sequence_privileges: 0,
 	},

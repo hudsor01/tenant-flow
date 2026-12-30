@@ -216,9 +216,12 @@ const ROLL_FUNCTIONS: Array<{
 	{ name: "invoke_send_rent_late_alerts" },
 ];
 
-/** The Phase 66.5 functions authenticated must not reach: all but the roll. */
+/**
+ * The Phase 66.5 functions authenticated must not reach: all but the roll and
+ * the late rule it calls, which runs as its caller.
+ */
 const ROLL_FUNCTIONS_REVOKED_FROM_AUTHENTICATED = ROLL_FUNCTIONS.filter(
-	(fn) => fn.name !== "get_rent_roll",
+	(fn) => fn.name !== "get_rent_roll" && fn.name !== "rent_charge_is_late",
 );
 
 /**
@@ -373,7 +376,7 @@ const REVOKED_FROM_ANON: Array<{
  * Functions also revoked from authenticated (the two IDOR fixes, the two
  * Phase 66.1 rate-limit functions, the Phase 66.4 recurring-expense
  * generator, the Phase 66.4 storage-cleanup claim, settle and invoker, and
- * five of the six Phase 66.5 functions).
+ * four of the six Phase 66.5 functions).
  *
  * The rate-limit pair is revoked from `authenticated` as well as `anon`
  * because an owner session reaching a limiter it can call at will is the same
@@ -427,8 +430,6 @@ const REVOKED_FROM_AUTHENTICATED: Array<{
  *   - get_lead_paint_compliance_report(): no caller anywhere.
  *   - assert_can_create_lease(uuid, uuid): orphaned; bulk_import_create_lease
  *     validates the lease invariant inline, independent of this function.
- * audit_for_all_policies is intentionally NOT here -- it keeps its authenticated
- * grant under an is_admin() body gate (pinned separately below).
  */
 const TIGHTENED_FROM_AUTHENTICATED: Array<{
 	name: string;
@@ -444,14 +445,74 @@ const TIGHTENED_FROM_AUTHENTICATED: Array<{
 	},
 ];
 
+const NOBODY = "00000000-0000-0000-0000-000000000000";
+
+/**
+ * No page, Edge Function or job calls these (_narrow_function_rights,
+ * 2026-12-30). Every argument name is the function's own.
+ */
+const UNUSED_BY_THE_APP: Array<{
+	name: string;
+	args: Record<string, unknown>;
+}> = [
+	{ name: "audit_for_all_policies", args: { p_role: "service_role" } },
+	{ name: "calculate_maintenance_metrics", args: { p_user_id: NOBODY } },
+	{ name: "calculate_monthly_metrics", args: { p_user_id: NOBODY } },
+	{
+		name: "check_user_feature_access",
+		args: { p_user_id: NOBODY, p_feature: "basic_properties" },
+	},
+	{ name: "get_common_errors", args: { hours_back: 1, limit_count: 1 } },
+	{
+		name: "get_dashboard_time_series",
+		args: { p_user_id: NOBODY, p_metric_name: "occupancy_rate", p_days: 7 },
+	},
+	{ name: "get_error_prone_users", args: { hours_back: 1, min_errors: 1 } },
+	{ name: "get_error_summary", args: { hours_back: 1 } },
+	{ name: "get_invoice_statistics", args: { p_user_id: NOBODY } },
+	{ name: "get_lease_stats", args: { p_user_id: NOBODY } },
+	{ name: "get_marketing_funnel", args: { p_days: 1 } },
+	{
+		name: "get_metric_trend",
+		args: { p_user_id: NOBODY, p_metric_name: "occupancy_rate" },
+	},
+	{ name: "get_property_performance_cached", args: { p_user_id: NOBODY } },
+	{ name: "get_property_performance_trends", args: { p_user_id: NOBODY } },
+	{
+		name: "get_property_performance_with_trends",
+		args: { p_user_id: NOBODY, p_limit: 1 },
+	},
+	{ name: "get_stripe_customer_by_user_id", args: { p_user_id: NOBODY } },
+	{ name: "get_subscription_status", args: { p_customer_id: "cus_test" } },
+	{ name: "get_tenant_stats", args: { p_user_id: NOBODY } },
+	{ name: "get_user_dashboard_activities", args: { p_user_id: NOBODY } },
+	{ name: "get_user_profile", args: { p_user_id: NOBODY } },
+	{
+		name: "log_user_error",
+		args: { p_error_type: "application", p_error_message: "grant probe" },
+	},
+	{
+		name: "match_blog_rag_chunks",
+		args: { query_embedding: "[1]", match_count: 1 },
+	},
+	{
+		name: "search_properties",
+		args: { p_user_id: NOBODY, p_search_term: "x" },
+	},
+];
+
 describe("anon-EXEC SECURITY DEFINER lockdown", () => {
 	let anonClient: SupabaseClient;
 	let authnClient: SupabaseClient;
+	let ownerBId: string;
 
 	beforeAll(async () => {
 		anonClient = createClient(SUPABASE_URL!, SUPABASE_PUBLISHABLE_KEY!);
-		const { ownerA } = getTestCredentials();
+		const { ownerA, ownerB } = getTestCredentials();
 		authnClient = await createTestClient(ownerA.email, ownerA.password);
+		const clientB = await createTestClient(ownerB.email, ownerB.password);
+		const { data } = await clientB.auth.getUser();
+		ownerBId = data.user!.id;
 	});
 
 	describe("anon cannot reach revoked SECURITY DEFINER functions", () => {
@@ -590,16 +651,40 @@ describe("anon-EXEC SECURITY DEFINER lockdown", () => {
 		});
 	});
 
-	describe("v3.0 phase 1: audit_for_all_policies is_admin() leak-closure (TIGHTEN-03)", () => {
-		it("non-admin authenticated gets zero rows, not an error", async () => {
-			// The authenticated grant is KEPT, but the body now gates on
-			// public.is_admin(). ownerA is not an admin, so the policy inventory is not
-			// enumerable -- the gate returns an empty set with no error.
-			const { data, error } = await authnClient.rpc("audit_for_all_policies", {
-				p_role: "service_role",
+	describe("functions no page calls are closed to signed-in users (_narrow_function_rights)", () => {
+		for (const fn of UNUSED_BY_THE_APP) {
+			it(`${fn.name}: refused by the grant`, async () => {
+				const { data, error } = await authnClient.rpc(fn.name, fn.args);
+				expect(data).toBeNull();
+				// 42501 alone: PGRST202 would mean the name or an argument is wrong,
+				// and the refusal would prove nothing.
+				expect(error?.code).toBe("42501");
+				expect(error?.message).toMatch(/permission denied for function/i);
 			});
+		}
+	});
+
+	describe("the helpers opened to signed-in users show the caller's rows only", () => {
+		it.each(["rent_ledger_leases", "rent_ledger_receipts"])(
+			"%s: nothing for another owner",
+			async (name) => {
+				const { data, error } = await authnClient.rpc(name, {
+					p_owner_id: ownerBId,
+				});
+				expect(error).toBeNull();
+				expect(data).toEqual([]);
+			},
+		);
+
+		it("dashboard_lease_position: zeros for another owner", async () => {
+			const { data, error } = await authnClient.rpc(
+				"dashboard_lease_position",
+				{ p_owner_id: ownerBId, p_on: formatLocalYmd(new Date()) },
+			);
 			expect(error).toBeNull();
-			expect(data ?? []).toHaveLength(0);
+			expect(data).toEqual([
+				{ occupancy_rate: 0, scheduled_rent: 0, tenant_count: 0 },
+			]);
 		});
 	});
 

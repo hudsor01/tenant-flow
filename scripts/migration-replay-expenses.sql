@@ -3537,7 +3537,9 @@ $$;
 -- -----------------------------------------------------------------------------
 insert into replay_expenses values ('storage-queue-access', jsonb_build_object(
   'rls', (select c.relrowsecurity from pg_class c where c.oid = 'public.storage_object_deletions'::regclass),
-  'policies', (select count(*) from pg_policy p where p.polrelid = 'public.storage_object_deletions'::regclass),
+  'policies', (
+    select string_agg(p.policyname || ' ' || p.cmd || ' ' || p.roles::text, ', ' order by p.policyname)
+    from pg_policies p where p.schemaname = 'public' and p.tablename = 'storage_object_deletions'),
   'client_table_privileges', (
     select count(*) from unnest(array['anon', 'authenticated']) r(role),
       unnest(array['select', 'insert', 'update', 'delete', 'truncate', 'references', 'trigger']) p(priv)
@@ -3631,6 +3633,8 @@ end
 $$;
 
 select set_config('request.jwt.claims', json_build_object('sub', :'owner_a', 'role', 'authenticated')::text, true) as ignored \gset
+-- calculate_monthly_metrics is closed to owners (no page calls it), so both blocks
+-- read it as postgres, with the owner's claims, and everything else as the owner.
 set local role authenticated;
 
 do $$
@@ -3656,7 +3660,9 @@ begin
   begin
     v_s0 := public.get_expense_summary(v_owner, v_day, v_day, current_date);
     v_o0 := public.get_financial_overview(v_owner, v_day, v_day, current_date);
+    perform set_config('role', 'postgres', true);
     v_m0 := public.calculate_monthly_metrics(v_owner, current_date);
+    perform set_config('role', 'authenticated', true);
     v_a0 := public.get_maintenance_analytics(v_owner, current_date);
     select coalesce(sum(pp.total_expenses), 0) into v_p0
     from public.get_property_performance_analytics(v_owner, v_pa1, v_range, null, current_date) pp;
@@ -3671,7 +3677,9 @@ begin
 
     v_s1 := public.get_expense_summary(v_owner, v_day, v_day, current_date);
     v_o1 := public.get_financial_overview(v_owner, v_day, v_day, current_date);
+    perform set_config('role', 'postgres', true);
     v_m1 := public.calculate_monthly_metrics(v_owner, current_date);
+    perform set_config('role', 'authenticated', true);
     v_a1 := public.get_maintenance_analytics(v_owner, current_date);
     select coalesce(sum(pp.total_expenses), 0) into v_p1
     from public.get_property_performance_analytics(v_owner, v_pa1, v_range, null, current_date) pp;
@@ -3737,7 +3745,9 @@ declare
 begin
   begin
     v_s0 := public.get_expense_summary(v_owner, null, null, current_date);
+    perform set_config('role', 'postgres', true);
     v_m0 := public.calculate_monthly_metrics(v_owner, current_date);
+    perform set_config('role', 'authenticated', true);
 
     insert into public.expenses (owner_user_id, property_id, unit_id, category, amount, expense_date, vendor_name)
     values
@@ -3745,7 +3755,9 @@ begin
       (v_owner, v_pa1, null, 'supplies', 900, current_date + 1, 'Series Tomorrow Co');
 
     v_s1 := public.get_expense_summary(v_owner, null, null, current_date);
+    perform set_config('role', 'postgres', true);
     v_m1 := public.calculate_monthly_metrics(v_owner, current_date);
+    perform set_config('role', 'authenticated', true);
 
     insert into replay_expenses values ('readers-future', jsonb_build_object(
       'state', '00000',

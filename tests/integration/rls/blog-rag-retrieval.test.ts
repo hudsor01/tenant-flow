@@ -17,14 +17,10 @@ const LM_BASE = process.env.LM_BASE_URL ?? "http://localhost:1234/v1";
 const EMBED_MODEL =
 	process.env.LM_EMBED_MODEL ?? "text-embedding-qwen3-embedding-0.6b";
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
-const ANON_KEY =
-	process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ??
-	process.env.SUPABASE_PUBLISHABLE_KEY ??
-	process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ??
-	process.env.SUPABASE_ANON_KEY ??
+const SECRET_KEY =
+	process.env.SUPABASE_SECRET_KEY ??
+	process.env.SUPABASE_SERVICE_ROLE_KEY ??
 	"";
-const OWNER_EMAIL = process.env.E2E_OWNER_EMAIL ?? "";
-const OWNER_PASSWORD = process.env.E2E_OWNER_PASSWORD ?? "";
 
 async function lmReachable(): Promise<boolean> {
 	try {
@@ -50,9 +46,7 @@ beforeAll(async () => {
 describe("blog RAG retrieval (match_blog_rag_chunks)", () => {
 	it("returns relevant TenantFlow chunks for a topic query", async (ctx) => {
 		if (!lmUp) ctx.skip(); // report SKIPPED (not a false pass) when LM down (CI)
-		expect(
-			SUPABASE_URL && ANON_KEY && OWNER_EMAIL && OWNER_PASSWORD,
-		).toBeTruthy();
+		expect(SUPABASE_URL && SECRET_KEY).toBeTruthy();
 
 		// embed the query via LM Studio
 		const embRes = await fetch(`${LM_BASE}/embeddings`, {
@@ -70,15 +64,11 @@ describe("blog RAG retrieval (match_blog_rag_chunks)", () => {
 		const vec = emb.data[0]?.embedding;
 		expect(vec?.length).toBe(1024);
 
-		// authenticated owner -> match RPC (granted to authenticated)
-		const supabase = createClient(SUPABASE_URL, ANON_KEY, {
+		// The secret key, as generate-blog-draft.ts uses: signed-in users cannot
+		// call this function.
+		const supabase = createClient(SUPABASE_URL, SECRET_KEY, {
 			auth: { persistSession: false },
 		});
-		const signIn = await supabase.auth.signInWithPassword({
-			email: OWNER_EMAIL,
-			password: OWNER_PASSWORD,
-		});
-		expect(signIn.error).toBeNull();
 
 		const { data, error } = await supabase.rpc("match_blog_rag_chunks", {
 			query_embedding: `[${vec!.join(",")}]`,

@@ -29,11 +29,12 @@
  * Requires the Plan 02-01 migration to be live on prod -- the Tier-A error branch
  * only fires post-revoke.
  *
- * storage_object_deletions (Phase 66.4 M11, `_storage_cleanup_queue`) joins
- * the list: RLS on with no policy at all and every anon/authenticated grant
- * revoked, so both roles get the ERROR branch. It holds every owner's deleted
- * file paths; only the storage-cleanup Edge Function reads it, through
- * service_role-only RPCs.
+ * storage_object_deletions (Phase 66.4 M11, `_storage_cleanup_queue`) and
+ * blog_rag_chunks (the blog writer's notes) join the list: the same
+ * `service_role_only` policy since _narrow_function_rights, and no anon or
+ * authenticated grant, so both roles get the ERROR branch. The first holds
+ * every owner's deleted file paths; only the storage-cleanup Edge Function
+ * reads it, through service_role-only RPCs.
  */
 
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
@@ -62,6 +63,7 @@ const LOCKED_TABLES = [
 	"webhook_events",
 	"webhook_metrics",
 	"storage_object_deletions",
+	"blog_rag_chunks",
 ] as const;
 
 /** Assert a role cannot read rows: a denied error code OR an empty result set. */
