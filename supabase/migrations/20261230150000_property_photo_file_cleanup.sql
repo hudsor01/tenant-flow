@@ -9,7 +9,8 @@
 --
 -- So the row's delete queues the file for storage-cleanup, as a deleted
 -- document or maintenance photo does. It also covers rows deleted with their
--- property. A file another photo row still names is kept. Photos of a property
+-- property. A file another of the
+-- owner's photo rows still names is kept. Photos of a property
 -- the owner deletes in the app stay, because that delete only hides it.
 --
 -- Files left behind before this are not queued here.
@@ -32,9 +33,6 @@ begin
       on o.bucket_id = 'property-images'
      and o.name = i.image_url
     where btrim(i.image_url) <> ''
-      and not exists (
-        select 1 from public.property_images p where p.image_url = o.name
-      )
   loop
     v_owner := coalesce(r.owner::text, r.owner_id);
     if v_owner is null then
@@ -49,6 +47,15 @@ begin
       -- Unprovable or another owner's: left in place, never removed.
       continue when v_owner is null or v_owner <> v_actor::text;
     end if;
+    -- Only the file owner's own rows keep it: any account can write a row that
+    -- names this path. With no known owner, any row keeps it.
+    continue when exists (
+      select 1
+      from public.property_images p
+      join public.properties pr on pr.id = p.property_id
+      where p.image_url = r.name
+        and (v_owner is null or pr.owner_user_id::text = v_owner)
+    );
     insert into public.storage_object_deletions (bucket_id, object_path, object_owner)
     values ('property-images', r.name, nullif(btrim(v_owner), ''))
     on conflict (bucket_id, object_path) do nothing;
@@ -58,7 +65,7 @@ end;
 $function$;
 
 comment on function public.enqueue_deleted_property_image_files() is
-  'AFTER DELETE ... FOR EACH STATEMENT on property_images: queues a deleted photo''s file in storage_object_deletions when no other row names it and the deleting session owns it (or is the server). Not executable by any client role.';
+  'AFTER DELETE ... FOR EACH STATEMENT on property_images: queues a deleted photo''s file in storage_object_deletions when no other row of the file''s owner names it and the deleting session owns it (or is the server). Not executable by any client role.';
 
 revoke all on function public.enqueue_deleted_property_image_files() from public, anon, authenticated;
 

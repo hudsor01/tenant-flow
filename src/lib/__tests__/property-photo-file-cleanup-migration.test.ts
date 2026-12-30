@@ -20,12 +20,12 @@ it("runs after each delete of property_images rows", () => {
 	);
 });
 
-it("queues only an existing file no other photo names", () => {
+it("queues only an existing file, kept only by its owner's other rows", () => {
 	expect(sql).toContain(
 		"join storage.objects o on o.bucket_id = 'property-images' and o.name = i.image_url",
 	);
 	expect(sql).toContain(
-		"not exists ( select 1 from public.property_images p where p.image_url = o.name )",
+		"continue when exists ( select 1 from public.property_images p join public.properties pr on pr.id = p.property_id where p.image_url = r.name and (v_owner is null or pr.owner_user_id::text = v_owner) );",
 	);
 });
 
