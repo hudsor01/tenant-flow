@@ -1,4 +1,4 @@
--- Rollback of 20261230190000_refuse_delete_with_live_lease.sql
+-- Rollback of 20261230185101_refuse_delete_with_live_lease.sql
 
 drop trigger if exists trg_property_delete_refused_with_live_lease on public.properties;
 drop trigger if exists trg_unit_delete_refused_with_live_lease on public.units;
