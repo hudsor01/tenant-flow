@@ -731,7 +731,7 @@ Not phases, but part of this milestone: it does not close while one is open.
 - [x] Show sign-up steps and landing page exits on the admin campaign page, before the ad after January 4 (milestone audit 2026-12-29)
 - [x] Stop CI leaving photos and activity rows in production (2026-12-30: a deleted property photo's file is now queued for storage-cleanup, which also fixes the app; the database tests delete their own activity)
 - [x] Clear the test photos, profile pictures and activity rows already in production (2026-12-30: 1,765 photos, 148 pictures, 81,475 rows)
-- [ ] Delete a deleted property's photos after 30 days, and stop bulk edit offering "Inactive", which is a delete with no undo (built 2026-12-30; needs its migration applied)
+- [x] Delete a deleted property's photos after 30 days, and stop bulk edit offering "Inactive", which is a delete with no undo (2026-12-30)
 - [x] Bring the 12 deployed functions up to date with shared code (deployed 2026-12-30)
 
 **At milestone close**
