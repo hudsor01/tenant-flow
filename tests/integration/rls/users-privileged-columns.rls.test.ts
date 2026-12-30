@@ -79,7 +79,6 @@ describe("P0 security hardening — public.users + sign_lease + property-images 
 	let ownerBId: string;
 	let savedSafeProfile: SafeUserSnapshot | null = null;
 	const insertedPropertyIds: string[] = [];
-	const uploadedStoragePaths: string[] = [];
 
 	beforeAll(async () => {
 		const { ownerA, ownerB } = getTestCredentials();
@@ -129,11 +128,9 @@ describe("P0 security hardening — public.users + sign_lease + property-images 
 	});
 
 	afterAll(async () => {
-		// Best-effort cleanup for storage objects this run uploaded.
-		for (const path of uploadedStoragePaths) {
-			await clientA.storage.from("property-images").remove([path]);
-		}
-		// Best-effort cleanup for any properties this run created.
+		// Best-effort cleanup for any properties this run created. Their photo
+		// rows go with them, which queues the uploaded files for storage-cleanup;
+		// an owner cannot remove files from property-images directly.
 		for (const id of insertedPropertyIds) {
 			await clientA.from("properties").delete().eq("id", id);
 		}
@@ -327,7 +324,6 @@ describe("P0 security hardening — public.users + sign_lease + property-images 
 				.from("property-images")
 				.upload(path, new Blob(["probe"], { type: "image/jpeg" }));
 			expect(upErr).toBeNull();
-			uploadedStoragePaths.push(path);
 		});
 
 		it("owner B cannot upload into owner A property folder (was the P0-3 hole)", async () => {

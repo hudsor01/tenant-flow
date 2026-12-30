@@ -1,11 +1,9 @@
 import { mutationOptions, queryOptions } from "@tanstack/react-query";
 import { QUERY_CACHE_TIMES } from "#lib/constants/query-config";
 import { omitUndefined } from "#lib/db-insert";
-import { createLogger } from "#lib/frontend-logger";
 import { handlePostgrestError } from "#lib/postgrest-error-handler";
 import { requireOwnerUserId } from "#lib/require-owner-user-id";
 import { escapeOrValue } from "#lib/sanitize-search";
-import { requireSafeStorageObjectPath } from "#lib/storage-path";
 import { createClient } from "#lib/supabase/client";
 import { getCachedUser } from "#lib/supabase/get-cached-user";
 import type {
@@ -484,16 +482,16 @@ export const propertyMutations = {
 			},
 		}),
 
+	/** The database removes the photo's file after its row (storage-cleanup). */
 	deleteImage: () =>
 		mutationOptions<
 			{ success: boolean },
 			unknown,
-			{ imageId: string; property_id: string; imagePath?: string }
+			{ imageId: string; property_id: string }
 		>({
 			mutationKey: mutationKeys.properties.deleteImage,
-			mutationFn: async ({ imageId, imagePath }) => {
+			mutationFn: async ({ imageId }) => {
 				const supabase = createClient();
-				const mutationLogger = createLogger({ component: "PropertyMutations" });
 
 				const { error: dbError } = await supabase
 					.from("property_images")
@@ -501,22 +499,6 @@ export const propertyMutations = {
 					.eq("id", imageId);
 
 				if (dbError) handlePostgrestError(dbError, "delete property image");
-
-				if (imagePath) {
-					// imagePath is parsed out of the image URL; one that fails the
-					// storage path check is logged and skipped like a remove that
-					// throws.
-					try {
-						await supabase.storage
-							.from("property-images")
-							.remove([requireSafeStorageObjectPath(imagePath)]);
-					} catch {
-						mutationLogger.warn("Storage deletion failed", {
-							action: "delete_storage_image_failed",
-							metadata: { imagePath },
-						});
-					}
-				}
 
 				return { success: true };
 			},

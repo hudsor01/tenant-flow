@@ -31,7 +31,6 @@ const mockSupabaseFrom = vi.hoisted(() => vi.fn());
 const mockSupabaseUpdate = vi.hoisted(() => vi.fn());
 const mockSupabaseSelect = vi.hoisted(() => vi.fn());
 const mockSupabaseSingle = vi.hoisted(() => vi.fn());
-const mockSupabaseStorageRemove = vi.hoisted(() => vi.fn());
 const mockGetUser = vi.hoisted(() => vi.fn());
 const mockHandlePostgrestError = vi.hoisted(() => vi.fn());
 
@@ -74,9 +73,7 @@ vi.mock("#lib/supabase/client", () => ({
 			getUser: mockGetUser,
 		},
 		storage: {
-			from: () => ({
-				remove: mockSupabaseStorageRemove,
-			}),
+			from: () => ({}),
 		},
 	}),
 }));
@@ -364,7 +361,6 @@ describe("useDeletePropertyImageMutation", () => {
 			eq: mockSupabaseEq,
 		});
 		mockSupabaseEq.mockResolvedValue({ error: null });
-		mockSupabaseStorageRemove.mockResolvedValue({ error: null });
 	});
 
 	it("should delete from database using Supabase client", async () => {
@@ -380,52 +376,6 @@ describe("useDeletePropertyImageMutation", () => {
 		expect(mockSupabaseFrom).toHaveBeenCalledWith("property_images");
 		expect(mockSupabaseDelete).toHaveBeenCalled();
 		expect(mockSupabaseEq).toHaveBeenCalledWith("id", "img-123");
-	});
-
-	it("should delete from storage when imagePath is provided", async () => {
-		const { result } = renderHook(() => useDeletePropertyImageMutation(), {
-			wrapper: createWrapper(),
-		});
-
-		await result.current.mutateAsync({
-			imageId: "img-123",
-			property_id: "prop-123",
-			imagePath: "prop-123/image.webp",
-		});
-
-		expect(mockSupabaseStorageRemove).toHaveBeenCalledWith([
-			"prop-123/image.webp",
-		]);
-	});
-
-	it("skips the storage remove when imagePath fails the storage path check", async () => {
-		const { result } = renderHook(() => useDeletePropertyImageMutation(), {
-			wrapper: createWrapper(),
-		});
-
-		await expect(
-			result.current.mutateAsync({
-				imageId: "img-123",
-				property_id: "prop-123",
-				imagePath: "prop-123/../other-prop/image.webp",
-			}),
-		).resolves.toEqual({ success: true });
-
-		expect(mockSupabaseEq).toHaveBeenCalledWith("id", "img-123");
-		expect(mockSupabaseStorageRemove).not.toHaveBeenCalled();
-	});
-
-	it("should not call storage remove when imagePath is not provided", async () => {
-		const { result } = renderHook(() => useDeletePropertyImageMutation(), {
-			wrapper: createWrapper(),
-		});
-
-		await result.current.mutateAsync({
-			imageId: "img-123",
-			property_id: "prop-123",
-		});
-
-		expect(mockSupabaseStorageRemove).not.toHaveBeenCalled();
 	});
 
 	it("should show success toast on successful delete", async () => {
@@ -472,22 +422,6 @@ describe("useDeletePropertyImageMutation", () => {
 			"[mutation] Delete image failed",
 			expect.objectContaining({ error: "DB delete failed" }),
 		);
-	});
-
-	it("should not fail when storage delete fails (non-blocking)", async () => {
-		mockSupabaseStorageRemove.mockRejectedValue(new Error("Storage error"));
-
-		const { result } = renderHook(() => useDeletePropertyImageMutation(), {
-			wrapper: createWrapper(),
-		});
-
-		await expect(
-			result.current.mutateAsync({
-				imageId: "img-123",
-				property_id: "prop-123",
-				imagePath: "prop-123/image.webp",
-			}),
-		).resolves.toEqual({ success: true });
 	});
 });
 

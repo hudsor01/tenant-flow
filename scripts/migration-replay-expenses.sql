@@ -3531,7 +3531,8 @@ insert into replay_expenses values ('storage-queue-triggers', jsonb_build_object
     where t.tgname in ('trg_documents_enqueue_deleted_files',
                        'trg_maintenance_request_photos_enqueue_deleted_files',
                        'trg_maintenance_requests_delete_documents',
-                       'trg_expenses_delete_documents')
+                       'trg_expenses_delete_documents',
+                       'trg_property_images_enqueue_deleted_files')
       and (t.tgtype & 1) = 0          -- FOR EACH STATEMENT
       and (t.tgtype & 2) = 0          -- AFTER
       and (t.tgtype & 8) = 8          -- DELETE

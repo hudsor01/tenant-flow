@@ -18,7 +18,8 @@
 import { writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createClient } from "@supabase/supabase-js";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { removeRunActivity } from "../rls/_helpers/remove-run-activity";
 import { describeAuthError } from "./auth-error";
 import { REPO_ROOT } from "./env-loader";
 
@@ -34,12 +35,18 @@ interface CachedSession {
 
 type SessionCache = Record<string, CachedSession>;
 
+interface SignedIn {
+	client: SupabaseClient;
+	userId: string;
+	session: CachedSession;
+}
+
 async function signInOnce(
 	supabaseUrl: string,
 	supabaseKey: string,
 	email: string,
 	password: string,
-): Promise<CachedSession> {
+): Promise<SignedIn> {
 	const client = createClient(supabaseUrl, supabaseKey);
 	const { data, error } = await client.auth.signInWithPassword({
 		email,
@@ -59,8 +66,12 @@ async function signInOnce(
 		throw new Error(`globalSetup: no session returned for ${email}`);
 	}
 	return {
-		access_token: data.session.access_token,
-		refresh_token: data.session.refresh_token,
+		client,
+		userId: data.session.user.id,
+		session: {
+			access_token: data.session.access_token,
+			refresh_token: data.session.refresh_token,
+		},
 	};
 }
 
@@ -103,45 +114,51 @@ export default async function setup(): Promise<() => Promise<void>> {
 	const supabaseKey = requiredEnv("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY");
 
 	const cache: SessionCache = {};
+	// A minute early, for a runner whose clock is ahead of the database's.
+	const startedAt = new Date(Date.now() - 60_000);
 
 	// Owner A + Owner B — always required (checked above).
 	const ownerAEmail = requiredEnv("E2E_OWNER_EMAIL");
 	const ownerAPassword = requiredEnv("E2E_OWNER_PASSWORD");
 	const ownerBEmail = requiredEnv("E2E_OWNER_B_EMAIL");
 	const ownerBPassword = requiredEnv("E2E_OWNER_B_PASSWORD");
-	cache[ownerAEmail] = await signInOnce(
+	const ownerA = await signInOnce(
 		supabaseUrl,
 		supabaseKey,
 		ownerAEmail,
 		ownerAPassword,
 	);
-	cache[ownerBEmail] = await signInOnce(
+	cache[ownerAEmail] = ownerA.session;
+	const ownerB = await signInOnce(
 		supabaseUrl,
 		supabaseKey,
 		ownerBEmail,
 		ownerBPassword,
 	);
+	cache[ownerBEmail] = ownerB.session;
 
 	// Tenant + admin — optional, only sign in if env is set.
 	const tenantEmail = process.env["E2E_TENANT_EMAIL"];
 	const tenantPassword = process.env["E2E_TENANT_PASSWORD"];
 	if (tenantEmail && tenantPassword) {
-		cache[tenantEmail] = await signInOnce(
+		const tenant = await signInOnce(
 			supabaseUrl,
 			supabaseKey,
 			tenantEmail,
 			tenantPassword,
 		);
+		cache[tenantEmail] = tenant.session;
 	}
 	const adminEmail = process.env["E2E_ADMIN_EMAIL"];
 	const adminPassword = process.env["E2E_ADMIN_PASSWORD"];
 	if (adminEmail && adminPassword) {
-		cache[adminEmail] = await signInOnce(
+		const admin = await signInOnce(
 			supabaseUrl,
 			supabaseKey,
 			adminEmail,
 			adminPassword,
 		);
+		cache[adminEmail] = admin.session;
 	}
 
 	writeFileSync(SESSION_CACHE_PATH, JSON.stringify(cache), "utf-8");
@@ -149,6 +166,9 @@ export default async function setup(): Promise<() => Promise<void>> {
 
 	// Vitest expects globalSetup to return a teardown function.
 	return async () => {
+		for (const owner of [ownerA, ownerB]) {
+			await removeRunActivity(owner.client, owner.userId, startedAt);
+		}
 		// Intentionally leave the cache file on disk — Supabase will GC sessions
 		// after their natural TTL, and a stale read on the next run is handled by
 		// the fallback `signInWithPassword` path in `createTestClient`.
