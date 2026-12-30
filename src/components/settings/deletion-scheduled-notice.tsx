@@ -28,7 +28,7 @@ export const ACCOUNT_DELETION_COPY = {
 		"Request deletion of your account. It runs after 30 days, and you can cancel until then.",
 	confirmTitle: "This schedules your account for deletion in 30 days.",
 	confirmBody:
-		"A paid plan stops renewing now. Then your sign-in, name, email, phone, photo and emergency contact are deleted, your properties are marked inactive, and your notifications, rental applications, imported bank transactions, property key dates and communication history with tenants are deleted. Your recurring expenses stop, so no new entries are added. Your leases, tenants, expenses and rent records are kept for 7 years, then deleted. If a lease is still active then, deletion waits until none is. You can cancel until it runs.",
+		"A paid plan stops renewing now. Then your sign-in, name, email, phone, photo and emergency contact are deleted, your properties are marked inactive, and your notifications, rental applications, imported bank transactions, property key dates and communication history with tenants are deleted. Your recurring expenses stop, so no new entries are added. Your leases, tenants, maintenance requests, inspections, turnovers, vendors, documents, expenses, security deposits, late notices and rent records are kept for 7 years, then deleted. If a lease is still active then, deletion waits until none is. You can cancel until it runs.",
 } as const;
 
 /**

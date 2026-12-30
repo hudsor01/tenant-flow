@@ -125,6 +125,10 @@ afterEach(() => {
 	cleanup();
 });
 
+/** A write to a record the deletion copy says is kept for 7 years. */
+const KEPT_RECORDS =
+	/(delete from|update) public\.(leases|tenants|units|property_images|maintenance_requests|inspections|unit_turnovers|vendors|documents|expenses|deposit_entries|deposit_settlements|tenant_notices|rent_charges|rent_receipts)\b/;
+
 describe("the account-deletion copy is what the job does", () => {
 	const request = latestFunctionBody("request_account_deletion");
 	const nightly = latestFunctionBody("process_account_deletions");
@@ -282,15 +286,13 @@ describe("the account-deletion copy is what the job does", () => {
 		);
 	});
 
-	it("keeps the leases, tenants, expenses and rent records for 7 years", () => {
-		expect(anonymize.body).not.toMatch(
-			/(delete from|update) public\.(leases|tenants|expenses|rent_charges|rent_receipts)\b/,
-		);
+	it("keeps the leases, tenants, property records and money records for 7 years", () => {
+		expect(anonymize.body).not.toMatch(KEPT_RECORDS);
 		const purge = latestFunctionBody("purge_deleted_accounts");
 		expect(purge.body).toMatch(/anonymized_at < now\(\) - interval '7 years'/);
 		expect(purge.body).toMatch(/delete from public\.users where id/);
 		expect(ACCOUNT_DELETION_COPY.confirmBody).toContain(
-			"Your leases, tenants, expenses and rent records are kept for 7 years, then deleted.",
+			"Your leases, tenants, maintenance requests, inspections, turnovers, vendors, documents, expenses, security deposits, late notices and rent records are kept for 7 years, then deleted.",
 		);
 	});
 });
@@ -339,6 +341,9 @@ async function exportedColumns(): Promise<Map<string, string>> {
 	);
 	return columns;
 }
+
+const LEFT_OUT =
+	"The rent ledger, recorded security deposits, late notices, inspections, turnovers, vendors, rental applications, imported bank transactions, the terms you accepted at sign-up and your feedback form answers aren't included either.";
 
 describe("the export copy names what export-user-data returns", () => {
 	// It said "Export all your account data including properties, tenants,
@@ -409,6 +414,7 @@ describe("the export copy names what export-user-data returns", () => {
 			join(ROOT, "src/app/help/help-articles.ts"),
 			"utf8",
 		);
+		expect(help).toContain(LEFT_OUT);
 		expect(help).toContain(
 			"You get a JSON file with your profile, properties, units, tenants, leases, maintenance requests, expenses and recurring expenses, your property key dates, your communication history with tenants, and the list of your documents.",
 		);
@@ -424,19 +430,17 @@ describe("the legal pages say what the deletion job and the export do", () => {
 	const terms = pageText("src/app/terms/page.tsx");
 
 	it("the privacy policy's deleted accounts are what the job removes and keeps", () => {
-		expect(anonymize.body).not.toMatch(
-			/(delete from|update) public\.(units|maintenance_requests|documents|leases|tenants|expenses|rent_charges|rent_receipts)\b/,
-		);
+		expect(anonymize.body).not.toMatch(KEPT_RECORDS);
 		expect(anonymize.body).toMatch(/delete from public\.activity /);
 		expect(anonymize.body).toMatch(/delete from public\.user_preferences /);
 		expect(anonymize.body).toMatch(
 			/delete from public\.notification_settings /,
 		);
 		expect(privacy).toContain(
-			"Account deletion runs 30 days after you request it, and waits while any of your leases is active. It deletes your sign-in account, name, email, phone, profile photo and emergency contact, marks your properties inactive, stops your recurring expenses, and deletes your activity history, notifications, notification preferences and settings, rental applications, imported bank transactions with their file and account names, property key dates, and your communication history with tenants. Your leases, tenants, units, maintenance requests, documents and their files, expenses and rent records are kept for 7 years after that, for tax and legal claims, and then deleted",
+			"Account deletion runs 30 days after you request it, and waits while any of your leases is active. It deletes your sign-in account, name, email, phone, profile photo and emergency contact, marks your properties inactive, stops your recurring expenses, and deletes your activity history, notifications, notification preferences and settings, rental applications, imported bank transactions with their file and account names, property key dates, and your communication history with tenants. Your leases, tenants, units and property photos, maintenance requests, inspections, turnovers, vendors, documents and their files, expenses, security deposit records, late notices and rent records are kept for 7 years after that, for tax and legal claims, and then deleted",
 		);
 		expect(privacy).toContain(
-			"Your expenses and rent records are kept while your account exists, and for 7 years after account deletion",
+			"Your expenses, security deposit records and rent records are kept while your account exists, and for 7 years after account deletion",
 		);
 	});
 

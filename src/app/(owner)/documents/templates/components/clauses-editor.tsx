@@ -32,7 +32,7 @@ export function ClausesEditor({ clauses, onChange }: ClausesEditorProps) {
 	return (
 		<Card>
 			<CardHeader className="flex flex-row items-center justify-between">
-				<CardTitle>State-specific clauses</CardTitle>
+				<CardTitle>Your clauses</CardTitle>
 				<Button type="button" variant="outline" size="sm" onClick={handleAdd}>
 					<Plus className="mr-2 size-4" />
 					Add clause
@@ -41,7 +41,8 @@ export function ClausesEditor({ clauses, onChange }: ClausesEditorProps) {
 			<CardContent className="space-y-4">
 				{clauses.length === 0 ? (
 					<p className="mb-0 text-sm text-muted-foreground">
-						Add compliance clauses tailored to your jurisdiction.
+						Add any clauses you want on this document. TenantFlow doesn't check
+						them against your state's law.
 					</p>
 				) : null}
 				{clauses.map((clause, index) => (
@@ -64,7 +65,7 @@ export function ClausesEditor({ clauses, onChange }: ClausesEditorProps) {
 							id={`clause-${clause.id}`}
 							value={clause.text}
 							onChange={(event) => handleUpdate(index, event.target.value)}
-							placeholder="Example: State-required disclosure text"
+							placeholder="Type the clause as it should read"
 						/>
 					</Field>
 				))}

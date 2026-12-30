@@ -429,15 +429,17 @@ export default function PrivacyPage() {
 								activity history, notifications, notification preferences and
 								settings, rental applications, imported bank transactions with
 								their file and account names, property key dates, and your
-								communication history with tenants. Your leases, tenants, units,
-								maintenance requests, documents and their files, expenses and
-								rent records are kept for 7 years after that, for tax and legal
-								claims, and then deleted
+								communication history with tenants. Your leases, tenants, units
+								and property photos, maintenance requests, inspections,
+								turnovers, vendors, documents and their files, expenses,
+								security deposit records, late notices and rent records are kept
+								for 7 years after that, for tax and legal claims, and then
+								deleted
 							</li>
 							<li>
-								<strong>Financial Records:</strong> Your expenses and rent
-								records are kept while your account exists, and for 7 years
-								after account deletion
+								<strong>Financial Records:</strong> Your expenses, security
+								deposit records and rent records are kept while your account
+								exists, and for 7 years after account deletion
 							</li>
 							<li>
 								<strong>Bank Transactions:</strong> Kept until you remove the
