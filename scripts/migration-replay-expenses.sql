@@ -107,14 +107,16 @@
 --     one keeps nothing and is logged once); as A, moving a unit to another
 --     of A's properties (its request costs, unit cost and rule follow, and
 --     the request cost can then be soft-deleted and the rule stopped), and
---     onto a soft-deleted property (its rule stops); clearing, moving later,
+--     onto a soft-deleted property (refused, 20261230185101; made as the
+--     server, its rule stops); clearing, moving later,
 --     moving earlier, editing and stopping an ended rule, and extending a
 --     running one; soft-deleting a property (its rule stops) and setting it
---     back to active, then a generator run (nothing back-filled); as
+--     back to active (refused; made as the server), then a generator run
+--     (nothing back-filled); as
 --     postgres, moving the unit onto owner B's property (refused);
 --   - M6: as A, soft-deleting a unit (its rule stops, a whole-property rule
---     does not), setting it back to available (the rule stays stopped and
---     cannot be restarted), then a generator run (nothing back-filled); a
+--     does not), setting it back to available (refused; made as the server,
+--     the rule stays stopped and cannot be restarted), then a generator run (nothing back-filled); a
 --     rule created on, or moved onto, a soft-deleted unit (refused) and onto
 --     a live one (allowed); deleting, unmarking and renaming the slug of the
 --     default receipt category (refused), renaming its label, reordering it
@@ -1208,17 +1210,29 @@ declare
   v_delete    text;
   v_active    boolean;
   v_restore   text;
+  v_parked    text;
+  v_claims    constant text := current_setting('request.jwt.claims');
 begin
   -- unit-move: the owner moves unit A6 to property A6, then soft-deletes the
   -- two request costs and stops the rule (all refused before M5; soft
   -- deleting them also keeps readers-once's maintenance spend at the
-  -- old-client row alone); and moves unit A7 onto soft-deleted property A7,
-  -- which stops its rule.
+  -- old-client row alone). Moving unit A7 onto soft-deleted property A7 is
+  -- refused; the same move made as the server stops its rule.
   begin
     update public.units set property_id = v_pa6 where id = v_ua6;
     get diagnostics v_rows = row_count;
+    begin
+      update public.units set property_id = v_pa7 where id = v_ua7;
+      v_parked := '00000';
+    exception when others then
+      v_parked := SQLSTATE;
+    end;
+    perform set_config('role', 'postgres', true);
+    perform set_config('request.jwt.claims', '', true);
     update public.units set property_id = v_pa7 where id = v_ua7;
     get diagnostics v_rows7 = row_count;
+    perform set_config('request.jwt.claims', v_claims, true);
+    perform set_config('role', 'authenticated', true);
     begin
       update public.expenses set status = 'inactive' where id in (v_era6, v_enull6);
       get diagnostics v_soft_rows = row_count;
@@ -1233,7 +1247,7 @@ begin
       v_stop := SQLSTATE;
     end;
     insert into replay_expenses values ('unit-move', jsonb_build_object(
-      'state', '00000', 'rows', v_rows, 'parked_rows', v_rows7,
+      'state', '00000', 'rows', v_rows, 'parked_state', v_parked, 'parked_rows', v_rows7,
       'request_expense_moved', exists (select 1 from public.expenses e where e.id = v_era6 and e.property_id = v_pa6),
       'unitless_request_expense_moved', exists (select 1 from public.expenses e where e.id = v_enull6 and e.property_id = v_pa6),
       'unit_expense_moved', exists (select 1 from public.expenses e where e.id = v_eua6 and e.property_id = v_pa6),
@@ -1243,7 +1257,7 @@ begin
       'soft_delete_state', v_soft, 'soft_deleted_rows', v_soft_rows, 'stop_state', v_stop));
   exception when others then
     insert into replay_expenses values ('unit-move', jsonb_build_object(
-      'state', SQLSTATE, 'rows', null, 'parked_rows', null, 'request_expense_moved', null,
+      'state', SQLSTATE, 'rows', null, 'parked_state', null, 'parked_rows', null, 'request_expense_moved', null,
       'unitless_request_expense_moved', null, 'unit_expense_moved', null, 'rule_moved', null,
       'parked_rule_moved', null, 'parked_rule_active', null, 'soft_delete_state', null,
       'soft_deleted_rows', null, 'stop_state', null));
@@ -1303,8 +1317,8 @@ begin
   end;
 
   -- property-soft-delete-stops-rules, part 1: the owner soft-deletes
-  -- property A8 (its rule stops), then sets it back to active through the
-  -- API (the app has no restore button; the policy allows it).
+  -- property A8 (its rule stops), then tries to set it back to active
+  -- through the API (refused). The server sets it back, for part 2.
   begin
     begin
       update public.properties set status = 'inactive' where id = v_pa8;
@@ -1319,6 +1333,11 @@ begin
     exception when others then
       v_restore := SQLSTATE;
     end;
+    perform set_config('role', 'postgres', true);
+    perform set_config('request.jwt.claims', '', true);
+    update public.properties set status = 'active' where id = v_pa8;
+    perform set_config('request.jwt.claims', v_claims, true);
+    perform set_config('role', 'authenticated', true);
     perform set_config('replay.soft_delete_state', v_delete, true);
     perform set_config('replay.soft_delete_rule_active', coalesce(v_active::text, 'null'), true);
     perform set_config('replay.restore_state', v_restore, true);
@@ -1427,6 +1446,7 @@ declare
   v_active      boolean;
   v_restore     text;
   v_restart     text;
+  v_claims      constant text := current_setting('request.jwt.claims');
   v_create      text;
   v_create_msg  text;
   v_point       text;
@@ -1443,8 +1463,8 @@ declare
 begin
   -- unit-soft-delete-stops-rules, part 1: the owner deletes unit L8 as the
   -- app does (status inactive); its rule stops and the whole-property rule
-  -- does not. Setting the unit back to available through the API does not
-  -- restart the rule, and neither can the owner.
+  -- does not. Setting the unit back to available through the API is refused;
+  -- the server doing it does not restart the rule, and neither can the owner.
   begin
     update public.units set status = 'inactive' where id = v_ua8;
     get diagnostics v_rows = row_count;
@@ -1455,6 +1475,11 @@ begin
     exception when others then
       v_restore := SQLSTATE;
     end;
+    perform set_config('role', 'postgres', true);
+    perform set_config('request.jwt.claims', '', true);
+    update public.units set status = 'available' where id = v_ua8;
+    perform set_config('request.jwt.claims', v_claims, true);
+    perform set_config('role', 'authenticated', true);
     begin
       update public.expense_recurrences set active = true where id = v_rule_soft;
       v_restart := '00000';

@@ -2802,18 +2802,20 @@ function refusedExpenseWrite(
  * unit to another of A's properties; its request costs (one with its unit
  * cleared), its unit cost and its rule follow, and both request costs can
  * then be soft-deleted and the rule stopped (each refused before M5); a unit
- * moved onto a soft-deleted property stops its rule. rule-ended-extend: an
+ * moved onto a soft-deleted property is refused to the owner (P0001,
+ * 20261230185101) and, moved by the server, stops its rule. rule-ended-extend: an
  * ended rule's last date cannot be cleared or moved to its next due date or
  * later (42501), and can move earlier, take an edit and be stopped; a running
  * rule's last date can move later. property-soft-delete-stops-rules: the
  * soft delete stops the property's rule, setting the property back to active
- * does not restart it, and the next run back-fills nothing; another
+ * is refused to the owner (P0001) and, by the server, does not restart it, and the next run back-fills nothing; another
  * property's rule stays active. unit-move-cross-owner: a unit with costs
  * cannot move onto another account's property.
  *
  * The M6 cases (_expense_lifecycle_safety): unit-soft-delete-stops-rules: the
  * owner's unit soft delete stops the unit's rule (not a whole-property rule),
- * setting the unit back to available neither restarts it nor lets the owner
+ * setting the unit back to available is refused to the owner (P0001) and, by
+ * the server, neither restarts it nor lets the owner
  * restart it (42501), and the next run back-fills nothing.
  * rule-on-deleted-unit: a rule created on, or a live rule moved onto, a
  * soft-deleted unit is refused (23514, "The unit has been deleted"), and no
@@ -3117,6 +3119,7 @@ const EXPECTED_EXPENSES: Readonly<
 	"unit-move": {
 		state: "00000",
 		rows: 1,
+		parked_state: "P0001",
 		parked_rows: 1,
 		request_expense_moved: true,
 		unitless_request_expense_moved: true,
@@ -3141,7 +3144,7 @@ const EXPECTED_EXPENSES: Readonly<
 	"property-soft-delete-stops-rules": {
 		state: "00000",
 		rule_active_after_delete: false,
-		restore_state: "00000",
+		restore_state: "P0001",
 		rule_active_after_restore: false,
 		rows_after_run: 0,
 		other_rule_active: true,
@@ -3151,7 +3154,7 @@ const EXPECTED_EXPENSES: Readonly<
 		state: "00000",
 		rows: 1,
 		rule_active_after_delete: false,
-		restore_state: "00000",
+		restore_state: "P0001",
 		restart_state: "42501",
 		other_rule_active: true,
 		rule_active_after_restore: false,
