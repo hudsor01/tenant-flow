@@ -290,7 +290,8 @@ export default function BillingPlansPage() {
 					</Link>
 				</p>
 				<p className="text-xs text-muted-foreground mt-2 mb-0">
-					New accounts include a 14-day free trial. Cancel anytime.
+					New accounts include a 14-day free trial with no card. Choosing a plan
+					takes one. Cancel anytime.
 				</p>
 			</div>
 

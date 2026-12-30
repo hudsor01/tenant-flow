@@ -1,6 +1,7 @@
 import { ArrowRight, CalendarClock, Mail, MessageCircle } from "lucide-react";
 import Link from "next/link";
 import { PageLayout } from "#components/layout/page-layout";
+import { StartFreeLabel } from "#components/marketing/start-free-label";
 import { HeroSection } from "#components/sections/hero-section";
 import { JsonLdScript } from "#components/seo/json-ld-script";
 import { Button } from "#components/ui/button";
@@ -212,7 +213,7 @@ export default function HelpPage() {
 							asChild
 						>
 							<Link href="/pricing" {...ctaTrackAttributes("help-bottom")}>
-								Start free — no card
+								<StartFreeLabel />
 								<ArrowRight className="size-5 ml-2" />
 							</Link>
 						</Button>

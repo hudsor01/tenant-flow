@@ -2,6 +2,7 @@ import { ArrowLeft } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PageLayout } from "#components/layout/page-layout";
+import { StartFreeLabel } from "#components/marketing/start-free-label";
 import { LastReviewed } from "#components/resources/last-reviewed";
 import { JsonLdScript } from "#components/seo/json-ld-script";
 import { PrintButton } from "#components/shared/print-button";
@@ -334,7 +335,7 @@ export default function SecurityDepositReferenceCardPage() {
 							href="/pricing"
 							{...ctaTrackAttributes("resource-deposit-card")}
 						>
-							Start free — no card
+							<StartFreeLabel />
 						</Link>
 					</Button>
 				</div>

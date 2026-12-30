@@ -11,6 +11,7 @@ import {
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PageLayout } from "#components/layout/page-layout";
+import { StartFreeLabel } from "#components/marketing/start-free-label";
 import { HeroSection } from "#components/sections/hero-section";
 import { JsonLdScript } from "#components/seo/json-ld-script";
 import { BlurFade } from "#components/ui/blur-fade";
@@ -79,7 +80,7 @@ export default function AboutPage() {
 				titleHighlight="built for landlords"
 				subtitle="One platform for property records, leases, maintenance, and the document vault. Tenants are records you keep for your own tracking — never users on the platform."
 				primaryCta={{
-					label: "Start free — no card",
+					label: <StartFreeLabel />,
 					href: "/pricing",
 					trackLocation: "about-hero",
 				}}
@@ -234,7 +235,7 @@ export default function AboutPage() {
 							<div className="flex flex-col sm:flex-row gap-4 justify-center">
 								<Button asChild size="lg" className="group">
 									<Link href="/pricing" {...ctaTrackAttributes("about-bottom")}>
-										Start free — no card
+										<StartFreeLabel />
 										<ArrowRight className="size-4 ml-2 transition-transform group-hover:translate-x-1" />
 									</Link>
 								</Button>

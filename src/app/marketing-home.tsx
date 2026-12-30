@@ -1,6 +1,7 @@
 import { ArrowRight } from "lucide-react";
 import Link from "next/link";
 import { PageLayout } from "#components/layout/page-layout";
+import { StartFreeLabel } from "#components/marketing/start-free-label";
 import FeaturesSectionDemo from "#components/sections/features-section";
 import { HeroDashboardMockup } from "#components/sections/hero-dashboard-mockup";
 import { HomeFaq } from "#components/sections/home-faq";
@@ -46,7 +47,7 @@ export default function MarketingHomePage() {
 								<div className="flex flex-col sm:flex-row gap-4 w-full sm:w-auto">
 									<Button asChild size="lg" className="w-full sm:w-auto">
 										<Link href="/pricing" {...ctaTrackAttributes("home-hero")}>
-											Start free — no card
+											<StartFreeLabel />
 											<ArrowRight className="ml-2 size-4" />
 										</Link>
 									</Button>

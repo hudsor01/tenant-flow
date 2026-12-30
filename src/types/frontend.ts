@@ -59,7 +59,7 @@ export interface HeroSectionProps {
 	titleHighlight?: string;
 	subtitle: string | ReactNode;
 	primaryCta: {
-		label: string;
+		label: ReactNode;
 		href: string;
 		/** Funnel location, when this is a "Start free" CTA (SEO audit T1). */
 		trackLocation?: string;
