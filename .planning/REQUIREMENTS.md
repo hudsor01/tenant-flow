@@ -23,7 +23,7 @@
 - [x] **METER-01**: Growth e-sign sends are metered at 25/month enforced race-safely (append-only `esign_events` + atomic count-and-insert RPC) at the `lease-signature` send path after `checkTierEntitlement`; Max is unlimited
 - [x] **METER-02**: Owner sees current-month e-sign usage and receives an upgrade prompt when at/near the cap
 - [x] **METER-03**: Owner sees storage usage vs plan quota in Settings, computed by RPC as `SUM((storage.objects.metadata->>'size')::bigint)` over the owner's objects across all buckets
-- [ ] **METER-04**: Uploads are soft-enforced against the plan quota with an upgrade prompt; existing over-quota owners are grandfathered (pre-launch over-quota population report gates enforcement; no retroactive lockout) *(Built and switched off: `storage_enforcement_enabled` is `false`, so no upload is refused yet. Turning it on is the owner's decision; no owner is over quota or grandfathered.)*
+- [x] **METER-04**: Uploads are soft-enforced against the plan quota with an upgrade prompt; existing over-quota owners are grandfathered (pre-launch over-quota population report gates enforcement; no retroactive lockout) *(On since 2026-12-29. First turned on in July with the owner's approval; the storage-metering test then switched it off in production on every CI run. No owner with a finite limit is over it.)*
 
 #### Honesty (HONEST)
 
@@ -285,7 +285,7 @@ Populated by roadmap creation (2026-07-19). Every v10 requirement maps to exactl
 | METER-01 | Phase 54 | Complete |
 | METER-02 | Phase 54 | Complete |
 | METER-03 | Phase 54 | Complete |
-| METER-04 | Phase 54 | Partial |
+| METER-04 | Phase 54 | Complete |
 | LEDGER-01 | Phase 55 | Complete |
 | LEDGER-02 | Phase 55 | Complete |
 | LEDGER-03 | Phase 55 | Complete |
@@ -338,7 +338,7 @@ Populated by roadmap creation (2026-07-19). Every v10 requirement maps to exactl
 | HONEST-04 | Phase 73 | Complete |
 | HONEST-05 | Phase 73 | Complete |
 
-**Status audit (2026-12-28, updated 2026-12-29):** every requirement was checked against the live database, scheduled jobs, deployed functions, public pages and the code on `main`. v10.0 has 118 requirements: 117 complete and one open. METER-04 waits on the owner's decision to turn storage limits on. HONEST-04 was reopened by the milestone audit and closed the same day: inspections are now in the sidebar, the command search and on the lease page. NOTICE-01 to NOTICE-03 left the milestone on 2026-12-29 with Phase 68 and are listed under v2. CAMP-06 was added and completed on 2026-12-29.
+**Status audit (2026-12-28, updated 2026-12-29):** every requirement was checked against the live database, scheduled jobs, deployed functions, public pages and the code on `main`. v10.0 has 118 requirements: all 118 complete. METER-04 was listed as open because the storage limits were off; a CI test had been switching them off, which is fixed. HONEST-04 was reopened by the milestone audit and closed the same day: inspections are now in the sidebar, the command search and on the lease page. NOTICE-01 to NOTICE-03 left the milestone on 2026-12-29 with Phase 68 and are listed under v2. CAMP-06 was added and completed on 2026-12-29.
 
 What each check cannot show: no signed-in walk of every screen was made, and some paths have no real use yet (no renewal reminder has been emailed to a real owner, no saved sign-up acceptance, no key date or turnover on a live account). The counts below are the original July scope.
 
