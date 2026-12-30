@@ -6,6 +6,8 @@ drop function if exists public.refuse_delete_with_live_lease();
 drop trigger if exists trg_property_restore_refused on public.properties;
 drop trigger if exists trg_unit_restore_refused on public.units;
 drop function if exists public.refuse_restore_of_deleted();
+drop trigger if exists trg_lease_refused_on_deleted on public.leases;
+drop function if exists public.refuse_live_lease_on_deleted();
 
 create or replace function public.enforce_unit_plan_limit()
  returns trigger

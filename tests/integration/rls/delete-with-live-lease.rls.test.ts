@@ -84,4 +84,67 @@ describe("deleting a property or unit with a live lease", () => {
 		expect(property.error?.hint).toBe("deleted_record");
 		expect(unit.error?.hint).toBe("deleted_record");
 	});
+
+	it("refuses a unit moved into or added to a deleted property", async () => {
+		const live = must(
+			"a live property",
+			await t.service
+				.from("properties")
+				.insert({
+					name: "Live Lease Delete 2",
+					address_line1: "2 Example St",
+					city: "Testville",
+					state: "CA",
+					postal_code: "94105",
+					country: "US",
+					property_type: "APARTMENT",
+					owner_user_id: t.a.ownerId,
+				})
+				.select("id")
+				.single(),
+		);
+		try {
+			const newUnit = (property_id: string) => ({
+				property_id,
+				unit_number: "2",
+				bedrooms: 1,
+				bathrooms: 1,
+				rent_amount: 500,
+				owner_user_id: t.a.ownerId,
+			});
+			const added = await t.a.client
+				.from("units")
+				.insert(newUnit(t.a.propertyId));
+			expect(added.error?.hint).toBe("deleted_record");
+
+			const unit = must(
+				"a live unit",
+				await t.service
+					.from("units")
+					.insert(newUnit(live.id))
+					.select("id")
+					.single(),
+			);
+			const moved = await t.a.client
+				.from("units")
+				.update({ property_id: t.a.propertyId })
+				.eq("id", unit.id);
+			expect(moved.error?.hint).toBe("deleted_record");
+		} finally {
+			// Its unit goes with it.
+			const { error } = await t.service
+				.from("properties")
+				.delete()
+				.eq("id", live.id);
+			expect(error).toBeNull();
+		}
+	});
+
+	it("refuses a lease going live on a deleted unit, even from the server", async () => {
+		const { error } = await t.service
+			.from("leases")
+			.update({ lease_status: "pending_signature" })
+			.eq("id", t.a.leaseId);
+		expect(error?.hint).toBe("deleted_record");
+	});
 });

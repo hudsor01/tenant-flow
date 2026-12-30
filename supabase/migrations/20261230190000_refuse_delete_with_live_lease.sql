@@ -10,10 +10,12 @@
 -- 2. The units of a deleted property no longer count toward the plan's unit
 --    limit. Deleting a property leaves its units' own status alone, so they
 --    went on using up the plan. The rest of the function is unchanged.
--- 3. A signed-in owner cannot bring a deleted property or unit back, or move a
---    unit out of a deleted property. The app has no way to do either, and the
---    plan limits are checked only when a record is added, so both would have
---    been a way past them.
+-- 3. A signed-in owner cannot bring a deleted property or unit back, or add a
+--    unit to a deleted property or move one in or out. The app has no way to do
+--    any of these, and each would be a way past the plan limits, which are
+--    checked only when a record is added.
+-- 4. No lease becomes active or goes out for signature on a deleted property or
+--    unit, whoever writes it: sending a draft left behind would bring back (1).
 
 create function public.refuse_delete_with_live_lease()
 returns trigger
@@ -83,18 +85,18 @@ begin
     return new;
   end if;
 
-  if old.status = 'inactive' and new.status is distinct from 'inactive' then
+  if tg_op = 'UPDATE' and old.status = 'inactive' and new.status is distinct from 'inactive' then
     raise exception 'This % was deleted and can''t be brought back.',
       case tg_table_name when 'units' then 'unit' else 'property' end
       using errcode = 'P0001', hint = 'deleted_record';
   end if;
 
   if tg_table_name = 'units' then
-    if new.property_id is distinct from old.property_id and exists (
+    if (tg_op = 'INSERT' or new.property_id is distinct from old.property_id) and exists (
       select 1 from public.properties p
-      where p.id = old.property_id and p.status = 'inactive'
+      where p.id in (old.property_id, new.property_id) and p.status = 'inactive'
     ) then
-      raise exception 'This unit''s property was deleted, so the unit can''t be moved.'
+      raise exception 'The property was deleted, so units can''t be added to it or moved.'
         using errcode = 'P0001', hint = 'deleted_record';
     end if;
   end if;
@@ -103,7 +105,7 @@ end;
 $function$;
 
 comment on function public.refuse_restore_of_deleted() is
-  'Trigger: refuses an owner setting a deleted (inactive) property or unit back to a live status, or moving a unit out of a deleted property. Hint deleted_record.';
+  'Trigger: refuses an owner setting a deleted (inactive) property or unit back to a live status, or adding or moving a unit to or from a deleted property. Hint deleted_record.';
 
 revoke all on function public.refuse_restore_of_deleted() from public, anon, authenticated;
 
@@ -113,9 +115,49 @@ create trigger trg_property_restore_refused
   execute function public.refuse_restore_of_deleted();
 
 create trigger trg_unit_restore_refused
-  before update of status, property_id on public.units
+  before insert or update of status, property_id on public.units
   for each row
   execute function public.refuse_restore_of_deleted();
+
+create function public.refuse_live_lease_on_deleted()
+returns trigger
+language plpgsql
+security definer
+set search_path to ''
+as $function$
+begin
+  if new.lease_status not in ('active', 'pending_signature') then
+    return new;
+  end if;
+  if tg_op = 'UPDATE' then
+    if old.lease_status in ('active', 'pending_signature')
+       and new.unit_id is not distinct from old.unit_id then
+      return new;
+    end if;
+  end if;
+
+  if exists (
+    select 1 from public.units u
+    join public.properties p on p.id = u.property_id
+    where u.id = new.unit_id
+      and (u.status = 'inactive' or p.status = 'inactive')
+  ) then
+    raise exception 'The property or unit on this lease was deleted. Choose another unit first.'
+      using errcode = 'P0001', hint = 'deleted_record';
+  end if;
+  return new;
+end;
+$function$;
+
+comment on function public.refuse_live_lease_on_deleted() is
+  'Trigger: refuses a lease becoming active or pending_signature on a deleted (inactive) unit or property. A lease already live keeps moving. Hint deleted_record.';
+
+revoke all on function public.refuse_live_lease_on_deleted() from public, anon, authenticated;
+
+create trigger trg_lease_refused_on_deleted
+  before insert or update of lease_status, unit_id on public.leases
+  for each row
+  execute function public.refuse_live_lease_on_deleted();
 
 create or replace function public.enforce_unit_plan_limit()
  returns trigger

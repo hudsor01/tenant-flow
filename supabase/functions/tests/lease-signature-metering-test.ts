@@ -12,6 +12,8 @@
 //   - send + meter unlimited=true (Max) -> send proceeds unchanged
 //   - send + meter RPC error -> 500 with the generic body, the lease is NOT
 //     flipped, no email
+//   - send on a deleted unit or property -> 400 that says so, nothing metered,
+//     the lease is NOT flipped, no email
 //   - resend -> meter_esign_send is NEVER invoked (D-02: resend never meters)
 //
 // Run: deno test --allow-all --no-check \
@@ -71,6 +73,9 @@ interface Scenario {
 	ownerPlan: string;
 	/** tenants.email for fetchLeaseSigningData (must pass EMAIL_RE for send). */
 	tenantEmail: string;
+	/** units.status and properties.status, "inactive" when deleted. */
+	unitStatus: string;
+	propertyStatus: string;
 }
 
 function baseScenario(overrides: Partial<Scenario> = {}): Scenario {
@@ -81,6 +86,8 @@ function baseScenario(overrides: Partial<Scenario> = {}): Scenario {
 		ownerStatus: "active",
 		ownerPlan: "growth", // entitled (GROWTH_AND_MAX_PLANS lookup-key fallback)
 		tenantEmail: "tenant@example.com",
+		unitStatus: "available",
+		propertyStatus: "active",
 		...overrides,
 	};
 }
@@ -162,6 +169,17 @@ function resolveRead(
 		// loadOwnedLease uses the narrow "id, owner_user_id, lease_status".
 		if (selectArg.includes("primary_tenant_id")) {
 			return { data: fullLeaseRow(scenario), error: null };
+		}
+		if (selectArg.includes("properties(status)")) {
+			return {
+				data: {
+					units: {
+						status: scenario.unitStatus,
+						properties: { status: scenario.propertyStatus },
+					},
+				},
+				error: null,
+			};
 		}
 		return {
 			data: {
@@ -485,3 +503,27 @@ Deno.test(
 		assertEquals(fetchCount(), 1);
 	}),
 );
+
+for (const [name, deleted] of [
+	["unit", { unitStatus: "inactive" }],
+	["property", { propertyStatus: "inactive" }],
+] as const) {
+	Deno.test(
+		`lease-signature send: deleted ${name} -> 400 that says so, nothing metered or emailed`,
+		withResendStub({ ok: true }, async (fetchCount) => {
+			const { client, calls } = makeClient(baseScenario(deleted));
+			const res = await handleRequest(makeReq("send", SEND_EXTRA), {
+				createClient: () => client,
+			});
+
+			assertEquals(res.status, 400);
+			assertEquals(
+				((await res.json()) as { error?: string }).error,
+				"The property or unit on this lease was deleted. Choose another unit first.",
+			);
+			assertEquals(meterCall(calls), undefined);
+			assertEquals(calls.leaseUpdates.length, 0);
+			assertEquals(fetchCount(), 0);
+		}),
+	);
+}

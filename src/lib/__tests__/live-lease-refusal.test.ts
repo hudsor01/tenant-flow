@@ -90,7 +90,7 @@ describe("the migration", () => {
 		}
 		expect(sql).toContain("if (select auth.uid()) is null then return new;");
 		expect(
-			sql.match(/lease_status in \('active', 'pending_signature'\)/g),
+			sql.match(/ l\.lease_status in \('active', 'pending_signature'\)/g),
 		).toHaveLength(2);
 		expect(sql.match(/hint = 'live_lease'/g)).toHaveLength(2);
 		expect(sql).toContain(
@@ -103,16 +103,34 @@ describe("the migration", () => {
 			"before update of status on public.properties for each row execute function public.refuse_restore_of_deleted();",
 		);
 		expect(sql).toContain(
-			"before update of status, property_id on public.units for each row execute function public.refuse_restore_of_deleted();",
+			"before insert or update of status, property_id on public.units for each row execute function public.refuse_restore_of_deleted();",
 		);
 		expect(sql).toContain(
-			"if old.status = 'inactive' and new.status is distinct from 'inactive' then raise exception",
+			"if tg_op = 'UPDATE' and old.status = 'inactive' and new.status is distinct from 'inactive' then raise exception",
 		);
 		expect(sql).toContain(
-			"where p.id = old.property_id and p.status = 'inactive' ) then raise exception",
+			"where p.id in (old.property_id, new.property_id) and p.status = 'inactive' ) then raise exception",
 		);
 		expect(sql).toContain(
 			"revoke all on function public.refuse_restore_of_deleted() from public, anon, authenticated;",
+		);
+	});
+
+	it("lets no lease go live on a deleted property or unit, whoever writes it", () => {
+		expect(sql).toContain(
+			"before insert or update of lease_status, unit_id on public.leases for each row execute function public.refuse_live_lease_on_deleted();",
+		);
+		expect(sql).toContain(
+			"and (u.status = 'inactive' or p.status = 'inactive') ) then raise exception",
+		);
+		const body = sql.slice(
+			sql.indexOf("function public.refuse_live_lease_on_deleted() returns"),
+			sql.indexOf("comment on function public.refuse_live_lease_on_deleted()"),
+		);
+		// The signing function writes with no signed-in user.
+		expect(body).not.toContain("auth.uid()");
+		expect(sql).toContain(
+			"revoke all on function public.refuse_live_lease_on_deleted() from public, anon, authenticated;",
 		);
 	});
 
