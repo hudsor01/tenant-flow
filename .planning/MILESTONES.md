@@ -1,5 +1,26 @@
 # Milestones
 
+## v10.0 Claims Integrity + Canonical Feature Expansion (Shipped: 2026-12-30)
+
+**Goal:** Deliver every claim sold on the marketing pages, surface the backend that was built but had no screens, and ship the core landlord feature set, without tenant accounts or rent payment.
+
+**Phases:** 25 (52-56, 65-67, 69-74 and the inserted decimal phases; 68 shelved) | **Plans:** 195, plus three phases built directly | **Requirements:** 118/118
+**Timeline:** 2026-07-19 → 2026-12-30 | **PRs:** #922 to #1273
+
+### Key Accomplishments
+- **Claims delivered:** renewal reminder emails, monthly e-sign limits and storage limits all work as sold; support claims match what is offered.
+- **Notifications:** a bell, an inbox and an activity timeline over tables that had no screens.
+- **Rent records:** a rent ledger, rent roll, late rent alerts, security deposits with letters, and bank statement import. Record keeping only.
+- **Expenses and taxes:** any property cost, recurring entries, receipts and a Schedule E report.
+- **Owner workflows:** rental applications by link, a tenant communication log, key dates with reminders, a unit turnover checklist and a monthly summary email.
+- **Foundation:** rate limiting in Postgres, the styling layer rebuilt on Tailwind v4 and shadcn/ui, database hardening, saved legal consent, and campaign reporting for the first ad.
+
+Known deferred items at close: 6 workflow notes (see STATE.md, Deferred Items). Open dated and owner items are in ROADMAP.md, "Carried Items".
+
+**Archive:** [v10.0-ROADMAP.md](milestones/v10.0-ROADMAP.md) · [v10.0-REQUIREMENTS.md](milestones/v10.0-REQUIREMENTS.md) · [v10.0-MILESTONE-AUDIT.md](milestones/v10.0-MILESTONE-AUDIT.md) · phases in `milestones/v10.0-phases/`
+
+---
+
 ## v9.0 Full-Surface Remediation (Shipped: 2026-07-17)
 
 **Goal:** Fix all 296 adversarially verified findings from the 2026-07-11 full-surface audit (codebase + public marketing pages + owner dashboard), one category per phase, strictly sequential perfect-PR PRs.
