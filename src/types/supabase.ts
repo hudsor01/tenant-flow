@@ -4627,6 +4627,7 @@ export type Database = {
 				Returns: number;
 			};
 			get_admin_campaign_results: { Args: { p_weeks?: number }; Returns: Json };
+			get_admin_campaign_steps: { Args: { p_weeks?: number }; Returns: Json };
 			get_admin_leads: {
 				Args: { p_campaign?: string; p_limit?: number; p_offset?: number };
 				Returns: Json;

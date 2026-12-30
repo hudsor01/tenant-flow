@@ -1,7 +1,8 @@
 /**
  * The admin's campaign results page (phase 66.8, CAMP-02, CAMP-03): counts
- * from `get_admin_campaign_results` and the ad spend `import_ad_spend` saves.
- * Both raise unless the caller is an admin.
+ * from `get_admin_campaign_results`, where visits stopped from
+ * `get_admin_campaign_steps` (CAMP-05, CAMP-06), and the ad spend
+ * `import_ad_spend` saves. Each raises unless the caller is an admin.
  */
 
 import { mutationOptions, queryOptions } from "@tanstack/react-query";
@@ -105,10 +106,96 @@ function mapCampaignResults(raw: unknown): CampaignResults {
 	};
 }
 
+/** How far one campaign's visits got in the sign-up form; each step includes the ones after it. */
+export interface CampaignStepRow {
+	/** Null for the visits no campaign link brought; "" for a link without a name. */
+	campaign: string | null;
+	/** Zero for those other visits: only arrivals by a campaign link are recorded. */
+	visits: number;
+	opened: number;
+	email: number;
+	password: number;
+	sent: number;
+	completed: number;
+}
+
+/** One reason the form was not finished, and how many visits met it. */
+export interface CampaignStop {
+	/** "refused" by the form itself, or "failed" after it was sent. */
+	kind: string;
+	reason: string;
+	visits: number;
+}
+
+/** How one campaign's visits left the page its link opened. */
+export interface CampaignLanding {
+	campaign: string;
+	path: string;
+	visits: number;
+	/** Those that opened another page of the site next. */
+	movedOn: number;
+	/** Half stayed longer; null when none said. */
+	seconds: number | null;
+	/** Percent of the page half saw more of; null when none said. */
+	scrolled: number | null;
+}
+
+interface CampaignStepsData {
+	steps: CampaignStepRow[];
+	stops: CampaignStop[];
+	landings: CampaignLanding[];
+}
+
+const STEPS_MAPPER = "mapCampaignSteps";
+
+/** The `get_admin_campaign_steps` JSON object. */
+function mapCampaignSteps(raw: unknown): CampaignStepsData {
+	const body = asRow(STEPS_MAPPER, raw);
+	const count = (row: PostgrestRow, key: string) =>
+		requireNumber(STEPS_MAPPER, row, key);
+	const median = (row: PostgrestRow, key: string) =>
+		row[key] === null ? null : count(row, key);
+	return {
+		steps: jsonArray<unknown>(body.steps).map((entry) => {
+			const row = asRow(STEPS_MAPPER, entry);
+			return {
+				campaign: nullableString(STEPS_MAPPER, row, "campaign"),
+				visits: count(row, "visits"),
+				opened: count(row, "opened"),
+				email: count(row, "email"),
+				password: count(row, "password"),
+				sent: count(row, "sent"),
+				completed: count(row, "completed"),
+			};
+		}),
+		stops: jsonArray<unknown>(body.stops).map((entry) => {
+			const row = asRow(STEPS_MAPPER, entry);
+			return {
+				kind: requireString(STEPS_MAPPER, row, "kind"),
+				reason: requireString(STEPS_MAPPER, row, "reason"),
+				visits: count(row, "visits"),
+			};
+		}),
+		landings: jsonArray<unknown>(body.landings).map((entry) => {
+			const row = asRow(STEPS_MAPPER, entry);
+			return {
+				campaign: requireString(STEPS_MAPPER, row, "campaign"),
+				path: requireString(STEPS_MAPPER, row, "path"),
+				visits: count(row, "visits"),
+				movedOn: count(row, "moved_on"),
+				seconds: median(row, "seconds"),
+				scrolled: median(row, "scrolled"),
+			};
+		}),
+	};
+}
+
 export const adminCampaignKeys = {
 	all: ["admin-campaigns"] as const,
 	results: (weeks: number) =>
 		[...adminCampaignKeys.all, "results", { weeks }] as const,
+	steps: (weeks: number) =>
+		[...adminCampaignKeys.all, "steps", { weeks }] as const,
 };
 
 export const adminCampaignQueries = {
@@ -123,6 +210,20 @@ export const adminCampaignQueries = {
 				);
 				if (error) handlePostgrestError(error, "campaign results");
 				return mapCampaignResults(data);
+			},
+			staleTime: 30 * 1000,
+		}),
+	/** Where the visits of the same weeks stopped. */
+	steps: (weeks: number) =>
+		queryOptions({
+			queryKey: adminCampaignKeys.steps(weeks),
+			queryFn: async () => {
+				const { data, error } = await createClient().rpc(
+					"get_admin_campaign_steps",
+					{ p_weeks: weeks },
+				);
+				if (error) handlePostgrestError(error, "campaign steps");
+				return mapCampaignSteps(data);
 			},
 			staleTime: 30 * 1000,
 		}),
