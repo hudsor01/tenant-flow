@@ -3537,7 +3537,9 @@ $$;
 -- -----------------------------------------------------------------------------
 insert into replay_expenses values ('storage-queue-access', jsonb_build_object(
   'rls', (select c.relrowsecurity from pg_class c where c.oid = 'public.storage_object_deletions'::regclass),
-  'policies', (select count(*) from pg_policy p where p.polrelid = 'public.storage_object_deletions'::regclass),
+  'policies', (
+    select string_agg(p.policyname || ' ' || p.cmd || ' ' || p.roles::text, ', ' order by p.policyname)
+    from pg_policies p where p.schemaname = 'public' and p.tablename = 'storage_object_deletions'),
   'client_table_privileges', (
     select count(*) from unnest(array['anon', 'authenticated']) r(role),
       unnest(array['select', 'insert', 'update', 'delete', 'truncate', 'references', 'trigger']) p(priv)

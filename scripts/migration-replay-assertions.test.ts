@@ -4221,7 +4221,7 @@ const REPLAYED_EXPENSES: Readonly<Record<string, unknown>> = {
 	},
 	"storage-queue-access": {
 		rls: true,
-		policies: 0,
+		policies: "service_role_only ALL {service_role}",
 		client_table_privileges: 0,
 		client_sequence_privileges: 0,
 	},

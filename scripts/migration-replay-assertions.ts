@@ -2921,9 +2921,9 @@ function refusedExpenseWrite(
  * storage-invoke: the seeded URL is blank and the secret 64 hex characters;
  * with a queue but no URL nothing is requested, with a URL one POST carrying
  * Bearer <the secret> and a 5 s timeout, with an empty queue nothing.
- * storage-queue-access: RLS on, no policy, no anon or authenticated
- * privilege on the table or its sequence. storage-queue-triggers names the
- * four AFTER DELETE FOR EACH STATEMENT triggers with an OLD TABLE, and
+ * storage-queue-access: RLS on, one policy, for service_role (added by
+ * _narrow_function_rights), and no anon or authenticated privilege on the
+ * table or its sequence. storage-queue-triggers names the four AFTER DELETE FOR EACH STATEMENT triggers with an OLD TABLE, and
  * storage-cleanup-job the job every 10 minutes.
  *
  * M13 (_storage_cleanup_attempt_cap) parked a row at claim time; M14
@@ -3487,7 +3487,7 @@ const EXPECTED_EXPENSES: Readonly<
 	},
 	"storage-queue-access": {
 		rls: true,
-		policies: 0,
+		policies: "service_role_only ALL {service_role}",
 		client_table_privileges: 0,
 		client_sequence_privileges: 0,
 	},
