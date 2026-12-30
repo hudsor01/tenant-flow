@@ -145,4 +145,27 @@ describe("track", () => {
 		).not.toThrow();
 		await sent();
 	});
+
+	it("sends no visit id or campaign tags for a visitor in Europe before a yes", async () => {
+		document.cookie = "tf-ad-region=opt-in; Path=/";
+		window.sessionStorage.setItem("tf-visit-id", "left-from-before");
+		saveAttribution({
+			first: touch({ utm_source: "facebook" }),
+			last: touch({ utm_source: "facebook" }),
+		});
+		try {
+			track({ name: "checkout_completed", props: {} });
+			const { body } = await sent();
+			expect(body.visit_id).toBeNull();
+			expect(body.props).toEqual({});
+			expect(window.sessionStorage.getItem("tf-visit-id")).toBeNull();
+
+			fetchMock.mockClear();
+			window.localStorage.setItem("tf-ad-consent", "granted");
+			track({ name: "checkout_completed", props: {} });
+			expect((await sent()).body.visit_id).toEqual(expect.any(String));
+		} finally {
+			document.cookie = "tf-ad-region=; Max-Age=0; Path=/";
+		}
+	});
 });

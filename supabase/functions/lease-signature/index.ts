@@ -256,6 +256,37 @@ export async function handleRequest(
 				);
 			}
 
+			// The database refuses this too (refuse_live_lease_on_deleted); asked
+			// here so the owner reads why, before the send is counted.
+			const { data: leaseUnit, error: unitError } = await supabase
+				.from("leases")
+				.select("units(status, properties(status))")
+				.eq("id", leaseId)
+				.maybeSingle();
+			if (unitError) {
+				return errorResponse(req, 500, unitError, { action: "send_unit" });
+			}
+			const unit = (
+				leaseUnit as {
+					units: {
+						status: string | null;
+						properties: { status: string | null } | null;
+					} | null;
+				} | null
+			)?.units;
+			if (
+				unit?.status === "inactive" ||
+				unit?.properties?.status === "inactive"
+			) {
+				return new Response(
+					JSON.stringify({
+						error:
+							"The property or unit on this lease was deleted. Choose another unit first.",
+					}),
+					{ status: 400, headers: getJsonHeaders(req) },
+				);
+			}
+
 			// METER-01: reserve one e-sign against the owner's monthly cap. Send only —
 			// `resend` never meters (D-02). user.id is the confirmed owner
 			// (loadOwnedLease validated owner_user_id === user.id). Placed up-front,

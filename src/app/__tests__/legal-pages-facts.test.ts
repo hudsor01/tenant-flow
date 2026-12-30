@@ -437,7 +437,9 @@ describe("Privacy Policy", () => {
 		// The visit itself is recorded, and only one that a tagged link brought.
 		expect(
 			flat(readFileSync("src/components/analytics/utm-capture.tsx", "utf8")),
-		).toContain('if (recorded) track({ name: "campaign_visit", props: {} });');
+		).toContain(
+			'if (recorded || !captureAttribution(visit)) return; recorded = true; track({ name: "campaign_visit", props: {} });',
+		);
 		expect(PRIVACY).toContain(
 			"each visit that arrives by a link with campaign tags or Meta&apos;s click ID",
 		);
@@ -463,6 +465,23 @@ describe("Privacy Policy", () => {
 		expect(PRIVACY).toContain("unlinked from your account when it is deleted");
 	});
 
+	it("says that in Europe the campaign record and visit ID wait for a yes", () => {
+		for (const [file, gate] of [
+			["src/lib/analytics/attribution.ts", 2],
+			["src/lib/analytics/track.ts", 1],
+		] as const) {
+			expect(
+				readFileSync(file, "utf8").match(/if \(!campaignStorageAllowed\(\)\)/g),
+			).toHaveLength(gate);
+		}
+		expect(PRIVACY).toContain(
+			"In the European Economic Area, the United Kingdom and Switzerland, the campaign tags and the visit ID are left out, and nothing is recorded about the visit a tagged link opened, unless you accept ad measurement.",
+		);
+		expect(PRIVACY).toContain(
+			"In Europe they also delete this record and the visit ID; elsewhere they do not change them.",
+		);
+	});
+
 	it("discloses the campaign record: what, where, how long, and its deletion (P0-4)", () => {
 		const capture = flat(
 			readFileSync("src/lib/analytics/attribution.ts", "utf8"),
@@ -482,7 +501,7 @@ describe("Privacy Policy", () => {
 		expect(capture).toContain('get("fbclid")');
 		expect(capture).toContain("/^\\/(?:sign|apply)(?:\\/|$)/");
 		expect(PRIVACY).toContain(
-			"your browser keeps a record of it in its local storage for 90 days: the link&apos;s campaign tags (utm_source, utm_medium, utm_campaign, utm_term and utm_content), the click ID Meta adds to links from Facebook and Instagram (fbclid), the page you landed on, the site that linked to you, and the date and time.",
+			"your browser keeps a record of it in its local storage for 90 days (in the European Economic Area, the United Kingdom and Switzerland, only if you accept ad measurement): the link&apos;s campaign tags (utm_source, utm_medium, utm_campaign, utm_term and utm_content), the click ID Meta adds to links from Facebook and Instagram (fbclid), the page you landed on, the site that linked to you, and the date and time.",
 		);
 		expect(PRIVACY).toContain(
 			"It keeps the first such link and the most recent one, and records nothing on lease signing and rental application links.",

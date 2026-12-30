@@ -2,8 +2,12 @@
 
 import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
+import {
+	campaignStorageAllowed,
+	onAdNoticeChange,
+} from "#lib/analytics/ad-consent";
 import { captureAttribution } from "#lib/analytics/attribution";
-import { track } from "#lib/analytics/track";
+import { forgetCampaign, track } from "#lib/analytics/track";
 
 /** The page a campaign link opened, until the visitor first leaves it. */
 interface Landing {
@@ -36,26 +40,42 @@ function shareSeen(): number {
  * seconds until the visitor first left it, how much of it they saw, and the
  * page they opened next, or none. Switching to another app or tab counts as
  * leaving, because a phone may never report anything later.
+ *
+ * A visitor in Europe has neither until they accept (`campaignStorageAllowed`);
+ * the link is then recorded from memory. A "no" deletes what was kept.
  */
 export function UtmCapture() {
 	const pathname = usePathname();
 	const landing = useRef<Landing | null>(null);
 
 	useEffect(() => {
-		const recorded = captureAttribution({
+		const visit = {
 			search: window.location.search,
 			pathname: window.location.pathname,
 			hostname: window.location.hostname,
 			referrer: document.referrer,
-		});
-		if (recorded) track({ name: "campaign_visit", props: {} });
-		if (!recorded) return;
-
-		landing.current = {
-			path: window.location.pathname,
-			since: Date.now(),
-			scrolled: shareSeen(),
 		};
+		const since = Date.now();
+		let recorded = false;
+		const record = () => {
+			if (recorded || !captureAttribution(visit)) return;
+			recorded = true;
+			track({ name: "campaign_visit", props: {} });
+			// Accepted on a later page: the landing page was left before.
+			if (window.location.pathname !== visit.pathname) return;
+			landing.current = {
+				path: visit.pathname,
+				since,
+				scrolled: shareSeen(),
+			};
+		};
+		record();
+		const stopListening = onAdNoticeChange(() => {
+			if (campaignStorageAllowed()) return record();
+			forgetCampaign();
+			landing.current = null;
+			recorded = false;
+		});
 		const scrolled = () => {
 			const page = landing.current;
 			if (page) page.scrolled = Math.max(page.scrolled, shareSeen());
@@ -68,6 +88,7 @@ export function UtmCapture() {
 		document.addEventListener("visibilitychange", hidden);
 		window.addEventListener("pagehide", gone);
 		return () => {
+			stopListening();
 			window.removeEventListener("scroll", scrolled);
 			document.removeEventListener("visibilitychange", hidden);
 			window.removeEventListener("pagehide", gone);

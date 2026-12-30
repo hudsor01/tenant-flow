@@ -132,6 +132,24 @@ describe("Your Privacy Choices", () => {
 		expect(window.fbq?.queue.at(-1)).toEqual(["consent", "grant"]);
 	});
 
+	it("names the campaign record and visit ID for a visitor in Europe", async () => {
+		document.cookie = "tf-ad-region=opt-in; Path=/";
+		try {
+			render(<PrivacyChoicesButton />);
+			await userEvent.click(
+				screen.getByRole("button", { name: "Your Privacy Choices" }),
+			);
+			expect(
+				await screen.findByRole("switch", { name: "Allow ad measurement" }),
+			).not.toBeChecked();
+			expect(screen.getByRole("dialog")).toHaveTextContent(
+				"which your browser keeps only if you allow it",
+			);
+		} finally {
+			document.cookie = "tf-ad-region=; Max-Age=0; Path=/";
+		}
+	});
+
 	it("shows the stored choice when it opens", async () => {
 		window.localStorage.setItem("tf-ad-consent", "denied");
 		render(<PrivacyChoicesButton />);

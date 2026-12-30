@@ -13,6 +13,10 @@ import {
 	type LeaseImportLookup,
 	resolveLeaseRows,
 } from "#components/leases/resolve-lease-import";
+import { ownerDashboardKeys } from "#hooks/api/query-keys/owner-dashboard-keys";
+import { rentRollKeys } from "#hooks/api/query-keys/rent-roll-keys";
+import { reportKeys } from "#hooks/api/query-keys/report-keys";
+import { analyticsQueries } from "#hooks/api/use-analytics";
 
 /**
  * Lease rows name the property, unit and tenant (owner 2026-11-26: the old
@@ -469,4 +473,19 @@ describe("resolveLeaseRows", () => {
 		expect(result.rows[0]?.parsed).toBeNull();
 		expect(errorsOf(result).map((e) => e.field)).toContain("rent_amount");
 	});
+});
+
+it("refreshes every page a new lease changes", () => {
+	// An import can add active leases, which fill units and add rent.
+	expect(leaseBulkImportConfig().invalidateKeys).toEqual(
+		expect.arrayContaining([
+			["leases"],
+			["tenants"],
+			["units"],
+			ownerDashboardKeys.all,
+			rentRollKeys.all,
+			analyticsQueries.all(),
+			reportKeys.all,
+		]),
+	);
 });

@@ -20,6 +20,7 @@ import {
 	adTrackingAllowed,
 	globalPrivacyControlOn,
 } from "#lib/analytics/ad-consent";
+import { adOptInRequired } from "#lib/analytics/ad-region";
 import { setAdTrackingAllowed } from "#lib/analytics/meta-pixel";
 
 interface PrivacyChoicesDialogProps {
@@ -39,6 +40,7 @@ export function PrivacyChoicesDialog({
 	onOpenChange,
 }: PrivacyChoicesDialogProps) {
 	const gpc = globalPrivacyControlOn();
+	const optIn = adOptInRequired();
 	const [allowed, setAllowed] = useState(adTrackingAllowed);
 
 	const handleChange = (checked: boolean) => {
@@ -62,17 +64,23 @@ export function PrivacyChoicesDialog({
 						view and whether you create an account, so we can measure our ads on
 						Facebook and Instagram. California law calls this sharing. Your
 						choice applies to this browser.
+						{optIn &&
+							" It also covers the ad or link that brought you here and the ID for your visit, which your browser keeps only if you allow it."}
 					</DialogDescription>
 				</DialogHeader>
 				<Field orientation="horizontal">
 					<FieldContent>
 						<FieldLabel htmlFor="privacy-choices-meta">
-							Share with Meta for ad measurement
+							{optIn
+								? "Allow ad measurement"
+								: "Share with Meta for ad measurement"}
 						</FieldLabel>
 						<FieldDescription>
 							{gpc
 								? "Off: your browser sends a Global Privacy Control signal, which we honor."
-								: "Turning this off also deletes Meta's cookies (_fbp and _fbc)."}
+								: optIn
+									? "Turning this off also deletes Meta's cookies (_fbp and _fbc), the campaign record and the visit ID."
+									: "Turning this off also deletes Meta's cookies (_fbp and _fbc)."}
 						</FieldDescription>
 					</FieldContent>
 					<Switch

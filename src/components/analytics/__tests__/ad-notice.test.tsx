@@ -69,6 +69,10 @@ describe("AdNotice", () => {
 		document.cookie = "tf-ad-region=opt-in; Path=/";
 		open("/pricing");
 		expect(window.fbq).toBeUndefined();
+		// A yes also covers our own record, so the question names it.
+		expect(screen.getByRole("region", REGION)).toHaveTextContent(
+			"your browser keeps the ad or link that brought you and an ID for your visit",
+		);
 
 		await userEvent.click(screen.getByRole("button", { name: "Accept" }));
 		expect(pageViews()).toBe(1);

@@ -25,7 +25,11 @@ import { parseCsvWithSchema } from "#components/bulk-import/parse-csv-with-schem
 import type { BulkImportConfig } from "#components/bulk-import/types";
 import { leaseQueries } from "#hooks/api/query-keys/lease-keys";
 import { ownerDashboardKeys } from "#hooks/api/query-keys/owner-dashboard-keys";
+import { rentRollKeys } from "#hooks/api/query-keys/rent-roll-keys";
+import { reportKeys } from "#hooks/api/query-keys/report-keys";
 import { tenantQueries } from "#hooks/api/query-keys/tenant-keys";
+import { unitQueries } from "#hooks/api/query-keys/unit-keys";
+import { analyticsQueries } from "#hooks/api/use-analytics";
 import { formatLocalYmd, parseLocalYmd } from "#lib/formatters/date";
 import { handlePostgrestError } from "#lib/postgrest-error-handler";
 import { createClient } from "#lib/supabase/client";
@@ -336,7 +340,11 @@ export function leaseBulkImportConfig(): BulkImportConfig<LeaseImportRow> {
 		invalidateKeys: [
 			leaseQueries.all(),
 			tenantQueries.all(),
+			unitQueries.all(),
 			ownerDashboardKeys.all,
+			rentRollKeys.all,
+			analyticsQueries.all(),
+			reportKeys.all,
 		],
 	};
 }

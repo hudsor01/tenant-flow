@@ -632,7 +632,7 @@ Plans:
 **Plans**: 2 plans
 - [x] 69.1-01 (#1249): the pages and the notice: agreement text at sign-up, the Meta notice and the question for EEA, UK and Swiss visitors, privacy policy additions, `/refund-policy`, entity and address in the Terms (LEGAL-02, LEGAL-03, LEGAL-05)
 - [x] 69.1-02: the database: the accepted version and date saved, account deletion that removes the sign-in account, emergency contact and photo file, an end date for kept records, and what happens to a running subscription (LEGAL-01, LEGAL-04). Also the mailing address in trial emails
-- [ ] Follow-up: the campaign record and visit id are stored in the browser of European visitors without asking; decide whether they wait for the same yes as the pixel
+- [x] Follow-up: the campaign record and visit id are stored in the browser of European visitors without asking; decide whether they wait for the same yes as the pixel (they do, 2026-12-30)
 **UI hint**: yes
 
 ### Phase 71: Scheduled Owner Digest
@@ -731,6 +731,10 @@ Not phases, but part of this milestone: it does not close while one is open.
 - [x] Show sign-up steps and landing page exits on the admin campaign page, before the ad after January 4 (milestone audit 2026-12-29)
 - [x] Stop CI leaving photos and activity rows in production (2026-12-30: a deleted property photo's file is now queued for storage-cleanup, which also fixes the app; the database tests delete their own activity)
 - [x] Clear the test photos, profile pictures and activity rows already in production (2026-12-30: 1,765 photos, 148 pictures, 81,475 rows)
+- [x] Refuse to delete a property or unit while its lease is active or out for signature, as deleting a tenant does: its charges, late alerts and reminders go on while the rent roll hides it (audit 2026-12-30)
+- [x] Refresh the rent roll, units, analytics and reports after a lease import (audit 2026-12-30)
+- [x] Leave the units of a deleted property out of the plan's unit limit (audit 2026-12-30)
+- [x] The RLS test for logged errors should delete the 10 rows it writes on each run (audit 2026-12-30)
 - [x] Delete a deleted property's photos after 30 days, and stop bulk edit offering "Inactive", which is a delete with no undo (2026-12-30)
 - [x] Bring the 12 deployed functions up to date with shared code (deployed 2026-12-30)
 

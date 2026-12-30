@@ -52,7 +52,9 @@ where id = :'admin_id';
 -- The property is soft-deleted ('inactive'), which enforce_property_plan_limit
 -- does not count: with an active one, owner B (now on the no-plan tier's one
 -- property) would be refused by that BEFORE INSERT trigger before the policy
--- is reached, and b-insert-property would not test the policy.
+-- is reached, and b-insert-property would not test the policy. It is set to
+-- active, as the server, before b-insert-unit: an owner cannot add a unit to a
+-- deleted property (20261230185101), a refusal that would come first.
 insert into public.properties (id, owner_user_id, name, address_line1, city, state, postal_code, property_type, status)
 values ('c1000000-0000-4000-8000-00000000b001', :'owner_b', 'Guard B', '1 Guard St', 'Austin', 'TX', '78701', 'SINGLE_FAMILY', 'inactive');
 insert into public.units (id, owner_user_id, property_id, unit_number, rent_amount)
@@ -109,6 +111,7 @@ declare
   v_vendor   constant uuid := 'c5000000-0000-4000-8000-00000000b001';
   v_rows     integer;
   v_hint     text;
+  v_claims   constant text := current_setting('request.jwt.claims');
   c          record;
 begin
   insert into replay_guard values ('b-can-write', jsonb_build_object('value', public.owner_can_write()));
@@ -148,6 +151,13 @@ begin
               'avatars', v_owner || '/avatar.png', v_owner))
     ) as t(label, stmt)
   loop
+    if c.label = 'b-insert-unit' then
+      perform set_config('role', 'postgres', true);
+      perform set_config('request.jwt.claims', '', true);
+      update public.properties set status = 'active' where id = v_property;
+      perform set_config('request.jwt.claims', v_claims, true);
+      perform set_config('role', 'authenticated', true);
+    end if;
     begin
       execute c.stmt;
       insert into replay_guard values (c.label, jsonb_build_object('state', '00000', 'message', null, 'hint', null));

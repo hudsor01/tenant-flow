@@ -8,17 +8,21 @@
  * that made a record is also counted, once, as a `campaign_visit`.
  */
 
-import { render } from "@testing-library/react";
+import { act, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const { track } = vi.hoisted(() => ({ track: vi.fn() }));
-vi.mock("#lib/analytics/track", () => ({ track }));
+vi.mock("#lib/analytics/track", async (original) => ({
+	...(await original<typeof import("#lib/analytics/track")>()),
+	track,
+}));
 const { pathname } = vi.hoisted(() => ({ pathname: { now: "" } }));
 vi.mock("next/navigation", () => ({
 	usePathname: () => pathname.now || window.location.pathname,
 }));
 
 import { UtmCapture } from "#components/analytics/utm-capture";
+import { storeAdChoice } from "#lib/analytics/ad-consent";
 import { readAttribution } from "#lib/analytics/attribution";
 
 const ATTRIBUTION_STORAGE_KEY = "tf-attribution";
@@ -206,4 +210,77 @@ describe("UtmCapture", () => {
 			expect(track).not.toHaveBeenCalled();
 		});
 	});
+});
+
+describe("UtmCapture for a visitor in Europe", () => {
+	const answer = (allowed: boolean) =>
+		act(() => {
+			storeAdChoice(allowed);
+		});
+
+	beforeEach(() => {
+		window.localStorage.clear();
+		window.sessionStorage.clear();
+		track.mockReset();
+		pathname.now = "";
+		document.cookie = "tf-ad-region=opt-in; Path=/";
+		window.history.replaceState(null, "", "/pricing?utm_source=facebook");
+	});
+	afterEach(() => {
+		document.cookie = "tf-ad-region=; Max-Age=0; Path=/";
+	});
+
+	it("records the visit once they accept, and not before", () => {
+		render(<UtmCapture />);
+		expect(window.localStorage).toHaveLength(0);
+		expect(track).not.toHaveBeenCalled();
+
+		answer(true);
+		expect(readAttribution()?.last.utm_source).toBe("facebook");
+		expect(track).toHaveBeenCalledExactlyOnceWith({
+			name: "campaign_visit",
+			props: {},
+		});
+	});
+
+	it("still knows the link when they accept on a later page", () => {
+		const page = render(<UtmCapture />);
+		window.history.replaceState(null, "", "/features");
+		pathname.now = "/features";
+		page.rerender(<UtmCapture />);
+		answer(true);
+		expect(readAttribution()?.last).toMatchObject({
+			utm_source: "facebook",
+			landing_path: "/pricing",
+		});
+		expect(track).toHaveBeenCalledTimes(1);
+	});
+
+	it("records nothing after a no, and a later no deletes what a yes kept", () => {
+		render(<UtmCapture />);
+		answer(false);
+		expect(track).not.toHaveBeenCalled();
+		expect(window.localStorage.getItem(ATTRIBUTION_STORAGE_KEY)).toBeNull();
+
+		answer(true);
+		window.sessionStorage.setItem("tf-visit-id", "an-id");
+		expect(window.localStorage.getItem(ATTRIBUTION_STORAGE_KEY)).not.toBeNull();
+		answer(false);
+		expect(window.localStorage.getItem(ATTRIBUTION_STORAGE_KEY)).toBeNull();
+		expect(window.sessionStorage.getItem("tf-visit-id")).toBeNull();
+	});
+});
+
+it("counts a visit once outside Europe, whatever they then choose about Meta", () => {
+	window.localStorage.clear();
+	track.mockReset();
+	pathname.now = "";
+	window.history.replaceState(null, "", "/pricing?utm_source=facebook");
+	render(<UtmCapture />);
+	act(() => {
+		storeAdChoice(false);
+		storeAdChoice(true);
+	});
+	expect(track).toHaveBeenCalledTimes(1);
+	expect(readAttribution()).not.toBeNull();
 });

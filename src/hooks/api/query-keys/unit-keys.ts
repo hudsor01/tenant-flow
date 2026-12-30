@@ -12,6 +12,7 @@
 import { mutationOptions, queryOptions } from "@tanstack/react-query";
 import { noPlaceholder, QUERY_CACHE_TIMES } from "#lib/constants/query-config";
 import { omitUndefined } from "#lib/db-insert";
+import { handleDeleteError } from "#lib/live-lease-refusal";
 import { handlePostgrestError } from "#lib/postgrest-error-handler";
 import { requireOwnerUserId } from "#lib/require-owner-user-id";
 import { normalizeSearchInput } from "#lib/sanitize-search";
@@ -425,7 +426,7 @@ export const unitMutations = {
 					.update({ status: "inactive" })
 					.eq("id", id);
 
-				if (error) handlePostgrestError(error, "units");
+				if (error) handleDeleteError(error, "units");
 			},
 		}),
 };

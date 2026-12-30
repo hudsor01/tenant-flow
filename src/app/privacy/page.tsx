@@ -130,7 +130,8 @@ export default function PrivacyPage() {
 								<strong>Campaign Data:</strong> When a link with campaign tags
 								brings you to our site, those tags, the link&apos;s click ID,
 								the page you landed on and the site that linked to you, saved
-								with your account if you sign up (Section 8)
+								with your account if you sign up. In Europe we keep these only
+								if you accept (Section 8)
 							</li>
 							<li>
 								<strong>Cookies and Browser Storage:</strong> A sign-in cookie,
@@ -605,8 +606,9 @@ export default function PrivacyPage() {
 							<li>
 								<strong>Region Cookie (tf-ad-region):</strong> Set only when you
 								visit from the European Economic Area, the United Kingdom or
-								Switzerland, so we ask before Meta&apos;s pixel loads. It is
-								deleted when you close your browser
+								Switzerland, so we ask before Meta&apos;s pixel loads or your
+								browser keeps a campaign record or visit ID. It is deleted when
+								you close your browser
 							</li>
 						</ul>
 						<p>
@@ -645,46 +647,52 @@ export default function PrivacyPage() {
 							link that brought you in the last 90 days (see Campaign Record
 							below), and a random ID for your visit that your browser keeps in
 							session storage until you close the tab; when you are signed in,
-							it is linked to your account. These records hold no IP address or
-							cookie (your IP address is used only briefly, to limit abuse) and
-							are deleted after 180 days. We also keep some data in your
-							browser&apos;s own storage: your display preferences, unsent form
-							drafts, which prompts you have dismissed, a copy of your recently
-							viewed data so pages load faster, the email address you sign up
-							with, until you close the tab, so the next page can send your
-							confirmation email again, your choice under Your Privacy Choices,
-							and, once you create an account, that account&apos;s ID, so its
-							sign-up is reported to Meta, and its campaign record saved, only
-							once. It stays on your device, except that an account created from
-							our pricing page records whether this browser allowed the sharing
-							with Meta at that moment, an account created with Google has its
-							sign-up reported only when this browser tells our server that it
-							allows that sharing (Section 4.2), and the campaign record
+							it is linked to your account. In the European Economic Area, the
+							United Kingdom and Switzerland, the campaign tags and the visit ID
+							are left out, and nothing is recorded about the visit a tagged
+							link opened, unless you accept ad measurement. These records hold
+							no IP address or cookie (your IP address is used only briefly, to
+							limit abuse) and are deleted after 180 days. We also keep some
+							data in your browser&apos;s own storage: your display preferences,
+							unsent form drafts, which prompts you have dismissed, a copy of
+							your recently viewed data so pages load faster, the email address
+							you sign up with, until you close the tab, so the next page can
+							send your confirmation email again, your choice under Your Privacy
+							Choices, and, once you create an account, that account&apos;s ID,
+							so its sign-up is reported to Meta, and its campaign record saved,
+							only once. It stays on your device, except that an account created
+							from our pricing page records whether this browser allowed the
+							sharing with Meta at that moment, an account created with Google
+							has its sign-up reported only when this browser tells our server
+							that it allows that sharing (Section 4.2), and the campaign record
 							described next.
 						</p>
 						<p>
 							<strong>Campaign Record:</strong> When a link with campaign tags
 							brings you to our site, such as one of our ads or emails, your
-							browser keeps a record of it in its local storage for 90 days: the
-							link&apos;s campaign tags (utm_source, utm_medium, utm_campaign,
-							utm_term and utm_content), the click ID Meta adds to links from
-							Facebook and Instagram (fbclid), the page you landed on, the site
-							that linked to you, and the date and time. It keeps the first such
-							link and the most recent one, and records nothing on lease signing
-							and rental application links. While the record is kept, the
-							recorded actions described above carry the five tags of the most
-							recent link, but not its click ID, on later visits too, even ones
-							that did not come from a tagged link. The rest of the record stays
-							in your browser unless you create an account: the full record is
-							then saved with your new account, by the sign-up itself on our
-							pricing page, or, when you create the account by signing in with
-							Google, the first time you open the app during the first hour
-							after you create it. We use it to see which campaigns bring
-							visits, recorded actions, sign-ups and paid subscriptions. Your
-							Privacy Choices and Global Privacy Control turn off the sharing
-							with Meta, and do not change this record. Account deletion deletes
-							the record saved with your account (Section 6). Clearing this
-							site&apos;s data in your browser removes the browser&apos;s copy.
+							browser keeps a record of it in its local storage for 90 days (in
+							the European Economic Area, the United Kingdom and Switzerland,
+							only if you accept ad measurement): the link&apos;s campaign tags
+							(utm_source, utm_medium, utm_campaign, utm_term and utm_content),
+							the click ID Meta adds to links from Facebook and Instagram
+							(fbclid), the page you landed on, the site that linked to you, and
+							the date and time. It keeps the first such link and the most
+							recent one, and records nothing on lease signing and rental
+							application links. While the record is kept, the recorded actions
+							described above carry the five tags of the most recent link, but
+							not its click ID, on later visits too, even ones that did not come
+							from a tagged link. The rest of the record stays in your browser
+							unless you create an account: the full record is then saved with
+							your new account, by the sign-up itself on our pricing page, or,
+							when you create the account by signing in with Google, the first
+							time you open the app during the first hour after you create it.
+							We use it to see which campaigns bring visits, recorded actions,
+							sign-ups and paid subscriptions. Your Privacy Choices and Global
+							Privacy Control turn off the sharing with Meta. In Europe they
+							also delete this record and the visit ID; elsewhere they do not
+							change them. Account deletion deletes the record saved with your
+							account (Section 6). Clearing this site&apos;s data in your
+							browser removes the browser&apos;s copy.
 						</p>
 						<p>
 							<strong>Your Privacy Choices:</strong> To opt out of the sharing

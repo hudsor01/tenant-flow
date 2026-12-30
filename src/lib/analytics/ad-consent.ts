@@ -56,6 +56,16 @@ export function adTrackingAllowed(): boolean {
 }
 
 /**
+ * Whether this browser may keep our own campaign record and visit ID. In the
+ * EEA, the UK and Switzerland they wait for the same yes as the pixel, since
+ * the law there is about storing on the visitor's device, whoever reads it.
+ * Elsewhere they are kept whatever the visitor chose about Meta.
+ */
+export function campaignStorageAllowed(): boolean {
+	return !adOptInRequired() || adTrackingAllowed();
+}
+
+/**
  * What the page still has to say to this visitor: `ask` where measurement
  * waits for a yes, `inform` where it runs until a no, null once they have
  * answered or closed the notice, or where measurement cannot run at all

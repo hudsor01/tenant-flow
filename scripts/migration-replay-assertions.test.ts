@@ -3852,6 +3852,7 @@ const REPLAYED_EXPENSES: Readonly<Record<string, unknown>> = {
 	"unit-move": {
 		state: "00000",
 		rows: 1,
+		parked_state: "P0001",
 		parked_rows: 1,
 		request_expense_moved: true,
 		unitless_request_expense_moved: true,
@@ -3876,7 +3877,7 @@ const REPLAYED_EXPENSES: Readonly<Record<string, unknown>> = {
 	"property-soft-delete-stops-rules": {
 		state: "00000",
 		rule_active_after_delete: false,
-		restore_state: "00000",
+		restore_state: "P0001",
 		rule_active_after_restore: false,
 		rows_after_run: 0,
 		other_rule_active: true,
@@ -3886,7 +3887,7 @@ const REPLAYED_EXPENSES: Readonly<Record<string, unknown>> = {
 		state: "00000",
 		rows: 1,
 		rule_active_after_delete: false,
-		restore_state: "00000",
+		restore_state: "P0001",
 		restart_state: "42501",
 		other_rule_active: true,
 		rule_active_after_restore: false,
