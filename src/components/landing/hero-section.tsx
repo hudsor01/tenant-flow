@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { StartFreeLabel } from "#components/marketing/start-free-label";
 import {
 	Breadcrumb,
 	BreadcrumbItem,
@@ -42,7 +43,7 @@ export function HeroSection() {
 				<div className="mb-3 flex flex-col gap-3 sm:flex-row">
 					<Button size="lg" asChild>
 						<Link href="/pricing" {...ctaTrackAttributes("features-hero")}>
-							Start free — no card
+							<StartFreeLabel />
 						</Link>
 					</Button>
 					<Button size="lg" variant="outline" asChild>

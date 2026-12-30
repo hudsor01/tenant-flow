@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { StartFreeLabel } from "#components/marketing/start-free-label";
 import { Button } from "#components/ui/button";
 import { ctaTrackAttributes } from "#lib/analytics/cta-attributes";
 
@@ -17,7 +18,7 @@ export function FinalCtaSection() {
 				</div>
 				<Button size="lg" className="shrink-0" asChild>
 					<Link href="/pricing" {...ctaTrackAttributes("features-final")}>
-						Start free — no card
+						<StartFreeLabel />
 					</Link>
 				</Button>
 			</div>

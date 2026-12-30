@@ -2,6 +2,7 @@
 
 import { useMutation } from "@tanstack/react-query";
 import { ArrowRight, BadgeCheck, Loader2 } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "#components/ui/button";
@@ -16,7 +17,6 @@ import { checkoutRateLimiter } from "#lib/security";
 import { cn } from "#lib/utils";
 import { formatCurrency } from "#lib/utils/currency";
 import { OwnerSubscribeDialog } from "./owner-subscribe-dialog";
-import { completeSubscribeSignup } from "./subscribe-complete";
 
 const logger = createLogger({ component: "PricingCardStandard" });
 
@@ -52,6 +52,7 @@ export function PricingCardStandard({
 	billingCycle,
 	className,
 }: PricingCardStandardProps) {
+	const router = useRouter();
 	const [subscribeDialogOpen, setSubscribeDialogOpen] = useState(false);
 	// A signed-in click goes straight to Stripe Checkout, which takes a
 	// card, so "Start free" is for signed-out visitors only: their click opens
@@ -59,10 +60,7 @@ export function PricingCardStandard({
 	const hasAuthCookie = useHasAuthCookie();
 
 	const subscriptionMutation = useMutation({
-		mutationFn: async (overrides?: {
-			customerEmail?: string;
-			tenant_id?: string;
-		}) => {
+		mutationFn: async () => {
 			if (!checkoutRateLimiter.canMakeRequest()) {
 				throw new Error(
 					"Too many requests. Please wait a moment before trying again.",
@@ -89,10 +87,6 @@ export function PricingCardStandard({
 			const result = await createCheckoutSession({
 				priceId: stripePriceId,
 				planName: plan.name,
-				...(overrides?.customerEmail && {
-					customerEmail: overrides.customerEmail,
-				}),
-				...(overrides?.tenant_id && { tenant_id: overrides.tenant_id }),
 			});
 
 			if (!result.url) {
@@ -134,7 +128,7 @@ export function PricingCardStandard({
 
 		// mutate, not mutateAsync: onError already shows the toast, and a
 		// rejection here would escape the click handler unhandled.
-		subscriptionMutation.mutate({});
+		subscriptionMutation.mutate();
 	};
 
 	const currentPrice = plan.price[billingCycle];
@@ -249,12 +243,11 @@ export function PricingCardStandard({
 				onOpenChange={setSubscribeDialogOpen}
 				planName={plan.name}
 				planCta="Start free trial"
-				onComplete={(payload) =>
-					completeSubscribeSignup(payload, {
-						startCheckout: (o) => subscriptionMutation.mutateAsync(o),
-						closeDialog: () => setSubscribeDialogOpen(false),
-					})
-				}
+				onComplete={({ requiresEmailConfirmation }) => {
+					// "Start free" says no card, so it never goes on to Checkout.
+					// Otherwise the form opens the "check your email" page itself.
+					if (!requiresEmailConfirmation) router.push("/dashboard");
+				}}
 			/>
 		</>
 	);

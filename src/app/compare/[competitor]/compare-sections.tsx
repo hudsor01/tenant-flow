@@ -1,5 +1,6 @@
 import { ArrowRight, Check, Minus, Plus, X } from "lucide-react";
 import Link from "next/link";
+import { StartFreeLabel } from "#components/marketing/start-free-label";
 import { Button } from "#components/ui/button";
 import { ScrollRegion } from "#components/ui/scroll-region";
 import { ctaTrackAttributes } from "#lib/analytics/cta-attributes";
@@ -247,7 +248,7 @@ export function BottomCta() {
 					<div className="flex flex-col sm:flex-row gap-4 justify-center">
 						<Button size="lg" className="px-8" asChild>
 							<Link href="/pricing" {...ctaTrackAttributes("compare-bottom")}>
-								Start free — no card
+								<StartFreeLabel />
 								<ArrowRight className="size-5 ml-2" />
 							</Link>
 						</Button>

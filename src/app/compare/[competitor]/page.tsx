@@ -6,6 +6,7 @@ import { RelatedArticles } from "#components/blog/related-articles";
 import { CompareBreadcrumb } from "#components/compare/compare-breadcrumb";
 import { PageLayout } from "#components/layout/page-layout";
 import { LeadCaptureModal } from "#components/marketing/lead-capture-modal";
+import { StartFreeLabel } from "#components/marketing/start-free-label";
 import { StickyConversionCta } from "#components/marketing/sticky-conversion-cta";
 import { JsonLdScript } from "#components/seo/json-ld-script";
 import { Button } from "#components/ui/button";
@@ -134,7 +135,7 @@ export default async function ComparePage({ params }: PageProps) {
 					<div className="flex flex-col sm:flex-row gap-4 justify-center">
 						<Button size="lg" className="px-8" asChild>
 							<Link href="/pricing" {...ctaTrackAttributes("compare-hero")}>
-								Start free — no card
+								<StartFreeLabel />
 								<ArrowRight className="size-5 ml-2" />
 							</Link>
 						</Button>

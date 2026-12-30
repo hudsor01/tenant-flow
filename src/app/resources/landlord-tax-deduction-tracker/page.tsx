@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { RelatedArticles } from "#components/blog/related-articles";
 import { PageLayout } from "#components/layout/page-layout";
+import { StartFreeLabel } from "#components/marketing/start-free-label";
 import { LastReviewed } from "#components/resources/last-reviewed";
 import { JsonLdScript } from "#components/seo/json-ld-script";
 import { PrintButton } from "#components/shared/print-button";
@@ -271,7 +272,7 @@ export default function TaxDeductionTrackerPage() {
 							href="/pricing"
 							{...ctaTrackAttributes("resource-tax-tracker")}
 						>
-							Start free — no card
+							<StartFreeLabel />
 						</Link>
 					</Button>
 				</div>

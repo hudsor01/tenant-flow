@@ -10,6 +10,7 @@ import { BlogCard } from "#components/blog/blog-card";
 import { BlogPostBreadcrumb } from "#components/blog/blog-post-breadcrumb";
 import { NewsletterSignup } from "#components/blog/newsletter-signup";
 import { PageLayout } from "#components/layout/page-layout";
+import { StartFreeLabel } from "#components/marketing/start-free-label";
 import { Button } from "#components/ui/button";
 import type { BlogListItem } from "#hooks/api/query-keys/blog-keys";
 import {
@@ -255,7 +256,7 @@ export default function BlogPostPage({
 					</p>
 					<Button size="lg" className="px-8" asChild>
 						<Link href="/pricing" {...ctaTrackAttributes("blog-post")}>
-							Start free — no card
+							<StartFreeLabel />
 							<ArrowRight className="size-5 ml-2" />
 						</Link>
 					</Button>
