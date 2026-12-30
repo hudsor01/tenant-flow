@@ -619,7 +619,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
 					"Under Data Portability, click Download My Data.",
 				],
 				after: [
-					"You get a JSON file with your profile, properties, units, tenants, leases, maintenance requests, expenses and recurring expenses, your property key dates, your communication history with tenants, and the list of your documents. The document files themselves aren't in it: download those from the vault. The rent ledger, recorded security deposits, inspections, vendors, rental applications and imported bank transactions aren't included either.",
+					"You get a JSON file with your profile, properties, units, tenants, leases, maintenance requests, expenses and recurring expenses, your property key dates, your communication history with tenants, and the list of your documents. The document files themselves aren't in it: download those from the vault. The rent ledger, recorded security deposits, late notices, inspections, turnovers, vendors, rental applications, imported bank transactions, the terms you accepted at sign-up and your feedback form answers aren't included either.",
 				],
 			},
 			{
@@ -636,7 +636,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
 			{
 				heading: "What deletion removes and keeps",
 				paragraphs: [
-					"Your sign-in, name, email, phone, photo and emergency contact are deleted, your properties are marked inactive, and your notifications, rental applications, imported bank transactions, property key dates and communication history with tenants are deleted. Your recurring expenses stop, so no new entries are added. Your leases, tenants, expenses and rent records are kept for 7 years, then deleted.",
+					"Your sign-in, name, email, phone, photo and emergency contact are deleted, your properties are marked inactive, and your notifications, rental applications, imported bank transactions, property key dates and communication history with tenants are deleted. Your recurring expenses stop, so no new entries are added. Your leases, tenants, maintenance requests, inspections, turnovers, vendors, documents, expenses, security deposits, late notices and rent records are kept for 7 years, then deleted.",
 				],
 			},
 			{
@@ -655,7 +655,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
 			{ label: "Security policy", href: "/security-policy" },
 		],
 		publishedAt: PUBLISHED_AT,
-		reviewedAt: "2026-12-12",
+		reviewedAt: "2026-12-29",
 	},
 ];
 

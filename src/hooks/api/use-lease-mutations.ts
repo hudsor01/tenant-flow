@@ -3,7 +3,10 @@
  * TanStack Query mutation hooks for lease management
  *
  * Every mutation here can change which leases, tenants, rents or dates the
- * monthly rent roll shows, so each invalidates `rentRollKeys.all`.
+ * monthly rent roll shows, so each invalidates `rentRollKeys.all`. The same
+ * leases make up the revenue, occupancy and property figures on the analytics
+ * and report pages, so each invalidates `analyticsQueries.all()` and
+ * `reportKeys.all` too.
  *
  * Split from use-lease.ts for the 300-line file size rule.
  * Query hooks remain in use-lease.ts.
@@ -17,6 +20,7 @@ import { toast } from "sonner";
 import { createMutationCallbacks } from "#hooks/create-mutation-callbacks";
 import type { LeaseUpdateInput } from "#lib/validation/leases";
 import type { Lease } from "#types/core";
+import { financialKeys } from "./query-keys/financial-keys";
 import { leaseQueries } from "./query-keys/lease-keys";
 import {
 	type BulkMarkSignedResult,
@@ -25,8 +29,10 @@ import {
 import { ownerDashboardKeys } from "./query-keys/owner-dashboard-keys";
 import { rentLedgerKeys } from "./query-keys/rent-ledger-keys";
 import { rentRollKeys } from "./query-keys/rent-roll-keys";
+import { reportKeys } from "./query-keys/report-keys";
 import { tenantQueries } from "./query-keys/tenant-keys";
 import { unitQueries } from "./query-keys/unit-keys";
+import { analyticsQueries } from "./use-analytics";
 
 /**
  * Create lease mutation
@@ -44,6 +50,8 @@ export function useCreateLeaseMutation() {
 				unitQueries.all(),
 				ownerDashboardKeys.all,
 				rentRollKeys.all,
+				analyticsQueries.all(),
+				reportKeys.all,
 			],
 			successMessage: "Lease created successfully",
 			errorContext: "Create lease",
@@ -72,6 +80,8 @@ export function useMarkSignedOnPaperMutation() {
 				unitQueries.all(),
 				ownerDashboardKeys.all,
 				rentRollKeys.all,
+				analyticsQueries.all(),
+				reportKeys.all,
 			],
 			// No success toast here: the button fires it, with the page's
 			// "Upload signed copy" action (UX-4). A lease no longer a draft
@@ -112,6 +122,8 @@ export function useMarkSignedOnPaperBulkMutation() {
 				unitQueries.all(),
 				ownerDashboardKeys.all,
 				rentRollKeys.all,
+				analyticsQueries.all(),
+				reportKeys.all,
 			],
 			onSuccessExtra: (result) => {
 				const message = bulkMarkSignedMessage(result);
@@ -145,6 +157,8 @@ export function useUpdateLeaseMutation() {
 					unitQueries.all(),
 					ownerDashboardKeys.all,
 					rentRollKeys.all,
+					analyticsQueries.all(),
+					reportKeys.all,
 					// The grace period decides which of the lease's lines are late,
 					// and the Ledger tab's late count gates Send late notice.
 					rentLedgerKeys.forLease(id),
@@ -172,6 +186,10 @@ export function useDeleteLeaseMutation() {
 				tenantQueries.all(),
 				ownerDashboardKeys.all,
 				rentRollKeys.all,
+				analyticsQueries.all(),
+				reportKeys.all,
+				// The statements leave out a deleted lease's ledger and deposits.
+				financialKeys.all,
 			],
 			removeDetail: (_data, id) => [leaseQueries.detail(id).queryKey],
 			successMessage: "Lease deleted",

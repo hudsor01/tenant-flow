@@ -47,8 +47,7 @@ export function CustomFieldsEditor({
 			<CardContent className="space-y-4">
 				{fields.length === 0 ? (
 					<p className="mb-0 text-sm text-muted-foreground">
-						Add custom fields to capture state-specific clauses or extra
-						instructions.
+						Add your own fields for details this form doesn't ask for.
 					</p>
 				) : null}
 				{fields.map((field, index) => (

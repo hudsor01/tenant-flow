@@ -17,10 +17,11 @@ import { leaseQueries } from "./query-keys/lease-keys";
 import { leaseMutations } from "./query-keys/lease-mutation-options";
 import { ownerDashboardKeys } from "./query-keys/owner-dashboard-keys";
 import { rentRollKeys } from "./query-keys/rent-roll-keys";
-import { PaywallError } from "./query-keys/report-keys";
+import { PaywallError, reportKeys } from "./query-keys/report-keys";
 import { tenantQueries } from "./query-keys/tenant-keys";
 import { unitQueries } from "./query-keys/unit-keys";
 import { usageQueries } from "./query-keys/usage-keys";
+import { analyticsQueries } from "./use-analytics";
 
 /**
  * E-sign send 402 handler. The lease-signature edge fn returns a 402 for its
@@ -133,6 +134,9 @@ export function useSignLeaseAsOwnerMutation() {
 			queryClient.invalidateQueries({ queryKey: unitQueries.all() });
 			// An activated lease joins the monthly rent roll.
 			queryClient.invalidateQueries({ queryKey: rentRollKeys.all });
+			// And the analytics and report figures that count active leases.
+			queryClient.invalidateQueries({ queryKey: analyticsQueries.all() });
+			queryClient.invalidateQueries({ queryKey: reportKeys.all });
 			// Also refreshes the dashboard. The response does not say whether this
 			// was the second signature; when it was, finalize has already filed the
 			// signed copy.

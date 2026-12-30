@@ -1,16 +1,9 @@
 /**
  * Lease Lifecycle Mutation Hooks
  * Terminate and renew lease operations. Both change a lease's status and
- * dates, so both invalidate the monthly rent roll (`rentRollKeys.all`), and
- * each month's scheduled rent (get_revenue_trends_optimized counts a lease on
- * the days it runs, a terminated one included, since fix list P0-3): the
- * financial page (`analyticsQueries.financial()`), the analytics overview's
- * margin (`analyticsQueries.overview()`) and the executive report's months
- * (`reportKeys.revenues()`), and each month's occupancy
- * (get_occupancy_trends_optimized counts a unit whose lease runs on the
- * month's last day): the properties insights' chart
- * (`analyticsQueries.occupancy()`) and the occupancy report
- * (`reportKeys.occupancyReports()`).
+ * dates, so both invalidate the monthly rent roll (`rentRollKeys.all`) and
+ * the analytics and report figures that count leases (`analyticsQueries.all()`,
+ * `reportKeys.all`), as every write in use-lease-mutations.ts does.
  *
  * Split from use-lease-mutations.ts for the 300-line file size rule.
  * Core CRUD mutations remain in use-lease-mutations.ts.
@@ -52,11 +45,8 @@ export function useTerminateLeaseMutation() {
 				unitQueries.all(),
 				ownerDashboardKeys.all,
 				rentRollKeys.all,
-				analyticsQueries.financial(),
-				analyticsQueries.overview(),
-				reportKeys.revenues(),
-				analyticsQueries.occupancy(),
-				reportKeys.occupancyReports(),
+				analyticsQueries.all(),
+				reportKeys.all,
 			],
 			successMessage: "Lease terminated successfully",
 			errorContext: "Terminate lease",
@@ -89,11 +79,8 @@ export function useRenewLeaseMutation() {
 				unitQueries.all(),
 				ownerDashboardKeys.all,
 				rentRollKeys.all,
-				analyticsQueries.financial(),
-				analyticsQueries.overview(),
-				reportKeys.revenues(),
-				analyticsQueries.occupancy(),
-				reportKeys.occupancyReports(),
+				analyticsQueries.all(),
+				reportKeys.all,
 			],
 			successMessage: "Lease renewed successfully",
 			errorContext: "Renew lease",
