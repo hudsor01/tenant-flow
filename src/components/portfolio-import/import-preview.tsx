@@ -118,8 +118,7 @@ export function ImportPreview({ portfolio }: { portfolio: Portfolio }) {
 										<TableRow>
 											<TableHead>Unit</TableHead>
 											<TableHead>Rent</TableHead>
-											<TableHead>Tenant</TableHead>
-											<TableHead>Lease</TableHead>
+											<TableHead>Tenant and lease</TableHead>
 										</TableRow>
 									</TableHeader>
 									<TableBody>
@@ -140,15 +139,15 @@ export function ImportPreview({ portfolio }: { portfolio: Portfolio }) {
 															lease?.rent_amount ?? unit.rent_amount,
 														)}
 													</TableCell>
-													<TableCell>
+													<TableCell className="whitespace-normal">
 														{tenant
 															? [tenant.first_name, tenant.last_name]
 																	.filter(Boolean)
 																	.join(" ")
-															: ""}
-													</TableCell>
-													<TableCell className="min-w-32">
-														{lease ? leaseDates(lease) : "No new lease"}
+															: null}
+														<span className="block text-muted-foreground">
+															{lease ? leaseDates(lease) : "No new lease"}
+														</span>
 													</TableCell>
 												</TableRow>
 											);

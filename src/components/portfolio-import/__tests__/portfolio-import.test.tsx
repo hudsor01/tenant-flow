@@ -87,8 +87,8 @@ describe("PortfolioImport", () => {
 					.map((cell) => cell.textContent),
 			);
 		expect(cells).toEqual([
-			["A", "$1,450.00", "Jo Lee", "From Mar 1, 2026, month to month"],
-			["B", "$1,400.00", "", "No new lease"],
+			["A", "$1,450.00", "Jo LeeFrom Mar 1, 2026, month to month"],
+			["B", "$1,400.00", "No new lease"],
 		]);
 		expect(rpc).not.toHaveBeenCalled();
 
