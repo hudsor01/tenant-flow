@@ -27,6 +27,12 @@ describe("the payer a deposit names", () => {
 		expect(payerOf(description)).toMatchObject({ key: "pat guardian", name });
 	});
 
+	it("capitals both halves of a hyphenated name", () => {
+		expect(payerOf("ZELLE FROM PAT SMITH-JONES 4471")?.name).toBe(
+			"Pat Smith-Jones",
+		);
+	});
+
 	it("keeps an agency's name whole", () => {
 		expect(payerOf("ACH CREDIT SAMPLE HOUSING AUTHORITY 123456")?.name).toBe(
 			"Sample Housing Authority",

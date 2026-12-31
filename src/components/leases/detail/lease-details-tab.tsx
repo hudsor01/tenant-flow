@@ -43,7 +43,11 @@ export function LeaseDetailsTab({ lease, tenant, unit }: LeaseDetailsTabProps) {
 		daysUntilExpiry !== null &&
 		daysUntilExpiry > 0 &&
 		daysUntilExpiry <= EXPIRING_LEASE_WINDOW_DAYS;
-	const periodStatus = leasePeriodStatus(lease.start_date, lease.end_date);
+	// Ending a lease dates it today, which read "Expires today".
+	const periodStatus =
+		lease.lease_status === "terminated"
+			? "Ended"
+			: leasePeriodStatus(lease.start_date, lease.end_date);
 
 	const tenantFullName =
 		tenant?.first_name || tenant?.last_name

@@ -87,4 +87,22 @@ describe("the lease page's ending-soon window", () => {
 		const line = screen.getByText(/45 days/);
 		expect(line.className).toContain("text-warning-text");
 	});
+
+	it("says a lease ended today ended, not that it expires today", () => {
+		const lease = activeLeaseEndingIn(0);
+		const { rerender } = render(
+			<LeaseDetailsTab lease={lease} tenant={null} unit={null} />,
+		);
+		expect(screen.getByText("Expires today")).toBeInTheDocument();
+
+		rerender(
+			<LeaseDetailsTab
+				lease={{ ...lease, lease_status: "terminated" }}
+				tenant={null}
+				unit={null}
+			/>,
+		);
+		expect(screen.getByText("Ended")).toBeInTheDocument();
+		expect(screen.queryByText("Expires today")).toBeNull();
+	});
 });

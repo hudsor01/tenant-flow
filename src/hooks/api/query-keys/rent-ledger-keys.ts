@@ -20,7 +20,7 @@
 import { queryOptions } from "@tanstack/react-query";
 import { QUERY_CACHE_TIMES } from "#lib/constants/query-config";
 import { DiagnosticError } from "#lib/diagnostic-error";
-import type { LedgerEntry } from "#lib/ledger/ledger-math";
+import { inLedgerOrder, type LedgerEntry } from "#lib/ledger/ledger-math";
 import { handlePostgrestError } from "#lib/postgrest-error-handler";
 import { requireString, stringOrNull } from "#lib/row-shape";
 import { jsonArray, jsonObject } from "#lib/rpc-shape";
@@ -158,8 +158,7 @@ function isLeaseId(leaseId: string): boolean {
 }
 
 /**
- * One lease's ledger as it is now. The RPC returns the stream ordered by entry
- * date; the running balance is derived client-side by ledger-math (W3). Also
+ * One lease's ledger as it is now, the opening line first and then by date; the running balance is derived client-side by ledger-math (W3). Also
  * read by the bulk Mark paid, which settles a lease from its live ledger.
  */
 export async function fetchLedgerEntries(
@@ -170,8 +169,10 @@ export async function fetchLedgerEntries(
 		p_lease_id: leaseId,
 	});
 	if (error) handlePostgrestError(error, "rent ledger");
-	return jsonArray<unknown>(data).map((entry) =>
-		mapLedgerEntryRow(jsonObject<Record<string, unknown>>(entry)),
+	return inLedgerOrder(
+		jsonArray<unknown>(data).map((entry) =>
+			mapLedgerEntryRow(jsonObject<Record<string, unknown>>(entry)),
+		),
 	);
 }
 

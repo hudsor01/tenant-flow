@@ -82,6 +82,23 @@ export function voidedEntryIds(entries: readonly LedgerEntry[]): Set<string> {
 	return voided;
 }
 
+/**
+ * The order the ledger reads in: the opening line first, then by date.
+ * `get_lease_ledger` puts every opening line first, so one that "Start
+ * earlier" replaced stood above lines dated before it. A voided one takes its
+ * own date's place. The sort is stable: a day's lines keep the RPC's order.
+ */
+export function inLedgerOrder<T extends LedgerEntry>(
+	entries: readonly T[],
+): T[] {
+	const voided = voidedEntryIds(entries);
+	const rank = (entry: T) =>
+		entry.type === "opening" && !voided.has(entry.id) ? 0 : 1;
+	return [...entries].sort(
+		(a, b) => rank(a) - rank(b) || a.entryDate.localeCompare(b.entryDate),
+	);
+}
+
 /** The charges money can still be applied to: not voided, something owed. */
 export function openCharges<T extends LedgerEntry>(entries: readonly T[]): T[] {
 	const voided = voidedEntryIds(entries);
