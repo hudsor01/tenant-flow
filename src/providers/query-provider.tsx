@@ -368,7 +368,9 @@ const QUERY_CACHE_KEY = "tenantflow-query-cache";
 // in the year. A v24 entry has none, so that line would format undefined.
 // v26: expenses carry `split_id` (phase 77). A v25 entry has none, so a part
 // of a split receipt would open without its note and shared receipt.
-const QUERY_CACHE_BUSTER = "tenantflow-cache-v26";
+// v27: the rent roll's upcoming ledgers carry their start day. A v26 entry is a
+// list of ids, so a lease that starts later would read "Start tracking".
+const QUERY_CACHE_BUSTER = "tenantflow-cache-v27";
 const QUERY_CACHE_MAX_AGE = 1000 * 60 * 60 * 24; // 24 hours
 
 declare global {

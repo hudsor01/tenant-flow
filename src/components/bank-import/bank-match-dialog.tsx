@@ -154,12 +154,15 @@ export function BankMatchDialog({
 					<DialogBody>
 						{leases.length === 0 ? (
 							<p className="my-4 text-sm">
-								No lease with rent tracking owes anything around this date.
-								Start tracking a lease from the{" "}
-								<Link href="/rent-roll" className="text-primary-text underline">
+								No lease with rent tracking owes anything around this date. Open
+								a lease from the{" "}
+								<Link
+									href="/rent-roll"
+									className="text-primary-text underline decoration-current"
+								>
 									rent roll
-								</Link>
-								.
+								</Link>{" "}
+								to start tracking it, or to start it earlier than you chose.
 							</p>
 						) : (
 							<div className="my-4 flex flex-col gap-4">

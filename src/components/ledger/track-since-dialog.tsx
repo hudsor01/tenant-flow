@@ -51,7 +51,7 @@ import {
 } from "#components/ui/dialog";
 import { useStartTrackingMutation } from "#hooks/api/use-rent-ledger";
 import { formatCount } from "#lib/formatters/count";
-import { parseLocalYmd } from "#lib/formatters/date";
+import { formatDate, parseLocalYmd } from "#lib/formatters/date";
 import { useAppForm } from "#lib/forms/form-hook";
 import { createLogger } from "#lib/frontend-logger";
 import {
@@ -94,7 +94,10 @@ function shortDay(ymd: string): string {
  * they apply to the chosen start date and balance, by the same rules that
  * decide whether they are shown.
  */
-function makeTrackSinceFormSchema(lease: LedgerLeaseTerms) {
+function makeTrackSinceFormSchema(
+	lease: LedgerLeaseTerms,
+	startsLater: string | null,
+) {
 	return z
 		.object({
 			startDate: ledgerDateSchema("Choose a start date for the ledger."),
@@ -107,6 +110,13 @@ function makeTrackSinceFormSchema(lease: LedgerLeaseTerms) {
 			firstMonthRent: z.number().nullable(),
 		})
 		.superRefine((value, ctx) => {
+			if (startsLater && value.startDate >= startsLater) {
+				ctx.addIssue({
+					code: "custom",
+					path: ["startDate"],
+					message: `Choose a day before ${formatDate(startsLater)}.`,
+				});
+			}
 			const monthRent = trackingMonthRent(lease, value.startDate);
 			if (monthRent && value.openingBalance > 0) {
 				const month = monthName(monthRent.monthStart);
@@ -160,6 +170,8 @@ interface TrackSinceDialogProps {
 	leaseId: string;
 	/** The lease's terms: what decides the two questions. */
 	lease: LedgerLeaseTerms;
+	/** The start already chosen, still to come: this one must be earlier. */
+	startsLater?: string | null;
 	open: boolean;
 	onOpenChange: (open: boolean) => void;
 }
@@ -167,11 +179,12 @@ interface TrackSinceDialogProps {
 export function TrackSinceDialog({
 	leaseId,
 	lease,
+	startsLater = null,
 	open,
 	onOpenChange,
 }: TrackSinceDialogProps) {
 	const startTracking = useStartTrackingMutation(leaseId);
-	const trackSinceFormSchema = makeTrackSinceFormSchema(lease);
+	const trackSinceFormSchema = makeTrackSinceFormSchema(lease, startsLater);
 
 	const form = useAppForm({
 		defaultValues: makeDefaultValues(lease),
@@ -233,10 +246,17 @@ export function TrackSinceDialog({
 					}}
 				>
 					<DialogHeader>
-						<DialogTitle>Start tracking rent for this lease</DialogTitle>
+						<DialogTitle>
+							{startsLater
+								? "Start tracking earlier"
+								: "Start tracking rent for this lease"}
+						</DialogTitle>
 						<DialogDescription className="mb-0">
 							Pick the date to start the ledger from and what the tenant owes on
 							that date. History before this date isn&apos;t rebuilt.
+							{startsLater
+								? ` This replaces the start on ${formatDate(startsLater)} and its opening balance.`
+								: ""}
 						</DialogDescription>
 					</DialogHeader>
 					<DialogBody>
@@ -344,7 +364,7 @@ export function TrackSinceDialog({
 							</form.Subscribe>
 						</div>
 					</DialogBody>
-					<DialogFooter>
+					<DialogFooter className="mt-4">
 						<form.Subscribe selector={(state) => state.isSubmitting}>
 							{(isSubmitting) => (
 								<>

@@ -99,6 +99,13 @@ export const rentRollKeys = {
 		[...rentRollKeys.all, "upcoming-ledgers", today] as const,
 };
 
+/** A lease whose rent tracking has a start still to come. */
+export interface UpcomingLedger {
+	leaseId: string;
+	/** `YYYY-MM-DD`. */
+	startsOn: string;
+}
+
 export const rentRollQueries = {
 	/** `today` is the owner's local day (useLocalToday), sent as `p_today`. */
 	month: (month: string, today: string) =>
@@ -118,26 +125,27 @@ export const rentRollQueries = {
 		}),
 
 	/**
-	 * Ids of the leases whose ledger has a start date still to come. The roll
-	 * reads one that starts after its month as untracked, the same as a lease
-	 * with no ledger at all, but `start_lease_ledger` refuses to start it again.
+	 * The leases whose ledger has a start date still to come. The roll reads
+	 * one that starts after its month as untracked, the same as a lease with no
+	 * ledger at all, so the page says when it starts instead.
 	 */
 	upcomingLedgers: (today: string) =>
 		queryOptions({
 			queryKey: rentRollKeys.upcomingLedgers(today),
-			queryFn: async (): Promise<string[]> => {
+			queryFn: async (): Promise<UpcomingLedger[]> => {
 				const supabase = createClient();
 				const { data, error } = await supabase
 					.from("leases")
-					.select("id")
+					.select("id, ledger_start_date")
 					.neq("lease_status", "inactive")
 					.gt("ledger_start_date", today)
 					.order("id")
 					.limit(1000);
 				if (error) handlePostgrestError(error, "leases");
-				return (data ?? []).map((row) =>
-					requireString("upcomingLedgers", row, "id"),
-				);
+				return (data ?? []).map((row) => ({
+					leaseId: requireString("upcomingLedgers", row, "id"),
+					startsOn: requireString("upcomingLedgers", row, "ledger_start_date"),
+				}));
 			},
 			...QUERY_CACHE_TIMES.DETAIL,
 		}),

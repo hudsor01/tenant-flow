@@ -12,6 +12,7 @@ import type { PropertyType } from "#lib/constants/status-types";
 import { SINGLE_UNIT_PROPERTY_TYPES } from "#lib/constants/status-types";
 import { formatCount } from "#lib/formatters/count";
 import { formatDate } from "#lib/formatters/date";
+import { formatCurrency } from "#lib/utils/currency";
 import { emailSchema, phoneSchema } from "#lib/validation/common";
 import {
 	type Address,
@@ -73,8 +74,15 @@ export interface AccountRecords {
 		last_name: string | null;
 		email: string | null;
 	}[];
-	/** Units with a draft, pending or active lease. */
-	leasedUnitIds: string[];
+	/** Every lease not deleted, the ended ones too. */
+	leases: {
+		unit_id: string;
+		lease_status: string;
+		start_date: string;
+		end_date: string | null;
+		rent_amount: number;
+		primary_tenant_id: string | null;
+	}[];
 }
 
 /** An `id` is a record the account has; null is one to add. */
@@ -175,10 +183,25 @@ interface Group {
 	line: number;
 }
 
+type KnownProperty = AccountRecords["properties"][number];
+type KnownLease = AccountRecords["leases"][number];
+
+const atAddress = (
+	records: AccountRecords,
+	street: string,
+	zip: string | null,
+): KnownProperty[] =>
+	records.properties.filter(
+		(known) =>
+			matchKey(known.address_line1) === matchKey(street) &&
+			(!zip || known.postal_code.slice(0, 5) === zip.slice(0, 5)),
+	);
+
 /** Rows of one property together, each property where it first appears. */
 function groupRows(
 	lines: readonly SheetLine[],
 	map: ColumnMap,
+	records: AccountRecords,
 	leftOut: LineNote[],
 ): Group[] {
 	const groups: Group[] = [];
@@ -198,17 +221,25 @@ function groupRows(
 		const addressCell = get("address") || (looksLikeAddress(name) ? name : "");
 		const address = addressCell ? readAddress(addressCell) : null;
 		let group: Group | null | undefined = current;
+		const sameName = (known: Group) => matchKey(known.name) === matchKey(name);
 		if (address) {
+			const zip = address.zip || readZip(get("zip"));
+			// The account can have two properties at one address; only then do
+			// their names keep the rows apart.
+			const byName =
+				name !== "" &&
+				name !== addressCell &&
+				atAddress(records, address.street, zip).length > 1;
 			group = groups.find(
 				(known) =>
 					known.address &&
 					matchKey(known.address.street) === matchKey(address.street) &&
-					(!known.zip ||
-						!(address.zip || readZip(get("zip"))) ||
-						known.zip === (address.zip ?? readZip(get("zip")))),
+					(!known.zip || !zip || known.zip === zip) &&
+					(!byName || sameName(known)),
 			);
-		} else if (name) {
-			group = groups.find((known) => matchKey(known.name) === matchKey(name));
+		} else if (name && !(current && sameName(current))) {
+			// Two properties can share a name: the row belongs to the one above it.
+			group = groups.filter(sameName).at(-1);
 		}
 		if (!group) {
 			if (!name && !address) {
@@ -239,20 +270,94 @@ function groupRows(
 	return groups;
 }
 
-function matchProperty(group: Group, records: AccountRecords) {
-	const { address, name, zip } = group;
+/** The account's property, undefined when it has none, or why it can't tell. */
+function matchProperty(
+	{ address, name, zip }: Group,
+	records: AccountRecords,
+): KnownProperty | string | undefined {
+	const named = (known: KnownProperty) =>
+		matchKey(known.name) === matchKey(name);
 	if (address) {
-		const byAddress = records.properties.filter(
-			(known) =>
-				matchKey(known.address_line1) === matchKey(address.street) &&
-				(!zip || known.postal_code.slice(0, 5) === zip.slice(0, 5)),
-		);
-		return byAddress.length === 1 ? byAddress[0] : undefined;
+		const there = atAddress(records, address.street, zip);
+		if (there.length < 2) return there[0];
+		const byName = there.filter(named);
+		return byName.length === 1
+			? byName[0]
+			: `You have ${formatCount(there.length, "property", "properties")} at "${address.street}". Give the row the exact name of one of them.`;
 	}
-	const byName = records.properties.filter(
-		(known) => matchKey(known.name) === matchKey(name),
+	const byName = records.properties.filter(named);
+	return byName.length < 2
+		? byName[0]
+		: `You have ${formatCount(byName.length, "property", "properties")} named "${name}". Add the street address to the row.`;
+}
+
+const LIVE_STATUSES = ["active", "pending_signature", "draft"];
+
+const nameOf = (tenant: {
+	first_name: string | null;
+	last_name: string | null;
+	name?: string | null;
+}) =>
+	oneLine(`${tenant.first_name ?? ""} ${tenant.last_name ?? ""}`) ||
+	(tenant.name ?? "");
+
+/**
+ * Why a unit the account has gets no new lease from its row, with what the
+ * file says differently; null when the row's lease is new.
+ */
+function leaseInAccount(
+	row: Row,
+	leases: readonly KnownLease[],
+	{
+		records,
+		rent,
+		start,
+	}: { records: AccountRecords; rent: number | null; start: string },
+): { rent: number | null; notes: string[] } | null {
+	const tenant = readTenant(row, []);
+	const holderOf = (lease: KnownLease) => {
+		const holder = records.tenants.find(
+			({ id }) => id === lease.primary_tenant_id,
+		);
+		return holder ? nameOf(holder) : "";
+	};
+	const sameTenant = (lease: KnownLease) =>
+		tenant !== null && matchKey(holderOf(lease)) === matchKey(nameOf(tenant));
+
+	const live = LIVE_STATUSES.flatMap((status) =>
+		leases.filter(({ lease_status }) => lease_status === status),
+	)[0];
+	if (live) {
+		const holder = holderOf(live);
+		const notes: string[] = [];
+		if (rent !== null && rent !== live.rent_amount) {
+			notes.push(
+				`The lease in your account is ${formatCurrency(live.rent_amount)} a month and the file says ${formatCurrency(rent)}. The import doesn't change it.`,
+			);
+		}
+		if (holder && (tenant ? !sameTenant(live) : isVacant(row.get("tenant")))) {
+			notes.push(
+				`The lease in your account is with ${holder} and the file says ${tenant ? nameOf(tenant) : "vacant"}. The import doesn't change it.`,
+			);
+		}
+		return { rent: live.rent_amount, notes };
+	}
+
+	// The file describes a lease that has since ended here: it isn't new.
+	const over = leases.find(
+		(lease) =>
+			tenant !== null &&
+			start !== "" &&
+			(lease.end_date === null || start < lease.end_date) &&
+			(sameTenant(lease) || lease.start_date === start),
 	);
-	return byName.length === 1 ? byName[0] : undefined;
+	if (!over) return null;
+	return {
+		rent: null,
+		notes: [
+			`This lease ended${over.end_date ? ` ${formatDate(over.end_date)}` : ""} in your account, so it isn't added again. If the tenant stayed, add a new lease.`,
+		],
+	};
 }
 
 export function buildPortfolio({
@@ -279,10 +384,14 @@ export function buildPortfolio({
 		gaps: { place: false, leaseStart: false },
 	};
 	const { leftOut, notes } = plan;
-	const leased = new Set(records.leasedUnitIds);
 
-	for (const group of groupRows(table.lines, map, leftOut)) {
+	for (const group of groupRows(table.lines, map, records, leftOut)) {
 		const known = matchProperty(group, records);
+		const lines = group.rows.length > 0 ? group.rows : [group];
+		if (typeof known === "string") {
+			leftOut.push(...lines.map(({ line }) => ({ line, text: known })));
+			continue;
+		}
 		const street = group.address?.street ?? "";
 		const place = {
 			city: group.city || gaps.city.trim(),
@@ -309,7 +418,6 @@ export function buildPortfolio({
 					: street.length < 5
 						? `"${street}" is too short for a street address.`
 						: "The property's name is longer than 100 characters.";
-				const lines = group.rows.length > 0 ? group.rows : [group];
 				leftOut.push(...lines.map(({ line }) => ({ line, text })));
 				continue;
 			}
@@ -392,18 +500,41 @@ export function buildPortfolio({
 				notes.push({ line, text: "It has no rent, so the unit is set to $0." });
 			}
 
+			const had = knownUnit
+				? leaseInAccount(
+						row,
+						records.leases.filter(({ unit_id }) => unit_id === knownUnit.id),
+						{
+							records,
+							rent,
+							start: readDay(get("leaseStart")) ?? gaps.leaseStart,
+						},
+					)
+				: null;
 			const unit = plan.units.length;
 			plan.units.push({
 				id: knownUnit?.id ?? null,
 				property,
 				unit_number: knownUnit?.unit_number ?? unitNumber,
 				...readUnitDetails(row, knownUnit ? [] : notes),
-				rent_amount: rent ?? knownUnit?.rent_amount ?? 0,
+				// A unit the account has keeps its rent, so that is what is shown.
+				rent_amount: had?.rent ?? knownUnit?.rent_amount ?? rent ?? 0,
 			});
-			if (knownUnit && leased.has(knownUnit.id)) continue;
+			if (had) {
+				notes.push(...had.notes.map((text) => ({ line, text })));
+				continue;
+			}
 
 			const tenant = readTenant(row, notes);
-			if (!tenant) continue;
+			if (!tenant) {
+				if (knownUnit && rent !== null && rent !== knownUnit.rent_amount) {
+					notes.push({
+						line,
+						text: `The unit's rent in your account is ${formatCurrency(knownUnit.rent_amount)} and the file says ${formatCurrency(rent)}. The import doesn't change it.`,
+					});
+				}
+				continue;
+			}
 			const tenantIndex = placeTenant(plan.tenants, tenant, records);
 			const lease = readLease(
 				row,

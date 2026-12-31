@@ -16,6 +16,7 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { format } from "date-fns";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { formatLocalYmd } from "#lib/formatters/date";
 import type { LedgerLeaseTerms } from "#lib/ledger/tracking-start";
 
 const mutateAsyncMock = vi.hoisted(() => vi.fn());
@@ -48,12 +49,16 @@ const QUIET_LEASE: LedgerLeaseTerms = {
 	lease_status: "active",
 };
 
-function renderDialog(lease: LedgerLeaseTerms = QUIET_LEASE) {
+function renderDialog(
+	lease: LedgerLeaseTerms = QUIET_LEASE,
+	startsLater: string | null = null,
+) {
 	const onOpenChange = vi.fn();
 	render(
 		<TrackSinceDialog
 			leaseId={LEASE_ID}
 			lease={lease}
+			startsLater={startsLater}
 			open={true}
 			onOpenChange={onOpenChange}
 		/>,
@@ -85,6 +90,21 @@ describe("TrackSinceDialog", () => {
 		expect(
 			screen.getByRole("button", { name: "Start tracking rent" }),
 		).toBeInTheDocument();
+	});
+
+	it("replaces a start still to come only with an earlier one", async () => {
+		const user = userEvent.setup();
+		// The form opens on today, which is not before today.
+		renderDialog(QUIET_LEASE, formatLocalYmd(new Date()));
+		expect(screen.getByText("Start tracking earlier")).toBeInTheDocument();
+		await user.type(screen.getByLabelText("Balance owed as of this date"), "0");
+		await user.click(
+			screen.getByRole("button", { name: "Start tracking rent" }),
+		);
+		expect(
+			await screen.findByText(/^Choose a day before /),
+		).toBeInTheDocument();
+		expect(mutateAsyncMock).not.toHaveBeenCalled();
 	});
 
 	it("says rent due from the start date is added (F38)", () => {

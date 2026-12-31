@@ -186,13 +186,21 @@ export const bankDepositMutations = {
 			},
 		}),
 
-	/** Stops suggesting a payer's lease, until a match teaches it again. */
+	/**
+	 * Stops suggesting a payer's lease, until a match teaches it again. Another
+	 * lease the same deposits paid keeps its payer.
+	 */
 	forget: () =>
-		mutationOptions<void, Error, Pick<RememberedPayer, "depositIds">>({
+		mutationOptions<
+			void,
+			Error,
+			Pick<RememberedPayer, "depositIds" | "leaseId">
+		>({
 			mutationKey: mutationKeys.bankImports.forget,
-			mutationFn: async ({ depositIds }) => {
+			mutationFn: async ({ depositIds, leaseId }) => {
 				const { error } = await createClient().rpc("forget_bank_payer", {
 					p_transaction_ids: parseInput(z.array(uuidSchema), depositIds),
+					p_lease_id: parseInput(uuidSchema, leaseId),
 				});
 				if (error) handlePostgrestError(error, "bank deposits");
 			},

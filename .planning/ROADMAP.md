@@ -78,6 +78,9 @@ Open when v10.0 closed. Not tied to a milestone. Anything deferred later is adde
 - [ ] Around 2027-01-18: schedule the 28 approved Facebook posts and the 16 later videos, then draft posts for newer articles for the owner to review
 - [ ] By late May 2027: read the Capterra and G2 ratings for Buildium, AppFolio and RentRedi by hand and update `ratingsCheckedAt` (both sites refuse automated readers; a test fails after that)
 
+**v11.0 audit (2026-12-31), before the milestone closes**
+- [x] Fix findings 1 to 12 in [v11.0-MILESTONE-AUDIT.md](v11.0-MILESTONE-AUDIT.md); 1 to 4 can put wrong money or leases in an account
+
 **Owner decisions**
 - [ ] A free plan for up to 3 units after the trial (FREE-01, recommended)
 - [ ] Supabase sign-in setting: make emailed codes 8 digits instead of 6 (new advisor warning seen 2026-12-31; our emails use links, so nobody types the code)

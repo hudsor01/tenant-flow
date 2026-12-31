@@ -280,7 +280,7 @@ describe("LedgerTab", () => {
 	describe("untracked lease (D-04)", () => {
 		it("shows the empty state with the start-tracking CTA and no ledger", () => {
 			render(
-				<LedgerTab leaseId={LEASE_ID} isTracked={false} lease={LEASE_TERMS} />,
+				<LedgerTab leaseId={LEASE_ID} ledgerStart={null} lease={LEASE_TERMS} />,
 			);
 
 			expect(screen.getByText("No rent ledger yet")).toBeInTheDocument();
@@ -292,6 +292,40 @@ describe("LedgerTab", () => {
 			expect(screen.queryByText("Balance")).not.toBeInTheDocument();
 		});
 
+		it("offers an earlier start while the chosen one is still to come", async () => {
+			const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+			const { rerender } = render(
+				<LedgerTab
+					leaseId={LEASE_ID}
+					ledgerStart="2026-08-01"
+					lease={LEASE_TERMS}
+				/>,
+			);
+			expect(
+				screen.getByText("Rent tracking starts Aug 1, 2026"),
+			).toBeInTheDocument();
+			await user.click(screen.getByRole("button", { name: "Start earlier" }));
+			expect(
+				within(await screen.findByRole("dialog")).getByText(
+					/This replaces the start on Aug 1, 2026/,
+				),
+			).toBeInTheDocument();
+			await user.keyboard("{Escape}");
+
+			// From the start day itself the ledger is running.
+			rerender(
+				<LedgerTab
+					leaseId={LEASE_ID}
+					ledgerStart="2026-07-25"
+					lease={LEASE_TERMS}
+				/>,
+			);
+			expect(screen.queryByText(/^Rent tracking starts/)).toBeNull();
+			expect(
+				screen.queryByRole("button", { name: "Start earlier" }),
+			).toBeNull();
+		});
+
 		it("hands the lease's terms to the start-tracking dialog", async () => {
 			const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
 			// Starts today (Jul 25) with rent due the 1st: July is never charged,
@@ -299,7 +333,7 @@ describe("LedgerTab", () => {
 			render(
 				<LedgerTab
 					leaseId={LEASE_ID}
-					isTracked={false}
+					ledgerStart={null}
 					lease={{ ...LEASE_TERMS, start_date: "2026-07-25" }}
 				/>,
 			);
@@ -321,7 +355,7 @@ describe("LedgerTab", () => {
 
 		it("disables Record receipt and Add line until tracking starts", () => {
 			render(
-				<LedgerTab leaseId={LEASE_ID} isTracked={false} lease={LEASE_TERMS} />,
+				<LedgerTab leaseId={LEASE_ID} ledgerStart={null} lease={LEASE_TERMS} />,
 			);
 
 			expect(
@@ -334,7 +368,11 @@ describe("LedgerTab", () => {
 	describe("Send late notice (UI-16, S5)", () => {
 		it("follows Record receipt and Add line on a tracked lease with a late charge", () => {
 			render(
-				<LedgerTab leaseId={LEASE_ID} isTracked={true} lease={LEASE_TERMS} />,
+				<LedgerTab
+					leaseId={LEASE_ID}
+					ledgerStart="2025-01-01"
+					lease={LEASE_TERMS}
+				/>,
 			);
 
 			const send = screen.getByRole("button", { name: "Send late notice" });
@@ -351,7 +389,11 @@ describe("LedgerTab", () => {
 		it("opens the late notice dialog for this lease and returns focus on close", async () => {
 			const user = userEvent.setup();
 			render(
-				<LedgerTab leaseId={LEASE_ID} isTracked={true} lease={LEASE_TERMS} />,
+				<LedgerTab
+					leaseId={LEASE_ID}
+					ledgerStart="2025-01-01"
+					lease={LEASE_TERMS}
+				/>,
 			);
 
 			expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
@@ -382,7 +424,11 @@ describe("LedgerTab", () => {
 				isError: false,
 			});
 			render(
-				<LedgerTab leaseId={LEASE_ID} isTracked={true} lease={LEASE_TERMS} />,
+				<LedgerTab
+					leaseId={LEASE_ID}
+					ledgerStart="2025-01-01"
+					lease={LEASE_TERMS}
+				/>,
 			);
 
 			expect(
@@ -400,7 +446,11 @@ describe("LedgerTab", () => {
 				isError: false,
 			});
 			render(
-				<LedgerTab leaseId={LEASE_ID} isTracked={true} lease={LEASE_TERMS} />,
+				<LedgerTab
+					leaseId={LEASE_ID}
+					ledgerStart="2025-01-01"
+					lease={LEASE_TERMS}
+				/>,
 			);
 
 			expect(
@@ -411,7 +461,7 @@ describe("LedgerTab", () => {
 		it("is absent on an untracked lease, which keeps its empty state", () => {
 			// A stale summary still claiming late charges must not surface it.
 			render(
-				<LedgerTab leaseId={LEASE_ID} isTracked={false} lease={LEASE_TERMS} />,
+				<LedgerTab leaseId={LEASE_ID} ledgerStart={null} lease={LEASE_TERMS} />,
 			);
 
 			expect(screen.getByText("No rent ledger yet")).toBeInTheDocument();
@@ -428,7 +478,11 @@ describe("LedgerTab", () => {
 		it("returns focus to Record receipt when its dialog closes (66.5-24)", async () => {
 			const user = userEvent.setup();
 			render(
-				<LedgerTab leaseId={LEASE_ID} isTracked={true} lease={LEASE_TERMS} />,
+				<LedgerTab
+					leaseId={LEASE_ID}
+					ledgerStart="2025-01-01"
+					lease={LEASE_TERMS}
+				/>,
 			);
 
 			const recordReceipt = screen.getByRole("button", {
@@ -458,7 +512,11 @@ describe("LedgerTab", () => {
 			// Charged is net of credits and reversals, so Charged - Received is
 			// the Balance shown beside it.
 			render(
-				<LedgerTab leaseId={LEASE_ID} isTracked={true} lease={LEASE_TERMS} />,
+				<LedgerTab
+					leaseId={LEASE_ID}
+					ledgerStart="2025-01-01"
+					lease={LEASE_TERMS}
+				/>,
 			);
 
 			expect(screen.getByText("Charged")).toBeInTheDocument();
@@ -480,7 +538,11 @@ describe("LedgerTab", () => {
 				isError: false,
 			});
 			render(
-				<LedgerTab leaseId={LEASE_ID} isTracked={true} lease={LEASE_TERMS} />,
+				<LedgerTab
+					leaseId={LEASE_ID}
+					ledgerStart="2025-01-01"
+					lease={LEASE_TERMS}
+				/>,
 			);
 
 			expect(screen.queryByText(/late$/)).not.toBeInTheDocument();
@@ -490,7 +552,11 @@ describe("LedgerTab", () => {
 	describe("derived row states (D-03)", () => {
 		it("badges a fully paid charge Paid and a past-grace charge Late", () => {
 			render(
-				<LedgerTab leaseId={LEASE_ID} isTracked={true} lease={LEASE_TERMS} />,
+				<LedgerTab
+					leaseId={LEASE_ID}
+					ledgerStart="2025-01-01"
+					lease={LEASE_TERMS}
+				/>,
 			);
 
 			const june = screen.getByRole("row", { name: /Rent June 2026/ });
@@ -503,7 +569,11 @@ describe("LedgerTab", () => {
 
 		it("badges a part-paid charge inside grace Partial and an untouched one Unpaid", () => {
 			render(
-				<LedgerTab leaseId={LEASE_ID} isTracked={true} lease={LEASE_TERMS} />,
+				<LedgerTab
+					leaseId={LEASE_ID}
+					ledgerStart="2025-01-01"
+					lease={LEASE_TERMS}
+				/>,
 			);
 
 			const fee = screen.getByRole("row", { name: /Late fee July/ });
@@ -515,7 +585,11 @@ describe("LedgerTab", () => {
 
 		it("badges opening and credit lines with their own chips", () => {
 			render(
-				<LedgerTab leaseId={LEASE_ID} isTracked={true} lease={LEASE_TERMS} />,
+				<LedgerTab
+					leaseId={LEASE_ID}
+					ledgerStart="2025-01-01"
+					lease={LEASE_TERMS}
+				/>,
 			);
 
 			// Both rows read their label twice: once in the Type cell, once in the
@@ -550,7 +624,11 @@ describe("LedgerTab", () => {
 				}),
 			]);
 			render(
-				<LedgerTab leaseId={LEASE_ID} isTracked={true} lease={LEASE_TERMS} />,
+				<LedgerTab
+					leaseId={LEASE_ID}
+					ledgerStart="2025-01-01"
+					lease={LEASE_TERMS}
+				/>,
 			);
 			const rent = screen.getByRole("row", { name: /Rent November 2026/ });
 			expect(within(rent).getByText("Unpaid")).toBeInTheDocument();
@@ -559,7 +637,11 @@ describe("LedgerTab", () => {
 
 		it("carries a running balance in dollars down the stream", () => {
 			render(
-				<LedgerTab leaseId={LEASE_ID} isTracked={true} lease={LEASE_TERMS} />,
+				<LedgerTab
+					leaseId={LEASE_ID}
+					ledgerStart="2025-01-01"
+					lease={LEASE_TERMS}
+				/>,
 			);
 
 			// 250 opening, then +1000 June rent.
@@ -575,7 +657,11 @@ describe("LedgerTab", () => {
 	describe("reversal (D-06)", () => {
 		it("keeps a reversed original visible with no second reverse affordance", () => {
 			render(
-				<LedgerTab leaseId={LEASE_ID} isTracked={true} lease={LEASE_TERMS} />,
+				<LedgerTab
+					leaseId={LEASE_ID}
+					ledgerStart="2025-01-01"
+					lease={LEASE_TERMS}
+				/>,
 			);
 
 			const original = screen.getByRole("row", { name: /Duplicate fee/ });
@@ -588,7 +674,11 @@ describe("LedgerTab", () => {
 		it("discloses the paired receipt reversal and posts no client amount", async () => {
 			const user = userEvent.setup();
 			render(
-				<LedgerTab leaseId={LEASE_ID} isTracked={true} lease={LEASE_TERMS} />,
+				<LedgerTab
+					leaseId={LEASE_ID}
+					ledgerStart="2025-01-01"
+					lease={LEASE_TERMS}
+				/>,
 			);
 
 			const july = screen.getByRole("row", { name: /Rent July 2026/ });
@@ -627,7 +717,11 @@ describe("LedgerTab", () => {
 
 		it("offers no edit or delete affordance on any row", () => {
 			render(
-				<LedgerTab leaseId={LEASE_ID} isTracked={true} lease={LEASE_TERMS} />,
+				<LedgerTab
+					leaseId={LEASE_ID}
+					ledgerStart="2025-01-01"
+					lease={LEASE_TERMS}
+				/>,
 			);
 
 			expect(
@@ -648,7 +742,11 @@ describe("LedgerTab", () => {
 				refetch: vi.fn(),
 			});
 			render(
-				<LedgerTab leaseId={LEASE_ID} isTracked={true} lease={LEASE_TERMS} />,
+				<LedgerTab
+					leaseId={LEASE_ID}
+					ledgerStart="2025-01-01"
+					lease={LEASE_TERMS}
+				/>,
 			);
 
 			expect(screen.getByTestId("ledger-loading")).toBeInTheDocument();
@@ -665,7 +763,11 @@ describe("LedgerTab", () => {
 				refetch,
 			});
 			render(
-				<LedgerTab leaseId={LEASE_ID} isTracked={true} lease={LEASE_TERMS} />,
+				<LedgerTab
+					leaseId={LEASE_ID}
+					ledgerStart="2025-01-01"
+					lease={LEASE_TERMS}
+				/>,
 			);
 
 			expect(screen.getByText("Couldn't load the ledger.")).toBeInTheDocument();
@@ -676,7 +778,11 @@ describe("LedgerTab", () => {
 		it("explains an empty tracked ledger instead of showing bare headers", () => {
 			setEntries([]);
 			render(
-				<LedgerTab leaseId={LEASE_ID} isTracked={true} lease={LEASE_TERMS} />,
+				<LedgerTab
+					leaseId={LEASE_ID}
+					ledgerStart="2025-01-01"
+					lease={LEASE_TERMS}
+				/>,
 			);
 
 			expect(screen.getByText(/Nothing recorded yet\./)).toBeInTheDocument();
@@ -686,7 +792,11 @@ describe("LedgerTab", () => {
 	describe("landlord-only positioning", () => {
 		it("offers no payment-rail affordance", () => {
 			render(
-				<LedgerTab leaseId={LEASE_ID} isTracked={true} lease={LEASE_TERMS} />,
+				<LedgerTab
+					leaseId={LEASE_ID}
+					ledgerStart="2025-01-01"
+					lease={LEASE_TERMS}
+				/>,
 			);
 
 			const text = document.body.textContent ?? "";

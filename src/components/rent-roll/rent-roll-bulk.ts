@@ -6,6 +6,7 @@ import type { LeaseMonthBalance } from "#hooks/api/query-keys/rent-ledger-bulk-m
 import type {
 	RentRoll,
 	RentRollRow,
+	UpcomingLedger,
 } from "#hooks/api/query-keys/rent-roll-keys";
 import { CENT_TOLERANCE, toLedgerScale } from "#lib/ledger/ledger-math";
 
@@ -36,13 +37,13 @@ export function payableLeases(roll: RentRoll): LeaseMonthBalance[] {
 /**
  * Every lease on the roll with no ledger at all. The roll also reads a lease
  * as untracked when its ledger starts after the month; those are in
- * `upcomingLedgerIds` and left out, as a ledger can be started only once.
+ * `upcomingLedgers` and left out, as the owner already chose their start.
  */
 export function untrackedLeaseIds(
 	roll: RentRoll,
-	upcomingLedgerIds: readonly string[],
+	upcomingLedgers: readonly UpcomingLedger[],
 ): string[] {
-	const upcoming = new Set(upcomingLedgerIds);
+	const upcoming = new Set(upcomingLedgers.map(({ leaseId }) => leaseId));
 	return roll.properties.flatMap((property) =>
 		property.rows.flatMap((row) =>
 			row.tracked === false &&

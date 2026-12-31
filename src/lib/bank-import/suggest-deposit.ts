@@ -4,10 +4,14 @@
  *
  * - A payer the owner matched before is offered for the same lease, whoever's
  *   name is on it (REMEMBER-01), and never for a lease nothing connects them to.
+ *   Part of their rent is not offered when another lease owes exactly this:
+ *   they may be paying for that one now.
  * - The tenant whose first and last name are in the description comes before
  *   any amount; a last name alone only settles a tie.
  * - A payment already recorded comes before an unpaid charge, so the same
  *   money is not counted twice.
+ * - Rent is paid a few days early at most: an older deposit is not next
+ *   month's rent, which is all a newly tracked lease owes.
  * - Two leases that fit equally well are never chosen between.
  */
 
@@ -62,6 +66,8 @@ export interface DepositMatch {
 /** The match to offer, or why there is none. */
 export type Suggestion = DepositMatch | "several" | "none";
 
+/** How long before its due date rent is paid. */
+const PAID_EARLY_DAYS = 10;
 /** A last name shorter than this is too often part of something else. */
 const SHORTEST_LAST_NAME = 3;
 
@@ -178,8 +184,13 @@ export function suggestDeposit(
 		if (top.length > 1) return "several";
 		return top[0]?.match ?? null;
 	};
+	/** An opening balance already counts whatever was paid before its day. */
+	const couldPay = ({ type, dueDate }: OpenCharge) =>
+		dueDate <= deposit.postedOn ||
+		(type !== "opening" &&
+			daysApart(dueDate, deposit.postedOn) <= PAID_EARLY_DAYS);
 	const owedBy = (leaseId: string) =>
-		charges.filter((charge) => charge.leaseId === leaseId);
+		charges.filter((charge) => charge.leaseId === leaseId && couldPay(charge));
 
 	/** A lease this is exactly what it was paid, or exactly what it owes. */
 	const exactly = (pool: typeof scored) =>
@@ -209,10 +220,16 @@ export function suggestDeposit(
 			return paid.length > 0 ? { paymentIds: [], charges: paid } : null;
 		});
 
-	const pointedTo = known.length > 0 || named.length > 0;
-	return (
-		(pointedTo
-			? (exactly(known) ?? exactly(named) ?? partly(known) ?? partly(named))
-			: exactly(scored)) ?? "none"
-	);
+	if (known.length === 0 && named.length === 0) {
+		return exactly(scored) ?? "none";
+	}
+	const exact = exactly(known) ?? exactly(named);
+	if (exact) return exact;
+	const part = partly(known) ?? partly(named);
+	const byNameToo =
+		part !== null &&
+		typeof part !== "string" &&
+		named.some(({ id }) => part.leaseIds.includes(id));
+	if (part && !byNameToo && exactly(scored)) return "several";
+	return part ?? "none";
 }

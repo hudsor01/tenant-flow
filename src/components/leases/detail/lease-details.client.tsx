@@ -298,7 +298,7 @@ export function LeaseDetails({ id }: LeaseDetailsProps) {
 							    all-zero ledger (D-04). */}
 							<LedgerTab
 								leaseId={lease.id}
-								isTracked={isTracked}
+								ledgerStart={lease.ledger_start_date}
 								lease={lease}
 							/>
 						</TabsContent>

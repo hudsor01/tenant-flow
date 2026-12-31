@@ -82,17 +82,22 @@ export const portfolioImportQueries = {
 					allRows(DOMAIN, (from, to) =>
 						supabase
 							.from("leases")
-							.select("id, unit_id")
-							.in("lease_status", ["draft", "pending_signature", "active"])
+							.select(
+								"id, unit_id, lease_status, start_date, end_date, rent_amount, primary_tenant_id",
+							)
+							.neq("lease_status", "inactive")
 							.order("id")
 							.range(from, to),
 					),
 				]);
+				// Deleting a property leaves its units: they are not in the account,
+				// and the plan's limit doesn't count them.
+				const listed = new Set(properties.map(({ id }) => id));
 				return {
 					properties,
-					units,
+					units: units.filter(({ property_id }) => listed.has(property_id)),
 					tenants,
-					leasedUnitIds: leases.map(({ unit_id }) => unit_id),
+					leases,
 				};
 			},
 			staleTime: 0,

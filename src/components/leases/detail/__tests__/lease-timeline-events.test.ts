@@ -107,6 +107,12 @@ describe("generateTimelineEvents", () => {
 		]);
 	});
 
+	it("says a start still to come starts, not that it started", () => {
+		expect(titles(lease({ ledger_start_date: "2999-01-01" }), [])).toContain(
+			"Rent Tracking Starts",
+		);
+	});
+
 	it("reads signatures only from the signature columns, never the status", () => {
 		const pending = lease({ lease_status: "pending_signature" });
 		expect(titles(pending)).toEqual(["Lease Created"]);
