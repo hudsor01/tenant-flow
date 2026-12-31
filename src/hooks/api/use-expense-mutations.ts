@@ -48,6 +48,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createMutationCallbacks } from "#hooks/create-mutation-callbacks";
 import { useLocalToday } from "#hooks/use-local-today";
+import { formatCount } from "#lib/formatters/count";
 import { formatDate } from "#lib/formatters/date";
 import { isPostgrestNotFound } from "#lib/postgrest-error-handler";
 import {
@@ -59,7 +60,10 @@ import {
 	expenseQueries,
 	financialTaxQueries,
 } from "./query-keys/expense-keys";
-import { expenseMutations } from "./query-keys/expense-mutation-options";
+import {
+	type CreateExpenseSplitInput,
+	expenseMutations,
+} from "./query-keys/expense-mutation-options";
 import {
 	type CreateExpenseRecurrenceInput,
 	expenseRecurrenceMutations,
@@ -139,6 +143,24 @@ export function useCreateExpenseMutation() {
 			invalidate: expenseFanout(),
 			successMessage: "Expense saved",
 			errorContext: "Save expense",
+		}),
+	});
+}
+
+/**
+ * Adds one receipt as an expense on each property it is split across;
+ * `mutateAsync` resolves to the expense its receipt is stored under.
+ */
+export function useCreateExpenseSplitMutation() {
+	const queryClient = useQueryClient();
+
+	return useMutation({
+		...expenseMutations.createSplit(),
+		...createMutationCallbacks(queryClient, {
+			invalidate: expenseFanout(),
+			successMessage: (_id: string, input: CreateExpenseSplitInput) =>
+				`Receipt split into ${formatCount(input.parts.length, "expense")}`,
+			errorContext: "Save split receipt",
 		}),
 	});
 }

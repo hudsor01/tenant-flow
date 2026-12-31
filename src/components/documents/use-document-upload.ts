@@ -50,7 +50,12 @@ export function invalidateEntityDocuments(
 	entity: DocumentEntity,
 ) {
 	queryClient.invalidateQueries({
-		queryKey: documentQueries.list(entity).queryKey,
+		// A split receipt shows on each of its expenses, so every expense's list
+		// may hold the file.
+		queryKey:
+			entity.entityType === "expense"
+				? [...documentQueries.lists(), entity.entityType]
+				: documentQueries.list(entity).queryKey,
 	});
 	// D-11. The /documents landing's "Recently added" preview and the vault
 	// both read the ["documents","search",…] entry, and the entity-scoped

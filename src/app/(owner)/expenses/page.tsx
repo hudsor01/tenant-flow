@@ -40,6 +40,7 @@ import { useEffect, useRef, useState } from "react";
 import { EXPENSE_CATEGORY_OPTIONS } from "#components/expenses/expense-category-options";
 import { ExpenseDialog } from "#components/expenses/expense-dialog";
 import { ExpensesTable } from "#components/expenses/expenses-table";
+import { ReceiptPhotoButton } from "#components/expenses/receipt-photo-button";
 import { RecurringExpensesCard } from "#components/expenses/recurring-expenses-card";
 import { DateRangePicker } from "#components/shared/date-range-picker";
 import { BlurFade } from "#components/ui/blur-fade";
@@ -130,9 +131,12 @@ function ExpensesPageSkeleton() {
 /** The delete confirmation's description (Copywriting Contract). */
 function deleteDescription(expense: ExpenseRow): string {
 	const base = `${expenseName(expense)}, ${formatCurrency(expense.amount)} on ${formatDate(expense.expense_date)}. It's removed from your expenses and reports. Receipts attached to it stay in your Documents vault.`;
-	return expense.recurrence_id
-		? `${base} This entry won't be added again.`
-		: base;
+	if (expense.recurrence_id) return `${base} This entry won't be added again.`;
+	// One part of a receipt: the rest of it stays recorded.
+	if (expense.split_id) {
+		return `${base} The other parts of this split receipt stay.`;
+	}
+	return base;
 }
 
 export default function ExpensesPage() {
@@ -288,6 +292,7 @@ export default function ExpensesPage() {
 		expensesQuery.data !== undefined && !expensesQuery.isPlaceholderData;
 
 	const [addOpen, setAddOpen] = useState(false);
+	const [photo, setPhoto] = useState<File | null>(null);
 	// The row being edited stays set while the dialog animates closed.
 	const [editing, setEditing] = useState<ExpenseRow | null>(null);
 	const [editOpen, setEditOpen] = useState(false);
@@ -340,7 +345,14 @@ export default function ExpensesPage() {
 		</div>
 	);
 
-	const openAdd = () => setAddOpen(true);
+	const openAdd = () => {
+		setPhoto(null);
+		setAddOpen(true);
+	};
+	const openAddWithPhoto = (taken: File) => {
+		setPhoto(taken);
+		setAddOpen(true);
+	};
 	// Where adding starts with no active property: the property first.
 	const addPropertyButton = (
 		<Button asChild>
@@ -366,10 +378,15 @@ export default function ExpensesPage() {
 						{noActiveProperty ? (
 							addPropertyButton
 						) : (
-							<Button type="button" onClick={openAdd}>
-								<Plus className="size-4" aria-hidden="true" />
-								Add expense
-							</Button>
+							<>
+								<ReceiptPhotoButton onPhoto={openAddWithPhoto}>
+									Photograph a receipt
+								</ReceiptPhotoButton>
+								<Button type="button" onClick={openAdd}>
+									<Plus className="size-4" aria-hidden="true" />
+									Add expense
+								</Button>
+							</>
 						)}
 					</div>
 				</div>
@@ -601,6 +618,7 @@ export default function ExpensesPage() {
 			<ExpenseDialog
 				mode="standalone"
 				open={addOpen}
+				photo={photo}
 				onOpenChange={setAddOpen}
 			/>
 			{editingRow ? (

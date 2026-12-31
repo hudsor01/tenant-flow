@@ -43,7 +43,11 @@ import {
 	isExpenseCategory,
 } from "../../../../supabase/functions/_shared/expense-categories";
 import { propertyReportName } from "../../../../supabase/functions/_shared/tax-year-reports";
-import type { ExpenseCardRow, ExpenseRow } from "./expense-keys";
+import type {
+	ExpenseCardRow,
+	ExpenseRow,
+	ExpenseSplitPartRow,
+} from "./expense-keys";
 import type { ExpenseRecurrenceRow } from "./expense-recurrence-keys";
 import type { ExpenseSummaryData } from "./financial-keys";
 
@@ -127,8 +131,25 @@ export function mapExpenseRow(raw: PostgrestRow): ExpenseRow {
 			"maintenance_request_id",
 		),
 		recurrence_id: nullableString(mapper, raw, "recurrence_id"),
+		split_id: nullableString(mapper, raw, "split_id"),
 		status: requireString(mapper, raw, "status"),
 		created_at: nullableString(mapper, raw, "created_at"),
+		property_name: property.name,
+		property_status: property.status,
+		unit_number:
+			unit === null ? null : nullableString(mapper, unit, "unit_number"),
+	};
+}
+
+/** A raw part of a split receipt, with its embeds, as an ExpenseSplitPartRow. */
+export function mapExpenseSplitPartRow(raw: PostgrestRow): ExpenseSplitPartRow {
+	const mapper = "mapExpenseSplitPartRow";
+	const property = embeddedProperty(mapper, raw);
+	const unit = toOneEmbed(mapper, raw, "units");
+	return {
+		id: requireString(mapper, raw, "id"),
+		amount: requireNumeric(mapper, raw, "amount"),
+		status: requireString(mapper, raw, "status"),
 		property_name: property.name,
 		property_status: property.status,
 		unit_number:

@@ -345,7 +345,8 @@ export const PLAN_FEATURES: PlanFeatureCategory[] = [
 			},
 			{
 				name: "Receipts on expenses",
-				detail: "Attach the PDF or photo to the expense it belongs to.",
+				detail:
+					"Photograph one with your phone or attach a PDF, and split it between properties.",
 				...EVERY_PLAN,
 			},
 		],

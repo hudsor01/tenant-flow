@@ -68,6 +68,7 @@ function rawExpense(overrides: Record<string, unknown> = {}) {
 		unit_id: null,
 		maintenance_request_id: null,
 		recurrence_id: null,
+		split_id: null,
 		status: "active",
 		created_at: "2026-12-01T00:00:00+00:00",
 		properties: { name: "Maple Court", status: "active" },

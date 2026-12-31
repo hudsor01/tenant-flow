@@ -3,15 +3,15 @@ gsd_state_version: 1.0
 milestone: v11.0
 milestone_name: First Paying Customer
 status: executing
-last_updated: "2026-12-31T03:50:00.000Z"
-last_activity: 2026-12-30 -- phase 76 complete (bank import that remembers who pays)
-stopped_at: "Phase 76 complete: bank import that remembers who pays (migration 20261231034715). Next: phase 77, receipt photo split across properties."
+last_updated: "2026-12-31T05:20:00.000Z"
+last_activity: 2026-12-30 -- phase 77 complete (receipt photos and split expenses)
+stopped_at: "Phase 77 complete: receipt photos and split expenses. All v11.0 phases are built. Next: audit the milestone."
 progress:
   total_phases: 3
-  completed_phases: 2
+  completed_phases: 3
   total_plans: 3
-  completed_plans: 2
-  percent: 67
+  completed_plans: 3
+  percent: 100
 ---
 
 <!--
@@ -35,8 +35,8 @@ See: .planning/PROJECT.md (updated 2026-12-30)
 
 Phase: 77 (receipt photo split across properties)
 Plan: built directly from REQUIREMENTS.md
-Status: not started
-Last activity: 2026-12-30 -- phase 76 complete
+Status: complete
+Last activity: 2026-12-30 -- phase 77 complete
 
 ## Deferred Items
 
@@ -72,4 +72,4 @@ None. Open dated and owner items are in ROADMAP.md, "Carried Items".
 
 ## Next Action
 
-Build phase 77, then ask the owner before any database change goes live.
+Audit v11.0, then close it. FREE-01 (a free plan up to 3 units) waits for the owner's decision.

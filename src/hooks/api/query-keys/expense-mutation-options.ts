@@ -25,6 +25,7 @@
 import { mutationOptions } from "@tanstack/react-query";
 import { z } from "zod";
 import { omitUndefined } from "#lib/db-insert";
+import { DiagnosticError } from "#lib/diagnostic-error";
 import { handlePostgrestError } from "#lib/postgrest-error-handler";
 import { requireOwnerUserId } from "#lib/require-owner-user-id";
 import { asRow } from "#lib/row-shape";
@@ -32,6 +33,7 @@ import { createClient } from "#lib/supabase/client";
 import { getCachedUser } from "#lib/supabase/get-cached-user";
 import { uuidSchema } from "#lib/validation/common";
 import { isExpenseDateRefusal } from "#lib/validation/expense-refusals";
+import { expenseSplitSchema } from "#lib/validation/expense-split";
 import {
 	expenseFormSchema,
 	makeExpenseFormSchema,
@@ -75,7 +77,14 @@ const updateExpenseSchema = expenseFormSchema.extend({
 });
 
 export type CreateExpenseInput = z.input<typeof createExpenseSchema>;
+export type CreateExpenseSplitInput = z.input<typeof expenseSplitSchema>;
 export type UpdateExpenseInput = z.input<typeof updateExpenseSchema>;
+
+/** An expense's values, its location apart: a split receipt's parts share these. */
+type ExpenseDetails = Omit<
+	z.infer<typeof expenseFormSchema>,
+	"property_id" | "unit_id"
+>;
 
 /**
  * The editable columns as the table stores them, the location apart:
@@ -83,7 +92,7 @@ export type UpdateExpenseInput = z.input<typeof updateExpenseSchema>;
  * that empties one clears it (`omitUndefined` keeps null; CLAUDE.md writes
  * rule). An insert leaves the empty ones out instead (`insertedColumns`).
  */
-function expenseColumns(values: z.infer<typeof expenseFormSchema>) {
+function expenseColumns(values: ExpenseDetails) {
 	return {
 		category: values.category,
 		amount: Number(values.amount),
@@ -98,7 +107,7 @@ function expenseColumns(values: z.infer<typeof expenseFormSchema>) {
  * payee or description is left out, not sent as NULL, so a column default
  * applies (CLAUDE.md writes rule: on INSERT omit empties).
  */
-function insertedColumns(values: z.infer<typeof expenseFormSchema>) {
+function insertedColumns(values: ExpenseDetails) {
 	const { vendor_name, description, ...columns } = expenseColumns(values);
 	return {
 		...columns,
@@ -151,6 +160,46 @@ export const expenseMutations = {
 				// entry check and the date key apply to entries only).
 				if (error) handlePostgrestError(error, "expenses");
 				return data.id;
+			},
+		}),
+
+	/**
+	 * Adds a receipt split across properties: one expense per part, tied by a
+	 * `split_id`. One INSERT of every row, so all of them are saved or none.
+	 * Returns the expense the receipt is stored under; the others show it too.
+	 */
+	createSplit: () =>
+		mutationOptions<string, Error, CreateExpenseSplitInput>({
+			mutationKey: mutationKeys.expenses.createSplit,
+			mutationFn: async (input) => {
+				const { parts, ...values } = parseInput(expenseSplitSchema, input);
+				const supabase = createClient();
+				const user = await getCachedUser();
+				const shared = {
+					...insertedColumns(values),
+					owner_user_id: requireOwnerUserId(user?.id),
+					status: "active",
+					split_id: crypto.randomUUID(),
+				};
+				const { data, error } = await supabase
+					.from("expenses")
+					.insert(
+						parts.map(
+							(part): ExpenseInsert => ({
+								...shared,
+								property_id: part.property_id,
+								unit_id: part.unit_id,
+								amount: Number(part.amount),
+							}),
+						),
+					)
+					.select("id");
+				if (error) handlePostgrestError(error, "expenses");
+				const first = data?.[0];
+				if (first === undefined) {
+					throw new DiagnosticError("createSplit: the insert returned no row");
+				}
+				return first.id;
 			},
 		}),
 

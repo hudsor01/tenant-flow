@@ -62,6 +62,7 @@ function row(overrides: Partial<ExpenseRow> = {}): ExpenseRow {
 		unit_id: null,
 		maintenance_request_id: null,
 		recurrence_id: null,
+		split_id: null,
 		status: "active",
 		created_at: "2026-12-01T00:00:00Z",
 		property_name: "Maple Court",

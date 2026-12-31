@@ -971,6 +971,7 @@ export type Database = {
 					owner_user_id: string;
 					property_id: string;
 					recurrence_id: string | null;
+					split_id: string | null;
 					status: string;
 					unit_id: string | null;
 					updated_at: string | null;
@@ -988,6 +989,7 @@ export type Database = {
 					owner_user_id: string;
 					property_id: string;
 					recurrence_id?: string | null;
+					split_id?: string | null;
 					status?: string;
 					unit_id?: string | null;
 					updated_at?: string | null;
@@ -1004,6 +1006,7 @@ export type Database = {
 					owner_user_id?: string;
 					property_id?: string;
 					recurrence_id?: string | null;
+					split_id?: string | null;
 					status?: string;
 					unit_id?: string | null;
 					updated_at?: string | null;

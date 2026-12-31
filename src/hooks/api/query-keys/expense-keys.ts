@@ -1,9 +1,11 @@
 import { queryOptions } from "@tanstack/react-query";
+import { noPlaceholder } from "#lib/constants/query-config";
 import { DiagnosticError } from "#lib/diagnostic-error";
 import { handlePostgrestError } from "#lib/postgrest-error-handler";
 import { asRow } from "#lib/row-shape";
 import { createClient } from "#lib/supabase/client";
 import { getCachedUser } from "#lib/supabase/get-cached-user";
+import { MAX_SPLIT_PARTS } from "#lib/validation/expense-split";
 import type { ExpenseRecord, PropertyStatus } from "#types/core";
 import type { TaxDocumentsResult } from "#types/financial-statements";
 import type { ExpenseCategory } from "../../../../supabase/functions/_shared/expense-categories";
@@ -13,7 +15,11 @@ import {
 	readAllPages,
 } from "../../../../supabase/functions/_shared/read-all-pages";
 import { taxYearEnd } from "../../../../supabase/functions/_shared/tax-year-reports";
-import { mapExpenseRow, mapExpenseSummaryTotals } from "./expense-mappers";
+import {
+	mapExpenseRow,
+	mapExpenseSplitPartRow,
+	mapExpenseSummaryTotals,
+} from "./expense-mappers";
 import { fetchRentReceivedInYear, financialKeys } from "./financial-keys";
 import { fetchDepositsKeptInYear } from "./kept-deposits";
 
@@ -89,7 +95,7 @@ export const expenseKeys = {
 // FK each, so unambiguous: RESEARCH Pitfall 11). Typed `string` so supabase-js
 // returns a generic row shape validated at the mapExpenseRow boundary.
 export const EXPENSE_SELECT: string =
-	"id, amount, description, expense_date, vendor_name, category, property_id, unit_id, maintenance_request_id, recurrence_id, status, created_at, properties(name, status), units(unit_number)";
+	"id, amount, description, expense_date, vendor_name, category, property_id, unit_id, maintenance_request_id, recurrence_id, split_id, status, created_at, properties(name, status), units(unit_number)";
 
 /**
  * Select-scoped view of an expenses row: a Pick of the canonical
@@ -109,6 +115,7 @@ export type ExpenseRow = Pick<
 	| "unit_id"
 	| "maintenance_request_id"
 	| "recurrence_id"
+	| "split_id"
 	| "status"
 	| "created_at"
 > & {
@@ -117,6 +124,17 @@ export type ExpenseRow = Pick<
 	property_status: PropertyStatus | null;
 	unit_number: string | null;
 };
+
+/** One part of a split receipt, a deleted one included (`expenseQueries.split`). */
+export type ExpenseSplitPartRow = Pick<
+	ExpenseRow,
+	| "id"
+	| "amount"
+	| "status"
+	| "property_name"
+	| "property_status"
+	| "unit_number"
+>;
 
 /** A maintenance request's Expenses card row (maintenanceQueries.expenses). */
 export type ExpenseCardRow = Pick<
@@ -212,6 +230,34 @@ export const expenseQueries = {
 			staleTime: 2 * 60 * 1000,
 			gcTime: 10 * 60 * 1000,
 			enabled: options?.enabled ?? true,
+		}),
+
+	/**
+	 * The expenses one receipt was split into, deleted ones included: the
+	 * receipt may be stored under a part that is gone.
+	 */
+	split: (splitId: string) =>
+		queryOptions({
+			// Keyed by one receipt: no other's parts stand in.
+			placeholderData: noPlaceholder,
+			queryKey: [...expenseKeys.all, "split", splitId] as const,
+			queryFn: async (): Promise<ExpenseSplitPartRow[]> => {
+				const supabase = createClient();
+				const { data, error } = await supabase
+					.from("expenses")
+					.select(
+						"id, amount, status, properties(name, status), units(unit_number)",
+					)
+					.eq("split_id", splitId)
+					.order("id")
+					.limit(MAX_SPLIT_PARTS);
+				if (error) handlePostgrestError(error, "expenses");
+				return (data ?? []).map((row) =>
+					mapExpenseSplitPartRow(asRow("mapExpenseSplitPartRow", row)),
+				);
+			},
+			staleTime: 2 * 60 * 1000,
+			gcTime: 10 * 60 * 1000,
 		}),
 
 	/**

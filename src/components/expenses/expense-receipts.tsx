@@ -32,6 +32,7 @@ import {
 	FieldError,
 	FieldLabel,
 } from "#components/ui/field";
+import { ReceiptPhotoButton } from "./receipt-photo-button";
 
 /** The same file picked twice, as far as a browser lets a page tell. */
 function isSameFile(a: File, b: File): boolean {
@@ -44,16 +45,19 @@ export function ExpenseReceiptsPicker({
 	files,
 	onChange,
 	disabled,
+	initialRejected = [],
 }: {
 	files: readonly File[];
 	onChange: (files: File[]) => void;
 	disabled: boolean;
+	/** Why the photo the form was opened with was refused, if it was. */
+	initialRejected?: string[];
 }) {
 	const inputId = useId();
 	const hintId = useId();
 	const inputRef = useRef<HTMLInputElement>(null);
 	const buttonRef = useRef<HTMLButtonElement>(null);
-	const [rejected, setRejected] = useState<string[]>([]);
+	const [rejected, setRejected] = useState<string[]>(initialRejected);
 
 	const addFiles = (picked: File[]) => {
 		const result = validateFiles(picked);
@@ -71,7 +75,7 @@ export function ExpenseReceiptsPicker({
 	return (
 		<Field data-invalid={rejected.length > 0}>
 			<FieldLabel htmlFor={inputId}>Receipts (optional)</FieldLabel>
-			<div className="relative">
+			<div className="relative flex flex-wrap gap-2">
 				<Button
 					ref={buttonRef}
 					type="button"
@@ -83,6 +87,12 @@ export function ExpenseReceiptsPicker({
 					<Paperclip aria-hidden="true" className="size-4" />
 					Choose files
 				</Button>
+				<ReceiptPhotoButton
+					disabled={disabled}
+					onPhoto={(photo) => addFiles([photo])}
+				>
+					Take a photo
+				</ReceiptPhotoButton>
 				{/* The button above is the keyboard's way in. */}
 				<input
 					ref={inputRef}

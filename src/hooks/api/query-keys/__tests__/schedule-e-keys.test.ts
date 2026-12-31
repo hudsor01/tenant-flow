@@ -106,6 +106,20 @@ describe("scheduleEQueries.summary", () => {
 		});
 	});
 
+	// Phase 77 RECEIPT-03: a split receipt is saved as an expense per property.
+	it("counts each part of a split receipt under its own property", async () => {
+		const summary = await load([
+			expense(1, A, "supplies", 180.25),
+			expense(2, C, "supplies", 119.75),
+		]);
+		expect(
+			summary?.properties.map(({ name, expenses: parts }) => [name, parts]),
+		).toEqual([
+			["Elm", { supplies: 180.25 }],
+			["Gum", { supplies: 119.75 }],
+		]);
+	});
+
 	it("reads only the owner's expenses of the year, deleted ones left out", async () => {
 		await load([]);
 		expect(expenses.eq).toHaveBeenCalledWith("owner_user_id", "owner-1");

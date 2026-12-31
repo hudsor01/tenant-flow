@@ -966,6 +966,10 @@ const EXPENSE_WRITE_PATHS: ReadonlyArray<readonly [string, string]> = [
 		"fan-out: useCreateExpenseMutation",
 	],
 	[
+		"src/hooks/api/query-keys/expense-mutation-options.ts expenses.insert",
+		"fan-out: useCreateExpenseSplitMutation (one receipt's parts)",
+	],
+	[
 		"src/hooks/api/query-keys/expense-mutation-options.ts expenses.update",
 		"fan-out: useUpdateExpenseMutation",
 	],
@@ -1036,6 +1040,10 @@ const EXPENSE_WRITE_PATHS: ReadonlyArray<readonly [string, string]> = [
 	[
 		"src/hooks/api/use-expense-mutations.ts expenseMutations.create",
 		"the hook",
+	],
+	[
+		"src/hooks/api/use-expense-mutations.ts expenseMutations.createSplit",
+		"fan-out: useCreateExpenseSplitMutation",
 	],
 	[
 		"src/hooks/api/use-expense-mutations.ts expenseMutations.softDelete",

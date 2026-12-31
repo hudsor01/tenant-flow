@@ -1,7 +1,14 @@
 "use client";
 
 import type { VirtualItem } from "@tanstack/react-virtual";
-import { MoreHorizontal, Pencil, Repeat, Trash2, Wrench } from "lucide-react";
+import {
+	MoreHorizontal,
+	Pencil,
+	Repeat,
+	Split,
+	Trash2,
+	Wrench,
+} from "lucide-react";
 import Link from "next/link";
 import {
 	getVirtualRowStyle,
@@ -97,6 +104,12 @@ export function ExpensesTableRow({
 							<Badge variant="outline" className="ml-2 shrink-0">
 								<Repeat aria-hidden="true" />
 								Recurring
+							</Badge>
+						) : null}
+						{expense.split_id ? (
+							<Badge variant="outline" className="ml-2 shrink-0">
+								<Split aria-hidden="true" />
+								Split
 							</Badge>
 						) : null}
 					</div>

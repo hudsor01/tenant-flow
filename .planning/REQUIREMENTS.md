@@ -27,9 +27,9 @@
 
 ### Receipts (RECEIPT)
 
-- [ ] **RECEIPT-01**: Owner photographs a receipt on their phone and the expense form opens with it attached
-- [ ] **RECEIPT-02**: Owner splits one receipt across properties, and the parts add up to the total
-- [ ] **RECEIPT-03**: The Schedule E report counts each part under its own property
+- [x] **RECEIPT-01**: Owner photographs a receipt on their phone and the expense form opens with it attached
+- [x] **RECEIPT-02**: Owner splits one receipt across properties, and the parts add up to the total
+- [x] **RECEIPT-03**: The Schedule E report counts each part under its own property
 
 ## Waiting for an owner decision
 
@@ -55,6 +55,6 @@
 |-------------|-------|--------|
 | IMPORT-01 to IMPORT-08 | Phase 75 | Complete |
 | REMEMBER-01 to REMEMBER-03 | Phase 76 | Complete |
-| RECEIPT-01 to RECEIPT-03 | Phase 77 | Pending |
+| RECEIPT-01 to RECEIPT-03 | Phase 77 | Complete |
 
 **Coverage:** 14 requirements, 14 mapped to phases, FREE-01 waits for a decision.

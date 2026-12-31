@@ -38,7 +38,7 @@ const OWNER_EXPORT_TABLES = {
 	// Every expense by owner, not through maintenance requests: since 66.4 an
 	// expense need not belong to a request (a tax bill, a mortgage payment).
 	expenses:
-		"id, amount, vendor_name, category, description, expense_date, property_id, unit_id, maintenance_request_id, recurrence_id, status, created_at",
+		"id, amount, vendor_name, category, description, expense_date, property_id, unit_id, maintenance_request_id, recurrence_id, split_id, status, created_at",
 	expense_recurrences:
 		"id, property_id, unit_id, category, vendor_name, amount, description, frequency, start_date, end_date, next_due_date, active, created_at, updated_at",
 	// The communication log (phase 67): the owner's own notes and sent emails.

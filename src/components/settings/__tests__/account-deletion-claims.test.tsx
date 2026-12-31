@@ -401,7 +401,7 @@ describe("the export copy names what export-user-data returns", () => {
 		expect(fn).not.toContain(".limit(10000)");
 		const columns = await exportedColumns();
 		expect(columns.get("expenses")).toBe(
-			"id, amount, vendor_name, category, description, expense_date, property_id, unit_id, maintenance_request_id, recurrence_id, status, created_at",
+			"id, amount, vendor_name, category, description, expense_date, property_id, unit_id, maintenance_request_id, recurrence_id, split_id, status, created_at",
 		);
 		expect(columns.get("expense_recurrences")).toBe(
 			"id, property_id, unit_id, category, vendor_name, amount, description, frequency, start_date, end_date, next_due_date, active, created_at, updated_at",
