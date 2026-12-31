@@ -21,7 +21,8 @@ import type { SubscriptionStatusResponse } from "#types/api-contracts";
 const logger = createLogger({ component: "SubscriptionKeys" });
 
 // The real writer set (see SubscriptionStatusResponse in api-contracts.ts):
-// Stripe webhooks write Stripe's spellings; `expire_trials()` writes 'expired'.
+// Stripe webhooks write Stripe's spellings; `expire_trials()` writes 'expired';
+// `move_ended_plan_to_free` turns an ended status into 'free'.
 const KNOWN_SUBSCRIPTION_STATUSES = new Set<string>([
 	"active",
 	"trialing",
@@ -32,6 +33,7 @@ const KNOWN_SUBSCRIPTION_STATUSES = new Set<string>([
 	"incomplete_expired",
 	"paused",
 	"expired",
+	"free",
 ]);
 
 // Validated mapper at the PostgREST/RPC boundary (CLAUDE.md mapper rule):
@@ -68,21 +70,23 @@ interface SubscriptionStatusRow {
  * The response for the caller's users row. The plan, period end and
  * cancel flag describe a Stripe subscription, so they are read only once a
  * Stripe customer exists (as the RPC this replaced was only called then);
- * without one the status is the DB-managed trial's or none.
+ * without one the status is the DB-managed trial's or none. On Free they are
+ * the ended subscription's leftovers, which the webhook keeps.
  */
 function mapSubscriptionStatusRow(
 	row: SubscriptionStatusRow | null,
 ): SubscriptionStatusResponse {
 	const stripeCustomerId = row?.stripe_customer_id ?? null;
-	const hasCustomer = stripeCustomerId !== null;
+	const subscriptionStatus = mapSubscriptionStatus(row?.subscription_status);
+	const hasPlan = stripeCustomerId !== null && subscriptionStatus !== "free";
 	return {
-		subscriptionStatus: mapSubscriptionStatus(row?.subscription_status),
+		subscriptionStatus,
 		stripeCustomerId,
-		stripePriceId: hasCustomer ? (row?.subscription_plan ?? null) : null,
-		currentPeriodEnd: hasCustomer
+		stripePriceId: hasPlan ? (row?.subscription_plan ?? null) : null,
+		currentPeriodEnd: hasPlan
 			? (row?.subscription_current_period_end ?? null)
 			: null,
-		cancelAtPeriodEnd: hasCustomer
+		cancelAtPeriodEnd: hasPlan
 			? (row?.subscription_cancel_at_period_end ?? false)
 			: false,
 		trialEndsAt: row?.trial_ends_at ?? null,

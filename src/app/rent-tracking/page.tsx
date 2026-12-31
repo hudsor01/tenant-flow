@@ -85,7 +85,7 @@ const QUESTIONS = [
 	{
 		question: "What happens after 14 days?",
 		answer:
-			"Pick a plan to keep going; that's when we ask for a card. If you don't pick one, the app closes and you're never charged.",
+			"Up to 3 properties and 3 units stay free, with no card. A bigger account picks a plan to keep going, and that's when we ask for a card.",
 	},
 ];
 
@@ -96,7 +96,10 @@ function planRow(id: PlanId) {
 	return {
 		id,
 		name: plan.name,
-		monthly: formatPrice(plan.price.monthly, { interval: "month" }),
+		monthly:
+			plan.price.monthly === 0
+				? "$0"
+				: formatPrice(plan.price.monthly, { interval: "month" }),
 		annual: formatPrice(plan.price.annual, { interval: "year" }),
 		limits:
 			properties === -1
@@ -106,7 +109,12 @@ function planRow(id: PlanId) {
 }
 
 const TRIAL = planRow("trial");
-const PLANS = [planRow("starter"), planRow("growth"), planRow("max")];
+const PLANS = [
+	planRow("free"),
+	planRow("starter"),
+	planRow("growth"),
+	planRow("max"),
+];
 
 export default function RentTrackingPage() {
 	return (
@@ -154,7 +162,8 @@ export default function RentTrackingPage() {
 								className={BAND_BUTTON_CLASS}
 							/>
 							<p className="mt-3 mb-0 text-sm text-primary-foreground">
-								14 days, no credit card. {TRIAL.limits}.
+								14 days, no credit card. {TRIAL.limits}. After that, up to 3
+								properties and 3 units stay free.
 							</p>
 						</div>
 						<SampleRoll />
@@ -212,8 +221,9 @@ export default function RentTrackingPage() {
 							What it costs after the trial
 						</h2>
 						<p className="mb-8 max-w-2xl text-lg leading-relaxed text-muted-foreground">
-							Every plan has the rent roll, late rent alerts in the app, bank
-							statement import, security deposits, leases, repairs and expenses.
+							Every plan, the free one too, has the rent roll, late rent alerts
+							in the app, bank statement import, security deposits, leases,
+							repairs and expenses.
 						</p>
 						<ul className="m-0 mb-8 list-none divide-y divide-border border-y border-border pl-0 [&>li]:mb-0">
 							{PLANS.map((plan) => (
@@ -228,9 +238,11 @@ export default function RentTrackingPage() {
 										<span className="text-2xl font-bold tabular-nums">
 											{plan.monthly}
 										</span>{" "}
-										<span className="text-muted-foreground">
-											or {plan.annual}
-										</span>
+										{plan.id !== "free" && (
+											<span className="text-muted-foreground">
+												or {plan.annual}
+											</span>
+										)}
 									</p>
 									<p className="mb-0 text-muted-foreground sm:col-span-5">
 										{plan.limits}

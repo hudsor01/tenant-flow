@@ -206,12 +206,12 @@ describe("sitemap()", () => {
 		const entries = await sitemap();
 
 		const terms = entries.find((e) => e.url === "https://tenantflow.app/terms");
-		expect(terms?.lastModified).toBe("2026-12-28");
+		expect(terms?.lastModified).toBe("2026-12-31");
 
 		const privacy = entries.find(
 			(e) => e.url === "https://tenantflow.app/privacy",
 		);
-		expect(privacy?.lastModified).toBe("2026-12-30");
+		expect(privacy?.lastModified).toBe("2026-12-31");
 
 		const securityPolicy = entries.find(
 			(e) => e.url === "https://tenantflow.app/security-policy",
@@ -332,6 +332,8 @@ describe("sitemap legal-page lastmod drift guard", () => {
 	const repoRoot = resolve(__dirname, "..", "..");
 
 	function readVisibleDate(relPath: string): string {
+		// The path is this repository's own file, never input.
+		// nosemgrep: AIK_ts_generic_path_traversal
 		const source = readFileSync(resolve(repoRoot, relPath), "utf8");
 		// Match "Last Updated: October 5, 2025" (longform month name) on
 		// any line of the source. Use a non-greedy match for the date

@@ -107,7 +107,7 @@ function EsignUsageWidget() {
 		return (
 			<WidgetShell icon={FileSignature} title="Lease e-signs">
 				<p className="mb-0 text-sm text-muted-foreground">
-					Lease e-sign is included with every active plan.{" "}
+					Lease e-sign is included with every paid plan.{" "}
 					<Link
 						href={ESIGN_UPGRADE_HREF}
 						className="font-medium text-primary-text hover:underline underline-offset-4"

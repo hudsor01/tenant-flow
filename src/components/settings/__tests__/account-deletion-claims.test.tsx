@@ -142,7 +142,7 @@ describe("the account-deletion copy is what the job does", () => {
 		// P0-5 deletes the departing owner's feedback (P0-4, before it, their
 		// sign-up campaign record); matched by suffix because the file is
 		// renamed to its production version on apply.
-		expect(anonymize.file).toMatch(/^\d{14}_full_account_deletion\.sql$/);
+		expect(anonymize.file).toMatch(/^\d{14}_free_plan\.sql$/);
 	});
 
 	it("the request only stamps the date, so it never refuses for a lease or a payment", () => {
@@ -485,7 +485,7 @@ describe("the legal pages say what the deletion job and the export do", () => {
 		expect(general).toMatch(/id="phone"/);
 		expect(general).toMatch(/<OwnerEmergencyContactSection \/>/);
 		expect(privacy).toContain(
-			"You can update your account information, property data and tenant records in the app while you have an active subscription or trial. After your subscription or trial ends, Settings stays open, and there you can still change your email address, phone number and emergency contact.",
+			"You can update your account information, property data and tenant records in the app while you have a trial, an active subscription or the Free plan. If you have none of these, Settings stays open, and there you can still change your email address, phone number and emergency contact.",
 		);
 	});
 

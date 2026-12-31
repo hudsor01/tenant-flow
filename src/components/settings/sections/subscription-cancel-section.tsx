@@ -91,6 +91,8 @@ export function SubscriptionCancelSection() {
 	// Expired trial (written by expire_trials()) — no Stripe subscription to
 	// cancel (BILL-11); BillingSettings offers the resubscribe path above.
 	if (subscriptionStatus === "expired") return null;
+	// On Free no subscription is left to cancel.
+	if (subscriptionStatus === "free") return null;
 	// DB-managed trial (or abandoned-checkout customer): a trial with no Stripe
 	// customer definitely has no subscription; a Stripe-checkout trial always
 	// has subscription_current_period_end synced by the webhook, so its absence
@@ -255,10 +257,12 @@ export function SubscriptionCancelSection() {
 								<AlertDialogTitle>Cancel your subscription?</AlertDialogTitle>
 								<AlertDialogDescription className="mb-0">
 									Your plan stays active until <strong>{endDate}</strong>, and
-									you can reactivate it until then. After that, you choose a
-									plan to use the app again, and your properties, tenants and
-									leases are kept. Settings stays open, so you can still
-									download your data or request deletion of your account.
+									you can reactivate it until then. After that, an account with
+									up to 3 properties and 3 units moves to the Free plan, and a
+									larger one needs a plan to use the app again. Your properties,
+									tenants and leases are kept, and Settings stays open, so you
+									can still download your data or request deletion of your
+									account.
 								</AlertDialogDescription>
 							</AlertDialogHeader>
 							<AlertDialogFooter>

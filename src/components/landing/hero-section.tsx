@@ -53,7 +53,8 @@ export function HeroSection() {
 					</Button>
 				</div>
 				<p className="mb-12 text-sm text-muted-foreground">
-					14-day free trial for up to {planLimits("trial")}.
+					14-day free trial for up to {planLimits("trial")}. After that, up to{" "}
+					{planLimits("free")} stay free.
 				</p>
 				<FeatureRecording
 					name="rent-roll"

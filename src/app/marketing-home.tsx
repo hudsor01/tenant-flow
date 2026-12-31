@@ -69,7 +69,8 @@ export default function MarketingHomePage() {
 									</div>
 
 									<p className="mb-0 text-muted-foreground text-sm">
-										14-day free trial, no card to start.
+										14-day free trial, no card to start. Free after that for up
+										to 3 units.
 									</p>
 								</div>
 

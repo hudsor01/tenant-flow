@@ -27,6 +27,7 @@ function plan(id: PlanId): PricingConfig {
 	return config;
 }
 
+const FREE = plan("free");
 const STARTER = plan("starter");
 const GROWTH = plan("growth");
 const MAX = plan("max");
@@ -37,17 +38,20 @@ function limitsNote(config: PricingConfig): string {
 		: `Up to ${formatCount(config.limits.properties, "property", "properties")}, ${formatCount(config.limits.units, "unit")}`;
 }
 
-const TENANTFLOW_PRICING: PricingTier[] = [STARTER, GROWTH, MAX].map(
+const TENANTFLOW_PRICING: PricingTier[] = [FREE, STARTER, GROWTH, MAX].map(
 	(config) => ({
 		name: config.name,
-		price: formatPrice(config.price.monthly, { interval: "month" }),
+		price:
+			config.price.monthly === 0
+				? "$0"
+				: formatPrice(config.price.monthly, { interval: "month" }),
 		note: limitsNote(config),
 	}),
 );
 
 /** TenantFlow's row in the `/compare` hub's summary table. */
 export const TENANTFLOW_SUMMARY: CompareSummary = {
-	startingPrice: formatPrice(STARTER.price.monthly, { interval: "month" }),
+	startingPrice: `Free up to ${formatCount(FREE.limits.units, "unit")}, then ${formatPrice(STARTER.price.monthly, { interval: "month" })}`,
 	minimum: "None",
 	tenantAccess: "None: tenants are records, not users",
 	rentPayments: "Not processed: log payments in the rent ledger",
@@ -117,7 +121,7 @@ export const COMPETITORS: Record<string, CompetitorData> = {
 			{
 				name: "Lease Management",
 				tenantflow: "yes",
-				tenantflowNote: "Lease e-sign, every plan",
+				tenantflowNote: "Lease e-sign, every paid plan",
 				competitor: "yes",
 			},
 			{
@@ -242,7 +246,7 @@ export const COMPETITORS: Record<string, CompetitorData> = {
 			{
 				name: "Lease Management",
 				tenantflow: "yes",
-				tenantflowNote: "Lease e-sign, every plan",
+				tenantflowNote: "Lease e-sign, every paid plan",
 				competitor: "yes",
 				competitorNote: "AI leasing assistant",
 			},
@@ -368,7 +372,7 @@ export const COMPETITORS: Record<string, CompetitorData> = {
 			{
 				name: "Lease Management",
 				tenantflow: "yes",
-				tenantflowNote: "Lease e-sign, every plan",
+				tenantflowNote: "Lease e-sign, every paid plan",
 				competitor: "yes",
 				competitorNote: "Unlimited e-signatures, all plans",
 			},

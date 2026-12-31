@@ -2346,6 +2346,19 @@ const EXPECTED_WRITE_GUARD_VALUES: Readonly<
 	"esign-expired-no-plan": { used: 0, cap: 0, unlimited: false },
 	"esign-trialing-no-plan": { used: 0, cap: 0, unlimited: false },
 	"esign-no-status-growth": { used: 0, cap: 0, unlimited: false },
+	// The Free plan (free_plan migration): the plan slug that ended counts for
+	// nothing, writes stay open, and only an owner this small is moved to it.
+	"esign-free-growth": { used: 0, cap: 0, unlimited: false },
+	"limits-free-growth": {
+		properties: 3,
+		units: 3,
+		is_admin: false,
+		storage_gb: 1,
+	},
+	"free-can-write": { value: true },
+	"ended-small": { status: "free" },
+	"ended-large": { status: "canceled" },
+	"ended-admin": { status: "canceled" },
 	// get_user_plan_limits + get_owner_storage_limit_gb: the plan counts only
 	// while the status is one the proxy admits; admins get unlimited storage.
 	"limits-canceled-max": {

@@ -4,7 +4,7 @@
 
 // Simple types
 export type StripePriceId = `price_${string}`;
-export type PlanId = "trial" | "starter" | "growth" | "max";
+export type PlanId = "trial" | "free" | "starter" | "growth" | "max";
 
 /**
  * Single source of truth for the Max plan's displayed price. Rendered in the
@@ -138,6 +138,47 @@ export const PRICING_PLANS: Record<string, PricingConfig> = {
 			trialEndBehavior: "cancel",
 		},
 	},
+	// Where an owner lands when a trial or a paid plan ends and the account is
+	// this size (`move_ended_plan_to_free` in the database); nobody buys it, so
+	// it has no price ids. No plan is chosen, so no e-sign and none of the
+	// Growth and Max emails or PDFs.
+	FREE: {
+		id: "FREE",
+		planId: "free",
+		name: "Free",
+		description: "For landlords with up to 3 properties and 3 units",
+		audienceTagline: "For 1–3 rentals",
+		price: {
+			monthly: 0,
+			annual: 0,
+		},
+		stripePriceIds: {
+			monthly: null,
+			annual: null,
+		},
+		limits: {
+			properties: 3,
+			units: 3,
+			storage: 1,
+			leaseESignsPerMonth: 0,
+		},
+		features: [
+			{ name: "Up to 3 properties", dims: ["properties"] },
+			{ name: "Up to 3 units", dims: ["units"] },
+			{ name: "Maintenance tracking" },
+			{ name: "Tenant records" },
+			{ name: "Rent tracking with a monthly rent roll" },
+			{ name: "In-app late-rent alerts" },
+			{ name: "Bank statement import" },
+			{ name: "Security deposit records" },
+			{ name: "Expenses and financial reports" },
+			{ name: "Rental applications by link" },
+			{ name: "1GB document storage", dims: ["storage"] },
+			{ name: "Email support", dims: ["support"] },
+		],
+		support: "Email",
+		trial: false,
+	},
 	STARTER: {
 		id: "STARTER",
 		planId: "starter",
@@ -261,6 +302,11 @@ export function getAllPricingPlans(): PricingConfig[] {
 	return Object.values(PRICING_PLANS);
 }
 
+/** The plans checkout sells: not the trial, and not Free. */
+export function getPaidPricingPlans(): PricingConfig[] {
+	return getAllPricingPlans().filter((plan) => plan.price.monthly > 0);
+}
+
 // Resolve a plan from the `subscription_plan` column. The Stripe webhook
 // handlers write `subscription_plan: tier ?? planLookup ?? priceId`, so the
 // stored value can be a tier slug ("max", "growth", "starter", "trial"), a
@@ -330,7 +376,7 @@ export function getRecommendedUpgrade(
 	usage: UsageMetrics,
 	currentPlanId: PlanId,
 ): PlanId | null {
-	const plans: PlanId[] = ["trial", "starter", "growth", "max"];
+	const plans: PlanId[] = ["trial", "free", "starter", "growth", "max"];
 	const currentIndex = plans.indexOf(currentPlanId);
 
 	for (let i = currentIndex + 1; i < plans.length; i++) {

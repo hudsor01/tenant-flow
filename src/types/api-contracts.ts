@@ -86,7 +86,8 @@ export interface BillingHistoryItem {
  */
 export interface SubscriptionStatusResponse {
 	// The real writer set: Stripe webhooks write Stripe's own spellings
-	// (`canceled`, etc.); `expire_trials()` writes `expired`. Nothing writes
+	// (`canceled`, etc.); `expire_trials()` writes `expired`; the database turns
+	// an ended status into `free` when the account fits that plan. Nothing writes
 	// the British `cancelled` — it was removed (BILL-18). Keep in sync with
 	// `mapSubscriptionStatus` in subscription-keys.ts.
 	subscriptionStatus:
@@ -99,6 +100,7 @@ export interface SubscriptionStatusResponse {
 		| "incomplete_expired"
 		| "paused"
 		| "expired"
+		| "free"
 		| null;
 	stripeCustomerId: string | null;
 	stripePriceId: string | null;

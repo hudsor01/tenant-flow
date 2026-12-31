@@ -47,6 +47,8 @@ import {
 
 function readRepoSource(relativePath: string): string {
 	return readFileSync(
+		// The path is this repository's own file, never input.
+		// nosemgrep: AIK_ts_generic_path_traversal
 		fileURLToPath(new URL(relativePath, import.meta.url)),
 		"utf8",
 	);
@@ -83,7 +85,7 @@ describe("the failed-payment email", () => {
 			"We'll retry the payment. Until it goes through, you can't send new e-signature requests, and Growth and Max plans can't export the Year-End, Tax Documents or Financial Analytics reports, send renewal reminder or late rent alert emails, or email late rent notices to tenants.",
 		);
 		expect(html).toContain(
-			"If every retry fails, your subscription is canceled, and every page except Settings closes until you choose a plan again.",
+			"If every retry fails, your subscription is canceled. An account with up to 3 properties and 3 units then moves to the Free plan; for a larger one, every page except Settings closes until you choose a plan again.",
 		);
 		expect(html).toContain(
 			"Update Payment Method",
@@ -165,7 +167,7 @@ describe("the trial-ending email", () => {
 			"When the trial ends, your plan continues and is billed to your payment method on file.",
 		);
 		expect(html).toContain(
-			"If you removed it, add one in Billing Settings before then. Without one, your subscription is canceled when the trial ends, and every page except Settings closes until you choose a plan.",
+			"If you removed it, add one in Billing Settings before then. Without one, your subscription is canceled when the trial ends. An account with up to 3 properties and 3 units then moves to the Free plan; for a larger one, every page except Settings closes until you choose a plan.",
 		);
 		expect(html).toContain(
 			"Open Billing Settings",
@@ -294,7 +296,7 @@ describe("the terms' Failed Payments passage", () => {
 
 	it("says what the email says: retried, the paid features paused at once, canceled if every attempt fails", () => {
 		expect(terms).toContain(
-			"<strong>Failed Payments:</strong> If a payment fails, we will attempt to collect payment again. Until it is collected, sending leases for e-signature and the Growth and Max plans' Year-End, Tax Documents and Financial Analytics report exports, lease renewal reminder and late rent alert emails, and emailing late rent notices to tenants are paused. If every attempt fails, your subscription is canceled, and the Service, other than your account settings, is unavailable until you subscribe again",
+			"<strong>Failed Payments:</strong> If a payment fails, we will attempt to collect payment again. Until it is collected, sending leases for e-signature and the Growth and Max plans' Year-End, Tax Documents and Financial Analytics report exports, lease renewal reminder and late rent alert emails, and emailing late rent notices to tenants are paused. If every attempt fails, your subscription is canceled, and your account moves to the Free plan if it is within that plan's limits. Otherwise the Service, other than your account settings, is unavailable until you subscribe again",
 		);
 		expect(terms).not.toMatch(/continued payment failure/i);
 	});

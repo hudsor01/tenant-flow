@@ -32,7 +32,7 @@ export function paymentFailedCopy(): BillingEmailCopy {
 		paragraphs: [
 			"Your TenantFlow subscription payment failed. Update your payment method to keep access.",
 			"We'll retry the payment. Until it goes through, you can't send new e-signature requests, and Growth and Max plans can't export the Year-End, Tax Documents or Financial Analytics reports, send renewal reminder or late rent alert emails, or email late rent notices to tenants.",
-			"If every retry fails, your subscription is canceled, and every page except Settings closes until you choose a plan again.",
+			"If every retry fails, your subscription is canceled. An account with up to 3 properties and 3 units then moves to the Free plan; for a larger one, every page except Settings closes until you choose a plan again.",
 		],
 		ctaLabel: "Update Payment Method",
 	};
@@ -54,7 +54,7 @@ export function trialWillEndCopy(end: {
 		paragraphs: [
 			end.lead,
 			"When the trial ends, your plan continues and is billed to your payment method on file.",
-			"If you removed it, add one in Billing Settings before then. Without one, your subscription is canceled when the trial ends, and every page except Settings closes until you choose a plan.",
+			"If you removed it, add one in Billing Settings before then. Without one, your subscription is canceled when the trial ends. An account with up to 3 properties and 3 units then moves to the Free plan; for a larger one, every page except Settings closes until you choose a plan.",
 		],
 		ctaLabel: "Open Billing Settings",
 	};

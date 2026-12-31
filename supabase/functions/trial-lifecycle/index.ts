@@ -170,6 +170,7 @@ export function renderEmail(
 		kind,
 		owner.first_name,
 		formatTrialEnd(Math.floor(trialEndsAtMs / 1000)),
+		owner.subscription_status === "free",
 	);
 	const ctaUrl = `${appUrl}${campaignPath(copy.ctaPath, kind)}`;
 	const settingsUrl = `${appUrl}/settings?tab=notifications`;
@@ -277,7 +278,7 @@ export async function handleRequest(
 				"id, email, first_name, subscription_status, subscription_id, trial_ends_at, created_at",
 			)
 			.is("subscription_id", null)
-			.in("subscription_status", ["trialing", "expired"])
+			.in("subscription_status", ["trialing", "expired", "free"])
 			.eq("is_admin", false)
 			.is("deletion_requested_at", null)
 			.gte("trial_ends_at", new Date(nowMs - ENDED_WINDOW_MS).toISOString())

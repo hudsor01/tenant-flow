@@ -72,4 +72,4 @@ None. Open dated and owner items are in ROADMAP.md, "Carried Items".
 
 ## Next Action
 
-Choose the next milestone with the owner, then `/gsd-new-milestone`. FREE-01 (a free plan up to 3 units) and the first ad's results after 2027-01-04 are the inputs.
+Choose the next milestone with the owner, then `/gsd-new-milestone`. The first ad's results after 2027-01-04 are the input. FREE-01 (a free plan up to 3 units) was built 2026-12-31.

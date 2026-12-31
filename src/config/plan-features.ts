@@ -19,6 +19,7 @@ export interface PlanFeatureRow {
 	name: string;
 	/** What it does, in a sentence. */
 	detail: string;
+	free: PlanFeatureValue;
 	starter: PlanFeatureValue;
 	growth: PlanFeatureValue;
 	max: PlanFeatureValue;
@@ -31,8 +32,18 @@ export interface PlanFeatureCategory {
 	defaultOpen?: boolean;
 }
 
-const EVERY_PLAN = { starter: true, growth: true, max: true } as const;
-const GROWTH_AND_MAX = { starter: false, growth: true, max: true } as const;
+const EVERY_PLAN = {
+	free: true,
+	starter: true,
+	growth: true,
+	max: true,
+} as const;
+const GROWTH_AND_MAX = {
+	free: false,
+	starter: false,
+	growth: true,
+	max: true,
+} as const;
 
 export const PLAN_FEATURES: PlanFeatureCategory[] = [
 	{
@@ -42,6 +53,7 @@ export const PLAN_FEATURES: PlanFeatureCategory[] = [
 			{
 				name: "Properties",
 				detail: "Addresses, photos, purchase details and documents for each.",
+				free: "3",
 				starter: "10",
 				growth: "20",
 				max: "Unlimited",
@@ -49,6 +61,7 @@ export const PLAN_FEATURES: PlanFeatureCategory[] = [
 			{
 				name: "Units",
 				detail: "Rent amount and occupancy for each unit.",
+				free: "3",
 				starter: "25",
 				growth: "100",
 				max: "Unlimited",
@@ -57,6 +70,7 @@ export const PLAN_FEATURES: PlanFeatureCategory[] = [
 				name: "Tenant records",
 				detail:
 					"Contact details, emergency contact, leases and documents. Tenants never get a login.",
+				free: "Unlimited",
 				starter: "Unlimited",
 				growth: "Unlimited",
 				max: "Unlimited",
@@ -212,6 +226,7 @@ export const PLAN_FEATURES: PlanFeatureCategory[] = [
 				name: "E-sign leases",
 				detail:
 					"Your tenant signs from an emailed link with no account. The signed PDF is filed on the lease.",
+				free: false,
 				starter: "5 / mo",
 				growth: "25 / mo",
 				max: "Unlimited",
@@ -382,6 +397,7 @@ export const PLAN_FEATURES: PlanFeatureCategory[] = [
 			{
 				name: "Storage quota",
 				detail: "Space for PDFs and images.",
+				free: "1GB",
 				starter: "10GB",
 				growth: "50GB",
 				max: "Unlimited",
@@ -479,13 +495,14 @@ export const PLAN_FEATURES: PlanFeatureCategory[] = [
 /**
  * Which plans have a feature, in words, or null when every plan has it alike:
  * "Growth and Max" or
- * "Starter 10, Growth 20, Max Unlimited".
+ * "Free 3, Starter 10, Growth 20, Max Unlimited".
  */
 export function planNote(feature: PlanFeatureRow): string | null {
-	const { starter, growth, max } = feature;
-	if (starter === growth && growth === max) return null;
+	const { free, starter, growth, max } = feature;
+	if (free === starter && starter === growth && growth === max) return null;
 	if (starter === false && growth === true) return "Growth and Max";
 	return [
+		["Free", free],
 		["Starter", starter],
 		["Growth", growth],
 		["Max", max],

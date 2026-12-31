@@ -139,6 +139,15 @@ describe("/billing/checkout/success", () => {
 		},
 	);
 
+	it("Free, which the proxy admits, is not the payment: it keeps reading", async () => {
+		statuses.list = ["free", "active"];
+		renderPage();
+		await advance(0);
+		expect(screen.queryByText(/Subscription Activated/)).toBeNull();
+		await advance(3_000);
+		expect(screen.getByText("Subscription Activated!")).toBeInTheDocument();
+	});
+
 	it("does not trust a status cached before the page loaded", async () => {
 		const queryClient = newClient();
 		queryClient.setQueryData(

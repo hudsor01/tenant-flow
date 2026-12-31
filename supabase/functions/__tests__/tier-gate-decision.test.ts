@@ -114,6 +114,23 @@ describe("tierGateRefusal", () => {
 		}
 	});
 
+	it("offers a Free owner the plans, though the plan that ended is still stored", () => {
+		expect(
+			tierGateRefusal({
+				onEntitledPlan: true,
+				hasActiveSub: false,
+				status: "free",
+				upgradeSource: SOURCE,
+				planRequiredMessage: ESIGN_PLAN_REQUIRED_MESSAGE,
+			}),
+		).toEqual({
+			error: "Lease e-sign comes with every paid plan. Choose a plan to send this lease.",
+			reason: "plan",
+			upgrade_required: true,
+			upgrade_url: "/billing/plans?source=reports_gate",
+		});
+	});
+
 	it("writes only the reasons it lists", () => {
 		expect(TIER_GATE_REFUSAL_REASONS).toEqual(["plan", "subscription_inactive"]);
 	});
@@ -121,6 +138,8 @@ describe("tierGateRefusal", () => {
 
 function readRepoSource(relativePath: string): string {
 	return readFileSync(
+		// The path is this repository's own file, never input.
+		// nosemgrep: AIK_ts_generic_path_traversal
 		fileURLToPath(new URL(relativePath, import.meta.url)),
 		"utf8",
 	);
@@ -155,6 +174,8 @@ describe("tier-gate.ts answers with the leaf's refusal", () => {
 
 describe("lease e-sign, on every chosen plan", () => {
 	const read = (path: string) =>
+		// The path is this repository's own file, never input.
+		// nosemgrep: AIK_ts_generic_path_traversal
 		readFileSync(fileURLToPath(new URL(path, import.meta.url)), "utf8");
 	const gate = read("../_shared/tier-gate.ts");
 	const setBody = (name: string) =>

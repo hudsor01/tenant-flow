@@ -21,7 +21,7 @@ import { ExpiringLeasesWidget } from "#components/dashboard/expiring-leases-widg
 import { DocumentRow } from "#components/documents/document-row";
 import { HowItWorks } from "#components/sections/how-it-works";
 import { TooltipProvider } from "#components/ui/tooltip";
-import { getAllPricingPlans, type PricingConfig } from "#config/pricing";
+import { getPaidPricingPlans, type PricingConfig } from "#config/pricing";
 import { createQueryChain } from "#test/mocks/supabase-query-mock";
 import {
 	computeListCascade,
@@ -57,22 +57,21 @@ const EXPIRING = [
 
 const TIER: Record<PricingConfig["planId"], number> = {
 	trial: 0,
+	free: 0,
 	starter: 1,
 	growth: 2,
 	max: 3,
 };
-const PLANS: Plan[] = getAllPricingPlans()
-	.filter((p) => p.planId !== "trial")
-	.map((c) => ({
-		id: c.planId,
-		name: c.name,
-		description: c.description,
-		price: c.price.monthly,
-		priceId: c.stripePriceIds.monthly,
-		tier: TIER[c.planId],
-		features: c.features.map((line) => ({ ...line, included: true })),
-		...(c.includesPrevious && { includesPrevious: c.includesPrevious }),
-	}));
+const PLANS: Plan[] = getPaidPricingPlans().map((c) => ({
+	id: c.planId,
+	name: c.name,
+	description: c.description,
+	price: c.price.monthly,
+	priceId: c.stripePriceIds.monthly,
+	tier: TIER[c.planId],
+	features: c.features.map((line) => ({ ...line, included: true })),
+	...(c.includesPrevious && { includesPrevious: c.includesPrevious }),
+}));
 function plan(id: string): Plan {
 	const found = PLANS.find((p) => p.id === id);
 	if (!found) throw new Error(`no ${id} plan`);

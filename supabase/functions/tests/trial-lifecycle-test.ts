@@ -29,6 +29,7 @@ interface Case {
 	bounced?: boolean;
 	resendFails?: boolean;
 	confirmError?: boolean;
+	status?: string;
 	sent?: { kind: string; hoursAgo: number }[];
 }
 
@@ -43,7 +44,7 @@ async function run(c: Case) {
 		id: ID,
 		email: "sam@realdomain.com",
 		first_name: null,
-		subscription_status: "trialing",
+		subscription_status: c.status ?? "trialing",
 		subscription_id: null,
 		trial_ends_at: at(c.hoursIn - 14 * 24),
 		created_at: at(c.hoursIn),
@@ -151,4 +152,12 @@ Deno.test("the welcome follows the confirmation, straight after a reminder too",
 Deno.test("nothing is sent when who has confirmed cannot be read", async () => {
 	const r = await run({ hoursIn: 21, confirmError: true });
 	assertEquals([r.status, r.claims, r.emailed], [500, [], []]);
+});
+
+Deno.test("a trial that ended on Free is told so; one that ended without is asked for a plan", async () => {
+	const ended = { hoursIn: 14 * 24 + 12, confirmedHoursAgo: 300 };
+	assertEquals((await run({ ...ended, status: "free" })).emailed, ["Your TenantFlow account is now on the Free plan"]);
+	assertEquals((await run({ ...ended, status: "expired" })).emailed, ["Your TenantFlow trial has ended"]);
+	// Not until the nightly job has decided which.
+	assertEquals((await run(ended)).claims, []);
 });

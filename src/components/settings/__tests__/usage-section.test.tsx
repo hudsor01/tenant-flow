@@ -96,7 +96,7 @@ describe("UsageSection — no e-sign allowance (QA B-02)", () => {
 		render(<UsageSection />);
 
 		expect(
-			screen.getByText(/lease e-sign is included with every active plan/i),
+			screen.getByText(/lease e-sign is included with every paid plan/i),
 		).toBeInTheDocument();
 		expect(screen.queryByText(/lease e-signs used/i)).not.toBeInTheDocument();
 		expect(

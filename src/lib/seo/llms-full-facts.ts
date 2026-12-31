@@ -24,7 +24,7 @@ export const LLMS_FULL_HEAD = `## What is TenantFlow
 
 TenantFlow is property management software for independent landlords. It is intentionally landlord-only — tenants don't log in, there is no tenant authentication, and the product does not facilitate rent payments. Tenants exist as records owned by the landlord, not as users.
 
-The product is operated by Hudson Digital Solutions. It runs on Next.js 16 + Supabase. Lease e-signing is built in on every paid plan; a free trial has it once a plan is chosen.
+The product is operated by Hudson Digital Solutions. It runs on Next.js 16 + Supabase. Lease e-signing is built in on every paid plan; a free trial has it once a plan is chosen, and the Free plan does not have it.
 
 ## Core capabilities
 
@@ -53,11 +53,12 @@ The product is operated by Hudson Digital Solutions. It runs on Next.js 16 + Sup
 | Plan | Monthly | Annual | Properties | Units | E-sign | Reports |
 |---|---|---|---|---|---|---|
 | Trial | $0 (14d) | — | 10 | 25 | — | basic |
+| Free | $0 | — | 3 | 3 | — | basic |
 | Starter | $15 | $144 | 10 | 25 | 5/mo | basic |
 | Growth | $49 | $490 | 20 | 100 | 25/mo | premium |
 | Max | $149 | $1,490 | unlimited | unlimited | unlimited | premium |
 
-The Trial row is a new account's 14-day free trial before it picks a plan. Picking a plan at checkout with more than two days of the trial left continues the remaining trial days at that plan's limits; checkout takes a card and bills the plan when the trial ends. With two days or fewer left, checkout takes a card and billing starts at once. All plans include the document vault, maintenance tracking, tenant records, the rent ledger and rent roll, bank statement import, security deposits, and expenses. Property and unit caps are enforced in the database (BEFORE INSERT triggers); an account at its cap (Trial, Starter, or Growth) sees an upgrade prompt when it adds one more.
+The Trial row is a new account's 14-day free trial before it picks a plan. Picking a plan at checkout with more than two days of the trial left continues the remaining trial days at that plan's limits; checkout takes a card and bills the plan when the trial ends. With two days or fewer left, checkout takes a card and billing starts at once. When a trial or a paid plan ends, an account with up to 3 properties and 3 units moves to the Free plan by itself, with no card; a larger account needs a paid plan to stay open. The Free plan has 1GB of document storage. All plans include the document vault, maintenance tracking, tenant records, the rent ledger and rent roll, bank statement import, security deposits, and expenses. Property and unit caps are enforced in the database (BEFORE INSERT triggers); an account at its cap (Trial, Free, Starter, or Growth) sees an upgrade prompt when it adds one more.
 
 ## Comparisons
 

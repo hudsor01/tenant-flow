@@ -191,7 +191,8 @@ export function OwnerSubscribeDialog({
 					</DialogTitle>
 					<DialogDescription className="mb-0">
 						Free for 14 days, no credit card. Includes up to 10 properties and
-						25 units. Pick a plan only if you stay.
+						25 units. After that, up to 3 properties and 3 units stay free, and
+						bigger accounts pick a plan.
 						{/* The trial has no e-sign or email reminders (config/pricing.ts),
 						    so a visitor who picked a bigger plan is told. */}
 						{planName && planName !== "Starter"

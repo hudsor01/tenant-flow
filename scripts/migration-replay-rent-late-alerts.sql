@@ -129,6 +129,11 @@
 
 begin;
 
+-- An ended plan becomes 'free' for an owner this small (the Free plan's
+-- move_ended_plan_to_free trigger). The cases below need one that stays ended,
+-- as a larger owner's does, so the trigger is off in this transaction.
+alter table public.users disable trigger move_ended_plan_to_free;
+
 select id as owner_a from auth.users where email = 'e2e-owner-a@tenantflow.app' \gset
 select id as owner_b from auth.users where email = 'e2e-owner-b@tenantflow.app' \gset
 

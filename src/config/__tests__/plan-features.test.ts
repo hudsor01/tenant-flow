@@ -60,6 +60,19 @@ describe("PLAN_FEATURES", () => {
 		expect(rows.filter((row) => !row.detail.endsWith("."))).toEqual([]);
 	});
 
+	it("gives Free what every plan has, and none of what a plan is bought for", () => {
+		expect(
+			rows
+				.filter((row) => row.free !== row.starter)
+				.map((row) => [row.name, row.free]),
+		).toEqual([
+			["Properties", "3"],
+			["Units", "3"],
+			["E-sign leases", false],
+			["Storage quota", "1GB"],
+		]);
+	});
+
 	it("limits exactly the features the server limits to Growth and Max", () => {
 		expect(
 			rows.filter((row) => row.starter === false).map((row) => row.name),
@@ -93,6 +106,8 @@ describe("planNote", () => {
 		expect(row("E-sign leases")).toBe(
 			"Starter 5 / mo, Growth 25 / mo, Max Unlimited",
 		);
-		expect(row("Properties")).toBe("Starter 10, Growth 20, Max Unlimited");
+		expect(row("Properties")).toBe(
+			"Free 3, Starter 10, Growth 20, Max Unlimited",
+		);
 	});
 });

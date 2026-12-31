@@ -13,20 +13,21 @@ import { useSubscriptionStatus } from "#hooks/api/use-billing";
 import { useProfile } from "#hooks/api/use-profile";
 import { cn } from "#lib/utils";
 
-/** From this many days before a trial ends, its banner asks for the upgrade. */
+/** From this many days before a trial ends, its banner says what comes after. */
 const TRIAL_ENDS_SOON_DAYS = 3;
 
 /**
  * SubscriptionStatusBanner — shows warning/lock banner for subscription issues.
  *
- * - trialing: primary banner with days-remaining counter, and the upgrade ask
- *   in the last three days; a
+ * - trialing: primary banner with days-remaining counter, and what comes
+ *   after in the last three days; a
  *   trial of a chosen plan (Stripe's) says what happens at its end instead
- * - active: renders nothing (null)
+ * - active, free: renders nothing (null)
  * - past_due: warning banner with link to /settings?tab=billing (portal launcher)
  * - unpaid/canceled/expired: destructive lock banner with link to /billing/plans;
  *   it says what the proxy does: every other owner page needs an active plan,
- *   and Settings stays open (owner, 2026-11-09)
+ *   and Settings stays open (owner, 2026-11-09). An ended account of up to 3
+ *   properties and 3 units never has one of these statuses: it is on Free
  * - null (no subscription): info banner with link to /pricing
  * - an admin: renders nothing, whatever the status (the proxy admits admins)
  *
@@ -107,16 +108,16 @@ export function SubscriptionStatusBanner() {
 				</StatusBanner>
 			);
 		}
-		// The ask waits for the last days: an owner in their first session has
-		// nothing in the account yet to keep access to.
+		// What comes after waits for the last days: an owner in their first
+		// session has nothing in the account yet.
 		const endsSoon = daysLeft !== null && daysLeft <= TRIAL_ENDS_SOON_DAYS;
 		const message =
 			daysLeft === null
 				? "You're on a free trial."
 				: daysLeft <= 0
-					? "Your trial ended. Upgrade to keep access."
+					? "Your trial ended. Up to 3 properties and 3 units stay free."
 					: endsSoon
-						? `${daysLeft} ${dayWord} left in your free trial. Upgrade to keep access.`
+						? `${daysLeft} ${dayWord} left in your free trial. After that, up to 3 properties and 3 units stay free.`
 						: `${daysLeft} ${dayWord} left in your free trial.`;
 
 		return (
@@ -124,15 +125,15 @@ export function SubscriptionStatusBanner() {
 				tone="primary"
 				icon={Clock}
 				href="/billing/plans?source=trial_banner"
-				action={endsSoon ? "Upgrade" : "View plans"}
+				action="View plans"
 			>
 				{message}
 			</StatusBanner>
 		);
 	}
 
-	// Active subscriptions need no banner
-	if (status === "active") {
+	// An active subscription and the Free plan need no banner.
+	if (status === "active" || status === "free") {
 		return null;
 	}
 

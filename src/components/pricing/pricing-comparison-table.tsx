@@ -16,6 +16,10 @@ import {
 import { MAX_PUBLIC_PRICE_DISPLAY } from "#config/pricing";
 import { cn } from "#lib/utils";
 
+/** The feature's name, then one column a plan. */
+const COLUMNS =
+	"grid grid-cols-[minmax(0,1.7fr)_repeat(4,minmax(0,1fr))] items-center px-6";
+
 interface PricingComparisonTableProps {
 	className?: string;
 }
@@ -93,11 +97,15 @@ function CategorySection({
 					<div
 						key={feature.name}
 						className={cn(
-							"grid grid-cols-4 items-center py-3 px-6",
+							COLUMNS,
+							"py-3",
 							idx % 2 === 0 ? "bg-muted/20" : "bg-transparent",
 						)}
 					>
 						<div className="text-sm text-foreground">{feature.name}</div>
+						<div className="text-center">
+							<FeatureCell value={feature.free} />
+						</div>
 						<div className="text-center">
 							<FeatureCell value={feature.starter} />
 						</div>
@@ -142,9 +150,20 @@ export function PricingComparisonTable({
 				<div className="overflow-x-auto bg-card">
 					<div className="min-w-160">
 						{/* Sticky header */}
-						<div className="grid grid-cols-4 items-center py-4 px-6 bg-muted/70 backdrop-blur-sm border-b border-border sticky top-0 z-10 shadow-sm">
+						<div
+							className={cn(
+								COLUMNS,
+								"py-4 bg-muted/70 backdrop-blur-sm border-b border-border sticky top-0 z-10 shadow-sm",
+							)}
+						>
 							<div className="text-sm font-medium text-muted-foreground">
 								Features
+							</div>
+							<div className="text-center">
+								<div className="text-sm font-semibold text-foreground">
+									Free
+								</div>
+								<div className="text-xs text-muted-foreground">$0</div>
 							</div>
 							<div className="text-center">
 								<div className="text-sm font-semibold text-foreground">

@@ -42,6 +42,7 @@ const STATUS_LABELS: Record<string, string> = {
 	active: "Subscribed",
 	past_due: "Payment overdue",
 	expired: "Trial expired",
+	free: "On the Free plan",
 	canceled: "Canceled",
 };
 

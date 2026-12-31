@@ -11,12 +11,12 @@ export const homeFaqs = [
 	{
 		question: "How long does it take to get started?",
 		answer:
-			"Import your properties via CSV, add tenant records, and start tracking leases the same day. 14-day free trial, no card to start.",
+			"Import your properties via CSV, add tenant records, and start tracking leases the same day. 14-day free trial, no card to start, and up to 3 properties and 3 units stay free after it.",
 	},
 	{
 		question: "What if I have fewer than 10 units?",
 		answer:
-			"The Starter plan is built for landlords with up to 10 rentals / 25 units. You get the document vault, maintenance tracking, 5 lease e-signs a month, and 10GB of document storage at $15/month. Move up to Growth when you outgrow it.",
+			"With up to 3 properties and 3 units, TenantFlow is free after the 14-day trial: the document vault, rent tracking, leases, maintenance and expenses. Starter covers up to 10 properties and 25 units, with 5 lease e-signs a month and 10GB of document storage, at $15/month. Move up to Growth when you outgrow it.",
 	},
 	{
 		question: "Where do I store lease PDFs and other documents?",

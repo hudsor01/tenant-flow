@@ -41,7 +41,8 @@ export function PremiumCta({ className }: PremiumCtaProps) {
 							Run your rentals from one place — with the document vault as your
 							single source of truth.
 							<span className="block mt-3 text-foreground font-medium">
-								14-day free trial, no card to start.
+								14-day free trial, no card to start. Free after that for up to 3
+								units.
 							</span>
 						</p>
 					</BlurFade>

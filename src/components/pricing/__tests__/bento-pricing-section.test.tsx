@@ -22,7 +22,10 @@
  */
 
 import { render, screen, within } from "@testing-library/react";
+import type { ComponentProps } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 
 vi.mock("@tanstack/react-query", () => ({
 	useMutation: () => ({ mutateAsync: vi.fn(), isPending: false }),
@@ -56,7 +59,17 @@ import {
 	namesEmail,
 	namesReminderEmail,
 } from "#test/utils/reminder-email-matcher";
-import { BentoPricingSection } from "../bento-pricing-section";
+import { BentoPricingSection as Section } from "../bento-pricing-section";
+import { TrialSignupProvider } from "../trial-signup";
+
+/** The section inside the page's sign-up provider, as /pricing mounts it. */
+function BentoPricingSection(props: ComponentProps<typeof Section>) {
+	return (
+		<TrialSignupProvider>
+			<Section {...props} />
+		</TrialSignupProvider>
+	);
+}
 
 /** A plan's card: the nearest box around its heading that holds its button. */
 function planCard(name: string): HTMLElement {
@@ -184,13 +197,19 @@ describe("BentoPricingSection — copy by auth cookie", () => {
 			"sb-test-project-auth-token=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/";
 	});
 
-	it("signed out: the no-card trial line and three Start free buttons", () => {
+	it("signed out: the no-card trial line, the Free plan, and four Start free buttons", () => {
 		const { container } = render(<BentoPricingSection />);
 		expect(container.textContent).toContain(
 			"14-day free trial, no credit card",
 		);
+		expect(container.textContent).toContain(
+			"Up to 3 properties and 3 units, for as long as you want",
+		);
+		expect(container.textContent).toContain(
+			"When it ends, an account this size stays free, with no card.",
+		);
 		expect(screen.getAllByRole("button", { name: "Start free" })).toHaveLength(
-			3,
+			4,
 		);
 		expect(screen.queryByText(/takes a card/)).toBeNull();
 	});
@@ -201,7 +220,17 @@ describe("BentoPricingSection — copy by auth cookie", () => {
 		for (const name of ["Choose Starter", "Choose Growth", "Choose Max"]) {
 			expect(screen.getByRole("button", { name })).toBeInTheDocument();
 		}
+		// The Free band has nothing to choose: only the plans have a button.
+		expect(
+			[
+				...screen.queryAllByRole("button"),
+				...screen.queryAllByRole("link"),
+			].filter((el) => /start|choose|plans/i.test(el.textContent ?? "")),
+		).toHaveLength(3);
 		expect(container.textContent).toContain("Checkout takes a card");
+		expect(container.textContent).toContain(
+			"An account this size moves here by itself when its trial or plan ends.",
+		);
 		expect(container.textContent).not.toMatch(
 			/no credit card|no card|free trial|start free/i,
 		);

@@ -54,6 +54,8 @@ function repo(relativePath: string): string {
 	return fileURLToPath(new URL(fromHere, import.meta.url));
 }
 function read(relativePath: string): string {
+	// The path is this repository's own file, never input.
+	// nosemgrep: AIK_ts_generic_path_traversal
 	return readFileSync(repo(relativePath), "utf8");
 }
 
@@ -115,7 +117,7 @@ describe("who is due which email", () => {
 
 	it("sends an owner who cannot sign in yet no email that links into the app", () => {
 		for (let day = 0; day <= TRIAL_DAYS + 7; day += 0.25) {
-			for (const status of ["trialing", "expired"]) {
+			for (const status of ["trialing", "expired", "free"]) {
 				const kind = dueTrialEmail(
 					owner(day, { status, confirmedAtMs: null }),
 					NOW,
@@ -201,11 +203,16 @@ describe("who is due which email", () => {
 		).toBeNull();
 	});
 
-	it("says the trial ended, within a week of the end, whether or not the nightly job has expired it yet", () => {
-		expect(dueTrialEmail(owner(TRIAL_DAYS + 1, { status: "expired" }), NOW, LAUNCH)).toBe(
-			"trial_ended",
-		);
-		expect(dueTrialEmail(owner(TRIAL_DAYS + 0.1), NOW, LAUNCH)).toBe("trial_ended");
+	it("says the trial ended, within a week of the end, once the nightly job has moved the account to Free or closed it", () => {
+		for (const status of ["expired", "free"]) {
+			const ended = owner(TRIAL_DAYS + 1, { status });
+			expect(dueTrialEmail(ended, NOW, LAUNCH)).toBe("trial_ended");
+			expect(
+				dueTrialEmail({ ...ended, sent: new Set(["trial_ended"]) }, NOW, LAUNCH),
+			).toBeNull();
+		}
+		// Until then the email can't say which of the two happened.
+		expect(dueTrialEmail(owner(TRIAL_DAYS + 0.1), NOW, LAUNCH)).toBeNull();
 		expect(
 			dueTrialEmail(
 				owner(TRIAL_DAYS + ENDED_WINDOW_MS / DAY + 0.5, { status: "expired" }),
@@ -355,7 +362,7 @@ describe("what the emails say is true", () => {
 		// Both go only to a trialing owner, whom the proxy admits to /feedback;
 		// the trial-ended email's reader is sent to /pricing instead.
 		expect(read("src/lib/routes/private-routes.ts")).toMatch(
-			/PROXY_ADMITTED_SUBSCRIPTION_STATUSES: ReadonlySet<string> =\s*new Set\(\["active", "trialing", "past_due"\]\)/,
+			/PROXY_ADMITTED_SUBSCRIPTION_STATUSES: ReadonlySet<string> =\s*new Set\(\["active", "trialing", "past_due", "free"\]\)/,
 		);
 	});
 
@@ -377,6 +384,28 @@ describe("what the emails say is true", () => {
 			expect(copy && text(copy)).toMatch(/only Settings and the plans page/);
 			expect(copy?.ctaPath).toBe(CHOOSE_PLAN_PATH);
 		}
+	});
+
+	it("states the Free plan's limits as PRICING_PLANS.FREE holds them, and gives a Free owner no plan to choose first", () => {
+		const free = PRICING_PLANS["FREE"];
+		const limits = `up to ${free?.limits.properties} properties and ${free?.limits.units} units`;
+		const end = "December 8, 2026, at 7:52 PM UTC";
+		const onFree = trialEmailCopy("trial_ended", "Sam", end, true);
+		for (const copy of [
+			trialEmailCopy("trial_ending", "Sam", end),
+			trialEmailCopy("trial_ended", "Sam", end),
+			onFree,
+		]) {
+			expect(text(copy)).toContain(limits);
+			expect(text(copy)).not.toContain("\u2014");
+		}
+		expect(text(onFree)).toContain("your account moved to the Free plan. No card is needed.");
+		expect(text(onFree)).not.toMatch(/only Settings/);
+		expect(onFree.ctaPath).toBe("/dashboard");
+		// The function reads Free owners, and says which one this is.
+		const fn = read("supabase/functions/trial-lifecycle/index.ts");
+		expect(fn).toContain('.in("subscription_status", ["trialing", "expired", "free"])');
+		expect(fn).toContain('owner.subscription_status === "free",');
 	});
 
 	it("never says a lease is built from a state template (leases are a guided form; llms-full-facts.ts)", () => {

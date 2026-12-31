@@ -37,13 +37,15 @@ export function matchesAnyRoutePrefix(
  * in-app payment fix. Stripe's Revenue recovery settings cancel the
  * subscription when every retry fails (owner, 2026-11-09): it emits
  * `customer.subscription.deleted`→`canceled`, and the gate then locks the
- * owner out (as it would `unpaid`, which another setting writes). Read by
+ * owner out (as it would `unpaid`, which another setting writes), unless the
+ * account fits the Free plan: the database then writes `free` in its place
+ * (`move_ended_plan_to_free`). Read by
  * `proxy.ts` and by the checkout success page, which offers the dashboard
  * only once the owner's status is one of these (66.2-39 fix round 4, Parts 8m
  * and 8o).
  */
 export const PROXY_ADMITTED_SUBSCRIPTION_STATUSES: ReadonlySet<string> =
-	new Set(["active", "trialing", "past_due"]);
+	new Set(["active", "trialing", "past_due", "free"]);
 
 export const PRIVATE_ROUTE_PREFIXES = [
 	"/admin",

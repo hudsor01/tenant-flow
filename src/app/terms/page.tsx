@@ -20,7 +20,7 @@ export default function TermsPage() {
 			<div className="mx-auto min-h-screen max-w-4xl px-6 lg:px-8 section-spacing">
 				<h1 className="mb-8 typography-h1">Terms of Service</h1>
 				<p className="mb-6 text-muted-foreground">
-					Last Updated: December 28, 2026
+					Last Updated: December 31, 2026
 				</p>
 
 				<div className="prose prose-gray dark:prose-invert max-w-none">
@@ -127,6 +127,13 @@ export default function TermsPage() {
 							</a>
 							.
 						</p>
+						<p>
+							The Free plan covers up to 3 properties and 3 units, needs no
+							payment card and does not expire. An account moves to it when a
+							trial or a paid subscription ends and the account is within those
+							limits. We may change or end the Free plan with 30 days&apos;
+							notice.
+						</p>
 
 						<h3 id="free-trial" className="mb-3 typography-h4 scroll-mt-24">
 							4.2 Free Trial
@@ -155,8 +162,9 @@ export default function TermsPage() {
 							</li>
 							<li>
 								If you don&apos;t choose a plan, nothing is charged. When the
-								trial ends, the Service, other than your account settings, is
-								unavailable until you subscribe
+								trial ends, an account with up to 3 properties and 3 units moves
+								to the Free plan. For a larger account, the Service, other than
+								your account settings, is unavailable until you subscribe
 							</li>
 						</ul>
 
@@ -184,8 +192,10 @@ export default function TermsPage() {
 								Year-End, Tax Documents and Financial Analytics report exports,
 								lease renewal reminder and late rent alert emails, and emailing
 								late rent notices to tenants are paused. If every attempt fails,
-								your subscription is canceled, and the Service, other than your
-								account settings, is unavailable until you subscribe again
+								your subscription is canceled, and your account moves to the
+								Free plan if it is within that plan&apos;s limits. Otherwise the
+								Service, other than your account settings, is unavailable until
+								you subscribe again
 							</li>
 						</ul>
 
@@ -640,7 +650,7 @@ export default function TermsPage() {
 							understood, and agree to be bound by these Terms of Service.
 						</p>
 						<p className="mt-4 mb-0">
-							<strong>Last Updated:</strong> December 28, 2026
+							<strong>Last Updated:</strong> December 31, 2026
 						</p>
 						<p className="mt-2 mb-0">
 							<strong>Effective Date:</strong> October 5, 2025

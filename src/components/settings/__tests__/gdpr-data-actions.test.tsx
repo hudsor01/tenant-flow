@@ -186,6 +186,7 @@ describe("GdprDataActions", () => {
 	it.each([
 		["a plan already set to end", { subscription_cancel_at_period_end: true }],
 		["an ended plan", { subscription_status: "canceled" }],
+		["a plan that ended on Free", { subscription_status: "free" }],
 	])("leaves %s alone", async (_name, change) => {
 		cleanup();
 		planIs({ ...RENEWING, ...change });

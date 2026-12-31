@@ -88,7 +88,8 @@ export function PricingComparison({ data }: { data: CompetitorData }) {
 							))}
 						</div>
 						<p className="mt-4 mb-0 text-sm text-muted-foreground">
-							14-day free trial, no credit card required
+							14-day free trial of up to 10 properties and 25 units, no credit
+							card required
 						</p>
 					</div>
 

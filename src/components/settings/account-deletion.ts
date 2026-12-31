@@ -3,7 +3,7 @@ import { createClient } from "#lib/supabase/client";
 import { getCachedUser } from "#lib/supabase/get-cached-user";
 
 /** Statuses of a paid subscription that Stripe will not charge again. */
-const ENDED = new Set(["canceled", "expired", "incomplete_expired"]);
+const ENDED = new Set(["canceled", "expired", "incomplete_expired", "free"]);
 
 /**
  * Asks for the account's deletion, after stopping a paid plan from renewing:

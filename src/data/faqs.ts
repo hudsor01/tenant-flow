@@ -82,7 +82,7 @@ export const faqData: FAQCategory[] = [
 			{
 				question: "Is TenantFlow suitable for my portfolio size?",
 				answer:
-					"Yes. Starter handles up to 10 properties / 25 units, Growth manages up to 20 properties / 100 units, and Max supports unlimited properties and units.",
+					"Yes. The Free plan covers up to 3 properties and 3 units, Starter handles up to 10 properties / 25 units, Growth manages up to 20 properties / 100 units, and Max supports unlimited properties and units.",
 			},
 		],
 	},
@@ -137,12 +137,12 @@ export const faqData: FAQCategory[] = [
 			{
 				question: "Are there any hidden fees?",
 				answer:
-					"No. You pay the plan price on the pricing page, plus sales tax where it applies, which checkout shows before you pay. Lease e-sign volume scales with the plan you choose (Starter: 5/month, Growth: 25/month, Max: unlimited). Storage scales the same way (10GB / 50GB / unlimited).",
+					"No. You pay the plan price on the pricing page, plus sales tax where it applies, which checkout shows before you pay. Lease e-sign volume scales with the plan you choose (Starter: 5/month, Growth: 25/month, Max: unlimited). Storage scales the same way (10GB / 50GB / unlimited, and 1GB on the Free plan).",
 			},
 			{
 				question: "Can I try TenantFlow before I pay?",
 				answer:
-					"Yes — start the 14-day trial with no credit card required. It covers up to 10 properties and 25 units; lease e-sign and the Growth and Max features start when you choose a plan at checkout. Cancel any time.",
+					"Yes — start the 14-day trial with no credit card required. It covers up to 10 properties and 25 units; lease e-sign and the Growth and Max features start when you choose a plan at checkout. When the trial ends, up to 3 properties and 3 units stay free. Cancel any time.",
 			},
 		],
 	},

@@ -56,7 +56,7 @@ function createDefaultMetadata(): Metadata {
 			title:
 				"TenantFlow | Property Management Software for Independent Landlords",
 			description:
-				"Landlord-only property management software. Track leases, maintenance, and tenants. Plans from $15/mo.",
+				"Landlord-only property management software. Track leases, maintenance, and tenants. Free for up to 3 units, plans from $15/mo.",
 			url: SITE_URL,
 			siteName: "TenantFlow",
 			type: "website",
@@ -83,7 +83,7 @@ function createDefaultMetadata(): Metadata {
 			title:
 				"TenantFlow | Property Management Software for Independent Landlords",
 			description:
-				"Landlord-only property management software. Track leases, maintenance, and tenants. Plans from $15/mo.",
+				"Landlord-only property management software. Track leases, maintenance, and tenants. Free for up to 3 units, plans from $15/mo.",
 			images: [
 				{
 					url: `${SITE_URL}${ogCardPath("site")}`,
@@ -182,9 +182,9 @@ export function getOrganizationJsonLd() {
 	};
 }
 
-/** The paid plans, in price order, from `src/config/pricing.ts`. */
-function paidPlans(): PricingConfig[] {
-	return (["starter", "growth", "max"] as const).map((id) => {
+/** The plans, in price order, from `src/config/pricing.ts`. */
+function offeredPlans(): PricingConfig[] {
+	return (["free", "starter", "growth", "max"] as const).map((id) => {
 		const plan = getPricingPlan(id);
 		if (!plan) {
 			throw new DiagnosticError(
@@ -196,36 +196,42 @@ function paidPlans(): PricingConfig[] {
 }
 
 /**
- * One Offer per plan and billing period (2026-11-24 SEO audit P3): the
+ * One Offer per plan and billing period, Free included (2026-11-24 SEO audit P3): the
  * machine-readable price list that AI answers and shopping surfaces read.
  */
 function planOffers(siteUrl: string) {
-	return paidPlans().flatMap((plan) =>
+	return offeredPlans().flatMap((plan) =>
 		(
 			[
 				["monthly", "P1M"],
 				["annual", "P1Y"],
 			] as const
-		).map(([period, billingDuration]) => ({
-			"@type": "Offer",
-			name: `${plan.name} (${period === "monthly" ? "monthly" : "annual"})`,
-			price: String(plan.price[period]),
-			priceCurrency: "USD",
-			priceSpecification: {
-				"@type": "UnitPriceSpecification",
+		)
+			// Free has no billing periods, so it is one offer.
+			.filter(([period]) => plan.price.monthly > 0 || period === "monthly")
+			.map(([period, billingDuration]) => ({
+				"@type": "Offer",
+				name:
+					plan.price.monthly === 0
+						? plan.name
+						: `${plan.name} (${period === "monthly" ? "monthly" : "annual"})`,
 				price: String(plan.price[period]),
 				priceCurrency: "USD",
-				billingDuration,
-			},
-			url: `${siteUrl}/pricing`,
-			availability: "https://schema.org/InStock",
-		})),
+				priceSpecification: {
+					"@type": "UnitPriceSpecification",
+					price: String(plan.price[period]),
+					priceCurrency: "USD",
+					billingDuration,
+				},
+				url: `${siteUrl}/pricing`,
+				availability: "https://schema.org/InStock",
+			})),
 	);
 }
 
-/** The monthly price range across the paid plans. */
+/** The monthly price range across the plans, from Free's $0. */
 function offerRange() {
-	const prices = paidPlans().map((plan) => plan.price.monthly);
+	const prices = offeredPlans().map((plan) => plan.price.monthly);
 	return {
 		"@type": "AggregateOffer",
 		priceCurrency: "USD",

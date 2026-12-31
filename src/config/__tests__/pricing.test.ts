@@ -22,7 +22,11 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { calculateAnnualSavings, PRICING_PLANS } from "#config/pricing";
+import {
+	calculateAnnualSavings,
+	getPaidPricingPlans,
+	PRICING_PLANS,
+} from "#config/pricing";
 import {
 	namesEmail,
 	namesReminderEmail,
@@ -74,6 +78,29 @@ describe("the trial's feature list", () => {
 	});
 });
 
+describe("the Free plan", () => {
+	it("has the trial's features at its own size, and no trial", () => {
+		const own = /^Up to|^14-day/;
+		expect(lineNames("FREE").filter((name) => !own.test(name))).toEqual(
+			lineNames("FREETRIAL").filter((name) => !own.test(name)),
+		);
+		expect(PRICING_PLANS["FREE"]?.limits).toEqual({
+			properties: 3,
+			units: 3,
+			storage: 1,
+			leaseESignsPerMonth: 0,
+		});
+	});
+
+	it("is not for sale: only plans with a price reach checkout", () => {
+		expect(getPaidPricingPlans().map((plan) => plan.planId)).toEqual([
+			"starter",
+			"growth",
+			"max",
+		]);
+	});
+});
+
 describe("the renewal and late-rent emails", () => {
 	it("are one Growth line, which Max carries through its lead-in and does not repeat", () => {
 		expect(lineNames("GROWTH").filter(namesEmail)).toEqual([
@@ -119,6 +146,7 @@ describe("the feature lines' dimensions", () => {
 		const plans = Object.values(PRICING_PLANS);
 		expect(plans.map((plan) => plan.planId)).toEqual([
 			"trial",
+			"free",
 			"starter",
 			"growth",
 			"max",

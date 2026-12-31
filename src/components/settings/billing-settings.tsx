@@ -52,6 +52,7 @@ function resolvePlanTitle(
 	currentPlan: PricingConfig | null,
 ): string {
 	if (currentPlan) return currentPlan.name;
+	if (status === "free") return "Free";
 	if (status === "trialing") return "Free trial";
 	if (status === "active") return "Active subscription";
 	if (status === null || ENDED_STATUSES.has(status)) return "No plan";
@@ -127,17 +128,19 @@ export function BillingSettings() {
 		}
 	}, [hasUnknownPlanIdentifier, planIdentifier, status]);
 
+	// Free has no subscription for the portal to manage, even for an owner who
+	// once paid.
+	const managesInPortal = hasStripeCustomer && status !== "free";
+
 	const handlePrimaryAction = () => {
-		if (hasStripeCustomer) {
+		if (managesInPortal) {
 			createPortalSession.mutate();
 		} else {
 			router.push("/billing/plans");
 		}
 	};
 
-	const primaryActionLabel = hasStripeCustomer
-		? "Manage Plan"
-		: "Choose a Plan";
+	const primaryActionLabel = managesInPortal ? "Manage Plan" : "Choose a Plan";
 
 	if (isLoading) {
 		return (
@@ -239,7 +242,7 @@ export function BillingSettings() {
 						Current Plan
 					</h3>
 
-					<div className="flex items-start justify-between">
+					<div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
 						<div>
 							{/* The badge wraps under a long title: "Your subscription"
 							    beside "Incomplete" held one line and pushed Manage Plan
@@ -248,7 +251,8 @@ export function BillingSettings() {
 								<h4 className="text-xl font-bold">
 									{resolvePlanTitle(status, currentPlan)}
 								</h4>
-								<StatusBadge status={status} />
+								{/* On Free the title already says it. */}
+								{status !== "free" && <StatusBadge status={status} />}
 							</div>
 							{isActive && currentPlan && (
 								<>
@@ -327,14 +331,21 @@ export function BillingSettings() {
 							    so the "Choose a plan" prompt applies. */}
 							{status === "trialing" && !currentPlan && (
 								<p className="text-sm text-muted-foreground mt-1 mb-0">
-									Your trial is active.{" "}
+									Your trial is active. When it ends, up to 3 properties and 3
+									units stay free.{" "}
 									<Link
 										href="/billing/plans"
 										className="text-primary-text hover:underline underline-offset-4"
 									>
 										Choose a plan
 									</Link>{" "}
-									to keep using TenantFlow when the trial ends.
+									for more, or for lease e-sign and email reminders.
+								</p>
+							)}
+							{status === "free" && (
+								<p className="text-sm text-muted-foreground mt-1 mb-0">
+									Up to 3 properties and 3 units, with 1GB of document storage.
+									A paid plan adds more units, lease e-sign and storage.
 								</p>
 							)}
 							{status === "past_due" && (

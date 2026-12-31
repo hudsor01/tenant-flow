@@ -109,7 +109,13 @@ export function dueTrialEmail(
 	// Only the database-managed trial. A Stripe subscription is a Stripe trial
 	// (which has its own trial_will_end email) or a paid plan.
 	if (owner.subscriptionId !== null) return null;
-	if (owner.status !== "trialing" && owner.status !== "expired") return null;
+	if (
+		owner.status !== "trialing" &&
+		owner.status !== "expired" &&
+		owner.status !== "free"
+	) {
+		return null;
+	}
 	if (owner.trialEndsAtMs === null) return null;
 	if (owner.confirmedAtMs === null) {
 		const sinceSignup = nowMs - owner.createdAtMs;
@@ -132,6 +138,9 @@ export function dueTrialEmail(
 	const unsent = (kind: TrialEmailKind) => !owner.sent.has(kind);
 
 	if (untilEnd <= 0) {
+		// The nightly job has yet to end this trial, and only its result says
+		// whether the account is on Free or needs a plan.
+		if (owner.status === "trialing") return null;
 		return -untilEnd <= ENDED_WINDOW_MS && unsent("trial_ended")
 			? "trial_ended"
 			: null;
@@ -244,13 +253,15 @@ const FEEDBACK_ASK = {
 };
 
 /**
- * The copy for one kind. `endText` names the trial's end as
+ * The copy for one kind. `onFree`: the ended trial left the account on the
+ * Free plan (`move_ended_plan_to_free`). `endText` names the trial's end as
  * `formatTrialEnd` writes it ("December 8, 2026, at 7:52 PM UTC").
  */
 export function trialEmailCopy(
 	kind: TrialCopyKind,
 	firstName: string | null,
 	endText: string,
+	onFree = false,
 ): TrialEmailCopy {
 	const hi = `Hi ${firstName?.trim() || "there"},`;
 	switch (kind) {
@@ -305,20 +316,38 @@ export function trialEmailCopy(
 		case "trial_ending":
 			return {
 				subject: `Your TenantFlow trial ends on ${endText}`,
-				preheader: "Choose a plan to keep using TenantFlow.",
+				preheader: "Up to 3 properties and 3 units stay free.",
 				heading: "Your trial is ending",
 				paragraphs: [
 					hi,
 					`Your TenantFlow trial ends on ${endText}.`,
-					"To keep using TenantFlow after that, choose a plan. When the trial ends without one, only Settings and the plans page stay open until you choose a plan.",
+					"If your account has up to 3 properties and 3 units, it moves to the Free plan then and stays open. There is nothing to do, and no card is needed.",
+					"A larger account needs a plan: without one, only Settings and the plans page stay open when the trial ends. The paid plans also add lease e-sign.",
 				],
-				ctaLabel: "Choose a plan",
+				ctaLabel: "See the plans",
 				ctaPath: CHOOSE_PLAN_PATH,
 				note: null,
 				guide: null,
 				feedback: FEEDBACK_ASK,
 			};
 		case "trial_ended":
+			if (onFree) {
+				return {
+					subject: "Your TenantFlow account is now on the Free plan",
+					preheader: "Your trial ended, and your account stays open.",
+					heading: "Your trial ended. Your account stays open",
+					paragraphs: [
+						hi,
+						`Your TenantFlow trial ended on ${endText}, and your account moved to the Free plan. No card is needed.`,
+						"You can keep using it with up to 3 properties and 3 units. Everything you added is still there.",
+					],
+					ctaLabel: "Open your dashboard",
+					ctaPath: CONTINUE_SETUP_PATH,
+					note: "For more units or lease e-sign, choose a plan in Settings, Billing.",
+					guide: null,
+					feedback: null,
+				};
+			}
 			return {
 				subject: "Your TenantFlow trial has ended",
 				preheader: "Choose a plan to open your account again.",
@@ -326,7 +355,7 @@ export function trialEmailCopy(
 				paragraphs: [
 					hi,
 					`Your TenantFlow trial ended on ${endText}.`,
-					"Your properties, tenants and leases are still saved. Until you choose a plan, only Settings and the plans page are open.",
+					"Your properties, tenants and leases are still saved. The Free plan covers up to 3 properties and 3 units, and your account has more, so only Settings and the plans page are open until you choose a plan.",
 				],
 				ctaLabel: "Choose a plan",
 				ctaPath: CHOOSE_PLAN_PATH,

@@ -127,7 +127,10 @@ export function CheckoutSuccessCard() {
 	);
 }
 
-/** Whether a read this page made returned a status the proxy admits. */
+/**
+ * Whether a read this page made returned a status the proxy admits. Free is
+ * the status an owner has before the purchase lands, not proof that it did.
+ */
 function isAdmittedRead(
 	status: string | null,
 	updatedAt: number,
@@ -136,6 +139,7 @@ function isAdmittedRead(
 	return (
 		updatedAt >= mountedAt &&
 		status !== null &&
+		status !== "free" &&
 		PROXY_ADMITTED_SUBSCRIPTION_STATUSES.has(status)
 	);
 }
