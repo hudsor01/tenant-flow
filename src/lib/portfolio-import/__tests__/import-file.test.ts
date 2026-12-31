@@ -254,7 +254,14 @@ describe("rows with a problem", () => {
 		const table = await csv("Address,Unit,Rent,Tenant\n1 Oak St,1,1200,Jo Lee");
 		const before = build(table);
 		expect(before.gaps.place).toBe(true);
-		expect(before.leftOut).toHaveLength(1);
+		expect(before.leftOut).toEqual([
+			{
+				line: 2,
+				text: expect.stringContaining(
+					"no city TenantFlow can read. Fill it in above.",
+				),
+			},
+		]);
 		const after = build(table, {
 			gaps: {
 				city: "Reno",

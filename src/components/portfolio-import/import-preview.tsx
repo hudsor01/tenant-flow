@@ -102,7 +102,7 @@ export function ImportPreview({ portfolio }: { portfolio: Portfolio }) {
 						className="flex flex-col gap-2"
 					>
 						<div>
-							<h3 className="mb-0 font-medium wrap-anywhere">
+							<h3 className="mb-0 text-base font-medium wrap-anywhere">
 								{property.name}
 							</h3>
 							<p className="mb-0 text-sm text-muted-foreground wrap-anywhere">
@@ -147,7 +147,7 @@ export function ImportPreview({ portfolio }: { portfolio: Portfolio }) {
 																	.join(" ")
 															: ""}
 													</TableCell>
-													<TableCell>
+													<TableCell className="min-w-32">
 														{lease ? leaseDates(lease) : "No new lease"}
 													</TableCell>
 												</TableRow>

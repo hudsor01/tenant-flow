@@ -5,7 +5,7 @@ milestone_name: First Paying Customer
 status: executing
 last_updated: "2026-12-30T20:00:00.000Z"
 last_activity: 2026-12-30 -- v11.0 started, phase 75 in progress
-stopped_at: "Phase 75: building the import on a branch; nothing live yet."
+stopped_at: "Phase 75: the import is built and tested on a branch; its migration and the site change wait for the owner."
 progress:
   total_phases: 3
   completed_phases: 0

@@ -155,6 +155,11 @@ describe("PortfolioImport", () => {
 			"aa (12 Oak St)",
 		);
 		expect(screen.getByText("Check what will be added")).toBeInTheDocument();
+		await userEvent.selectOptions(
+			screen.getByLabelText("Address"),
+			"Not in the file",
+		);
+		expect(screen.queryByText("Check what will be added")).toBeNull();
 	});
 
 	it("asks once for the place the file leaves out", async () => {

@@ -305,7 +305,7 @@ export function buildPortfolio({
 							: null;
 			if (missing || street.length < 5 || label.length > MAX_NAME) {
 				const text = missing
-					? `"${label}" has no ${missing} TenantFlow can read.`
+					? `"${label}" has no ${missing} TenantFlow can read.${missing === "address" ? "" : " Fill it in above."}`
 					: street.length < 5
 						? `"${street}" is too short for a street address.`
 						: "The property's name is longer than 100 characters.";

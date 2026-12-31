@@ -53,7 +53,7 @@
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| IMPORT-01 to IMPORT-08 | Phase 75 | In progress |
+| IMPORT-01 to IMPORT-08 | Phase 75 | Built and tested locally, not live |
 | REMEMBER-01 to REMEMBER-03 | Phase 76 | Pending |
 | RECEIPT-01 to RECEIPT-03 | Phase 77 | Pending |
 
