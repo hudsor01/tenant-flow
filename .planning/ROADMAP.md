@@ -12,25 +12,24 @@
 - ✅ **v8.0 Correctness Restoration** — Phases 25-35 (shipped 2026-07-10)
 - ✅ **v9.0 Full-Surface Remediation** — Phases 36-51 (shipped 2026-07-17)
 - ✅ **v10.0 Claims Integrity + Canonical Feature Expansion** — Phases 52-74 (shipped 2026-12-30)
-- 🚧 **v11.0 First Paying Customer** — Phases 75-77 (started 2026-12-30)
+- ✅ **v11.0 First Paying Customer** — Phases 75-77 (shipped 2026-12-31)
 
-Phase numbers continue across milestones. Archived roadmaps and requirements for v1.0 to v10.0 are in `.planning/milestones/`.
+Phase numbers continue across milestones. Archived roadmaps and requirements for v1.0 to v11.0 are in `.planning/milestones/`.
 
 ## Phases
 
-### v11.0 First Paying Customer (active)
+No milestone is active. The next one is not chosen.
 
-A landlord who signs up sees their own rentals in TenantFlow the same day. Requirements: [REQUIREMENTS.md](REQUIREMENTS.md).
+<details>
+<summary>✅ v11.0 First Paying Customer (Phases 75-77), shipped 2026-12-31</summary>
 
-| Phase | Name | Requirements | Status |
-|-------|------|--------------|--------|
-| 75 | One-spreadsheet import | IMPORT-01 to IMPORT-08 | Complete |
-| 76 | Bank import that remembers who pays | REMEMBER-01 to REMEMBER-03 | Complete |
-| 77 | Receipt photos and split expenses | RECEIPT-01 to RECEIPT-03 | Complete |
+- [x] Phase 75: One-spreadsheet import (built directly), completed 2026-12-30
+- [x] Phase 76: Bank import that remembers who pays (built directly), completed 2026-12-30
+- [x] Phase 77: Receipt photos and split expenses (built directly), completed 2026-12-31
 
-**Phase 75 is done when** a landlord's own spreadsheet, with no changes to it, becomes properties, units, tenants and active leases in one confirmed step, and uploading it again adds nothing.
-**Phase 76 is done when** a payer confirmed once is suggested for the right lease in the next file.
-**Phase 77 is done when** one photographed receipt can be split across two properties and Schedule E shows each part under its own property.
+Full detail: [milestones/v11.0-ROADMAP.md](milestones/v11.0-ROADMAP.md)
+
+</details>
 
 <details>
 <summary>✅ v10.0 Claims Integrity + Canonical Feature Expansion (Phases 52-74), shipped 2026-12-30</summary>
@@ -68,7 +67,7 @@ Full detail: [milestones/v10.0-ROADMAP.md](milestones/v10.0-ROADMAP.md)
 
 ## Carried Items
 
-Open when v10.0 closed. Not tied to a milestone. Anything deferred later is added here in the same turn.
+Not tied to a milestone. Anything deferred later is added here in the same turn.
 
 **On a date**
 - [ ] 2027-01-01, after 8 AM Central: check that each account got exactly one December summary email and one notification
@@ -77,9 +76,6 @@ Open when v10.0 closed. Not tied to a milestone. Anything deferred later is adde
 - [ ] First real payment or trial: confirm the saved payment row, and StartTrial and Subscribe in Events Manager
 - [ ] Around 2027-01-18: schedule the 28 approved Facebook posts and the 16 later videos, then draft posts for newer articles for the owner to review
 - [ ] By late May 2027: read the Capterra and G2 ratings for Buildium, AppFolio and RentRedi by hand and update `ratingsCheckedAt` (both sites refuse automated readers; a test fails after that)
-
-**v11.0 audit (2026-12-31), before the milestone closes**
-- [x] Fix findings 1 to 12 in [v11.0-MILESTONE-AUDIT.md](v11.0-MILESTONE-AUDIT.md); 1 to 4 can put wrong money or leases in an account
 
 **Owner decisions**
 - [ ] A free plan for up to 3 units after the trial (FREE-01, recommended)
@@ -93,7 +89,9 @@ Open when v10.0 closed. Not tied to a milestone. Anything deferred later is adde
 
 **Not yet proven live**
 - [ ] A receipt photographed with a real phone and split between two properties
-- [ ] A signed-in walk of the live app, including `/reports` on a phone, an application sent through a real link, and a refused property delete
+- [ ] A real landlord's own spreadsheet and bank file (the live run on 2026-12-31 used made-up ones)
+- [ ] An import near the 250-unit limit on the live site, and how long it takes
+- [ ] `/reports` on a phone, an application sent through a real link, and a refused property delete
 - [ ] A browser error in Sentry that shows real source lines
 - [ ] A renewal reminder emailed to a real owner
 
@@ -104,6 +102,8 @@ Open when v10.0 closed. Not tied to a milestone. Anything deferred later is adde
 
 ## Deferred Features
 
+- **Separate books for each LLC**: if customers ask (v11.0)
+- **Appliance ages and replacement dates**: if customers ask (v11.0)
 - **State notice library** (NOTICE-01 to NOTICE-04): the wording needs a lawyer's review, which waits for paying customers (owner, 2026-12-29)
 - **Document auto-categorization and key terms** (AIDOC-01, AIDOC-02): needs an owner decision, as it reverses an "Out of Scope" entry in PROJECT.md
 - **v7.0 TanStack Form migration**, phases 23 and 24: paused, plan in [milestones/v7.0-ROADMAP.md](milestones/v7.0-ROADMAP.md)
@@ -117,4 +117,4 @@ Open when v10.0 closed. Not tied to a milestone. Anything deferred later is adde
 5. A live database change, function deploy or email needs the owner's yes. After a migration, rename the file to its live version and run `bun run db:types`.
 
 ---
-*v10.0 closed 2026-12-30.*
+*v11.0 closed 2026-12-31.*

@@ -1,5 +1,24 @@
 # Milestones
 
+## v11.0 First Paying Customer (Shipped: 2026-12-31)
+
+**Goal:** a landlord who signs up sees their own rentals in TenantFlow the same day, and has a reason to pay before the trial ends.
+
+**Phases:** 3 (75-77), built directly | **Requirements:** 14/14
+**Timeline:** 2026-12-30 → 2026-12-31 | **PRs:** #1280, #1283, #1284, #1285, #1286
+
+### Key Accomplishments
+- **One spreadsheet in:** a landlord's own CSV or Excel file becomes properties, units, tenants and leases in one confirmed step, and uploading it again adds nothing.
+- **A bank import that remembers:** a payer matched once is suggested for the same lease next time. The owner still confirms every match.
+- **Split receipts:** one photographed receipt can be divided between properties, and Schedule E counts each part under its own.
+- **Checked live:** an audit's 12 findings were fixed, then a signed-in run on made-up records passed. A browser test now uploads and saves files on every pull request.
+
+Shipped does not mean the goal is met: nobody has paid yet. Not tried at close: a real landlord's files, a phone camera, and a 250-unit import. These and the open decisions are in ROADMAP.md, "Carried Items".
+
+**Archive:** [v11.0-ROADMAP.md](milestones/v11.0-ROADMAP.md) · [v11.0-REQUIREMENTS.md](milestones/v11.0-REQUIREMENTS.md) · [v11.0-MILESTONE-AUDIT.md](milestones/v11.0-MILESTONE-AUDIT.md)
+
+---
+
 ## v10.0 Claims Integrity + Canonical Feature Expansion (Shipped: 2026-12-30)
 
 **Goal:** Deliver every claim sold on the marketing pages, surface the backend that was built but had no screens, and ship the core landlord feature set, without tenant accounts or rent payment.
