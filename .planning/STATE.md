@@ -3,15 +3,15 @@ gsd_state_version: 1.0
 milestone: v11.0
 milestone_name: First Paying Customer
 status: executing
-last_updated: "2026-12-30T20:00:00.000Z"
-last_activity: 2026-12-30 -- phase 75 complete (one-spreadsheet import)
-stopped_at: "Phase 75 complete: one-spreadsheet import (migration 20261231020753). Next: phase 76, bank import that remembers who pays."
+last_updated: "2026-12-31T03:50:00.000Z"
+last_activity: 2026-12-30 -- phase 76 complete (bank import that remembers who pays)
+stopped_at: "Phase 76 complete: bank import that remembers who pays (migration 20261231034715). Next: phase 77, receipt photo split across properties."
 progress:
   total_phases: 3
-  completed_phases: 1
+  completed_phases: 2
   total_plans: 3
-  completed_plans: 1
-  percent: 33
+  completed_plans: 2
+  percent: 67
 ---
 
 <!--
@@ -29,14 +29,14 @@ See: .planning/PROJECT.md (updated 2026-12-30)
 
 **Core value:** every public claim on tenantflow.app maps to working code, and every visual follows the design tokens in `src/app/globals.css`.
 
-**Current focus:** v11.0 First Paying Customer, phase 75
+**Current focus:** v11.0 First Paying Customer, phase 77
 
 ## Current Position
 
-Phase: 75 (one-spreadsheet import)
+Phase: 77 (receipt photo split across properties)
 Plan: built directly from REQUIREMENTS.md
-Status: in progress
-Last activity: 2026-12-30 -- v11.0 started
+Status: not started
+Last activity: 2026-12-30 -- phase 76 complete
 
 ## Deferred Items
 
@@ -72,4 +72,4 @@ None. Open dated and owner items are in ROADMAP.md, "Carried Items".
 
 ## Next Action
 
-Finish phase 75, then ask the owner before its database change goes live.
+Build phase 77, then ask the owner before any database change goes live.

@@ -175,6 +175,7 @@ export const mutationKeys = {
 		match: ["mutations", "bankImports", "match"] as const,
 		undo: ["mutations", "bankImports", "undo"] as const,
 		ignore: ["mutations", "bankImports", "ignore"] as const,
+		forget: ["mutations", "bankImports", "forget"] as const,
 	},
 
 	// Security deposits (66.6): append-only, apart from the rent ledger.

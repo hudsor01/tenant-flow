@@ -2,6 +2,8 @@
  * What a bank deposit most likely paid (phase 66.7, BANK-02). A suggestion
  * only: the owner confirms it or chooses for themselves.
  *
+ * - A payer the owner matched before is offered for the same lease, whoever's
+ *   name is on it (REMEMBER-01), and never for a lease nothing connects them to.
  * - The tenant whose first and last name are in the description comes before
  *   any amount; a last name alone only settles a tie.
  * - A payment already recorded comes before an unpaid charge, so the same
@@ -10,6 +12,7 @@
  */
 
 import { toLedgerScale } from "#lib/ledger/ledger-math";
+import { leasesPaidBefore, type RememberedPayer } from "./remembered-payers";
 import {
 	type BankReviewRow,
 	daysApart,
@@ -47,6 +50,7 @@ export interface MatchChoices {
 	leases: readonly MatchLease[];
 	charges: readonly OpenCharge[];
 	payments: readonly UnmatchedPayment[];
+	payers: readonly RememberedPayer[];
 }
 
 export interface DepositMatch {
@@ -149,18 +153,20 @@ function oldestFirst(
 
 export function suggestDeposit(
 	deposit: BankReviewRow,
-	{ leases, charges, payments }: MatchChoices,
+	{ leases, charges, payments, payers }: MatchChoices,
 ): Suggestion {
 	const words = new Set(wordsOf(deposit.description));
 	const scored = leases.map((lease) => ({
 		id: lease.id,
 		score: nameScore(words, lease),
 	}));
+	const paidBefore = leasesPaidBefore(deposit.description, payers);
+	const known = scored.filter(({ id }) => paidBefore.has(id));
 	const named = scored.filter(({ score }) => score === 2);
-	const pool = named.length > 0 ? named : scored;
 
 	/** The one lease that fits best, "several" when two do equally, or null. */
 	const pick = (
+		pool: typeof scored,
 		fit: (leaseId: string) => Omit<DepositMatch, "leaseIds"> | null,
 	): Suggestion | null => {
 		const fits = pool.flatMap(({ id, score }) => {
@@ -175,15 +181,16 @@ export function suggestDeposit(
 	const owedBy = (leaseId: string) =>
 		charges.filter((charge) => charge.leaseId === leaseId);
 
-	return (
-		pick((leaseId) => {
+	/** A lease this is exactly what it was paid, or exactly what it owes. */
+	const exactly = (pool: typeof scored) =>
+		pick(pool, (leaseId) => {
 			const paymentIds = recordedPayments(
 				deposit,
 				payments.filter((payment) => payment.leaseId === leaseId),
 			);
 			return paymentIds && { paymentIds, charges: [] };
 		}) ??
-		pick((leaseId) => {
+		pick(pool, (leaseId) => {
 			const owed = chargesOwed(deposit, owedBy(leaseId));
 			return (
 				owed && {
@@ -194,13 +201,18 @@ export function suggestDeposit(
 					})),
 				}
 			);
-		}) ??
-		(named.length > 0
-			? pick((leaseId) => {
-					const paid = oldestFirst(deposit, owedBy(leaseId));
-					return paid.length > 0 ? { paymentIds: [], charges: paid } : null;
-				})
-			: null) ??
-		"none"
+		});
+	/** A lease that owes anything: only for one the description points to. */
+	const partly = (pool: typeof scored) =>
+		pick(pool, (leaseId) => {
+			const paid = oldestFirst(deposit, owedBy(leaseId));
+			return paid.length > 0 ? { paymentIds: [], charges: paid } : null;
+		});
+
+	const pointedTo = known.length > 0 || named.length > 0;
+	return (
+		(pointedTo
+			? (exactly(known) ?? exactly(named) ?? partly(known) ?? partly(named))
+			: exactly(scored)) ?? "none"
 	);
 }

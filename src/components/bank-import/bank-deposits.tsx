@@ -27,6 +27,7 @@ import {
 	useMatchDepositMutation,
 	useUndoDepositMutation,
 } from "#hooks/api/use-bank-deposits";
+import { leasesPaidBefore } from "#lib/bank-import/remembered-payers";
 import type { BankReviewRow } from "#lib/bank-import/review-row";
 import {
 	type DepositMatch,
@@ -36,6 +37,7 @@ import {
 import { formatDate } from "#lib/formatters/date";
 import { formatCurrency } from "#lib/utils/currency";
 import { BankMatchDialog } from "./bank-match-dialog";
+import { BankPayers } from "./bank-payers";
 import { BANK_ROW, BankRowLine, bankRowName } from "./bank-row-line";
 import { chargeLabel, leaseLabel } from "./match-labels";
 
@@ -43,7 +45,7 @@ import { chargeLabel, leaseLabel } from "./match-labels";
 function describe(
 	deposit: BankReviewRow,
 	match: DepositMatch,
-	{ leases, charges, payments }: MatchChoices,
+	{ leases, charges, payments, payers }: MatchChoices,
 ): string {
 	const who = leaseLabel(leases.find(({ id }) => match.leaseIds.includes(id)));
 	if (match.paymentIds.length > 0) {
@@ -57,8 +59,12 @@ function describe(
 	const left =
 		deposit.amount -
 		match.charges.reduce((total, { amount }) => total + amount, 0);
+	const paidBefore = leasesPaidBefore(deposit.description, payers);
 	return [
 		`Looks like ${who}: ${paid.join(", ")}.`,
+		...(match.leaseIds.some((id) => paidBefore.has(id))
+			? ["You matched this payer to this lease before."]
+			: []),
 		...(left > 0.005
 			? [`The other ${formatCurrency(left)} won't be recorded.`]
 			: []),
@@ -223,6 +229,7 @@ export function BankDeposits() {
 					</CardContent>
 				</Card>
 			) : null}
+			<BankPayers payers={choices.payers} leases={choices.leases} />
 			{choosing ? (
 				<BankMatchDialog
 					deposit={choosing}

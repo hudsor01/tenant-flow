@@ -62,6 +62,12 @@ export function BankMatchDialog({
 	const labels = new Map(
 		choices.leases.map((lease) => [lease.id, leaseLabel(lease)]),
 	);
+	// A remembered payer's lease is listed only when it has something to tick.
+	const leases = choices.leases.filter((lease) =>
+		[...choices.payments, ...choices.charges].some(
+			(item) => item.leaseId === lease.id,
+		),
+	);
 	const payments = choices.payments.filter(
 		(payment) => payment.leaseId === leaseId || paymentIds.includes(payment.id),
 	);
@@ -146,7 +152,7 @@ export function BankMatchDialog({
 						</DialogDescription>
 					</DialogHeader>
 					<DialogBody>
-						{choices.leases.length === 0 ? (
+						{leases.length === 0 ? (
 							<p className="my-4 text-sm">
 								No lease with rent tracking owes anything around this date.
 								Start tracking a lease from the{" "}
@@ -166,7 +172,7 @@ export function BankMatchDialog({
 										onChange={(event) => setLeaseId(event.target.value)}
 									>
 										<option value="">Choose a lease</option>
-										{choices.leases.map((lease) => (
+										{leases.map((lease) => (
 											<option key={lease.id} value={lease.id}>
 												{labels.get(lease.id)}
 											</option>
@@ -300,7 +306,7 @@ export function BankMatchDialog({
 						</Button>
 						<Button
 							type="submit"
-							disabled={match.isPending || choices.leases.length === 0}
+							disabled={match.isPending || leases.length === 0}
 						>
 							Save match
 						</Button>

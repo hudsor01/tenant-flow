@@ -80,6 +80,7 @@ const DEPOSITS = {
 	reviewed: [],
 	charges: [],
 	receipts: [],
+	remembered: [],
 	leases: [],
 };
 let refusal: { code: string; message: string } | null;

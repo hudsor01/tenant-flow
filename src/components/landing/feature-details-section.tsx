@@ -50,7 +50,7 @@ const FEATURES: FeatureDetail[] = [
 		id: "bank-import",
 		title: "Turn a bank statement into rent and expenses",
 		paragraphs: [
-			"Download a CSV file from your bank and choose it in TenantFlow. Each deposit shows the rent it most likely paid, and each withdrawal can become an expense or link to one you already entered. Nothing is recorded until you confirm it, and you can undo a match. TenantFlow never connects to your bank.",
+			"Download a CSV file from your bank and choose it in TenantFlow. Each deposit shows the rent it most likely paid, and a payer you matched once is suggested for the same lease next time. Each withdrawal can become an expense or link to one you already entered. Nothing is recorded until you confirm it, and you can undo a match. TenantFlow never connects to your bank.",
 			"Add any other cost by property, unit, category and payee, and attach its receipt. Costs that repeat, such as a mortgage or insurance, can add themselves monthly, quarterly or yearly.",
 		],
 		guide: {

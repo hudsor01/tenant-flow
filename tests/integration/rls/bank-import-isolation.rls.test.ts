@@ -270,6 +270,9 @@ describe("Bank import: one landlord cannot reach another's", () => {
 				p_transaction_id: row(a, "MATCHED COST"),
 				p_today: "2020-04-01",
 			}),
+			owners.signedOut.rpc("forget_bank_payer", {
+				p_transaction_ids: [row(a, "MATCHED DEPOSIT")],
+			}),
 		];
 		for (const { error } of await Promise.all(calls)) {
 			expect(error?.code).toBe("42501");
@@ -301,6 +304,12 @@ describe("Bank import: one landlord cannot reach another's", () => {
 			.update({ amount: 1 })
 			.eq("id", row(a, "OPEN COST"));
 		expect(rewritten.error?.code).toBe("42501");
+
+		// Runs as the caller, so it finds nothing of A's to change.
+		const forgotten = await b.client.rpc("forget_bank_payer", {
+			p_transaction_ids: [row(a, "MATCHED DEPOSIT")],
+		});
+		expect(forgotten.error).toBeNull();
 
 		const removed = await b.client
 			.from("bank_imports")
@@ -406,5 +415,19 @@ describe("Bank import: one landlord cannot reach another's", () => {
 			}),
 		];
 		expect(results.map(({ error }) => error)).toEqual(results.map(() => null));
+	});
+
+	it("A stops a matched deposit from suggesting its payer, and keeps the match", async () => {
+		const read = async () =>
+			JSON.stringify(
+				must("deposits", await a.client.rpc("get_bank_deposits")),
+			).split(row(a, "MATCHED DEPOSIT")).length - 1;
+		// Once as reviewed, once as remembered.
+		expect(await read()).toBe(2);
+		const { error } = await a.client.rpc("forget_bank_payer", {
+			p_transaction_ids: [row(a, "MATCHED DEPOSIT")],
+		});
+		expect(error).toBeNull();
+		expect(await read()).toBe(1);
 	});
 });

@@ -127,6 +127,7 @@ const SAVES_RECORDS: {
 		match: true,
 		undo: true,
 		ignore: true,
+		forget: true,
 	},
 	tenants: { create: true, update: true, delete: true, markMovedOut: true },
 	leases: {
