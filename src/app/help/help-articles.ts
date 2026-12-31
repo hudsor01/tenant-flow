@@ -292,6 +292,19 @@ export const HELP_ARTICLES: HelpArticle[] = [
 				],
 			},
 			{
+				heading: "Photograph a receipt, or split it between properties",
+				steps: [
+					"On your phone, open the Expenses page and tap Photograph a receipt. The camera opens, and the expense form opens with your photo attached. On a computer, click Add expense and choose the file under Receipts.",
+					"Enter the receipt's total, its date and its category.",
+					"If it covers more than one property, turn on Split between properties. Give each part its property, unit and amount, or click Split evenly.",
+					"Click Save expenses. The parts must add up to the total.",
+				],
+				after: [
+					"Each part becomes an expense of its own, so reports count it under its own property, including the Schedule E report. The receipt is stored once and shows on every part.",
+					"Editing or deleting one part leaves the others as they are. An expense that repeats can't be split.",
+				],
+			},
+			{
 				heading: "Set up your categories",
 				paragraphs: [
 					"Seven categories come built in: Lease, Receipt, Tax return, Inspection report, Maintenance invoice, Insurance and Other. Under Settings, Categories, you can add your own, rename or reorder any of them, and delete the ones you added; deleting one moves its documents to a category you choose.",
@@ -326,7 +339,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
 			},
 		],
 		publishedAt: PUBLISHED_AT,
-		reviewedAt: "2026-12-12",
+		reviewedAt: "2026-12-30",
 	},
 	{
 		slug: "download-documents-for-tax-season",
@@ -546,7 +559,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
 				],
 				after: [
 					"To attach a receipt, edit the expense on the Expenses page after you save it.",
-					"A new expense is for the whole withdrawal. To record only part of it, or to split it between properties, add the expenses on the Expenses page and click Not an expense here.",
+					"A new expense is for the whole withdrawal. To record only part of it, or to split it between properties, use Add expense on the Expenses page and click Not an expense here.",
 				],
 			},
 			{
@@ -570,7 +583,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
 			{ label: "Privacy policy", href: "/privacy" },
 		],
 		publishedAt: "2026-12-26",
-		reviewedAt: "2026-12-26",
+		reviewedAt: "2026-12-30",
 	},
 	{
 		slug: "change-plan-or-cancel",

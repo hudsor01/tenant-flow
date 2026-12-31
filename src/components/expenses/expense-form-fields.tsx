@@ -41,10 +41,10 @@ const WHOLE_PROPERTY = "whole_property";
 const LOADING_PLACEHOLDER = "Loading…";
 
 /** Amount in dollars and cents; the primary field, so it takes focus. */
-export function ExpenseAmountInput() {
+export function ExpenseAmountInput({ label = "Amount" }: { label?: string }) {
 	return (
 		<IconInputField
-			label="Amount"
+			label={label}
 			icon={DollarSign}
 			type="number"
 			inputMode="decimal"

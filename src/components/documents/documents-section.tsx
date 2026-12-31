@@ -66,6 +66,11 @@ import {
 interface DocumentsSectionProps {
 	entityType: DocumentEntityType;
 	entityId: string;
+	/**
+	 * Other records of the same type whose documents belong to this one too: the
+	 * other parts of a split receipt. New uploads go to `entityId`.
+	 */
+	sharedWith?: readonly string[];
 	/** The category the upload Select opens on (C-4: "receipt" for expenses). */
 	defaultCategory?: DocumentCategory;
 	/** The section heading; the count is appended when documents exist. */
@@ -138,6 +143,7 @@ function sectionCopy(entityType: DocumentEntityType): SectionCopy {
 export function DocumentsSection({
 	entityType,
 	entityId,
+	sharedWith,
 	defaultCategory = "other",
 	title = "Documents",
 	embedded = false,
@@ -203,7 +209,13 @@ export function DocumentsSection({
 		if (fallback) setCategory(fallback);
 	}, [selectOptions, category]);
 
-	const listQuery = useQuery(documentQueries.list({ entityType, entityId }));
+	const listQuery = useQuery(
+		documentQueries.list({
+			entityType,
+			entityId,
+			...(sharedWith ? { sharedWith } : {}),
+		}),
+	);
 	const { isError, refetch } = listQuery;
 	// Keyed by the entity, and the app keeps previous data (keepPreviousData):
 	// another entity's documents never stand in while this one's load.
@@ -413,7 +425,11 @@ export function DocumentsSection({
 			title={`Remove document "${
 				pendingDelete?.title ?? pendingDelete?.file_path ?? "this document"
 			}"?`}
-			description="This permanently deletes the document and its stored file. This can't be undone."
+			description={
+				sharedWith
+					? "This permanently deletes the file from every part of the split receipt. This can't be undone."
+					: "This permanently deletes the document and its stored file. This can't be undone."
+			}
 			confirmText="Remove"
 			loading={deleteMutation.isPending}
 			onConfirm={() => {

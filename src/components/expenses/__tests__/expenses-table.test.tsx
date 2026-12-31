@@ -50,6 +50,7 @@ function expense(overrides: Partial<ExpenseRow> = {}): ExpenseRow {
 		unit_id: null,
 		maintenance_request_id: null,
 		recurrence_id: "00000000-0000-4000-8000-0000000000e1",
+		split_id: null,
 		status: "active",
 		created_at: "2026-12-01T00:00:00+00:00",
 		property_name: "Maple Court",
@@ -70,6 +71,7 @@ const REPAIR = expense({
 	unit_number: "4B",
 	maintenance_request_id: REQUEST,
 	recurrence_id: null,
+	split_id: "00000000-0000-4000-8000-0000000000f9",
 });
 
 const onEdit = vi.fn();
@@ -161,6 +163,8 @@ describe("ExpensesTable, a row", () => {
 		const [, recurring, oneOff] = screen.getAllByRole("row");
 		expect(within(recurring!).getByText("Recurring")).toBeInTheDocument();
 		expect(within(oneOff!).queryByText("Recurring")).not.toBeInTheDocument();
+		expect(within(oneOff!).getByText("Split")).toBeInTheDocument();
+		expect(within(recurring!).queryByText("Split")).not.toBeInTheDocument();
 	});
 
 	it("writes line 2 for each breakpoint: date first below sm, property below lg", () => {

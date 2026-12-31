@@ -84,6 +84,7 @@ describe("readOwnerExportTables", () => {
 			expect(value.startsWith("id, ")).toBe(true);
 		}
 		expect(columns.get("expenses")).toContain("recurrence_id");
+		expect(columns.get("expenses")).toContain("split_id");
 		expect(columns.get("expense_recurrences")).toContain("next_due_date");
 	});
 

@@ -89,6 +89,7 @@ import {
 	expenseFanout,
 	useCreateExpenseMutation,
 	useCreateExpenseRecurrenceMutation,
+	useCreateExpenseSplitMutation,
 	useDeleteExpenseMutation,
 	useExpenses,
 	useStopExpenseRecurrenceMutation,
@@ -133,6 +134,7 @@ describe("useExpenses", () => {
 			unit_id: null,
 			maintenance_request_id: null,
 			recurrence_id: null,
+			split_id: null,
 			status: "active",
 			created_at: null,
 			// The select's embeds: the property's row, and no unit.
@@ -299,6 +301,64 @@ describe("expense writes", () => {
 		});
 	});
 
+	// Phase 77: one receipt, an expense per property.
+	describe("useCreateExpenseSplitMutation", () => {
+		const { property_id, unit_id, ...receipt } = FORM_VALUES;
+		const input = {
+			...receipt,
+			amount: "300",
+			parts: [
+				{ property_id, unit_id: UNIT, amount: "180.25" },
+				{ property_id: UNIT, unit_id, amount: "119.75" },
+			],
+		};
+
+		it("saves every part in one insert, tied by one split id, and returns the first", async () => {
+			const chain = createQueryChain({
+				data: [{ id: EXPENSE }, { id: UNIT }],
+				error: null,
+			});
+			mockFrom.mockReturnValue(chain);
+			const { result } = renderWithClient(() =>
+				useCreateExpenseSplitMutation(),
+			);
+
+			expect(await result.current.mutateAsync(input)).toBe(EXPENSE);
+			expect(chain.insert).toHaveBeenCalledOnce();
+			const rows = chain.insert?.mock.calls[0]?.[0];
+			const shared = {
+				category: "insurance",
+				expense_date: "2026-11-15",
+				vendor_name: "State Farm",
+				description: "Annual premium",
+				owner_user_id: OWNER,
+				status: "active",
+				split_id: expect.stringMatching(/^[0-9a-f-]{36}$/),
+			};
+			expect(rows).toEqual([
+				{ ...shared, property_id: PROPERTY, unit_id: UNIT, amount: 180.25 },
+				{ ...shared, property_id: UNIT, unit_id: null, amount: 119.75 },
+			]);
+			expect(rows[0].split_id).toBe(rows[1].split_id);
+			await waitFor(() =>
+				expect(mockToastSuccess).toHaveBeenCalledWith(
+					"Receipt split into 2 expenses",
+				),
+			);
+		});
+
+		it("sends nothing when the parts don't add up", async () => {
+			expectConsole("error");
+			const { result } = renderWithClient(() =>
+				useCreateExpenseSplitMutation(),
+			);
+			await expect(
+				result.current.mutateAsync({ ...input, amount: "301" }),
+			).rejects.toBeDefined();
+			expect(mockFrom).not.toHaveBeenCalled();
+		});
+	});
+
 	describe("useCreateExpenseMutation", () => {
 		it("inserts the owner, the dollar amount and an active status, and returns the id", async () => {
 			const chain = createQueryChain({ data: { id: EXPENSE }, error: null });
@@ -446,6 +506,7 @@ describe("expense writes", () => {
 			unit_id: UNIT,
 			maintenance_request_id: null,
 			recurrence_id: null,
+			split_id: null,
 			status: "active",
 			created_at: "2026-11-15T12:00:00Z",
 			properties: { name: "Maple Court", status: "active" },

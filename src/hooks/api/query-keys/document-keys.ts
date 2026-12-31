@@ -175,7 +175,12 @@ export const documentQueries = {
 	all: () => ["documents"] as const,
 	lists: () => [...documentQueries.all(), "list"] as const,
 
-	list: (params: { entityType: DocumentEntityType; entityId: string }) =>
+	/** `sharedWith`: more records of the type whose documents are listed too. */
+	list: (params: {
+		entityType: DocumentEntityType;
+		entityId: string;
+		sharedWith?: readonly string[];
+	}) =>
 		queryOptions({
 			// Keyed by one record: no other record's result stands in.
 			placeholderData: noPlaceholder,
@@ -183,6 +188,7 @@ export const documentQueries = {
 				...documentQueries.lists(),
 				params.entityType,
 				params.entityId,
+				...(params.sharedWith ?? []),
 			] as const,
 			queryFn: async (): Promise<DocumentListResult> => {
 				const supabase = createClient();
@@ -194,7 +200,7 @@ export const documentQueries = {
 						{ count: "exact" },
 					)
 					.eq("entity_type", params.entityType)
-					.eq("entity_id", params.entityId)
+					.in("entity_id", [params.entityId, ...(params.sharedWith ?? [])])
 					.order("created_at", { ascending: false })
 					.limit(LIST_DISPLAY_LIMIT);
 

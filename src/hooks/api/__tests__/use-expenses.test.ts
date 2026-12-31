@@ -46,6 +46,7 @@ const PROPERTY_EXPENSE = {
 	unit_id: null,
 	maintenance_request_id: null,
 	recurrence_id: null,
+	split_id: null,
 	status: "active",
 	created_at: "2026-11-15T10:00:00Z",
 	properties: { name: "Maple Court", status: "active" },
@@ -61,6 +62,7 @@ const REPAIR = {
 	unit_id: UNIT,
 	maintenance_request_id: "req-1",
 	recurrence_id: null,
+	split_id: null,
 	properties: { name: "Maple Court", status: "inactive" },
 	units: { unit_number: "2B" },
 };
@@ -115,7 +117,7 @@ describe("useExpenses", () => {
 		expect(mockFrom).toHaveBeenCalledWith("expenses");
 		expect(chain.select?.mock.calls).toEqual([
 			[
-				"id, amount, description, expense_date, vendor_name, category, property_id, unit_id, maintenance_request_id, recurrence_id, status, created_at, properties(name, status), units(unit_number)",
+				"id, amount, description, expense_date, vendor_name, category, property_id, unit_id, maintenance_request_id, recurrence_id, split_id, status, created_at, properties(name, status), units(unit_number)",
 			],
 		]);
 		expect(chain.neq).toHaveBeenCalledWith("status", "inactive");
@@ -139,6 +141,7 @@ describe("useExpenses", () => {
 				unit_id: UNIT,
 				maintenance_request_id: "req-1",
 				recurrence_id: null,
+				split_id: null,
 				status: "active",
 				created_at: "2026-11-15T10:00:00Z",
 				property_name: "Maple Court",
@@ -156,6 +159,7 @@ describe("useExpenses", () => {
 				unit_id: null,
 				maintenance_request_id: null,
 				recurrence_id: null,
+				split_id: null,
 				status: "active",
 				created_at: "2026-11-15T10:00:00Z",
 				property_name: "Maple Court",

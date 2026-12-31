@@ -21,6 +21,10 @@
  *     an entry never becomes a rule). Receipts sit under the form and save as
  *     they upload.
  *
+ *   - standalone only: "Split between properties" (phase 77). One receipt's
+ *     total is divided into parts, each saved as an expense on its own
+ *     property, all sharing the receipt. Not with Repeat.
+ *
  * Every save closes the dialog.
  *
  * An add takes receipts in the form (fix list P3 UX-11): the files wait in the
@@ -40,8 +44,7 @@ import { useSelector } from "@tanstack/react-form";
 import { useQuery } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
 import { useEffect, useId, useState } from "react";
-import { z } from "zod";
-import { DocumentsSection } from "#components/documents/documents-section";
+import { validateFiles } from "#components/documents/documents-section-helpers";
 import { useDocumentUpload } from "#components/documents/use-document-upload";
 import { Button } from "#components/ui/button";
 import {
@@ -63,6 +66,7 @@ import {
 	isEditTargetGone,
 	useCreateExpenseMutation,
 	useCreateExpenseRecurrenceMutation,
+	useCreateExpenseSplitMutation,
 	useUpdateExpenseMutation,
 } from "#hooks/api/use-expense-mutations";
 import { useLocalToday } from "#hooks/use-local-today";
@@ -73,15 +77,14 @@ import { formatUnitLabel } from "#lib/formatters/unit-label";
 import { useAppForm } from "#lib/forms/form-hook";
 import { createLogger } from "#lib/frontend-logger";
 import { expenseDateRefusal } from "#lib/validation/expense-refusals";
-import {
-	type EntryDateBound,
-	type ExpenseRecurrenceFormValues,
-	makeExpenseFormSchema,
-	makeExpenseRecurrenceFormSchema,
-	recurrenceEntryDateBound,
-} from "#lib/validation/expenses";
+import { recurrenceEntryDateBound } from "#lib/validation/expenses";
 import type { Property } from "#types/core";
 import { propertyReportName } from "../../../supabase/functions/_shared/tax-year-reports";
+import {
+	type EntryDateLimit,
+	type ExpenseDialogValues,
+	makeDialogSchema,
+} from "./expense-dialog-form";
 import {
 	clearServerRefusal,
 	ExpenseAmountInput,
@@ -102,6 +105,9 @@ import {
 	ExpenseReceiptsRetry,
 	type UnsentReceipts,
 } from "./expense-receipts";
+import { ExpenseReceiptsSection } from "./expense-receipts-section";
+import { ExpenseSplitFields, startingParts } from "./expense-split-fields";
+import { SplitPartNote } from "./split-part-note";
 
 const logger = createLogger({ component: "ExpenseDialog" });
 
@@ -132,59 +138,9 @@ type ExpenseDialogMode =
 type ExpenseDialogProps = ExpenseDialogMode & {
 	open: boolean;
 	onOpenChange: (open: boolean) => void;
+	/** The receipt photo the add form opens with, from the Expenses page. */
+	photo?: File | null;
 };
-
-/** The form's values: one expense, plus the Repeat block's three fields. */
-type ExpenseDialogValues = ExpenseRecurrenceFormValues & { repeat: boolean };
-
-/**
- * An edited entry of a recurring expense: the date it was saved with and the
- * latest date its rule lets it move to (`recurrenceEntryDateBound`).
- */
-interface EntryDateLimit {
-	savedDate: string;
-	bound: EntryDateBound;
-}
-
-/**
- * The form-level onChange schema: the expense schema, or the recurring one
- * (with its 12-month first-date bound on the owner's day) while Repeat is
- * on, and for an entry of a recurring expense moved to another date, its
- * rule's bound (the entry trigger checks a changed date only). Issues keep
- * their field paths, so each renders under its field.
- */
-function makeDialogSchema(
-	today: string,
-	savedDate: string | undefined,
-	entryLimit: EntryDateLimit | null,
-) {
-	const recurring = makeExpenseRecurrenceFormSchema(today);
-	const single = makeExpenseFormSchema(savedDate);
-	return z.custom<ExpenseDialogValues>().superRefine((values, ctx) => {
-		const result = (values.repeat ? recurring : single).safeParse(values);
-		if (!result.success) {
-			for (const issue of result.error.issues) {
-				ctx.addIssue({
-					code: "custom",
-					message: issue.message,
-					path: issue.path,
-				});
-			}
-			return;
-		}
-		if (
-			entryLimit !== null &&
-			values.expense_date !== entryLimit.savedDate &&
-			values.expense_date > entryLimit.bound.latest
-		) {
-			ctx.addIssue({
-				code: "custom",
-				message: entryLimit.bound.message,
-				path: ["expense_date"],
-			});
-		}
-	});
-}
 
 function makeDefaultValues(
 	props: ExpenseDialogMode,
@@ -199,6 +155,8 @@ function makeDefaultValues(
 		vendor_name: "",
 		description: "",
 		repeat: false,
+		split: false,
+		parts: [],
 		frequency: "monthly",
 		end_date: "",
 	};
@@ -232,10 +190,13 @@ function makeDefaultValues(
 	}
 }
 
-/** One expense's fields of the form's values, the Repeat block's apart. */
+/** One expense's fields of the form's values, the Repeat and split ones apart. */
 function expenseValues(
 	value: ExpenseDialogValues,
-): Omit<ExpenseDialogValues, "repeat" | "frequency" | "end_date"> {
+): Omit<
+	ExpenseDialogValues,
+	"repeat" | "frequency" | "end_date" | "split" | "parts"
+> {
 	return {
 		amount: value.amount,
 		expense_date: value.expense_date,
@@ -352,6 +313,7 @@ function firstDateHelp(
 export function ExpenseDialog({
 	open,
 	onOpenChange,
+	photo = null,
 	...props
 }: ExpenseDialogProps) {
 	// An add is saving or its receipts are uploading: closing would lose the
@@ -368,6 +330,7 @@ export function ExpenseDialog({
 			<DialogContent>
 				<ExpenseForm
 					{...props}
+					photo={photo}
 					onClose={() => onOpenChange(false)}
 					onBusyChange={setBusy}
 				/>
@@ -377,10 +340,12 @@ export function ExpenseDialog({
 }
 
 function ExpenseForm({
+	photo,
 	onClose,
 	onBusyChange,
 	...props
 }: ExpenseDialogMode & {
+	photo: File | null;
 	onClose: () => void;
 	onBusyChange: (busy: boolean) => void;
 }) {
@@ -389,8 +354,10 @@ function ExpenseForm({
 	const createExpense = useCreateExpenseMutation();
 	const updateExpense = useUpdateExpenseMutation();
 	const createRecurrence = useCreateExpenseRecurrenceMutation();
+	const createSplit = useCreateExpenseSplitMutation();
 	const { uploadFiles } = useDocumentUpload();
-	const [receipts, setReceipts] = useState<File[]>([]);
+	const [opening] = useState(() => validateFiles(photo ? [photo] : []));
+	const [receipts, setReceipts] = useState<File[]>(opening.valid);
 	const [uploading, setUploading] = useState(false);
 	// Set once the expense is saved and a receipt failed: the form is gone, so
 	// a retry can only upload.
@@ -489,11 +456,18 @@ function ExpenseForm({
 					return;
 				}
 				onBusyChange(true);
-				const id = await createExpense.mutateAsync({
-					...expenseValues(value),
-					maintenance_request_id:
-						props.mode === "maintenance" ? props.maintenanceRequestId : null,
-				});
+				const id = value.split
+					? await createSplit.mutateAsync({
+							...expenseValues(value),
+							parts: value.parts,
+						})
+					: await createExpense.mutateAsync({
+							...expenseValues(value),
+							maintenance_request_id:
+								props.mode === "maintenance"
+									? props.maintenanceRequestId
+									: null,
+						});
 				if (receipts.length > 0) {
 					setUploading(true);
 					const { failed } = await uploadFiles({
@@ -544,6 +518,7 @@ function ExpenseForm({
 
 	const propertyId = useSelector(form.store, (s) => s.values.property_id);
 	const repeat = useSelector(form.store, (s) => s.values.repeat);
+	const split = useSelector(form.store, (s) => s.values.split);
 	const firstDate = useSelector(form.store, (s) => s.values.expense_date);
 	const frequency = useSelector(form.store, (s) => s.values.frequency);
 	const lastDate = useSelector(form.store, (s) => s.values.end_date);
@@ -586,11 +561,16 @@ function ExpenseForm({
 			? { id: props.expense.unit_id, unit_number: props.expense.unit_number }
 			: null,
 	);
+	const allowsSplit =
+		props.mode === "standalone" && (properties?.length ?? 0) > 1 && !repeat;
+	const splitId = props.mode === "edit" ? props.expense.split_id : null;
 	const submitLabel = isEdit
 		? "Save changes"
-		: repeat
-			? "Save recurring expense"
-			: "Save expense";
+		: split
+			? "Save expenses"
+			: repeat
+				? "Save recurring expense"
+				: "Save expense";
 
 	return (
 		// A plain wrapper, not the <form>: the edit body embeds DocumentsSection,
@@ -611,6 +591,9 @@ function ExpenseForm({
 							entry only.
 						</p>
 					) : null}
+					{props.mode === "edit" && splitId !== null ? (
+						<SplitPartNote expense={props.expense} splitId={splitId} />
+					) : null}
 					{/* noValidate: the browser's own bubbles would pre-empt the inline
 					    field messages. */}
 					<form
@@ -625,7 +608,11 @@ function ExpenseForm({
 					>
 						<div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
 							<form.AppField name="amount">
-								{() => <ExpenseAmountInput />}
+								{() => (
+									<ExpenseAmountInput
+										label={split ? "Receipt total" : "Amount"}
+									/>
+								)}
 							</form.AppField>
 							<form.AppField name="expense_date" listeners={clearServerRefusal}>
 								{() => (
@@ -656,11 +643,52 @@ function ExpenseForm({
 										files={receipts}
 										onChange={setReceipts}
 										disabled={isSubmitting}
+										initialRejected={opening.rejected}
 									/>
 								)}
 							</form.Subscribe>
 						)}
-						{showPropertySelect ? (
+						{allowsSplit ? (
+							<form.AppField
+								name="split"
+								listeners={{
+									onChange: ({ value }) => {
+										const { property_id, unit_id, parts } = form.state.values;
+										if (value) {
+											form.setFieldValue(
+												"parts",
+												startingParts(
+													{ property_id, unit_id },
+													properties ?? [],
+												),
+											);
+											return;
+										}
+										form.setFieldValue(
+											"property_id",
+											parts[0]?.property_id ?? "",
+										);
+										form.setFieldValue("unit_id", parts[0]?.unit_id ?? null);
+									},
+								}}
+							>
+								{(field) => (
+									<field.SwitchField
+										label="Split between properties"
+										description="Saves each part as an expense on its own property, with this receipt on all of them."
+									/>
+								)}
+							</form.AppField>
+						) : null}
+						{split ? (
+							<ExpenseSplitFields
+								form={form}
+								properties={properties ?? []}
+								isLoading={propertiesQuery.isLoading}
+								loadFailed={propertiesQuery.isError}
+							/>
+						) : null}
+						{showPropertySelect && !split ? (
 							<form.AppField
 								name="property_id"
 								listeners={{
@@ -686,7 +714,7 @@ function ExpenseForm({
 								)}
 							</form.AppField>
 						) : null}
-						{showUnitSelect ? (
+						{showUnitSelect && !split ? (
 							<form.AppField name="unit_id">
 								{() => (
 									<ExpenseUnitSelect
@@ -706,7 +734,7 @@ function ExpenseForm({
 						<form.AppField name="description">
 							{() => <ExpenseDescriptionInput />}
 						</form.AppField>
-						{allowsRepeat ? (
+						{allowsRepeat && !split ? (
 							<form.AppField
 								name="repeat"
 								listeners={{
@@ -744,13 +772,7 @@ function ExpenseForm({
 					{props.mode === "edit" ? (
 						<>
 							<Separator />
-							<DocumentsSection
-								entityType="expense"
-								entityId={props.expense.id}
-								defaultCategory="receipt"
-								embedded
-								title="Receipts"
-							/>
+							<ExpenseReceiptsSection expense={props.expense} />
 						</>
 					) : null}
 				</div>

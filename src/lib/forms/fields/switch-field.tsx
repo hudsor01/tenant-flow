@@ -2,6 +2,7 @@
 
 import {
 	Field,
+	FieldContent,
 	FieldDescription,
 	FieldError,
 	FieldLabel,
@@ -25,18 +26,28 @@ export function SwitchField({
 }: SwitchFieldProps) {
 	const field = useFieldContext<boolean>();
 	const fieldId = id ?? field.name;
+	const descriptionId = `${fieldId}-description`;
 	const isInvalid = field.state.meta.isTouched && !field.state.meta.isValid;
 	return (
-		<Field orientation="horizontal" data-invalid={isInvalid}>
-			<FieldLabel htmlFor={fieldId}>{label}</FieldLabel>
+		<Field
+			orientation="horizontal"
+			data-invalid={isInvalid}
+			className="has-[>[data-slot=field-content]]:items-center"
+		>
+			<FieldContent>
+				<FieldLabel htmlFor={fieldId}>{label}</FieldLabel>
+				{description ? (
+					<FieldDescription id={descriptionId}>{description}</FieldDescription>
+				) : null}
+			</FieldContent>
 			<Switch
 				id={fieldId}
 				checked={field.state.value}
 				onCheckedChange={(checked) => field.handleChange(checked)}
 				disabled={disabled ?? false}
 				aria-invalid={isInvalid}
+				aria-describedby={description ? descriptionId : undefined}
 			/>
-			{description ? <FieldDescription>{description}</FieldDescription> : null}
 			{isInvalid && <FieldError errors={field.state.meta.errors} />}
 		</Field>
 	);

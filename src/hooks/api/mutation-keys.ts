@@ -212,6 +212,7 @@ export const mutationKeys = {
 	// delete to the 'inactive' sentinel.
 	expenses: {
 		create: ["mutations", "expenses", "create"] as const,
+		createSplit: ["mutations", "expenses", "createSplit"] as const,
 		update: ["mutations", "expenses", "update"] as const,
 		delete: ["mutations", "expenses", "delete"] as const,
 	},

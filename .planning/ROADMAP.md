@@ -26,7 +26,7 @@ A landlord who signs up sees their own rentals in TenantFlow the same day. Requi
 |-------|------|--------------|--------|
 | 75 | One-spreadsheet import | IMPORT-01 to IMPORT-08 | Complete |
 | 76 | Bank import that remembers who pays | REMEMBER-01 to REMEMBER-03 | Complete |
-| 77 | Receipt photos and split expenses | RECEIPT-01 to RECEIPT-03 | Not started |
+| 77 | Receipt photos and split expenses | RECEIPT-01 to RECEIPT-03 | Complete |
 
 **Phase 75 is done when** a landlord's own spreadsheet, with no changes to it, becomes properties, units, tenants and active leases in one confirmed step, and uploading it again adds nothing.
 **Phase 76 is done when** a payer confirmed once is suggested for the right lease in the next file.
@@ -80,6 +80,7 @@ Open when v10.0 closed. Not tied to a milestone. Anything deferred later is adde
 
 **Owner decisions**
 - [ ] A free plan for up to 3 units after the trial (FREE-01, recommended)
+- [ ] Supabase sign-in setting: make emailed codes 8 digits instead of 6 (new advisor warning seen 2026-12-31; our emails use links, so nobody types the code)
 - [ ] Branch protection: whether admins must pass the required checks too (SECURITY.md documents the current choice)
 
 **Owner tasks**
@@ -88,6 +89,7 @@ Open when v10.0 closed. Not tied to a milestone. Anything deferred later is adde
 - [ ] Upload one photo per property in the demo account
 
 **Not yet proven live**
+- [ ] A receipt photographed with a real phone and split between two properties
 - [ ] A signed-in walk of the live app, including `/reports` on a phone, an application sent through a real link, and a refused property delete
 - [ ] A browser error in Sentry that shows real source lines
 - [ ] A renewal reminder emailed to a real owner

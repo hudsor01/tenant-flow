@@ -119,6 +119,7 @@ vi.mock("#components/expenses/expense-dialog", () => ({
 	ExpenseDialog: (props: {
 		mode: string;
 		expense?: ExpenseRow;
+		photo?: File | null;
 		open: boolean;
 		onOpenChange: (open: boolean) => void;
 	}) => {
@@ -126,6 +127,7 @@ vi.mock("#components/expenses/expense-dialog", () => ({
 		return props.open ? (
 			<div role="dialog" aria-label={`${props.mode} expense dialog`}>
 				{props.expense?.description ?? props.mode}
+				{props.photo ? <p>{`Photo: ${props.photo.name}`}</p> : null}
 				<button type="button" onClick={() => props.onOpenChange(false)}>
 					Close
 				</button>
@@ -207,6 +209,7 @@ const EXPENSES = [
 		vendor_name: "ABC Plumbing",
 		category: "repairs",
 		recurrence_id: null,
+		split_id: null,
 	}),
 ];
 
@@ -501,6 +504,29 @@ describe("ExpensesPage, the list", () => {
 		).toBeInTheDocument();
 	});
 
+	// Phase 77 RECEIPT-01.
+	it("opens the add form with the receipt just photographed, and a plain add without it", async () => {
+		const user = userEvent.setup();
+		renderPage();
+		await user.upload(
+			await screen.findByLabelText("Photograph a receipt", {
+				selector: "input",
+			}),
+			new File(["x"], "image.jpg", { type: "image/jpeg" }),
+		);
+		const dialog = await screen.findByRole("dialog", {
+			name: "standalone expense dialog",
+		});
+		expect(dialog).toHaveTextContent(
+			/Photo: Receipt photo \d{4}-\d\d-\d\d\.jpg/,
+		);
+		await user.click(within(dialog).getByRole("button", { name: "Close" }));
+		await user.click(screen.getByRole("button", { name: "Add expense" }));
+		expect(
+			await screen.findByRole("dialog", { name: "standalone expense dialog" }),
+		).not.toHaveTextContent("Photo:");
+	});
+
 	it("opens a row in the edit dialog", async () => {
 		const user = userEvent.setup();
 		renderPage();
@@ -670,6 +696,24 @@ describe("ExpensesPage, delete", () => {
 		expect(
 			within(dialog).getByRole("button", { name: "Delete expense" }),
 		).toBeInTheDocument();
+	});
+
+	it("says the other parts of a split receipt stay", async () => {
+		serve({
+			expenses: {
+				data: [
+					rawExpense({
+						recurrence_id: null,
+						split_id: "00000000-0000-4000-8000-0000000000f9",
+					}),
+				],
+				count: 1,
+			},
+		});
+		await openDelete(/^December mortgage,/);
+		expect(screen.getByRole("alertdialog")).toHaveTextContent(
+			"The other parts of this split receipt stay.",
+		);
 	});
 
 	it("says a recurring entry won't be added again", async () => {

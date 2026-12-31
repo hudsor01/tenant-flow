@@ -40,6 +40,7 @@ function formatOperation(domain: string, operation: string): string {
 	const domainSingular = domain.replace(/s$/, "");
 	const operationMap: Record<string, string> = {
 		save: "Saving transactions",
+		createSplit: "Saving expenses",
 		remove: "Removing import",
 		create: `Creating ${domainSingular}`,
 		update: `Updating ${domainSingular}`,
@@ -196,7 +197,7 @@ const SAVES_RECORDS: {
 		startTrackingBulk: true,
 		reverseEntry: true,
 	},
-	expenses: { create: true, update: true, delete: true },
+	expenses: { create: true, createSplit: true, update: true, delete: true },
 	expenseRecurrences: { create: true, update: true, stop: true },
 	applications: {
 		setStatus: true,

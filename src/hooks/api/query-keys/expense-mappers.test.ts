@@ -165,6 +165,7 @@ describe("the expense mappers' amount", () => {
 		unit_id: null,
 		maintenance_request_id: null,
 		recurrence_id: null,
+		split_id: null,
 		status: "active",
 		created_at: null,
 		properties: { name: "Maple Court", status: "active" },

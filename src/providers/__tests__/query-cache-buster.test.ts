@@ -47,7 +47,8 @@
  * (P1-1), and the analytics revenue months are calendar months (P0-3); a v20
  * entry has no counts, an annualized net and the month-early series. v24: the
  * three statements carry security deposits (66.6 DEP-04). v25: the year-end
- * summary and the tax documents carry the deposit money kept. The
+ * summary and the tax documents carry the deposit money kept. v26: the expense
+ * rows gained split_id (phase 77). The
  * buster is module-private, so this reads the source.
  */
 import { readFileSync } from "node:fs";
@@ -60,7 +61,7 @@ const SOURCE = readFileSync(
 );
 
 describe("QUERY_CACHE_BUSTER", () => {
-	it("is past v1 to v24, whose entries have old shapes or old keys", () => {
+	it("is past v1 to v25, whose entries have old shapes or old keys", () => {
 		const buster = /const QUERY_CACHE_BUSTER = "([^"]+)";/.exec(SOURCE)?.[1];
 		expect(buster).toBeDefined();
 		expect(buster).not.toBe("tenantflow-cache-v1");
@@ -87,6 +88,7 @@ describe("QUERY_CACHE_BUSTER", () => {
 		expect(buster).not.toBe("tenantflow-cache-v22");
 		expect(buster).not.toBe("tenantflow-cache-v23");
 		expect(buster).not.toBe("tenantflow-cache-v24");
-		expect(buster).toBe("tenantflow-cache-v25");
+		expect(buster).not.toBe("tenantflow-cache-v25");
+		expect(buster).toBe("tenantflow-cache-v26");
 	});
 });

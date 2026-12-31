@@ -14,6 +14,7 @@ import {
 	render as rtlRender,
 	screen,
 	waitFor,
+	within,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -36,6 +37,7 @@ const mocks = vi.hoisted(() => ({
 	logError: vi.fn(),
 	logInfo: vi.fn(),
 	createExpense: vi.fn(),
+	createSplit: vi.fn(),
 	updateExpense: vi.fn(),
 	createRecurrence: vi.fn(),
 	from: vi.fn(),
@@ -56,6 +58,7 @@ vi.mock("#hooks/api/use-expense-mutations", async () => ({
 		)
 	).isEditTargetGone,
 	useCreateExpenseMutation: () => ({ mutateAsync: mocks.createExpense }),
+	useCreateExpenseSplitMutation: () => ({ mutateAsync: mocks.createSplit }),
 	useUpdateExpenseMutation: () => ({ mutateAsync: mocks.updateExpense }),
 	useCreateExpenseRecurrenceMutation: () => ({
 		mutateAsync: mocks.createRecurrence,
@@ -97,6 +100,7 @@ vi.mock("#components/documents/documents-section", () => ({
 	DocumentsSection: (props: {
 		entityType: string;
 		entityId: string;
+		sharedWith?: readonly string[];
 		defaultCategory?: string;
 		embedded?: boolean;
 		title?: string;
@@ -105,6 +109,7 @@ vi.mock("#components/documents/documents-section", () => ({
 			aria-label={props.title}
 			data-entity-type={props.entityType}
 			data-entity-id={props.entityId}
+			data-shared-with={props.sharedWith?.join()}
 			data-default-category={props.defaultCategory}
 			data-embedded={String(props.embedded)}
 		>
@@ -176,6 +181,7 @@ beforeEach(() => {
 	mocks.updateExpense.mockImplementation(async (input: { id: string }) =>
 		row({ id: input.id }),
 	);
+	mocks.createSplit.mockResolvedValue(EXPENSE);
 	mocks.createRecurrence.mockResolvedValue(RULE);
 	mocks.upload.mockResolvedValue({ data: {}, error: null });
 	serveTables();
@@ -192,6 +198,7 @@ function row(overrides: Partial<ExpenseRow> = {}): ExpenseRow {
 		unit_id: UNIT_A1,
 		maintenance_request_id: null,
 		recurrence_id: null,
+		split_id: null,
 		status: "active",
 		created_at: "2026-11-20T10:00:00Z",
 		category: "cleaning_maintenance",
@@ -1497,5 +1504,283 @@ describe("ExpenseDialog source", () => {
 		expect(source).not.toMatch(/toast\./);
 		expect(source).not.toMatch(/createClient/);
 		expect(source).toMatch(/useLocalToday\(\)/);
+	});
+});
+
+describe("ExpenseDialog, a receipt split between properties (phase 77)", () => {
+	const PROPERTY_C = "00000000-0000-4000-8000-0000000000a3";
+	const OTHER_PART = "00000000-0000-4000-8000-0000000000d2";
+	const DELETED_PART = "00000000-0000-4000-8000-0000000000d3";
+	const SPLIT = "00000000-0000-4000-8000-0000000000f9";
+
+	async function openSplit({ photo }: { photo?: File } = {}) {
+		const user = userEvent.setup();
+		const onOpenChange = vi.fn();
+		render(
+			<ExpenseDialog
+				mode="standalone"
+				open
+				onOpenChange={onOpenChange}
+				photo={photo ?? null}
+			/>,
+		);
+		await waitFor(() =>
+			expect(screen.getByRole("combobox", { name: "Property" })).toBeEnabled(),
+		);
+		await choose("Property", "Maple Court");
+		await choose("Category", "Supplies");
+		await user.type(screen.getByLabelText("Amount"), "300");
+		await user.click(
+			screen.getByRole("switch", { name: "Split between properties" }),
+		);
+		return { user, onOpenChange };
+	}
+
+	const part = (number: number) =>
+		within(screen.getByRole("group", { name: `Part ${number}` }));
+
+	it("starts with the chosen property and the only other one, and says what is left", async () => {
+		const { user } = await openSplit();
+		expect(
+			screen.getByRole("switch", { name: "Split between properties" }),
+		).toHaveAccessibleDescription(/^Saves each part as an expense/);
+		expect(screen.getByLabelText("Receipt total")).toHaveValue(300);
+		expect(
+			part(1).getByRole("combobox", { name: "Property" }),
+		).toHaveTextContent("Maple Court");
+		expect(
+			part(2).getByRole("combobox", { name: "Property" }),
+		).toHaveTextContent("Oak Terrace");
+		expect(screen.getByRole("status")).toHaveTextContent(
+			"$300.00 left to split",
+		);
+		await user.type(part(1).getByLabelText("Amount"), "180");
+		expect(screen.getByRole("status")).toHaveTextContent(
+			"$120.00 left to split",
+		);
+		await user.type(part(2).getByLabelText("Amount"), "130");
+		expect(screen.getByRole("status")).toHaveTextContent(
+			"$10.00 over the total",
+		);
+	});
+
+	it("saves the parts together, keeps the photo it opened with, and stores it once", async () => {
+		const { user, onOpenChange } = await openSplit({
+			photo: new File(["x"], "Receipt photo.jpg", { type: "image/jpeg" }),
+		});
+		await waitFor(() =>
+			expect(part(1).getByRole("combobox", { name: "Unit" })).toBeEnabled(),
+		);
+		await user.click(part(1).getByRole("combobox", { name: "Unit" }));
+		await user.click(await screen.findByRole("option", { name: "Unit 4B" }));
+		await user.type(part(1).getByLabelText("Amount"), "180.25");
+		await user.type(part(2).getByLabelText("Amount"), "119.75");
+		expect(screen.getByRole("status")).toHaveTextContent(
+			"The parts add up to $300.00",
+		);
+		await user.click(submitButton("Save expenses"));
+
+		await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
+		expect(mocks.createExpense).not.toHaveBeenCalled();
+		expect(mocks.createSplit).toHaveBeenCalledExactlyOnceWith(
+			expect.objectContaining({
+				amount: "300",
+				category: "supplies",
+				parts: [
+					{ property_id: PROPERTY_A, unit_id: UNIT_A1, amount: "180.25" },
+					{ property_id: PROPERTY_B, unit_id: null, amount: "119.75" },
+				],
+			}),
+		);
+		expect(mocks.upload).toHaveBeenCalledOnce();
+		expect(mocks.upload.mock.calls[0]?.[0]).toMatch(
+			new RegExp(`^expense/${EXPENSE}/`),
+		);
+	});
+
+	it("saves nothing while the parts don't add up, and says by how much", async () => {
+		const { user } = await openSplit();
+		await user.type(part(1).getByLabelText("Amount"), "180");
+		await user.type(part(2).getByLabelText("Amount"), "119");
+		await user.click(submitButton("Save expenses"));
+		expect(
+			await screen.findByText(
+				"The parts must add up to the total. $1.00 is left to split.",
+			),
+		).toBeInTheDocument();
+		expect(mocks.createSplit).not.toHaveBeenCalled();
+
+		await user.clear(part(2).getByLabelText("Amount"));
+		await user.type(part(2).getByLabelText("Amount"), "120");
+		await user.click(submitButton("Save expenses"));
+		await waitFor(() => expect(mocks.createSplit).toHaveBeenCalledOnce());
+	});
+
+	it("splits evenly across the parts it has, and adds and removes one", async () => {
+		mocks.properties.push({ id: PROPERTY_C, name: "Pine House" });
+		const { user } = await openSplit();
+		// Two others could be meant, so neither is assumed.
+		expect(
+			part(2).getByRole("combobox", { name: "Property" }),
+		).toHaveTextContent("Choose a property");
+		expect(screen.queryByRole("button", { name: "Remove part 1" })).toBeNull();
+		await user.click(screen.getByRole("button", { name: "Add a part" }));
+		await user.clear(screen.getByLabelText("Receipt total"));
+		await user.type(screen.getByLabelText("Receipt total"), "100");
+		await user.click(screen.getByRole("button", { name: "Split evenly" }));
+		expect(
+			[1, 2, 3].map(
+				(number) =>
+					part(number).getByLabelText<HTMLInputElement>("Amount").value,
+			),
+		).toEqual(["33.34", "33.33", "33.33"]);
+
+		await user.click(screen.getByRole("button", { name: "Remove part 1" }));
+		expect(screen.queryByRole("group", { name: "Part 3" })).toBeNull();
+		expect(part(1).getByLabelText("Amount")).toHaveValue(33.33);
+		expect(screen.getByRole("button", { name: "Add a part" })).toHaveFocus();
+	});
+
+	it("clears a part's unit when its property changes", async () => {
+		const { user } = await openSplit();
+		const unit = () => part(1).getByRole("combobox", { name: "Unit" });
+		await waitFor(() => expect(unit()).toBeEnabled());
+		await user.click(unit());
+		await user.click(await screen.findByRole("option", { name: "Unit 4B" }));
+		await user.click(part(1).getByRole("combobox", { name: "Property" }));
+		await user.click(
+			await screen.findByRole("option", { name: "Oak Terrace" }),
+		);
+		expect(unit()).toHaveTextContent("Whole property");
+	});
+
+	it("goes back to one expense on the first part's property when turned off", async () => {
+		const { user } = await openSplit();
+		await user.click(
+			screen.getByRole("switch", { name: "Split between properties" }),
+		);
+		expect(
+			screen.getByRole("combobox", { name: "Property" }),
+		).toHaveTextContent("Maple Court");
+		await user.click(submitButton("Save expense"));
+		await waitFor(() =>
+			expect(mocks.createExpense).toHaveBeenCalledExactlyOnceWith(
+				expect.objectContaining({ amount: "300", property_id: PROPERTY_A }),
+			),
+		);
+		expect(mocks.createSplit).not.toHaveBeenCalled();
+	});
+
+	it("is not offered with one property, and never beside Repeat", async () => {
+		const { user } = await openSplit();
+		expect(
+			screen.queryByRole("switch", { name: "Repeat this expense" }),
+		).toBeNull();
+		const toggle = () =>
+			screen.queryByRole("switch", { name: "Split between properties" });
+		await user.click(toggle()!);
+		await user.click(
+			screen.getByRole("switch", { name: "Repeat this expense" }),
+		);
+		expect(toggle()).toBeNull();
+	});
+
+	it("is not offered to an owner with one property", async () => {
+		mocks.properties = mocks.properties.slice(0, 1);
+		render(<ExpenseDialog mode="standalone" open onOpenChange={vi.fn()} />);
+		await waitFor(() =>
+			expect(
+				screen.getByRole("combobox", { name: "Property" }),
+			).toHaveTextContent("Maple Court"),
+		);
+		expect(
+			screen.queryByRole("switch", { name: "Split between properties" }),
+		).toBeNull();
+	});
+
+	it("says why a photo it opened with was refused", async () => {
+		render(
+			<ExpenseDialog
+				mode="standalone"
+				open
+				onOpenChange={vi.fn()}
+				photo={new File([], "Receipt photo.jpg", { type: "image/jpeg" })}
+			/>,
+		);
+		expect(
+			await screen.findByText(/^Receipt photo\.jpg .* empty file$/),
+		).toBeInTheDocument();
+		expect(screen.queryByRole("list", { name: "Chosen receipts" })).toBeNull();
+	});
+
+	describe("editing one part", () => {
+		const partRow = (
+			id: string,
+			amount: number,
+			name: string,
+			status = "active",
+		) => ({
+			id,
+			amount,
+			status,
+			properties: { name, status: "active" },
+			units: null,
+		});
+
+		function openPart(result: { data?: unknown; error?: unknown }) {
+			const serve = mocks.from.getMockImplementation();
+			mocks.from.mockImplementation((table: string) =>
+				table === "expenses" ? createQueryChain(result) : serve?.(table),
+			);
+			render(
+				<ExpenseDialog
+					mode="edit"
+					expense={row({ split_id: SPLIT })}
+					open
+					onOpenChange={vi.fn()}
+				/>,
+			);
+		}
+
+		it("names the other parts and the total, and shows the receipt kept under any part", async () => {
+			openPart({
+				data: [
+					partRow(EXPENSE, 125.5, "Maple Court"),
+					partRow(OTHER_PART, 74.5, "Oak Terrace"),
+					partRow(DELETED_PART, 10, "Pine House", "inactive"),
+				],
+			});
+			expect(
+				await screen.findByText(
+					"This is one part of a split receipt. Changes apply to this part only. The rest is $74.50 on Oak Terrace. Together: $200.00.",
+				),
+			).toBeInTheDocument();
+			// The receipt may be stored under the deleted part.
+			expect(
+				await screen.findByRole("region", { name: "Receipts" }),
+			).toHaveAttribute("data-shared-with", `${OTHER_PART},${DELETED_PART}`);
+		});
+
+		it("says the other parts were deleted", async () => {
+			openPart({
+				data: [
+					partRow(EXPENSE, 125.5, "Maple Court"),
+					partRow(OTHER_PART, 74.5, "Oak Terrace", "inactive"),
+				],
+			});
+			expect(
+				await screen.findByText(/The other parts were deleted\.$/),
+			).toBeInTheDocument();
+		});
+
+		it("says so when the other parts can't be read, instead of showing no receipt", async () => {
+			expectConsole("error");
+			openPart({ data: null, error: { message: "down", code: "XX000" } });
+			expect(
+				await screen.findByText(
+					/^Couldn't load the receipts saved with the other parts\./,
+				),
+			).toBeInTheDocument();
+		});
 	});
 });
