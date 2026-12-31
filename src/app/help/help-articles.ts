@@ -40,25 +40,45 @@ const REVIEWED_AT = "2026-11-25";
 export const HELP_ARTICLES: HelpArticle[] = [
 	{
 		slug: "import-properties-from-csv",
-		title: "Import your properties, units, tenants and leases from a CSV file",
-		metaTitle: "Import Properties, Tenants and Leases from CSV",
+		title:
+			"Import your properties, units, tenants and leases from a spreadsheet",
+		metaTitle: "Import Properties, Tenants and Leases",
 		description:
-			"Import properties, units, tenants and leases into TenantFlow from CSV: each template, the columns it needs, the 100-row limit, and fixing errors.",
+			"Bring your properties, units, tenants and leases into TenantFlow from one Excel or CSV file, or from a separate CSV file for each, and fix any errors.",
 		summary:
-			"Bring existing records in from a spreadsheet, up to 100 rows per file.",
+			"Bring everything in from one Excel or CSV file, or one kind of record at a time.",
 		intro:
-			"Each importer takes a CSV file of up to 100 rows. Download its template, fill it in, and TenantFlow checks every row before anything is added.",
+			"If you keep one spreadsheet with a row for each unit, import it all at once. To add only one kind of record, use the separate CSV import on its own page.",
 		sections: [
 			{
-				heading: "Where each import lives",
+				heading: "Import one spreadsheet",
+				steps: [
+					"Open Import a Spreadsheet: it's on the setup window, your dashboard's setup list and the empty Properties page, and in search (press Ctrl+K, or Cmd+K on a Mac).",
+					"Choose your own Excel or CSV file, up to 250 rows and 5 MB, or download the template and fill it in. Use one row for each unit.",
+					"Check columns shows which of your columns TenantFlow matched to each detail. Change any that are wrong.",
+					"If the file has no city, state, ZIP code or lease start date, fill it in once for the rows that lack it.",
+					"Read the preview: what will be added at each property, what is worth checking, and any row that will be left out and why.",
+					"Choose when rent tracking starts, then click Add to my account. Everything is saved together, or nothing is.",
+				],
+			},
+			{
+				heading: "What one spreadsheet can say",
+				paragraphs: [
+					"A property's name can be on its first row only, and a whole address can be in one cell. A unit marked Vacant is added without a tenant, and a total row is skipped. Rent and deposits are whole dollars.",
+					"A blank or past lease end date makes the lease month to month. Each lease is added as active, with a 3-day grace period and the property's own state. TenantFlow records no signatures for it.",
+					"Importing the same file again adds only what is new: a property is matched by its address, a unit by its number, and a tenant by their name and email.",
+				],
+			},
+			{
+				heading: "Where each separate import lives",
 				paragraphs: [
 					"Properties: Import Properties on the Properties page. Units: Import Units in the Units card of a property's page. A single-family home, condo or townhouse with no units yet asks whether it has one unit or several: choose Several units to see it. Tenants: Import Tenants on the Tenants page. Leases: Import Leases on the Leases page. Import properties, units and tenants first: a lease row names them.",
 				],
 			},
 			{
-				heading: "Run an import",
+				heading: "Run a separate import",
 				steps: [
-					"Click the import button. The dialog's first step is Upload.",
+					"Each takes a CSV file of up to 100 rows. Click the import button. The dialog's first step is Upload.",
 					"Under Need a template?, click Download and fill in the template in your spreadsheet app. Keep the header row.",
 					"Save it as CSV (comma-separated, UTF-8) and select it, or drag it onto the upload area. The file can be up to 5 MB: a file that isn't a CSV, or is larger, is refused with the reason under the upload area.",
 					"Review the preview. Every row must show Valid before you can continue.",
@@ -66,7 +86,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
 				],
 			},
 			{
-				heading: "The columns each import needs",
+				heading: "The columns each separate import needs",
 				paragraphs: [
 					"Properties: name, address_line1, city, state (two letters), postal_code (a US ZIP code) and property_type: SINGLE_FAMILY, MULTI_UNIT, APARTMENT, COMMERCIAL, CONDO, TOWNHOUSE or OTHER. address_line2 is optional.",
 					"Units: unit_number and rent_amount (whole dollars). bedrooms (0 for a studio), bathrooms, square_feet and status are optional. Units are added to the property whose page you're on.",
@@ -83,11 +103,11 @@ export const HELP_ARTICLES: HelpArticle[] = [
 			{
 				heading: "Your plan's limits",
 				paragraphs: [
-					"Properties and units count toward your plan: the free trial and Starter cover up to 10 properties and 25 units, Growth up to 20 and 100, and Max has no limit. Rows past your plan's limit fail, and the failed rows list says which limit they reached.",
+					"Properties and units count toward your plan: the free trial and Starter cover up to 10 properties and 25 units, Growth up to 20 and 100, and Max has no limit. A spreadsheet that goes past your plan's limit is not added at all, and the preview warns you first. In a separate import, only the rows past the limit fail, and the failed rows list says which limit they reached.",
 				],
 			},
 			{
-				heading: "Leases",
+				heading: "The separate lease import",
 				paragraphs: [
 					"A lease row names its property, unit and tenant the way you know them: property (its name), unit (its number; leave it blank when the property has one unit) and tenant_email, then start_date and end_date (YYYY-MM-DD), rent_amount, security_deposit and payment_day. Leave end_date blank for a month-to-month lease, which has no end date. rent_currency, status and grace_period_days are optional.",
 					"status is draft or active: leave it blank for a draft, and use active for a lease that is already signed and running. An active lease can't have an end_date before today. grace_period_days is the lease's grace period, a whole number from 0 to 30: leave it blank for 3 days.",
@@ -107,7 +127,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
 			},
 		],
 		publishedAt: PUBLISHED_AT,
-		reviewedAt: "2026-11-27",
+		reviewedAt: "2026-12-30",
 	},
 	{
 		slug: "add-a-tenant-and-create-a-lease",

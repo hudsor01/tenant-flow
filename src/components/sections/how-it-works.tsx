@@ -14,7 +14,7 @@ const steps = [
 			"Import your portfolio via CSV. Add property details and units. The same import covers tenant and lease records too.",
 		icon: Building,
 		features: [
-			"Bulk CSV import",
+			"Import from one spreadsheet",
 			"Unit-level management",
 			"Your records stay private to your account",
 		],

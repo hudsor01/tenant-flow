@@ -78,6 +78,7 @@ export const OWNER_REFLOW_ROUTES = [
 	"/documents/vault",
 	"/expenses",
 	"/expenses?tab=recurring",
+	"/import",
 	"/feedback",
 	"/inspections",
 	"/inspections/new",

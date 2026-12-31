@@ -20,12 +20,12 @@ export const faqData: FAQCategory[] = [
 			{
 				question: "How do I get started with TenantFlow?",
 				answer:
-					"Sign up for the 14-day free trial — no credit card required. Bring your properties via CSV import, add tenant records and leases, and upload your existing documents to the vault. There's no long onboarding process; you can start the same day.",
+					"Sign up for the 14-day free trial — no credit card required. Import your properties, tenants and leases from a spreadsheet, or add them one at a time, and upload your existing documents to the vault. There's no long onboarding process; you can start the same day.",
 			},
 			{
 				question: "Can I import my existing property data?",
 				answer:
-					"Yes. CSV import covers properties, units, tenants, and leases. Existing documents (PDFs, images) upload directly into the document vault under the right entity (property, lease, tenant, maintenance, inspection, or expense). Reach out to support if your portfolio is non-trivial and you want help validating the import.",
+					"Yes. One Excel or CSV file brings in your properties, units, tenants and leases. Existing documents (PDFs, images) upload directly into the document vault under the right entity (property, lease, tenant, maintenance, inspection, or expense). Reach out to support if your portfolio is non-trivial and you want help validating the import.",
 			},
 			{
 				question: "What does TenantFlow help me do that a spreadsheet doesn't?",
@@ -92,7 +92,7 @@ export const faqData: FAQCategory[] = [
 			{
 				question: "How long does setup take?",
 				answer:
-					"It depends on how many rentals you have and what your records look like. CSV import brings in properties, units, tenants and leases from a file, and the document vault takes your existing PDFs and images. You can start with one property and add the rest later.",
+					"It depends on how many rentals you have and what your records look like. One Excel or CSV file brings in your properties, units, tenants and leases, and the document vault takes your existing PDFs and images. You can start with one property and add the rest later.",
 			},
 			{
 				question: "What kind of support do you provide?",

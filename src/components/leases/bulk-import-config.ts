@@ -19,7 +19,6 @@
  * lease's grace period, 3 when blank, as the lease wizard starts.
  */
 
-import type { PostgrestError } from "@supabase/supabase-js";
 import { z } from "zod";
 import { parseCsvWithSchema } from "#components/bulk-import/parse-csv-with-schema";
 import type { BulkImportConfig } from "#components/bulk-import/types";
@@ -31,7 +30,7 @@ import { tenantQueries } from "#hooks/api/query-keys/tenant-keys";
 import { unitQueries } from "#hooks/api/query-keys/unit-keys";
 import { analyticsQueries } from "#hooks/api/use-analytics";
 import { formatLocalYmd, parseLocalYmd } from "#lib/formatters/date";
-import { handlePostgrestError } from "#lib/postgrest-error-handler";
+import { allRows } from "#lib/supabase/all-rows";
 import { createClient } from "#lib/supabase/client";
 import { emailSchema } from "#lib/validation/common";
 import { leaseInputSchema } from "#lib/validation/leases";
@@ -187,32 +186,11 @@ const leaseImportSchema = leaseInputSchema
 
 export type LeaseImportRow = z.infer<typeof leaseImportSchema>;
 
-const PAGE_SIZE = 1000;
-
-/** Every row of a select, a page at a time: PostgREST caps one at 1000. */
-async function allRows<T>(
-	page: (
-		from: number,
-		to: number,
-	) => PromiseLike<{
-		data: T[] | null;
-		error: PostgrestError | null;
-	}>,
-): Promise<T[]> {
-	const collected: T[] = [];
-	for (let from = 0; ; from += PAGE_SIZE) {
-		const { data, error } = await page(from, from + PAGE_SIZE - 1);
-		if (error) handlePostgrestError(error, "lease import");
-		collected.push(...(data ?? []));
-		if ((data ?? []).length < PAGE_SIZE) return collected;
-	}
-}
-
 /** The owner's properties, units and tenants (RLS scopes each read). */
 async function loadLeaseLookup(): Promise<LeaseImportLookup> {
 	const supabase = createClient();
 	const [properties, units, tenants] = await Promise.all([
-		allRows((from, to) =>
+		allRows("lease import", (from, to) =>
 			supabase
 				.from("properties")
 				.select("id, name")
@@ -220,7 +198,7 @@ async function loadLeaseLookup(): Promise<LeaseImportLookup> {
 				.order("id")
 				.range(from, to),
 		),
-		allRows((from, to) =>
+		allRows("lease import", (from, to) =>
 			supabase
 				.from("units")
 				.select("id, unit_number, property_id")
@@ -228,7 +206,7 @@ async function loadLeaseLookup(): Promise<LeaseImportLookup> {
 				.order("id")
 				.range(from, to),
 		),
-		allRows((from, to) =>
+		allRows("lease import", (from, to) =>
 			supabase
 				.from("tenants")
 				.select("id, email")

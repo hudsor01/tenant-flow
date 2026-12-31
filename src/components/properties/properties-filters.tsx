@@ -1,4 +1,5 @@
 import { Building2, Plus, Search } from "lucide-react";
+import Link from "next/link";
 import type { RefObject } from "react";
 import { BulkImportDialog } from "#components/bulk-import/bulk-import-dialog";
 import { Button } from "#components/ui/button";
@@ -36,14 +37,13 @@ export function EmptyProperties({
 				<EmptyHeader>
 					<EmptyTitle>No properties yet</EmptyTitle>
 					<EmptyDescription className="mb-0">
-						Add your first property to start managing your portfolio.
+						Add your first property, or bring everything in from a spreadsheet.
 					</EmptyDescription>
 				</EmptyHeader>
 				<div className="flex flex-wrap items-center justify-center gap-3 mt-2">
-					<BulkImportDialog
-						config={propertyBulkImportConfig()}
-						triggerLabel="Import Properties"
-					/>
+					<Button asChild variant="outline">
+						<Link href="/import">Import a Spreadsheet</Link>
+					</Button>
 					<Button
 						ref={actionRef}
 						onClick={onAddProperty}
