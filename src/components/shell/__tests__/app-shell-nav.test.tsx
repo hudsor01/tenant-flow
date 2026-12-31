@@ -240,6 +240,7 @@ describe("AppShell command palette route table", () => {
 			...screen.getByTestId("palette-actions").querySelectorAll("span"),
 		].map((node) => [node.getAttribute("data-label"), node.textContent]);
 		expect(actions).toEqual([
+			["Import a Spreadsheet", "/import"],
 			["Notifications", "/notifications"],
 			["Settings", "/settings"],
 			["Profile", "/profile"],

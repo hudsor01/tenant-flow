@@ -29,6 +29,7 @@ const NON_PERSISTED_QUERY_NAMESPACES: ReadonlySet<string> = new Set([
 	"admin-leads",
 	"admin-campaigns",
 	"bank-imports",
+	"portfolio-import",
 	"tenant-communications",
 ]);
 

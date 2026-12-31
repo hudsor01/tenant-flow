@@ -447,6 +447,7 @@ const PROPERTY_READ =
  * property-keys under their own root; use-owner-dashboard (its
  * get_dashboard_data_v2 query) and use-owner-dashboard-financial under
  * `ownerDashboardKeys.all`.
+ * portfolio-import-keys is read afresh each time a file is opened.
  * tenant-mutation-options is a write that returns the row it saved, and
  * use-property-mutations the invalidation itself.
  */
@@ -457,6 +458,7 @@ const PROPERTY_READERS = [
 	"src/hooks/api/query-keys/inspection-keys.ts",
 	"src/hooks/api/query-keys/lease-keys.ts",
 	"src/hooks/api/query-keys/maintenance-keys.ts",
+	"src/hooks/api/query-keys/portfolio-import-keys.ts",
 	"src/hooks/api/query-keys/property-keys.ts",
 	"src/hooks/api/query-keys/property-performance-mappers.ts",
 	"src/hooks/api/query-keys/report-analytics-keys.ts",

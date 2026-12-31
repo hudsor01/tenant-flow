@@ -210,7 +210,7 @@ export function PricingCtaSection() {
 							},
 							{
 								title: "Import what you have",
-								desc: "CSV import covers properties, units, tenants, and leases. Existing PDFs and receipts upload directly into the document vault.",
+								desc: "One Excel or CSV file brings in your properties, units, tenants and leases. Existing PDFs and receipts upload directly into the document vault.",
 							},
 						].map((item) => (
 							<div key={item.title} className="flex items-start gap-3">

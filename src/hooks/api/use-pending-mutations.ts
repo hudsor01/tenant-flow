@@ -118,6 +118,9 @@ const SAVES_RECORDS: {
 } = {
 	properties: { create: true, update: true, delete: true, deleteImage: true },
 	turnovers: { start: true, finish: true, addRepairs: true },
+	portfolioImport: {
+		save: true,
+	},
 	bankImports: {
 		save: true,
 		remove: true,

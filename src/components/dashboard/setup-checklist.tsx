@@ -76,58 +76,70 @@ export function SetupChecklist({ progress }: { progress: SetupProgress }) {
 	const nextId = SETUP_STEPS.find((step) => progress[step.id] === 0)?.id;
 
 	return (
-		<ol
-			className="mt-0 mb-0 grid gap-2 pl-0 [&>li]:mb-0"
-			aria-label="Setup steps"
-		>
-			{SETUP_STEPS.map(
-				({ id, icon: Icon, title, description, href }, index) => {
-					const done = progress[id] > 0;
-					const isNext = id === nextId;
-					return (
-						<li key={id} className="list-none">
-							<Link
-								href={href}
-								prefetch={false}
-								aria-current={isNext ? "step" : undefined}
-								className={cn(
-									"flex items-center gap-3 rounded-lg border p-3 text-left outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring",
-									isNext
-										? "border-primary bg-primary/5 hover:bg-primary/10"
-										: "border-border hover:bg-muted/50",
-								)}
-							>
-								<span
+		<>
+			<ol
+				className="mt-0 mb-0 grid gap-2 pl-0 [&>li]:mb-0"
+				aria-label="Setup steps"
+			>
+				{SETUP_STEPS.map(
+					({ id, icon: Icon, title, description, href }, index) => {
+						const done = progress[id] > 0;
+						const isNext = id === nextId;
+						return (
+							<li key={id} className="list-none">
+								<Link
+									href={href}
+									prefetch={false}
+									aria-current={isNext ? "step" : undefined}
 									className={cn(
-										"flex size-9 shrink-0 items-center justify-center rounded-md",
-										done ? "bg-success/10" : "bg-muted",
+										"flex items-center gap-3 rounded-lg border p-3 text-left outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring",
+										isNext
+											? "border-primary bg-primary/5 hover:bg-primary/10"
+											: "border-border hover:bg-muted/50",
 									)}
 								>
-									{done ? (
-										<CircleCheck
-											aria-hidden="true"
-											className="size-4 text-success-text"
-										/>
-									) : (
-										<Icon aria-hidden="true" className="size-4" />
-									)}
-								</span>
-								<span className="min-w-0 flex-1">
-									<span className="block text-sm font-medium text-foreground">
-										{title}
-										<span className="sr-only">
-											{` (step ${index + 1}${done ? ", done" : ""})`}
+									<span
+										className={cn(
+											"flex size-9 shrink-0 items-center justify-center rounded-md",
+											done ? "bg-success/10" : "bg-muted",
+										)}
+									>
+										{done ? (
+											<CircleCheck
+												aria-hidden="true"
+												className="size-4 text-success-text"
+											/>
+										) : (
+											<Icon aria-hidden="true" className="size-4" />
+										)}
+									</span>
+									<span className="min-w-0 flex-1">
+										<span className="block text-sm font-medium text-foreground">
+											{title}
+											<span className="sr-only">
+												{` (step ${index + 1}${done ? ", done" : ""})`}
+											</span>
+										</span>
+										<span className="block text-xs text-muted-foreground">
+											{description}
 										</span>
 									</span>
-									<span className="block text-xs text-muted-foreground">
-										{description}
-									</span>
-								</span>
-							</Link>
-						</li>
-					);
-				},
-			)}
-		</ol>
+								</Link>
+							</li>
+						);
+					},
+				)}
+			</ol>
+			<p className="mt-4 mb-0 text-sm text-muted-foreground">
+				Already keep a spreadsheet?{" "}
+				<Link
+					href="/import"
+					prefetch={false}
+					className="text-primary-text underline decoration-current"
+				>
+					Import it all at once
+				</Link>
+			</p>
+		</>
 	);
 }

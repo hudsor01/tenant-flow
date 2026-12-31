@@ -203,7 +203,7 @@ export default function HelpPage() {
 					</h2>
 					<p className="text-xl text-primary-foreground mb-8">
 						Replace spreadsheets, Dropbox, and email with a single landlord-only
-						platform. We&apos;ll help you check your CSV import.
+						platform. We&apos;ll help you check your import.
 					</p>
 					<div className="flex flex-col sm:flex-row gap-4 justify-center">
 						<Button

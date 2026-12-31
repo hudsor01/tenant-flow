@@ -12,12 +12,25 @@
 - ✅ **v8.0 Correctness Restoration** — Phases 25-35 (shipped 2026-07-10)
 - ✅ **v9.0 Full-Surface Remediation** — Phases 36-51 (shipped 2026-07-17)
 - ✅ **v10.0 Claims Integrity + Canonical Feature Expansion** — Phases 52-74 (shipped 2026-12-30)
+- 🚧 **v11.0 First Paying Customer** — Phases 75-77 (started 2026-12-30)
 
-No milestone is active. The next one is not chosen yet; start it with `/gsd-new-milestone`. Phase numbers continue from 74.
-
-Archived roadmaps and requirements for v1.0 to v10.0 are in `.planning/milestones/`.
+Phase numbers continue across milestones. Archived roadmaps and requirements for v1.0 to v10.0 are in `.planning/milestones/`.
 
 ## Phases
+
+### v11.0 First Paying Customer (active)
+
+A landlord who signs up sees their own rentals in TenantFlow the same day. Requirements: [REQUIREMENTS.md](REQUIREMENTS.md).
+
+| Phase | Name | Requirements | Status |
+|-------|------|--------------|--------|
+| 75 | One-spreadsheet import | IMPORT-01 to IMPORT-08 | Complete |
+| 76 | Bank import that remembers who pays | REMEMBER-01 to REMEMBER-03 | Not started |
+| 77 | Receipt photos and split expenses | RECEIPT-01 to RECEIPT-03 | Not started |
+
+**Phase 75 is done when** a landlord's own spreadsheet, with no changes to it, becomes properties, units, tenants and active leases in one confirmed step, and uploading it again adds nothing.
+**Phase 76 is done when** a payer confirmed once is suggested for the right lease in the next file.
+**Phase 77 is done when** one photographed receipt can be split across two properties and Schedule E shows each part under its own property.
 
 <details>
 <summary>✅ v10.0 Claims Integrity + Canonical Feature Expansion (Phases 52-74), shipped 2026-12-30</summary>
@@ -66,6 +79,7 @@ Open when v10.0 closed. Not tied to a milestone. Anything deferred later is adde
 - [ ] By late May 2027: read the Capterra and G2 ratings for Buildium, AppFolio and RentRedi by hand and update `ratingsCheckedAt` (both sites refuse automated readers; a test fails after that)
 
 **Owner decisions**
+- [ ] A free plan for up to 3 units after the trial (FREE-01, recommended)
 - [ ] Branch protection: whether admins must pass the required checks too (SECURITY.md documents the current choice)
 
 **Owner tasks**

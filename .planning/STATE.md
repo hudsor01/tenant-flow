@@ -1,17 +1,17 @@
 ---
 gsd_state_version: 1.0
-milestone: v10.0
-milestone_name: Claims Integrity + Canonical Feature Expansion
-status: milestone_complete
+milestone: v11.0
+milestone_name: First Paying Customer
+status: executing
 last_updated: "2026-12-30T20:00:00.000Z"
-last_activity: 2026-12-30 -- v10.0 closed and archived
-stopped_at: "v10.0 is closed. The next milestone is not chosen."
+last_activity: 2026-12-30 -- phase 75 complete (one-spreadsheet import)
+stopped_at: "Phase 75 complete: one-spreadsheet import (migration 20261231020753). Next: phase 76, bank import that remembers who pays."
 progress:
-  total_phases: 25
-  completed_phases: 25
-  total_plans: 195
-  completed_plans: 195
-  percent: 100
+  total_phases: 3
+  completed_phases: 1
+  total_plans: 3
+  completed_plans: 1
+  percent: 33
 ---
 
 <!--
@@ -29,14 +29,14 @@ See: .planning/PROJECT.md (updated 2026-12-30)
 
 **Core value:** every public claim on tenantflow.app maps to working code, and every visual follows the design tokens in `src/app/globals.css`.
 
-**Current focus:** choosing the next milestone
+**Current focus:** v11.0 First Paying Customer, phase 75
 
 ## Current Position
 
-Phase: none
-Plan: none
-Status: v10.0 shipped and archived (`.planning/milestones/v10.0-*`)
-Last activity: 2026-12-30 -- v10.0 closed
+Phase: 75 (one-spreadsheet import)
+Plan: built directly from REQUIREMENTS.md
+Status: in progress
+Last activity: 2026-12-30 -- v11.0 started
 
 ## Deferred Items
 
@@ -68,7 +68,8 @@ None. Open dated and owner items are in ROADMAP.md, "Carried Items".
 - 2026-07-17: v9.0 "Full-Surface Remediation" shipped + archived (16 phases 36-51, 296/296 accounted).
 - 2026-07-19: v10.0 "Claims Integrity + Canonical Feature Expansion" started — REQUIREMENTS (58 reqs, traceability filled) + ROADMAP (13 phases 52-64) authored. Integer phase numbers continue across milestones (v9.0 ended at 51; v10.0 is 52-64).
 - 2026-12-30: v10.0 shipped + archived (25 phases, 52-74 with 68 shelved, 118/118).
+- 2026-12-30: v11.0 "First Paying Customer" started (phases 75-77, 14 requirements).
 
 ## Next Action
 
-Choose the next milestone with the owner, then `/gsd-new-milestone`.
+Finish phase 75, then ask the owner before its database change goes live.

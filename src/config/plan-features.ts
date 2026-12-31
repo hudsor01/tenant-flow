@@ -85,8 +85,9 @@ export const PLAN_FEATURES: PlanFeatureCategory[] = [
 				...GROWTH_AND_MAX,
 			},
 			{
-				name: "CSV import",
-				detail: "Bring in properties, units, tenants and leases from a file.",
+				name: "Spreadsheet import",
+				detail:
+					"Bring in properties, units, tenants and leases from one Excel or CSV file.",
 				...EVERY_PLAN,
 			},
 		],

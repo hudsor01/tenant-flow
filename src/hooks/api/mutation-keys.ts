@@ -146,6 +146,11 @@ export const mutationKeys = {
 		updatePhone: ["mutations", "profile", "updatePhone"] as const,
 	},
 
+	// One spreadsheet for the whole portfolio (phase 75)
+	portfolioImport: {
+		save: ["mutations", "portfolioImport", "save"] as const,
+	},
+
 	// Setup wizard
 	onboarding: {
 		recordTenancy: ["mutations", "onboarding", "recordTenancy"] as const,

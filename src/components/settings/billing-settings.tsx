@@ -12,43 +12,12 @@ import { BlurFade } from "#components/ui/blur-fade";
 import { BorderBeam } from "#components/ui/border-beam";
 import { Button } from "#components/ui/button";
 import { Skeleton } from "#components/ui/skeleton";
-import { getAllPricingPlans, type PricingConfig } from "#config/pricing";
+import { findPlanByIdentifier, type PricingConfig } from "#config/pricing";
 import { useUser } from "#hooks/api/use-auth";
 import { useSubscriptionStatus } from "#hooks/api/use-billing";
 import { useBillingPortalMutation } from "#hooks/api/use-billing-mutations";
 import { getSubscriptionStatusVariant } from "#lib/billing/subscription-status-display";
 import { formatCurrency } from "#lib/utils/currency";
-
-// Resolve a plan from the `subscription_plan` column. The Stripe webhook
-// handlers write `subscription_plan: tier ?? planLookup ?? priceId`, so the
-// stored value can be a tier slug ("max", "growth", "starter", "trial"), a
-// Stripe price_id ("price_1TVT..."), or the raw price_id from Stripe — in
-// roughly that order of preference. Match all three forms so the Billing UI
-// never falls through to "No plan" just because the column happens to hold a
-// slug instead of a price_id (battle-test Session 10/11 P1: a paid user
-// with `subscription_plan = "max"` was mislabeled as "No plan" because the
-// lookup only recognized price_ids).
-function findPlanByPlanIdentifier(identifier: string | null): {
-	plan: PricingConfig | null;
-	period: "monthly" | "annual" | null;
-} {
-	if (!identifier) return { plan: null, period: null };
-	for (const plan of getAllPricingPlans()) {
-		if (plan.stripePriceIds.monthly === identifier) {
-			return { plan, period: "monthly" };
-		}
-		if (plan.stripePriceIds.annual === identifier) {
-			return { plan, period: "annual" };
-		}
-		// Tier-slug match. We don't know the period (slug doesn't encode
-		// month vs annual); leave it null and let downstream code render
-		// the plan name without a period qualifier.
-		if (plan.planId === identifier) {
-			return { plan, period: null };
-		}
-	}
-	return { plan: null, period: null };
-}
 
 function formatUnitLimit(units: number): string {
 	return units === -1 ? "Unlimited units" : `Up to ${units} units`;
@@ -134,7 +103,7 @@ export function BillingSettings() {
 	// predicate to accept both shapes.
 	const planIdentifier = subscriptionStatus?.stripePriceId ?? null;
 	const { plan: currentPlan, period: currentPeriod } =
-		findPlanByPlanIdentifier(planIdentifier);
+		findPlanByIdentifier(planIdentifier);
 	const nextBillingDate = formatNextBillingDate(
 		subscriptionStatus?.currentPeriodEnd ?? null,
 	);

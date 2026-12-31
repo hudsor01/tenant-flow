@@ -7,6 +7,7 @@ import {
 	ClipboardCheck,
 	ClipboardList,
 	FileCheck,
+	FileSpreadsheet,
 	FileText,
 	FolderArchive,
 	HelpCircle,
@@ -235,6 +236,7 @@ function AppShellFrame({
 	];
 
 	const commandActions = [
+		{ label: "Import a Spreadsheet", href: "/import", icon: FileSpreadsheet },
 		{ label: "Notifications", href: "/notifications", icon: Bell },
 		{ label: "Settings", href: "/settings", icon: Settings },
 		{ label: "Profile", href: "/profile", icon: Settings },

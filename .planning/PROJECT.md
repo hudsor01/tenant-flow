@@ -4,7 +4,7 @@
 
 **Latest shipped milestone:** v10.0 Claims Integrity + Canonical Feature Expansion (shipped 2026-12-30, 118/118 requirements). Archive: [milestones/v10.0-ROADMAP.md](milestones/v10.0-ROADMAP.md).
 
-**Active milestone:** none. Open items carried from v10.0 are in [ROADMAP.md](ROADMAP.md).
+**Active milestone:** v11.0 First Paying Customer (started 2026-12-30). Open items carried from v10.0 are in [ROADMAP.md](ROADMAP.md).
 
 ### Recently shipped
 
@@ -19,9 +19,16 @@
 - **v2.0 Dashboard Command Center** (2026-06-02, 34/34) — `/dashboard` redesign.
 - **v1.0 Marketing Surface Honesty** (2026-05-22, 56/56 audit findings).
 
-## Next Milestone Goals
+## Current Milestone: v11.0 First Paying Customer
 
-Not chosen yet. The first ad runs until 2027-01-04; where its visitors stop should inform the choice.
+**Goal:** a landlord who signs up sees their own rentals in TenantFlow the same day, and has a reason to pay before the trial ends.
+
+**Target features:**
+- One spreadsheet becomes properties, units, tenants and leases
+- The bank import remembers who pays
+- Receipt photos, and one receipt split across properties
+
+A free plan for up to 3 units waits for the owner's decision. The first ad runs until 2027-01-04; where its visitors stop may change the order.
 
 ## What This Is
 
@@ -66,7 +73,7 @@ Every public claim on tenantflow.app must map to working code, and every visual 
 
 ### Active
 
-None. The next milestone defines them in a new `REQUIREMENTS.md`.
+See [REQUIREMENTS.md](REQUIREMENTS.md): one-spreadsheet import, bank import that remembers, receipts.
 
 ### Out of Scope
 
@@ -166,4 +173,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-12-30 after the v10.0 milestone*
+*Last updated: 2026-12-30, v11.0 started*

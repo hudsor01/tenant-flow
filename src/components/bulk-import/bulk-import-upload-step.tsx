@@ -1,6 +1,7 @@
 "use client";
 
 import { Download, FileSpreadsheet, Upload } from "lucide-react";
+import Link from "next/link";
 import { useState } from "react";
 import { Button } from "#components/ui/button";
 import { FileUpload } from "#components/ui/file-upload/file-upload";
@@ -99,6 +100,16 @@ export function BulkImportUploadStep<T>({
 					{rejection}
 				</p>
 			) : null}
+
+			<p className="mb-0 text-sm text-muted-foreground">
+				Everything in one spreadsheet?{" "}
+				<Link
+					href="/import"
+					className="text-primary-text underline decoration-current"
+				>
+					Import it all at once
+				</Link>
+			</p>
 
 			<div className="card-standard p-4 bg-linear-to-r from-muted/40 to-muted/20">
 				<div className="flex items-center justify-between gap-4">

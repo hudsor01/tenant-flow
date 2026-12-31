@@ -886,6 +886,10 @@ const EXPENSE_WRITE_PATHS: ReadonlyArray<readonly [string, string]> = [
 		"none: writes leases and lease_tenants",
 	],
 	[
+		"src/hooks/api/query-keys/portfolio-import-keys.ts rpc import_portfolio",
+		"none: writes properties, units, tenants, leases and their ledgers",
+	],
+	[
 		"src/components/legal/legal-acceptance-claim.tsx rpc claim_legal_acceptance",
 		"none: saves the accepted Terms and Privacy Policy versions",
 	],

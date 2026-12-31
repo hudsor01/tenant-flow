@@ -140,13 +140,13 @@ const FEATURES: FeatureDetail[] = [
 		id: "property-management",
 		title: "Properties, units and key dates",
 		paragraphs: [
-			"Add each building and its units, with the rent amount and occupancy for every unit. A unit's status follows its leases, and the dashboard shows occupancy across the whole portfolio.",
+			"Add each building and its units, with the rent amount and occupancy for every unit, or import a spreadsheet that has them all. A unit's status follows its leases, and the dashboard shows occupancy across the whole portfolio.",
 			`The free trial and Starter cover up to ${planLimits("starter")}, Growth up to ${planLimits("growth")}, and Max has no limit. An account at its plan's cap sees an upgrade prompt when it adds one more.`,
 			"Keep dates that matter for a property, such as insurance, licenses, property tax and inspections. A notification comes before each one is due, and on Growth and Max an email too. Once a month, a summary of last month's rent, occupancy, leases ending soon and open maintenance goes to your inbox, on every plan.",
 		],
 		guide: {
 			label:
-				"Import your properties, units, tenants and leases from a CSV file",
+				"Import your properties, units, tenants and leases from a spreadsheet",
 			slug: "import-properties-from-csv",
 		},
 	},

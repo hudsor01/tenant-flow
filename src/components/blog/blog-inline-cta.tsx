@@ -6,7 +6,7 @@ import { ctaTrackAttributes } from "#lib/analytics/cta-attributes";
 const benefits = [
 	"Free 14-day trial",
 	"No credit card required",
-	"CSV import covers your whole portfolio",
+	"Import your whole portfolio from one spreadsheet",
 ];
 
 export function BlogInlineCta() {

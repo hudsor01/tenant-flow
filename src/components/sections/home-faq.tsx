@@ -26,7 +26,7 @@ export const homeFaqs = [
 	{
 		question: "Can I switch from my current software?",
 		answer:
-			"Yes. CSV import covers properties, units, tenants, and leases; existing lease PDFs and receipts upload directly into the document vault. Reach out to support if you want help validating an import for a non-trivial portfolio.",
+			"Yes. One Excel or CSV file brings in your properties, units, tenants and leases; existing lease PDFs and receipts upload directly into the document vault. Reach out to support if you want help validating an import for a non-trivial portfolio.",
 	},
 	TRIAL_FAQ,
 ];

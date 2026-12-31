@@ -5,6 +5,7 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { formatLocalYmd } from "#lib/formatters/date";
+import { expectNavigation } from "#test/utils/expect-navigation";
 import { render } from "#test/utils/test-render";
 
 const mocks = vi.hoisted(() => ({
@@ -171,6 +172,16 @@ describe("the setup wizard", () => {
 		expect(
 			screen.getByRole("link", { name: "See a sample first" }),
 		).toHaveAttribute("href", "/rent-roll/sample");
+	});
+
+	it("offers the spreadsheet import, and closes for it", async () => {
+		render(<OnboardingWizard />);
+		const link = screen.getByRole("link", { name: "Import a spreadsheet" });
+		expect(link).toHaveAttribute("href", "/import");
+		const followed = expectNavigation();
+		fireEvent.click(link);
+		await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+		expect(followed).toHaveLength(1);
 	});
 
 	it("offers the lease form when the unit is vacant", async () => {

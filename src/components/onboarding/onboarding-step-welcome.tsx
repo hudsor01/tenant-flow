@@ -100,6 +100,11 @@ export function OnboardingStepWelcome({
 					Get Started
 				</Button>
 				<Button asChild variant="outline" className="min-h-11 w-full">
+					<Link href="/import" onClick={onSkip}>
+						Import a spreadsheet
+					</Link>
+				</Button>
+				<Button asChild variant="outline" className="min-h-11 w-full">
 					<Link href="/rent-roll/sample">See a sample first</Link>
 				</Button>
 				<Button

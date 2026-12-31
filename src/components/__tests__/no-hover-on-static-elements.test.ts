@@ -84,6 +84,11 @@ const REVIEWED: readonly Reviewed[] = [
 		reason: "a dropzone: clicking it opens the file picker",
 	},
 	{
+		file: "src/components/portfolio-import/portfolio-import.tsx",
+		tag: "FileUploadDropzone",
+		reason: "a dropzone: clicking it opens the file picker",
+	},
+	{
 		file: "src/components/bulk-import/bulk-import-upload-step.tsx",
 		tag: "FileUploadDropzone",
 		reason: "a dropzone: clicking it opens the file picker",

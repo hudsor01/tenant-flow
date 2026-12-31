@@ -90,6 +90,11 @@ export const PRIVATE_ROUTE_PREFIXES = [
 	// (see the /applications note above). The trial emails link here, so a
 	// signed-out reader is sent to /login?redirect=/feedback.
 	"/feedback",
+	// Phase 75 (IMPORT-01): the one-spreadsheet import. Added with
+	// src/app/(owner)/import/page.tsx, which the route group does not gate
+	// (see the /applications note above). Matched on a path segment, so it
+	// never catches a public page whose name starts with "import".
+	"/import",
 	"/inspections",
 	"/leases",
 	"/maintenance",

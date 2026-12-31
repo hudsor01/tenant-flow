@@ -59,7 +59,7 @@ const WHEN_LATE = [
 const SETUP = [
 	{
 		title: "Add a property and its units",
-		text: "Type them in, or import a CSV file if you already keep a spreadsheet.",
+		text: "Type them in, or import the spreadsheet you already keep, tenants and leases included.",
 	},
 	{
 		title: "Add the tenant and lease",
