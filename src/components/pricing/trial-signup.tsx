@@ -1,21 +1,22 @@
 "use client";
 
 import { ArrowRight } from "lucide-react";
+import dynamic from "next/dynamic";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import {
-	type ComponentProps,
-	createContext,
-	type ReactNode,
-	useContext,
-	useState,
-} from "react";
+import { type ComponentProps, type ReactNode, useState } from "react";
 import { Button } from "#components/ui/button";
 import { useHasAuthCookie } from "#hooks/use-has-auth-cookie";
 import { ctaTrackAttributes } from "#lib/analytics/cta-attributes";
 import { DiagnosticError } from "#lib/diagnostic-error";
-import { OwnerSubscribeDialog } from "./owner-subscribe-dialog";
+import { OpenTrialSignup, useOpenTrialSignup } from "./open-trial-signup";
 
-const OpenTrialSignup = createContext<(() => void) | null>(null);
+// The form and its validation load after hydration, not in the page's initial
+// JavaScript. It is mounted closed from the start, so a click rarely waits.
+const OwnerSubscribeDialog = dynamic(
+	() => import("./owner-subscribe-dialog").then((m) => m.OwnerSubscribeDialog),
+	{ ssr: false },
+);
 
 /**
  * Holds a marketing page's plan-free sign-up form, which every
@@ -49,20 +50,26 @@ interface TrialSignupButtonProps {
 	label?: string;
 	size?: ComponentProps<typeof Button>["size"];
 	className?: string;
+	/** Takes the place of the label and arrow, signed in or not. */
+	children?: ReactNode;
+	/** Where the plans are, for a signed-in visitor. */
+	plansHref?: string;
 }
 
 /**
  * "Start free", which opens the sign-up form. Signed in, a plan opens Stripe
- * Checkout, which takes a card, so it points at the plans instead. That is a
- * plain anchor: a router link to the hash already in the address does nothing.
+ * Checkout, which takes a card, so it points at the plans instead. On their own
+ * page that is a plain anchor: a router link to the hash already in the address does nothing.
  */
 export function TrialSignupButton({
 	location,
 	label = "Start free",
 	size,
 	className,
+	children,
+	plansHref = "#plans",
 }: TrialSignupButtonProps) {
-	const openTrialSignup = useContext(OpenTrialSignup);
+	const openTrialSignup = useOpenTrialSignup();
 	if (!openTrialSignup) {
 		throw new DiagnosticError(
 			"TrialSignupButton needs a TrialSignupProvider above it",
@@ -72,12 +79,17 @@ export function TrialSignupButton({
 	const tracking = ctaTrackAttributes(location);
 
 	if (hasAuthCookie) {
+		const PlansLink = plansHref.startsWith("#") ? "a" : Link;
 		return (
 			<Button asChild size={size} className={className}>
-				<a href="#plans" {...tracking}>
-					Choose a plan
-					<ArrowRight className="ml-1 size-4" />
-				</a>
+				<PlansLink href={plansHref} {...tracking}>
+					{children ?? (
+						<>
+							Choose a plan
+							<ArrowRight className="ml-1 size-4" />
+						</>
+					)}
+				</PlansLink>
 			</Button>
 		);
 	}
@@ -89,8 +101,12 @@ export function TrialSignupButton({
 			onClick={openTrialSignup}
 			{...tracking}
 		>
-			{label}
-			<ArrowRight className="ml-1 size-4" />
+			{children ?? (
+				<>
+					{label}
+					<ArrowRight className="ml-1 size-4" />
+				</>
+			)}
 		</Button>
 	);
 }

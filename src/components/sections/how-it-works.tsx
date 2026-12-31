@@ -24,7 +24,7 @@ const steps = [
 		number: "02",
 		title: "Add Tenants and Leases",
 		description:
-			"Record tenant details and generate leases. Send leases for e-signature on any plan.",
+			"Record tenant details and generate leases. Send leases for e-signature, included once you choose a plan.",
 		icon: Users,
 		features: [
 			"Lease e-signing",

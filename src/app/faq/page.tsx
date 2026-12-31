@@ -51,7 +51,7 @@ export default function FAQPage() {
 					href: "/contact",
 					trackLocation: "faq-hero",
 				}}
-				trustSignals="Document vault • Lease e-sign on every plan • 14-day free trial"
+				trustSignals="14-day free trial • Document vault • Lease e-sign once you choose a plan"
 			/>
 			<section className="section-spacing">
 				<div className="max-w-4xl mx-auto px-6 lg:px-8">

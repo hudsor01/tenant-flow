@@ -8,13 +8,19 @@
  */
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
+import { OpenTrialSignup } from "#components/pricing/open-trial-signup";
 import { PremiumCta } from "#components/sections/premium-cta";
 import { computeAnchorRuleReach } from "#test/utils/base-rule-cascade";
 import { loadProjectDesignSystem } from "#test/utils/tailwind-engine";
 
 describe("PremiumCta trust tiles", () => {
 	it("gives the cancellation link a hover and keeps the static tile still", async () => {
-		render(<PremiumCta />);
+		render(
+			// Not the provider: its form loads by itself, in the middle of the test.
+			<OpenTrialSignup value={() => {}}>
+				<PremiumCta />
+			</OpenTrialSignup>,
+		);
 		const link = screen.getByRole("link", { name: /Cancel Anytime/ });
 		const classes = [...link.classList];
 		expect(classes).toEqual(

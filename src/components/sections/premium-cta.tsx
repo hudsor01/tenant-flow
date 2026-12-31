@@ -1,13 +1,11 @@
 import { ArrowRight, Check, Clock, MessageCircle } from "lucide-react";
 import Link from "next/link";
 import { StartFreeLabel } from "#components/marketing/start-free-label";
+import { TrialSignupButton } from "#components/pricing/trial-signup";
 import { BlurFade } from "#components/ui/blur-fade";
 import { Button } from "#components/ui/button";
 import { GlowingEffect } from "#components/ui/glowing-effect";
-import {
-	contactTrackAttributes,
-	ctaTrackAttributes,
-} from "#lib/analytics/cta-attributes";
+import { contactTrackAttributes } from "#lib/analytics/cta-attributes";
 import { cn } from "#lib/utils";
 
 interface PremiumCtaProps {
@@ -57,19 +55,18 @@ export function PremiumCta({ className }: PremiumCtaProps) {
 								glowOpacity={0.6}
 								className="group"
 							>
-								<Button
+								<TrialSignupButton
+									location="home-premium"
+									plansHref="/pricing"
 									size="lg"
 									className="relative overflow-hidden bg-primary hover:bg-primary-text dark:hover:bg-primary/90 text-primary-foreground text-lg font-bold px-10 py-6 rounded shadow-2xl hover:shadow-primary/25 transform hover:scale-[1.02] transition-all duration-500 group"
-									asChild
 								>
-									<Link href="/pricing" {...ctaTrackAttributes("home-premium")}>
-										<div className="absolute inset-0 bg-linear-to-r from-primary to-primary/80 opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
-										<span className="relative z-10 flex items-center">
-											<StartFreeLabel />
-											<ArrowRight className="size-6 ml-3 transition-transform group-hover:translate-x-2 duration-500" />
-										</span>
-									</Link>
-								</Button>
+									<span className="absolute inset-0 bg-linear-to-r from-primary to-primary/80 opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
+									<span className="relative z-10 flex items-center">
+										<StartFreeLabel />
+										<ArrowRight className="size-6 ml-3 transition-transform group-hover:translate-x-2 duration-500" />
+									</span>
+								</TrialSignupButton>
 							</GlowingEffect>
 
 							{/* Secondary CTA */}

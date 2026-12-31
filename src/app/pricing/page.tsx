@@ -71,11 +71,11 @@ export default async function PricingPage() {
 	}) as WithContext<SoftwareApplication>;
 
 	return (
-		<PageLayout>
-			<JsonLdScript schema={softwareJsonLd} />
-			<JsonLdScript schema={faqJsonLd} />
-			<JsonLdScript schema={breadcrumbJsonLd} />
-			<TrialSignupProvider>
+		<TrialSignupProvider>
+			<PageLayout>
+				<JsonLdScript schema={softwareJsonLd} />
+				<JsonLdScript schema={faqJsonLd} />
+				<JsonLdScript schema={breadcrumbJsonLd} />
 				{/* Minimal Hero with Pricing Above the Fold */}
 				<section className="relative overflow-hidden section-spacing animate-in fade-in duration-700">
 					<div className="relative mx-auto flex max-w-7xl flex-col gap-12 px-6 text-center lg:px-8">
@@ -130,8 +130,8 @@ export default async function PricingPage() {
 				<StickyConversionCta
 					primaryAction={<TrialSignupButton location="sticky-bar" size="sm" />}
 				/>
-			</TrialSignupProvider>
-			<LeadCaptureModal />
-		</PageLayout>
+				<LeadCaptureModal />
+			</PageLayout>
+		</TrialSignupProvider>
 	);
 }
