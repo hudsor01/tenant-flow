@@ -4951,6 +4951,16 @@ export type Database = {
 				};
 				Returns: Json;
 			};
+			import_portfolio: {
+				Args: {
+					p_leases: Json;
+					p_properties: Json;
+					p_tenants: Json;
+					p_tracking_start?: string;
+					p_units: Json;
+				};
+				Returns: Json;
+			};
 			invoke_send_lease_reminders: {
 				Args: Record<PropertyKey, never>;
 				Returns: undefined;
@@ -4971,16 +4981,6 @@ export type Database = {
 				Args: Record<PropertyKey, never>;
 				Returns: undefined;
 			};
-			import_portfolio: {
-				Args: {
-					p_leases: Json;
-					p_properties: Json;
-					p_tenants: Json;
-					p_tracking_start?: string;
-					p_units: Json;
-				};
-				Returns: Json;
-			};
 			is_admin: { Args: Record<PropertyKey, never>; Returns: boolean };
 			is_notification_suppressed: {
 				Args: { p_email: string };
@@ -4991,6 +4991,7 @@ export type Database = {
 				Args: { p_unit_id: string };
 				Returns: string;
 			};
+			lease_state: { Args: { p_state: string }; Returns: string };
 			link_stripe_customer_to_user: {
 				Args: { p_email: string; p_stripe_customer_id: string };
 				Returns: string;

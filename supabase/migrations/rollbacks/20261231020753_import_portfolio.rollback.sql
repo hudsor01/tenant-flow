@@ -1,4 +1,4 @@
--- Undoes 20261231020000_import_portfolio.sql. Imported records stay.
+-- Undoes 20261231020753_import_portfolio.sql. Imported records stay.
 drop function public.import_portfolio(jsonb, jsonb, jsonb, jsonb, date);
 
 -- The body before it, without governing_state.

@@ -10,14 +10,14 @@
 
 ### One-spreadsheet import (IMPORT)
 
-- [ ] **IMPORT-01**: Owner uploads one CSV or Excel file with a row per unit and gets its properties, units, tenants and leases
-- [ ] **IMPORT-02**: The import finds the header row and works out which column is which; the owner can change any of it
-- [ ] **IMPORT-03**: It reads a landlord's own sheet: a property named only on its first row, a full address in one cell, "Vacant" as a tenant, a total row, full state names
-- [ ] **IMPORT-04**: Before anything is saved, the owner sees what will be added per property, what was left out and why, and whether it fits their plan
-- [ ] **IMPORT-05**: One import saves completely or not at all
-- [ ] **IMPORT-06**: Uploading the same file again adds nothing twice
-- [ ] **IMPORT-07**: A lease takes its property's state, in this import and in the existing lease CSV import (it was always saved as TX)
-- [ ] **IMPORT-08**: The import is offered where a new owner starts: first-run setup, the empty dashboard and the empty Properties page
+- [x] **IMPORT-01**: Owner uploads one CSV or Excel file with a row per unit and gets its properties, units, tenants and leases
+- [x] **IMPORT-02**: The import finds the header row and works out which column is which; the owner can change any of it
+- [x] **IMPORT-03**: It reads a landlord's own sheet: a property named only on its first row, a full address in one cell, "Vacant" as a tenant, a total row, full state names
+- [x] **IMPORT-04**: Before anything is saved, the owner sees what will be added per property, what was left out and why, and whether it fits their plan
+- [x] **IMPORT-05**: One import saves completely or not at all
+- [x] **IMPORT-06**: Uploading the same file again adds nothing twice
+- [x] **IMPORT-07**: A lease takes its property's state, in this import and in the existing lease CSV import (it was always saved as TX)
+- [x] **IMPORT-08**: The import is offered where a new owner starts: first-run setup, the empty dashboard and the empty Properties page
 
 ### Bank import that remembers (REMEMBER)
 
@@ -53,7 +53,7 @@
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| IMPORT-01 to IMPORT-08 | Phase 75 | Built and tested locally, not live |
+| IMPORT-01 to IMPORT-08 | Phase 75 | Complete |
 | REMEMBER-01 to REMEMBER-03 | Phase 76 | Pending |
 | RECEIPT-01 to RECEIPT-03 | Phase 77 | Pending |
 
