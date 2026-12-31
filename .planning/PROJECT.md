@@ -2,12 +2,13 @@
 
 ## Current State
 
-**Latest shipped milestone:** v10.0 Claims Integrity + Canonical Feature Expansion (shipped 2026-12-30, 118/118 requirements). Archive: [milestones/v10.0-ROADMAP.md](milestones/v10.0-ROADMAP.md).
+**Latest shipped milestone:** v11.0 First Paying Customer (shipped 2026-12-31, 14/14 requirements). Archive: [milestones/v11.0-ROADMAP.md](milestones/v11.0-ROADMAP.md).
 
-**Active milestone:** v11.0 First Paying Customer (started 2026-12-30). Open items carried from v10.0 are in [ROADMAP.md](ROADMAP.md).
+**Active milestone:** none. The next one is not chosen. Open items are in [ROADMAP.md](ROADMAP.md).
 
 ### Recently shipped
 
+- **v11.0 First Paying Customer** (2026-12-31, 14/14) — 3 phases (75-77), PRs #1280 and #1283-#1286. See [milestones/v11.0-ROADMAP.md](milestones/v11.0-ROADMAP.md).
 - **v10.0 Claims Integrity + Canonical Feature Expansion** (2026-12-30, 118/118) — 25 phases (52-74), PRs #922-#1273. See [milestones/v10.0-ROADMAP.md](milestones/v10.0-ROADMAP.md).
 - **v9.0 Full-Surface Remediation** (2026-07-17, 296/296 accounted) — 16 phases (36-51), PRs #896-#911 + #912/#913 remediation; billing lifecycle, auth flows, forms/validation, data layer, type boundaries, dashboard UX, e-sign, marketing truthfulness, a11y (41 findings), SEO/perf, client state, admin, hygiene. See [milestones/v9.0-ROADMAP.md](milestones/v9.0-ROADMAP.md).
 - **v8.0 Correctness Restoration** (2026-07-10, 71/72 + remediation) — 11 phases (25-35), PRs #882-#893; lease-wizard 100× money corruption, broken deletes, billing period-end, MFA enforcement, timezone sweep, and 60+ more verified bug fixes. See [milestones/v8.0-ROADMAP.md](milestones/v8.0-ROADMAP.md).
@@ -19,16 +20,9 @@
 - **v2.0 Dashboard Command Center** (2026-06-02, 34/34) — `/dashboard` redesign.
 - **v1.0 Marketing Surface Honesty** (2026-05-22, 56/56 audit findings).
 
-## Current Milestone: v11.0 First Paying Customer
+## Next Milestone Goals
 
-**Goal:** a landlord who signs up sees their own rentals in TenantFlow the same day, and has a reason to pay before the trial ends.
-
-**Target features:**
-- One spreadsheet becomes properties, units, tenants and leases
-- The bank import remembers who pays
-- Receipt photos, and one receipt split across properties
-
-A free plan for up to 3 units waits for the owner's decision. The first ad runs until 2027-01-04; where its visitors stop may change the order.
+The aim is unchanged: a first paying customer. The first ad runs until 2027-01-04; where its visitors stop should decide what comes next. A free plan for up to 3 units waits for the owner's decision.
 
 ## What This Is
 
@@ -70,10 +64,12 @@ Every public claim on tenantflow.app must map to working code, and every visual 
 - ✓ **Expenses on any property, recurring entries, receipts and a Schedule E report** — v10.0
 - ✓ **Rental applications by link, tenant communication log, key dates, unit turnover and monthly summary email** — v10.0
 - ✓ **Legal consent, campaign reporting, rate limiting in Postgres and database hardening** — v10.0
+- ✓ **One spreadsheet becomes properties, units, tenants and leases** — v11.0
+- ✓ **Bank import that remembers who pays, and one receipt split across properties** — v11.0
 
 ### Active
 
-See [REQUIREMENTS.md](REQUIREMENTS.md): one-spreadsheet import, bank import that remembers, receipts.
+None. The next milestone defines them.
 
 ### Out of Scope
 
@@ -86,6 +82,9 @@ See [REQUIREMENTS.md](REQUIREMENTS.md): one-spreadsheet import, bank import that
 - **Native mobile app** — responsive web only. Mobile fixes target `375px` Safari/Chrome breakpoint.
 - **Auto-categorization of documents** — v2.6 deferred indefinitely.
 - **Unsubstantiated ROI/NOI/automation percentages in copy** (e.g. "+40% NOI", "Reduce vacancy 65%", "Automate 80%") — substantiate or delete; never re-add (v1.0 honesty constraint).
+- **Reading a receipt's amount from the photo** — needs a paid AI service; decide once owners use receipt photos.
+- **A direct bank connection** — a paid service; the CSV import covers it.
+- **Importing payment history** — the rent ledger starts from an opening balance.
 - **State notice library** — shelved 2026-12-29; the wording needs a lawyer's review, which waits for paying customers.
 - **SMS, web push and any service worker with a fetch handler** — no provider, and a cached worker once broke production; the in-app center and email cover it.
 - **`auth_leaked_password_protection`** (Supabase advisor WARN) — paid feature (HaveIBeenPwned compromised-password check); intentionally disabled. Excluded from v3.0 Security Hardening per explicit user instruction.
@@ -154,6 +153,7 @@ See [REQUIREMENTS.md](REQUIREMENTS.md): one-spreadsheet import, bank import that
 | Scheduled rent and collected rent are never added together | They answer different questions: what is due, and what arrived. | ✓ Good — v10.0 |
 | Pre-campaign fixes merge on green checks, without the two review cycles (owner, 2026-12-20) | The review cycles cost too much for small fixes. | ✓ Good — v10.0 |
 | Starter is $15 a month or $144 a year with 10 properties, 25 units and 5 e-signs (owner, 2026-12-28) | A market price check for a 10-unit landlord. | — Pending |
+| A learned payer only suggests; the owner confirms every match | A wrong automatic match would put rent on the wrong lease. | ✓ Good — v11.0 |
 
 ## Evolution
 
@@ -173,4 +173,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-12-30, v11.0 started*
+*Last updated: 2026-12-31, v11.0 closed*

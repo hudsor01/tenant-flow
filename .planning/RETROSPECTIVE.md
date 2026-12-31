@@ -120,6 +120,31 @@ Every limit and email sold on the marketing pages now works, the notification an
 
 ---
 
+## Milestone: v11.0 — First Paying Customer
+
+**Shipped:** 2026-12-31
+**Phases:** 3, built directly | **Requirements:** 14/14
+
+### What Was Built
+
+A one-spreadsheet import, a bank import that remembers who pays, and receipts that can be split across properties.
+
+### What Worked
+
+- **An audit that ran the code on awkward rows.** Eight of the 12 findings were reproduced that way; four could have put wrong money or leases in an account.
+- **A signed-in run on the live site.** It passed, and still found three display slips that no test had.
+
+### What Was Inefficient
+
+- **"Complete" was marked before anyone had used it signed in.** The live run came only after the owner asked whether it was well tested.
+
+### Key Lessons
+
+- Before proposing to close a milestone, run each feature signed in on the live site with made-up records, then remove them.
+- A feature that starts with a file needs a browser test that chooses a file. Unit tests skip the picker.
+
+---
+
 ## Cross-Milestone Trends
 
 | Milestone | Phases | Plans | Shipped | Verdict |
@@ -128,6 +153,7 @@ Every limit and email sold on the marketing pages now works, the notification an
 | v2.0 Dashboard Command Center | 7 | 24 | 2026-06-02 | 34/34 requirements; Phase-7 E2E green in CI |
 | v3.0 Security Hardening | 3 | 5 | 2026-06-02 | 12/12 requirements; advisor steady state 44/0/1; zero RLS regressions |
 | v10.0 Claims Integrity + Canonical Feature Expansion | 25 | 195 | 2026-12-30 | 118/118 requirements; two audits, all defects fixed |
+| v11.0 First Paying Customer | 3 | built directly | 2026-12-31 | 14/14 requirements; 12 audit findings fixed; live run passed |
 
 v4.0 to v9.0 have no entry here; see MILESTONES.md.
 

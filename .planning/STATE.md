@@ -2,10 +2,10 @@
 gsd_state_version: 1.0
 milestone: v11.0
 milestone_name: First Paying Customer
-status: executing
-last_updated: "2026-12-31T05:20:00.000Z"
-last_activity: 2026-12-30 -- phase 77 complete (receipt photos and split expenses)
-stopped_at: "Phase 77 complete: receipt photos and split expenses. All v11.0 phases are built. Audited, and its 12 findings fixed. Next: close the milestone."
+status: milestone_complete
+last_updated: "2026-12-31T20:30:00.000Z"
+last_activity: 2026-12-31 -- v11.0 closed and archived
+stopped_at: "v11.0 is closed. The next milestone is not chosen."
 progress:
   total_phases: 3
   completed_phases: 3
@@ -25,18 +25,17 @@ ROADMAP progress table the first cell must be a bare phase number, or the counts
 
 ## Project Reference
 
-See: .planning/PROJECT.md (updated 2026-12-30)
+See: .planning/PROJECT.md (updated 2026-12-31)
 
 **Core value:** every public claim on tenantflow.app maps to working code, and every visual follows the design tokens in `src/app/globals.css`.
 
-**Current focus:** v11.0 First Paying Customer, phase 77
+**Current focus:** choosing the next milestone
 
 ## Current Position
 
-Phase: 77 (receipt photo split across properties)
-Plan: built directly from REQUIREMENTS.md
-Status: complete
-Last activity: 2026-12-30 -- phase 77 complete
+Phase: none
+Status: v11.0 shipped and archived (`.planning/milestones/v11.0-*`)
+Last activity: 2026-12-31 -- v11.0 closed
 
 ## Deferred Items
 
@@ -69,7 +68,8 @@ None. Open dated and owner items are in ROADMAP.md, "Carried Items".
 - 2026-07-19: v10.0 "Claims Integrity + Canonical Feature Expansion" started — REQUIREMENTS (58 reqs, traceability filled) + ROADMAP (13 phases 52-64) authored. Integer phase numbers continue across milestones (v9.0 ended at 51; v10.0 is 52-64).
 - 2026-12-30: v10.0 shipped + archived (25 phases, 52-74 with 68 shelved, 118/118).
 - 2026-12-30: v11.0 "First Paying Customer" started (phases 75-77, 14 requirements).
+- 2026-12-31: v11.0 shipped + archived (3 phases, 14/14).
 
 ## Next Action
 
-v11.0 is audited and its 12 findings are fixed: close it. FREE-01 (a free plan up to 3 units) waits for the owner's decision.
+Choose the next milestone with the owner, then `/gsd-new-milestone`. FREE-01 (a free plan up to 3 units) and the first ad's results after 2027-01-04 are the inputs.
