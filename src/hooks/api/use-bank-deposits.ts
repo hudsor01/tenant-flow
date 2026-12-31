@@ -53,3 +53,15 @@ export function useIgnoreDepositMutation() {
 		}),
 	});
 }
+
+export function useForgetPayerMutation() {
+	const queryClient = useQueryClient();
+	return useMutation({
+		...bankDepositMutations.forget(),
+		...createMutationCallbacks(queryClient, {
+			invalidate: [bankImportKeys.all],
+			successMessage: "Payer removed",
+			errorContext: "Remove remembered payer",
+		}),
+	});
+}

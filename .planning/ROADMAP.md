@@ -25,7 +25,7 @@ A landlord who signs up sees their own rentals in TenantFlow the same day. Requi
 | Phase | Name | Requirements | Status |
 |-------|------|--------------|--------|
 | 75 | One-spreadsheet import | IMPORT-01 to IMPORT-08 | Complete |
-| 76 | Bank import that remembers who pays | REMEMBER-01 to REMEMBER-03 | Not started |
+| 76 | Bank import that remembers who pays | REMEMBER-01 to REMEMBER-03 | Complete |
 | 77 | Receipt photos and split expenses | RECEIPT-01 to RECEIPT-03 | Not started |
 
 **Phase 75 is done when** a landlord's own spreadsheet, with no changes to it, becomes properties, units, tenants and active leases in one confirmed step, and uploading it again adds nothing.

@@ -65,6 +65,7 @@ const BASE = {
 		charge(ALEX_RENT, ALEX, 900),
 	],
 	receipts: [] as unknown[],
+	remembered: [] as unknown[],
 	leases: [
 		{ id: JAMIE, property: "Oak", unit: "1", tenants: ["Jamie Example"] },
 		{ id: ALEX, property: "Elm", unit: null, tenants: ["Alex Sample"] },
@@ -147,6 +148,43 @@ describe("BankDeposits", () => {
 			p_receipt_ids: [PAID],
 			p_charges: [],
 		});
+	});
+
+	it("suggests a payer's next deposit for the lease they paid before", async () => {
+		await show({
+			review: [row({ description: "ZELLE FROM PAT GUARDIAN 88", amount: 700 })],
+			remembered: [
+				{ id: PAID, lease_id: ALEX, description: "ZELLE FROM PAT GUARDIAN 12" },
+			],
+		});
+		expect(
+			await screen.findByText(
+				/^Looks like Alex Sample, Elm: .*\. You matched this payer to this lease before\./,
+			),
+		).toBeInTheDocument();
+		// Only a suggestion: nothing is recorded until the owner confirms.
+		expect(writes()).toEqual([]);
+		const payers = within(
+			(await screen.findByText("Pat Guardian")).closest("li") ?? document.body,
+		);
+		expect(payers.getByText("Alex Sample, Elm")).toBeInTheDocument();
+		const remove = payers.getByRole("button", {
+			name: "Remove: Pat Guardian, Alex Sample, Elm",
+		});
+		await userEvent.click(remove);
+		await waitFor(() =>
+			expect(toast.success).toHaveBeenCalledWith("Payer removed"),
+		);
+		expect(writes()).toEqual([
+			["forget_bank_payer", { p_transaction_ids: [PAID] }],
+		]);
+	});
+
+	it("shows no list, and claims no earlier match, before anything is learned", async () => {
+		await show();
+		await screen.findByText(/^Looks like Jamie Example/);
+		expect(screen.queryByText("Payers remembered")).toBeNull();
+		expect(screen.queryByText(/matched this payer/)).toBeNull();
 	});
 
 	it("says how much of a larger deposit won't be recorded", async () => {
@@ -263,13 +301,23 @@ describe("BankDeposits", () => {
 	});
 
 	it("points to rent tracking when no lease owes anything", async () => {
-		await show({ charges: [], leases: [] });
+		// A lease here only for a payer it remembers has nothing to tick.
+		await show({ charges: [], leases: BASE.leases.slice(0, 1) });
 		await userEvent.click(await button(/^Choose:/));
 		expect(screen.getByRole("link", { name: "rent roll" })).toHaveAttribute(
 			"href",
 			"/rent-roll",
 		);
 		expect(screen.getByRole("button", { name: "Save match" })).toBeDisabled();
+	});
+
+	it("lists only leases with something to tick, not every remembered one", async () => {
+		await show({ charges: BASE.charges.slice(0, 1) });
+		await userEvent.click(await button(/^Choose:/));
+		const options = within(screen.getByLabelText("Lease"))
+			.getAllByRole("option")
+			.map((option) => option.getAttribute("value"));
+		expect(options).toEqual(["", JAMIE]);
 	});
 
 	it("marks a deposit as not rent", async () => {

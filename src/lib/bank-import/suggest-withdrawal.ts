@@ -10,6 +10,7 @@
  */
 
 import type { ExpenseCategory } from "../../../supabase/functions/_shared/expense-categories";
+import { partyKey, partyName, partyParts } from "./party";
 import {
 	type BankReviewRow,
 	daysApart,
@@ -64,31 +65,13 @@ const SHORTEST_PAYEE = 3;
 
 /** The parts of a description that name the payee: no numbers, no jargon. */
 const payeeParts = (description: string) =>
-	description.split(/\s+/).filter((part) => {
-		const words = wordsOf(part);
-		return (
-			!/\d/.test(part) &&
-			words.length > 0 &&
-			!words.every(
-				(word) => HOW_IT_WAS_PAID.has(word) || word.startsWith("autop"),
-			)
-		);
-	});
+	partyParts(description, HOW_IT_WAS_PAID);
 
-const payeeKey = (description: string) =>
-	wordsOf(payeeParts(description).join(" ")).join(" ");
+const payeeKey = (description: string) => partyKey(payeeParts(description));
 
 /** A payee to start from: "HOME DEPOT #1234" is "Home Depot". */
 export const payeeFrom = (description: string) =>
-	payeeParts(description)
-		.map((part) =>
-			part.length > 3 && part === part.toUpperCase()
-				? part.charAt(0) + part.slice(1).toLowerCase()
-				: part,
-		)
-		.join(" ")
-		.slice(0, 100)
-		.trim();
+	partyName(payeeParts(description));
 
 /** Whether every word of the payee's name is in the description. */
 function names(words: ReadonlySet<string>, payee: string | null): boolean {

@@ -319,6 +319,7 @@ export type Database = {
 					amount: number;
 					created_at: string;
 					description: string;
+					forgotten: boolean;
 					id: string;
 					ignored: boolean;
 					import_id: string;
@@ -333,6 +334,7 @@ export type Database = {
 					amount: number;
 					created_at?: string;
 					description: string;
+					forgotten?: boolean;
 					id?: string;
 					ignored?: boolean;
 					import_id: string;
@@ -346,6 +348,7 @@ export type Database = {
 					amount?: number;
 					created_at?: string;
 					description?: string;
+					forgotten?: boolean;
 					id?: string;
 					ignored?: boolean;
 					import_id?: string;
@@ -4538,6 +4541,10 @@ export type Database = {
 			expire_trials: { Args: Record<PropertyKey, never>; Returns: number };
 			finish_unit_turnover: {
 				Args: { p_lease_id: string };
+				Returns: undefined;
+			};
+			forget_bank_payer: {
+				Args: { p_transaction_ids: string[] };
 				Returns: undefined;
 			};
 			generate_lease_rent_charges: {

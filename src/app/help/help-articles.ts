@@ -516,7 +516,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
 			{
 				heading: "Match deposits to rent",
 				paragraphs: [
-					"Each deposit shows what it most likely paid, from the tenant's name and what each lease still owes. Only leases with a rent ledger can be matched.",
+					"Each deposit shows what it most likely paid, from the tenant's name, who paid for each lease before, and what each lease still owes. Only leases with a rent ledger can be matched.",
 				],
 				steps: [
 					"If the suggestion is right, click Record payment. It adds the payment to the lease's ledger, dated the day of the deposit.",
@@ -526,6 +526,14 @@ export const HELP_ARTICLES: HelpArticle[] = [
 				],
 				after: [
 					"A security deposit isn't rent. Record it in the lease's Security deposit card instead.",
+				],
+			},
+			{
+				heading: "Let it remember who pays",
+				paragraphs: [
+					"Once you match a deposit, TenantFlow remembers the payer's name for that lease. Their next deposit is suggested for the same lease, even when the payer isn't the tenant, such as a parent or a housing agency. You still confirm each one.",
+					"Payers remembered, at the bottom of the Deposits tab, lists them. Click Remove next to a name to stop its suggestions. Payments you already matched stay. Undoing a match also takes back what it taught.",
+					"A deposit where the bank gives no name, such as a mobile deposit, can't be remembered.",
 				],
 			},
 			{

@@ -6,6 +6,10 @@
 
 import { mutationOptions, queryOptions } from "@tanstack/react-query";
 import { z } from "zod";
+import {
+	type RememberedPayer,
+	rememberPayers,
+} from "#lib/bank-import/remembered-payers";
 import type { BankReviewRow } from "#lib/bank-import/review-row";
 import type {
 	DepositMatch,
@@ -117,6 +121,13 @@ function mapBankDeposits(data: unknown): BankDeposits {
 				amount: dollars(payment, "amount"),
 				receivedDate: text(payment, "received_date"),
 			})),
+			payers: rememberPayers(
+				rowsOf(row, "remembered").map((deposit) => ({
+					id: text(deposit, "id"),
+					leaseId: text(deposit, "lease_id"),
+					description: text(deposit, "description"),
+				})),
+			),
 		},
 	};
 }
@@ -170,6 +181,18 @@ export const bankDepositMutations = {
 				const { error } = await createClient().rpc("undo_bank_match", {
 					p_transaction_id: parseInput(uuidSchema, transactionId),
 					p_today: formatLocalYmd(new Date()),
+				});
+				if (error) handlePostgrestError(error, "bank deposits");
+			},
+		}),
+
+	/** Stops suggesting a payer's lease, until a match teaches it again. */
+	forget: () =>
+		mutationOptions<void, Error, Pick<RememberedPayer, "depositIds">>({
+			mutationKey: mutationKeys.bankImports.forget,
+			mutationFn: async ({ depositIds }) => {
+				const { error } = await createClient().rpc("forget_bank_payer", {
+					p_transaction_ids: parseInput(z.array(uuidSchema), depositIds),
 				});
 				if (error) handlePostgrestError(error, "bank deposits");
 			},

@@ -5,6 +5,7 @@
  */
 
 import { describe, expect, it } from "vitest";
+import { rememberPayers } from "../remembered-payers";
 import type { BankReviewRow } from "../review-row";
 import {
 	type MatchChoices,
@@ -52,6 +53,7 @@ const given = (over: Partial<MatchChoices>): MatchChoices => ({
 	leases: [JAMIE, ALEX],
 	charges: [],
 	payments: [],
+	payers: [],
 	...over,
 });
 const paid = (leaseId: string, ...charges: Array<[string, number]>) => ({
@@ -181,7 +183,61 @@ describe("suggestDeposit", () => {
 				leases,
 				charges: both,
 				payments: [],
+				payers: [],
 			}),
 		).toBe("several");
+	});
+
+	describe("a payer matched before", () => {
+		const PAT = "Zelle payment from PAT GUARDIAN Conf# x7k2m9";
+		const learned = (...leaseIds: string[]) =>
+			rememberPayers(
+				leaseIds.map((leaseId) => ({
+					id: `was-${leaseId}`,
+					leaseId,
+					description: "ZELLE FROM PAT GUARDIAN CONF# A1B2C3",
+				})),
+			);
+		const suggest = (over: Partial<MatchChoices>, amount = 1450) =>
+			suggestDeposit(deposit({ description: PAT, amount }), given(over));
+		const same = [charge("a", "1", 1450), charge("b", "2", 1450)];
+
+		it("settles which of two equal rents it was", () => {
+			expect(suggest({ charges: same })).toBe("several");
+			expect(suggest({ charges: same, payers: learned("2") })).toEqual(
+				paid("2", ["b", 1450]),
+			);
+		});
+
+		it("is suggested for part of the rent too", () => {
+			expect(suggest({ charges: same }, 700)).toBe("none");
+			expect(suggest({ charges: same, payers: learned("2") }, 700)).toEqual(
+				paid("2", ["b", 700]),
+			);
+		});
+
+		it("is not given somebody else's rent when their lease owes nothing", () => {
+			const charges = same.slice(0, 1);
+			expect(suggest({ charges })).toEqual(paid("1", ["a", 1450]));
+			expect(suggest({ charges, payers: learned("2") })).toBe("none");
+		});
+
+		it("who pays for two leases is told apart by the amount", () => {
+			const charges = [charge("a", "1", 1450), charge("b", "2", 900)];
+			const payers = learned("1", "2");
+			expect(suggest({ charges, payers }, 900)).toEqual(paid("2", ["b", 900]));
+			expect(suggest({ charges: same, payers })).toBe("several");
+		});
+
+		it("leaves a tenant's exact rent on their new lease before the rest of an old one", () => {
+			const leases = [lease("1", "Pat Guardian"), lease("2", "Pat Guardian")];
+			const charges = [
+				charge("old", "1", 50, "2026-06-01"),
+				charge("new", "2", 1450),
+			];
+			expect(suggest({ leases, charges, payers: learned("1") })).toEqual(
+				paid("2", ["new", 1450]),
+			);
+		});
 	});
 });

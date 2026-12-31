@@ -830,6 +830,10 @@ const EXPENSE_WRITE_PATHS: ReadonlyArray<readonly [string, string]> = [
 		"none: writes leases, tenants and lease_tenants",
 	],
 	[
+		"src/hooks/api/query-keys/bank-deposit-keys.ts rpc forget_bank_payer",
+		"none: only stops a suggestion; no payment or expense changes (phase 76)",
+	],
+	[
 		"src/hooks/api/query-keys/bank-deposit-keys.ts rpc match_bank_deposit",
 		"none: a deposit is matched to rent payments",
 	],

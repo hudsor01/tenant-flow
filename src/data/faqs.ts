@@ -67,7 +67,7 @@ export const faqData: FAQCategory[] = [
 			{
 				question: "Does TenantFlow connect to my bank?",
 				answer:
-					"No. You download a CSV file from your bank and choose it on the Bank Import page, on any plan. TenantFlow suggests which deposits were rent and lets you record withdrawals as expenses. Nothing is recorded until you confirm it, and the file itself isn't kept.",
+					"No. You download a CSV file from your bank and choose it on the Bank Import page, on any plan. TenantFlow suggests which deposits were rent, remembers who pays for each lease, and lets you record withdrawals as expenses. Nothing is recorded until you confirm it, and the file itself isn't kept.",
 			},
 			{
 				question: "Can I track security deposits?",

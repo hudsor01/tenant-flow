@@ -21,9 +21,9 @@
 
 ### Bank import that remembers (REMEMBER)
 
-- [ ] **REMEMBER-01**: Confirming a deposit's match teaches the import that payer's name, so their next deposit is suggested for the same lease
-- [ ] **REMEMBER-02**: Owner can see and remove what was learned
-- [ ] **REMEMBER-03**: A learned name only suggests; the owner still confirms each match
+- [x] **REMEMBER-01**: Confirming a deposit's match teaches the import that payer's name, so their next deposit is suggested for the same lease
+- [x] **REMEMBER-02**: Owner can see and remove what was learned
+- [x] **REMEMBER-03**: A learned name only suggests; the owner still confirms each match
 
 ### Receipts (RECEIPT)
 
@@ -54,7 +54,7 @@
 | Requirement | Phase | Status |
 |-------------|-------|--------|
 | IMPORT-01 to IMPORT-08 | Phase 75 | Complete |
-| REMEMBER-01 to REMEMBER-03 | Phase 76 | Pending |
+| REMEMBER-01 to REMEMBER-03 | Phase 76 | Complete |
 | RECEIPT-01 to RECEIPT-03 | Phase 77 | Pending |
 
 **Coverage:** 14 requirements, 14 mapped to phases, FREE-01 waits for a decision.
