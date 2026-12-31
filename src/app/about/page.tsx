@@ -182,8 +182,8 @@ export default function AboutPage() {
 								What ships in the box
 							</h2>
 							<p className="text-xl text-muted-foreground leading-relaxed">
-								Every plan includes the document vault and lease e-sign. On the
-								free trial, e-sign starts when you choose a plan.
+								Every plan includes the document vault, and every paid plan has
+								lease e-sign.
 							</p>
 						</div>
 

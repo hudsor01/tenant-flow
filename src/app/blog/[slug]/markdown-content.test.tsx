@@ -31,7 +31,7 @@ describe("MarkdownContent", () => {
 		expect(heading).toHaveAttribute("id", "first-section");
 	});
 
-	it("renders the plan comparison marker as a table of the paid plans, in a scroll region", () => {
+	it("renders the plan comparison marker as a table of the plans, in a scroll region", () => {
 		const { container } = render(
 			<MarkdownContent
 				content={`Intro.\n\n${PLAN_COMPARISON_MARKER}\n\nAfter.`}
@@ -43,6 +43,6 @@ describe("MarkdownContent", () => {
 		const rows = [...(table?.querySelectorAll("tbody tr") ?? [])].map(
 			(row) => row.querySelector("td")?.textContent,
 		);
-		expect(rows).toEqual(["Starter", "Growth", "Max"]);
+		expect(rows).toEqual(["Free", "Starter", "Growth", "Max"]);
 	});
 });

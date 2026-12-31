@@ -5,6 +5,7 @@ describe("mapSubscriptionStatus", () => {
 	it.each([
 		"active",
 		"trialing",
+		"free",
 		"canceled",
 		"past_due",
 		"unpaid",

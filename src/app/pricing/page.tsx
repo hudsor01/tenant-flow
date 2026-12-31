@@ -48,8 +48,8 @@ const GROWTH = planSummary("growth");
 const MAX = planSummary("max");
 
 export const metadata: Metadata = createPageMetadata({
-	title: `Property Management Pricing: Plans from ${STARTER.price}`,
-	description: `Plans for landlords: Starter ${STARTER.price} (${STARTER.properties}), Growth ${GROWTH.price} (${GROWTH.properties}), Max ${MAX.price} (${MAX.properties}). 14-day free trial, no card to start.`,
+	title: "Property Management Pricing: Free up to 3 Units",
+	description: `For landlords: free up to 3 units, Starter ${STARTER.price} (${STARTER.properties}), Growth ${GROWTH.price} (${GROWTH.properties}), Max ${MAX.price} (${MAX.properties}). 14-day trial, no card to start.`,
 	path: "/pricing",
 	ogCard: "pricing",
 });

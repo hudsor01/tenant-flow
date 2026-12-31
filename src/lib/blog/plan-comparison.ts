@@ -29,10 +29,11 @@ function storage(gb: number): string {
 }
 
 function price(plan: PricingConfig): string {
+	if (plan.price.monthly === 0) return "$0";
 	return `${formatPrice(plan.price.monthly)} a month or ${formatPrice(plan.price.annual)} a year`;
 }
 
-/** The paid plans as a GitHub-flavored markdown table. */
+/** Free and the paid plans as a GitHub-flavored markdown table. */
 function planComparisonTable(): string {
 	const plans = getAllPricingPlans().filter((plan) => plan.planId !== "trial");
 	const rows = plans.map((plan) =>

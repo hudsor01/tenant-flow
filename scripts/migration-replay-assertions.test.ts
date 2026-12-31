@@ -2979,6 +2979,29 @@ const REPLAYED_WRITE_GUARD: Record<string, unknown> = {
 		used: 0,
 		unlimited: false,
 	},
+	"esign-free-growth": {
+		cap: 0,
+		used: 0,
+		unlimited: false,
+	},
+	"limits-free-growth": {
+		units: 3,
+		is_admin: false,
+		properties: 3,
+		storage_gb: 1,
+	},
+	"free-can-write": {
+		value: true,
+	},
+	"ended-small": {
+		status: "free",
+	},
+	"ended-large": {
+		status: "canceled",
+	},
+	"ended-admin": {
+		status: "canceled",
+	},
 	"esign-no-status-growth": {
 		cap: 0,
 		used: 0,
@@ -3331,6 +3354,14 @@ describe("assertSubscriptionWriteGuard", () => {
 		["b-delete-vendor", { state: "00000", rows: 0 }],
 		["b-can-write", { value: true }],
 		["admin-can-write", { value: false }],
+		["free-can-write", { value: false }],
+		["ended-small", { status: "canceled" }],
+		["ended-large", { status: "free" }],
+		["ended-admin", { status: "free" }],
+		[
+			"limits-free-growth",
+			{ properties: 20, units: 100, is_admin: false, storage_gb: 1 },
+		],
 		["esign-active-starter", { used: 0, cap: 25, unlimited: false }],
 		["esign-canceled-growth", { used: 0, cap: 25, unlimited: false }],
 		["esign-active-max", { used: 0, cap: 25, unlimited: false }],
@@ -7045,6 +7076,8 @@ describe("the assertions module's exports", () => {
 			readdirSync(dir)
 				.filter((file) => file.endsWith(".ts"))
 				.flatMap((file) => [
+					// The path is this repository's own file, never input.
+					// nosemgrep: AIK_ts_generic_path_traversal
 					...readFileSync(join(dir, file), "utf8").matchAll(
 						/import\s*\{([^}]*)\}\s*from\s*"\.\/migration-replay-assertions"/g,
 					),

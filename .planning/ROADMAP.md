@@ -78,7 +78,7 @@ Not tied to a milestone. Anything deferred later is added here in the same turn.
 - [ ] By late May 2027: read the Capterra and G2 ratings for Buildium, AppFolio and RentRedi by hand and update `ratingsCheckedAt` (both sites refuse automated readers; a test fails after that)
 
 **Owner decisions**
-- [ ] A free plan for up to 3 units after the trial (FREE-01, recommended)
+- [x] A free plan for up to 3 properties and 3 units after the trial or a paid plan ends (FREE-01, built 2026-12-31; live once the `free_plan` migration, the seven Edge Functions that read it and the app are out)
 - [ ] Supabase sign-in setting: make emailed codes 8 digits instead of 6 (new advisor warning seen 2026-12-31; our emails use links, so nobody types the code)
 - [ ] Branch protection: whether admins must pass the required checks too (SECURITY.md documents the current choice)
 

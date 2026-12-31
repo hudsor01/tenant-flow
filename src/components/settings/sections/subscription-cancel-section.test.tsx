@@ -136,6 +136,24 @@ describe("SubscriptionCancelSection", () => {
 		expect(container.querySelector(".animate-pulse")).not.toBeNull();
 	});
 
+	it("offers nothing to cancel on the Free plan", () => {
+		cleanup();
+		hooks.useSubscriptionStatus.mockReturnValue({
+			data: {
+				subscriptionStatus: "free",
+				stripeCustomerId: "cus_test",
+				stripePriceId: null,
+				currentPeriodEnd: null,
+				cancelAtPeriodEnd: false,
+			},
+			isLoading: false,
+			isError: false,
+			refetch: vi.fn(),
+		});
+		const { container } = render(<SubscriptionCancelSection />);
+		expect(container).toBeEmptyDOMElement();
+	});
+
 	it("returns null when subscriptionStatus is null (no subscription)", () => {
 		cleanup();
 		hooks.useSubscriptionStatus.mockReturnValue({

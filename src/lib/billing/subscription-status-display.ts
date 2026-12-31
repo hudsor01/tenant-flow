@@ -14,6 +14,10 @@ const SUBSCRIPTION_STATUS_VARIANTS = {
 		label: "Active",
 		className: "bg-success/10 text-success-text",
 	},
+	free: {
+		label: "Free",
+		className: "bg-success/10 text-success-text",
+	},
 	trialing: {
 		label: "Trial",
 		className: "bg-info/10 text-info-text",

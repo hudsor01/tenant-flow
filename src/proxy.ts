@@ -19,7 +19,7 @@ import type { Database } from "#types/supabase";
 
 // The statuses step 7 admits are `PROXY_ADMITTED_SUBSCRIPTION_STATUSES`
 // (`#lib/routes/private-routes`, shared with the checkout success page):
-// `active`, `trialing` and `past_due`. `unpaid`, `canceled`, `expired`, etc.
+// `active`, `trialing`, `past_due` and `free`. `unpaid`, `canceled`, `expired`, etc.
 // stay locked out of every private route except Settings
 // (`SUBSCRIPTION_EXEMPT_PREFIXES`); they recover via /billing/plans.
 
@@ -182,6 +182,8 @@ function redirectWithCookies(
 	url: URL,
 	supabaseResponse: NextResponse,
 ): NextResponse {
+	// Every caller builds `url` from a fixed path on this site's own origin.
+	// nosemgrep: AIK_ts_express_open_redirect
 	const redirectResponse = NextResponse.redirect(url);
 	supabaseResponse.cookies.getAll().forEach((cookie) => {
 		redirectResponse.cookies.set(cookie.name, cookie.value, cookie);
@@ -412,7 +414,7 @@ async function gate(request: NextRequest): Promise<NextResponse> {
 	}
 
 	// Subscription gate: authenticated non-admin users need an active,
-	// trialing or past_due subscription to reach private routes. Admins
+	// trialing or past_due subscription, or the Free plan, to reach private routes. Admins
 	// bypass. The allowlist (SUBSCRIPTION_ALLOWLIST_PREFIXES) was already
 	// short-circuited above, before the `users` read;
 	// Settings is exempt here, after it (SUBSCRIPTION_EXEMPT_PREFIXES), so a

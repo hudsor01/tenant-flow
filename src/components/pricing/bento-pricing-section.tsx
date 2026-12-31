@@ -4,8 +4,9 @@ import { Building2, CreditCard, Shield, Users } from "lucide-react";
 import { useState } from "react";
 import { Field, FieldLabel } from "#components/ui/field";
 import { Switch } from "#components/ui/switch";
-import { getAllPricingPlans } from "#config/pricing";
+import { getPaidPricingPlans } from "#config/pricing";
 import { useHasAuthCookie } from "#hooks/use-has-auth-cookie";
+import { FreePlanBand } from "./free-plan-band";
 import { PricingCardFeatured } from "./pricing-card-featured";
 import { PricingCardStandard } from "./pricing-card-standard";
 import { PricingComparisonTable } from "./pricing-comparison-table";
@@ -23,26 +24,24 @@ export function BentoPricingSection({
 	const hasAuthCookie = useHasAuthCookie();
 
 	// Get pricing plans from config
-	const allPlans = getAllPricingPlans()
-		.filter((plan) => plan.planId !== "trial")
-		.map((plan) => ({
-			id: plan.planId,
-			name: plan.name,
-			description: plan.description,
-			audienceTagline: plan.audienceTagline,
-			price: {
-				monthly: plan.price.monthly,
-				yearly: Math.round((plan.price.annual / 12) * 100) / 100,
-			},
-			annualTotal: plan.price.annual,
-			features: plan.features.map((feature) => feature.name),
-			...(plan.includesPrevious && {
-				includesPrevious: plan.includesPrevious,
-			}),
-			popular: plan.planId === "growth",
-			stripeMonthlyPriceId: plan.stripePriceIds.monthly,
-			stripeAnnualPriceId: plan.stripePriceIds.annual,
-		}));
+	const allPlans = getPaidPricingPlans().map((plan) => ({
+		id: plan.planId,
+		name: plan.name,
+		description: plan.description,
+		audienceTagline: plan.audienceTagline,
+		price: {
+			monthly: plan.price.monthly,
+			yearly: Math.round((plan.price.annual / 12) * 100) / 100,
+		},
+		annualTotal: plan.price.annual,
+		features: plan.features.map((feature) => feature.name),
+		...(plan.includesPrevious && {
+			includesPrevious: plan.includesPrevious,
+		}),
+		popular: plan.planId === "growth",
+		stripeMonthlyPriceId: plan.stripePriceIds.monthly,
+		stripeAnnualPriceId: plan.stripePriceIds.annual,
+	}));
 
 	const starterPlan = allPlans.find((p) => p.id === "starter");
 	const growthPlan = allPlans.find((p) => p.id === "growth");
@@ -129,6 +128,7 @@ export function BentoPricingSection({
 
 			{/* Bento Grid Layout */}
 			<div className="mx-auto max-w-6xl px-4">
+				<FreePlanBand className="mb-10" />
 				<div className="grid grid-cols-1 lg:grid-cols-4 gap-6 items-stretch">
 					{/* Starter - Left Column (1 col) */}
 					{starterPlan && (

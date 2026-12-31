@@ -186,6 +186,28 @@ describe("PortfolioImport", () => {
 		).toBeInTheDocument();
 	});
 
+	it("holds a Free owner's file to the Free plan, whatever plan ended before", async () => {
+		from.mockImplementation((table: string) =>
+			createQueryChain({
+				data:
+					table === "users"
+						? {
+								...TRIAL,
+								subscription_status: "free",
+								subscription_plan: "growth",
+							}
+						: [],
+			}),
+		);
+		const units = [1, 2, 3, 4].map((n) => `12 Oak St,Austin,TX,78701,${n},900`);
+		await choose(`Address,City,State,Zip,Unit,Rent\n${units.join("\n")}`);
+		expect(
+			await screen.findByText(
+				/^Free covers 3 properties and 3 units\. With this file you would have 1 and 4\./,
+			),
+		).toBeInTheDocument();
+	});
+
 	it("doesn't count the units a deleted property left behind", async () => {
 		tables = {
 			properties: [],

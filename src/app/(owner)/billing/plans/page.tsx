@@ -14,7 +14,7 @@ import { UpgradeDialog } from "#components/billing/upgrade-dialog";
 import { Button } from "#components/ui/button";
 import { Skeleton } from "#components/ui/skeleton";
 import {
-	getAllPricingPlans,
+	getPaidPricingPlans,
 	type PlanFeatureLine,
 	type PricingConfig,
 } from "#config/pricing";
@@ -30,6 +30,7 @@ import { formatCurrency } from "#lib/utils/currency";
 
 const TIER_BY_PLAN_ID: Record<PricingConfig["planId"], number> = {
 	trial: 0,
+	free: 0,
 	starter: 1,
 	growth: 2,
 	max: 3,
@@ -56,13 +57,11 @@ function toBillingPlan(config: PricingConfig): Plan {
 	};
 }
 
-// Trials are DB-managed and deliberately excluded from ALLOWED_CHECKOUT_PRICE_IDS,
-// so rendering the trial as a purchasable card only produces a guaranteed
-// "price_id not allowed" rejection (BILL-08). Filter it out; every remaining
-// card carries an allowlisted price id.
-const PLANS: Plan[] = getAllPricingPlans()
-	.filter((p) => p.planId !== "trial")
-	.map(toBillingPlan);
+// The trial and Free are DB-managed and deliberately excluded from
+// ALLOWED_CHECKOUT_PRICE_IDS, so a card for either only produces a guaranteed
+// "price_id not allowed" rejection (BILL-08). Every card carries an allowlisted
+// price id.
+const PLANS: Plan[] = getPaidPricingPlans().map(toBillingPlan);
 
 // A live Stripe subscription still exists on the customer even in
 // past_due/unpaid/paused/incomplete — it must be managed via the billing
@@ -221,7 +220,9 @@ export default function BillingPlansPage() {
 										? `You are currently on the ${currentPlan.name} plan`
 										: "You have an active subscription"
 									: `Your ${currentPlan ? `${currentPlan.name} ` : ""}subscription is ${status?.replace(/_/g, " ")}`
-								: "Choose a plan that fits your needs"}
+								: status === "free"
+									? "You are currently on the Free plan: up to 3 properties and 3 units"
+									: "Choose a plan that fits your needs"}
 						</p>
 					</div>
 
@@ -290,8 +291,9 @@ export default function BillingPlansPage() {
 					</Link>
 				</p>
 				<p className="text-xs text-muted-foreground mt-2 mb-0">
-					New accounts include a 14-day free trial with no card. Choosing a plan
-					takes one. Cancel anytime.
+					Choosing a plan takes a card. Cancel anytime. When a trial or a plan
+					ends, an account with up to 3 properties and 3 units moves to the Free
+					plan, and a larger one needs a plan here.
 				</p>
 			</div>
 

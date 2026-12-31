@@ -39,6 +39,11 @@ const FAQS = [
 	// "Start free" buttons raise).
 	TRIAL_FAQ,
 	{
+		question: "Is there a free plan?",
+		answer:
+			"Yes, for up to 3 properties and 3 units, for as long as you want and with no card. You start on the 14-day trial; when it ends, an account that size moves to the Free plan by itself. It has rent tracking, leases, repairs, expenses and reports, with 1GB of document storage. Lease e-sign and the Growth and Max features need a paid plan.",
+	},
+	{
 		question: "Can I change plans later?",
 		answer:
 			"Yes. Upgrade or downgrade any time from Billing settings. The change takes effect immediately, and the price difference is prorated.",
@@ -66,7 +71,7 @@ const FAQS = [
 	{
 		question: "Can I cancel any time?",
 		answer:
-			"Yes. Cancel from the billing settings whenever you want. You'll keep access through the end of the month or year you've paid for.",
+			"Yes. Cancel from the billing settings whenever you want. You'll keep access through the end of the month or year you've paid for. After that, up to 3 properties and 3 units stay open on the Free plan.",
 	},
 ];
 
@@ -204,11 +209,11 @@ export function PricingCtaSection() {
 						{[
 							{
 								title: "14-day free trial",
-								desc: "Add up to 10 properties and 25 units, upload documents and build leases. Lease e-sign starts when you choose a plan, and you keep everything when you subscribe.",
+								desc: "Add up to 10 properties and 25 units, upload documents and build leases. When it ends, up to 3 properties and 3 units stay free. Lease e-sign starts when you choose a plan.",
 							},
 							{
 								title: "Billing that flexes with you",
-								desc: "Switch plans whenever you want. Monthly and annual billing are available on every tier.",
+								desc: "Switch plans whenever you want. Monthly and annual billing are available on every paid plan.",
 							},
 							{
 								title: "Import what you have",

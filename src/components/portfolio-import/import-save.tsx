@@ -60,6 +60,8 @@ function currentPlan(
 	status: SubscriptionStatusResponse | undefined,
 ): PricingConfig | null {
 	if (!status) return null;
+	if (status.subscriptionStatus === "free")
+		return getPricingPlan("free") ?? null;
 	return (
 		findPlanByIdentifier(status.stripePriceId).plan ??
 		(status.subscriptionStatus === "trialing" && !status.stripePriceId

@@ -9,6 +9,7 @@
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import type { ReactElement } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -141,6 +142,39 @@ describe("BillingSettings empty-state branches", () => {
 		}
 	});
 
+	// Someone who paid once keeps a Stripe customer, but the portal has no
+	// subscription of theirs to manage.
+	it("names the Free plan and its limits, and leads to the plans, not the portal", async () => {
+		useSubscriptionStatusMock.mockReturnValue({
+			data: {
+				subscriptionStatus: "free",
+				stripePriceId: null,
+				currentPeriodEnd: null,
+				stripeCustomerId: "cus_once_paid",
+				cancelAtPeriodEnd: false,
+				trialEndsAt: "2026-06-01T00:00:00.000Z",
+			},
+			isLoading: false,
+		});
+		useUserMock.mockReturnValue({
+			data: { stripe_customer_id: "cus_once_paid" },
+		});
+
+		const BillingSettings = await getBillingSettings();
+		renderWithProviders(<BillingSettings />);
+
+		expect(screen.getAllByText("Free")).toHaveLength(1);
+		expect(
+			screen.getByText(/Up to 3 properties and 3 units/),
+		).toBeInTheDocument();
+		expect(screen.queryByText(/Resubscribe|expired/)).not.toBeInTheDocument();
+		await userEvent.click(
+			screen.getByRole("button", { name: "Choose a Plan" }),
+		);
+		expect(routerPush).toHaveBeenCalledWith("/billing/plans");
+		expect(portalMutate).not.toHaveBeenCalled();
+	});
+
 	it("renders the trialing-without-priceId branch with Choose a plan link", async () => {
 		useSubscriptionStatusMock.mockReturnValue({
 			data: {
@@ -164,7 +198,7 @@ describe("BillingSettings empty-state branches", () => {
 		// and its records stay, so the note no longer says choosing a plan keeps
 		// the account (66.2-39 fix round 4, Part 8i).
 		expect(screen.getByText(/Your trial is active/).textContent).toBe(
-			"Your trial is active. Choose a plan to keep using TenantFlow when the trial ends.",
+			"Your trial is active. When it ends, up to 3 properties and 3 units stay free. Choose a plan for more, or for lease e-sign and email reminders.",
 		);
 		expect(screen.getByRole("link", { name: /Choose a plan/ })).toHaveAttribute(
 			"href",

@@ -495,6 +495,20 @@ describe("proxy routing", () => {
 			expect(result).toBe(supabaseResponse);
 		});
 
+		it("keeps the app open on the Free plan (FREE-01)", async () => {
+			const supabaseResponse = makeSupabaseResponse();
+			mockUpdateSession.mockResolvedValue({
+				user: makeUser(),
+				supabaseResponse,
+			});
+			mockUserRow = { is_admin: false, subscription_status: "free" };
+
+			const result = await proxy(buildRequest("/dashboard"));
+
+			expect(NextResponse.redirect).not.toHaveBeenCalled();
+			expect(result).toBe(supabaseResponse);
+		});
+
 		it.each(["unpaid", "canceled", "expired", "incomplete_expired", "paused"])(
 			"redirects user with terminal status %s to /pricing (BILL-12 lockout matrix)",
 			async (subscription_status) => {

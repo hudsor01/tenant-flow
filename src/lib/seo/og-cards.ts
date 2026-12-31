@@ -22,7 +22,7 @@ export const OG_CARDS = {
 	site: {
 		eyebrow: "Property management software",
 		headline: "Leases, maintenance, tenants and documents in one place",
-		subline: "For independent landlords. Plans from $15/mo.",
+		subline: "For independent landlords. Free for up to 3 units.",
 	},
 	features: {
 		eyebrow: "Features",
@@ -31,7 +31,7 @@ export const OG_CARDS = {
 	},
 	pricing: {
 		eyebrow: "Pricing",
-		headline: "Property management plans from $15/mo",
+		headline: "Free up to 3 units, plans from $15/mo",
 		subline: "14-day free trial. No credit card required.",
 	},
 	"compare-overview": {

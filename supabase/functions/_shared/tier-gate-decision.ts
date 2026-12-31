@@ -37,9 +37,9 @@ interface TierGateRefusal {
 const PLAN_REQUIRED_MESSAGE =
 	"This feature requires a Growth or Max subscription.";
 
-/** Lease e-sign is on every paid plan, so only an owner who has not chosen one reads this. */
+/** Lease e-sign is on every paid plan, so only an owner on the trial or Free reads this. */
 export const ESIGN_PLAN_REQUIRED_MESSAGE =
-	"Lease e-sign comes with every plan. Choose a plan to send this lease.";
+	"Lease e-sign comes with every paid plan. Choose a plan to send this lease.";
 
 /**
  * What an owner reads after the month's last e-sign. `cap` is the count
@@ -63,7 +63,8 @@ const BILLING_SETTINGS_PATH = "/settings?tab=billing";
 /**
  * `null` admits the request. Otherwise the refusal: `subscription_inactive`
  * when the plan includes the feature, `plan` when it does not (whatever the
- * status: paying again would not add the feature).
+ * status: paying again would not add the feature). On Free the stored plan is
+ * the one that ended, so nothing is included.
  */
 export function tierGateRefusal(input: {
 	onEntitledPlan: boolean;
@@ -73,7 +74,7 @@ export function tierGateRefusal(input: {
 	planRequiredMessage?: string | undefined;
 }): TierGateRefusal | null {
 	if (input.onEntitledPlan && input.hasActiveSub) return null;
-	if (input.onEntitledPlan) {
+	if (input.onEntitledPlan && input.status !== "free") {
 		return {
 			error:
 				input.status === "past_due"

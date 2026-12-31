@@ -103,7 +103,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
 			{
 				heading: "Your plan's limits",
 				paragraphs: [
-					"Properties and units count toward your plan: the free trial and Starter cover up to 10 properties and 25 units, Growth up to 20 and 100, and Max has no limit. A spreadsheet that goes past your plan's limit is not added at all, and the preview warns you first. In a separate import, only the rows past the limit fail, and the failed rows list says which limit they reached.",
+					"Properties and units count toward your plan: the Free plan covers up to 3 properties and 3 units, the free trial and Starter up to 10 and 25, Growth up to 20 and 100, and Max has no limit. A spreadsheet that goes past your plan's limit is not added at all, and the preview warns you first. In a separate import, only the rows past the limit fail, and the failed rows list says which limit they reached.",
 				],
 			},
 			{
@@ -196,7 +196,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
 		intro:
 			"Send a draft lease to its tenant from the lease's page. The tenant signs from an emailed link, with no account; you sign in the app. When both have signed, the lease becomes active and the executed PDF is filed on it.",
 		plans:
-			"Every plan includes lease e-sign: 5 signature requests a month on Starter, 25 on Growth, and no limit on Max. During the free trial, sending asks you to choose a plan first.",
+			"Every paid plan includes lease e-sign: 5 signature requests a month on Starter, 25 on Growth, and no limit on Max. On the free trial and the Free plan, sending asks you to choose a plan first.",
 		sections: [
 			{
 				heading: "Before you send",
@@ -627,9 +627,10 @@ export const HELP_ARTICLES: HelpArticle[] = [
 			{
 				heading: "When a plan or trial ends",
 				paragraphs: [
-					"Your properties, tenants and leases are kept, and nothing is deleted unless you ask. Until you choose a plan again, only Settings and the plans page open: from Settings you can download your data, request account deletion, or resubscribe.",
+					"Your properties, tenants and leases are kept, and nothing is deleted unless you ask. An account with up to 3 properties and 3 units moves to the Free plan by itself and stays open. It has the rent roll, tenants, leases, repairs, expenses and reports, with 1GB of document storage and no lease e-sign.",
+					"A larger account needs a plan. Until you choose one, only Settings and the plans page open: from Settings you can download your data, request account deletion, or resubscribe.",
 					"Recurring expenses pause too. When you choose a plan again, the entries they would have added while your plan was inactive are added, each on its own date.",
-					"The free trial lasts 14 days and needs no card. You get an email about three days before it ends.",
+					"The free trial lasts 14 days and needs no card. You get an email about three days before it ends, and another when it has ended.",
 				],
 			},
 		],

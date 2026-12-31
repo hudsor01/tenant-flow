@@ -10,8 +10,8 @@ export function FinalCtaSection() {
 						Try it with your own properties
 					</h2>
 					<p className="mb-0 text-lg leading-relaxed text-muted-foreground">
-						The trial runs 14 days and doesn&apos;t ask for a card. Import a CSV
-						file or add one property to start.
+						The trial runs 14 days and doesn&apos;t ask for a card. After that,
+						up to 3 properties and 3 units stay free.
 					</p>
 				</div>
 				<TrialSignupButton

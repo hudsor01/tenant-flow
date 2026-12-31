@@ -166,7 +166,7 @@ describe("SubscriptionStatusBanner", () => {
 		expect(link).toHaveAttribute("href", "/billing/plans?source=trial_banner");
 	});
 
-	it("asks for the upgrade only in the last three days", () => {
+	it("says what comes after only in the last three days", () => {
 		const daysLeft = (days: number) =>
 			mockUseSubscriptionStatus.mockReturnValue({
 				data: {
@@ -183,15 +183,31 @@ describe("SubscriptionStatusBanner", () => {
 			});
 		daysLeft(4);
 		const { unmount } = render(<SubscriptionStatusBanner />);
-		expect(screen.queryByText(/upgrade/i)).not.toBeInTheDocument();
+		expect(screen.queryByText(/after that/i)).not.toBeInTheDocument();
 		unmount();
 		daysLeft(3);
 		render(<SubscriptionStatusBanner />);
 		expect(
 			screen.getByText(
-				"3 days left in your free trial. Upgrade to keep access.",
+				"3 days left in your free trial. After that, up to 3 properties and 3 units stay free.",
 			),
 		).toBeInTheDocument();
+	});
+
+	it("shows nothing on the Free plan", () => {
+		mockUseSubscriptionStatus.mockReturnValue({
+			data: {
+				subscriptionStatus: "free",
+				stripeCustomerId: "cus_123",
+				stripePriceId: null,
+				currentPeriodEnd: null,
+				cancelAtPeriodEnd: false,
+				trialEndsAt: "2026-01-01T00:00:00Z",
+			},
+			isLoading: false,
+		});
+		const { container } = render(<SubscriptionStatusBanner />);
+		expect(container).toBeEmptyDOMElement();
 	});
 
 	it('uses singular "day" when one day remains', () => {
@@ -214,10 +230,12 @@ describe("SubscriptionStatusBanner", () => {
 
 		expect(
 			screen.getByText(
-				"1 day left in your free trial. Upgrade to keep access.",
+				"1 day left in your free trial. After that, up to 3 properties and 3 units stay free.",
 			),
 		).toBeInTheDocument();
-		expect(screen.getByRole("link", { name: "Upgrade" })).toBeInTheDocument();
+		expect(
+			screen.getByRole("link", { name: "View plans" }),
+		).toBeInTheDocument();
 	});
 
 	it("shows ended message when trial is in the past", () => {

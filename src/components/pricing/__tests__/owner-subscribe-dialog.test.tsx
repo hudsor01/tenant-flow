@@ -528,7 +528,7 @@ describe("OwnerSubscribeDialog asks for as little as it can", () => {
 		);
 		const dialog = screen.getByRole("dialog");
 		expect(dialog).toHaveTextContent(
-			"Free for 14 days, no credit card. Includes up to 10 properties and 25 units. Pick a plan only if you stay.",
+			"Free for 14 days, no credit card. Includes up to 10 properties and 25 units. After that, up to 3 properties and 3 units stay free, and bigger accounts pick a plan.",
 		);
 		expect(dialog).not.toHaveTextContent(/checkout/i);
 		expect(

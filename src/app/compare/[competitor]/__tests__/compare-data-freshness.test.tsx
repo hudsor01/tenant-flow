@@ -129,7 +129,7 @@ describe("TenantFlow's own column matches the pricing config", () => {
 					interval: "month",
 				}),
 			);
-			expect(prices).toEqual(expected);
+			expect(prices).toEqual(["$0", ...expected]);
 		},
 	);
 });

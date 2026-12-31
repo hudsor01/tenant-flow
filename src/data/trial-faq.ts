@@ -9,5 +9,5 @@
 export const TRIAL_FAQ = {
 	question: "What's included in the free trial?",
 	answer:
-		"14 days, with no credit card required. The trial covers up to 10 properties and 25 units. Pick a plan at checkout while more than two days remain and the rest of the trial runs on that plan's limits and features, including lease e-sign. Checkout takes a card and charges nothing until the trial ends. If you don't pick a plan, you're never charged.",
+		"14 days, with no credit card required. The trial covers up to 10 properties and 25 units. Pick a plan at checkout while more than two days remain and the rest of the trial runs on that plan's limits and features, including lease e-sign. Checkout takes a card and charges nothing until the trial ends. If you don't pick a plan, you're never charged, and an account with up to 3 properties and 3 units moves to the Free plan when the trial ends.",
 } as const;

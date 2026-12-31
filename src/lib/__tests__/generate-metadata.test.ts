@@ -148,9 +148,9 @@ describe("one connected entity graph (2026-11-24 SEO audit S5, S6, S8, P3)", () 
 	it("prices the range from the pricing config", () => {
 		const offers = asRecord(toPlain(getSoftwareApplicationJsonLd()).offers);
 		expect(offers).toMatchObject({
-			lowPrice: String(getPricingPlan("starter")?.price.monthly),
+			lowPrice: "0",
 			highPrice: String(getPricingPlan("max")?.price.monthly),
-			offerCount: "3",
+			offerCount: "4",
 		});
 	});
 
@@ -173,7 +173,7 @@ describe("one connected entity graph (2026-11-24 SEO audit S5, S6, S8, P3)", () 
 				const spec = asRecord(offer.priceSpecification);
 				return [offer.name, offer.price, spec.billingDuration];
 			}),
-		).toEqual(expected);
+		).toEqual([["Free", "0", "P1M"], ...expected]);
 		for (const raw of offers) {
 			expect(asRecord(raw)).toMatchObject({
 				"@type": "Offer",

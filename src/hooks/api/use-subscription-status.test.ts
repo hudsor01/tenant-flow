@@ -107,6 +107,32 @@ describe("useSubscriptionStatus — one users read (API-01)", () => {
 		});
 	});
 
+	it("reads no plan on Free from what the ended subscription left behind", async () => {
+		singleMock.mockResolvedValue({
+			data: {
+				stripe_customer_id: "cus_1",
+				trial_ends_at: null,
+				subscription_status: "free",
+				subscription_plan: "growth",
+				subscription_current_period_end: isoEnd,
+				subscription_cancel_at_period_end: true,
+			},
+			error: null,
+		});
+
+		const { result } = renderStatus();
+		await waitFor(() => expect(result.current.isSuccess).toBe(true));
+
+		expect(result.current.data).toEqual({
+			subscriptionStatus: "free",
+			stripeCustomerId: "cus_1",
+			stripePriceId: null,
+			currentPeriodEnd: null,
+			cancelAtPeriodEnd: false,
+			trialEndsAt: null,
+		});
+	});
+
 	it("defaults a null cancel flag to false and an unknown status to none", async () => {
 		singleMock.mockResolvedValue({
 			data: {

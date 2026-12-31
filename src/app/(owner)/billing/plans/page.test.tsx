@@ -155,6 +155,28 @@ describe("BillingPlansPage — BILL-01 portal-vs-checkout routing", () => {
 		},
 	);
 
+	it("tells a Free owner so, and starts a checkout, not the portal", async () => {
+		mockStatus({
+			subscriptionStatus: "free",
+			stripeCustomerId: "cus_test",
+			stripePriceId: null,
+			currentPeriodEnd: null,
+			cancelAtPeriodEnd: false,
+		});
+		render(<BillingPlansPage />);
+		expect(screen.getByText(/on the Free plan/)).toBeInTheDocument();
+		await userEvent.click(
+			screen.getAllByRole("button", { name: "Get Started" })[0] as HTMLElement,
+		);
+		await userEvent.click(
+			within(await screen.findByRole("dialog")).getByRole("button", {
+				name: /start subscription/i,
+			}),
+		);
+		expect(hooks.createCheckoutSession).toHaveBeenCalledTimes(1);
+		expect(hooks.createCustomerPortalSession).not.toHaveBeenCalled();
+	});
+
 	it("goes back to billing settings, which an owner whose plan has lapsed still reaches", () => {
 		mockStatus({
 			subscriptionStatus: "canceled",

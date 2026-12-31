@@ -89,6 +89,7 @@ describe("pricing/page.tsx PRICE-06 reversal (Phase 5)", () => {
 		// Sanity: Starter + Growth also reflect new Option A prices
 		expect(desc).toContain("Starter $15/mo (10 properties)");
 		expect(desc).toContain("Growth $49/mo (20 properties)");
+		expect(desc).toContain("free up to 3 units");
 		// COPY-02: it names who TenantFlow is for (persona-consistency.spec.ts).
 		expect(desc).toMatch(/landlords/i);
 	});
@@ -111,7 +112,7 @@ describe("pricing/page.tsx PRICE-06 reversal (Phase 5)", () => {
 		expect(schemaTypes).not.toContain("Product");
 	});
 
-	it("FAQPage JSON-LD mainEntity has exactly 7 entries (COPY-05 trim, the sales-tax entry, then the trial entry)", async () => {
+	it("FAQPage JSON-LD mainEntity has exactly 8 entries (COPY-05 trim, the sales-tax entry, the trial entry, then the Free plan)", async () => {
 		await PricingPage();
 
 		expect(mocks.createFaqJsonLdSpy).toHaveBeenCalledTimes(1);
@@ -122,10 +123,13 @@ describe("pricing/page.tsx PRICE-06 reversal (Phase 5)", () => {
 
 		// COPY-05 trimmed the list to 5; the sales-tax entry (Stripe Tax at
 		// checkout) made it 6; what the trial includes (TRIAL_FAQ, shared with
-		// the home page, 2026-11-26) made it 7.
-		expect(entries).toHaveLength(7);
+		// the home page, 2026-11-26) made it 7; the Free plan
+		// (FREE-01) made it 8.
+		expect(entries).toHaveLength(8);
 		expect(entries[0]?.question).toBe("What's included in the free trial?");
 		expect(entries[0]?.answer).toContain("including lease e-sign");
+		expect(entries[1]?.question).toBe("Is there a free plan?");
+		expect(entries[1]?.answer).toContain("up to 3 properties and 3 units");
 		// The trial-overlap entry was dropped in Plan 04-02 Task 3.
 		expect(
 			entries.find((e) =>

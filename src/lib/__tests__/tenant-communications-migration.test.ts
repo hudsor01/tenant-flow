@@ -77,10 +77,12 @@ describe("tenant_communications migration", () => {
 			.reverse()
 			.find((file) =>
 				/create\s+or\s+replace\s+function\s+public\.anonymize_deleted_user\s*\(/i.test(
+					// The path is this repository's own file, never input.
+					// nosemgrep: AIK_ts_generic_path_traversal
 					readFileSync(join(DIR, file), "utf8"),
 				),
 			);
-		expect(newest).toMatch(/^\d{14}_full_account_deletion\.sql$/);
+		expect(newest).toMatch(/^\d{14}_free_plan\.sql$/);
 	});
 
 	it("stays pure ASCII, as the MCP apply decodes escapes into glyphs", () => {

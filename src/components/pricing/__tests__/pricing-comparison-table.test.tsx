@@ -31,7 +31,7 @@ function category(name: string): HTMLElement {
 	return root;
 }
 
-/** A row's Starter, Growth and Max cells, as a screen reader reads them. */
+/** A row's Free, Starter, Growth and Max cells, as a screen reader reads them. */
 function rowCells(scope: HTMLElement, name: string): string[] {
 	const row = within(scope).getByText(name).parentElement;
 	if (!row) throw new Error(`no "${name}" row`);
@@ -45,8 +45,8 @@ function rowNames(container: HTMLElement): string[] {
 	].map((row) => row.firstElementChild?.textContent ?? "");
 }
 
-const EVERY_PLAN = ["Included", "Included", "Included"];
-const GROWTH_AND_MAX = ["Not included", "Included", "Included"];
+const EVERY_PLAN = ["Included", "Included", "Included", "Included"];
+const GROWTH_AND_MAX = ["Not included", "Not included", "Included", "Included"];
 
 describe("PricingComparisonTable: Rent Tracking", () => {
 	it("opens Rent Tracking and Property Management on load, and no other category", () => {
@@ -108,6 +108,24 @@ describe("PricingComparisonTable: Rent Tracking", () => {
 		);
 	});
 
+	it("heads the columns with every plan, Free first", () => {
+		const { container } = render(<PricingComparisonTable />);
+		const header = container.querySelector(".sticky");
+		expect([...(header?.children ?? [])].map((c) => c.textContent)).toEqual([
+			"Features",
+			"Free$0",
+			"Starter$15/mo",
+			"Growth$49/mo",
+			"Max$149/mo",
+		]);
+		expect(rowCells(category("Property Management"), "Units")).toEqual([
+			"3",
+			"25",
+			"100",
+			"Unlimited",
+		]);
+	});
+
 	it("stretches every row's Growth cell to the row, so its band spans a wrapped feature name", () => {
 		const { container } = render(<PricingComparisonTable />);
 		const rows = container.querySelectorAll(
@@ -115,7 +133,7 @@ describe("PricingComparisonTable: Rent Tracking", () => {
 		);
 		expect(rows.length).toBeGreaterThan(0);
 		for (const row of rows) {
-			expect(row.children[2]).toHaveClass(
+			expect(row.children[3]).toHaveClass(
 				"self-stretch",
 				"flex",
 				"items-center",

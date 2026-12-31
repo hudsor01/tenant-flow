@@ -21,7 +21,7 @@ export default function PrivacyPage() {
 			<div className="mx-auto min-h-screen max-w-4xl px-6 lg:px-8 section-spacing">
 				<h1 className="mb-8 typography-h1">Privacy Policy</h1>
 				<p className="mb-6 text-muted-foreground">
-					Last Updated: December 30, 2026
+					Last Updated: December 31, 2026
 				</p>
 
 				<div className="prose prose-gray dark:prose-invert max-w-none">
@@ -540,10 +540,10 @@ export default function PrivacyPage() {
 						<h3 className="mb-3 typography-h4">7.2 Correction and Updates</h3>
 						<p>
 							You can update your account information, property data and tenant
-							records in the app while you have an active subscription or trial.
-							After your subscription or trial ends, Settings stays open, and
-							there you can still change your email address, phone number and
-							emergency contact.
+							records in the app while you have a trial, an active subscription
+							or the Free plan. If you have none of these, Settings stays open,
+							and there you can still change your email address, phone number
+							and emergency contact.
 						</p>
 
 						<h3 className="mb-3 typography-h4">7.3 Deletion</h3>

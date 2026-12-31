@@ -34,6 +34,11 @@
 
 begin;
 
+-- An ended plan becomes 'free' for an owner this small (the Free plan's
+-- move_ended_plan_to_free trigger). The cases below need one that stays ended,
+-- as a larger owner's does, so the trigger is off until the Free plan's own cases.
+alter table public.users disable trigger move_ended_plan_to_free;
+
 select id as owner_a from auth.users where email = 'e2e-owner-a@tenantflow.app' \gset
 select id as owner_b from auth.users where email = 'e2e-owner-b@tenantflow.app' \gset
 select id as admin_id from auth.users where email = 'e2e-admin@tenantflow.app' \gset
@@ -275,7 +280,8 @@ begin
       ('active-starter', 'active', 'starter'),
       ('expired-no-plan', 'expired', null),
       ('trialing-no-plan', 'trialing', null),
-      ('no-status-growth', null, 'growth')
+      ('no-status-growth', null, 'growth'),
+      ('free-growth', 'free', 'growth')
     ) as t(label, status, plan)
   loop
     update public.users set subscription_status = c.status, subscription_plan = c.plan where id = v_owner;
@@ -290,6 +296,36 @@ begin
   end loop;
 end
 $$;
+
+-- -----------------------------------------------------------------------------
+-- The Free plan: its status admits writes, and an ended plan becomes it only
+-- for an owner with up to 3 properties and 3 units
+-- -----------------------------------------------------------------------------
+insert into replay_guard
+select 'free-can-write', jsonb_build_object('value', public.owner_plan_admits(:'owner_a'));
+
+alter table public.users enable trigger move_ended_plan_to_free;
+
+update public.users set subscription_status = 'active', subscription_plan = 'max' where id = :'owner_b';
+update public.users set subscription_status = 'canceled' where id = :'owner_b';
+insert into replay_guard
+select 'ended-small', jsonb_build_object('status', u.subscription_status)
+from public.users u where u.id = :'owner_b';
+
+update public.users set subscription_status = 'active' where id = :'owner_b';
+insert into public.properties (owner_user_id, name, address_line1, city, state, postal_code, property_type)
+select :'owner_b', 'Guard Free ' || n, n || ' Free St', 'Austin', 'TX', '78701', 'SINGLE_FAMILY'
+from generate_series(1, 4) as n;
+update public.users set subscription_status = 'canceled' where id = :'owner_b';
+insert into replay_guard
+select 'ended-large', jsonb_build_object('status', u.subscription_status)
+from public.users u where u.id = :'owner_b';
+
+update public.users set subscription_status = 'active' where id = :'admin_id';
+update public.users set subscription_status = 'canceled' where id = :'admin_id';
+insert into replay_guard
+select 'ended-admin', jsonb_build_object('status', u.subscription_status)
+from public.users u where u.id = :'admin_id';
 
 -- -----------------------------------------------------------------------------
 -- The catalog: every restrictive INSERT policy, and the two functions
