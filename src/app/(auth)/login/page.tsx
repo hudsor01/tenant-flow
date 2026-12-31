@@ -9,6 +9,8 @@ import { useEffect, useState } from "react";
 import { AuthBrandMark } from "#components/auth/auth-brand-mark";
 import { ForgotPasswordModal } from "#components/auth/forgot-password-modal";
 import { MfaVerificationDialog } from "#components/auth/mfa-verification-dialog";
+import { useOpenTrialSignup } from "#components/pricing/open-trial-signup";
+import { TrialSignupProvider } from "#components/pricing/trial-signup";
 import { authKeys } from "#hooks/api/use-auth";
 import { isExpectedRefusal } from "#lib/expected-refusal-error";
 import { createLogger } from "#lib/frontend-logger";
@@ -36,6 +38,7 @@ function LoginPageContent() {
 	const [isSubmitting, setIsSubmitting] = useState(false);
 
 	const router = useRouter();
+	const openTrialSignup = useOpenTrialSignup();
 	const queryClient = useQueryClient();
 
 	// F1: read URL params lazily from window.location instead of
@@ -288,7 +291,7 @@ function LoginPageContent() {
 							isSubmitting={isSubmitting}
 							onSubmit={handleCredentialSubmit}
 							onForgotPassword={() => setForgotPasswordOpen(true)}
-							onCreateAccount={() => router.push("/pricing")}
+							onCreateAccount={openTrialSignup}
 						/>
 
 						{/* OAuth */}
@@ -350,5 +353,9 @@ function LoginPageContent() {
 }
 
 export default function LoginPage() {
-	return <LoginPageContent />;
+	return (
+		<TrialSignupProvider onDemand>
+			<LoginPageContent />
+		</TrialSignupProvider>
+	);
 }

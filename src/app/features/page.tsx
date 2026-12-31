@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import type { SoftwareApplication, WithContext } from "schema-dts";
-import { StickyConversionCta } from "#components/marketing/sticky-conversion-cta";
 import { JsonLdScript } from "#components/seo/json-ld-script";
 import { getSoftwareApplicationJsonLd } from "#lib/generate-metadata";
 import { createBreadcrumbJsonLd } from "#lib/seo/breadcrumbs";
@@ -30,7 +29,6 @@ export default function FeaturesPage() {
 			<JsonLdScript schema={softwareJsonLd} />
 			<JsonLdScript schema={createBreadcrumbJsonLd("/features")} />
 			<FeaturesClient />
-			<StickyConversionCta />
 		</>
 	);
 }

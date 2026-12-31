@@ -8,7 +8,12 @@
  * @vitest-environment jsdom
  */
 
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import {
+	act,
+	fireEvent,
+	render as rawRender,
+	screen,
+} from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("next/link", () => ({
@@ -32,6 +37,11 @@ vi.mock("#lib/supabase/cookie-name", () => ({
 }));
 
 import { StickyConversionCta } from "#components/marketing/sticky-conversion-cta";
+import { OpenTrialSignup } from "#components/pricing/open-trial-signup";
+
+const openTrialSignup = vi.fn();
+const render = (bar: React.ReactNode) =>
+	rawRender(<OpenTrialSignup value={openTrialSignup}>{bar}</OpenTrialSignup>);
 
 function setScrollY(y: number) {
 	Object.defineProperty(window, "scrollY", {
@@ -88,10 +98,9 @@ describe("StickyConversionCta", () => {
 		expect(bar).toHaveTextContent(
 			"14-day free trial. No credit card required.",
 		);
-		expect(screen.getByRole("link", { name: /Start free/ })).toHaveAttribute(
-			"href",
-			"/pricing",
-		);
+		openTrialSignup.mockClear();
+		fireEvent.click(screen.getByRole("button", { name: "Start free" }));
+		expect(openTrialSignup).toHaveBeenCalledOnce();
 	});
 
 	it("signed in: Choose a plan, the card line, and no no-card or trial claim", () => {
@@ -171,22 +180,6 @@ describe("StickyConversionCta", () => {
 		expect(
 			screen.getByRole("complementary", { name: /call to action/i }),
 		).toBeInTheDocument();
-	});
-
-	it("renders the primary CTA link with the given href + label", () => {
-		render(
-			<StickyConversionCta
-				scrollThresholdPx={500}
-				primaryHref="/pricing?utm_source=sticky"
-				primaryLabel="Start the trial"
-			/>,
-		);
-		act(() => {
-			setScrollY(800);
-			window.dispatchEvent(new Event("scroll"));
-		});
-		const link = screen.getByRole("link", { name: /Start the trial/i });
-		expect(link).toHaveAttribute("href", "/pricing?utm_source=sticky");
 	});
 
 	it("renders the optional secondary CTA when both href and label are provided", () => {

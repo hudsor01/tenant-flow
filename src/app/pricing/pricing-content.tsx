@@ -8,9 +8,9 @@ import {
 import Link from "next/link";
 import { StartFreeLabel } from "#components/marketing/start-free-label";
 import { PricingFaqItem } from "#components/pricing/pricing-faq-item";
+import { TrialSignupButton } from "#components/pricing/trial-signup";
 import { Button } from "#components/ui/button";
 import { Card } from "#components/ui/card";
-import { ctaTrackAttributes } from "#lib/analytics/cta-attributes";
 import { TRIAL_FAQ } from "../../data/trial-faq";
 
 const STATS = [
@@ -187,12 +187,14 @@ export function PricingCtaSection() {
 							portfolio grows.
 						</p>
 						<div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-							<Button size="lg" className="px-8" asChild>
-								<Link href="#plans" {...ctaTrackAttributes("pricing-bottom")}>
-									<StartFreeLabel />
-									<ArrowRight className="ml-2 h-4 w-4" />
-								</Link>
-							</Button>
+							<TrialSignupButton
+								location="pricing-bottom"
+								size="lg"
+								className="px-8"
+							>
+								<StartFreeLabel />
+								<ArrowRight className="ml-2 h-4 w-4" />
+							</TrialSignupButton>
 							<Button size="lg" variant="outline" className="px-8" asChild>
 								<Link href="/contact">Ask which plan fits</Link>
 							</Button>

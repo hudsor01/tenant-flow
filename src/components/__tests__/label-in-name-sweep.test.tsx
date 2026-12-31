@@ -62,6 +62,7 @@ import { DocumentRow } from "#components/documents/document-row";
 import { HeroSection } from "#components/landing/hero-section";
 import { LeaseHeader } from "#components/leases/detail/lease-header";
 import { RentAdjustment } from "#components/leases/dialogs/renew-lease-form-fields";
+import { OpenTrialSignup } from "#components/pricing/open-trial-signup";
 import {
 	NoResultsFilter,
 	PropertiesHeader,
@@ -100,7 +101,12 @@ describe("WCAG 2.5.3 label in name (66.2-39 sweep 2)", () => {
 	it("hero CTAs", () => {
 		// jsdom has no media playback; the hero's recording starts on screen.
 		vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue();
-		expectEveryControlLabelInName(<HeroSection />, 3);
+		expectEveryControlLabelInName(
+			<OpenTrialSignup value={() => {}}>
+				<HeroSection />
+			</OpenTrialSignup>,
+			3,
+		);
 	});
 
 	it("properties header and no-results actions", () => {

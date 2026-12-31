@@ -309,15 +309,15 @@ describe("Privacy Policy", () => {
 			"once you create an account, that account&apos;s ID, so its sign-up is reported to Meta, and its campaign record saved, only once.",
 		);
 		expect(PRIVACY).toContain(
-			"It stays on your device, except that an account created from our pricing page records whether this browser allowed the sharing with Meta at that moment, an account created with Google has its sign-up reported only when this browser tells our server that it allows that sharing (Section 4.2), and the campaign record described next.",
+			"It stays on your device, except that an account created with our sign-up form records whether this browser allowed the sharing with Meta at that moment, an account created with Google has its sign-up reported only when this browser tells our server that it allows that sharing (Section 4.2), and the campaign record described next.",
 		);
-		// The dialog is the only sign-up "from our pricing page", so nothing
+		// Google sign-in creates accounts too, so nothing
 		// says a record or a report comes from there alone.
 		expect(PRIVACY).not.toContain(
-			"once you create an account from our pricing page, that account",
+			"once you create an account with our sign-up form, that account",
 		);
 		expect(PRIVACY).not.toContain(
-			"unless you create an account from our pricing page",
+			"unless you create an account with our sign-up form",
 		);
 	});
 
@@ -393,7 +393,7 @@ describe("Privacy Policy", () => {
 			"if (account?.user_metadata?.ad_measurement !== true) return null;",
 		);
 		expect(PRIVACY).toContain(
-			"Our server also tells Meta when you choose a plan that starts with a trial, and when you make your first payment, with the amount before tax. It does this only for an account created from our pricing page in a browser that allowed this sharing, and stops once you open the app in a browser that does not allow it. These two reports carry your hashed email address and the time, and nothing about your card, your properties or your tenants.",
+			"Our server also tells Meta when you choose a plan that starts with a trial, and when you make your first payment, with the amount before tax. It does this only for an account created with our sign-up form in a browser that allowed this sharing, and stops once you open the app in a browser that does not allow it. These two reports carry your hashed email address and the time, and nothing about your card, your properties or your tenants.",
 		);
 		expect(PRIVACY).toContain(
 			"The next time you open the app there, the choice is also saved to your account, so our server stops reporting your trial and payment.",
@@ -524,7 +524,7 @@ describe("Privacy Policy", () => {
 			"if v_created_at is null or v_created_at < now() - interval '1 hour' then return false; end if;",
 		);
 		expect(PRIVACY).toContain(
-			"The rest of the record stays in your browser unless you create an account: the full record is then saved with your new account, by the sign-up itself on our pricing page, or, when you create the account by signing in with Google, the first time you open the app during the first hour after you create it.",
+			"The rest of the record stays in your browser unless you create an account: the full record is then saved with your new account, by the sign-up form itself, or, when you create the account by signing in with Google, the first time you open the app during the first hour after you create it.",
 		);
 		// The row goes with the account; the sign-in account's copy does not.
 		const migration = flat(

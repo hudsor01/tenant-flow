@@ -82,11 +82,18 @@ vi.mock("#components/blog/lead-magnet-cta", () => ({
 	LeadMagnetCta: () => <div data-testid="lead-magnet-cta">Lead Magnet</div>,
 }));
 
-vi.mock("#components/layout/page-layout", () => ({
-	PageLayout: ({ children }: { children: React.ReactNode }) => (
-		<div data-testid="page-layout">{children}</div>
-	),
-}));
+vi.mock("#components/layout/page-layout", async () => {
+	const { OpenTrialSignup } = await import(
+		"#components/pricing/open-trial-signup"
+	);
+	return {
+		PageLayout: ({ children }: { children: React.ReactNode }) => (
+			<OpenTrialSignup value={() => {}}>
+				<div data-testid="page-layout">{children}</div>
+			</OpenTrialSignup>
+		),
+	};
+});
 
 // Like the real Button: with asChild, the child element (here a link) is
 // the rendered element, so no <button> wraps the <a>.

@@ -1,11 +1,18 @@
 "use client";
 
 import { createContext, useContext } from "react";
+import { DiagnosticError } from "#lib/diagnostic-error";
 
-/** Opens the page's sign-up form; null on a page that holds none. */
+/** Opens the page's sign-up form; null outside a `TrialSignupProvider`. */
 export const OpenTrialSignup = createContext<(() => void) | null>(null);
 
-/** How the site menu opens the form: the page's own, or the one it brings. */
-export function useOpenTrialSignup(): (() => void) | null {
-	return useContext(OpenTrialSignup);
+/** How a button opens the page's sign-up form. */
+export function useOpenTrialSignup(): () => void {
+	const openTrialSignup = useContext(OpenTrialSignup);
+	if (!openTrialSignup) {
+		throw new DiagnosticError(
+			"useOpenTrialSignup needs a TrialSignupProvider above it",
+		);
+	}
+	return openTrialSignup;
 }

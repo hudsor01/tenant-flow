@@ -1,7 +1,5 @@
-import Link from "next/link";
 import { StartFreeLabel } from "#components/marketing/start-free-label";
-import { Button } from "#components/ui/button";
-import { ctaTrackAttributes } from "#lib/analytics/cta-attributes";
+import { TrialSignupButton } from "#components/pricing/trial-signup";
 
 export function FinalCtaSection() {
 	return (
@@ -16,11 +14,14 @@ export function FinalCtaSection() {
 						file or add one property to start.
 					</p>
 				</div>
-				<Button size="lg" className="shrink-0" asChild>
-					<Link href="/pricing" {...ctaTrackAttributes("features-final")}>
-						<StartFreeLabel />
-					</Link>
-				</Button>
+				<TrialSignupButton
+					location="features-final"
+					plansHref="/pricing"
+					size="lg"
+					className="shrink-0"
+				>
+					<StartFreeLabel />
+				</TrialSignupButton>
 			</div>
 		</section>
 	);

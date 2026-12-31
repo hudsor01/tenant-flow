@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { StartFreeLabel } from "#components/marketing/start-free-label";
+import { TrialSignupButton } from "#components/pricing/trial-signup";
 import {
 	Breadcrumb,
 	BreadcrumbItem,
@@ -10,7 +11,6 @@ import {
 } from "#components/ui/breadcrumb";
 import { Button } from "#components/ui/button";
 import { planFeatureCount } from "#config/plan-features";
-import { ctaTrackAttributes } from "#lib/analytics/cta-attributes";
 import { planLimits } from "./feature-details-section";
 import { FeatureRecording } from "./feature-recording";
 
@@ -41,11 +41,13 @@ export function HeroSection() {
 					place. The recordings below are the real app with sample data.
 				</p>
 				<div className="mb-3 flex flex-col gap-3 sm:flex-row">
-					<Button size="lg" asChild>
-						<Link href="/pricing" {...ctaTrackAttributes("features-hero")}>
-							<StartFreeLabel />
-						</Link>
-					</Button>
+					<TrialSignupButton
+						location="features-hero"
+						plansHref="/pricing"
+						size="lg"
+					>
+						<StartFreeLabel />
+					</TrialSignupButton>
 					<Button size="lg" variant="outline" asChild>
 						<a href="#all-features">See all {planFeatureCount()}</a>
 					</Button>

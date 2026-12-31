@@ -3,12 +3,11 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { PageLayout } from "#components/layout/page-layout";
 import { StartFreeLabel } from "#components/marketing/start-free-label";
+import { TrialSignupButton } from "#components/pricing/trial-signup";
 import { LastReviewed } from "#components/resources/last-reviewed";
 import { JsonLdScript } from "#components/seo/json-ld-script";
 import { PrintButton } from "#components/shared/print-button";
-import { Button } from "#components/ui/button";
 import { ScrollRegion } from "#components/ui/scroll-region";
-import { ctaTrackAttributes } from "#lib/analytics/cta-attributes";
 import { formatDate } from "#lib/formatters/date";
 import { createBreadcrumbJsonLd } from "#lib/seo/breadcrumbs";
 import { createPageMetadata } from "#lib/seo/page-metadata";
@@ -330,14 +329,12 @@ export default function SecurityDepositReferenceCardPage() {
 						Record each lease's security deposit and document move-in and
 						move-out inspections with TenantFlow
 					</p>
-					<Button asChild>
-						<Link
-							href="/pricing"
-							{...ctaTrackAttributes("resource-deposit-card")}
-						>
-							<StartFreeLabel />
-						</Link>
-					</Button>
+					<TrialSignupButton
+						location="resource-deposit-card"
+						plansHref="/pricing"
+					>
+						<StartFreeLabel />
+					</TrialSignupButton>
 				</div>
 			</div>
 		</PageLayout>

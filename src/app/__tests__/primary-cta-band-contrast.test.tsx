@@ -80,7 +80,7 @@ describe.each(BANDS)("$page closing CTA band", ({ render: page, cta }) => {
 	it("draws every CTA's focus ring in primary-foreground on the band", () => {
 		render(page());
 		const section = bandCta(cta).closest("section");
-		const links = [...(section?.querySelectorAll("a") ?? [])];
+		const links = [...(section?.querySelectorAll("a, button") ?? [])];
 		expect(links).toHaveLength(2);
 		for (const link of links) {
 			const classes = link.className.split(/\s+/);

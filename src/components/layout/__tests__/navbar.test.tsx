@@ -28,7 +28,16 @@ vi.mock("#lib/supabase/cookie-name", () => ({
 }));
 
 function renderNavbar() {
-	return import("../navbar").then(({ Navbar }) => render(<Navbar />));
+	return Promise.all([
+		import("../navbar"),
+		import("#components/pricing/trial-signup"),
+	]).then(([{ Navbar }, { TrialSignupProvider }]) =>
+		render(
+			<TrialSignupProvider onDemand>
+				<Navbar />
+			</TrialSignupProvider>,
+		),
+	);
 }
 
 function clearAuthCookie(name = "sb-test-project-auth-token") {

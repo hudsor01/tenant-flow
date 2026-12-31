@@ -2,6 +2,7 @@ import { ArrowRight, CalendarClock, Mail, MessageCircle } from "lucide-react";
 import Link from "next/link";
 import { PageLayout } from "#components/layout/page-layout";
 import { StartFreeLabel } from "#components/marketing/start-free-label";
+import { TrialSignupButton } from "#components/pricing/trial-signup";
 import { HeroSection } from "#components/sections/hero-section";
 import { JsonLdScript } from "#components/seo/json-ld-script";
 import { Button } from "#components/ui/button";
@@ -18,7 +19,6 @@ import {
 import {
 	clickTrackAttributes,
 	contactTrackAttributes,
-	ctaTrackAttributes,
 } from "#lib/analytics/cta-attributes";
 import { createBreadcrumbJsonLd } from "#lib/seo/breadcrumbs";
 import { createPageMetadata } from "#lib/seo/page-metadata";
@@ -206,17 +206,16 @@ export default function HelpPage() {
 						platform. We&apos;ll help you check your import.
 					</p>
 					<div className="flex flex-col sm:flex-row gap-4 justify-center">
-						<Button
+						<TrialSignupButton
+							location="help-bottom"
+							plansHref="/pricing"
 							size="lg"
 							variant="secondary"
 							className="px-8 focus-visible:ring-primary-foreground/80"
-							asChild
 						>
-							<Link href="/pricing" {...ctaTrackAttributes("help-bottom")}>
-								<StartFreeLabel />
-								<ArrowRight className="size-5 ml-2" />
-							</Link>
-						</Button>
+							<StartFreeLabel />
+							<ArrowRight className="size-5 ml-2" />
+						</TrialSignupButton>
 						<Button
 							size="lg"
 							variant="outline"

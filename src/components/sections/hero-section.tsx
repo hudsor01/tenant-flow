@@ -1,11 +1,10 @@
 import { ArrowRight } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
+import { StartFreeLabel } from "#components/marketing/start-free-label";
+import { TrialSignupButton } from "#components/pricing/trial-signup";
 import { Button } from "#components/ui/button";
-import {
-	contactTrackAttributes,
-	ctaTrackAttributes,
-} from "#lib/analytics/cta-attributes";
+import { contactTrackAttributes } from "#lib/analytics/cta-attributes";
 import type { HeroSectionProps } from "#types/frontend";
 
 export function HeroSection({
@@ -70,17 +69,22 @@ export function HeroSection({
 							</div>
 
 							<div className="flex flex-col sm:flex-row gap-4">
-								<Button asChild>
-									<Link
-										href={primaryCta.href}
-										{...(primaryCta.trackLocation
-											? ctaTrackAttributes(primaryCta.trackLocation)
-											: {})}
+								{"startFree" in primaryCta ? (
+									<TrialSignupButton
+										location={primaryCta.startFree}
+										plansHref="/pricing"
 									>
-										{primaryCta.label}
+										<StartFreeLabel />
 										<ArrowRight className="ml-2 size-4" />
-									</Link>
-								</Button>
+									</TrialSignupButton>
+								) : (
+									<Button asChild>
+										<Link href={primaryCta.href}>
+											{primaryCta.label}
+											<ArrowRight className="ml-2 size-4" />
+										</Link>
+									</Button>
+								)}
 								<Button variant="outline" asChild>
 									<Link
 										href={secondaryCta.href}

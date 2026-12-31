@@ -12,6 +12,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { PageLayout } from "#components/layout/page-layout";
 import { StartFreeLabel } from "#components/marketing/start-free-label";
+import { TrialSignupButton } from "#components/pricing/trial-signup";
 import { HeroSection } from "#components/sections/hero-section";
 import { JsonLdScript } from "#components/seo/json-ld-script";
 import { BlurFade } from "#components/ui/blur-fade";
@@ -25,10 +26,7 @@ import {
 	ItemSeparator,
 	ItemTitle,
 } from "#components/ui/item";
-import {
-	contactTrackAttributes,
-	ctaTrackAttributes,
-} from "#lib/analytics/cta-attributes";
+import { contactTrackAttributes } from "#lib/analytics/cta-attributes";
 import { createBreadcrumbJsonLd } from "#lib/seo/breadcrumbs";
 import { createOrganizationPageJsonLd } from "#lib/seo/collection-schema";
 import { createPageMetadata } from "#lib/seo/page-metadata";
@@ -79,11 +77,7 @@ export default function AboutPage() {
 				title="Property management"
 				titleHighlight="built for landlords"
 				subtitle="One platform for property records, leases, maintenance, and the document vault. Tenants are records you keep for your own tracking — never users on the platform."
-				primaryCta={{
-					label: <StartFreeLabel />,
-					href: "/pricing",
-					trackLocation: "about-hero",
-				}}
+				primaryCta={{ startFree: "about-hero" }}
 				secondaryCta={{
 					label: "Contact us",
 					href: "/contact",
@@ -234,12 +228,15 @@ export default function AboutPage() {
 								reports. Lease e-sign starts when you choose a plan.
 							</p>
 							<div className="flex flex-col sm:flex-row gap-4 justify-center">
-								<Button asChild size="lg" className="group">
-									<Link href="/pricing" {...ctaTrackAttributes("about-bottom")}>
-										<StartFreeLabel />
-										<ArrowRight className="size-4 ml-2 transition-transform group-hover:translate-x-1" />
-									</Link>
-								</Button>
+								<TrialSignupButton
+									location="about-bottom"
+									plansHref="/pricing"
+									size="lg"
+									className="group"
+								>
+									<StartFreeLabel />
+									<ArrowRight className="size-4 ml-2 transition-transform group-hover:translate-x-1" />
+								</TrialSignupButton>
 								<Button asChild variant="outline" size="lg">
 									<Link
 										href="/contact"

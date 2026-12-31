@@ -11,12 +11,9 @@ import { BlogPostBreadcrumb } from "#components/blog/blog-post-breadcrumb";
 import { NewsletterSignup } from "#components/blog/newsletter-signup";
 import { PageLayout } from "#components/layout/page-layout";
 import { StartFreeLabel } from "#components/marketing/start-free-label";
-import { Button } from "#components/ui/button";
+import { TrialSignupButton } from "#components/pricing/trial-signup";
 import type { BlogListItem } from "#hooks/api/query-keys/blog-keys";
-import {
-	clickTrackAttributes,
-	ctaTrackAttributes,
-} from "#lib/analytics/cta-attributes";
+import { clickTrackAttributes } from "#lib/analytics/cta-attributes";
 import { BLOG_TO_COMPETITOR, BLOG_TO_RESOURCE } from "#lib/content-links";
 import { categoryLabel } from "#lib/seo/blog-categories";
 import { cn } from "#lib/utils";
@@ -254,12 +251,15 @@ export default function BlogPostPage({
 						Centralize your portfolio with the document vault and tax-ready
 						reports. Lease e-sign starts when you choose a plan.
 					</p>
-					<Button size="lg" className="px-8" asChild>
-						<Link href="/pricing" {...ctaTrackAttributes("blog-post")}>
-							<StartFreeLabel />
-							<ArrowRight className="size-5 ml-2" />
-						</Link>
-					</Button>
+					<TrialSignupButton
+						location="blog-post"
+						plansHref="/pricing"
+						size="lg"
+						className="px-8"
+					>
+						<StartFreeLabel />
+						<ArrowRight className="size-5 ml-2" />
+					</TrialSignupButton>
 				</div>
 
 				{/* Newsletter Signup */}

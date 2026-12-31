@@ -3,16 +3,21 @@ import { FeatureDetailsSection } from "#components/landing/feature-details-secti
 import { FinalCtaSection } from "#components/landing/final-cta-section";
 import { HeroSection } from "#components/landing/hero-section";
 import { PageLayout } from "#components/layout/page-layout";
+import { StickyConversionCta } from "#components/marketing/sticky-conversion-cta";
+import { TrialSignupProvider } from "#components/pricing/trial-signup";
 import { LogoCloud } from "#components/sections/logo-cloud";
 
 export default function FeaturesClient() {
 	return (
-		<PageLayout>
-			<HeroSection />
-			<FeatureDetailsSection />
-			<AllFeaturesSection />
-			<LogoCloud />
-			<FinalCtaSection />
-		</PageLayout>
+		<TrialSignupProvider>
+			<PageLayout>
+				<HeroSection />
+				<FeatureDetailsSection />
+				<AllFeaturesSection />
+				<LogoCloud />
+				<FinalCtaSection />
+			</PageLayout>
+			<StickyConversionCta />
+		</TrialSignupProvider>
 	);
 }

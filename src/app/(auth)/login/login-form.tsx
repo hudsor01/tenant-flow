@@ -3,6 +3,7 @@
 import { useForm } from "@tanstack/react-form";
 import { Eye, EyeOff, Mail } from "lucide-react";
 import { useState } from "react";
+import { preloadSignupForm } from "#components/pricing/trial-signup";
 import { Button } from "#components/ui/button";
 import { Field, FieldError, FieldLabel } from "#components/ui/field";
 import {
@@ -161,6 +162,7 @@ export function LoginForm({
 				<button
 					type="button"
 					onClick={onCreateAccount}
+					onPointerEnter={preloadSignupForm}
 					className="hover:text-foreground transition-colors"
 					data-testid="signup-link"
 				>

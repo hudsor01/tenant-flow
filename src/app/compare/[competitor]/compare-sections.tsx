@@ -1,9 +1,9 @@
 import { ArrowRight, Check, Minus, Plus, X } from "lucide-react";
 import Link from "next/link";
 import { StartFreeLabel } from "#components/marketing/start-free-label";
+import { TrialSignupButton } from "#components/pricing/trial-signup";
 import { Button } from "#components/ui/button";
 import { ScrollRegion } from "#components/ui/scroll-region";
-import { ctaTrackAttributes } from "#lib/analytics/cta-attributes";
 import { DiagnosticError } from "#lib/diagnostic-error";
 import { parseLocalYmd } from "#lib/formatters/date";
 import type { CompetitorData, FeatureSupport } from "#types/sections/compare";
@@ -247,12 +247,15 @@ export function BottomCta() {
 						when you choose a plan.
 					</p>
 					<div className="flex flex-col sm:flex-row gap-4 justify-center">
-						<Button size="lg" className="px-8" asChild>
-							<Link href="/pricing" {...ctaTrackAttributes("compare-bottom")}>
-								<StartFreeLabel />
-								<ArrowRight className="size-5 ml-2" />
-							</Link>
-						</Button>
+						<TrialSignupButton
+							location="compare-bottom"
+							plansHref="/pricing"
+							size="lg"
+							className="px-8"
+						>
+							<StartFreeLabel />
+							<ArrowRight className="size-5 ml-2" />
+						</TrialSignupButton>
 						<Button size="lg" variant="outline" asChild>
 							<Link href="/compare">See All Comparisons</Link>
 						</Button>
