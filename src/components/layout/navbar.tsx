@@ -7,6 +7,7 @@ import { usePathname } from "next/navigation";
 import type { Ref } from "react";
 import { useEffect, useState } from "react";
 import { BrandWordmark } from "#components/brand/brand-wordmark";
+import { useOpenTrialSignup } from "#components/pricing/open-trial-signup";
 import { Button } from "#components/ui/button";
 import { ctaTrackAttributes } from "#lib/analytics/cta-attributes";
 import { hasSupabaseAuthCookie } from "#lib/supabase/has-auth-cookie";
@@ -46,6 +47,7 @@ export function Navbar({
 	const { isMobileMenuOpen, toggleMobileMenu, closeMobileMenu } =
 		useNavigationStore();
 	const pathname = usePathname();
+	const openTrialSignup = useOpenTrialSignup();
 
 	useEffect(() => {
 		setIsAuthenticated(hasSupabaseAuthCookie());
@@ -109,11 +111,22 @@ export function Navbar({
 								>
 									Sign In
 								</Link>
-								<Button asChild size="default">
-									<Link href={ctaHref} {...ctaTrackAttributes("navbar")}>
+								{openTrialSignup ? (
+									<Button
+										type="button"
+										size="default"
+										onClick={openTrialSignup}
+										{...ctaTrackAttributes("navbar")}
+									>
 										{ctaText}
-									</Link>
-								</Button>
+									</Button>
+								) : (
+									<Button asChild size="default">
+										<Link href={ctaHref} {...ctaTrackAttributes("navbar")}>
+											{ctaText}
+										</Link>
+									</Button>
+								)}
 							</>
 						)}
 					</div>

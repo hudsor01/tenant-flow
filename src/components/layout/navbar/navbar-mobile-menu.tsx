@@ -3,6 +3,7 @@
 import { ArrowRight, ChevronDown } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
+import { useOpenTrialSignup } from "#components/pricing/open-trial-signup";
 import { Button } from "#components/ui/button";
 import {
 	Sheet,
@@ -36,6 +37,7 @@ export function NavbarMobileMenu({
 	ctaHref,
 	isAuthenticated,
 }: NavbarMobileMenuProps) {
+	const openTrialSignup = useOpenTrialSignup();
 	const [openDropdown, setOpenDropdown] = useState<string | null>(null);
 
 	const handleDropdownToggle = (itemName: string) => {
@@ -145,16 +147,32 @@ export function NavbarMobileMenu({
 								>
 									Sign In
 								</Link>
-								<Button asChild size="lg" className="mt-2 w-full">
-									<Link
-										href={ctaHref}
+								{openTrialSignup ? (
+									<Button
+										type="button"
+										size="lg"
+										className="mt-2 w-full"
 										{...ctaTrackAttributes("navbar-mobile")}
-										onClick={() => onClose()}
+										onClick={() => {
+											onClose();
+											openTrialSignup();
+										}}
 									>
 										{ctaText}
 										<ArrowRight className="size-4" aria-hidden="true" />
-									</Link>
-								</Button>
+									</Button>
+								) : (
+									<Button asChild size="lg" className="mt-2 w-full">
+										<Link
+											href={ctaHref}
+											{...ctaTrackAttributes("navbar-mobile")}
+											onClick={() => onClose()}
+										>
+											{ctaText}
+											<ArrowRight className="size-4" aria-hidden="true" />
+										</Link>
+									</Button>
+								)}
 							</>
 						)}
 					</nav>

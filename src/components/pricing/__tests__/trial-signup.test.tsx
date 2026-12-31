@@ -5,7 +5,13 @@
  *
  * @vitest-environment jsdom
  */
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import {
+	act,
+	fireEvent,
+	render,
+	screen,
+	waitFor,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -55,6 +61,7 @@ function scrollTo(y: number) {
 
 beforeEach(() => {
 	push.mockReset();
+	onCompleteRef.current = null;
 	vi.stubGlobal("localStorage", { getItem: () => null, setItem: vi.fn() });
 });
 afterEach(() => {
@@ -86,7 +93,7 @@ describe("TrialSignupButton", () => {
 			'{"location":"sticky-bar"}',
 		);
 		await userEvent.click(button);
-		expect(screen.getByRole("dialog")).toHaveTextContent("plan: none");
+		expect(await screen.findByRole("dialog")).toHaveTextContent("plan: none");
 		scrollTo(0);
 		expect(screen.queryByRole("complementary")).toBeNull();
 		expect(screen.getByRole("dialog")).toBeInTheDocument();
@@ -102,8 +109,10 @@ describe("TrialSignupButton", () => {
 		expect(screen.queryByRole("dialog")).toBeNull();
 	});
 
-	it("goes to the dashboard only when the account needs no email confirmation", () => {
+	it("goes to the dashboard only when the account needs no email confirmation", async () => {
 		renderBar();
+		// The form loads after the page does.
+		await waitFor(() => expect(onCompleteRef.current).not.toBeNull());
 		onCompleteRef.current?.({
 			email: "jamie@example.com",
 			requiresEmailConfirmation: true,

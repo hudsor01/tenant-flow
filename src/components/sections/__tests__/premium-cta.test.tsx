@@ -8,13 +8,18 @@
  */
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
+import { TrialSignupProvider } from "#components/pricing/trial-signup";
 import { PremiumCta } from "#components/sections/premium-cta";
 import { computeAnchorRuleReach } from "#test/utils/base-rule-cascade";
 import { loadProjectDesignSystem } from "#test/utils/tailwind-engine";
 
 describe("PremiumCta trust tiles", () => {
 	it("gives the cancellation link a hover and keeps the static tile still", async () => {
-		render(<PremiumCta />);
+		render(
+			<TrialSignupProvider>
+				<PremiumCta />
+			</TrialSignupProvider>,
+		);
 		const link = screen.getByRole("link", { name: /Cancel Anytime/ });
 		const classes = [...link.classList];
 		expect(classes).toEqual(

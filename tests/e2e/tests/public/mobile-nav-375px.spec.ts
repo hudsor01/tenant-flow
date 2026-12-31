@@ -35,10 +35,10 @@ test.describe("Mobile nav at 375px viewport", () => {
 
 	test('"Start free" hero CTA is fully visible', async ({ page }) => {
 		// Scope to the hero CTA (first in DOM). The How-It-Works and Premium-CTA
-		// sections also render a "Start free — no card" link; before they were
+		// sections also render a "Start free — no card" button; before they were
 		// gated behind LazySection skeletons, but they now render directly, so an
-		// unscoped /Start free/i matches 3 links and trips strict mode.
-		const cta = page.getByRole("link", { name: /Start free/i }).first();
+		// unscoped /Start free/i matches several and trips strict mode.
+		const cta = page.getByRole("button", { name: /Start free/i }).first();
 		await expect(cta).toBeVisible();
 		// Polled, which also retires the two `box!` non-null assertions: `boxOf`
 		// returns a `Box`, never `Box | null`, because it does not answer until the
@@ -81,7 +81,7 @@ test.describe("Mobile nav at 375px viewport", () => {
 		).toBeVisible();
 		await expect(drawer.getByRole("link", { name: /^Sign In$/ })).toBeVisible();
 		await expect(
-			drawer.getByRole("link", { name: /Start free/i }),
+			drawer.getByRole("button", { name: /Start free/i }),
 		).toBeVisible();
 	});
 
