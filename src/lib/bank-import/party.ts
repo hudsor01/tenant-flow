@@ -20,7 +20,7 @@ export const partyParts = (
 /** Shorter ones are more often initials. */
 const isLong = (part: string) => part.length > 3;
 
-/** The parts as a name to show: "HOME DEPOT" is "Home Depot", "ABC" stays. */
+/** The parts as a name to show: "SMITH-JONES" is "Smith-Jones", "ABC" stays. */
 export const partyName = (
 	parts: readonly string[],
 	isWord: (part: string) => boolean = isLong,
@@ -28,7 +28,9 @@ export const partyName = (
 	parts
 		.map((part) =>
 			isWord(part) && part === part.toUpperCase()
-				? part.charAt(0) + part.slice(1).toLowerCase()
+				? part
+						.toLowerCase()
+						.replace(/(^|-)\p{L}/gu, (start) => start.toUpperCase())
 				: part,
 		)
 		.join(" ")

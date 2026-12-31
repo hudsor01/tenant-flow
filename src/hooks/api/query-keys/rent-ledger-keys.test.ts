@@ -322,6 +322,58 @@ describe("rentLedgerQueries", () => {
 		expect(result[1]?.amount).toBe(500);
 	});
 
+	// The live run of 2026-12-31: "Start earlier" moved a Jan 1 start to Dec 1,
+	// and the replaced Jan 1 opening line stood above December's rent.
+	it("puts a replaced opening line at its own date", async () => {
+		const line = (
+			id: string,
+			type: string,
+			date: string,
+			reverses?: string,
+		) => ({
+			...chargeRow,
+			id,
+			type,
+			amount: "0.00",
+			entry_date: date,
+			reverses_id: reverses ?? null,
+		});
+		mockRpc.mockResolvedValue({
+			// As get_lease_ledger returns them: every opening line first.
+			data: [
+				line("dec-opening", "opening", "2026-12-01"),
+				line("jan-opening", "opening", "2027-01-01"),
+				line("dec-rent", "rent", "2026-12-01"),
+				line("jan-reversal", "opening", "2027-01-01", "jan-opening"),
+			],
+			error: null,
+		});
+
+		const result = await callQueryFn(rentLedgerQueries.entries(LEASE_ID));
+
+		expect(result.map(({ id }) => id)).toEqual([
+			"dec-opening",
+			"dec-rent",
+			"jan-opening",
+			"jan-reversal",
+		]);
+	});
+
+	// QA 2026-11-29 F39: what was owed when tracking began comes first.
+	it("keeps the opening line above a line dated before it", async () => {
+		mockRpc.mockResolvedValue({
+			data: [
+				{ ...chargeRow, id: "opening", type: "opening" },
+				{ ...chargeRow, id: "earlier", entry_date: "2026-06-01" },
+			],
+			error: null,
+		});
+
+		const result = await callQueryFn(rentLedgerQueries.entries(LEASE_ID));
+
+		expect(result.map(({ id }) => id)).toEqual(["opening", "earlier"]);
+	});
+
 	it("stays disabled for a non-UUID lease id", () => {
 		expect(rentLedgerQueries.summary("undefined", TODAY).enabled).toBe(false);
 		expect(rentLedgerQueries.entries("undefined").enabled).toBe(false);

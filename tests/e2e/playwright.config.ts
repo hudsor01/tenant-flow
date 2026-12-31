@@ -300,6 +300,10 @@ export default defineConfig({
 				// (writes are blocked in-test). Listing it here is what makes it gate
 				// a PR — CI runs `--project=owner-axe` and never runs `chromium`.
 				"**/rent-roll.spec.ts",
+				// v11.0: a file chosen on /import and /bank-import, read, previewed,
+				// saved and matched. Everywhere else those pages are only measured
+				// (owner-reflow-320) or tested in jsdom, with no real file input.
+				"**/file-imports.spec.ts",
 			],
 		},
 
@@ -324,6 +328,7 @@ export default defineConfig({
 				"**/documents-hub.spec.ts",
 				"**/owner-reflow-320.spec.ts",
 				"**/rent-roll.spec.ts",
+				"**/file-imports.spec.ts",
 			],
 		},
 
