@@ -1022,7 +1022,9 @@ async function answerSyntheticRows(
 		},
 	]);
 	await get(
-		new RegExp(`/rest/v1/documents\\?.*entity_id=eq\\.${ids.property}`),
+		new RegExp(
+			`/rest/v1/documents\\?.*entity_id=in\\.(?:\\(|%28)${ids.property}`,
+		),
 		[document],
 	);
 	await rpc("search_documents", [{ ...document, total_count: 1 }]);

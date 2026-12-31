@@ -80,6 +80,7 @@ Open when v10.0 closed. Not tied to a milestone. Anything deferred later is adde
 
 **Owner decisions**
 - [ ] A free plan for up to 3 units after the trial (FREE-01, recommended)
+- [ ] Supabase sign-in setting: make emailed codes 8 digits instead of 6 (new advisor warning seen 2026-12-31; our emails use links, so nobody types the code)
 - [ ] Branch protection: whether admins must pass the required checks too (SECURITY.md documents the current choice)
 
 **Owner tasks**
@@ -88,6 +89,7 @@ Open when v10.0 closed. Not tied to a milestone. Anything deferred later is adde
 - [ ] Upload one photo per property in the demo account
 
 **Not yet proven live**
+- [ ] A receipt photographed with a real phone and split between two properties
 - [ ] A signed-in walk of the live app, including `/reports` on a phone, an application sent through a real link, and a refused property delete
 - [ ] A browser error in Sentry that shows real source lines
 - [ ] A renewal reminder emailed to a real owner
