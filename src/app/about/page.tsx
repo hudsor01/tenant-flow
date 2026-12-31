@@ -188,7 +188,8 @@ export default function AboutPage() {
 								What ships in the box
 							</h2>
 							<p className="text-xl text-muted-foreground leading-relaxed">
-								Every plan includes the document vault and lease e-sign.
+								Every plan includes the document vault and lease e-sign. On the
+								free trial, e-sign starts when you choose a plan.
 							</p>
 						</div>
 
@@ -229,8 +230,8 @@ export default function AboutPage() {
 								?
 							</h2>
 							<p className="text-xl text-muted-foreground leading-relaxed max-w-2xl mx-auto">
-								Centralize your portfolio with the document vault, lease e-sign
-								and tax-ready reports.
+								Centralize your portfolio with the document vault and tax-ready
+								reports. Lease e-sign starts when you choose a plan.
 							</p>
 							<div className="flex flex-col sm:flex-row gap-4 justify-center">
 								<Button asChild size="lg" className="group">

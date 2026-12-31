@@ -31,7 +31,6 @@ vi.mock("#components/pricing/owner-subscribe-dialog", () => ({
 
 import MarketingHomePage from "#app/marketing-home";
 import { NavbarMobileMenu } from "#components/layout/navbar/navbar-mobile-menu";
-import { TrialSignupProvider } from "#components/pricing/trial-signup";
 
 afterEach(() => {
 	document.cookie =
@@ -76,41 +75,30 @@ describe("Start free on the homepage", () => {
 	it("says e-signing waits for a plan, since the trial has none", () => {
 		render(<MarketingHomePage />);
 		expect(
-			screen.getByText(/e-signature, included once you choose a plan/),
+			screen.getByText(/Send leases for e-signature once you choose a plan\./),
 		).toBeInTheDocument();
 		expect(screen.queryByText(/e-sign\w* on (any|every) plan/i)).toBeNull();
 	});
 });
 
 describe("Start free in the phone menu", () => {
-	const menu = (onClose: () => void) => (
-		<NavbarMobileMenu
-			isOpen
-			onOpenChange={vi.fn()}
-			onClose={onClose}
-			navItems={[]}
-			pathname="/"
-			ctaText="Start free"
-			ctaHref="/pricing"
-			isAuthenticated={false}
-		/>
-	);
-
-	it("closes the menu and opens the form where the page has one", async () => {
+	it("closes the menu and opens the form", async () => {
 		const onClose = vi.fn();
-		render(<TrialSignupProvider>{menu(onClose)}</TrialSignupProvider>);
+		const openTrialSignup = vi.fn();
+		render(
+			<NavbarMobileMenu
+				isOpen
+				onOpenChange={vi.fn()}
+				onClose={onClose}
+				navItems={[]}
+				pathname="/"
+				ctaText="Start free"
+				openTrialSignup={openTrialSignup}
+				isAuthenticated={false}
+			/>,
+		);
 		await userEvent.click(screen.getByRole("button", { name: "Start free" }));
 		expect(onClose).toHaveBeenCalledOnce();
-		expect(
-			await screen.findByRole("dialog", { name: "Sign up", hidden: true }),
-		).toBeInTheDocument();
-	});
-
-	it("links to the plans where it does not", () => {
-		render(menu(vi.fn()));
-		expect(screen.getByRole("link", { name: "Start free" })).toHaveAttribute(
-			"href",
-			"/pricing",
-		);
+		expect(openTrialSignup).toHaveBeenCalledOnce();
 	});
 });

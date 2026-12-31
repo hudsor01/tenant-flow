@@ -242,8 +242,9 @@ export function BottomCta() {
 						Ready to make the switch?
 					</h2>
 					<p className="text-lg text-muted-foreground mb-8">
-						Manage your rentals with the document vault, lease e-sign, and
-						reports built for landlords. Start your 14-day free trial today.
+						Manage your rentals with the document vault and reports built for
+						landlords. Start your 14-day free trial today; lease e-sign starts
+						when you choose a plan.
 					</p>
 					<div className="flex flex-col sm:flex-row gap-4 justify-center">
 						<Button size="lg" className="px-8" asChild>

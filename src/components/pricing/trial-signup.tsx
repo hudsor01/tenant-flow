@@ -12,33 +12,52 @@ import { DiagnosticError } from "#lib/diagnostic-error";
 import { OpenTrialSignup, useOpenTrialSignup } from "./open-trial-signup";
 
 // The form and its validation load after hydration, not in the page's initial
-// JavaScript. It is mounted closed from the start, so a click rarely waits.
-const OwnerSubscribeDialog = dynamic(
-	() => import("./owner-subscribe-dialog").then((m) => m.OwnerSubscribeDialog),
-	{ ssr: false },
-);
+// JavaScript.
+const importSignupForm = () =>
+	import("./owner-subscribe-dialog").then((m) => m.OwnerSubscribeDialog);
+const OwnerSubscribeDialog = dynamic(importSignupForm, { ssr: false });
+
+/**
+ * Fetches the form ahead of a likely click. A failed fetch is left to the
+ * click, which asks again.
+ */
+export const preloadSignupForm = () => {
+	importSignupForm().catch(() => undefined);
+};
 
 /**
  * Holds a marketing page's plan-free sign-up form, which every
  * `TrialSignupButton` inside it opens. The form lives here and not beside a
  * button because the floating bar unmounts when the page scrolls back up, and
  * a phone's keyboard scrolls the page.
+ *
+ * The form is mounted closed from the start, so a click rarely waits.
+ * `onDemand` leaves its 150 KB off the page until the first click.
  */
-export function TrialSignupProvider({ children }: { children: ReactNode }) {
+export function TrialSignupProvider({
+	children,
+	onDemand = false,
+}: {
+	children: ReactNode;
+	onDemand?: boolean;
+}) {
 	const router = useRouter();
-	const [open, setOpen] = useState(false);
+	// null: not mounted yet.
+	const [open, setOpen] = useState<boolean | null>(onDemand ? null : false);
 	return (
 		<OpenTrialSignup value={() => setOpen(true)}>
 			{children}
-			<OwnerSubscribeDialog
-				open={open}
-				onOpenChange={setOpen}
-				planCta="Start free trial"
-				onComplete={({ requiresEmailConfirmation }) => {
-					// Otherwise the form opens the "check your email" page itself.
-					if (!requiresEmailConfirmation) router.push("/dashboard");
-				}}
-			/>
+			{open === null ? null : (
+				<OwnerSubscribeDialog
+					open={open}
+					onOpenChange={setOpen}
+					planCta="Start free trial"
+					onComplete={({ requiresEmailConfirmation }) => {
+						// Otherwise the form opens the "check your email" page itself.
+						if (!requiresEmailConfirmation) router.push("/dashboard");
+					}}
+				/>
+			)}
 		</OpenTrialSignup>
 	);
 }

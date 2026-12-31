@@ -10,7 +10,6 @@ export interface NavItem {
 export interface NavbarProps extends ComponentProps<"nav"> {
 	navItems?: readonly NavItem[];
 	ctaText?: string;
-	ctaHref?: string;
 }
 
 // `as const satisfies readonly NavItem[]` — the canonical TS 4.9+ pattern
