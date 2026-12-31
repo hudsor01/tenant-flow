@@ -188,6 +188,32 @@ describe("suggestDeposit", () => {
 		).toBe("several");
 	});
 
+	it("never gives an old deposit to rent that wasn't due yet", () => {
+		const january = [charge("jan", "1", 1450, "2027-01-01")];
+		const on = (postedOn: string, charges = january) =>
+			suggestDeposit(deposit({ postedOn }), given({ charges }));
+		expect(on("2026-11-03")).toBe("none");
+		expect(on("2026-12-21")).toBe("none");
+		// Paid a few days early, or late, it is that rent.
+		expect(on("2026-12-22")).toEqual(paid("1", ["jan", 1450]));
+		expect(on("2027-02-20")).toEqual(paid("1", ["jan", 1450]));
+		// A named tenant's old deposit isn't part of it either.
+		expect(
+			suggestDeposit(
+				deposit({
+					postedOn: "2026-11-03",
+					amount: 700,
+					description: "JAMIE EXAMPLE",
+				}),
+				given({ charges: january }),
+			),
+		).toBe("none");
+		// An opening balance already counts what came before its day.
+		const opening = [{ ...january[0], type: "opening" } as OpenCharge];
+		expect(on("2026-12-31", opening)).toBe("none");
+		expect(on("2027-01-01", opening)).toEqual(paid("1", ["jan", 1450]));
+	});
+
 	describe("a payer matched before", () => {
 		const PAT = "Zelle payment from PAT GUARDIAN Conf# x7k2m9";
 		const learned = (...leaseIds: string[]) =>
@@ -227,6 +253,18 @@ describe("suggestDeposit", () => {
 			const payers = learned("1", "2");
 			expect(suggest({ charges, payers }, 900)).toEqual(paid("2", ["b", 900]));
 			expect(suggest({ charges: same, payers })).toBe("several");
+		});
+
+		it("leaves the choice when another lease owes exactly the deposit", () => {
+			const charges = [charge("a", "1", 1450), charge("b", "2", 900)];
+			const payers = learned("1");
+			expect(suggest({ charges, payers }, 900)).toBe("several");
+			expect(suggest({ charges, payers }, 800)).toEqual(paid("1", ["a", 800]));
+			// The tenant's own name on the deposit says whose part it is.
+			const leases = [lease("1", "Pat Guardian"), ALEX];
+			expect(suggest({ leases, charges, payers }, 900)).toEqual(
+				paid("1", ["a", 900]),
+			);
 		});
 
 		it("leaves a tenant's exact rent on their new lease before the rest of an old one", () => {

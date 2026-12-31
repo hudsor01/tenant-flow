@@ -55,6 +55,7 @@ import {
 import {
 	type RentRoll,
 	rentRollKeys,
+	type UpcomingLedger,
 } from "#hooks/api/query-keys/rent-roll-keys";
 import { formatLocalYmd } from "#lib/formatters/date";
 import { expectAvailable, expectUnavailable } from "#test/utils/availability";
@@ -75,7 +76,7 @@ const mocks = vi.hoisted(() => {
 			for (const listener of listeners) listener();
 		},
 		fetchRoll: vi.fn<(month: string, today: string) => Promise<RentRoll>>(),
-		fetchUpcoming: vi.fn<(today: string) => Promise<string[]>>(),
+		fetchUpcoming: vi.fn<(today: string) => Promise<UpcomingLedger[]>>(),
 		/** The returnFocusTo the page last gave the dialog. */
 		returnFocusTo: null as RefObject<HTMLElement | null> | null,
 		downloadBlob: vi.fn(),
@@ -754,6 +755,25 @@ describe("the States Matrix", () => {
 		expect(text.match(/\$[\d,.]+/g)).toEqual(["$950.00"]);
 	});
 
+	it("says when tracking starts, not that it hasn't been set up", async () => {
+		mocks.fetchRoll.mockResolvedValue(untrackedOnlyRoll());
+		mocks.fetchUpcoming.mockResolvedValue([
+			{ leaseId: OAK_LEASE_ID, startsOn: "2027-01-01" },
+		]);
+		renderPage();
+
+		expect(
+			await screen.findByText("Rent tracking starts Jan 1, 2027"),
+		).toBeInTheDocument();
+		expect(screen.getByText(/choose Start earlier/)).toBeInTheDocument();
+		expect(screen.queryByText(/No lease is tracked/)).toBeNull();
+		for (const link of screen.getAllByRole("link", {
+			name: "Starts Jan 1, rent tracking, Main House, Ben Ode",
+		}))
+			expect(link).toHaveTextContent("Starts Jan 1");
+		expect(screen.queryByText("Start tracking")).toBeNull();
+	});
+
 	it("offers Add property, and no export, with no units", async () => {
 		mocks.fetchRoll.mockResolvedValue(noUnitsRoll());
 		renderPage();
@@ -1176,7 +1196,9 @@ describe("bulk actions (fix list P3 UX-2, UX-3)", () => {
 	// The roll reads a lease whose ledger starts next month as untracked, and
 	// start_lease_ledger refuses to start it again.
 	it("leaves out a lease whose ledger already starts later", async () => {
-		mocks.fetchUpcoming.mockResolvedValue([UNTRACKED_LEASE_ID]);
+		mocks.fetchUpcoming.mockResolvedValue([
+			{ leaseId: UNTRACKED_LEASE_ID, startsOn: "2027-01-01" },
+		]);
 		const user = userEvent.setup();
 		renderPage();
 		await user.click(
@@ -1199,7 +1221,11 @@ describe("bulk actions (fix list P3 UX-2, UX-3)", () => {
 	it.each([
 		[
 			"every untracked lease's ledger starts later",
-			async () => [UNTRACKED_LEASE_ID, OAK_LEASE_ID],
+			async () =>
+				[UNTRACKED_LEASE_ID, OAK_LEASE_ID].map((leaseId) => ({
+					leaseId,
+					startsOn: "2027-01-01",
+				})),
 		],
 		[
 			"which ledgers start later can't be read",

@@ -163,7 +163,15 @@ describe("text cells", () => {
 		["VACANT", true],
 		["(empty)", true],
 		["-", true],
+		["Vacant (painting)", true],
+		["VACANT - ready 1/15", true],
+		["Vacant 12/1", true],
+		["Available Jan 1", true],
+		["Currently vacant", true],
+		["n/a", true],
 		["Vacant Smith", false],
+		["Vacanti Jo", false],
+		["None Such", false],
 	]);
 	table(isMonthToMonth, [
 		["MTM", true],

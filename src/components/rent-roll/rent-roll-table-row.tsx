@@ -20,6 +20,7 @@
  */
 
 import type { VirtualItem } from "@tanstack/react-virtual";
+import { format } from "date-fns";
 import { CircleCheck, Send, TriangleAlert } from "lucide-react";
 import Link from "next/link";
 import {
@@ -34,6 +35,7 @@ import type {
 	RentRollRow,
 } from "#hooks/api/query-keys/rent-roll-keys";
 import { formatCount } from "#lib/formatters/count";
+import { parseLocalYmd } from "#lib/formatters/date";
 import { formatUnitName } from "#lib/formatters/unit-label";
 import { cn } from "#lib/utils";
 import { formatCurrency } from "#lib/utils/currency";
@@ -105,6 +107,8 @@ interface RentRollTableRowProps {
 	onSendLateNotice: SendLateNotice | undefined;
 	/** Present when the table has its checkbox column. */
 	selection: RentRollSelection | undefined;
+	/** When tracking starts, by lease, for those where it hasn't yet. */
+	startsOn: ReadonlyMap<string, string> | undefined;
 	/** Names the unit without opening a ledger (the sample roll). */
 	readOnly: boolean;
 }
@@ -131,22 +135,36 @@ function LedgerFigure({ value }: { value: number | null }) {
 	);
 }
 
+/** An untracked lease's way to its ledger: the link's text and its name. */
+interface TrackingLink {
+	text: string;
+	label: string;
+}
+
+/** "Start tracking", or "Starts Jan 1" when the owner already chose a day. */
+function trackingLink(startsOn: string | undefined, who: string): TrackingLink {
+	const day = startsOn ? parseLocalYmd(startsOn) : null;
+	if (!day) return { text: "Start tracking", label: `Start tracking, ${who}` };
+	const text = `Starts ${format(day, "MMM d")}`;
+	return { text, label: `${text}, rent tracking, ${who}` };
+}
+
 function StartTrackingLink({
 	href,
-	label,
+	tracking,
 	className,
 }: {
 	href: string;
-	label: string;
+	tracking: TrackingLink;
 	className?: string;
 }) {
 	return (
 		<Link
 			href={href}
-			aria-label={label}
+			aria-label={tracking.label}
 			className={cn(START_TRACKING_CLASS, className)}
 		>
-			Start tracking
+			{tracking.text}
 		</Link>
 	);
 }
@@ -155,11 +173,11 @@ function StartTrackingLink({
 function DaysLate({
 	status,
 	href,
-	startTrackingLabel,
+	tracking,
 }: {
 	status: RentRollRowStatus;
 	href: string;
-	startTrackingLabel: string;
+	tracking: TrackingLink;
 }) {
 	switch (status.kind) {
 		case "late":
@@ -189,7 +207,7 @@ function DaysLate({
 			return (
 				<StartTrackingLink
 					href={href}
-					label={startTrackingLabel}
+					tracking={tracking}
 					className="text-sm"
 				/>
 			);
@@ -211,11 +229,11 @@ function DaysLate({
 function NarrowStatus({
 	status,
 	href,
-	startTrackingLabel,
+	tracking,
 }: {
 	status: RentRollRowStatus;
 	href: string;
-	startTrackingLabel: string;
+	tracking: TrackingLink;
 }) {
 	if (status.kind === "late") {
 		return (
@@ -237,7 +255,7 @@ function NarrowStatus({
 		return (
 			<StartTrackingLink
 				href={href}
-				label={startTrackingLabel}
+				tracking={tracking}
 				className={cn(
 					NARROW_ONLY,
 					"min-w-0 truncate underline decoration-current underline-offset-2",
@@ -263,6 +281,7 @@ function LeaseRow({
 	virtualRow,
 	onSendLateNotice,
 	selection,
+	startsOn,
 	readOnly,
 }: {
 	property: RentRollProperty;
@@ -270,13 +289,17 @@ function LeaseRow({
 	virtualRow: VirtualItem;
 	onSendLateNotice: SendLateNotice | undefined;
 	selection: RentRollSelection | undefined;
+	startsOn: ReadonlyMap<string, string> | undefined;
 	readOnly: boolean;
 }) {
 	const status = deriveRentRollRowStatus(row);
 	const unitText = formatUnitName(row.unitNumber);
 	const tenantName = rentRollTenantName(row);
 	const href = ledgerHref(row.leaseId);
-	const startTrackingLabel = `Start tracking, ${unitText}, ${tenantName}`;
+	const tracking = trackingLink(
+		startsOn?.get(row.leaseId ?? ""),
+		`${unitText}, ${tenantName}`,
+	);
 	const payable = payableLease(row);
 
 	return (
@@ -317,11 +340,7 @@ function LeaseRow({
 					    the name's own truncating span, so when the lead takes the
 					    whole line at 320px no "·" is left hanging after it. */}
 					<div className="flex min-w-0 items-center text-xs text-muted-foreground">
-						<NarrowStatus
-							status={status}
-							href={href}
-							startTrackingLabel={startTrackingLabel}
-						/>
+						<NarrowStatus status={status} href={href} tracking={tracking} />
 						<span className="min-w-0 flex-1 truncate">
 							{status.kind === "late" ||
 							status.kind === "paid" ||
@@ -358,11 +377,7 @@ function LeaseRow({
 				<LedgerFigure value={row.totalOwed} />
 			</td>
 			<td className={cn(RENT_ROLL_COLUMN_CLASS.daysLate, "py-0")} role="cell">
-				<DaysLate
-					status={status}
-					href={href}
-					startTrackingLabel={startTrackingLabel}
-				/>
+				<DaysLate status={status} href={href} tracking={tracking} />
 			</td>
 			<td className={cn(RENT_ROLL_COLUMN_CLASS.actions, "py-0")} role="cell">
 				{onSendLateNotice && status.kind === "late" ? (
@@ -513,6 +528,7 @@ export function RentRollTableRow({
 	virtualRow,
 	onSendLateNotice,
 	selection,
+	startsOn,
 	readOnly,
 }: RentRollTableRowProps) {
 	const selectable = selection !== undefined;
@@ -533,6 +549,7 @@ export function RentRollTableRow({
 					virtualRow={virtualRow}
 					onSendLateNotice={onSendLateNotice}
 					selection={selection}
+					startsOn={startsOn}
 					readOnly={readOnly}
 				/>
 			);

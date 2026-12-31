@@ -214,7 +214,7 @@ export type Database = {
 					{
 						foreignKeyName: "bank_expense_matches_transaction_id_fkey";
 						columns: ["transaction_id"];
-						isOneToOne: true;
+						isOneToOne: false;
 						referencedRelation: "bank_transactions";
 						referencedColumns: ["id"];
 					},
@@ -269,6 +269,7 @@ export type Database = {
 			bank_matches: {
 				Row: {
 					created_at: string;
+					forgotten: boolean;
 					owner_user_id: string;
 					receipt_id: string;
 					recorded: boolean;
@@ -277,6 +278,7 @@ export type Database = {
 				ComputedFields: never;
 				Insert: {
 					created_at?: string;
+					forgotten?: boolean;
 					owner_user_id: string;
 					receipt_id: string;
 					recorded: boolean;
@@ -284,6 +286,7 @@ export type Database = {
 				};
 				Update: {
 					created_at?: string;
+					forgotten?: boolean;
 					owner_user_id?: string;
 					receipt_id?: string;
 					recorded?: boolean;
@@ -319,7 +322,6 @@ export type Database = {
 					amount: number;
 					created_at: string;
 					description: string;
-					forgotten: boolean;
 					id: string;
 					ignored: boolean;
 					import_id: string;
@@ -334,7 +336,6 @@ export type Database = {
 					amount: number;
 					created_at?: string;
 					description: string;
-					forgotten?: boolean;
 					id?: string;
 					ignored?: boolean;
 					import_id: string;
@@ -348,7 +349,6 @@ export type Database = {
 					amount?: number;
 					created_at?: string;
 					description?: string;
-					forgotten?: boolean;
 					id?: string;
 					ignored?: boolean;
 					import_id?: string;
@@ -4547,7 +4547,7 @@ export type Database = {
 				Returns: undefined;
 			};
 			forget_bank_payer: {
-				Args: { p_transaction_ids: string[] };
+				Args: { p_lease_id?: string; p_transaction_ids: string[] };
 				Returns: undefined;
 			};
 			generate_lease_rent_charges: {

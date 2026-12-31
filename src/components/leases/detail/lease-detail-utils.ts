@@ -31,7 +31,7 @@ import {
 	LEASE_STATUS_LABELS,
 } from "#lib/constants/status-types";
 import { formatCount } from "#lib/formatters/count";
-import { parseLocalYmd } from "#lib/formatters/date";
+import { formatLocalYmd, parseLocalYmd } from "#lib/formatters/date";
 import { eventTime } from "#lib/formatters/timeline-time";
 import { formatCurrency } from "#lib/utils/currency";
 import type { Lease } from "#types/core";
@@ -363,7 +363,10 @@ export function generateTimelineEvents(
 		leaseEvents.push({
 			id: "ledger-started",
 			type: "ledger_started",
-			title: "Rent Tracking Started",
+			title:
+				lease.ledger_start_date > formatLocalYmd(new Date())
+					? "Rent Tracking Starts"
+					: "Rent Tracking Started",
 			// A negative opening line is money the tenant had paid ahead (the
 			// track-since form takes one), so it reads as a credit, never as owed;
 			// a zero line (tracking started with nothing owed) is no figure.

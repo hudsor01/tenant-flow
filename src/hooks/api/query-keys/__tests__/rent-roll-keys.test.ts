@@ -224,10 +224,14 @@ describe("rentRollQueries.upcomingLedgers", () => {
 		}).query(rentRollQueries.upcomingLedgers(TODAY));
 
 	it("reads the leases whose ledger starts after the owner's day, under the roll's root", async () => {
-		const chain = createQueryChain({ data: [{ id: LEASE_2 }] });
+		const chain = createQueryChain({
+			data: [{ id: LEASE_2, ledger_start_date: "2027-01-01" }],
+		});
 		mockFrom.mockReturnValue(chain);
 
-		await expect(read()).resolves.toEqual([LEASE_2]);
+		await expect(read()).resolves.toEqual([
+			{ leaseId: LEASE_2, startsOn: "2027-01-01" },
+		]);
 		expect(mockFrom).toHaveBeenCalledWith("leases");
 		expect(chain.gt).toHaveBeenCalledWith("ledger_start_date", TODAY);
 		// Every ledger write invalidates this root.

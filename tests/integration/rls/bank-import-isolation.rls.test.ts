@@ -31,6 +31,7 @@ const ROWS = [
 	{ line: 3, date: "2020-03-04", amount: 30, description: "PAID DEPOSIT" },
 	{ line: 4, date: "2020-03-05", amount: -60, description: "MATCHED COST" },
 	{ line: 5, date: "2020-03-06", amount: -70, description: "OPEN COST" },
+	{ line: 6, date: "2020-03-07", amount: -90, description: "SPLIT COST" },
 ];
 
 type RowName =
@@ -38,7 +39,8 @@ type RowName =
 	| "OPEN DEPOSIT"
 	| "PAID DEPOSIT"
 	| "MATCHED COST"
-	| "OPEN COST";
+	| "OPEN COST"
+	| "SPLIT COST";
 
 describe("Bank import: one landlord cannot reach another's", () => {
 	let owners: TwoOwners;
@@ -236,7 +238,7 @@ describe("Bank import: one landlord cannot reach another's", () => {
 				p_account_id: accountOf.get(a.ownerId),
 				p_rows: ROWS,
 			});
-		expect((await repeated(a)).data).toEqual([1, 2, 3, 4, 5]);
+		expect((await repeated(a)).data).toEqual([1, 2, 3, 4, 5, 6]);
 		expect((await repeated(b)).data).toEqual([]);
 
 		const matched = (owner: OwnerFixture) =>
@@ -417,6 +419,63 @@ describe("Bank import: one landlord cannot reach another's", () => {
 		expect(results.map(({ error }) => error)).toEqual(results.map(() => null));
 	});
 
+	it("A's split receipt is one line that B can't read or match", async () => {
+		const splitId = crypto.randomUUID();
+		const parts = must(
+			"split",
+			await a.client
+				.from("expenses")
+				.insert(
+					[60, 30].map((amount) => ({
+						owner_user_id: a.ownerId,
+						property_id: a.propertyId,
+						category: "supplies",
+						vendor_name: "Example Hardware",
+						amount,
+						expense_date: "2020-03-07",
+						split_id: splitId,
+					})),
+				)
+				.select("id"),
+		).map(({ id }) => String(id));
+
+		const seen = await b.client
+			.from("expenses")
+			.select("id")
+			.eq("split_id", splitId);
+		expect(seen).toMatchObject({ error: null, data: [] });
+		const stolen = await b.client.rpc("match_bank_withdrawal", {
+			p_transaction_id: row(b, "SPLIT COST"),
+			p_expense_id: parts[0],
+		});
+		expect(stolen.error?.message).toBe(
+			"That expense can no longer be matched.",
+		);
+
+		const list = must(
+			"withdrawals",
+			await a.client.rpc("get_bank_withdrawals"),
+		) as { expenses: { id: string; amount: number }[] };
+		const lines = list.expenses.filter(({ id }) => parts.includes(id));
+		expect(lines.map(({ amount }) => Number(amount))).toEqual([90]);
+
+		const matched = await a.client.rpc("match_bank_withdrawal", {
+			p_transaction_id: row(a, "SPLIT COST"),
+			p_expense_id: lines[0]?.id,
+		});
+		expect(matched.error).toBeNull();
+		const rows = must(
+			"matches",
+			await a.client
+				.from("bank_expense_matches")
+				.select("expense_id")
+				.eq("transaction_id", row(a, "SPLIT COST")),
+		);
+		expect(rows.map(({ expense_id }) => String(expense_id)).sort()).toEqual(
+			[...parts].sort(),
+		);
+	});
+
 	it("A stops a matched deposit from suggesting its payer, and keeps the match", async () => {
 		const read = async () =>
 			JSON.stringify(
@@ -424,10 +483,15 @@ describe("Bank import: one landlord cannot reach another's", () => {
 			).split(row(a, "MATCHED DEPOSIT")).length - 1;
 		// Once as reviewed, once as remembered.
 		expect(await read()).toBe(2);
-		const { error } = await a.client.rpc("forget_bank_payer", {
-			p_transaction_ids: [row(a, "MATCHED DEPOSIT")],
-		});
-		expect(error).toBeNull();
+		const forget = (leaseId: string) =>
+			a.client.rpc("forget_bank_payer", {
+				p_transaction_ids: [row(a, "MATCHED DEPOSIT")],
+				p_lease_id: leaseId,
+			});
+		// Another lease's payer is not this one.
+		expect((await forget(b.leaseId)).error).toBeNull();
+		expect(await read()).toBe(2);
+		expect((await forget(a.leaseId)).error).toBeNull();
 		expect(await read()).toBe(1);
 	});
 });

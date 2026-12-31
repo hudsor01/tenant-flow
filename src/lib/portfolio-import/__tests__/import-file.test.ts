@@ -18,7 +18,7 @@ const EMPTY: AccountRecords = {
 	properties: [],
 	units: [],
 	tenants: [],
-	leasedUnitIds: [],
+	leases: [],
 };
 
 const open = (text: string) => readSheetFile(new File([text], "rentals.csv"));
@@ -316,6 +316,14 @@ describe("what the account already has", () => {
 		last_name: "Ray",
 		email: "AL@example.com",
 	};
+	const lease = {
+		unit_id: "u1",
+		lease_status: "active",
+		start_date: "2026-01-01",
+		end_date: null as string | null,
+		rent_amount: 1200,
+		primary_tenant_id: "jo" as string | null,
+	};
 
 	it("adds only what is new", async () => {
 		const plan = build(file, {
@@ -323,7 +331,7 @@ describe("what the account already has", () => {
 				properties: [property],
 				units: [unit],
 				tenants: [tenant],
-				leasedUnitIds: ["u1"],
+				leases: [lease],
 			},
 		});
 		expect(plan.properties).toMatchObject([{ id: "p1", name: "Oak Fourplex" }]);
@@ -338,7 +346,7 @@ describe("what the account already has", () => {
 				properties: [property],
 				units: [unit, { ...unit, id: "u2", unit_number: "2" }],
 				tenants: [tenant],
-				leasedUnitIds: ["u1", "u2"],
+				leases: [lease, { ...lease, unit_id: "u2", rent_amount: 1300 }],
 			},
 		});
 		expect([
@@ -347,6 +355,145 @@ describe("what the account already has", () => {
 			countNew(plan.tenants),
 			plan.leases.length,
 		]).toEqual([0, 0, 0, 0]);
+	});
+
+	const jo = {
+		...tenant,
+		id: "jo",
+		name: "Jo Lee",
+		first_name: "Jo",
+		last_name: "Lee",
+		email: null,
+	};
+	const has = (over: Partial<AccountRecords>): AccountRecords => ({
+		properties: [property],
+		units: [unit],
+		tenants: [jo],
+		leases: [lease],
+		...over,
+	});
+	const one = (tenantName: string, rent: string, start = "1/1/2026") =>
+		csv(
+			row(`Oak,1 Oak St,Reno,NV,89501,1,${rent},${tenantName},,,${start},,,`),
+		);
+
+	it("keeps a unit's lease and says what the file has different", async () => {
+		const same = build(await one("Jo Lee", "1200"), { records: has({}) });
+		expect(same.notes).toEqual([]);
+
+		const changed = build(await one("Sam Park", "1500"), { records: has({}) });
+		expect(changed.notes.map(({ text }) => text)).toEqual([
+			"The lease in your account is $1,200.00 a month and the file says $1,500.00. The import doesn't change it.",
+			"The lease in your account is with Jo Lee and the file says Sam Park. The import doesn't change it.",
+		]);
+		// The preview shows the rent the account keeps, and nobody is added.
+		expect(changed.units[0]?.rent_amount).toBe(1200);
+		expect([changed.tenants, changed.leases]).toEqual([[], []]);
+
+		const vacant = build(await one("Vacant", ""), { records: has({}) });
+		expect(vacant.notes.map(({ text }) => text)).toEqual([
+			"The lease in your account is with Jo Lee and the file says vacant. The import doesn't change it.",
+		]);
+	});
+
+	it("says a vacant unit's rent isn't changed", async () => {
+		const plan = build(await one("Vacant", "1500"), {
+			records: has({ leases: [] }),
+		});
+		expect(plan.notes.map(({ text }) => text)).toEqual([
+			"The unit's rent in your account is $1,100.00 and the file says $1,500.00. The import doesn't change it.",
+		]);
+	});
+
+	it("doesn't bring back a lease that has ended", async () => {
+		const ended = { ...lease, lease_status: "expired", end_date: "2026-11-30" };
+		const again = build(await one("Jo Lee", "1200"), {
+			records: has({ leases: [ended] }),
+		});
+		expect([again.tenants, again.leases]).toEqual([[], []]);
+		expect(again.notes).toEqual([
+			{
+				line: 2,
+				text: expect.stringMatching(/^This lease ended Nov 30, 2026 /),
+			},
+		]);
+		// The next tenant's lease, and the same tenant's next one, are new.
+		for (const next of [
+			await one("Sam Park", "1200", "12/1/2026"),
+			await one("Jo Lee", "1200", "12/1/2026"),
+			await one("Sam Park", "1200", "11/15/2026"),
+		])
+			expect(
+				build(next, { records: has({ leases: [ended] }) }).leases,
+			).toHaveLength(1);
+	});
+
+	it("tells two properties at one address apart by name, or says it can't", async () => {
+		const properties = [
+			{ ...property, name: "Front House" },
+			{ ...property, id: "p2", name: "Back House" },
+		];
+		const text = (name: string) =>
+			`${name},1 Oak St,Reno,NV,89501,1,1200,Vacant,,,,,,`;
+		const plan = build(
+			await csv(row(["Front House", "Back House"].map(text).join("\n"))),
+			{ records: { ...EMPTY, properties } },
+		);
+		expect(plan.properties.map(({ id }) => id)).toEqual(["p1", "p2"]);
+		expect(plan.leftOut).toEqual([]);
+
+		const unnamed = build(await csv(row(text("Oak"))), {
+			records: { ...EMPTY, properties },
+		});
+		expect(unnamed.properties).toEqual([]);
+		expect(unnamed.leftOut).toEqual([
+			{
+				line: 2,
+				text: 'You have 2 properties at "1 Oak St". Give the row the exact name of one of them.',
+			},
+		]);
+
+		const nameOnly = build(await csv("Property,Unit,Rent\nOak,1,1200"), {
+			records: {
+				...EMPTY,
+				properties: [
+					{ ...property, name: "Oak" },
+					{ ...property, id: "p2", name: "Oak", address_line1: "9 Elm St" },
+				],
+			},
+		});
+		expect(nameOnly.leftOut[0]?.text).toBe(
+			'You have 2 properties named "Oak". Add the street address to the row.',
+		);
+	});
+
+	it("gives a row with only a name to the property above it, not an earlier namesake", async () => {
+		const plan = build(
+			await csv(
+				row(
+					[
+						"Oak,1 Oak St,Reno,NV,89501,1,1200,,,,,,,",
+						"Oak,9 Elm St,Reno,NV,89501,1,1300,,,,,,,",
+						"Oak,,,,,2,1350,,,,,,,",
+						"Pine,5 Pine St,Reno,NV,89501,1,900,,,,,,,",
+						"Oak,,,,,3,1375,,,,,,,",
+						"Oak,1 Oak St,Reno,NV,89501,2,1250,,,,,,,",
+						"Oak,,,,,3,1260,,,,,,,",
+					].join("\n"),
+				),
+			),
+		);
+		expect(
+			plan.units.map(({ property: at, rent_amount }) => [at, rent_amount]),
+		).toEqual([
+			[0, 1200],
+			[0, 1250],
+			[0, 1260],
+			[1, 1300],
+			[1, 1350],
+			[1, 1375],
+			[2, 900],
+		]);
 	});
 
 	it("doesn't take another person with the same name, or another address", async () => {

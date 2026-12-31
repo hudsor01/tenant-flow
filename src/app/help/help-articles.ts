@@ -66,7 +66,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
 				paragraphs: [
 					"A property's name can be on its first row only, and a whole address can be in one cell. A unit marked Vacant is added without a tenant, and a total row is skipped. Rent and deposits are whole dollars.",
 					"A blank or past lease end date makes the lease month to month. Each lease is added as active, with a 3-day grace period and the property's own state. TenantFlow records no signatures for it.",
-					"Importing the same file again adds only what is new: a property is matched by its address, a unit by its number, and a tenant by their name and email.",
+					"Importing the same file again adds only what is new: a property is matched by its address, a unit by its number, and a tenant by their name and email. A unit that already has a lease keeps it: a different rent or tenant in the file is listed under Worth checking, and nothing is changed. A lease that has ended isn't added again.",
 				],
 			},
 			{
@@ -416,6 +416,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
 				after: [
 					"History before the start date isn't rebuilt: the ledger begins with an opening balance line on that date.",
 					"To start every untracked lease at once, open Rent Roll and click Start tracking all untracked leases. Each ledger opens at $0 from the date you pick, so start a lease that already owes rent, or needs a prorated first month, from its own Ledger tab first.",
+					"If you chose a start date still to come, the Ledger tab shows it with a Start earlier button. Pick the earlier date and what the tenant owed on it; that replaces the first choice.",
 				],
 			},
 			{
@@ -545,7 +546,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
 				heading: "Let it remember who pays",
 				paragraphs: [
 					"Once you match a deposit, TenantFlow remembers the payer's name for that lease. Their next deposit is suggested for the same lease, even when the payer isn't the tenant, such as a parent or a housing agency. You still confirm each one.",
-					"Payers remembered, at the bottom of the Deposits tab, lists them. Click Remove next to a name to stop its suggestions. Payments you already matched stay. Undoing a match also takes back what it taught.",
+					"Payers remembered, at the bottom of the Deposits tab, lists them. Click Remove next to a name to stop its suggestions for that lease. Payments you already matched stay. Undoing a match also takes back what it taught.",
 					"A deposit where the bank gives no name, such as a mobile deposit, can't be remembered.",
 				],
 			},
@@ -553,13 +554,13 @@ export const HELP_ARTICLES: HelpArticle[] = [
 				heading: "Match withdrawals to expenses",
 				steps: [
 					"If you've paid someone before, the withdrawal shows the category and property you used last time. Click Record expense to use them again, for this withdrawal's amount and date.",
-					"If you had already recorded that expense, the button says Match instead. It links the two and adds nothing.",
+					"If you had already recorded that expense, the button says Match instead. It links the two and adds nothing. A receipt you split between properties is matched as one, for its total.",
 					"Otherwise, click Choose. Pick an expense you already recorded, or add a new one with its property, unit, category and payee.",
 					"For anything else, such as a transfer or personal spending, click Not an expense.",
 				],
 				after: [
 					"To attach a receipt, edit the expense on the Expenses page after you save it.",
-					"A new expense is for the whole withdrawal. To record only part of it, or to split it between properties, use Add expense on the Expenses page and click Not an expense here.",
+					"A new expense is for the whole withdrawal. To record only part of it, or to split it between properties, use Add expense on the Expenses page, then match it here.",
 				],
 			},
 			{

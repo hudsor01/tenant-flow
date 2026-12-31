@@ -176,7 +176,7 @@ describe("BankDeposits", () => {
 			expect(toast.success).toHaveBeenCalledWith("Payer removed"),
 		);
 		expect(writes()).toEqual([
-			["forget_bank_payer", { p_transaction_ids: [PAID] }],
+			["forget_bank_payer", { p_transaction_ids: [PAID], p_lease_id: ALEX }],
 		]);
 	});
 

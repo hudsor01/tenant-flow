@@ -186,6 +186,24 @@ describe("PortfolioImport", () => {
 		).toBeInTheDocument();
 	});
 
+	it("doesn't count the units a deleted property left behind", async () => {
+		tables = {
+			properties: [],
+			units: Array.from({ length: 25 }, (_, i) => ({
+				id: `u${i}`,
+				property_id: "deleted",
+				unit_number: `${i}`,
+				rent_amount: 900,
+			})),
+		};
+		await choose(FILE);
+		await screen.findByText(/^This file adds 1 property, 2 units/);
+		// The plan is read after the file: give its warning the time to show.
+		await waitFor(() => expect(from).toHaveBeenCalledWith("users"));
+		await new Promise((resolve) => setTimeout(resolve, 50));
+		expect(screen.queryByText("This file is larger than your plan")).toBeNull();
+	});
+
 	it("offers nothing to save when the account has it all", async () => {
 		tables = {
 			properties: [
@@ -203,8 +221,15 @@ describe("PortfolioImport", () => {
 				rent_amount: 1,
 			})),
 			leases: [
-				{ id: "1", unit_id: "A" },
-				{ id: "2", unit_id: "B" },
+				{
+					id: "1",
+					unit_id: "A",
+					lease_status: "active",
+					start_date: "2026-03-01",
+					end_date: null,
+					rent_amount: 1450,
+					primary_tenant_id: null,
+				},
 			],
 		};
 		await choose(FILE);

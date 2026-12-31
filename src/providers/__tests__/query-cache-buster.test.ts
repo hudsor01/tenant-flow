@@ -61,7 +61,7 @@ const SOURCE = readFileSync(
 );
 
 describe("QUERY_CACHE_BUSTER", () => {
-	it("is past v1 to v25, whose entries have old shapes or old keys", () => {
+	it("is past v1 to v26, whose entries have old shapes or old keys", () => {
 		const buster = /const QUERY_CACHE_BUSTER = "([^"]+)";/.exec(SOURCE)?.[1];
 		expect(buster).toBeDefined();
 		expect(buster).not.toBe("tenantflow-cache-v1");
@@ -89,6 +89,7 @@ describe("QUERY_CACHE_BUSTER", () => {
 		expect(buster).not.toBe("tenantflow-cache-v23");
 		expect(buster).not.toBe("tenantflow-cache-v24");
 		expect(buster).not.toBe("tenantflow-cache-v25");
-		expect(buster).toBe("tenantflow-cache-v26");
+		expect(buster).not.toBe("tenantflow-cache-v26");
+		expect(buster).toBe("tenantflow-cache-v27");
 	});
 });

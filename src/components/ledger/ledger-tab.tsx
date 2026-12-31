@@ -36,9 +36,10 @@
  * for this lease.
  */
 
-import { Plus, ReceiptText, Send } from "lucide-react";
+import { CalendarClock, Plus, ReceiptText, Send } from "lucide-react";
 import { useState } from "react";
 import { LateNoticeDialog } from "#components/notices/late-notice-dialog";
+import { Alert, AlertDescription, AlertTitle } from "#components/ui/alert";
 import { Button } from "#components/ui/button";
 import { Card, CardContent } from "#components/ui/card";
 import { ConfirmDialog } from "#components/ui/confirm-dialog";
@@ -49,7 +50,7 @@ import {
 	useReverseEntryMutation,
 } from "#hooks/api/use-rent-ledger";
 import { useLocalToday } from "#hooks/use-local-today";
-import { parseLocalYmd } from "#lib/formatters/date";
+import { formatDate, parseLocalYmd } from "#lib/formatters/date";
 import { createLogger } from "#lib/frontend-logger";
 import {
 	computeRunningBalance,
@@ -175,13 +176,14 @@ function LedgerActions({
 
 interface LedgerTabProps {
 	leaseId: string;
-	/** `leases.ledger_start_date != null` — the lease is being tracked (D-04). */
-	isTracked: boolean;
+	/** `leases.ledger_start_date`: null while the lease isn't tracked (D-04). */
+	ledgerStart: string | null;
 	/** The lease's terms, for the start-tracking dialog's two questions. */
 	lease: LedgerLeaseTerms;
 }
 
-export function LedgerTab({ leaseId, isTracked, lease }: LedgerTabProps) {
+export function LedgerTab({ leaseId, ledgerStart, lease }: LedgerTabProps) {
+	const isTracked = ledgerStart !== null;
 	const [openDialog, setOpenDialog] = useState<OpenDialog>(null);
 	const [pendingReversal, setPendingReversal] = useState<LedgerEntryRow | null>(
 		null,
@@ -190,6 +192,8 @@ export function LedgerTab({ leaseId, isTracked, lease }: LedgerTabProps) {
 	const entriesQuery = useLedgerEntries(leaseId);
 	const reverseEntry = useReverseEntryMutation(leaseId);
 	const today = useLocalToday();
+	const startsLater =
+		ledgerStart !== null && ledgerStart > today ? ledgerStart : null;
 
 	// The row badges compare on the owner's day, the same one the summary sends
 	// as p_today, so both roll over together. useLocalToday always yields a
@@ -228,6 +232,26 @@ export function LedgerTab({ leaseId, isTracked, lease }: LedgerTabProps) {
 
 	return (
 		<div className="space-y-6">
+			{startsLater ? (
+				<Alert>
+					<CalendarClock aria-hidden="true" />
+					<AlertTitle>{`Rent tracking starts ${formatDate(startsLater)}`}</AlertTitle>
+					<AlertDescription className="flex flex-col items-start gap-3">
+						<p className="mb-0">
+							Rent due from that day is added then. To record an earlier month,
+							start earlier.
+						</p>
+						<Button
+							type="button"
+							variant="outline"
+							className="text-foreground"
+							onClick={() => setOpenDialog("track")}
+						>
+							Start earlier
+						</Button>
+					</AlertDescription>
+				</Alert>
+			) : null}
 			{isTracked ? <BalanceStrip summary={summaryQuery.data} /> : null}
 
 			<LedgerActions
@@ -271,6 +295,7 @@ export function LedgerTab({ leaseId, isTracked, lease }: LedgerTabProps) {
 			<TrackSinceDialog
 				leaseId={leaseId}
 				lease={lease}
+				startsLater={startsLater}
 				open={openDialog === "track"}
 				onOpenChange={closeDialog}
 			/>

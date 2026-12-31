@@ -101,6 +101,7 @@ import {
 } from "#hooks/api/query-keys/rent-roll-keys";
 import { useLocalToday } from "#hooks/use-local-today";
 import { formatCount } from "#lib/formatters/count";
+import { formatDate } from "#lib/formatters/date";
 import { createLogger } from "#lib/frontend-logger";
 import { userFacingErrorMessage } from "#lib/mutation-error-handler";
 import { CSV_MIME_TYPE } from "#lib/reports/csv";
@@ -195,11 +196,7 @@ export default function RentRollPage() {
 	const rollQuery = useQuery(rentRollQueries.month(month, today));
 	const { data, isPlaceholderData, isFetching, isLoading, isError, refetch } =
 		rollQuery;
-	// Only the bulk start reads it, and that is on the current month only.
-	const upcomingLedgers = useQuery({
-		...rentRollQueries.upcomingLedgers(today),
-		enabled: month === currentMonth,
-	});
+	const upcomingLedgers = useQuery(rentRollQueries.upcomingLedgers(today));
 	// Whether the result is this month's own, not the previous month kept on
 	// screen while this one loads: only it may be exported or decide the floor.
 	const current = data !== undefined && !isPlaceholderData;
@@ -318,6 +315,14 @@ export default function RentRollPage() {
 		exportable && upcomingLedgers.data && shownMonth === currentMonth
 			? untrackedLeaseIds(exportable, upcomingLedgers.data)
 			: [];
+	const startsOn = new Map(
+		upcomingLedgers.data?.map((ledger) => [ledger.leaseId, ledger.startsOn]),
+	);
+	// The day tracking starts, when that is all this month is waiting for.
+	const firstStart =
+		untracked.length === 0 && exportable && shownMonth === currentMonth
+			? [...startsOn.values()].sort()[0]
+			: undefined;
 	const check = (ids: Iterable<string>) =>
 		setChecked({ month: shownMonth, ids: new Set(ids) });
 	const selection = {
@@ -377,12 +382,16 @@ export default function RentRollPage() {
 					<Card>
 						<CardHeader>
 							<CardTitle className="text-base">
-								{`No lease is tracked for ${shownMonthLabel}`}
+								{firstStart
+									? `Rent tracking starts ${formatDate(firstStart)}`
+									: `No lease is tracked for ${shownMonthLabel}`}
 							</CardTitle>
 							<CardDescription className="mb-0">
-								{untracked.length > 0
-									? "The rent roll reads your rent ledger. Start tracking all your leases below, or a single lease from its Ledger tab, to see what's charged, received and owed."
-									: "The rent roll reads your rent ledger. Start tracking a lease from its Ledger tab to see what's charged, received and owed."}
+								{firstStart
+									? "What's charged, received and owed shows here from that day. To track an earlier month, open a lease below and choose Start earlier on its Ledger tab."
+									: untracked.length > 0
+										? "The rent roll reads your rent ledger. Start tracking all your leases below, or a single lease from its Ledger tab, to see what's charged, received and owed."
+										: "The rent roll reads your rent ledger. Start tracking a lease from its Ledger tab to see what's charged, received and owed."}
 							</CardDescription>
 						</CardHeader>
 					</Card>
@@ -473,6 +482,7 @@ export default function RentRollPage() {
 							<RentRollTable
 								roll={shown}
 								{...(payable.length > 0 ? { selection } : {})}
+								startsOn={startsOn}
 								onSendLateNotice={(row) => {
 									if (row.leaseId) setNoticeLeaseId(row.leaseId);
 								}}

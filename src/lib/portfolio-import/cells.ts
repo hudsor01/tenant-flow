@@ -218,11 +218,23 @@ export function readPropertyType(cell: string): PropertyType | null {
 	return text === "other" ? "OTHER" : null;
 }
 
-/** A tenant cell that says nobody lives there. */
+/** What can follow "Vacant" and still be about the unit, not a surname. */
+const VACANCY_REST =
+	/^(\s*[^\w\s].*|( (\d|now|since|until|till|from|after|as of|for|soon|ready|unit|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec).*))?$/i;
+
+/**
+ * A tenant cell that says nobody lives there: "Vacant", "Vacant (painting)",
+ * "Available Jan 1". "Vacant Smith" is a person.
+ */
 export function isVacant(cell: string): boolean {
-	return /^\(?(vacant|empty|available|unoccupied|none|n\/?a|tbd|-+)\)?$/i.test(
-		oneLine(cell),
-	);
+	const text = oneLine(cell);
+	const said =
+		/^\(?((currently|now|unit) )?(vacant|empty|available|unoccupied)(?=\W|$)/i.exec(
+			text,
+		);
+	return said
+		? VACANCY_REST.test(text.slice(said[0].length))
+		: /^\(?(none|n\/?a|tbd|-+)\)?$/i.test(text);
 }
 
 /**

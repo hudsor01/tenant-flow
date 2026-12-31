@@ -5,7 +5,7 @@ milestone_name: First Paying Customer
 status: executing
 last_updated: "2026-12-31T05:20:00.000Z"
 last_activity: 2026-12-30 -- phase 77 complete (receipt photos and split expenses)
-stopped_at: "Phase 77 complete: receipt photos and split expenses. All v11.0 phases are built. Next: audit the milestone."
+stopped_at: "Phase 77 complete: receipt photos and split expenses. All v11.0 phases are built. Audited, and its 12 findings fixed. Next: close the milestone."
 progress:
   total_phases: 3
   completed_phases: 3
@@ -72,4 +72,4 @@ None. Open dated and owner items are in ROADMAP.md, "Carried Items".
 
 ## Next Action
 
-Audit v11.0, then close it. FREE-01 (a free plan up to 3 units) waits for the owner's decision.
+v11.0 is audited and its 12 findings are fixed: close it. FREE-01 (a free plan up to 3 units) waits for the owner's decision.
