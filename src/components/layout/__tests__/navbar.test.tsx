@@ -4,16 +4,19 @@
  * Query stay off marketing pages. It renders outside any QueryClient, as it
  * does on a marketing page.
  */
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { usePathnameMock, useNavigationMock } = vi.hoisted(() => ({
+const { usePathnameMock, useNavigationMock, formFetched } = vi.hoisted(() => ({
 	usePathnameMock: vi.fn(),
 	useNavigationMock: vi.fn(),
+	formFetched: vi.fn(),
 }));
 
 vi.mock("next/navigation", () => ({
 	usePathname: () => usePathnameMock(),
+	useRouter: () => ({ push: vi.fn() }),
 }));
 
 vi.mock("#stores/navigation-store", () => ({
@@ -39,6 +42,17 @@ function setAuthCookie(name = "sb-test-project-auth-token") {
 describe("Navbar — auth CTA branch", () => {
 	beforeEach(() => {
 		vi.resetModules();
+		// Registered again for each test, or the factory runs for the first only.
+		vi.doMock("#components/pricing/owner-subscribe-dialog", () => {
+			formFetched();
+			return {
+				OwnerSubscribeDialog: ({ open }: { open: boolean }) => (
+					<div data-testid="form">
+						{open ? <div role="dialog" aria-label="Join TenantFlow" /> : null}
+					</div>
+				),
+			};
+		});
 		usePathnameMock.mockReturnValue("/pricing");
 		useNavigationMock.mockReturnValue({
 			isMobileMenuOpen: false,
@@ -57,7 +71,7 @@ describe("Navbar — auth CTA branch", () => {
 
 		expect(screen.getByRole("link", { name: /Sign In/i })).toBeInTheDocument();
 		expect(
-			screen.getByRole("link", { name: /Start free/i }),
+			screen.getByRole("button", { name: "Start free" }),
 		).toBeInTheDocument();
 		expect(screen.queryByRole("link", { name: /Dashboard/i })).toBeNull();
 	});
@@ -74,6 +88,51 @@ describe("Navbar — auth CTA branch", () => {
 			await screen.findByRole("link", { name: /Dashboard/i }),
 		).toBeInTheDocument();
 		expect(screen.queryByRole("link", { name: /^Sign In$/i })).toBeNull();
+		expect(screen.queryByText("Start free")).toBeNull();
+	});
+
+	it("opens the form on a page that has none, and fetches it only when reached for", async () => {
+		formFetched.mockClear();
+		usePathnameMock.mockReturnValue("/blog");
+		const user = userEvent.setup();
+		await renderNavbar();
+		expect(formFetched).not.toHaveBeenCalled();
+
+		await user.hover(screen.getByRole("link", { name: "Sign In" }));
+		await waitFor(() => expect(formFetched).toHaveBeenCalledOnce());
+		expect(screen.queryByTestId("form")).toBeNull();
+
+		await user.click(screen.getByRole("button", { name: "Start free" }));
+		expect(
+			await screen.findByRole("dialog", { name: "Join TenantFlow" }),
+		).toBeInTheDocument();
+	});
+
+	it("opens the page's own form where there is one", async () => {
+		const { OpenTrialSignup } = await import(
+			"#components/pricing/open-trial-signup"
+		);
+		const { Navbar } = await import("../navbar");
+		const open = vi.fn();
+		render(
+			<OpenTrialSignup value={open}>
+				<Navbar />
+			</OpenTrialSignup>,
+		);
+		await userEvent.click(screen.getByRole("button", { name: "Start free" }));
+		expect(open).toHaveBeenCalledOnce();
+		expect(screen.queryByTestId("form")).toBeNull();
+	});
+
+	it("fetches no form for a signed-in visitor", async () => {
+		formFetched.mockClear();
+		setAuthCookie();
+		await renderNavbar();
+		await userEvent.hover(
+			await screen.findByRole("link", { name: "Dashboard" }),
+		);
+		await new Promise((done) => setTimeout(done, 50));
+		expect(formFetched).not.toHaveBeenCalled();
 	});
 
 	// Owner, 2026-11-09 (66.2-39 fix round 4, Part 8k): the proxy sends an owner

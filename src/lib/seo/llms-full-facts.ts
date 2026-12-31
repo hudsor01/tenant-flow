@@ -24,7 +24,7 @@ export const LLMS_FULL_HEAD = `## What is TenantFlow
 
 TenantFlow is property management software for independent landlords. It is intentionally landlord-only — tenants don't log in, there is no tenant authentication, and the product does not facilitate rent payments. Tenants exist as records owned by the landlord, not as users.
 
-The product is operated by Hudson Digital Solutions. It runs on Next.js 16 + Supabase. Lease e-signing is built in on every plan.
+The product is operated by Hudson Digital Solutions. It runs on Next.js 16 + Supabase. Lease e-signing is built in on every paid plan; a free trial has it once a plan is chosen.
 
 ## Core capabilities
 

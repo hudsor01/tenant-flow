@@ -21,7 +21,7 @@ function renderMenu(pathname: string, isAuthenticated = false) {
 			navItems={DEFAULT_NAV_ITEMS}
 			pathname={pathname}
 			ctaText="Start free trial"
-			ctaHref="/signup"
+			openTrialSignup={vi.fn()}
 			isAuthenticated={isAuthenticated}
 		/>,
 	);

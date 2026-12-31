@@ -8,6 +8,10 @@ import type { Ref } from "react";
 import { useEffect, useState } from "react";
 import { BrandWordmark } from "#components/brand/brand-wordmark";
 import { useOpenTrialSignup } from "#components/pricing/open-trial-signup";
+import {
+	preloadSignupForm,
+	TrialSignupProvider,
+} from "#components/pricing/trial-signup";
 import { Button } from "#components/ui/button";
 import { ctaTrackAttributes } from "#lib/analytics/cta-attributes";
 import { hasSupabaseAuthCookie } from "#lib/supabase/has-auth-cookie";
@@ -24,14 +28,33 @@ const NavbarMobileMenu = dynamic(
 	{ ssr: false },
 );
 
-export function Navbar({
+/**
+ * The site menu. "Start free" opens the sign-up form on every page: the page's
+ * own where it holds one, and otherwise one that loads when it is reached for.
+ */
+export function Navbar(props: NavbarProps & { ref?: Ref<HTMLElement> }) {
+	const openTrialSignup = useOpenTrialSignup();
+	if (openTrialSignup) {
+		return <NavbarContent {...props} openTrialSignup={openTrialSignup} />;
+	}
+	return (
+		<TrialSignupProvider onDemand>
+			<Navbar {...props} />
+		</TrialSignupProvider>
+	);
+}
+
+function NavbarContent({
 	className,
 	navItems = DEFAULT_NAV_ITEMS,
 	ctaText = "Start free",
-	ctaHref = "/pricing",
+	openTrialSignup,
 	ref,
 	...props
-}: NavbarProps & { ref?: Ref<HTMLElement> }) {
+}: NavbarProps & {
+	ref?: Ref<HTMLElement>;
+	openTrialSignup: () => void;
+}) {
 	const [isScrolled, setIsScrolled] = useState(false);
 	// Signed in or not, from the Supabase auth cookie alone. It starts
 	// `false` so the server HTML and the first client paint match, and the
@@ -47,7 +70,6 @@ export function Navbar({
 	const { isMobileMenuOpen, toggleMobileMenu, closeMobileMenu } =
 		useNavigationStore();
 	const pathname = usePathname();
-	const openTrialSignup = useOpenTrialSignup();
 
 	useEffect(() => {
 		setIsAuthenticated(hasSupabaseAuthCookie());
@@ -74,6 +96,8 @@ export function Navbar({
 				className,
 			)}
 			{...props}
+			// A pointer over the menu, or a first tap in it, may lead to "Start free".
+			onPointerEnter={isAuthenticated ? undefined : preloadSignupForm}
 		>
 			<div className="flex-between max-w-7xl mx-auto px-6 lg:px-8 h-18">
 				{/* Logo */}
@@ -111,22 +135,14 @@ export function Navbar({
 								>
 									Sign In
 								</Link>
-								{openTrialSignup ? (
-									<Button
-										type="button"
-										size="default"
-										onClick={openTrialSignup}
-										{...ctaTrackAttributes("navbar")}
-									>
-										{ctaText}
-									</Button>
-								) : (
-									<Button asChild size="default">
-										<Link href={ctaHref} {...ctaTrackAttributes("navbar")}>
-											{ctaText}
-										</Link>
-									</Button>
-								)}
+								<Button
+									type="button"
+									size="default"
+									onClick={openTrialSignup}
+									{...ctaTrackAttributes("navbar")}
+								>
+									{ctaText}
+								</Button>
 							</>
 						)}
 					</div>
@@ -162,7 +178,7 @@ export function Navbar({
 				navItems={navItems}
 				pathname={pathname}
 				ctaText={ctaText}
-				ctaHref={ctaHref}
+				openTrialSignup={openTrialSignup}
 				isAuthenticated={isAuthenticated}
 			/>
 		</nav>

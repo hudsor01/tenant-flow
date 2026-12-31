@@ -251,8 +251,8 @@ export default function BlogPostPage({
 						Ready to transform your property management?
 					</p>
 					<p className="text-muted-foreground mb-6">
-						Centralize your portfolio with the document vault, lease e-sign, and
-						tax-ready reports.
+						Centralize your portfolio with the document vault and tax-ready
+						reports. Lease e-sign starts when you choose a plan.
 					</p>
 					<Button size="lg" className="px-8" asChild>
 						<Link href="/pricing" {...ctaTrackAttributes("blog-post")}>
