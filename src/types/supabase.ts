@@ -5074,6 +5074,7 @@ export type Database = {
 					owner_user_id: string;
 				}[];
 			};
+			owner_fits_free_plan: { Args: { p_owner_id: string }; Returns: boolean };
 			owner_local_day: { Args: { p_today: string }; Returns: string };
 			owner_plan_admits: { Args: { p_user_id: string }; Returns: boolean };
 			process_account_deletions: {
