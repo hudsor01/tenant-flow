@@ -4,11 +4,10 @@ import Link from "next/link";
 import { RelatedArticles } from "#components/blog/related-articles";
 import { PageLayout } from "#components/layout/page-layout";
 import { StartFreeLabel } from "#components/marketing/start-free-label";
+import { TrialSignupButton } from "#components/pricing/trial-signup";
 import { LastReviewed } from "#components/resources/last-reviewed";
 import { JsonLdScript } from "#components/seo/json-ld-script";
 import { PrintButton } from "#components/shared/print-button";
-import { Button } from "#components/ui/button";
-import { ctaTrackAttributes } from "#lib/analytics/cta-attributes";
 import { RESOURCE_TO_BLOGS } from "#lib/content-links";
 import { createBreadcrumbJsonLd } from "#lib/seo/breadcrumbs";
 import { createPageMetadata } from "#lib/seo/page-metadata";
@@ -421,14 +420,12 @@ export default function SeasonalMaintenanceChecklistPage() {
 							Track these tasks in TenantFlow&apos;s maintenance board
 						</Link>
 					</p>
-					<Button asChild>
-						<Link
-							href="/pricing"
-							{...ctaTrackAttributes("resource-maintenance-checklist")}
-						>
-							<StartFreeLabel />
-						</Link>
-					</Button>
+					<TrialSignupButton
+						location="resource-maintenance-checklist"
+						plansHref="/pricing"
+					>
+						<StartFreeLabel />
+					</TrialSignupButton>
 				</div>
 			</div>
 		</PageLayout>

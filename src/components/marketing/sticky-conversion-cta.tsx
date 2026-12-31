@@ -1,19 +1,17 @@
 "use client";
 
-import { ArrowRight, X } from "lucide-react";
+import { X } from "lucide-react";
 import Link from "next/link";
 import { type ReactNode, useEffect, useState } from "react";
+import { TrialSignupButton } from "#components/pricing/trial-signup";
 import { Button } from "#components/ui/button";
 import { useAdNotice } from "#hooks/use-ad-notice";
 import { useHasAuthCookie } from "#hooks/use-has-auth-cookie";
-import { ctaTrackAttributes } from "#lib/analytics/cta-attributes";
 import { cn } from "#lib/utils";
 
 interface StickyConversionCtaProps {
-	primaryHref?: string;
-	/** Takes the place of the link that `primaryHref` makes. */
+	/** Takes the place of the "Start free" that leads to the pricing page once signed in. */
 	primaryAction?: ReactNode;
-	primaryLabel?: string;
 	secondaryHref?: string;
 	secondaryLabel?: string;
 	scrollThresholdPx?: number;
@@ -33,9 +31,7 @@ const DISMISS_TTL_MS = 24 * 60 * 60 * 1000;
  * the page's existing inline CTAs (it doesn't replace them).
  */
 export function StickyConversionCta({
-	primaryHref = "/pricing",
 	primaryAction,
-	primaryLabel,
 	secondaryHref,
 	secondaryLabel,
 	scrollThresholdPx = 600,
@@ -106,12 +102,11 @@ export function StickyConversionCta({
 					</Button>
 				)}
 				{primaryAction ?? (
-					<Button asChild size="sm">
-						<Link href={primaryHref} {...ctaTrackAttributes("sticky-bar")}>
-							{primaryLabel ?? (hasAuthCookie ? "Choose a plan" : "Start free")}
-							<ArrowRight className="size-4 ml-1" />
-						</Link>
-					</Button>
+					<TrialSignupButton
+						location="sticky-bar"
+						plansHref="/pricing"
+						size="sm"
+					/>
 				)}
 				<button
 					type="button"

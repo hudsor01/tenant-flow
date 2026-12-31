@@ -8,10 +8,7 @@ import type { Ref } from "react";
 import { useEffect, useState } from "react";
 import { BrandWordmark } from "#components/brand/brand-wordmark";
 import { useOpenTrialSignup } from "#components/pricing/open-trial-signup";
-import {
-	preloadSignupForm,
-	TrialSignupProvider,
-} from "#components/pricing/trial-signup";
+import { preloadSignupForm } from "#components/pricing/trial-signup";
 import { Button } from "#components/ui/button";
 import { ctaTrackAttributes } from "#lib/analytics/cta-attributes";
 import { hasSupabaseAuthCookie } from "#lib/supabase/has-auth-cookie";
@@ -28,33 +25,15 @@ const NavbarMobileMenu = dynamic(
 	{ ssr: false },
 );
 
-/**
- * The site menu. "Start free" opens the sign-up form on every page: the page's
- * own where it holds one, and otherwise one that loads when it is reached for.
- */
-export function Navbar(props: NavbarProps & { ref?: Ref<HTMLElement> }) {
-	const openTrialSignup = useOpenTrialSignup();
-	if (openTrialSignup) {
-		return <NavbarContent {...props} openTrialSignup={openTrialSignup} />;
-	}
-	return (
-		<TrialSignupProvider onDemand>
-			<Navbar {...props} />
-		</TrialSignupProvider>
-	);
-}
-
-function NavbarContent({
+/** The site menu. "Start free" opens the page's sign-up form. */
+export function Navbar({
 	className,
 	navItems = DEFAULT_NAV_ITEMS,
 	ctaText = "Start free",
-	openTrialSignup,
 	ref,
 	...props
-}: NavbarProps & {
-	ref?: Ref<HTMLElement>;
-	openTrialSignup: () => void;
-}) {
+}: NavbarProps & { ref?: Ref<HTMLElement> }) {
+	const openTrialSignup = useOpenTrialSignup();
 	const [isScrolled, setIsScrolled] = useState(false);
 	// Signed in or not, from the Supabase auth cookie alone. It starts
 	// `false` so the server HTML and the first client paint match, and the

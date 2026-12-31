@@ -50,6 +50,7 @@ vi.mock("../owner-subscribe-dialog", () => ({
 }));
 
 import { StickyConversionCta } from "#components/marketing/sticky-conversion-cta";
+import { OpenTrialSignup } from "../open-trial-signup";
 import { TrialSignupButton, TrialSignupProvider } from "../trial-signup";
 
 function scrollTo(y: number) {
@@ -97,6 +98,20 @@ describe("TrialSignupButton", () => {
 		scrollTo(0);
 		expect(screen.queryByRole("complementary")).toBeNull();
 		expect(screen.getByRole("dialog")).toBeInTheDocument();
+	});
+
+	it("uses the page's own form inside another provider, so a page has one", async () => {
+		const open = vi.fn();
+		render(
+			<OpenTrialSignup value={open}>
+				<TrialSignupProvider>
+					<TrialSignupButton location="home-hero" />
+				</TrialSignupProvider>
+			</OpenTrialSignup>,
+		);
+		await userEvent.click(screen.getByRole("button", { name: "Start free" }));
+		expect(open).toHaveBeenCalledOnce();
+		expect(screen.queryByRole("dialog")).toBeNull();
 	});
 
 	it("signed in: it points at the plans and opens no form", () => {

@@ -69,7 +69,7 @@ describe("Phase 13 PERF-03 — StickyConversionCta mounted on conversion-critica
 	const mountSites: Array<{ label: string; path: string }> = [
 		{ label: "/pricing", path: "src/app/pricing/page.tsx" },
 		{ label: "/faq", path: "src/app/faq/page.tsx" },
-		{ label: "/features", path: "src/app/features/page.tsx" },
+		{ label: "/features", path: "src/app/features/features-client.tsx" },
 	];
 
 	for (const { label, path } of mountSites) {

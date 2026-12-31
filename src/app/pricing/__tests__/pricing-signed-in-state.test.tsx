@@ -56,9 +56,12 @@ const CTA = /Start free|Choose a plan/;
 
 /** The bottom CTA, the last of the page's two under these mocks. */
 function bottomCta(): HTMLElement {
-	const link = screen.getAllByRole("link", { name: CTA }).at(-1);
-	if (!link) throw new Error("no bottom CTA");
-	return link;
+	const cta = [
+		...screen.queryAllByRole("button", { name: CTA }),
+		...screen.queryAllByRole("link", { name: CTA }),
+	].at(-1);
+	if (!cta) throw new Error("no bottom CTA");
+	return cta;
 }
 
 /** The CTA under the page's H1, as whichever element it is. */
@@ -83,7 +86,8 @@ describe("/pricing copy around the plan cards", () => {
 		expect(heroCta().tagName).toBe("BUTTON");
 		expect(heroCta()).toHaveTextContent("Start free");
 		expect(bottomCta()).toHaveTextContent("Start free — no card");
-		expect(bottomCta()).toHaveAttribute("href", "#plans");
+		// Opens the form; it used to scroll back up to the plans.
+		expect(bottomCta().tagName).toBe("BUTTON");
 	});
 
 	it("signed in: the card line, Choose a plan, and no no-card or trial claim in either", async () => {

@@ -1,7 +1,5 @@
-import { ArrowRight, Check } from "lucide-react";
-import Link from "next/link";
-import { Button } from "#components/ui/button";
-import { ctaTrackAttributes } from "#lib/analytics/cta-attributes";
+import { Check } from "lucide-react";
+import { TrialSignupButton } from "#components/pricing/trial-signup";
 
 const benefits = [
 	"Free 14-day trial",
@@ -35,12 +33,7 @@ export function BlogInlineCta() {
 					))}
 				</div>
 				<div className="mt-2">
-					<Button asChild>
-						<Link href="/pricing" {...ctaTrackAttributes("blog-inline")}>
-							Start free
-							<ArrowRight className="size-4 ml-2" />
-						</Link>
-					</Button>
+					<TrialSignupButton location="blog-inline" plansHref="/pricing" />
 				</div>
 			</div>
 		</div>

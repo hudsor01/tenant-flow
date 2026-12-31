@@ -314,27 +314,28 @@ export default function PrivacyPage() {
 							in the app (your dashboard and every page behind sign-in), on the
 							sign-in pages (including password reset and email confirmation),
 							on lease signing and rental application links, or on search
-							results. When you create an account from our pricing page, your
-							browser and our server each report the new account to Meta. Your
-							new account records whether the browser you created it in allowed
-							this sharing at that moment, and our server reports the sign-up
-							only if it did. When you create an account by signing in with
-							Google, your browser reports nothing: our server alone reports the
-							new account to Meta, the first time you open the app during the
-							first hour after you create it, and only if the browser you open
-							it in allows this sharing then. Our server&apos;s report also
-							carries your email address and account ID, each hashed: turned
-							into a fixed code that does not show them, but that Meta can
-							compare with the codes of the email addresses it already holds, to
-							match the sign-up to a Meta account. It also carries your IP
-							address, your browser type and Meta&apos;s cookies. Meta uses this
-							information under its own terms and privacy policy.
+							results. When you create an account with our sign-up form, our
+							server reports the new account to Meta, and so does your browser,
+							except on the sign-in pages. Your new account records whether the
+							browser you created it in allowed this sharing at that moment, and
+							our server reports the sign-up only if it did. When you create an
+							account by signing in with Google, your browser reports nothing:
+							our server alone reports the new account to Meta, the first time
+							you open the app during the first hour after you create it, and
+							only if the browser you open it in allows this sharing then. Our
+							server&apos;s report also carries your email address and account
+							ID, each hashed: turned into a fixed code that does not show them,
+							but that Meta can compare with the codes of the email addresses it
+							already holds, to match the sign-up to a Meta account. It also
+							carries your IP address, your browser type and Meta&apos;s
+							cookies. Meta uses this information under its own terms and
+							privacy policy.
 						</p>
 						<p>
 							Our server also tells Meta when you choose a plan that starts with
 							a trial, and when you make your first payment, with the amount
-							before tax. It does this only for an account created from our
-							pricing page in a browser that allowed this sharing, and stops
+							before tax. It does this only for an account created with our
+							sign-up form in a browser that allowed this sharing, and stops
 							once you open the app in a browser that does not allow it. These
 							two reports carry your hashed email address and the time, and
 							nothing about your card, your properties or your tenants.
@@ -661,7 +662,7 @@ export default function PrivacyPage() {
 							Choices, and, once you create an account, that account&apos;s ID,
 							so its sign-up is reported to Meta, and its campaign record saved,
 							only once. It stays on your device, except that an account created
-							from our pricing page records whether this browser allowed the
+							with our sign-up form records whether this browser allowed the
 							sharing with Meta at that moment, an account created with Google
 							has its sign-up reported only when this browser tells our server
 							that it allows that sharing (Section 4.2), and the campaign record
@@ -683,16 +684,16 @@ export default function PrivacyPage() {
 							not its click ID, on later visits too, even ones that did not come
 							from a tagged link. The rest of the record stays in your browser
 							unless you create an account: the full record is then saved with
-							your new account, by the sign-up itself on our pricing page, or,
-							when you create the account by signing in with Google, the first
-							time you open the app during the first hour after you create it.
-							We use it to see which campaigns bring visits, recorded actions,
-							sign-ups and paid subscriptions. Your Privacy Choices and Global
-							Privacy Control turn off the sharing with Meta. In Europe they
-							also delete this record and the visit ID; elsewhere they do not
-							change them. Account deletion deletes the record saved with your
-							account (Section 6). Clearing this site&apos;s data in your
-							browser removes the browser&apos;s copy.
+							your new account, by the sign-up form itself, or, when you create
+							the account by signing in with Google, the first time you open the
+							app during the first hour after you create it. We use it to see
+							which campaigns bring visits, recorded actions, sign-ups and paid
+							subscriptions. Your Privacy Choices and Global Privacy Control
+							turn off the sharing with Meta. In Europe they also delete this
+							record and the visit ID; elsewhere they do not change them.
+							Account deletion deletes the record saved with your account
+							(Section 6). Clearing this site&apos;s data in your browser
+							removes the browser&apos;s copy.
 						</p>
 						<p>
 							<strong>Your Privacy Choices:</strong> To opt out of the sharing
