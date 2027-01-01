@@ -52,7 +52,7 @@ vi.mock("sonner", () => ({
 import { OwnerSubscribeDialog } from "#components/pricing/owner-subscribe-dialog";
 import { readPendingConfirmationEmail } from "#lib/auth-pending-confirmation";
 import { PRIVACY_VERSION, TERMS_VERSION } from "#lib/legal/versions";
-import { PASSWORD_HINT } from "#lib/validation/auth";
+import { passwordHint } from "#lib/validation/auth";
 
 const ATTRIBUTION_STORAGE_KEY = "tf-attribution";
 
@@ -453,7 +453,7 @@ describe("OwnerSubscribeDialog asks for as little as it can", () => {
 		);
 		expect(screen.getByRole("textbox")).toBe(screen.getByLabelText("Email"));
 		expect(screen.getByLabelText("Password")).toHaveAccessibleDescription(
-			PASSWORD_HINT,
+			passwordHint(""),
 		);
 	});
 
@@ -482,7 +482,9 @@ describe("OwnerSubscribeDialog asks for as little as it can", () => {
 		);
 		const password = screen.getByLabelText("Password");
 		await userEvent.type(password, "maple river");
-		expect(password).toHaveAccessibleDescription("At least 12 characters");
+		expect(password).toHaveAccessibleDescription(
+			"At least 12 characters, 1 to go",
+		);
 		await userEvent.type(password, "s");
 		expect(password).toHaveAccessibleDescription(
 			"At least 12 characters, done",

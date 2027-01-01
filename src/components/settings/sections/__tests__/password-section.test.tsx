@@ -120,4 +120,15 @@ describe("PasswordSection (cycle-2 P3-3)", () => {
 		renderWithProviders();
 		expect(screen.getByText(/At least 12 characters/)).toBeInTheDocument();
 	});
+
+	it("counts down what a short new password still needs", async () => {
+		const user = userEvent.setup();
+		renderWithProviders();
+		await user.type(screen.getByLabelText("New Password"), "maple");
+		expect(
+			screen.getByText(
+				"At least 12 characters, 7 to go. Avoid reusing recent passwords.",
+			),
+		).toBeInTheDocument();
+	});
 });

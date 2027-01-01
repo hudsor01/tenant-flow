@@ -1,9 +1,23 @@
 import { describe, expect, it } from "vitest";
 import {
 	isLongEnoughPassword,
+	passwordHint,
 	registerZodSchema,
 	signupFormSchema,
 } from "#lib/validation/auth";
+
+// A visitor was refused three times in a row for length (2026-12-30).
+describe("the password hint counts down", () => {
+	it.each([
+		["", "At least 12 characters"],
+		["a", "At least 12 characters, 11 to go"],
+		["maple river", "At least 12 characters, 1 to go"],
+		["maple rivers", "At least 12 characters"],
+		["maple river stone", "At least 12 characters"],
+	])("%s: %s", (password, hint) => {
+		expect(passwordHint(password)).toBe(hint);
+	});
+});
 
 const email = "jamie@example.com";
 

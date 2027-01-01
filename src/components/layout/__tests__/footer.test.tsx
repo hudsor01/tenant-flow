@@ -13,9 +13,11 @@
  * @vitest-environment jsdom
  */
 
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { hydrateRoot } from "react-dom/client";
+import { renderToString } from "react-dom/server";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("next/link", () => ({
 	default: ({
@@ -53,6 +55,35 @@ describe.each([
 		expect(link).toHaveAttribute("href", href);
 		expect(link).toHaveAttribute("target", "_blank");
 		expect(link.getAttribute("rel")).toContain("noopener");
+	});
+});
+
+// On the evening of Dec 31 the server (UTC) is a year ahead of a browser in
+// the US: every signed-in page reported a hydration error until midnight.
+describe.each([
+	["the website footer", Footer],
+	["the dashboard footer", AppShellFooter],
+])("the year in %s", (_name, Component) => {
+	afterEach(() => {
+		vi.useRealTimers();
+		document.body.replaceChildren();
+	});
+
+	it("is the current one, and may differ between server and browser", async () => {
+		vi.useFakeTimers({ toFake: ["Date"] });
+		vi.setSystemTime(new Date(2031, 5, 1));
+		const container = document.createElement("div");
+		document.body.append(container);
+		container.innerHTML = renderToString(<Component />);
+		expect(container).toHaveTextContent("© 2031 TenantFlow");
+
+		vi.setSystemTime(new Date(2030, 5, 1));
+		const onRecoverableError = vi.fn();
+		const root = await act(async () =>
+			hydrateRoot(container, <Component />, { onRecoverableError }),
+		);
+		expect(onRecoverableError).not.toHaveBeenCalled();
+		await act(async () => root.unmount());
 	});
 });
 

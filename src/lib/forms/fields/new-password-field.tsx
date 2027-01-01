@@ -11,8 +11,8 @@ import {
 import { cn } from "#lib/utils";
 import {
 	isLongEnoughPassword,
-	PASSWORD_HINT,
 	PASSWORD_TOO_SHORT_MESSAGE,
+	passwordHint,
 } from "#lib/validation/auth";
 import { useFieldContext } from "../form-contexts";
 
@@ -24,8 +24,8 @@ interface NewPasswordFieldProps {
 
 /**
  * A new account's password, bound to the active field: a button that shows
- * what was typed, and the password rule, which ticks off once it is met, so a
- * short password is visible before they submit.
+ * what was typed, and the password rule, which counts down as they type and
+ * ticks off once it is met, so a short password is visible before they submit.
  */
 export function NewPasswordField({
 	label,
@@ -87,7 +87,7 @@ export function NewPasswordField({
 					) : (
 						<Circle className="size-4 shrink-0" aria-hidden="true" />
 					)}
-					{PASSWORD_HINT}
+					{passwordHint(field.state.value)}
 					{met ? <span className="sr-only">, done</span> : null}
 				</p>
 			</div>

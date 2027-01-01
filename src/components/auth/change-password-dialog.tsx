@@ -24,8 +24,8 @@ import { isExpectedRefusal } from "#lib/expected-refusal-error";
 import { logger } from "#lib/frontend-logger";
 import {
 	isLongEnoughPassword,
-	PASSWORD_HINT,
 	PASSWORD_TOO_SHORT_MESSAGE,
+	passwordHint,
 } from "#lib/validation/auth";
 
 interface ChangePasswordDialogProps {
@@ -221,7 +221,7 @@ export function ChangePasswordDialog({
 								</InputGroupAddon>
 							</InputGroup>
 							<FieldDescription className="text-caption">
-								{PASSWORD_HINT}
+								{passwordHint(formData.newPassword)}
 							</FieldDescription>
 						</Field>
 
