@@ -19,7 +19,7 @@ describe("PasswordStrength rule", () => {
 		const input = screen.getByPlaceholderText("New password");
 		fireEvent.focus(input);
 		fireEvent.change(input, { target: { value: "elevenchars" } });
-		expect(screen.getByText("At least 12 characters")).toHaveClass(
+		expect(screen.getByText("At least 12 characters, 1 to go")).toHaveClass(
 			"text-muted-foreground",
 		);
 		fireEvent.change(input, { target: { value: "twelve chars" } });

@@ -22,8 +22,8 @@ import { createClient } from "#lib/supabase/client";
 import { getCachedUser } from "#lib/supabase/get-cached-user";
 import {
 	isLongEnoughPassword,
-	PASSWORD_HINT,
 	PASSWORD_TOO_SHORT_MESSAGE,
+	passwordHint,
 } from "#lib/validation/auth";
 
 export function PasswordSection() {
@@ -131,7 +131,7 @@ export function PasswordSection() {
 							autoComplete="new-password"
 						/>
 						<FieldDescription className="text-xs">
-							{PASSWORD_HINT}. Avoid reusing recent passwords.
+							{passwordHint(newPassword)}. Avoid reusing recent passwords.
 						</FieldDescription>
 					</Field>
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
 	loginZodSchema,
-	PASSWORD_HINT,
+	passwordHint,
 	registerZodSchema,
 	signupFormSchema,
 } from "../auth";
@@ -100,7 +100,7 @@ describe("signupFormSchema", () => {
 		expect(Object.keys(signupFormSchema.shape)).toEqual(["email", "password"]);
 	});
 	it("rejects a password one character short of the hint's length", () => {
-		const length = Number(PASSWORD_HINT.match(/\d+/)?.[0]);
+		const length = Number(passwordHint("").match(/\d+/)?.[0]);
 		const password = "Aa1!".padEnd(length, "x");
 		expect(signupFormSchema.safeParse({ ...validData, password }).success).toBe(
 			true,

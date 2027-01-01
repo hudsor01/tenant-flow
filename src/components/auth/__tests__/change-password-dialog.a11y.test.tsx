@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render } from "@testing-library/react";
+import { cleanup, fireEvent, render } from "@testing-library/react";
 import { createElement, type ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -67,6 +67,19 @@ describe("ChangePasswordDialog — A11Y-01 programmatic labels", () => {
 		const ids = [current.id, next.id, confirm.id];
 		expect(ids.every((id) => id.length > 0)).toBe(true);
 		expect(new Set(ids).size).toBe(3);
+	});
+
+	it("counts down what a short new password still needs", () => {
+		const { getByLabelText, getByText } = renderWithClient(
+			createElement(ChangePasswordDialog, {
+				open: true,
+				onOpenChange: vi.fn(),
+			}),
+		);
+		fireEvent.change(getByLabelText("New Password *"), {
+			target: { value: "maple" },
+		});
+		expect(getByText("At least 12 characters, 7 to go")).toBeInTheDocument();
 	});
 
 	it("keeps the icon-only show/hide toggle aria-labels intact", () => {

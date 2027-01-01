@@ -6,7 +6,7 @@ import type { ChangeEvent, InputHTMLAttributes, Ref } from "react";
 import { useState } from "react";
 import { Input } from "#components/ui/input";
 import { cn } from "#lib/utils";
-import { isLongEnoughPassword, PASSWORD_HINT } from "#lib/validation/auth";
+import { isLongEnoughPassword, passwordHint } from "#lib/validation/auth";
 
 export interface PasswordStrengthProps
 	extends InputHTMLAttributes<HTMLInputElement> {
@@ -68,7 +68,7 @@ function PasswordStrength({
 							) : (
 								<X className="shrink-0 size-4" aria-hidden="true" />
 							)}
-							{PASSWORD_HINT}
+							{passwordHint(password)}
 						</p>
 					</Popover.Content>
 				</Popover.Portal>
