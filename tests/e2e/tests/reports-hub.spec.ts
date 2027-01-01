@@ -712,19 +712,38 @@ const REPORT_HEADERS = [
 	{
 		path: ROUTES.REPORTS_CASH_FLOW,
 		heading: "Cash Flow",
+		lastYearFirst: false,
 		widest: { picks: "(period)", option: "Quarterly" },
 	},
 	{
 		path: ROUTES.REPORTS_INCOME_STATEMENT,
 		heading: "Income Statement",
+		lastYearFirst: false,
 		widest: { picks: "(period)", option: "Quarterly" },
 	},
 	{
 		path: ROUTES.REPORTS_BALANCE_SHEET,
 		heading: "Balance Sheet",
+		// This year's list stops at the current month, so before September the
+		// widest month is only in last year's.
+		lastYearFirst: true,
 		widest: { picks: "(month)", option: "September" },
 	},
 ] as const;
+
+/** Picks `option` in the header select whose label ends in `picks`. */
+async function pickInHeader(
+	page: Page,
+	row: Locator,
+	picks: string,
+	option: string,
+): Promise<void> {
+	const trigger = row.locator(`:scope > button[aria-label$="${picks}"]`);
+	await trigger.click();
+	await page.getByRole("option", { name: option, exact: true }).click();
+	await expect(trigger).toHaveAttribute("aria-label", `${option} ${picks}`);
+	await expect(page.getByRole("listbox")).toHaveCount(0);
+}
 
 async function expectHeaderRowFits(row: Locator, label: string): Promise<void> {
 	// One snapshot of the row and its three controls (document order: the row,
@@ -830,17 +849,15 @@ test.describe("Report header controls below sm (66.2-39 VD-57)", () => {
 			for (const state of ["default", "widest"] as const) {
 				if (state === "widest") {
 					const { picks, option } = header.widest;
-					const trigger = row.locator(
-						`:scope > button[aria-label$="${picks}"]`,
-					);
 					await page.setViewportSize({ width: 390, height: 844 });
-					await trigger.click();
-					await page.getByRole("option", { name: option, exact: true }).click();
-					await expect(trigger).toHaveAttribute(
-						"aria-label",
-						`${option} ${picks}`,
-					);
-					await expect(page.getByRole("listbox")).toHaveCount(0);
+					if (header.lastYearFirst) {
+						const shown = await row
+							.locator(':scope > button[aria-label$="(year)"]')
+							.getAttribute("aria-label");
+						const lastYear = String(Number.parseInt(shown ?? "", 10) - 1);
+						await pickInHeader(page, row, "(year)", lastYear);
+					}
+					await pickInHeader(page, row, picks, option);
 				}
 				for (const width of NARROW_WIDTHS) {
 					await page.setViewportSize({ width, height: 844 });
