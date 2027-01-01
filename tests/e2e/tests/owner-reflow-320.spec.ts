@@ -1113,7 +1113,8 @@ async function answerSyntheticRows(
 			id: "8f0f0000-0000-4000-8000-000000000040",
 			unit_id: ids.unit,
 			raw_token: "synthetic-token",
-			expires_at: "2027-01-01T00:00:00Z",
+			// Ahead of any run: an expired link has no Revoke button.
+			expires_at: new Date(Date.now() + 30 * 864e5).toISOString(),
 			revoked_at: null,
 			submission_count: 3,
 			created_at: "2026-11-01T00:00:00Z",
