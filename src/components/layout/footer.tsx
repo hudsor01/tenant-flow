@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { PrivacyChoicesButton } from "#components/analytics/privacy-choices-button";
 import { BrandWordmark } from "#components/brand/brand-wordmark";
+import { CurrentYear } from "#components/shared/current-year";
 import { SOCIAL_PROFILES } from "#lib/social-profiles";
 
 const FOOTER_LINK_CLASS = "hover:text-foreground transition-colors";
@@ -119,7 +120,9 @@ export default function Footer() {
 					<div className="flex items-center gap-2">
 						<BrandWordmark className="h-5" />
 						<span aria-hidden="true">·</span>
-						<span>© 2026 TenantFlow. All rights reserved.</span>
+						<span>
+							© <CurrentYear /> TenantFlow. All rights reserved.
+						</span>
 					</div>
 
 					<Link

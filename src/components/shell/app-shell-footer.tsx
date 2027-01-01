@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { CurrentYear } from "#components/shared/current-year";
 import { SOCIAL_PROFILES } from "#lib/social-profiles";
 
 /**
@@ -21,7 +22,9 @@ export function AppShellFooter() {
 	return (
 		<footer className="border-t border-border/60 bg-background/40 px-4 lg:px-6 py-4">
 			<div className="flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-muted-foreground">
-				<p className="mb-0">&copy; {new Date().getFullYear()} TenantFlow</p>
+				<p className="mb-0">
+					&copy; <CurrentYear /> TenantFlow
+				</p>
 				<nav
 					className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2"
 					aria-label="App footer"
