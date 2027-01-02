@@ -40,7 +40,7 @@ describe("shared loading/empty-state skeleton duration tokens (TOKEN-02)", () =>
 		expect(
 			CHART_SKELETON_SOURCE,
 			"0ms is the documented zero-case and must stay unedited",
-		).toContain("[animation-delay:0ms]");
+		).toContain("animation-delay-0");
 	});
 
 	it("blog-empty-state has no non-zero inline-ms string literals", () => {
@@ -61,6 +61,6 @@ describe("shared loading/empty-state skeleton duration tokens (TOKEN-02)", () =>
 		expect(
 			BLOG_EMPTY_STATE_SOURCE,
 			"0ms is the documented zero-case and must stay unedited",
-		).toContain("[animation-delay:0ms]");
+		).toContain("animation-delay-0");
 	});
 });

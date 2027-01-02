@@ -24,7 +24,7 @@ export function BlogEmptyState({
 			aria-label={message}
 		>
 			<div className="flex flex-col gap-2.5 w-48">
-				<div className="h-2.5 rounded bg-primary/20 origin-left animate-[typewriter-line_2.4s_ease-in-out_infinite] w-full [animation-delay:0ms]" />
+				<div className="h-2.5 rounded bg-primary/20 origin-left animate-[typewriter-line_2.4s_ease-in-out_infinite] w-full animation-delay-0" />
 				<div className="h-2.5 rounded bg-primary/30 origin-left animate-[typewriter-line_2.4s_ease-in-out_infinite] w-[85%] [animation-delay:var(--duration-300)]" />
 				<div className="h-2.5 rounded bg-primary/20 origin-left animate-[typewriter-line_2.4s_ease-in-out_infinite] w-[92%] [animation-delay:var(--duration-500)]" />
 				<div className="flex items-center w-3/5">
