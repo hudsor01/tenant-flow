@@ -39,7 +39,7 @@ export const BLUR_FADE_PRESET_CLASSES: Record<
 	string
 > = {
 	default:
-		"animate-in fade-in slide-in-from-bottom-[6px] blur-in-xs fill-mode-backwards ease-out motion-reduce:animate-none",
+		"animate-in fade-in slide-in-from-bottom-1.5 blur-in-xs fill-mode-backwards ease-out motion-reduce:animate-none",
 	scale:
 		"animate-in fade-in zoom-in-95 blur-in-xs fill-mode-backwards ease-out motion-reduce:animate-none",
 	"slide-up":
