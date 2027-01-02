@@ -8,11 +8,7 @@ import type { LeaseStatus } from "#types/core";
 
 export type SortDirection = "asc" | "desc" | null;
 export type SortField =
-	| "fullName"
-	| "email"
-	| "property"
-	| "leaseStatus"
-	| null;
+	"fullName" | "email" | "property" | "leaseStatus" | null;
 
 /**
  * Per-column layout classes shared by the flex `<thead>` cells and the flex

@@ -44,12 +44,7 @@ export interface FileUploadOptions {
  * File upload context for security categorization
  */
 export type FileUploadContext =
-	| "documents"
-	| "images"
-	| "avatar"
-	| "maintenance"
-	| "contracts"
-	| "reports";
+	"documents" | "images" | "avatar" | "maintenance" | "contracts" | "reports";
 
 /**
  * Enhanced file validation configuration

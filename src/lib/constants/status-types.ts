@@ -241,10 +241,7 @@ export function readMoveOutReason(saved: string): {
  * units. No lease date is in the row, so it states occupancy only.
  */
 export type PortfolioOccupancy =
-	| "occupied"
-	| "partly-vacant"
-	| "vacant"
-	| "no-units";
+	"occupied" | "partly-vacant" | "vacant" | "no-units";
 
 export const PORTFOLIO_OCCUPANCY_LABELS: Readonly<
 	Record<PortfolioOccupancy, string>

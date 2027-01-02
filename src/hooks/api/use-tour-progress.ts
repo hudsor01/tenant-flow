@@ -6,10 +6,7 @@ const logger = createLogger({ component: "TourProgress" });
 
 export type TourKey = "owner-onboarding" | "tenant-onboarding";
 export type TourStatus =
-	| "not_started"
-	| "in_progress"
-	| "completed"
-	| "skipped";
+	"not_started" | "in_progress" | "completed" | "skipped";
 
 export interface TourProgress {
 	tour_key: TourKey;

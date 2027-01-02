@@ -38,12 +38,7 @@ import { ReturnDialog } from "./return-dialog";
 const logger = createLogger({ component: "DepositCard" });
 
 type OpenDialog =
-	| "record"
-	| "deduct"
-	| "return"
-	| "moved-out"
-	| "letter"
-	| null;
+	"record" | "deduct" | "return" | "moved-out" | "letter" | null;
 
 interface DepositCardProps {
 	leaseId: string;

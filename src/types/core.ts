@@ -10,12 +10,7 @@ import type { Tables, TablesInsert, TablesUpdate } from "./supabase";
 // When adding/removing values, update both here AND the database constraint.
 
 export type LeaseStatus =
-	| "draft"
-	| "pending_signature"
-	| "active"
-	| "ended"
-	| "terminated"
-	| "expired";
+	"draft" | "pending_signature" | "active" | "ended" | "terminated" | "expired";
 
 export type UnitStatus = "available" | "occupied" | "maintenance" | "reserved";
 
@@ -38,11 +33,7 @@ export type MaintenanceStatus =
 	| "on_hold";
 
 export type MaintenancePriority =
-	| "low"
-	| "normal"
-	| "medium"
-	| "high"
-	| "urgent";
+	"low" | "normal" | "medium" | "high" | "urgent";
 
 export type PropertyStatus = "active" | "inactive" | "sold";
 
@@ -53,11 +44,7 @@ export type StripeSubscriptionStatus = "none" | "pending" | "active" | "failed";
 export type SignatureMethod = "in_app";
 
 export type SecurityEventSeverity =
-	| "debug"
-	| "info"
-	| "warning"
-	| "error"
-	| "critical";
+	"debug" | "info" | "warning" | "error" | "critical";
 
 export type SecurityEventType =
 	| "auth.login"
@@ -144,13 +131,7 @@ export type ActivityEntityType = ActivityEntityTypeFromConstants;
 // Do NOT re-export here to avoid circular dependencies
 
 export type HttpMethod =
-	| "GET"
-	| "POST"
-	| "PUT"
-	| "PATCH"
-	| "DELETE"
-	| "HEAD"
-	| "OPTIONS";
+	"GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
 
 export type EntityType = EntityTypeFromConstants;
 export type ActionType = ActionTypeFromConstants;

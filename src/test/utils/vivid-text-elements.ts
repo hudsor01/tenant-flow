@@ -26,11 +26,7 @@
 import { parseSync } from "rolldown/utils";
 
 export type VividUseKind =
-	| "icon"
-	| "icon-container"
-	| "text"
-	| "leaf"
-	| "config";
+	"icon" | "icon-container" | "text" | "leaf" | "config";
 
 export interface VividUse {
 	line: number;

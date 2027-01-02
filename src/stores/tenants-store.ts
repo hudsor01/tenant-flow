@@ -14,12 +14,7 @@
 import { create } from "zustand";
 
 export type TenantStatusFilter =
-	| "all"
-	| "active"
-	| "pending_signature"
-	| "ended"
-	| "expired"
-	| "terminated";
+	"all" | "active" | "pending_signature" | "ended" | "expired" | "terminated";
 
 export interface TenantsState {
 	// View state
