@@ -78,8 +78,8 @@ export const blogQueries = {
 
 	// Admin-only review queue: drafts awaiting human approve/reject.
 	// Filters status='in-review' (NOT the public 'published' list). Reads via the
-	// authenticated browser client; the `blogs_select_admin` RLS
-	// policy (migration 20260609194835) lets is_admin() SELECT non-published rows.
+	// authenticated browser client; the `blogs_select_authenticated`
+	// RLS policy lets is_admin() SELECT non-published rows.
 	reviewQueue: () =>
 		queryOptions({
 			queryKey: [...blogQueries.all(), "review-queue"],

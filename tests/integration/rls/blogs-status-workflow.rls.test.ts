@@ -434,8 +434,8 @@ describe.skipIf(skipReason)(
 		// published rows WITHOUT error. A combined `status='published' OR
 		// is_admin()` policy broke this — anon cannot EXECUTE is_admin() (revoked),
 		// so the function-privilege check raised 42501 on every anon blog read,
-		// breaking /blog, sitemap, and feed. The two-policy split (anon only
-		// evaluates the published predicate) keeps the public read working.
+		// breaking /blog, sitemap, and feed. blogs_select_anon holds the published
+		// predicate alone, which keeps the public read working.
 		it("anon SELECT reads published rows without a 42501 error", async () => {
 			const { data, error: readErr } = await anon
 				.from("blogs")
@@ -446,8 +446,8 @@ describe.skipIf(skipReason)(
 			expect(Array.isArray(data)).toBe(true);
 		});
 
-		// blogs_select_admin (migration 20260609194835): published to all + ALL
-		// rows to authenticated admins. A non-admin authenticated owner
+		// blogs_select_authenticated: published rows to every signed-in user, ALL
+		// rows to admins. A non-admin authenticated owner
 		// (is_admin() = false) must still be denied in-review rows — even though
 		// they clear the (admin) layout's getUser() check.
 		it.skipIf(!hasOwnerCreds)(
@@ -465,6 +465,29 @@ describe.skipIf(skipReason)(
 					.eq("slug", slug);
 				expect(readErr).toBeNull();
 				expect(data ?? []).toHaveLength(0);
+			},
+		);
+
+		// Signed-in users have a rule of their own, so the anon read above says
+		// nothing about them: the same rows must reach both.
+		it.skipIf(!hasOwnerCreds)(
+			"authenticated non-admin owner reads the same published rows as anon",
+			async () => {
+				const published = (client: SupabaseClient) =>
+					client
+						.from("blogs")
+						.select("slug")
+						.eq("status", "published")
+						.order("slug")
+						.limit(1000);
+				const [asAnon, asOwner] = await Promise.all([
+					published(anon),
+					published(owner),
+				]);
+				expect(asAnon.error).toBeNull();
+				expect(asOwner.error).toBeNull();
+				expect(asOwner.data?.length).toBeGreaterThan(0);
+				expect(asOwner.data).toEqual(asAnon.data);
 			},
 		);
 	},
