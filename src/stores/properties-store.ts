@@ -16,10 +16,7 @@ import type { PropertyType } from "#lib/constants/status-types";
 import type { PropertyStatus } from "#types/core";
 
 export type PropertyStatusFilter =
-	| "all"
-	| "occupied"
-	| "available"
-	| "maintenance";
+	"all" | "occupied" | "available" | "maintenance";
 
 /** Every property, or the properties of one type (toPropertyType's). */
 export type PropertyTypeFilter = "all" | PropertyType;

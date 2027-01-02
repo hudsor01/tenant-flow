@@ -6,12 +6,7 @@ import {
 import { parseLocalYmd } from "#lib/formatters/date";
 
 export type SortField =
-	| "tenant"
-	| "property"
-	| "startDate"
-	| "endDate"
-	| "rent"
-	| "status";
+	"tenant" | "property" | "startDate" | "endDate" | "rent" | "status";
 
 export type SortDirection = "asc" | "desc";
 

@@ -81,9 +81,7 @@ function isExpenseDateTaken(error: unknown): boolean {
 
 /** Why the expense dialog's date field was refused. */
 export type ExpenseDateRefusalReason =
-	| "date_taken"
-	| "entry_date_bound"
-	| "first_date_cap";
+	"date_taken" | "entry_date_bound" | "first_date_cap";
 
 /**
  * The expense dialog's date-field refusals, with the field's copy, or null

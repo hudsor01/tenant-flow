@@ -56,9 +56,7 @@ const VALIDATION_BODY =
 	"Check the highlighted fields above, then submit again.";
 
 export type SubmitNotice =
-	| { kind: "invalid"; count: number }
-	| { kind: "capped" }
-	| { kind: "failed" };
+	{ kind: "invalid"; count: number } | { kind: "capped" } | { kind: "failed" };
 
 export function ApplicationConfirmation({
 	propertyLabel,

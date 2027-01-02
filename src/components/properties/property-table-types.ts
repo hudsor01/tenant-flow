@@ -3,12 +3,7 @@ import type { PropertyItem } from "./types";
 export type SortField = "name" | "address" | "units" | "occupancy" | "revenue";
 export type SortDirection = "asc" | "desc";
 export type ColumnId =
-	| "property"
-	| "address"
-	| "units"
-	| "occupancy"
-	| "revenue"
-	| "status";
+	"property" | "address" | "units" | "occupancy" | "revenue" | "status";
 
 export interface ColumnConfig {
 	id: ColumnId;

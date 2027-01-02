@@ -68,10 +68,7 @@ export type USState =
  * Lease term types
  */
 export type LeaseTermType =
-	| "fixed_term"
-	| "month_to_month"
-	| "week_to_week"
-	| "at_will"; // Standard 1-year lease, Monthly renewal, Weekly (rare), Terminable at any time
+	"fixed_term" | "month_to_month" | "week_to_week" | "at_will"; // Standard 1-year lease, Monthly renewal, Weekly (rare), Terminable at any time
 
 /**
  * Base lease form data that user fills out

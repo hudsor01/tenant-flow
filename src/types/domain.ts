@@ -112,10 +112,7 @@ export interface StorageUploadResult {
 // NOTE: Import FileUploadOptions directly from './file-upload' - not re-exported here
 
 export type StorageEntityType =
-	| "properties"
-	| "tenants"
-	| "maintenance"
-	| "user";
+	"properties" | "tenants" | "maintenance" | "user";
 export type StorageFileType = "document" | "image" | "avatar";
 
 // UI/UX PREFERENCES DOMAIN

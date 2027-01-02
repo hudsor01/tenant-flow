@@ -85,10 +85,7 @@ export const APPLICATION_STATUSES = [
 export type ApplicationStatus = (typeof APPLICATION_STATUSES)[number];
 
 export type ApplicationStatusBadgeVariant =
-	| "info"
-	| "warning"
-	| "success"
-	| "outline";
+	"info" | "warning" | "success" | "outline";
 
 /**
  * The label and badge variant for each status, in one place so the queue chip,

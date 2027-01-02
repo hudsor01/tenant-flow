@@ -37,8 +37,7 @@ export interface SheetTable {
 }
 
 type SheetResult =
-	| { ok: true; table: SheetTable }
-	| { ok: false; message: string };
+	{ ok: true; table: SheetTable } | { ok: false; message: string };
 
 const refuse = (message: string) => ({ ok: false, message }) as const;
 

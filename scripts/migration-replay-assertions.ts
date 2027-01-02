@@ -5363,17 +5363,10 @@ export const COLLECTION_RATE_SEED = {
 } as const;
 
 type CollectionRateCall =
-	| "a_current"
-	| "a_previous"
-	| "a_default"
-	| "b_current"
-	| "b_previous";
+	"a_current" | "a_previous" | "a_default" | "b_current" | "b_previous";
 
 type CollectionRollCall =
-	| "roll_a_current"
-	| "roll_a_previous"
-	| "roll_b_current"
-	| "roll_b_previous";
+	"roll_a_current" | "roll_a_previous" | "roll_b_current" | "roll_b_previous";
 
 /**
  * One get_collection_rate row, in dollars and percent. A type, not an

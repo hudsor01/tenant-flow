@@ -36,12 +36,7 @@ export interface CommandSearchItem {
 }
 
 export type CommandSearchEntity =
-	| "properties"
-	| "tenants"
-	| "units"
-	| "leases"
-	| "maintenance"
-	| "vendors";
+	"properties" | "tenants" | "units" | "leases" | "maintenance" | "vendors";
 
 export interface CommandSearchGroup {
 	entity: CommandSearchEntity;

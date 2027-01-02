@@ -21,12 +21,7 @@ import { SecuritySettings } from "#components/settings/security-settings";
 import { BlurFade } from "#components/ui/blur-fade";
 
 type SettingsTab =
-	| "general"
-	| "notifications"
-	| "security"
-	| "billing"
-	| "categories"
-	| "data";
+	"general" | "notifications" | "security" | "billing" | "categories" | "data";
 
 const TAB_VALUES: readonly SettingsTab[] = [
 	"general",
