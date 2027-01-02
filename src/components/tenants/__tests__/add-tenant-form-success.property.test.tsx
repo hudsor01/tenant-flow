@@ -114,7 +114,7 @@ describe("AddTenantForm - Success Toast Property Tests", () => {
 	 */
 	it("should display success toast for any successful add", async () => {
 		await fc.assert(
-			fc.asyncProperty(
+			fc.property(
 				// Generate various valid tenant data combinations
 				fc.record({
 					email: fc.emailAddress(),
@@ -137,7 +137,9 @@ describe("AddTenantForm - Success Toast Property Tests", () => {
 					// Mock success response
 					const mockResponse: AddTenantResponse = {
 						success: true,
-						tenant_id: fc.sample(fc.uuid(), 1)[0] as string,
+						tenant_id: (
+							await fc.sample(fc.uuid(), { numRuns: 1 })
+						)[0] as string,
 						message: "Tenant added successfully",
 					};
 
@@ -225,7 +227,7 @@ describe("AddTenantForm - Success Toast Property Tests", () => {
 	 */
 	it("should display success toast with special character names", async () => {
 		await fc.assert(
-			fc.asyncProperty(
+			fc.property(
 				// Generate names with special characters
 				fc.record({
 					email: fc.emailAddress(),
@@ -257,7 +259,9 @@ describe("AddTenantForm - Success Toast Property Tests", () => {
 
 					const mockResponse: AddTenantResponse = {
 						success: true,
-						tenant_id: fc.sample(fc.uuid(), 1)[0] as string,
+						tenant_id: (
+							await fc.sample(fc.uuid(), { numRuns: 1 })
+						)[0] as string,
 						message: "Tenant added successfully",
 					};
 
@@ -331,7 +335,7 @@ describe("AddTenantForm - Success Toast Property Tests", () => {
 	 */
 	it("should never display error toast on successful add", async () => {
 		await fc.assert(
-			fc.asyncProperty(
+			fc.property(
 				// Generate minimal valid data
 				fc.record({
 					email: fc.emailAddress(),
@@ -349,7 +353,9 @@ describe("AddTenantForm - Success Toast Property Tests", () => {
 
 					const mockResponse: AddTenantResponse = {
 						success: true,
-						tenant_id: fc.sample(fc.uuid(), 1)[0] as string,
+						tenant_id: (
+							await fc.sample(fc.uuid(), { numRuns: 1 })
+						)[0] as string,
 						message: "Tenant added successfully",
 					};
 

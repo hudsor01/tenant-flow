@@ -3,6 +3,8 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 function readSource(relPath: string): string {
+	// The paths are this repository's own files, never input.
+	// nosemgrep: AIK_ts_generic_path_traversal
 	return readFileSync(join(process.cwd(), relPath), "utf8");
 }
 

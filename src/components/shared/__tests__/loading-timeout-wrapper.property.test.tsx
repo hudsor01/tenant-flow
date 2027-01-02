@@ -23,8 +23,8 @@ describe("Property 3: Loading State Timeout", () => {
 		vi.useRealTimers();
 	});
 
-	it("should resolve to content or error within 3 seconds for any loading duration", () => {
-		fc.assert(
+	it("should resolve to content or error within 3 seconds for any loading duration", async () => {
+		await fc.assert(
 			fc.property(
 				// Generate random loading durations from 0 to 5000ms
 				fc.integer({ min: 0, max: 5000 }),
@@ -101,8 +101,8 @@ describe("Property 3: Loading State Timeout", () => {
 		);
 	});
 
-	it("should always show error state when error prop is provided, regardless of loading state", () => {
-		fc.assert(
+	it("should always show error state when error prop is provided, regardless of loading state", async () => {
+		await fc.assert(
 			fc.property(
 				// Generate random error messages (non-whitespace)
 				fc
@@ -168,8 +168,8 @@ describe("Property 3: Loading State Timeout", () => {
 		);
 	});
 
-	it("should show content immediately when isLoading is false and no error, for any content", () => {
-		fc.assert(
+	it("should show content immediately when isLoading is false and no error, for any content", async () => {
+		await fc.assert(
 			fc.property(
 				// Generate random content strings (non-whitespace)
 				fc
@@ -208,8 +208,8 @@ describe("Property 3: Loading State Timeout", () => {
 		);
 	});
 
-	it("should never exceed 3 second timeout for any sequence of loading state changes", () => {
-		fc.assert(
+	it("should never exceed 3 second timeout for any sequence of loading state changes", async () => {
+		await fc.assert(
 			fc.property(
 				// Generate random sequences of time advances (each less than 3 seconds)
 				fc.array(fc.integer({ min: 100, max: 1000 }), {
@@ -268,8 +268,8 @@ describe("Property 3: Loading State Timeout", () => {
 		);
 	});
 
-	it("should handle rapid loading state transitions without breaking timeout logic", () => {
-		fc.assert(
+	it("should handle rapid loading state transitions without breaking timeout logic", async () => {
+		await fc.assert(
 			fc.property(
 				// Generate random number of rapid transitions
 				fc.integer({ min: 1, max: 10 }),

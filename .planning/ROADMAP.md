@@ -70,7 +70,7 @@ Full detail: [milestones/v10.0-ROADMAP.md](milestones/v10.0-ROADMAP.md)
 Not tied to a milestone. Anything deferred later is added here in the same turn.
 
 **On a date**
-- [ ] 2027-01-01, after 8 AM Central: check that each account got exactly one December summary email and one notification
+- [x] 2027-01-01: each of the 5 eligible accounts got exactly one December summary email and one notification
 - [ ] After the first ad ends on 2027-01-04: read its results and decide what to change from where visitors stopped
 - [ ] First sign-up from the ad: confirm the welcome email arrived and the acceptance of the Terms was saved
 - [ ] First real payment or trial: confirm the saved payment row, and StartTrial and Subscribe in Events Manager
@@ -96,6 +96,7 @@ Not tied to a milestone. Anything deferred later is added here in the same turn.
 - [ ] A renewal reminder emailed to a real owner
 
 **Small fixes**
+- [ ] jsdom is held at 31.2: 31.3 moved the internals Vitest 5.1.2 reads to get a file's bytes. Allow newer versions once Vitest supports them (the document and lease signing tests fail until then)
 - [ ] Re-index the older blog writer's product facts from `src/lib/seo/llms-full-facts.ts` (writes production, ask first; that writer is paused)
 - [ ] Decide whether the deposit letter should name an expense that was deleted after the deduction (may be intended)
 - [ ] Nine files in `tenant-documents` have no document row: eight from tests, one signed lease from 2026-06-19 (ask before deleting)
