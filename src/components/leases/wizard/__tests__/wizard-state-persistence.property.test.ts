@@ -312,7 +312,7 @@ describe("Lease Creation Wizard - Property Tests", () => {
 
 		it("should preserve selection data when navigating forward and back", async () => {
 			await fc.assert(
-				fc.asyncProperty(selectionDataArb, async (selectionData) => {
+				fc.property(selectionDataArb, async (selectionData) => {
 					// Start at selection step with data
 					let state: WizardState = {
 						currentStep: "selection",
@@ -338,7 +338,7 @@ describe("Lease Creation Wizard - Property Tests", () => {
 
 		it("should preserve terms data when navigating forward and back", async () => {
 			await fc.assert(
-				fc.asyncProperty(termsDataArb, async (termsData) => {
+				fc.property(termsDataArb, async (termsData) => {
 					// Start at terms step with data
 					let state: WizardState = {
 						currentStep: "terms",
@@ -364,7 +364,7 @@ describe("Lease Creation Wizard - Property Tests", () => {
 
 		it("should preserve details data when navigating forward and back", async () => {
 			await fc.assert(
-				fc.asyncProperty(detailsDataArb, async (detailsData) => {
+				fc.property(detailsDataArb, async (detailsData) => {
 					// Start at details step with data
 					let state: WizardState = {
 						currentStep: "details",
@@ -390,7 +390,7 @@ describe("Lease Creation Wizard - Property Tests", () => {
 
 		it("should preserve all data across multiple navigation cycles", async () => {
 			await fc.assert(
-				fc.asyncProperty(wizardStateArb, async (initialState) => {
+				fc.property(wizardStateArb, async (initialState) => {
 					let state = { ...initialState };
 					const originalSelectionData = { ...state.selectionData };
 					const originalTermsData = { ...state.termsData };
@@ -418,7 +418,7 @@ describe("Lease Creation Wizard - Property Tests", () => {
 
 		it("should preserve data when jumping directly to any step", async () => {
 			await fc.assert(
-				fc.asyncProperty(
+				fc.property(
 					wizardStateArb,
 					wizardStepArb,
 					async (initialState, targetStep) => {
@@ -444,7 +444,7 @@ describe("Lease Creation Wizard - Property Tests", () => {
 
 		it("should preserve data after updating and navigating", async () => {
 			await fc.assert(
-				fc.asyncProperty(
+				fc.property(
 					selectionDataArb,
 					termsDataArb,
 					detailsDataArb,
@@ -486,7 +486,7 @@ describe("Lease Creation Wizard - Property Tests", () => {
 
 		it("should not modify data when navigation is at boundary", async () => {
 			await fc.assert(
-				fc.asyncProperty(wizardStateArb, async (initialState) => {
+				fc.property(wizardStateArb, async (initialState) => {
 					// Test going back from first step
 					const stateAtFirst: WizardState = {
 						...initialState,

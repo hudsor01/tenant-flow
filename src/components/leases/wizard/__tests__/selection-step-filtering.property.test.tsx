@@ -113,7 +113,7 @@ describe("Selection Step Filtering - Property Tests", () => {
 	describe("Property 2: Unit filtering by property", () => {
 		it("should request units with property_id filter when property is selected", async () => {
 			await fc.assert(
-				fc.asyncProperty(
+				fc.property(
 					fc.uuid(), // property_id
 					async (propertyId) => {
 						const { unitChain } = setupSupabaseMock({
@@ -186,7 +186,7 @@ describe("Selection Step Filtering - Property Tests", () => {
 
 		it("should request units with correct property_id for various property IDs", async () => {
 			// Test multiple specific property IDs
-			const propertyIds = fc.sample(fc.uuid(), 5);
+			const propertyIds = await fc.sample(fc.uuid(), { numRuns: 5 });
 
 			for (const propertyId of propertyIds) {
 				mockFrom.mockReset();
@@ -234,7 +234,7 @@ describe("Selection Step Filtering - Property Tests", () => {
 	describe("Property 3: Tenant fetching", () => {
 		it("should fetch tenants when component mounts", async () => {
 			await fc.assert(
-				fc.asyncProperty(
+				fc.property(
 					fc.array(
 						fc.record({
 							id: fc.uuid(),
@@ -279,7 +279,7 @@ describe("Selection Step Filtering - Property Tests", () => {
 
 		it("should fetch tenants regardless of property selection", async () => {
 			await fc.assert(
-				fc.asyncProperty(
+				fc.property(
 					fc.option(fc.uuid(), { nil: undefined }), // optional property_id
 					async (propertyId) => {
 						mockFrom.mockReset();

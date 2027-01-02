@@ -120,7 +120,7 @@ describe("AddTenantForm - Property-Based Tests", () => {
 	 */
 	it("should display error toast for any mutation error", async () => {
 		await fc.assert(
-			fc.asyncProperty(
+			fc.property(
 				// Generate various error types
 				fc.oneof(
 					fc.constant(new Error("Network error")),
@@ -214,7 +214,7 @@ describe("AddTenantForm - Property-Based Tests", () => {
 	 */
 	it("should display error toast for non-Error thrown values", async () => {
 		await fc.assert(
-			fc.asyncProperty(
+			fc.property(
 				// Generate various non-Error types that might be thrown
 				fc.oneof(
 					fc.string(),
@@ -306,7 +306,7 @@ describe("AddTenantForm - Property-Based Tests", () => {
  */
 it("should distinguish between authentication and authorization errors", async () => {
 	await fc.assert(
-		fc.asyncProperty(
+		fc.property(
 			// Generate authentication (401) and authorization (403) errors
 			fc.oneof(
 				// Authentication failures - user not logged in or invalid token

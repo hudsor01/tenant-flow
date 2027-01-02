@@ -24,8 +24,8 @@ describe("Property 4: Data Cache Preservation", () => {
 		});
 	});
 
-	it("should preserve cached data for the configured staleTime duration", () => {
-		fc.assert(
+	it("should preserve cached data for the configured staleTime duration", async () => {
+		await fc.assert(
 			fc.property(
 				// Generate random query keys
 				fc.array(fc.string({ minLength: 1, maxLength: 20 }), {
@@ -54,8 +54,8 @@ describe("Property 4: Data Cache Preservation", () => {
 		);
 	});
 
-	it("should maintain separate cache entries for different query keys", () => {
-		fc.assert(
+	it("should maintain separate cache entries for different query keys", async () => {
+		await fc.assert(
 			fc.property(
 				// Generate two different query keys
 				fc
@@ -114,8 +114,8 @@ describe("Property 4: Data Cache Preservation", () => {
 		);
 	});
 
-	it("should allow cache invalidation without affecting other queries", () => {
-		fc.assert(
+	it("should allow cache invalidation without affecting other queries", async () => {
+		await fc.assert(
 			fc.property(
 				// Generate multiple unique query keys using alphanumeric strings and unique index
 				fc.array(fc.integer({ min: 0, max: 1000 }), {
@@ -163,8 +163,8 @@ describe("Property 4: Data Cache Preservation", () => {
 		);
 	});
 
-	it("should respect gcTime for cache cleanup", () => {
-		fc.assert(
+	it("should respect gcTime for cache cleanup", async () => {
+		await fc.assert(
 			fc.property(
 				fc.array(fc.string({ minLength: 1, maxLength: 20 }), {
 					minLength: 1,

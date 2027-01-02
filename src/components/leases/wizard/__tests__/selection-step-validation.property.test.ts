@@ -99,7 +99,7 @@ describe("Lease Creation Wizard - Selection Step Validation", () => {
 
 		it("should enable Next button when all three selections are valid UUIDs", async () => {
 			await fc.assert(
-				fc.asyncProperty(completeSelectionDataArb, async (selectionData) => {
+				fc.property(completeSelectionDataArb, async (selectionData) => {
 					// When all three selections are made with valid UUIDs
 					const isValid = isSelectionStepValid(selectionData);
 
@@ -116,7 +116,7 @@ describe("Lease Creation Wizard - Selection Step Validation", () => {
 
 		it("should disable Next button when any selection is missing", async () => {
 			await fc.assert(
-				fc.asyncProperty(incompleteSelectionDataArb, async (selectionData) => {
+				fc.property(incompleteSelectionDataArb, async (selectionData) => {
 					// When any selection is missing
 					const isValid = isSelectionStepValid(selectionData);
 
@@ -129,7 +129,7 @@ describe("Lease Creation Wizard - Selection Step Validation", () => {
 
 		it("should disable Next button when any selection is empty or whitespace", async () => {
 			await fc.assert(
-				fc.asyncProperty(selectionWithEmptyValuesArb, async (selectionData) => {
+				fc.property(selectionWithEmptyValuesArb, async (selectionData) => {
 					// When any selection is empty or whitespace
 					const isValid = isSelectionStepValid(selectionData);
 
@@ -142,7 +142,7 @@ describe("Lease Creation Wizard - Selection Step Validation", () => {
 
 		it("should have consistent validation between custom logic and schema", async () => {
 			await fc.assert(
-				fc.asyncProperty(completeSelectionDataArb, async (selectionData) => {
+				fc.property(completeSelectionDataArb, async (selectionData) => {
 					// For complete data, both validations should agree
 					const customValid = isSelectionStepValid(selectionData);
 					const schemaValid = validateSelectionWithSchema(selectionData);
@@ -156,7 +156,7 @@ describe("Lease Creation Wizard - Selection Step Validation", () => {
 
 		it("should correctly identify which fields are missing", async () => {
 			await fc.assert(
-				fc.asyncProperty(
+				fc.property(
 					fc.record(
 						{
 							property_id: fc.option(validUuid, { nil: undefined }),

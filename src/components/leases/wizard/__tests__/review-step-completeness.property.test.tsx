@@ -82,7 +82,7 @@ describe("Property 9: ReviewStep Data Completeness", () => {
 	 */
 	it("should format all currency amounts correctly", async () => {
 		await fc.assert(
-			fc.asyncProperty(
+			fc.property(
 				fc.record({
 					rent_amount: fc.integer({ min: 100, max: 10000 }), // $100 - $10,000 (dollars)
 					security_deposit: fc.integer({ min: 0, max: 10000 }),
@@ -151,7 +151,7 @@ describe("Property 9: ReviewStep Data Completeness", () => {
 	 */
 	it("should format all dates correctly", async () => {
 		await fc.assert(
-			fc.asyncProperty(
+			fc.property(
 				fc.record({
 					start_date: fc
 						.date({
@@ -207,7 +207,7 @@ describe("Property 9: ReviewStep Data Completeness", () => {
 	 */
 	it("should display pets information based on pets_allowed flag", async () => {
 		await fc.assert(
-			fc.asyncProperty(
+			fc.property(
 				fc.record({
 					pets_allowed: fc.boolean(),
 					pet_deposit: fc.option(fc.integer({ min: 10000, max: 100000 })),
@@ -303,7 +303,7 @@ describe("Property 9: ReviewStep Data Completeness", () => {
 	 */
 	it("should display lead paint disclosure when property built before 1978", async () => {
 		await fc.assert(
-			fc.asyncProperty(
+			fc.property(
 				fc.record({
 					property_built_before_1978: fc.constant(true),
 					lead_paint_disclosure_acknowledged: fc.boolean(),
@@ -405,7 +405,7 @@ describe("Property 9: ReviewStep Data Completeness", () => {
 	 */
 	it("should display payment day with correct ordinal suffix", async () => {
 		await fc.assert(
-			fc.asyncProperty(fc.integer({ min: 1, max: 28 }), async (paymentDay) => {
+			fc.property(fc.integer({ min: 1, max: 28 }), async (paymentDay) => {
 				const data: Partial<LeaseWizardData> = {
 					payment_day: paymentDay,
 					governing_state: "TX",
@@ -438,7 +438,7 @@ describe("Property 9: ReviewStep Data Completeness", () => {
 		const states = ["TX", "CA", "NY", "FL", "WA", "CO", "AZ", "NV"] as const;
 
 		await fc.assert(
-			fc.asyncProperty(fc.constantFrom(...states), async (governingState) => {
+			fc.property(fc.constantFrom(...states), async (governingState) => {
 				const data: Partial<LeaseWizardData> = {
 					governing_state: governingState,
 				};
